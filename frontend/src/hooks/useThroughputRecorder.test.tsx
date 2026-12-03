@@ -1,14 +1,16 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { renderHook, waitFor } from '@testing-library/react'
+import { fireEvent, renderHook, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import type { ReactNode } from 'react'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { useLiveChartsStore } from '../store/liveCharts'
+import { LIVE_CHART_REFETCH_MS, useLiveChartsStore } from '../store/liveCharts'
 import { server } from '../test/mocks/server'
 import { createTestQueryClient } from '../test/testUtils'
-import { useThroughputRecorder } from './useThroughputRecorder'
+import { useInterfaces } from './useInterfaces'
+import { IDLE_PAUSE_MS, useThroughputRecorder } from './useThroughputRecorder'
 
-function setup() {
+function setup({ route = '/firewall', idleMs }: { route?: string; idleMs?: number } = {}) {
   let calls = 0
   server.use(
     http.get('/api/interfaces', () => {
@@ -21,11 +23,37 @@ function setup() {
   )
   const queryClient = createTestQueryClient()
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[route]}>{children}</MemoryRouter>
+    </QueryClientProvider>
   )
-  renderHook(() => useThroughputRecorder(), { wrapper })
-  return { queryClient, calls: () => calls }
+  // Also returns dataUpdatedAt, so a test can wait until the recorder
+  // has actually rendered a poll before asserting that nothing changed.
+  const { result } = renderHook(
+    () => {
+      useThroughputRecorder(idleMs)
+      return useInterfaces().dataUpdatedAt
+    },
+    { wrapper },
+  )
+  /** Fires one more poll and waits until it has been rendered. */
+  const poll = async () => {
+    const before = result.current
+    await queryClient.refetchQueries({ queryKey: ['interfaces'] })
+    await waitFor(() => expect(result.current).not.toBe(before))
+  }
+  /** How many observers ask for the 2s live-chart polling - the router load the toggle exists to cut. */
+  const fastPollers = () =>
+    queryClient
+      .getQueryCache()
+      .find({ queryKey: ['interfaces'] })
+      ?.observers.filter((o) => o.options.refetchInterval === LIVE_CHART_REFETCH_MS).length
+  return { poll, fastPollers, calls: () => calls }
 }
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+const samples = () => useLiveChartsStore.getState().throughput.eth0 ?? []
+const firstPollSeen = () => waitFor(() => expect(useLiveChartsStore.getState().baselines.eth0).toBeDefined())
 
 beforeEach(() => {
   useLiveChartsStore.setState({ enabled: true, throughput: {}, baselines: {} })
@@ -33,24 +61,77 @@ beforeEach(() => {
 
 describe('useThroughputRecorder', () => {
   it('records a sample once a second poll arrives', async () => {
-    const { queryClient } = setup()
-    await waitFor(() => expect(useLiveChartsStore.getState().baselines.eth0).toBeDefined())
+    const { poll, fastPollers } = setup()
+    await firstPollSeen()
 
-    await queryClient.refetchQueries({ queryKey: ['interfaces'] })
+    await poll()
 
-    await waitFor(() => expect(useLiveChartsStore.getState().throughput.eth0).toHaveLength(1))
+    expect(samples()).toHaveLength(1)
+    expect(fastPollers()).toBe(1)
   })
 
-  it('records nothing while live charts are off', async () => {
+  it('neither polls every 2s nor records while live charts are off', async () => {
     useLiveChartsStore.getState().setEnabled(false)
-    const { queryClient, calls } = setup()
+    const { poll, fastPollers, calls } = setup()
     await waitFor(() => expect(calls()).toBe(1))
 
-    await queryClient.refetchQueries({ queryKey: ['interfaces'] })
-    await queryClient.refetchQueries({ queryKey: ['interfaces'] })
+    await poll()
+    await poll()
 
     expect(calls()).toBe(3)
+    expect(fastPollers()).toBe(0)
     expect(useLiveChartsStore.getState().throughput).toEqual({})
     expect(useLiveChartsStore.getState().baselines).toEqual({})
+  })
+
+  // Every poll renews the login, so recording on forever would stop an
+  // idle tab from ever being signed out.
+  it('stops polling and recording after the idle time without input on pages other than the Dashboard', async () => {
+    const { poll, fastPollers, calls } = setup({ idleMs: 50 })
+    await waitFor(() => expect(calls()).toBe(1))
+    await sleep(100)
+
+    await poll()
+
+    expect(samples()).toEqual([])
+    expect(fastPollers()).toBe(0)
+  })
+
+  // Polling renews the login, so the idle sign-out happens this long
+  // plus the backend's 30-minute SessionTTL after the last input.
+  it('pauses soon enough that an idle tab is signed out within 35 minutes', () => {
+    expect(IDLE_PAUSE_MS).toBeLessThanOrEqual(5 * 60 * 1000)
+  })
+
+  it('drops the recording once it pauses, so no stale rate is shown as current', async () => {
+    useLiveChartsStore.setState({ throughput: { eth0: [{ t: 1, rxBps: 2048, txBps: 2048 }] } })
+    setup({ route: '/interfaces/live', idleMs: 50 })
+    await sleep(100)
+
+    await waitFor(() => expect(useLiveChartsStore.getState().throughput).toEqual({}))
+  })
+
+  it('keeps recording on the Dashboard while idle', async () => {
+    const { poll } = setup({ route: '/', idleMs: 50 })
+    await firstPollSeen()
+    await sleep(100)
+
+    await poll()
+
+    expect(samples()).toHaveLength(1)
+  })
+
+  it('resumes recording on keyboard input', async () => {
+    const { poll, calls } = setup({ idleMs: 300 })
+    await waitFor(() => expect(calls()).toBe(1))
+    await sleep(400)
+
+    fireEvent.keyDown(window)
+    // The pause dropped the old baseline, so the first poll only sets a
+    // new one - no sample averaged over the whole idle gap.
+    await poll()
+    await poll()
+
+    expect(samples()).toHaveLength(1)
   })
 })
