@@ -256,8 +256,13 @@ with whatever was recorded while the app was open. This was chosen
 over having the backend collect in the background, which would keep the
 router busy when nobody is looking and end the backend's statelessness.
 The trade-off: a page reload, a new tab, or the first visit starts
-empty. Logout clears the recording. CPU and memory are still polled only
-while the Dashboard is open.
+empty. Logout clears the recording. Since every poll renews the login,
+recording pauses after 5 minutes without mouse or keyboard input on
+any page but the Dashboard, so an unattended tab is still signed out,
+about 35 minutes after the last input (see
+[security.md](security.md#session-model)). Pausing drops the recording,
+so a paused Rate column shows "—" rather than an old rate. CPU and
+memory are still polled only while the Dashboard is open.
 
 All of these poll every 2 seconds (`LIVE_CHART_REFETCH_MS`, via
 `useSystemResources`/`useInterfaces`'s `refetchIntervalOverride`

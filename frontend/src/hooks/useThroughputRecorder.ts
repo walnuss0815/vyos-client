@@ -1,17 +1,79 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { LIVE_CHART_REFETCH_MS, useLiveChartsStore } from '../store/liveCharts'
 import { useInterfaces } from './useInterfaces'
+
+/** Every poll renews the login, so an idle tab is signed out this long
+ * plus the backend's 30-minute SessionTTL after the last input (see
+ * docs/security.md). Kept short; 5 minutes is also the chart window. */
+export const IDLE_PAUSE_MS = 5 * 60 * 1000
+
+const ACTIVITY_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const
+
+/** True once there has been no mouse or keyboard input for `timeoutMs`. */
+function useUserIdle(timeoutMs: number): boolean {
+  const [idle, setIdle] = useState(false)
+
+  useEffect(() => {
+    let last = Date.now()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const check = () => {
+      const remaining = last + timeoutMs - Date.now()
+      if (remaining > 0) {
+        timer = setTimeout(check, remaining)
+        return
+      }
+      timer = undefined
+      setIdle(true)
+    }
+    // Only the first input after going idle touches state or timers, so
+    // a stream of pointermove events stays cheap.
+    const onActivity = () => {
+      last = Date.now()
+      if (timer === undefined) {
+        setIdle(false)
+        timer = setTimeout(check, timeoutMs)
+      }
+    }
+    timer = setTimeout(check, timeoutMs)
+    for (const event of ACTIVITY_EVENTS) window.addEventListener(event, onActivity, { passive: true })
+    return () => {
+      clearTimeout(timer)
+      for (const event of ACTIVITY_EVENTS) window.removeEventListener(event, onActivity)
+    }
+  }, [timeoutMs])
+
+  return idle
+}
 
 /** Polls interface counters at the live-chart cadence on every page and
  * feeds them into useLiveChartsStore, so the Dashboard's throughput
  * chart opens pre-filled. Mounted once, in Layout. With "Live charts"
- * off it neither polls nor records. */
-export function useThroughputRecorder(): void {
+ * off it neither polls nor records; after `idleMs` without input it
+ * pauses too, except on the Dashboard, which keeps working as a
+ * wall display the way it always has. Stopping drops the recording. */
+export function useThroughputRecorder(idleMs: number = IDLE_PAUSE_MS): void {
   const enabled = useLiveChartsStore((s) => s.enabled)
   const record = useLiveChartsStore((s) => s.record)
-  const { data, dataUpdatedAt } = useInterfaces(enabled ? LIVE_CHART_REFETCH_MS : false)
+  const clear = useLiveChartsStore((s) => s.clear)
+  const idle = useUserIdle(idleMs)
+  const onDashboard = useLocation().pathname === '/'
+  const active = enabled && (!idle || onDashboard)
+  const { data, dataUpdatedAt } = useInterfaces(active ? LIVE_CHART_REFETCH_MS : false)
 
+  // Each poll is recorded at most once: on resuming, the last poll from
+  // before the pause must not become a baseline for a rate averaged
+  // over the whole pause.
+  const lastRecordedAt = useRef(0)
   useEffect(() => {
-    if (enabled && data && dataUpdatedAt > 0) record(data, dataUpdatedAt)
-  }, [enabled, data, dataUpdatedAt, record])
+    if (!active || !data || dataUpdatedAt <= lastRecordedAt.current) return
+    lastRecordedAt.current = dataUpdatedAt
+    record(data, dataUpdatedAt)
+  }, [active, data, dataUpdatedAt, record])
+
+  // A paused recording would otherwise keep its last rate on screen
+  // (e.g. the Rate column on Live State) as if it were current.
+  useEffect(() => {
+    if (!active) clear()
+  }, [active, clear])
 }
