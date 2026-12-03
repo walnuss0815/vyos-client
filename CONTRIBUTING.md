@@ -34,14 +34,18 @@ both the version calculation and the changelog.
 
 ## Releases
 
-Releases are fully automated - see `.releaserc.json` and
-`.github/workflows/release.yml`. Nobody needs to manually bump a version,
-write release notes, or push a tag: every push to `main` computes the
-next version from Conventional Commits since the last release, and if
-one or more commits warrant a release, semantic-release creates the git
-tag and GitHub Release (with a changelog grouped by category), and the
-amd64 container image is built and pushed to GHCR with that
-version.
+Releases are automated with release-please - see
+`release-please-config.json` and `.github/workflows/release.yml`. Nobody
+needs to manually bump a version, write release notes, or push a tag:
+every push to `main` updates one release PR with the next version
+(computed from Conventional Commits since the last release) and its
+changelog grouped by category. Merging that PR creates the git tag, the
+GitHub Release and the `CHANGELOG.md` entry, and the amd64 container
+image is built and pushed to GHCR with that version.
+
+The release PR is opened with the workflow token, so CI does not run
+on it. It only changes `CHANGELOG.md` and
+`.release-please-manifest.json`, and `main` gets CI after the merge.
 
 ## Dependency updates
 

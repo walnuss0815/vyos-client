@@ -14,9 +14,9 @@ const codeClass = 'rounded bg-surface-800 px-1 py-0.5 font-mono text-xs text-sla
  * classes) just for this one use - react-markdown's `components` prop
  * lets each element get a plain Tailwind className directly instead,
  * matching the app's existing dark theme. Only the handful of
- * elements semantic-release's own release-notes-generator actually
- * produces (headings, paragraphs, lists, links, inline/block code)
- * need an entry here.
+ * elements the generated release notes actually contain (headings,
+ * paragraphs, lists, links, bold, inline/block code) need an entry
+ * here.
  *
  * react-markdown always passes a `node` prop (the underlying hast
  * Element) alongside the usual DOM attributes - every entry here

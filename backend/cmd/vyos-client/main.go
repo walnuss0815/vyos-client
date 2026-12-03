@@ -13,8 +13,8 @@ import (
 // version is the release version this binary was built from - set via
 // `-ldflags="-X main.version=..."` (see deploy/Dockerfile's VERSION
 // build-arg), computed by .github/workflows/release.yml from
-// Conventional Commits (see .releaserc.json). Left at its "dev"
-// default for local/non-release builds (`make build-backend`,
+// Conventional Commits (see release-please-config.json). Left at its
+// "dev" default for local/non-release builds (`make build-backend`,
 // `go run ./cmd/vyos-client`), which is expected and not an error.
 var version = "dev"
 

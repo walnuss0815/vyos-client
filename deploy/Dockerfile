@@ -47,7 +47,7 @@ COPY --from=frontend-build /src/frontend/dist/ ./internal/webapp/dist/
 ARG TARGETOS
 ARG TARGETARCH
 # The release version (see .github/workflows/release.yml, computed
-# from Conventional Commits per .releaserc.json). Defaults to "dev" for
+# from Conventional Commits by release-please). Defaults to "dev" for
 # local/non-CI builds, matching cmd/vyos-client's own `version` var
 # default - see that file's doc comment.
 ARG VERSION=dev
