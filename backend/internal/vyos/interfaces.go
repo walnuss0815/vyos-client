@@ -30,7 +30,7 @@ type Interface struct {
 	// RxBytes/TxBytes are cumulative byte counters since the interface
 	// last came up (from the kernel's stats64 block) - not a rate.
 	// Deriving bytes/sec requires diffing two samples over time, which
-	// is the frontend's job (see useInterfaceThroughput.ts), not this
+	// is the frontend's job (see store/liveCharts.ts), not this
 	// backend's: every call here is a single stateless snapshot, with
 	// no history kept between requests. Omitted entirely (rather than
 	// present-as-zero) when the kernel didn't report stats64 at all,

@@ -244,23 +244,34 @@ reports a running total, never a rate, and the backend itself is
 stateless (no history kept between requests, same as everywhere else in
 this section) — so turning two cumulative snapshots into a bytes/sec
 figure is entirely a frontend calculation
-(`frontend/src/hooks/useInterfaceThroughput.ts`), the same way
+(`frontend/src/store/liveCharts.ts`), the same way
 `useSampleHistory.ts` accumulates the CPU-load/memory-used history
 those two charts show.
 
-Both charts poll at their own fixed 5-second interval
-(`useSystemResources`/`useInterfaces`'s `refetchIntervalOverride`
-parameter) rather than the shared 15/30/60s preference above — the
-Dashboard's own "Live charts" toggle turns this off entirely, since even
-though it's the same synchronous op-mode round-trip described above,
-firing it every 5 seconds is a meaningfully higher rate than anything
+Throughput is recorded app-wide, not just on the Dashboard:
+`useThroughputRecorder` (mounted once in `Layout`) polls
+`useInterfaces` every 2 seconds on every page and records the last 5
+minutes for every interface, so the Dashboard chart opens pre-filled
+with whatever was recorded while the app was open. This was chosen
+over having the backend collect in the background, which would keep the
+router busy when nobody is looking and end the backend's statelessness.
+The trade-off: a page reload, a new tab, or the first visit starts
+empty. Logout clears the recording. CPU and memory are still polled only
+while the Dashboard is open.
+
+All of these poll every 2 seconds (`LIVE_CHART_REFETCH_MS`, via
+`useSystemResources`/`useInterfaces`'s `refetchIntervalOverride`
+parameter) rather than at the shared 15/30/60s preference above. The
+"Live charts" toggle (kept in the same in-memory store, so "off" stays
+off across page changes until a reload) turns this off entirely, since
+even though it's the same synchronous op-mode round-trip described above,
+firing it every 2 seconds is a meaningfully higher rate than anything
 else in this app asks of the router. `UsageChart.tsx` (a hand-rolled
 SVG line/area sparkline, not a charting library dependency — matching
 this app's existing preference for small hand-rolled SVG over a
 library, e.g. `ThemeToggle.tsx`) renders whatever bounded, in-memory
-sample history these hooks have accumulated; none of it is persisted,
-so a page reload starts a fresh window, the same as every other
-"live", non-historical view in this app.
+sample history has accumulated; none of it is persisted, the same as
+every other "live", non-historical view in this app.
 
 `UsageChart.tsx` places each point by its actual elapsed time from the
 newest sample within a fixed `windowMs` span (5 minutes here), not by

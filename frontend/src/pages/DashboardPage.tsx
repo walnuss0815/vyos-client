@@ -5,32 +5,20 @@ import RefreshControl from '../components/RefreshControl'
 import RoutesTable from '../components/RoutesTable'
 import UsageChart from '../components/UsageChart'
 import { useInterfaces } from '../hooks/useInterfaces'
-import { useInterfaceThroughput } from '../hooks/useInterfaceThroughput'
 import { useRoutes } from '../hooks/useRoutes'
 import { DEFAULT_MAX_SAMPLES, useSampleHistory } from '../hooks/useSampleHistory'
 import { useSystemInfo } from '../hooks/useSystemInfo'
 import { useSystemResources } from '../hooks/useSystemResources'
 import { formatBytes } from '../lib/formatBytes'
 import { isPhysicalInterface, isVlanInterface } from '../lib/interfaceType'
+import { LIVE_CHART_REFETCH_MS, type ThroughputSample, useLiveChartsStore } from '../store/liveCharts'
 
 /** How many rows the Dashboard's preview tables show before pointing
  * to the full page for the rest. */
 const PREVIEW_ROW_LIMIT = 10
 
-/** Dedicated poll cadence for the live CPU/memory/throughput charts -
- * deliberately faster and independent of the shared 15/30/60s
- * auto-refresh preference (store/refreshSettings.ts) used everywhere
- * else, since a usable trend line needs more than one point a minute.
- * Every poll at this cadence is still a real op-mode round-trip to the
- * router (see docs/architecture.md), so this isn't pushed any faster
- * than that - and can be turned off entirely via the toggle below.
- * `useSampleHistory`'s own `DEFAULT_MAX_SAMPLES` was raised in lockstep
- * with this (60->150) when this was sped up from 5s to keep the
- * visible history depth at 5 minutes rather than shrinking it. */
-const LIVE_CHART_REFETCH_MS = 2000
-
 /** Fixed time span every UsageChart on this page represents, in
- * lockstep with useSampleHistory/useInterfaceThroughput's own
+ * lockstep with useSampleHistory/useLiveChartsStore's own
  * DEFAULT_MAX_SAMPLES (150 samples * 2s poll = 5 minutes) - passed to
  * UsageChart so its x-axis stays a fixed 5-minute window regardless of
  * how many samples have accumulated so far, rather than rescaling on
@@ -43,14 +31,18 @@ function formatPercent(v: number): string {
   return `${Math.round(v)}%`
 }
 
+// A fresh [] in the store selector would re-render forever.
+const NO_SAMPLES: ThroughputSample[] = []
+
 export default function DashboardPage() {
-  const [liveChartsEnabled, setLiveChartsEnabled] = useState(true)
+  const liveChartsEnabled = useLiveChartsStore((s) => s.enabled)
+  const setLiveChartsEnabled = useLiveChartsStore((s) => s.setEnabled)
   const [selectedInterfaceName, setSelectedInterfaceName] = useState<string | undefined>(undefined)
-  const chartRefetchInterval = liveChartsEnabled ? LIVE_CHART_REFETCH_MS : false
 
   const systemInfoQuery = useSystemInfo()
-  const resourcesQuery = useSystemResources(chartRefetchInterval)
-  const interfacesQuery = useInterfaces(chartRefetchInterval)
+  const resourcesQuery = useSystemResources(liveChartsEnabled ? LIVE_CHART_REFETCH_MS : false)
+  // Polled every 2s by useThroughputRecorder (in Layout) while live charts are on.
+  const interfacesQuery = useInterfaces()
   const routesQuery = useRoutes()
 
   // Unlike the full /interfaces page, the Dashboard's preview is
@@ -93,11 +85,9 @@ export default function DashboardPage() {
     memoryUsedPercent !== undefined ? `${Math.round(memoryUsedPercent)}% used` : undefined
   const memoryHistory = useSampleHistory(resourcesQuery.dataUpdatedAt, memoryUsedPercent)
 
-  const throughputSamples = useInterfaceThroughput(
-    interfacesQuery.data,
-    interfacesQuery.dataUpdatedAt,
-    effectiveInterfaceName,
-  )
+  const throughputSamples =
+    useLiveChartsStore((s) => (effectiveInterfaceName ? s.throughput[effectiveInterfaceName] : undefined)) ??
+    NO_SAMPLES
   const rxPoints = throughputSamples.map((s) => ({ t: s.t, v: s.rxBps }))
   const txPoints = throughputSamples.map((s) => ({ t: s.t, v: s.txBps }))
   const latestThroughput = throughputSamples.at(-1)

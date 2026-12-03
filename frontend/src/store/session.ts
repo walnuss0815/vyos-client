@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { setSessionGenerationGetter, setUnauthorizedHandler } from '../lib/api'
 import * as api from '../lib/vyosApi'
+import { useLiveChartsStore } from './liveCharts'
 import { usePendingChangesStore } from './pendingChanges'
 import { useUnsavedCommitStore } from './unsavedCommit'
 
@@ -112,6 +113,7 @@ export const useSessionStore = create<SessionState>((set, get) => {
         // Committed-but-unsaved paths and values must not show to the
         // next user of a shared browser either.
         useUnsavedCommitStore.getState().markSaved()
+        useLiveChartsStore.getState().clear()
       }
     },
 

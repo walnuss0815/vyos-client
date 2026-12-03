@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { apiRequest } from '../lib/api'
 import { server } from '../test/mocks/server'
+import { useLiveChartsStore } from './liveCharts'
 import { usePendingChangesStore } from './pendingChanges'
 import { useSessionStore } from './session'
 import { useUnsavedCommitStore } from './unsavedCommit'
@@ -37,6 +38,14 @@ describe('useSessionStore', () => {
 
     expect(usePendingChangesStore.getState().changes).toHaveLength(0)
     expect(useSessionStore.getState().status).toBe('anonymous')
+  })
+
+  it('clears recorded throughput on logout', async () => {
+    useLiveChartsStore.setState({ throughput: { eth0: [{ t: 1, rxBps: 1, txBps: 1 }] } })
+
+    await useSessionStore.getState().logout()
+
+    expect(useLiveChartsStore.getState().throughput).toEqual({})
   })
 
   describe('last user across a page reload', () => {

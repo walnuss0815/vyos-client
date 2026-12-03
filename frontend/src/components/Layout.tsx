@@ -7,6 +7,7 @@ import { useSessionStore } from '../store/session'
 import ConfigWarningsBanner from './ConfigWarningsBanner'
 import PendingChangesBar from './PendingChangesBar'
 import ThemeToggle from './ThemeToggle'
+import ThroughputRecorder from './ThroughputRecorder'
 
 // Grouped by theme rather than alphabetically/by-addition-order:
 // overview -> core networking -> traffic control -> services ->
@@ -189,6 +190,7 @@ export default function Layout() {
       </main>
 
       <PendingChangesBar />
+      <ThroughputRecorder />
     </div>
   )
 }
