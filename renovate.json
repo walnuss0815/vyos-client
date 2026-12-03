@@ -8,6 +8,8 @@
   "prConcurrentLimit": 8,
   "prHourlyLimit": 4,
   "minimumReleaseAge": "3 days",
+  "npmrc": "allow-remote=all",
+  "npmrcMerge": true,
   "lockFileMaintenance": {
     "enabled": true,
     "schedule": ["before 6am on monday"],
