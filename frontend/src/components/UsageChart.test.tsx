@@ -127,6 +127,32 @@ describe('UsageChart', () => {
     expect(screen.getByRole('img')).toBeInTheDocument()
   })
 
+  it('scales to the points inside the window, ignoring older ones clipped off the left edge', () => {
+    // windowMs=2000, latestT=4000: the t=0 spike is 4000ms old, off-chart.
+    const { container } = render(
+      <UsageChart
+        series={[
+          {
+            points: [
+              { t: 0, v: 1000 },
+              { t: 3000, v: 10 },
+              { t: 4000, v: 10 },
+            ],
+            colorClassName: 'text-accent-500',
+            label: 'Download',
+            formatValue: formatPercent,
+          },
+        ]}
+        windowMs={2000}
+        ariaLabel="Throughput"
+      />,
+    )
+    const d = container.querySelector('path[stroke="currentColor"]')?.getAttribute('d') ?? ''
+    const ys = [...d.matchAll(/[ML] [\d.-]+ ([\d.-]+)/g)].map((m) => Number(m[1]))
+    // The visible 10s are the highest value on screen, so they touch the top (y=0).
+    expect(ys.at(-1)).toBe(0)
+  })
+
   describe('fixed time-based x-axis', () => {
     /** Extracts the numeric x-coordinates from a line path's "M x y L
      * x y L x y ..." `d` attribute. */
