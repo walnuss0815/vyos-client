@@ -302,6 +302,25 @@ export function getInterfaces(): Promise<InterfacesResponse> {
   return apiRequest<InterfacesResponse>('/api/interfaces')
 }
 
+/** Negotiated link of one Ethernet port. Either field is absent when
+ * VyOS reports it as unknown (link down, virtual NIC). */
+export interface InterfaceLink {
+  speedMbps?: number
+  duplex?: string
+}
+
+export interface InterfaceLinksResponse {
+  /** Keyed by interface name; only Ethernet ports themselves, never
+   * VLANs or virtual interfaces. */
+  links: Record<string, InterfaceLink>
+}
+
+/** Costs one op-mode round trip per Ethernet port on the router - poll
+ * it at the shared refresh interval, not the live-chart cadence. */
+export function getInterfaceLinks(): Promise<InterfaceLinksResponse> {
+  return apiRequest<InterfaceLinksResponse>('/api/interfaces/link')
+}
+
 export interface RouteNexthop {
   ip?: string
   interfaceName?: string

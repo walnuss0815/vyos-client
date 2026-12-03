@@ -2105,6 +2105,24 @@ not a silently-missing gap.
   working correctly, now pinned by an explicit regression test. See
   [architecture.md](architecture.md#self-upgrade).
 
+- **Interface traffic statistics**: the shared interfaces table
+  (Dashboard preview and Interfaces > Live State) gains three sortable
+  columns: **Rate** (current download/upload), **Since up** (data
+  received/sent since the interface came up - not since reboot for
+  interfaces VyOS recreates, e.g. a PPPoE reconnect) and **Link**
+  (speed and duplex, Ethernet ports only; VLANs and virtual interfaces
+  show "—"). Link data comes from a new `GET /api/interfaces/link`,
+  one `show interfaces ethernet <port> physical` per port, polled at
+  the shared refresh interval. The Dashboard throughput chart now opens
+  pre-filled: the browser records 5 minutes of rates for every
+  interface on every page while the app is open (`store/liveCharts.ts`,
+  fed from `Layout`). Recording in the backend instead was considered
+  and rejected, since it would keep the router busy when nobody is
+  looking and end the backend's statelessness; the cost is that a
+  reload or a new tab starts empty. Not built: history beyond 5
+  minutes, packets/errors/drops, and per-host traffic (flow
+  accounting). See [architecture.md](architecture.md#dashboard-live-charts-bytessec-is-derived-client-side).
+
 ## Next
 
 Not yet decided - see "Later" below for the candidate list (the

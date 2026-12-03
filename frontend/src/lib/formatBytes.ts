@@ -18,3 +18,9 @@ export function formatBytes(bytes: number): string {
   }
   return `${value.toFixed(unitIndex === 0 ? 0 : 2)} ${UNITS[unitIndex]}`
 }
+
+/** A bytes/sec rate in the same convention as formatBytes, so 1500 ->
+ * "1.46 KB/s" - shared by the Dashboard chart and the interfaces table. */
+export function formatThroughput(bytesPerSecond: number): string {
+  return `${formatBytes(bytesPerSecond)}/s`
+}
