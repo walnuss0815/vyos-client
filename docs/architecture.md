@@ -280,6 +280,26 @@ specifically because the chart's `preserveAspectRatio="none"` stretches
 x and y independently, which would turn an SVG `<circle>` into a
 visible ellipse).
 
+### Interface link speed and duplex: one request per Ethernet port
+
+`show interfaces kernel json` has no link speed or duplex. The only
+source reachable through the REST API is `show interfaces ethernet
+<port> physical`, which prints plain `ethtool` text for one port at a
+time. `GET /api/interfaces/link` (`handleInterfaceLinks`) therefore
+lists the interfaces, keeps only the Ethernet ports themselves
+(`vyos.IsEthernetInterfaceName`, the same name rule as the frontend's
+`isEthernetInterface` - never VLANs or virtual interfaces), and runs
+that command once per port, parsing the `Speed:` and `Duplex:` lines
+(`vyos.ParseEthtoolLink`). "Unknown" values (link down, virtual NICs)
+are left out, and a port whose lookup fails is skipped instead of
+failing the whole response. The whole request, including listing the
+interfaces, is capped at 45 seconds (under the server's 60s write
+timeout); after that the ports collected so far are returned and a
+warning names the port the lookups stopped at, so a few hung ports
+can't lose the response. Since this is one op-mode round trip per
+port, the frontend fetches it at the shared 15/30/60s refresh interval,
+never at the live-chart cadence.
+
 ### Logs: no incremental fetch, no streaming — polling and merging instead
 
 `GET /api/logs` (`backend/internal/api/log_handlers.go`) wraps `show

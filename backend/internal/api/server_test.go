@@ -1184,6 +1184,122 @@ func TestInterfaces_ReturnsParsedInterfaces(t *testing.T) {
 	}
 }
 
+func TestInterfaceLinks_RequiresAuth(t *testing.T) {
+	e := newTestEnv(t)
+	resp := e.doJSON(t, http.MethodGet, "/api/interfaces/link", nil)
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("status = %d, want 401", resp.StatusCode)
+	}
+}
+
+const ethtoolUp1000Full = "Settings for eth0:\n\tSpeed: 1000Mb/s\n\tDuplex: Full\n\tLink detected: yes\n"
+
+func TestInterfaceLinks_OnlyEthernetPorts(t *testing.T) {
+	e := newTestEnv(t)
+	e.login(t)
+	e.fakeVyOS.ShowOutputs["interfaces kernel json"] = `[
+		{"ifname": "lo", "mtu": 65536, "operstate": "UNKNOWN", "flags": ["UP"]},
+		{"ifname": "eth0", "mtu": 1500, "operstate": "UP", "flags": ["UP"]},
+		{"ifname": "eth0.10", "mtu": 1500, "operstate": "UP", "flags": ["UP"]},
+		{"ifname": "pppoe0", "mtu": 1492, "operstate": "UP", "flags": ["UP"]},
+		{"ifname": "eth1", "mtu": 1500, "operstate": "UP", "flags": ["UP"]}
+	]`
+	e.fakeVyOS.ShowOutputs["interfaces ethernet eth0 physical"] = ethtoolUp1000Full
+	// Answered too, so only the app's own filter can keep the VLAN out.
+	e.fakeVyOS.ShowOutputs["interfaces ethernet eth0.10 physical"] = ethtoolUp1000Full
+	e.fakeVyOS.ShowErrors["interfaces ethernet eth1 physical"] = "Device not found"
+
+	resp := e.doJSON(t, http.MethodGet, "/api/interfaces/link", nil)
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		b, _ := io.ReadAll(resp.Body)
+		t.Fatalf("status=%d body=%s", resp.StatusCode, b)
+	}
+	var out struct {
+		Links map[string]vyos.InterfaceLink `json:"links"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	want := vyos.InterfaceLink{SpeedMbps: 1000, Duplex: "full"}
+	if len(out.Links) != 1 || out.Links["eth0"] != want {
+		t.Errorf("links = %+v, want only eth0 = %+v", out.Links, want)
+	}
+}
+
+func TestInterfaceLinks_HungPortReturnsWhatItHas(t *testing.T) {
+	defer api.SetInterfaceLinkTimeout(500 * time.Millisecond)()
+	e := newTestEnv(t)
+	e.login(t)
+	var logs bytes.Buffer
+	e.apiServer.Logger = slog.New(slog.NewTextHandler(&logs, nil))
+	e.fakeVyOS.ShowOutputs["interfaces kernel json"] = `[
+		{"ifname": "eth0", "mtu": 1500, "operstate": "UP", "flags": ["UP"]},
+		{"ifname": "eth1", "mtu": 1500, "operstate": "UP", "flags": ["UP"]},
+		{"ifname": "eth2", "mtu": 1500, "operstate": "UP", "flags": ["UP"]}
+	]`
+	e.fakeVyOS.ShowOutputs["interfaces ethernet eth0 physical"] = ethtoolUp1000Full
+	e.fakeVyOS.ShowDelays["interfaces ethernet eth1 physical"] = 5 * time.Second
+	e.fakeVyOS.ShowOutputs["interfaces ethernet eth2 physical"] = ethtoolUp1000Full
+
+	start := time.Now()
+	resp := e.doJSON(t, http.MethodGet, "/api/interfaces/link", nil)
+	defer func() { _ = resp.Body.Close() }()
+	if elapsed := time.Since(start); elapsed > 3*time.Second {
+		t.Errorf("took %v, want the link budget to cut the hung port short", elapsed)
+	}
+	if resp.StatusCode != http.StatusOK {
+		b, _ := io.ReadAll(resp.Body)
+		t.Fatalf("status=%d body=%s", resp.StatusCode, b)
+	}
+	var out struct {
+		Links map[string]vyos.InterfaceLink `json:"links"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if _, ok := out.Links["eth0"]; !ok || len(out.Links) != 1 {
+		t.Errorf("links = %+v, want only eth0 (collected before the budget ran out)", out.Links)
+	}
+	if !strings.Contains(logs.String(), "interface link lookups ran out of time") {
+		t.Errorf("logs = %q, want a warning that the budget ran out, so the hung port can be found", logs.String())
+	}
+}
+
+func TestInterfaceLinks_HungInterfaceListFailsWithinBudget(t *testing.T) {
+	defer api.SetInterfaceLinkTimeout(500 * time.Millisecond)()
+	e := newTestEnv(t)
+	e.login(t)
+	e.fakeVyOS.ShowDelays["interfaces kernel json"] = 5 * time.Second
+
+	start := time.Now()
+	resp := e.doJSON(t, http.MethodGet, "/api/interfaces/link", nil)
+	defer func() { _ = resp.Body.Close() }()
+	if elapsed := time.Since(start); elapsed > 3*time.Second {
+		t.Errorf("took %v, want the link budget to cover listing the interfaces too", elapsed)
+	}
+	if resp.StatusCode < 500 {
+		t.Errorf("status = %d, want a server error when VyOS doesn't answer", resp.StatusCode)
+	}
+}
+
+func TestInterfaceLinks_EmptyIsObject(t *testing.T) {
+	e := newTestEnv(t)
+	e.login(t)
+	e.fakeVyOS.ShowOutputs["interfaces kernel json"] = "[]"
+
+	resp := e.doJSON(t, http.MethodGet, "/api/interfaces/link", nil)
+	defer func() { _ = resp.Body.Close() }()
+	b, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status=%d body=%s", resp.StatusCode, b)
+	}
+	if !strings.Contains(string(b), `"links":{}`) {
+		t.Errorf("body = %s, want links to be an empty object", b)
+	}
+}
+
 func TestRoutes_RequiresAuth(t *testing.T) {
 	e := newTestEnv(t)
 	resp := e.doJSON(t, http.MethodGet, "/api/routes", nil)

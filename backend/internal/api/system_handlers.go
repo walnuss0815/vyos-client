@@ -5,7 +5,9 @@
 package api
 
 import (
+	"context"
 	"net/http"
+	"time"
 
 	"github.com/walnuss0815/vyos-client/backend/internal/vyos"
 )
@@ -84,6 +86,55 @@ func (s *Server) handleInterfaces(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, interfacesResponse{Interfaces: interfaces})
+}
+
+// interfaceLinkTimeout bounds handleInterfaceLinks' VyOS calls as a
+// whole, so a few hung ports can't push the response past the server's
+// 60s WriteTimeout. A var only so tests can shorten it (export_test.go).
+var interfaceLinkTimeout = 45 * time.Second
+
+type interfaceLinksResponse struct {
+	Links map[string]vyos.InterfaceLink `json:"links"`
+}
+
+// handleInterfaceLinks returns link speed and duplex for every Ethernet
+// port. VyOS only offers these one port at a time, so this costs one
+// op-mode round trip per port; the frontend polls it at the shared
+// refresh interval, never the live-chart cadence. Port names come from
+// VyOS itself, never from the request. A port whose lookup fails is
+// skipped rather than failing the rest, and once interfaceLinkTimeout
+// runs out the ports collected so far are returned, with a warning
+// naming the port the lookups stopped at.
+func (s *Server) handleInterfaceLinks(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), interfaceLinkTimeout)
+	defer cancel()
+	interfaces, err := s.VyOS.ShowInterfaces(ctx)
+	if err != nil {
+		s.handleVyOSError(w, "fetching interfaces", err)
+		return
+	}
+	links := map[string]vyos.InterfaceLink{}
+	for _, iface := range interfaces {
+		if !vyos.IsEthernetInterfaceName(iface.Name) {
+			continue
+		}
+		link, err := s.VyOS.ShowEthernetLink(ctx, iface.Name)
+		if err != nil {
+			if ctx.Err() != nil {
+				// Not logged when the browser just went away.
+				if r.Context().Err() == nil {
+					s.Logger.Warn("interface link lookups ran out of time", "interface", iface.Name, "timeout", interfaceLinkTimeout)
+				}
+				break
+			}
+			s.Logger.Warn("fetching interface link", "interface", iface.Name, "error", err)
+			continue
+		}
+		if link != (vyos.InterfaceLink{}) {
+			links[iface.Name] = link
+		}
+	}
+	writeJSON(w, http.StatusOK, interfaceLinksResponse{Links: links})
 }
 
 type routesResponse struct {
