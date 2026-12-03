@@ -189,6 +189,7 @@ export default function DashboardPage() {
             interfaces={dashboardInterfaces.slice(0, PREVIEW_ROW_LIMIT)}
             links={linksQuery.data}
             linksLoading={linksQuery.isPending}
+            compact
           />
         )}
       </PreviewSection>

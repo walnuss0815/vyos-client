@@ -58,6 +58,15 @@ describe('InterfacesTable', () => {
     expect(screen.getAllByText('—')).toHaveLength(5)
   })
 
+  it('leaves out MAC and MTU in the compact (Dashboard preview) form', () => {
+    render(<InterfacesTable interfaces={[eth0]} compact />)
+    expect(screen.queryByRole('button', { name: 'MAC' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'MTU' })).not.toBeInTheDocument()
+    expect(screen.queryByText('52:54:00:12:34:56')).not.toBeInTheDocument()
+    expect(screen.queryByText('1500')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Description' })).toBeInTheDocument()
+  })
+
   it('shows an empty-state message when there are no interfaces', () => {
     render(<InterfacesTable interfaces={[]} />)
     expect(screen.getByText(/no interfaces found/i)).toBeInTheDocument()
