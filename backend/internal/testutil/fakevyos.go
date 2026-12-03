@@ -18,6 +18,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"time"
 )
 
 // RecordedRequest captures one call made to the fake server, for test
@@ -95,6 +96,10 @@ type FakeVyOS struct {
 	// vyos.ShowFile's "not found" test, which needs a genuine VyOS
 	// error rather than a canned output string).
 	ShowErrors map[string]string
+	// ShowDelays, keyed the same way as ShowOutputs, holds POST /show
+	// for that path back this long (or until the client gives up)
+	// before answering - for simulating a hung op-mode command.
+	ShowDelays map[string]time.Duration
 
 	// ContainerImageAddOutputs / ContainerImageAddErrors, keyed by
 	// image name, script POST /container-image {"op":"add"} -
@@ -145,6 +150,7 @@ func NewHandler(keys ...string) (*FakeVyOS, http.Handler) {
 		},
 		ShowOutputs:                 map[string]string{},
 		ShowErrors:                  map[string]string{},
+		ShowDelays:                  map[string]time.Duration{},
 		ContainerImageAddOutputs:    map[string]string{},
 		ContainerImageAddErrors:     map[string]string{},
 		ContainerImageDeleteOutputs: map[string]string{},
@@ -326,10 +332,21 @@ func (f *FakeVyOS) handleShow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	key := strings.Join(p.Path, " ")
+	f.mu.Lock()
+	delay := f.ShowDelays[key]
+	f.mu.Unlock()
+	if delay > 0 {
+		select {
+		case <-time.After(delay):
+		case <-r.Context().Done():
+			return
+		}
+	}
+
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	key := strings.Join(p.Path, " ")
 	if errMsg, hasErr := f.ShowErrors[key]; hasErr {
 		writeError(w, 422, errMsg)
 		return

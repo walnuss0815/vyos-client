@@ -153,6 +153,7 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("DELETE /api/system/images", authed(s.handleDeleteSystemImage))
 	mux.Handle("GET /api/system/self-upgrade", authed(s.handleSelfUpgradeStatus))
 	mux.Handle("GET /api/interfaces", authed(s.handleInterfaces))
+	mux.Handle("GET /api/interfaces/link", authed(s.handleInterfaceLinks))
 	mux.Handle("GET /api/routes", authed(s.handleRoutes))
 	mux.Handle("GET /api/dhcp/leases", authed(s.handleDHCPLeases))
 	mux.Handle("GET /api/logs", authed(s.handleLogs))

@@ -295,6 +295,14 @@ func seedShowOutputs(fake *testutil.FakeVyOS) {
 		"Current MHz:      2994.140"
 	fake.ShowOutputs["system memory"] = "Total: 3.83 GB\nFree:  2.61 GB\nUsed:  1.22 GB"
 	fake.ShowOutputs["system storage"] = "Filesystem: /dev/vda1\nSize:       8.9G\nUsed:       2.1G (25%)\nAvailable:  6.4G (75%)"
+	fake.ShowOutputs["interfaces ethernet eth0 physical"] = "Settings for eth0:\n" +
+		"\tSpeed: 1000Mb/s\n" +
+		"\tDuplex: Full\n" +
+		"\tLink detected: yes"
+	fake.ShowOutputs["interfaces ethernet eth1 physical"] = "Settings for eth1:\n" +
+		"\tSpeed: 10000Mb/s\n" +
+		"\tDuplex: Full\n" +
+		"\tLink detected: yes"
 }
 
 func setShowOutputJSON(fake *testutil.FakeVyOS, path string, v any) {
