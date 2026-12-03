@@ -81,6 +81,10 @@ export const handlers = [
     return HttpResponse.json({ interfaces: [] })
   }),
 
+  http.get('/api/interfaces/link', () => {
+    return HttpResponse.json({ links: {} })
+  }),
+
   http.get('/api/routes', () => {
     return HttpResponse.json({ ipv4: [], ipv6: [] })
   }),

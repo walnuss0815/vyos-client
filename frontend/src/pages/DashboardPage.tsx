@@ -4,12 +4,13 @@ import InterfacesTable from '../components/InterfacesTable'
 import RefreshControl from '../components/RefreshControl'
 import RoutesTable from '../components/RoutesTable'
 import UsageChart from '../components/UsageChart'
+import { useInterfaceLinks } from '../hooks/useInterfaceLinks'
 import { useInterfaces } from '../hooks/useInterfaces'
 import { useRoutes } from '../hooks/useRoutes'
 import { DEFAULT_MAX_SAMPLES, useSampleHistory } from '../hooks/useSampleHistory'
 import { useSystemInfo } from '../hooks/useSystemInfo'
 import { useSystemResources } from '../hooks/useSystemResources'
-import { formatBytes } from '../lib/formatBytes'
+import { formatBytes, formatThroughput } from '../lib/formatBytes'
 import { isPhysicalInterface, isVlanInterface } from '../lib/interfaceType'
 import { LIVE_CHART_REFETCH_MS, type ThroughputSample, useLiveChartsStore } from '../store/liveCharts'
 
@@ -43,6 +44,7 @@ export default function DashboardPage() {
   const resourcesQuery = useSystemResources(liveChartsEnabled ? LIVE_CHART_REFETCH_MS : false)
   // Polled every 2s by useThroughputRecorder (in Layout) while live charts are on.
   const interfacesQuery = useInterfaces()
+  const linksQuery = useInterfaceLinks()
   const routesQuery = useRoutes()
 
   // Unlike the full /interfaces page, the Dashboard's preview is
@@ -177,7 +179,11 @@ export default function DashboardPage() {
           <p className="text-sm text-danger-500">Failed to load interfaces.</p>
         )}
         {dashboardInterfaces && (
-          <InterfacesTable interfaces={dashboardInterfaces.slice(0, PREVIEW_ROW_LIMIT)} />
+          <InterfacesTable
+            interfaces={dashboardInterfaces.slice(0, PREVIEW_ROW_LIMIT)}
+            links={linksQuery.data}
+            linksLoading={linksQuery.isPending}
+          />
         )}
       </PreviewSection>
 
@@ -325,13 +331,6 @@ function ResourceUsageSection({
       </div>
     </section>
   )
-}
-
-/** Formats a bytes/sec rate using the same 1024-based, VyOS-style
- * convention as formatBytes (memory/storage cards) - just with a
- * "/s" suffix, so 1500 -> "1.46 KB/s" rather than a raw byte count. */
-function formatThroughput(bytesPerSecond: number): string {
-  return `${formatBytes(bytesPerSecond)}/s`
 }
 
 /** Live rx/tx throughput for one selected interface - a dropdown to

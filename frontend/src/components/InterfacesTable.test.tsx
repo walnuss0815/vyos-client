@@ -1,8 +1,13 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import type { NetworkInterface } from '../lib/vyosApi'
+import { useLiveChartsStore } from '../store/liveCharts'
 import InterfacesTable from './InterfacesTable'
+
+beforeEach(() => {
+  useLiveChartsStore.setState({ enabled: true, throughput: {}, baselines: {} })
+})
 
 /** Reads the "Interface" (name) column of every data row, in the
  * order they're currently rendered - for asserting sort order. */
@@ -48,9 +53,9 @@ describe('InterfacesTable', () => {
 
   it('shows a dash for interfaces with no addresses or description', () => {
     render(<InterfacesTable interfaces={[eth1]} />)
-    // Addresses (empty list) and Description (unset) both fall back to
+    // Addresses, Description, Rate, Since up and Link all fall back to
     // a dash for eth1; its MAC is set, so that column isn't a dash.
-    expect(screen.getAllByText('—')).toHaveLength(2)
+    expect(screen.getAllByText('—')).toHaveLength(5)
   })
 
   it('shows an empty-state message when there are no interfaces', () => {
@@ -94,5 +99,74 @@ describe('InterfacesTable sorting', () => {
     await user.click(screen.getByRole('button', { name: 'MTU' }))
     await user.click(screen.getByRole('button', { name: 'Interface' }))
     expect(renderedNames()).toEqual(['aaa', 'mmm', 'zzz'])
+  })
+})
+
+/** The Link column's cell for one interface (columns: Interface, State,
+ * MAC, Addresses, MTU, Rate, Since up, Link, Description). */
+function linkCell(name: string) {
+  const row = screen.getAllByRole('row').find((r) => within(r).queryAllByRole('cell')[0]?.textContent === name)
+  return within(row as HTMLElement).getAllByRole('cell')[7]
+}
+
+describe('InterfacesTable traffic and link columns', () => {
+  const base = { mtu: 1500, operState: 'up', adminState: 'up', addresses: [] }
+
+  it('shows totals since the interface came up', () => {
+    render(<InterfacesTable interfaces={[{ ...base, name: 'eth0', rxBytes: 1073741824, txBytes: 1048576 }]} />)
+    expect(screen.getByText('1.00 GB')).toBeInTheDocument()
+    expect(screen.getByText('1.00 MB')).toBeInTheDocument()
+    expect(screen.getByText('Received')).toBeInTheDocument()
+    expect(screen.getByText('Sent')).toBeInTheDocument()
+  })
+
+  it('shows the latest rate while live charts are on', () => {
+    useLiveChartsStore.setState({ throughput: { eth0: [{ t: 1, rxBps: 2048, txBps: 1024 }] } })
+    render(<InterfacesTable interfaces={[{ ...base, name: 'eth0' }]} />)
+    expect(screen.getByText('2.00 KB/s')).toBeInTheDocument()
+    expect(screen.getByText('1.00 KB/s')).toBeInTheDocument()
+  })
+
+  it('shows a dash for the rate while live charts are off', () => {
+    useLiveChartsStore.setState({ enabled: false, throughput: { eth0: [{ t: 1, rxBps: 2048, txBps: 1024 }] } })
+    render(<InterfacesTable interfaces={[{ ...base, name: 'eth0' }]} />)
+    expect(screen.queryByText('2.00 KB/s')).not.toBeInTheDocument()
+    expect(screen.queryByText('1.00 KB/s')).not.toBeInTheDocument()
+  })
+
+  it('shows link speed and duplex only for ports listed in links', () => {
+    render(
+      <InterfacesTable
+        interfaces={[{ ...base, name: 'eth0' }, { ...base, name: 'eth0.10' }, { ...base, name: 'ens1' }]}
+        links={{ eth0: { speedMbps: 1000, duplex: 'full' }, ens1: { speedMbps: 2500 } }}
+      />,
+    )
+    expect(linkCell('eth0')).toHaveTextContent('1 Gbit/s full')
+    expect(linkCell('ens1')).toHaveTextContent('2.5 Gbit/s')
+    expect(linkCell('eth0.10')).toHaveTextContent('—')
+  })
+
+  it('shows a loading mark for Ethernet ports while links load, and a dash for everything else', () => {
+    render(<InterfacesTable interfaces={[{ ...base, name: 'eth0' }, { ...base, name: 'eth0.10' }]} linksLoading />)
+    expect(linkCell('eth0')).toHaveTextContent('…')
+    expect(linkCell('eth0.10')).toHaveTextContent('—')
+  })
+
+  it('shows a dash for a link with no known speed', () => {
+    render(<InterfacesTable interfaces={[{ ...base, name: 'eth0' }]} links={{ eth0: { duplex: 'full' } }} />)
+    expect(linkCell('eth0')).toHaveTextContent('—')
+  })
+
+  it('sorts numerically by link speed', async () => {
+    const user = userEvent.setup()
+    render(
+      <InterfacesTable
+        interfaces={[{ ...base, name: 'a' }, { ...base, name: 'b' }, { ...base, name: 'c' }]}
+        links={{ a: { speedMbps: 25000 }, b: { speedMbps: 2500 }, c: { speedMbps: 10000 } }}
+      />,
+    )
+    await user.click(screen.getByRole('button', { name: 'Link' }))
+    // A string sort would give c ("10000"), b ("2500"), a ("25000").
+    expect(renderedNames()).toEqual(['b', 'c', 'a'])
   })
 })

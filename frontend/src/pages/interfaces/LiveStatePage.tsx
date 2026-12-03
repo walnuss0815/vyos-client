@@ -1,5 +1,6 @@
 import InterfacesTable from '../../components/InterfacesTable'
 import RefreshControl from '../../components/RefreshControl'
+import { useInterfaceLinks } from '../../hooks/useInterfaceLinks'
 import { useInterfaces } from '../../hooks/useInterfaces'
 
 /** The original /interfaces page content, now the "Live State" tab
@@ -8,6 +9,7 @@ import { useInterfaces } from '../../hooks/useInterfaces'
  * data, not just what's configured. See InterfacesLayout.tsx. */
 export default function LiveStatePage() {
   const { data: interfaces, isLoading, isError } = useInterfaces()
+  const linksQuery = useInterfaceLinks()
 
   return (
     <div>
@@ -17,7 +19,9 @@ export default function LiveStatePage() {
 
       {isLoading && <p className="text-sm text-slate-400">Loading…</p>}
       {isError && <p className="text-sm text-danger-500">Failed to load interfaces.</p>}
-      {interfaces && <InterfacesTable interfaces={interfaces} />}
+      {interfaces && (
+        <InterfacesTable interfaces={interfaces} links={linksQuery.data} linksLoading={linksQuery.isPending} />
+      )}
     </div>
   )
 }
