@@ -11,10 +11,10 @@ import (
 // string, ignoring any "v" prefix and any pre-release/build metadata
 // suffix (e.g. "v1.2.3-rc.1+build5" still parses as 1.2.3). This
 // project's own tags are always emitted as clean vX.Y.Z by
-// semantic-release (see .releaserc.json), so this simple pattern
-// covers everything self-upgrade needs to compare, without pulling in
-// a full semver-parsing dependency (this backend has none today - see
-// go.mod).
+// release-please (see release-please-config.json), so this simple
+// pattern covers everything self-upgrade needs to compare, without
+// pulling in a full semver-parsing dependency (this backend has none
+// today - see go.mod).
 var semverPattern = regexp.MustCompile(`^v?(\d+)\.(\d+)\.(\d+)`)
 
 type semver struct {

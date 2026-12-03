@@ -51,12 +51,13 @@ definition.
   easily if that ever changes), self-contained healthcheck subcommand.
 - **CI**: backend + frontend lint/test/build on every push/PR, Docker
   build validation.
-- **Automated releases**: on every push to `main`, semantic-release
-  (`.releaserc.json`) computes the next version from Conventional
-  Commits since the last release (features -> minor, fixes/security ->
-  patch, breaking changes -> major), generates a changelog grouped by
-  category (Features/Bug Fixes/Performance Improvements/Security/...),
-  creates the git tag, and publishes the GitHub Release - no manual
+- **Automated releases**: on every push to `main`, release-please
+  (`release-please-config.json`) updates a release PR with the next
+  version computed from Conventional Commits since the last release
+  (features -> minor, fixes/security -> patch, breaking changes ->
+  major) and a changelog grouped by category (Features/Bug
+  Fixes/Performance Improvements/Security/...). Merging it creates the
+  git tag, the GitHub Release and the `CHANGELOG.md` entry - no manual
   version bumping or hand-written release notes. When a release is
   cut, `.github/workflows/release.yml` also builds the amd64 image
   and pushes it to GHCR tagged with that version, and embeds it
