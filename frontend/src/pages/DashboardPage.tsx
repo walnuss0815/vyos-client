@@ -32,6 +32,10 @@ function formatPercent(v: number): string {
   return `${Math.round(v)}%`
 }
 
+/** Shown instead of "Collecting data…" in empty charts while "Live
+ * charts" is off, since nothing is being collected then. */
+const CHARTS_OFF_LABEL = 'Live charts are off'
+
 // A fresh [] in the store selector would re-render forever.
 const NO_SAMPLES: ThroughputSample[] = []
 
@@ -156,9 +160,11 @@ export default function DashboardPage() {
         memorySubtext={memorySubtext}
         memoryHistory={memoryHistory}
         isError={resourcesQuery.isError}
+        chartsOff={!liveChartsEnabled}
       />
 
       <ThroughputSection
+        chartsOff={!liveChartsEnabled}
         interfaces={dashboardInterfaces}
         selectedInterfaceName={effectiveInterfaceName}
         onSelectInterface={setSelectedInterfaceName}
@@ -273,6 +279,7 @@ function ResourceUsageSection({
   memorySubtext,
   memoryHistory,
   isError,
+  chartsOff,
 }: {
   cpuValue: string
   cpuSubtext: string | undefined
@@ -281,7 +288,9 @@ function ResourceUsageSection({
   memorySubtext: string | undefined
   memoryHistory: { t: number; v: number }[]
   isError: boolean
+  chartsOff: boolean
 }) {
+  const emptyLabel = chartsOff ? CHARTS_OFF_LABEL : undefined
   return (
     <section className="mt-4 rounded-xl border border-surface-border bg-surface-900 p-4">
       <p className="mb-2 text-xs uppercase tracking-wide text-slate-500">Resource usage</p>
@@ -304,6 +313,7 @@ function ResourceUsageSection({
               max={100}
               windowMs={CHART_WINDOW_MS}
               ariaLabel="CPU load history"
+              emptyLabel={emptyLabel}
             />
           }
         />
@@ -325,6 +335,7 @@ function ResourceUsageSection({
               max={100}
               windowMs={CHART_WINDOW_MS}
               ariaLabel="Memory usage history"
+              emptyLabel={emptyLabel}
             />
           }
         />
@@ -349,6 +360,7 @@ function ThroughputSection({
   latestRxBps,
   latestTxBps,
   isError,
+  chartsOff,
 }: {
   interfaces: { name: string }[] | undefined
   selectedInterfaceName: string | undefined
@@ -358,7 +370,9 @@ function ThroughputSection({
   latestRxBps: number | undefined
   latestTxBps: number | undefined
   isError: boolean
+  chartsOff: boolean
 }) {
+  const noRate = chartsOff ? '—' : '…'
   return (
     <section className="mt-4 rounded-xl border border-surface-border bg-surface-900 p-4">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -392,15 +406,16 @@ function ThroughputSection({
             ]}
             windowMs={CHART_WINDOW_MS}
             ariaLabel={`${selectedInterfaceName ?? 'interface'} throughput history`}
+            emptyLabel={chartsOff ? CHARTS_OFF_LABEL : undefined}
           />
           <div className="mt-2 flex gap-6 text-xs">
             <span className="flex items-center gap-1.5 text-slate-400">
               <span className="h-2 w-2 rounded-full bg-accent-500" aria-hidden="true" />
-              Download: {latestRxBps !== undefined ? formatThroughput(latestRxBps) : '…'}
+              Download: {latestRxBps !== undefined ? formatThroughput(latestRxBps) : noRate}
             </span>
             <span className="flex items-center gap-1.5 text-slate-400">
               <span className="h-2 w-2 rounded-full bg-slate-400" aria-hidden="true" />
-              Upload: {latestTxBps !== undefined ? formatThroughput(latestTxBps) : '…'}
+              Upload: {latestTxBps !== undefined ? formatThroughput(latestTxBps) : noRate}
             </span>
           </div>
         </>

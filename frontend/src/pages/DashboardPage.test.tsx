@@ -279,6 +279,23 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('checkbox', { name: /live charts/i })).not.toBeChecked()
   })
 
+  it('says the charts are off, rather than collecting data, while Live charts is off', async () => {
+    useLiveChartsStore.setState({ enabled: false })
+    const interfaces = [
+      { name: 'eth0', mtu: 1500, operState: 'up', adminState: 'up', addresses: [], rxBytes: 1000, txBytes: 2000 },
+    ]
+    server.use(http.get('/api/interfaces', () => HttpResponse.json({ interfaces })))
+    renderWithProviders(<DashboardPage />)
+
+    const section = within(screen.getByText('Throughput').closest('section') as HTMLElement)
+    await section.findByRole('combobox', { name: /throughput interface/i })
+    // CPU, memory and throughput charts.
+    expect(screen.getAllByText('Live charts are off')).toHaveLength(3)
+    expect(screen.queryByText('Collecting data…')).not.toBeInTheDocument()
+    expect(section.getByText(/download:\s*—/i)).toBeInTheDocument()
+    expect(section.getByText(/upload:\s*—/i)).toBeInTheDocument()
+  })
+
   it('draws throughput recorded before the Dashboard was opened', async () => {
     useLiveChartsStore.setState({
       throughput: {

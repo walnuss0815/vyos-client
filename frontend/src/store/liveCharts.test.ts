@@ -58,6 +58,14 @@ describe('useLiveChartsStore', () => {
     expect(samples('eth0').at(-1)?.t).toBe(1000 + 151 * 2000)
   })
 
+  it('turning live charts off drops the recording, so a later visit never shows stale rates as current', () => {
+    record([iface('eth0', 0, 0)], 1000)
+    record([iface('eth0', 1000, 1000)], 2000)
+    useLiveChartsStore.getState().setEnabled(false)
+    expect(useLiveChartsStore.getState().throughput).toEqual({})
+    expect(useLiveChartsStore.getState().baselines).toEqual({})
+  })
+
   it('clear empties recorded samples but keeps the toggle', () => {
     useLiveChartsStore.getState().setEnabled(false)
     record([iface('eth0', 0, 0)], 1000)
