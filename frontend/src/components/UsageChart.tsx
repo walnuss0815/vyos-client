@@ -97,7 +97,9 @@ export default function UsageChart({
   }
 
   const latestT = Math.max(...allPoints.map((p) => p.t))
-  const values = allPoints.map((p) => p.v)
+  // Only points still on screen set the scale: an old spike clipped off
+  // the left edge would otherwise flatten everything that's visible.
+  const values = allPoints.filter((p) => latestT - p.t <= windowMs).map((p) => p.v)
   const dataMax = Math.max(...values)
   // A fixed `max` still gets clamped upward if the data somehow
   // exceeds it (e.g. a load spike briefly over 100%, which VyOS's own
