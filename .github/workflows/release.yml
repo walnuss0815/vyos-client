@@ -22,6 +22,7 @@ jobs:
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       version: ${{ steps.release.outputs.version }}
+      sha: ${{ steps.release.outputs.sha }}
     steps:
       # Every push to main updates the release PR (next version and
       # changelog from the Conventional Commits since the last release,
@@ -49,7 +50,11 @@ jobs:
       contents: read
       packages: write
     steps:
+      # The tagged commit, not github.sha: a later push can replace a
+      # queued run of this workflow, and that run creates the release.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.release.outputs.sha }}
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
