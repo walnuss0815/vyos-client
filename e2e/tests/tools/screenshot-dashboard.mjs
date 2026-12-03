@@ -45,7 +45,7 @@ const browser = await chromium.launch()
 try {
   const context = await browser.newContext({
     baseURL,
-    // 1856x1044 - exact 16:9 (both divisible by 116), sized so the
+    // 1792x1008 - exact 16:9 (both divisible by 112), sized so the
     // visible cut lands in the blank margin right after the
     // Interfaces table and before the "IPv4 Routing" heading, rather
     // than mid-table. Note this app's own scrollable region is an
@@ -54,7 +54,7 @@ try {
     // regardless of viewport size - only what fits in this viewport
     // without scrolling is captured (the IPv4/IPv6 Routing tables
     // further down are deliberately not shown).
-    viewport: { width: 1856, height: 1044 },
+    viewport: { width: 1792, height: 1008 },
     // The backend generates a self-signed cert when no TLS_CERT_FILE
     // is configured (true for the default docker-compose stack) -
     // same reasoning as ../playwright.config.ts's own setting.

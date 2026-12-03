@@ -64,11 +64,15 @@ export default function InterfacesTable({
   interfaces,
   links,
   linksLoading = false,
+  compact = false,
 }: {
   interfaces: NetworkInterface[]
   links?: Record<string, InterfaceLink>
   /** Shows "…" instead of "—" in Ethernet ports' Link cells. */
   linksLoading?: boolean
+  /** Leaves out MAC and MTU, so the Dashboard preview fits without
+   * scrolling sideways. */
+  compact?: boolean
 }) {
   const liveChartsEnabled = useLiveChartsStore((s) => s.enabled)
   const throughput = useLiveChartsStore((s) => s.throughput)
@@ -102,19 +106,23 @@ export default function InterfacesTable({
               direction={sort.direction}
               onClick={() => toggle('state')}
             />
-            <SortableHeader
-              label="MAC"
-              active={sort.column === 'mac'}
-              direction={sort.direction}
-              onClick={() => toggle('mac')}
-            />
+            {!compact && (
+              <SortableHeader
+                label="MAC"
+                active={sort.column === 'mac'}
+                direction={sort.direction}
+                onClick={() => toggle('mac')}
+              />
+            )}
             <th className="px-3 py-2">Addresses</th>
-            <SortableHeader
-              label="MTU"
-              active={sort.column === 'mtu'}
-              direction={sort.direction}
-              onClick={() => toggle('mtu')}
-            />
+            {!compact && (
+              <SortableHeader
+                label="MTU"
+                active={sort.column === 'mtu'}
+                direction={sort.direction}
+                onClick={() => toggle('mtu')}
+              />
+            )}
             <SortableHeader
               label="Rate"
               active={sort.column === 'rate'}
@@ -157,7 +165,7 @@ export default function InterfacesTable({
                     <span className="ml-1 text-slate-500">(admin: {iface.adminState})</span>
                   )}
                 </td>
-                <td className="px-3 py-2 font-mono text-xs text-slate-400">{iface.mac || '—'}</td>
+                {!compact && <td className="px-3 py-2 font-mono text-xs text-slate-400">{iface.mac || '—'}</td>}
                 <td className="px-3 py-2 font-mono text-xs text-slate-400">
                   {iface.addresses.length > 0 ? (
                     <ul className="space-y-0.5">
@@ -172,7 +180,7 @@ export default function InterfacesTable({
                     '—'
                   )}
                 </td>
-                <td className="px-3 py-2 font-mono text-xs text-slate-400">{iface.mtu}</td>
+                {!compact && <td className="px-3 py-2 font-mono text-xs text-slate-400">{iface.mtu}</td>}
                 <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-slate-400">
                   {rate ? (
                     <DownUp
@@ -208,7 +216,7 @@ export default function InterfacesTable({
           })}
           {interfaces.length === 0 && (
             <tr>
-              <td colSpan={9} className="px-3 py-6 text-center text-sm text-slate-500">
+              <td colSpan={compact ? 7 : 9} className="px-3 py-6 text-center text-sm text-slate-500">
                 No interfaces found.
               </td>
             </tr>

@@ -2111,7 +2111,8 @@ not a silently-missing gap.
   received/sent since the interface came up - not since reboot for
   interfaces VyOS recreates, e.g. a PPPoE reconnect) and **Link**
   (speed and duplex, Ethernet ports only; VLANs and virtual interfaces
-  show "—"). Link data comes from a new `GET /api/interfaces/link`,
+  show "—"). The Dashboard preview leaves out MAC and MTU so it fits
+  without scrolling sideways. Link data comes from a new `GET /api/interfaces/link`,
   one `show interfaces ethernet <port> physical` per port, polled at
   the shared refresh interval. The Dashboard throughput chart now opens
   pre-filled: the browser records 5 minutes of rates for every
