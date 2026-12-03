@@ -48,7 +48,9 @@ export const useLiveChartsStore = create<LiveChartsState>((set) => ({
   enabled: true,
   throughput: {},
   baselines: {},
-  setEnabled: (enabled) => set({ enabled }),
+  // Turning off drops the recording: kept, it would later be drawn (and
+  // its last value shown as the current rate) as if it were live.
+  setEnabled: (enabled) => set(enabled ? { enabled } : { enabled, throughput: {}, baselines: {} }),
   record: (interfaces, t) =>
     set((state) => {
       const throughput = { ...state.throughput }

@@ -261,12 +261,15 @@ while the Dashboard is open.
 
 All of these poll every 2 seconds (`LIVE_CHART_REFETCH_MS`, via
 `useSystemResources`/`useInterfaces`'s `refetchIntervalOverride`
-parameter) rather than at the shared 15/30/60s preference above. The
-"Live charts" toggle (kept in the same in-memory store, so "off" stays
-off across page changes until a reload) turns this off entirely, since
-even though it's the same synchronous op-mode round-trip described above,
+parameter) rather than at the shared 15/30/60s preference above. Even
+though it's the same synchronous op-mode round-trip described above,
 firing it every 2 seconds is a meaningfully higher rate than anything
-else in this app asks of the router. `UsageChart.tsx` (a hand-rolled
+else in this app asks of the router, so the "Live charts" toggle (kept
+in the same in-memory store, so "off" stays off across page changes
+until a reload) turns it off entirely. Turning it off also drops the
+throughput recording, so an old rate is never shown as current when the
+Dashboard is opened later; the charts say "Live charts are off"
+instead. `UsageChart.tsx` (a hand-rolled
 SVG line/area sparkline, not a charting library dependency — matching
 this app's existing preference for small hand-rolled SVG over a
 library, e.g. `ThemeToggle.tsx`) renders whatever bounded, in-memory
