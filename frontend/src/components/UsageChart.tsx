@@ -66,7 +66,7 @@ interface PlottedSeries extends Omit<ChartSeries, 'points'> {
 /**
  * A minimal hand-rolled SVG line/area sparkline, with a Grafana-style
  * hover tooltip, for live numeric history (CPU load, memory usage,
- * interface throughput) - see useSampleHistory/useInterfaceThroughput
+ * interface throughput) - see useSampleHistory/useLiveChartsStore
  * for how the point arrays this renders are accumulated. Deliberately
  * not a charting library: this app has none as a dependency, and this
  * is well within what a few dozen lines of SVG plus a bit of pointer

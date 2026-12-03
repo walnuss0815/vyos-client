@@ -9,9 +9,9 @@ export interface Sample {
   v: number
 }
 
-/** Default rolling-window size: 150 samples. At the Dashboard's live
- * chart cadence (2s, see DashboardPage.tsx) that's still a 5-minute
- * window (150 * 2s = 300s) - long enough to show a meaningful trend,
+/** Default rolling-window size: 150 samples. At the live chart cadence
+ * (2s, LIVE_CHART_REFETCH_MS in store/liveCharts.ts) that's still a
+ * 5-minute window (150 * 2s = 300s) - long enough to show a meaningful trend,
  * short enough that the chart doesn't become unreadably dense or hold
  * onto stale history from long ago. The sample count was raised from
  * 60 to 150 when the refetch cadence itself was sped up from 5s to 2s,

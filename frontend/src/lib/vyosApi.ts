@@ -285,7 +285,7 @@ export interface NetworkInterface {
   addresses: InterfaceAddress[]
   /** Cumulative byte counters since the interface last came up - not a
    * rate. Absent (rather than 0) when the kernel didn't report
-   * statistics for this interface at all; see useInterfaceThroughput
+   * statistics for this interface at all; see useLiveChartsStore
    * for how a bytes/sec rate is derived from successive polls. */
   rxBytes?: number
   txBytes?: number

@@ -10,14 +10,14 @@ import { useRefetchInterval } from '../store/refreshSettings'
  *
  * `refetchIntervalOverride` lets a caller opt into a different (e.g.
  * faster, for a live throughput chart) cadence than the shared
- * preference, without affecting other call sites - the Dashboard's
- * chart uses this; every other page leaves it unset. Since this is
+ * preference, without affecting other call sites - useThroughputRecorder
+ * (mounted in Layout) uses this; every page leaves it unset. Since this is
  * the same `['interfaces']` query key everywhere, whichever mounted
  * observer currently has the shortest interval effectively governs
- * how often the underlying request fires while both are on screen -
- * deliberate, not a bug: it means the rest of the Dashboard's
- * interfaces preview also freshens up while the chart is visible,
- * rather than issuing a second redundant request for the same data. */
+ * how often the underlying request fires - deliberate, not a bug:
+ * while live charts are on, every interfaces table refreshes every 2s
+ * too, rather than issuing a second redundant request for the same
+ * data. */
 export function useInterfaces(refetchIntervalOverride?: number | false) {
   const sharedRefetchInterval = useRefetchInterval()
   return useQuery({

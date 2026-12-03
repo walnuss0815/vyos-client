@@ -31,8 +31,8 @@ const outFile = path.resolve(
 )
 
 // Mirrors DEFAULT_MAX_SAMPLES (150) * LIVE_CHART_REFETCH_MS (2000) from
-// frontend/src/hooks/useSampleHistory.ts and frontend/src/pages/
-// DashboardPage.tsx: the fixed 5-minute span the CPU/Memory/Throughput
+// frontend/src/hooks/useSampleHistory.ts and frontend/src/store/
+// liveCharts.ts: the fixed 5-minute span the CPU/Memory/Throughput
 // sparkline charts' x-axis always represents (newest sample pinned to
 // the right edge, regardless of how many samples actually exist yet -
 // see UsageChart.tsx). Used below to fast-forward a fake clock through

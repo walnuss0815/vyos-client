@@ -1,10 +1,15 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { useLiveChartsStore } from '../store/liveCharts'
 import { server } from '../test/mocks/server'
 import { renderWithProviders } from '../test/testUtils'
 import DashboardPage from './DashboardPage'
+
+beforeEach(() => {
+  useLiveChartsStore.setState({ enabled: true, throughput: {}, baselines: {} })
+})
 
 describe('DashboardPage', () => {
   it('shows a loading placeholder before system info loads', () => {
@@ -262,6 +267,39 @@ describe('DashboardPage', () => {
 
     await user.click(toggle)
     expect(toggle).not.toBeChecked()
+  })
+
+  it('remembers Live charts off when the Dashboard is opened again', async () => {
+    const user = userEvent.setup()
+    const { unmount } = renderWithProviders(<DashboardPage />)
+    await user.click(screen.getByRole('checkbox', { name: /live charts/i }))
+    unmount()
+
+    renderWithProviders(<DashboardPage />)
+    expect(screen.getByRole('checkbox', { name: /live charts/i })).not.toBeChecked()
+  })
+
+  it('draws throughput recorded before the Dashboard was opened', async () => {
+    useLiveChartsStore.setState({
+      throughput: {
+        eth0: [
+          { t: 1000, rxBps: 1024, txBps: 1024 },
+          { t: 3000, rxBps: 2048, txBps: 4096 },
+        ],
+      },
+    })
+    const interfaces = [
+      { name: 'eth0', mtu: 1500, operState: 'up', adminState: 'up', addresses: [], rxBytes: 1000, txBytes: 2000 },
+      { name: 'eth1', mtu: 1500, operState: 'up', adminState: 'up', addresses: [], rxBytes: 500, txBytes: 500 },
+    ]
+    server.use(http.get('/api/interfaces', () => HttpResponse.json({ interfaces })))
+    renderWithProviders(<DashboardPage />)
+
+    const section = within(screen.getByText('Throughput').closest('section') as HTMLElement)
+    expect(await section.findByRole('combobox', { name: /throughput interface/i })).toHaveValue('eth0')
+    expect(section.getByText(/download:\s*2\.00 KB\/s/i)).toBeInTheDocument()
+    expect(section.getByText(/upload:\s*4\.00 KB\/s/i)).toBeInTheDocument()
+    expect(section.queryByText('Collecting data…')).not.toBeInTheDocument()
   })
 
   it('shows the throughput picker defaulting to the first physical/VLAN interface, with placeholders before a second poll', async () => {
