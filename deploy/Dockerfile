@@ -23,7 +23,7 @@
 # newer syntax feature.
 
 # ---- frontend build -------------------------------------------------
-FROM node:24-alpine AS frontend-build
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS frontend-build
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
@@ -55,7 +55,7 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
     go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/vyos-client ./cmd/vyos-client
 
 # ---- final image --------------------------------------------------
-FROM gcr.io/distroless/static-debian12:nonroot AS final
+FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab AS final
 
 COPY --from=backend-build /out/vyos-client /usr/local/bin/vyos-client
 
