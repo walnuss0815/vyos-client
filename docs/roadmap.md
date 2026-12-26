@@ -1842,7 +1842,8 @@ not a silently-missing gap.
   `minimumReleaseAge` of 3 days holds back adopting a version
   immediately after publication (waived entirely for
   `vulnerabilityAlerts`, so security patches aren't held back by that
-  same window). **Operational prerequisite this config can't set
+  same window, and for VyOS Stream, whose download page has no release
+  dates). **Operational prerequisite this config can't set
   itself**: the repository's "Allow auto-merge" setting must be
   enabled (Settings → General → Pull Requests) for GitHub to actually
   act on Renovate's automerge requests - branch protection alone
