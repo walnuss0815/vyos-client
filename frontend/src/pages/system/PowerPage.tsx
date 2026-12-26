@@ -4,9 +4,10 @@ import { NavLink } from 'react-router-dom'
 import Modal from '../../components/Modal'
 import { useCommitConfirm } from '../../hooks/useSafeApply'
 import { useSystemInfo } from '../../hooks/useSystemInfo'
+import { useUndoNotice } from '../../hooks/useUndoNotice'
 import { buttonClass, inputClass, labelClass } from '../../lib/formStyles'
 import { invalidateConfigQueries } from '../../lib/invalidateConfigQueries'
-import { confirmCommit, poweroffSystem, rebootSystem, rollback, save } from '../../lib/vyosApi'
+import { poweroffSystem, rebootSystem, rollback, save } from '../../lib/vyosApi'
 import { useUnsavedCommitStore } from '../../store/unsavedCommit'
 
 // Fixed commit-confirm window Rollback always requests - no
@@ -69,6 +70,8 @@ export default function PowerPage() {
  */
 function SaveSection() {
   const markSaved = useUnsavedCommitStore((s) => s.markSaved)
+  // Saving an unconfirmed change would keep it across the reboot that undoes it.
+  const { blockedReason } = useCommitConfirm()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState(false)
@@ -98,9 +101,14 @@ function SaveSection() {
         cart - useful after changes made via the CLI, another session, or a previous visit this
         app didn't track.
       </p>
-      <button onClick={() => void handleSave()} disabled={busy} className={`bg-surface-800 ${buttonClass}`}>
+      <button
+        onClick={() => void handleSave()}
+        disabled={busy || blockedReason !== null}
+        className={`bg-surface-800 ${buttonClass}`}
+      >
         {busy ? 'Saving…' : 'Save now'}
       </button>
+      {blockedReason && <p className="mt-2 text-xs text-warning-500">{blockedReason}</p>}
       {done && !error && <p className="mt-2 text-xs text-success-500">Configuration saved.</p>}
       {error && <p className="mt-2 text-xs text-danger-500">{error}</p>}
     </div>
@@ -124,8 +132,7 @@ function SaveSection() {
  * the request, on top of the VyOS-side commit-confirm window every
  * rollback also gets (ROLLBACK_CONFIRM_SECONDS) - if the saved
  * configuration itself turns out to be broken, not confirming within
- * that window lets VyOS automatically restore what was running before
- * the rollback.
+ * that window lets VyOS undo the rollback (see useUndoNotice.ts).
  */
 function RollbackSection() {
   const queryClient = useQueryClient()
@@ -134,10 +141,8 @@ function RollbackSection() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState(false)
-  const confirm = useCommitConfirm(() => {
-    invalidateConfigQueries(queryClient)
-    setError('The confirm window ran out, so VyOS reverted the rollback and your committed changes are live again.')
-  })
+  const confirm = useCommitConfirm()
+  const undoNotice = useUndoNotice()
 
   async function handleRollback() {
     if (!confirming) {
@@ -151,7 +156,7 @@ function RollbackSection() {
     try {
       const result = await rollback(ROLLBACK_CONFIRM_SECONDS)
       if (result.pendingConfirm) {
-        confirm.start(result, ROLLBACK_CONFIRM_SECONDS)
+        confirm.start(result, ROLLBACK_CONFIRM_SECONDS, { kind: 'rollback', changes: [], alsoSave: false })
       } else {
         markSaved()
         invalidateConfigQueries(queryClient)
@@ -168,13 +173,7 @@ function RollbackSection() {
     setBusy(true)
     setError(null)
     try {
-      // Same underlying VyOS mechanism as PendingChangesBar.tsx's own
-      // commit-confirm - confirms the one session-scoped timer
-      // regardless of which endpoint started it.
-      await confirmCommit()
-      markSaved()
-      invalidateConfigQueries(queryClient)
-      confirm.stop()
+      await confirm.keep()
       setDone(true)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to confirm the rollback.')
@@ -190,16 +189,14 @@ function RollbackSection() {
         Discards any committed-but-unsaved configuration, restoring the last saved configuration
         - independent of the pending-changes cart, and independent of whether this app itself
         tracked the commit (e.g. one made via the CLI). Always protected by a{' '}
-        {ROLLBACK_CONFIRM_SECONDS}-second commit-confirm window: VyOS automatically restores what
-        was running if you don&apos;t confirm in time.
+        {ROLLBACK_CONFIRM_SECONDS}-second commit-confirm window. {undoNotice?.short}
       </p>
       {done ? (
         <p className="text-xs text-success-500">Rolled back to the last saved configuration.</p>
       ) : confirm.active ? (
         <div>
           <p className="mb-2 text-xs text-warning-500">
-            Keep this rollback? VyOS will automatically restore what was running otherwise.
-            ({confirm.secondsLeft}s left)
+            Keep this rollback? {undoNotice?.text} ({confirm.secondsLeft}s&nbsp;left)
           </p>
           <button
             onClick={() => void handleKeep()}
@@ -212,11 +209,14 @@ function RollbackSection() {
       ) : (
         <button
           onClick={() => void handleRollback()}
-          disabled={busy}
+          disabled={busy || confirm.blockedReason !== null}
           className={confirming ? `bg-danger-600 ${buttonClass}` : `bg-surface-800 ${buttonClass}`}
         >
           {busy ? 'Rolling back…' : confirming ? 'Confirm rollback?' : 'Rollback'}
         </button>
+      )}
+      {confirm.blockedReason && !confirm.active && (
+        <p className="mt-2 text-xs text-warning-500">{confirm.blockedReason}</p>
       )}
       {error && <p className="mt-2 text-xs text-danger-500">{error}</p>}
     </div>

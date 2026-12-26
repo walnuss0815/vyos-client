@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 /**
  * Counts down to `endsAt` (a `Date.now()` timestamp, or null when no
@@ -8,9 +8,8 @@ import { useEffect, useRef, useState } from 'react'
  * Compares against the wall clock on every tick instead of
  * decrementing a counter, so a throttled background tab (browsers
  * slow timers down to about once a minute) still expires on time.
- * VyOS reverts on its own when the window ends, so without this the
- * UI would keep offering "Keep changes" for a configuration that is
- * already gone.
+ * VyOS undoes the change on its own when the window ends, so without
+ * this the UI would keep offering "Keep changes" too long.
  */
 export function useConfirmCountdown(endsAt: number | null, onExpire: () => void): number {
   const [secondsLeft, setSecondsLeft] = useState(0)
@@ -19,7 +18,8 @@ export function useConfirmCountdown(endsAt: number | null, onExpire: () => void)
     onExpireRef.current = onExpire
   })
 
-  useEffect(() => {
+  // Layout effect, so a stale count is never painted when a window opens.
+  useLayoutEffect(() => {
     if (endsAt === null) return
     const tick = () => {
       const left = Math.ceil((endsAt - Date.now()) / 1000)

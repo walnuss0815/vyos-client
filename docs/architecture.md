@@ -100,8 +100,15 @@ mirrors this exactly rather than inventing its own semantics:
   commit-confirm timer (in minutes; the UI works in friendlier seconds
   and rounds up). Confirming (`POST /api/config/commit/confirm`) calls
   VyOS's `{"op":"confirm"}`; not confirming in time lets VyOS
-  automatically revert on its own — this is a VyOS feature, not something
-  reimplemented client-side.
+  undo the change on its own — this is a VyOS feature, not something
+  reimplemented client-side. How it does so depends on `system
+  config-management commit-confirm action`: `reboot` (the default) boots
+  the last saved configuration, `reload` restores the previous one
+  without a reboot. The UI reads that setting to say which one applies.
+  `frontend/src/store/confirmWindow.ts` holds the open window for the
+  whole tab: commit, save, import and rollback stay disabled until it is
+  confirmed, or until 30 seconds after it ran out, because VyOS can take
+  that long to undo the change.
 - **Save** (`POST /api/config/save`) calls VyOS's `/config-file` with
   `{"op":"save"}`, independent of Commit — useful for persisting changes
   made outside the UI too.
@@ -143,7 +150,9 @@ Two actions are offered on that persistent message:
   though a normal Commit's "Safe apply" is optional: the saved
   configuration being rolled back to isn't automatically risk-free just
   because it predates these commits (it may be exactly what they
-  fixed), so the same VyOS-side auto-revert safety net always applies.
+  fixed). With the default `reboot` action, though, an unconfirmed
+  rollback still ends in the saved configuration; only `reload` restores
+  what was running.
   Confirming reuses the exact same `POST /api/config/commit/confirm` as
   a normal commit-confirm — VyOS treats it as one session-scoped timer
   regardless of which endpoint started it.
@@ -527,7 +536,7 @@ had, rather than any new privileged access:
    reverting if something explicitly calls the confirm endpoint within
    the window (see `configure.go`'s doc comment). But confirming is
    normally done by a human clicking "Keep changes" in
-   `PendingChangesBar`'s own React state - state that isn't persisted
+   `PendingChangesBar`, from in-memory state that isn't persisted
    anywhere and is destroyed along with the old container the moment
    this exact commit recreates it. The new container has no memory of
    the pending confirm and no mechanism to resume/re-show it, so the

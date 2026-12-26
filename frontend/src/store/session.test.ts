@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { apiRequest } from '../lib/api'
 import { server } from '../test/mocks/server'
+import { useConfirmWindowStore } from './confirmWindow'
 import { useLiveChartsStore } from './liveCharts'
 import { usePendingChangesStore } from './pendingChanges'
 import { useSessionStore } from './session'
@@ -38,6 +39,18 @@ describe('useSessionStore', () => {
 
     expect(usePendingChangesStore.getState().changes).toHaveLength(0)
     expect(useSessionStore.getState().status).toBe('anonymous')
+  })
+
+  it('keeps an open confirm window on logout, but not the changes it was started for', async () => {
+    const change = { id: 'c1', op: { op: 'set' as const, path: ['system', 'host-name'], value: 'r1' }, label: '' }
+    useConfirmWindowStore
+      .getState()
+      .open({ kind: 'commit', endsAt: Date.now() + 60_000, changes: [change], alsoSave: false, owner: null })
+
+    await useSessionStore.getState().logout()
+
+    expect(useConfirmWindowStore.getState().window).toMatchObject({ kind: 'commit', changes: [] })
+    useConfirmWindowStore.getState().close()
   })
 
   it('clears recorded throughput on logout', async () => {

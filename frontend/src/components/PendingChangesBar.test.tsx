@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { server } from '../test/mocks/server'
 import { createTestQueryClient, renderWithProviders } from '../test/testUtils'
+import { useConfirmWindowStore } from '../store/confirmWindow'
 import { usePendingChangesStore } from '../store/pendingChanges'
 import { useUnsavedCommitStore } from '../store/unsavedCommit'
 import PendingChangesBar from './PendingChangesBar'
@@ -11,6 +12,7 @@ import PendingChangesBar from './PendingChangesBar'
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [], droppedSecretPaths: [] })
   useUnsavedCommitStore.setState({ committedChanges: [] })
+  useConfirmWindowStore.setState({ window: null })
   sessionStorage.clear()
   localStorage.clear()
 })
@@ -199,7 +201,7 @@ describe('PendingChangesBar', () => {
       })
 
       expect(screen.queryByText(/keep these changes/i)).not.toBeInTheDocument()
-      expect(screen.getByText(/confirm window ran out/i)).toBeInTheDocument()
+      expect(screen.getByText('Time is up. VyOS is undoing the change.')).toBeInTheDocument()
       expect(screen.getByText(/1 pending change/i)).toBeInTheDocument()
       expect(usePendingChangesStore.getState().changes).toHaveLength(1)
     } finally {
@@ -234,6 +236,11 @@ describe('PendingChangesBar', () => {
         await vi.advanceTimersByTimeAsync(21_000)
       })
       expect(screen.queryByText(/keep these changes/i)).not.toBeInTheDocument()
+      expect(invalidateSpy).not.toHaveBeenCalled()
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000)
+      })
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['system-info'] })
     } finally {
       vi.useRealTimers()
