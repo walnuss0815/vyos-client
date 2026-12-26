@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import AddressChips from '../../components/interfaces/AddressChips'
 import VlanSection from '../../components/interfaces/VlanSection'
+import LoadError from '../../components/LoadError'
 import { useInterfaceConfig } from '../../hooks/useInterfaceConfig'
 import { useInterfaces } from '../../hooks/useInterfaces'
 import { buttonClass, inputClass, labelClass } from '../../lib/formStyles'
@@ -29,7 +30,7 @@ function blankEthernet(name: string): EthernetInterface {
  */
 export default function EthernetPage() {
   const interfacesQuery = useInterfaces()
-  const { ethernetInterfaces, vrfs, isLoading, isError } = useInterfaceConfig()
+  const { ethernetInterfaces, vrfs, interfacesLoaded, isLoading, isError } = useInterfaceConfig()
 
   const physicalNames = (interfacesQuery.data ?? [])
     .map((i) => i.name)
@@ -46,13 +47,15 @@ export default function EthernetPage() {
   return (
     <div>
       {loading && <p className="text-sm text-slate-400">Loading…</p>}
-      {errored && <p className="text-sm text-danger-500">Failed to load interface configuration.</p>}
+      {errored && <LoadError>Failed to load interface configuration.</LoadError>}
 
       <div className="space-y-3">
-        {merged.map((iface) => (
-          <EthernetCard key={iface.name} iface={iface} vrfOptions={vrfOptions} />
-        ))}
-        {!loading && merged.length === 0 && (
+        {/* Without the config, every card would show blank settings. */}
+        {interfacesLoaded &&
+          merged.map((iface) => (
+            <EthernetCard key={iface.name} iface={iface} vrfOptions={vrfOptions} />
+          ))}
+        {interfacesLoaded && interfacesQuery.data && merged.length === 0 && (
           <p className="text-sm text-slate-500">No Ethernet interfaces detected on this router.</p>
         )}
       </div>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import LoadError from '../components/LoadError'
 import { useContainerConfig } from '../hooks/useContainerConfig'
 import { useLogs } from '../hooks/useLogs'
 import { downloadTextFile, exportTimestamp } from '../lib/downloadFile'
@@ -201,7 +202,7 @@ export default function LogsPage() {
         <p className="text-sm text-slate-400">No containers are configured yet.</p>
       )}
       {!hasNoContainers && isError && (
-        <p className="mb-2 text-sm text-danger-500">Failed to load this log.</p>
+        <LoadError>Failed to load this log.</LoadError>
       )}
       {!hasNoContainers && isLoading && <p className="text-sm text-slate-400">Loading…</p>}
 

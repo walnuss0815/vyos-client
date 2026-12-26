@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import LoadError from '../../components/LoadError'
 import { rulesetPath } from '../../lib/firewallParse'
 import { blankRuleFormValues, ruleFormToOps } from '../../lib/firewallRuleForm'
 import type { RuleAction } from '../../lib/firewallTypes'
@@ -10,7 +11,7 @@ import { buttonClass, inputClass, labelClass } from '../../lib/formStyles'
 import { isValidVyOSIdentifier } from '../../lib/vyosIdentifier'
 
 export default function RulesetsPage() {
-  const { rulesets, isLoading, isError } = useFirewallConfig()
+  const { data, rulesets, isLoading, isError } = useFirewallConfig()
   const [showCreate, setShowCreate] = useState(false)
 
   return (
@@ -33,50 +34,52 @@ export default function RulesetsPage() {
       )}
 
       {isLoading && <p className="text-sm text-slate-400">Loading…</p>}
-      {isError && <p className="text-sm text-danger-500">Failed to load firewall configuration.</p>}
+      {isError && <LoadError>Failed to load firewall configuration.</LoadError>}
 
-      <div className="overflow-x-auto rounded-xl border border-surface-border">
-        <table className="w-full text-sm">
-          <thead className="bg-surface-900 text-left text-xs uppercase tracking-wide text-slate-500">
-            <tr>
-              <th className="px-4 py-2">Name</th>
-              <th className="px-4 py-2">Family</th>
-              <th className="px-4 py-2">Type</th>
-              <th className="px-4 py-2">Default action</th>
-              <th className="px-4 py-2">Rules</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rulesets.map((rs) => (
-              <tr
-                key={`${rs.family}-${rs.kind}-${rs.id}`}
-                className="border-t border-surface-border bg-surface-900/50 hover:bg-surface-800"
-              >
-                <td className="px-4 py-2">
-                  <Link
-                    to={`/firewall/rulesets/${rs.family}/${rs.kind}/${encodeURIComponent(rs.id)}`}
-                    className="font-mono text-accent-500 hover:text-accent-400"
-                  >
-                    {rs.id}
-                  </Link>
-                  {rs.description && <p className="text-xs text-slate-500">{rs.description}</p>}
-                </td>
-                <td className="px-4 py-2 font-mono text-xs uppercase text-slate-400">{rs.family}</td>
-                <td className="px-4 py-2 text-xs text-slate-400">{rs.kind === 'base' ? 'Base chain' : 'Custom chain'}</td>
-                <td className="px-4 py-2 font-mono text-xs text-slate-300">{rs.defaultAction ?? 'accept'}</td>
-                <td className="px-4 py-2 text-xs text-slate-400">{rs.rules.length}</td>
-              </tr>
-            ))}
-            {!isLoading && rulesets.length === 0 && (
+      {data && (
+        <div className="overflow-x-auto rounded-xl border border-surface-border">
+          <table className="w-full text-sm">
+            <thead className="bg-surface-900 text-left text-xs uppercase tracking-wide text-slate-500">
               <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-sm text-slate-500">
-                  No rulesets found.
-                </td>
+                <th className="px-4 py-2">Name</th>
+                <th className="px-4 py-2">Family</th>
+                <th className="px-4 py-2">Type</th>
+                <th className="px-4 py-2">Default action</th>
+                <th className="px-4 py-2">Rules</th>
               </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {rulesets.map((rs) => (
+                <tr
+                  key={`${rs.family}-${rs.kind}-${rs.id}`}
+                  className="border-t border-surface-border bg-surface-900/50 hover:bg-surface-800"
+                >
+                  <td className="px-4 py-2">
+                    <Link
+                      to={`/firewall/rulesets/${rs.family}/${rs.kind}/${encodeURIComponent(rs.id)}`}
+                      className="font-mono text-accent-500 hover:text-accent-400"
+                    >
+                      {rs.id}
+                    </Link>
+                    {rs.description && <p className="text-xs text-slate-500">{rs.description}</p>}
+                  </td>
+                  <td className="px-4 py-2 font-mono text-xs uppercase text-slate-400">{rs.family}</td>
+                  <td className="px-4 py-2 text-xs text-slate-400">{rs.kind === 'base' ? 'Base chain' : 'Custom chain'}</td>
+                  <td className="px-4 py-2 font-mono text-xs text-slate-300">{rs.defaultAction ?? 'accept'}</td>
+                  <td className="px-4 py-2 text-xs text-slate-400">{rs.rules.length}</td>
+                </tr>
+              ))}
+              {rulesets.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-4 py-6 text-center text-sm text-slate-500">
+                    No rulesets found.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   )
 }

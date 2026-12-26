@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import AddressChips from '../../components/interfaces/AddressChips'
 import VlanSection from '../../components/interfaces/VlanSection'
+import LoadError from '../../components/LoadError'
 import { useInterfaceConfig } from '../../hooks/useInterfaceConfig'
 import { buttonClass, inputClass, labelClass } from '../../lib/formStyles'
 import { noExtensionInputProps } from '../../lib/inputProtection'
@@ -15,7 +16,7 @@ import { isValidVyOSIdentifier } from '../../lib/vyosIdentifier'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 
 export default function BondingPage() {
-  const { bondInterfaces, vrfs, isLoading, isError } = useInterfaceConfig()
+  const { bondInterfaces, vrfs, interfacesLoaded, isLoading, isError } = useInterfaceConfig()
   const [showCreate, setShowCreate] = useState(false)
   const vrfOptions = vrfs.map((v) => v.name)
 
@@ -39,13 +40,13 @@ export default function BondingPage() {
       )}
 
       {isLoading && <p className="text-sm text-slate-400">Loading…</p>}
-      {isError && <p className="text-sm text-danger-500">Failed to load interface configuration.</p>}
+      {isError && <LoadError>Failed to load interface configuration.</LoadError>}
 
       <div className="space-y-3">
         {bondInterfaces.map((bond) => (
           <BondCard key={bond.name} bond={bond} vrfOptions={vrfOptions} />
         ))}
-        {!isLoading && bondInterfaces.length === 0 && (
+        {interfacesLoaded && bondInterfaces.length === 0 && (
           <p className="text-sm text-slate-500">No bonds configured yet.</p>
         )}
       </div>

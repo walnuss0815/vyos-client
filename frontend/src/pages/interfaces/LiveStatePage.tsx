@@ -1,5 +1,6 @@
 import InterfacesTable from '../../components/InterfacesTable'
 import RefreshControl from '../../components/RefreshControl'
+import LoadError from '../../components/LoadError'
 import { useInterfaceLinks } from '../../hooks/useInterfaceLinks'
 import { useInterfaces } from '../../hooks/useInterfaces'
 
@@ -18,7 +19,7 @@ export default function LiveStatePage() {
       </div>
 
       {isLoading && <p className="text-sm text-slate-400">Loading…</p>}
-      {isError && <p className="text-sm text-danger-500">Failed to load interfaces.</p>}
+      {isError && <LoadError>Failed to load interfaces.</LoadError>}
       {interfaces && (
         <InterfacesTable interfaces={interfaces} links={linksQuery.data} linksLoading={linksQuery.isPending} />
       )}

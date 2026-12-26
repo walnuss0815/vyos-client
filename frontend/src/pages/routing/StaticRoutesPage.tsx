@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import StaticRouteCard from '../../components/routing/StaticRouteCard'
+import LoadError from '../../components/LoadError'
 import { useRoutingConfig } from '../../hooks/useRoutingConfig'
 import { staticRoutePath } from '../../lib/routingParse'
 import type { RouteFamily } from '../../lib/routingTypes'
@@ -8,7 +9,7 @@ import { noExtensionInputProps } from '../../lib/inputProtection'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 
 export default function StaticRoutesPage() {
-  const { staticRoutes, isLoading, isError } = useRoutingConfig()
+  const { data, staticRoutes, isLoading, isError } = useRoutingConfig()
   const [showCreate, setShowCreate] = useState(false)
 
   const ipv4Routes = staticRoutes.filter((r) => r.family === 'ipv4')
@@ -37,36 +38,38 @@ export default function StaticRoutesPage() {
       )}
 
       {isLoading && <p className="text-sm text-slate-400">Loading…</p>}
-      {isError && <p className="text-sm text-danger-500">Failed to load routing configuration.</p>}
+      {isError && <LoadError>Failed to load routing configuration.</LoadError>}
 
-      <div className="space-y-8">
-        <section>
-          <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-slate-500">
-            IPv4 ({ipv4Routes.length})
-          </h2>
-          <div className="space-y-3">
-            {ipv4Routes.map((route) => (
-              <StaticRouteCard key={route.destination} route={route} />
-            ))}
-            {!isLoading && ipv4Routes.length === 0 && (
-              <p className="text-sm text-slate-500">No IPv4 static routes configured yet.</p>
-            )}
-          </div>
-        </section>
-        <section>
-          <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-slate-500">
-            IPv6 ({ipv6Routes.length})
-          </h2>
-          <div className="space-y-3">
-            {ipv6Routes.map((route) => (
-              <StaticRouteCard key={route.destination} route={route} />
-            ))}
-            {!isLoading && ipv6Routes.length === 0 && (
-              <p className="text-sm text-slate-500">No IPv6 static routes configured yet.</p>
-            )}
-          </div>
-        </section>
-      </div>
+      {data && (
+        <div className="space-y-8">
+          <section>
+            <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-slate-500">
+              IPv4 ({ipv4Routes.length})
+            </h2>
+            <div className="space-y-3">
+              {ipv4Routes.map((route) => (
+                <StaticRouteCard key={route.destination} route={route} />
+              ))}
+              {ipv4Routes.length === 0 && (
+                <p className="text-sm text-slate-500">No IPv4 static routes configured yet.</p>
+              )}
+            </div>
+          </section>
+          <section>
+            <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-slate-500">
+              IPv6 ({ipv6Routes.length})
+            </h2>
+            <div className="space-y-3">
+              {ipv6Routes.map((route) => (
+                <StaticRouteCard key={route.destination} route={route} />
+              ))}
+              {ipv6Routes.length === 0 && (
+                <p className="text-sm text-slate-500">No IPv6 static routes configured yet.</p>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   )
 }

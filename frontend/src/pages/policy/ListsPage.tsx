@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import PolicyListSection from '../../components/policy/PolicyListSection'
+import LoadError from '../../components/LoadError'
 import { usePolicyConfig } from '../../hooks/usePolicyConfig'
 import type { PolicyListKind } from '../../lib/policyTypes'
 
@@ -22,7 +23,7 @@ export default function ListsPage() {
   const config = usePolicyConfig()
 
   if (config.isLoading) return <p className="text-sm text-slate-400">Loading…</p>
-  if (config.isError) return <p className="text-sm text-danger-500">Failed to load policy configuration.</p>
+  if (config.isError) return <LoadError>Failed to load policy configuration.</LoadError>
 
   return (
     <div>

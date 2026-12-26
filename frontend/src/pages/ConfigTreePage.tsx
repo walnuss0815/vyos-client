@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import ImportConfigPanel from '../components/ImportConfigPanel'
 import TreeNode from '../components/TreeNode'
+import LoadError from '../components/LoadError'
 import { downloadTextFile, exportTimestamp } from '../lib/downloadFile'
 import { getConfigTree, getSetCommands } from '../lib/vyosApi'
 
@@ -90,7 +91,7 @@ export default function ConfigTreePage() {
           <>
             {treeQuery.isLoading && <p className="text-sm text-slate-400">Loading…</p>}
             {treeQuery.isError && (
-              <p className="text-sm text-danger-500">Failed to load configuration.</p>
+              <LoadError>Failed to load configuration.</LoadError>
             )}
             {treeQuery.data && (
               <TreeNode segment={null} path={[]} value={treeQuery.data.data} depth={0} />
@@ -102,7 +103,7 @@ export default function ConfigTreePage() {
           <>
             {commandsQuery.isLoading && <p className="text-sm text-slate-400">Loading…</p>}
             {commandsQuery.isError && (
-              <p className="text-sm text-danger-500">Failed to load set-commands.</p>
+              <LoadError>Failed to load set-commands.</LoadError>
             )}
             {commandsQuery.data && (
               <pre className="max-h-[70vh] overflow-auto whitespace-pre-wrap font-mono text-xs text-slate-300">

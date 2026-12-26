@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import PrefixListSection from '../../components/policy/PrefixListSection'
+import LoadError from '../../components/LoadError'
 import { usePolicyConfig } from '../../hooks/usePolicyConfig'
 import type { PrefixListFamily } from '../../lib/policyTypes'
 
@@ -13,7 +14,7 @@ export default function PrefixListsPage() {
   const { prefixLists, isLoading, isError } = usePolicyConfig()
 
   if (isLoading) return <p className="text-sm text-slate-400">Loading…</p>
-  if (isError) return <p className="text-sm text-danger-500">Failed to load policy configuration.</p>
+  if (isError) return <LoadError>Failed to load policy configuration.</LoadError>
 
   return (
     <div>

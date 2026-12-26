@@ -3,6 +3,7 @@ import { useFirewallConfig } from '../../hooks/useFirewallConfig'
 import { pendingValue, usePendingChangesStore } from '../../store/pendingChanges'
 import { inputClass as selectClass } from '../../lib/formStyles'
 import InfoTooltip from '../../components/InfoTooltip'
+import LoadError from '../../components/LoadError'
 
 export default function GlobalOptionsPage() {
   const { globalOptions, isLoading, isError } = useFirewallConfig()
@@ -23,7 +24,7 @@ export default function GlobalOptionsPage() {
   }
 
   if (isLoading) return <p className="text-sm text-slate-400">Loading…</p>
-  if (isError) return <p className="text-sm text-danger-500">Failed to load firewall configuration.</p>
+  if (isError) return <LoadError>Failed to load firewall configuration.</LoadError>
 
   return (
     <div className="space-y-6">

@@ -4,6 +4,7 @@ import InterfacesTable from '../components/InterfacesTable'
 import RefreshControl from '../components/RefreshControl'
 import RoutesTable from '../components/RoutesTable'
 import UsageChart from '../components/UsageChart'
+import LoadError from '../components/LoadError'
 import { useInterfaceLinks } from '../hooks/useInterfaceLinks'
 import { useInterfaces } from '../hooks/useInterfaces'
 import { useRoutes } from '../hooks/useRoutes'
@@ -182,7 +183,7 @@ export default function DashboardPage() {
       >
         {interfacesQuery.isLoading && <p className="text-sm text-slate-400">Loading…</p>}
         {interfacesQuery.isError && (
-          <p className="text-sm text-danger-500">Failed to load interfaces.</p>
+          <LoadError>Failed to load interfaces.</LoadError>
         )}
         {dashboardInterfaces && (
           <InterfacesTable
@@ -202,7 +203,7 @@ export default function DashboardPage() {
       <PreviewSection title="IPv4 Routing" totalCount={routesQuery.data?.ipv4.length} viewAllHref="/routes">
         {routesQuery.isLoading && <p className="text-sm text-slate-400">Loading…</p>}
         {routesQuery.isError && (
-          <p className="text-sm text-danger-500">Failed to load routing information.</p>
+          <LoadError>Failed to load routing information.</LoadError>
         )}
         {routesQuery.data && <RoutesTable routes={routesQuery.data.ipv4} />}
       </PreviewSection>
@@ -210,7 +211,7 @@ export default function DashboardPage() {
       <PreviewSection title="IPv6 Routing" totalCount={routesQuery.data?.ipv6.length} viewAllHref="/routes">
         {routesQuery.isLoading && <p className="text-sm text-slate-400">Loading…</p>}
         {routesQuery.isError && (
-          <p className="text-sm text-danger-500">Failed to load routing information.</p>
+          <LoadError>Failed to load routing information.</LoadError>
         )}
         {routesQuery.data && <RoutesTable routes={routesQuery.data.ipv6} />}
       </PreviewSection>
@@ -394,7 +395,7 @@ function ThroughputSection({
         )}
       </div>
 
-      {isError && <p className="text-sm text-danger-500">Failed to load interfaces.</p>}
+      {isError && <LoadError>Failed to load interfaces.</LoadError>}
       {!isError && (!interfaces || interfaces.length === 0) && (
         <p className="text-sm text-slate-400">No interfaces available yet.</p>
       )}

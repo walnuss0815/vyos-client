@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import LoadError from '../../components/LoadError'
 import { useInterfaceConfig } from '../../hooks/useInterfaceConfig'
 import { buttonClass, inputClass, labelClass } from '../../lib/formStyles'
 import { noExtensionInputProps } from '../../lib/inputProtection'
@@ -8,7 +9,7 @@ import { isValidVyOSIdentifier } from '../../lib/vyosIdentifier'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 
 export default function VrfPage() {
-  const { vrfs, isLoading, isError } = useInterfaceConfig()
+  const { vrfs, vrfsLoaded, isLoading, isError } = useInterfaceConfig()
   const [showCreate, setShowCreate] = useState(false)
 
   return (
@@ -30,31 +31,33 @@ export default function VrfPage() {
       {showCreate && <CreateVrfForm onDone={() => setShowCreate(false)} />}
 
       {isLoading && <p className="text-sm text-slate-400">Loading…</p>}
-      {isError && <p className="text-sm text-danger-500">Failed to load VRF configuration.</p>}
+      {isError && <LoadError>Failed to load VRF configuration.</LoadError>}
 
-      <div className="overflow-x-auto rounded-xl border border-surface-border">
-        <table className="w-full text-sm">
-          <thead className="bg-surface-900 text-left text-xs uppercase tracking-wide text-slate-500">
-            <tr>
-              <th className="px-4 py-2">Name</th>
-              <th className="px-4 py-2">Routing table</th>
-              <th className="px-4 py-2" />
-            </tr>
-          </thead>
-          <tbody>
-            {vrfs.map((vrf) => (
-              <VrfRow key={vrf.name} vrf={vrf} />
-            ))}
-            {!isLoading && vrfs.length === 0 && (
+      {vrfsLoaded && (
+        <div className="overflow-x-auto rounded-xl border border-surface-border">
+          <table className="w-full text-sm">
+            <thead className="bg-surface-900 text-left text-xs uppercase tracking-wide text-slate-500">
               <tr>
-                <td colSpan={3} className="px-4 py-6 text-center text-sm text-slate-500">
-                  No VRFs configured yet.
-                </td>
+                <th className="px-4 py-2">Name</th>
+                <th className="px-4 py-2">Routing table</th>
+                <th className="px-4 py-2" />
               </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {vrfs.map((vrf) => (
+                <VrfRow key={vrf.name} vrf={vrf} />
+              ))}
+              {vrfs.length === 0 && (
+                <tr>
+                  <td colSpan={3} className="px-4 py-6 text-center text-sm text-slate-500">
+                    No VRFs configured yet.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   )
 }

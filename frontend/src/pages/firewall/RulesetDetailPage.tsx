@@ -8,6 +8,7 @@ import { useFirewallConfig } from '../../hooks/useFirewallConfig'
 import { pendingValue, usePendingChangesStore } from '../../store/pendingChanges'
 import { inputClass } from '../../lib/formStyles'
 import InfoTooltip from '../../components/InfoTooltip'
+import LoadError from '../../components/LoadError'
 
 const ACTION_COLOR: Partial<Record<RuleAction, string>> = {
   accept: 'text-success-500',
@@ -38,7 +39,7 @@ export default function RulesetDetailPage() {
   const ref: RulesetRef = { id: decodedId, kind, family }
 
   if (isLoading) return <p className="text-sm text-slate-400">Loading…</p>
-  if (isError) return <p className="text-sm text-danger-500">Failed to load firewall configuration.</p>
+  if (isError) return <LoadError>Failed to load firewall configuration.</LoadError>
 
   const ruleset = rulesets.find((rs) => rs.kind === kind && rs.family === family && rs.id === decodedId)
   if (!ruleset) {

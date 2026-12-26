@@ -1,11 +1,12 @@
 import NATRuleList from '../../components/nat/NATRuleList'
+import LoadError from '../../components/LoadError'
 import { useNATConfig } from '../../hooks/useNATConfig'
 
 export default function SourceRulesPage() {
   const { sourceRules, isLoading, isError } = useNATConfig()
 
   if (isLoading) return <p className="text-sm text-slate-400">Loading…</p>
-  if (isError) return <p className="text-sm text-danger-500">Failed to load NAT configuration.</p>
+  if (isError) return <LoadError>Failed to load NAT configuration.</LoadError>
 
   return <NATRuleList kind="source" rules={sourceRules} isLoading={isLoading} />
 }

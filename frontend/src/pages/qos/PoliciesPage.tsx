@@ -6,13 +6,14 @@ import RateControlPolicyList from '../../components/qos/RateControlPolicyList'
 import ShaperHfscPolicyList from '../../components/qos/ShaperHfscPolicyList'
 import ShaperPolicyList from '../../components/qos/ShaperPolicyList'
 import SimpleClassfulPolicyList from '../../components/qos/SimpleClassfulPolicyList'
+import LoadError from '../../components/LoadError'
 import { useQosConfig } from '../../hooks/useQosConfig'
 
 export default function PoliciesPage() {
   const qos = useQosConfig()
 
   if (qos.isLoading) return <p className="text-sm text-slate-400">Loading…</p>
-  if (qos.isError) return <p className="text-sm text-danger-500">Failed to load QoS configuration.</p>
+  if (qos.isError) return <LoadError>Failed to load QoS configuration.</LoadError>
 
   const matchGroupNames = qos.matchGroups.map((g) => g.name)
 

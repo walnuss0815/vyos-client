@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import LoadError from '../components/LoadError'
 import { useFileBrowserEntry, useFileBrowserRoots } from '../hooks/useFileBrowser'
 import { downloadTextFile } from '../lib/downloadFile'
 import { buttonClass } from '../lib/formStyles'
@@ -47,7 +48,7 @@ export default function FilesPage() {
 
   if (rootsQuery.isLoading) return <p className="text-sm text-slate-400">Loading…</p>
   if (rootsQuery.isError || !rootsQuery.data) {
-    return <p className="text-sm text-danger-500">Failed to load the list of browsable directories.</p>
+    return <LoadError>Failed to load the list of browsable directories.</LoadError>
   }
 
   if (!rootsQuery.data.enabled) {
@@ -134,7 +135,7 @@ function FilesBrowser({
       )}
 
       {entryQuery.isLoading && <p className="text-sm text-slate-400">Loading…</p>}
-      {entryQuery.isError && <p className="text-sm text-danger-500">Failed to load {currentPath}.</p>}
+      {entryQuery.isError && <LoadError>Failed to load {currentPath}.</LoadError>}
 
       {entry && entry.isDirectory && (
         <div className="overflow-x-auto rounded-xl border border-surface-border">

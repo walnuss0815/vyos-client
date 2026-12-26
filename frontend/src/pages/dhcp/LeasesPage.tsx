@@ -1,5 +1,6 @@
 import DHCPLeasesTable from '../../components/DHCPLeasesTable'
 import RefreshControl from '../../components/RefreshControl'
+import LoadError from '../../components/LoadError'
 import { useDHCPConfig } from '../../hooks/useDHCPConfig'
 import { useDHCPLeases } from '../../hooks/useDHCPLeases'
 import { groupLeasesByPool } from '../../lib/dhcpLeases'
@@ -27,7 +28,7 @@ export default function LeasesPage() {
       </div>
 
       {isLoading && <p className="text-sm text-slate-400">Loading…</p>}
-      {isError && <p className="text-sm text-danger-500">Failed to load DHCP leases.</p>}
+      {isError && <LoadError>Failed to load DHCP leases.</LoadError>}
 
       {leases && groups.length === 0 && <DHCPLeasesTable leases={[]} sharedNetworks={sharedNetworks} />}
 
