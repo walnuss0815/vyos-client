@@ -4,12 +4,14 @@ import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { server } from '../../test/mocks/server'
 import { createTestQueryClient, renderWithProviders } from '../../test/testUtils'
+import { useConfirmWindowStore } from '../../store/confirmWindow'
 import { useUnsavedCommitStore } from '../../store/unsavedCommit'
 import PowerPage from './PowerPage'
 
 beforeEach(() => {
   localStorage.clear()
   useUnsavedCommitStore.setState({ committedChanges: [] })
+  useConfirmWindowStore.setState({ window: null })
 })
 
 describe('PowerPage', () => {
@@ -267,7 +269,7 @@ describe('PowerPage - rollback', () => {
     expect(await screen.findByText(/rolled back to the last saved configuration/i)).toBeInTheDocument()
   })
 
-  it('counts down the window VyOS reports and reports the revert when it runs out', async () => {
+  it('counts down the window VyOS reports, then blocks another rollback while VyOS undoes it', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       server.use(
@@ -290,8 +292,14 @@ describe('PowerPage - rollback', () => {
         await vi.advanceTimersByTimeAsync(21_000)
       })
       expect(screen.queryByRole('button', { name: /keep this rollback/i })).not.toBeInTheDocument()
-      expect(screen.getByText(/confirm window ran out/i)).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Rollback' })).toBeInTheDocument()
+      expect(screen.getAllByText('Time is up. VyOS is undoing the change.')).not.toHaveLength(0)
+      expect(screen.getByRole('button', { name: 'Rollback' })).toBeDisabled()
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000)
+      })
+      expect(screen.queryByText(/time is up/i)).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Rollback' })).toBeEnabled()
     } finally {
       vi.useRealTimers()
     }

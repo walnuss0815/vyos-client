@@ -40,8 +40,9 @@ risky changes.
   unsaved changes stay visible until saved or rolled back, so nothing
   silently gets lost on a reboot.
 - **Safe apply** — optional VyOS commit-confirm countdown: if you don't
-  confirm, VyOS automatically reverts. No custom revert logic — this is a
-  native VyOS feature.
+  confirm, VyOS undoes the change, by default by rebooting into the last
+  saved configuration. No custom revert logic — this is a native VyOS
+  feature.
 - **Secret masking** — API keys, PSKs, RADIUS/TACACS+ secrets, and
   similar are masked everywhere config is shown, server-side.
 - **Runs on the router** — ships as a small (~17MB), distroless,

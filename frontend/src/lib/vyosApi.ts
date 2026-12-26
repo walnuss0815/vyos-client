@@ -455,7 +455,7 @@ export interface CommitResponse {
 /** Applies a batch of set/delete/comment operations as a single atomic
  * commit. If confirmSeconds > 0, VyOS starts a commit-confirm timer
  * (the "safe apply" mechanism): call confirmCommit before it expires,
- * or VyOS automatically reverts. */
+ * or VyOS undoes the change (see hooks/useUndoNotice.ts). */
 export function commit(ops: ConfigOp[], confirmSeconds?: number): Promise<CommitResponse> {
   return apiRequest<CommitResponse>('/api/config/commit', {
     body: { ops, confirmSeconds: confirmSeconds || undefined },

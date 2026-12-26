@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { setSessionGenerationGetter, setUnauthorizedHandler } from '../lib/api'
 import * as api from '../lib/vyosApi'
+import { useConfirmWindowStore } from './confirmWindow'
 import { useLiveChartsStore } from './liveCharts'
 import { usePendingChangesStore } from './pendingChanges'
 import { useUnsavedCommitStore } from './unsavedCommit'
@@ -15,7 +16,10 @@ const LAST_USER_KEY = 'vyos-client-last-user'
  * if they were made by someone else. */
 function rememberUser(previous: string | null, user: string) {
   const last = previous ?? sessionStorage.getItem(LAST_USER_KEY)
-  if (last !== null && last !== user) usePendingChangesStore.getState().clear()
+  if (last !== null && last !== user) {
+    usePendingChangesStore.getState().clear()
+    useConfirmWindowStore.getState().forgetChanges()
+  }
   sessionStorage.setItem(LAST_USER_KEY, user)
 }
 
@@ -110,6 +114,7 @@ export const useSessionStore = create<SessionState>((set, get) => {
         // browser, or be visible to a different administrator who logs
         // in on the same tab afterward.
         usePendingChangesStore.getState().clear()
+        useConfirmWindowStore.getState().forgetChanges()
         // Committed-but-unsaved paths and values must not show to the
         // next user of a shared browser either.
         useUnsavedCommitStore.getState().markSaved()
