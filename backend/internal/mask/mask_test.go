@@ -11,22 +11,28 @@ import (
 
 func TestIsSensitiveLeaf(t *testing.T) {
 	cases := map[string]bool{
-		"password":             true,
-		"Password":             true, // case-insensitive
-		"plaintext-password":   true,
-		"plaintext_password":   true, // underscore normalization
-		"pre-shared-key":       true,
-		"community":            true,
-		"key":                  true,
-		"secret":               true,
-		"cak":                  true,
-		"md5":                  true,
-		"client-secret":        true,
-		"cisco-authentication": true,
-		"host-name":            false,
-		"address":              false,
-		"description":          false,
-		"interface":            false,
+		"password":                      true,
+		"Password":                      true, // case-insensitive
+		"plaintext-password":            true,
+		"plaintext_password":            true, // underscore normalization
+		"pre-shared-key":                true,
+		"community":                     true,
+		"key":                           true,
+		"secret":                        true,
+		"cak":                           true,
+		"md5":                           true,
+		"client-secret":                 true,
+		"cisco-authentication":          true,
+		"maxmind-license-key":           true,
+		"shared-secret":                 true,
+		"ipv6-peer-interface-id-secret": true,
+		"shared-secret-key":             false, // name of a PKI entry
+		"auth-key":                      false, // name of a PKI entry
+		"crypt-key":                     false, // name of a PKI entry
+		"host-name":                     false,
+		"address":                       false,
+		"description":                   false,
+		"interface":                     false,
 	}
 	for name, want := range cases {
 		if got := mask.IsSensitiveLeaf(name); got != want {
@@ -204,6 +210,33 @@ func TestTree_MasksSensitiveEnvironmentVariable(t *testing.T) {
 	origEnv := config["container"].(map[string]any)["name"].(map[string]any)["web"].(map[string]any)["environment"].(map[string]any)
 	if got := origEnv["DB_PASSWORD"].(map[string]any)["value"]; got != "hunter2" {
 		t.Errorf("expected original tree to be unmodified, got %v", got)
+	}
+}
+
+// TestTree_OpenVPNSharedSecretMasksOnlyKey covers `pki openvpn
+// shared-secret <name>`, where shared-secret is a tag node rather than
+// a leaf: the entry's name must stay readable.
+func TestTree_OpenVPNSharedSecretMasksOnlyKey(t *testing.T) {
+	config := map[string]any{
+		"pki": map[string]any{
+			"openvpn": map[string]any{
+				"shared-secret": map[string]any{
+					"site-a": map[string]any{"key": "dummy-key", "version": "1"},
+				},
+			},
+		},
+	}
+	masked := mask.Tree(config, nil).(map[string]any)
+	entries := masked["pki"].(map[string]any)["openvpn"].(map[string]any)["shared-secret"].(map[string]any)
+	entry, ok := entries["site-a"].(map[string]any)
+	if !ok {
+		t.Fatalf("expected entry name to remain visible, got %v", entries)
+	}
+	if entry["key"] != mask.MaskPlaceholder {
+		t.Errorf("key = %v, want masked", entry["key"])
+	}
+	if entry["version"] != "1" {
+		t.Errorf("version = %v, want unchanged", entry["version"])
 	}
 }
 
