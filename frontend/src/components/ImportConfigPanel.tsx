@@ -1,12 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useCommitConfirm, useSafeApplyInput } from '../hooks/useSafeApply'
+import { useUndoNotice } from '../hooks/useUndoNotice'
 import { ApiError } from '../lib/api'
 import { invalidateConfigQueries } from '../lib/invalidateConfigQueries'
 import { buttonClass, labelClass } from '../lib/formStyles'
 import * as api from '../lib/vyosApi'
 import type { ImportMode } from '../lib/vyosApi'
-import { usePendingChangesStore } from '../store/pendingChanges'
+import { usePendingChangesStore, type PendingChange } from '../store/pendingChanges'
 import { useUnsavedCommitStore } from '../store/unsavedCommit'
 import SafeApplyField, { SAFE_APPLY_RANGE_MESSAGE } from './SafeApplyField'
 
@@ -18,11 +19,10 @@ import SafeApplyField, { SAFE_APPLY_RANGE_MESSAGE } from './SafeApplyField'
  * cart: a file's contents replace-or-overlay the *entire* candidate
  * config in one VyOS-side operation, not a list of discrete set/delete
  * ops this app queued itself, so it doesn't fit that model. Shares
- * PendingChangesBar's commit-confirm UX (the "Safe apply" field and
- * countdown from hooks/useSafeApply.ts), since VyOS treats
- * commit-confirm as a single global timer regardless of which
- * endpoint started it - confirming here reuses the exact same
- * api.confirmCommit() call PendingChangesBar itself uses.
+ * PendingChangesBar's commit-confirm UX (the "Safe apply" field,
+ * countdown and confirmation from hooks/useSafeApply.ts), since VyOS
+ * treats commit-confirm as a single global timer regardless of which
+ * endpoint started it.
  */
 export default function ImportConfigPanel() {
   const queryClient = useQueryClient()
@@ -38,13 +38,14 @@ export default function ImportConfigPanel() {
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
 
-  // VyOS reverts the import on its own once the confirm window ends.
-  const confirm = useCommitConfirm(() => {
-    invalidateConfigQueries(queryClient)
-    setError('The confirm window ran out, so VyOS reverted the import.')
-  })
+  const confirm = useCommitConfirm()
+  const undoNotice = useUndoNotice()
 
-  const canImport = content.trim() !== '' && confirmSecondsValid && (mode === 'merge' || acknowledged)
+  const canImport =
+    content.trim() !== '' &&
+    confirmSecondsValid &&
+    (mode === 'merge' || acknowledged) &&
+    confirm.blockedReason === null
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -59,27 +60,24 @@ export default function ImportConfigPanel() {
     reader.readAsText(file)
   }
 
-  // The import is a standalone VyOS operation, so there are no queued
-  // ops to record; a synthetic entry still marks the config as
-  // committed but not saved.
-  function markImported() {
-    const label = `import (${mode})`
-    markCommitted([{ id: crypto.randomUUID(), op: { op: 'comment', path: [label] }, label }])
-  }
-
   async function runImport() {
     if (!canImport) return
     setBusy(true)
     setError(null)
     setSuccess(false)
     try {
+      // The import is a standalone VyOS operation, so there are no queued
+      // ops to record; a synthetic entry still marks the config as
+      // committed but not saved.
+      const label = `import (${mode})`
+      const imported: PendingChange = { id: crypto.randomUUID(), op: { op: 'comment', path: [label] }, label }
       const result = await api.importConfig(content, mode, safeApply ? confirmSeconds : undefined)
       if (result.pendingConfirm) {
-        confirm.start(result, confirmSeconds)
+        confirm.start(result, confirmSeconds, { kind: 'import', changes: [imported], alsoSave: false })
         return
       }
       setSuccess(true)
-      markImported()
+      markCommitted([imported])
       invalidateConfigQueries(queryClient)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to import configuration.')
@@ -92,11 +90,8 @@ export default function ImportConfigPanel() {
     setBusy(true)
     setError(null)
     try {
-      await api.confirmCommit()
-      confirm.stop()
+      await confirm.keep()
       setSuccess(true)
-      markImported()
-      invalidateConfigQueries(queryClient)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to confirm the import.')
     } finally {
@@ -109,8 +104,7 @@ export default function ImportConfigPanel() {
       <div className="rounded-xl border border-warning-500/40 bg-surface-900 p-4">
         <p className="font-medium text-warning-500">Keep this imported configuration?</p>
         <p className="mt-1 text-sm text-slate-400">
-          VyOS will automatically revert to the previous configuration if you don't confirm within
-          the commit-confirm window. ({confirm.secondsLeft}s left)
+          {undoNotice?.text} ({confirm.secondsLeft}s&nbsp;left)
         </p>
         <button
           onClick={handleKeep}
@@ -171,7 +165,7 @@ export default function ImportConfigPanel() {
             This replaces the <strong>entire</strong> running configuration. If the uploaded file
             doesn't include a working HTTPS API setup (<code>service https api</code>), you could be
             locked out of this app entirely. Safe apply (below) is strongly recommended so VyOS can
-            automatically revert if that happens.
+            undo the import if that happens.
           </p>
           {queuedChanges > 0 && (
             <p className="mt-2 text-sm text-warning-500">
@@ -205,6 +199,7 @@ export default function ImportConfigPanel() {
         {busy ? 'Importing…' : 'Import configuration'}
       </button>
 
+      {confirm.blockedReason && <p className="text-sm text-warning-500">{confirm.blockedReason}</p>}
       {success && <p className="text-sm text-success-500">Configuration imported successfully.</p>}
       {error && <p className="text-sm text-danger-500">{error}</p>}
     </div>

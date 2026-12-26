@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useCommitConfirm, useSafeApplyInput } from '../hooks/useSafeApply'
+import { useUndoNotice } from '../hooks/useUndoNotice'
 import { ApiError } from '../lib/api'
 import { invalidateConfigQueries } from '../lib/invalidateConfigQueries'
 import * as api from '../lib/vyosApi'
@@ -11,11 +12,11 @@ import { useUnsavedCommitStore } from '../store/unsavedCommit'
 import type { ConfigOp } from '../lib/vyosApi'
 import SafeApplyField, { SAFE_APPLY_RANGE_MESSAGE } from './SafeApplyField'
 
-// Which action started the current commit-confirm cycle - both
-// commit and rollback share the exact same VyOS-side mechanism (see
-// handleKeep below), but need different copy in the confirm panel and
-// different post-confirm bookkeeping.
-type PendingAction = 'commit' | 'rollback'
+const KEEP_COPY = {
+  commit: { question: 'Keep these changes?', button: 'Keep changes' },
+  import: { question: 'Keep this imported configuration?', button: 'Keep changes' },
+  rollback: { question: 'Keep this rollback?', button: 'Keep this rollback' },
+}
 
 // Builds a masked, human-readable description of an op for display
 // (both the visible list text and the discard button's aria-label).
@@ -118,13 +119,11 @@ export default function PendingChangesBar() {
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [confirmMarkSaved, setConfirmMarkSaved] = useState(false)
   // Defaults off, not on: Safe apply's whole safety property depends
-  // on the operator actually being able to click "Keep changes" (or
-  // the confirm window expiring and VyOS auto-reverting) - but that
-  // confirm-cycle state (the confirm window/pendingCommitChanges/
-  // saveAfterConfirm below) is plain component state, not persisted
-  // anywhere, so a page reload while a confirm window is open loses
-  // all track of it. Defaulting to on made that an easy trap to fall
-  // into unintentionally (e.g. an unrelated tab close/reload) for
+  // on the operator actually being able to click "Keep changes" - but
+  // the open confirm window (store/confirmWindow.ts) isn't persisted
+  // anywhere, so a page reload while one is open loses all track of
+  // it. Defaulting to on made that an easy trap to fall into
+  // unintentionally (e.g. an unrelated tab close/reload) for
   // every commit, not just the rare cases where the safety net is
   // actually needed - see UpgradesPage.tsx for the one case (self-
   // upgrade) where Safe apply's mechanism can't work AT ALL, not just
@@ -133,36 +132,9 @@ export default function PendingChangesBar() {
   const { enabled: safeApply, seconds: confirmSeconds, defaultSeconds: defaultConfirmSeconds } = safeApplyInput
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [pendingAction, setPendingAction] = useState<PendingAction>('commit')
-  // The exact changes a pending commit-confirm cycle was started for
-  // (pendingAction === 'commit') - captured at the moment Commit was
-  // clicked so handleKeep can still record them in committedChanges
-  // once confirmed, even though usePendingChangesStore's own `changes`
-  // may have moved on (new edits queued) by the time confirmation
-  // actually happens. Unused/stale when pendingAction === 'rollback'.
-  const [pendingCommitChanges, setPendingCommitChanges] = useState<PendingChange[]>([])
-  // Whether "Commit & Save" (rather than plain "Commit") was clicked
-  // to start the current commit-confirm cycle, so handleKeep knows
-  // whether to also save once the user confirms. Without this, "&
-  // Save" was silently dropped whenever Safe apply was on (the
-  // default) - api.save() was only ever called from the no-confirm
-  // path in runCommit, never after a later confirm.
-  const [saveAfterConfirm, setSaveAfterConfirm] = useState(false)
-
-  // VyOS reverts on its own once the commit-confirm window ends, so
-  // the UI must stop offering "Keep" then. A reverted commit's changes
-  // were never removed from the pending list, so they simply show up
-  // as pending again; a reverted rollback leaves the committed list as
-  // it was.
-  const confirm = useCommitConfirm(() => {
-    setSaveAfterConfirm(false)
-    invalidateConfigQueries(queryClient)
-    setError(
-      pendingAction === 'rollback'
-        ? 'The confirm window ran out, so VyOS reverted the rollback and your committed changes are live again.'
-        : 'The confirm window ran out, so VyOS reverted the commit. Your changes are still pending.',
-    )
-  })
+  const confirm = useCommitConfirm(true)
+  const undoNotice = useUndoNotice()
+  const blocked = confirm.blockedReason !== null
 
   // Also stay mounted (rather than disappearing) when there's an error
   // to show, even once changes is empty - e.g. a commit succeeded
@@ -174,7 +146,8 @@ export default function PendingChangesBar() {
   // disappearing the moment the pending-changes cart happens to be
   // empty.
   const dropped = droppedSecretPaths.length
-  if (changes.length === 0 && !confirm.active && !error && !hasUnsavedCommit && dropped === 0) return null
+  const confirmShown = confirm.active || confirm.undoing
+  if (changes.length === 0 && !confirmShown && !error && !hasUnsavedCommit && dropped === 0) return null
 
   const droppedSecretsNotice = dropped > 0 && (
     <div className="mt-2 text-sm text-warning-500">
@@ -235,10 +208,7 @@ export default function PendingChangesBar() {
         safeApply ? confirmSeconds : undefined,
       )
       if (result.pendingConfirm) {
-        setPendingAction('commit')
-        setPendingCommitChanges(committing)
-        setSaveAfterConfirm(alsoSave)
-        confirm.start(result, confirmSeconds)
+        confirm.start(result, confirmSeconds, { kind: 'commit', changes: committing, alsoSave })
         return
       }
       // Only what was committed - edits queued while the request was in
@@ -264,40 +234,21 @@ export default function PendingChangesBar() {
     }
   }
 
-  // Confirms whichever action (commit or rollback) started the
-  // current commit-confirm cycle - both go through the exact same
-  // VyOS-side mechanism (confirmCommit/ConfigFileConfirm confirms one
-  // session-scoped timer regardless of which endpoint started it), but
-  // need different bookkeeping once confirmed: a confirmed commit adds
-  // to committedChanges (unless it was "& Save"), a confirmed rollback
-  // clears it entirely - the running config now matches disk again.
   async function handleKeep() {
     setBusy(true)
     setError(null)
     try {
-      await api.confirmCommit()
-      invalidateConfigQueries(queryClient)
-      confirm.stop()
-      if (pendingAction === 'rollback') {
-        markSaved()
-      } else {
-        removeMany(pendingCommitChanges.map((c) => c.id))
-        markCommitted(pendingCommitChanges) // see runCommit's identical call for why this is unconditional
-        if (saveAfterConfirm) {
-          await saveAfterSuccessfulCommit()
-        }
-      }
+      if (await confirm.keep()) await saveAfterSuccessfulCommit()
     } catch (err) {
       setError(
         err instanceof ApiError
           ? err.message
-          : pendingAction === 'rollback'
+          : confirm.kind === 'rollback'
             ? 'Failed to confirm the rollback.'
             : 'Failed to confirm changes.',
       )
     } finally {
       setBusy(false)
-      setSaveAfterConfirm(false)
     }
   }
 
@@ -344,8 +295,7 @@ export default function PendingChangesBar() {
           : defaultConfirmSeconds
       const result = await api.rollback(rollbackConfirmSeconds)
       if (result.pendingConfirm) {
-        setPendingAction('rollback')
-        confirm.start(result, rollbackConfirmSeconds)
+        confirm.start(result, rollbackConfirmSeconds, { kind: 'rollback', changes: [], alsoSave: false })
         return
       }
       invalidateConfigQueries(queryClient)
@@ -358,30 +308,35 @@ export default function PendingChangesBar() {
   }
 
   if (confirm.active) {
-    const isRollback = pendingAction === 'rollback'
+    const copy = KEEP_COPY[confirm.kind ?? 'commit']
     return (
       <div className="fixed inset-x-0 bottom-0 z-50 border-t border-warning-500/40 bg-surface-900/95 backdrop-blur">
         <div className="mx-auto flex max-w-5xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="font-medium text-warning-500">
-              {isRollback ? 'Keep this rollback?' : 'Keep these changes?'}
-            </p>
+            <p className="font-medium text-warning-500">{copy.question}</p>
             <p className="text-sm text-slate-400">
-              VyOS will automatically {isRollback ? 'restore your committed changes' : 'revert to the previous configuration'} if
-              you don't confirm within the commit-confirm window. ({confirm.secondsLeft}s left)
+              {undoNotice?.text} ({confirm.secondsLeft}s&nbsp;left)
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex shrink-0 gap-2">
             <button
               onClick={handleKeep}
               disabled={busy}
               className="rounded-lg bg-success-600 px-4 py-2 text-sm font-medium text-black hover:brightness-110 disabled:opacity-60"
             >
-              {isRollback ? 'Keep this rollback' : 'Keep changes'}
+              {copy.button}
             </button>
           </div>
         </div>
         {error && <p className="px-4 pb-3 text-sm text-danger-500">{error}</p>}
+      </div>
+    )
+  }
+
+  if (changes.length === 0 && confirm.undoing) {
+    return (
+      <div className="fixed inset-x-0 bottom-0 z-50 border-t border-warning-500/40 bg-surface-900/95 backdrop-blur">
+        <p className="mx-auto max-w-5xl px-4 py-3 text-sm text-warning-500">{confirm.blockedReason}</p>
       </div>
     )
   }
@@ -431,14 +386,14 @@ export default function PendingChangesBar() {
             <div className="flex shrink-0 items-center gap-3">
               <button
                 onClick={() => void handleStandaloneSave()}
-                disabled={busy}
+                disabled={busy || blocked}
                 className="rounded-lg bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-500 disabled:opacity-60"
               >
                 {busy ? 'Saving…' : 'Save'}
               </button>
               <button
                 onClick={() => void runRollback()}
-                disabled={busy}
+                disabled={busy || blocked}
                 className="rounded-lg border border-danger-500 px-3 py-1.5 text-sm font-medium text-danger-500 hover:bg-danger-500/10 disabled:opacity-60"
               >
                 Rollback
@@ -461,6 +416,7 @@ export default function PendingChangesBar() {
             It will be lost on reboot unless saved. Rollback discards it entirely, restoring the
             last saved configuration.
           </p>
+          {blocked && <p className="mt-2 text-sm text-warning-500">{confirm.blockedReason}</p>}
           {droppedSecretsNotice}
 
           {expanded && <ChangeList items={committedChanges} />}
@@ -514,14 +470,14 @@ export default function PendingChangesBar() {
             </button>
             <button
               onClick={() => void runCommit(false)}
-              disabled={busy || !confirmSecondsValid || hasInvalidQuoteValue}
+              disabled={busy || blocked || !confirmSecondsValid || hasInvalidQuoteValue}
               className="rounded-lg border border-accent-500 px-3 py-1.5 text-sm font-medium text-accent-500 hover:bg-accent-500/10 disabled:opacity-60"
             >
               Commit
             </button>
             <button
               onClick={() => void runCommit(true)}
-              disabled={busy || !confirmSecondsValid || hasInvalidQuoteValue}
+              disabled={busy || blocked || !confirmSecondsValid || hasInvalidQuoteValue}
               className="rounded-lg bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-500 disabled:opacity-60"
             >
               Commit &amp; Save
@@ -529,6 +485,7 @@ export default function PendingChangesBar() {
           </div>
         </div>
 
+        {blocked && <p className="mt-2 text-sm text-warning-500">{confirm.blockedReason}</p>}
         {!confirmSecondsValid && (
           <p className="mt-2 text-sm text-danger-500">{SAFE_APPLY_RANGE_MESSAGE}</p>
         )}

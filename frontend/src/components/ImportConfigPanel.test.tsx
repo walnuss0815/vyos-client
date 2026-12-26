@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { server } from '../test/mocks/server'
 import { createTestQueryClient, renderWithProviders } from '../test/testUtils'
+import { useConfirmWindowStore } from '../store/confirmWindow'
 import { usePendingChangesStore } from '../store/pendingChanges'
 import { useUnsavedCommitStore } from '../store/unsavedCommit'
 import ImportConfigPanel from './ImportConfigPanel'
@@ -16,6 +17,7 @@ beforeEach(() => {
   localStorage.clear()
   usePendingChangesStore.setState({ changes: [] })
   useUnsavedCommitStore.setState({ committedChanges: [] })
+  useConfirmWindowStore.setState({ window: null })
   server.use(http.post('/api/config/import', () => HttpResponse.json({ pendingConfirm: false })))
 })
 
@@ -138,7 +140,7 @@ describe('ImportConfigPanel', () => {
       })
 
       expect(screen.queryByText(/keep this imported configuration/i)).not.toBeInTheDocument()
-      expect(screen.getByText(/reverted the import/i)).toBeInTheDocument()
+      expect(screen.getByText('Time is up. VyOS is undoing the change.')).toBeInTheDocument()
     } finally {
       vi.useRealTimers()
     }

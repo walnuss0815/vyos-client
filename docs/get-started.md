@@ -195,8 +195,15 @@ password (the default `vyos-users` auth mode from step 2) — or with
   Safe apply here too).
 - **Pending changes bar** — review what you've queued, discard it, or
   commit it. "Safe apply" starts a VyOS commit-confirm timer: if you don't
-  click **Keep changes** within the countdown, VyOS automatically reverts
-  — useful when you're not 100% sure a change won't lock you out.
+  click **Keep changes** within the countdown, VyOS undoes the change —
+  useful when you're not 100% sure a change won't lock you out. By default
+  the router **reboots** for this and starts with the last saved
+  configuration, so earlier unsaved commits are lost too. With
+  `set system config-management commit-confirm action reload` it restores
+  the previous configuration without a reboot. The app shows which of the
+  two applies. Until you confirm, or until 30 seconds after the
+  countdown ended, you can queue changes but not commit, save, import or
+  roll back.
 - **Commit vs Save** — mirrors VyOS's own distinction. **Commit** applies
   to the running configuration immediately (like typing `commit` at the
   CLI); **Save** persists the running configuration to `/config/config.boot`
@@ -207,11 +214,11 @@ password (the default `vyos-users` auth mode from step 2) — or with
   actually saving does (or dismissing it via "Mark as saved", if it's
   gone stale). A **Rollback** button next to Save discards those
   changes entirely, restoring the last saved configuration — always
-  behind its own commit-confirm window, so VyOS can automatically
-  restore what was running if the rollback itself turns out to be a
-  problem. This can only ever track commits made *through this app* —
-  a change committed via the CLI or another session won't be detected,
-  which is why the System > Power page also has standalone,
+  behind its own commit-confirm window. If you don't confirm it, only the
+  `reload` setting brings the discarded changes back; a reboot also ends
+  in the last saved configuration. This can only ever track commits made
+  *through this app* — a change committed via the CLI or another session
+  won't be detected, which is why the System > Power page also has standalone,
   always-available **Save now** and **Rollback** buttons, independent
   of that tracked list.
 
