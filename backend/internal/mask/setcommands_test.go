@@ -85,6 +85,16 @@ func TestRedactSetCommands_MultipleQuotedPathSegments(t *testing.T) {
 			line: `set vpn ipsec site-to-site peer 'x' authentication pre-shared-secret 'it has spaces'`,
 			want: `set vpn ipsec site-to-site peer 'x' authentication pre-shared-secret '` + mask.MaskPlaceholder + `'`,
 		},
+		{
+			name: "openvpn shared-secret is a tag node, only its key is masked",
+			line: `set pki openvpn shared-secret 'site-a' key 'dummy-key'`,
+			want: `set pki openvpn shared-secret 'site-a' key '` + mask.MaskPlaceholder + `'`,
+		},
+		{
+			name: "openvpn shared-secret version is untouched",
+			line: `set pki openvpn shared-secret site-a version '1'`,
+			want: `set pki openvpn shared-secret site-a version '1'`,
+		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -142,7 +152,7 @@ func TestRedactSetCommands_SNMPCommunityName(t *testing.T) {
 }
 
 func TestRedactSetCommands_NewSecretLeaves(t *testing.T) {
-	for _, leaf := range []string{"cak", "md5", "client-secret", "cisco-authentication"} {
+	for _, leaf := range []string{"cak", "md5", "client-secret", "cisco-authentication", "maxmind-license-key", "shared-secret", "ipv6-peer-interface-id-secret"} {
 		line := `set some path '` + leaf + `-parent' ` + leaf + ` 'topsecret'`
 		want := `set some path '` + leaf + `-parent' ` + leaf + ` '` + mask.MaskPlaceholder + `'`
 		if got := mask.RedactSetCommands(line); got != want {

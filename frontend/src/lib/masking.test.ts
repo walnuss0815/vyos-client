@@ -12,6 +12,9 @@ describe('isSensitiveLeaf', () => {
     expect(isSensitiveLeaf('md5')).toBe(true)
     expect(isSensitiveLeaf('client-secret')).toBe(true)
     expect(isSensitiveLeaf('cisco-authentication')).toBe(true)
+    expect(isSensitiveLeaf('maxmind-license-key')).toBe(true)
+    expect(isSensitiveLeaf('shared-secret')).toBe(true)
+    expect(isSensitiveLeaf('ipv6-peer-interface-id-secret')).toBe(true)
   })
 
   it('normalizes underscores to hyphens', () => {
@@ -22,6 +25,12 @@ describe('isSensitiveLeaf', () => {
     expect(isSensitiveLeaf('host-name')).toBe(false)
     expect(isSensitiveLeaf('address')).toBe(false)
     expect(isSensitiveLeaf('description')).toBe(false)
+  })
+
+  it('does not match leaves holding the name of a PKI entry', () => {
+    expect(isSensitiveLeaf('shared-secret-key')).toBe(false)
+    expect(isSensitiveLeaf('auth-key')).toBe(false)
+    expect(isSensitiveLeaf('crypt-key')).toBe(false)
   })
 })
 
@@ -55,6 +64,11 @@ describe('isMaskedPath', () => {
   it('still matches an exact sensitive leaf name', () => {
     expect(isMaskedPath(['system', 'login', 'user', 'x', 'authentication', 'plaintext-password'])).toBe(true)
     expect(isMaskedPath(['system', 'host-name'])).toBe(false)
+  })
+
+  it('matches only the key of an OpenVPN shared-secret entry, not its other leaves', () => {
+    expect(isMaskedPath(['pki', 'openvpn', 'shared-secret', 'site-a', 'key'])).toBe(true)
+    expect(isMaskedPath(['pki', 'openvpn', 'shared-secret', 'site-a', 'version'])).toBe(false)
   })
 
   it('matches a generic "value" leaf whose tag-node identifier looks sensitive', () => {
