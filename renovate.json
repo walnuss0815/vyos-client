@@ -79,7 +79,7 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Tracks e2e/vyos-versions.env's pinned rolling-release tag against vyos/vyos-nightly-build's real GitHub Releases feed - always kept at the actual latest rolling build. 'loose' versioning because the default (semver-coerced) treats the '-HHMM-rolling' suffix as a prerelease and never proposes an update.",
+      "description": "Tracks e2e/vyos-versions.env's pinned rolling-release tag against vyos/vyos-nightly-build's real GitHub Releases feed - kept at the latest rolling build that is at least 3 days old (minimumReleaseAge). 'loose' versioning because the default (semver-coerced) treats the '-HHMM-rolling' suffix as a prerelease and never proposes an update.",
       "managerFilePatterns": ["/^e2e/vyos-versions\\.env$/"],
       "matchStrings": ["VYOS_ROLLING_TAG=(?<currentValue>\\S+)"],
       "depNameTemplate": "vyos/vyos-nightly-build",
