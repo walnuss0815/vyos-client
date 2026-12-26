@@ -32,7 +32,7 @@ COPY shared/ /src/shared/
 RUN npm run build
 
 # ---- backend build ----------------------------------------------------
-FROM golang:1.27-alpine AS backend-build
+FROM golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS backend-build
 WORKDIR /src/backend
 
 # Cache module downloads separately from source changes.
@@ -55,7 +55,7 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
     go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/vyos-client ./cmd/vyos-client
 
 # ---- final image --------------------------------------------------
-FROM gcr.io/distroless/static-debian12:nonroot AS final
+FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab AS final
 
 COPY --from=backend-build /out/vyos-client /usr/local/bin/vyos-client
 
