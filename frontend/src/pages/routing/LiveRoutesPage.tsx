@@ -1,5 +1,6 @@
 import RefreshControl from '../../components/RefreshControl'
 import RoutesTable from '../../components/RoutesTable'
+import LoadError from '../../components/LoadError'
 import { useRoutes } from '../../hooks/useRoutes'
 
 /** The original /routes page content, now the "Live Routes" tab
@@ -16,7 +17,7 @@ export default function LiveRoutesPage() {
       </div>
 
       {isLoading && <p className="text-sm text-slate-400">Loading…</p>}
-      {isError && <p className="text-sm text-danger-500">Failed to load routing information.</p>}
+      {isError && <LoadError>Failed to load routing information.</LoadError>}
 
       {data && (
         <div className="space-y-8">

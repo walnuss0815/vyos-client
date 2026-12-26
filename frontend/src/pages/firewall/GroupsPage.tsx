@@ -14,6 +14,7 @@ import { buttonClass, inputClass, labelClass } from '../../lib/formStyles'
 import { isValidVyOSIdentifier } from '../../lib/vyosIdentifier'
 import FieldLabel from '../../components/FieldLabel'
 import InfoTooltip from '../../components/InfoTooltip'
+import LoadError from '../../components/LoadError'
 
 const MEMBER_PLACEHOLDER: Record<GroupType, string> = {
   'address-group': '10.0.0.1 or 10.0.0.1-10.0.0.8',
@@ -25,7 +26,7 @@ const MEMBER_PLACEHOLDER: Record<GroupType, string> = {
 }
 
 export default function GroupsPage() {
-  const { groups, isLoading, isError } = useFirewallConfig()
+  const { data, groups, isLoading, isError } = useFirewallConfig()
   const [type, setType] = useState<GroupType>('address-group')
   const [showCreate, setShowCreate] = useState(false)
 
@@ -64,13 +65,13 @@ export default function GroupsPage() {
       )}
 
       {isLoading && <p className="text-sm text-slate-400">Loading…</p>}
-      {isError && <p className="text-sm text-danger-500">Failed to load firewall configuration.</p>}
+      {isError && <LoadError>Failed to load firewall configuration.</LoadError>}
 
       <div className="space-y-3">
         {groupsOfType.map((group) => (
           <GroupCard key={`${group.type}-${group.name}`} group={group} />
         ))}
-        {!isLoading && groupsOfType.length === 0 && (
+        {data && groupsOfType.length === 0 && (
           <p className="text-sm text-slate-500">No {GROUP_TYPE_LABELS[type].toLowerCase()} configured yet.</p>
         )}
       </div>

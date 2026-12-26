@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { NavLink } from 'react-router-dom'
+import LoadError from '../../components/LoadError'
 import { useSystemImages } from '../../hooks/useSystemImages'
 import { buttonClass, inputClass } from '../../lib/formStyles'
 import { addSystemImage, deleteSystemImage } from '../../lib/vyosApi'
@@ -180,7 +181,7 @@ export default function ImagesPage() {
       {deleteError && <p className="mb-2 text-xs text-danger-500">{deleteError}</p>}
 
       {query.isLoading && <p className="text-sm text-slate-400">Loading…</p>}
-      {query.isError && <p className="text-sm text-danger-500">Failed to load system images.</p>}
+      {query.isError && <LoadError>Failed to load system images.</LoadError>}
       {query.data && images.length === 0 && (
         <p className="text-sm text-slate-500">No system images found.</p>
       )}

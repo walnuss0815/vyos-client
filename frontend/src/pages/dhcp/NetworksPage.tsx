@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import NetworkCard from '../../components/dhcp/NetworkCard'
+import LoadError from '../../components/LoadError'
 import { useDHCPConfig } from '../../hooks/useDHCPConfig'
 import { useDHCPLeases } from '../../hooks/useDHCPLeases'
 import { rangePath, sharedNetworkPath } from '../../lib/dhcpConfigParse'
@@ -16,7 +17,7 @@ import { usePendingChangesStore } from '../../store/pendingChanges'
  * data the Leases tab shows) for the pool-utilization bars.
  */
 export default function NetworksPage() {
-  const { sharedNetworks, isLoading, isError } = useDHCPConfig()
+  const { data, sharedNetworks, isLoading, isError } = useDHCPConfig()
   const leasesQuery = useDHCPLeases()
   const [showCreate, setShowCreate] = useState(false)
 
@@ -47,13 +48,13 @@ export default function NetworksPage() {
       )}
 
       {loading && <p className="text-sm text-slate-400">Loading…</p>}
-      {errored && <p className="text-sm text-danger-500">Failed to load DHCP configuration.</p>}
+      {errored && <LoadError>Failed to load DHCP configuration.</LoadError>}
 
       <div className="space-y-3">
         {sharedNetworks.map((network) => (
           <NetworkCard key={network.name} network={network} leases={leases} />
         ))}
-        {!loading && sharedNetworks.length === 0 && (
+        {data && sharedNetworks.length === 0 && (
           <p className="text-sm text-slate-500">No shared networks configured yet.</p>
         )}
       </div>

@@ -1,10 +1,11 @@
 import BGPGlobalSettings from '../../components/bgp/BGPGlobalSettings'
 import BGPNetworksAndRedistribution from '../../components/bgp/BGPNetworksAndRedistribution'
 import BGPPeerList from '../../components/bgp/BGPPeerList'
+import LoadError from '../../components/LoadError'
 import { useBGPConfig } from '../../hooks/useBGPConfig'
 
 export default function BGPPage() {
-  const { bgp, isLoading, isError } = useBGPConfig()
+  const { data, bgp, isLoading, isError } = useBGPConfig()
 
   return (
     <div>
@@ -18,9 +19,9 @@ export default function BGPPage() {
       </p>
 
       {isLoading && <p className="text-sm text-slate-400">Loading…</p>}
-      {isError && <p className="text-sm text-danger-500">Failed to load BGP configuration.</p>}
+      {isError && <LoadError>Failed to load BGP configuration.</LoadError>}
 
-      {!isLoading && !isError && (
+      {data && (
         <div className="space-y-6">
           <BGPGlobalSettings bgp={bgp} />
           <BGPPeerList

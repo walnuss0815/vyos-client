@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import LoadError from '../../components/LoadError'
 import { useContainerConfig } from '../../hooks/useContainerConfig'
 import { useContainerImages } from '../../hooks/useContainerImages'
 import { unreferencedImages } from '../../lib/containerImageMatch'
@@ -182,7 +183,7 @@ export default function ImagesPage() {
       )}
 
       {query.isLoading && <p className="text-sm text-slate-400">Loading…</p>}
-      {query.isError && <p className="text-sm text-danger-500">Failed to load container images.</p>}
+      {query.isError && <LoadError>Failed to load container images.</LoadError>}
       {query.data && query.data.length === 0 && (
         <p className="text-sm text-slate-500">No container images have been pulled onto this router yet.</p>
       )}

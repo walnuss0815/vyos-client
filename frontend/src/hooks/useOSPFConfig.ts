@@ -32,6 +32,9 @@ export function useOSPFConfig() {
   return {
     ospf: config.ospf,
     ospfv3: config.ospfv3,
+    // Tells "nothing configured" apart from "never loaded", which both
+    // parse to an empty process.
+    loaded: { ospf: ospfQuery.data !== undefined, ospfv3: ospfv3Query.data !== undefined },
     isLoading: ospfQuery.isLoading || ospfv3Query.isLoading,
     isError: ospfQuery.isError || ospfv3Query.isError,
     // Matching the fuller surface every single-fetch config hook

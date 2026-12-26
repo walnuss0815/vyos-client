@@ -9,11 +9,12 @@ import { isValidVyOSIdentifier } from '../../lib/vyosIdentifier'
 import ZoneMatrix from '../../components/firewall/ZoneMatrix'
 import FieldLabel from '../../components/FieldLabel'
 import InfoTooltip from '../../components/InfoTooltip'
+import LoadError from '../../components/LoadError'
 
 type View = 'list' | 'matrix'
 
 export default function ZonesPage() {
-  const { zones, rulesets, isLoading, isError } = useFirewallConfig()
+  const { data, zones, rulesets, isLoading, isError } = useFirewallConfig()
   const [showCreate, setShowCreate] = useState(false)
   const [view, setView] = useState<View>('list')
 
@@ -61,16 +62,16 @@ export default function ZonesPage() {
       )}
 
       {isLoading && <p className="text-sm text-slate-400">Loading…</p>}
-      {isError && <p className="text-sm text-danger-500">Failed to load firewall configuration.</p>}
+      {isError && <LoadError>Failed to load firewall configuration.</LoadError>}
 
       {view === 'matrix' ? (
-        <ZoneMatrix zones={zones} rulesets={rulesets} />
+        data && <ZoneMatrix zones={zones} rulesets={rulesets} />
       ) : (
         <div className="space-y-3">
           {zones.map((zone) => (
             <ZoneCard key={zone.name} zone={zone} />
           ))}
-          {!isLoading && zones.length === 0 && (
+          {data && zones.length === 0 && (
             <p className="text-sm text-slate-500">No zones configured yet.</p>
           )}
         </div>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import LocalRouteSection from '../../components/policy/LocalRouteSection'
+import LoadError from '../../components/LoadError'
 import { usePolicyConfig } from '../../hooks/usePolicyConfig'
 import type { LocalRouteFamily } from '../../lib/policyTypes'
 
@@ -13,7 +14,7 @@ export default function LocalRoutePage() {
   const { localRoutes, isLoading, isError } = usePolicyConfig()
 
   if (isLoading) return <p className="text-sm text-slate-400">Loading…</p>
-  if (isError) return <p className="text-sm text-danger-500">Failed to load policy configuration.</p>
+  if (isError) return <LoadError>Failed to load policy configuration.</LoadError>
 
   return (
     <div>

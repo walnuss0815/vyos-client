@@ -52,6 +52,10 @@ export function useInterfaceConfig() {
 
   return {
     ...derived,
+    // Tells "nothing configured" apart from "never loaded", which both
+    // parse to empty lists.
+    interfacesLoaded: interfacesQuery.data !== undefined,
+    vrfsLoaded: vrfQuery.data !== undefined,
     isLoading: interfacesQuery.isLoading || vrfQuery.isLoading,
     isError: interfacesQuery.isError || vrfQuery.isError,
     // Matching the fuller surface every single-fetch config hook

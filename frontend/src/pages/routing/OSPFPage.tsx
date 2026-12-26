@@ -3,6 +3,7 @@ import OSPFAreaList from '../../components/ospf/OSPFAreaList'
 import OSPFGlobalSettings from '../../components/ospf/OSPFGlobalSettings'
 import OSPFInterfaceList from '../../components/ospf/OSPFInterfaceList'
 import OSPFRedistribution from '../../components/ospf/OSPFRedistribution'
+import LoadError from '../../components/LoadError'
 import { useOSPFConfig } from '../../hooks/useOSPFConfig'
 import type { OSPFProtocol } from '../../lib/ospfTypes'
 
@@ -18,7 +19,7 @@ const PROTOCOL_TABS: { protocol: OSPFProtocol; label: string }[] = [
  * heavily. */
 export default function OSPFPage() {
   const [protocol, setProtocol] = useState<OSPFProtocol>('ospf')
-  const { ospf, ospfv3, isLoading, isError } = useOSPFConfig()
+  const { ospf, ospfv3, loaded, isLoading, isError } = useOSPFConfig()
   const process = protocol === 'ospf' ? ospf : ospfv3
 
   return (
@@ -47,9 +48,9 @@ export default function OSPFPage() {
       </div>
 
       {isLoading && <p className="text-sm text-slate-400">Loading…</p>}
-      {isError && <p className="text-sm text-danger-500">Failed to load OSPF configuration.</p>}
+      {isError && <LoadError>Failed to load OSPF configuration.</LoadError>}
 
-      {!isLoading && !isError && (
+      {loaded[protocol] && (
         // Keyed by protocol: several child components (OSPFGlobalSettings
         // most notably) keep protocol-specific local draft/UI state that
         // must not survive a tab switch - remounting on protocol change
