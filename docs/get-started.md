@@ -3,7 +3,7 @@
 This guide walks through running VyOS Client as a container on VyOS itself,
 end to end: enabling the API, deploying the container, and logging in.
 
-> Tested against a VyOS rolling release close to `2026.08.xx-rolling`, plus
+> Tested against a VyOS rolling release close to `2026.12.xx-rolling`, plus
 > the last 4 VyOS Stream releases (see
 > [architecture.md](architecture.md#tested-against) for the exact pinned
 > builds). VyOS Client only uses the REST half of VyOS's HTTP API — no SSH,
