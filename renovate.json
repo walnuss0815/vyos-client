@@ -69,20 +69,22 @@
       "labels": ["dependencies", "e2e-vyos-version"]
     },
     {
-      "description": "VyOS Stream's tag format has changed over the channel's own history (older releases: '1.5-stream-YYYY-QN'; current: 'YYYY.MM') - 'loose' versioning compares these as dot/hyphen-separated segments, which happens to still sort every real release chronologically today (numeric year always outranks the old '1.5' prefix), but re-verify this against https://vyos.net/get/stream/ if VyOS ever changes the format again and a bump looks wrong.",
+      "description": "VyOS Stream's tag format has changed over the channel's own history (older releases: '1.5-stream-YYYY-QN'; current: 'YYYY.MM') - 'loose' versioning compares these as dot/hyphen-separated segments, which happens to still sort every real release chronologically today (numeric year always outranks the old '1.5' prefix), but re-verify this against https://vyos.net/get/stream/ if VyOS ever changes the format again and a bump looks wrong. No minimumReleaseAge: the page has no release dates, so with one set every update stays pending forever.",
       "matchDatasources": ["custom.vyos-stream"],
       "extractVersion": "/stream/(?<version>[^/]+)/vyos-[^/]+-generic-amd64\\.iso$",
-      "versioning": "loose"
+      "versioning": "loose",
+      "minimumReleaseAge": null
     }
   ],
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Tracks e2e/vyos-versions.env's pinned rolling-release tag against vyos/vyos-nightly-build's real GitHub Releases feed - always kept at the actual latest rolling build.",
+      "description": "Tracks e2e/vyos-versions.env's pinned rolling-release tag against vyos/vyos-nightly-build's real GitHub Releases feed - always kept at the actual latest rolling build. 'loose' versioning because the default (semver-coerced) treats the '-HHMM-rolling' suffix as a prerelease and never proposes an update.",
       "managerFilePatterns": ["/^e2e/vyos-versions\\.env$/"],
       "matchStrings": ["VYOS_ROLLING_TAG=(?<currentValue>\\S+)"],
       "depNameTemplate": "vyos/vyos-nightly-build",
-      "datasourceTemplate": "github-releases"
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "loose"
     },
     {
       "customType": "regex",
