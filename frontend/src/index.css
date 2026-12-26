@@ -15,10 +15,14 @@
   --color-surface-600: #2a3140;
   --color-surface-border: #262c38;
 
+  --color-accent-400: #60a5fa;
   --color-accent-500: #3b82f6;
   --color-accent-600: #2563eb;
 
+  --color-danger-400: #f87171;
   --color-danger-500: #ef4444;
+  --color-danger-600: #dc2626;
+  --color-warning-400: #fbbf24;
   --color-warning-500: #f59e0b;
   --color-success-500: #22c55e;
   --color-success-600: #22c55e;
@@ -46,7 +50,8 @@
  * app, always for the strongest/primary text color) is intentionally
  * repurposed here as this app's "primary text" token rather than left
  * as a literal color - do not use `text-white` for anything that must
- * stay white regardless of theme.
+ * stay white regardless of theme. The exception is text on a solid
+ * accent or danger button, see the rules below `.dark`.
  */
 :root {
   --color-surface-950: #f1f5f9;
@@ -56,11 +61,15 @@
   --color-surface-600: #cbd5e1;
   --color-surface-border: #e2e8f0;
 
+  --color-accent-400: #1d4ed8;
   --color-accent-500: #2563eb;
   --color-accent-600: #2563eb;
 
   /* Text tokens are kept at WCAG AA contrast (>= 4.5:1) on white. */
+  --color-danger-400: #b91c1c;
   --color-danger-500: #dc2626;
+  --color-danger-600: #dc2626;
+  --color-warning-400: #92400e;
   --color-warning-500: #b45309;
   --color-success-500: #15803d;
   /* Fill behind black button text; the darker text shade would drop it below AA. */
@@ -82,10 +91,14 @@
   --color-surface-600: #2a3140;
   --color-surface-border: #262c38;
 
+  --color-accent-400: #60a5fa;
   --color-accent-500: #3b82f6;
   --color-accent-600: #2563eb;
 
+  --color-danger-400: #f87171;
   --color-danger-500: #ef4444;
+  --color-danger-600: #dc2626;
+  --color-warning-400: #fbbf24;
   --color-warning-500: #f59e0b;
   --color-success-500: #22c55e;
   --color-success-600: #22c55e;
@@ -96,6 +109,22 @@
   --color-slate-400: oklch(70.4% 0.04 256.788);
   --color-slate-500: oklch(55.4% 0.046 257.417);
   --color-slate-600: oklch(44.6% 0.043 257.281);
+}
+
+/*
+ * Solid buttons need white text in both themes. They all share
+ * `hover:bg-accent-500`, so each sets that token to a darker shade of
+ * its own fill.
+ */
+.bg-accent-600,
+.file\:bg-accent-600::file-selector-button {
+  --color-white: #fff;
+  --color-accent-500: #1d4ed8;
+}
+
+.bg-danger-600 {
+  --color-white: #fff;
+  --color-accent-500: #b91c1c;
 }
 
 @layer base {
