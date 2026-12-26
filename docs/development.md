@@ -86,10 +86,12 @@ cd e2e/tests && npm run screenshot
 docker compose down
 ```
 
-It logs in as `admin`/`admin`, forces dark mode, and fast-forwards a
-fake clock through a full chart window so the CPU/Memory/Throughput
-sparklines are fully populated rather than showing only a sliver of
-data at the right edge. See
+It logs in as `admin`/`admin`, forces dark mode, and records a full
+chart window in real time (a bit over 5 minutes) so the
+CPU/Memory/Throughput sparklines are fully populated rather than showing
+only a sliver of data at the right edge. `mock-vyos` computes load,
+memory and interface counters from the time since it started, so the
+charts show moving values. See
 [screenshot-dashboard.mjs](../e2e/tests/tools/screenshot-dashboard.mjs)
 for override environment variables (e.g. to point it at a different
 stack).
