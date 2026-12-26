@@ -8,6 +8,8 @@
 // match nixpkgs' playwright-driver Chromium - see ../../../flake.nix)
 // rather than adding a second one.
 //
+// Takes a bit over 5 minutes: it records one full chart window live.
+//
 // Usage:
 //   cp .env.example .env && docker compose up --build -d
 //   npm run screenshot   (from e2e/tests/)
@@ -35,10 +37,9 @@ const outFile = path.resolve(
 // liveCharts.ts: the fixed 5-minute span the CPU/Memory/Throughput
 // sparkline charts' x-axis always represents (newest sample pinned to
 // the right edge, regardless of how many samples actually exist yet -
-// see UsageChart.tsx). Used below to fast-forward a fake clock through
-// a full window's worth of "Live charts (2s)" polls, so the charts are
-// fully populated rather than showing a few samples squeezed into a
-// sliver at the right edge.
+// see UsageChart.tsx). Waited out below, so the charts are fully
+// populated rather than showing a few samples squeezed into a sliver
+// at the right edge.
 const CHART_WINDOW_MS = 150 * 2000
 
 const browser = await chromium.launch()
@@ -74,13 +75,6 @@ try {
 
   const page = await context.newPage()
 
-  // Installed before navigating so login proceeds under a real-time-
-  // flowing fake clock (per Playwright's own recommendation) - only
-  // once the Dashboard is up do we deliberately run the clock forward
-  // through a full chart window below, well beyond the ~5 real minutes
-  // it would otherwise take to naturally accumulate that many polls.
-  await page.clock.install()
-
   await page.goto('/login')
   await page.getByLabel('Username').fill(username)
   await page.getByLabel('Password').fill(password)
@@ -95,15 +89,9 @@ try {
   const versionCard = page.getByRole('main').getByText('VyOS version').locator('..')
   await expect(versionCard).not.toContainText('…')
 
-  // Runs the fake clock forward through a full chart window so the
-  // "Live charts (2s)" polling (a real setInterval/setTimeout, now
-  // intercepted by the fake clock) fires ~150 times. Unlike
-  // `clock.fastForward` (which only fires each due timer at most
-  // once, jumping straight to the end), `runFor` fires every due
-  // callback along the way and waits for the real fetch each one
-  // triggers to settle before continuing - so this produces genuine
-  // polled samples, just via simulated rather than real elapsed time.
-  await page.clock.runFor(CHART_WINDOW_MS)
+  // Records a full chart window of real "Live charts (2s)" polls. The
+  // extra 10 seconds cover the first polls: a throughput rate needs two.
+  await page.waitForTimeout(CHART_WINDOW_MS + 10_000)
 
   await mkdir(path.dirname(outFile), { recursive: true })
   await page.screenshot({ path: outFile })

@@ -2,6 +2,7 @@ package testutil_test
 
 import (
 	"context"
+	"strconv"
 	"testing"
 
 	"github.com/walnuss0815/vyos-client/backend/internal/testutil"
@@ -41,5 +42,30 @@ func TestFakeVyOS_RequestsIsBounded(t *testing.T) {
 	last := fake.Requests[len(fake.Requests)-1]
 	if last.Endpoint != "/retrieve" {
 		t.Errorf("most recent recorded request endpoint = %q, want /retrieve", last.Endpoint)
+	}
+}
+
+func TestFakeVyOS_ShowFuncsComputeEachOutput(t *testing.T) {
+	fake := testutil.New("test-key")
+	defer fake.Close()
+	calls := 0
+	fake.ShowOutputs["counter"] = "fixed"
+	fake.ShowFuncs["counter"] = func() string {
+		calls++
+		return strconv.Itoa(calls)
+	}
+
+	c, err := vyos.New(vyos.Config{BaseURL: fake.URL(), APIKey: "test-key"})
+	if err != nil {
+		t.Fatalf("vyos.New: %v", err)
+	}
+	for _, want := range []string{"1", "2"} {
+		got, err := c.Show(context.Background(), []string{"counter"})
+		if err != nil {
+			t.Fatalf("Show: %v", err)
+		}
+		if got != want {
+			t.Errorf("Show = %q, want %q", got, want)
+		}
 	}
 }

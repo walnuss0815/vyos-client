@@ -89,6 +89,10 @@ type FakeVyOS struct {
 	// stub behavior), consistent with a command that produced no
 	// output.
 	ShowOutputs map[string]string
+	// ShowFuncs, keyed the same way as ShowOutputs, computes the output
+	// anew for each POST /show and takes priority over a fixed output
+	// for the same key. Called with the server's lock held.
+	ShowFuncs map[string]func() string
 	// ShowErrors, keyed the same way as ShowOutputs, makes POST /show
 	// fail for that specific path instead of returning an output - an
 	// entry here takes priority over ShowOutputs for the same key, so
@@ -149,6 +153,7 @@ func NewHandler(keys ...string) (*FakeVyOS, http.Handler) {
 			"banner":   "Welcome to VyOS (fake)",
 		},
 		ShowOutputs:                 map[string]string{},
+		ShowFuncs:                   map[string]func() string{},
 		ShowErrors:                  map[string]string{},
 		ShowDelays:                  map[string]time.Duration{},
 		ContainerImageAddOutputs:    map[string]string{},
@@ -349,6 +354,10 @@ func (f *FakeVyOS) handleShow(w http.ResponseWriter, r *http.Request) {
 
 	if errMsg, hasErr := f.ShowErrors[key]; hasErr {
 		writeError(w, 422, errMsg)
+		return
+	}
+	if show, ok := f.ShowFuncs[key]; ok {
+		writeSuccess(w, show())
 		return
 	}
 	writeSuccess(w, f.ShowOutputs[key])

@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/walnuss0815/vyos-client/backend/internal/testutil"
 )
@@ -30,7 +31,8 @@ func main() {
 	}
 
 	fake, handler := testutil.NewHandler(key)
-	seed(fake, key)
+	start := time.Now()
+	seed(fake, key, func() time.Duration { return time.Since(start) })
 
 	log.Printf("mock-vyos listening on %s (accepting API key %q)", addr, key)
 	if err := http.ListenAndServe(addr, handler); err != nil { //nolint:gosec // plain HTTP is fine: dev-only, loopback/compose-network scoped.
@@ -40,8 +42,9 @@ func main() {
 
 // seed pre-populates a small, plausible-looking configuration so the
 // Config Tree page has something to show on first run, instead of an
-// empty tree.
-func seed(fake *testutil.FakeVyOS, apiKey string) {
+// empty tree. elapsed is the time since the mock started, which the
+// moving values are computed from.
+func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) {
 	// Keep GET /info consistent with the seeded `system host-name`
 	// below, rather than NewHandler's generic "vyos-test" default.
 	fake.Info["hostname"] = "edge-router1"
@@ -183,7 +186,7 @@ func seed(fake *testutil.FakeVyOS, apiKey string) {
 		},
 	}
 
-	seedShowOutputs(fake)
+	seedShowOutputs(fake, elapsed)
 }
 
 // seedShowOutputs populates the operational-mode ("show ...") data the
@@ -194,57 +197,10 @@ func seed(fake *testutil.FakeVyOS, apiKey string) {
 // directly. Loosely mirrors the eth0 (WAN)/eth1 (LAN) interfaces
 // already seeded in fake.Config above, so the Dashboard/Interfaces
 // page shows something consistent with the Config Tree page.
-func seedShowOutputs(fake *testutil.FakeVyOS) {
-	setShowOutputJSON(fake, "interfaces kernel json", []map[string]any{
-		{
-			"ifname":    "lo",
-			"mtu":       65536,
-			"operstate": "UNKNOWN",
-			"address":   "00:00:00:00:00:00",
-			"flags":     []string{"LOOPBACK", "UP", "LOWER_UP"},
-			"addr_info": []map[string]any{
-				{"family": "inet", "local": "127.0.0.1", "prefixlen": 8, "scope": "host"},
-			},
-		},
-		{
-			"ifname":    "eth0",
-			"mtu":       1500,
-			"operstate": "UP",
-			"address":   "52:54:00:aa:bb:cc",
-			"ifalias":   "WAN",
-			"flags":     []string{"BROADCAST", "MULTICAST", "UP", "LOWER_UP"},
-			"addr_info": []map[string]any{
-				{"family": "inet", "local": "203.0.113.50", "prefixlen": 24, "scope": "global"},
-			},
-			// Static (not live-incrementing) cumulative counters -
-			// mock-vyos returns the exact same value on every poll,
-			// so the Dashboard's own throughput *rate* (computed
-			// client-side as a delta between successive polls) will
-			// still read ~0 B/s regardless. Seeded anyway so this
-			// field is never nil/absent, matching a real router that
-			// has actually been passing traffic since it booted.
-			"stats64": map[string]any{
-				"rx": map[string]any{"bytes": 48923847162},
-				"tx": map[string]any{"bytes": 12938471625},
-			},
-		},
-		{
-			"ifname":    "eth1",
-			"mtu":       1500,
-			"operstate": "UP",
-			"address":   "52:54:00:dd:ee:ff",
-			"ifalias":   "LAN",
-			"flags":     []string{"BROADCAST", "MULTICAST", "UP", "LOWER_UP"},
-			"addr_info": []map[string]any{
-				{"family": "inet", "local": "192.168.1.1", "prefixlen": 24, "scope": "global"},
-				{"family": "inet6", "local": "fd00:1234:5678::1", "prefixlen": 64, "scope": "global"},
-			},
-			"stats64": map[string]any{
-				"rx": map[string]any{"bytes": 12938471625},
-				"tx": map[string]any{"bytes": 48923847162},
-			},
-		},
-	})
+func seedShowOutputs(fake *testutil.FakeVyOS, elapsed func() time.Duration) {
+	fake.ShowFuncs["interfaces kernel json"] = func() string { return interfacesOutput(elapsed()) }
+	fake.ShowFuncs["system uptime"] = func() string { return uptimeOutput(elapsed()) }
+	fake.ShowFuncs["system memory"] = func() string { return memoryOutput(elapsed()) }
 
 	setShowOutputJSON(fake, "ip route json", []map[string]any{
 		{
@@ -279,21 +235,15 @@ func seedShowOutputs(fake *testutil.FakeVyOS) {
 		},
 	)
 
-	// `show system uptime|cpu|memory|storage` have no JSON output mode
-	// reachable through the REST API either (see vyos.ShowUptime's doc
-	// comment) - these are the plain-text shapes vyos.Client's
-	// corresponding Show* parsers expect, not JSON.
-	fake.ShowOutputs["system uptime"] = "Uptime: 3w 2d 5h 12m 45s\n\n" +
-		"Load averages:\n" +
-		"1  minute:   12.3%\n" +
-		"5  minutes:  8.7%\n" +
-		"15 minutes:  5.2%"
+	// `show system cpu|storage` have no JSON output mode reachable
+	// through the REST API either (see vyos.ShowUptime's doc comment) -
+	// these are the plain-text shapes vyos.Client's corresponding Show*
+	// parsers expect, not JSON.
 	fake.ShowOutputs["system cpu"] = "CPU socket: 0\n" +
 		"CPU Vendor:       AuthenticAMD\n" +
 		"Model:            AMD EPYC 7302P 16-Core Processor\n" +
 		"Cores:            4\n" +
 		"Current MHz:      2994.140"
-	fake.ShowOutputs["system memory"] = "Total: 3.83 GB\nFree:  2.61 GB\nUsed:  1.22 GB"
 	fake.ShowOutputs["system storage"] = "Filesystem: /dev/vda1\nSize:       8.9G\nUsed:       2.1G (25%)\nAvailable:  6.4G (75%)"
 	fake.ShowOutputs["interfaces ethernet eth0 physical"] = "Settings for eth0:\n" +
 		"\tSpeed: 1000Mb/s\n" +
@@ -306,13 +256,17 @@ func seedShowOutputs(fake *testutil.FakeVyOS) {
 }
 
 func setShowOutputJSON(fake *testutil.FakeVyOS, path string, v any) {
+	fake.ShowOutputs[path] = mustJSON(v)
+}
+
+func mustJSON(v any) string {
 	b, err := json.Marshal(v)
 	if err != nil {
-		// v above is a static literal known to be marshalable; a
-		// failure here would mean a programming error in this file.
+		// v is always a literal known to be marshalable; a failure
+		// here would mean a programming error in this package.
 		panic(err)
 	}
-	fake.ShowOutputs[path] = string(b)
+	return string(b)
 }
 
 // formatTabulateTable produces the same tabulate "simple"-style text
