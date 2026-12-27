@@ -1,11 +1,13 @@
-import { render, screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import { renderWithProviders } from '../test/testUtils'
 import Modal from './Modal'
 
 describe('Modal', () => {
   it('renders the title, children, and footer', () => {
-    render(
+    renderWithProviders(
       <Modal title="Confirm action" onClose={() => {}} footer={<button>Save</button>}>
         <p>Are you sure?</p>
       </Modal>,
@@ -15,63 +17,62 @@ describe('Modal', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument()
   })
 
-  it('omits the footer row when none is given', () => {
-    render(
-      <Modal title="Info only" onClose={() => {}}>
-        <p>Just some text.</p>
-      </Modal>,
-    )
-    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
-  })
-
-  it('calls onClose when the Close button is clicked', async () => {
+  it.each([
+    ['the Close button', (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', { name: 'Close' }))],
+    ['Escape', (user: ReturnType<typeof userEvent.setup>) => user.keyboard('{Escape}')],
+    [
+      'a click outside',
+      (user: ReturnType<typeof userEvent.setup>) => user.click(document.querySelector('.mantine-Modal-overlay')!),
+    ],
+  ])('closes with %s', async (_, close) => {
     const user = userEvent.setup()
     const onClose = vi.fn()
-    render(
+    renderWithProviders(
       <Modal title="Confirm action" onClose={onClose}>
         <p>Body</p>
       </Modal>,
     )
-    await user.click(screen.getByRole('button', { name: 'Close' }))
+    await close(user)
     expect(onClose).toHaveBeenCalledOnce()
   })
 
-  it('calls onClose when the backdrop is clicked', async () => {
+  it('does not close with a click inside', async () => {
     const user = userEvent.setup()
     const onClose = vi.fn()
-    render(
-      <Modal title="Confirm action" onClose={onClose}>
-        <p>Body</p>
-      </Modal>,
-    )
-    // The backdrop is the aria-hidden sibling of the dialog panel.
-    const backdrop = document.querySelector('[aria-hidden="true"]')
-    if (!backdrop) throw new Error('backdrop not found')
-    await user.click(backdrop)
-    expect(onClose).toHaveBeenCalledOnce()
-  })
-
-  it('calls onClose when Escape is pressed', async () => {
-    const user = userEvent.setup()
-    const onClose = vi.fn()
-    render(
-      <Modal title="Confirm action" onClose={onClose}>
-        <p>Body</p>
-      </Modal>,
-    )
-    await user.keyboard('{Escape}')
-    expect(onClose).toHaveBeenCalledOnce()
-  })
-
-  it('does not call onClose when clicking inside the dialog panel', async () => {
-    const user = userEvent.setup()
-    const onClose = vi.fn()
-    render(
+    renderWithProviders(
       <Modal title="Confirm action" onClose={onClose}>
         <p>Body text</p>
       </Modal>,
     )
     await user.click(screen.getByText('Body text'))
     expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('keeps the focus inside and returns it to the button afterwards', async () => {
+    const user = userEvent.setup()
+    function Page() {
+      const [open, setOpen] = useState(false)
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Open</button>
+          {open && (
+            <Modal title="Confirm action" onClose={() => setOpen(false)} footer={<button>Save</button>}>
+              <input data-autofocus />
+            </Modal>
+          )}
+        </>
+      )
+    }
+    renderWithProviders(<Page />)
+    await user.click(screen.getByRole('button', { name: 'Open' }))
+    await waitFor(() => expect(screen.getByRole('textbox')).toHaveFocus())
+
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus()
+
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('button', { name: 'Open' })).toHaveFocus()
   })
 })

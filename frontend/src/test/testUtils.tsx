@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, type RenderOptions } from '@testing-library/react'
 import type { ReactElement, ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
+import { theme } from '../lib/mantineTheme'
 
 /** A fresh, retry-disabled QueryClient per call, so tests don't share
  * cache state or wait through React Query's default retry/backoff. */
@@ -28,7 +29,7 @@ export function renderWithProviders(
   function Wrapper({ children }: { children: ReactNode }) {
     return (
       <QueryClientProvider client={queryClient}>
-        <MantineProvider env="test" withCssVariables={false} withGlobalClasses={false}>
+        <MantineProvider theme={theme} env="test" withCssVariables={false} withGlobalClasses={false}>
           <MemoryRouter initialEntries={[route]}>{children}</MemoryRouter>
         </MantineProvider>
       </QueryClientProvider>

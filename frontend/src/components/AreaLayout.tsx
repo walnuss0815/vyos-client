@@ -1,0 +1,80 @@
+import { Group, Title } from '@mantine/core'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import InfoTooltip from './InfoTooltip'
+
+/** The place for the button in the header: undefined outside of an area,
+ * null until the header is on the page. */
+const ActionSlot = createContext<HTMLElement | null | undefined>(undefined)
+
+interface AreaLayoutProps {
+  title: string
+  /** Only for what isn't obvious from the title and the tabs. */
+  help?: string
+  tabs: { to: string; label: string }[]
+}
+
+/** The frame of an area's pages: title, tabs and the open tab's page.
+ * It stays in place when the tab changes, so a page puts its main button
+ * into the header with AreaAction. */
+export default function AreaLayout({ title, help, tabs }: AreaLayoutProps) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  const nav = useRef<HTMLElement>(null)
+  const { pathname } = useLocation()
+
+  // On a phone, the open tab can be outside of the visible part.
+  useEffect(() => {
+    nav.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
+  }, [pathname])
+
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      <header className="mb-4">
+        <Group justify="space-between" wrap="nowrap" mb="xs" mih={30}>
+          <Group gap={6} wrap="nowrap">
+            <Title order={1} size="h3">
+              {title}
+            </Title>
+            {help && <InfoTooltip text={help} />}
+          </Group>
+          <div ref={setSlot} className="shrink-0" />
+        </Group>
+        {/* Links, not Mantine's Tabs: those are for panels within a page. */}
+        <nav ref={nav} aria-label={title} className="overflow-x-auto">
+          <div className="flex min-w-fit gap-1 border-b border-surface-border sm:min-w-0 sm:flex-wrap">
+            {tabs.map((tab) => (
+              <NavLink
+                key={tab.to}
+                to={tab.to}
+                className={({ isActive }) =>
+                  `mantine-focus-auto -mb-px border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap transition focus-visible:-outline-offset-2 ${
+                    isActive
+                      ? 'border-accent-500 text-accent-500'
+                      : 'border-transparent text-slate-400 hover:border-surface-600 hover:text-slate-200'
+                  }`
+                }
+              >
+                {tab.label}
+              </NavLink>
+            ))}
+          </div>
+        </nav>
+      </header>
+
+      <ActionSlot value={slot}>
+        <Outlet />
+      </ActionSlot>
+    </div>
+  )
+}
+
+/** Shows a page's main button in the header of its area, or in place if
+ * the page has no area. */
+export function AreaAction({ children }: { children: ReactNode }) {
+  const slot = useContext(ActionSlot)
+  if (slot === undefined) return children
+  return slot && createPortal(children, slot)
+}
