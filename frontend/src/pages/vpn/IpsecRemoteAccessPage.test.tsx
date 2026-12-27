@@ -1,88 +1,155 @@
-import { screen, within } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
-import { useSessionStore } from '../../store/session'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import IpsecRemoteAccessPage from './IpsecRemoteAccessPage'
+import {
+  cells,
+  choice,
+  click,
+  entry,
+  field,
+  loadVpn,
+  openDrawer,
+  queuedOps,
+  queueDrawer,
+  resetQueue,
+  storedQueue,
+} from './vpnTestUtils'
+
+const VPN = {
+  ipsec: {
+    'ike-group': { IKE: { 'key-exchange': 'ikev2' }, OLD: { 'key-exchange': 'ikev1' } },
+    'esp-group': { ESP: {} },
+    'remote-access': {
+      connection: {
+        staff: {
+          'local-address': '192.0.2.1',
+          'ike-group': 'IKE',
+          'esp-group': 'ESP',
+          pool: 'staff',
+          authentication: {
+            x509: { certificate: 'router', 'ca-certificate': 'root' },
+            'local-users': { username: { alice: { password: '••••' } } },
+          },
+        },
+      },
+      pool: { staff: { prefix: '10.0.0.0/24', 'name-server': '192.0.2.53' } },
+      radius: { timeout: '5', server: { '192.0.2.9': { key: '••••', 'disable-accounting': {} } } },
+    },
+  },
+}
+const path = (...rest: string[]) => ['vpn', 'ipsec', 'remote-access', ...rest]
+const connection = (...rest: string[]) => path('connection', ...rest)
 
 beforeEach(() => {
-  usePendingChangesStore.setState({ changes: [] })
-  sessionStorage.clear()
-  useSessionStore.setState({ user: 'admin', status: 'authenticated' })
+  resetQueue()
+  loadVpn(VPN)
 })
 
 describe('IpsecRemoteAccessPage', () => {
-  it('renders empty state when vpn is absent', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
+  it('shows connections with their pools, pools, servers and settings', async () => {
     renderWithProviders(<IpsecRemoteAccessPage />)
-    expect(await screen.findByText(/no ikev2 connections configured yet/i)).toBeInTheDocument()
+    await screen.findByText('10.0.0.0/24')
+    expect(cells('Connections')).toEqual([['staff', '192.0.2.1', 'eap-mschapv2', 'alice', 'staff', '']])
+    expect(cells('Address pools')).toEqual([['staff', '10.0.0.0/24', '192.0.2.53']])
+    expect(cells('RADIUS servers')).toEqual([['192.0.2.9No accounting', '1812', 'set']])
+    expect(field('Timeout (seconds)')).toHaveValue('5')
   })
 
-  it('shows an error message when the query fails', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
+  it('adds a connection with a certificate, a user and a pool in one go', async () => {
     renderWithProviders(<IpsecRemoteAccessPage />)
-    expect(await screen.findByText(/failed to load vpn configuration/i)).toBeInTheDocument()
+    await openDrawer('Add connection')
+    await queueDrawer()
+    for (const error of ['Enter a name.', /^Choose a certificate\./, 'Choose at least one CA.']) {
+      expect(screen.getByText(error)).toBeInTheDocument()
+    }
+    await fill(field('Name'), 'guests')
+    await fill(choice('Local address'), 'any')
+    await userEvent.selectOptions(choice('IKE group'), 'OLD')
+    expect(screen.getByText('Clients need ikev2 as the IKE version of OLD.')).toBeInTheDocument()
+    await userEvent.selectOptions(choice('IKE group'), 'IKE')
+    await userEvent.selectOptions(choice('ESP group'), 'ESP')
+    await userEvent.selectOptions(choice('Certificate'), 'router')
+    await userEvent.type(choice('CA certificates'), 'root{Enter}')
+    await click('Add user')
+    await fill(entry('user 1').getByRole('textbox', { name: 'User name' }), 'bob')
+    await fill(entry('user 1').getByLabelText(/^Password/), 'super-secret')
+    await userEvent.type(choice('Address pools'), 'staff{Enter}')
+    await queueDrawer()
+
+    const auth = connection('guests', 'authentication')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: connection('guests', 'local-address'), value: 'any' },
+      { op: 'set', path: connection('guests', 'ike-group'), value: 'IKE' },
+      { op: 'set', path: connection('guests', 'esp-group'), value: 'ESP' },
+      { op: 'set', path: connection('guests', 'pool'), value: 'staff', additive: true },
+      { op: 'set', path: [...auth, 'x509', 'certificate'], value: 'router' },
+      { op: 'set', path: [...auth, 'x509', 'ca-certificate'], value: 'root', additive: true },
+      { op: 'set', path: [...auth, 'local-users', 'username', 'bob', 'password'], value: 'super-secret' },
+    ])
+    expect(storedQueue()).not.toContain('super-secret')
+    expect(document.documentElement.innerHTML).not.toContain('super-secret')
   })
 
-  it('creates a new connection', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
+  it('checks pools against what the connection can use', async () => {
     renderWithProviders(<IpsecRemoteAccessPage />)
-    await screen.findByRole('button', { name: /\+ new connection/i })
-
-    await user.click(screen.getByRole('button', { name: /\+ new connection/i }))
-    await user.type(screen.getByLabelText(/^name/i), 'RW')
-    await user.click(screen.getByRole('button', { name: /queue creation/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['vpn', 'ipsec', 'remote-access', 'connection', 'RW'],
-    })
+    await openDrawer('Edit IPsec connection staff')
+    await userEvent.type(choice('Address pools'), 'gone{Enter}')
+    expect(screen.getByText('gone: There is no such pool.')).toBeInTheDocument()
+    await click('Remove gone')
+    await userEvent.type(choice('Address pools'), 'radius{Enter}')
+    expect(screen.getByText("radius: Can't be combined with others.")).toBeInTheDocument()
+    await click('Remove staff')
+    expect(screen.getByText('radius: Only possible if clients sign in with eap-radius.')).toBeInTheDocument()
+    await userEvent.selectOptions(choice('Sign in with'), 'eap-radius')
+    expect(screen.queryByText(/^radius: /)).not.toBeInTheDocument()
   })
 
-  it('adds a local user to an existing connection without leaking the password', async () => {
-    const vpn = { ipsec: { 'remote-access': { connection: { RW: {} } } } }
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: vpn })))
-    const user = userEvent.setup()
+  it('warns before it deletes a connection, or a pool that is in use', async () => {
     renderWithProviders(<IpsecRemoteAccessPage />)
-
-    expect(await screen.findByText('RW')).toBeInTheDocument()
-    const card = screen.getByText('RW').closest('div.rounded-xl')
-    if (!card) throw new Error('connection card not found')
-    await user.click(within(card as HTMLElement).getByRole('button', { name: /local users/i }))
-    await user.click(within(card as HTMLElement).getByRole('button', { name: /\+ add user/i }))
-    await user.type(within(card as HTMLElement).getByPlaceholderText('username'), 'alice')
-    await user.type(within(card as HTMLElement).getByPlaceholderText('password'), 'super-secret')
-    await user.click(within(card as HTMLElement).getByRole('button', { name: /^add$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['vpn', 'ipsec', 'remote-access', 'connection', 'RW', 'authentication', 'local-users', 'username', 'alice', 'password'],
-      value: 'super-secret',
-    })
+    let dialog = await openDrawer('Delete IPsec connection staff')
+    expect(dialog.getByText(/users are disconnected.*you lose access/i)).toBeInTheDocument()
+    await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
+    dialog = await openDrawer('Delete IPsec address pool staff')
+    expect(dialog.getByText(/still used by connection staff/i)).toBeInTheDocument()
+    expect(queuedOps()).toEqual([])
   })
 
-  it('adds a pool', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
+  it('takes a network or a range for a pool, not both', async () => {
     renderWithProviders(<IpsecRemoteAccessPage />)
-    await screen.findByRole('button', { name: /\+ add pool/i })
+    await openDrawer('Edit IPsec address pool staff')
+    await fill(field('Or from'), '10.0.0.10')
+    expect(screen.getByText('Enter a network or a range, not both.')).toBeInTheDocument()
+    await userEvent.clear(field('Network'))
+    await fill(field('To'), '10.0.0.5')
+    expect(screen.getByText('Has to come after the first address.')).toBeInTheDocument()
+    await fill(field('To'), '10.0.0.20')
+    await queueDrawer()
+    expect(queuedOps()).toEqual([
+      { op: 'delete', path: path('pool', 'staff', 'prefix') },
+      { op: 'set', path: path('pool', 'staff', 'range', 'start'), value: '10.0.0.10' },
+      { op: 'set', path: path('pool', 'staff', 'range', 'stop'), value: '10.0.0.20' },
+    ])
+  })
 
-    await user.click(screen.getByRole('button', { name: /\+ add pool/i }))
-    await user.type(screen.getByPlaceholderText('pool name'), 'RW-POOL')
-    await user.type(screen.getByPlaceholderText(/10.10.0.0\/24/i), '10.10.0.0/24')
-    await user.click(screen.getByRole('button', { name: /^add pool$/i }))
+  it('edits a RADIUS server without its key', async () => {
+    renderWithProviders(<IpsecRemoteAccessPage />)
+    await openDrawer('Edit IPsec RADIUS server 192.0.2.9')
+    await fill(field('Port'), '1645')
+    await queueDrawer()
+    expect(queuedOps()).toEqual([{ op: 'set', path: path('radius', 'server', '192.0.2.9', 'port'), value: '1645' }])
+  })
 
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['vpn', 'ipsec', 'remote-access', 'pool', 'RW-POOL', 'prefix'],
-      value: '10.10.0.0/24',
-    })
+  // The old form kept its values after a commit or a discarded change.
+  it('follows the queue in the settings form', async () => {
+    renderWithProviders(<IpsecRemoteAccessPage />)
+    await screen.findByText('10.0.0.0/24')
+    await fill(field('NAS identifier'), 'router')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([{ op: 'set', path: path('radius', 'nas-identifier'), value: 'router' }])
+    usePendingChangesStore.getState().clear()
+    expect(await screen.findByRole('textbox', { name: 'NAS identifier' })).toHaveValue('')
   })
 })

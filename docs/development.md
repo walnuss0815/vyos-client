@@ -272,7 +272,7 @@ in `frontend/src/components/` and describe their props themselves.
   `node` a single node. The page then shows the state after the commit,
   with markers, and forms continue from what is already queued. A node also
   has its state on the router in `committed`.
-- `useServiceConfig` and `useVpnConfig` return every service like that.
+- `useServiceConfig` returns every service like that.
   Lists below a service come from their `rows`, in the page.
 - Anything that warns about the router's current state, like
   [useConfigWarnings.ts](../frontend/src/hooks/useConfigWarnings.ts), reads

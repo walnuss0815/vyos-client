@@ -17,6 +17,12 @@ import BGPPage from './routing/BGPPage'
 import OSPFPage from './routing/OSPFPage'
 import OSPFv3Page from './routing/OSPFv3Page'
 import StaticRoutesPage from './routing/StaticRoutesPage'
+import IpsecCryptoPage from './vpn/IpsecCryptoPage'
+import IpsecRemoteAccessPage from './vpn/IpsecRemoteAccessPage'
+import IpsecSettingsPage from './vpn/IpsecSettingsPage'
+import IpsecSiteToSitePage from './vpn/IpsecSiteToSitePage'
+import L2tpPage from './vpn/L2tpPage'
+import OpenconnectPage from './vpn/OpenconnectPage'
 
 const ETH0 = { name: 'eth0', mac: '', mtu: 1500, operState: 'up', adminState: 'up', addresses: [] }
 
@@ -34,6 +40,12 @@ const PAGES: { name: string; Page: ComponentType; empty: RegExp }[] = [
   { name: 'Bridge', Page: BridgePage, empty: /no bridges yet/i },
   { name: 'VRFs', Page: VrfPage, empty: /no vrfs configured yet|^routing table$/i },
   { name: 'DHCP Networks', Page: DhcpNetworksPage, empty: /no shared networks configured yet/i },
+  { name: 'IPsec Crypto Groups', Page: IpsecCryptoPage, empty: /no ike groups yet/i },
+  { name: 'IPsec Site-to-Site', Page: IpsecSiteToSitePage, empty: /no site-to-site peers yet/i },
+  { name: 'IPsec Remote Access', Page: IpsecRemoteAccessPage, empty: /no connections yet/i },
+  { name: 'IPsec Settings', Page: IpsecSettingsPage, empty: /^switch on$/i },
+  { name: 'L2TP', Page: L2tpPage, empty: /^switch on$/i },
+  { name: 'OpenConnect', Page: OpenconnectPage, empty: /^switch on$/i },
 ]
 
 const ENDPOINTS = ['/api/config/tree', '/api/interfaces', '/api/dhcp/leases']

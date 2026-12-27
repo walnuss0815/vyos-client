@@ -96,6 +96,7 @@ const SyslogPage = lazyPage(() => import('./pages/system/SyslogPage'))
 const UpgradesPage = lazyPage(() => import('./pages/system/UpgradesPage'))
 const UsersPage = lazyPage(() => import('./pages/system/UsersPage'))
 const IpsecCryptoPage = lazyPage(() => import('./pages/vpn/IpsecCryptoPage'))
+const IpsecPeerPage = lazyPage(() => import('./pages/vpn/IpsecPeerPage'))
 const IpsecRemoteAccessPage = lazyPage(() => import('./pages/vpn/IpsecRemoteAccessPage'))
 const IpsecSettingsPage = lazyPage(() => import('./pages/vpn/IpsecSettingsPage'))
 const IpsecSiteToSitePage = lazyPage(() => import('./pages/vpn/IpsecSiteToSitePage'))
@@ -253,6 +254,7 @@ export default function App() {
             <Route index element={<AreaIndex to="ipsec-crypto" page={IpsecCryptoPage} />} />
             <Route path="ipsec-crypto" element={<IpsecCryptoPage />} />
             <Route path="ipsec-site-to-site" element={<IpsecSiteToSitePage />} />
+            <Route path="ipsec-site-to-site/:name" element={<IpsecPeerPage />} />
             <Route path="ipsec-remote-access" element={<IpsecRemoteAccessPage />} />
             <Route path="ipsec-settings" element={<IpsecSettingsPage />} />
             <Route path="l2tp" element={<L2tpPage />} />

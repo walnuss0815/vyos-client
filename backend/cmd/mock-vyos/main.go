@@ -199,6 +199,9 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 				},
 			},
 		},
+		"vti": map[string]any{
+			"vti0": map[string]any{"address": "10.255.0.1/30", "description": "Datacenter"},
+		},
 	}
 	fake.Config["vrf"] = map[string]any{
 		"name": map[string]any{"cameras": map[string]any{"table": "160"}},
@@ -405,6 +408,7 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 		},
 	}
 	fake.Config["pki"] = pkiConfig(time.Now())
+	fake.Config["vpn"] = vpnConfig()
 	fake.Config["protocols"] = map[string]any{
 		"static": map[string]any{
 			"route": map[string]any{

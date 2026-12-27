@@ -172,15 +172,14 @@ password (the default `vyos-users` auth mode from step 2) — or with
   console server, and Monitoring (Prometheus, Zabbix Agent, network
   events). See [roadmap.md](roadmap.md) for exactly what each tab
   covers and excludes.
-- **VPN** — 8 tabs: IPsec (Crypto Groups for esp-group/ike-group
-  proposals plus the global PSK/PPK stores, Site-to-Site peers/
-  tunnels, IKEv2 Remote Access connections/pools/RADIUS, and global
-  Settings), one tab each for the accel-ppp-based L2TP, PPTP, and SSTP
-  remote-access VPN servers (authentication, client IP pools, PPP
-  options - sharing one form/component set since VyOS models them
-  almost identically), and OpenConnect (AnyConnect-compatible SSL VPN,
-  with local/RADIUS/certificate authentication and per-user 2FA OTP
-  support). See [roadmap.md](roadmap.md) for exactly what each tab
+- **VPN** — 8 tabs: IPsec (Crypto Groups for IKE and ESP groups, which
+  also show who uses them, and the pre-shared keys, Site-to-Site with a
+  page for each peer, IKEv2 Remote Access with connections, pools and
+  RADIUS, and global Settings), one tab each for the L2TP, PPTP and SSTP
+  servers (users, address pools, RADIUS, PPP options), and OpenConnect
+  (AnyConnect-compatible SSL VPN, with password, one-time code, RADIUS or
+  certificate sign-in). Certificates and keys are chosen from PKI, also
+  from what is only queued yet. See [roadmap.md](roadmap.md) for exactly what each tab
   covers and excludes.
 - **Config Tree** — the entire running configuration as an editable tree,
   or as flat `set` commands (paste-friendly for bulk edits), each downloadable

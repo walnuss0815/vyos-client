@@ -1,92 +1,64 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
-import { useSessionStore } from '../../store/session'
-import { usePendingChangesStore } from '../../store/pendingChanges'
+import { queueChanges } from '../../store/pendingChanges'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import IpsecSettingsPage from './IpsecSettingsPage'
+import { check, click, field, loadVpn, openDrawer, queuedOps, resetQueue } from './vpnTestUtils'
+
+const path = (...rest: string[]) => ['vpn', 'ipsec', ...rest]
 
 beforeEach(() => {
-  usePendingChangesStore.setState({ changes: [] })
-  sessionStorage.clear()
-  useSessionStore.setState({ user: 'admin', status: 'authenticated' })
+  resetQueue()
+  loadVpn({ ipsec: { options: { retransmission: { attempts: '7' } }, 'disable-uniqreqids': {} } })
 })
 
 describe('IpsecSettingsPage', () => {
-  it('shows an enable prompt when absent', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
+  it('switches IPsec on, and shows the settings before the commit', async () => {
+    loadVpn({})
     renderWithProviders(<IpsecSettingsPage />)
-
-    expect(await screen.findByText(/ipsec is not configured/i)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /enable ipsec/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'set', path: ['vpn', 'ipsec'] })
+    await userEvent.click(await screen.findByRole('button', { name: 'Switch on IPsec' }))
+    expect(queuedOps()).toEqual([{ op: 'set', path: path() }])
+    expect(field('Retries')).toBeInTheDocument()
   })
 
-  it('shows an error message when the query fails', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
+  // It used to say "not configured" then.
+  it('counts as on when only a group is queued', async () => {
+    loadVpn({})
+    queueChanges([{ op: 'set', path: path('esp-group', 'ESP') }], { kind: 'new', text: 'ESP' })
     renderWithProviders(<IpsecSettingsPage />)
-    expect(await screen.findByText(/failed to load vpn configuration/i)).toBeInTheDocument()
+    const state = await screen.findByRole('group', { name: 'IPsec' })
+    expect(within(state).getByText('On')).toBeInTheDocument()
+    expect(within(state).getByText('New')).toBeInTheDocument()
   })
 
-  it('saves settings and disables entirely', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { ipsec: {} } })))
-    const user = userEvent.setup()
+  it('changes several settings at once', async () => {
     renderWithProviders(<IpsecSettingsPage />)
-    await screen.findByRole('button', { name: /save settings/i })
-
-    await user.click(screen.getByRole('checkbox', { name: /allow flexvpn vendor id/i }))
-    await user.click(screen.getByRole('button', { name: /save settings/i }))
-
-    let { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({ op: 'set', path: ['vpn', 'ipsec', 'options', 'flexvpn'] })
-
-    await user.click(screen.getByRole('button', { name: /disable ipsec entirely/i }))
-    ;({ changes } = usePendingChangesStore.getState())
-    expect(changes.map((c) => c.op)).toContainEqual({ op: 'delete', path: ['vpn', 'ipsec'] })
+    await screen.findByRole('group', { name: 'IPsec' })
+    expect(field('Retries')).toHaveValue('7')
+    await userEvent.clear(field('Retries'))
+    await fill(field('Factor between retries'), '9')
+    expect(screen.getByText('Enter a number from 1 to 5, like 1.8.')).toBeInTheDocument()
+    await fill(field('Factor between retries'), '2.5')
+    await check('FlexVPN')
+    await check('Allow several sessions with the same ID')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'delete', path: path('options', 'retransmission', 'attempts') },
+      { op: 'set', path: path('options', 'retransmission', 'base'), value: '2.5' },
+      { op: 'set', path: path('options', 'flexvpn') },
+      { op: 'delete', path: path('disable-uniqreqids') },
+    ])
   })
 
-  // Regression test: see lib/queuedRows.ts's queuedConfig.
-  it('shows the settings form immediately after clicking Enable, without committing', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
+  it('removes IPsec only after it said what is cut', async () => {
     renderWithProviders(<IpsecSettingsPage />)
-
-    await user.click(await screen.findByRole('button', { name: /enable ipsec/i }))
-
-    expect(await screen.findByRole('checkbox', { name: /allow flexvpn vendor id/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /disable ipsec entirely/i })).toBeInTheDocument()
-  })
-
-  it('reverts to the enable prompt immediately after clicking Disable, without committing', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { ipsec: {} } })))
-    const user = userEvent.setup()
-    renderWithProviders(<IpsecSettingsPage />)
-    await screen.findByRole('button', { name: /disable ipsec entirely/i })
-
-    await user.click(screen.getByRole('button', { name: /disable ipsec entirely/i }))
-
-    expect(await screen.findByText(/ipsec is not configured/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /enable ipsec/i })).toBeInTheDocument()
-  })
-
-  // Regression test: see store/pendingChanges.ts's latestPendingOp.
-  it('can be re-enabled after an enable -> disable -> enable cycle, all uncommitted', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
-    renderWithProviders(<IpsecSettingsPage />)
-
-    await user.click(await screen.findByRole('button', { name: /enable ipsec/i }))
-    await user.click(await screen.findByRole('button', { name: /disable ipsec entirely/i }))
-    await screen.findByRole('button', { name: /enable ipsec/i })
-    await user.click(screen.getByRole('button', { name: /enable ipsec/i }))
-
-    expect(await screen.findByRole('checkbox', { name: /allow flexvpn vendor id/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /disable ipsec entirely/i })).toBeInTheDocument()
+    const dialog = await openDrawer('Remove IPsec')
+    expect(dialog.getByText(/all tunnels and connected clients are cut.*you lose access/i)).toBeInTheDocument()
+    expect(queuedOps()).toEqual([])
+    await userEvent.click(dialog.getByRole('button', { name: 'Remove' }))
+    expect(queuedOps()).toEqual([{ op: 'delete', path: path() }])
+    await click('Restore IPsec')
+    expect(queuedOps()).toEqual([])
   })
 })

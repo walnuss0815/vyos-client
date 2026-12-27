@@ -1,0 +1,169 @@
+import { SimpleGrid } from '@mantine/core'
+import { numberError, prefixError } from '../../lib/fieldChecks'
+import type { Queued } from '../../lib/queuedRows'
+import { compareStrings } from '../../lib/sortable'
+import {
+  blankClientPool,
+  clientPoolPath,
+  clientPoolToOps,
+  ipv6ClientPoolPath,
+  ipv6ClientPoolToOps,
+  type AccelPppKind,
+  type AccelPppSettings,
+  type ClientPool,
+  type Ipv6ClientPool,
+} from '../../lib/vpnAccelPppForm'
+import { clientRangeError, fieldOf, keptEntries, missingError, poolNameError } from '../../lib/vpnFields'
+import EntriesField from '../EntriesField'
+import ListField from '../ListField'
+import SelectField from '../SelectField'
+import TextField from '../TextField'
+import VpnEntryDrawer from './VpnEntryDrawer'
+import VpnList from './VpnList'
+
+interface AccelPppPoolsProps {
+  kind: AccelPppKind
+  name: string
+  pools: Queued<ClientPool>[]
+  ipv6Pools: Queued<Ipv6ClientPool>[]
+  settings: AccelPppSettings
+}
+
+/** The addresses that the clients of an L2TP, PPTP or SSTP server get. */
+export default function AccelPppPools({ kind, name, pools, ipv6Pools, settings }: AccelPppPoolsProps) {
+  const kept = keptEntries(pools)
+
+  function warning(pool: ClientPool) {
+    const uses = kept
+      .filter((other) => other.nextPool === pool.name)
+      .map((other) => `Pool ${other.name} continues with it.`)
+    if (settings.defaultPool === pool.name) uses.unshift('It is the default pool.')
+    if (uses.length > 0) return `${uses.join(' ')} VyOS rejects the commit until nothing uses it.`
+  }
+
+  function prefixesError(prefix: string, all: Ipv6ClientPool['prefixes'], submitted: boolean) {
+    if (!prefix) return submitted && 'Enter a prefix.'
+    if (all.filter((other) => other.prefix.trim() === prefix).length > 1) return 'Already in the list.'
+    return prefixError(prefix, true)
+  }
+
+  return (
+    <>
+      <VpnList
+        title="IPv4 pools"
+        noun="IPv4 pool"
+        area={name}
+        rows={pools}
+        path={(pool) => clientPoolPath(kind, pool)}
+        columns={[
+          { label: 'Name', render: (pool) => pool.name, compare: (a, b) => compareStrings(a.name, b.name), mono: true },
+          { label: 'Addresses', render: (pool) => pool.ranges.join(', ') || 'none', mono: true },
+          { label: 'Continues with', render: (pool) => pool.nextPool, mono: true },
+        ]}
+        warning={warning}
+        form={(pool, onClose) => (
+          <VpnEntryDrawer
+            noun="IPv4 pool"
+            area={name}
+            namePlaceholder="clients"
+            checkName={poolNameError}
+            entry={pool}
+            blank={blankClientPool()}
+            rows={pools}
+            toOps={(before, after) => clientPoolToOps(kind, before, after)}
+            onClose={onClose}
+          >
+            {(form) => {
+              const { values, submitted } = form
+              const field = fieldOf(form)
+              const others = kept.map((other) => other.name).filter((other) => other !== values.name)
+              return (
+                <>
+                  <ListField
+                    label="Addresses"
+                    placeholder="192.168.50.10-192.168.50.99"
+                    {...field('ranges')}
+                    check={clientRangeError}
+                    error={
+                      submitted && values.nextPool && values.ranges.length === 0 && 'A pool that continues needs addresses.'
+                    }
+                    hint="Networks, single addresses or ranges."
+                  />
+                  <SelectField
+                    label="Continue with"
+                    options={others}
+                    empty="No other pool"
+                    {...field('nextPool')}
+                    error={missingError(values.nextPool, others, 'other pool')}
+                    hint="The pool to use when all addresses of this one are taken."
+                  />
+                </>
+              )
+            }}
+          </VpnEntryDrawer>
+        )}
+      />
+      <VpnList
+        title="IPv6 pools"
+        noun="IPv6 pool"
+        area={name}
+        rows={ipv6Pools}
+        path={(pool) => ipv6ClientPoolPath(kind, pool)}
+        columns={[
+          { label: 'Name', render: (pool) => pool.name, compare: (a, b) => compareStrings(a.name, b.name), mono: true },
+          {
+            label: 'Prefixes',
+            render: (pool) =>
+              pool.prefixes.map(({ prefix, mask }) => `${prefix} (/${mask || '64'} each)`).join(', ') || 'none',
+            mono: true,
+          },
+        ]}
+        form={(pool, onClose) => (
+          <VpnEntryDrawer<Ipv6ClientPool>
+            noun="IPv6 pool"
+            area={name}
+            namePlaceholder="clients6"
+            checkName={poolNameError}
+            entry={pool}
+            blank={{ name: '', prefixes: [] }}
+            rows={ipv6Pools}
+            toOps={(before, after) => ipv6ClientPoolToOps(kind, before, after)}
+            onClose={onClose}
+          >
+            {({ values, update, submitted }) => (
+              <EntriesField
+                legend="Prefixes"
+                entryName="prefix"
+                entries={values.prefixes}
+                onChange={(prefixes) => update('prefixes', prefixes)}
+                blank={() => ({ prefix: '', mask: '' })}
+              >
+                {(entry, change, isNew) => (
+                  <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+                    <TextField
+                      label="Prefix"
+                      required={isNew}
+                      disabled={!isNew}
+                      placeholder="2001:db8:50::/48"
+                      value={entry.prefix}
+                      onChange={(prefix) => change({ prefix })}
+                      error={isNew && prefixesError(entry.prefix.trim(), values.prefixes, submitted)}
+                    />
+                    <TextField
+                      label="Length for each client"
+                      inputMode="numeric"
+                      placeholder="64"
+                      value={entry.mask}
+                      onChange={(mask) => change({ mask })}
+                      error={numberError(entry.mask, 48, 128)}
+                    />
+                  </SimpleGrid>
+                )}
+              </EntriesField>
+            )}
+          </VpnEntryDrawer>
+        )}
+      />
+    </>
+  )
+}

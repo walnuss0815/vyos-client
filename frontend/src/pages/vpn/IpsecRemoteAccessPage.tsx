@@ -1,12 +1,132 @@
-import IpsecRemoteAccess from '../../components/vpn/IpsecRemoteAccess'
-import LoadError from '../../components/LoadError'
-import { useVpnConfig } from '../../hooks/useVpnConfig'
+import { Badge, SimpleGrid } from '@mantine/core'
+import type { Column } from '../../components/DataTable'
+import LoadState from '../../components/LoadState'
+import Section from '../../components/Section'
+import SettingsForm from '../../components/SettingsForm'
+import TextField from '../../components/TextField'
+import ConnectionForm from '../../components/vpn/ConnectionForm'
+import RadiusServerList from '../../components/vpn/RadiusServerList'
+import RemoteAccessPoolList from '../../components/vpn/RemoteAccessPoolList'
+import VpnList from '../../components/vpn/VpnList'
+import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { child } from '../../lib/configTree'
+import { ipAddressError, numberError } from '../../lib/fieldChecks'
+import { compareStrings } from '../../lib/sortable'
+import { parseRadiusServers } from '../../lib/vpnAuthForm'
+import { cryptoGroupPath, parseEspGroups, parseIkeGroups } from '../../lib/vpnCryptoForm'
+import { fieldOf, keptEntries } from '../../lib/vpnFields'
+import {
+  connectionPath,
+  parseConnections,
+  parseHasDhcpServer,
+  parseRemoteAccessPools,
+  parseRemoteAccessRadius,
+  remoteAccessNode,
+  remoteAccessPath,
+  remoteAccessRadiusToOps,
+  type Connection,
+  type RemoteAccessRadius,
+} from '../../lib/vpnRemoteAccessForm'
+
+const columns: Column<Connection>[] = [
+  { label: 'Name', render: ({ name }) => name, compare: (a, b) => compareStrings(a.name, b.name), mono: true },
+  {
+    label: 'Local address',
+    render: (connection) => connection.localAddress || (connection.isSet.dhcpInterface ? 'from DHCP' : 'none'),
+    mono: true,
+  },
+  { label: 'Clients sign in with', render: (connection) => connection.clientMode || 'eap-mschapv2' },
+  { label: 'Users', render: (connection) => connection.users.map((user) => user.name).join(', '), mono: true },
+  { label: 'Pools', render: (connection) => connection.pools.join(', ') || 'none', mono: true },
+  { label: 'Description', render: (connection) => connection.description },
+]
+
+const WARNING =
+  "Its users are disconnected and can't connect again. If you reach this app through this VPN, you lose access."
 
 export default function IpsecRemoteAccessPage() {
-  const { ipsec, isLoading, isError } = useVpnConfig()
+  const { rows, node, loaded, isError } = useQueuedConfig('vpn')
+  const radiusPath = remoteAccessPath('radius', 'server')
 
-  if (isLoading) return <p className="text-sm text-slate-400">Loading…</p>
-  if (isError) return <LoadError>Failed to load VPN configuration.</LoadError>
+  const connections = rows(parseConnections, ({ name }) => connectionPath(name))
+  const pools = rows(parseRemoteAccessPools, ({ name }) => remoteAccessPath('pool', name))
+  const radiusServers = rows(
+    (vpn) => parseRadiusServers(child(remoteAccessNode(vpn), 'radius')),
+    ({ name }) => [...radiusPath, name],
+  )
+  const radius = node(parseRemoteAccessRadius, remoteAccessPath('radius'))
+  const { hasDhcpServer } = node(parseHasDhcpServer, remoteAccessPath('dhcp'))
 
-  return <IpsecRemoteAccess config={ipsec} />
+  return (
+    <LoadState loaded={loaded} isError={isError} error="Failed to load VPN configuration.">
+      <VpnList
+        title="Connections"
+        help="Ways in for phones and computers with an IKEv2 client."
+        noun="connection"
+        area="IPsec"
+        rows={connections}
+        path={connectionPath}
+        columns={columns}
+        badges={(connection) => connection.disabled && <Badge color="gray">Disabled</Badge>}
+        warning={() => WARNING}
+        form={(connection, onClose) => (
+          <ConnectionForm
+            connection={connection}
+            connections={connections}
+            ikeGroups={keptEntries(rows(parseIkeGroups, ({ name }) => cryptoGroupPath('ike-group', name)))}
+            espGroups={keptEntries(rows(parseEspGroups, ({ name }) => cryptoGroupPath('esp-group', name)))}
+            pools={keptEntries(pools)}
+            radiusServers={keptEntries(radiusServers)}
+            hasDhcpServer={hasDhcpServer}
+            onClose={onClose}
+          />
+        )}
+      />
+      <RemoteAccessPoolList pools={pools} connections={connections} />
+      <RadiusServerList
+        area="IPsec"
+        path={radiusPath}
+        servers={radiusServers}
+        help="Used by connections whose clients sign in with eap-radius."
+        canSkipAccounting
+      />
+      <Section title="RADIUS settings">
+        <SettingsForm<RemoteAccessRadius>
+          target="IPsec RADIUS"
+          saved={radius}
+          committed={radius.committed}
+          toOps={remoteAccessRadiusToOps}
+        >
+          {(form) => {
+            const { values } = form
+            const field = fieldOf(form)
+            return (
+              <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs">
+                <TextField
+                  label="Source address"
+                  placeholder="automatic"
+                  {...field('sourceAddress')}
+                  error={ipAddressError(values.sourceAddress, 'IPv4')}
+                  hint="The address of this router that the requests come from."
+                />
+                <TextField
+                  label="Timeout (seconds)"
+                  inputMode="numeric"
+                  placeholder="2"
+                  {...field('timeout')}
+                  error={numberError(values.timeout, 1, 240)}
+                />
+                <TextField
+                  label="NAS identifier"
+                  placeholder="none"
+                  {...field('nasIdentifier')}
+                  hint="The name that this router gives itself."
+                />
+              </SimpleGrid>
+            )
+          }}
+        </SettingsForm>
+      </Section>
+    </LoadState>
+  )
 }

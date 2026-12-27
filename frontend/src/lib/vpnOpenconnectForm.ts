@@ -1,207 +1,199 @@
+import { fieldOps, readFields, type FieldPaths } from './configOps'
+import { child } from './configTree'
 import {
-  openconnectAccountingRadiusServerPath,
-  openconnectAuthPath,
-  openconnectAuthRadiusServerPath,
-  openconnectLocalUserPath,
-  openconnectNetworkSettingsPath,
-  openconnectPath,
-  openconnectSslPath,
-} from './vpnOpenconnectParse'
-import type { OpenconnectConfig } from './vpnOpenconnectTypes'
+  blankRadiusServer,
+  blankVpnUser,
+  blankX509,
+  parseX509,
+  radiusServersToOps,
+  USERS_NODE,
+  vpnUsersToOps,
+  x509ToOps,
+  type RadiusServer,
+  type VpnUser,
+  type X509Values,
+} from './vpnAuthForm'
 import type { ConfigOp } from './vyosApi'
 
-export function enableOpenconnectOp(): ConfigOp {
-  return { op: 'set', path: openconnectPath() }
-}
+export const openconnectPath = (...rest: string[]) => ['vpn', 'openconnect', ...rest]
 
-export function disableOpenconnectOp(): ConfigOp {
-  return { op: 'delete', path: openconnectPath() }
-}
+// --- settings -------------------------------------------------------------------
 
-// --- accounting radius servers -------------------------------------------
-
-export function addOpenconnectAccountingRadiusServerOps(address: string, key: string, acctPort: string): ConfigOp[] {
-  const base = openconnectAccountingRadiusServerPath(address)
-  const ops: ConfigOp[] = [{ op: 'set', path: base }]
-  const trimmedKey = key.trim()
-  if (trimmedKey) ops.push({ op: 'set', path: [...base, 'key'], value: trimmedKey })
-  if (acctPort.trim()) ops.push({ op: 'set', path: [...base, 'acct-port'], value: acctPort.trim() })
-  return ops
-}
-
-export function removeOpenconnectAccountingRadiusServerOp(address: string): ConfigOp {
-  return { op: 'delete', path: openconnectAccountingRadiusServerPath(address) }
-}
-
-export function toggleOpenconnectAccountingRadiusModeOp(enabled: boolean): ConfigOp {
-  const path = openconnectPath('accounting', 'mode', 'radius')
-  return enabled ? { op: 'set', path } : { op: 'delete', path }
-}
-
-// --- authentication: local users -------------------------------------------
-
-export interface OpenconnectLocalUserFormOptions {
-  password: string
-  otpKey: string
-  otpLength: string
-  otpInterval: string
-  otpTokenType: string
-}
-
-export function addOpenconnectLocalUserOps(username: string, options: OpenconnectLocalUserFormOptions): ConfigOp[] {
-  const base = openconnectLocalUserPath(username)
-  const ops: ConfigOp[] = [{ op: 'set', path: base }]
-  const trimmedPassword = options.password.trim()
-  if (trimmedPassword) ops.push({ op: 'set', path: [...base, 'password'], value: trimmedPassword })
-  const trimmedOtpKey = options.otpKey.trim()
-  if (trimmedOtpKey) ops.push({ op: 'set', path: [...base, 'otp', 'key'], value: trimmedOtpKey })
-  if (options.otpLength.trim()) ops.push({ op: 'set', path: [...base, 'otp', 'otp-length'], value: options.otpLength.trim() })
-  if (options.otpInterval.trim()) ops.push({ op: 'set', path: [...base, 'otp', 'interval'], value: options.otpInterval.trim() })
-  if (options.otpTokenType) ops.push({ op: 'set', path: [...base, 'otp', 'token-type'], value: options.otpTokenType })
-  return ops
-}
-
-export function removeOpenconnectLocalUserOp(username: string): ConfigOp {
-  return { op: 'delete', path: openconnectLocalUserPath(username) }
-}
-
-export function toggleOpenconnectLocalUserDisabledOp(username: string, disabled: boolean): ConfigOp {
-  const path = openconnectLocalUserPath(username, 'disable')
-  return disabled ? { op: 'set', path } : { op: 'delete', path }
-}
-
-// --- authentication: radius servers -----------------------------------------
-
-export function addOpenconnectAuthRadiusServerOps(address: string, key: string, port: string): ConfigOp[] {
-  const base = openconnectAuthRadiusServerPath(address)
-  const ops: ConfigOp[] = [{ op: 'set', path: base }]
-  const trimmedKey = key.trim()
-  if (trimmedKey) ops.push({ op: 'set', path: [...base, 'key'], value: trimmedKey })
-  if (port.trim()) ops.push({ op: 'set', path: [...base, 'port'], value: port.trim() })
-  return ops
-}
-
-export function removeOpenconnectAuthRadiusServerOp(address: string): ConfigOp {
-  return { op: 'delete', path: openconnectAuthRadiusServerPath(address) }
-}
-
-// --- settings (everything else, one diff-form) --------------------------------
-
-export interface OpenconnectSettingsFormValues {
-  localAuthMode: string
-  radiusAuthEnabled: boolean
-  certificateUserIdentifierField: string
+export interface OpenconnectSettings {
+  /** VyOS accepts only one of local, RADIUS and certificate, see signIn. */
+  localMode: string
+  radius: boolean
+  certificateLogin: boolean
+  certificateField: string
   radiusTimeout: string
   radiusGroupconfig: boolean
+  radiusAccounting: boolean
+  groups: string[]
   listenAddress: string
-  listenPortTcp: string
-  listenPortUdp: string
-  httpSecurityHeaders: boolean
-  tlsVersionMin: string
-  certificate: string
-  hasPassphrase: string
-  clientIpv4Subnet: string
-  clientIpv6PoolPrefix: string
-  clientIpv6PoolMask: string
+  tcpPort: string
+  udpPort: string
+  tlsVersion: string
+  securityHeaders: boolean
+  subnet: string
+  ipv6Prefix: string
+  ipv6Mask: string
+  routes: string[]
+  nameServers: string[]
+  splitDns: string[]
   tunnelAllDns: string
   scriptConnect: string
   scriptDisconnect: string
+  ssl: X509Values
 }
 
-export function blankOpenconnectSettingsFormValues(): OpenconnectSettingsFormValues {
+export interface Openconnect extends OpenconnectSettings {
+  enabled: boolean
+}
+
+type SettingsFields = Omit<OpenconnectSettings, 'ssl'>
+
+export const blankOpenconnectSettings = (): OpenconnectSettings => ({
+  localMode: '',
+  radius: false,
+  certificateLogin: false,
+  certificateField: '',
+  radiusTimeout: '',
+  radiusGroupconfig: false,
+  radiusAccounting: false,
+  groups: [],
+  listenAddress: '',
+  tcpPort: '',
+  udpPort: '',
+  tlsVersion: '',
+  securityHeaders: false,
+  subnet: '',
+  ipv6Prefix: '',
+  ipv6Mask: '',
+  routes: [],
+  nameServers: [],
+  splitDns: [],
+  tunnelAllDns: '',
+  scriptConnect: '',
+  scriptDisconnect: '',
+  ssl: blankX509(),
+})
+
+const PATHS: FieldPaths<SettingsFields> = {
+  localMode: ['authentication', 'mode', 'local'],
+  radius: ['authentication', 'mode', 'radius'],
+  certificateLogin: ['authentication', 'mode', 'certificate'],
+  certificateField: ['authentication', 'mode', 'certificate', 'user-identifier-field'],
+  radiusTimeout: ['authentication', 'radius', 'timeout'],
+  radiusGroupconfig: ['authentication', 'radius', 'groupconfig'],
+  radiusAccounting: ['accounting', 'mode', 'radius'],
+  groups: ['authentication', 'group'],
+  listenAddress: ['listen-address'],
+  tcpPort: ['listen-ports', 'tcp'],
+  udpPort: ['listen-ports', 'udp'],
+  tlsVersion: ['tls-version-min'],
+  securityHeaders: ['http-security-headers'],
+  subnet: ['network-settings', 'client-ip-settings', 'subnet'],
+  ipv6Prefix: ['network-settings', 'client-ipv6-pool', 'prefix'],
+  ipv6Mask: ['network-settings', 'client-ipv6-pool', 'mask'],
+  routes: ['network-settings', 'push-route'],
+  nameServers: ['network-settings', 'name-server'],
+  splitDns: ['network-settings', 'split-dns'],
+  tunnelAllDns: ['network-settings', 'tunnel-all-dns'],
+  scriptConnect: ['script', 'connect'],
+  scriptDisconnect: ['script', 'disconnect'],
+}
+
+export function parseOpenconnect(vpn: unknown): Openconnect {
+  const node = child(vpn, 'openconnect')
   return {
-    localAuthMode: '',
-    radiusAuthEnabled: false,
-    certificateUserIdentifierField: '',
-    radiusTimeout: '',
-    radiusGroupconfig: false,
-    listenAddress: '',
-    listenPortTcp: '',
-    listenPortUdp: '',
-    httpSecurityHeaders: false,
-    tlsVersionMin: '',
-    certificate: '',
-    hasPassphrase: '',
-    clientIpv4Subnet: '',
-    clientIpv6PoolPrefix: '',
-    clientIpv6PoolMask: '',
-    tunnelAllDns: '',
-    scriptConnect: '',
-    scriptDisconnect: '',
+    ...readFields<SettingsFields>(node, blankOpenconnectSettings(), PATHS),
+    ssl: parseX509(child(node, 'ssl')),
+    enabled: node !== undefined,
   }
 }
 
-export function openconnectConfigToSettingsFormValues(config: OpenconnectConfig): OpenconnectSettingsFormValues {
+export function openconnectSettingsToOps(before: OpenconnectSettings, after: OpenconnectSettings): ConfigOp[] {
+  const ops = fieldOps<SettingsFields>(openconnectPath(), before, after, PATHS, [
+    ['authentication', 'mode', 'certificate'],
+    ['accounting', 'mode'],
+  ])
+  // VyOS wants a value for this switch, and takes any.
+  const groupconfig = ops.find(({ op, path }) => op === 'set' && path.at(-1) === 'groupconfig')
+  if (groupconfig) groupconfig.value = 'yes'
+  return [...ops, ...x509ToOps(openconnectPath('ssl'), before.ssl, after.ssl)]
+}
+
+// --- how clients sign in ----------------------------------------------------------
+
+export const SIGN_IN_MODES = ['password', 'otp', 'password-otp', 'radius', 'certificate']
+
+type SignInFields = Pick<OpenconnectSettings, 'localMode' | 'radius' | 'certificateLogin' | 'certificateField'>
+
+export function signInOf({ localMode, radius, certificateLogin }: SignInFields): string {
+  if (localMode) return localMode
+  if (radius) return 'radius'
+  return certificateLogin ? 'certificate' : ''
+}
+
+/** The values of all fields that belong to a mode. */
+export function signInFields(mode: string): SignInFields {
+  const isLocal = !['radius', 'certificate'].includes(mode)
   return {
-    localAuthMode: config.authentication.localMode ?? '',
-    radiusAuthEnabled: config.authentication.radiusEnabled,
-    certificateUserIdentifierField: config.authentication.certificateUserIdentifierField ?? '',
-    radiusTimeout: config.authentication.radius.timeout ?? '',
-    radiusGroupconfig: config.authentication.radius.groupconfig,
-    listenAddress: config.listenAddress ?? '',
-    listenPortTcp: config.listenPorts.tcp ?? '',
-    listenPortUdp: config.listenPorts.udp ?? '',
-    httpSecurityHeaders: config.httpSecurityHeaders,
-    tlsVersionMin: config.tlsVersionMin ?? '',
-    certificate: config.ssl.certificate ?? '',
-    hasPassphrase: '',
-    clientIpv4Subnet: config.networkSettings.clientIpv4Subnet ?? '',
-    clientIpv6PoolPrefix: config.networkSettings.clientIpv6Pool.prefix ?? '',
-    clientIpv6PoolMask: config.networkSettings.clientIpv6Pool.mask ?? '',
-    tunnelAllDns: config.networkSettings.tunnelAllDns ?? '',
-    scriptConnect: config.script.connect ?? '',
-    scriptDisconnect: config.script.disconnect ?? '',
+    localMode: isLocal ? mode : '',
+    radius: mode === 'radius',
+    certificateLogin: mode === 'certificate',
+    certificateField: mode === 'certificate' ? 'cn' : '',
   }
 }
 
-export function openconnectSettingsFormToOps(
-  before: OpenconnectConfig,
-  values: OpenconnectSettingsFormValues,
-): ConfigOp[] {
-  const beforeValues = openconnectConfigToSettingsFormValues(before)
-  const ops: ConfigOp[] = []
-  const authBase = openconnectAuthPath()
-  const networkBase = openconnectNetworkSettingsPath()
-  const sslBase = openconnectSslPath()
+// --- switching it on ----------------------------------------------------------------
 
-  const flagFields: { get: (v: OpenconnectSettingsFormValues) => boolean; path: string[] }[] = [
-    { get: (v) => v.radiusAuthEnabled, path: [...authBase, 'mode', 'radius'] },
-    { get: (v) => v.radiusGroupconfig, path: [...authBase, 'radius', 'groupconfig'] },
-    { get: (v) => v.httpSecurityHeaders, path: openconnectPath('http-security-headers') },
+export interface OpenconnectStart {
+  settings: OpenconnectSettings
+  user: VpnUser
+  radiusServer: RadiusServer
+}
+
+export const blankOpenconnectStart = (): OpenconnectStart => ({
+  settings: { ...blankOpenconnectSettings(), ...signInFields('password') },
+  user: blankVpnUser(),
+  radiusServer: blankRadiusServer(),
+})
+
+export function openconnectStartToOps({ settings, user, radiusServer }: OpenconnectStart): ConfigOp[] {
+  return [
+    ...openconnectSettingsToOps(blankOpenconnectSettings(), settings),
+    ...(settings.localMode ? vpnUsersToOps(openconnectPath('authentication', ...USERS_NODE), [], [user]) : []),
+    ...(settings.radius
+      ? radiusServersToOps(openconnectPath('authentication', 'radius', 'server'), [], [radiusServer])
+      : []),
   ]
-  for (const field of flagFields) {
-    const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    ops.push(newValue ? { op: 'set', path: field.path } : { op: 'delete', path: field.path })
+}
+
+interface OpenconnectParts {
+  settings: OpenconnectSettings
+  users: VpnUser[]
+  radiusServers: RadiusServer[]
+  accountingServers: RadiusServer[]
+}
+
+/** Why VyOS will reject the server as it will be after the commit. */
+export function openconnectProblems({ settings, users, radiusServers, accountingServers }: OpenconnectParts): string[] {
+  const { localMode, radius, radiusAccounting } = settings
+  const without = (secret: 'password' | 'otpKey') =>
+    users.filter((user) => !user.isSet[secret]).map((user) => user.name)
+  const problems: string[] = []
+
+  if (localMode && users.length === 0) problems.push('Add a user, or choose another way to sign in.')
+  if (localMode.includes('otp') && without('otpKey').length > 0) {
+    problems.push(`Users without a one-time code key: ${without('otpKey').join(', ')}.`)
   }
-
-  const scalarFields: { get: (v: OpenconnectSettingsFormValues) => string; path: string[] }[] = [
-    { get: (v) => v.localAuthMode, path: [...authBase, 'mode', 'local'] },
-    { get: (v) => v.certificateUserIdentifierField, path: [...authBase, 'mode', 'certificate', 'user-identifier-field'] },
-    { get: (v) => v.radiusTimeout, path: [...authBase, 'radius', 'timeout'] },
-    { get: (v) => v.listenAddress, path: openconnectPath('listen-address') },
-    { get: (v) => v.listenPortTcp, path: openconnectPath('listen-ports', 'tcp') },
-    { get: (v) => v.listenPortUdp, path: openconnectPath('listen-ports', 'udp') },
-    { get: (v) => v.tlsVersionMin, path: openconnectPath('tls-version-min') },
-    { get: (v) => v.certificate, path: [...sslBase, 'certificate'] },
-    { get: (v) => v.clientIpv4Subnet, path: [...networkBase, 'client-ip-settings', 'subnet'] },
-    { get: (v) => v.clientIpv6PoolPrefix, path: [...networkBase, 'client-ipv6-pool', 'prefix'] },
-    { get: (v) => v.clientIpv6PoolMask, path: [...networkBase, 'client-ipv6-pool', 'mask'] },
-    { get: (v) => v.tunnelAllDns, path: [...networkBase, 'tunnel-all-dns'] },
-    { get: (v) => v.scriptConnect, path: openconnectPath('script', 'connect') },
-    { get: (v) => v.scriptDisconnect, path: openconnectPath('script', 'disconnect') },
-  ]
-  for (const field of scalarFields) {
-    const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    if (newValue.trim() === '') ops.push({ op: 'delete', path: field.path })
-    else ops.push({ op: 'set', path: field.path, value: newValue.trim() })
+  if (localMode.includes('password') && without('password').length > 0) {
+    problems.push(`Users without a password: ${without('password').join(', ')}.`)
   }
-
-  const trimmedPassphrase = values.hasPassphrase.trim()
-  if (trimmedPassphrase) ops.push({ op: 'set', path: [...sslBase, 'passphrase'], value: trimmedPassphrase })
-
-  return ops
+  if (radius && radiusServers.length === 0) problems.push('Add a RADIUS server, or choose another way to sign in.')
+  if (radiusAccounting && accountingServers.length === 0) {
+    problems.push('Add an accounting server, or switch off RADIUS accounting.')
+  }
+  return problems
 }

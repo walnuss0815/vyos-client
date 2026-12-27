@@ -1,252 +1,199 @@
 import { describe, expect, it } from 'vitest'
 import {
-  accelPppConfigToSettingsFormValues,
-  accelPppSettingsFormToOps,
-  addAccelPppClientIpPoolOps,
-  addAccelPppClientIpv6PoolPrefixOps,
-  addAccelPppLocalUserOps,
-  addAccelPppRadiusServerOps,
-  blankAccelPppSettingsFormValues,
-  disableAccelPppOp,
-  enableAccelPppOp,
-  removeAccelPppClientIpPoolOp,
-  removeAccelPppClientIpv6PoolOp,
-  removeAccelPppClientIpv6PoolPrefixOp,
-  removeAccelPppLocalUserOp,
-  removeAccelPppRadiusServerOp,
-  toggleAccelPppLocalUserDisabledOp,
+  accelPppPath,
+  accelPppProblems,
+  accelPppSettingsToOps,
+  accelPppStartToOps,
+  blankAccelPppSettings,
+  blankAccelPppStart,
+  clientPoolToOps,
+  ipv6ClientPoolToOps,
+  parseAccelPpp,
+  parseClientPools,
+  parseIpv6ClientPools,
 } from './vpnAccelPppForm'
-import { blankAccelPppConfig } from './vpnAccelPppTypes'
+import { blankVpnUser, parseRadiusServers, parseVpnUsers, radiusServersToOps, vpnUsersToOps } from './vpnAuthForm'
 
-describe('enable/disable', () => {
-  it('enable sets the kind root; disable deletes it', () => {
-    expect(enableAccelPppOp('l2tp')).toEqual({ op: 'set', path: ['vpn', 'l2tp', 'remote-access'] })
-    expect(disableAccelPppOp('sstp')).toEqual({ op: 'delete', path: ['vpn', 'sstp'] })
-  })
+const L2TP = {
+  l2tp: {
+    'remote-access': {
+      'gateway-address': '10.0.0.1',
+      'default-pool': 'clients',
+      'client-ip-pool': { clients: { range: ['10.0.0.10-10.0.0.20'], 'next-pool': 'more' }, more: {} },
+      'client-ipv6-pool': { six: { prefix: { '2001:db8::/48': { mask: '56' }, '2001:db8:1::/48': {} } } },
+      authentication: {
+        protocols: ['mschap-v2'],
+        'local-users': {
+          username: { alice: { password: '••••', 'static-ip': '*', 'rate-limit': { upload: '1', download: '2' } } },
+        },
+        radius: { server: { '192.0.2.9': { key: '••••', port: '1645' } } },
+      },
+      limits: { burst: '3' },
+      'ipsec-settings': {
+        authentication: { mode: 'pre-shared-secret', 'pre-shared-secret': '••••' },
+        'ike-lifetime': '7200',
+        'esp-group': 'ESP',
+      },
+      lns: { 'shared-secret': '••••' },
+    },
+  },
+}
+const BASE = ['vpn', 'l2tp', 'remote-access']
+const l2tp = parseAccelPpp(L2TP, 'l2tp')
+
+it('knows that only SSTP has no remote-access node', () => {
+  expect(accelPppPath('l2tp', 'mtu')).toEqual([...BASE, 'mtu'])
+  expect(accelPppPath('pptp')).toEqual(['vpn', 'pptp', 'remote-access'])
+  expect(accelPppPath('sstp', 'mtu')).toEqual(['vpn', 'sstp', 'mtu'])
+  expect(parseAccelPpp({ sstp: { mtu: '1400' } }, 'sstp')).toMatchObject({ enabled: true, mtu: '1400' })
+  // For VyOS, L2TP is only on with that node.
+  expect(parseAccelPpp({ l2tp: {} }, 'l2tp').enabled).toBe(false)
 })
 
-describe('local users', () => {
-  it('adds a user with all optional fields, leaking no raw password in an unexpected place', () => {
-    const ops = addAccelPppLocalUserOps('l2tp', 'alice', {
-      password: 'super-secret',
-      staticIp: '192.0.2.10',
-      rateLimitUpload: '1000',
-      rateLimitDownload: '2000',
+describe('settings', () => {
+  it('reads them without any secret', () => {
+    expect(l2tp).toMatchObject({
+      enabled: true,
+      gatewayAddress: '10.0.0.1',
+      protocols: ['mschap-v2'],
+      lnsSecret: undefined,
+      ipsec: { mode: 'pre-shared-secret', secret: undefined, ikeLifetime: '7200', isSet: { secret: true } },
+      isSet: { lnsSecret: true },
     })
-    expect(ops).toEqual([
-      { op: 'set', path: ['vpn', 'l2tp', 'remote-access', 'authentication', 'local-users', 'username', 'alice'] },
-      { op: 'set', path: ['vpn', 'l2tp', 'remote-access', 'authentication', 'local-users', 'username', 'alice', 'password'], value: 'super-secret' },
-      { op: 'set', path: ['vpn', 'l2tp', 'remote-access', 'authentication', 'local-users', 'username', 'alice', 'static-ip'], value: '192.0.2.10' },
-      { op: 'set', path: ['vpn', 'l2tp', 'remote-access', 'authentication', 'local-users', 'username', 'alice', 'rate-limit', 'upload'], value: '1000' },
-      { op: 'set', path: ['vpn', 'l2tp', 'remote-access', 'authentication', 'local-users', 'username', 'alice', 'rate-limit', 'download'], value: '2000' },
+  })
+
+  it('queues only what changed, and deletes emptied groups', () => {
+    expect(accelPppSettingsToOps('l2tp', l2tp, l2tp)).toEqual([])
+    expect(accelPppSettingsToOps('l2tp', l2tp, { ...l2tp, mtu: '1400', limitBurst: '', lnsSecret: null })).toEqual([
+      { op: 'set', path: [...BASE, 'mtu'], value: '1400' },
+      { op: 'delete', path: [...BASE, 'lns', 'shared-secret'] },
+      { op: 'delete', path: [...BASE, 'limits'] },
     ])
   })
 
-  it('adds a user with no optional fields set', () => {
-    const ops = addAccelPppLocalUserOps('sstp', 'bob', { password: '', staticIp: '', rateLimitUpload: '', rateLimitDownload: '' })
-    expect(ops).toEqual([{ op: 'set', path: ['vpn', 'sstp', 'authentication', 'local-users', 'username', 'bob'] }])
-  })
-
-  it('removes and toggles', () => {
-    expect(removeAccelPppLocalUserOp('pptp', 'bob')).toEqual({
-      op: 'delete',
-      path: ['vpn', 'pptp', 'remote-access', 'authentication', 'local-users', 'username', 'bob'],
-    })
-    expect(toggleAccelPppLocalUserDisabledOp('pptp', 'bob', true)).toEqual({
-      op: 'set',
-      path: ['vpn', 'pptp', 'remote-access', 'authentication', 'local-users', 'username', 'bob', 'disable'],
-    })
-    expect(toggleAccelPppLocalUserDisabledOp('pptp', 'bob', false)).toEqual({
-      op: 'delete',
-      path: ['vpn', 'pptp', 'remote-access', 'authentication', 'local-users', 'username', 'bob', 'disable'],
-    })
-  })
-})
-
-describe('radius servers', () => {
-  it('adds with key and port, without leaking the key elsewhere', () => {
-    const ops = addAccelPppRadiusServerOps('l2tp', '192.0.2.1', 'super-secret-key', '1812')
-    expect(ops).toEqual([
-      { op: 'set', path: ['vpn', 'l2tp', 'remote-access', 'authentication', 'radius', 'server', '192.0.2.1'] },
-      { op: 'set', path: ['vpn', 'l2tp', 'remote-access', 'authentication', 'radius', 'server', '192.0.2.1', 'key'], value: 'super-secret-key' },
-      { op: 'set', path: ['vpn', 'l2tp', 'remote-access', 'authentication', 'radius', 'server', '192.0.2.1', 'port'], value: '1812' },
+  it('removes IPsec as a whole, because VyOS rejects what is left without a mode', () => {
+    expect(accelPppSettingsToOps('l2tp', l2tp, { ...l2tp, ipsec: { ...l2tp.ipsec, mode: '' } })).toEqual([
+      { op: 'delete', path: [...BASE, 'ipsec-settings'] },
     ])
   })
 
-  it('removes', () => {
-    expect(removeAccelPppRadiusServerOp('sstp', '192.0.2.1')).toEqual({
-      op: 'delete',
-      path: ['vpn', 'sstp', 'authentication', 'radius', 'server', '192.0.2.1'],
-    })
+  it('removes the secret when a certificate takes its place', () => {
+    expect(accelPppSettingsToOps('l2tp', l2tp, { ...l2tp, ipsec: { ...l2tp.ipsec, mode: 'x509' } })).toEqual([
+      { op: 'set', path: [...BASE, 'ipsec-settings', 'authentication', 'mode'], value: 'x509' },
+      { op: 'delete', path: [...BASE, 'ipsec-settings', 'authentication', 'pre-shared-secret'] },
+    ])
   })
 })
 
-describe('client ip pools', () => {
-  it('adds with multiple ranges and a next-pool', () => {
-    const ops = addAccelPppClientIpPoolOps('pptp', 'POOL-A', { ranges: ['192.0.2.0/24', '198.51.100.0/24'], nextPool: 'POOL-B' })
-    expect(ops).toEqual([
-      { op: 'set', path: ['vpn', 'pptp', 'remote-access', 'client-ip-pool', 'POOL-A'] },
-      { op: 'set', path: ['vpn', 'pptp', 'remote-access', 'client-ip-pool', 'POOL-A', 'range'], value: '192.0.2.0/24', additive: true },
-      { op: 'set', path: ['vpn', 'pptp', 'remote-access', 'client-ip-pool', 'POOL-A', 'range'], value: '198.51.100.0/24', additive: true },
-      { op: 'set', path: ['vpn', 'pptp', 'remote-access', 'client-ip-pool', 'POOL-A', 'next-pool'], value: 'POOL-B' },
+describe('users and RADIUS servers', () => {
+  const authentication = L2TP.l2tp['remote-access'].authentication
+  const [alice] = parseVpnUsers(authentication)
+  const [server] = parseRadiusServers(authentication.radius)
+
+  it('edits a user, and removes both limits together', () => {
+    expect(alice).toMatchObject({ password: undefined, staticIp: '*', uploadLimit: '1', isSet: { password: true } })
+    expect(
+      vpnUsersToOps(['users'], [alice], [{ ...alice, disabled: true, uploadLimit: '', downloadLimit: '' }]),
+    ).toEqual([
+      { op: 'set', path: ['users', 'alice', 'disable'] },
+      { op: 'delete', path: ['users', 'alice', 'rate-limit'] },
     ])
   })
 
-  it('removes', () => {
-    expect(removeAccelPppClientIpPoolOp('l2tp', 'POOL-A')).toEqual({
-      op: 'delete',
-      path: ['vpn', 'l2tp', 'remote-access', 'client-ip-pool', 'POOL-A'],
-    })
+  it('edits a server without its key', () => {
+    expect(server).toMatchObject({ name: '192.0.2.9', key: undefined, port: '1645', isSet: { key: true } })
+    expect(radiusServersToOps(['servers'], [server], [{ ...server, port: '' }])).toEqual([
+      { op: 'delete', path: ['servers', '192.0.2.9', 'port'] },
+    ])
   })
 })
 
-describe('client ipv6 pools', () => {
-  it('adds a prefix with a mask, and without', () => {
-    const ops = addAccelPppClientIpv6PoolPrefixOps('sstp', 'POOL6-A', '2001:db8::/64', '80')
-    expect(ops).toEqual([
-      { op: 'set', path: ['vpn', 'sstp', 'client-ipv6-pool', 'POOL6-A', 'prefix', '2001:db8::/64'] },
-      { op: 'set', path: ['vpn', 'sstp', 'client-ipv6-pool', 'POOL6-A', 'prefix', '2001:db8::/64', 'mask'], value: '80' },
+describe('pools', () => {
+  it('edits IPv4 pools', () => {
+    const [clients] = parseClientPools(L2TP, 'l2tp')
+    expect(clients).toEqual({ name: 'clients', ranges: ['10.0.0.10-10.0.0.20'], nextPool: 'more' })
+    expect(clientPoolToOps('l2tp', clients, { ...clients, ranges: ['10.1.0.0/24'], nextPool: '' })).toEqual([
+      { op: 'set', path: [...BASE, 'client-ip-pool', 'clients', 'range'], value: '10.1.0.0/24', additive: true },
+      { op: 'delete', path: [...BASE, 'client-ip-pool', 'clients', 'range'], value: '10.0.0.10-10.0.0.20' },
+      { op: 'delete', path: [...BASE, 'client-ip-pool', 'clients', 'next-pool'] },
     ])
-    const opsNoMask = addAccelPppClientIpv6PoolPrefixOps('sstp', 'POOL6-A', '2001:db8::/64', '')
-    expect(opsNoMask).toEqual([{ op: 'set', path: ['vpn', 'sstp', 'client-ipv6-pool', 'POOL6-A', 'prefix', '2001:db8::/64'] }])
   })
 
-  it('removes pool and prefix', () => {
-    expect(removeAccelPppClientIpv6PoolOp('l2tp', 'POOL6-A')).toEqual({
-      op: 'delete',
-      path: ['vpn', 'l2tp', 'remote-access', 'client-ipv6-pool', 'POOL6-A'],
-    })
-    expect(removeAccelPppClientIpv6PoolPrefixOp('l2tp', 'POOL6-A', '2001:db8::/64')).toEqual({
-      op: 'delete',
-      path: ['vpn', 'l2tp', 'remote-access', 'client-ipv6-pool', 'POOL6-A', 'prefix', '2001:db8::/64'],
-    })
+  it('edits IPv6 pools', () => {
+    const [six] = parseIpv6ClientPools(L2TP, 'l2tp')
+    expect(six.prefixes).toEqual([
+      { prefix: '2001:db8::/48', mask: '56' },
+      { prefix: '2001:db8:1::/48', mask: '' },
+    ])
+    expect(ipv6ClientPoolToOps('l2tp', six, { ...six, prefixes: [{ ...six.prefixes[0], mask: '' }] })).toEqual([
+      { op: 'delete', path: [...BASE, 'client-ipv6-pool', 'six', 'prefix', '2001:db8:1::/48'] },
+      { op: 'delete', path: [...BASE, 'client-ipv6-pool', 'six', 'prefix', '2001:db8::/48', 'mask'] },
+    ])
   })
 })
 
-describe('settings form', () => {
-  it('round-trips a blank config to blank form values', () => {
-    expect(accelPppConfigToSettingsFormValues(blankAccelPppConfig())).toEqual(blankAccelPppSettingsFormValues())
-  })
-
-  it('diffs common fields for l2tp, including outside-address', () => {
-    const before = blankAccelPppConfig()
-    const values = blankAccelPppSettingsFormValues()
-    values.description = 'my l2tp server'
-    values.authMode = 'local'
-    values.authProtocols = ['pap', 'chap']
-    values.mtu = '1436'
-    values.outsideAddress = '203.0.113.1'
-    values.disableCcp = true
-
-    const ops = accelPppSettingsFormToOps('l2tp', before, values)
-    expect(ops).toContainEqual({ op: 'set', path: ['vpn', 'l2tp', 'remote-access', 'description'], value: 'my l2tp server' })
-    expect(ops).toContainEqual({ op: 'set', path: ['vpn', 'l2tp', 'remote-access', 'authentication', 'mode'], value: 'local' })
-    expect(ops).toContainEqual({ op: 'set', path: ['vpn', 'l2tp', 'remote-access', 'authentication', 'protocols'], value: 'pap', additive: true })
-    expect(ops).toContainEqual({ op: 'set', path: ['vpn', 'l2tp', 'remote-access', 'authentication', 'protocols'], value: 'chap', additive: true })
-    expect(ops).toContainEqual({ op: 'set', path: ['vpn', 'l2tp', 'remote-access', 'mtu'], value: '1436' })
-    expect(ops).toContainEqual({ op: 'set', path: ['vpn', 'l2tp', 'remote-access', 'outside-address'], value: '203.0.113.1' })
-    expect(ops).toContainEqual({ op: 'set', path: ['vpn', 'l2tp', 'remote-access', 'ppp-options', 'disable-ccp'] })
-  })
-
-  it('does not emit outside-address ops for sstp', () => {
-    const before = blankAccelPppConfig()
-    const values = blankAccelPppSettingsFormValues()
-    values.outsideAddress = '203.0.113.1'
-    const ops = accelPppSettingsFormToOps('sstp', before, values)
-    expect(ops.some((o) => o.path.includes('outside-address'))).toBe(false)
-  })
-
-  it('emits SSTP-only ssl/port/host-name ops only for sstp', () => {
-    const before = blankAccelPppConfig()
-    const values = blankAccelPppSettingsFormValues()
-    values.caCertificate = 'my-ca'
-    values.certificate = 'my-cert'
-    values.port = '8443'
-    values.sstpHostName = 'vpn.example.com'
-    const ops = accelPppSettingsFormToOps('sstp', before, values)
-    expect(ops).toContainEqual({ op: 'set', path: ['vpn', 'sstp', 'ssl', 'ca-certificate'], value: 'my-ca' })
-    expect(ops).toContainEqual({ op: 'set', path: ['vpn', 'sstp', 'ssl', 'certificate'], value: 'my-cert' })
-    expect(ops).toContainEqual({ op: 'set', path: ['vpn', 'sstp', 'port'], value: '8443' })
-    expect(ops).toContainEqual({ op: 'set', path: ['vpn', 'sstp', 'host-name'], value: 'vpn.example.com' })
-
-    const l2tpOps = accelPppSettingsFormToOps('l2tp', before, values)
-    expect(l2tpOps.some((o) => o.path.includes('ssl'))).toBe(false)
-    expect(l2tpOps.some((o) => o.path.includes('port'))).toBe(false)
-  })
-
-  it('emits L2TP-only ipsec-settings/lns ops only for l2tp, without leaking secrets in the op value list length', () => {
-    const before = blankAccelPppConfig()
-    const values = blankAccelPppSettingsFormValues()
-    values.ipsecAuthMode = 'pre-shared-secret'
-    values.hasIpsecPresharedSecret = 'super-secret-ipsec'
-    values.ikeLifetime = '3600'
-    values.espLifetime = '3600'
-    values.hasLnsSharedSecret = 'super-secret-lns'
-    values.lnsHostName = 'lns.example.com'
-
-    const ops = accelPppSettingsFormToOps('l2tp', before, values)
-    expect(ops).toContainEqual({
-      op: 'set',
-      path: ['vpn', 'l2tp', 'remote-access', 'ipsec-settings', 'authentication', 'mode'],
-      value: 'pre-shared-secret',
-    })
-    expect(ops).toContainEqual({
-      op: 'set',
-      path: ['vpn', 'l2tp', 'remote-access', 'ipsec-settings', 'authentication', 'pre-shared-secret'],
-      value: 'super-secret-ipsec',
-    })
-    expect(ops).toContainEqual({ op: 'set', path: ['vpn', 'l2tp', 'remote-access', 'ipsec-settings', 'ike-lifetime'], value: '3600' })
-    expect(ops).toContainEqual({ op: 'set', path: ['vpn', 'l2tp', 'remote-access', 'ipsec-settings', 'lifetime'], value: '3600' })
-    expect(ops).toContainEqual({
-      op: 'set',
-      path: ['vpn', 'l2tp', 'remote-access', 'lns', 'shared-secret'],
-      value: 'super-secret-lns',
-    })
-    expect(ops).toContainEqual({ op: 'set', path: ['vpn', 'l2tp', 'remote-access', 'lns', 'host-name'], value: 'lns.example.com' })
-
-    const pptpOps = accelPppSettingsFormToOps('pptp', before, values)
-    expect(pptpOps.some((o) => o.path.includes('ipsec-settings'))).toBe(false)
-    expect(pptpOps.some((o) => o.path.includes('lns'))).toBe(false)
-  })
-
-  it('deletes a scalar field when cleared', () => {
-    const before = blankAccelPppConfig()
-    before.enabled = true
-    before.description = 'old description'
-    const values = accelPppConfigToSettingsFormValues(before)
-    values.description = ''
-    const ops = accelPppSettingsFormToOps('sstp', before, values)
-    expect(ops).toContainEqual({ op: 'delete', path: ['vpn', 'sstp', 'description'] })
-  })
-
-  it('clears the authProtocols multi-value field by deleting the whole leaf', () => {
-    const before = blankAccelPppConfig()
-    before.enabled = true
-    before.authentication.protocols = ['pap']
-    const values = accelPppConfigToSettingsFormValues(before)
-    values.authProtocols = []
-    const ops = accelPppSettingsFormToOps('sstp', before, values)
-    expect(ops).toContainEqual({ op: 'delete', path: ['vpn', 'sstp', 'authentication', 'protocols'] })
-  })
-
-  it('deletes only the unticked authProtocols values', () => {
-    const before = blankAccelPppConfig()
-    before.enabled = true
-    before.authentication.protocols = ['pap', 'chap', 'mschap-v2']
-    const values = accelPppConfigToSettingsFormValues(before)
-    values.authProtocols = ['mschap-v2']
-    const ops = accelPppSettingsFormToOps('sstp', before, values).filter((o) => o.path.at(-1) === 'protocols')
-    const path = ['vpn', 'sstp', 'authentication', 'protocols']
-    expect(ops).toEqual([
-      { op: 'delete', path, value: 'pap' },
-      { op: 'delete', path, value: 'chap' },
+describe('switching a server on', () => {
+  it('queues the first user and the default pool', () => {
+    const start = blankAccelPppStart('pptp')
+    const user = { ...blankVpnUser(), name: 'alice', password: 'secret' }
+    const pool = { ...start.pool, ranges: ['10.0.0.0/24'] }
+    expect(accelPppStartToOps('pptp', { ...start, user, pool })).toEqual([
+      { op: 'set', path: accelPppPath('pptp', 'default-pool'), value: 'clients' },
+      {
+        op: 'set',
+        path: accelPppPath('pptp', 'authentication', 'local-users', 'username', 'alice', 'password'),
+        value: 'secret',
+      },
+      {
+        op: 'set',
+        path: accelPppPath('pptp', 'client-ip-pool', 'clients', 'range'),
+        value: '10.0.0.0/24',
+        additive: true,
+      },
     ])
   })
 
-  it('produces no ops when nothing changed', () => {
-    const before = blankAccelPppConfig()
-    before.enabled = true
-    const values = accelPppConfigToSettingsFormValues(before)
-    expect(accelPppSettingsFormToOps('l2tp', before, values)).toEqual([])
+  it('leaves out the user for RADIUS, and the pool if there is none', () => {
+    const start = blankAccelPppStart('sstp')
+    const ops = accelPppStartToOps('sstp', {
+      ...start,
+      settings: { ...start.settings, authMode: 'radius' },
+      radiusServer: { ...start.radiusServer, name: '192.0.2.9', key: 'secret' },
+    })
+    expect(ops).toEqual([
+      { op: 'set', path: ['vpn', 'sstp', 'authentication', 'mode'], value: 'radius' },
+      { op: 'set', path: ['vpn', 'sstp', 'authentication', 'radius', 'server', '192.0.2.9', 'key'], value: 'secret' },
+    ])
+  })
+
+  it('suggests IPsec for L2TP only', () => {
+    expect(blankAccelPppStart('l2tp').settings.ipsec.mode).toBe('pre-shared-secret')
+    expect(blankAccelPppStart('pptp').settings.ipsec.mode).toBe('')
+  })
+})
+
+describe('accelPppProblems', () => {
+  const parts = {
+    settings: blankAccelPppSettings(),
+    users: [blankVpnUser()],
+    radiusServers: [],
+    pools: [{ name: 'clients', ranges: [], nextPool: '' }],
+    ipv6Pools: [],
+  }
+
+  it('accepts what VyOS accepts', () => {
+    expect(accelPppProblems(parts)).toEqual([])
+    expect(accelPppProblems({ ...parts, users: [], settings: { ...parts.settings, authMode: 'noauth' } })).toEqual([])
+  })
+
+  it('names everything that is missing', () => {
+    expect(accelPppProblems({ ...parts, users: [], pools: [] })).toHaveLength(2)
+    const settings = { ...parts.settings, authMode: 'radius', defaultPool: 'gone' }
+    const pools = [{ name: 'clients', ranges: [], nextPool: 'gone' }]
+    expect(accelPppProblems({ ...parts, settings, pools })).toEqual([
+      'Add a RADIUS server, or choose another authentication.',
+      "The default pool gone doesn't exist.",
+      "Pool clients continues with gone, which doesn't exist.",
+    ])
   })
 })

@@ -257,7 +257,7 @@ describe('pendingValue', () => {
 })
 
 // Regression coverage for the "Enable X requires a commit before it's
-// configurable" bug: useServiceConfig.ts/useVpnConfig.ts derive each
+// configurable" bug: useServiceConfig.ts derives each
 // feature's `enabled` flag by OR-ing hasPendingSet(...) into the
 // fetched-config check, and AND-ing out hasPendingDelete(...) for the
 // symmetric "Disable X entirely" case.

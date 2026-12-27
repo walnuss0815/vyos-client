@@ -1,135 +1,161 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
-import { useSessionStore } from '../../store/session'
-import { usePendingChangesStore } from '../../store/pendingChanges'
+import { queueChanges } from '../../store/pendingChanges'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import IpsecCryptoPage from './IpsecCryptoPage'
+import {
+  cells,
+  check,
+  choice,
+  click,
+  entry,
+  field,
+  loadVpn,
+  openDrawer,
+  queuedOps,
+  queuedTexts,
+  queueDrawer,
+  resetQueue,
+  storedQueue,
+} from './vpnTestUtils'
+
+const VPN = {
+  ipsec: {
+    'ike-group': {
+      IKE: { 'key-exchange': 'ikev2', proposal: { '10': { encryption: 'aes256', hash: 'sha256', 'dh-group': '14' } } },
+      UNUSED: {},
+    },
+    'esp-group': { ESP: { proposal: { '1': {} } } },
+    authentication: {
+      psk: { branch: { id: ['192.0.2.1', '203.0.113.1'], secret: '••••' } },
+      ppk: { quantum: { id: 'q1', secret: '••••' } },
+    },
+    'site-to-site': { peer: { branch: { 'ike-group': 'IKE', 'default-esp-group': 'ESP' } } },
+  },
+}
+const path = (...rest: string[]) => ['vpn', 'ipsec', ...rest]
 
 beforeEach(() => {
-  usePendingChangesStore.setState({ changes: [] })
-  sessionStorage.clear()
-  useSessionStore.setState({ user: 'admin', status: 'authenticated' })
+  resetQueue()
+  loadVpn(VPN)
 })
 
 describe('IpsecCryptoPage', () => {
-  it('renders empty state when vpn is absent', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
+  it('shows all four lists, with defaults and users', async () => {
     renderWithProviders(<IpsecCryptoPage />)
-    expect(await screen.findByText(/no esp groups configured yet/i)).toBeInTheDocument()
+    await screen.findByText('UNUSED')
+    expect(cells('IKE groups')).toEqual([
+      ['IKE', 'ikev2', '10: aes256 / sha256 / dh14', 'peer branch'],
+      ['UNUSED', 'both', 'none', 'nothing'],
+    ])
+    expect(cells('ESP groups')).toEqual([['ESP', 'tunnel', '1: aes128 / sha1', 'peer branch']])
+    expect(cells('Pre-shared keys')).toEqual([['branch', '192.0.2.1, 203.0.113.1', 'set']])
+    expect(cells('Post-quantum keys')).toEqual([['quantum', 'q1', 'set']])
   })
 
-  it('shows an error message when the query fails', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
+  it('adds an IKE group with two proposals in one go', async () => {
     renderWithProviders(<IpsecCryptoPage />)
-    expect(await screen.findByText(/failed to load vpn configuration/i)).toBeInTheDocument()
+    await openDrawer('Add IKE group')
+    await queueDrawer()
+    expect(screen.getByText('Enter a name.')).toBeInTheDocument()
+    await fill(field('Name'), 'NEW')
+    await click('Add proposal')
+    expect(entry('proposal 2').getByRole('textbox', { name: 'Number' })).toHaveValue('20')
+    await userEvent.selectOptions(entry('proposal 2').getByRole('combobox', { name: 'Encryption' }), 'aes128')
+    await check('Check whether the other side still answers')
+    await queueDrawer()
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: path('ike-group', 'NEW', 'key-exchange'), value: 'ikev2' },
+      { op: 'set', path: path('ike-group', 'NEW', 'dead-peer-detection') },
+      { op: 'set', path: path('ike-group', 'NEW', 'proposal', '10', 'encryption'), value: 'aes256' },
+      { op: 'set', path: path('ike-group', 'NEW', 'proposal', '10', 'hash'), value: 'sha256' },
+      { op: 'set', path: path('ike-group', 'NEW', 'proposal', '10', 'dh-group'), value: '14' },
+      { op: 'set', path: path('ike-group', 'NEW', 'proposal', '20', 'encryption'), value: 'aes128' },
+      { op: 'set', path: path('ike-group', 'NEW', 'proposal', '20', 'hash'), value: 'sha256' },
+      { op: 'set', path: path('ike-group', 'NEW', 'proposal', '20', 'dh-group'), value: '14' },
+    ])
+    expect(cells('IKE groups')[1][0]).toBe('NEWNew')
   })
 
-  it('creates a new ESP group and adds a proposal to it', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
+  it('edits the proposals of an ESP group', async () => {
     renderWithProviders(<IpsecCryptoPage />)
-    await screen.findByRole('button', { name: /\+ new esp group/i })
+    await openDrawer('Edit IPsec ESP group ESP')
+    expect(entry('proposal 1').getByRole('textbox', { name: 'Number' })).toBeDisabled()
+    await userEvent.selectOptions(entry('proposal 1').getByRole('combobox', { name: 'Hash' }), 'sha512')
+    await queueDrawer()
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: path('esp-group', 'ESP', 'proposal', '1', 'hash'), value: 'sha512' },
+    ])
+  })
 
-    await user.click(screen.getByRole('button', { name: /\+ new esp group/i }))
-    await user.type(screen.getByLabelText(/^name/i), 'ESP-DEFAULT')
-    await user.click(screen.getByRole('button', { name: /queue creation/i }))
+  it('asks for a PRF where VyOS needs one', async () => {
+    renderWithProviders(<IpsecCryptoPage />)
+    await openDrawer('Edit IPsec IKE group IKE')
+    await userEvent.selectOptions(choice('Hash'), 'sha256_96')
+    expect(screen.getByText('Choose one: sha256_96 has none.')).toBeInTheDocument()
+    await userEvent.selectOptions(choice('PRF'), 'prfsha256')
+    expect(screen.queryByText('Choose one: sha256_96 has none.')).not.toBeInTheDocument()
+  })
 
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['vpn', 'ipsec', 'esp-group', 'ESP-DEFAULT'],
+  it('names what still uses a group before it is deleted, and keeps saying so', async () => {
+    renderWithProviders(<IpsecCryptoPage />)
+    const dialog = await openDrawer('Delete IPsec IKE group IKE')
+    expect(dialog.getByText(/still used by peer branch\. vyos rejects the commit/i)).toBeInTheDocument()
+    await userEvent.click(dialog.getByRole('button', { name: 'Delete' }))
+    expect(queuedOps()).toEqual([{ op: 'delete', path: path('ike-group', 'IKE') }])
+    expect(cells('IKE groups')[0][0]).toBe('IKEStill in useTo be deleted')
+  })
+
+  it('counts queued users, and not those that will be deleted', async () => {
+    queueChanges([{ op: 'delete', path: path('site-to-site', 'peer', 'branch') }], { kind: 'deleted', text: 'branch' })
+    queueChanges([{ op: 'set', path: path('site-to-site', 'peer', 'new', 'ike-group'), value: 'UNUSED' }], {
+      kind: 'new',
+      text: 'new',
     })
+    renderWithProviders(<IpsecCryptoPage />)
+    await screen.findByText('UNUSED')
+    expect(cells('IKE groups').map((row) => row[3])).toEqual(['nothing', 'peer new'])
+    await click('Delete IPsec IKE group IKE')
+    expect(queuedOps()).toContainEqual({ op: 'delete', path: path('ike-group', 'IKE') })
   })
 
-  // Regression test: an ESP group's first proposal used to only be
-  // addable AFTER the group already existed - IpsecEspProposals.tsx
-  // only ever operates on an already-fetched group.
-  it('creates a new ESP group with a first proposal, all in one commit', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
+  it('adds a pre-shared key without showing or storing it', async () => {
     renderWithProviders(<IpsecCryptoPage />)
-    await screen.findByRole('button', { name: /\+ new esp group/i })
-
-    await user.click(screen.getByRole('button', { name: /\+ new esp group/i }))
-    await user.type(screen.getByLabelText(/^name/i), 'ESP-DEFAULT')
-    await user.selectOptions(screen.getByLabelText(/^encryption/i), 'aes256')
-    await user.click(screen.getByRole('button', { name: /queue creation/i }))
-
-    const ops = usePendingChangesStore.getState().changes.map((c) => c.op)
-    expect(ops).toContainEqual({ op: 'set', path: ['vpn', 'ipsec', 'esp-group', 'ESP-DEFAULT'] })
-    expect(ops).toContainEqual({ op: 'set', path: ['vpn', 'ipsec', 'esp-group', 'ESP-DEFAULT', 'proposal', '10'] })
-    expect(ops).toContainEqual({
-      op: 'set',
-      path: ['vpn', 'ipsec', 'esp-group', 'ESP-DEFAULT', 'proposal', '10', 'encryption'],
-      value: 'aes256',
-    })
+    await openDrawer('Add pre-shared key')
+    await fill(field('Name'), 'office')
+    await queueDrawer()
+    expect(screen.getByText('Enter at least one ID.')).toBeInTheDocument()
+    expect(screen.getByText('Enter the key.')).toBeInTheDocument()
+    await userEvent.type(choice('IDs'), '192.0.2.1,198.51.100.1{Enter}')
+    await fill(screen.getByLabelText(/^Key/), 'super-secret')
+    await queueDrawer()
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: path('authentication', 'psk', 'office', 'id'), value: '192.0.2.1', additive: true },
+      { op: 'set', path: path('authentication', 'psk', 'office', 'id'), value: '198.51.100.1', additive: true },
+      { op: 'set', path: path('authentication', 'psk', 'office', 'secret'), value: 'super-secret' },
+    ])
+    expect(cells('Pre-shared keys')[1]).toEqual(['officeNew', '192.0.2.1, 198.51.100.1', 'set'])
+    expect(queuedTexts().join()).not.toContain('super-secret')
+    expect(storedQueue()).not.toContain('super-secret')
+    expect(document.documentElement.innerHTML).not.toContain('super-secret')
   })
 
-  // Regression test: an IKE group's first proposal used to only be
-  // addable AFTER the group already existed - IpsecIkeProposals.tsx
-  // only ever operates on an already-fetched group.
-  it('creates a new IKE group with a first proposal, all in one commit', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
+  it('edits a pre-shared key and leaves its value alone', async () => {
     renderWithProviders(<IpsecCryptoPage />)
-    await screen.findByRole('button', { name: /\+ new ike group/i })
-
-    await user.click(screen.getByRole('button', { name: /\+ new ike group/i }))
-    await user.type(screen.getByLabelText(/^name/i), 'IKE-DEFAULT')
-    await user.selectOptions(screen.getByLabelText(/^dh group/i), '14')
-    await user.click(screen.getByRole('button', { name: /queue creation/i }))
-
-    const ops = usePendingChangesStore.getState().changes.map((c) => c.op)
-    expect(ops).toContainEqual({ op: 'set', path: ['vpn', 'ipsec', 'ike-group', 'IKE-DEFAULT'] })
-    expect(ops).toContainEqual({ op: 'set', path: ['vpn', 'ipsec', 'ike-group', 'IKE-DEFAULT', 'proposal', '10'] })
-    expect(ops).toContainEqual({
-      op: 'set',
-      path: ['vpn', 'ipsec', 'ike-group', 'IKE-DEFAULT', 'proposal', '10', 'dh-group'],
-      value: '14',
-    })
+    await openDrawer('Edit IPsec pre-shared key branch')
+    expect(screen.getByLabelText(/^Key/)).toHaveValue('')
+    await click('Remove 203.0.113.1')
+    await queueDrawer()
+    expect(queuedOps()).toEqual([
+      { op: 'delete', path: path('authentication', 'psk', 'branch', 'id'), value: '203.0.113.1' },
+    ])
   })
 
-  it('adds a pre-shared key without leaking the secret in pending-change labels', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
+  it('rejects an ID that another post-quantum key has', async () => {
     renderWithProviders(<IpsecCryptoPage />)
-    await screen.findByRole('button', { name: /\+ add psk/i })
-
-    await user.click(screen.getByRole('button', { name: /\+ add psk/i }))
-    await user.type(screen.getByPlaceholderText(/peer_51-105-0-1/i), 'peer-1')
-    await user.type(screen.getByPlaceholderText(/192.0.2.1/i), '192.0.2.1')
-    await user.type(screen.getByPlaceholderText('secret'), 'super-secret-psk')
-    await user.click(screen.getByRole('button', { name: /^add psk$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['vpn', 'ipsec', 'authentication', 'psk', 'peer-1', 'secret'],
-      value: 'super-secret-psk',
-    })
-  })
-
-  it('renders an ESP group and adds a proposal via its details section', async () => {
-    const vpn = { ipsec: { 'esp-group': { 'ESP-DEFAULT': {} } } }
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: vpn })))
-    const user = userEvent.setup()
-    renderWithProviders(<IpsecCryptoPage />)
-
-    expect(await screen.findByText('ESP-DEFAULT')).toBeInTheDocument()
-    const card = screen.getByText('ESP-DEFAULT').closest('div.rounded-xl')
-    if (!card) throw new Error('esp group card not found')
-    await user.click(within(card as HTMLElement).getByRole('button', { name: /proposals/i }))
-    await user.click(within(card as HTMLElement).getByRole('button', { name: /\+ add proposal/i }))
-    await user.type(within(card as HTMLElement).getByPlaceholderText('priority #'), '1')
-    await user.click(within(card as HTMLElement).getByRole('button', { name: /^add proposal$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['vpn', 'ipsec', 'esp-group', 'ESP-DEFAULT', 'proposal', '1'],
-    })
+    await openDrawer('Add post-quantum key')
+    await userEvent.type(choice('IDs'), 'q1{Enter}')
+    await waitFor(() => expect(screen.getByText('q1: Already used by quantum.')).toBeInTheDocument())
   })
 })
