@@ -141,6 +141,89 @@ compiles the Go binary) and run that single binary.
 
 See the [Makefile](../Makefile) for all available targets.
 
+## How to build a page
+
+Follow this for every page that lists and edits configuration. The NAT
+pages are the example:
+[list](../frontend/src/components/nat/NATRuleList.tsx),
+[form](../frontend/src/components/nat/NATRuleForm.tsx),
+[hook](../frontend/src/hooks/useNATConfig.ts),
+[ops](../frontend/src/lib/natRuleForm.ts). If a page is small, put it in
+one file like
+[VrfPage.tsx](../frontend/src/pages/interfaces/VrfPage.tsx). The parts
+are in `frontend/src/components/` and describe their props themselves.
+
+**Page**
+
+- `AreaLayout` is the frame of an area with title, help and tabs.
+  `AreaAction` puts the page's main button into it.
+- `LoadState` shows the loader or the error until there is data.
+- `DataTable` shows the list. The first column is the name. Put a short
+  column that must come before it, like a rule number, first and mark it
+  `fixed`. States like "Disabled" are `badges`.
+- `RowAction` and `DeleteAction` are the buttons of a row. A row queued
+  for deletion has no edit button.
+
+**Form**
+
+- `FormDrawer` holds the form. Render it only while it is open, and keep
+  the row it edits in the state as it was when it opened.
+- Show all fields at once, no tabs. Group many fields with Mantine's
+  `Fieldset`. Use `OptionalFieldset` for a group that is often empty: it
+  starts folded.
+- `TextField` is the normal field. `SuggestField` also suggests values,
+  but takes any text. `InterfaceField` and `FirewallGroupField` know what
+  exists on the router and in the queue. They load it when they are shown
+  and still work if that fails.
+- Put new suggestions into a hook like
+  [useInterfaceNames.ts](../frontend/src/hooks/useInterfaceNames.ts).
+
+**Wording**
+
+- Buttons: "Add rule", "Queue changes", "Cancel". Titles: "Add source NAT
+  rule", "Edit source NAT rule 10".
+- Empty list: "No source NAT rules yet."
+- Explain only what the label doesn't say, in one or two short sentences:
+  in `hint` for a field, in the `help` of the area for the rest. No
+  paragraphs on the page. Use your own words, not VyOS's help texts.
+- Errors say what to do: "Enter a name."
+
+**Checks**
+
+- Checks are in [fieldChecks.ts](../frontend/src/lib/fieldChecks.ts) and
+  [ruleNumbers.ts](../frontend/src/lib/ruleNumbers.ts). Pass the result as
+  `error`, so it shows while typing. Show that a field is missing only
+  after `submitted`.
+- Reject only what VyOS certainly rejects. Look it up in vyos-1x: the
+  validators in `interface-definitions/` and `verify()` in
+  `src/conf_mode/`. If in doubt, let VyOS decide at the commit.
+- A rule may use options that the form doesn't know. It must stay
+  editable, and its other options must stay as they are.
+
+**Queue and markers**
+
+- The hook passes the fetched tree through `queuedRows`. The list then
+  shows the state after the commit, with markers, and a form continues
+  from what is already queued.
+- The `…FormToOps` function compares the form with the row and returns
+  only the differences. If a field is the only one in its node, find out
+  what VyOS does with the empty node; often the node has to be deleted.
+- `queueChanges` queues the ops of one user action. Its summary is what
+  the commit bar shows: "source NAT rule 10: LAN to WAN".
+
+**Tests**
+
+- Test the ops as plain functions, and the page through its roles and
+  labels: list, add, edit, delete, errors
+  ([example](../frontend/src/pages/nat/SourceRulesPage.test.tsx)). Fields
+  with suggestions have the role `combobox`. Enter text with `fill` from
+  `testUtils.tsx`; typing key by key is slow in a big form.
+- Test creating, changing and deleting against a real router
+  ([example](../e2e/tests/specs/nat.spec.ts)). Put several changes into one
+  commit: the app allows 50 commits in 5 minutes, and all specs share them.
+- Look at the page with the demo router in light, dark and at phone width.
+  Add example data in `backend/cmd/mock-vyos/main.go`.
+
 ## Testing
 
 ```sh

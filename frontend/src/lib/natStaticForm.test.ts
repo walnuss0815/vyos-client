@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   blankStaticFormValues,
-  deleteStaticRuleOp,
   staticFormToOps,
   staticToFormValues,
 } from './natStaticForm'
@@ -70,11 +69,5 @@ describe('staticFormToOps - editing an existing rule', () => {
     expect(staticFormToOps('2000', rule, values)).toEqual([
       { op: 'delete', path: ['nat', 'static', 'rule', '2000', 'log'] },
     ])
-  })
-})
-
-describe('deleteStaticRuleOp', () => {
-  it('builds a delete op for the whole rule', () => {
-    expect(deleteStaticRuleOp('2000')).toEqual({ op: 'delete', path: ['nat', 'static', 'rule', '2000'] })
   })
 })

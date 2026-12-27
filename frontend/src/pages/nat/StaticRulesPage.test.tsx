@@ -1,17 +1,18 @@
-import { screen, within } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { beforeEach, describe, expect, it } from 'vitest'
-import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
+import { beforeEach, expect, it } from 'vitest'
+import { describeEntry } from '../../lib/describeChanges'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import StaticRulesPage from './StaticRulesPage'
 
 const NAT = {
   static: {
     rule: {
-      '2000': {
-        description: '1-to-1 NAT example',
+      '10': {
+        description: 'Mail server',
         destination: { address: '192.0.2.30' },
         'inbound-interface': 'eth1',
         translation: { address: '192.168.1.10' },
@@ -20,66 +21,72 @@ const NAT = {
   },
 }
 
+const rulePath = (number: string, ...rest: string[]) => ['nat', 'static', 'rule', number, ...rest]
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+const field = (name: string) => screen.getByRole('textbox', { name })
+
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
   server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: NAT })))
 })
 
-describe('StaticRulesPage', () => {
-  it('renders a static NAT rule', async () => {
-    renderWithProviders(<StaticRulesPage />)
+async function click(button: string) {
+  const user = userEvent.setup()
+  renderWithProviders(<StaticRulesPage />)
+  await screen.findByText('Mail server')
+  await user.click(screen.getByRole('button', { name: button }))
+  return user
+}
 
-    expect(await screen.findByText('192.0.2.30 → 192.168.1.10')).toBeInTheDocument()
-    expect(screen.getByText('1-to-1 NAT example')).toBeInTheDocument()
+it('lists the static rules', async () => {
+  renderWithProviders(<StaticRulesPage />)
+  expect(await screen.findByRole('row', { name: /10 Mail server eth1 192\.0\.2\.30 192\.168\.1\.10/ })).toBeInTheDocument()
+})
+
+it('shows an error message when the query fails', async () => {
+  server.use(http.get('/api/config/tree', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
+  renderWithProviders(<StaticRulesPage />)
+  expect(await screen.findByText(/failed to load nat configuration/i)).toBeInTheDocument()
+})
+
+it('adds a rule', async () => {
+  const user = await click('Add rule')
+  await fill(field('Description'), 'Web server')
+  await fill(screen.getByRole('combobox', { name: 'Inbound interface' }), 'eth0')
+  await fill(field('Destination address'), '198.51.100.5')
+  await fill(field('Translation address'), '10.0.0.5')
+  await user.click(screen.getByRole('button', { name: 'Queue changes' }))
+
+  expect(queuedOps()).toEqual([
+    { op: 'set', path: rulePath('20', 'description'), value: 'Web server' },
+    { op: 'set', path: rulePath('20', 'destination', 'address'), value: '198.51.100.5' },
+    { op: 'set', path: rulePath('20', 'inbound-interface'), value: 'eth0' },
+    { op: 'set', path: rulePath('20', 'translation', 'address'), value: '10.0.0.5' },
+  ])
+  expect(describeEntry(usePendingChangesStore.getState().changes)).toEqual({
+    kind: 'new',
+    text: 'static NAT rule 20: Web server',
   })
+  expect(screen.getByText('New')).toBeInTheDocument()
+})
 
-  it('shows an error message when the query fails', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
-    renderWithProviders(<StaticRulesPage />)
-    expect(await screen.findByText(/failed to load nat configuration/i)).toBeInTheDocument()
-  })
+it('asks for the missing fields', async () => {
+  const user = await click('Add rule')
+  await user.click(screen.getByRole('button', { name: 'Queue changes' }))
+  expect(screen.getByText('Enter an interface.')).toBeInTheDocument()
+  expect(screen.getAllByText('Enter an address.')).toHaveLength(2)
+  expect(queuedOps()).toEqual([])
+})
 
-  it('creates a new static rule', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<StaticRulesPage />)
-    await screen.findByText('1-to-1 NAT example')
+it('edits a rule', async () => {
+  const user = await click('Edit static NAT rule 10')
+  await fill(field('Translation address'), '192.168.1.11')
+  await user.click(screen.getByRole('button', { name: 'Queue changes' }))
+  expect(queuedOps()).toEqual([{ op: 'set', path: rulePath('10', 'translation', 'address'), value: '192.168.1.11' }])
+})
 
-    await user.click(screen.getByRole('button', { name: /\+ add rule/i }))
-    const numberInput = screen.getByLabelText(/rule number/i)
-    await user.type(numberInput, '3000')
-    await user.type(screen.getByPlaceholderText('192.0.2.30'), '198.51.100.5')
-    await user.type(screen.getByPlaceholderText('192.168.1.10'), '10.0.0.5')
-    await user.click(screen.getByRole('button', { name: /queue rule creation/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toEqual(
-      expect.arrayContaining([
-        {
-          op: 'set',
-          path: ['nat', 'static', 'rule', '3000', 'destination', 'address'],
-          value: '198.51.100.5',
-        },
-        {
-          op: 'set',
-          path: ['nat', 'static', 'rule', '3000', 'translation', 'address'],
-          value: '10.0.0.5',
-        },
-      ]),
-    )
-  })
-
-  it('deletes an existing rule', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<StaticRulesPage />)
-    await screen.findByText('1-to-1 NAT example')
-
-    const card = screen.getByText('1-to-1 NAT example').closest('div.rounded-lg')
-    if (!card) throw new Error('rule card not found')
-    await user.click(within(card as HTMLElement).getByRole('button', { name: /delete/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'delete', path: ['nat', 'static', 'rule', '2000'] })
-  })
+it('deletes a rule', async () => {
+  await click('Delete static NAT rule 10')
+  expect(queuedOps()).toEqual([{ op: 'delete', path: rulePath('10') }])
 })

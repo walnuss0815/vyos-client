@@ -146,6 +146,17 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 					"description": "Example servers",
 				},
 			},
+			"network-group": map[string]any{
+				"BRANCH-OFFICES": map[string]any{
+					"network":     []any{"10.20.0.0/16", "10.30.0.0/16"},
+					"description": "Reached over the VPN",
+				},
+			},
+			"port-group": map[string]any{
+				"WEB-PORTS": map[string]any{
+					"port": []any{"80", "443"},
+				},
+			},
 		},
 		"ipv4": map[string]any{
 			"input": map[string]any{
@@ -183,6 +194,61 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 		"global-options": map[string]any{
 			"all-ping":    "enable",
 			"syn-cookies": "enable",
+		},
+	}
+	fake.Config["nat"] = map[string]any{
+		"source": map[string]any{
+			"rule": map[string]any{
+				"10": map[string]any{
+					"description":        "No NAT to branch offices",
+					"outbound-interface": map[string]any{"name": "eth0"},
+					"source":             map[string]any{"address": "192.168.1.0/24"},
+					"destination":        map[string]any{"group": map[string]any{"network-group": "BRANCH-OFFICES"}},
+					"exclude":            map[string]any{},
+				},
+				"20": map[string]any{
+					"description":        "LAN to WAN",
+					"outbound-interface": map[string]any{"name": "eth0"},
+					"source":             map[string]any{"address": "192.168.1.0/24"},
+					"translation":        map[string]any{"address": "masquerade"},
+				},
+				"30": map[string]any{
+					"description":        "Guests to WAN",
+					"outbound-interface": map[string]any{"name": "eth0"},
+					"source":             map[string]any{"address": "192.168.50.0/24"},
+					"translation":        map[string]any{"address": "masquerade"},
+					"disable":            map[string]any{},
+				},
+			},
+		},
+		"destination": map[string]any{
+			"rule": map[string]any{
+				"10": map[string]any{
+					"description":       "Web server",
+					"inbound-interface": map[string]any{"name": "eth0"},
+					"protocol":          "tcp",
+					"destination":       map[string]any{"group": map[string]any{"port-group": "WEB-PORTS"}},
+					"translation":       map[string]any{"address": "192.168.1.10"},
+				},
+				"20": map[string]any{
+					"description":       "SSH to the backup server",
+					"inbound-interface": map[string]any{"name": "eth0"},
+					"protocol":          "tcp",
+					"source":            map[string]any{"address": "198.51.100.0/24"},
+					"destination":       map[string]any{"port": "2222"},
+					"translation":       map[string]any{"address": "192.168.1.11", "port": "22"},
+				},
+			},
+		},
+		"static": map[string]any{
+			"rule": map[string]any{
+				"10": map[string]any{
+					"description":       "Phone system",
+					"inbound-interface": "eth0",
+					"destination":       map[string]any{"address": "203.0.113.20"},
+					"translation":       map[string]any{"address": "192.168.1.30"},
+				},
+			},
 		},
 	}
 

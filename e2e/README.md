@@ -182,7 +182,8 @@ the change genuinely persisted: `interfaces.spec.ts` (eth0 description),
 `interfaces-vrf.spec.ts` (VRF, created and deleted),
 `static-routes.spec.ts`, `firewall.spec.ts` (custom ruleset + rule),
 `firewall-zones.spec.ts` (zone + member interfaces),
-`nat.spec.ts` (source/masquerade rule), `dhcp.spec.ts` (shared network/
+`nat.spec.ts` (source, destination and static rules, created, changed
+and deleted), `dhcp.spec.ts` (shared network/
 subnet + static mapping), `qos.spec.ts` (rate-control policy + eth0
 binding), `policy.spec.ts` (prefix-list + rule), `vpn.spec.ts` (IPsec
 ESP group), `load-balancing.spec.ts` (HAProxy backend/server + service),

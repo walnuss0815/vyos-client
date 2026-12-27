@@ -1,4 +1,6 @@
+import { Checkbox, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
+import { descriptionError, ipv4Error } from '../../lib/fieldChecks'
 import {
   blankStaticFormValues,
   staticFormToOps,
@@ -6,125 +8,103 @@ import {
   type NATStaticFormValues,
 } from '../../lib/natStaticForm'
 import type { NATStaticRule } from '../../lib/natTypes'
-import { buttonClass, inputClass, labelClass } from '../../lib/formStyles'
-import { noExtensionInputProps } from '../../lib/inputProtection'
-import { usePendingChangesStore } from '../../store/pendingChanges'
-import FieldLabel from '../FieldLabel'
+import type { Queued } from '../../lib/queuedRows'
+import { nextRuleNumber, ruleNumberError } from '../../lib/ruleNumbers'
+import { queueChanges } from '../../store/pendingChanges'
+import FormDrawer from '../FormDrawer'
+import InterfaceField from '../InterfaceField'
+import TextField from '../TextField'
 
 interface NATStaticRuleFormProps {
   /** undefined = creating a new rule. */
   rule?: NATStaticRule
-  existingNumbers: string[]
-  onDone: () => void
+  /** All rules of the list. */
+  rules: Queued<NATStaticRule>[]
+  onClose: () => void
 }
 
-/** Create/edit form for a static (1-to-1) NAT rule - a single
- * destination address maps to a single translation address, no
- * port/protocol/group matching (a materially simpler feature than
- * source/destination rules - see natTypes.ts's doc comment), so this
- * gets one flat form instead of NATRuleForm's tabbed layout. */
-export default function NATStaticRuleForm({ rule, existingNumbers, onDone }: NATStaticRuleFormProps) {
-  const [ruleNumber, setRuleNumber] = useState(rule?.number ?? '')
-  const [values, setValues] = useState<NATStaticFormValues>(
-    rule ? staticToFormValues(rule) : blankStaticFormValues(),
-  )
-  const add = usePendingChangesStore((s) => s.add)
+/** The drawer to add or edit a static (one-to-one) NAT rule. */
+export default function NATStaticRuleForm({ rule, rules, onClose }: NATStaticRuleFormProps) {
+  const [ruleNumber, setRuleNumber] = useState(rule?.number ?? nextRuleNumber(rules))
+  const [values, setValues] = useState(rule ? staticToFormValues(rule) : blankStaticFormValues())
 
-  const isCreate = rule === undefined
-  const numberTaken = isCreate && existingNumbers.includes(ruleNumber)
-  const numberValid = /^[1-9][0-9]*$/.test(ruleNumber) && !numberTaken
-  const canSubmit = numberValid && values.destinationAddress.trim() !== '' && values.translationAddress.trim() !== ''
+  const number = ruleNumber.trim()
+  const ops = staticFormToOps(number, rule, values)
 
   function update<K extends keyof NATStaticFormValues>(key: K, value: NATStaticFormValues[K]) {
     setValues((v) => ({ ...v, [key]: value }))
   }
 
-  function submit() {
-    if (!canSubmit) return
-    const ops = staticFormToOps(ruleNumber, rule, values)
-    for (const op of ops) {
-      add({ op, label: `${op.op} ${op.path.join(' ')}${op.value ? ` '${op.value}'` : ''}` })
-    }
-    onDone()
+  function queue() {
+    const description = values.description.trim()
+    queueChanges(ops, {
+      kind: rule ? 'changed' : 'new',
+      text: `static NAT rule ${number}${description && `: ${description}`}`,
+    })
   }
 
   return (
-    <div className="rounded-xl border border-surface-border bg-surface-900 p-4">
-      <h3 className="mb-3 text-sm font-medium text-white">
-        {isCreate ? 'New static rule' : `Edit static rule ${rule.number}`}
-      </h3>
-      <div className="grid grid-cols-2 gap-3">
-        <label className={labelClass}>
-          Rule number
-          <input
-            {...noExtensionInputProps}
-            autoFocus
-            disabled={!isCreate}
-            value={ruleNumber}
-            onChange={(e) => setRuleNumber(e.target.value.replace(/[^0-9]/g, ''))}
-            className={`${inputClass} disabled:opacity-60`}
-          />
-          {numberTaken && <span className="text-danger-500">Rule {ruleNumber} already exists.</span>}
-        </label>
-        <label className={labelClass}>
-          Inbound interface
-          <input
-            {...noExtensionInputProps}
-            value={values.interfaceName}
-            onChange={(e) => update('interfaceName', e.target.value)}
-            placeholder="eth1"
-            className={inputClass}
-          />
-        </label>
-        <FieldLabel
-          label="Destination address *"
-          hint="The external/public address clients connect to. Static (1-to-1) NAT binds this bidirectionally to Translation address, unlike ordinary source/destination NAT rules which only translate one direction."
-        >
-          <input
-            {...noExtensionInputProps}
-            value={values.destinationAddress}
-            onChange={(e) => update('destinationAddress', e.target.value)}
-            placeholder="192.0.2.30"
-            className={inputClass}
-          />
-        </FieldLabel>
-        <FieldLabel label="Translation address *" hint="The internal address this external address is bound to, in both directions.">
-          <input
-            {...noExtensionInputProps}
-            value={values.translationAddress}
-            onChange={(e) => update('translationAddress', e.target.value)}
-            placeholder="192.168.1.10"
-            className={inputClass}
-          />
-        </FieldLabel>
-        <label className={`${labelClass} col-span-2`}>
-          Description
-          <input
-            {...noExtensionInputProps}
+    <FormDrawer
+      title={rule ? `Edit static NAT rule ${number}` : 'Add static NAT rule'}
+      dirty={ops.length > 0}
+      onSubmit={queue}
+      onClose={onClose}
+    >
+      {(submitted) => (
+        <Stack gap="xs">
+          <TextField
+            label="Description"
+            data-autofocus
             value={values.description}
-            onChange={(e) => update('description', e.target.value)}
-            className={inputClass}
+            onChange={(value) => update('description', value)}
+            error={descriptionError(values.description)}
           />
-        </label>
-        <label className="flex items-center gap-2 text-xs text-slate-400">
-          <input
-            type="checkbox"
-            checked={values.log}
-            onChange={(e) => update('log', e.target.checked)}
-            className="accent-accent-500"
-          />
-          Log matches
-        </label>
-      </div>
-
-      <div className="mt-4 flex items-center gap-2">
-        <button onClick={submit} disabled={!canSubmit} className={`bg-accent-600 ${buttonClass}`}>
-          {isCreate ? 'Queue rule creation' : 'Save changes'}
-        </button>
-        <button onClick={onDone} className="text-xs text-slate-400 hover:text-slate-200">
-          Cancel
-        </button>
-      </div>
-    </div>
+          <SimpleGrid cols={2} spacing="xs" verticalSpacing="xs">
+            <TextField
+              label="Rule number"
+              inputMode="numeric"
+              disabled={!!rule}
+              value={ruleNumber}
+              onChange={setRuleNumber}
+              error={!rule && ruleNumberError(ruleNumber, rules)}
+            />
+            <InterfaceField
+              label="Inbound interface"
+              required
+              placeholder="eth0"
+              value={values.interfaceName}
+              onChange={(value) => update('interfaceName', value)}
+              error={submitted && !values.interfaceName.trim() && 'Enter an interface.'}
+              hint="Where traffic to the external address enters the router. Use any for all interfaces."
+            />
+            <TextField
+              label="Destination address"
+              required
+              placeholder="192.0.2.30"
+              value={values.destinationAddress}
+              onChange={(value) => update('destinationAddress', value)}
+              error={
+                (submitted && !values.destinationAddress.trim() && 'Enter an address.') ||
+                ipv4Error(values.destinationAddress)
+              }
+              hint="The external address. The internal host also sends with it, so the rule works in both directions."
+            />
+            <TextField
+              label="Translation address"
+              required
+              placeholder="192.168.1.10"
+              value={values.translationAddress}
+              onChange={(value) => update('translationAddress', value)}
+              error={
+                (submitted && !values.translationAddress.trim() && 'Enter an address.') ||
+                ipv4Error(values.translationAddress)
+              }
+              hint="The internal address that belongs to the external one."
+            />
+          </SimpleGrid>
+          <Checkbox label="Log matches" checked={values.log} onChange={(e) => update('log', e.target.checked)} />
+        </Stack>
+      )}
+    </FormDrawer>
   )
 }

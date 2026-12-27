@@ -108,8 +108,9 @@ mirrors this exactly rather than inventing its own semantics:
   value; the mark isn't sent to the backend.
 - `frontend/src/lib/queuedRows.ts` applies the queue to the fetched
   configuration, so a list shows queued items as new, changed or to be
-  deleted before the commit. Only the VRFs page uses it so far; the
-  other lists show the committed state.
+  deleted before the commit. The VRF and NAT pages use it so far; the
+  other lists show the committed state. See
+  [How to build a page](development.md#how-to-build-a-page).
 - `PendingChangesBar.tsx` describes each entry in words, taken from the
   `summary` the page queued with it or else from the config paths, and
   shows the exact commands on request. Both forms mask secrets.

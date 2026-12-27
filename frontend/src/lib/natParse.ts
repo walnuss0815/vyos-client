@@ -19,6 +19,12 @@ function interfaceSegment(kind: NATRuleKind): 'outbound-interface' | 'inbound-in
   return kind === 'source' ? 'outbound-interface' : 'inbound-interface'
 }
 
+function parseOtherTranslation(raw: unknown): NATRule['otherTranslation'] {
+  if (child(child(raw, 'load-balance'), 'backend')) return 'load balancing'
+  const redirect = child(child(raw, 'translation'), 'redirect')
+  if (redirect && !child(redirect, 'port')) return 'redirect'
+}
+
 function parseRule(kind: NATRuleKind, number: string, raw: unknown): NATRule {
   const translationRoot = child(raw, 'translation')
   return {
@@ -33,6 +39,7 @@ function parseRule(kind: NATRuleKind, number: string, raw: unknown): NATRule {
     translationPort: asString(child(translationRoot, 'port')),
     redirectPort:
       kind === 'destination' ? asString(child(child(translationRoot, 'redirect'), 'port')) : undefined,
+    otherTranslation: parseOtherTranslation(raw),
     disabled: isFlagPresent(raw, 'disable'),
     exclude: isFlagPresent(raw, 'exclude'),
     log: isFlagPresent(raw, 'log'),

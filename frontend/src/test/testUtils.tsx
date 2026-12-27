@@ -1,6 +1,7 @@
 import { MantineProvider } from '@mantine/core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, type RenderOptions } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { ReactElement, ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { theme } from '../lib/mantineTheme'
@@ -37,4 +38,11 @@ export function renderWithProviders(
   }
 
   return { queryClient, ...render(ui, { wrapper: Wrapper, ...renderOptions }) }
+}
+
+/** Replaces the text of a field in one step. Typing renders the whole form
+ * for each key, which makes the tests of big forms slow. */
+export async function fill(field: HTMLElement, text: string) {
+  await userEvent.clear(field)
+  await userEvent.paste(text)
 }

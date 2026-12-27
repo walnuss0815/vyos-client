@@ -1,19 +1,18 @@
-import { Button, Stack, TextInput } from '@mantine/core'
+import { Button, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { AreaAction } from '../../components/AreaLayout'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
 import FormDrawer from '../../components/FormDrawer'
-import InfoTooltip from '../../components/InfoTooltip'
 import LoadState from '../../components/LoadState'
+import TextField from '../../components/TextField'
 import { useInterfaceConfig } from '../../hooks/useInterfaceConfig'
-import { noExtensionInputProps } from '../../lib/inputProtection'
 import { vrfPath } from '../../lib/interfaceParse'
 import type { Vrf } from '../../lib/interfaceTypes'
 import type { Queued } from '../../lib/queuedRows'
 import { compareNumbers, compareStrings } from '../../lib/sortable'
 import { isValidVyOSIdentifier } from '../../lib/vyosIdentifier'
-import { usePendingChangesStore } from '../../store/pendingChanges'
+import { queueChanges } from '../../store/pendingChanges'
 
 const columns: Column<Vrf>[] = [
   { label: 'Name', render: (vrf) => vrf.name, compare: (a, b) => compareStrings(a.name, b.name), mono: true },
@@ -54,7 +53,6 @@ export default function VrfPage() {
 function VrfForm({ vrfs, onClose }: { vrfs: Queued<Vrf>[]; onClose: () => void }) {
   const [nameInput, setNameInput] = useState('')
   const [tableInput, setTableInput] = useState('')
-  const add = usePendingChangesStore((s) => s.add)
 
   const name = nameInput.trim()
   const table = tableInput.trim()
@@ -73,10 +71,9 @@ function VrfForm({ vrfs, onClose }: { vrfs: Queued<Vrf>[]; onClose: () => void }
   }
 
   function queue() {
-    add({
-      op: { op: 'set', path: vrfPath(name, 'table'), value: table },
-      label: `set vrf name ${name} table '${table}'`,
-      summary: { kind: 'new', text: `VRF ${name}: routing table ${table}` },
+    queueChanges([{ op: 'set', path: vrfPath(name, 'table'), value: table }], {
+      kind: 'new',
+      text: `VRF ${name}: routing table ${table}`,
     })
   }
 
@@ -84,33 +81,25 @@ function VrfForm({ vrfs, onClose }: { vrfs: Queued<Vrf>[]; onClose: () => void }
     <FormDrawer title="Add VRF" dirty={name !== '' || table !== ''} onSubmit={queue} onClose={onClose}>
       {(submitted) => (
         <Stack gap="sm">
-          <TextInput
-            {...noExtensionInputProps}
+          <TextField
             label="Name"
             required
             data-autofocus
             placeholder="red"
             value={nameInput}
-            onChange={(e) => setNameInput(e.target.value)}
+            onChange={setNameInput}
             error={(submitted || name) && nameError()}
-            rightSection={
-              <InfoTooltip text="A VRF is a separate, isolated routing table. Interfaces are assigned to it on the Ethernet, Bonding and Bridge tabs." />
-            }
-            rightSectionPointerEvents="all"
+            hint="A VRF is a separate, isolated routing table. Interfaces are assigned to it on the Ethernet, Bonding and Bridge tabs."
           />
-          <TextInput
-            {...noExtensionInputProps}
+          <TextField
             label="Routing table ID"
             required
             inputMode="numeric"
             placeholder="100"
             value={tableInput}
-            onChange={(e) => setTableInput(e.target.value)}
+            onChange={setTableInput}
             error={(submitted || table) && tableError()}
-            rightSection={
-              <InfoTooltip text="Can't be changed later. To use another one, delete the VRF and create it again." />
-            }
-            rightSectionPointerEvents="all"
+            hint="Can't be changed later. To use another one, delete the VRF and create it again."
           />
         </Stack>
       )}

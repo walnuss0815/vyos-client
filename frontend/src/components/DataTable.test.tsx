@@ -36,8 +36,11 @@ const names = () =>
     .map((row) => within(row).getAllByRole('cell')[0].textContent)
 
 it('marks rows that a queued change affects', () => {
-  renderTable({ rows: [{ ...hosts[0], queued: 'new' }, { ...hosts[1], queued: 'deleted' }, hosts[2]] })
-  expect(names()).toEqual(['appTo be deleted', 'db', 'webNew'])
+  renderTable({
+    rows: [{ ...hosts[0], queued: 'new' }, { ...hosts[1], queued: 'deleted' }, hosts[2]],
+    badges: (h) => h.port === 8080 && 'Disabled',
+  })
+  expect(names()).toEqual(['appDisabledTo be deleted', 'db', 'webNew'])
 })
 
 afterEach(() => {
@@ -85,11 +88,24 @@ describe('DataTable', () => {
     expect(within(cell).getByRole('button', { name: 'Add host' })).toBeInTheDocument()
   })
 
-  it('moves the other columns below the name on a narrow screen', () => {
+  function narrowScreen() {
     vi.spyOn(window, 'matchMedia').mockImplementation(
       (query) =>
         ({ matches: query.includes('max-width'), addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList,
     )
+  }
+
+  it('keeps fixed columns before the name on a narrow screen', () => {
+    narrowScreen()
+    renderTable({ columns: [{ label: '#', render: (h) => hosts.indexOf(h) + 1, fixed: true }, ...columns] })
+
+    expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['#', 'Name▲'])
+    const [, row] = screen.getAllByRole('row')
+    expect(within(row).getAllByRole('cell').map((td) => td.textContent)).toEqual(['2', 'appPort: 8080Protocol: tcp'])
+  })
+
+  it('moves the other columns below the name on a narrow screen', () => {
+    narrowScreen()
     renderTable({ actions: (h) => <RowAction kind="edit" target={h.name} onClick={() => {}} /> })
 
     expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['Name▲', 'Actions'])

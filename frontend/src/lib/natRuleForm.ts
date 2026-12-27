@@ -77,6 +77,8 @@ export function ruleToFormValues(rule: NATRule): NATRuleFormValues {
 interface ScalarField {
   get: (v: NATRuleFormValues) => string
   segments: string[]
+  /** What to delete if the field is cleared, if not just the field. */
+  clears?: string[]
 }
 
 const SCALAR_FIELDS: ScalarField[] = [
@@ -94,7 +96,7 @@ const SCALAR_FIELDS: ScalarField[] = [
   { get: (v) => v.destination.portGroup, segments: ['destination', 'group', 'port-group'] },
   { get: (v) => v.translationAddress, segments: ['translation', 'address'] },
   { get: (v) => v.translationPort, segments: ['translation', 'port'] },
-  { get: (v) => v.redirectPort, segments: ['translation', 'redirect', 'port'] },
+  { get: (v) => v.redirectPort, segments: ['translation', 'redirect', 'port'], clears: ['translation', 'redirect'] },
 ]
 
 interface FlagField {
@@ -115,6 +117,10 @@ const FLAG_FIELDS: FlagField[] = [
  * separately from SCALAR_FIELDS since its path's node name
  * (outbound-interface vs inbound-interface) depends on `kind` - see
  * natRuleInterfacePath.
+ *
+ * Clearing the interface or the redirect port deletes the node around it:
+ * VyOS can't commit an empty interface node, and an empty redirect node
+ * still redirects.
  */
 export function ruleFormToOps(
   kind: NATRuleKind,
@@ -127,17 +133,16 @@ export function ruleFormToOps(
 
   for (const field of SCALAR_FIELDS) {
     const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
+    const newValue = field.get(values).trim()
     if (oldValue === newValue) continue
-    const path = natRulePath(kind, ruleNumber, ...field.segments)
-    if (newValue.trim() === '') ops.push({ op: 'delete', path })
-    else ops.push({ op: 'set', path, value: newValue.trim() })
+    if (newValue === '') ops.push({ op: 'delete', path: natRulePath(kind, ruleNumber, ...(field.clears ?? field.segments)) })
+    else ops.push({ op: 'set', path: natRulePath(kind, ruleNumber, ...field.segments), value: newValue })
   }
 
-  if (beforeValues.interfaceName !== values.interfaceName) {
-    const path = natRuleInterfacePath(kind, ruleNumber, 'name')
-    if (values.interfaceName.trim() === '') ops.push({ op: 'delete', path })
-    else ops.push({ op: 'set', path, value: values.interfaceName.trim() })
+  const interfaceName = values.interfaceName.trim()
+  if (beforeValues.interfaceName !== interfaceName) {
+    if (interfaceName === '') ops.push({ op: 'delete', path: natRuleInterfacePath(kind, ruleNumber) })
+    else ops.push({ op: 'set', path: natRuleInterfacePath(kind, ruleNumber, 'name'), value: interfaceName })
   }
 
   for (const field of FLAG_FIELDS) {
@@ -149,8 +154,4 @@ export function ruleFormToOps(
   }
 
   return ops
-}
-
-export function deleteRuleOp(kind: NATRuleKind, ruleNumber: string): ConfigOp {
-  return { op: 'delete', path: natRulePath(kind, ruleNumber) }
 }
