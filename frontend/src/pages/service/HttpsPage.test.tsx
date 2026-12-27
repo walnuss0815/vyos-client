@@ -1,31 +1,45 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
-import { useSessionStore } from '../../store/session'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import HttpsPage from './HttpsPage'
+
+const SERVICE = { https: { api: { rest: {}, keys: { id: { app: { key: 'super-secret' } } } } } }
+const PATH = ['service', 'https']
+
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+const field = (name: string) => screen.getByRole('textbox', { name })
+const choice = (name: string) => screen.getByRole('combobox', { name })
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+const check = (name: string) => userEvent.click(screen.getByRole('checkbox', { name }))
+const drawer = () => within(screen.getByRole('dialog'))
+const queueDrawer = () => userEvent.click(drawer().getByRole('button', { name: 'Queue changes' }))
+const load = (data: unknown) =>
+  server.use(
+    http.get('/api/config/tree', ({ request }) =>
+      HttpResponse.json({ data: new URL(request.url).searchParams.get('path') === 'service' ? data : {} }),
+    ),
+  )
 
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
-  useSessionStore.setState({ user: 'admin', status: 'authenticated' })
+  load(SERVICE)
 })
 
+async function open() {
+  renderWithProviders(<HttpsPage />)
+  await screen.findByText('app')
+}
+
 describe('HttpsPage', () => {
-  it('shows an enable prompt when service https is absent', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
-    renderWithProviders(<HttpsPage />)
-
-    expect(await screen.findByText(/not configured under this path/i)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /enable/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'set', path: ['service', 'https'] })
+  it('shows the keys without their value, and warns about losing access', async () => {
+    await open()
+    expect(screen.queryByText('super-secret')).not.toBeInTheDocument()
+    expect(screen.getByText(/A wrong address, port, VRF, client list or key cuts it off/)).toBeInTheDocument()
   })
 
   it('shows an error message when the query fails', async () => {
@@ -34,89 +48,54 @@ describe('HttpsPage', () => {
     expect(await screen.findByText(/failed to load service configuration/i)).toBeInTheDocument()
   })
 
-  it('renders configured API keys without leaking the key value', async () => {
-    const https = { https: { api: { keys: { id: { 'my-key': { key: 'super-secret' } } } } } }
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: https })))
-    renderWithProviders(<HttpsPage />)
-
-    expect(await screen.findByText('my-key')).toBeInTheDocument()
-    expect(screen.getByText('key set')).toBeInTheDocument()
-    expect(screen.queryByText('super-secret')).not.toBeInTheDocument()
+  it('adds a key, which is never shown as plain text', async () => {
+    await open()
+    await click('Add key')
+    await fill(field('Name'), 'monitoring')
+    await queueDrawer()
+    const key = screen.getByLabelText(/^Key/)
+    expect(key).toHaveAccessibleDescription('Enter a key.')
+    expect(key).toHaveAttribute('type', 'password')
+    await fill(key, 'abc')
+    await queueDrawer()
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...PATH, 'api', 'keys', 'id', 'monitoring', 'key'], value: 'abc' },
+    ])
   })
 
-  it('adds a new API key', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { https: {} } })))
-    const user = userEvent.setup()
-    renderWithProviders(<HttpsPage />)
-    await screen.findByRole('button', { name: /save settings/i })
-
-    await user.click(screen.getByRole('button', { name: /\+ add key/i }))
-    await user.type(screen.getByPlaceholderText('key id/name'), 'vyos-client')
-    await user.type(screen.getByPlaceholderText('plaintext key value'), 'my-plaintext-key')
-    await user.click(screen.getByRole('button', { name: /^add key$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['service', 'https', 'api', 'keys', 'id', 'vyos-client', 'key'],
-      value: 'my-plaintext-key',
-    })
+  it('warns before a key is replaced or deleted, without claiming to know which one the app uses', async () => {
+    await open()
+    await click('Edit API key app')
+    expect(drawer().getByText(/^If this app uses this key/)).toBeInTheDocument()
+    await click('Cancel')
+    await click('Delete API key app')
+    expect(drawer().getByText(/^If this app uses this key/)).toBeInTheDocument()
+    expect(queuedOps()).toEqual([])
+    await userEvent.click(drawer().getByRole('button', { name: 'Delete' }))
+    expect(queuedOps()).toEqual([{ op: 'delete', path: [...PATH, 'api', 'keys', 'id', 'app'] }])
   })
 
-  it('saves settings changes', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { https: {} } })))
-    const user = userEvent.setup()
-    renderWithProviders(<HttpsPage />)
-    await screen.findByRole('button', { name: /save settings/i })
-
-    await user.type(screen.getByPlaceholderText('443'), '8443')
-    await user.click(screen.getByRole('button', { name: /save settings/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['service', 'https', 'port'],
-      value: '8443',
-    })
+  it('queues settings, with GraphQL options only while it is on', async () => {
+    await open()
+    await fill(field('Port'), '8443')
+    expect(screen.queryByRole('combobox', { name: 'Login with' })).not.toBeInTheDocument()
+    await check('Offer the GraphQL API')
+    await userEvent.selectOptions(choice('Login with'), 'token')
+    await check('TLS 1.3')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...PATH, 'port'], value: '8443' },
+      { op: 'set', path: [...PATH, 'tls-version'], value: '1.3', additive: true },
+      { op: 'set', path: [...PATH, 'api', 'graphql'] },
+      { op: 'set', path: [...PATH, 'api', 'graphql', 'authentication', 'type'], value: 'token' },
+    ])
   })
 
-  it('disables https entirely', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { https: {} } })))
-    const user = userEvent.setup()
-    renderWithProviders(<HttpsPage />)
-    await screen.findByRole('button', { name: /save settings/i })
-
-    await user.click(screen.getByRole('button', { name: /disable https api entirely/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'delete', path: ['service', 'https'] })
-  })
-
-  // Regression test: see lib/queuedRows.ts's queuedConfig.
-  it('shows the settings form immediately after clicking Enable, without committing', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
-    renderWithProviders(<HttpsPage />)
-
-    await user.click(await screen.findByRole('button', { name: /enable/i }))
-
-    expect(await screen.findByRole('button', { name: /save settings/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /disable https api entirely/i })).toBeInTheDocument()
-  })
-
-  // Regression test: see store/pendingChanges.ts's latestPendingOp.
-  it('can be re-enabled after an enable -> disable -> enable cycle, all uncommitted', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
-    renderWithProviders(<HttpsPage />)
-
-    await user.click(await screen.findByRole('button', { name: /enable/i }))
-    await user.click(await screen.findByRole('button', { name: /disable https api entirely/i }))
-    await screen.findByRole('button', { name: /enable/i })
-    await user.click(screen.getByRole('button', { name: /enable/i }))
-
-    expect(await screen.findByRole('button', { name: /save settings/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /disable https api entirely/i })).toBeInTheDocument()
+  it('names the consequence before it is removed', async () => {
+    await open()
+    await click('Remove HTTPS API')
+    expect(drawer().getByText(/stops working without it/)).toBeInTheDocument()
+    await userEvent.click(drawer().getByRole('button', { name: 'Remove' }))
+    expect(queuedOps()).toEqual([{ op: 'delete', path: PATH }])
   })
 })

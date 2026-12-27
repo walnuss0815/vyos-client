@@ -1,5 +1,5 @@
-import { Checkbox, Fieldset, Group, SimpleGrid, Stack } from '@mantine/core'
-import InfoTooltip from '../../components/InfoTooltip'
+import { Fieldset, SimpleGrid, Stack } from '@mantine/core'
+import CheckField from '../../components/CheckField'
 import ListField from '../../components/ListField'
 import LoadState from '../../components/LoadState'
 import SelectField from '../../components/SelectField'
@@ -82,14 +82,12 @@ function MdnsForm({ config, onClose }: { config: QueuedNode<MdnsRepeaterConfig>;
                   hint="How many answers are remembered for each interface. 0 turns the cache off."
                 />
               </SimpleGrid>
-              <Group gap={4}>
-                <Checkbox
-                  label="Only on the active VRRP router"
-                  checked={values.vrrpDisable}
-                  onChange={(e) => update('vrrpDisable', e.target.checked)}
-                />
-                <InfoTooltip text="Skips interfaces where this router is the VRRP backup, so that two routers don't repeat the same traffic." />
-              </Group>
+              <CheckField
+                label="Only on the active VRRP router"
+                value={values.vrrpDisable}
+                onChange={(value) => update('vrrpDisable', value)}
+                hint="Skips interfaces where this router is the VRRP backup, so that two routers don't repeat the same traffic."
+              />
             </Stack>
           </Fieldset>
           <Fieldset legend="Filters">

@@ -946,12 +946,8 @@ not a silently-missing gap.
   itself, DHCP/DHCPv6 relay, DNS forwarding (core), Dynamic DNS,
   Router Advertisements (IPv6 SLAAC), DHCPv6 server, and SNMP (v1/v2c
   only). A new top-level "Service" nav item with nine tabs. Each area
-  covers a curated core, not full coverage - see each area's own lib
-  module doc comment (`serviceNtpTypes.ts`, `serviceSshTypes.ts`,
-  `serviceHttpsTypes.ts`, `serviceDhcpRelayTypes.ts`,
-  `serviceDnsForwardingTypes.ts`, `serviceDnsDynamicTypes.ts`,
-  `serviceRouterAdvertTypes.ts`, `serviceDhcpv6ServerTypes.ts`,
-  `serviceSnmpTypes.ts`) for exactly what's excluded and why.
+  covers a curated core, not full coverage: options without a field stay
+  as they are when a form is saved.
   - **NTP** (`service ntp`): server list (prefer/pool/noselect/nts/
     ptp/interleave flags), allow-client/listen-address/source-address
     ACLs, bind/source interface, VRF, leap-second, local-stratum.

@@ -1,8 +1,8 @@
 import { evaluateConfigWarningRules, type ConfigWarning } from './configWarningRules'
 import type { FirewallRuleset } from './firewallTypes'
-import type { HTTPSConfig } from './serviceHttpsTypes'
-import type { SNMPConfig } from './serviceSnmpTypes'
-import type { SSHConfig } from './serviceSshTypes'
+import type { HttpsConfig } from './serviceHttpsForm'
+import type { SnmpConfig } from './serviceSnmpForm'
+import type { SshConfig } from './serviceSshForm'
 import type { SystemUser } from './systemTypes'
 
 export type { ConfigWarning }
@@ -36,9 +36,9 @@ export type { ConfigWarning }
  */
 export interface ConfigWarningInputs {
   rulesets: FirewallRuleset[]
-  ssh: SSHConfig
-  https: HTTPSConfig
-  snmp: SNMPConfig
+  ssh: SshConfig
+  https: HttpsConfig
+  snmp: SnmpConfig
   users: SystemUser[]
 }
 

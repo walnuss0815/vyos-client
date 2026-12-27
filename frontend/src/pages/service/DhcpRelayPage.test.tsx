@@ -2,32 +2,50 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
-import { useSessionStore } from '../../store/session'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import DhcpRelayPage from './DhcpRelayPage'
 
 const SERVICE = {
-  'dhcp-relay': { 'listen-interface': ['eth1'], server: ['192.0.2.1'] },
-  'dhcpv6-relay': { 'listen-interface': { eth0: { address: 'fe80::1' } } },
+  'dhcp-relay': { 'listen-interface': 'eth1', 'upstream-interface': 'eth0', server: '192.0.2.10', disable: {} },
+  'dhcpv6-relay': {
+    'listen-interface': { eth1: {} },
+    'upstream-interface': { eth0: { address: '2001:db8::10' } },
+  },
 }
+const V4 = ['service', 'dhcp-relay']
+const V6 = ['service', 'dhcpv6-relay']
+
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+const choice = (name: string) => screen.getByRole('combobox', { name })
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+const load = (data: unknown) =>
+  server.use(
+    http.get('/api/config/tree', ({ request }) =>
+      HttpResponse.json({ data: new URL(request.url).searchParams.get('path') === 'service' ? data : {} }),
+    ),
+  )
 
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
-  useSessionStore.setState({ user: 'admin', status: 'authenticated' })
-  server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: SERVICE })))
+  load(SERVICE)
 })
 
-describe('DhcpRelayPage', () => {
-  it('renders v4 and v6 relay settings', async () => {
-    renderWithProviders(<DhcpRelayPage />)
+const form = (name: string) => within(screen.getByRole('form', { name: `${name} settings` }))
+const entry = (name: string) => within(screen.getByRole('group', { name }))
+const queueForm = (name: string) => userEvent.click(form(name).getByRole('button', { name: 'Queue changes' }))
 
-    expect(await screen.findByText('eth1')).toBeInTheDocument()
-    expect(screen.getByText('192.0.2.1')).toBeInTheDocument()
-    expect(screen.getByText(/eth0/)).toBeInTheDocument()
-    expect(screen.getByText(/fe80::1/)).toBeInTheDocument()
+describe('DhcpRelayPage', () => {
+  it('shows both relays with their own state', async () => {
+    renderWithProviders(<DhcpRelayPage />)
+    expect(await screen.findByRole('group', { name: 'DHCP relay' })).toHaveTextContent('Paused')
+    expect(screen.getByRole('group', { name: 'DHCPv6 relay' })).toHaveTextContent('On')
+    expect(form('DHCP relay').getByText('192.0.2.10')).toBeInTheDocument()
+    expect(form('DHCPv6 relay').getByText('2001:db8::10')).toBeInTheDocument()
+    // VyOS is going to drop it, so it only shows if it is used.
+    expect(screen.queryByText('Interfaces for both directions')).not.toBeInTheDocument()
   })
 
   it('shows an error message when the query fails', async () => {
@@ -36,41 +54,48 @@ describe('DhcpRelayPage', () => {
     expect(await screen.findByText(/failed to load service configuration/i)).toBeInTheDocument()
   })
 
-  it('saves v4 relay-options settings', async () => {
-    const user = userEvent.setup()
+  it('switches the IPv4 relay on once it is complete', async () => {
+    load({})
     renderWithProviders(<DhcpRelayPage />)
-    await screen.findByText('eth1')
-
-    const v4Section = screen.getByText('DHCP relay (IPv4)').closest('div')
-    if (!v4Section) throw new Error('DHCP relay (IPv4) section not found')
-    await user.type(within(v4Section as HTMLElement).getByPlaceholderText('10'), '5')
-    await user.click(within(v4Section as HTMLElement).getByRole('button', { name: /save settings/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['service', 'dhcp-relay', 'relay-options', 'hop-count'],
-      value: '5',
-    })
+    await userEvent.click(await screen.findByRole('button', { name: 'Switch on DHCP relay' }))
+    await userEvent.type(choice('Listen interfaces'), 'eth1,')
+    await queueForm('DHCP relay')
+    expect(choice('Upstream interfaces')).toHaveAccessibleDescription('Enter at least one interface.')
+    expect(choice('DHCP servers')).toHaveAccessibleDescription('Enter at least one server.')
+    await userEvent.type(choice('Upstream interfaces'), 'eth0,')
+    await userEvent.type(choice('DHCP servers'), '192.0.2.10,')
+    await queueForm('DHCP relay')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...V4, 'server'], value: '192.0.2.10', additive: true },
+      { op: 'set', path: [...V4, 'listen-interface'], value: 'eth1', additive: true },
+      { op: 'set', path: [...V4, 'upstream-interface'], value: 'eth0', additive: true },
+    ])
   })
 
-  it('adds a DHCPv6 relay upstream interface', async () => {
-    const user = userEvent.setup()
+  it('rejects the old interfaces together with the new ones, like VyOS', async () => {
+    load({ 'dhcp-relay': { interface: ['eth0', 'eth1'], server: '192.0.2.10' } })
     renderWithProviders(<DhcpRelayPage />)
-    await screen.findByText('eth1')
+    await userEvent.type(await screen.findByRole('combobox', { name: 'Listen interfaces' }), 'eth1,')
+    await queueForm('DHCP relay')
+    expect(choice('Listen interfaces')).toHaveAccessibleDescription(
+      "Can't be combined with the interfaces for both directions.",
+    )
+  })
 
-    const v6Section = screen.getByText('DHCPv6 relay').closest('div')
-    if (!v6Section) throw new Error('DHCPv6 relay section not found')
-    const upstreamSection = within(v6Section as HTMLElement).getByText('Upstream interfaces').closest('div')
-    if (!upstreamSection) throw new Error('upstream interfaces sub-section not found')
-    await user.click(within(upstreamSection as HTMLElement).getByRole('button', { name: /\+ add/i }))
-    await user.type(within(upstreamSection as HTMLElement).getByPlaceholderText('eth1'), 'eth2')
-    await user.click(within(upstreamSection as HTMLElement).getByRole('button', { name: /^add$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['service', 'dhcpv6-relay', 'upstream-interface', 'eth2'],
-    })
+  it('changes the IPv6 relay, in which every upstream interface needs a server', async () => {
+    renderWithProviders(<DhcpRelayPage />)
+    await screen.findByRole('group', { name: 'DHCPv6 relay' })
+    await click('Add upstream interface')
+    await fill(entry('upstream interface 2').getByRole('combobox', { name: 'Interface' }), 'eth2')
+    await queueForm('DHCPv6 relay')
+    const servers = entry('upstream interface 2').getByRole('combobox', { name: 'DHCPv6 servers' })
+    expect(servers).toHaveAccessibleDescription('Enter at least one server.')
+    await userEvent.type(servers, '2001:db8:1::1,')
+    await fill(entry('listen interface 1').getByRole('textbox', { name: 'Address' }), '2001:db8::1')
+    await queueForm('DHCPv6 relay')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...V6, 'listen-interface', 'eth1', 'address'], value: '2001:db8::1' },
+      { op: 'set', path: [...V6, 'upstream-interface', 'eth2', 'address'], value: '2001:db8:1::1', additive: true },
+    ])
   })
 })

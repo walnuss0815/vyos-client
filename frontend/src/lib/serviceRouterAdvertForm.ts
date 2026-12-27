@@ -1,178 +1,182 @@
-import { routerAdvertInterfacePath, routerAdvertPrefixPath, routerAdvertRoutePath } from './serviceRouterAdvertParse'
-import type { RouterAdvertInterface } from './serviceRouterAdvertTypes'
+import { entryOps, fieldOps, readEntries, readFields, type FieldPaths } from './configOps'
+import { child, childEntries } from './configTree'
+import { numberError } from './fieldChecks'
 import type { ConfigOp } from './vyosApi'
 
-export interface RouterAdvertInterfaceFormValues {
-  hopLimit: string
+export const RA_PREFERENCES = ['low', 'medium', 'high']
+
+export interface RouterAdvertPrefix {
+  prefix: string
+  validLifetime: string
+  preferredLifetime: string
+  noAutonomous: boolean
+  noOnLink: boolean
+  deprecate: boolean
+  decrement: boolean
+  /** Only for the prefix ::/64. */
+  baseInterface: string
+}
+
+export interface RouterAdvertRoute {
+  prefix: string
+  validLifetime: string
+  preference: string
+  noRemove: boolean
+}
+
+export interface RouterAdvertValues {
+  prefixes: RouterAdvertPrefix[]
+  routes: RouterAdvertRoute[]
+  nameServers: string[]
+  nameServerLifetime: string
+  dnssl: string[]
+  managed: boolean
+  otherConfig: boolean
   defaultLifetime: string
   defaultPreference: string
+  sourceAddresses: string[]
   linkMtu: string
-  managedFlag: boolean
+  hopLimit: string
   intervalMax: string
   intervalMin: string
-  nameServerLifetime: string
-  otherConfigFlag: boolean
   reachableTime: string
   retransTimer: string
   noSendAdvert: boolean
   noSendInterval: boolean
 }
 
-export function blankRouterAdvertInterfaceFormValues(): RouterAdvertInterfaceFormValues {
-  return {
-    hopLimit: '',
-    defaultLifetime: '',
-    defaultPreference: '',
-    linkMtu: '',
-    managedFlag: false,
-    intervalMax: '',
-    intervalMin: '',
-    nameServerLifetime: '',
-    otherConfigFlag: false,
-    reachableTime: '',
-    retransTimer: '',
-    noSendAdvert: false,
-    noSendInterval: false,
-  }
+export interface RouterAdvertInterface extends RouterAdvertValues {
+  name: string
 }
 
-export function routerAdvertInterfaceToFormValues(ra: RouterAdvertInterface): RouterAdvertInterfaceFormValues {
-  return {
-    hopLimit: ra.hopLimit ?? '',
-    defaultLifetime: ra.defaultLifetime ?? '',
-    defaultPreference: ra.defaultPreference ?? '',
-    linkMtu: ra.linkMtu ?? '',
-    managedFlag: ra.managedFlag,
-    intervalMax: ra.intervalMax ?? '',
-    intervalMin: ra.intervalMin ?? '',
-    nameServerLifetime: ra.nameServerLifetime ?? '',
-    otherConfigFlag: ra.otherConfigFlag,
-    reachableTime: ra.reachableTime ?? '',
-    retransTimer: ra.retransTimer ?? '',
-    noSendAdvert: ra.noSendAdvert,
-    noSendInterval: ra.noSendInterval,
-  }
+export const BLANK_ROUTER_ADVERT: RouterAdvertValues = {
+  prefixes: [],
+  routes: [],
+  nameServers: [],
+  nameServerLifetime: '',
+  dnssl: [],
+  managed: false,
+  otherConfig: false,
+  defaultLifetime: '',
+  defaultPreference: '',
+  sourceAddresses: [],
+  linkMtu: '',
+  hopLimit: '',
+  intervalMax: '',
+  intervalMin: '',
+  reachableTime: '',
+  retransTimer: '',
+  noSendAdvert: false,
+  noSendInterval: false,
 }
 
-interface ScalarField {
-  get: (v: RouterAdvertInterfaceFormValues) => string
-  segments: string[]
+const PATHS: FieldPaths<RouterAdvertValues> = {
+  nameServers: ['name-server'],
+  nameServerLifetime: ['name-server-lifetime'],
+  dnssl: ['dnssl'],
+  managed: ['managed-flag'],
+  otherConfig: ['other-config-flag'],
+  defaultLifetime: ['default-lifetime'],
+  defaultPreference: ['default-preference'],
+  sourceAddresses: ['source-address'],
+  linkMtu: ['link-mtu'],
+  hopLimit: ['hop-limit'],
+  intervalMax: ['interval', 'max'],
+  intervalMin: ['interval', 'min'],
+  reachableTime: ['reachable-time'],
+  retransTimer: ['retrans-timer'],
+  noSendAdvert: ['no-send-advert'],
+  noSendInterval: ['no-send-interval'],
 }
 
-const SCALAR_FIELDS: ScalarField[] = [
-  { get: (v) => v.hopLimit, segments: ['hop-limit'] },
-  { get: (v) => v.defaultLifetime, segments: ['default-lifetime'] },
-  { get: (v) => v.defaultPreference, segments: ['default-preference'] },
-  { get: (v) => v.linkMtu, segments: ['link-mtu'] },
-  { get: (v) => v.intervalMax, segments: ['interval', 'max'] },
-  { get: (v) => v.intervalMin, segments: ['interval', 'min'] },
-  { get: (v) => v.nameServerLifetime, segments: ['name-server-lifetime'] },
-  { get: (v) => v.reachableTime, segments: ['reachable-time'] },
-  { get: (v) => v.retransTimer, segments: ['retrans-timer'] },
-]
-
-interface FlagField {
-  get: (v: RouterAdvertInterfaceFormValues) => boolean
-  segment: string
-}
-
-const FLAG_FIELDS: FlagField[] = [
-  { get: (v) => v.managedFlag, segment: 'managed-flag' },
-  { get: (v) => v.otherConfigFlag, segment: 'other-config-flag' },
-  { get: (v) => v.noSendAdvert, segment: 'no-send-advert' },
-  { get: (v) => v.noSendInterval, segment: 'no-send-interval' },
-]
-
-/**
- * Diffs `before` against `values`, same set-or-delete-per-field
- * approach as bgpPeerForm.ts's peerFormToOps. `before === undefined`
- * means creating a brand-new interface entry - since RA is enabled
- * simply by the tagNode's presence (see RouterAdvertConfig's doc
- * comment), this always includes a bare `set` for the interface path
- * itself, same convention as containerNestedForm.ts's
- * addNetworkAttachmentOps.
- */
-export function routerAdvertInterfaceFormToOps(
-  interfaceName: string,
-  before: RouterAdvertInterface | undefined,
-  values: RouterAdvertInterfaceFormValues,
-): ConfigOp[] {
-  const beforeValues = before ? routerAdvertInterfaceToFormValues(before) : blankRouterAdvertInterfaceFormValues()
-  const ops: ConfigOp[] = []
-  const base = routerAdvertInterfacePath(interfaceName)
-
-  if (before === undefined) ops.push({ op: 'set', path: base })
-
-  for (const field of SCALAR_FIELDS) {
-    const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    const path = [...base, ...field.segments]
-    if (newValue.trim() === '') ops.push({ op: 'delete', path })
-    else ops.push({ op: 'set', path, value: newValue.trim() })
-  }
-
-  for (const field of FLAG_FIELDS) {
-    const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    const path = [...base, field.segment]
-    ops.push(newValue ? { op: 'set', path } : { op: 'delete', path })
-  }
-
-  return ops
-}
-
-export function deleteRouterAdvertInterfaceOp(interfaceName: string): ConfigOp {
-  return { op: 'delete', path: routerAdvertInterfacePath(interfaceName) }
-}
-
-export function addRouterAdvertPrefixOps(
-  interfaceName: string,
-  prefix: string,
-  options: {
-    noAutonomousFlag: boolean
-    noOnLinkFlag: boolean
-    deprecatePrefix: boolean
-    decrementLifetime: boolean
-    baseInterface: string
-    preferredLifetime: string
-    validLifetime: string
+const PREFIX = {
+  id: 'prefix' as const,
+  blank: {
+    validLifetime: '',
+    preferredLifetime: '',
+    noAutonomous: false,
+    noOnLink: false,
+    deprecate: false,
+    decrement: false,
+    baseInterface: '',
   },
+  fields: {
+    validLifetime: ['valid-lifetime'],
+    preferredLifetime: ['preferred-lifetime'],
+    noAutonomous: ['no-autonomous-flag'],
+    noOnLink: ['no-on-link-flag'],
+    deprecate: ['deprecate-prefix'],
+    decrement: ['decrement-lifetime'],
+    baseInterface: ['base-interface'],
+  },
+}
+
+const ROUTE = {
+  id: 'prefix' as const,
+  blank: { validLifetime: '', preference: '', noRemove: false },
+  fields: { validLifetime: ['valid-lifetime'], preference: ['route-preference'], noRemove: ['no-remove-route'] },
+}
+
+export const blankRouterAdvertPrefix = (): RouterAdvertPrefix => ({ prefix: '', ...PREFIX.blank })
+export const blankRouterAdvertRoute = (): RouterAdvertRoute => ({ prefix: '', ...ROUTE.blank })
+
+export const routerAdvertPath = () => ['service', 'router-advert']
+export const routerAdvertInterfacePath = (name: string) => [...routerAdvertPath(), 'interface', name]
+
+export function parseRouterAdverts(routerAdvert: unknown): RouterAdvertInterface[] {
+  return childEntries(routerAdvert, 'interface').map(([name, node]) => ({
+    ...readFields(node, BLANK_ROUTER_ADVERT, PATHS),
+    name,
+    prefixes: readEntries<RouterAdvertPrefix, 'prefix'>(child(node, 'prefix'), PREFIX),
+    routes: readEntries<RouterAdvertRoute, 'prefix'>(child(node, 'route'), ROUTE),
+  }))
+}
+
+/** `before` is undefined for a new interface: it advertises as soon as it
+ * exists, also without any options. */
+export function routerAdvertToOps(
+  name: string,
+  before: RouterAdvertValues | undefined,
+  after: RouterAdvertValues,
 ): ConfigOp[] {
-  const base = routerAdvertPrefixPath(interfaceName, prefix)
-  const ops: ConfigOp[] = [{ op: 'set', path: base }]
-  if (options.noAutonomousFlag) ops.push({ op: 'set', path: [...base, 'no-autonomous-flag'] })
-  if (options.noOnLinkFlag) ops.push({ op: 'set', path: [...base, 'no-on-link-flag'] })
-  if (options.deprecatePrefix) ops.push({ op: 'set', path: [...base, 'deprecate-prefix'] })
-  if (options.decrementLifetime) ops.push({ op: 'set', path: [...base, 'decrement-lifetime'] })
-  if (options.baseInterface) ops.push({ op: 'set', path: [...base, 'base-interface'], value: options.baseInterface })
-  if (options.preferredLifetime) {
-    ops.push({ op: 'set', path: [...base, 'preferred-lifetime'], value: options.preferredLifetime })
-  }
-  if (options.validLifetime) ops.push({ op: 'set', path: [...base, 'valid-lifetime'], value: options.validLifetime })
-  return ops
+  const path = routerAdvertInterfacePath(name)
+  const old = before ?? BLANK_ROUTER_ADVERT
+  const ops = [
+    ...fieldOps(path, old, after, PATHS),
+    ...entryOps<RouterAdvertPrefix, 'prefix'>({
+      path: [...path, 'prefix'],
+      before: old.prefixes,
+      after: after.prefixes,
+      ...PREFIX,
+    }),
+    ...entryOps<RouterAdvertRoute, 'prefix'>({
+      path: [...path, 'route'],
+      before: old.routes,
+      after: after.routes,
+      ...ROUTE,
+    }),
+  ]
+  return before ? ops : [{ op: 'set', path }, ...ops]
 }
 
-export function removeRouterAdvertPrefixOp(interfaceName: string, prefix: string): ConfigOp {
-  return { op: 'delete', path: routerAdvertPrefixPath(interfaceName, prefix) }
+export function lifetimeError(input: string): string | undefined {
+  if (input.trim() === 'infinity' || !numberError(input, 0, 4294967295)) return
+  return 'Enter a number of seconds, or infinity.'
 }
 
-export function addRouterAdvertRouteOps(
-  interfaceName: string,
-  prefix: string,
-  options: { validLifetime: string; routePreference: string; noRemoveRoute: boolean },
-): ConfigOp[] {
-  const base = routerAdvertRoutePath(interfaceName, prefix)
-  const ops: ConfigOp[] = [{ op: 'set', path: base }]
-  if (options.validLifetime) ops.push({ op: 'set', path: [...base, 'valid-lifetime'], value: options.validLifetime })
-  if (options.routePreference) {
-    ops.push({ op: 'set', path: [...base, 'route-preference'], value: options.routePreference })
-  }
-  if (options.noRemoveRoute) ops.push({ op: 'set', path: [...base, 'no-remove-route'] })
-  return ops
+/** VyOS compares the defaults too, if one of the two is empty. */
+export function preferredLifetimeError({ validLifetime, preferredLifetime }: RouterAdvertPrefix): string | undefined {
+  const seconds = (input: string, fallback: number) =>
+    input.trim() === 'infinity' ? 4294967295 : Number(input.trim() || fallback)
+  const valid = seconds(validLifetime, 2592000)
+  if (seconds(preferredLifetime, 14400) > valid) return `Can't be longer than the prefix is valid (${valid}).`
 }
 
-export function removeRouterAdvertRouteOp(interfaceName: string, prefix: string): ConfigOp {
-  return { op: 'delete', path: routerAdvertRoutePath(interfaceName, prefix) }
+/** Old name servers have to stay known until the next advertisement. */
+export function nameServerLifetimeError({ nameServerLifetime, intervalMax }: RouterAdvertValues): string | undefined {
+  const error = numberError(nameServerLifetime, 0, 7200)
+  const lifetime = Number(nameServerLifetime)
+  const interval = Number(intervalMax.trim() || 600)
+  if (error || lifetime === 0 || lifetime >= interval) return error
+  return `Enter 0 or at least ${interval}, the longest interval.`
 }

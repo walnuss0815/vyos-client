@@ -1,204 +1,214 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
-import { useSessionStore } from '../../store/session'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import SnmpPage from './SnmpPage'
+
+const SERVICE = {
+  snmp: {
+    contact: 'noc@example.com',
+    community: { 's3cret-name': { authorization: 'rw', network: '192.0.2.0/24' }, zoo: {} },
+    'trap-target': { '192.0.2.10': { community: 'hidden-community' } },
+    v3: {
+      engineid: '000000000000000000000002',
+      view: { all: { oid: { '1': {} } } },
+      group: { admins: { view: 'all' } },
+      user: {
+        alice: {
+          group: 'admins',
+          auth: { 'encrypted-password': 'hidden' },
+          privacy: { 'encrypted-password': 'hidden' },
+        },
+      },
+    },
+  },
+}
+const PATH = ['service', 'snmp']
+const V3 = [...PATH, 'v3']
+
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+const field = (name: string) => screen.getByRole('textbox', { name })
+const choice = (name: string) => screen.getByRole('combobox', { name })
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+const row = (name: RegExp) => screen.getByRole('row', { name })
+const drawer = () => within(screen.getByRole('dialog'))
+const queueDrawer = () => userEvent.click(drawer().getByRole('button', { name: 'Queue changes' }))
+const load = (data: unknown) =>
+  server.use(
+    http.get('/api/config/tree', ({ request }) =>
+      HttpResponse.json({ data: new URL(request.url).searchParams.get('path') === 'service' ? data : {} }),
+    ),
+  )
 
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
-  useSessionStore.setState({ user: 'admin', status: 'authenticated' })
+  load(SERVICE)
 })
 
+const form = (name: string) => within(screen.getByRole('form', { name: `${name} settings` }))
+const queueForm = (name: string) => userEvent.click(form(name).getByRole('button', { name: 'Queue changes' }))
+const password = (label: string) => drawer().getByLabelText(new RegExp(`^${label}`))
+
+async function open() {
+  const { queryClient } = renderWithProviders(<SnmpPage />)
+  await screen.findByRole('form', { name: 'SNMP settings' })
+  return queryClient
+}
+
 describe('SnmpPage', () => {
-  it('shows an enable prompt when service snmp is absent', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
-    renderWithProviders(<SnmpPage />)
-
-    expect(await screen.findByText(/snmp is not configured/i)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /enable snmp/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'set', path: ['service', 'snmp'] })
-  })
-
   it('shows an error message when the query fails', async () => {
     server.use(http.get('/api/config/tree', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
     renderWithProviders(<SnmpPage />)
     expect(await screen.findByText(/failed to load service configuration/i)).toBeInTheDocument()
   })
 
-  it('renders configured communities with their clients and networks', async () => {
-    const snmp = {
-      snmp: { community: { public: { authorization: 'ro', client: ['192.0.2.1'], network: ['192.0.2.0/24'] } } },
-    }
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: snmp })))
+  it('can be switched on', async () => {
+    load({})
     renderWithProviders(<SnmpPage />)
-
-    expect(await screen.findByText('public')).toBeInTheDocument()
-    expect(screen.getByText('192.0.2.1')).toBeInTheDocument()
-    expect(screen.getByText('192.0.2.0/24')).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Switch on SNMP' }))
+    expect(queuedOps()).toEqual([{ op: 'set', path: PATH }])
   })
 
-  it('adds a new community', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { snmp: {} } })))
-    const user = userEvent.setup()
-    renderWithProviders(<SnmpPage />)
-    await screen.findByRole('button', { name: /save settings/i })
+  it('hides the names of communities until they are asked for', async () => {
+    await open()
+    expect(screen.queryByText('s3cret-name')).not.toBeInTheDocument()
+    expect(row(/•• read and write 192\.0\.2\.0\/24/)).toBeInTheDocument()
+    expect(row(/•• read everyone/)).toBeInTheDocument()
+    await click('Show names')
+    expect(screen.getByText('s3cret-name')).toBeInTheDocument()
+  })
 
-    await user.click(screen.getByRole('button', { name: /\+ add community/i }))
-    await user.type(screen.getByPlaceholderText('public'), 'monitoring')
-    await user.click(screen.getByRole('button', { name: /^add$/i }))
+  it('adds a community without its name in the commit bar', async () => {
+    await open()
+    await click('Add community')
+    expect(password('Community')).toHaveAttribute('type', 'password')
+    expect(drawer().getByText(/^Everyone who reaches the router/)).toBeInTheDocument()
+    await fill(password('Community'), 'zoo')
+    expect(password('Community')).toHaveAccessibleDescription(/already exists/)
+    await fill(password('Community'), 'monitoring1')
+    await userEvent.type(choice('Allowed clients'), '192.0.2.5,')
+    expect(drawer().queryByText(/^Everyone who reaches the router/)).not.toBeInTheDocument()
+    await queueDrawer()
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...PATH, 'community', 'monitoring1'] },
+      { op: 'set', path: [...PATH, 'community', 'monitoring1', 'client'], value: '192.0.2.5', additive: true },
+    ])
+    expect(usePendingChangesStore.getState().changes[0].summary).toEqual({ kind: 'new', text: 'SNMP community' })
+  })
 
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['service', 'snmp', 'community', 'monitoring'],
+  it('changes and deletes communities', async () => {
+    await open()
+    await click('Edit SNMP community 1')
+    await userEvent.selectOptions(drawer().getByRole('combobox', { name: 'Access' }), '')
+    await queueDrawer()
+    await click('Delete SNMP community 2')
+    expect(queuedOps()).toEqual([
+      { op: 'delete', path: [...PATH, 'community', 's3cret-name', 'authorization'] },
+      { op: 'delete', path: [...PATH, 'community', 'zoo'] },
+    ])
+  })
+
+  it('needs a community for a trap target, and never shows it', async () => {
+    await open()
+    const target = (n: number) => within(screen.getByRole('group', { name: `trap target ${n}` }))
+    expect(target(1).getByLabelText(/^Community/)).toHaveAttribute('type', 'password')
+    expect(target(1).getByLabelText(/^Community/)).toHaveAttribute('placeholder', 'Set, leave blank to keep')
+    await click('Add trap target')
+    await fill(target(2).getByRole('textbox', { name: 'Address' }), '192.0.2.11')
+    await queueForm('SNMP')
+    expect(target(2).getByLabelText(/^Community/)).toHaveAccessibleDescription('Enter the community of the target.')
+    await fill(target(2).getByLabelText(/^Community/), 'abc')
+    await queueForm('SNMP')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...PATH, 'trap-target', '192.0.2.11', 'community'], value: 'abc' },
+    ])
+  })
+
+  // It used to keep the ID it was opened with.
+  it('shows the engine ID of the router after a commit, and warns that passwords stop working', async () => {
+    const queryClient = await open()
+    await fill(field('Engine ID'), 'abc')
+    expect(field('Engine ID')).toHaveAccessibleDescription(/even number of digits/)
+    await fill(field('Engine ID'), 'abcd')
+    expect(screen.getByText(/passwords of all users stop working/)).toBeInTheDocument()
+    await queueForm('SNMPv3')
+    expect(queuedOps()).toEqual([{ op: 'set', path: [...V3, 'engineid'], value: 'abcd' }])
+
+    load({ snmp: { ...SERVICE.snmp, v3: { ...SERVICE.snmp.v3, engineid: 'ffff' } } })
+    await act(async () => {
+      usePendingChangesStore.setState({ changes: [] })
+      await queryClient.refetchQueries()
     })
+    await waitFor(() => expect(field('Engine ID')).toHaveValue('ffff'))
   })
 
-  it('saves settings changes', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { snmp: {} } })))
-    const user = userEvent.setup()
-    renderWithProviders(<SnmpPage />)
-    await screen.findByRole('button', { name: /save settings/i })
+  it('adds a view, a group and the first user in one go', async () => {
+    load({ snmp: {} })
+    await open()
+    await click('Add view')
+    await fill(field('Name'), 'all')
+    expect(field('OID')).toHaveValue('1')
+    await queueDrawer()
 
-    await user.type(screen.getByLabelText(/contact/i), 'admin@example.com')
-    await user.click(screen.getByRole('button', { name: /save settings/i }))
+    await click('Add group')
+    await fill(field('Name'), 'ops')
+    await queueDrawer()
+    expect(choice('View')).toHaveAccessibleDescription('Choose a view.')
+    await userEvent.selectOptions(choice('View'), 'all')
+    await queueDrawer()
 
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['service', 'snmp', 'contact'],
-      value: 'admin@example.com',
-    })
+    await click('Add user')
+    await fill(field('Name'), 'bob')
+    await userEvent.selectOptions(choice('Group'), 'ops')
+    await queueDrawer()
+    expect(password('Login password')).toHaveAccessibleDescription('Enter at least 8 characters.')
+    await fill(password('Login password'), 'password1')
+    await fill(password('Encryption password'), 'password2')
+    await fill(drawer().getByRole('textbox', { name: 'Engine ID' }), 'abcd')
+    await queueDrawer()
+
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...V3, 'view', 'all', 'oid', '1'] },
+      { op: 'set', path: [...V3, 'group', 'ops', 'view'], value: 'all' },
+      { op: 'set', path: [...V3, 'engineid'], value: 'abcd' },
+      { op: 'set', path: [...V3, 'user', 'bob', 'auth', 'plaintext-password'], value: 'password1' },
+      { op: 'set', path: [...V3, 'user', 'bob', 'privacy', 'plaintext-password'], value: 'password2' },
+      { op: 'set', path: [...V3, 'user', 'bob', 'group'], value: 'ops' },
+    ])
+    expect(row(/bob New ops read md5, des/)).toBeInTheDocument()
   })
 
-  it('disables snmp entirely', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { snmp: {} } })))
-    const user = userEvent.setup()
-    renderWithProviders(<SnmpPage />)
-    await screen.findByRole('button', { name: /save settings/i })
-
-    await user.click(screen.getByRole('button', { name: /disable snmp entirely/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'delete', path: ['service', 'snmp'] })
+  it('asks for both passwords again if the type of login changes', async () => {
+    await open()
+    await click('Edit SNMP user alice')
+    await userEvent.selectOptions(choice('Login type'), 'sha')
+    await queueDrawer()
+    expect(password('Login password')).toHaveAccessibleDescription(/Enter it again/)
+    expect(password('Encryption password')).toHaveAccessibleDescription(/Enter it again/)
+    expect(queuedOps()).toEqual([])
+    await userEvent.selectOptions(choice('Login type'), '')
+    await userEvent.selectOptions(choice('Encryption type'), 'aes')
+    await queueDrawer()
+    expect(queuedOps()).toEqual([{ op: 'set', path: [...V3, 'user', 'alice', 'privacy', 'type'], value: 'aes' }])
   })
 
-  // Regression test: see lib/queuedRows.ts's queuedConfig.
-  it('shows the settings form immediately after clicking Enable, without committing', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
-    renderWithProviders(<SnmpPage />)
-
-    await user.click(await screen.findByRole('button', { name: /enable snmp/i }))
-
-    expect(await screen.findByRole('button', { name: /save settings/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /disable snmp entirely/i })).toBeInTheDocument()
-  })
-
-  // Regression test: see store/pendingChanges.ts's latestPendingOp.
-  it('can be re-enabled after an enable -> disable -> enable cycle, all uncommitted', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
-    renderWithProviders(<SnmpPage />)
-
-    await user.click(await screen.findByRole('button', { name: /enable snmp/i }))
-    await user.click(await screen.findByRole('button', { name: /disable snmp entirely/i }))
-    await screen.findByRole('button', { name: /enable snmp/i })
-    await user.click(screen.getByRole('button', { name: /enable snmp/i }))
-
-    expect(await screen.findByRole('button', { name: /save settings/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /disable snmp entirely/i })).toBeInTheDocument()
-  })
-})
-
-describe('SnmpPage - v3', () => {
-  it('renders configured v3 groups, users, views, and trap-targets without leaking passwords', async () => {
-    const snmp = {
-      snmp: {
-        v3: {
-          group: { admins: { mode: 'rw' } },
-          user: { alice: { auth: { 'plaintext-password': 'super-secret1' }, group: 'admins' } },
-          view: { all: {} },
-          'trap-target': { '192.0.2.3': { auth: { 'plaintext-password': 'super-secret2' } } },
-        },
-      },
-    }
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: snmp })))
-    renderWithProviders(<SnmpPage />)
-
-    await screen.findByText('Users (1)')
-    expect(document.body.textContent).toContain('admins')
-    expect(document.body.textContent).toContain('alice')
-    expect(document.body.textContent).toContain('all')
-    expect(document.body.textContent).toContain('192.0.2.3')
-    expect(screen.getAllByText(/auth set/i).length).toBeGreaterThan(0)
-    expect(document.body.textContent).not.toContain('super-secret1')
-    expect(document.body.textContent).not.toContain('super-secret2')
-  })
-
-  it('creates a new v3 group', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { snmp: {} } })))
-    const user = userEvent.setup()
-    renderWithProviders(<SnmpPage />)
-    await screen.findByRole('button', { name: /\+ add group/i })
-
-    await user.click(screen.getByRole('button', { name: /\+ add group/i }))
-    await user.type(screen.getByPlaceholderText('name'), 'admins')
-    await user.click(screen.getByRole('button', { name: /^add group$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['service', 'snmp', 'v3', 'group', 'admins'],
-    })
-  })
-
-  it('creates a new v3 user with a write-only auth password', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { snmp: {} } })))
-    const user = userEvent.setup()
-    renderWithProviders(<SnmpPage />)
-    await screen.findByRole('button', { name: /\+ add user/i })
-
-    await user.click(screen.getByRole('button', { name: /\+ add user/i }))
-    await user.type(screen.getByPlaceholderText('username'), 'alice')
-    await user.type(screen.getByPlaceholderText(/auth password/i), 'super-secret1')
-    await user.click(screen.getByRole('button', { name: /^add user$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['service', 'snmp', 'v3', 'user', 'alice', 'auth', 'plaintext-password'],
-      value: 'super-secret1',
-    })
-  })
-
-  it('creates a view and adds an OID to it', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { snmp: { v3: { view: { all: {} } } } } })))
-    const user = userEvent.setup()
-    renderWithProviders(<SnmpPage />)
-
-    expect(await screen.findByText('all')).toBeInTheDocument()
-    const viewRow = screen.getByText('all').closest('div.rounded')
-    if (!viewRow) throw new Error('view row not found')
-    await user.click(within(viewRow as HTMLElement).getByRole('button', { name: /oids/i }))
-    await user.click(within(viewRow as HTMLElement).getByRole('button', { name: /\+ add oid/i }))
-    await user.type(within(viewRow as HTMLElement).getByPlaceholderText('1.3.6.1'), '1.3.6.1')
-    await user.click(within(viewRow as HTMLElement).getByRole('button', { name: /^add$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['service', 'snmp', 'v3', 'view', 'all', 'oid', '1.3.6.1'],
-    })
+  it('adds a trap target of version 3', async () => {
+    await open()
+    await click('Add v3 target')
+    await fill(drawer().getByRole('textbox', { name: 'Address' }), '192.0.2.12')
+    await fill(password('Login password'), 'password1')
+    await fill(password('Encryption password'), 'password2')
+    await userEvent.selectOptions(choice('Type'), 'trap')
+    await queueDrawer()
+    const path = [...V3, 'trap-target', '192.0.2.12']
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...path, 'auth', 'plaintext-password'], value: 'password1' },
+      { op: 'set', path: [...path, 'privacy', 'plaintext-password'], value: 'password2' },
+      { op: 'set', path: [...path, 'type'], value: 'trap' },
+    ])
   })
 })

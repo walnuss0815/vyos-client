@@ -1,108 +1,55 @@
-import { describe, expect, it } from 'vitest'
-import {
-  addNameServerOps,
-  blankDNSForwardingDomainFormValues,
-  blankDNSForwardingSettingsFormValues,
-  deleteDNSForwardingDomainOp,
-  disableDNSForwardingOp,
-  dnsForwardingConfigToFormValues,
-  dnsForwardingDomainFormToOps,
-  dnsForwardingDomainToFormValues,
-  dnsForwardingSettingsFormToOps,
-  enableDNSForwardingOp,
-  removeNameServerOp,
-} from './serviceDnsForwardingForm'
-import { blankDNSForwardingConfig, blankDNSForwardingDomain, type DNSForwardingDomain } from './serviceDnsForwardingTypes'
+import { expect, it } from 'vitest'
+import { dnsDomainToOps, dnsForwardingToOps, parseDnsDomains, parseDnsForwarding } from './serviceDnsForwardingForm'
 
-describe('dnsForwardingSettingsFormToOps', () => {
-  it('queues nothing for a blank diff', () => {
-    expect(dnsForwardingSettingsFormToOps(blankDNSForwardingConfig(), blankDNSForwardingSettingsFormValues())).toEqual([])
-  })
-
-  it('queues flag and scalar fields', () => {
-    const values = blankDNSForwardingSettingsFormValues()
-    values.useSystemNameServers = true
-    values.port = '5353'
-
-    expect(dnsForwardingSettingsFormToOps(blankDNSForwardingConfig(), values)).toEqual([
-      { op: 'set', path: ['service', 'dns', 'forwarding', 'system'] },
-      { op: 'set', path: ['service', 'dns', 'forwarding', 'port'], value: '5353' },
-    ])
-  })
-
-  it('queues a delete when cleared', () => {
-    const before = { ...blankDNSForwardingConfig(), port: '5353' }
-    const values = dnsForwardingConfigToFormValues(before)
-    values.port = ''
-
-    expect(dnsForwardingSettingsFormToOps(before, values)).toEqual([
-      { op: 'delete', path: ['service', 'dns', 'forwarding', 'port'] },
-    ])
-  })
-})
-
-describe('enableDNSForwardingOp / disableDNSForwardingOp', () => {
-  it('builds the expected ops', () => {
-    expect(enableDNSForwardingOp()).toEqual({ op: 'set', path: ['service', 'dns', 'forwarding'] })
-    expect(disableDNSForwardingOp()).toEqual({ op: 'delete', path: ['service', 'dns', 'forwarding'] })
-  })
-})
-
-function emptyDomain(overrides: Partial<DNSForwardingDomain> = {}): DNSForwardingDomain {
-  return { fqdn: 'example.com', ...blankDNSForwardingDomain(), ...overrides }
+const PATH = ['service', 'dns', 'forwarding']
+const NODE = {
+  'listen-address': '192.0.2.1',
+  'allow-from': ['192.0.2.0/24'],
+  'name-server': { '198.51.100.1': { port: '5353' }, '198.51.100.2': {} },
+  system: {},
+  'zone-cache': { 'example.net': {} },
+  domain: { 'corp.example.com': { 'name-server': { '192.0.2.53': {} }, addnta: {} } },
 }
 
-describe('dnsForwardingDomainFormToOps', () => {
-  it('always sets the domain tag for a brand-new domain', () => {
-    expect(dnsForwardingDomainFormToOps('example.com', undefined, blankDNSForwardingDomainFormValues())).toEqual([
-      { op: 'set', path: ['service', 'dns', 'forwarding', 'domain', 'example.com'] },
-    ])
+it('reads the settings and domains', () => {
+  expect(parseDnsForwarding(undefined).enabled).toBe(false)
+  expect(parseDnsForwarding(NODE)).toMatchObject({
+    enabled: true,
+    listenAddresses: ['192.0.2.1'],
+    allowFrom: ['192.0.2.0/24'],
+    nameServers: [
+      { address: '198.51.100.1', port: '5353' },
+      { address: '198.51.100.2', port: '' },
+    ],
+    useSystem: true,
+    noServeRfc1918: false,
   })
-
-  it('queues addnta and recursion-desired flags', () => {
-    const values = blankDNSForwardingDomainFormValues()
-    values.addnta = true
-    values.recursionDesired = true
-
-    const ops = dnsForwardingDomainFormToOps('example.com', undefined, values)
-    expect(ops).toEqual(
-      expect.arrayContaining([
-        { op: 'set', path: ['service', 'dns', 'forwarding', 'domain', 'example.com', 'addnta'] },
-        { op: 'set', path: ['service', 'dns', 'forwarding', 'domain', 'example.com', 'recursion-desired'] },
-      ]),
-    )
-  })
-
-  it('queues nothing extra when editing unchanged', () => {
-    const domain = emptyDomain({ addnta: true })
-    expect(dnsForwardingDomainFormToOps('example.com', domain, dnsForwardingDomainToFormValues(domain))).toEqual([])
-  })
+  expect(parseDnsDomains(NODE)).toEqual([
+    {
+      name: 'corp.example.com',
+      nameServers: [{ address: '192.0.2.53', port: '' }],
+      noDnssec: true,
+      recursionDesired: false,
+    },
+  ])
 })
 
-describe('deleteDNSForwardingDomainOp', () => {
-  it('builds a delete op', () => {
-    expect(deleteDNSForwardingDomainOp('example.com')).toEqual({
-      op: 'delete',
-      path: ['service', 'dns', 'forwarding', 'domain', 'example.com'],
-    })
-  })
+it('queues the differences', () => {
+  const before = parseDnsForwarding(NODE)
+  expect(dnsForwardingToOps(before, before)).toEqual([])
+  const after = { ...before, useSystem: false, cacheSize: '0', nameServers: [{ address: '198.51.100.2', port: '54' }] }
+  expect(dnsForwardingToOps(before, after)).toEqual([
+    { op: 'delete', path: [...PATH, 'system'] },
+    { op: 'set', path: [...PATH, 'cache-size'], value: '0' },
+    { op: 'delete', path: [...PATH, 'name-server', '198.51.100.1'] },
+    { op: 'set', path: [...PATH, 'name-server', '198.51.100.2', 'port'], value: '54' },
+  ])
 })
 
-describe('name server ops (shared shape)', () => {
-  const base = ['service', 'dns', 'forwarding', 'name-server']
-
-  it('always sets the address tag, plus port when given', () => {
-    expect(addNameServerOps(base, '8.8.8.8', '5353')).toEqual([
-      { op: 'set', path: [...base, '8.8.8.8'] },
-      { op: 'set', path: [...base, '8.8.8.8', 'port'], value: '5353' },
-    ])
-  })
-
-  it('omits port when blank', () => {
-    expect(addNameServerOps(base, '8.8.8.8', '')).toEqual([{ op: 'set', path: [...base, '8.8.8.8'] }])
-  })
-
-  it('builds a remove op', () => {
-    expect(removeNameServerOp(base, '8.8.8.8')).toEqual({ op: 'delete', path: [...base, '8.8.8.8'] })
-  })
+it('adds a domain with its name servers in one go', () => {
+  const after = { nameServers: [{ address: '192.0.2.53', port: '' }], noDnssec: false, recursionDesired: true }
+  expect(dnsDomainToOps('example.org', undefined, after)).toEqual([
+    { op: 'set', path: [...PATH, 'domain', 'example.org', 'recursion-desired'] },
+    { op: 'set', path: [...PATH, 'domain', 'example.org', 'name-server', '192.0.2.53'] },
+  ])
 })

@@ -853,7 +853,7 @@ existing tagNode name from a list" field is backed by a live dropdown
 rather than a plain text input, since both `service` and `backend` are
 fetched together in one hook call, unlike PKI certificate/CA name
 references elsewhere in the app (still plain text inputs — see
-`HttpsSettings.tsx`/`AccelPppServer.tsx`), which would need a second,
+`AccelPppServer.tsx`), which would need a second,
 separate fetch to populate a dropdown.
 
 ## High Availability: two config trees, one shared status-parsing pattern

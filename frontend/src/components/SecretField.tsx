@@ -15,6 +15,9 @@ interface SecretFieldProps extends Omit<TextFieldProps, 'value' | 'onChange' | '
   path: string[]
   /** Offers to show the current value. The backend writes that to its log. */
   revealable?: boolean
+  /** Shows what is typed. For a value that is no secret, and is only masked
+   * because of its name in the configuration. */
+  readable?: boolean
 }
 
 /** A form field for a password or key. The current value is never in the
@@ -25,6 +28,7 @@ export default function SecretField({
   isSet,
   path,
   revealable,
+  readable,
   disabled,
   placeholder,
   ...props
@@ -55,7 +59,7 @@ export default function SecretField({
     <div>
       <TextField
         {...props}
-        type="password"
+        type={readable ? 'text' : 'password'}
         // Browsers ignore "off" for passwords and fill in the login's.
         autoComplete="new-password"
         value={value ?? ''}

@@ -2,34 +2,47 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
-import { useSessionStore } from '../../store/session'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import RouterAdvertPage from './RouterAdvertPage'
 
 const SERVICE = {
   'router-advert': {
     interface: {
-      eth0: {
-        'hop-limit': '32',
-        prefix: { '2001:db8::/64': { 'valid-lifetime': '2592000' } },
-      },
+      eth1: { prefix: { '2001:db8::/64': {} }, 'name-server': '2001:db8::53', 'managed-flag': {} },
+      eth2: { 'no-send-advert': {}, 'other-config-flag': {} },
     },
   },
 }
+const PATH = ['service', 'router-advert']
+
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+const field = (name: string) => screen.getByRole('textbox', { name })
+const choice = (name: string) => screen.getByRole('combobox', { name })
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+const row = (name: RegExp) => screen.getByRole('row', { name })
+const drawer = () => within(screen.getByRole('dialog'))
+const queueDrawer = () => userEvent.click(drawer().getByRole('button', { name: 'Queue changes' }))
+const load = (data: unknown) =>
+  server.use(
+    http.get('/api/config/tree', ({ request }) =>
+      HttpResponse.json({ data: new URL(request.url).searchParams.get('path') === 'service' ? data : {} }),
+    ),
+  )
 
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
-  useSessionStore.setState({ user: 'admin', status: 'authenticated' })
-  server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: SERVICE })))
+  load(SERVICE)
 })
 
 describe('RouterAdvertPage', () => {
-  it('renders interfaces with RA enabled', async () => {
+  it('lists the interfaces with a link to their page', async () => {
     renderWithProviders(<RouterAdvertPage />)
-    expect(await screen.findByText('eth0')).toBeInTheDocument()
+    expect(await screen.findByRole('row', { name: /eth1 2001:db8::\/64 2001:db8::53 addresses/ })).toBeInTheDocument()
+    expect(row(/eth2 Not sending other settings/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'eth1' })).toHaveAttribute('href', '/service/router-advert/eth1')
   })
 
   it('shows an error message when the query fails', async () => {
@@ -38,84 +51,38 @@ describe('RouterAdvertPage', () => {
     expect(await screen.findByText(/failed to load service configuration/i)).toBeInTheDocument()
   })
 
-  it('enables RA on a new interface', async () => {
-    const user = userEvent.setup()
+  it('adds an interface with a prefix in one go', async () => {
+    load({})
     renderWithProviders(<RouterAdvertPage />)
-    await screen.findByText('eth0')
-
-    await user.click(screen.getByRole('button', { name: /\+ enable on interface/i }))
-    await user.type(screen.getByLabelText(/^interface/i), 'eth1')
-    await user.click(screen.getByRole('button', { name: /^enable$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['service', 'router-advert', 'interface', 'eth1'],
-    })
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Add interface' }))[0])
+    await queueDrawer()
+    expect(choice('Interface')).toHaveAccessibleDescription('Enter an interface.')
+    await fill(choice('Interface'), 'eth1')
+    await click('Add prefix')
+    await fill(field('Prefix'), '2001:db8::1/64')
+    expect(field('Prefix')).toHaveAccessibleDescription('Use 2001:db8::/64 for the whole network.')
+    await fill(field('Prefix'), '2001:db8::/64')
+    await fill(field('Valid for (seconds)'), '3600')
+    expect(field('Preferred for (seconds)')).toHaveAccessibleDescription(
+      "Can't be longer than the prefix is valid (3600).",
+    )
+    await fill(field('Valid for (seconds)'), 'infinity')
+    await queueDrawer()
+    const path = [...PATH, 'interface', 'eth1']
+    expect(queuedOps()).toEqual([
+      { op: 'set', path },
+      { op: 'set', path: [...path, 'prefix', '2001:db8::/64', 'valid-lifetime'], value: 'infinity' },
+    ])
   })
 
-  it('also queues a first prefix and route when enabling RA on a new interface with optional fields filled in', async () => {
-    // Regression test: an interface's prefixes and routes used to
-    // only be configurable AFTER RA was already enabled on it -
-    // PrefixesSection/RoutesSection only ever operate on an
-    // already-fetched interface.
-    const user = userEvent.setup()
+  it('deletes the service with the last interface', async () => {
     renderWithProviders(<RouterAdvertPage />)
-    await screen.findByText('eth0')
-
-    await user.click(screen.getByRole('button', { name: /\+ enable on interface/i }))
-    await user.type(screen.getByLabelText(/^interface/i), 'eth1')
-    await user.type(screen.getByLabelText(/first prefix/i), '2001:db8:3::/64')
-    await user.type(screen.getByLabelText(/first route/i), '2001:db8:4::/64')
-    await user.click(screen.getByRole('button', { name: /^enable$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    const ops = changes.map((c) => c.op)
-    expect(ops).toContainEqual({
-      op: 'set',
-      path: ['service', 'router-advert', 'interface', 'eth1', 'prefix', '2001:db8:3::/64'],
-    })
-    expect(ops).toContainEqual({
-      op: 'set',
-      path: ['service', 'router-advert', 'interface', 'eth1', 'route', '2001:db8:4::/64'],
-    })
-  })
-
-  it('shows details including advertised prefixes and lets a route be added', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<RouterAdvertPage />)
-    await screen.findByText('eth0')
-
-    const card = screen.getByText('eth0').closest('div.rounded-xl')
-    if (!card) throw new Error('interface card not found')
-    await user.click(within(card as HTMLElement).getByRole('button', { name: /details/i }))
-
-    expect(within(card as HTMLElement).getByText('2001:db8::/64')).toBeInTheDocument()
-
-    await user.click(within(card as HTMLElement).getByRole('button', { name: /\+ add route/i }))
-    await user.type(within(card as HTMLElement).getByPlaceholderText('2001:db8:1::/64'), '2001:db8:2::/64')
-    await user.click(within(card as HTMLElement).getByRole('button', { name: /^add route$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['service', 'router-advert', 'interface', 'eth0', 'route', '2001:db8:2::/64'],
-    })
-  })
-
-  it('deletes an interface', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<RouterAdvertPage />)
-    await screen.findByText('eth0')
-
-    const card = screen.getByText('eth0').closest('div.rounded-xl')
-    if (!card) throw new Error('interface card not found')
-    await user.click(within(card as HTMLElement).getByRole('button', { name: /^delete$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'delete',
-      path: ['service', 'router-advert', 'interface', 'eth0'],
-    })
+    await screen.findByText('eth1')
+    await click('Delete router advertisements on eth1')
+    await click('Delete router advertisements on eth2')
+    expect(queuedOps()).toEqual([
+      { op: 'delete', path: [...PATH, 'interface', 'eth1'] },
+      { op: 'delete', path: PATH },
+    ])
   })
 })

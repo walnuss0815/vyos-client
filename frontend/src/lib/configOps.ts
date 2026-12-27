@@ -1,4 +1,4 @@
-import { asArray, asString, child } from './configTree'
+import { asArray, asString, child, isRecord } from './configTree'
 import type { ConfigOp } from './vyosApi'
 
 /** Diffs a multi-value leaf: `set` for each added value, then `delete`
@@ -114,6 +114,16 @@ export function entryOps<E extends object, K extends keyof E>({
       return !old && ops.length === 0 ? [{ op: 'set', path: base } satisfies ConfigOp] : ops
     }),
   ]
+}
+
+/** The entries of the list at `node`, the opposite of entryOps. */
+export function readEntries<E extends object, K extends keyof E>(
+  node: unknown,
+  { id, blank, fields }: Pick<EntryOpsOptions<E, K>, 'id' | 'blank' | 'fields'>,
+): E[] {
+  return Object.entries(isRecord(node) ? node : {}).map(
+    ([name, options]) => ({ [id]: name, ...readFields(options, blank, fields) }) as unknown as E,
+  )
 }
 
 function valueOps(path: string[], before: FieldValue, after: FieldValue): ConfigOp[] {

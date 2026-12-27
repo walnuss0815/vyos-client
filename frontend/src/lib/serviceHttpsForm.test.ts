@@ -1,89 +1,57 @@
-import { describe, expect, it } from 'vitest'
-import {
-  addHTTPSAPIKeyOp,
-  blankHTTPSFormValues,
-  disableHTTPSOp,
-  enableHTTPSOp,
-  httpsConfigToFormValues,
-  httpsFormToOps,
-  removeHTTPSAPIKeyOp,
-} from './serviceHttpsForm'
-import { blankHTTPSConfig } from './serviceHttpsTypes'
+import { expect, it } from 'vitest'
+import { httpsApiKeyToOps, httpsToOps, parseHttps, parseHttpsApiKeys } from './serviceHttpsForm'
 
-describe('httpsFormToOps', () => {
-  it('queues nothing for a blank diff', () => {
-    expect(httpsFormToOps(blankHTTPSConfig(), blankHTTPSFormValues())).toEqual([])
+const PATH = ['service', 'https']
+const NODE = {
+  api: {
+    keys: { id: { app: { key: '••••••••' }, broken: {} } },
+    rest: { strict: {} },
+    graphql: { authentication: { type: 'token' }, cors: { 'allow-origin': 'https://example.com' } },
+  },
+  'allow-client': { address: ['192.0.2.0/24'] },
+  certificates: { certificate: 'web' },
+  'tls-version': '1.3',
+}
+
+it('reads the settings and keys', () => {
+  expect(parseHttps(undefined).enabled).toBe(false)
+  expect(parseHttps(NODE)).toMatchObject({
+    enabled: true,
+    port: '',
+    restStrict: true,
+    graphql: true,
+    graphqlAuthType: 'token',
+    graphqlCorsAllowOrigins: ['https://example.com'],
+    allowClientAddresses: ['192.0.2.0/24'],
+    certificate: 'web',
+    tlsVersions: ['1.3'],
   })
-
-  it('queues flag fields', () => {
-    const values = blankHTTPSFormValues()
-    values.restStrict = true
-    values.enableHttpRedirect = true
-
-    expect(httpsFormToOps(blankHTTPSConfig(), values)).toEqual([
-      { op: 'set', path: ['service', 'https', 'api', 'rest', 'strict'] },
-      { op: 'set', path: ['service', 'https', 'enable-http-redirect'] },
-    ])
-  })
-
-  it('queues scalar fields', () => {
-    const values = blankHTTPSFormValues()
-    values.port = '8443'
-    values.certificate = 'my-cert'
-
-    expect(httpsFormToOps(blankHTTPSConfig(), values)).toEqual([
-      { op: 'set', path: ['service', 'https', 'port'], value: '8443' },
-      { op: 'set', path: ['service', 'https', 'certificates', 'certificate'], value: 'my-cert' },
-    ])
-  })
-
-  it('queues a delete when a field is cleared', () => {
-    const before = { ...blankHTTPSConfig(), port: '8443' }
-    const values = httpsConfigToFormValues(before)
-    values.port = ''
-
-    expect(httpsFormToOps(before, values)).toEqual([
-      { op: 'delete', path: ['service', 'https', 'port'] },
-    ])
-  })
-
-  it('diffs tlsVersions as a set', () => {
-    const before = { ...blankHTTPSConfig(), tlsVersions: ['1.2'] }
-    const values = httpsConfigToFormValues(before)
-    values.tlsVersions = ['1.3']
-
-    expect(httpsFormToOps(before, values)).toEqual(
-      expect.arrayContaining([
-        { op: 'set', path: ['service', 'https', 'tls-version'], value: '1.3', additive: true },
-        { op: 'delete', path: ['service', 'https', 'tls-version'], value: '1.2' },
-      ]),
-    )
-  })
+  expect(parseHttpsApiKeys(NODE)).toEqual([
+    { name: 'app', hasKey: true },
+    { name: 'broken', hasKey: false },
+  ])
 })
 
-describe('enableHTTPSOp / disableHTTPSOp', () => {
-  it('enables by setting the bare service node', () => {
-    expect(enableHTTPSOp()).toEqual({ op: 'set', path: ['service', 'https'] })
-  })
-
-  it('disables by deleting the whole service node', () => {
-    expect(disableHTTPSOp()).toEqual({ op: 'delete', path: ['service', 'https'] })
-  })
+it('queues only what changed', () => {
+  const before = parseHttps(NODE)
+  expect(httpsToOps(before, before)).toEqual([])
+  expect(httpsToOps(before, { ...before, port: '8443', restStrict: false, tlsVersions: ['1.2', '1.3'] })).toEqual([
+    { op: 'set', path: [...PATH, 'port'], value: '8443' },
+    { op: 'set', path: [...PATH, 'tls-version'], value: '1.2', additive: true },
+    // Without its `rest` node, the REST API that this app uses would be off.
+    { op: 'delete', path: [...PATH, 'api', 'rest', 'strict'] },
+  ])
 })
 
-describe('API key ops', () => {
-  it('sets the key value on add', () => {
-    expect(addHTTPSAPIKeyOp('my-key', 'plaintext-key-value')).toEqual({
-      op: 'set',
-      path: ['service', 'https', 'api', 'keys', 'id', 'my-key', 'key'],
-      value: 'plaintext-key-value',
-    })
-  })
+it('switches GraphQL off as a whole, even with edited options', () => {
+  const before = parseHttps(NODE)
+  expect(httpsToOps(before, { ...before, graphql: false, graphqlExpiration: '60' })).toEqual([
+    { op: 'delete', path: [...PATH, 'api', 'graphql'] },
+  ])
+})
 
-  it('deletes the whole id entry on remove', () => {
-    expect(removeHTTPSAPIKeyOp('my-key')).toEqual({
-      op: 'delete',
-      path: ['service', 'https', 'api', 'keys', 'id', 'my-key'],
-    })
-  })
+it('sets a key only if one was entered', () => {
+  const path = [...PATH, 'api', 'keys', 'id', 'app', 'key']
+  expect(httpsApiKeyToOps('app', undefined)).toEqual([])
+  expect(httpsApiKeyToOps('app', 'abc')).toEqual([{ op: 'set', path, value: 'abc' }])
 })

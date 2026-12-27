@@ -1,33 +1,31 @@
 import { useMemo } from 'react'
 import { child } from '../lib/configTree'
 import { conntrackSyncPath, parseConntrackSync } from '../lib/haConntrackSyncForm'
-import { broadcastRelayPath, parseBroadcastRelayConfig } from '../lib/serviceBroadcastRelayParse'
+import { broadcastRelayServicePath, parseBroadcastRelayService } from '../lib/serviceBroadcastRelayForm'
 import { consoleServerPath, parseConsoleServerConfig } from '../lib/serviceConsoleServerParse'
-import {
-  dhcpRelayPath,
-  parseDHCPRelayConfig,
-  dhcpv6RelayPath,
-  parseDHCPv6RelayConfig,
-} from '../lib/serviceDhcpRelayParse'
-import { dhcpv6ServerPath, parseDHCPv6ServerConfig } from '../lib/serviceDhcpv6ServerParse'
-import { dynamicDnsPath, parseDynamicDNSConfig } from '../lib/serviceDnsDynamicParse'
-import { dnsForwardingPath, parseDNSForwardingConfig } from '../lib/serviceDnsForwardingParse'
-import { eventHandlerPath, parseEventHandlerConfig } from '../lib/serviceEventHandlerParse'
-import { httpsPath, parseHTTPSConfig } from '../lib/serviceHttpsParse'
-import { lldpPath, parseLLDPConfig } from '../lib/serviceLldpParse'
+import { dhcpRelayPath, dhcpv6RelayPath, parseDhcpRelay, parseDhcpv6Relay } from '../lib/serviceDhcpRelayForm'
+import { dhcpv6ServerPath, parseDhcpv6Server } from '../lib/serviceDhcpv6ServerForm'
+import { dynamicDnsPath, parseDynamicDns } from '../lib/serviceDnsDynamicForm'
+import { dnsForwardingPath, parseDnsForwarding } from '../lib/serviceDnsForwardingForm'
+import { eventHandlerPath, parseEvents } from '../lib/serviceEventHandlerForm'
+import { httpsPath, parseHttps } from '../lib/serviceHttpsForm'
+import { lldpPath, parseLldp } from '../lib/serviceLldpForm'
 import { mdnsRepeaterPath, parseMdnsRepeaterConfig } from '../lib/serviceMdnsParse'
 import {
+  frrExporterPath,
   networkEventPath,
-  parseMonitoringConfig,
-  prometheusFrrExporterPath,
-  prometheusNodeExporterPath,
+  nodeExporterPath,
+  parseFrrExporter,
+  parseNetworkEvent,
+  parseNodeExporter,
+  parseZabbixAgent,
   zabbixAgentPath,
-} from '../lib/serviceMonitoringParse'
-import { ndpProxyPath, parseNDPProxyConfig } from '../lib/serviceNdpProxyParse'
-import { ntpPath, parseNTPConfig } from '../lib/serviceNtpParse'
-import { routerAdvertPath, parseRouterAdvertConfig } from '../lib/serviceRouterAdvertParse'
-import { snmpPath, parseSNMPConfig } from '../lib/serviceSnmpParse'
-import { sshPath, parseSSHConfig } from '../lib/serviceSshParse'
+} from '../lib/serviceMonitoringForm'
+import { ndpProxyPath, parseNdpProxy } from '../lib/serviceNdpProxyForm'
+import { ntpPath, parseNtp } from '../lib/serviceNtpForm'
+import { parseRouterAdverts, routerAdvertPath } from '../lib/serviceRouterAdvertForm'
+import { parseSnmp, parseSnmpEngineId, snmpEngineIdPath, snmpPath } from '../lib/serviceSnmpForm'
+import { sshPath, parseSsh } from '../lib/serviceSshForm'
 import { tftpServerPath, parseTFTPServerConfig } from '../lib/serviceTftpParse'
 import { useQueuedConfig } from './useQueuedConfig'
 
@@ -45,33 +43,36 @@ export function useServiceConfig() {
     /** `parse` gets the node at `path`. */
     const read = <T extends object>(path: string[], parse: (node: unknown) => T) =>
       node((service) => parse(path.slice(1).reduce(child, service)), path)
-    const monitoring = <K extends keyof ReturnType<typeof parseMonitoringConfig>>(part: K, path: string[]) =>
-      node((service) => parseMonitoringConfig(child(service, 'monitoring'))[part], path)
+
+    /** For services that only do something with at least one entry. */
+    const readList = (path: string[], parse: (node: unknown) => unknown[]) =>
+      read(path, (node) => ({ enabled: parse(node).length > 0 }))
 
     return {
-      ntp: read(ntpPath(), parseNTPConfig),
-      dhcpRelay: read(dhcpRelayPath(), parseDHCPRelayConfig),
-      dhcpv6Relay: read(dhcpv6RelayPath(), parseDHCPv6RelayConfig),
-      ssh: read(sshPath(), parseSSHConfig),
-      https: read(httpsPath(), parseHTTPSConfig),
-      dnsDynamic: read(dynamicDnsPath(), parseDynamicDNSConfig),
-      dnsForwarding: read(dnsForwardingPath(), parseDNSForwardingConfig),
-      routerAdvert: read(routerAdvertPath(), parseRouterAdvertConfig),
-      dhcpv6Server: read(dhcpv6ServerPath(), parseDHCPv6ServerConfig),
-      snmp: read(snmpPath(), parseSNMPConfig),
+      ntp: read(ntpPath(), parseNtp),
+      dhcpRelay: read(dhcpRelayPath(), parseDhcpRelay),
+      dhcpv6Relay: read(dhcpv6RelayPath(), parseDhcpv6Relay),
+      ssh: read(sshPath(), parseSsh),
+      https: read(httpsPath(), parseHttps),
+      dnsDynamic: read(dynamicDnsPath(), parseDynamicDns),
+      dnsForwarding: read(dnsForwardingPath(), parseDnsForwarding),
+      routerAdvert: readList(routerAdvertPath(), parseRouterAdverts),
+      dhcpv6Server: read(dhcpv6ServerPath(), parseDhcpv6Server),
+      snmp: read(snmpPath(), parseSnmp),
+      snmpEngineId: node((service) => parseSnmpEngineId(child(service, 'snmp')), snmpEngineIdPath()),
       tftp: read(tftpServerPath(), parseTFTPServerConfig),
-      broadcastRelay: read(broadcastRelayPath(), parseBroadcastRelayConfig),
+      broadcastRelay: read(broadcastRelayServicePath(), parseBroadcastRelayService),
       mdnsRepeater: read(mdnsRepeaterPath(), parseMdnsRepeaterConfig),
-      lldp: read(lldpPath(), parseLLDPConfig),
-      ndpProxy: read(ndpProxyPath(), parseNDPProxyConfig),
-      eventHandler: read(eventHandlerPath(), parseEventHandlerConfig),
+      lldp: read(lldpPath(), parseLldp),
+      ndpProxy: read(ndpProxyPath(), parseNdpProxy),
+      eventHandler: readList(eventHandlerPath(), parseEvents),
       conntrackSync: read(conntrackSyncPath(), parseConntrackSync),
       consoleServer: read(consoleServerPath(), parseConsoleServerConfig),
       monitoring: {
-        prometheusNodeExporter: monitoring('prometheusNodeExporter', prometheusNodeExporterPath()),
-        prometheusFrrExporter: monitoring('prometheusFrrExporter', prometheusFrrExporterPath()),
-        zabbixAgent: monitoring('zabbixAgent', zabbixAgentPath()),
-        networkEvent: monitoring('networkEvent', networkEventPath()),
+        nodeExporter: read(nodeExporterPath(), parseNodeExporter),
+        frrExporter: read(frrExporterPath(), parseFrrExporter),
+        zabbixAgent: read(zabbixAgentPath(), parseZabbixAgent),
+        networkEvent: read(networkEventPath(), parseNetworkEvent),
       },
     }
   }, [node])

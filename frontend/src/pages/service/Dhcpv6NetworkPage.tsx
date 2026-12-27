@@ -1,0 +1,223 @@
+import { Alert, Badge, Button, SimpleGrid, Stack } from '@mantine/core'
+import { useState } from 'react'
+import { useParams } from 'react-router-dom'
+import CheckField from '../../components/CheckField'
+import DataTable, { type Column } from '../../components/DataTable'
+import DeleteAction from '../../components/DeleteAction'
+import EntryPage from '../../components/EntryPage'
+import FormDrawer from '../../components/FormDrawer'
+import InterfaceField from '../../components/InterfaceField'
+import LoadState from '../../components/LoadState'
+import RowAction from '../../components/RowAction'
+import Section from '../../components/Section'
+import { OptionFields, SubnetFields } from '../../components/service/Dhcpv6Fields'
+import SettingsForm from '../../components/SettingsForm'
+import TextField from '../../components/TextField'
+import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { child } from '../../lib/configTree'
+import { nextSubnetId } from '../../lib/dhcpSubnetIds'
+import { descriptionError } from '../../lib/fieldChecks'
+import type { Queued } from '../../lib/queuedRows'
+import {
+  BLANK_DHCPV6_NETWORK,
+  BLANK_DHCPV6_SUBNET,
+  blankDhcpv6Range,
+  dhcpv6NetworkPath,
+  dhcpv6NetworkToOps,
+  dhcpv6SubnetPath,
+  dhcpv6SubnetToOps,
+  parseDhcpv6Networks,
+  type Dhcpv6NetworkValues,
+  type Dhcpv6Subnet,
+  type Dhcpv6SubnetValues,
+} from '../../lib/serviceDhcpv6ServerForm'
+import { compareStrings } from '../../lib/sortable'
+import { queueChanges } from '../../store/pendingChanges'
+
+const columns: Column<Dhcpv6Subnet>[] = [
+  { label: 'Subnet', render: ({ name }) => name, compare: (a, b) => compareStrings(a.name, b.name), mono: true },
+  { label: 'ID', render: ({ subnetId }) => subnetId, mono: true },
+  {
+    label: 'Ranges',
+    render: ({ ranges }) => ranges.map(({ start, stop, prefix }) => prefix || `${start} - ${stop}`).join(', '),
+    mono: true,
+  },
+  { label: 'Reservations', render: ({ reservations }) => reservations.map(({ name }) => name).join(', '), mono: true },
+  {
+    label: 'Delegated prefixes',
+    render: ({ delegations }) => delegations.map(({ prefix, prefixLength }) => `${prefix}/${prefixLength}`).join(', '),
+    mono: true,
+  },
+]
+
+const parse = (service: unknown) => parseDhcpv6Networks(child(service, 'dhcpv6-server'))
+
+export default function Dhcpv6NetworkPage() {
+  const { name = '' } = useParams()
+  const { rows, node, loaded, isError } = useQueuedConfig('service')
+  const path = dhcpv6NetworkPath(name)
+  const networks = rows(parse, (network) => dhcpv6NetworkPath(network.name))
+  const { committed } = node(
+    (service) => parse(service).find((network) => network.name === name) ?? BLANK_DHCPV6_NETWORK,
+    path,
+  )
+  const subnets = rows(
+    (service) => parse(service).find((network) => network.name === name)?.subnets ?? [],
+    (subnet) => dhcpv6SubnetPath(name, subnet.name),
+  )
+  const otherSubnets = networks.filter((network) => network.name !== name).flatMap((network) => network.subnets)
+  const row = networks.find((network) => network.name === name)
+
+  return (
+    <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
+      <EntryPage
+        back={{ to: '/service/dhcpv6-server', label: 'DHCPv6 server' }}
+        kind="network"
+        name={name}
+        row={row}
+        path={path}
+        badges={row?.disabled && <Badge color="gray">Disabled</Badge>}
+      >
+        {(row) => (
+          <>
+            <Subnets network={name} subnets={subnets} otherSubnets={otherSubnets} />
+            <Section title="Settings">
+              <SettingsForm<Dhcpv6NetworkValues>
+                target={`DHCPv6 network ${name}`}
+                saved={row}
+                committed={committed}
+                toOps={(before, after) => dhcpv6NetworkToOps(name, before, after)}
+              >
+                {({ values, update }) => (
+                  <Stack gap="sm">
+                    <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+                      <TextField
+                        label="Description"
+                        value={values.description}
+                        onChange={(value) => update('description', value)}
+                        error={descriptionError(values.description)}
+                      />
+                      <InterfaceField
+                        label="Interface"
+                        placeholder="automatic"
+                        value={values.interface}
+                        onChange={(value) => update('interface', value)}
+                        hint="Only needed if the subnets are not those of an interface."
+                      />
+                    </SimpleGrid>
+                    <OptionFields
+                      values={values}
+                      onChange={({ nameServers, domainSearch, sntpServers }) => {
+                        if (nameServers) update('nameServers', nameServers)
+                        if (domainSearch) update('domainSearch', domainSearch)
+                        if (sntpServers) update('sntpServers', sntpServers)
+                      }}
+                    />
+                    <CheckField
+                      label="Disable this network"
+                      value={values.disabled}
+                      onChange={(value) => update('disabled', value)}
+                    />
+                  </Stack>
+                )}
+              </SettingsForm>
+            </Section>
+          </>
+        )}
+      </EntryPage>
+    </LoadState>
+  )
+}
+
+interface SubnetsProps {
+  /** The name of the network. */
+  network: string
+  subnets: Queued<Dhcpv6Subnet>[]
+  /** Those of the other networks. */
+  otherSubnets: Dhcpv6Subnet[]
+}
+
+function Subnets({ network, subnets, otherSubnets }: SubnetsProps) {
+  const [form, setForm] = useState<{ subnet?: Dhcpv6Subnet }>()
+  const all = [...subnets, ...otherSubnets]
+
+  return (
+    <Section title="Subnets" action={<Button onClick={() => setForm({})}>Add subnet</Button>}>
+      {subnets.every((subnet) => subnet.queued === 'deleted') && (
+        <Alert color="yellow" mb="xs" py="xs">
+          VyOS doesn't accept a network without a subnet. Add one, or delete the network.
+        </Alert>
+      )}
+      <DataTable
+        rows={subnets}
+        rowKey={(subnet) => subnet.name}
+        columns={columns}
+        actions={(subnet) => {
+          const target = `subnet ${subnet.name}`
+          return (
+            <>
+              {subnet.queued !== 'deleted' && (
+                <RowAction kind="edit" target={target} onClick={() => setForm({ subnet })} />
+              )}
+              <DeleteAction row={subnet} path={dhcpv6SubnetPath(network, subnet.name)} target={target} />
+            </>
+          )
+        }}
+        empty="No subnets yet."
+      />
+      {form && (
+        <SubnetForm
+          network={network}
+          subnet={form.subnet}
+          others={all.filter((other) => other.name !== form.subnet?.name)}
+          onClose={() => setForm(undefined)}
+        />
+      )}
+    </Section>
+  )
+}
+
+interface SubnetFormProps {
+  network: string
+  /** undefined = adding a new subnet. */
+  subnet?: Dhcpv6Subnet
+  others: Queued<Dhcpv6Subnet>[]
+  onClose: () => void
+}
+
+function SubnetForm({ network, subnet, others, onClose }: SubnetFormProps) {
+  const [nameInput, setNameInput] = useState(subnet?.name ?? '')
+  const [initial] = useState<Dhcpv6SubnetValues>(
+    () => subnet ?? { ...BLANK_DHCPV6_SUBNET, subnetId: nextSubnetId(others), ranges: [blankDhcpv6Range([])] },
+  )
+  const [values, setValues] = useState(initial)
+
+  const name = nameInput.trim()
+  const ops = dhcpv6SubnetToOps(network, name, subnet, values)
+
+  return (
+    <FormDrawer
+      title={subnet ? `Edit subnet ${name}` : 'Add subnet'}
+      dirty={subnet ? ops.length > 0 : name !== '' || values !== initial}
+      onSubmit={() =>
+        queueChanges(ops, { kind: subnet ? 'changed' : 'new', text: `subnet ${name} of DHCPv6 network ${network}` })
+      }
+      onClose={onClose}
+    >
+      {(submitted) => (
+        <Stack gap="sm">
+          <SubnetFields
+            subnet={nameInput}
+            onSubnetChange={setNameInput}
+            isNew={!subnet}
+            values={values}
+            onChange={(changed) => setValues({ ...values, ...changed })}
+            submitted={submitted}
+            others={others}
+            autoFocus
+          />
+        </Stack>
+      )}
+    </FormDrawer>
+  )
+}
