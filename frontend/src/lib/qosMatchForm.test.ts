@@ -45,7 +45,7 @@ describe('removeQosMatchOp', () => {
 
 describe('match-group references', () => {
   it('add/remove target the match-group leaf with a value', () => {
-    expect(addQosMatchGroupRefOp(BASE, 'WEB')).toEqual({ op: 'set', path: [...BASE, 'match-group'], value: 'WEB' })
+    expect(addQosMatchGroupRefOp(BASE, 'WEB')).toEqual({ op: 'set', path: [...BASE, 'match-group'], value: 'WEB', additive: true })
     expect(removeQosMatchGroupRefOp(BASE, 'WEB')).toEqual({ op: 'delete', path: [...BASE, 'match-group'], value: 'WEB' })
   })
 })

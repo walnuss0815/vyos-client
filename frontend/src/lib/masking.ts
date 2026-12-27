@@ -50,6 +50,11 @@ export function isMaskedPath(path: string[]): boolean {
   return isSensitiveIdentifier(path[path.length - 2])
 }
 
+/** Whether `op` contains a secret, so that it must not be stored. */
+export function carriesSecret(op: { path: string[]; value?: string }): boolean {
+  return !!op.value && isMaskedPath(op.path)
+}
+
 /** Returns value unchanged if path isn't masked, or the mask
  * placeholder if it is (see isMaskedPath). Mirrors mask.Value in the
  * Go backend. */

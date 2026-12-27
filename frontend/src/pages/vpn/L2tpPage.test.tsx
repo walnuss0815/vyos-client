@@ -104,6 +104,7 @@ describe('L2tpPage', () => {
       op: 'set',
       path: ['vpn', 'l2tp', 'remote-access', 'client-ip-pool', 'POOL-A', 'range'],
       value: '192.0.2.0/24',
+      additive: true,
     })
   })
 

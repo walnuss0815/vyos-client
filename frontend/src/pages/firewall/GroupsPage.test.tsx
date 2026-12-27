@@ -54,6 +54,7 @@ describe('GroupsPage', () => {
       op: 'set',
       path: ['firewall', 'group', 'address-group', 'SERVERS', 'address'],
       value: '10.0.0.3',
+      additive: true,
     })
   })
 
@@ -92,6 +93,7 @@ describe('GroupsPage', () => {
       op: 'set',
       path: ['firewall', 'group', 'address-group', 'ADMINS', 'address'],
       value: '10.0.0.9',
+      additive: true,
     })
   })
 

@@ -161,6 +161,8 @@ export function routeMapRuleToFormValues(rule: RouteMapRule): RouteMapRuleFormVa
 interface ScalarField {
   get: (v: RouteMapRuleFormValues) => string
   segments: string[]
+  /** VyOS adds the value to a list instead of replacing the old one. */
+  additive?: true
 }
 
 const SCALAR_FIELDS: ScalarField[] = [
@@ -180,8 +182,8 @@ const SCALAR_FIELDS: ScalarField[] = [
   { get: (v) => v.set.localPreference, segments: ['set', 'local-preference'] },
   { get: (v) => v.set.asPathPrepend, segments: ['set', 'as-path', 'prepend'] },
   { get: (v) => v.set.asPathExclude, segments: ['set', 'as-path', 'exclude'] },
-  { get: (v) => v.set.communityAdd, segments: ['set', 'community', 'add'] },
-  { get: (v) => v.set.communityReplace, segments: ['set', 'community', 'replace'] },
+  { get: (v) => v.set.communityAdd, segments: ['set', 'community', 'add'], additive: true },
+  { get: (v) => v.set.communityReplace, segments: ['set', 'community', 'replace'], additive: true },
   { get: (v) => v.set.communityDelete, segments: ['set', 'community', 'delete'] },
   { get: (v) => v.set.origin, segments: ['set', 'origin'] },
   { get: (v) => v.set.tag, segments: ['set', 'tag'] },
@@ -222,7 +224,7 @@ export function routeMapRuleFormToOps(
     if (oldValue === newValue) continue
     const path = routeMapRulePath(mapName, ruleNumber, ...field.segments)
     if (newValue.trim() === '') ops.push({ op: 'delete', path })
-    else ops.push({ op: 'set', path, value: newValue.trim() })
+    else ops.push({ op: 'set', path, value: newValue.trim(), ...(field.additive && { additive: true }) })
   }
 
   for (const field of FLAG_FIELDS) {

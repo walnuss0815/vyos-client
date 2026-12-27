@@ -67,7 +67,7 @@ describe('BondingPage', () => {
     expect(changes).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          op: { op: 'set', path: ['interfaces', 'bonding', 'bond1', 'member', 'interface'], value: 'eth4' },
+          op: { op: 'set', path: ['interfaces', 'bonding', 'bond1', 'member', 'interface'], value: 'eth4', additive: true },
         }),
         expect.objectContaining({
           op: { op: 'set', path: ['interfaces', 'bonding', 'bond1', 'mode'], value: 'active-backup' },
@@ -92,6 +92,7 @@ describe('BondingPage', () => {
       op: 'set',
       path: ['interfaces', 'bonding', 'bond1', 'member', 'interface'],
       value: 'eth4',
+      additive: true,
     })
   })
 
@@ -146,7 +147,7 @@ describe('BondingPage', () => {
         op: { op: 'delete', path: ['interfaces', 'bonding', 'bond0', 'member', 'interface'], value: 'eth2' },
       }),
       expect.objectContaining({
-        op: { op: 'set', path: ['interfaces', 'bonding', 'bond0', 'member', 'interface'], value: 'eth5' },
+        op: { op: 'set', path: ['interfaces', 'bonding', 'bond0', 'member', 'interface'], value: 'eth5', additive: true },
       }),
     ])
   })
@@ -168,6 +169,7 @@ describe('BondingPage', () => {
     expect(changes).toEqual([
       {
         id: expect.any(String),
+        group: expect.any(String),
         op: { op: 'set', path: ['interfaces', 'bonding', 'bond0', 'primary'], value: 'eth3' },
         label: expect.any(String),
       },

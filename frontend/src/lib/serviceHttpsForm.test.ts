@@ -54,7 +54,7 @@ describe('httpsFormToOps', () => {
 
     expect(httpsFormToOps(before, values)).toEqual(
       expect.arrayContaining([
-        { op: 'set', path: ['service', 'https', 'tls-version'], value: '1.3' },
+        { op: 'set', path: ['service', 'https', 'tls-version'], value: '1.3', additive: true },
         { op: 'delete', path: ['service', 'https', 'tls-version'], value: '1.2' },
       ]),
     )

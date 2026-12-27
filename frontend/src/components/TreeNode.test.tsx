@@ -155,6 +155,7 @@ describe('TreeNode', () => {
       op: 'set',
       path: ['system', 'name-server'],
       value: '8.8.8.8',
+      additive: true,
     })
   })
 

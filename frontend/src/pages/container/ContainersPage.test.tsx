@@ -293,6 +293,7 @@ describe('ContainersPage', () => {
       op: 'set',
       path: ['container', 'name', 'cache', 'name-server'],
       value: '1.1.1.1',
+      additive: true,
     })
     expect(ops).toContainEqual({ op: 'set', path: ['container', 'name', 'cache', 'network', 'NET01'] })
     expect(ops).toContainEqual({

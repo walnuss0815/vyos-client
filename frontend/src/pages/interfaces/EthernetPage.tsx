@@ -42,7 +42,7 @@ export default function EthernetPage() {
 
   const loading = isLoading || interfacesQuery.isLoading
   const errored = isError || interfacesQuery.isError
-  const vrfOptions = vrfs.map((v) => v.name)
+  const vrfOptions = vrfs.filter((v) => v.queued !== 'deleted').map((v) => v.name)
 
   return (
     <div>

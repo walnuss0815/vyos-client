@@ -67,6 +67,7 @@ describe('ZonesPage', () => {
       op: 'set',
       path: ['firewall', 'zone', 'LAN', 'member', 'interface'],
       value: 'eth3',
+      additive: true,
     })
   })
 
@@ -131,10 +132,10 @@ describe('ZonesPage', () => {
     expect(changes).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          op: { op: 'set', path: ['firewall', 'zone', 'DMZ', 'member', 'interface'], value: 'eth3' },
+          op: { op: 'set', path: ['firewall', 'zone', 'DMZ', 'member', 'interface'], value: 'eth3', additive: true },
         }),
         expect.objectContaining({
-          op: { op: 'set', path: ['firewall', 'zone', 'DMZ', 'member', 'interface'], value: 'eth4' },
+          op: { op: 'set', path: ['firewall', 'zone', 'DMZ', 'member', 'interface'], value: 'eth4', additive: true },
         }),
         expect.objectContaining({
           op: { op: 'set', path: ['firewall', 'zone', 'DMZ', 'default-action'], value: 'drop' },

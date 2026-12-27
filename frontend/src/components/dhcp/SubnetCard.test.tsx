@@ -79,6 +79,7 @@ describe('SubnetCard', () => {
     expect(changes).toEqual([
       {
         id: expect.any(String),
+        group: expect.any(String),
         op: {
           op: 'set',
           path: ['service', 'dhcp-server', 'shared-network-name', 'LAN', 'subnet', '192.168.1.0/24', 'lease'],

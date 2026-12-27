@@ -77,6 +77,7 @@ describe('NetworksPage', () => {
       op: 'set',
       path: ['container', 'network', 'NET02', 'prefix'],
       value: '172.20.0.0/24',
+      additive: true,
     })
   })
 

@@ -30,7 +30,7 @@ export default function AddressChips({
 
   function queueAdd(value: string) {
     if (!value) return
-    const op: ConfigOp = { op: 'set', path: [...basePath, 'address'], value }
+    const op: ConfigOp = { op: 'set', path: [...basePath, 'address'], value, additive: true }
     add({ op, label: `set ${pathLabel} '${value}'` })
     setNewAddress('')
   }

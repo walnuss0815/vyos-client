@@ -173,6 +173,7 @@ describe('VrrpPage', () => {
       op: 'set',
       path: ['high-availability', 'vrrp', 'sync-group', 'EDGE', 'member'],
       value: 'OUTSIDE',
+      additive: true,
     })
   })
 

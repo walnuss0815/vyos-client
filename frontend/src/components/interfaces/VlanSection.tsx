@@ -157,7 +157,7 @@ function VlanFormFields({
     }
     if (isCreate && initialAddress.trim()) {
       add({
-        op: { op: 'set', path: [...path, 'address'], value: initialAddress.trim() },
+        op: { op: 'set', path: [...path, 'address'], value: initialAddress.trim(), additive: true },
         label: `set ${parentPathLabel} vif ${vlanId} address '${initialAddress.trim()}'`,
       })
     }

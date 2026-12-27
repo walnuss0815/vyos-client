@@ -285,7 +285,7 @@ function assembleOps(containerName: string, state: DraftState): ConfigOp[] {
   const ops: ConfigOp[] = []
 
   for (const value of state.nameServers) {
-    ops.push({ op: 'set', path: [...containerNamePath(containerName), 'name-server'], value })
+    ops.push({ op: 'set', path: [...containerNamePath(containerName), 'name-server'], value, additive: true })
   }
 
   for (const na of state.networkAttachments) {
@@ -295,6 +295,7 @@ function assembleOps(containerName: string, state: DraftState): ConfigOp[] {
         op: 'set',
         path: [...containerNetworkAttachmentPath(containerName, na.networkName), 'address'],
         value: address,
+        additive: true,
       })
     }
   }
@@ -306,6 +307,7 @@ function assembleOps(containerName: string, state: DraftState): ConfigOp[] {
         op: 'set',
         path: [...containerPortPath(containerName, port.id), 'listen-address'],
         value: address,
+        additive: true,
       })
     }
   }

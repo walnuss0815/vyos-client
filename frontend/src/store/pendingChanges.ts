@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
-import { isMaskedPath } from '../lib/masking'
+import { carriesSecret } from '../lib/masking'
+import { groupOf, type QueuedStatus } from '../lib/queuedRows'
 import type { ConfigOp } from '../lib/vyosApi'
 
 export interface PendingChange {
@@ -10,11 +11,17 @@ export interface PendingChange {
    * "Firewall: WAN-IN rule 10" or "system host-name". Defaults to the
    * dotted path when a page doesn't supply anything more specific. */
   label: string
+  /** The same for everything queued by one user action. */
+  group?: string
+  /** What the whole group does, for the commit bar, which otherwise
+   * describes it from the config paths. Must not contain a secret. */
+  summary?: { kind: QueuedStatus; text: string }
 }
 
 interface PendingChangesState {
   changes: PendingChange[]
-  add: (change: Omit<PendingChange, 'id'>) => void
+  add: (change: Omit<PendingChange, 'id' | 'group'>) => void
+  /** Drops the change and everything queued together with it. */
   remove: (id: string) => void
   /** Drops just these changes, leaving anything queued since untouched. */
   removeMany: (ids: string[]) => void
@@ -106,6 +113,20 @@ export function withPendingEnable<T extends { enabled: boolean }>(
   return parsed
 }
 
+let group: string | null = null
+
+/** An event handler runs without interruption, so whatever it queues comes
+ * from the same user action. */
+function currentGroup(): string {
+  if (group === null) {
+    group = crypto.randomUUID()
+    queueMicrotask(() => {
+      group = null
+    })
+  }
+  return group
+}
+
 export const usePendingChangesStore = create<PendingChangesState>()(
   persist(
     (set) => ({
@@ -151,11 +172,15 @@ export const usePendingChangesStore = create<PendingChangesState>()(
           }
           const target = op.path.join(' ')
           return {
-            changes: [...state.changes, { ...change, id: crypto.randomUUID() }],
+            changes: [...state.changes, { ...change, id: crypto.randomUUID(), group: currentGroup() }],
             droppedSecretPaths: op.value ? state.droppedSecretPaths.filter((p) => p !== target) : state.droppedSecretPaths,
           }
         }),
-      remove: (id) => set((state) => ({ changes: state.changes.filter((c) => c.id !== id) })),
+      remove: (id) =>
+        set((state) => {
+          const target = state.changes.find((c) => c.id === id)
+          return { changes: state.changes.filter((c) => !target || groupOf(c) !== groupOf(target)) }
+        }),
       removeMany: (ids) =>
         set((state) => ({ changes: state.changes.filter((c) => !ids.includes(c.id)) })),
       clear: () => set({ changes: [], droppedSecretPaths: [] }),
@@ -185,9 +210,8 @@ export const usePendingChangesStore = create<PendingChangesState>()(
       // bar can tell the user after a reload which changes need
       // re-entering.
       partialize: (state) => {
-        const isSecret = (c: PendingChange) => !!c.op.value && isMaskedPath(c.op.path)
-        const kept = state.changes.filter((c) => !isSecret(c))
-        const dropped = state.changes.filter(isSecret).map((c) => c.op.path.join(' '))
+        const kept = state.changes.filter((c) => !carriesSecret(c.op))
+        const dropped = state.changes.filter((c) => carriesSecret(c.op)).map((c) => c.op.path.join(' '))
         return { changes: kept, droppedSecretPaths: [...new Set([...state.droppedSecretPaths, ...dropped])] }
       },
     },

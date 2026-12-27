@@ -56,7 +56,7 @@ export default function ChipList({
     if (onAdd) {
       onAdd(trimmedValue)
     } else {
-      const op: ConfigOp = { op: 'set', path: [...basePath, leaf], value: trimmedValue }
+      const op: ConfigOp = { op: 'set', path: [...basePath, leaf], value: trimmedValue, additive: true }
       add({ op, label: `set ${pathLabel} '${trimmedValue}'` })
     }
     setNewValue('')

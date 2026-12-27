@@ -153,6 +153,7 @@ describe('BridgePage', () => {
     expect(changes).toEqual([
       {
         id: expect.any(String),
+        group: expect.any(String),
         op: { op: 'set', path: ['interfaces', 'bridge', 'br0', 'enable-vlan'] },
         label: expect.any(String),
       },

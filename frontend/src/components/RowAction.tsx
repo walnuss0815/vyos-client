@@ -1,10 +1,12 @@
 import { ActionIcon, Tooltip } from '@mantine/core'
+import IconArrowBackUp from '@tabler/icons-react/icons/IconArrowBackUp'
 import IconPencil from '@tabler/icons-react/icons/IconPencil'
 import IconTrash from '@tabler/icons-react/icons/IconTrash'
 
 const KINDS = {
   edit: { label: 'Edit', icon: IconPencil },
   delete: { label: 'Delete', icon: IconTrash },
+  undo: { label: 'Restore', icon: IconArrowBackUp },
 }
 
 interface RowActionProps {

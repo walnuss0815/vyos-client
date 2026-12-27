@@ -6,6 +6,7 @@ import Modal from '../../components/Modal'
 import { useCommitConfirm } from '../../hooks/useSafeApply'
 import { useSystemInfo } from '../../hooks/useSystemInfo'
 import { useUndoNotice } from '../../hooks/useUndoNotice'
+import { groupChanges } from '../../lib/describeChanges'
 import { buttonClass, inputClass, labelClass } from '../../lib/formStyles'
 import { invalidateConfigQueries } from '../../lib/invalidateConfigQueries'
 import { poweroffSystem, rebootSystem, rollback, save } from '../../lib/vyosApi'
@@ -225,7 +226,7 @@ function RollbackSection() {
 }
 
 function RebootSection() {
-  const unsaved = useUnsavedCommitStore((s) => s.committedChanges.length)
+  const unsaved = useUnsavedCommitStore((s) => groupChanges(s.committedChanges).length)
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)

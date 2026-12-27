@@ -176,12 +176,12 @@ function ruleOps(base: string[], options: HAProxyRuleOptions): ConfigOp[] {
     .split(',')
     .map((d) => d.trim())
     .filter((d) => d !== '')
-  for (const domain of domains) ops.push({ op: 'set', path: [...base, 'domain-name'], value: domain })
+  for (const domain of domains) ops.push({ op: 'set', path: [...base, 'domain-name'], value: domain, additive: true })
   if (options.wildcardDomain) ops.push({ op: 'set', path: [...base, 'wildcard-domain'] })
   if (options.ssl) ops.push({ op: 'set', path: [...base, 'ssl'], value: options.ssl })
-  if (options.urlPathBegin) ops.push({ op: 'set', path: [...base, 'url-path', 'begin'], value: options.urlPathBegin })
-  if (options.urlPathEnd) ops.push({ op: 'set', path: [...base, 'url-path', 'end'], value: options.urlPathEnd })
-  if (options.urlPathExact) ops.push({ op: 'set', path: [...base, 'url-path', 'exact'], value: options.urlPathExact })
+  if (options.urlPathBegin) ops.push({ op: 'set', path: [...base, 'url-path', 'begin'], value: options.urlPathBegin, additive: true })
+  if (options.urlPathEnd) ops.push({ op: 'set', path: [...base, 'url-path', 'end'], value: options.urlPathEnd, additive: true })
+  if (options.urlPathExact) ops.push({ op: 'set', path: [...base, 'url-path', 'exact'], value: options.urlPathExact, additive: true })
   if (options.setRedirectLocation) {
     ops.push({ op: 'set', path: [...base, 'set', 'redirect-location'], value: options.setRedirectLocation })
   }

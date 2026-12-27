@@ -53,7 +53,7 @@ export default function NetworkForm({ network, existingNames, onDone }: NetworkF
     // creation, is what breaks that deadlock.
     if (isCreate && initialPrefix.trim()) {
       add({
-        op: { op: 'set', path: [...containerNetworkPath(trimmedName), 'prefix'], value: initialPrefix.trim() },
+        op: { op: 'set', path: [...containerNetworkPath(trimmedName), 'prefix'], value: initialPrefix.trim(), additive: true },
         label: `set container network ${trimmedName} prefix '${initialPrefix.trim()}'`,
       })
     }

@@ -196,7 +196,7 @@ function HaproxyServiceFormPanel({
     const base = haproxyServicePath(name)
     const before = new Set(service?.backends ?? [])
     const after = new Set(selectedBackends)
-    for (const b of after) if (!before.has(b)) ops.push({ op: 'set', path: [...base, 'backend'], value: b })
+    for (const b of after) if (!before.has(b)) ops.push({ op: 'set', path: [...base, 'backend'], value: b, additive: true })
     for (const b of before) if (!after.has(b)) ops.push({ op: 'delete', path: [...base, 'backend'], value: b })
     for (const op of ops) add({ op, label: `${op.op} ${op.path.join(' ')}${op.value ? ` '${op.value}'` : ''}` })
     // A service's listen addresses and routing rules used to only be

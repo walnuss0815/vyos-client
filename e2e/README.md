@@ -144,7 +144,7 @@ passes before merging.
 
 ### What's actually tested
 
-`tests/specs/` has 20 specs total. Three cover the login/masking/commit
+`tests/specs/` has 21 specs total. Three cover the login/masking/commit
 pipeline itself:
 
 - **`AUTH_MODE=vyos-users` login against a real VyOS-hashed password**
@@ -171,6 +171,9 @@ pipeline itself:
   reloading the Dashboard - a second, independent fetch from the real
   VM, not just trusting the UI's optimistic state. Restores the
   original hostname afterward.
+
+`safe-apply.spec.ts` commits a VRF with Safe apply, reloads the page
+during the countdown and keeps the change.
 
 The remaining 17 cover most other major configuration areas - one spec
 per area, each driving that area's own real page/form (not raw Config

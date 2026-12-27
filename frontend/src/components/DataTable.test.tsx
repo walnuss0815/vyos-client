@@ -35,6 +35,11 @@ const names = () =>
     .slice(1)
     .map((row) => within(row).getAllByRole('cell')[0].textContent)
 
+it('marks rows that a queued change affects', () => {
+  renderTable({ rows: [{ ...hosts[0], queued: 'new' }, { ...hosts[1], queued: 'deleted' }, hosts[2]] })
+  expect(names()).toEqual(['appTo be deleted', 'db', 'webNew'])
+})
+
 afterEach(() => {
   vi.restoreAllMocks()
 })

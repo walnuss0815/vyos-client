@@ -74,6 +74,7 @@ describe('CAsPage', () => {
       op: 'set',
       path: ['pki', 'ca', 'vyos_server_ca', 'crl'],
       value: 'MIIDnewcrl',
+      additive: true,
     })
   })
 
@@ -105,6 +106,7 @@ describe('CAsPage', () => {
       op: 'set',
       path: ['pki', 'ca', 'vyos_root_ca', 'crl'],
       value: 'MIIDnewcrl',
+      additive: true,
     })
   })
 

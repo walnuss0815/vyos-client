@@ -1,34 +1,27 @@
+import { ActionIcon, Button, Group, Text, UnstyledButton } from '@mantine/core'
+import IconX from '@tabler/icons-react/icons/IconX'
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useCommitConfirm, useSafeApplyInput } from '../hooks/useSafeApply'
 import { useUndoNotice } from '../hooks/useUndoNotice'
 import { ApiError } from '../lib/api'
+import { commandOf, describeEntry, groupChanges } from '../lib/describeChanges'
 import { invalidateConfigQueries } from '../lib/invalidateConfigQueries'
 import * as api from '../lib/vyosApi'
-import { maskValue } from '../lib/masking'
 import { MAX_CONFIRM_SECONDS, MIN_CONFIRM_SECONDS } from '../lib/safeApply'
 import { usePendingChangesStore, type PendingChange } from '../store/pendingChanges'
 import { useUnsavedCommitStore } from '../store/unsavedCommit'
 import type { ConfigOp } from '../lib/vyosApi'
+import Modal from './Modal'
+import QueuedBadge from './QueuedBadge'
 import SafeApplyField, { SAFE_APPLY_RANGE_MESSAGE } from './SafeApplyField'
+
+const KIND_LABELS = { new: 'New', changed: 'Change', deleted: 'Delete', set: 'Set' }
 
 const KEEP_COPY = {
   commit: { question: 'Keep these changes?', button: 'Keep changes' },
   import: { question: 'Keep this imported configuration?', button: 'Keep changes' },
   rollback: { question: 'Keep this rollback?', button: 'Keep this rollback' },
-}
-
-// Builds a masked, human-readable description of an op for display
-// (both the visible list text and the discard button's aria-label).
-// Deliberately does NOT use PendingChange.label: every call site that
-// constructs a label embeds the raw, unmasked value, and label is only
-// ever meant as a fallback hint, not a value carrier. Routing every
-// display surface through this single function makes it structurally
-// impossible for a future call site to leak a secret into the DOM
-// (via aria-label, title, or similar) the way the old aria-label did.
-function describeChange(op: ConfigOp): string {
-  const value = op.value ? ` '${maskValue(op.path, op.value)}'` : ''
-  return `${op.op} ${op.path.join(' ')}${value}`
 }
 
 // VyOS's own config syntax has no escape mechanism for an embedded
@@ -54,49 +47,68 @@ function hasInvalidQuote(op: ConfigOp): boolean {
   return (typeof op.value === 'string' && op.value.includes("'")) || op.path.some((segment) => segment.includes("'"))
 }
 
-// Shared masked-list rendering for both the pending-changes list and
-// the committed-but-unsaved list below - same styling either way.
-// `onRemove` is omitted for the committed-changes list: those already
-// applied, so there's nothing a per-item "discard" button could
-// meaningfully do (Rollback discards all of them together, via VyOS
-// itself, not by editing this list).
-function ChangeList({ items, onRemove }: { items: PendingChange[]; onRemove?: (id: string) => void }) {
+const TONES = {
+  neutral: 'border-surface-border',
+  warning: 'border-warning-500/40',
+  danger: 'border-danger-500/40',
+}
+
+/** Sits beside the sidebar from `lg` up, and below the menu on a phone. */
+function Bar({ tone = 'neutral', children }: { tone?: keyof typeof TONES; children: ReactNode }) {
   return (
-    <ul className="mt-3 max-h-48 space-y-1 overflow-y-auto border-t border-surface-border pt-3">
-      {items.map((c) => {
-        const invalidQuote = hasInvalidQuote(c.op)
-        return (
-          <li
-            key={c.id}
-            className={`flex items-center justify-between gap-2 rounded px-2 py-1 font-mono text-xs text-slate-300 hover:bg-surface-800 ${
-              invalidQuote ? 'ring-1 ring-danger-500' : ''
-            }`}
-          >
-            <span className="truncate">
-              <span
-                className={
-                  c.op.op === 'delete' ? 'text-danger-500' : c.op.op === 'comment' ? 'text-slate-500' : 'text-success-500'
-                }
-              >
-                {c.op.op}
-              </span>{' '}
-              {c.op.path.join(' ')}
-              {c.op.value ? ` '${maskValue(c.op.path, c.op.value)}'` : ''}
-              {invalidQuote && <span className="ml-1 text-danger-500">(contains an unsupported single quote)</span>}
-            </span>
-            {onRemove && (
-              <button
-                onClick={() => onRemove(c.id)}
-                className="shrink-0 text-slate-500 hover:text-danger-500"
-                aria-label={`Discard change: ${describeChange(c.op)}`}
-              >
-                ✕
-              </button>
-            )}
-          </li>
-        )
-      })}
-    </ul>
+    <div className={`fixed inset-x-0 bottom-0 z-20 border-t bg-surface-900 lg:left-56 ${TONES[tone]}`}>
+      <div className="mx-auto max-w-5xl px-4 py-3 sm:px-6">{children}</div>
+    </div>
+  )
+}
+
+/** One entry per user action. Without `onRemove`, the entries are already
+ * committed, so only a rollback can take them back. */
+function ChangeList({ entries, onRemove }: { entries: PendingChange[][]; onRemove?: (id: string) => void }) {
+  const [showCommands, setShowCommands] = useState(false)
+  return (
+    <div className="mt-3 max-h-[40vh] overflow-y-auto border-t border-surface-border pt-2">
+      <Button variant="subtle" size="compact-xs" onClick={() => setShowCommands((v) => !v)}>
+        {showCommands ? 'Hide VyOS commands' : 'Show VyOS commands'}
+      </Button>
+      <ul className="mt-1 space-y-1">
+        {entries.map((entry) => {
+          const { kind, text } = describeEntry(entry)
+          const invalidQuote = entry.some((c) => hasInvalidQuote(c.op))
+          return (
+            <li
+              key={entry[0].id}
+              className={`flex items-start gap-2 rounded px-2 py-1 hover:bg-surface-800 ${
+                invalidQuote ? 'ring-1 ring-danger-500' : ''
+              }`}
+            >
+              <div className="flex h-5 w-16 shrink-0 items-center">
+                <QueuedBadge kind={kind}>{KIND_LABELS[kind]}</QueuedBadge>
+              </div>
+              <div className="min-w-0 grow wrap-anywhere">
+                <Text size="sm">{text}</Text>
+                {invalidQuote && (
+                  <Text size="xs" c="var(--mantine-color-error)">
+                    Contains an unsupported single quote.
+                  </Text>
+                )}
+                {showCommands &&
+                  entry.map((c) => (
+                    <Text key={c.id} size="xs" c="dimmed" ff="monospace">
+                      {commandOf(c.op)}
+                    </Text>
+                  ))}
+              </div>
+              {onRemove && (
+                <ActionIcon size="sm" onClick={() => onRemove(entry[0].id)} aria-label={`Discard change: ${text}`}>
+                  <IconX aria-hidden size={14} stroke={1.75} />
+                </ActionIcon>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
   )
 }
 
@@ -111,23 +123,12 @@ export default function PendingChangesBar() {
   const markCommitted = useUnsavedCommitStore((s) => s.markCommitted)
   const markSaved = useUnsavedCommitStore((s) => s.markSaved)
   const hasUnsavedCommit = committedChanges.length > 0
+  const entries = groupChanges(changes)
+  const committedEntries = groupChanges(committedChanges)
   const queryClient = useQueryClient()
 
   const [expanded, setExpanded] = useState(false)
-  // Discard and Mark as saved can't be undone: the first click arms,
-  // the second acts, and leaving the button disarms it.
-  const [confirmDiscard, setConfirmDiscard] = useState(false)
-  const [confirmMarkSaved, setConfirmMarkSaved] = useState(false)
-  // Defaults off, not on: Safe apply's whole safety property depends
-  // on the operator actually being able to click "Keep changes" - but
-  // the open confirm window (store/confirmWindow.ts) isn't persisted
-  // anywhere, so a page reload while one is open loses all track of
-  // it. Defaulting to on made that an easy trap to fall into
-  // unintentionally (e.g. an unrelated tab close/reload) for
-  // every commit, not just the rare cases where the safety net is
-  // actually needed - see UpgradesPage.tsx for the one case (self-
-  // upgrade) where Safe apply's mechanism can't work AT ALL, not just
-  // "risks being interrupted".
+  const [asking, setAsking] = useState<'discard' | 'saved' | null>(null)
   const safeApplyInput = useSafeApplyInput(false)
   const { enabled: safeApply, seconds: confirmSeconds, defaultSeconds: defaultConfirmSeconds } = safeApplyInput
   const [busy, setBusy] = useState(false)
@@ -154,11 +155,11 @@ export default function PendingChangesBar() {
       <p className="flex flex-wrap items-center gap-2">
         {dropped} change{dropped === 1 ? ' with secrets was' : 's with secrets were'} not restored after the
         page reloaded; re-enter {dropped === 1 ? 'it' : 'them'} if still needed:
-        <button onClick={dismissDroppedSecrets} className="text-xs text-slate-500 hover:text-slate-300">
+        <Button variant="subtle" color="gray" size="compact-xs" onClick={dismissDroppedSecrets}>
           Dismiss
-        </button>
+        </Button>
       </p>
-      <ul className="mt-1 list-disc pl-5 font-mono text-xs">
+      <ul className="mt-1 list-disc pl-5 font-mono text-xs wrap-anywhere">
         {droppedSecretPaths.map((p) => (
           <li key={p}>{p}</li>
         ))}
@@ -171,7 +172,7 @@ export default function PendingChangesBar() {
   // useSafeApplyInput.
   const confirmSecondsValid = safeApplyInput.valid
 
-  const invalidQuoteChanges = changes.filter((c) => hasInvalidQuote(c.op))
+  const invalidQuoteChanges = entries.filter((entry) => entry.some((c) => hasInvalidQuote(c.op)))
   const hasInvalidQuoteValue = invalidQuoteChanges.length > 0
 
   // Persists the already-applied running config to disk. Used both
@@ -310,197 +311,191 @@ export default function PendingChangesBar() {
   if (confirm.active) {
     const copy = KEEP_COPY[confirm.kind ?? 'commit']
     return (
-      <div className="fixed inset-x-0 bottom-0 z-50 border-t border-warning-500/40 bg-surface-900/95 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <Bar tone="warning">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="font-medium text-warning-500">{copy.question}</p>
             <p className="text-sm text-slate-400">
               {undoNotice?.text} ({confirm.secondsLeft}s&nbsp;left)
             </p>
           </div>
-          <div className="flex shrink-0 gap-2">
-            <button
-              onClick={handleKeep}
-              disabled={busy}
-              className="rounded-lg bg-success-600 px-4 py-2 text-sm font-medium text-black hover:brightness-110 disabled:opacity-60"
-            >
-              {copy.button}
-            </button>
-          </div>
+          <Button size="sm" color="green" className="shrink-0" onClick={() => void handleKeep()} disabled={busy}>
+            {copy.button}
+          </Button>
         </div>
-        {error && <p className="px-4 pb-3 text-sm text-danger-500">{error}</p>}
-      </div>
+        {error && <p className="mt-2 text-sm text-danger-500">{error}</p>}
+      </Bar>
     )
   }
 
   if (changes.length === 0 && confirm.undoing) {
     return (
-      <div className="fixed inset-x-0 bottom-0 z-50 border-t border-warning-500/40 bg-surface-900/95 backdrop-blur">
-        <p className="mx-auto max-w-5xl px-4 py-3 text-sm text-warning-500">{confirm.blockedReason}</p>
-      </div>
+      <Bar tone="warning">
+        <p className="text-sm text-warning-500">{confirm.blockedReason}</p>
+      </Bar>
     )
   }
 
   // A commit can succeed (clearing the changeset) while the follow-up
-  // Save still fails - see saveAfterSuccessfulCommit. There's nothing
-  // pending to act on anymore, so show just the error rather than a
-  // "0 pending changes" toolbar with active Commit/Discard buttons
-  // that would have nothing meaningful to do.
+  // save still fails - see saveAfterSuccessfulCommit.
   if (changes.length === 0 && error) {
     return (
-      <div className="fixed inset-x-0 bottom-0 z-50 border-t border-danger-500/40 bg-surface-900/95 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
+      <Bar tone="danger">
+        <Group justify="space-between" wrap="nowrap">
           <p className="text-sm text-danger-500">{error}</p>
-          <button
-            onClick={() => setError(null)}
-            className="shrink-0 rounded-lg border border-surface-border px-3 py-1.5 text-sm text-slate-300 hover:bg-surface-800"
-          >
+          <Button variant="default" className="shrink-0" onClick={() => setError(null)}>
             Dismiss
-          </button>
-        </div>
-      </div>
+          </Button>
+        </Group>
+      </Bar>
     )
   }
 
-  // A standing fact about a past commit that never got saved, not a
-  // one-off transient error - see store/unsavedCommit.ts's own doc
-  // comment for the full reasoning, including why this can never be a
-  // universal "your config is unsaved" claim (only what THIS app
-  // itself committed). Deliberately no auto-dismiss/expiry: this stays
-  // visible across reloads/navigation until either Save actually
-  // succeeds or the operator explicitly says "Mark as saved" (e.g.
-  // because they saved it via the CLI instead).
-  if (changes.length === 0 && !error && hasUnsavedCommit) {
+  // Stays across reloads until saved or marked as saved - see
+  // store/unsavedCommit.ts for what this can and can't know.
+  if (changes.length === 0 && hasUnsavedCommit) {
     return (
-      <div className="fixed inset-x-0 bottom-0 z-50 border-t border-warning-500/40 bg-surface-900/95 backdrop-blur">
-        <div className="mx-auto max-w-5xl px-4 py-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <button
-              onClick={() => setExpanded((v) => !v)}
-              className="text-sm font-medium text-warning-500 hover:brightness-110"
-            >
-              {committedChanges.length} change{committedChanges.length === 1 ? '' : 's'} committed but not saved{' '}
-              <span className="text-warning-500/70">{expanded ? '▲' : '▼'}</span>
-            </button>
-
-            <div className="flex shrink-0 items-center gap-3">
-              <button
-                onClick={() => void handleStandaloneSave()}
-                disabled={busy || blocked}
-                className="rounded-lg bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-500 disabled:opacity-60"
-              >
-                {busy ? 'Saving…' : 'Save'}
-              </button>
-              <button
-                onClick={() => void runRollback()}
-                disabled={busy || blocked}
-                className="rounded-lg border border-danger-500 px-3 py-1.5 text-sm font-medium text-danger-500 hover:bg-danger-500/10 disabled:opacity-60"
-              >
-                Rollback
-              </button>
-              <button
-                onClick={() => {
-                  if (!confirmMarkSaved) return setConfirmMarkSaved(true)
-                  setConfirmMarkSaved(false)
-                  markSaved()
-                }}
-                onBlur={() => setConfirmMarkSaved(false)}
-                className={`text-xs hover:text-slate-300 ${confirmMarkSaved ? 'text-danger-500' : 'text-slate-500'}`}
-              >
-                {confirmMarkSaved ? 'Confirm mark as saved?' : 'Mark as saved'}
-              </button>
-            </div>
-          </div>
-
-          <p className="mt-2 text-xs text-slate-500">
-            It will be lost on reboot unless saved. Rollback discards it entirely, restoring the
-            last saved configuration.
-          </p>
-          {blocked && <p className="mt-2 text-sm text-warning-500">{confirm.blockedReason}</p>}
-          {droppedSecretsNotice}
-
-          {expanded && <ChangeList items={committedChanges} />}
-        </div>
-      </div>
-    )
-  }
-
-  if (changes.length === 0) {
-    return (
-      <div className="fixed inset-x-0 bottom-0 z-50 border-t border-warning-500/40 bg-surface-900/95 backdrop-blur">
-        <div className="mx-auto max-w-5xl px-4 pb-3 pt-1">{droppedSecretsNotice}</div>
-      </div>
-    )
-  }
-
-  return (
-    <div className="fixed inset-x-0 bottom-0 z-50 border-t border-surface-border bg-surface-900/95 backdrop-blur">
-      <div className="mx-auto max-w-5xl px-4 py-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <button
+      <Bar tone="warning">
+        <Group justify="space-between">
+          <UnstyledButton
             onClick={() => setExpanded((v) => !v)}
-            className="text-sm font-medium text-slate-200 hover:text-white"
+            aria-expanded={expanded}
+            className="text-sm font-medium text-warning-500 hover:brightness-110"
           >
-            {changes.length} pending change{changes.length === 1 ? '' : 's'}{' '}
-            <span className="text-slate-500">{expanded ? '▲' : '▼'}</span>
-          </button>
+            {committedEntries.length} change{committedEntries.length === 1 ? '' : 's'} committed but not saved{' '}
+            {expanded ? '▼' : '▲'}
+          </UnstyledButton>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <SafeApplyField
-              enabled={safeApply}
-              onEnabledChange={safeApplyInput.setEnabled}
-              seconds={confirmSeconds}
-              onSecondsChange={safeApplyInput.setSeconds}
-              valid={confirmSecondsValid}
-            />
+          <Group gap="xs">
+            <Button variant="subtle" color="gray" onClick={() => setAsking('saved')}>
+              Mark as saved
+            </Button>
+            <Button variant="outline" color="red" onClick={() => void runRollback()} disabled={busy || blocked}>
+              Rollback
+            </Button>
+            <Button onClick={() => void handleStandaloneSave()} disabled={busy || blocked}>
+              {busy ? 'Saving…' : 'Save configuration'}
+            </Button>
+          </Group>
+        </Group>
 
-            <button
-              onClick={() => {
-                if (!confirmDiscard) return setConfirmDiscard(true)
-                setConfirmDiscard(false)
-                clear()
-              }}
-              onBlur={() => setConfirmDiscard(false)}
-              disabled={busy}
-              className={`rounded-lg border px-3 py-1.5 text-sm hover:bg-surface-800 disabled:opacity-60 ${
-                confirmDiscard ? 'border-danger-500 text-danger-500' : 'border-surface-border text-slate-300'
-              }`}
-            >
-              {confirmDiscard ? `Discard all ${changes.length}?` : 'Discard'}
-            </button>
-            <button
-              onClick={() => void runCommit(false)}
-              disabled={busy || blocked || !confirmSecondsValid || hasInvalidQuoteValue}
-              className="rounded-lg border border-accent-500 px-3 py-1.5 text-sm font-medium text-accent-500 hover:bg-accent-500/10 disabled:opacity-60"
-            >
-              Commit
-            </button>
-            <button
-              onClick={() => void runCommit(true)}
-              disabled={busy || blocked || !confirmSecondsValid || hasInvalidQuoteValue}
-              className="rounded-lg bg-accent-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-500 disabled:opacity-60"
-            >
-              Commit &amp; Save
-            </button>
-          </div>
-        </div>
-
+        <p className="mt-2 text-xs text-slate-500">
+          Unsaved changes are lost on reboot. Rollback discards them and restores the last saved configuration.
+        </p>
         {blocked && <p className="mt-2 text-sm text-warning-500">{confirm.blockedReason}</p>}
-        {!confirmSecondsValid && (
-          <p className="mt-2 text-sm text-danger-500">{SAFE_APPLY_RANGE_MESSAGE}</p>
-        )}
-        {hasInvalidQuoteValue && (
-          <p className="mt-2 text-sm text-danger-500">
-            {invalidQuoteChanges.length} pending change{invalidQuoteChanges.length === 1 ? '' : 's'} contain
-            a single quote (') character, which VyOS configuration values can't contain. Edit or discard{' '}
-            {invalidQuoteChanges.length === 1 ? 'it' : 'them'} before committing.
-          </p>
-        )}
-        {error && <p className="mt-2 text-sm text-danger-500">{error}</p>}
         {droppedSecretsNotice}
 
-        {expanded && <ChangeList items={changes} onRemove={remove} />}
-      </div>
-    </div>
+        {expanded && <ChangeList entries={committedEntries} />}
+
+        {asking === 'saved' && (
+          <Modal
+            title="Mark as saved?"
+            onClose={() => setAsking(null)}
+            footer={
+              <>
+                <Button variant="default" data-autofocus onClick={() => setAsking(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  color="red"
+                  onClick={() => {
+                    setAsking(null)
+                    markSaved()
+                  }}
+                >
+                  Mark as saved
+                </Button>
+              </>
+            }
+          >
+            This only hides the reminder and saves nothing. Use it if you have already saved the configuration
+            elsewhere, for example on the command line.
+          </Modal>
+        )}
+      </Bar>
+    )
+  }
+
+  if (changes.length === 0) return <Bar tone="warning">{droppedSecretsNotice}</Bar>
+
+  return (
+    <Bar>
+      <Group justify="space-between">
+        <UnstyledButton
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          className="text-sm font-medium text-slate-200 hover:text-white"
+        >
+          {entries.length} change{entries.length === 1 ? '' : 's'} queued{' '}
+          <span className="text-slate-500">{expanded ? '▼' : '▲'}</span>
+        </UnstyledButton>
+
+        <Group gap="xs">
+          <SafeApplyField
+            enabled={safeApply}
+            onEnabledChange={safeApplyInput.setEnabled}
+            seconds={confirmSeconds}
+            onSecondsChange={safeApplyInput.setSeconds}
+            valid={confirmSecondsValid}
+          />
+          <Button variant="default" onClick={() => setAsking('discard')} disabled={busy}>
+            Discard all
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => void runCommit(false)}
+            disabled={busy || blocked || !confirmSecondsValid || hasInvalidQuoteValue}
+          >
+            Commit
+          </Button>
+          <Button
+            onClick={() => void runCommit(true)}
+            disabled={busy || blocked || !confirmSecondsValid || hasInvalidQuoteValue}
+          >
+            Commit &amp; Save
+          </Button>
+        </Group>
+      </Group>
+
+      {blocked && <p className="mt-2 text-sm text-warning-500">{confirm.blockedReason}</p>}
+      {!confirmSecondsValid && <p className="mt-2 text-sm text-danger-500">{SAFE_APPLY_RANGE_MESSAGE}</p>}
+      {hasInvalidQuoteValue && (
+        <p className="mt-2 text-sm text-danger-500">
+          {invalidQuoteChanges.length} queued change{invalidQuoteChanges.length === 1 ? ' contains' : 's contain'} a
+          single quote (') character, which VyOS configuration values can't contain. Edit or discard{' '}
+          {invalidQuoteChanges.length === 1 ? 'it' : 'them'} before committing.
+        </p>
+      )}
+      {error && <p className="mt-2 text-sm text-danger-500">{error}</p>}
+      {droppedSecretsNotice}
+
+      {expanded && <ChangeList entries={entries} onRemove={remove} />}
+
+      {asking === 'discard' && (
+        <Modal
+          title="Discard all queued changes?"
+          onClose={() => setAsking(null)}
+          footer={
+            <>
+              <Button variant="default" data-autofocus onClick={() => setAsking(null)}>
+                Cancel
+              </Button>
+              <Button
+                color="red"
+                onClick={() => {
+                  setAsking(null)
+                  clear()
+                }}
+              >
+                Discard all
+              </Button>
+            </>
+          }
+        >
+          {entries.length === 1 ? 'The queued change' : `All ${entries.length} queued changes`} will be lost. The
+          router's configuration stays as it is.
+        </Modal>
+      )}
+    </Bar>
   )
 }

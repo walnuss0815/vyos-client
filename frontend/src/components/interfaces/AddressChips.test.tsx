@@ -37,6 +37,7 @@ describe('AddressChips', () => {
       op: 'set',
       path: [...basePath, 'address'],
       value: '203.0.113.5/24',
+      additive: true,
     })
   })
 

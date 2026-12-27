@@ -222,6 +222,7 @@ describe('VRRP sync-group members (multi-valued leaf)', () => {
       op: 'set',
       path: ['high-availability', 'vrrp', 'sync-group', 'INTERNAL', 'member'],
       value: 'OUTSIDE',
+      additive: true,
     })
     expect(removeVRRPSyncGroupMemberOp('INTERNAL', 'OUTSIDE')).toEqual({
       op: 'delete',

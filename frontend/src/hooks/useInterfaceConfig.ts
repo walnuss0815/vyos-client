@@ -5,8 +5,11 @@ import {
   parseBridgeInterfaces,
   parseEthernetInterfaces,
   parseVrfs,
+  vrfPath,
 } from '../lib/interfaceParse'
+import { queuedRows } from '../lib/queuedRows'
 import { getConfigTree } from '../lib/vyosApi'
+import { usePendingChangesStore } from '../store/pendingChanges'
 
 /**
  * Shared data source for the interface config pages (Ethernet,
@@ -15,6 +18,7 @@ import { getConfigTree } from '../lib/vyosApi'
  * `['config-tree', 'interfaces']` / `['config-tree', 'vrf']`, matching
  * the `['config-tree', ...]` prefix PendingChangesBar invalidates
  * after a commit - and derives the typed views each page needs.
+ * `vrfs` includes the queued changes, see lib/queuedRows.ts.
  *
  * This is distinct from hooks/useInterfaces.ts, which fetches live
  * *operational* interface state (`GET /api/interfaces`, a different
@@ -35,23 +39,28 @@ export function useInterfaceConfig() {
 
   const interfaces = interfacesQuery.data?.data
   const vrf = vrfQuery.data?.data
+  const changes = usePendingChangesStore((s) => s.changes)
 
   // React Query returns a stable `data` reference across re-renders
   // when the underlying data hasn't actually changed (structural
-  // sharing), so keying on `interfaces`/`vrf` here means these parse
-  // passes only re-run when the fetched config actually changes.
+  // sharing), so keying on `interfaces` here means these parse passes
+  // only re-run when the fetched config actually changes.
   const derived = useMemo(
     () => ({
       ethernetInterfaces: parseEthernetInterfaces(interfaces),
       bondInterfaces: parseBondInterfaces(interfaces),
       bridgeInterfaces: parseBridgeInterfaces(interfaces),
-      vrfs: parseVrfs(vrf),
     }),
-    [interfaces, vrf],
+    [interfaces],
+  )
+  const vrfs = useMemo(
+    () => queuedRows({ root: ['vrf'], tree: vrf, changes, parse: parseVrfs, path: ({ name }) => vrfPath(name) }),
+    [vrf, changes],
   )
 
   return {
     ...derived,
+    vrfs,
     // Tells "nothing configured" apart from "never loaded", which both
     // parse to empty lists.
     interfacesLoaded: interfacesQuery.data !== undefined,

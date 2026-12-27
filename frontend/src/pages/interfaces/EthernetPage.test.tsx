@@ -86,6 +86,7 @@ describe('EthernetPage', () => {
     expect(changes).toEqual([
       {
         id: expect.any(String),
+        group: expect.any(String),
         op: { op: 'set', path: ['interfaces', 'ethernet', 'eth0', 'description'], value: 'WAN uplink' },
         label: expect.any(String),
       },

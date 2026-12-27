@@ -77,6 +77,17 @@ describe('usePendingChangesStore', () => {
     expect(usePendingChangesStore.getState().changes).toHaveLength(0)
   })
 
+  it('removes everything queued by the same user action, but nothing else', async () => {
+    const { add } = usePendingChangesStore.getState()
+    add({ op: { op: 'delete', path: ['a'] }, label: 'a' })
+    add({ op: { op: 'set', path: ['a'], value: '1' }, label: 'a' })
+    await Promise.resolve()
+    add({ op: { op: 'set', path: ['b'], value: '2' }, label: 'b' })
+
+    usePendingChangesStore.getState().remove(usePendingChangesStore.getState().changes[1].id)
+    expect(usePendingChangesStore.getState().changes.map((c) => c.op.path)).toEqual([['b']])
+  })
+
   it('clears all changes', () => {
     usePendingChangesStore.getState().add({ op: { op: 'set', path: ['a'], value: '1' }, label: 'a' })
     usePendingChangesStore.getState().add({ op: { op: 'set', path: ['b'], value: '2' }, label: 'b' })

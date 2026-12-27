@@ -148,8 +148,9 @@ describe('one confirm window at a time', () => {
     expect(screen.getByRole('button', { name: 'Commit' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Commit & Save' })).toBeDisabled()
 
+    await Promise.resolve()
     act(() => usePendingChangesStore.getState().add({ ...hostName, op: { ...hostName.op, path: ['a'] } }))
-    expect(screen.getByText(/2 pending changes/i)).toBeInTheDocument()
+    expect(screen.getByText(/2 changes queued/i)).toBeInTheDocument()
   })
 
   it("blocks the commit bar's Rollback and Save", () => {
@@ -159,7 +160,7 @@ describe('one confirm window at a time', () => {
 
     expect(screen.getByText(WAITING)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Rollback' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Save configuration' })).toBeDisabled()
   })
 
   it('blocks importing', async () => {
@@ -248,6 +249,91 @@ describe('after the countdown', () => {
     expect(screen.getByRole('button', { name: 'Commit' })).toBeEnabled()
     expect(useConfirmWindowStore.getState().window).toBeNull()
   })
+})
+
+describe('after a page reload', () => {
+  const KEY = 'vyos-client-confirm-window'
+  const secret = {
+    op: { op: 'set' as const, path: ['interfaces', 'wireguard', 'wg0', 'private-key'], value: 'hunter2' },
+    label: "set private-key 'hunter2'",
+  }
+
+  /** Reads the stores from sessionStorage again, as a new page does. */
+  async function reload() {
+    const stored = { ...sessionStorage }
+    usePendingChangesStore.setState({ changes: [], droppedSecretPaths: [] })
+    useConfirmWindowStore.setState({ window: null })
+    for (const [key, value] of Object.entries(stored)) sessionStorage.setItem(key, value)
+    await usePendingChangesStore.persist.rehydrate()
+    await useConfirmWindowStore.persist.rehydrate()
+  }
+
+  function queueAndOpen(...changes: (typeof hostName)[]) {
+    changes.forEach(usePendingChangesStore.getState().add)
+    openWindow({ changes: usePendingChangesStore.getState().changes })
+  }
+
+  it('goes on with the countdown and records what was kept', async () => {
+    queueAndOpen(hostName)
+    await reload()
+    renderWithProviders(<PendingChangesBar />)
+
+    await user.click(screen.getByRole('button', { name: 'Keep changes' }))
+    expect(await screen.findByText(/1 change committed but not saved/i)).toBeInTheDocument()
+    expect(usePendingChangesStore.getState().changes).toEqual([])
+    expect(JSON.parse(sessionStorage.getItem(KEY)!).state.window).toBeNull()
+  })
+
+  it('stores no secret, and does not call a committed one lost', async () => {
+    queueAndOpen(hostName, secret)
+    expect(JSON.stringify({ ...sessionStorage })).not.toContain('hunter2')
+    await reload()
+    expect(usePendingChangesStore.getState().droppedSecretPaths).toHaveLength(1)
+    renderWithProviders(<PendingChangesBar />)
+
+    await user.click(screen.getByRole('button', { name: 'Keep changes' }))
+    expect(await screen.findByText(/1 change committed but not saved/i)).toBeInTheDocument()
+    expect(usePendingChangesStore.getState().droppedSecretPaths).toEqual([])
+  })
+
+  it('still knows a committed secret after a second reload', async () => {
+    queueAndOpen(secret)
+    await reload()
+    await reload()
+    expect(useConfirmWindowStore.getState().window?.secretPaths).toEqual([secret.op.path.join(' ')])
+  })
+
+  it.each([
+    ['ran out', 61_000, true],
+    ['ran out long ago', 91_000, false],
+  ])('ends if the time %s meanwhile', async (_, ms, undoing) => {
+    queueAndOpen(hostName)
+    await advance(ms)
+    await reload()
+    renderWithProviders(<PendingChangesBar />)
+
+    expect(screen.queryByRole('button', { name: 'Keep changes' })).not.toBeInTheDocument()
+    expect(screen.queryAllByText(TIME_UP)).toHaveLength(undoing ? 1 : 0)
+    expect(screen.getByText(/1 change queued/i)).toBeInTheDocument()
+  })
+
+  it('does not come back once the user has left', async () => {
+    openWindow()
+    act(() => useConfirmWindowStore.getState().abandon())
+    await reload()
+    expect(useConfirmWindowStore.getState().window).toBeNull()
+  })
+})
+
+it('only blocks commits while the change of a user who left is pending', () => {
+  openWindow({ owner: null })
+  act(() => useConfirmWindowStore.getState().abandon())
+  usePendingChangesStore.getState().add(hostName)
+  renderWithProviders(<PendingChangesBar />)
+
+  expect(screen.queryByRole('button', { name: /^keep/i })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Commit' })).toBeDisabled()
+  expect(screen.getByText(/never confirmed/)).toBeInTheDocument()
 })
 
 describe('leaving the page that started the window', () => {

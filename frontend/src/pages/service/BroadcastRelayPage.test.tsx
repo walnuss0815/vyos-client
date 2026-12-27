@@ -51,6 +51,7 @@ describe('BroadcastRelayPage', () => {
       op: 'set',
       path: ['service', 'broadcast-relay', 'id', '5', 'interface'],
       value: 'eth0',
+      additive: true,
     })
   })
 

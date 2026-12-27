@@ -57,7 +57,7 @@ describe('VlanSection', () => {
     expect(changes).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          op: { op: 'set', path: [...parentPath, 'vif', '20', 'address'], value: 'dhcp' },
+          op: { op: 'set', path: [...parentPath, 'vif', '20', 'address'], value: 'dhcp', additive: true },
         }),
       ]),
     )
@@ -88,6 +88,7 @@ describe('VlanSection', () => {
     expect(changes).toEqual([
       {
         id: expect.any(String),
+        group: expect.any(String),
         op: { op: 'set', path: [...parentPath, 'vif', '10', 'description'], value: 'Guest Wi-Fi' },
         label: expect.any(String),
       },

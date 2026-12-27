@@ -61,7 +61,7 @@ export default function OSPFAreaForm({ protocol, area, existingIds, onDone }: OS
     // area itself, avoids a detour through commit+refetch.
     if (protocol === 'ospf' && firstNetwork.trim()) {
       add({
-        op: { op: 'set', path: [...ospfAreaPath(protocol, trimmedId), 'network'], value: firstNetwork.trim() },
+        op: { op: 'set', path: [...ospfAreaPath(protocol, trimmedId), 'network'], value: firstNetwork.trim(), additive: true },
         label: `set protocols ${protocol} area ${trimmedId} network '${firstNetwork.trim()}'`,
       })
     }

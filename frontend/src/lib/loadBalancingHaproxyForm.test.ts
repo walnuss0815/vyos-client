@@ -135,14 +135,15 @@ describe('HAProxy nested lists (listen-address, rule, server)', () => {
     })
     expect(ops).toEqual([
       { op: 'set', path: ['load-balancing', 'haproxy', 'service', 'web', 'rule', '1'] },
-      { op: 'set', path: ['load-balancing', 'haproxy', 'service', 'web', 'rule', '1', 'domain-name'], value: 'example.com' },
+      { op: 'set', path: ['load-balancing', 'haproxy', 'service', 'web', 'rule', '1', 'domain-name'], value: 'example.com', additive: true },
       {
         op: 'set',
         path: ['load-balancing', 'haproxy', 'service', 'web', 'rule', '1', 'domain-name'],
         value: 'www.example.com',
+        additive: true,
       },
       { op: 'set', path: ['load-balancing', 'haproxy', 'service', 'web', 'rule', '1', 'wildcard-domain'] },
-      { op: 'set', path: ['load-balancing', 'haproxy', 'service', 'web', 'rule', '1', 'url-path', 'begin'], value: '/api' },
+      { op: 'set', path: ['load-balancing', 'haproxy', 'service', 'web', 'rule', '1', 'url-path', 'begin'], value: '/api', additive: true },
       {
         op: 'set',
         path: ['load-balancing', 'haproxy', 'service', 'web', 'rule', '1', 'set', 'backend'],

@@ -63,8 +63,8 @@ describe('psk / ppk ops', () => {
     const ops = addPskOps('peer-1', { ids: ['192.0.2.1', '192.0.2.2'], secret: 'super-secret', secretType: 'plaintext' })
     expect(ops).toEqual([
       { op: 'set', path: ['vpn', 'ipsec', 'authentication', 'psk', 'peer-1'] },
-      { op: 'set', path: ['vpn', 'ipsec', 'authentication', 'psk', 'peer-1', 'id'], value: '192.0.2.1' },
-      { op: 'set', path: ['vpn', 'ipsec', 'authentication', 'psk', 'peer-1', 'id'], value: '192.0.2.2' },
+      { op: 'set', path: ['vpn', 'ipsec', 'authentication', 'psk', 'peer-1', 'id'], value: '192.0.2.1', additive: true },
+      { op: 'set', path: ['vpn', 'ipsec', 'authentication', 'psk', 'peer-1', 'id'], value: '192.0.2.2', additive: true },
       { op: 'set', path: ['vpn', 'ipsec', 'authentication', 'psk', 'peer-1', 'secret'], value: 'super-secret' },
       { op: 'set', path: ['vpn', 'ipsec', 'authentication', 'psk', 'peer-1', 'secret-type'], value: 'plaintext' },
     ])
@@ -78,7 +78,7 @@ describe('psk / ppk ops', () => {
     const ops = addPpkOps('ppk-1', { ids: ['192.0.2.1'], secret: 'super-secret', secretType: '' })
     expect(ops).toEqual([
       { op: 'set', path: ['vpn', 'ipsec', 'authentication', 'ppk', 'ppk-1'] },
-      { op: 'set', path: ['vpn', 'ipsec', 'authentication', 'ppk', 'ppk-1', 'id'], value: '192.0.2.1' },
+      { op: 'set', path: ['vpn', 'ipsec', 'authentication', 'ppk', 'ppk-1', 'id'], value: '192.0.2.1', additive: true },
       { op: 'set', path: ['vpn', 'ipsec', 'authentication', 'ppk', 'ppk-1', 'secret'], value: 'super-secret' },
     ])
   })

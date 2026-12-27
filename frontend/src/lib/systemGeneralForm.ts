@@ -66,10 +66,10 @@ export function addStaticHostMappingOps(
   alias: string,
 ): ConfigOp[] {
   const base = staticHostMappingPath(hostName)
-  const ops: ConfigOp[] = [{ op: 'set', path: [...base, 'inet'], value: address }]
+  const ops: ConfigOp[] = [{ op: 'set', path: [...base, 'inet'], value: address, additive: true }]
   const trimmedAlias = alias.trim()
   if (trimmedAlias) {
-    ops.push({ op: 'set', path: [...base, 'alias'], value: trimmedAlias })
+    ops.push({ op: 'set', path: [...base, 'alias'], value: trimmedAlias, additive: true })
   }
   return ops
 }

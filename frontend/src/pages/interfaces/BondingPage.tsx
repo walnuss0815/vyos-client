@@ -18,7 +18,7 @@ import { usePendingChangesStore } from '../../store/pendingChanges'
 export default function BondingPage() {
   const { bondInterfaces, vrfs, interfacesLoaded, isLoading, isError } = useInterfaceConfig()
   const [showCreate, setShowCreate] = useState(false)
-  const vrfOptions = vrfs.map((v) => v.name)
+  const vrfOptions = vrfs.filter((v) => v.queued !== 'deleted').map((v) => v.name)
 
   return (
     <div>
@@ -68,7 +68,7 @@ function CreateBondForm({ existingNames, onDone }: { existingNames: string[]; on
     if (!valid) return
     const member = firstMember.trim()
     add({
-      op: { op: 'set', path: bondPath(trimmedName, 'member', 'interface'), value: member },
+      op: { op: 'set', path: bondPath(trimmedName, 'member', 'interface'), value: member, additive: true },
       label: `set interfaces bonding ${trimmedName} member interface '${member}'`,
     })
     if (mode !== '802.3ad') {
@@ -135,7 +135,7 @@ function BondCard({ bond, vrfOptions }: { bond: BondInterface; vrfOptions: strin
   function queueAddMember() {
     if (!newMember.trim()) return
     add({
-      op: { op: 'set', path: bondPath(bond.name, 'member', 'interface'), value: newMember.trim() },
+      op: { op: 'set', path: bondPath(bond.name, 'member', 'interface'), value: newMember.trim(), additive: true },
       label: `set interfaces bonding ${bond.name} member interface '${newMember.trim()}'`,
     })
     setNewMember('')

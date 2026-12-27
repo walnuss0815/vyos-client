@@ -7,7 +7,7 @@ export function multiValueDiffOps(path: string[], oldValues: readonly string[], 
   const newSet = new Set(newValues)
   const ops: ConfigOp[] = []
   for (const value of newSet) {
-    if (!oldSet.has(value)) ops.push({ op: 'set', path, value })
+    if (!oldSet.has(value)) ops.push({ op: 'set', path, value, additive: true })
   }
   for (const value of oldSet) {
     if (!newSet.has(value)) ops.push({ op: 'delete', path, value })

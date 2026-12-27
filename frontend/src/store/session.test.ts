@@ -41,7 +41,7 @@ describe('useSessionStore', () => {
     expect(useSessionStore.getState().status).toBe('anonymous')
   })
 
-  it('keeps an open confirm window on logout, but not the changes it was started for', async () => {
+  it('only blocks further commits after a logout while a confirm window is open', async () => {
     const change = { id: 'c1', op: { op: 'set' as const, path: ['system', 'host-name'], value: 'r1' }, label: '' }
     useConfirmWindowStore
       .getState()
@@ -49,7 +49,8 @@ describe('useSessionStore', () => {
 
     await useSessionStore.getState().logout()
 
-    expect(useConfirmWindowStore.getState().window).toMatchObject({ kind: 'commit', changes: [] })
+    expect(useConfirmWindowStore.getState().window).toMatchObject({ abandoned: true, changes: [] })
+    expect(sessionStorage.getItem('vyos-client-confirm-window')).not.toContain('commit')
     useConfirmWindowStore.getState().close()
   })
 
@@ -72,6 +73,22 @@ describe('useSessionStore', () => {
       await useSessionStore.getState().login('bob', 'pw')
 
       expect(usePendingChangesStore.getState().changes).toHaveLength(0)
+    })
+
+    it.each([
+      ['admin', undefined],
+      ['bob', true],
+    ])('leaves the confirm window of admin to %s as abandoned: %s', async (user, abandoned) => {
+      sessionStorage.setItem('vyos-client-last-user', 'admin')
+      useConfirmWindowStore
+        .getState()
+        .open({ kind: 'commit', endsAt: Date.now() + 60_000, changes: [], alsoSave: false, owner: null })
+      server.use(http.get('/api/auth/session', () => HttpResponse.json({ user })))
+
+      await useSessionStore.getState().checkSession()
+
+      expect(useConfirmWindowStore.getState().window?.abandoned).toBe(abandoned)
+      useConfirmWindowStore.getState().close()
     })
 
     it('keeps pending changes when the same user logs in after a reload', async () => {

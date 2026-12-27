@@ -91,7 +91,7 @@ export function removeQosMatchOp(basePath: string[], matchId: string): ConfigOp 
 }
 
 export function addQosMatchGroupRefOp(basePath: string[], groupName: string): ConfigOp {
-  return { op: 'set', path: [...basePath, 'match-group'], value: groupName }
+  return { op: 'set', path: [...basePath, 'match-group'], value: groupName, additive: true }
 }
 
 export function removeQosMatchGroupRefOp(basePath: string[], groupName: string): ConfigOp {

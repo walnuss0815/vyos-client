@@ -86,8 +86,8 @@ describe('client ip pools', () => {
     const ops = addAccelPppClientIpPoolOps('pptp', 'POOL-A', { ranges: ['192.0.2.0/24', '198.51.100.0/24'], nextPool: 'POOL-B' })
     expect(ops).toEqual([
       { op: 'set', path: ['vpn', 'pptp', 'remote-access', 'client-ip-pool', 'POOL-A'] },
-      { op: 'set', path: ['vpn', 'pptp', 'remote-access', 'client-ip-pool', 'POOL-A', 'range'], value: '192.0.2.0/24' },
-      { op: 'set', path: ['vpn', 'pptp', 'remote-access', 'client-ip-pool', 'POOL-A', 'range'], value: '198.51.100.0/24' },
+      { op: 'set', path: ['vpn', 'pptp', 'remote-access', 'client-ip-pool', 'POOL-A', 'range'], value: '192.0.2.0/24', additive: true },
+      { op: 'set', path: ['vpn', 'pptp', 'remote-access', 'client-ip-pool', 'POOL-A', 'range'], value: '198.51.100.0/24', additive: true },
       { op: 'set', path: ['vpn', 'pptp', 'remote-access', 'client-ip-pool', 'POOL-A', 'next-pool'], value: 'POOL-B' },
     ])
   })
@@ -141,8 +141,8 @@ describe('settings form', () => {
     const ops = accelPppSettingsFormToOps('l2tp', before, values)
     expect(ops).toContainEqual({ op: 'set', path: ['vpn', 'l2tp', 'remote-access', 'description'], value: 'my l2tp server' })
     expect(ops).toContainEqual({ op: 'set', path: ['vpn', 'l2tp', 'remote-access', 'authentication', 'mode'], value: 'local' })
-    expect(ops).toContainEqual({ op: 'set', path: ['vpn', 'l2tp', 'remote-access', 'authentication', 'protocols'], value: 'pap' })
-    expect(ops).toContainEqual({ op: 'set', path: ['vpn', 'l2tp', 'remote-access', 'authentication', 'protocols'], value: 'chap' })
+    expect(ops).toContainEqual({ op: 'set', path: ['vpn', 'l2tp', 'remote-access', 'authentication', 'protocols'], value: 'pap', additive: true })
+    expect(ops).toContainEqual({ op: 'set', path: ['vpn', 'l2tp', 'remote-access', 'authentication', 'protocols'], value: 'chap', additive: true })
     expect(ops).toContainEqual({ op: 'set', path: ['vpn', 'l2tp', 'remote-access', 'mtu'], value: '1436' })
     expect(ops).toContainEqual({ op: 'set', path: ['vpn', 'l2tp', 'remote-access', 'outside-address'], value: '203.0.113.1' })
     expect(ops).toContainEqual({ op: 'set', path: ['vpn', 'l2tp', 'remote-access', 'ppp-options', 'disable-ccp'] })
