@@ -10,7 +10,7 @@ import RemoteAccessPoolList from '../../components/vpn/RemoteAccessPoolList'
 import EntryList from '../../components/EntryList'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { child } from '../../lib/configTree'
-import { ipAddressError, numberError } from '../../lib/fieldChecks'
+import { numberError } from '../../lib/fieldChecks'
 import { compareStrings } from '../../lib/sortable'
 import { parseRadiusServers } from '../../lib/vpnAuthForm'
 import { cryptoGroupPath, parseEspGroups, parseIkeGroups } from '../../lib/vpnCryptoForm'
@@ -101,14 +101,7 @@ export default function IpsecRemoteAccessPage() {
             const { values } = form
             const field = fieldOf(form)
             return (
-              <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs">
-                <TextField
-                  label="Source address"
-                  placeholder="automatic"
-                  {...field('sourceAddress')}
-                  error={ipAddressError(values.sourceAddress, 'IPv4')}
-                  hint="The address of this router that the requests come from."
-                />
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                 <TextField
                   label="Timeout (seconds)"
                   inputMode="numeric"
