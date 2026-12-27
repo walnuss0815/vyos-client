@@ -150,9 +150,55 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 						"address":     "192.168.50.1/24",
 						"description": "Guests",
 					},
+					"60": map[string]any{
+						"address":     "192.168.60.1/24",
+						"description": "Cameras",
+						"vrf":         "cameras",
+						"disable":     map[string]any{},
+					},
+				},
+			},
+			"eth2": map[string]any{"description": "Switch, port 1"},
+			"eth3": map[string]any{"description": "Switch, port 2"},
+			"eth6": map[string]any{
+				"address":     "198.51.100.2/30",
+				"description": "Old LTE modem",
+				"mtu":         "1400",
+			},
+		},
+		"bonding": map[string]any{
+			"bond0": map[string]any{
+				"description": "Uplink to the switch",
+				"address":     "192.168.2.1/24",
+				"member":      map[string]any{"interface": []any{"eth2", "eth3"}},
+				"hash-policy": "layer3+4",
+				"lacp-rate":   "fast",
+				"mtu":         "9000",
+				"vif": map[string]any{
+					"20": map[string]any{"address": "192.168.20.1/24", "description": "Servers", "mtu": "9000"},
+					"30": map[string]any{"address": []any{"192.168.30.1/24", "fd00:1234:5678:30::1/64"}, "description": "Phones"},
 				},
 			},
 		},
+		"bridge": map[string]any{
+			"br0": map[string]any{
+				"description": "Lab",
+				"address":     "192.168.3.1/24",
+				"enable-vlan": map[string]any{},
+				"stp":         map[string]any{},
+				"member": map[string]any{
+					"interface": map[string]any{
+						"eth4": map[string]any{"priority": "10", "cost": "50"},
+					},
+				},
+				"vif": map[string]any{
+					"70": map[string]any{"address": "192.168.70.1/24", "description": "Test devices"},
+				},
+			},
+		},
+	}
+	fake.Config["vrf"] = map[string]any{
+		"name": map[string]any{"cameras": map[string]any{"table": "160"}},
 	}
 	fake.Config["service"] = map[string]any{
 		"https": map[string]any{

@@ -154,8 +154,9 @@ definition.
   writes purely through the existing generic `GET /api/config/tree` and
   `POST /api/config/commit` endpoints, following firewallTypes.ts/
   firewallParse.ts/firewallRuleForm.ts's exact pattern
-  (`lib/interfaceTypes.ts`, `lib/interfaceParse.ts`,
-  `lib/interfaceConfigForm.ts`, `hooks/useInterfaceConfig.ts`).
+  (`lib/interfaceParse.ts`, `lib/interfaceConfigForm.ts`). The pages
+  share `components/interfaces/InterfaceCards.tsx`, so another type of
+  interface needs only a description of what is different about it.
   Scope (confirmed with the user after a research pass against
   vyos-1x/docs.vyos.io, mirroring how Firewall and DHCP were scoped):
   address (static/dhcp/dhcpv6, multi-valued), description, MAC, MTU,
@@ -168,14 +169,8 @@ definition.
   narrower than `isPhysicalInterface` since it excludes WiFi/WWAN,
   which have differently-shaped config trees). Bonding, Bridge, and VRF
   are virtual and genuinely created/deleted here, like firewall zones.
-  VLAN sub-interfaces are managed via one shared `VlanSection`
-  component (identical shape regardless of parent type - unlike
-  Firewall's zone/group member chips, which were duplicated instead of
-  shared since they weren't actually identical); multi-valued fields
-  (addresses, bond/bridge members) queue immediately on
-  add/remove, matching the existing chip-list convention, while a
-  card's scalar/flag fields batch into one diffed "Queue changes" op
-  via a shared `diffToOps` helper, RuleForm-style.
+  VLAN sub-interfaces have the same form as the interfaces, and
+  addresses and members are part of it.
   - **Not yet built** (still fully editable via Config Tree): PPPoE
     (a structurally different top-level interface type with its own
     auth fields, not an address mode - explicitly deferred after
@@ -211,9 +206,7 @@ definition.
   here (creating a network requires an initial subnet + subnet-id in
   the same step, since a network with zero subnets isn't useful) -
   same pattern as Bonding/Bridge/VRF. A new generic `ChipList`
-  component (deliberately separate from Interfaces' `AddressChips`,
-  which has IP-addressing-specific quick-add buttons this one doesn't
-  need) handles every multi-valued option/exclude field.
+  component handles every multi-valued option/exclude field.
   - **Not yet built** (still fully editable via Config Tree): the long
     tail of shared-network/subnet options (bootfile-*, captive-portal,
     ip-forwarding, pop/smtp/time/wins/tftp-server, static-route,

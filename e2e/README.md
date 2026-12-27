@@ -178,7 +178,8 @@ during the countdown and keeps the change.
 The remaining 21 cover most other major configuration areas - one spec
 per area, each driving that area's own real page/form (not raw Config
 Tree edits), committing against the real VM, and reloading to confirm
-the change genuinely persisted: `interfaces.spec.ts` (eth0 description),
+the change genuinely persisted: `interfaces.spec.ts` (eth0 description,
+VLANs, a bond and a bridge, created, changed and deleted),
 `interfaces-vrf.spec.ts` (VRF, created and deleted),
 `static-routes.spec.ts`, `firewall.spec.ts` (custom ruleset + rule),
 `firewall-zones.spec.ts` (zone + member interfaces),

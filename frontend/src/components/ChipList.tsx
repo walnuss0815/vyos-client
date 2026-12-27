@@ -9,11 +9,7 @@ import { usePendingChangesStore } from '../store/pendingChanges'
  * Generic add/remove UI for any VyOS multi-valued leaf - e.g. a DHCP
  * shared network/subnet's `option name-server`/`ntp-server`/
  * `domain-search`, or a subnet's `exclude` list. Each add/remove is
- * queued immediately by default, matching the same convention as
- * components/interfaces/AddressChips.tsx (which is deliberately kept
- * separate rather than generalized into this component, since it also
- * has IP-addressing-specific dhcp/dhcpv6 quick-add buttons this
- * generic version doesn't need).
+ * queued immediately by default.
  */
 export default function ChipList({
   values,

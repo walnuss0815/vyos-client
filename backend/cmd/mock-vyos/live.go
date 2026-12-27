@@ -86,7 +86,7 @@ func interfacesOutput(elapsed time.Duration) string {
 	down := 48923847162 + bytesPerMbit*downRate.integral(t)
 	up := 12938471625 + bytesPerMbit*upRate.integral(t)
 
-	return mustJSON([]map[string]any{
+	interfaces := []map[string]any{
 		{
 			"ifname":    "lo",
 			"mtu":       65536,
@@ -128,5 +128,48 @@ func interfacesOutput(elapsed time.Duration) string {
 				"tx": map[string]any{"bytes": int64(down * lanFactor)},
 			},
 		},
-	})
+	}
+	// The others are idle. eth5 has no configuration, and the configured
+	// eth6 is missing.
+	for _, i := range []struct {
+		name, state, mac, alias, address string
+		prefixLen, mtu                   int
+	}{
+		{"eth1.50", "UP", "52:54:00:dd:ee:ff", "Guests", "192.168.50.1", 24, 1500},
+		{"eth1.60", "DOWN", "52:54:00:dd:ee:ff", "Cameras", "", 0, 1500},
+		{"eth2", "UP", "52:54:00:11:00:02", "Switch, port 1", "", 0, 9000},
+		{"eth3", "DOWN", "52:54:00:11:00:02", "Switch, port 2", "", 0, 9000},
+		{"eth4", "UP", "52:54:00:11:00:04", "", "", 0, 1500},
+		{"eth5", "DOWN", "52:54:00:11:00:05", "", "", 0, 1500},
+		{"bond0", "UP", "52:54:00:11:00:02", "Uplink to the switch", "192.168.2.1", 24, 9000},
+		{"bond0.20", "UP", "52:54:00:11:00:02", "Servers", "192.168.20.1", 24, 9000},
+		{"bond0.30", "UP", "52:54:00:11:00:02", "Phones", "192.168.30.1", 24, 1500},
+		{"br0", "UP", "52:54:00:11:00:04", "Lab", "192.168.3.1", 24, 1500},
+		{"br0.70", "UP", "52:54:00:11:00:04", "Test devices", "192.168.70.1", 24, 1500},
+	} {
+		flags := []string{"BROADCAST", "MULTICAST"}
+		if i.name != "eth1.60" {
+			flags = append(flags, "UP")
+		}
+		addresses := []map[string]any{}
+		if i.address != "" {
+			addresses = append(addresses, map[string]any{
+				"family": "inet", "local": i.address, "prefixlen": i.prefixLen, "scope": "global",
+			})
+		}
+		interfaces = append(interfaces, map[string]any{
+			"ifname":    i.name,
+			"mtu":       i.mtu,
+			"operstate": i.state,
+			"address":   i.mac,
+			"ifalias":   i.alias,
+			"flags":     flags,
+			"addr_info": addresses,
+			"stats64": map[string]any{
+				"rx": map[string]any{"bytes": 48213004},
+				"tx": map[string]any{"bytes": 21840112},
+			},
+		})
+	}
+	return mustJSON(interfaces)
 }

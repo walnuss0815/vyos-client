@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { parseInterfaceNames } from '../lib/interfaceParse'
 import { queuedRows } from '../lib/queuedRows'
+import { compareNames } from '../lib/sortable'
 import { getConfigTree } from '../lib/vyosApi'
 import { usePendingChangesStore } from '../store/pendingChanges'
 import { useInterfaces } from './useInterfaces'
@@ -29,6 +30,6 @@ export function useInterfaceNames(): string[] {
       if (queued === 'deleted') names.delete(name)
       else names.add(name)
     }
-    return [...names].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    return [...names].sort(compareNames)
   }, [live, configured, changes])
 }

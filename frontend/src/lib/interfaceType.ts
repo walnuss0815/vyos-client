@@ -1,3 +1,5 @@
+import type { NetworkInterface } from './vyosApi'
+
 /**
  * Interface classification, purely from `NetworkInterface.name`.
  *
@@ -38,4 +40,11 @@ export function isEthernetInterface(name: string): boolean {
 /** True for VLAN sub-interfaces, e.g. `eth0.10`. */
 export function isVlanInterface(name: string): boolean {
   return name.includes('.')
+}
+
+/** The name of the interface that has the address `host`, which is a name or
+ * an address as in the address bar of a browser. */
+export function interfaceWithAddress(host: string, interfaces: NetworkInterface[] = []): string | undefined {
+  const address = host.replace(/^\[|\]$/g, '')
+  return interfaces.find((iface) => iface.addresses.some((other) => other.address === address))?.name
 }

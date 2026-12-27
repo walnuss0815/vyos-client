@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test'
-import { cardWithText, commitPendingChanges, login, resetConfig } from './helpers'
+import {
+  addToList,
+  cardWithText,
+  commitPendingChanges,
+  login,
+  openDrawer,
+  queueDrawer,
+  resetConfig,
+} from './helpers'
 
 // Leave nothing behind on the shared VM (see resetConfig).
 test.afterEach(() =>
@@ -67,8 +75,7 @@ const MAPPING_MAC = '52:54:00:12:34:56'
  *
  * Step 0 gives eth1 (the spare NIC - never eth0, which carries the
  * REST API's port forward) a static address in the same test
- * subnet (192.0.2.1/24, via AddressChips - see interfaces.spec.ts for
- * the same component) - another real, this-suite-discovered VyOS
+ * subnet (192.0.2.1/24) - another real, this-suite-discovered VyOS
  * requirement: `service dhcp-server` also rejects a subnet that
  * doesn't correspond to any real interface's own address at all
  * (`None of the configured subnets have an appropriate primary IP
@@ -83,8 +90,7 @@ const MAPPING_MAC = '52:54:00:12:34:56'
  * DHCP-assigned address comes from (see bootstrap.exp) - the address
  * this whole suite's REST-API reachability depends on. Adding
  * 192.0.2.1/24 as a SECONDARY address is additive, not a replacement -
- * VyOS interfaces natively support multiple `address` values
- * (AddressChips.tsx), so eth0's real DHCP address/route is untouched
+ * VyOS interfaces natively support multiple `address` values, so eth0's real DHCP address/route is untouched
  * and every other spec sharing this VM keeps working regardless of
  * run order.
  */
@@ -93,16 +99,11 @@ test('creates a DHCP shared network/subnet and a static mapping inside it, and b
 }) => {
   await login(page)
 
-  // --- Step 0: give eth1 an address in the test subnet (AddressChips) ---
-  // Queued immediately (AddressChips doesn't batch behind its own
-  // submit button - see its own doc comment), so it rides along with
-  // step 1's ops in the same first commit below. Scoped to eth1's own
-  // card (same kind of locator interfaces.spec.ts uses) since VlanSection right
-  // below AddressChips on the same card has its own "Add" button too.
+  // --- Step 0: give eth1 an address in the test subnet, committed with step 1 ---
   await page.goto('/interfaces/ethernet')
-  const eth1Card = cardWithText(page, 'eth1')
-  await eth1Card.getByPlaceholder('192.0.2.1/24').fill('192.0.2.1/24')
-  await eth1Card.getByRole('button', { name: 'Add', exact: true }).click()
+  const drawer = await openDrawer(page, 'Edit Ethernet port eth1')
+  await addToList(drawer, 'Addresses', '192.0.2.1/24')
+  await queueDrawer(drawer)
 
   // --- Step 1: create the shared network + its first subnet (NetworksPage.tsx) ---
   await page.goto('/dhcp/networks')

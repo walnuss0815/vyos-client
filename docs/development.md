@@ -180,6 +180,8 @@ in `frontend/src/components/` and describe their props themselves.
   added right away. With more than 50 rows together, the cards start folded.
   Read the rows of all cards with one call of `rows` and filter them for
   each card: one call for each card is slow with many of them.
+  With `hideEmpty`, entries without rows have no table, see
+  [interfaces](../frontend/src/components/interfaces/InterfaceCards.tsx).
 - `EntryPage` is the page of one entry, with the way back, markers and
   delete button. Its route is below the list's, such as
   `containers/:name`. Link to it with `encodeURIComponent(name)`. Give it

@@ -11,8 +11,7 @@ import { getConfigTree } from '../lib/vyosApi'
  * list. Distinct from hooks/useDHCPLeases.ts, which fetches live
  * *operational* lease state under a different, never-commit-invalidated
  * query key - the Networks tab combines both (see
- * lib/dhcpPoolUtilization.ts) but each has its own hook, same as
- * Interfaces' useInterfaceConfig/useInterfaces split.
+ * lib/dhcpPoolUtilization.ts) but each has its own hook.
  */
 export function useDHCPConfig() {
   const query = useQuery({

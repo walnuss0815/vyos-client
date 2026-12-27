@@ -27,9 +27,9 @@ const PAGES: { name: string; Page: ComponentType; empty: RegExp }[] = [
   { name: 'Static Routes', Page: StaticRoutesPage, empty: /no ipv[46] static routes|IPv[46] \(0\)/i },
   { name: 'BGP', Page: BGPPage, empty: /no neighbors configured yet|^redistribution$/i },
   { name: 'OSPF', Page: OSPFPage, empty: /no areas configured yet|^redistribution$/i },
-  { name: 'Ethernet', Page: EthernetPage, empty: /no ethernet interfaces detected/i },
-  { name: 'Bonding', Page: BondingPage, empty: /no bonds configured yet/i },
-  { name: 'Bridge', Page: BridgePage, empty: /no bridges configured yet/i },
+  { name: 'Ethernet', Page: EthernetPage, empty: /no ethernet ports found/i },
+  { name: 'Bonding', Page: BondingPage, empty: /no bonds yet/i },
+  { name: 'Bridge', Page: BridgePage, empty: /no bridges yet/i },
   { name: 'VRFs', Page: VrfPage, empty: /no vrfs configured yet|^routing table$/i },
   { name: 'DHCP Networks', Page: DhcpNetworksPage, empty: /no shared networks configured yet/i },
 ]

@@ -35,3 +35,8 @@ export function compareStrings(a: string, b: string): number {
 export function compareNumbers(a: number, b: number): number {
   return a - b
 }
+
+/** For names with a number in them: eth2 comes before eth10. */
+export function compareNames(a: string, b: string): number {
+  return a.localeCompare(b, undefined, { numeric: true })
+}
