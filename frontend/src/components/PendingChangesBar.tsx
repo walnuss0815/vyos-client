@@ -39,7 +39,7 @@ const KEEP_COPY = {
 // handful embed user-typed text directly into a path segment instead
 // - e.g. bgpGlobalForm.ts's addNetworkOp/addRedistributionOps (a typed
 // prefix/source becomes a `network <prefix>`/`redistribute <source>`
-// tag-node segment) and haVrrpForm.ts's addVRRPGroupAddressOps (a
+// tag-node segment) and haVrrpForm.ts's vrrpGroupToOps (a
 // typed address becomes an `address <addr>` tag-node segment) - both
 // producing ops with no `value` field at all for the offending
 // segment, which the old value-only check couldn't see.

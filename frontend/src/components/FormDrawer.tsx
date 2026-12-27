@@ -45,8 +45,10 @@ export default function FormDrawer({ title, dirty, onSubmit, onClose, children }
         closeButtonProps={{ 'aria-label': 'Close' }}
         transitionProps={{ duration: 0 }}
         classNames={{
+          // A field that gets the focus must not end up below the header or the
+          // buttons, which stay in place.
           content:
-            'flex flex-col motion-safe:transition-[translate] motion-safe:duration-200 motion-safe:starting:translate-x-full',
+            'flex flex-col scroll-py-24 motion-safe:transition-[translate] motion-safe:duration-200 motion-safe:starting:translate-x-full',
           body: 'flex grow flex-col',
         }}
         styles={{ title: { fontWeight: 600 }, body: { paddingBottom: 0 } }}

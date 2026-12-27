@@ -1,3 +1,4 @@
+import { asArray, asString, child } from './configTree'
 import type { ConfigOp } from './vyosApi'
 
 /** Diffs a multi-value leaf: `set` for each added value, then `delete`
@@ -25,6 +26,19 @@ type FieldValue = string | boolean | string[] | Secret
  * node. Lists of objects are left out, see entryOps. */
 export type FieldPaths<V> = {
   [K in keyof V as NonNullable<V[K]> extends string | boolean | string[] ? K : never]-?: string[]
+}
+
+/** The form values at `paths` below `node`, the opposite of fieldOps. `blank`
+ * tells what kind of value each field has. Secrets are left out. */
+export function readFields<V extends object>(node: unknown, blank: V, paths: FieldPaths<V>): V {
+  const values = Object.entries<string[]>(paths).map(([key, path]) => {
+    const kind = (blank as Record<string, FieldValue>)[key]
+    const raw = path.reduce(child, node)
+    if (Array.isArray(kind)) return [key, asArray(raw)]
+    if (typeof kind === 'boolean') return [key, raw !== undefined]
+    return [key, kind === undefined ? undefined : (asString(raw) ?? '')]
+  })
+  return { ...blank, ...Object.fromEntries(values) }
 }
 
 /**

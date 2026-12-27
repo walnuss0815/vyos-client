@@ -35,6 +35,8 @@ interface DataTableProps<T> {
   empty: string
   /** The page's add button, shown below `empty`. */
   emptyAction?: ReactNode
+  /** Leaves out the frame, for a table inside a card. */
+  embedded?: boolean
 }
 
 /** A table that moves the columns after the name below it when the screen is
@@ -47,6 +49,7 @@ export default function DataTable<T>({
   actions,
   empty,
   emptyAction,
+  embedded,
 }: DataTableProps<T>) {
   // Not `visibleFrom`: that would put every value on the page twice.
   const narrow = useMediaQuery('(max-width: 61.99em)', false, { getInitialValueInEffect: false })
@@ -59,7 +62,7 @@ export default function DataTable<T>({
   const shown = [...fixed, nameColumn, ...(narrow ? [] : details)]
 
   return (
-    <Paper withBorder style={{ overflowX: 'auto' }}>
+    <Paper withBorder={!embedded} style={{ overflowX: 'auto' }}>
       <Table highlightOnHover={rows.length > 0} verticalSpacing={6} horizontalSpacing="sm">
         <Table.Thead>
           <Table.Tr>
@@ -102,14 +105,18 @@ export default function DataTable<T>({
                   {row.queued && <QueuedBadge kind={row.queued} />}
                 </Group>
                 {narrow &&
-                  details.map((column) => (
-                    <Text key={column.label} size="xs" c="dimmed" ff="text" style={{ overflowWrap: 'anywhere' }}>
-                      {column.label}:{' '}
-                      <Text span inherit ff={column.mono ? 'monospace' : undefined}>
-                        {column.render(row)}
+                  details.map((column) => {
+                    const value = column.render(row)
+                    if (!value && value !== 0) return null
+                    return (
+                      <Text key={column.label} size="xs" c="dimmed" ff="text" style={{ overflowWrap: 'anywhere' }}>
+                        {column.label}:{' '}
+                        <Text span inherit ff={column.mono ? 'monospace' : undefined}>
+                          {value}
+                        </Text>
                       </Text>
-                    </Text>
-                  ))}
+                    )
+                  })}
               </Table.Td>
               {!narrow && details.map((column) => <ValueCell key={column.label} column={column} row={row} />)}
               {actions && (
@@ -123,7 +130,7 @@ export default function DataTable<T>({
           ))}
           {rows.length === 0 && (
             <Table.Tr>
-              <Table.Td colSpan={shown.length + (actions ? 1 : 0)} py="lg">
+              <Table.Td colSpan={shown.length + (actions ? 1 : 0)} py={embedded ? 'xs' : 'lg'}>
                 <Stack align="center" gap="sm" c="dimmed">
                   {empty}
                   {emptyAction}

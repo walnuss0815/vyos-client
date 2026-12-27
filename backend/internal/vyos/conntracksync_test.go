@@ -44,8 +44,8 @@ func TestParseConntrackSyncStatus_DisabledExpectSyncAndNoTransitionYet(t *testin
 	if err != nil {
 		t.Fatalf("ParseConntrackSyncStatus: %v", err)
 	}
-	if len(got.ExpectSyncProtocols) != 0 {
-		t.Errorf("ExpectSyncProtocols = %v, want empty", got.ExpectSyncProtocols)
+	if got.ExpectSyncProtocols == nil || len(got.ExpectSyncProtocols) != 0 {
+		t.Errorf("ExpectSyncProtocols = %#v, want an empty non-nil slice", got.ExpectSyncProtocols)
 	}
 	if got.LastTransition != "no transition yet!" {
 		t.Errorf("LastTransition = %q", got.LastTransition)

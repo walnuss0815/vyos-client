@@ -1,92 +1,76 @@
-import { policyListPath, policyListRulePath } from './policyParse'
-import type { PolicyList, PolicyListKind, PolicyListRule } from './policyTypes'
+import { fieldOps, readFields, type FieldPaths } from './configOps'
+import { ipv4Error, ipv6Error, numberError } from './fieldChecks'
+import { policyPath, policyRulePath, type PolicyEntry, type PolicyNode, type PolicyRule } from './policyParse'
 import type { ConfigOp } from './vyosApi'
 
-// --- the named list itself (as-path-list/community-list/etc.) ----------
-
-export interface PolicyListFormValues {
-  description: string
-}
-
-export function blankPolicyListFormValues(): PolicyListFormValues {
-  return { description: '' }
-}
-
-export function policyListToFormValues(list: PolicyList): PolicyListFormValues {
-  return { description: list.description ?? '' }
-}
-
-export function policyListFormToOps(
-  kind: PolicyListKind,
+/** What to queue for the list or route map itself, without its rules. */
+export function policyEntryToOps(
+  node: PolicyNode,
   name: string,
-  before: PolicyList | undefined,
-  values: PolicyListFormValues,
+  before: PolicyEntry | undefined,
+  description: string,
 ): ConfigOp[] {
-  const beforeValues = before ? policyListToFormValues(before) : blankPolicyListFormValues()
-  const ops: ConfigOp[] = []
-  if (beforeValues.description !== values.description) {
-    const path = policyListPath(kind, name, 'description')
-    if (values.description.trim() === '') ops.push({ op: 'delete', path })
-    else ops.push({ op: 'set', path, value: values.description.trim() })
-  }
-  return ops
+  const path = policyPath(node, name)
+  const ops = fieldOps(path, { description: before?.description ?? '' }, { description }, {
+    description: ['description'],
+  })
+  return !before && ops.length === 0 ? [{ op: 'set', path }] : ops
 }
 
-export function deletePolicyListOp(kind: PolicyListKind, name: string): ConfigOp {
-  return { op: 'delete', path: policyListPath(kind, name) }
-}
-
-// --- rules within a list -------------------------------------------------
-
-export interface PolicyListRuleFormValues {
-  action: '' | 'permit' | 'deny'
+/** A rule of a prefix list, or of a list that compares with an expression. */
+export interface PolicyListRuleValues {
+  action: string
   description: string
+  prefix: string
+  ge: string
+  le: string
   regex: string
 }
 
-export function blankPolicyListRuleFormValues(): PolicyListRuleFormValues {
-  return { action: '', description: '', regex: '' }
+export const blankPolicyListRule = (): PolicyListRuleValues => ({
+  action: '',
+  description: '',
+  prefix: '',
+  ge: '',
+  le: '',
+  regex: '',
+})
+
+const RULE_PATHS: FieldPaths<PolicyListRuleValues> = {
+  action: ['action'],
+  description: ['description'],
+  prefix: ['prefix'],
+  ge: ['ge'],
+  le: ['le'],
+  regex: ['regex'],
 }
 
-export function policyListRuleToFormValues(rule: PolicyListRule): PolicyListRuleFormValues {
-  return {
-    action: rule.action ?? '',
-    description: rule.description ?? '',
-    regex: rule.regex ?? '',
-  }
-}
+export const parsePolicyListRule = (rule: unknown) => readFields(rule, blankPolicyListRule(), RULE_PATHS)
 
-interface ScalarField {
-  get: (v: PolicyListRuleFormValues) => string
-  segment: string
-}
-
-const SCALAR_FIELDS: ScalarField[] = [
-  { get: (v) => v.action, segment: 'action' },
-  { get: (v) => v.description, segment: 'description' },
-  { get: (v) => v.regex, segment: 'regex' },
-]
-
-export function policyListRuleFormToOps(
-  kind: PolicyListKind,
-  listName: string,
-  ruleNumber: string,
-  before: PolicyListRule | undefined,
-  values: PolicyListRuleFormValues,
+export function policyListRuleToOps(
+  node: PolicyNode,
+  rule: PolicyRule,
+  before: PolicyListRuleValues | undefined,
+  after: PolicyListRuleValues,
 ): ConfigOp[] {
-  const beforeValues = before ? policyListRuleToFormValues(before) : blankPolicyListRuleFormValues()
-  const ops: ConfigOp[] = []
-  for (const field of SCALAR_FIELDS) {
-    const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    const path = policyListRulePath(kind, listName, ruleNumber, field.segment)
-    if (newValue.trim() === '') ops.push({ op: 'delete', path })
-    else ops.push({ op: 'set', path, value: newValue.trim() })
-  }
-  return ops
+  return fieldOps(policyRulePath(node, rule), before ?? blankPolicyListRule(), after, RULE_PATHS)
 }
 
-export function deletePolicyListRuleOp(kind: PolicyListKind, listName: string, ruleNumber: string): ConfigOp {
-  return { op: 'delete', path: policyListRulePath(kind, listName, ruleNumber) }
+export function prefixError(input: string, ipv6: boolean): string | undefined {
+  const value = input.trim()
+  if (value && !value.includes('/')) return `Enter a prefix like ${ipv6 ? '2001:db8::/32' : '192.0.2.0/24'}.`
+  return ipv6 ? ipv6Error(value) : ipv4Error(value)
+}
+
+/** The shortest or longest length to match. It can't be below the length of
+ * the prefix itself. */
+export function prefixLengthError(input: string, prefix: string, ipv6: boolean): string | undefined {
+  const own = prefixError(prefix, ipv6) ? 0 : Number(prefix.split('/')[1] ?? 0)
+  return numberError(input, own, ipv6 ? 128 : 32)
+}
+
+export function largeCommunityError(input: string): string | undefined {
+  const value = input.trim()
+  if (value === '' || (value.split(':').length >= 3 && /^[\d.+*?^$()[\]{}|\\:_ -]+$/.test(value))) return
+  return 'Enter three parts like 64512:1:1, or an expression for them.'
 }

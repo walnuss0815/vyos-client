@@ -1,0 +1,139 @@
+import { Button, Group, Paper, Stack, Text, Title, UnstyledButton } from '@mantine/core'
+import IconChevronRight from '@tabler/icons-react/icons/IconChevronRight'
+import { useState, type ReactNode } from 'react'
+import type { Queued } from '../lib/queuedRows'
+import QueuedBadge from './QueuedBadge'
+
+/** With more rows than this in all tables together, the cards start folded. */
+const MAX_OPEN_ROWS = 50
+
+interface EntryCardsProps<T> {
+  /** Rows from queuedRows. */
+  entries: Queued<T>[]
+  /** The entry's unique name. */
+  name: (entry: T) => string
+  /** What an entry is, such as "route map". */
+  kind: string
+  /** Shown next to the name, such as a "Disabled" badge. */
+  badges?: (entry: T) => ReactNode
+  /** A line below the name, such as the description. */
+  details?: (entry: T) => ReactNode
+  /** What a row of the table is, such as "rule". */
+  rowName: string
+  rowCount: (entry: T) => number
+  /** Opens the form for a new row. */
+  onAddRow: (entry: T) => void
+  /** RowActions for the entry itself. */
+  actions?: (entry: Queued<T>) => ReactNode
+  /** An `embedded` DataTable. Only called for open cards. */
+  table: (entry: T) => ReactNode
+  /** Shown instead of cards, such as "No route maps yet." */
+  empty: string
+}
+
+/** A card with a small table for each entry, for entries to compare. They can
+ * be folded, so that many or long tables stay usable. */
+export default function EntryCards<T>({ entries, empty, ...props }: EntryCardsProps<T>) {
+  const rows = entries.reduce((sum, entry) => sum + props.rowCount(entry), 0)
+
+  if (entries.length === 0) {
+    return (
+      <Paper withBorder p="lg" ta="center" c="dimmed" fz="sm">
+        {empty}
+      </Paper>
+    )
+  }
+  return (
+    <Stack gap="xs">
+      {entries.map((entry) => (
+        <EntryCard
+          key={props.name(entry)}
+          entry={entry}
+          startOpen={rows <= MAX_OPEN_ROWS || entry.queued === 'new'}
+          {...props}
+        />
+      ))}
+    </Stack>
+  )
+}
+
+interface EntryCardProps<T> extends Omit<EntryCardsProps<T>, 'entries' | 'empty'> {
+  entry: Queued<T>
+  startOpen: boolean
+}
+
+function EntryCard<T>({
+  entry,
+  startOpen,
+  name,
+  kind,
+  badges,
+  details,
+  rowName,
+  rowCount,
+  onAddRow,
+  actions,
+  table,
+}: EntryCardProps<T>) {
+  const [open, setOpen] = useState(startOpen)
+  const deleted = entry.queued === 'deleted'
+  const count = rowCount(entry)
+  const title = name(entry)
+  const detail = details?.(entry)
+
+  return (
+    <Paper withBorder role="group" aria-label={`${kind} ${title}`} className="overflow-hidden">
+      <Group justify="space-between" wrap="nowrap" gap="xs" px="sm" py={6}>
+        <div className="min-w-0">
+          <Group gap={6}>
+            <Title order={3} size="sm" ff="monospace" td={deleted ? 'line-through' : undefined}>
+              {deleted ? (
+                title
+              ) : (
+                <UnstyledButton
+                  ff="inherit"
+                  fz="inherit"
+                  fw="inherit"
+                  aria-expanded={open}
+                  onClick={() => setOpen(!open)}
+                  className="flex items-center gap-1"
+                  style={{ overflowWrap: 'anywhere' }}
+                >
+                  <IconChevronRight aria-hidden size={14} className={`shrink-0 ${open ? 'rotate-90' : ''}`} />
+                  {title}
+                </UnstyledButton>
+              )}
+            </Title>
+            <Text size="xs" c="dimmed">
+              {count} {count === 1 ? rowName : `${rowName}s`}
+            </Text>
+            {badges?.(entry)}
+            {entry.queued && <QueuedBadge kind={entry.queued} />}
+          </Group>
+          {detail && (
+            <Text size="xs" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
+              {detail}
+            </Text>
+          )}
+        </div>
+        <Group gap={2} wrap="nowrap" className="shrink-0">
+          {!deleted && (
+            <Button
+              variant="subtle"
+              size="compact-xs"
+              aria-label={`Add ${rowName} to ${title}`}
+              onClick={() => {
+                setOpen(true)
+                onAddRow(entry)
+              }}
+            >
+              Add {rowName}
+            </Button>
+          )}
+          {actions?.(entry)}
+        </Group>
+      </Group>
+      {open && !deleted && <div className="border-t border-surface-border">{table(entry)}</div>}
+    </Paper>
+  )
+}

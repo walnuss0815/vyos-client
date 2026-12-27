@@ -112,4 +112,10 @@ describe('DataTable', () => {
     expect(names()[0]).toBe('appPort: 8080Protocol: tcp')
     expect(screen.getByRole('button', { name: 'Edit app' })).toBeInTheDocument()
   })
+
+  it('leaves out empty values on a narrow screen', () => {
+    narrowScreen()
+    renderTable({ columns: [...columns, { label: 'Note', render: () => '' }, { label: 'Hits', render: () => 0 }] })
+    expect(names()[0]).toBe('appPort: 8080Protocol: tcpHits: 0')
+  })
 })

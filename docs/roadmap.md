@@ -822,14 +822,13 @@ not a silently-missing gap.
   redistribution and neighbor filtering, since Policy didn't exist yet
   - it does now. A new top-level "Policy" nav item with four tabs:
   Prefix Lists, Lists (as-path/community/extcommunity/large-community,
-  switched by kind), Route Maps, and Local Route.
+  a section for each), Route Maps, and Local Route.
   - By far the largest single feature tackled in this app so far:
     VyOS's `route-map` alone has 60+ match/set commands (BGP attribute
     manipulation - communities, AS-path prepending, MED, local-
     preference, next-hop, aggregator, RPKI, and far more). Scoped to a
     **curated core** per explicit product decision made before
-    implementation, not full coverage - see `lib/policyTypes.ts`'s
-    extensive doc comment for the precise list of what's included
+    implementation, not full coverage: what's included
     (rule action/description/call/on-match; match as-path/community/
     ip(v6)-prefix-list/protocol/metric/local-preference/tag; set
     metric/local-preference/as-path prepend+exclude/community
@@ -841,8 +840,8 @@ not a silently-missing gap.
   - As-path-list, community-list, extcommunity-list, and
     large-community-list are all the exact same shape in VyOS itself
     (name/description, rules with action/description/regex) - one
-    shared component pair (`PolicyListSection`, parametrized by
-    `kind`) handles all four, the same "shared shape, kind-
+    shared component (`PolicySection`) handles all four, and also
+    prefix lists and route maps, the same "shared shape, kind-
     conditional" pattern BGP's neighbor/peer-group split and OSPF's
     protocol parametrization already established.
   - Confirmed against docs.vyos.io and, for route-map's deeply nested
@@ -852,10 +851,6 @@ not a silently-missing gap.
     `policy local-route rule <n> source/destination address` is
     actually multi-valued in VyOS, not the single value the prose
     docs' command signature implies.
-  - `set community add`/`replace` are technically multi-valued in VyOS
-    (several community values per rule) but modeled as a single value
-    for v1 simplicity - stacking multiple values on one add/replace
-    stays Config-Tree-only.
   - **Not yet built** (still fully editable via Config Tree):
     access-lists (prefix-lists are the modern, preferred equivalent
     for most use cases - and route-map's own `access-list`-based match
@@ -1497,8 +1492,8 @@ not a silently-missing gap.
   confirmed directly against vyos-1x's
   `interface-definitions/high-availability.xml.in`/`service_conntrack-sync.xml.in`.
   Configuration needed zero backend changes, same as Load-balancing -
-  all typed modeling lives frontend-only (`haTypes.ts`/`haParse.ts`/
-  `haVrrpForm.ts`/`haConntrackSyncForm.ts`). The **VRRP** tab covers
+  all typed modeling lives frontend-only (`haVrrpForm.ts`/
+  `haConntrackSyncForm.ts`). The **VRRP** tab covers
   global settings (disable, SNMP traps, startup-delay, default
   version, global GARP timing), `group <name>` (interface, VRID,
   priority, advertise-interval, description, disable/no-preempt/
@@ -1507,18 +1502,16 @@ not a silently-missing gap.
   VyOS requires both together or neither), health-check (ping or
   script), interface tracking, transition scripts (master/backup/
   fault/stop), and nested `address`/`excluded-address`/`peer-address`
-  lists) and `sync-group <name>` (member groups - picked via a real
-  checkbox multi-select against the sibling groups list, the same
-  "live dropdown for a sibling tagNode name" pattern Load-balancing's
-  HAProxy backend picker introduced - plus its own health-check/
-  transition scripts). The **Conntrack-sync** tab covers all of
+  lists) and `sync-group <name>` (member groups, its own health-check
+  and transition scripts). The **Conntrack-sync** tab covers all of
   `service conntrack-sync`'s scalar/flag/multi-valued settings
-  (accept-protocol, expect-sync, ignore-address, listen-address via
-  ChipList.tsx, disable-external-cache/syslog, startup-resync, event-
-  listen-queue-size, mcast-group, sync-queue-size, purge-timeout) plus
+  (accept-protocol, expect-sync, ignore-address, listen-address,
+  disable-external-cache/syslog, startup-resync,
+  event-listen-queue-size, mcast-group, sync-queue-size,
+  purge-timeout) plus
   a nested sync `interface <name>` list (peer/port) - its
   `failover-mechanism vrrp sync-group` field is a real dropdown fed by the VRRP
-  tab's sync-groups, from the same `useHAConfig()` fetch. Per the
+  tab's sync-groups. Per the
   user's explicit scope decisions: both VRRP and conntrack-sync
   shipped together (not sequenced), and both tabs include a **basic
   live status panel** (`show vrrp`'s per-group state table, reusing

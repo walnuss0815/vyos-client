@@ -1,16 +1,21 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import ListsPage from './ListsPage'
 
 const POLICY = {
-  'as-path-list': { ASPL: { rule: { '10': { action: 'permit', regex: '^64512' } } } },
-  'community-list': { CL: { rule: { '10': { regex: 'no-export' } } } },
+  'as-path-list': { TRANSIT: { rule: { '10': { action: 'permit', regex: '^64512' } } } },
+  'community-list': { BLACKHOLE: { rule: { '10': { action: 'deny', regex: 'blackhole' } } } },
 }
+
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+const field = (name: string) => screen.getByRole('textbox', { name })
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+const section = (name: string) => within(screen.getByRole('region', { name }))
 
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
@@ -18,22 +23,19 @@ beforeEach(() => {
   server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: POLICY })))
 })
 
+async function open(button?: string) {
+  renderWithProviders(<ListsPage />)
+  await screen.findByRole('region', { name: 'AS paths' })
+  if (button) await click(button)
+}
+
 describe('ListsPage', () => {
-  it('renders AS-Path lists by default', async () => {
-    renderWithProviders(<ListsPage />)
-    expect(await screen.findByText('ASPL')).toBeInTheDocument()
-    expect(screen.queryByText('CL')).not.toBeInTheDocument()
-  })
-
-  it('switches to community lists', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<ListsPage />)
-    await screen.findByText('ASPL')
-
-    await user.click(screen.getByRole('button', { name: 'Community' }))
-
-    expect(await screen.findByText('CL')).toBeInTheDocument()
-    expect(screen.queryByText('ASPL')).not.toBeInTheDocument()
+  it('shows the lists of all kinds', async () => {
+    await open()
+    expect(section('AS paths').getByText('^64512')).toBeInTheDocument()
+    expect(section('Communities').getByText('blackhole')).toBeInTheDocument()
+    expect(section('Extended communities').getByText('No extended community lists yet.')).toBeInTheDocument()
+    expect(section('Large communities').getByText('No large community lists yet.')).toBeInTheDocument()
   })
 
   it('shows an error message when the query fails', async () => {
@@ -42,81 +44,37 @@ describe('ListsPage', () => {
     expect(await screen.findByText(/failed to load policy configuration/i)).toBeInTheDocument()
   })
 
-  it('creates a new as-path list', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<ListsPage />)
-    await screen.findByText('ASPL')
-
-    await user.click(screen.getByRole('button', { name: /\+ new list/i }))
-    await user.type(screen.getByLabelText(/^name/i), 'ASPL-NEW')
-    await user.type(screen.getByLabelText(/^description/i), 'upstream filter')
-    await user.click(screen.getByRole('button', { name: /queue list creation/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({
-      op: 'set',
-      path: ['policy', 'as-path-list', 'ASPL-NEW', 'description'],
-      value: 'upstream filter',
-    })
+  it('adds a rule', async () => {
+    await open('Add rule to TRANSIT')
+    await click('Queue changes')
+    expect(field('Expression')).toHaveAccessibleDescription('Enter an expression.')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Action' }), 'deny')
+    await fill(field('Expression'), '_64513$')
+    await click('Queue changes')
+    const path = ['policy', 'as-path-list', 'TRANSIT', 'rule', '20']
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...path, 'action'], value: 'deny' },
+      { op: 'set', path: [...path, 'regex'], value: '_64513$' },
+    ])
   })
 
-  it('also queues a first rule when creating a list with its optional fields filled in', async () => {
-    // Regression test: a list's rules used to only be configurable
-    // AFTER the list already existed - RulesSection only ever
-    // operates on an already-fetched list.
-    const user = userEvent.setup()
-    renderWithProviders(<ListsPage />)
-    await screen.findByText('ASPL')
-
-    await user.click(screen.getByRole('button', { name: /\+ new list/i }))
-    await user.type(screen.getByLabelText(/^name/i), 'ASPL-NEW')
-    await user.type(screen.getByLabelText(/^description/i), 'upstream filter')
-    await user.selectOptions(screen.getByLabelText(/^action/i), 'deny')
-    await user.type(screen.getByLabelText(/^regex/i), '^64514')
-    await user.click(screen.getByRole('button', { name: /queue list creation/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    const ops = changes.map((c) => c.op)
-    expect(ops).toContainEqual({
-      op: 'set',
-      path: ['policy', 'as-path-list', 'ASPL-NEW', 'rule', '10', 'action'],
-      value: 'deny',
-    })
-    expect(ops).toContainEqual({
-      op: 'set',
-      path: ['policy', 'as-path-list', 'ASPL-NEW', 'rule', '10', 'regex'],
-      value: '^64514',
-    })
+  it('changes a rule', async () => {
+    await open('Edit community list BLACKHOLE rule 10')
+    await fill(field('Expression'), '64512:666')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: ['policy', 'community-list', 'BLACKHOLE', 'rule', '10', 'regex'], value: '64512:666' },
+    ])
   })
 
-  it('deletes an existing list', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<ListsPage />)
-    await screen.findByText('ASPL')
-
-    await user.click(screen.getByRole('button', { name: /delete list/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'delete', path: ['policy', 'as-path-list', 'ASPL'] })
-  })
-
-  it('adds a rule to an existing list', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<ListsPage />)
-    await screen.findByText('ASPL')
-
-    await user.click(screen.getByRole('button', { name: /\+ add rule/i }))
-    await user.type(screen.getByPlaceholderText('rule #'), '20')
-    await user.type(screen.getByPlaceholderText('^64512'), '^64513')
-    await user.click(screen.getByRole('button', { name: /^add$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['policy', 'as-path-list', 'ASPL', 'rule', '20', 'regex'],
-      value: '^64513',
-    })
+  it('checks large communities', async () => {
+    await open('Add large community list')
+    await fill(field('Name'), 'a.b')
+    expect(field('Name')).toHaveAccessibleDescription('Use only letters, digits, - and _.')
+    await fill(field('Name'), 'LARGE')
+    await click('Queue changes')
+    await click('Add rule to LARGE')
+    await fill(field('Expression'), '64512:1')
+    expect(field('Expression')).toHaveAccessibleDescription(/three parts/)
   })
 })

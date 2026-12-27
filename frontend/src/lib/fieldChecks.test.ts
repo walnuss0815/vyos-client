@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   descriptionError,
+  hostAddressError,
   ipAddressError,
   ipv4Error,
   ipv6Error,
+  newNameError,
   numberError,
   portError,
   portListError,
@@ -123,4 +125,27 @@ describe('descriptionError', () => {
   it('rejects a single quote', () => {
     expect(descriptionError("Anna's laptop")).toMatch(/single quote/)
   })
+})
+
+describe('hostAddressError', () => {
+  it.each(['', '192.0.2.1', '192.0.2.1/24', '192.0.2.0/31', '192.0.2.1/32', '2001:db8::1', '2001:db8::1/64'])(
+    'accepts "%s"',
+    (value) => {
+      expect(hostAddressError(value)).toBeUndefined()
+    },
+  )
+  it.each(['/24', '192.0.2.1/', '192.0.2.1/33', '192.0.2.1/24/1', '2001:db8::1/129', 'eth0'])('rejects %s', (value) => {
+    expect(hostAddressError(value)).toMatch(/enter an address like/i)
+  })
+  it('rejects a whole network', () => {
+    expect(hostAddressError('192.0.2.0/24')).toMatch(/whole network/)
+  })
+})
+
+it('checks the name of a new entry', () => {
+  const rows = [{ name: 'A' }, { name: 'B', queued: 'deleted' as const }]
+  expect(newNameError(' ', rows)).toBe('Enter a name.')
+  expect(newNameError('A', rows)).toBe('A already exists.')
+  expect(newNameError('B', rows)).toMatch(/commit the deletion of B/i)
+  expect(newNameError('C', rows)).toBeUndefined()
 })
