@@ -37,7 +37,7 @@ export function parseZones(firewall: unknown): FirewallZone[] {
         name,
         description: asString(child(raw, 'description')),
         localZone: isFlagPresent(raw, 'local-zone'),
-        interfaces: asArray(child(raw, 'interface')),
+        interfaces: asArray(child(child(raw, 'member'), 'interface')),
         defaultAction: asString(child(raw, 'default-action')),
         defaultLog: isFlagPresent(raw, 'default-log'),
         from,

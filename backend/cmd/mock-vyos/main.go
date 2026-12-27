@@ -121,14 +121,14 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 		"zone": map[string]any{
 			"LAN": map[string]any{
 				"description":    "Main LAN",
-				"interface":      "eth1",
+				"member":         map[string]any{"interface": "eth1"},
 				"default-action": "drop",
 				"from": map[string]any{
 					"WAN": map[string]any{"firewall": map[string]any{"name": "WAN-LAN-v4"}},
 				},
 			},
 			"WAN": map[string]any{
-				"interface":      "eth0",
+				"member":         map[string]any{"interface": "eth0"},
 				"default-action": "drop",
 			},
 			"LOCAL": map[string]any{
