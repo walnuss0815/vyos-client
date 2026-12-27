@@ -33,6 +33,13 @@ describe('LogsPage', () => {
     expect(await screen.findByText(/failed to load this log/i)).toBeInTheDocument()
   })
 
+  it('says that VyOS does not have a log', async () => {
+    const error = "This version of VyOS doesn't have this log."
+    server.use(http.get('/api/logs', () => HttpResponse.json({ error }, { status: 422 })))
+    renderWithProviders(<LogsPage />)
+    expect(await screen.findByText(error)).toBeInTheDocument()
+  })
+
   it('shows a truncation notice when the response says the tail was cut off', async () => {
     server.use(http.get('/api/logs', () => HttpResponse.json({ lines: ['a'], truncated: true })))
     renderWithProviders(<LogsPage />)

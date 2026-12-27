@@ -87,7 +87,7 @@ export default function ProposalsField({ kind, value, onChange }: ProposalsField
               options={['optional', 'required', 'disabled']}
               empty="Default (disabled)"
               {...field('esn')}
-              hint="Extended sequence numbers (ESN), for very fast tunnels that would run out of numbers for their packets."
+              hint="Extended sequence numbers (ESN), for very fast tunnels that would run out of numbers for their packets. Older versions of VyOS don't have this option."
             />
           </SimpleGrid>
         )

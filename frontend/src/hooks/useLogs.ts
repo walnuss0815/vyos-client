@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { ApiError } from '../lib/api'
 import { getLogs, type GetLogsParams } from '../lib/vyosApi'
 import { mergeLogLines } from '../lib/mergeLogLines'
 
@@ -78,6 +79,8 @@ export function useLogs(options: UseLogsOptions) {
     truncated: query.data?.truncated ?? false,
     loaded: query.data !== undefined,
     isError: query.isError,
+    /** What VyOS or the backend says about the log itself. */
+    error: query.error instanceof ApiError && query.error.status === 422 ? query.error.message : undefined,
     isFetching: query.isFetching,
     refetch: query.refetch,
     clear: () => setShown({ ...shown, lines: [] }),

@@ -12,6 +12,7 @@ import {
   settingsForm,
   tableRow,
   textField,
+  vyosHas,
 } from './helpers'
 
 // Leave nothing behind on the shared VM (see resetConfig).
@@ -26,6 +27,7 @@ test.afterEach(() => resetConfig([['qos']]))
  * the tests off from the VM.
  */
 test('shapes and limits the traffic of an interface through real VyOS commits', async ({ page }) => {
+  const hasAckFilter = await vyosHas('qos', 'policy', 'cake', 'E2E-CAKE', 'ack-filter')
   await login(page)
 
   await page.goto('/qos/match-groups')
@@ -51,7 +53,7 @@ test('shapes and limits the traffic of an interface through real VyOS commits', 
   drawer = await openDrawer(page, 'Add policy')
   await choiceField(drawer, 'Type').selectOption('cake')
   await textField(drawer, 'Name').fill('E2E-CAKE')
-  await drawer.getByRole('checkbox', { name: 'Drop needless ACKs' }).check()
+  if (hasAckFilter) await drawer.getByRole('checkbox', { name: 'Drop needless ACKs' }).check()
   await queueDrawer(drawer)
   drawer = await openDrawer(page, 'Add policy')
   await choiceField(drawer, 'Type').selectOption('shaper-hfsc')
@@ -78,7 +80,9 @@ test('shapes and limits the traffic of an interface through real VyOS commits', 
   await choiceField(match, 'Protocol').fill('tcp')
   await match.getByRole('checkbox', { name: 'Only TCP packets with SYN' }).check()
   match = await addEntry(drawer, 'match')
-  await textField(match, 'Name').fill('arp')
+  // Before VyOS T9134, the first matches of all classes had to be for the same
+  // protocol. They are ordered by name.
+  await textField(match, 'Name').fill('zz-arp')
   await match.getByRole('button', { name: 'Ethernet' }).click()
   await choiceField(match, 'Ethernet protocol').fill('arp')
   await queueDrawer(drawer)
@@ -101,17 +105,17 @@ test('shapes and limits the traffic of an interface through real VyOS commits', 
 
   // Switches the ACK filter off again, and gives a used class other matches.
   drawer = await openDrawer(page, 'Edit QoS policy E2E-CAKE')
-  await drawer.getByRole('checkbox', { name: 'Drop needless ACKs' }).uncheck()
+  if (hasAckFilter) await drawer.getByRole('checkbox', { name: 'Drop needless ACKs' }).uncheck()
   await textField(drawer, 'Bandwidth').fill('30mbit')
   await queueDrawer(drawer)
   await page.getByRole('button', { name: 'Delete QoS policy E2E-HFSC' }).click()
   await page.getByRole('link', { name: 'E2E-OUT' }).click()
   await expect(tableRow(page, 'E2E-VOICE')).toBeVisible()
-  await expect(tableRow(page, 'random-detect')).toHaveText(/20\s*Ethernet arp; IPv6 tcp, SYN\s*random-detect\s*20%, up to 60mbit/)
+  await expect(tableRow(page, 'random-detect')).toHaveText(/20\s*IPv6 tcp, SYN; Ethernet arp\s*random-detect\s*20%, up to 60mbit/)
   await page.getByRole('button', { name: 'Delete class 10' }).click()
   drawer = await openDrawer(page, 'Edit class 20')
   await expect(textField(drawer, 'Drop most at (packets)')).toHaveValue('40')
-  match = drawer.getByRole('group', { name: 'match 2' })
+  match = drawer.getByRole('group', { name: 'match 1' })
   const ipv6 = match.getByRole('group', { name: 'IPv6' })
   await choiceField(ipv6, 'Protocol').fill('')
   await ipv6.getByRole('checkbox', { name: 'Only TCP packets with SYN' }).uncheck()
@@ -142,7 +146,7 @@ test('shapes and limits the traffic of an interface through real VyOS commits', 
   await expect(drawer.getByRole('checkbox', { name: 'Drop needless ACKs' })).not.toBeChecked()
   await drawer.getByRole('button', { name: 'Cancel' }).click()
   await page.getByRole('link', { name: 'E2E-OUT' }).click()
-  await expect(tableRow(page, 'random-detect')).toContainText('Ethernet arp; to :53')
+  await expect(tableRow(page, 'random-detect')).toContainText('to :53; Ethernet arp')
 
   // VyOS would reject this, so the page has to say so.
   await page.getByRole('button', { name: 'Delete QoS policy E2E-OUT' }).click()

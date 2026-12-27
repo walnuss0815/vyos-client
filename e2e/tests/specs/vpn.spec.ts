@@ -18,6 +18,7 @@ import {
   settingsForm,
   tableRow,
   textField,
+  vyosHas,
 } from './helpers'
 
 const CA = 'e2e-vpn-ca'
@@ -96,6 +97,8 @@ async function tab(page: Page, name: string) {
  * don't connect by themselves ("none"), so nothing leaves the VM.
  */
 test('creates, changes and deletes a site-to-site peer through real VyOS commits', async ({ page }) => {
+  const hasPpk = await vyosHas('vpn', 'ipsec', 'authentication', 'ppk', 'e2e-ppk')
+  const hasChildless = await vyosHas('vpn', 'ipsec', 'site-to-site', 'peer', 'e2e-peer', 'childless')
   await login(page)
   await queueKeys(page)
   await tab(page, 'IPsec Crypto Groups')
@@ -114,11 +117,13 @@ test('creates, changes and deletes a site-to-site peer through real VyOS commits
   await addToList(drawer, 'IDs', '192.0.2.1', '203.0.113.1')
   await drawer.locator('input[type=password]').fill(SECRET)
   await queueDrawer(drawer)
-  drawer = await openDrawer(page, 'Add post-quantum key')
-  await textField(drawer, 'Name').fill('e2e-ppk')
-  await addToList(drawer, 'IDs', 'e2e-id')
-  await drawer.locator('input[type=password]').fill(SECRET)
-  await queueDrawer(drawer)
+  if (hasPpk) {
+    drawer = await openDrawer(page, 'Add post-quantum key')
+    await textField(drawer, 'Name').fill('e2e-ppk')
+    await addToList(drawer, 'IDs', 'e2e-id')
+    await drawer.locator('input[type=password]').fill(SECRET)
+    await queueDrawer(drawer)
+  }
 
   await tab(page, 'IPsec Site-to-Site')
   drawer = await openDrawer(page, 'Add peer')
@@ -149,9 +154,11 @@ test('creates, changes and deletes a site-to-site peer through real VyOS commits
   await page.getByRole('link', { name: 'e2e-peer' }).click()
   const form = settingsForm(page, 'IPsec peer e2e-peer')
   await choiceField(form, 'Who connects').selectOption('none')
-  await form.getByRole('button', { name: 'Post-quantum key', exact: true }).click()
-  await choiceField(form, 'Key ID').fill('e2e-id')
-  await choiceField(form, 'Childless IKE').selectOption('allow')
+  if (hasPpk) {
+    await form.getByRole('button', { name: 'Post-quantum key', exact: true }).click()
+    await choiceField(form, 'Key ID').fill('e2e-id')
+  }
+  if (hasChildless) await choiceField(form, 'Childless IKE').selectOption('allow')
   await queueSettings(form)
   await commitPendingChanges(page)
 
@@ -169,11 +176,11 @@ test('creates, changes and deletes a site-to-site peer through real VyOS commits
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   await expect(tableRow(page, 'e2e-peer')).toContainText('198.51.100.0/25 ↔ 198.51.100.128/25')
   await page.getByRole('link', { name: 'e2e-peer' }).click()
-  await expect(choiceField(form, 'Key ID')).toHaveValue('e2e-id')
+  if (hasPpk) await expect(choiceField(form, 'Key ID')).toHaveValue('e2e-id')
   await choiceField(form, 'Method').selectOption('x509')
   await choiceField(form, 'Certificate').selectOption(CERTIFICATE)
   await addToList(form, 'CA certificates', CA)
-  await choiceField(form, 'Key ID').fill('')
+  if (hasPpk) await choiceField(form, 'Key ID').fill('')
   await choiceField(form, 'Childless IKE').selectOption('')
   await textField(form.getByRole('group', { name: 'tunnel 1' }), 'Remote port').fill('443')
   await queueSettings(form)

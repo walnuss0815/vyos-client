@@ -26,7 +26,7 @@ const KINDS = {
   ppk: {
     title: 'Post-quantum keys',
     noun: 'post-quantum key',
-    help: 'An additional key for IKEv2 that also protects against quantum computers. A peer names it by its ID.',
+    help: "An additional key for IKEv2 that also protects against quantum computers. A peer names it by its ID. Older versions of VyOS don't have these keys.",
     idHint: 'The names under which peers ask for the key. Each ID can only be in one key.',
     idPlaceholder: 'offices-2026',
   },

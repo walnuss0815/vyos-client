@@ -226,7 +226,7 @@ function InterfaceForm({ version, name, areas, interfaces, iface, onClose }: Int
                   options={['plaintext-password', 'md5', 'null']}
                   empty="As set for the area"
                   {...field('authentication')}
-                  hint="Has to be the same on all routers of the link. Null switches it off for this interface."
+                  hint="Has to be the same on all routers of the link. Null switches it off for this interface; older versions of VyOS don't have it."
                 />
                 {values.authentication === 'plaintext-password' && (
                   <SecretField

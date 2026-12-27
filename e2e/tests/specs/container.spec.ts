@@ -12,6 +12,7 @@ import {
   settingsForm,
   tableRow,
   textField,
+  vyosHas,
 } from './helpers'
 
 // VyOS allows 11 characters for a network.
@@ -38,6 +39,7 @@ test.afterEach(() =>
  * starts: its image doesn't exist, and the VM needs no internet access.
  */
 test('creates, changes and deletes a container and its network through real VyOS commits', async ({ page }) => {
+  const hasHealthCheck = await vyosHas('container', 'name', CONTAINER, 'health-check')
   await login(page)
   await page.goto('/container/networks')
   let drawer = await openDrawer(page, 'Add network')
@@ -79,8 +81,10 @@ test('creates, changes and deletes a container and its network through real VyOS
   await page.getByRole('link', { name: CONTAINER }).click()
   let form = settingsForm(page, `container ${CONTAINER}`)
   await form.getByRole('button', { name: 'Health check' }).click()
-  await textField(form, 'Check command').fill('curl -f http://localhost')
-  await textField(form, 'Interval in seconds').fill('30')
+  if (hasHealthCheck) {
+    await textField(form, 'Check command').fill('curl -f http://localhost')
+    await textField(form, 'Interval in seconds').fill('30')
+  }
   await form.getByRole('button', { name: 'Program' }).click()
   await textField(form, 'Command').fill('sleep 60')
   await textField(form, 'Host name').fill('e2e-host')
@@ -111,7 +115,7 @@ test('creates, changes and deletes a container and its network through real VyOS
   await expect(tableRow(page, CONTAINER)).toHaveText(/e2e-web\s*localhost\/e2e\/none:1\.0\s*E2ENET\s*18081→80\/tcp/)
   await page.goto(`/container/containers/${CONTAINER}`)
   form = settingsForm(page, `container ${CONTAINER}`)
-  await expect(textField(form, 'Check command')).toHaveValue('curl -f http://localhost')
+  if (hasHealthCheck) await expect(textField(form, 'Check command')).toHaveValue('curl -f http://localhost')
   await expect(textField(form, 'Command')).toHaveValue('sleep 60')
   await expect(textField(form.getByRole('group', { name: 'parameter 1' }), 'Value')).toHaveValue('1024')
   const secret = form.getByRole('group', { name: 'variable 1' })
@@ -124,8 +128,10 @@ test('creates, changes and deletes a container and its network through real VyOS
   await form.getByRole('button', { name: 'Remove 172.20.100.5' }).click()
   await addToList(form, 'DNS servers', '192.0.2.53')
   await textField(form, 'MAC address').fill('02:00:00:00:e2:e1')
-  await textField(form, 'Check command').fill('')
-  await textField(form, 'Interval in seconds').fill('')
+  if (hasHealthCheck) {
+    await textField(form, 'Check command').fill('')
+    await textField(form, 'Interval in seconds').fill('')
+  }
   await form.getByRole('button', { name: 'Remove volume 1' }).click()
   await textField(form.getByRole('group', { name: 'port 1' }), 'Port on the router').fill('18082')
   await form.getByRole('checkbox', { name: 'Disable this container' }).check()

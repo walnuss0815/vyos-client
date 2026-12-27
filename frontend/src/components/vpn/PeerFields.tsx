@@ -325,7 +325,7 @@ export function PeerOptionFields({ ikeGroups, ppks, ...form }: PeerFieldsProps) 
             suggestions={[...new Set(ppks.flatMap((key) => key.ids))]}
             {...field('ppkId')}
             error={(ppkId || ppkRequired) && needsIkev2}
-            hint="One of the IDs of a post-quantum key from IPsec Crypto Groups."
+            hint="One of the IDs of a post-quantum key from IPsec Crypto Groups. Older versions of VyOS don't have this option."
           />
           <CheckField
             label="Required"
@@ -366,7 +366,7 @@ export function PeerOptionFields({ ikeGroups, ppks, ...form }: PeerFieldsProps) 
               empty="Not set"
               {...field('childless')}
               error={childless && needsIkev2}
-              hint="Connects first and sets up the tunnels afterwards. Recommended with a post-quantum key."
+              hint="Connects first and sets up the tunnels afterwards. Recommended with a post-quantum key. Older versions of VyOS don't have this option."
             />
           </SimpleGrid>
           <ListField

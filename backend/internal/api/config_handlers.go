@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"regexp"
 	"strings"
 
 	"github.com/walnuss0815/vyos-client/backend/internal/auth"
@@ -419,9 +420,22 @@ func (s *Server) handleVyOSError(w http.ResponseWriter, action string, err error
 		// Typically a real validation error from VyOS's commit
 		// process (e.g. "Protocol must be defined if specifying a
 		// port"); safe and useful to show the user directly.
-		writeError(w, http.StatusUnprocessableEntity, apiErr.Message)
+		message := withoutTraceback(apiErr.Message)
+		if message != apiErr.Message {
+			s.Logger.Error("vyos script failed", "action", action, "error", apiErr.Message)
+		}
+		writeError(w, http.StatusUnprocessableEntity, message)
 	default:
 		s.Logger.Error("vyos api call failed", "action", action, "error", apiErr.Message, "status", apiErr.StatusCode)
 		writeError(w, http.StatusBadGateway, "failed "+action)
 	}
+}
+
+// tracebackPattern matches Python tracebacks, without the line behind them that
+// names the error, and the texts between chained ones.
+var tracebackPattern = regexp.MustCompile(
+	`(?m)^Traceback \(most recent call last\):\n([ \t].*\n)*|\n?^(The above|During handling of the above) exception.*\n\n?`)
+
+func withoutTraceback(message string) string {
+	return tracebackPattern.ReplaceAllString(message, "")
 }

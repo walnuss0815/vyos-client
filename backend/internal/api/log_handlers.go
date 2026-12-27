@@ -1,10 +1,12 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/walnuss0815/vyos-client/backend/internal/vyos"
 )
@@ -105,11 +107,26 @@ func (s *Server) handleLogs(w http.ResponseWriter, r *http.Request) {
 	}
 
 	result, err := s.VyOS.ShowLogTail(r.Context(), path, lines)
+	if isUnknownLog(path, result, err) {
+		writeError(w, http.StatusUnprocessableEntity, "This version of VyOS doesn't have this log.")
+		return
+	}
 	if err != nil {
 		s.handleVyOSError(w, "fetching logs", err)
 		return
 	}
 	writeJSON(w, http.StatusOK, result)
+}
+
+// isUnknownLog reports whether VyOS doesn't have the command. Older versions
+// take an unknown word after `show log` for a number of lines, and complain
+// about it in the output of a successful command.
+func isUnknownLog(path []string, result *vyos.LogLines, err error) bool {
+	var apiErr *vyos.APIError
+	if errors.As(err, &apiErr) {
+		return strings.Contains(apiErr.Message, "Invalid command:")
+	}
+	return err == nil && len(result.Lines) == 1 && result.Lines[0] == "'"+path[len(path)-1]+"' is not a valid number"
 }
 
 // parseLogLines parses the `?lines=` query param, defaulting to

@@ -226,6 +226,7 @@ function ServerSettings({ config }: { config: QueuedNode<Dhcpv6ServerConfig> }) 
               empty="Default (info)"
               value={values.logLevel}
               onChange={(value) => update('logLevel', value)}
+              hint="Older versions of VyOS don't have this option."
             />
           </SimpleGrid>
           <CheckField

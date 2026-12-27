@@ -157,6 +157,7 @@ export function MatchesField({ value, onChange, submitted, inGroup }: MatchesFie
                     placeholder="any"
                     suggestions={ETHER_PROTOCOLS}
                     {...field('etherProtocol')}
+                    hint="Older versions of VyOS can fail to commit this together with matches for other protocols."
                   />
                 </SimpleGrid>
               </OptionalFieldset>

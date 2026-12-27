@@ -60,13 +60,13 @@ const OPTIONS: { key: keyof NtpServerValues; label: string; short: string; hint:
     key: 'interleave',
     label: 'Interleaved mode',
     short: 'interleaved',
-    hint: 'More exact if both ends measure the time in their network card.',
+    hint: "More exact if both ends measure the time in their network card. Older versions of VyOS don't have this option.",
   },
   {
     key: 'ptp',
     label: 'Over PTP',
     short: 'PTP',
-    hint: 'Sends the packets as PTP, because some network cards only measure the time of those.',
+    hint: "Sends the packets as PTP, because some network cards only measure the time of those. Older versions of VyOS don't have this option.",
   },
 ]
 
@@ -213,7 +213,7 @@ function NtpSettings({ config }: { config: QueuedNode<NtpConfig> }) {
                   placeholder="off"
                   {...field('localStratum')}
                   error={numberError(values.localStratum, 1, 15)}
-                  hint="Offers the router's own clock while no server can be reached. Clients prefer sources with a lower number."
+                  hint="Offers the router's own clock while no server can be reached. Clients prefer sources with a lower number. Older versions of VyOS don't have this option."
                 />
               </SimpleGrid>
             </Fieldset>
@@ -223,7 +223,7 @@ function NtpSettings({ config }: { config: QueuedNode<NtpConfig> }) {
                   label="Source interface"
                   placeholder="automatic"
                   {...field('sourceInterface')}
-                  hint="Has to be in the VRF below, if there is one."
+                  hint="Has to be in the VRF below, if there is one. Older versions of VyOS don't have this option."
                 />
                 <ListField
                   label="Source addresses"
@@ -231,7 +231,7 @@ function NtpSettings({ config }: { config: QueuedNode<NtpConfig> }) {
                   {...field('sourceAddresses')}
                   check={listenAddressError}
                   error={onePerFamilyError(values.sourceAddresses)}
-                  hint="Addresses of the router, at most one IPv4 and one IPv6 address."
+                  hint="Addresses of the router, at most one IPv4 and one IPv6 address. Older versions of VyOS don't have this option."
                 />
               </SimpleGrid>
             </Fieldset>
@@ -248,7 +248,7 @@ function NtpSettings({ config }: { config: QueuedNode<NtpConfig> }) {
             <CheckField
               label="Allow PTP packets"
               {...field('ptp')}
-              hint="Has to be on before a server can be used over PTP."
+              hint="Has to be on before a server can be used over PTP. Older versions of VyOS don't have this option."
             />
           </Stack>
         )

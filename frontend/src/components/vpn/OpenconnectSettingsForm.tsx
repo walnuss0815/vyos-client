@@ -67,7 +67,7 @@ export function SignInModeField({ values, update, submitted }: FormProps) {
       value={mode}
       onChange={onChange}
       error={submitted && !mode && 'Choose a method.'}
-      hint="otp is a one-time code, and password-otp needs both. These use the users on this router. certificate needs a certificate on each client."
+      hint="otp is a one-time code, and password-otp needs both. These use the users on this router. certificate needs a certificate on each client. Older versions of VyOS don't have certificate."
     />
   )
 }
@@ -264,12 +264,13 @@ function ScriptFields(form: FormProps) {
           label="After a client connected"
           placeholder="/config/scripts/connect.sh"
           {...field('scriptConnect')}
-          hint="The file has to exist in /config/scripts."
+          hint="The file has to exist in /config/scripts. Older versions of VyOS don't have this option."
         />
         <TextField
           label="After a client disconnected"
           placeholder="/config/scripts/disconnect.sh"
           {...field('scriptDisconnect')}
+          hint="The file has to exist in /config/scripts. Older versions of VyOS don't have this option."
         />
       </SimpleGrid>
     </OptionalFieldset>
