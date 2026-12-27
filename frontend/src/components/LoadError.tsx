@@ -1,6 +1,6 @@
+import { Alert, Button, Group } from '@mantine/core'
 import { type Query, useIsFetching, useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
-import { buttonClass } from '../lib/formStyles'
 
 const failedQueries = {
   type: 'active' as const,
@@ -14,15 +14,13 @@ export default function LoadError({ children }: { children: ReactNode }) {
   const refetching = useIsFetching(failedQueries) > 0
 
   return (
-    <div role="alert" className="mb-2 flex flex-wrap items-center gap-2 text-sm text-danger-500">
-      <p>{children}</p>
-      <button
-        onClick={() => queryClient.refetchQueries(failedQueries)}
-        disabled={refetching}
-        className={`bg-accent-600 ${buttonClass}`}
-      >
-        Try again
-      </button>
-    </div>
+    <Alert color="red" mb="md" py="xs">
+      <Group justify="space-between" gap="xs">
+        <span>{children}</span>
+        <Button variant="default" onClick={() => queryClient.refetchQueries(failedQueries)} disabled={refetching}>
+          Try again
+        </Button>
+      </Group>
+    </Alert>
   )
 }

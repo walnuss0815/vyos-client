@@ -1,9 +1,10 @@
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DHCPStaticMapping, DHCPSubnet } from '../../lib/dhcpConfigTypes'
 import type { DHCPLease } from '../../lib/vyosApi'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { renderWithProviders } from '../../test/testUtils'
 import MakeStaticModal from './MakeStaticModal'
 
 beforeEach(() => {
@@ -36,7 +37,7 @@ const basePath = [
 
 describe('MakeStaticModal', () => {
   it('pre-fills name/MAC/IP from the lease, and DUID blank', () => {
-    render(<MakeStaticModal lease={lease} existingNames={[]} onDone={() => {}} />)
+    renderWithProviders(<MakeStaticModal lease={lease} existingNames={[]} onDone={() => {}} />)
     expect(screen.getByLabelText(/^name/i)).toHaveValue('VPCS1')
     expect(screen.getByLabelText(/ip address/i)).toHaveValue('192.168.1.134')
     expect(screen.getByLabelText(/mac address/i)).toHaveValue('00:50:79:66:68:09')
@@ -46,7 +47,7 @@ describe('MakeStaticModal', () => {
   it('queues mac + ip-address ops under the suggested name on submit', async () => {
     const user = userEvent.setup()
     const onDone = vi.fn()
-    render(<MakeStaticModal lease={lease} existingNames={[]} onDone={onDone} />)
+    renderWithProviders(<MakeStaticModal lease={lease} existingNames={[]} onDone={onDone} />)
 
     await user.click(screen.getByRole('button', { name: /queue mapping/i }))
 
@@ -66,7 +67,7 @@ describe('MakeStaticModal', () => {
 
   it('lets the name/MAC/IP be edited before submitting', async () => {
     const user = userEvent.setup()
-    render(<MakeStaticModal lease={lease} existingNames={[]} onDone={() => {}} />)
+    renderWithProviders(<MakeStaticModal lease={lease} existingNames={[]} onDone={() => {}} />)
 
     await user.clear(screen.getByLabelText(/^name/i))
     await user.type(screen.getByLabelText(/^name/i), 'my-device')
@@ -85,14 +86,14 @@ describe('MakeStaticModal', () => {
   })
 
   it('disables submit and shows an error when the name already exists', () => {
-    render(<MakeStaticModal lease={lease} existingNames={['VPCS1']} onDone={() => {}} />)
+    renderWithProviders(<MakeStaticModal lease={lease} existingNames={['VPCS1']} onDone={() => {}} />)
     expect(screen.getByText(/mapping VPCS1 already exists/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /queue mapping/i })).toBeDisabled()
   })
 
   it('disables submit and shows an error when both MAC and DUID are cleared', async () => {
     const user = userEvent.setup()
-    render(<MakeStaticModal lease={lease} existingNames={[]} onDone={() => {}} />)
+    renderWithProviders(<MakeStaticModal lease={lease} existingNames={[]} onDone={() => {}} />)
 
     await user.clear(screen.getByLabelText(/mac address/i))
 
@@ -102,7 +103,7 @@ describe('MakeStaticModal', () => {
 
   it('allows submitting with only a DUID and no MAC address', async () => {
     const user = userEvent.setup()
-    render(<MakeStaticModal lease={lease} existingNames={[]} onDone={() => {}} />)
+    renderWithProviders(<MakeStaticModal lease={lease} existingNames={[]} onDone={() => {}} />)
 
     await user.clear(screen.getByLabelText(/mac address/i))
     await user.type(screen.getByLabelText(/duid/i), '00:01:02:03')
@@ -113,7 +114,7 @@ describe('MakeStaticModal', () => {
   it('calls onDone without queuing anything when cancelled', async () => {
     const user = userEvent.setup()
     const onDone = vi.fn()
-    render(<MakeStaticModal lease={lease} existingNames={[]} onDone={onDone} />)
+    renderWithProviders(<MakeStaticModal lease={lease} existingNames={[]} onDone={onDone} />)
 
     await user.click(screen.getByRole('button', { name: /cancel/i }))
 
@@ -122,7 +123,7 @@ describe('MakeStaticModal', () => {
   })
 
   it('notes that the device needs to renew its lease to pick up a new address', () => {
-    render(<MakeStaticModal lease={lease} existingNames={[]} onDone={() => {}} />)
+    renderWithProviders(<MakeStaticModal lease={lease} existingNames={[]} onDone={() => {}} />)
     expect(screen.getByText(/won't actually start using a new address here/i)).toBeInTheDocument()
   })
 })
@@ -130,7 +131,7 @@ describe('MakeStaticModal', () => {
 describe('MakeStaticModal - IP address validation', () => {
   it('disables submit and shows an error for a malformed IP address', async () => {
     const user = userEvent.setup()
-    render(<MakeStaticModal lease={lease} existingNames={[]} onDone={() => {}} />)
+    renderWithProviders(<MakeStaticModal lease={lease} existingNames={[]} onDone={() => {}} />)
 
     await user.clear(screen.getByLabelText(/ip address/i))
     await user.type(screen.getByLabelText(/ip address/i), 'not-an-ip')
@@ -141,7 +142,7 @@ describe('MakeStaticModal - IP address validation', () => {
 
   it('allows submitting with the IP address left blank (falls back to the dynamic pool)', async () => {
     const user = userEvent.setup()
-    render(<MakeStaticModal lease={lease} existingNames={[]} onDone={() => {}} />)
+    renderWithProviders(<MakeStaticModal lease={lease} existingNames={[]} onDone={() => {}} />)
 
     await user.clear(screen.getByLabelText(/ip address/i))
 
@@ -159,7 +160,7 @@ describe('MakeStaticModal - IP address validation', () => {
 
   it('warns when the typed IP falls inside the subnet\'s own dynamic range', async () => {
     const user = userEvent.setup()
-    render(<MakeStaticModal lease={lease} subnet={subnet} existingNames={[]} onDone={() => {}} />)
+    renderWithProviders(<MakeStaticModal lease={lease} subnet={subnet} existingNames={[]} onDone={() => {}} />)
 
     await user.clear(screen.getByLabelText(/ip address/i))
     await user.type(screen.getByLabelText(/ip address/i), '192.168.1.175')
@@ -171,7 +172,7 @@ describe('MakeStaticModal - IP address validation', () => {
 
   it('does not warn when the typed IP falls outside the dynamic range', async () => {
     const user = userEvent.setup()
-    render(<MakeStaticModal lease={lease} subnet={subnet} existingNames={[]} onDone={() => {}} />)
+    renderWithProviders(<MakeStaticModal lease={lease} subnet={subnet} existingNames={[]} onDone={() => {}} />)
 
     await user.clear(screen.getByLabelText(/ip address/i))
     await user.type(screen.getByLabelText(/ip address/i), '192.168.1.10')
@@ -181,7 +182,7 @@ describe('MakeStaticModal - IP address validation', () => {
 
   it('does not warn when no subnet is given at all', async () => {
     const user = userEvent.setup()
-    render(<MakeStaticModal lease={lease} existingNames={[]} onDone={() => {}} />)
+    renderWithProviders(<MakeStaticModal lease={lease} existingNames={[]} onDone={() => {}} />)
 
     await user.clear(screen.getByLabelText(/ip address/i))
     await user.type(screen.getByLabelText(/ip address/i), '192.168.1.175')
@@ -198,7 +199,7 @@ describe('MakeStaticModal - editing an existing mapping', () => {
   }
 
   it('shows "Edit static mapping" as the title and pre-fills from the mapping', () => {
-    render(<MakeStaticModal lease={lease} mapping={mapping} existingNames={['VPCS1']} onDone={() => {}} />)
+    renderWithProviders(<MakeStaticModal lease={lease} mapping={mapping} existingNames={['VPCS1']} onDone={() => {}} />)
     expect(screen.getByRole('dialog', { name: 'Edit static mapping' })).toBeInTheDocument()
     expect(screen.getByLabelText(/^name/i)).toHaveValue('VPCS1')
     expect(screen.getByLabelText(/ip address/i)).toHaveValue('192.168.1.134')
@@ -206,12 +207,12 @@ describe('MakeStaticModal - editing an existing mapping', () => {
   })
 
   it('disables the name field - VyOS tagNode identifiers are not renamed in place', () => {
-    render(<MakeStaticModal lease={lease} mapping={mapping} existingNames={['VPCS1']} onDone={() => {}} />)
+    renderWithProviders(<MakeStaticModal lease={lease} mapping={mapping} existingNames={['VPCS1']} onDone={() => {}} />)
     expect(screen.getByLabelText(/^name/i)).toBeDisabled()
   })
 
   it('does not treat the mapping\'s own name as a collision', () => {
-    render(<MakeStaticModal lease={lease} mapping={mapping} existingNames={['VPCS1']} onDone={() => {}} />)
+    renderWithProviders(<MakeStaticModal lease={lease} mapping={mapping} existingNames={['VPCS1']} onDone={() => {}} />)
     expect(screen.queryByText(/already exists/i)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /save changes/i })).not.toBeDisabled()
   })
@@ -219,7 +220,7 @@ describe('MakeStaticModal - editing an existing mapping', () => {
   it('only queues an op for the field that actually changed', async () => {
     const user = userEvent.setup()
     const onDone = vi.fn()
-    render(<MakeStaticModal lease={lease} mapping={mapping} existingNames={['VPCS1']} onDone={onDone} />)
+    renderWithProviders(<MakeStaticModal lease={lease} mapping={mapping} existingNames={['VPCS1']} onDone={onDone} />)
 
     await user.clear(screen.getByLabelText(/ip address/i))
     await user.type(screen.getByLabelText(/ip address/i), '192.168.1.200')
@@ -237,7 +238,7 @@ describe('MakeStaticModal - editing an existing mapping', () => {
 
   it('queues nothing when nothing was changed', async () => {
     const user = userEvent.setup()
-    render(<MakeStaticModal lease={lease} mapping={mapping} existingNames={['VPCS1']} onDone={() => {}} />)
+    renderWithProviders(<MakeStaticModal lease={lease} mapping={mapping} existingNames={['VPCS1']} onDone={() => {}} />)
 
     await user.click(screen.getByRole('button', { name: /save changes/i }))
 

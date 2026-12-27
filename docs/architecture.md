@@ -987,6 +987,22 @@ Tailwind's reset and below its utilities.
 `frontend/src/lib/mantineTheme.ts` gives Mantine the same palette as
 `index.css` and takes light/dark/auto from `store/theme.ts`.
 
+Pages are built from a few shared parts in `frontend/src/components`;
+`pages/interfaces/VrfPage.tsx` uses all of them:
+
+- `AreaLayout`: title and tabs of an area. It stays in place while the
+  tab changes, so a page puts its main button there with `AreaAction`,
+  a portal.
+- `LoadState`: loader, error or content. After a failed refresh, the old
+  content stays visible below the error.
+- `DataTable` with `RowAction`: sortable table. On narrow screens, only
+  the first column stays and the others move below it.
+- `FormDrawer`: form in a side drawer. It doesn't submit while a field
+  shows an error, and asks before it discards input.
+
+`FormDrawer` and `Modal` are open for as long as they are rendered, so
+every opening starts with fresh form state.
+
 ## Auth: stateless sessions
 
 `backend/internal/auth/session.go` issues HMAC-SHA256-signed session

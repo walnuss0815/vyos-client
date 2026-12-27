@@ -46,8 +46,7 @@
  * <html> by store/theme.ts, overrides them for dark mode. Every file in
  * this codebase was written against the original dark-only palette
  * using plain semantic classes (bg-surface-900, text-slate-400, ...),
- * so the `.dark` block below simply restates those original values -
- * dark mode looks pixel-identical to before this system existed.
+ * so the `.dark` block below mostly restates those original values.
  *
  * `white` (used only as `text-white`/`hover:text-white` throughout the
  * app, always for the strongest/primary text color) is intentionally
@@ -68,7 +67,8 @@
   --color-accent-500: #2563eb;
   --color-accent-600: #2563eb;
 
-  /* Text tokens are kept at WCAG AA contrast (>= 4.5:1) on white. */
+  /* Text tokens are kept at WCAG AA contrast (>= 4.5:1) on white, the
+   * slate ones on all surfaces. */
   --color-danger-400: #b91c1c;
   --color-danger-500: #dc2626;
   --color-danger-600: #dc2626;
@@ -82,8 +82,8 @@
   --color-slate-200: #1e293b;
   --color-slate-300: #334155;
   --color-slate-400: #475569;
-  --color-slate-500: #64748b;
-  --color-slate-600: #64748b;
+  --color-slate-500: #57667d;
+  --color-slate-600: #57667d;
 }
 
 .dark {
@@ -110,8 +110,8 @@
   --color-slate-200: oklch(92.9% 0.013 255.508);
   --color-slate-300: oklch(86.9% 0.022 252.894);
   --color-slate-400: oklch(70.4% 0.04 256.788);
-  --color-slate-500: oklch(55.4% 0.046 257.417);
-  --color-slate-600: oklch(44.6% 0.043 257.281);
+  --color-slate-500: #7c8ba1;
+  --color-slate-600: #7c8ba1;
 }
 
 /*

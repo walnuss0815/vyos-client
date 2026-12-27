@@ -1,9 +1,10 @@
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { DHCPSharedNetwork } from '../lib/dhcpConfigTypes'
 import type { DHCPLease } from '../lib/vyosApi'
 import { usePendingChangesStore } from '../store/pendingChanges'
+import { renderWithProviders } from '../test/testUtils'
 import DHCPLeasesTable from './DHCPLeasesTable'
 
 beforeEach(() => {
@@ -26,7 +27,7 @@ const activeLease: DHCPLease = {
 
 describe('DHCPLeasesTable', () => {
   it('renders a lease with its IP, MAC, hostname, state, pool, and expiry', () => {
-    render(<DHCPLeasesTable leases={[activeLease]} />)
+    renderWithProviders(<DHCPLeasesTable leases={[activeLease]} />)
 
     expect(screen.getByText('192.168.1.134')).toBeInTheDocument()
     expect(screen.getByText('00:50:79:66:68:09')).toBeInTheDocument()
@@ -37,13 +38,13 @@ describe('DHCPLeasesTable', () => {
   })
 
   it('shows an empty-state message when there are no leases', () => {
-    render(<DHCPLeasesTable leases={[]} />)
+    renderWithProviders(<DHCPLeasesTable leases={[]} />)
     expect(screen.getByText(/no active leases/i)).toBeInTheDocument()
   })
 
   it('opens the make-static modal, pre-filled from the lease, and queues mac + ip-address ops on submit', async () => {
     const user = userEvent.setup()
-    render(<DHCPLeasesTable leases={[activeLease]} />)
+    renderWithProviders(<DHCPLeasesTable leases={[activeLease]} />)
 
     await user.click(screen.getByRole('button', { name: /make static/i }))
 
@@ -97,17 +98,17 @@ describe('DHCPLeasesTable', () => {
   })
 
   it('disables "Make static" when the lease has no resolved subnet', () => {
-    render(<DHCPLeasesTable leases={[{ ...activeLease, subnet: undefined }]} />)
+    renderWithProviders(<DHCPLeasesTable leases={[{ ...activeLease, subnet: undefined }]} />)
     expect(screen.getByRole('button', { name: /make static/i })).toBeDisabled()
   })
 
   it('shows the Pool column by default', () => {
-    render(<DHCPLeasesTable leases={[activeLease]} />)
+    renderWithProviders(<DHCPLeasesTable leases={[activeLease]} />)
     expect(screen.getByRole('columnheader', { name: 'Pool' })).toBeInTheDocument()
   })
 
   it('hides the Pool column when showPoolColumn is false', () => {
-    render(<DHCPLeasesTable leases={[activeLease]} showPoolColumn={false} />)
+    renderWithProviders(<DHCPLeasesTable leases={[activeLease]} showPoolColumn={false} />)
     expect(screen.queryByRole('columnheader', { name: 'Pool' })).not.toBeInTheDocument()
     // The pool value itself ("LAN") shouldn't render anywhere in the row either.
     expect(screen.queryByText('LAN')).not.toBeInTheDocument()
@@ -134,14 +135,14 @@ describe('DHCPLeasesTable', () => {
     ]
 
     it('shows "Edit" instead of "Make static"', () => {
-      render(<DHCPLeasesTable leases={[activeLease]} sharedNetworks={sharedNetworks} />)
+      renderWithProviders(<DHCPLeasesTable leases={[activeLease]} sharedNetworks={sharedNetworks} />)
       expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /make static/i })).not.toBeInTheDocument()
     })
 
     it('opens the modal in edit mode, pre-filled from the existing mapping, with a read-only name', async () => {
       const user = userEvent.setup()
-      render(<DHCPLeasesTable leases={[activeLease]} sharedNetworks={sharedNetworks} />)
+      renderWithProviders(<DHCPLeasesTable leases={[activeLease]} sharedNetworks={sharedNetworks} />)
 
       await user.click(screen.getByRole('button', { name: 'Edit' }))
 
@@ -155,7 +156,7 @@ describe('DHCPLeasesTable', () => {
 
     it('still shows "Make static" for a different lease with no matching mapping', () => {
       const otherLease = { ...activeLease, macAddress: 'aa:bb:cc:dd:ee:ff', ipAddress: '192.168.1.200' }
-      render(<DHCPLeasesTable leases={[otherLease]} sharedNetworks={sharedNetworks} />)
+      renderWithProviders(<DHCPLeasesTable leases={[otherLease]} sharedNetworks={sharedNetworks} />)
       expect(screen.getByRole('button', { name: /make static/i })).toBeInTheDocument()
     })
   })

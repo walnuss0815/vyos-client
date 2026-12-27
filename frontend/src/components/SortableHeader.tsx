@@ -20,7 +20,7 @@ export default function SortableHeader({
       <button
         type="button"
         onClick={onClick}
-        className={`flex items-center gap-1 uppercase tracking-wide ${
+        className={`flex items-center gap-1 [text-transform:inherit] ${
           active ? 'text-slate-200' : 'text-slate-500 hover:text-slate-300'
         }`}
       >

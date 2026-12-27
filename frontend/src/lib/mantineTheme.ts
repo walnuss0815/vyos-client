@@ -30,9 +30,19 @@ export const theme = createTheme({
     Checkbox: { defaultProps: { size: 'xs' } },
     // Tailwind's reset removes the padding that keeps the legend off the border.
     Fieldset: { styles: { legend: { fontWeight: 600, paddingInline: 6, marginInline: -6 } } },
+    // With an error, the placeholder would be red like a value.
+    Input: { vars: () => ({ wrapper: { '--input-placeholder-color': 'var(--mantine-color-placeholder)' } }) },
     InputWrapper: { styles: { label: { color: 'var(--mantine-color-dimmed)' } } },
     TextInput: { defaultProps: { size: 'xs' } },
-    Tooltip: { defaultProps: { withArrow: true, multiline: true, maw: 260, fz: 'xs' } },
+    Tooltip: {
+      defaultProps: {
+        withArrow: true,
+        multiline: true,
+        maw: 260,
+        fz: 'xs',
+        events: { hover: true, focus: true, touch: false },
+      },
+    },
   },
 })
 

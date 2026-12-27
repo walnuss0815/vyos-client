@@ -1,3 +1,4 @@
+import { Button } from '@mantine/core'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
@@ -30,7 +31,7 @@ const ROLLBACK_CONFIRM_SECONDS = 90
  *   ImagesPage.tsx's image delete) - a reboot is disruptive but
  *   self-recovering.
  * - Poweroff requires typing the router's own hostname into a modal
- *   dialog (the first user of Modal.tsx) before it's enabled - a
+ *   dialog before it's enabled - a
  *   stronger deliberate-input confirmation, since a remote poweroff
  *   may be unrecoverable without physical/IPMI/PDU access to the
  *   router (nothing in this app can turn it back on).
@@ -334,19 +335,12 @@ function PoweroffSection({ hostname }: { hostname: string }) {
           onClose={() => setShowModal(false)}
           footer={
             <>
-              <button
-                onClick={() => void handlePoweroff()}
-                disabled={!canConfirm || busy}
-                className={`bg-danger-600 ${buttonClass}`}
-              >
-                {busy ? 'Powering off…' : 'Power off now'}
-              </button>
-              <button
-                onClick={() => setShowModal(false)}
-                className="text-xs text-slate-400 hover:text-slate-200"
-              >
+              <Button variant="default" onClick={() => setShowModal(false)}>
                 Cancel
-              </button>
+              </Button>
+              <Button color="red" onClick={() => void handlePoweroff()} disabled={!canConfirm || busy}>
+                {busy ? 'Powering off…' : 'Power off now'}
+              </Button>
             </>
           }
         >
@@ -358,7 +352,7 @@ function PoweroffSection({ hostname }: { hostname: string }) {
           <label className={labelClass}>
             Hostname
             <input
-              autoFocus
+              data-autofocus
               value={typedHostname}
               onChange={(e) => setTypedHostname(e.target.value)}
               className={inputClass}
