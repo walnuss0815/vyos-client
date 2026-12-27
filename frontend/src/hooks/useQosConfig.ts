@@ -1,29 +1,40 @@
-import { useQuery } from '@tanstack/react-query'
-import { useMemo } from 'react'
-import { parseQosConfig } from '../lib/qosParse'
-import { getConfigTree } from '../lib/vyosApi'
+import {
+  parseQosInterfaces,
+  qosInterfacePath,
+  qosMatchGroupUsers,
+  qosPolicyUsers,
+  qosProblems,
+} from '../lib/qosInterfaceForm'
+import { parseQosMatchGroups, qosMatchGroupPath } from '../lib/qosMatchForm'
+import { parseQosPolicies, qosPolicyPath } from '../lib/qosPolicyForm'
+import { useQueuedConfig } from './useQueuedConfig'
 
-/**
- * Shared data source for every QoS tab (Policies, Interfaces,
- * Match Groups): fetches `qos` once (query key
- * `['config-tree', 'qos']`) and derives every typed view - same "one
- * fetch, several derived lists" shape as useFirewallConfig()/
- * useLoadBalancingConfig(). Every policy type's list, the interface
- * bindings, and the reusable match groups all come from this single
- * hook, which is what lets the interface-binding picker and a class's
- * match-group reference both be real dropdowns fed by sibling data
- * from the same fetch (the pattern Load-balancing's HAProxy backend
- * picker introduced).
- */
+/** The QoS configuration with the queued changes. */
 export function useQosConfig() {
-  const query = useQuery({
-    queryKey: ['config-tree', 'qos'],
-    queryFn: () => getConfigTree(['qos']),
-  })
+  const { rows, node, loaded, isError } = useQueuedConfig('qos')
+  const { tree, committed } = node((qos) => ({ tree: qos }), ['qos'])
+  const usersOfPolicy = (name: string) => qosPolicyUsers(tree, name).join(', ')
+  const interfaces = rows(parseQosInterfaces, ({ name }) => qosInterfacePath(name))
 
-  const qos = query.data?.data
-
-  const derived = useMemo(() => parseQosConfig(qos), [qos])
-
-  return { ...query, ...derived }
+  return {
+    rows,
+    loaded,
+    isError,
+    interfaces,
+    /** Of all types, also of those without a form. */
+    policies: rows(parseQosPolicies, ({ type, name }) => qosPolicyPath(type, name)),
+    matchGroups: rows(parseQosMatchGroups, ({ name }) => qosMatchGroupPath(name)),
+    /** The configuration on the router. */
+    committed: committed.tree,
+    problems: qosProblems(tree),
+    /** VyOS only checks the policies while an interface uses one. */
+    isChecked: interfaces.some(({ queued }) => queued !== 'deleted'),
+    usersOfPolicy,
+    /** What stops working without a policy, if it is used. */
+    policyWarning(name: string) {
+      const users = usersOfPolicy(name)
+      if (users) return `Still used by ${users}. VyOS rejects the commit until no interface uses the policy.`
+    },
+    usersOfMatchGroup: (name: string) => qosMatchGroupUsers(tree, name).join(', '),
+  }
 }

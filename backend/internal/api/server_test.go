@@ -2594,7 +2594,7 @@ func TestHAProxyStatus_RequiresAuth(t *testing.T) {
 func TestHAProxyStatus_ReturnsParsedRows(t *testing.T) {
 	e := newTestEnv(t)
 	e.login(t)
-	e.fakeVyOS.ShowOutputs["load-balancing haproxy"] = "Proxy name    Role      Status    Req rate  Resp time    Last change\n" +
+	e.fakeVyOS.ShowOutputs["haproxy"] = "Proxy name    Role      Status    Req rate  Resp time    Last change\n" +
 		"------------  --------  --------  --------  -----------  -----------\n" +
 		"web           FRONTEND  OPEN      0                       1d2h\n"
 
@@ -2621,7 +2621,7 @@ func TestHAProxyStatus_ReturnsParsedRows(t *testing.T) {
 func TestHAProxyStatus_PropagatesUnconfiguredError(t *testing.T) {
 	e := newTestEnv(t)
 	e.login(t)
-	e.fakeVyOS.ShowErrors["load-balancing haproxy"] = "Haproxy is not configured"
+	e.fakeVyOS.ShowErrors["haproxy"] = "Haproxy is not configured"
 
 	resp := e.doJSON(t, http.MethodGet, "/api/load-balancing/haproxy/status", nil)
 	defer func() { _ = resp.Body.Close() }()

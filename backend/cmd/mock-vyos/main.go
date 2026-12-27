@@ -702,6 +702,8 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 	}
 	fake.Config["pki"] = pkiConfig(time.Now())
 	fake.Config["vpn"] = vpnConfig()
+	fake.Config["load-balancing"] = loadBalancingConfig()
+	fake.Config["qos"] = qosConfig()
 	fake.Config["protocols"] = map[string]any{
 		"static": map[string]any{
 			"route": map[string]any{
@@ -1106,6 +1108,7 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 	}
 
 	seedShowOutputs(fake, elapsed)
+	seedTrafficStatus(fake)
 }
 
 // seedShowOutputs populates the operational-mode ("show ...") data the

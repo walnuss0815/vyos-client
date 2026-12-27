@@ -12,7 +12,7 @@ import {
   PeerTunnelsField,
   PeerVtiFields,
 } from '../../components/vpn/PeerFields'
-import VpnEntryDrawer from '../../components/vpn/VpnEntryDrawer'
+import EntryDrawer from '../../components/EntryDrawer'
 import { useIpsecPeers } from '../../hooks/useIpsecPeers'
 import { compareStrings } from '../../lib/sortable'
 import { blankPeer, PEER_WARNING, peerPath, peerToOps, type Peer } from '../../lib/vpnPeerForm'
@@ -77,7 +77,7 @@ export default function IpsecSiteToSitePage() {
       </LoadState>
 
       {adding && (
-        <VpnEntryDrawer
+        <EntryDrawer
           noun="peer"
           area="IPsec"
           namePlaceholder="branch-office"
@@ -99,7 +99,7 @@ export default function IpsecSiteToSitePage() {
               </Text>
             </>
           )}
-        </VpnEntryDrawer>
+        </EntryDrawer>
       )}
     </>
   )

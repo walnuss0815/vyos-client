@@ -3,7 +3,8 @@ import { ipAddressError } from '../../lib/fieldChecks'
 import { ipv4ToInt } from '../../lib/ipv4'
 import type { Queued } from '../../lib/queuedRows'
 import { compareStrings } from '../../lib/sortable'
-import { anyPrefixError, fieldOf, type VpnFormProps } from '../../lib/vpnFields'
+import { fieldOf, type FormState } from '../../lib/formFields'
+import { anyPrefixError } from '../../lib/vpnFields'
 import {
   blankRemoteAccessPool,
   remoteAccessPath,
@@ -14,8 +15,8 @@ import {
 import type { Column } from '../DataTable'
 import ListField from '../ListField'
 import TextField from '../TextField'
-import VpnEntryDrawer from './VpnEntryDrawer'
-import VpnList from './VpnList'
+import EntryDrawer from '../EntryDrawer'
+import EntryList from '../EntryList'
 
 const columns: Column<RemoteAccessPool>[] = [
   { label: 'Name', render: (pool) => pool.name, compare: (a, b) => compareStrings(a.name, b.name), mono: true },
@@ -41,7 +42,7 @@ export default function RemoteAccessPoolList({ pools, connections }: RemoteAcces
   }
 
   return (
-    <VpnList
+    <EntryList
       title="Address pools"
       noun="address pool"
       area="IPsec"
@@ -50,7 +51,7 @@ export default function RemoteAccessPoolList({ pools, connections }: RemoteAcces
       columns={columns}
       warning={warning}
       form={(pool, onClose) => (
-        <VpnEntryDrawer
+        <EntryDrawer
           noun="address pool"
           area="IPsec"
           namePlaceholder="staff"
@@ -65,13 +66,13 @@ export default function RemoteAccessPoolList({ pools, connections }: RemoteAcces
           onClose={onClose}
         >
           {(form) => <PoolFields {...form} />}
-        </VpnEntryDrawer>
+        </EntryDrawer>
       )}
     />
   )
 }
 
-function PoolFields(form: VpnFormProps<RemoteAccessPool>) {
+function PoolFields(form: FormState<RemoteAccessPool>) {
   const { values, submitted } = form
   const field = fieldOf(form)
   const [prefix, start, stop] = [values.prefix.trim(), values.rangeStart.trim(), values.rangeStop.trim()]

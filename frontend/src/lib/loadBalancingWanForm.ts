@@ -1,263 +1,266 @@
-import { wanHealthTestPath, wanInterfaceHealthPath, wanPath, wanRuleInterfacePath, wanRulePath } from './loadBalancingParse'
-import type { WANInterfaceHealth, WANMatch, WANRule } from './loadBalancingTypes'
+import { entryOps, fieldOps, readEntries, readFields, type FieldPaths } from './configOps'
+import { child, childEntries, isRecord } from './configTree'
 import type { ConfigOp } from './vyosApi'
 
-// --- global WAN toggles ---------------------------------------------------
+export const wanPath = (...rest: string[]) => ['load-balancing', 'wan', ...rest]
+export const wanInterfacePath = (name: string) => wanPath('interface-health', name)
+export const wanRulePath = (number: string) => wanPath('rule', number)
 
-function wanFlagOp(segment: string, enabled: boolean): ConfigOp {
-  const path = wanPath(segment)
-  return enabled ? { op: 'set', path } : { op: 'delete', path }
+// --- settings ----------------------------------------------------------------
+
+export interface WanSettings {
+  disableSourceNat: boolean
+  localTraffic: boolean
+  flushConnections: boolean
+  onlyDefaultRoute: boolean
+  stickyInbound: boolean
+  hook: string
 }
 
-export const toggleDisableSourceNatOp = (v: boolean) => wanFlagOp('disable-source-nat', v)
-export const toggleEnableLocalTrafficOp = (v: boolean) => wanFlagOp('enable-local-traffic', v)
-export const toggleFlushConnectionsOp = (v: boolean) => wanFlagOp('flush-connections', v)
-export const toggleOnlyDefaultRouteOp = (v: boolean) => wanFlagOp('only-default-route', v)
-
-export function toggleStickyInboundOp(enabled: boolean): ConfigOp {
-  const path = wanPath('sticky-connections', 'inbound')
-  return enabled ? { op: 'set', path } : { op: 'delete', path }
+const SETTINGS_PATHS: FieldPaths<WanSettings> = {
+  disableSourceNat: ['disable-source-nat'],
+  localTraffic: ['enable-local-traffic'],
+  flushConnections: ['flush-connections'],
+  onlyDefaultRoute: ['only-default-route'],
+  stickyInbound: ['sticky-connections', 'inbound'],
+  hook: ['hook'],
 }
 
-export function setWANHookOp(value: string): ConfigOp {
-  const path = wanPath('hook')
-  return value.trim() === '' ? { op: 'delete', path } : { op: 'set', path, value: value.trim() }
+const BLANK_SETTINGS: WanSettings = {
+  disableSourceNat: false,
+  localTraffic: false,
+  flushConnections: false,
+  onlyDefaultRoute: false,
+  stickyInbound: false,
+  hook: '',
 }
 
-// --- interface-health ------------------------------------------------------
+export const parseWanSettings = (loadBalancing: unknown): WanSettings =>
+  readFields(child(loadBalancing, 'wan'), BLANK_SETTINGS, SETTINGS_PATHS)
 
-export interface InterfaceHealthFormValues {
+export const wanSettingsToOps = (before: WanSettings, after: WanSettings): ConfigOp[] =>
+  // For VyOS, an empty sticky-connections node still means on.
+  fieldOps(wanPath(), before, after, SETTINGS_PATHS, [['sticky-connections']])
+
+/** What keeps VyOS from accepting the configuration. */
+export function wanProblems(loadBalancing: unknown): string[] {
+  const wan = child(loadBalancing, 'wan')
+  // The queue leaves the empty list of deleted entries, VyOS doesn't.
+  const isSet = Object.entries(isRecord(wan) ? wan : {}).some(
+    ([key, node]) => !['interface-health', 'rule'].includes(key) || Object.keys(node as object).length > 0,
+  )
+  const names = parseWanInterfaces(loadBalancing).map(({ name }) => name)
+  const missing = parseWanRules(loadBalancing).flatMap(({ number, interfaces }) =>
+    interfaces
+      .filter(({ name }) => !names.includes(name))
+      .map(({ name }) => `There is no WAN interface ${name}, but rule ${number} uses it.`),
+  )
+  return isSet && names.length === 0 ? ['WAN load balancing needs at least one interface.', ...missing] : missing
+}
+
+// --- interfaces ----------------------------------------------------------------
+
+export interface WanCheck {
+  number: string
+  type: string
+  target: string
+  script: string
+  responseTime: string
+  ttlLimit: string
+}
+
+export interface WanInterface {
+  name: string
   nexthop: string
   failureCount: string
   successCount: string
+  checks: WanCheck[]
 }
 
-export function blankInterfaceHealthFormValues(): InterfaceHealthFormValues {
-  return { nexthop: '', failureCount: '', successCount: '' }
+export const newWanCheck = (checks: WanCheck[]): WanCheck => ({
+  ...BLANK_CHECK,
+  number: String(Math.max(-1, ...checks.map((check) => Number(check.number))) + 1),
+})
+
+const BLANK_CHECK: Omit<WanCheck, 'number'> = { type: '', target: '', script: '', responseTime: '', ttlLimit: '' }
+
+const CHECKS = {
+  id: 'number' as const,
+  blank: BLANK_CHECK,
+  fields: {
+    type: ['type'],
+    target: ['target'],
+    script: ['test-script'],
+    responseTime: ['resp-time'],
+    ttlLimit: ['ttl-limit'],
+  },
 }
 
-export function interfaceHealthToFormValues(health: WANInterfaceHealth): InterfaceHealthFormValues {
-  return {
-    nexthop: health.nexthop ?? '',
-    failureCount: String(health.failureCount),
-    successCount: String(health.successCount),
-  }
+export const BLANK_WAN_INTERFACE: WanInterface = {
+  name: '',
+  nexthop: '',
+  failureCount: '',
+  successCount: '',
+  checks: [],
 }
 
-/** Builds the ops for creating or editing an `interface-health
- * <ifname>` entry (not its nested `test <id>` list - see
- * addWANHealthTestOps/removeWANHealthTestOp for that, following the
- * same "nested list gets its own add/remove helpers" convention as
- * vpnIpsecForm.ts's tunnels). */
-export function interfaceHealthFormToOps(
-  ifname: string,
-  before: WANInterfaceHealth | undefined,
-  values: InterfaceHealthFormValues,
-): ConfigOp[] {
-  const base = wanInterfaceHealthPath(ifname)
-  const ops: ConfigOp[] = []
-  if (before === undefined) ops.push({ op: 'set', path: base })
+const INTERFACE_PATHS: FieldPaths<Omit<WanInterface, 'name' | 'checks'>> = {
+  nexthop: ['nexthop'],
+  failureCount: ['failure-count'],
+  successCount: ['success-count'],
+}
 
-  const beforeValues = before ? interfaceHealthToFormValues(before) : blankInterfaceHealthFormValues()
-  const scalarFields: { get: (v: InterfaceHealthFormValues) => string; segment: string }[] = [
-    { get: (v) => v.nexthop, segment: 'nexthop' },
-    { get: (v) => v.failureCount, segment: 'failure-count' },
-    { get: (v) => v.successCount, segment: 'success-count' },
+export const parseWanInterfaces = (loadBalancing: unknown): WanInterface[] =>
+  childEntries(child(loadBalancing, 'wan'), 'interface-health').map(([name, node]) => ({
+    ...readFields(node, BLANK_WAN_INTERFACE, INTERFACE_PATHS),
+    name,
+    checks: readEntries<WanCheck, 'number'>(child(node, 'test'), CHECKS),
+  }))
+
+export function wanInterfaceToOps(before: WanInterface | undefined, after: WanInterface): ConfigOp[] {
+  const path = wanInterfacePath(after.name.trim())
+  const old = before ?? BLANK_WAN_INTERFACE
+  return [
+    ...fieldOps(path, old, after, INTERFACE_PATHS),
+    ...entryOps<WanCheck, 'number'>({
+      ...CHECKS,
+      path: [...path, 'test'],
+      before: old.checks,
+      after: after.checks,
+    }),
   ]
-  for (const field of scalarFields) {
-    const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    const path = [...base, field.segment]
-    if (newValue.trim() === '') ops.push({ op: 'delete', path })
-    else ops.push({ op: 'set', path, value: newValue.trim() })
-  }
-  return ops
 }
 
-export function removeInterfaceHealthOp(ifname: string): ConfigOp {
-  return { op: 'delete', path: wanInterfaceHealthPath(ifname) }
+/** Such as "0: ttl 192.0.2.1, 3 hops, 5 s", with VyOS's defaults for what
+ * isn't set. */
+export function describeWanCheck({ number, type, target, script, responseTime, ttlLimit }: WanCheck): string {
+  if (type === 'user-defined') return `${number}: ${script || 'no script'}`
+  const parts = [`${type || 'ping'} ${target || 'nothing'}`]
+  if (type === 'ttl') parts.push(`${ttlLimit || '1'} hops`)
+  return `${number}: ${[...parts, `${responseTime || '5'} s`].join(', ')}`
 }
 
-export function addWANHealthTestOps(
-  ifname: string,
-  testId: string,
-  options: { type: string; target: string; testScript: string; respTime: string; ttlLimit: string },
-): ConfigOp[] {
-  const base = wanHealthTestPath(ifname, testId)
-  const ops: ConfigOp[] = [{ op: 'set', path: base }]
-  if (options.type) ops.push({ op: 'set', path: [...base, 'type'], value: options.type })
-  if (options.target) ops.push({ op: 'set', path: [...base, 'target'], value: options.target })
-  if (options.testScript) ops.push({ op: 'set', path: [...base, 'test-script'], value: options.testScript })
-  if (options.respTime) ops.push({ op: 'set', path: [...base, 'resp-time'], value: options.respTime })
-  if (options.ttlLimit) ops.push({ op: 'set', path: [...base, 'ttl-limit'], value: options.ttlLimit })
-  return ops
+// --- rules -----------------------------------------------------------------------
+
+export interface WanMatch {
+  address: string
+  port: string
+  addressGroup: string
+  networkGroup: string
+  domainGroup: string
+  portGroup: string
 }
 
-export function removeWANHealthTestOp(ifname: string, testId: string): ConfigOp {
-  return { op: 'delete', path: wanHealthTestPath(ifname, testId) }
+interface WanRuleInterface {
+  name: string
+  weight: string
 }
 
-// --- rules -------------------------------------------------------------
-
-export interface WANRuleFormValues {
+export interface WanRule {
+  number: string
   description: string
-  source: WANMatch
-  destination: WANMatch
+  inboundInterface: string
+  protocol: string
   exclude: boolean
   failover: boolean
-  inboundInterface: string
-  perPacketBalancing: boolean
-  protocol: string
+  perPacket: boolean
+  /** Its node alone already limits, with VyOS's defaults. */
+  limited: boolean
   limitRate: string
   limitPeriod: string
   limitBurst: string
   limitThreshold: string
+  source: WanMatch
+  destination: WanMatch
+  interfaces: WanRuleInterface[]
 }
 
-export function blankWANRuleFormValues(): WANRuleFormValues {
-  return {
-    description: '',
-    source: {},
-    destination: {},
-    exclude: false,
-    failover: false,
-    inboundInterface: '',
-    perPacketBalancing: false,
-    protocol: 'all',
-    limitRate: '',
-    limitPeriod: 'second',
-    limitBurst: '',
-    limitThreshold: 'below',
+const BLANK_MATCH: WanMatch = {
+  address: '',
+  port: '',
+  addressGroup: '',
+  networkGroup: '',
+  domainGroup: '',
+  portGroup: '',
+}
+
+const MATCH_PATHS: FieldPaths<WanMatch> = {
+  address: ['address'],
+  port: ['port'],
+  addressGroup: ['group', 'address-group'],
+  networkGroup: ['group', 'network-group'],
+  domainGroup: ['group', 'domain-group'],
+  portGroup: ['group', 'port-group'],
+}
+
+export const BLANK_WAN_RULE: WanRule = {
+  number: '',
+  description: '',
+  inboundInterface: '',
+  protocol: '',
+  exclude: false,
+  failover: false,
+  perPacket: false,
+  limited: false,
+  limitRate: '',
+  limitPeriod: '',
+  limitBurst: '',
+  limitThreshold: '',
+  source: BLANK_MATCH,
+  destination: BLANK_MATCH,
+  interfaces: [],
+}
+
+const RULE_PATHS: FieldPaths<Omit<WanRule, 'number' | 'source' | 'destination' | 'interfaces'>> = {
+  description: ['description'],
+  inboundInterface: ['inbound-interface'],
+  protocol: ['protocol'],
+  exclude: ['exclude'],
+  failover: ['failover'],
+  perPacket: ['per-packet-balancing'],
+  limited: ['limit'],
+  limitRate: ['limit', 'rate'],
+  limitPeriod: ['limit', 'period'],
+  limitBurst: ['limit', 'burst'],
+  limitThreshold: ['limit', 'threshold'],
+}
+
+const RULE_INTERFACES = {
+  id: 'name' as const,
+  blank: { weight: '' },
+  fields: { weight: ['weight'] },
+}
+
+export const parseWanRules = (loadBalancing: unknown): WanRule[] =>
+  childEntries(child(loadBalancing, 'wan'), 'rule').map(([number, node]) => ({
+    ...readFields(node, BLANK_WAN_RULE, RULE_PATHS),
+    number,
+    source: readFields(child(node, 'source'), BLANK_MATCH, MATCH_PATHS),
+    destination: readFields(child(node, 'destination'), BLANK_MATCH, MATCH_PATHS),
+    interfaces: readEntries<WanRuleInterface, 'name'>(child(node, 'interface'), RULE_INTERFACES),
+  }))
+
+export function wanRuleToOps(before: WanRule | undefined, after: WanRule): ConfigOp[] {
+  const path = wanRulePath(after.number.trim())
+  const old = before ?? BLANK_WAN_RULE
+  // VyOS doesn't accept failover or a limit for excluded traffic.
+  const failover = after.failover && !after.exclude
+  const limited = after.limited && !after.exclude
+  const values = {
+    ...after,
+    failover,
+    limited,
+    ...(!limited && { limitRate: '', limitPeriod: '', limitBurst: '', limitThreshold: '' }),
   }
-}
-
-export function wanRuleToFormValues(rule: WANRule): WANRuleFormValues {
-  return {
-    description: rule.description ?? '',
-    source: rule.source,
-    destination: rule.destination,
-    exclude: rule.exclude,
-    failover: rule.failover,
-    inboundInterface: rule.inboundInterface ?? '',
-    perPacketBalancing: rule.perPacketBalancing,
-    protocol: rule.protocol,
-    limitRate: rule.limit ? String(rule.limit.rate) : '',
-    limitPeriod: rule.limit?.period ?? 'second',
-    limitBurst: rule.limit ? String(rule.limit.burst) : '',
-    limitThreshold: rule.limit?.threshold ?? 'below',
-  }
-}
-
-const MATCH_FIELDS: { get: (m: WANMatch) => string | undefined; segments: string[] }[] = [
-  { get: (m) => m.address, segments: ['address'] },
-  { get: (m) => m.port, segments: ['port'] },
-  { get: (m) => m.addressGroup, segments: ['group', 'address-group'] },
-  { get: (m) => m.networkGroup, segments: ['group', 'network-group'] },
-  { get: (m) => m.portGroup, segments: ['group', 'port-group'] },
-  { get: (m) => m.domainGroup, segments: ['group', 'domain-group'] },
-]
-
-/** Builds the ops for creating or editing a `rule <N>` (not its nested
- * `interface <name>` list - see addWANRuleInterfaceOps/
- * removeWANRuleInterfaceOp). */
-export function wanRuleFormToOps(
-  ruleId: string,
-  before: WANRule | undefined,
-  values: WANRuleFormValues,
-): ConfigOp[] {
-  const base = wanRulePath(ruleId)
-  const ops: ConfigOp[] = []
-  if (before === undefined) ops.push({ op: 'set', path: base })
-
-  const beforeValues = before ? wanRuleToFormValues(before) : blankWANRuleFormValues()
-
-  const flagFields: { get: (v: WANRuleFormValues) => boolean; segments: string[] }[] = [
-    { get: (v) => v.exclude, segments: ['exclude'] },
-    { get: (v) => v.failover, segments: ['failover'] },
-    { get: (v) => v.perPacketBalancing, segments: ['per-packet-balancing'] },
+  return [
+    ...fieldOps(path, old, values, RULE_PATHS, [['limit']]),
+    ...fieldOps([...path, 'source'], old.source, after.source, MATCH_PATHS),
+    ...fieldOps([...path, 'destination'], old.destination, after.destination, MATCH_PATHS),
+    ...entryOps<WanRuleInterface, 'name'>({
+      ...RULE_INTERFACES,
+      path: [...path, 'interface'],
+      before: old.interfaces,
+      after: after.interfaces,
+    }),
   ]
-  for (const field of flagFields) {
-    const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    const path = [...base, ...field.segments]
-    ops.push(newValue ? { op: 'set', path } : { op: 'delete', path })
-  }
-
-  const scalarFields: { get: (v: WANRuleFormValues) => string; segments: string[] }[] = [
-    { get: (v) => v.description, segments: ['description'] },
-    { get: (v) => v.inboundInterface, segments: ['inbound-interface'] },
-    { get: (v) => v.protocol, segments: ['protocol'] },
-  ]
-  for (const field of scalarFields) {
-    const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    const path = [...base, ...field.segments]
-    if (newValue.trim() === '') ops.push({ op: 'delete', path })
-    else ops.push({ op: 'set', path, value: newValue.trim() })
-  }
-
-  for (const side of ['source', 'destination'] as const) {
-    for (const field of MATCH_FIELDS) {
-      const oldValue = field.get(beforeValues[side]) ?? ''
-      const newValue = field.get(values[side]) ?? ''
-      if (oldValue === newValue) continue
-      const path = [...base, side, ...field.segments]
-      if (newValue.trim() === '') ops.push({ op: 'delete', path })
-      else ops.push({ op: 'set', path, value: newValue.trim() })
-    }
-  }
-
-  // `limit` is a single sub-node in the XML, so it's diffed as one
-  // unit (present-or-not) rather than field-by-field - if any of the
-  // limit inputs changed, replace the whole node. This mirrors how
-  // WAN rules materialize `limit` server-side only when the user
-  // actually configured something under it (VyOS prunes it back out
-  // otherwise - see docs/architecture.md's "Load-balancing" section).
-  const limitFields: [string, string][] = [
-    ['rate', values.limitRate.trim()],
-    ['period', values.limitPeriod],
-    ['burst', values.limitBurst.trim()],
-    ['threshold', values.limitThreshold],
-  ]
-  const hasLimit = values.limitRate.trim() !== '' || values.limitBurst.trim() !== ''
-  const hadLimit = before?.limit !== undefined
-  const limitChanged =
-    beforeValues.limitRate !== values.limitRate ||
-    beforeValues.limitPeriod !== values.limitPeriod ||
-    beforeValues.limitBurst !== values.limitBurst ||
-    beforeValues.limitThreshold !== values.limitThreshold
-  if (hasLimit !== hadLimit || limitChanged) {
-    const limitPath = [...base, 'limit']
-    if (!hasLimit) {
-      if (hadLimit) ops.push({ op: 'delete', path: limitPath })
-    } else {
-      // Every limit leaf has a VyOS default, so deleting first makes a
-      // cleared sub-field fall back to it instead of keeping the old value.
-      if (hadLimit) ops.push({ op: 'delete', path: limitPath })
-      ops.push({ op: 'set', path: limitPath })
-      for (const [segment, value] of limitFields) {
-        if (value !== '') ops.push({ op: 'set', path: [...limitPath, segment], value })
-      }
-    }
-  }
-
-  return ops
-}
-
-export function deleteWANRuleOp(ruleId: string): ConfigOp {
-  return { op: 'delete', path: wanRulePath(ruleId) }
-}
-
-export function addWANRuleInterfaceOps(ruleId: string, ifaceName: string, weight: string): ConfigOp[] {
-  const base = wanRuleInterfacePath(ruleId, ifaceName)
-  const ops: ConfigOp[] = [{ op: 'set', path: base }]
-  if (weight.trim() !== '') ops.push({ op: 'set', path: [...base, 'weight'], value: weight.trim() })
-  return ops
-}
-
-export function removeWANRuleInterfaceOp(ruleId: string, ifaceName: string): ConfigOp {
-  return { op: 'delete', path: wanRuleInterfacePath(ruleId, ifaceName) }
 }

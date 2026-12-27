@@ -2,12 +2,12 @@ import { Fieldset, SimpleGrid, Stack } from '@mantine/core'
 import { numberError } from '../../lib/fieldChecks'
 import type { Queued } from '../../lib/queuedRows'
 import { ikeGroupToOps, newIkeGroup, type IkeGroup } from '../../lib/vpnCryptoForm'
-import { fieldOf } from '../../lib/vpnFields'
+import { fieldOf } from '../../lib/formFields'
 import CheckField from '../CheckField'
 import SelectField from '../SelectField'
 import TextField from '../TextField'
 import ProposalsField from './ProposalsField'
-import VpnEntryDrawer from './VpnEntryDrawer'
+import EntryDrawer from '../EntryDrawer'
 
 interface IkeGroupFormProps {
   /** undefined = adding a new group. */
@@ -18,7 +18,7 @@ interface IkeGroupFormProps {
 
 export default function IkeGroupForm({ group, groups, onClose }: IkeGroupFormProps) {
   return (
-    <VpnEntryDrawer
+    <EntryDrawer
       noun="IKE group"
       area="IPsec"
       namePlaceholder="IKE-DEFAULT"
@@ -118,6 +118,6 @@ export default function IkeGroupForm({ group, groups, onClose }: IkeGroupFormPro
           </>
         )
       }}
-    </VpnEntryDrawer>
+    </EntryDrawer>
   )
 }

@@ -144,7 +144,7 @@ passes before merging.
 
 ### What's actually tested
 
-`tests/specs/` has 28 specs total. Three cover the login/masking/commit
+`tests/specs/` has 29 specs total. Three cover the login/masking/commit
 pipeline itself:
 
 - **`AUTH_MODE=vyos-users` login against a real VyOS-hashed password**
@@ -179,7 +179,7 @@ during the countdown and keeps the change.
 by link and by address. `run.sh` and `dev-vm.sh` turn the file browser on
 for it.
 
-The remaining 24 cover most other major configuration areas - one spec
+The remaining 25 cover most other major configuration areas - one spec
 per area, each driving that area's own real page/form (not raw Config
 Tree edits), committing against the real VM, and reloading to confirm
 the change genuinely persisted: `interfaces.spec.ts` (eth0 description,
@@ -193,14 +193,18 @@ members and rulesets of both families, likewise),
 `nat.spec.ts` (source, destination and static rules, created, changed
 and deleted), `dhcp.spec.ts` (the server switched on
 from the list of services with two networks, ranges and reservations, then
-changed and paused), `qos.spec.ts` (rate-control policy + eth0
-binding), `policy.spec.ts` (prefix, AS path and community
+changed and paused), `qos.spec.ts` (policies with classes, matches and a
+match group, assigned to eth1, created, changed and deleted),
+`policy.spec.ts` (prefix, AS path and community
 lists and a route map, created, changed and deleted),
 `policy-local-route.spec.ts` (IPv4 and IPv6 rules, created, changed and
 deleted), `service-console-server.spec.ts` (devices, likewise),
 `service-mdns.spec.ts` (switched on, changed and paused), `vpn.spec.ts` (IPsec
 peers with a pre-shared key, a certificate and a key pair, IKEv2 remote
-access, L2TP and OpenConnect, created, changed and deleted), `load-balancing.spec.ts` (HAProxy backend/server + service),
+access, L2TP and OpenConnect, created, changed and deleted), `load-balancing.spec.ts` (HAProxy
+services, backends and rules, created, changed and removed),
+`load-balancing-wan.spec.ts` (an interface with failing checks and rules,
+likewise),
 `high-availability.spec.ts` (VRRP groups, a sync group and conntrack-sync,
 set up in one commit, then changed and removed),
 `container.spec.ts` (networks and a container that never starts, created,
@@ -233,10 +237,7 @@ specs (not worked around in the tests):
 - **HAProxy's `verify()` requires both a service and a backend (and
   every backend needs a server) on *every* commit that touches the
   subtree, not just eventually** - so a backend can never be committed
-  alone before any service exists. `HaproxyBackendFormPanel` gained
-  optional "Initial server" fields, and the intended usage is: create a
-  backend+server and a service+port together (unlinked) in one commit,
-  then link them in a second.
+  alone before any service exists. The page says what is missing.
 
 None of these gaps were visible against `backend/internal/testutil`'s
 fake VyOS server (which doesn't enforce VyOS's own conf_mode `verify()`
@@ -314,10 +315,8 @@ happened, not a real test failure; just retry once load settles.
   isn't guaranteed reliable in this QEMU/CI environment and can be
   slow. A good candidate for its own dedicated future spec once in-VM
   internet reliability is confirmed.
-- **`interfaces wan-load-balance`** (this app's *other* Load Balancing
-  sub-area, distinct from HAProxy) isn't covered - it needs multiple
-  real WAN interfaces with actual health-check targets to be
-  meaningful, which the single-`eth0` bootstrap VM can't provide safely.
+- **WAN load balancing** is only tested on eth1, which nothing is connected
+  to. That a rule really spreads traffic isn't tested.
 - **BGP/OSPF neighbor/peering behavior isn't exercised** - only
   config that doesn't need a peer that answers. A real two-VM (or VM +
   FRR container) setup would be needed to

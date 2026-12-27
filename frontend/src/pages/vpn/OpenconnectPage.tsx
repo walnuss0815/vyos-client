@@ -4,12 +4,12 @@ import ServiceSwitch from '../../components/ServiceSwitch'
 import OpenconnectSettingsForm from '../../components/vpn/OpenconnectSettingsForm'
 import OpenconnectStartForm from '../../components/vpn/OpenconnectStartForm'
 import RadiusServerList from '../../components/vpn/RadiusServerList'
-import VpnProblems from '../../components/vpn/VpnProblems'
+import CommitProblems from '../../components/CommitProblems'
 import VpnUserList from '../../components/vpn/VpnUserList'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { child } from '../../lib/configTree'
 import { parseRadiusServers, parseVpnUsers, USERS_NODE } from '../../lib/vpnAuthForm'
-import { keptEntries } from '../../lib/vpnFields'
+import { keptEntries } from '../../lib/formFields'
 import { openconnectPath, openconnectProblems, parseOpenconnect } from '../../lib/vpnOpenconnectForm'
 
 const NAME = 'OpenConnect'
@@ -48,7 +48,7 @@ export default function OpenconnectPage() {
         warning={`All ${NAME} users are disconnected and can't connect again. If you reach this app through this VPN, you lose access.`}
       >
         <div>
-          <VpnProblems problems={problems} />
+          <CommitProblems problems={problems} />
           <VpnUserList
             area={NAME}
             path={usersPath}

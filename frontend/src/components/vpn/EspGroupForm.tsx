@@ -2,12 +2,12 @@ import { SimpleGrid, Stack } from '@mantine/core'
 import { numberError } from '../../lib/fieldChecks'
 import type { Queued } from '../../lib/queuedRows'
 import { DH_GROUPS, espGroupToOps, newEspGroup, type EspGroup } from '../../lib/vpnCryptoForm'
-import { fieldOf } from '../../lib/vpnFields'
+import { fieldOf } from '../../lib/formFields'
 import CheckField from '../CheckField'
 import SelectField from '../SelectField'
 import TextField from '../TextField'
 import ProposalsField from './ProposalsField'
-import VpnEntryDrawer from './VpnEntryDrawer'
+import EntryDrawer from '../EntryDrawer'
 
 const PFS_OPTIONS = ['enable', 'disable', ...DH_GROUPS.map((group) => `dh-group${group}`)]
 const MAX_LIFE = 26843545600000
@@ -21,7 +21,7 @@ interface EspGroupFormProps {
 
 export default function EspGroupForm({ group, groups, onClose }: EspGroupFormProps) {
   return (
-    <VpnEntryDrawer
+    <EntryDrawer
       noun="ESP group"
       area="IPsec"
       namePlaceholder="ESP-DEFAULT"
@@ -85,6 +85,6 @@ export default function EspGroupForm({ group, groups, onClose }: EspGroupFormPro
           </>
         )
       }}
-    </VpnEntryDrawer>
+    </EntryDrawer>
   )
 }

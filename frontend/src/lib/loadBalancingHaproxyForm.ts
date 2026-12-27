@@ -1,428 +1,418 @@
-import {
-  haproxyBackendPath,
-  haproxyBackendRulePath,
-  haproxyGlobalParametersPath,
-  haproxyGlobalTimeoutPath,
-  haproxyPath,
-  haproxyServerPath,
-  haproxyServicePath,
-  haproxyServiceRulePath,
-} from './loadBalancingParse'
-import type {
-  HAProxyBackend,
-  HAProxyGlobalParameters,
-  HAProxyGlobalTimeout,
-  HAProxyLogging,
-  HAProxyService,
-} from './loadBalancingTypes'
+import { entryOps, fieldOps, readEntries, readFields, type FieldPaths } from './configOps'
+import { child, childEntries } from './configTree'
+import { keptEntries } from './formFields'
 import type { ConfigOp } from './vyosApi'
 
-// --- shared: logging (facility + level), one per service/backend/global ---
+export const haproxyPath = (...rest: string[]) => ['load-balancing', 'haproxy', ...rest]
+export const haproxyServicePath = (name: string) => haproxyPath('service', name)
+export const haproxyBackendPath = (name: string) => haproxyPath('backend', name)
 
-export interface LoggingFormValues {
-  loggingFacility: string
-  loggingLevel: string
+/** The name of a service or a backend. */
+export function haproxyNameError(name: string): string | undefined {
+  if (!/^[-\w]+$/.test(name)) return 'Use only letters, digits, - and _.'
 }
 
-function loggingToFormValues(logging: HAProxyLogging): LoggingFormValues {
-  return { loggingFacility: logging.facility ?? '', loggingLevel: logging.level }
+export function haproxyPathError(path: string): string | undefined {
+  if (!/^\/[\w\-./]+$/.test(path)) return 'Enter a path like /images with letters, digits, dots, - and _.'
 }
 
-/** logging's `facility <name> { level <lvl> }` is diffed as one unit
- * rather than field-by-field, since the facility name is a tagNode key
- * (not just a leaf value) - changing it means deleting the old
- * tagNode, not overwriting a value in place. */
-function loggingOps(base: string[], before: LoggingFormValues, values: LoggingFormValues): ConfigOp[] {
-  const ops: ConfigOp[] = []
-  const oldFacility = before.loggingFacility.trim()
-  const newFacility = values.loggingFacility.trim()
-  const facilityListPath = [...base, 'logging', 'facility']
-
-  if (oldFacility === newFacility) {
-    // Same facility (including "neither set one") - only the level
-    // might have changed.
-    if (newFacility !== '' && before.loggingLevel !== values.loggingLevel) {
-      ops.push({ op: 'set', path: [...facilityListPath, newFacility, 'level'], value: values.loggingLevel })
-    }
-    return ops
-  }
-
-  if (oldFacility !== '') ops.push({ op: 'delete', path: [...facilityListPath, oldFacility] })
-  if (newFacility !== '') {
-    ops.push({ op: 'set', path: [...facilityListPath, newFacility] })
-    ops.push({ op: 'set', path: [...facilityListPath, newFacility, 'level'], value: values.loggingLevel })
-  }
-  return ops
+export function haproxyUriError(input: string): string | undefined {
+  const uri = input.trim()
+  if (uri && !/^\/[^?#\s]*(\?[^#\s]*)?$/.test(uri)) return 'Enter a path like /health.'
 }
 
-// --- services (frontends) ---------------------------------------------
-
-export interface HAProxyServiceFormValues extends LoggingFormValues {
-  description: string
-  mode: string
-  port: string
-  redirectHttpToHttps: boolean
-  timeoutClient: string
-  httpCompressionAlgorithm: string
-  tcpRequestInspectDelay: string
+export function mimeTypeError(type: string): string | undefined {
+  if (!/^\w+\/[-+.\w]+$/.test(type)) return 'Enter a type like text/html.'
 }
 
-export function blankHAProxyServiceFormValues(): HAProxyServiceFormValues {
-  return {
-    description: '',
-    mode: 'http',
-    port: '',
-    redirectHttpToHttps: false,
-    timeoutClient: '',
-    httpCompressionAlgorithm: '',
-    tcpRequestInspectDelay: '',
-    loggingFacility: '',
-    loggingLevel: 'err',
-  }
+// --- lists of services and backends --------------------------------------------
+
+export interface HaproxyLog {
+  facility: string
+  level: string
 }
 
-export function haproxyServiceToFormValues(service: HAProxyService): HAProxyServiceFormValues {
-  return {
-    description: service.description ?? '',
-    mode: service.mode,
-    port: service.port !== undefined ? String(service.port) : '',
-    redirectHttpToHttps: service.redirectHttpToHttps,
-    timeoutClient: service.timeoutClient !== undefined ? String(service.timeoutClient) : '',
-    httpCompressionAlgorithm: service.httpCompressionAlgorithm ?? '',
-    tcpRequestInspectDelay: service.tcpRequestInspectDelay !== undefined ? String(service.tcpRequestInspectDelay) : '',
-    ...loggingToFormValues(service.logging),
-  }
+export interface HaproxyHeader {
+  name: string
+  value: string
 }
 
-export function haproxyServiceFormToOps(
-  name: string,
-  before: HAProxyService | undefined,
-  values: HAProxyServiceFormValues,
-): ConfigOp[] {
-  const base = haproxyServicePath(name)
-  const ops: ConfigOp[] = []
-  if (before === undefined) ops.push({ op: 'set', path: base })
-
-  const beforeValues = before ? haproxyServiceToFormValues(before) : blankHAProxyServiceFormValues()
-
-  const flagFields: { get: (v: HAProxyServiceFormValues) => boolean; segments: string[] }[] = [
-    { get: (v) => v.redirectHttpToHttps, segments: ['redirect-http-to-https'] },
-  ]
-  for (const field of flagFields) {
-    const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    const path = [...base, ...field.segments]
-    ops.push(newValue ? { op: 'set', path } : { op: 'delete', path })
-  }
-
-  const scalarFields: { get: (v: HAProxyServiceFormValues) => string; segments: string[] }[] = [
-    { get: (v) => v.description, segments: ['description'] },
-    { get: (v) => v.mode, segments: ['mode'] },
-    { get: (v) => v.port, segments: ['port'] },
-    { get: (v) => v.timeoutClient, segments: ['timeout', 'client'] },
-    { get: (v) => v.httpCompressionAlgorithm, segments: ['http-compression', 'algorithm'] },
-    { get: (v) => v.tcpRequestInspectDelay, segments: ['tcp-request', 'inspect-delay'] },
-  ]
-  for (const field of scalarFields) {
-    const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    const path = [...base, ...field.segments]
-    if (newValue.trim() === '') ops.push({ op: 'delete', path })
-    else ops.push({ op: 'set', path, value: newValue.trim() })
-  }
-
-  ops.push(...loggingOps(base, beforeValues, values))
-  return ops
+export interface HaproxyRule {
+  number: string
+  domains: string[]
+  wildcard: boolean
+  sslMatch: string
+  pathBegin: string[]
+  pathEnd: string[]
+  pathExact: string[]
+  redirect: string
+  /** The backend that a service's rule chooses, or the server that a
+   * backend's rule chooses. */
+  target: string
 }
 
-export function deleteHAProxyServiceOp(name: string): ConfigOp {
-  return { op: 'delete', path: haproxyServicePath(name) }
+interface HaproxyListener {
+  address: string
+  acceptProxy: boolean
 }
 
-export function addHAProxyListenAddressOps(serviceName: string, address: string, acceptProxy: boolean): ConfigOp[] {
-  const base = [...haproxyServicePath(serviceName), 'listen-address', address]
-  const ops: ConfigOp[] = [{ op: 'set', path: base }]
-  if (acceptProxy) ops.push({ op: 'set', path: [...base, 'accept-proxy'] })
-  return ops
-}
-
-export function removeHAProxyListenAddressOp(serviceName: string, address: string): ConfigOp {
-  return { op: 'delete', path: [...haproxyServicePath(serviceName), 'listen-address', address] }
-}
-
-export interface HAProxyRuleOptions {
-  /** Comma-separated domain names - split client-side, matching how
-   * this app's other "add one new sub-item" nested-list forms accept
-   * plain scalar inputs rather than a full multi-value editor for a
-   * not-yet-created row. */
-  domainNames: string
-  wildcardDomain: boolean
-  ssl: string
-  urlPathBegin: string
-  urlPathEnd: string
-  urlPathExact: string
-  setRedirectLocation: string
-  /** Only one of setBackend/setServer applies, depending on whether
-   * this is a service (frontend) or backend rule. */
-  setBackend: string
-  setServer: string
-}
-
-function ruleOps(base: string[], options: HAProxyRuleOptions): ConfigOp[] {
-  const ops: ConfigOp[] = [{ op: 'set', path: base }]
-  const domains = options.domainNames
-    .split(',')
-    .map((d) => d.trim())
-    .filter((d) => d !== '')
-  for (const domain of domains) ops.push({ op: 'set', path: [...base, 'domain-name'], value: domain, additive: true })
-  if (options.wildcardDomain) ops.push({ op: 'set', path: [...base, 'wildcard-domain'] })
-  if (options.ssl) ops.push({ op: 'set', path: [...base, 'ssl'], value: options.ssl })
-  if (options.urlPathBegin) ops.push({ op: 'set', path: [...base, 'url-path', 'begin'], value: options.urlPathBegin, additive: true })
-  if (options.urlPathEnd) ops.push({ op: 'set', path: [...base, 'url-path', 'end'], value: options.urlPathEnd, additive: true })
-  if (options.urlPathExact) ops.push({ op: 'set', path: [...base, 'url-path', 'exact'], value: options.urlPathExact, additive: true })
-  if (options.setRedirectLocation) {
-    ops.push({ op: 'set', path: [...base, 'set', 'redirect-location'], value: options.setRedirectLocation })
-  }
-  if (options.setBackend) ops.push({ op: 'set', path: [...base, 'set', 'backend'], value: options.setBackend })
-  if (options.setServer) ops.push({ op: 'set', path: [...base, 'set', 'server'], value: options.setServer })
-  return ops
-}
-
-export function addHAProxyServiceRuleOps(serviceName: string, ruleId: string, options: HAProxyRuleOptions): ConfigOp[] {
-  return ruleOps(haproxyServiceRulePath(serviceName, ruleId), options)
-}
-
-export function removeHAProxyServiceRuleOp(serviceName: string, ruleId: string): ConfigOp {
-  return { op: 'delete', path: haproxyServiceRulePath(serviceName, ruleId) }
-}
-
-export function addHAProxyBackendRuleOps(backendName: string, ruleId: string, options: HAProxyRuleOptions): ConfigOp[] {
-  return ruleOps(haproxyBackendRulePath(backendName, ruleId), options)
-}
-
-export function removeHAProxyBackendRuleOp(backendName: string, ruleId: string): ConfigOp {
-  return { op: 'delete', path: haproxyBackendRulePath(backendName, ruleId) }
-}
-
-// --- backends ------------------------------------------------------------
-
-export interface HAProxyBackendFormValues extends LoggingFormValues {
-  balance: string
-  description: string
-  mode: string
-  httpCheckMethod: string
-  httpCheckUri: string
-  httpCheckExpectStatus: string
-  httpCheckExpectString: string
-  healthCheck: string
-  httpServerClose: boolean
-  sslCaCertificate: string
-  sslNoVerify: boolean
-  timeoutCheck: string
-  timeoutConnect: string
-  timeoutServer: string
-  timeoutTunnel: string
-}
-
-export function blankHAProxyBackendFormValues(): HAProxyBackendFormValues {
-  return {
-    balance: 'round-robin',
-    description: '',
-    mode: 'http',
-    httpCheckMethod: '',
-    httpCheckUri: '',
-    httpCheckExpectStatus: '',
-    httpCheckExpectString: '',
-    healthCheck: '',
-    httpServerClose: false,
-    sslCaCertificate: '',
-    sslNoVerify: false,
-    timeoutCheck: '',
-    timeoutConnect: '',
-    timeoutServer: '',
-    timeoutTunnel: '',
-    loggingFacility: '',
-    loggingLevel: 'err',
-  }
-}
-
-export function haproxyBackendToFormValues(backend: HAProxyBackend): HAProxyBackendFormValues {
-  return {
-    balance: backend.balance,
-    description: backend.description ?? '',
-    mode: backend.mode,
-    httpCheckMethod: backend.httpCheckMethod ?? '',
-    httpCheckUri: backend.httpCheckUri ?? '',
-    httpCheckExpectStatus: backend.httpCheckExpectStatus !== undefined ? String(backend.httpCheckExpectStatus) : '',
-    httpCheckExpectString: backend.httpCheckExpectString ?? '',
-    healthCheck: backend.healthCheck ?? '',
-    httpServerClose: backend.httpServerClose,
-    sslCaCertificate: backend.sslCaCertificate ?? '',
-    sslNoVerify: backend.sslNoVerify,
-    timeoutCheck: backend.timeoutCheck !== undefined ? String(backend.timeoutCheck) : '',
-    timeoutConnect: backend.timeoutConnect !== undefined ? String(backend.timeoutConnect) : '',
-    timeoutServer: backend.timeoutServer !== undefined ? String(backend.timeoutServer) : '',
-    timeoutTunnel: backend.timeoutTunnel !== undefined ? String(backend.timeoutTunnel) : '',
-    ...loggingToFormValues(backend.logging),
-  }
-}
-
-export function haproxyBackendFormToOps(
-  name: string,
-  before: HAProxyBackend | undefined,
-  values: HAProxyBackendFormValues,
-): ConfigOp[] {
-  const base = haproxyBackendPath(name)
-  const ops: ConfigOp[] = []
-  if (before === undefined) ops.push({ op: 'set', path: base })
-
-  const beforeValues = before ? haproxyBackendToFormValues(before) : blankHAProxyBackendFormValues()
-
-  const flagFields: { get: (v: HAProxyBackendFormValues) => boolean; segments: string[] }[] = [
-    { get: (v) => v.httpServerClose, segments: ['http-server-close'] },
-    { get: (v) => v.sslNoVerify, segments: ['ssl', 'no-verify'] },
-  ]
-  for (const field of flagFields) {
-    const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    const path = [...base, ...field.segments]
-    ops.push(newValue ? { op: 'set', path } : { op: 'delete', path })
-  }
-
-  const scalarFields: { get: (v: HAProxyBackendFormValues) => string; segments: string[] }[] = [
-    { get: (v) => v.balance, segments: ['balance'] },
-    { get: (v) => v.description, segments: ['description'] },
-    { get: (v) => v.mode, segments: ['mode'] },
-    { get: (v) => v.httpCheckMethod, segments: ['http-check', 'method'] },
-    { get: (v) => v.httpCheckUri, segments: ['http-check', 'uri'] },
-    { get: (v) => v.httpCheckExpectStatus, segments: ['http-check', 'expect', 'status'] },
-    { get: (v) => v.httpCheckExpectString, segments: ['http-check', 'expect', 'string'] },
-    { get: (v) => v.healthCheck, segments: ['health-check'] },
-    { get: (v) => v.sslCaCertificate, segments: ['ssl', 'ca-certificate'] },
-    { get: (v) => v.timeoutCheck, segments: ['timeout', 'check'] },
-    { get: (v) => v.timeoutConnect, segments: ['timeout', 'connect'] },
-    { get: (v) => v.timeoutServer, segments: ['timeout', 'server'] },
-    { get: (v) => v.timeoutTunnel, segments: ['timeout', 'tunnel'] },
-  ]
-  for (const field of scalarFields) {
-    const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    const path = [...base, ...field.segments]
-    if (newValue.trim() === '') ops.push({ op: 'delete', path })
-    else ops.push({ op: 'set', path, value: newValue.trim() })
-  }
-
-  ops.push(...loggingOps(base, beforeValues, values))
-  return ops
-}
-
-export function deleteHAProxyBackendOp(name: string): ConfigOp {
-  return { op: 'delete', path: haproxyBackendPath(name) }
-}
-
-export interface HAProxyServerOptions {
+export interface HaproxyServer {
+  name: string
   address: string
   port: string
   backup: boolean
+  /** Its node alone already switches it on. */
+  check: boolean
   checkPort: string
   sendProxy: boolean
   sendProxyV2: boolean
 }
 
-export function addHAProxyServerOps(backendName: string, serverName: string, options: HAProxyServerOptions): ConfigOp[] {
-  const base = haproxyServerPath(backendName, serverName)
-  const ops: ConfigOp[] = [{ op: 'set', path: base }]
-  if (options.address) ops.push({ op: 'set', path: [...base, 'address'], value: options.address })
-  if (options.port) ops.push({ op: 'set', path: [...base, 'port'], value: options.port })
-  if (options.backup) ops.push({ op: 'set', path: [...base, 'backup'] })
-  if (options.checkPort) ops.push({ op: 'set', path: [...base, 'check', 'port'], value: options.checkPort })
-  if (options.sendProxy) ops.push({ op: 'set', path: [...base, 'send-proxy'] })
-  if (options.sendProxyV2) ops.push({ op: 'set', path: [...base, 'send-proxy-v2'] })
-  return ops
+const LOGS = { id: 'facility' as const, blank: { level: '' }, fields: { level: ['level'] } }
+const HEADERS = { id: 'name' as const, blank: { value: '' }, fields: { value: ['value'] } }
+const LISTENERS = {
+  id: 'address' as const,
+  blank: { acceptProxy: false },
+  fields: { acceptProxy: ['accept-proxy'] },
+}
+const SERVERS = {
+  id: 'name' as const,
+  blank: {
+    address: '',
+    port: '',
+    backup: false,
+    check: false,
+    checkPort: '',
+    sendProxy: false,
+    sendProxyV2: false,
+  },
+  fields: {
+    address: ['address'],
+    port: ['port'],
+    backup: ['backup'],
+    check: ['check'],
+    checkPort: ['check', 'port'],
+    sendProxy: ['send-proxy'],
+    sendProxyV2: ['send-proxy-v2'],
+  },
+  nodes: [['check']],
+}
+const rulesTo = (target: 'backend' | 'server') => ({
+  id: 'number' as const,
+  blank: {
+    domains: [] as string[],
+    wildcard: false,
+    sslMatch: '',
+    pathBegin: [] as string[],
+    pathEnd: [] as string[],
+    pathExact: [] as string[],
+    redirect: '',
+    target: '',
+  },
+  fields: {
+    domains: ['domain-name'],
+    wildcard: ['wildcard-domain'],
+    sslMatch: ['ssl'],
+    pathBegin: ['url-path', 'begin'],
+    pathEnd: ['url-path', 'end'],
+    pathExact: ['url-path', 'exact'],
+    redirect: ['set', 'redirect-location'],
+    target: ['set', target],
+  },
+})
+
+export const newHaproxyListener = (): HaproxyListener => ({ address: '', ...LISTENERS.blank })
+export const newHaproxyServer = (): HaproxyServer => ({ name: '', ...SERVERS.blank })
+export const newHaproxyRule = (number: string): HaproxyRule => ({ number, ...rulesTo('backend').blank })
+
+interface CommonLists {
+  logs: HaproxyLog[]
+  headers: HaproxyHeader[]
+  rules: HaproxyRule[]
 }
 
-export function removeHAProxyServerOp(backendName: string, serverName: string): ConfigOp {
-  return { op: 'delete', path: haproxyServerPath(backendName, serverName) }
+const readLogs = (node: unknown) =>
+  readEntries<HaproxyLog, 'facility'>(child(child(node, 'logging'), 'facility'), LOGS)
+
+const readCommonLists = (node: unknown, target: 'backend' | 'server'): CommonLists => ({
+  logs: readLogs(node),
+  headers: readEntries<HaproxyHeader, 'name'>(child(node, 'http-response-headers'), HEADERS),
+  rules: readEntries<HaproxyRule, 'number'>(child(node, 'rule'), rulesTo(target)),
+})
+
+function logOps(path: string[], before: HaproxyLog[], after: HaproxyLog[]): ConfigOp[] {
+  // VyOS fails with an empty logging node.
+  if (before.length > 0 && after.length === 0) return [{ op: 'delete', path: [...path, 'logging'] }]
+  return entryOps<HaproxyLog, 'facility'>({ ...LOGS, path: [...path, 'logging', 'facility'], before, after })
 }
 
-// --- global parameters / timeout / vrf ------------------------------------
+const commonListOps = (path: string[], target: 'backend' | 'server', before: CommonLists, after: CommonLists) => [
+  ...logOps(path, before.logs, after.logs),
+  ...entryOps<HaproxyHeader, 'name'>({
+    ...HEADERS,
+    path: [...path, 'http-response-headers'],
+    before: before.headers,
+    after: after.headers,
+  }),
+  ...entryOps<HaproxyRule, 'number'>({
+    ...rulesTo(target),
+    path: [...path, 'rule'],
+    before: before.rules,
+    after: after.rules,
+  }),
+]
 
-export interface HAProxyGlobalParametersFormValues extends LoggingFormValues {
-  maxConnections: string
-  tlsVersionMin: string
-}
-
-export function haproxyGlobalParametersToFormValues(params: HAProxyGlobalParameters): HAProxyGlobalParametersFormValues {
-  return {
-    maxConnections: params.maxConnections !== undefined ? String(params.maxConnections) : '',
-    tlsVersionMin: params.tlsVersionMin,
-    ...loggingToFormValues(params.logging),
-  }
-}
-
-export function haproxyGlobalParametersFormToOps(
-  before: HAProxyGlobalParametersFormValues,
-  values: HAProxyGlobalParametersFormValues,
-): ConfigOp[] {
-  const base = haproxyGlobalParametersPath()
-  const ops: ConfigOp[] = []
-  const scalarFields: { get: (v: HAProxyGlobalParametersFormValues) => string; segments: string[] }[] = [
-    { get: (v) => v.maxConnections, segments: ['max-connections'] },
-    { get: (v) => v.tlsVersionMin, segments: ['tls-version-min'] },
+/** Such as "a.example.com, /images* → images". */
+export function describeHaproxyRule(rule: HaproxyRule): string {
+  const matches = [
+    ...rule.domains.map((domain) => (rule.wildcard ? `*.${domain}` : domain)),
+    ...rule.pathBegin.map((path) => `${path}*`),
+    ...rule.pathEnd.map((path) => `*${path}`),
+    ...rule.pathExact,
   ]
-  for (const field of scalarFields) {
-    const oldValue = field.get(before)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    const path = [...base, ...field.segments]
-    if (newValue.trim() === '') ops.push({ op: 'delete', path })
-    else ops.push({ op: 'set', path, value: newValue.trim() })
+  const results = [rule.target, rule.redirect && `redirect to ${rule.redirect}`].filter(Boolean)
+  return `${matches.join(', ') || 'nothing'} → ${results.join(', ') || 'default'}`
+}
+
+// --- services --------------------------------------------------------------------
+
+export interface HaproxyService extends CommonLists {
+  name: string
+  description: string
+  mode: string
+  port: string
+  backends: string[]
+  listeners: HaproxyListener[]
+  certificates: string[]
+  redirectToHttps: boolean
+  clientTimeout: string
+  inspectDelay: string
+  compression: string
+  compressedTypes: string[]
+}
+
+export const BLANK_HAPROXY_SERVICE: HaproxyService = {
+  name: '',
+  description: '',
+  mode: '',
+  port: '',
+  backends: [],
+  listeners: [],
+  certificates: [],
+  redirectToHttps: false,
+  clientTimeout: '',
+  inspectDelay: '',
+  compression: '',
+  compressedTypes: [],
+  logs: [],
+  headers: [],
+  rules: [],
+}
+
+const SERVICE_PATHS: FieldPaths<Omit<HaproxyService, 'name' | 'listeners' | keyof CommonLists>> = {
+  description: ['description'],
+  mode: ['mode'],
+  port: ['port'],
+  backends: ['backend'],
+  certificates: ['ssl', 'certificate'],
+  redirectToHttps: ['redirect-http-to-https'],
+  clientTimeout: ['timeout', 'client'],
+  inspectDelay: ['tcp-request', 'inspect-delay'],
+  compression: ['http-compression', 'algorithm'],
+  compressedTypes: ['http-compression', 'mime-type'],
+}
+
+export const parseHaproxyServices = (loadBalancing: unknown): HaproxyService[] =>
+  childEntries(child(loadBalancing, 'haproxy'), 'service').map(([name, node]) => ({
+    ...readFields(node, BLANK_HAPROXY_SERVICE, SERVICE_PATHS),
+    ...readCommonLists(node, 'backend'),
+    name,
+    listeners: readEntries<HaproxyListener, 'address'>(child(node, 'listen-address'), LISTENERS),
+  }))
+
+export function haproxyServiceToOps(before: HaproxyService | undefined, after: HaproxyService): ConfigOp[] {
+  const path = haproxyServicePath(after.name.trim())
+  const old = before ?? BLANK_HAPROXY_SERVICE
+  return [
+    ...fieldOps(path, old, after, SERVICE_PATHS, [['http-compression']]),
+    ...entryOps<HaproxyListener, 'address'>({
+      ...LISTENERS,
+      path: [...path, 'listen-address'],
+      before: old.listeners,
+      after: after.listeners,
+    }),
+    ...commonListOps(path, 'backend', old, after),
+  ]
+}
+
+// --- backends --------------------------------------------------------------------
+
+export interface HaproxyBackend extends CommonLists {
+  name: string
+  description: string
+  mode: string
+  balance: string
+  servers: HaproxyServer[]
+  /** Its node alone already switches it on, with HAProxy's defaults. */
+  httpCheck: boolean
+  httpCheckMethod: string
+  httpCheckUri: string
+  httpCheckStatus: string
+  httpCheckString: string
+  healthCheck: string
+  closeServer: boolean
+  caCertificate: string
+  noVerify: boolean
+  checkTimeout: string
+  connectTimeout: string
+  serverTimeout: string
+  tunnelTimeout: string
+}
+
+export const BLANK_HAPROXY_BACKEND: HaproxyBackend = {
+  name: '',
+  description: '',
+  mode: '',
+  balance: '',
+  servers: [],
+  httpCheck: false,
+  httpCheckMethod: '',
+  httpCheckUri: '',
+  httpCheckStatus: '',
+  httpCheckString: '',
+  healthCheck: '',
+  closeServer: false,
+  caCertificate: '',
+  noVerify: false,
+  checkTimeout: '',
+  connectTimeout: '',
+  serverTimeout: '',
+  tunnelTimeout: '',
+  logs: [],
+  headers: [],
+  rules: [],
+}
+
+const BACKEND_PATHS: FieldPaths<Omit<HaproxyBackend, 'name' | 'servers' | keyof CommonLists>> = {
+  description: ['description'],
+  mode: ['mode'],
+  balance: ['balance'],
+  httpCheck: ['http-check'],
+  httpCheckMethod: ['http-check', 'method'],
+  httpCheckUri: ['http-check', 'uri'],
+  httpCheckStatus: ['http-check', 'expect', 'status'],
+  httpCheckString: ['http-check', 'expect', 'string'],
+  healthCheck: ['health-check'],
+  closeServer: ['http-server-close'],
+  caCertificate: ['ssl', 'ca-certificate'],
+  noVerify: ['ssl', 'no-verify'],
+  checkTimeout: ['timeout', 'check'],
+  connectTimeout: ['timeout', 'connect'],
+  serverTimeout: ['timeout', 'server'],
+  tunnelTimeout: ['timeout', 'tunnel'],
+}
+
+export const parseHaproxyBackends = (loadBalancing: unknown): HaproxyBackend[] =>
+  childEntries(child(loadBalancing, 'haproxy'), 'backend').map(([name, node]) => ({
+    ...readFields(node, BLANK_HAPROXY_BACKEND, BACKEND_PATHS),
+    ...readCommonLists(node, 'server'),
+    name,
+    servers: readEntries<HaproxyServer, 'name'>(child(node, 'server'), SERVERS),
+  }))
+
+export function haproxyBackendToOps(before: HaproxyBackend | undefined, after: HaproxyBackend): ConfigOp[] {
+  const path = haproxyBackendPath(after.name.trim())
+  const old = before ?? BLANK_HAPROXY_BACKEND
+  const values = {
+    ...after,
+    // VyOS doesn't accept it in tcp mode.
+    closeServer: after.closeServer && after.mode !== 'tcp',
+    ...(!after.httpCheck && { httpCheckMethod: '', httpCheckUri: '', httpCheckStatus: '', httpCheckString: '' }),
   }
-  ops.push(...loggingOps(base, before, values))
-  return ops
+  return [
+    ...fieldOps(path, old, values, BACKEND_PATHS, [['http-check']]),
+    ...entryOps<HaproxyServer, 'name'>({
+      ...SERVERS,
+      path: [...path, 'server'],
+      before: old.servers,
+      after: after.servers.map((server) => (server.check ? server : { ...server, checkPort: '' })),
+    }),
+    ...commonListOps(path, 'server', old, after),
+  ]
 }
 
-export interface HAProxyGlobalTimeoutFormValues {
-  check: string
-  connect: string
-  client: string
-  server: string
-  tunnel: string
+// --- how services use backends ---------------------------------------------------
+
+/** The services that send requests to a backend, also through a rule. */
+export function servicesUsing<S extends HaproxyService & { queued?: string }>(backend: string, services: S[]): S[] {
+  return keptEntries(services).filter(
+    ({ backends, rules }) => backends.includes(backend) || rules.some(({ target }) => target === backend),
+  )
 }
 
-export function haproxyGlobalTimeoutToFormValues(timeout: HAProxyGlobalTimeout): HAProxyGlobalTimeoutFormValues {
+/** HAProxy doesn't start with such a pair. */
+export const isWrongMode = (service: Pick<HaproxyService, 'mode'>, backend: Pick<HaproxyBackend, 'mode'>) =>
+  service.mode !== 'tcp' && backend.mode === 'tcp'
+
+/** What keeps VyOS from accepting the configuration. */
+export function haproxyProblems(loadBalancing: unknown): string[] {
+  const haproxy = child(loadBalancing, 'haproxy')
+  if (haproxy === undefined) return []
+  const problems: string[] = []
+  if (childEntries(haproxy, 'service').length === 0) problems.push('HAProxy needs at least one service.')
+  if (childEntries(haproxy, 'backend').length === 0) problems.push('HAProxy needs at least one backend with a server.')
+  return problems
+}
+
+// --- settings --------------------------------------------------------------------
+
+export interface HaproxySettings {
+  maxConnections: string
+  tlsVersion: string
+  ciphers: string[]
+  vrf: string
+  checkTimeout: string
+  connectTimeout: string
+  clientTimeout: string
+  serverTimeout: string
+  tunnelTimeout: string
+  logs: HaproxyLog[]
+}
+
+const BLANK_SETTINGS: HaproxySettings = {
+  maxConnections: '',
+  tlsVersion: '',
+  ciphers: [],
+  vrf: '',
+  checkTimeout: '',
+  connectTimeout: '',
+  clientTimeout: '',
+  serverTimeout: '',
+  tunnelTimeout: '',
+  logs: [],
+}
+
+const SETTINGS_PATHS: FieldPaths<Omit<HaproxySettings, 'logs'>> = {
+  maxConnections: ['global-parameters', 'max-connections'],
+  tlsVersion: ['global-parameters', 'tls-version-min'],
+  ciphers: ['global-parameters', 'ssl-bind-ciphers'],
+  vrf: ['vrf'],
+  checkTimeout: ['timeout', 'check'],
+  connectTimeout: ['timeout', 'connect'],
+  clientTimeout: ['timeout', 'client'],
+  serverTimeout: ['timeout', 'server'],
+  tunnelTimeout: ['timeout', 'tunnel'],
+}
+
+export function parseHaproxySettings(loadBalancing: unknown): HaproxySettings {
+  const haproxy = child(loadBalancing, 'haproxy')
   return {
-    check: String(timeout.check),
-    connect: String(timeout.connect),
-    client: String(timeout.client),
-    server: String(timeout.server),
-    tunnel: String(timeout.tunnel),
+    ...readFields(haproxy, BLANK_SETTINGS, SETTINGS_PATHS),
+    logs: readLogs(child(haproxy, 'global-parameters')),
   }
 }
 
-export function haproxyGlobalTimeoutFormToOps(
-  before: HAProxyGlobalTimeoutFormValues,
-  values: HAProxyGlobalTimeoutFormValues,
-): ConfigOp[] {
-  const base = haproxyGlobalTimeoutPath()
-  const ops: ConfigOp[] = []
-  const fields: (keyof HAProxyGlobalTimeoutFormValues)[] = ['check', 'connect', 'client', 'server', 'tunnel']
-  for (const field of fields) {
-    const oldValue = before[field]
-    const newValue = values[field]
-    if (oldValue === newValue) continue
-    const path = [...base, field]
-    if (newValue.trim() === '') ops.push({ op: 'delete', path })
-    else ops.push({ op: 'set', path, value: newValue.trim() })
-  }
-  return ops
-}
-
-export function setHAProxyVrfOp(value: string): ConfigOp {
-  const path = haproxyPath('vrf')
-  return value.trim() === '' ? { op: 'delete', path } : { op: 'set', path, value: value.trim() }
-}
+export const haproxySettingsToOps = (before: HaproxySettings, after: HaproxySettings): ConfigOp[] => [
+  ...fieldOps(haproxyPath(), before, after, SETTINGS_PATHS),
+  ...logOps(haproxyPath('global-parameters'), before.logs, after.logs),
+]

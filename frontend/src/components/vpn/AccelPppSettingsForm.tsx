@@ -10,7 +10,8 @@ import {
   type AccelPppSettings,
   type L2tpIpsec,
 } from '../../lib/vpnAccelPppForm'
-import { fieldOf, hostNameError, missingError, type VpnFormProps } from '../../lib/vpnFields'
+import { fieldOf, missingError, type FormState } from '../../lib/formFields'
+import { hostNameError } from '../../lib/vpnFields'
 import CheckField from '../CheckField'
 import ListField from '../ListField'
 import OptionalFieldset from '../OptionalFieldset'
@@ -103,7 +104,7 @@ function dnsError(servers: string[]) {
   return (ipv6 > 3 || servers.length - ipv6 > 2) && 'VyOS accepts at most two IPv4 and three IPv6 servers.'
 }
 
-type FormProps = VpnFormProps<AccelPppSettings>
+type FormProps = FormState<AccelPppSettings>
 
 export function OutsideAddressField(form: FormProps) {
   const { outsideAddress, ipsec } = form.values

@@ -1,0 +1,21 @@
+/** What the fields of a form get, in a drawer or a SettingsForm. */
+export interface FormState<V> {
+  values: V
+  update: <K extends keyof V>(key: K, value: V[K]) => void
+  submitted: boolean
+}
+
+/** The value of one field and how to change it. */
+export function fieldOf<V>({ values, update }: Pick<FormState<V>, 'values' | 'update'>) {
+  return <K extends keyof V>(key: K) => ({ value: values[key], onChange: (value: V[K]) => update(key, value) })
+}
+
+/** The entries that will exist after the commit. */
+export function keptEntries<T extends { queued?: string }>(entries: T[]): T[] {
+  return entries.filter((entry) => entry.queued !== 'deleted')
+}
+
+/** What is wrong with the name of something that has to exist. */
+export function missingError(value: string, names: string[], noun: string): string | undefined {
+  return value && !names.includes(value) ? `There is no ${noun} ${value}.` : undefined
+}

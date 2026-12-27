@@ -3,12 +3,12 @@ import { ipAddressError, numberError } from '../../lib/fieldChecks'
 import type { Queued } from '../../lib/queuedRows'
 import { compareNames } from '../../lib/sortable'
 import { blankRadiusServer, radiusServersToOps, type RadiusServer } from '../../lib/vpnAuthForm'
-import { fieldOf, type VpnFormProps } from '../../lib/vpnFields'
+import { fieldOf, type FormState } from '../../lib/formFields'
 import CheckField from '../CheckField'
 import SecretField from '../SecretField'
 import TextField from '../TextField'
-import VpnEntryDrawer from './VpnEntryDrawer'
-import VpnList from './VpnList'
+import EntryDrawer from '../EntryDrawer'
+import EntryList from '../EntryList'
 
 interface RadiusServerListProps {
   area: string
@@ -38,7 +38,7 @@ export default function RadiusServerList({
   const defaultPort = accounting ? '1813' : '1812'
 
   return (
-    <VpnList
+    <EntryList
       title={title}
       help={help}
       noun={noun}
@@ -62,7 +62,7 @@ export default function RadiusServerList({
         </>
       )}
       form={(server, onClose) => (
-        <VpnEntryDrawer
+        <EntryDrawer
           noun={noun}
           area={area}
           nameLabel="Address"
@@ -91,13 +91,13 @@ export default function RadiusServerList({
               </>
             )
           }}
-        </VpnEntryDrawer>
+        </EntryDrawer>
       )}
     />
   )
 }
 
-interface RadiusKeyFieldProps extends VpnFormProps<RadiusServer> {
+interface RadiusKeyFieldProps extends FormState<RadiusServer> {
   /** The full config path of the server. */
   path: string[]
 }

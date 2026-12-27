@@ -793,8 +793,7 @@ prefix — confirmed directly against vyos-1x's
 *configuration* needed no backend changes at all: like every other
 config-tree area, it's read via the generic `GET /api/config/tree` and
 written via `POST /api/config/commit`'s `ConfigOp[]` — all the typed
-modeling lives frontend-only (`frontend/src/lib/loadBalancingTypes.ts`/
-`loadBalancingParse.ts`/`loadBalancingWanForm.ts`/
+modeling lives frontend-only (`frontend/src/lib/loadBalancingWanForm.ts`/
 `loadBalancingHaproxyForm.ts`), the same "zero-backend-changes" pattern
 Firewall/NAT/Container's config tabs already follow.
 
@@ -814,7 +813,7 @@ neither has a JSON form at all:
   the duration values are relative to whatever instant VyOS generated
   the response — there's nothing meaningful to re-derive from them
   later.
-- `show load-balancing haproxy` (`vyos.ParseHAProxyStatus`,
+- `show haproxy` (`vyos.ParseHAProxyStatus`,
   `backend/internal/vyos/loadbalancing_haproxy_status.go`) prints a
   Python `tabulate`-formatted text table (confirmed against
   `src/op_mode/load-balancing_haproxy.py`, which groups HAProxy's own
@@ -842,19 +841,22 @@ Firewall-group references in WAN rules (`source`/`destination`
 `address-group`/`network-group`/`port-group`/`domain-group`) reuse the
 exact same `group { ... }` shape Firewall/NAT rules already use
 (`interface-definitions/include/firewall/source-destination-group-ipv4.xml.i`)
-- `WANMatch` is its own type rather than reusing
-`FirewallMatch`, matching how NAT already has its own `NATMatch`
-instead of sharing one either, but the underlying VyOS leaf names are
-identical. HAProxy's `backend` field on a `service` (frontend) is a
-real `<select>`-backed multi-select fed by the same
-`useLoadBalancingConfig()` hook's `backends` list (sibling tagNode
-names, not free text) — the first place in this app a "pick an
-existing tagNode name from a list" field is backed by a live dropdown
-rather than a plain text input, since both `service` and `backend` are
-fetched together in one hook call, unlike PKI certificate/CA name
-references elsewhere in the app (still plain text inputs — see
-`AccelPppServer.tsx`), which would need a second,
-separate fetch to populate a dropdown.
+- `WanMatch` is its own type, as NAT has its own `NATMatch`, but the
+underlying VyOS leaf names are identical.
+
+Some configurations are only rejected as a whole, so
+`haproxyProblems`/`wanProblems` check what the queue would lead to and the
+pages say so before the commit: HAProxy needs a service and a backend, and
+WAN load balancing an interface, as soon as anything of it is set. That
+includes the settings that are left when the last service or interface is
+deleted, so the pages then offer to remove the whole node.
+
+VyOS accepts several configurations with which HAProxy doesn't start, which
+stops all services: a missing backend or server, an http service with a tcp
+backend, a rule without a condition, a header without a value and compression
+without an algorithm. The forms reject these. Some nodes mean something when
+they are empty (`sticky-connections`, `limit`, `http-check`, `check`) or make
+VyOS fail (`logging`, `http-compression`), so they are deleted as a whole.
 
 ## High Availability: two config trees, one shared status-parsing pattern
 
@@ -936,41 +938,20 @@ for both.
 
 Configuration needed zero backend changes, same as Load-balancing/High
 Availability — all typed modeling is frontend-only
-(`qosTypes.ts`/`qosParse.ts`/`qosMatchForm.ts`/`qosLimiterForm.ts`/
-`qosShaperForm.ts`/`qosShaperHfscForm.ts`/`qosSimpleClassfulForm.ts`/
-`qosSimplePolicyForm.ts`/`qosInterfaceForm.ts`/`qosMatchGroupForm.ts`).
-One `useQosConfig()` hook fetches the whole `qos` tree once and derives
-every policy type's list, the interface bindings, and the reusable
-`traffic-match-group` filter sets — the same "one fetch, several
-derived views" shape as `useFirewallConfig()`/`useLoadBalancingConfig()`.
+(`qosPolicyForm.ts`/`qosMatchForm.ts`/`qosInterfaceForm.ts`).
+`QOS_POLICY_TYPES` lists the options that each type of policy, its classes and
+its default class have. The forms, the ops and the checks all follow from it.
+`useQosConfig()` reads the whole `qos` tree for all pages.
 
-**One shared match-rule component covers 5 of the 8 types.** `shaper`,
-`shaper-hfsc`, `limiter`, `priority-queue`, and `round-robin` classes
-(plus standalone `qos traffic-match-group`) all use the exact same
-underlying `match <name>` schema (confirmed against the XML's shared
-`#include <include/qos/class-match.xml.i>`), so `QosMatchList.tsx` is
-one component reused across all of them, rather than five near-
-duplicates. Its "add a match" form deliberately exposes only a
-practical subset of the full match schema (source/destination address/
-port for IPv4 and IPv6, protocol, DSCP, fwmark, VLAN tag, ingress
-interface) — `ether`/TCP-flags/max-length matching is still parsed and
-displayed correctly for existing matches (so nothing is lost by
-viewing a match created another way, e.g. via Config Tree), just not
-offered when creating a *new* one. `priority-queue`/`round-robin`
-additionally share one list/form component
-(`SimpleClassfulPolicyList.tsx`) entirely, parameterized by policy type, since their class/
-default-class shapes are structurally identical (only round-robin's
-class gets an extra `quantum` field, and only round-robin's *default*
-class defaults to `queue-type fair-queue` instead of `drop-tail` — a
-VyOS-side asymmetry, not a bug, kept as-is).
+The classes of five types and `qos traffic-match-group` share the same matches
+(`#include <include/qos/class-match.xml.i>`), and so one form for them
+(`QosMatchFields.tsx`).
 
-Interface bindings (`qos interface <ifname> { ingress <policy>, egress
-<policy> }`) and a class's `match-group` reference both reuse the same
-"live dropdown fed by a sibling/related config fetch" pattern
-Load-balancing's HAProxy backend picker and High Availability's
-conntrack-sync sync-group picker introduced — all policy names, the
-match-group list, and the interface bindings come from one
-`useQosConfig()` fetch.
+VyOS checks the policies only while an interface uses one, and then all of
+them. `qosProblems` does the same with what the queue would lead to: missing
+bandwidths, names that are used twice (also by the types without a form) and
+policies that don't exist. A class that uses an empty match group, or one when
+there are no groups at all, makes VyOS fail even without an interface.
 
 **Live status has a narrower scope than it first appears.** `show qos
 shaper interface <ifname>` (`vyos.ParseQosShaperStatus`,

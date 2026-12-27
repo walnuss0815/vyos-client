@@ -50,8 +50,7 @@ export async function commitPendingChanges(page: Page): Promise<void> {
 /**
  * The shared Tailwind class list every "card" list item in this app's
  * UI renders with (network/group/backend/ruleset cards, interface
- * cards, etc. - see e.g. NetworkList.tsx, VrrpGroupList.tsx,
- * HaproxyBackendList.tsx). Scopes a query to one specific card by its
+ * cards, etc. - see e.g. NetworkCard.tsx). Scopes a query to one specific card by its
  * visible text, rather than matching every card on the page - the
  * class list itself carries no semantic meaning (it's a styling
  * concern, not a testing hook), but it's the only reasonably stable
