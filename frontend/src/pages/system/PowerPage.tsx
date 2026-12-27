@@ -266,7 +266,7 @@ function PoweroffCard() {
                   onClick()
                 }}
               >
-                Power off…
+                Power off
               </Button>
             )}
           >

@@ -77,7 +77,7 @@ describe('PowerPage - poweroff', () => {
     )
     renderWithProviders(<PowerPage />)
 
-    await user.click(screen.getByRole('button', { name: /power off…/i }))
+    await user.click(screen.getByRole('button', { name: 'Power off' }))
     expect(await screen.findByText('Enter router1 to confirm.')).toBeInTheDocument()
     const confirmButton = screen.getByRole('button', { name: 'Power off now' })
     expect(confirmButton).toBeDisabled()
@@ -103,7 +103,7 @@ describe('PowerPage - poweroff', () => {
     )
     renderWithProviders(<PowerPage />)
 
-    await user.click(screen.getByRole('button', { name: /power off…/i }))
+    await user.click(screen.getByRole('button', { name: 'Power off' }))
     await screen.findByLabelText(/host name of the router/i)
     await user.type(screen.getByLabelText(/host name of the router/i), 'router1')
     await user.click(screen.getByRole('button', { name: 'Power off now' }))
@@ -123,7 +123,7 @@ describe('PowerPage - poweroff', () => {
     )
     renderWithProviders(<PowerPage />)
 
-    await user.click(screen.getByRole('button', { name: /power off…/i }))
+    await user.click(screen.getByRole('button', { name: 'Power off' }))
     await screen.findByRole('dialog')
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
 

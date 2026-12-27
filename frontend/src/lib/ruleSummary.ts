@@ -30,7 +30,7 @@ export function summarizeMatch(match: Match): string {
 }
 
 /** An interface or a group of them that a rule matches. */
-export function summarizeInterface(node: unknown): string | undefined {
+function summarizeInterface(node: unknown): string | undefined {
   const { name, group } = isRecord(node) ? node : {}
   return [name, group && `grp:${group}`].filter(Boolean).join(' ') || undefined
 }

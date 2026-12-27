@@ -1,4 +1,4 @@
-import { Alert, Button, Checkbox, Code, Group, Paper, Radio, Stack, TextInput } from '@mantine/core'
+import { Alert, Button, Checkbox, Code, Group, Paper, Radio, Stack, Text, TextInput } from '@mantine/core'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import SafeApplyField, { SAFE_APPLY_RANGE_MESSAGE } from '../../components/SafeApplyField'
@@ -177,14 +177,20 @@ export default function ImportPage() {
           </Alert>
         )}
 
-        <SafeApplyField
-          kind="import"
-          enabled={safeApply.enabled}
-          onEnabledChange={safeApply.setEnabled}
-          seconds={safeApply.seconds}
-          onSecondsChange={safeApply.setSeconds}
-          valid={safeApply.valid}
-        />
+        <div>
+          <SafeApplyField
+            enabled={safeApply.enabled}
+            onEnabledChange={safeApply.setEnabled}
+            seconds={safeApply.seconds}
+            onSecondsChange={safeApply.setSeconds}
+            valid={safeApply.valid}
+          />
+          {safeApply.enabled && (
+            <Text size="xs" c="dimmed">
+              {undoNotice?.short}
+            </Text>
+          )}
+        </div>
         {!safeApply.valid && (
           <Alert color="red" py="xs">
             {SAFE_APPLY_RANGE_MESSAGE}

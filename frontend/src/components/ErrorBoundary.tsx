@@ -1,3 +1,4 @@
+import { Button, Group, Text } from '@mantine/core'
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { PageLoadError } from '../lib/lazyPage'
 
@@ -55,46 +56,37 @@ export default class ErrorBoundary extends Component<Props, State> {
       if (!(error instanceof PageLoadError)) throw error
       return (
         <div role="alert" className="mx-auto max-w-5xl px-6 py-8">
-          <p className="mb-1 text-lg font-semibold text-white">This page couldn&apos;t be loaded</p>
-          <p className="mb-4 text-sm text-slate-400">
+          <Text size="lg" fw={600} mb={4}>
+            This page couldn&apos;t be loaded
+          </Text>
+          <Text size="sm" c="dimmed" mb="md">
             The router may be restarting, or this app was updated in the meantime. Queued changes
             are kept when you reload, except those that contain secrets.
-          </p>
-          <button
-            onClick={() => window.location.reload()}
-            className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-500"
-          >
-            Reload
-          </button>
+          </Text>
+          <Button onClick={() => window.location.reload()}>Reload</Button>
         </div>
       )
     }
 
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-surface-950 px-4 text-center">
-        <p className="text-lg font-semibold text-white">Something went wrong</p>
-        <p className="max-w-md text-sm text-slate-400">
+        <Text size="lg" fw={600}>
+          Something went wrong
+        </Text>
+        <Text size="sm" c="dimmed" className="max-w-md">
           {error.message}
-        </p>
-        <p className="max-w-md text-xs text-slate-500">
+        </Text>
+        <Text size="xs" c="dimmed" className="max-w-md">
           This is sometimes caused by a browser extension (a password manager, Grammarly, or a
-          translator) interfering with the page. Your pending changes weren&apos;t lost — they're
-          saved in this tab until you commit them.
-        </p>
-        <div className="flex gap-2">
-          <button
-            onClick={this.handleReset}
-            className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-500"
-          >
-            Try again
-          </button>
-          <button
-            onClick={() => window.location.reload()}
-            className="rounded-lg border border-surface-border px-4 py-2 text-sm text-slate-300 hover:bg-surface-800"
-          >
+          translator) interfering with the page. Your queued changes are kept in this tab. If you
+          reload, those that contain secrets are lost.
+        </Text>
+        <Group gap="xs">
+          <Button variant="default" onClick={() => window.location.reload()}>
             Reload page
-          </button>
-        </div>
+          </Button>
+          <Button onClick={this.handleReset}>Try again</Button>
+        </Group>
       </div>
     )
   }

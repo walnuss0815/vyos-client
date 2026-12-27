@@ -32,7 +32,7 @@ type ConfigReader interface {
 // the target user's `authentication encrypted-password` hash via
 // VyOS's REST API (using the backend's existing VYOS_API_KEY — no
 // separate credential needed) and verifying it with the same
-// crypt(3)-style scheme VyOS itself uses. See docs/roadmap.md and
+// crypt(3)-style scheme VyOS itself uses. See
 // docs/security.md for the full design rationale and known
 // limitations (RADIUS/TACACS+-backed users aren't representable this
 // way; login now depends on VyOS's API being reachable).

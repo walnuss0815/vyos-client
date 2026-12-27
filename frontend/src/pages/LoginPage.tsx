@@ -1,4 +1,4 @@
-import { Alert, Button, Paper, Stack, TextInput, Title } from '@mantine/core'
+import { Alert, Button, Paper, Stack, Text, TextInput, Title } from '@mantine/core'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -69,7 +69,9 @@ export default function LoginPage() {
           <Title order={1} size="h3">
             {DEFAULT_DOCUMENT_TITLE}
           </Title>
-          <p className="min-h-6 truncate text-slate-400">{systemInfoQuery.data?.hostname}</p>
+          <Text c="dimmed" mih={24} truncate>
+            {systemInfoQuery.data?.hostname}
+          </Text>
         </div>
 
         {sessionExpired && (

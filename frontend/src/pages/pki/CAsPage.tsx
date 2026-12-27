@@ -36,7 +36,7 @@ export default function CAsPage() {
     { label: 'Name', render: (ca) => ca.name, compare: (a, b) => compareStrings(a.name, b.name), mono: true },
     { label: 'Description', render: (ca) => ca.description },
     { label: 'Revocation lists', render: (ca) => ca.crls.length || 'none' },
-    { label: 'Expires', render: (ca) => <ExpiryBadge entry={expiry.get(ca.name)} /> },
+    { label: 'Expires', render: (ca) => expiry.get(ca.name)?.notAfter && <ExpiryBadge entry={expiry.get(ca.name)} /> },
   ]
   const addButton = <Button onClick={() => setForm({})}>Add CA</Button>
 

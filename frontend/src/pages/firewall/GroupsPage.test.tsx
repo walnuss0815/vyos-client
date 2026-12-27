@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -47,7 +47,7 @@ describe('GroupsPage', () => {
 
   it('creates an IPv6 group with several members', async () => {
     await open('Add group')
-    await userEvent.selectOptions(choice('Type'), 'IPv6 network groups')
+    await userEvent.selectOptions(choice('Type'), 'IPv6 network group')
     // The name is only taken in another type.
     await fill(field('Name'), 'SERVERS')
     await userEvent.type(choice('Members'), '2001:db8:1::/48{Enter}2001:db8:2::/48')
@@ -74,7 +74,7 @@ describe('GroupsPage', () => {
   })
 
   it('changes the description and the members', async () => {
-    await open('Edit address-group SERVERS')
+    await open('Edit address group SERVERS')
     await fill(field('Description'), 'Servers')
     await click('Remove 10.0.0.1')
     await userEvent.type(choice('Members'), '10.0.0.3')
@@ -87,8 +87,22 @@ describe('GroupsPage', () => {
     ])
   })
 
-  it('deletes a group', async () => {
-    await open('Delete port-group WEB')
+  it('names what still uses a group before deleting it, also what is only queued', async () => {
+    const path = ['nat', 'source', 'rule', '10', 'source', 'group', 'address-group']
+    usePendingChangesStore.getState().add({ op: { op: 'set', path, value: 'MORE' }, label: '' })
+    await open('Delete address group MORE')
+    const dialog = within(screen.getByRole('dialog', { name: 'Delete address group MORE?' }))
+    expect(dialog.getByText(/^Still used by group SERVERS, source NAT rule 10\./)).toBeInTheDocument()
+    await userEvent.click(dialog.getByRole('button', { name: 'Delete' }))
+
+    expect(screen.getByRole('row', { name: /^MORE/ })).toHaveTextContent('Still in use')
+    await click('Delete address group SERVERS')
+    act(() => usePendingChangesStore.getState().removeMany([usePendingChangesStore.getState().changes[0].id]))
+    expect(screen.getByRole('row', { name: /^MORE/ })).not.toHaveTextContent('Still in use')
+  })
+
+  it('deletes a group that nothing uses at once', async () => {
+    await open('Delete port group WEB')
     expect(queuedOps()).toEqual([{ op: 'delete', path: ['firewall', 'group', 'port-group', 'WEB'] }])
   })
 })

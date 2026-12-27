@@ -9,12 +9,12 @@ export const snmpPath = (...rest: string[]) => ['service', 'snmp', ...rest]
 
 // --- settings of all versions, and v1/v2c
 
-export interface SnmpListenAddress {
+interface SnmpListenAddress {
   address: string
   port: string
 }
 
-export interface SnmpTrapTarget {
+interface SnmpTrapTarget {
   address: string
   community: Secret
   hasCommunity: boolean

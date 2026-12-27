@@ -102,7 +102,7 @@ export const usePendingChangesStore = create<PendingChangesState>()(
       changes: [],
       // Append-only apart from two narrow cases. A blanket "one entry
       // per path" dedup would be actively wrong for VyOS's multi-value
-      // leaves (e.g. ChipList-edited fields like `service ssh port`),
+      // leaves (e.g. `service ssh port`),
       // where repeated `set path value` calls with different values
       // are cumulative, not replacing - deduping by path alone would
       // silently drop everything but the last value added. So:

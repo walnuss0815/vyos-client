@@ -133,6 +133,19 @@ describe('SettingsForm', () => {
     expect(queuedOps()).toEqual([])
   })
 
+  it('lets the browser ask before the tab closes only while there is unqueued input', async () => {
+    const leave = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+    renderWithProviders(<Page ntp={NTP} />)
+    expect(leave()).toBe(false)
+    await fill(field('Port'), '124')
+    expect(leave()).toBe(true)
+    await fill(field('Port'), '123')
+    expect(leave()).toBe(false)
+    await fill(field('Port'), '124')
+    await userEvent.click(button('Queue changes'))
+    expect(leave()).toBe(false)
+  })
+
   it('switches something on, or closes with Cancel', async () => {
     const onClose = vi.fn()
     renderWithProviders(<Page ntp={undefined} onClose={onClose} />)

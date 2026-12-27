@@ -3,12 +3,9 @@
 This guide walks through running VyOS Client as a container on VyOS itself,
 end to end: enabling the API, deploying the container, and logging in.
 
-> Tested against a VyOS rolling release close to `2026.12.xx-rolling`, plus
-> the last 4 VyOS Stream releases (see
-> [architecture.md](architecture.md#tested-against) for the exact pinned
-> builds). VyOS Client only uses the REST half of VyOS's HTTP API — no SSH,
-> no GraphQL — so any VyOS version with `service https api rest` should
-> work, but rolling and Stream are what's actually been exercised.
+> **Supported VyOS versions:** rolling and Stream. The LTS versions 1.4 and
+> 1.5 are not supported. See
+> [architecture.md](architecture.md#tested-against) for the tested builds.
 
 ## 1. Enable the VyOS HTTPS API
 
@@ -105,128 +102,86 @@ password (the default `vyos-users` auth mode from step 2) — or with
 
 ## 5. Tour
 
-- **Dashboard** — hostname, VyOS version, uptime/load, CPU/memory/disk
-  usage, live charts for CPU, memory and throughput, and the state of the
-  physical and VLAN interfaces. It also lists the configuration warnings,
-  if they are turned on.
-- **Firewall** — zones with a from/to matrix of the IPv4 and IPv6
-  rulesets between them, base and custom rulesets with rules you can
-  move, IPv4 and IPv6 groups, and global options, with typed forms
-  instead of raw config paths.
-- **Interfaces** — live operational state, plus dedicated config forms
-  for Ethernet, Bonding, and Bridge interfaces (addressing, description,
-  MTU, VRF assignment, VLAN sub-interfaces) and VRF create/delete.
-- **Protocols** — a Live Routes tab (the IPv4 and IPv6 routing
-  tables, with a filter), a
-  Static Routes tab for configuring destinations via next hops,
-  interfaces, a DHCP-derived gateway, or an explicit reject/blackhole, a
-  BGP tab for neighbors, peer groups, networks, redistribution and the
-  system AS, and an OSPF and an OSPFv3 tab for areas, interfaces,
-  redistribution and settings. BGP and both OSPF versions can be switched
-  on and removed there.
-- **NAT** — Source (masquerading/SNAT), Destination (port forwards/DNAT,
-  including redirect-to-localhost), and Static (one-to-one) tabs, with
-  the same source/destination address/port/group matching as Firewall
-  rules.
-- **Policy** — Prefix Lists (IPv4/IPv6), Lists (AS-path/community/
-  extended-community/large-community), Route Maps (a curated core of
-  match/set options for BGP attribute manipulation and redistribution
-  filtering), and Local Route (policy-based routing).
-- **PKI** — Certificate Authorities, Certificates (with ACME auto-renewal
-  settings), Key Material (key-pairs and Diffie-Hellman parameters), and
-  X.509 default subject fields. Storage for already-obtained PEM
-  certificates/keys, not a certificate-generation workflow - see
-  [roadmap.md](roadmap.md) for why.
-- **System** — a General tab for host name, domain name, DNS servers,
-  domain search order, time zone, static host names, and what happens to
-  a change with Safe apply that isn't confirmed; a Users
-  tab for local `system login user` accounts (password, SSH keys,
-  disable) - real synergy with `AUTH_MODE=vyos-users`, since those are
-  the accounts that can log into this app; a Syslog tab for local
-  and remote logging; a Power tab for reboot/poweroff plus the
-  standalone Save and Rollback actions described below; an Images tab
-  for the VyOS system releases installed on the router itself
-  (install/delete, and setting which one boots next - distinct from
-  the Container area's own image management); and an Upgrades tab
-  that can check this app's own GitHub releases for updates and
-  pull/queue a new version for you - disabled by default, see
-  [configuration-reference.md](configuration-reference.md).
-- **Container** — Podman-based container definitions (image,
-  entrypoint/command/arguments, capabilities, networking, port and
-  volume mappings, environment variables, resource limits, health
-  checks, and more), user-defined container Networks, and Registries
-  (auth/mirror settings). An Images tab pulls/lists/deletes images
-  directly (an immediate op-mode action, not staged like the rest of
-  this area, since it can take several minutes for a large image) -
-  the container-definition form also flags an image that hasn't been
-  pulled yet with a "Pull now" prompt inline.
-- **Service** — one list of all services that shows which are on, off or
-  paused, with a page for each. The DHCP server has networks with their
-  usage, subnets, ranges and reservations, and a tab with the live leases,
-  which can be made static. The others are NTP, SSH, the HTTPS API this app
-  itself uses (changing it carelessly can lock this app out -
-  commit-confirm is essential here), DHCP/DHCPv6 relay, DNS forwarding, Dynamic DNS, IPv6 Router
-  Advertisements, a DHCPv6 server, SNMP (v1/v2c and v3), TFTP server,
-  broadcast-relay, mDNS repeater, LLDP, NDP proxy, event handler,
-  console server, and Monitoring (Prometheus, Zabbix Agent, network
-  events). See [roadmap.md](roadmap.md) for exactly what each page
-  covers and excludes.
-- **VPN** — 8 tabs: IPsec (Crypto Groups for IKE and ESP groups, which
-  also show who uses them, and the pre-shared keys, Site-to-Site with a
-  page for each peer, IKEv2 Remote Access with connections, pools and
-  RADIUS, and global Settings), one tab each for the L2TP, PPTP and SSTP
-  servers (users, address pools, RADIUS, PPP options), and OpenConnect
-  (AnyConnect-compatible SSL VPN, with password, one-time code, RADIUS or
-  certificate sign-in). Certificates and keys are chosen from PKI, also
-  from what is only queued yet. See [roadmap.md](roadmap.md) for exactly what each tab
-  covers and excludes.
-- **Config Tree** — the entire running configuration as an editable tree,
-  or as flat `set` commands (paste-friendly for bulk edits), each downloadable
-  as a file (JSON or flat commands respectively). Every edit everywhere in
-  the app — Firewall, Service, Interfaces, or here — queues into the same
-  pending-changes cart at the bottom of the screen — nothing is sent to
-  VyOS until you click **Commit**. A separate **Import** tab uploads a
-  configuration file and applies it directly through VyOS (not the
-  pending-changes cart, since a file replaces-or-overlays the whole
-  candidate config in one step) — either **Merge** (additive, nothing
-  removed) or **Full replace** (VyOS's own `load` semantics; can lock
-  you out if the file doesn't include a working HTTPS API setup, so use
-  Safe apply here too).
-- **Pending changes bar** — review what you've queued, in words or as
-  the exact VyOS commands, discard it, or commit it. "Safe apply" starts a VyOS commit-confirm timer: if you don't
-  click **Keep changes** within the countdown, VyOS undoes the change —
-  useful when you're not 100% sure a change won't lock you out. By default
-  the router **reboots** for this and starts with the last saved
-  configuration, so earlier unsaved commits are lost too. With
-  `reload` as the setting under System > General > Safe apply, it restores
-  the previous configuration without a reboot. The app shows which of the
-  two applies. Until you confirm, or until 30 seconds after the
-  countdown ended, you can queue changes but not commit, save, import or
-  roll back. The countdown goes on if you reload the page.
-- **Commit vs Save** — mirrors VyOS's own distinction. **Commit** applies
-  to the running configuration immediately (like typing `commit` at the
-  CLI); **Save** persists the running configuration to `/config/config.boot`
-  (like `save`), independent of Commit. If you commit without saving, the
-  pending-changes bar stays visible with a collapsed, expandable list of
-  exactly what's committed but not saved, plus a **Save configuration**
-  button, once
-  the cart is otherwise empty — a plain reload doesn't clear it, only
-  actually saving does (or dismissing it via "Mark as saved", if it's
-  gone stale). A **Rollback** button next to it discards those
-  changes entirely, restoring the last saved configuration — always
-  behind its own commit-confirm window. If you don't confirm it, only the
-  `reload` setting brings the discarded changes back; a reboot also ends
-  in the last saved configuration. This can only ever track commits made
-  *through this app* — a change committed via the CLI or another session
-  won't be detected, which is why the System > Power page also has standalone,
-  always-available **Save now** and **Rollback** buttons, independent
-  of that tracked list.
+The menu has the Dashboard and four groups.
 
-Not every configuration surface has a dedicated form yet (most of
-`service`, DHCPv6, PPPoE, RADIUS/TACACS+ authentication, NAT64/NAT66/CGNAT,
-...) — see [roadmap.md](roadmap.md) for what's
-built and what's next. The Config Tree editor is the permanent
-fallback for anything not yet covered by a purpose-built page.
+**Dashboard** — VyOS version, uptime, CPU, memory and storage, live charts,
+and the physical and VLAN interfaces. It also lists the configuration
+warnings, if they are turned on.
+
+**Network**
+
+- **Interfaces** — live state, and the settings of Ethernet, bonding and
+  bridge interfaces with their VLANs, and VRFs.
+- **Protocols** — live routes, static routes, BGP, OSPF and OSPFv3.
+- **Load Balancing** — WAN spreads outgoing traffic over several uplinks,
+  HAProxy spreads incoming requests over several servers.
+- **QoS** — policies, the interfaces that use them, and match groups.
+- **High Availability** — VRRP and conntrack-sync.
+
+**Security**
+
+- **Firewall** — zones with a table of the traffic between them, rulesets
+  whose rules you can move, groups with what uses them, and global options.
+- **NAT** — source, destination and static rules.
+- **VPN** — IPsec (crypto groups, site-to-site, remote access, settings),
+  L2TP, PPTP, SSTP and OpenConnect. Certificates and keys come from PKI,
+  also those that are only queued yet.
+- **Policy** — prefix lists, other lists, route maps and local routes.
+- **PKI** — certificate authorities, certificates (also requested with
+  ACME), key material and defaults. It stores certificates and keys that you
+  already have, and doesn't generate any.
+
+**Services**
+
+- **Service** — a list of all services that shows which are on, off or
+  paused, with a page for each. The DHCP server also shows its leases, which
+  you can make static. Be careful with the HTTPS API: this app needs it, so
+  use Safe apply for changes to it.
+- **Container** — containers, networks, registries and images. Images are
+  pulled and deleted at once, without a commit.
+
+**System**
+
+- **System** — host name, DNS, time zone and what happens after Safe apply
+  isn't confirmed (General), Users, Syslog, Power with "Save now" and
+  "Rollback", Images of VyOS itself, and Upgrades of this app. Upgrades is
+  off by default, see
+  [configuration-reference.md](configuration-reference.md).
+- **Logs** — of the router and its containers.
+- **Files** — reads `/config` and `/var/log`. Off by default.
+- **Config Tree** — the entire configuration as an editable tree or as `set`
+  commands, for everything without a page of its own. **Import** applies a
+  configuration file at once: Merge adds it, Full replace removes everything
+  that isn't in it.
+
+[roadmap.md](roadmap.md) lists what each area can't do yet.
+
+### From a change to a saved configuration
+
+1. **Queue changes** in a form only collects the change. Lists mark it as
+   new, changed or to be deleted. If you close the tab while a form has input
+   that isn't queued, the browser asks first. If you open another page, that
+   input is lost without a question.
+2. The bar at the bottom lists what is queued, in words or as VyOS commands.
+   You can discard single changes there. **Commit** applies them to the
+   running configuration, like `commit` on the command line.
+3. **Save configuration** writes the running configuration to
+   `/config/config.boot`, like `save`. Without it, changes are lost with the
+   next reboot. **Commit & Save** does both.
+
+With **Safe apply**, VyOS undoes a commit unless you click **Keep changes**
+in time. Use it for everything that could lock you out. By default the
+router **reboots** for this and starts with the last saved configuration, so
+earlier unsaved commits are lost too. With `reload` as the setting under
+System > General > Safe apply, it restores the previous configuration without
+a reboot. The app shows which of the two applies. Until you confirm, or until
+30 seconds after the time is up, you can queue changes but not commit, save,
+import or roll back.
+
+Until you save, the bar shows what is committed but not saved. **Rollback**
+goes back to the last saved configuration, always with Safe apply. The bar
+only knows commits from this app and browser. For others, use "Save now" and
+"Rollback" under System > Power.
 
 ## Troubleshooting
 

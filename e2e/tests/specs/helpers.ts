@@ -47,23 +47,6 @@ export async function commitPendingChanges(page: Page): Promise<void> {
   await expect(page.getByText(/changes? queued/)).toHaveCount(0, { timeout: 30_000 })
 }
 
-/**
- * The shared Tailwind class list every "card" list item in this app's
- * UI renders with (network/group/backend/ruleset cards, interface
- * cards, etc. - see e.g. NetworkCard.tsx). Scopes a query to one specific card by its
- * visible text, rather than matching every card on the page - the
- * class list itself carries no semantic meaning (it's a styling
- * concern, not a testing hook), but it's the only reasonably stable
- * selector available without adding test-ids across the whole
- * component tree.
- *
- * Previously duplicated as an identical literal string across most
- * specs that need to scope an assertion/action to a single card.
- */
-export function cardWithText(page: Page, text: string | RegExp): Locator {
-  return page.locator('.rounded-xl.border.border-surface-border.bg-surface-900.p-4').filter({ hasText: text })
-}
-
 /** A text field of a drawer, a settings form or an entry of a list. */
 export const textField = (scope: Page | Locator, label: string) =>
   scope.getByRole('textbox', { name: label, exact: true })

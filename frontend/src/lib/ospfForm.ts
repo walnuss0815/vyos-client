@@ -255,7 +255,7 @@ export function ospfAreaIdError(input: string): string | undefined {
 
 // --- interfaces ---------------------------------------------------------------
 
-export interface OspfKey {
+interface OspfKey {
   id: string
   key: Secret
 }

@@ -19,7 +19,7 @@ import (
 )
 
 // AuthMode values, selecting how vyos-client's own login is verified.
-// See docs/security.md and docs/roadmap.md for the full rationale.
+// See docs/security.md for the full rationale.
 const (
 	// AuthModeStatic verifies against the single shared
 	// UI_ADMIN_USER/UI_ADMIN_PASSWORD_HASH account, entirely

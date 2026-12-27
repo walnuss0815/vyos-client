@@ -41,14 +41,14 @@ export default function AreaLayout({ title, help, back, tabs }: AreaLayoutProps)
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <header className="mb-4">
         {back && <BackLink {...back} />}
-        <Group justify="space-between" wrap="nowrap" mb="xs" mih={30}>
+        <Group justify="space-between" gap="xs" mb="xs" mih={30}>
           <Group gap={6} wrap="nowrap">
             <Title order={1} size="h3">
               {title}
             </Title>
             {help && <InfoTooltip text={help} />}
           </Group>
-          <div ref={setSlot} className="shrink-0" />
+          <div ref={setSlot} />
         </Group>
         {/* Links, not Mantine's Tabs: those are for panels within a page. */}
         {tabs && (

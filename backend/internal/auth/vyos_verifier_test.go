@@ -17,7 +17,7 @@ import (
 // abcdefgh12345678 s3cret-password` (Debian's `whois` package, the same tool VyOS
 // operators would reach for) - this is exactly the hash format VyOS's
 // own conf-mode script produces (passlib's linux_context, sha512_crypt
-// as the default scheme; see docs/roadmap.md). Using an
+// as the default scheme; see docs/security.md). Using an
 // independently-generated fixture, rather than round-tripping through
 // this package's own hashing code, is deliberate: it validates actual
 // compatibility with VyOS's real hash format, not just internal

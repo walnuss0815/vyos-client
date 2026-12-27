@@ -5,7 +5,7 @@ import { useState } from 'react'
 
 /**
  * A small "i" icon with a short explanation, shown on hover, keyboard
- * focus and tap. FieldLabel puts one next to a field's label.
+ * focus and tap.
  *
  * Write the text in your own words: VyOS's own help texts are GPLv2,
  * this app is Apache-2.0.

@@ -107,6 +107,16 @@ describe('FormDrawer', () => {
     expect(trigger).toHaveFocus()
   })
 
+  it('lets the browser ask before the tab closes only while there is input', async () => {
+    const leave = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+    const { user } = await openDrawer()
+    expect(leave()).toBe(false)
+    await user.keyboard('red')
+    expect(leave()).toBe(true)
+    await user.keyboard('{Enter}')
+    expect(leave()).toBe(false)
+  })
+
   it('closes only the question with Escape', async () => {
     const { user, name } = await openDrawer()
     await user.keyboard('red{Escape}')
