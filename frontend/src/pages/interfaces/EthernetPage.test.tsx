@@ -1,118 +1,244 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import EthernetPage from './EthernetPage'
 
-const OPERATIONAL_INTERFACES = [
-  { name: 'eth0', mac: '52:54:00:00:00:01', mtu: 1500, operState: 'up', adminState: 'up', addresses: [] },
-  { name: 'eth1', mac: '52:54:00:00:00:02', mtu: 1500, operState: 'down', adminState: 'up', addresses: [] },
-  { name: 'wlan0', mac: '52:54:00:00:00:03', mtu: 1500, operState: 'up', adminState: 'up', addresses: [] },
-  { name: 'bond0', mac: '52:54:00:00:00:04', mtu: 1500, operState: 'up', adminState: 'up', addresses: [] },
-  { name: 'eth0.10', mac: '52:54:00:00:00:05', mtu: 1500, operState: 'up', adminState: 'up', addresses: [] },
-]
-
-const INTERFACES_CONFIG = {
+const INTERFACES = {
   ethernet: {
-    eth0: {
-      address: ['192.0.2.1/24'],
-      description: 'WAN',
-      mtu: '1500',
+    eth1: {
+      address: ['192.0.2.1/24', '2001:db8::1/64'],
+      description: 'LAN',
       vrf: 'red',
+      mtu: '1400',
+      vif: { '100': { description: 'Guests', disable: {} }, '20': { address: 'dhcp' } },
     },
-    // eth1 intentionally has no config at all yet.
+    eth7: { description: 'old card' },
   },
 }
+const VRFS = { name: { red: { table: '100' }, blue: { table: '200' } } }
+const ETH1 = ['interfaces', 'ethernet', 'eth1']
+
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+const card = (name: string) => screen.getByRole('group', { name: `Ethernet port ${name}` })
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+const field = (name: string) => screen.getByRole('textbox', { name })
+const choice = (name: string) => screen.getByRole('combobox', { name })
+
+const live = (name: string, address?: string) => ({
+  name,
+  mtu: 1500,
+  operState: 'up',
+  adminState: 'up',
+  addresses: address ? [{ family: 'inet', address, prefixLen: 24, scope: 'global' }] : [],
+})
+const loadPorts = (...interfaces: ReturnType<typeof live>[]) =>
+  server.use(http.get('/api/interfaces', () => HttpResponse.json({ interfaces })))
 
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
   server.use(
-    http.get('/api/interfaces', () => HttpResponse.json({ interfaces: OPERATIONAL_INTERFACES })),
-    http.get('/api/config/tree', ({ request }) => {
-      const path = new URL(request.url).searchParams.get('path')
-      if (path === 'vrf') return HttpResponse.json({ data: { name: { red: { table: '100' } } } })
-      return HttpResponse.json({ data: INTERFACES_CONFIG })
-    }),
+    http.get('/api/config/tree', ({ request }) =>
+      HttpResponse.json({ data: new URL(request.url).searchParams.get('path') === 'vrf' ? VRFS : INTERFACES }),
+    ),
   )
+  loadPorts(live('eth10'), live('eth1'), live('eth1.20'), live('wlan0'), live('bond0'), live('eth0'))
 })
 
+async function open(button: string) {
+  renderWithProviders(<EthernetPage />)
+  await userEvent.click(await screen.findByRole('button', { name: button }))
+}
+
 describe('EthernetPage', () => {
-  it('shows a card for every physical Ethernet interface, excluding WiFi/virtual/VLAN ones', async () => {
+  it('lists the ports of the router and of the configuration', async () => {
     renderWithProviders(<EthernetPage />)
+    await screen.findByRole('group', { name: 'Ethernet port eth0' })
 
-    expect(await screen.findByText('eth0')).toBeInTheDocument()
-    expect(screen.getByText('eth1')).toBeInTheDocument()
-    expect(screen.queryByText('wlan0')).not.toBeInTheDocument()
-    expect(screen.queryByText('bond0')).not.toBeInTheDocument()
-    expect(screen.queryByText('eth0.10')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
+      'eth0',
+      'eth1',
+      'eth7',
+      'eth10',
+    ])
+    expect(within(card('eth7')).getByText('Not present')).toBeInTheDocument()
+    expect(screen.getAllByText('Not present')).toHaveLength(1)
+    expect(within(card('eth0')).getByText('No addresses')).toBeInTheDocument()
+    expect(within(card('eth1')).getByText('LAN')).toBeInTheDocument()
+    expect(
+      within(card('eth1')).getByText('192.0.2.1/24, 2001:db8::1/64 · VRF red · MTU 1400'),
+    ).toBeInTheDocument()
+    const rows = within(card('eth1')).getAllByRole('row').slice(1)
+    expect(rows.map((row) => within(row).getAllByRole('cell')[0].textContent)).toEqual(['20', '100Disabled'])
+    expect(screen.queryByRole('button', { name: /(add|delete) ethernet port/i })).not.toBeInTheDocument()
   })
 
-  it('shows configured values for an interface that has config', async () => {
+  it('shows the configured ports if only the live state is missing', async () => {
+    server.use(http.get('/api/interfaces', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
     renderWithProviders(<EthernetPage />)
-    await screen.findByText('eth0')
 
-    expect(screen.getByText('WAN')).toBeInTheDocument()
-    expect(screen.getByText('192.0.2.1/24')).toBeInTheDocument()
-    const [mtuValue] = screen.getAllByText('1500')
-    expect(mtuValue).toBeInTheDocument()
-    expect(screen.getByText('red')).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent(/failed to load interface configuration/i)
+    expect(card('eth1')).toBeInTheDocument()
+    expect(screen.queryByText('Not present')).not.toBeInTheDocument()
   })
 
-  it('shows blank defaults for a physical interface with no config yet', async () => {
-    renderWithProviders(<EthernetPage />)
-    const eth1Heading = await screen.findByText('eth1')
-    const card = eth1Heading.closest('div')?.parentElement?.parentElement as HTMLElement
-    expect(within(card).getByText(/no addresses configured/i)).toBeInTheDocument()
+  it('queues only what was changed, together with addresses', async () => {
+    await open('Edit Ethernet port eth1')
+    await waitFor(() => expect(field('Description')).toHaveFocus())
+    expect(field('Name')).toBeDisabled()
+    await fill(field('Description'), 'Office')
+    await fill(choice('VRF'), 'blue')
+    await click('Remove 192.0.2.1/24')
+    await fill(choice('Addresses'), 'dhcp')
+    await click('Queue changes')
+
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...ETH1, 'description'], value: 'Office' },
+      { op: 'set', path: [...ETH1, 'address'], value: 'dhcp', additive: true },
+      { op: 'delete', path: [...ETH1, 'address'], value: '192.0.2.1/24' },
+      { op: 'set', path: [...ETH1, 'vrf'], value: 'blue' },
+    ])
+    expect(within(card('eth1')).getByText('Changed')).toBeInTheDocument()
+    expect(within(card('eth1')).getByText(/2001:db8::1\/64, dhcp · VRF blue/)).toBeInTheDocument()
   })
 
-  it('queues a diff of changes when editing an interface', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<EthernetPage />)
-    await screen.findByText('eth0')
+  it('marks a port that gets its first options as changed, not as new', async () => {
+    await open('Edit Ethernet port eth0')
+    await fill(field('Description'), 'WAN')
+    await click('Queue changes')
+    expect(within(card('eth0')).getByText('Changed')).toBeInTheDocument()
+  })
 
-    const [editButton] = screen.getAllByRole('button', { name: 'Edit' })
-    await user.click(editButton)
+  it('offers to restore a port whose configuration is queued for deletion', async () => {
+    usePendingChangesStore.getState().add({ op: { op: 'delete', path: ETH1 }, label: '' })
+    await open('Restore Ethernet port eth1')
+    expect(queuedOps()).toEqual([])
+  })
 
-    const descriptionInput = screen.getByDisplayValue('WAN')
-    await user.clear(descriptionInput)
-    await user.type(descriptionInput, 'WAN uplink')
-    await user.click(screen.getByRole('button', { name: /queue changes/i }))
+  it.each([
+    ['Addresses', '192.0.2.5', /enter an address with a prefix length/i],
+    ['MTU', '20', 'Enter a number from 68 to 16000.'],
+    ['MAC address', '00:53', /enter a mac address/i],
+  ])('rejects the %s %s', async (label, value, error) => {
+    await open('Edit Ethernet port eth0')
+    await fill(screen.getByLabelText(label, { selector: 'input:not([type="hidden"])' }), value)
+    await click('Queue changes')
+    expect(screen.getByText(error)).toBeInTheDocument()
+    expect(queuedOps()).toEqual([])
+  })
 
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toEqual([
-      {
-        id: expect.any(String),
-        group: expect.any(String),
-        op: { op: 'set', path: ['interfaces', 'ethernet', 'eth0', 'description'], value: 'WAN uplink' },
-        label: expect.any(String),
-      },
+  it('says that VyOS rejects changes to a port that is not there', async () => {
+    await open('Edit Ethernet port eth7')
+    expect(screen.getByRole('alert')).toHaveTextContent(/doesn't have this port/i)
+  })
+
+  it('warns only about the interface that the browser uses', async () => {
+    // jsdom's address is localhost.
+    loadPorts(live('eth0', 'localhost'), live('eth1', '192.0.2.1'))
+    await open('Edit Ethernet port eth0')
+    expect(screen.getByRole('alert')).toHaveTextContent(/connected to this app through eth0/i)
+    await click('Cancel')
+    await click('Edit Ethernet port eth1')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
+describe('warning about the connection of the browser', () => {
+  const config = {
+    ethernet: { eth1: { vif: { '50': {} } }, eth2: {}, eth3: {} },
+    bonding: { bond0: { member: { interface: ['eth2'] } } },
+    bridge: { br0: { member: { interface: { eth1: {} } } } },
+  }
+  const ports = ['eth1', 'eth2', 'eth3'].map((name) => live(name))
+
+  // jsdom's address is localhost.
+  it.each([
+    ['eth1.50', 'Ethernet port eth1'],
+    ['br0', 'Ethernet port eth1'],
+    ['br0.70', 'Ethernet port eth1'],
+    ['bond0', 'Ethernet port eth2'],
+    ['bond0.20', 'Ethernet port eth2'],
+  ])('names %s as the reason for %s, and not for another port', async (own, target) => {
+    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: config })))
+    loadPorts(...ports, live(own, 'localhost'))
+    await open(`Edit ${target}`)
+    expect(screen.getByRole('alert')).toHaveTextContent(`through ${own}, which runs over this interface.`)
+    await click('Cancel')
+    await click('Edit Ethernet port eth3')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('does not warn for a VLAN when its parent has the address', async () => {
+    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: config })))
+    loadPorts(live('eth1', 'localhost'))
+    await open('Edit VLAN 50 of eth1')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('goes by the members on the router, not by the queued ones', async () => {
+    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: config })))
+    loadPorts(...ports, live('bond0', 'localhost'))
+    const path = ['interfaces', 'bonding', 'bond0', 'member', 'interface']
+    usePendingChangesStore.getState().add({ op: { op: 'delete', path, value: 'eth2' }, label: '' })
+    await open('Edit Ethernet port eth2')
+    expect(screen.getByRole('alert')).toHaveTextContent('through bond0')
+  })
+})
+
+describe('VLANs', () => {
+  it('adds one with all options in one go', async () => {
+    await open('Add VLAN to eth1')
+    await waitFor(() => expect(field('VLAN ID')).toHaveFocus())
+    await fill(field('VLAN ID'), '30')
+    await fill(field('Description'), 'Cameras')
+    await fill(choice('Addresses'), '198.51.100.1/24')
+    await click('Queue changes')
+
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...ETH1, 'vif', '30', 'description'], value: 'Cameras' },
+      { op: 'set', path: [...ETH1, 'vif', '30', 'address'], value: '198.51.100.1/24', additive: true },
+    ])
+    expect(within(card('eth1')).getByRole('cell', { name: '30 New' })).toBeInTheDocument()
+  })
+
+  it('adds one with only an ID', async () => {
+    await open('Add VLAN to eth0')
+    await fill(field('VLAN ID'), '0')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([{ op: 'set', path: ['interfaces', 'ethernet', 'eth0', 'vif', '0'] }])
+  })
+
+  it.each([
+    ['', 'Enter a number from 0 to 4094.'],
+    ['4095', 'Enter a number from 0 to 4094.'],
+    ['20', 'VLAN 20 already exists.'],
+  ])('rejects the ID "%s"', async (id, error) => {
+    await open('Add VLAN to eth1')
+    if (id) await fill(field('VLAN ID'), id)
+    await click('Queue changes')
+    expect(screen.getByText(error)).toBeInTheDocument()
+    expect(queuedOps()).toEqual([])
+  })
+
+  it('changes and deletes one', async () => {
+    await open('Edit VLAN 100 of eth1')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Disabled' }))
+    await click('Queue changes')
+    await click('Delete VLAN 20 of eth1')
+    expect(queuedOps()).toEqual([
+      { op: 'delete', path: [...ETH1, 'vif', '100', 'disable'] },
+      { op: 'delete', path: [...ETH1, 'vif', '20'] },
     ])
   })
 
-  it('offers the VRF picker populated from configured VRFs', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<EthernetPage />)
-    await screen.findByText('eth0')
-
-    const [editButton] = screen.getAllByRole('button', { name: 'Edit' })
-    await user.click(editButton)
-
-    expect(screen.getByRole('option', { name: 'red' })).toBeInTheDocument()
-  })
-
-  it('shows an error message when either query fails', async () => {
-    server.use(http.get('/api/interfaces', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
-    renderWithProviders(<EthernetPage />)
-    expect(await screen.findByText(/failed to load interface configuration/i)).toBeInTheDocument()
-  })
-
-  it('shows a message when no Ethernet interfaces are detected', async () => {
-    server.use(http.get('/api/interfaces', () => HttpResponse.json({ interfaces: [] })))
-    renderWithProviders(<EthernetPage />)
-    expect(await screen.findByText(/no ethernet interfaces detected/i)).toBeInTheDocument()
+  it('asks before the one that the browser uses is deleted', async () => {
+    loadPorts(live('eth1'), live('eth1.20', 'localhost'))
+    await open('Delete VLAN 20 of eth1')
+    expect(screen.getByRole('dialog')).toHaveTextContent(/connected to this app through eth1\.20/i)
+    expect(queuedOps()).toEqual([])
   })
 })

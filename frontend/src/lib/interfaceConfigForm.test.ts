@@ -1,194 +1,167 @@
 import { describe, expect, it } from 'vitest'
 import {
-  blankBondFormValues,
-  blankBridgeFormValues,
-  blankEthernetFormValues,
-  blankVlanFormValues,
-  bondFormToOps,
-  bondToFormValues,
-  bridgeFormToOps,
-  bridgeToFormValues,
-  ethernetFormToOps,
-  ethernetToFormValues,
-  vlanFormToOps,
-  vlanToFormValues,
+  bondFormat,
+  bridgeFormat,
+  interfaceAddressError,
+  macError,
+  plainFormat,
+  primaryError,
+  type BondValues,
 } from './interfaceConfigForm'
-import { ethernetPath } from './interfaceParse'
-import type { BondInterface, BridgeInterface, EthernetInterface, InterfaceVlan } from './interfaceTypes'
 
-function ethernet(overrides: Partial<EthernetInterface> = {}): EthernetInterface {
-  return { name: 'eth0', disabled: false, addresses: [], vlans: [], ...overrides }
-}
+const ETH1 = ['interfaces', 'ethernet', 'eth1']
+const BOND0 = ['interfaces', 'bonding', 'bond0']
+const BR0 = ['interfaces', 'bridge', 'br0']
 
-function bond(overrides: Partial<BondInterface> = {}): BondInterface {
-  return { name: 'bond0', disabled: false, addresses: [], mode: '802.3ad', members: [], vlans: [], ...overrides }
-}
-
-function bridge(overrides: Partial<BridgeInterface> = {}): BridgeInterface {
-  return {
-    name: 'br0',
-    disabled: false,
-    addresses: [],
-    stp: false,
-    vlanAware: false,
-    members: [],
-    vlans: [],
-    ...overrides,
-  }
-}
-
-function vlan(overrides: Partial<InterfaceVlan> = {}): InterfaceVlan {
-  return { vlanId: '10', disabled: false, addresses: [], ...overrides }
-}
-
-describe('ethernetFormToOps', () => {
-  it('queues only the fields the user filled in when creating (before = undefined)', () => {
-    const values = blankEthernetFormValues()
-    values.description = 'WAN'
-    values.mtu = '1600'
-
-    const ops = ethernetFormToOps('eth0', undefined, values)
-
-    expect(ops).toEqual(
-      expect.arrayContaining([
-        { op: 'set', path: ['interfaces', 'ethernet', 'eth0', 'description'], value: 'WAN' },
-        { op: 'set', path: ['interfaces', 'ethernet', 'eth0', 'mtu'], value: '1600' },
-      ]),
-    )
-    expect(ops).toHaveLength(2)
+describe('plainFormat', () => {
+  const eth1 = plainFormat.parse({
+    address: ['192.0.2.1/24', 'dhcpv6'],
+    description: 'LAN',
+    disable: {},
+    vrf: 'red',
+    mtu: '1400',
+    mac: '00:53:00:00:00:01',
+    offload: { gro: {} },
   })
 
-  it('queues nothing when the form is unchanged', () => {
-    const iface = ethernet({ description: 'WAN', mtu: 1500, vrf: 'red' })
-    expect(ethernetFormToOps('eth0', iface, ethernetToFormValues(iface))).toEqual([])
+  it('reads the options', () => {
+    expect(eth1).toEqual({
+      description: 'LAN',
+      disabled: true,
+      addresses: ['192.0.2.1/24', 'dhcpv6'],
+      vrf: 'red',
+      mtu: '1400',
+      mac: '00:53:00:00:00:01',
+    })
+    expect(plainFormat.parse(undefined)).toEqual(plainFormat.blank)
+    expect(plainFormat.parse({ address: 'dhcp' }).addresses).toEqual(['dhcp'])
   })
 
-  it('queues only the changed field', () => {
-    const iface = ethernet({ description: 'WAN' })
-    const values = ethernetToFormValues(iface)
-    values.description = 'WAN (renamed)'
-
-    expect(ethernetFormToOps('eth0', iface, values)).toEqual([
-      { op: 'set', path: ['interfaces', 'ethernet', 'eth0', 'description'], value: 'WAN (renamed)' },
+  it('queues only what changed', () => {
+    expect(plainFormat.toOps(ETH1, eth1, { ...eth1 })).toEqual([])
+    expect(
+      plainFormat.toOps(ETH1, eth1, { ...eth1, addresses: ['dhcpv6', 'dhcp'], disabled: false, vrf: '', mtu: '1500' }),
+    ).toEqual([
+      { op: 'delete', path: [...ETH1, 'disable'] },
+      { op: 'set', path: [...ETH1, 'address'], value: 'dhcp', additive: true },
+      { op: 'delete', path: [...ETH1, 'address'], value: '192.0.2.1/24' },
+      { op: 'delete', path: [...ETH1, 'vrf'] },
+      { op: 'set', path: [...ETH1, 'mtu'], value: '1500' },
     ])
   })
 
-  it('queues a delete when a previously-set field is cleared', () => {
-    const iface = ethernet({ vrf: 'red' })
-    const values = ethernetToFormValues(iface)
-    values.vrf = ''
+  it('creates a VLAN without any options', () => {
+    const path = [...ETH1, 'vif', '20']
+    expect(plainFormat.toOps(path, undefined, plainFormat.blank)).toEqual([{ op: 'set', path }])
+  })
+})
 
-    expect(ethernetFormToOps('eth0', iface, values)).toEqual([
-      { op: 'delete', path: ['interfaces', 'ethernet', 'eth0', 'vrf'] },
-    ])
+describe('bondFormat', () => {
+  it('reads the options and leaves out the default mode', () => {
+    expect(bondFormat.parse({ member: { interface: 'eth1' } })).toMatchObject({ members: ['eth1'], mode: '' })
+    expect(
+      bondFormat.parse({
+        member: { interface: ['eth1', 'eth2'] },
+        mode: 'active-backup',
+        primary: 'eth2',
+        'hash-policy': 'encap3+4',
+        'lacp-rate': 'fast',
+        'min-links': '1',
+      }),
+    ).toMatchObject({
+      members: ['eth1', 'eth2'],
+      mode: 'active-backup',
+      primary: 'eth2',
+      hashPolicy: 'encap3+4',
+      lacpRate: 'fast',
+      minLinks: '1',
+    })
   })
 
-  it('queues a flag set/delete for disabled', () => {
-    const iface = ethernet()
-    const enabling = ethernetToFormValues(iface)
-    enabling.disabled = true
-    expect(ethernetFormToOps('eth0', iface, enabling)).toEqual([
-      { op: 'set', path: ['interfaces', 'ethernet', 'eth0', 'disable'] },
-    ])
-
-    const disabledIface = ethernet({ disabled: true })
-    const enablingBack = ethernetToFormValues(disabledIface)
-    enablingBack.disabled = false
-    expect(ethernetFormToOps('eth0', disabledIface, enablingBack)).toEqual([
-      { op: 'delete', path: ['interfaces', 'ethernet', 'eth0', 'disable'] },
+  it('creates a bond with everything in one go', () => {
+    expect(
+      bondFormat.toOps(BOND0, undefined, {
+        ...bondFormat.blank,
+        members: ['eth1', 'eth2'],
+        addresses: ['192.0.2.1/24'],
+        lacpRate: 'fast',
+      }),
+    ).toEqual([
+      { op: 'set', path: [...BOND0, 'address'], value: '192.0.2.1/24', additive: true },
+      { op: 'set', path: [...BOND0, 'member', 'interface'], value: 'eth1', additive: true },
+      { op: 'set', path: [...BOND0, 'member', 'interface'], value: 'eth2', additive: true },
+      { op: 'set', path: [...BOND0, 'lacp-rate'], value: 'fast' },
     ])
   })
 })
 
-describe('vlanFormToOps', () => {
-  it('nests under the parent interface path plus vif/<id>', () => {
-    const values = blankVlanFormValues()
-    values.description = 'Guest'
+describe('primaryError', () => {
+  const bond = (values: Partial<BondValues>) => ({ ...bondFormat.blank, members: ['eth1'], ...values })
 
-    const ops = vlanFormToOps(ethernetPath('eth0'), '20', undefined, values)
-
-    expect(ops).toEqual([
-      { op: 'set', path: ['interfaces', 'ethernet', 'eth0', 'vif', '20', 'description'], value: 'Guest' },
-    ])
-  })
-
-  it('queues nothing when unchanged', () => {
-    const v = vlan({ description: 'Guest', mtu: 1400 })
-    expect(vlanFormToOps(ethernetPath('eth0'), '20', v, vlanToFormValues(v))).toEqual([])
+  it('needs a member and a mode that has one', () => {
+    expect(primaryError(bond({}))).toBeUndefined()
+    expect(primaryError(bond({ mode: 'active-backup', primary: 'eth1' }))).toBeUndefined()
+    expect(primaryError(bond({ mode: 'active-backup', primary: 'eth2' }))).toMatch(/not a member/)
+    expect(primaryError(bond({ primary: 'eth1' }))).toMatch(/only possible with active-backup/i)
   })
 })
 
-describe('bondFormToOps', () => {
-  it('queues bond-specific fields alongside common ones', () => {
-    const values = blankBondFormValues()
-    values.mode = 'active-backup'
-    values.primary = 'eth2'
-    values.hashPolicy = 'layer2+3'
-
-    const ops = bondFormToOps('bond0', undefined, values)
-
-    expect(ops).toEqual(
-      expect.arrayContaining([
-        { op: 'set', path: ['interfaces', 'bonding', 'bond0', 'mode'], value: 'active-backup' },
-        { op: 'set', path: ['interfaces', 'bonding', 'bond0', 'primary'], value: 'eth2' },
-        { op: 'set', path: ['interfaces', 'bonding', 'bond0', 'hash-policy'], value: 'layer2+3' },
-      ]),
-    )
+describe('bridgeFormat', () => {
+  const br0 = bridgeFormat.parse({
+    member: { interface: { eth1: { priority: '10', cost: '5', 'native-vlan': '7' }, eth2: {} } },
+    stp: {},
+    'enable-vlan': {},
+    protocol: '802.1ad',
   })
 
-  it('does not queue mode when it is unchanged from the default (802.3ad)', () => {
-    // blankBondFormValues() defaults mode to '802.3ad', matching
-    // VyOS's own default when the field is absent from config - so a
-    // brand new bond with no explicit mode choice shouldn't emit a
-    // redundant `set ... mode 802.3ad`.
-    const ops = bondFormToOps('bond0', undefined, blankBondFormValues())
-    expect(ops).toEqual([])
+  it('reads the options', () => {
+    expect(br0).toMatchObject({
+      members: [
+        { name: 'eth1', priority: '10', cost: '5' },
+        { name: 'eth2', priority: '', cost: '' },
+      ],
+      stp: true,
+      vlanAware: true,
+      vlanProtocol: '802.1ad',
+    })
+    expect(bridgeFormat.parse({})).toEqual(bridgeFormat.blank)
   })
 
-  it('queues nothing when editing an existing bond with no changes', () => {
-    const b = bond({ mode: 'active-backup', primary: 'eth2', minLinks: 1 })
-    expect(bondFormToOps('bond0', b, bondToFormValues(b))).toEqual([])
-  })
-
-  it('queues a delete for min-links when cleared', () => {
-    const b = bond({ minLinks: 2 })
-    const values = bondToFormValues(b)
-    values.minLinks = ''
-    expect(bondFormToOps('bond0', b, values)).toEqual([
-      { op: 'delete', path: ['interfaces', 'bonding', 'bond0', 'min-links'] },
+  it('changes members without touching their other options', () => {
+    expect(bridgeFormat.toOps(BR0, br0, { ...br0 })).toEqual([])
+    expect(
+      bridgeFormat.toOps(BR0, br0, {
+        ...br0,
+        stp: false,
+        members: [
+          { name: 'eth1', priority: '10', cost: '' },
+          { name: 'eth3', priority: '', cost: '' },
+        ],
+      }),
+    ).toEqual([
+      { op: 'delete', path: [...BR0, 'stp'] },
+      { op: 'delete', path: [...BR0, 'member', 'interface', 'eth2'] },
+      { op: 'delete', path: [...BR0, 'member', 'interface', 'eth1', 'cost'] },
+      { op: 'set', path: [...BR0, 'member', 'interface', 'eth3'] },
     ])
+  })
+
+  it('creates a bridge without any options', () => {
+    expect(bridgeFormat.toOps(BR0, undefined, bridgeFormat.blank)).toEqual([{ op: 'set', path: BR0 }])
   })
 })
 
-describe('bridgeFormToOps', () => {
-  it('queues stp/enable-vlan as flags and protocol as a scalar', () => {
-    const values = blankBridgeFormValues()
-    values.stp = true
-    values.vlanAware = true
-    values.vlanProtocol = '802.1ad'
-
-    const ops = bridgeFormToOps('br0', undefined, values)
-
-    expect(ops).toEqual(
-      expect.arrayContaining([
-        { op: 'set', path: ['interfaces', 'bridge', 'br0', 'stp'] },
-        { op: 'set', path: ['interfaces', 'bridge', 'br0', 'enable-vlan'] },
-        { op: 'set', path: ['interfaces', 'bridge', 'br0', 'protocol'], value: '802.1ad' },
-      ]),
-    )
+describe('checks', () => {
+  it.each(['dhcp', 'dhcpv6', '192.0.2.1/24', '2001:db8::1/64', '192.0.2.0/31'])('accepts the address %s', (value) => {
+    expect(interfaceAddressError(value)).toBeUndefined()
+  })
+  it.each(['192.0.2.1', 'dhcp4', '192.0.2.0/24', '192.0.2.1/33'])('rejects the address %s', (value) => {
+    expect(interfaceAddressError(value)).toBeTruthy()
   })
 
-  it('queues nothing when editing an existing bridge with no changes', () => {
-    const br = bridge({ stp: true, vlanAware: true, vlanProtocol: '802.1ad' })
-    expect(bridgeFormToOps('br0', br, bridgeToFormValues(br))).toEqual([])
-  })
-
-  it('queues a flag delete when stp is turned off', () => {
-    const br = bridge({ stp: true })
-    const values = bridgeToFormValues(br)
-    values.stp = false
-    expect(bridgeFormToOps('br0', br, values)).toEqual([
-      { op: 'delete', path: ['interfaces', 'bridge', 'br0', 'stp'] },
-    ])
+  it('checks MAC addresses', () => {
+    expect(macError('')).toBeUndefined()
+    expect(macError('00:53:00:aB:cd:EF')).toBeUndefined()
+    expect(macError('00-53-00-ab-cd-ef')).toMatch(/enter a mac address/i)
   })
 })

@@ -12,7 +12,7 @@ interface List {
 
 const onAddRow = vi.fn()
 
-function renderCards(entries: Queued<List>[]) {
+function renderCards(entries: Queued<List>[], hideEmpty?: boolean) {
   renderWithProviders(
     <EntryCards
       entries={entries}
@@ -22,6 +22,7 @@ function renderCards(entries: Queued<List>[]) {
       rowName="rule"
       rowCount={(list) => list.rules}
       onAddRow={onAddRow}
+      hideEmpty={hideEmpty}
       table={(list) => <p>table of {list.name}</p>}
       empty="No lists yet."
     />,
@@ -60,6 +61,20 @@ it('shows no table for an entry that will be deleted', () => {
   expect(screen.getByText('To be deleted')).toBeInTheDocument()
   expect(screen.queryByText('table of A')).not.toBeInTheDocument()
   expect(screen.queryByRole('button')).not.toBeInTheDocument()
+})
+
+it('can leave out empty tables', () => {
+  renderCards(
+    [
+      { name: 'A', rules: 1 },
+      { name: 'B', rules: 0 },
+    ],
+    true,
+  )
+  expect(screen.getByText('table of A')).toBeInTheDocument()
+  expect(screen.queryByText('table of B')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'B' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Add rule to B' })).toBeInTheDocument()
 })
 
 it('says that there are no entries', () => {

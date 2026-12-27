@@ -25,6 +25,8 @@ interface EntryCardsProps<T> {
   onAddRow: (entry: T) => void
   /** RowActions for the entry itself. */
   actions?: (entry: Queued<T>) => ReactNode
+  /** Leaves out an empty table, if many entries never have any rows. */
+  hideEmpty?: boolean
   /** An `embedded` DataTable. Only called for open cards. */
   table: (entry: T) => ReactNode
   /** Shown instead of cards, such as "No route maps yet." */
@@ -73,11 +75,13 @@ function EntryCard<T>({
   rowCount,
   onAddRow,
   actions,
+  hideEmpty,
   table,
 }: EntryCardProps<T>) {
   const [open, setOpen] = useState(startOpen)
   const deleted = entry.queued === 'deleted'
   const count = rowCount(entry)
+  const hasTable = !deleted && !(hideEmpty && count === 0)
   const title = name(entry)
   const detail = details?.(entry)
 
@@ -87,7 +91,7 @@ function EntryCard<T>({
         <div className="min-w-0">
           <Group gap={6}>
             <Title order={3} size="sm" ff="monospace" td={deleted ? 'line-through' : undefined}>
-              {deleted ? (
+              {!hasTable ? (
                 title
               ) : (
                 <UnstyledButton
@@ -133,7 +137,7 @@ function EntryCard<T>({
           {actions?.(entry)}
         </Group>
       </Group>
-      {open && !deleted && <div className="border-t border-surface-border">{table(entry)}</div>}
+      {open && hasTable && <div className="border-t border-surface-border">{table(entry)}</div>}
     </Paper>
   )
 }

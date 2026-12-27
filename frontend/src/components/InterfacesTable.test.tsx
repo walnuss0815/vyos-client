@@ -1,8 +1,9 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { NetworkInterface } from '../lib/vyosApi'
 import { useLiveChartsStore } from '../store/liveCharts'
+import { renderWithProviders as render } from '../test/testUtils'
 import InterfacesTable from './InterfacesTable'
 
 beforeEach(() => {
@@ -51,11 +52,35 @@ describe('InterfacesTable', () => {
     expect(screen.getByText('up')).toBeInTheDocument()
   })
 
-  it('shows a dash for interfaces with no addresses or description', () => {
+  it('leaves empty what an interface does not have', () => {
     render(<InterfacesTable interfaces={[eth1]} />)
-    // Addresses, Description, Rate, Since up and Link all fall back to
-    // a dash for eth1; its MAC is set, so that column isn't a dash.
-    expect(screen.getAllByText('—')).toHaveLength(5)
+    expect(screen.getAllByRole('cell').map((cell) => cell.textContent)).toEqual([
+      'eth1',
+      'down',
+      '52:54:00:65:43:21',
+      '',
+      '1500',
+      '',
+      '',
+      '',
+      '',
+    ])
+  })
+
+  it('shows an admin state that differs and the scope of addresses that are not global', () => {
+    render(
+      <InterfacesTable
+        interfaces={[
+          {
+            ...eth1,
+            adminState: 'up',
+            addresses: [{ family: 'inet6', address: 'fe80::1', prefixLen: 64, scope: 'link' }],
+          },
+        ]}
+      />,
+    )
+    expect(screen.getByText('(admin: up)')).toBeInTheDocument()
+    expect(screen.getByText('fe80::1/64 (link)')).toBeInTheDocument()
   })
 
   it('leaves out MAC and MTU in the compact (Dashboard preview) form', () => {
@@ -84,6 +109,11 @@ describe('InterfacesTable sorting', () => {
   const mmm: NetworkInterface = { ...base, name: 'mmm', mtu: 68 }
   const zzz: NetworkInterface = { ...base, name: 'zzz', mtu: 1500 }
   const interfaces = [aaa, mmm, zzz]
+
+  it('sorts names by their number', () => {
+    render(<InterfacesTable interfaces={['eth10', 'eth2', 'eth1'].map((name) => ({ ...base, name, mtu: 1500 }))} />)
+    expect(renderedNames()).toEqual(['eth1', 'eth2', 'eth10'])
+  })
 
   it('sorts by name ascending by default', () => {
     render(<InterfacesTable interfaces={interfaces} />)
@@ -136,7 +166,7 @@ describe('InterfacesTable traffic and link columns', () => {
     expect(screen.getByText('1.00 KB/s')).toBeInTheDocument()
   })
 
-  it('shows a dash for the rate while live charts are off', () => {
+  it('shows no rate while live charts are off', () => {
     useLiveChartsStore.setState({ enabled: false, throughput: { eth0: [{ t: 1, rxBps: 2048, txBps: 1024 }] } })
     render(<InterfacesTable interfaces={[{ ...base, name: 'eth0' }]} />)
     expect(screen.queryByText('2.00 KB/s')).not.toBeInTheDocument()
@@ -152,18 +182,18 @@ describe('InterfacesTable traffic and link columns', () => {
     )
     expect(linkCell('eth0')).toHaveTextContent('1 Gbit/s full')
     expect(linkCell('ens1')).toHaveTextContent('2.5 Gbit/s')
-    expect(linkCell('eth0.10')).toHaveTextContent('—')
+    expect(linkCell('eth0.10')).toBeEmptyDOMElement()
   })
 
-  it('shows a loading mark for Ethernet ports while links load, and a dash for everything else', () => {
+  it('shows a loading mark for Ethernet ports while links load, and nothing for everything else', () => {
     render(<InterfacesTable interfaces={[{ ...base, name: 'eth0' }, { ...base, name: 'eth0.10' }]} linksLoading />)
     expect(linkCell('eth0')).toHaveTextContent('…')
-    expect(linkCell('eth0.10')).toHaveTextContent('—')
+    expect(linkCell('eth0.10')).toBeEmptyDOMElement()
   })
 
-  it('shows a dash for a link with no known speed', () => {
+  it('shows nothing for a link with no known speed', () => {
     render(<InterfacesTable interfaces={[{ ...base, name: 'eth0' }]} links={{ eth0: { duplex: 'full' } }} />)
-    expect(linkCell('eth0')).toHaveTextContent('—')
+    expect(linkCell('eth0')).toBeEmptyDOMElement()
   })
 
   it('sorts numerically by link speed', async () => {

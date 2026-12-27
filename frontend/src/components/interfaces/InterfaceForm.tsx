@@ -1,0 +1,141 @@
+import { SimpleGrid, Stack } from '@mantine/core'
+import { useState, type ComponentType, type ReactNode } from 'react'
+import { descriptionError, numberError } from '../../lib/fieldChecks'
+import {
+  interfaceAddressError,
+  macError,
+  type InterfaceFormat,
+  type InterfaceValues,
+} from '../../lib/interfaceConfigForm'
+import { queueChanges } from '../../store/pendingChanges'
+import CheckField from '../CheckField'
+import FormDrawer from '../FormDrawer'
+import ListField from '../ListField'
+import TextField from '../TextField'
+import VrfField from '../VrfField'
+
+export interface TypeFieldsProps<V> {
+  /** The name of the interface, which can still change for a new one. */
+  name: string
+  isNew: boolean
+  values: V
+  update: (changed: Partial<V>) => void
+  submitted: boolean
+}
+
+interface InterfaceFormProps<V extends InterfaceValues> {
+  /** What it is, such as "bond" or "VLAN". */
+  kind: string
+  format: InterfaceFormat<V>
+  /** undefined = adding a new one. */
+  iface?: V
+  nameLabel?: string
+  /** The name of `iface`, or one to suggest. */
+  initialName: string
+  /** What is wrong with the name of a new one, if anything. */
+  checkName: (name: string) => string | undefined
+  path: (name: string) => string[]
+  /** What the commit bar calls it, such as "bond bond0". */
+  target: (name: string) => string
+  /** Shown above the fields, such as a warning. */
+  notice?: ReactNode
+  /** The fields that only this type of interface has. */
+  Fields?: ComponentType<TypeFieldsProps<V>>
+  onClose: () => void
+}
+
+/** The drawer to add or edit an interface or a VLAN. */
+export default function InterfaceForm<V extends InterfaceValues>({
+  kind,
+  format,
+  iface,
+  nameLabel = 'Name',
+  initialName,
+  checkName,
+  path,
+  target,
+  notice,
+  Fields,
+  onClose,
+}: InterfaceFormProps<V>) {
+  const [nameInput, setNameInput] = useState(initialName)
+  const [values, setValues] = useState<V>(iface ?? format.blank)
+
+  const name = nameInput.trim()
+  const ops = format.toOps(path(name), iface, values)
+
+  function update(changed: Partial<InterfaceValues> | Partial<V>) {
+    setValues((v) => ({ ...v, ...changed }))
+  }
+
+  function queue() {
+    const description = values.description.trim()
+    queueChanges(ops, {
+      kind: iface ? 'changed' : 'new',
+      text: target(name) + (description && `: ${description}`),
+    })
+  }
+
+  return (
+    <FormDrawer
+      title={iface ? `Edit ${target(name)}` : `Add ${kind}`}
+      dirty={iface ? ops.length > 0 : name !== initialName || values !== format.blank}
+      onSubmit={queue}
+      onClose={onClose}
+    >
+      {(submitted) => (
+        <Stack gap="sm">
+          {notice}
+          <SimpleGrid cols={2} spacing="xs">
+            <TextField
+              label={nameLabel}
+              required={!iface}
+              data-autofocus={iface ? undefined : true}
+              disabled={!!iface}
+              value={nameInput}
+              onChange={setNameInput}
+              error={!iface && (submitted || name) && checkName(name)}
+            />
+            <TextField
+              label="Description"
+              data-autofocus={iface ? true : undefined}
+              value={values.description}
+              onChange={(description) => update({ description })}
+              error={descriptionError(values.description)}
+            />
+          </SimpleGrid>
+          {Fields && <Fields name={name} isNew={!iface} values={values} update={update} submitted={submitted} />}
+          <ListField
+            label="Addresses"
+            placeholder="192.0.2.1/24"
+            suggestions={['dhcp', 'dhcpv6']}
+            value={values.addresses}
+            onChange={(addresses) => update({ addresses })}
+            check={interfaceAddressError}
+            hint="Addresses with a prefix length. Choose dhcp or dhcpv6 to get one from the network."
+          />
+          <SimpleGrid cols={2} spacing="xs">
+            <VrfField value={values.vrf} onChange={(vrf) => update({ vrf })} />
+            <TextField
+              label="MTU"
+              inputMode="numeric"
+              placeholder="1500"
+              value={values.mtu}
+              onChange={(mtu) => update({ mtu })}
+              error={numberError(values.mtu, 68, 16000)}
+              hint="The size of the largest packet in bytes. A VLAN can't have more than its interface."
+            />
+            <TextField
+              label="MAC address"
+              value={values.mac}
+              onChange={(mac) => update({ mac })}
+              error={macError(values.mac)}
+              hint="Only to use another one than the interface has by itself."
+            />
+          </SimpleGrid>
+          <CheckField label="Disabled" value={values.disabled} onChange={(disabled) => update({ disabled })} />
+        </Stack>
+      )}
+    </FormDrawer>
+  )
+}

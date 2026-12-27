@@ -1,189 +1,128 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import BondingPage from './BondingPage'
 
-const INTERFACES_CONFIG = {
+const INTERFACES = {
+  ethernet: { eth1: {}, eth2: {}, eth3: {} },
   bonding: {
     bond0: {
+      member: { interface: ['eth1', 'eth2'] },
       mode: 'active-backup',
-      primary: 'eth2',
-      member: { interface: ['eth2', 'eth3'] },
+      primary: 'eth1',
+      address: '192.0.2.1/24',
+      vif: { '20': {} },
     },
   },
 }
+const path = (name: string, ...rest: string[]) => ['interfaces', 'bonding', name, ...rest]
+
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+const field = (name: string) => screen.getByRole('textbox', { name })
+const choice = (name: string) => screen.getByRole('combobox', { name })
+const loadLive = (name: string, address: string) =>
+  server.use(
+    http.get('/api/interfaces', () =>
+      HttpResponse.json({
+        interfaces: [
+          {
+            name,
+            mtu: 1500,
+            operState: 'up',
+            adminState: 'up',
+            addresses: [{ family: 'inet', address, prefixLen: 24, scope: 'global' }],
+          },
+        ],
+      }),
+    ),
+  )
 
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
   server.use(
-    http.get('/api/interfaces', () => HttpResponse.json({ interfaces: [] })),
-    http.get('/api/config/tree', ({ request }) => {
-      const path = new URL(request.url).searchParams.get('path')
-      if (path === 'vrf') return HttpResponse.json({ data: { name: { red: { table: '100' } } } })
-      return HttpResponse.json({ data: INTERFACES_CONFIG })
-    }),
+    http.get('/api/config/tree', ({ request }) =>
+      HttpResponse.json({ data: new URL(request.url).searchParams.get('path') === 'interfaces' ? INTERFACES : {} }),
+    ),
   )
 })
 
+async function open(button: string) {
+  renderWithProviders(<BondingPage />)
+  await userEvent.click(await screen.findByRole('button', { name: button }))
+}
+
 describe('BondingPage', () => {
-  it('renders existing bonds with their mode and members', async () => {
+  it('lists the bonds with their options and VLANs', async () => {
     renderWithProviders(<BondingPage />)
-
-    expect(await screen.findByText('bond0')).toBeInTheDocument()
-    expect(screen.getByText('active-backup')).toBeInTheDocument()
-    expect(screen.getAllByText('eth2').length).toBeGreaterThan(0) // primary + member chip
-    expect(screen.getByText('eth3')).toBeInTheDocument()
+    const card = within(await screen.findByRole('group', { name: 'bond bond0' }))
+    expect(card.getByText('192.0.2.1/24 · members eth1, eth2 · active-backup · primary eth1')).toBeInTheDocument()
+    expect(card.getByRole('cell', { name: '20' })).toBeInTheDocument()
   })
 
-  it('shows an empty-state message when there are no bonds', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    renderWithProviders(<BondingPage />)
-    expect(await screen.findByText(/no bonds configured yet/i)).toBeInTheDocument()
+  it('adds a bond with everything in one go and suggests its name', async () => {
+    await open('Add bond')
+    await waitFor(() => expect(field('Name')).toHaveFocus())
+    expect(field('Name')).toHaveValue('bond1')
+    await userEvent.type(choice('Members'), 'eth3{Enter}')
+    await userEvent.selectOptions(choice('Mode'), 'xor-hash')
+    await userEvent.type(choice('Addresses'), 'dhcp{Enter}')
+    await click('Queue changes')
+
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: path('bond1', 'address'), value: 'dhcp', additive: true },
+      { op: 'set', path: path('bond1', 'member', 'interface'), value: 'eth3', additive: true },
+      { op: 'set', path: path('bond1', 'mode'), value: 'xor-hash' },
+    ])
+    expect(screen.getByRole('group', { name: 'bond bond1' })).toHaveTextContent('New')
   })
 
-  it('shows an error message when the query fails', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
-    renderWithProviders(<BondingPage />)
-    expect(await screen.findByText(/failed to load interface configuration/i)).toBeInTheDocument()
+  it.each([
+    ['', 'Enter a name.'],
+    ['bond0', 'bond0 already exists.'],
+    ['uplink', 'Use "bond" and a number, like bond0.'],
+  ])('rejects the name "%s" and asks for a member', async (name, error) => {
+    await open('Add bond')
+    await userEvent.clear(field('Name'))
+    if (name) await fill(field('Name'), name)
+    await click('Queue changes')
+    expect(screen.getByText(error)).toBeInTheDocument()
+    expect(screen.getByText('Add at least one member.')).toBeInTheDocument()
+    expect(queuedOps()).toEqual([])
   })
 
-  it('creates a new bond with a non-default mode and first member', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<BondingPage />)
-    await screen.findByText('bond0')
+  it('changes members and needs another primary one then', async () => {
+    await open('Edit bond bond0')
+    await click('Remove eth1')
+    await click('Queue changes')
+    expect(screen.getByText('eth1 is not a member.')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: /new bond/i }))
-    await user.type(screen.getByPlaceholderText('bond0'), 'bond1')
-    await user.selectOptions(screen.getByRole('combobox'), 'active-backup')
-    await user.type(screen.getByPlaceholderText('eth1'), 'eth4')
-    await user.click(screen.getByRole('button', { name: /queue bond creation/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          op: { op: 'set', path: ['interfaces', 'bonding', 'bond1', 'member', 'interface'], value: 'eth4', additive: true },
-        }),
-        expect.objectContaining({
-          op: { op: 'set', path: ['interfaces', 'bonding', 'bond1', 'mode'], value: 'active-backup' },
-        }),
-      ]),
-    )
+    await userEvent.selectOptions(choice('Primary member'), 'eth2')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'delete', path: path('bond0', 'member', 'interface'), value: 'eth1' },
+      { op: 'set', path: path('bond0', 'primary'), value: 'eth2' },
+    ])
   })
 
-  it('does not queue an explicit mode op when the default (802.3ad) is left selected', async () => {
-    const user = userEvent.setup()
+  it('deletes a bond', async () => {
+    await open('Delete bond bond0')
+    expect(queuedOps()).toEqual([{ op: 'delete', path: path('bond0') }])
+  })
+
+  // jsdom's address is localhost.
+  it.each(['bond0', 'bond0.20'])('asks before the deletion if the browser uses %s', async (name) => {
+    loadLive(name, 'localhost')
     renderWithProviders(<BondingPage />)
-    await screen.findByText('bond0')
-
-    await user.click(screen.getByRole('button', { name: /new bond/i }))
-    await user.type(screen.getByPlaceholderText('bond0'), 'bond1')
-    await user.type(screen.getByPlaceholderText('eth1'), 'eth4')
-    await user.click(screen.getByRole('button', { name: /queue bond creation/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({
-      op: 'set',
-      path: ['interfaces', 'bonding', 'bond1', 'member', 'interface'],
-      value: 'eth4',
-      additive: true,
+    const button = await screen.findByRole('button', { name: 'Delete bond bond0' })
+    await waitFor(async () => {
+      await userEvent.click(button)
+      expect(screen.getByRole('dialog')).toHaveTextContent(`through ${name}`)
     })
-  })
-
-  it('rejects creating a bond with a name that already exists', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<BondingPage />)
-    await screen.findByText('bond0')
-
-    await user.click(screen.getByRole('button', { name: /new bond/i }))
-    await user.type(screen.getByPlaceholderText('bond0'), 'bond0')
-    await user.type(screen.getByPlaceholderText('eth1'), 'eth4')
-
-    expect(screen.getByText(/bond bond0 already exists/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /queue bond creation/i })).toBeDisabled()
-  })
-
-  it('requires a first member before allowing bond creation', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<BondingPage />)
-    await screen.findByText('bond0')
-
-    await user.click(screen.getByRole('button', { name: /new bond/i }))
-    await user.type(screen.getByPlaceholderText('bond0'), 'bond1')
-
-    expect(screen.getByRole('button', { name: /queue bond creation/i })).toBeDisabled()
-  })
-
-  it('queues bond deletion', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<BondingPage />)
-    await screen.findByText('bond0')
-
-    await user.click(screen.getByRole('button', { name: /delete bond/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'delete', path: ['interfaces', 'bonding', 'bond0'] })
-  })
-
-  it('queues a member add and a member remove', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<BondingPage />)
-    await screen.findByText('bond0')
-
-    await user.click(screen.getByLabelText('Remove member eth2 from bond bond0'))
-    await user.type(screen.getByPlaceholderText('eth2'), 'eth5')
-    await user.click(screen.getByRole('button', { name: /add member/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toEqual([
-      expect.objectContaining({
-        op: { op: 'delete', path: ['interfaces', 'bonding', 'bond0', 'member', 'interface'], value: 'eth2' },
-      }),
-      expect.objectContaining({
-        op: { op: 'set', path: ['interfaces', 'bonding', 'bond0', 'member', 'interface'], value: 'eth5', additive: true },
-      }),
-    ])
-  })
-
-  it('queues a diff of changes when editing a bond', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<BondingPage />)
-    await screen.findByText('bond0')
-
-    const [editButton] = screen.getAllByRole('button', { name: 'Edit' })
-    await user.click(editButton)
-
-    const primaryInput = screen.getByDisplayValue('eth2')
-    await user.clear(primaryInput)
-    await user.type(primaryInput, 'eth3')
-    await user.click(screen.getByRole('button', { name: /queue changes/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toEqual([
-      {
-        id: expect.any(String),
-        group: expect.any(String),
-        op: { op: 'set', path: ['interfaces', 'bonding', 'bond0', 'primary'], value: 'eth3' },
-        label: expect.any(String),
-      },
-    ])
-  })
-
-  it('offers the VRF picker populated from configured VRFs', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<BondingPage />)
-    await screen.findByText('bond0')
-
-    const [editButton] = screen.getAllByRole('button', { name: 'Edit' })
-    await user.click(editButton)
-
-    expect(screen.getByRole('option', { name: 'red' })).toBeInTheDocument()
   })
 })

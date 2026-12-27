@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isEthernetInterface, isPhysicalInterface, isVlanInterface } from './interfaceType'
+import { interfaceWithAddress, isEthernetInterface, isPhysicalInterface, isVlanInterface } from './interfaceType'
 
 describe('isPhysicalInterface', () => {
   it.each(['eth0', 'eth12', 'lan0', 'eno1', 'ens3', 'enp0s3', 'enx001122334455', 'wlan0', 'wwan0'])(
@@ -57,5 +57,29 @@ describe('isVlanInterface', () => {
     expect(isVlanInterface('eth0')).toBe(false)
     expect(isVlanInterface('bond0')).toBe(false)
     expect(isVlanInterface('lo')).toBe(false)
+  })
+})
+
+describe('interfaceWithAddress', () => {
+  const live = (name: string, address: string) => ({
+    name,
+    mtu: 1500,
+    operState: 'up',
+    adminState: 'up',
+    addresses: [{ family: 'inet', address, prefixLen: 24, scope: 'global' }],
+  })
+  const interfaces = [live('eth0', '192.0.2.1'), live('eth1.50', '2001:db8::1')]
+
+  it.each([
+    ['192.0.2.1', 'eth0'],
+    ['[2001:db8::1]', 'eth1.50'],
+    ['192.0.2.10', undefined],
+    ['router.example.com', undefined],
+  ])('finds the interface behind %s', (host, name) => {
+    expect(interfaceWithAddress(host, interfaces)).toBe(name)
+  })
+
+  it('finds nothing without live data', () => {
+    expect(interfaceWithAddress('192.0.2.1', undefined)).toBeUndefined()
   })
 })

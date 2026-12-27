@@ -6,9 +6,8 @@ import DeleteAction from '../../components/DeleteAction'
 import FormDrawer from '../../components/FormDrawer'
 import LoadState from '../../components/LoadState'
 import TextField from '../../components/TextField'
-import { useInterfaceConfig } from '../../hooks/useInterfaceConfig'
-import { vrfPath } from '../../lib/interfaceParse'
-import type { Vrf } from '../../lib/interfaceTypes'
+import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { parseVrfs, vrfPath, type Vrf } from '../../lib/interfaceParse'
 import type { Queued } from '../../lib/queuedRows'
 import { compareNumbers, compareStrings } from '../../lib/sortable'
 import { isValidVyOSIdentifier } from '../../lib/vyosIdentifier'
@@ -25,8 +24,10 @@ const columns: Column<Vrf>[] = [
 ]
 
 export default function VrfPage() {
-  const { vrfs, vrfsLoaded, isError } = useInterfaceConfig()
+  const { rows, loaded, isError } = useQueuedConfig('vrf')
   const [adding, setAdding] = useState(false)
+
+  const vrfs = rows(parseVrfs, (vrf) => vrfPath(vrf.name))
 
   const addButton = <Button onClick={() => setAdding(true)}>Add VRF</Button>
 
@@ -34,7 +35,7 @@ export default function VrfPage() {
     <>
       <AreaAction>{addButton}</AreaAction>
 
-      <LoadState loaded={vrfsLoaded} isError={isError} error="Failed to load VRF configuration.">
+      <LoadState loaded={loaded} isError={isError} error="Failed to load VRF configuration.">
         <DataTable
           rows={vrfs}
           rowKey={(vrf) => vrf.name}

@@ -31,6 +31,9 @@
 # testing" entry for the current, more accurate theory (VM resource
 # exhaustion) and the VYOS_E2E_QEMU_MEM/SMP bump below.
 #
+# A third NIC (net2/eth2) has no configuration at all, for specs that need
+# two spare ports, such as a bond and a bridge.
+#
 # Verified interactively against a real VyOS 2026.08.25-0014-rolling
 # live ISO before being scripted here - see the commit message for
 # this file for the transcript.
@@ -89,6 +92,8 @@ spawn qemu-system-x86_64 \
     -device virtio-net-pci,netdev=net0 \
     -netdev user,id=net1 \
     -device virtio-net-pci,netdev=net1 \
+    -netdev user,id=net2 \
+    -device virtio-net-pci,netdev=net2 \
     -no-reboot
 
 set fp [open $pid_file w]

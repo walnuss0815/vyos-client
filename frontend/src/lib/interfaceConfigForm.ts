@@ -1,249 +1,187 @@
-import { bondPath, bridgePath, ethernetPath, vlanPath } from './interfaceParse'
-import type {
-  BondHashPolicy,
-  BondInterface,
-  BondLacpRate,
-  BondMode,
-  BridgeInterface,
-  BridgeVlanProtocol,
-  EthernetInterface,
-  InterfaceVlan,
-} from './interfaceTypes'
+import { entryOps, fieldOps, readFields, type FieldPaths } from './configOps'
+import { child, isRecord } from './configTree'
+import { hostAddressError } from './fieldChecks'
 import type { ConfigOp } from './vyosApi'
 
-/**
- * Diff-based form logic for *editing* an already-existing Ethernet,
- * Bonding, or Bridge interface (or one of their VLAN sub-interfaces) -
- * mirrors firewallRuleForm.ts's approach for editing an existing rule.
- * *Creating* a new Bonding/Bridge interface (or a new VLAN
- * sub-interface) uses the simpler direct-ops pattern instead (see
- * ZonesPage.tsx/GroupsPage.tsx's CreateZoneForm/CreateGroupForm) - a
- * brand new interface's initial fields are just queued directly, no
- * "before" state to diff against yet.
- *
- * Multi-valued fields (addresses, bond members, bridge members) are
- * NOT part of this diff table - like a firewall zone's member
- * interfaces or a group's members, they're edited via direct add/
- * remove ops in the page components, not a single-value diff.
- */
-
-// --- shared "common" fields (address is handled separately - see above) ----
-
-export interface CommonInterfaceFormValues {
+/** The options that all interfaces and their VLANs have. */
+export interface InterfaceValues {
   description: string
   disabled: boolean
-  mac: string
-  /** Numeric string; '' means unset. */
-  mtu: string
+  /** Addresses with a prefix length, "dhcp" and "dhcpv6". */
+  addresses: string[]
   vrf: string
+  mtu: string
+  mac: string
 }
 
-function blankCommonFormValues(): CommonInterfaceFormValues {
-  return { description: '', disabled: false, mac: '', mtu: '', vrf: '' }
+const blankInterface: InterfaceValues = {
+  description: '',
+  disabled: false,
+  addresses: [],
+  vrf: '',
+  mtu: '',
+  mac: '',
 }
 
-function commonToFormValues(iface: {
-  description?: string
-  disabled: boolean
-  mac?: string
-  mtu?: number
-  vrf?: string
-}): CommonInterfaceFormValues {
-  return {
-    description: iface.description ?? '',
-    disabled: iface.disabled,
-    mac: iface.mac ?? '',
-    mtu: iface.mtu !== undefined ? String(iface.mtu) : '',
-    vrf: iface.vrf ?? '',
-  }
+const INTERFACE_PATHS: FieldPaths<InterfaceValues> = {
+  description: ['description'],
+  disabled: ['disable'],
+  addresses: ['address'],
+  vrf: ['vrf'],
+  mtu: ['mtu'],
+  mac: ['mac'],
 }
 
-interface ScalarField<V> {
-  get: (v: V) => string
-  segments: string[]
+/** How to read an interface from the configuration and what to queue for it. */
+export interface InterfaceFormat<V extends InterfaceValues> {
+  blank: V
+  /** Reads the options from the interface's node. */
+  parse: (node: unknown) => V
+  /** `path` is the interface's node. `before` is undefined for a new one. */
+  toOps: (path: string[], before: V | undefined, after: V) => ConfigOp[]
 }
 
-interface FlagField<V> {
-  get: (v: V) => boolean
-  segments: string[]
+/** An interface or VLAN with only the common options. */
+export const plainFormat: InterfaceFormat<InterfaceValues> = {
+  blank: blankInterface,
+  parse: (node) => readFields(node, blankInterface, INTERFACE_PATHS),
+  toOps: (path, before, after) =>
+    withNode(path, before, fieldOps(path, before ?? blankInterface, after, INTERFACE_PATHS)),
 }
 
-const COMMON_SCALAR_FIELDS: ScalarField<CommonInterfaceFormValues>[] = [
-  { get: (v) => v.description, segments: ['description'] },
-  { get: (v) => v.mac, segments: ['mac'] },
-  { get: (v) => v.mtu, segments: ['mtu'] },
-  { get: (v) => v.vrf, segments: ['vrf'] },
+/** A new interface without any options has to be created on its own. */
+function withNode(path: string[], before: unknown, ops: ConfigOp[]): ConfigOp[] {
+  return !before && ops.length === 0 ? [{ op: 'set', path }] : ops
+}
+
+// --- bonding ---------------------------------------------------------------
+
+export const BOND_MODES = [
+  '802.3ad',
+  'active-backup',
+  'broadcast',
+  'round-robin',
+  'transmit-load-balance',
+  'adaptive-load-balance',
+  'xor-hash',
 ]
+export const BOND_HASH_POLICIES = ['layer2', 'layer2+3', 'layer3+4', 'encap2+3', 'encap3+4']
 
-const COMMON_FLAG_FIELDS: FlagField<CommonInterfaceFormValues>[] = [
-  { get: (v) => v.disabled, segments: ['disable'] },
-]
-
-/** Diffs `before` against `values` field-by-field and returns only the
- * ConfigOps needed to make VyOS match the form - not a full rewrite of
- * every field. */
-function diffToOps<V>(
-  basePath: string[],
-  scalarFields: ScalarField<V>[],
-  flagFields: FlagField<V>[],
-  before: V,
-  values: V,
-): ConfigOp[] {
-  const ops: ConfigOp[] = []
-
-  for (const field of scalarFields) {
-    const oldValue = field.get(before)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    const path = [...basePath, ...field.segments]
-    if (newValue.trim() === '') {
-      ops.push({ op: 'delete', path })
-    } else {
-      ops.push({ op: 'set', path, value: newValue.trim() })
-    }
-  }
-
-  for (const field of flagFields) {
-    const oldValue = field.get(before)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    const path = [...basePath, ...field.segments]
-    ops.push(newValue ? { op: 'set', path } : { op: 'delete', path })
-  }
-
-  return ops
-}
-
-// --- Ethernet ----------------------------------------------------------------
-
-export type EthernetFormValues = CommonInterfaceFormValues
-
-export function blankEthernetFormValues(): EthernetFormValues {
-  return blankCommonFormValues()
-}
-
-export function ethernetToFormValues(iface: EthernetInterface): EthernetFormValues {
-  return commonToFormValues(iface)
-}
-
-export function ethernetFormToOps(
-  name: string,
-  before: EthernetInterface | undefined,
-  values: EthernetFormValues,
-): ConfigOp[] {
-  const beforeValues = before ? ethernetToFormValues(before) : blankEthernetFormValues()
-  return diffToOps(ethernetPath(name), COMMON_SCALAR_FIELDS, COMMON_FLAG_FIELDS, beforeValues, values)
-}
-
-// --- VLAN sub-interfaces (shared shape across Ethernet/Bonding/Bridge) -------
-
-export type VlanFormValues = CommonInterfaceFormValues
-
-export function blankVlanFormValues(): VlanFormValues {
-  return blankCommonFormValues()
-}
-
-export function vlanToFormValues(vlan: InterfaceVlan): VlanFormValues {
-  return commonToFormValues(vlan)
-}
-
-export function vlanFormToOps(
-  parentPath: string[],
-  vlanId: string,
-  before: InterfaceVlan | undefined,
-  values: VlanFormValues,
-): ConfigOp[] {
-  const beforeValues = before ? vlanToFormValues(before) : blankVlanFormValues()
-  return diffToOps(
-    vlanPath(parentPath, vlanId),
-    COMMON_SCALAR_FIELDS,
-    COMMON_FLAG_FIELDS,
-    beforeValues,
-    values,
-  )
-}
-
-// --- Bonding -------------------------------------------------------------------
-
-export interface BondFormValues extends CommonInterfaceFormValues {
-  mode: BondMode
-  hashPolicy: BondHashPolicy | ''
+export interface BondValues extends InterfaceValues {
+  members: string[]
+  /** Empty for the default, 802.3ad. */
+  mode: string
   primary: string
-  lacpRate: BondLacpRate | ''
-  /** Numeric string; '' means unset. */
+  hashPolicy: string
+  lacpRate: string
   minLinks: string
 }
 
-export function blankBondFormValues(): BondFormValues {
-  return { ...blankCommonFormValues(), mode: '802.3ad', hashPolicy: '', primary: '', lacpRate: '', minLinks: '' }
+const blankBond: BondValues = {
+  ...blankInterface,
+  members: [],
+  mode: '',
+  primary: '',
+  hashPolicy: '',
+  lacpRate: '',
+  minLinks: '',
 }
 
-export function bondToFormValues(bond: BondInterface): BondFormValues {
-  return {
-    ...commonToFormValues(bond),
-    mode: bond.mode,
-    hashPolicy: bond.hashPolicy ?? '',
-    primary: bond.primary ?? '',
-    lacpRate: bond.lacpRate ?? '',
-    minLinks: bond.minLinks !== undefined ? String(bond.minLinks) : '',
+const BOND_PATHS: FieldPaths<BondValues> = {
+  ...INTERFACE_PATHS,
+  members: ['member', 'interface'],
+  mode: ['mode'],
+  primary: ['primary'],
+  hashPolicy: ['hash-policy'],
+  lacpRate: ['lacp-rate'],
+  minLinks: ['min-links'],
+}
+
+export const bondFormat: InterfaceFormat<BondValues> = {
+  blank: blankBond,
+  parse: (node) => readFields(node, blankBond, BOND_PATHS),
+  toOps: (path, before, after) => withNode(path, before, fieldOps(path, before ?? blankBond, after, BOND_PATHS)),
+}
+
+/** VyOS only accepts a primary member that is one, and only in some modes. */
+export function primaryError({ primary, mode, members }: BondValues): string | undefined {
+  if (!primary) return
+  if (!['active-backup', 'transmit-load-balance', 'adaptive-load-balance'].includes(mode)) {
+    return 'Only possible with active-backup, transmit-load-balance and adaptive-load-balance.'
   }
+  if (!members.includes(primary)) return `${primary} is not a member.`
 }
 
-const BOND_SCALAR_FIELDS: ScalarField<BondFormValues>[] = [
-  ...COMMON_SCALAR_FIELDS,
-  { get: (v) => v.mode, segments: ['mode'] },
-  { get: (v) => v.hashPolicy, segments: ['hash-policy'] },
-  { get: (v) => v.primary, segments: ['primary'] },
-  { get: (v) => v.lacpRate, segments: ['lacp-rate'] },
-  { get: (v) => v.minLinks, segments: ['min-links'] },
-]
+// --- bridge ----------------------------------------------------------------
 
-export function bondFormToOps(
-  name: string,
-  before: BondInterface | undefined,
-  values: BondFormValues,
-): ConfigOp[] {
-  const beforeValues = before ? bondToFormValues(before) : blankBondFormValues()
-  return diffToOps(bondPath(name), BOND_SCALAR_FIELDS, COMMON_FLAG_FIELDS, beforeValues, values)
+export interface BridgeMember {
+  name: string
+  priority: string
+  cost: string
 }
 
-// --- Bridge ----------------------------------------------------------------------
-
-export interface BridgeFormValues extends CommonInterfaceFormValues {
+export interface BridgeValues extends InterfaceValues {
+  members: BridgeMember[]
   stp: boolean
   vlanAware: boolean
-  vlanProtocol: BridgeVlanProtocol | ''
+  vlanProtocol: string
 }
 
-export function blankBridgeFormValues(): BridgeFormValues {
-  return { ...blankCommonFormValues(), stp: false, vlanAware: false, vlanProtocol: '' }
+const blankBridge: BridgeValues = {
+  ...blankInterface,
+  members: [],
+  stp: false,
+  vlanAware: false,
+  vlanProtocol: '',
 }
 
-export function bridgeToFormValues(bridge: BridgeInterface): BridgeFormValues {
-  return {
-    ...commonToFormValues(bridge),
-    stp: bridge.stp,
-    vlanAware: bridge.vlanAware,
-    vlanProtocol: bridge.vlanProtocol ?? '',
-  }
+const BRIDGE_PATHS: FieldPaths<BridgeValues> = {
+  ...INTERFACE_PATHS,
+  stp: ['stp'],
+  vlanAware: ['enable-vlan'],
+  vlanProtocol: ['protocol'],
 }
 
-const BRIDGE_SCALAR_FIELDS: ScalarField<BridgeFormValues>[] = [
-  ...COMMON_SCALAR_FIELDS,
-  { get: (v) => v.vlanProtocol, segments: ['protocol'] },
-]
+const blankMember = { priority: '', cost: '' }
+const MEMBER_PATHS: FieldPaths<typeof blankMember> = { priority: ['priority'], cost: ['cost'] }
 
-const BRIDGE_FLAG_FIELDS: FlagField<BridgeFormValues>[] = [
-  ...COMMON_FLAG_FIELDS,
-  { get: (v) => v.stp, segments: ['stp'] },
-  { get: (v) => v.vlanAware, segments: ['enable-vlan'] },
-]
+export const newBridgeMember = (): BridgeMember => ({ name: '', ...blankMember })
 
-export function bridgeFormToOps(
-  name: string,
-  before: BridgeInterface | undefined,
-  values: BridgeFormValues,
-): ConfigOp[] {
-  const beforeValues = before ? bridgeToFormValues(before) : blankBridgeFormValues()
-  return diffToOps(bridgePath(name), BRIDGE_SCALAR_FIELDS, BRIDGE_FLAG_FIELDS, beforeValues, values)
+export const bridgeFormat: InterfaceFormat<BridgeValues> = {
+  blank: blankBridge,
+  parse: (node) => {
+    const members = child(child(node, 'member'), 'interface')
+    return {
+      ...readFields(node, blankBridge, BRIDGE_PATHS),
+      members: Object.entries(isRecord(members) ? members : {}).map(([name, options]) => ({
+        name,
+        ...readFields(options, blankMember, MEMBER_PATHS),
+      })),
+    }
+  },
+  toOps: (path, before, after) =>
+    withNode(path, before, [
+      ...fieldOps(path, before ?? blankBridge, after, BRIDGE_PATHS),
+      ...entryOps<BridgeMember, 'name'>({
+        path: [...path, 'member', 'interface'],
+        id: 'name',
+        before: before?.members ?? [],
+        after: after.members,
+        blank: blankMember,
+        fields: MEMBER_PATHS,
+      }),
+    ]),
+}
+
+// --- checks ----------------------------------------------------------------
+
+export function interfaceAddressError(input: string): string | undefined {
+  if (['dhcp', 'dhcpv6'].includes(input)) return
+  if (!input.includes('/')) return 'Enter an address with a prefix length like 192.0.2.1/24, dhcp or dhcpv6.'
+  return hostAddressError(input)
+}
+
+export function macError(input: string): string | undefined {
+  const value = input.trim()
+  if (value && !/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(value)) return 'Enter a MAC address like 00:53:00:12:34:56.'
 }
