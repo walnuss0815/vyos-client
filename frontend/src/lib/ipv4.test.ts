@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ipv4RangeSize, ipv4ToInt, isIpv4InRange, isValidIpv4 } from './ipv4'
+import { ipv4RangeSize, ipv4ToInt, isInIpv4Network, isIpv4InRange } from './ipv4'
 
 describe('ipv4ToInt', () => {
   it('parses a valid address', () => {
@@ -42,20 +42,17 @@ describe('ipv4RangeSize', () => {
   })
 })
 
-describe('isValidIpv4', () => {
-  it('is true for a well-formed address', () => {
-    expect(isValidIpv4('192.168.1.50')).toBe(true)
-    expect(isValidIpv4('0.0.0.0')).toBe(true)
-    expect(isValidIpv4('255.255.255.255')).toBe(true)
-  })
-
-  it('is false for malformed input', () => {
-    expect(isValidIpv4('not-an-ip')).toBe(false)
-    expect(isValidIpv4('192.168.1')).toBe(false)
-    expect(isValidIpv4('192.168.1.256')).toBe(false)
-    expect(isValidIpv4('192.168.1.0/24')).toBe(false)
-    expect(isValidIpv4('')).toBe(false)
-  })
+it.each([
+  ['192.0.2.0', '192.0.2.0/24', true],
+  ['192.0.2.255', '192.0.2.0/24', true],
+  ['192.0.3.0', '192.0.2.0/24', false],
+  ['192.0.2.128/25', '192.0.2.0/24', true],
+  ['255.255.255.255', '0.0.0.0/0', true],
+  ['192.0.2.1', '192.0.2.1/32', true],
+  ['192.0.2.1', '192.0.2.0', false],
+  ['nothing', '192.0.2.0/24', false],
+])('isInIpv4Network(%s, %s) is %s', (address, network, expected) => {
+  expect(isInIpv4Network(address, network)).toBe(expected)
 })
 
 describe('isIpv4InRange', () => {

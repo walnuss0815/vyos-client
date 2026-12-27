@@ -1,9 +1,4 @@
-/**
- * Small IPv4 arithmetic helpers - just enough to size a DHCP range for
- * the pool-utilization bars on the DHCP Networks tab (see
- * lib/dhcpPoolUtilization.ts). Not a general-purpose IP library; no
- * IPv6, no CIDR parsing.
- */
+// Small IPv4 arithmetic helpers, mostly for DHCP. See ipv6.ts for IPv6.
 
 /** Parses a dotted-quad IPv4 address into its 32-bit integer form.
  * Returns undefined for anything that isn't exactly 4 valid octets
@@ -34,13 +29,14 @@ export function ipv4RangeSize(start: string, stop: string): number {
   return stopInt - startInt + 1
 }
 
-/** Strict IPv4 dotted-quad format check (no CIDR suffix, no
- * whitespace-tolerant leniency beyond ipv4ToInt's own trimming) - for
- * validating a plain address field (e.g. a static-mapping's IP), not a
- * network/CIDR field (which uses its own regex - see
- * NetworksPage.tsx/NetworkCard.tsx). */
-export function isValidIpv4(address: string): boolean {
-  return ipv4ToInt(address) !== undefined
+/** Whether an address, or the start of a prefix, is in a network such as
+ * 192.0.2.0/24. False if one of them is invalid. */
+export function isInIpv4Network(address: string, network: string): boolean {
+  const [start, length] = network.trim().split('/')
+  const [value, first] = [ipv4ToInt(address.trim().split('/')[0]), ipv4ToInt(start)]
+  if (value === undefined || first === undefined || !/^\d{1,2}$/.test(length ?? '') || Number(length) > 32) return false
+  const size = 2 ** (32 - Number(length))
+  return Math.floor(value / size) === Math.floor(first / size)
 }
 
 /** Whether `address` falls within [start, stop], inclusive. Returns

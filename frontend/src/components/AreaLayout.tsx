@@ -2,6 +2,7 @@ import { Group, Title } from '@mantine/core'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import BackLink from './BackLink'
 import InfoTooltip from './InfoTooltip'
 
 /** The place for the button in the header: undefined outside of an area,
@@ -12,6 +13,8 @@ interface AreaLayoutProps {
   title: string
   /** Only for what isn't obvious from the title and the tabs. */
   help?: string
+  /** The page that lists this one, if it isn't in the menu itself. */
+  back?: { to: string; label: string }
   /** Left out for an area with a single page. */
   tabs?: { to: string; label: string }[]
 }
@@ -19,7 +22,7 @@ interface AreaLayoutProps {
 /** The frame of an area's pages: title, tabs and the open tab's page.
  * It stays in place when the tab changes, so a page puts its main button
  * into the header with AreaAction. */
-export default function AreaLayout({ title, help, tabs }: AreaLayoutProps) {
+export default function AreaLayout({ title, help, back, tabs }: AreaLayoutProps) {
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   const nav = useRef<HTMLElement>(null)
   const { pathname } = useLocation()
@@ -37,6 +40,7 @@ export default function AreaLayout({ title, help, tabs }: AreaLayoutProps) {
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <header className="mb-4">
+        {back && <BackLink {...back} />}
         <Group justify="space-between" wrap="nowrap" mb="xs" mih={30}>
           <Group gap={6} wrap="nowrap">
             <Title order={1} size="h3">

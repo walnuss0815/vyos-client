@@ -4,6 +4,7 @@ import { conntrackSyncPath, parseConntrackSync } from '../lib/haConntrackSyncFor
 import { broadcastRelayServicePath, parseBroadcastRelayService } from '../lib/serviceBroadcastRelayForm'
 import { consoleServerPath, parseConsoleServerConfig } from '../lib/serviceConsoleServerParse'
 import { dhcpRelayPath, dhcpv6RelayPath, parseDhcpRelay, parseDhcpv6Relay } from '../lib/serviceDhcpRelayForm'
+import { dhcpServerPath, parseDhcpServer } from '../lib/serviceDhcpServerForm'
 import { dhcpv6ServerPath, parseDhcpv6Server } from '../lib/serviceDhcpv6ServerForm'
 import { dynamicDnsPath, parseDynamicDns } from '../lib/serviceDnsDynamicForm'
 import { dnsForwardingPath, parseDnsForwarding } from '../lib/serviceDnsForwardingForm'
@@ -57,6 +58,7 @@ export function useServiceConfig() {
       dnsDynamic: read(dynamicDnsPath(), parseDynamicDns),
       dnsForwarding: read(dnsForwardingPath(), parseDnsForwarding),
       routerAdvert: readList(routerAdvertPath(), parseRouterAdverts),
+      dhcpServer: read(dhcpServerPath(), parseDhcpServer),
       dhcpv6Server: read(dhcpv6ServerPath(), parseDhcpv6Server),
       snmp: read(snmpPath(), parseSnmp),
       snmpEngineId: node((service) => parseSnmpEngineId(child(service, 'snmp')), snmpEngineIdPath()),
@@ -67,7 +69,7 @@ export function useServiceConfig() {
       ndpProxy: read(ndpProxyPath(), parseNdpProxy),
       eventHandler: readList(eventHandlerPath(), parseEvents),
       conntrackSync: read(conntrackSyncPath(), parseConntrackSync),
-      consoleServer: read(consoleServerPath(), parseConsoleServerConfig),
+      consoleServer: readList(consoleServerPath(), (node) => parseConsoleServerConfig(node).devices),
       monitoring: {
         nodeExporter: read(nodeExporterPath(), parseNodeExporter),
         frrExporter: read(frrExporterPath(), parseFrrExporter),

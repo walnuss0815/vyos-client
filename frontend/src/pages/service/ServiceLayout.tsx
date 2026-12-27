@@ -1,25 +1,38 @@
+import { matchPath, useLocation } from 'react-router-dom'
 import AreaLayout from '../../components/AreaLayout'
 
-const tabs = [
-  { to: '/service/ntp', label: 'NTP' },
-  { to: '/service/ssh', label: 'SSH' },
-  { to: '/service/https', label: 'HTTPS API' },
-  { to: '/service/dhcp-relay', label: 'DHCP Relay' },
-  { to: '/service/dns-forwarding', label: 'DNS Forwarding' },
-  { to: '/service/dns-dynamic', label: 'Dynamic DNS' },
-  { to: '/service/router-advert', label: 'Router Advertisements' },
-  { to: '/service/dhcpv6-server', label: 'DHCPv6 Server' },
-  { to: '/service/snmp', label: 'SNMP' },
-  { to: '/service/tftp', label: 'TFTP' },
-  { to: '/service/broadcast-relay', label: 'Broadcast Relay' },
-  { to: '/service/mdns', label: 'mDNS Repeater' },
-  { to: '/service/lldp', label: 'LLDP' },
-  { to: '/service/ndp-proxy', label: 'NDP Proxy' },
-  { to: '/service/event-handler', label: 'Event Handler' },
-  { to: '/service/console-server', label: 'Console Server' },
-  { to: '/service/monitoring', label: 'Monitoring' },
+const pages = [
+  { to: '/service/ntp', title: 'NTP' },
+  { to: '/service/ssh', title: 'SSH' },
+  { to: '/service/https', title: 'HTTPS API' },
+  {
+    to: '/service/dhcp-server',
+    title: 'DHCP server',
+    tabs: [
+      { to: '/service/dhcp-server/networks', label: 'Networks' },
+      { to: '/service/dhcp-server/leases', label: 'Leases' },
+    ],
+  },
+  { to: '/service/dhcp-relay', title: 'DHCP relay' },
+  { to: '/service/dns-forwarding', title: 'DNS forwarding' },
+  { to: '/service/dns-dynamic', title: 'Dynamic DNS' },
+  { to: '/service/router-advert', title: 'Router advertisements' },
+  { to: '/service/dhcpv6-server', title: 'DHCPv6 server' },
+  { to: '/service/snmp', title: 'SNMP' },
+  { to: '/service/tftp', title: 'TFTP server' },
+  { to: '/service/broadcast-relay', title: 'Broadcast relay' },
+  { to: '/service/mdns', title: 'mDNS repeater' },
+  { to: '/service/lldp', title: 'LLDP' },
+  { to: '/service/ndp-proxy', title: 'NDP proxy' },
+  { to: '/service/event-handler', title: 'Event handler' },
+  { to: '/service/console-server', title: 'Console server' },
+  { to: '/service/monitoring', title: 'Monitoring' },
 ]
 
+/** The frame of the list of services, and of each service in it. */
 export default function ServiceLayout() {
-  return <AreaLayout title="Service" tabs={tabs} />
+  const { pathname } = useLocation()
+  const page = pages.find(({ to }) => matchPath({ path: to, end: false }, pathname))
+  if (!page) return <AreaLayout title="Service" />
+  return <AreaLayout title={page.title} tabs={page.tabs} back={{ to: '/service', label: 'All services' }} />
 }

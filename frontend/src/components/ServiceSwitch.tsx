@@ -1,5 +1,6 @@
 import { Alert, Badge, Button, Group, Paper, Stack, Text } from '@mantine/core'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useLocation } from 'react-router-dom'
 import type { Queued } from '../lib/queuedRows'
 import { queueChanges, toggleDeletion } from '../store/pendingChanges'
 import Modal from './Modal'
@@ -22,10 +23,19 @@ interface ServiceSwitchProps {
   children?: ReactNode
 }
 
-/** Shows whether a service is on, and switches it on, pauses or removes it. */
+/** Shows whether a service is on, and switches it on, pauses or removes it.
+ * On a page with several, the last word of the `path` after a # in the address
+ * scrolls to this one. */
 export default function ServiceSwitch({ name, path, service, start, warning, children }: ServiceSwitchProps) {
   const [starting, setStarting] = useState(false)
   const [asking, setAsking] = useState(false)
+
+  const panel = useRef<HTMLDivElement>(null)
+  const { hash } = useLocation()
+  const isTarget = hash === `#${path.at(-1)}`
+  useEffect(() => {
+    if (isTarget) panel.current?.scrollIntoView()
+  }, [isTarget])
 
   const { enabled, disabled, queued } = service
   const disablePath = [...path, 'disable']
@@ -37,13 +47,13 @@ export default function ServiceSwitch({ name, path, service, start, warning, chi
 
   return (
     <Stack gap="md">
-      <Paper withBorder px="md" py="xs" role="group" aria-label={name}>
+      <Paper ref={panel} withBorder px="md" py="xs" role="group" aria-label={name} className="scroll-mt-16 lg:scroll-mt-2">
         <Group justify="space-between" gap="xs">
           <Group gap="xs">
             <Text size="sm" fw={600}>
               {name}
             </Text>
-            <State enabled={enabled} paused={disabled} />
+            <ServiceState enabled={enabled} paused={disabled} />
             {queued && <QueuedBadge kind={queued} />}
           </Group>
           <Group gap="xs">
@@ -122,7 +132,7 @@ export default function ServiceSwitch({ name, path, service, start, warning, chi
   )
 }
 
-function State({ enabled, paused }: { enabled: boolean; paused?: boolean }) {
+export function ServiceState({ enabled, paused }: { enabled: boolean; paused?: boolean }) {
   if (!enabled) return <Badge color="gray">Off</Badge>
   return paused ? <Badge color="yellow">Paused</Badge> : <Badge color="green">On</Badge>
 }

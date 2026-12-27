@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { child, isFlagPresent } from '../lib/configTree'
 import { describeEntry, groupChanges } from '../lib/describeChanges'
 import { queuedConfig } from '../lib/queuedRows'
@@ -110,4 +110,14 @@ describe('ServiceSwitch', () => {
     expect(queuedOps()).toEqual([])
     expect(buttons()).toEqual(['Switch on'])
   })
+})
+
+it('is scrolled to if the address names it', () => {
+  const scrolled = vi.fn()
+  Element.prototype.scrollIntoView = scrolled
+  renderWithProviders(<Page />, { route: '/service#other' })
+  expect(scrolled).not.toHaveBeenCalled()
+  renderWithProviders(<Page />, { route: '/service#relay' })
+  expect(scrolled).toHaveBeenCalledOnce()
+  Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
 })

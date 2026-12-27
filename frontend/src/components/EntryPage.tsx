@@ -1,9 +1,9 @@
-import { Alert, Anchor, Button, Group, Text, Title } from '@mantine/core'
-import IconArrowLeft from '@tabler/icons-react/icons/IconArrowLeft'
+import { Alert, Button, Group, Text, Title } from '@mantine/core'
 import { useState, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import type { Queued } from '../lib/queuedRows'
 import { toggleDeletion } from '../store/pendingChanges'
+import BackLink from './BackLink'
 import DeleteDialog from './DeleteDialog'
 import QueuedBadge from './QueuedBadge'
 
@@ -61,10 +61,7 @@ export default function EntryPage<T>({
 
   return (
     <>
-      <Anchor component={Link} to={back.to} size="xs" className="inline-flex items-center gap-1">
-        <IconArrowLeft aria-hidden size={14} />
-        {back.label}
-      </Anchor>
+      <BackLink {...back} />
 
       {row ? (
         <>

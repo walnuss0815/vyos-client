@@ -1,6 +1,16 @@
 import { SimpleGrid, Stack } from '@mantine/core'
 import { subnetIdError } from '../../lib/dhcpSubnetIds'
-import { ipAddressError, ipv6Error, newNameError, numberError, prefixError } from '../../lib/fieldChecks'
+import {
+  dhcpNameError,
+  domainError,
+  duidError,
+  ipAddressError,
+  ipv6Error,
+  macError,
+  newNameError,
+  numberError,
+  prefixError,
+} from '../../lib/fieldChecks'
 import { ipv6ToInt, isInIpv6Network } from '../../lib/ipv6'
 import type { Queued } from '../../lib/queuedRows'
 import {
@@ -280,7 +290,7 @@ function RangeFields({ range, change, isNew, submitted, ranges, subnet }: RangeF
         isNew={isNew}
         submitted={submitted}
         placeholder="1"
-        check={(name) => !/^[-_a-zA-Z0-9][\w\-.+]*$/.test(name) && 'Use only letters, digits and - _ . +.'}
+        check={dhcpNameError}
       />
     </SimpleGrid>
   )
@@ -295,8 +305,8 @@ interface ReservationFieldsProps extends EntryProps<Dhcpv6Reservation> {
 function ReservationFields({ reservation, change, isNew, submitted, names, subnet }: ReservationFieldsProps) {
   const [mac, duid] = [reservation.mac.trim(), reservation.duid.trim()]
 
-  function macError() {
-    if (mac && !/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(mac)) return 'Enter an address like 02:00:00:12:34:56.'
+  function deviceError() {
+    if (macError(mac)) return macError(mac)
     if (reservation.disabled || !submitted) return
     if (mac && duid) return 'Enter either a MAC address or a DUID.'
     if (!mac && !duid) return 'Enter a MAC address or a DUID.'
@@ -320,7 +330,7 @@ function ReservationFields({ reservation, change, isNew, submitted, names, subne
           placeholder="02:00:00:12:34:56"
           value={reservation.mac}
           onChange={(mac) => change({ mac })}
-          error={macError()}
+          error={deviceError()}
           hint="How the device is recognized: by this or by its DUID."
         />
         <ListField
@@ -337,11 +347,7 @@ function ReservationFields({ reservation, change, isNew, submitted, names, subne
           placeholder="00:01:00:01:12:34"
           value={reservation.duid}
           onChange={(duid) => change({ duid })}
-          error={
-            duid &&
-            !/^([0-9a-f]{2}:){0,127}[0-9a-f]{2}$/i.test(duid) &&
-            'Enter pairs of digits with colons, like 00:01:ab.'
-          }
+          error={duidError(duid)}
           hint="The ID that the device chose for DHCPv6. You find it in the network settings of the device."
         />
         <ListField
@@ -458,8 +464,4 @@ function DelegationFields({ delegation, change, isNew, submitted, names }: Deleg
 function outsideError(address: string, network: string): string | undefined {
   if (!network.trim() || prefixError(network, true) || isInIpv6Network(address, network)) return
   return `Not in ${network.trim()}.`
-}
-
-function domainError(name: string): string | undefined {
-  return /^[A-Za-z0-9][-.A-Za-z0-9]*$/.test(name) ? undefined : 'Use only letters, digits, dots and -.'
 }

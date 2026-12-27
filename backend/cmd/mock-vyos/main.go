@@ -470,12 +470,57 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 		"dhcp-server": map[string]any{
 			"shared-network-name": map[string]any{
 				"LAN": map[string]any{
+					"authoritative": map[string]any{},
+					"option": map[string]any{
+						"name-server":   []any{"192.168.1.1", "192.0.2.53"},
+						"domain-name":   "lan.example.com",
+						"domain-search": []any{"lan.example.com", "example.com"},
+						"ntp-server":    "192.168.1.1",
+					},
 					"subnet": map[string]any{
 						"192.168.1.0/24": map[string]any{
 							"subnet-id": "1",
+							"lease":     "43200",
+							"option":    map[string]any{"default-router": "192.168.1.1"},
+							"exclude":   "192.168.1.60",
 							"range": map[string]any{
-								"0": map[string]any{"start": "192.168.1.50", "stop": "192.168.1.250"},
+								"0": map[string]any{"start": "192.168.1.50", "stop": "192.168.1.150"},
+								"1": map[string]any{"start": "192.168.1.200", "stop": "192.168.1.250"},
 							},
+							"static-mapping": map[string]any{
+								"printer":  map[string]any{"mac": "02:00:00:12:34:56", "ip-address": "192.168.1.20"},
+								"nas":      map[string]any{"mac": "02:00:00:12:34:57", "ip-address": "192.168.1.10"},
+								"tv":       map[string]any{"mac": "02:00:00:12:34:58"},
+								"doorbell": map[string]any{"duid": "00:01:00:01:2a:bc:de:f0:02:00:00:12:34:59", "ip-address": "192.168.1.21"},
+							},
+						},
+					},
+				},
+				"GUESTS": map[string]any{
+					"subnet": map[string]any{
+						"192.168.50.0/24": map[string]any{
+							"subnet-id": "2",
+							"lease":     "3600",
+							"option":    map[string]any{"default-router": "192.168.50.1", "name-server": "192.0.2.53"},
+							"range":     map[string]any{"0": map[string]any{"start": "192.168.50.100", "stop": "192.168.50.149"}},
+						},
+					},
+				},
+				"PHONES": map[string]any{
+					"subnet": map[string]any{
+						"192.168.30.0/24": map[string]any{
+							"subnet-id": "3",
+							"option":    map[string]any{"default-router": "192.168.30.1"},
+							"range":     map[string]any{"0": map[string]any{"start": "192.168.30.100", "stop": "192.168.30.109"}},
+						},
+					},
+				},
+				"LAB": map[string]any{
+					"disable": map[string]any{},
+					"subnet": map[string]any{
+						"192.168.70.0/24": map[string]any{
+							"subnet-id":      "4",
+							"static-mapping": map[string]any{"testbed": map[string]any{"mac": "02:00:00:12:34:60", "ip-address": "192.168.70.10"}},
 						},
 					},
 				},
@@ -1146,13 +1191,10 @@ func seedShowOutputs(fake *testutil.FakeVyOS, elapsed func() time.Duration) {
 	// `show dhcp server leases` has no JSON output mode at all (see
 	// vyos.ShowDHCPLeases's doc comment) - formatTabulateTable produces
 	// the same tabulate "simple" text shape vyos.ShowDHCPLeases parses,
-	// matching the LAN subnet seeded in fake.Config above.
+	// matching the subnets seeded in fake.Config above.
 	fake.ShowOutputs["dhcp server leases"] = formatTabulateTable(
 		[]string{"IP Address", "MAC address", "State", "Lease start", "Lease expiration", "Remaining", "Pool", "Hostname", "Origin"},
-		[][]string{
-			{"192.168.1.50", "52:54:00:11:22:33", "active", "2026/08/26 10:00:00", "2026/08/26 11:00:00", "0:45:00", "LAN", "mock-laptop", "local"},
-			{"192.168.1.51", "52:54:00:44:55:66", "active", "2026/08/26 10:05:00", "2026/08/26 11:05:00", "0:50:00", "LAN", "-", "local"},
-		},
+		dhcpLeases(),
 	)
 
 	setShowOutputJSON(fake, "container image json", []map[string]any{
@@ -1202,6 +1244,30 @@ func seedShowOutputs(fake *testutil.FakeVyOS, elapsed func() time.Duration) {
 		"\tSpeed: 10000Mb/s\n" +
 		"\tDuplex: Full\n" +
 		"\tLink detected: yes"
+}
+
+// dhcpLeases has some devices in the LAN, two of them with a static mapping,
+// and enough others to make the networks for guests and phones quite full.
+func dhcpLeases() [][]string {
+	lease := func(address, mac, start, end, remaining, pool, hostname string) []string {
+		return []string{address, mac, "active", "2026-08-26 " + start, "2026-08-26 " + end, remaining, pool, hostname, "local"}
+	}
+	leases := [][]string{
+		lease("192.168.1.10", "02:00:00:12:34:57", "08:00:00", "20:00:00", "9:15:00", "LAN", "nas"),
+		lease("192.168.1.20", "02:00:00:12:34:56", "08:10:00", "20:10:00", "9:25:00", "LAN", "printer"),
+		lease("192.168.1.50", "52:54:00:11:22:33", "10:00:00", "22:00:00", "11:15:00", "LAN", "laptop-anna"),
+		lease("192.168.1.51", "52:54:00:44:55:66", "10:05:00", "22:05:00", "11:20:00", "LAN", "-"),
+		lease("192.168.1.52", "52:54:00:77:88:99", "10:20:00", "22:20:00", "11:35:00", "LAN", "workstation-3.lan.example.com"),
+	}
+	for i := range 38 {
+		leases = append(leases, lease(fmt.Sprintf("192.168.50.%d", 100+i), fmt.Sprintf("52:54:00:50:00:%02x", i),
+			"10:00:00", "11:00:00", fmt.Sprintf("0:%02d:00", 10+i), "GUESTS", fmt.Sprintf("guest-%d", i+1)))
+	}
+	for i := range 9 {
+		leases = append(leases, lease(fmt.Sprintf("192.168.30.%d", 100+i), fmt.Sprintf("52:54:00:30:00:%02x", i),
+			"06:00:00", "06:00:00", "19:15:00", "PHONES", fmt.Sprintf("phone-%d", 201+i)))
+	}
+	return leases
 }
 
 // setCommands lists the commands that create the configuration below prefix.

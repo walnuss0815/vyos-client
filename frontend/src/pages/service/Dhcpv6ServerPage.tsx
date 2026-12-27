@@ -18,7 +18,7 @@ import { useInterfaceNames } from '../../hooks/useInterfaceNames'
 import { useServiceConfig } from '../../hooks/useServiceConfig'
 import { child } from '../../lib/configTree'
 import { nextSubnetId } from '../../lib/dhcpSubnetIds'
-import { descriptionError, ipAddressError, newNameError, numberError } from '../../lib/fieldChecks'
+import { descriptionError, dhcpNameError, ipAddressError, newNameError, numberError } from '../../lib/fieldChecks'
 import type { Queued, QueuedNode } from '../../lib/queuedRows'
 import {
   BLANK_DHCPV6_NETWORK,
@@ -147,8 +147,7 @@ function AddNetwork({ networks, onClose }: { networks: Queued<Dhcpv6Network>[]; 
               onChange={setNameInput}
               error={
                 (submitted || name) &&
-                (newNameError(name, networks) ??
-                  (!/^[-_a-zA-Z0-9][\w\-.+]*$/.test(name) && 'Use only letters, digits and - _ . +.'))
+                (newNameError(name, networks) ?? dhcpNameError(name))
               }
             />
             <TextField

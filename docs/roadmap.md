@@ -181,12 +181,12 @@ definition.
     fine-tuning beyond hash-policy/primary/lacp-rate/min-links, and
     VRF routing integration (route-maps, `ip nht`, VRF-scoped
     services).
-- **DHCP config UI**: `/dhcp` is now a tabbed layout (Leases - the
+- **DHCP config UI** (since moved to Service, at `/service/dhcp-server`,
+  with a page for each network): `/dhcp` is now a tabbed layout (Leases - the
   original operational page, unchanged - plus Networks) instead of a
   single leases-only page. Zero backend changes, same as Firewall and
   Interfaces - reads/writes through the existing generic config-tree
-  endpoints (`lib/dhcpConfigTypes.ts`, `lib/dhcpConfigParse.ts`,
-  `lib/dhcpConfigForm.ts`, `hooks/useDHCPConfig.ts`). Scope (confirmed
+  endpoints (now `lib/serviceDhcpServerForm.ts`). Scope (confirmed
   with the user after a research pass against docs.vyos.io, same
   process as Firewall/Interfaces): shared networks and their subnets
   as nested cards, each with `authoritative`, the 5 most common DHCP
