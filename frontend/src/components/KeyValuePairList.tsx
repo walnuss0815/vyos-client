@@ -95,7 +95,7 @@ export default function KeyValuePairList({
 }
 
 /**
- * A single id/value row. Mirrors TreeNode.tsx's LeafRow Reveal
+ * A single id/value row. Mirrors the Config Tree's Reveal
  * pattern for a masked entry (same POST /api/config/reveal
  * mechanism, same Reveal/Hide toggle), scaled down to this
  * component's flatter, single-line-per-entry layout.

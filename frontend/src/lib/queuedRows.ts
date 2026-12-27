@@ -45,13 +45,7 @@ export function queuedConfig({ root, tree, changes }: QueuedConfigOptions) {
     .map((op) => (op.value ? { ...op, value: maskValue(op.path, op.value) } : op))
     .reduce(applyOp, committed)
 
-  function statusOf(path: string[]): QueuedStatus | undefined {
-    const before = get(committed, path)
-    const now = get(after, path)
-    if (before === undefined) return now === undefined ? undefined : 'new'
-    if (now === undefined) return 'deleted'
-    return isSame(before, now) ? undefined : 'changed'
-  }
+  const statusOf = (path: string[]) => statusBetween(get(committed, path), get(after, path))
 
   function withStatus<T>(value: T, path: string[]): Queued<T> {
     const queued = statusOf(path)
@@ -82,6 +76,20 @@ export function queuedConfig({ root, tree, changes }: QueuedConfigOptions) {
   }
 }
 
+/** The whole configuration as it will be after the commit. Parts that no
+ * change touches stay the same objects. Contains queued secrets: mask the
+ * values before showing them. */
+export function applyChanges(tree: unknown, changes: PendingChange[]): unknown {
+  return changes.map((c) => c.op).reduce(applyOp, tree)
+}
+
+/** What the queue does to a node. */
+export function statusBetween(before: unknown, after: unknown): QueuedStatus | undefined {
+  if (before === undefined) return after === undefined ? undefined : 'new'
+  if (after === undefined) return 'deleted'
+  return isSame(before, after) ? undefined : 'changed'
+}
+
 /** The queued changes to drop to take back the deletion of the row at
  * `path`, including what was queued together with it. */
 export function changesDeleting(changes: PendingChange[], path: string[]): string[] {
@@ -99,6 +107,16 @@ export function changesBelow(changes: PendingChange[], path: string[]): string[]
   return changes.filter((c) => startsWith(fullPath(c.op), path)).map((c) => c.id)
 }
 
+/** The queued changes to drop so that the node at `path` stays as it is on
+ * the router: everything below it, and deletions of a parent with what was
+ * queued together with them. */
+export function changesAt(changes: PendingChange[], path: string[]): string[] {
+  const groups = changes
+    .filter((c) => c.op.op === 'delete' && startsWith(path, fullPath(c.op)))
+    .map(groupOf)
+  return changes.filter((c) => startsWith(fullPath(c.op), path) || groups.includes(groupOf(c))).map((c) => c.id)
+}
+
 /** Changes with the same result were queued by one user action. */
 export function groupOf(change: PendingChange): string {
   return change.group ?? change.id
@@ -108,7 +126,7 @@ function fullPath({ path, value }: ConfigOp): string[] {
   return value === undefined ? path : [...path, value]
 }
 
-function startsWith(path: string[], prefix: string[]): boolean {
+export function startsWith(path: string[], prefix: string[]): boolean {
   return prefix.every((key, i) => path[i] === key)
 }
 
@@ -134,7 +152,7 @@ function applyOp(tree: unknown, { op, path, value, additive }: ConfigOp): unknow
 }
 
 // Names are chosen by the user, so `constructor` must not find Object's.
-function get(tree: unknown, path: string[]): unknown {
+export function get(tree: unknown, path: string[]): unknown {
   let node = tree
   for (const key of path) {
     if (!isRecord(node) || !Object.hasOwn(node, key)) return undefined
@@ -158,6 +176,7 @@ function without(node: Record<string, unknown>, key: string): Record<string, unk
 
 // VyOS returns a list with one value like a single value.
 function isSame(a: unknown, b: unknown): boolean {
+  if (a === b) return true
   if (!isRecord(a) || !isRecord(b)) {
     return !isRecord(a) && !isRecord(b) && JSON.stringify(asArray(a)) === JSON.stringify(asArray(b))
   }

@@ -7,7 +7,7 @@ import { parseRulesets, rulePath, type RulesetRef } from './firewallParse'
 import { reorderRuleOps } from './firewallRuleForm'
 import { parseVrfs, vrfPath } from './interfaceParse'
 import { natRulePath, parseNATConfig } from './natParse'
-import { changesBelow, changesDeleting, queuedConfig, queuedRows } from './queuedRows'
+import { applyChanges, changesAt, changesBelow, changesDeleting, queuedConfig, queuedRows } from './queuedRows'
 import { mdnsRepeaterPath, parseMdnsRepeaterConfig } from './serviceMdnsParse'
 import type { ConfigOp } from './vyosApi'
 
@@ -317,5 +317,28 @@ describe('taking changes back', () => {
       set(vrfPath('guest2', 'table'), '301'),
     )
     expect(changesBelow(changes, vrfPath('guest'))).toEqual([changes[0].id, changes[1].id])
+  })
+})
+
+describe('the queued changes of a single node', () => {
+  const path = ['system', 'host-name']
+  const queue = (id: string, group: string, op: PendingChange['op']): PendingChange => ({ id, group, op, label: '' })
+
+  it('are its own and those of a replaced parent, with everything queued together', () => {
+    const changes = [
+      queue('1', 'a', { op: 'delete', path: ['system'] }),
+      queue('2', 'a', { op: 'set', path: ['system', 'domain-name'], value: 'x' }),
+      queue('3', 'b', { op: 'set', path, value: 'r2' }),
+      queue('4', 'c', { op: 'set', path: ['system', 'time-zone'], value: 'UTC' }),
+    ]
+    expect(changesAt(changes, path)).toEqual(['1', '2', '3'])
+    expect(changesAt(changes.slice(2), path)).toEqual(['3'])
+  })
+
+  it('leave everything else the same object', () => {
+    const tree = { system: { 'host-name': 'r1' }, service: { ssh: {} } }
+    const after = applyChanges(tree, [queue('1', 'a', { op: 'set', path, value: 'r2' })]) as typeof tree
+    expect(after.system).toEqual({ 'host-name': 'r2' })
+    expect(after.service).toBe(tree.service)
   })
 })

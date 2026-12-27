@@ -163,17 +163,21 @@ pipeline itself:
 - **Masking against real VyOS config** (`masking.spec.ts`): the test
   API key added during bootstrap is a genuine `service https api keys
   id <name> key <secret>` entry in the VM's actual running config - the
-  Config Tree's "Set commands" view is asserted to show the masked
+  Config Tree's "Set Commands" page is asserted to show the masked
   `••••••••` placeholder and never the real key value.
-- **A real commit round-trip** (`commit.spec.ts`): edits `system
-  host-name` via the Config Tree, commits (safe-apply off, so it
-  applies immediately), and confirms the change actually landed by
-  reloading the Dashboard - a second, independent fetch from the real
-  VM, not just trusting the UI's optimistic state. Restores the
-  original hostname afterward.
+- **Real commit round-trips** (`commit.spec.ts`): changes `system
+  host-name` and creates, changes and deletes a static host name in the
+  Config Tree, commits (safe-apply off, so it applies immediately), and
+  confirms on the Dashboard and in the reloaded tree that the changes
+  landed. Also imports a file with Safe apply and keeps it, and checks
+  that a masked file is refused.
 
 `safe-apply.spec.ts` commits a VRF with Safe apply, reloads the page
 during the countdown and keeps the change.
+
+`logs-files.spec.ts` reads real logs, and browses the files of the router
+by link and by address. `run.sh` and `dev-vm.sh` turn the file browser on
+for it.
 
 The remaining 22 cover most other major configuration areas - one spec
 per area, each driving that area's own real page/form (not raw Config

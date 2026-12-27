@@ -2,12 +2,12 @@ import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { server } from '../test/mocks/server'
-import { createTestQueryClient, renderWithProviders } from '../test/testUtils'
-import { useConfirmWindowStore } from '../store/confirmWindow'
-import { usePendingChangesStore } from '../store/pendingChanges'
-import { useUnsavedCommitStore } from '../store/unsavedCommit'
-import ImportConfigPanel from './ImportConfigPanel'
+import { server } from '../../test/mocks/server'
+import { createTestQueryClient, renderWithProviders } from '../../test/testUtils'
+import { useConfirmWindowStore } from '../../store/confirmWindow'
+import { usePendingChangesStore } from '../../store/pendingChanges'
+import { useUnsavedCommitStore } from '../../store/unsavedCommit'
+import ImportPage from './ImportPage'
 
 function makeFile(content: string, name = 'config.txt') {
   return new File([content], name, { type: 'text/plain' })
@@ -21,9 +21,9 @@ beforeEach(() => {
   server.use(http.post('/api/config/import', () => HttpResponse.json({ pendingConfirm: false })))
 })
 
-describe('ImportConfigPanel', () => {
+describe('ImportPage', () => {
   it('disables the import button until a file is chosen', () => {
-    renderWithProviders(<ImportConfigPanel />)
+    renderWithProviders(<ImportPage />)
     expect(screen.getByRole('button', { name: /import configuration/i })).toBeDisabled()
   })
 
@@ -36,7 +36,7 @@ describe('ImportConfigPanel', () => {
         return HttpResponse.json({ pendingConfirm: false })
       }),
     )
-    renderWithProviders(<ImportConfigPanel />)
+    renderWithProviders(<ImportPage />)
 
     const input = screen.getByLabelText(/configuration file/i)
     await user.upload(input, makeFile("set system host-name 'r1'\n"))
@@ -53,7 +53,7 @@ describe('ImportConfigPanel', () => {
     const queryClient = createTestQueryClient()
     const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
     const user = userEvent.setup()
-    renderWithProviders(<ImportConfigPanel />, { queryClient })
+    renderWithProviders(<ImportPage />, { queryClient })
 
     await user.upload(screen.getByLabelText(/configuration file/i), makeFile("set system host-name 'r1'\n"))
     const importButton = screen.getByRole('button', { name: /import configuration/i })
@@ -68,13 +68,16 @@ describe('ImportConfigPanel', () => {
 
   it('warns in load mode that queued changes were made against the current configuration', async () => {
     const user = userEvent.setup()
-    renderWithProviders(<ImportConfigPanel />)
+    renderWithProviders(<ImportPage />)
     await user.click(screen.getByRole('radio', { name: /full replace/i }))
     expect(screen.queryByText(/queued change/i)).not.toBeInTheDocument()
 
+    // Counted like in the commit bar: everything from one action is one change.
     const store = usePendingChangesStore.getState()
-    act(() => {
+    await act(async () => {
+      store.add({ op: { op: 'delete', path: ['system', 'host-name'] }, label: 'a' })
       store.add({ op: { op: 'set', path: ['system', 'host-name'], value: 'r1' }, label: 'a' })
+      await Promise.resolve()
       store.add({ op: { op: 'set', path: ['system', 'domain-name'], value: 'x.net' }, label: 'b' })
     })
 
@@ -89,7 +92,7 @@ describe('ImportConfigPanel', () => {
 
   it('records a merge import as committed but not saved', async () => {
     const user = userEvent.setup()
-    renderWithProviders(<ImportConfigPanel />)
+    renderWithProviders(<ImportPage />)
 
     await user.upload(screen.getByLabelText(/configuration file/i), makeFile("set system host-name 'r1'\n"))
     const importButton = screen.getByRole('button', { name: /import configuration/i })
@@ -105,7 +108,7 @@ describe('ImportConfigPanel', () => {
   it('records a load import as committed but not saved once the commit is kept', async () => {
     server.use(http.post('/api/config/import', () => HttpResponse.json({ pendingConfirm: true })))
     const user = userEvent.setup()
-    renderWithProviders(<ImportConfigPanel />)
+    renderWithProviders(<ImportPage />)
 
     await user.upload(screen.getByLabelText(/configuration file/i), makeFile("set system host-name 'r1'\n"))
     await user.click(screen.getByRole('radio', { name: /full replace/i }))
@@ -127,7 +130,7 @@ describe('ImportConfigPanel', () => {
     try {
       server.use(http.post('/api/config/import', () => HttpResponse.json({ pendingConfirm: true })))
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-      renderWithProviders(<ImportConfigPanel />)
+      renderWithProviders(<ImportPage />)
 
       await user.upload(screen.getByLabelText(/configuration file/i), makeFile("set system host-name 'r1'\n"))
       const importButton = screen.getByRole('button', { name: /import configuration/i })
@@ -153,7 +156,7 @@ describe('ImportConfigPanel', () => {
         http.post('/api/config/import', () => HttpResponse.json({ pendingConfirm: true, confirmSeconds: 120 })),
       )
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-      renderWithProviders(<ImportConfigPanel />)
+      renderWithProviders(<ImportPage />)
 
       await user.upload(screen.getByLabelText(/configuration file/i), makeFile("set system host-name 'r1'\n"))
       const importButton = screen.getByRole('button', { name: /import configuration/i })
@@ -181,14 +184,14 @@ describe('ImportConfigPanel', () => {
         HttpResponse.json({ hostname: 'r', version: '1', loginBanner: '', safeApplyDefaultSeconds: 45 }),
       ),
     )
-    renderWithProviders(<ImportConfigPanel />)
+    renderWithProviders(<ImportPage />)
 
     await waitFor(() => expect(screen.getByRole('spinbutton')).toHaveValue(45))
   })
 
   it('requires acknowledgment before a full-replace (load) import is enabled', async () => {
     const user = userEvent.setup()
-    renderWithProviders(<ImportConfigPanel />)
+    renderWithProviders(<ImportPage />)
 
     await user.upload(screen.getByLabelText(/configuration file/i), makeFile('interfaces {\n}\n'))
     await user.click(screen.getByRole('radio', { name: /full replace/i }))
@@ -209,7 +212,7 @@ describe('ImportConfigPanel', () => {
         return HttpResponse.json({ pendingConfirm: false })
       }),
     )
-    renderWithProviders(<ImportConfigPanel />)
+    renderWithProviders(<ImportPage />)
 
     await user.upload(screen.getByLabelText(/configuration file/i), makeFile('interfaces {\n}\n'))
     await user.click(screen.getByRole('radio', { name: /full replace/i }))
@@ -218,11 +221,13 @@ describe('ImportConfigPanel', () => {
 
     expect(await screen.findByText(/imported successfully/i)).toBeInTheDocument()
     expect(receivedBody).toMatchObject({ mode: 'load' })
+    // The same file is not imported twice by accident.
+    expect(screen.getByRole('button', { name: /import configuration/i })).toBeDisabled()
   })
 
   it('resets the load acknowledgment when switching back to merge', async () => {
     const user = userEvent.setup()
-    renderWithProviders(<ImportConfigPanel />)
+    renderWithProviders(<ImportPage />)
 
     await user.upload(screen.getByLabelText(/configuration file/i), makeFile('interfaces {\n}\n'))
     await user.click(screen.getByRole('radio', { name: /full replace/i }))
@@ -239,7 +244,7 @@ describe('ImportConfigPanel', () => {
       http.post('/api/config/import', () => HttpResponse.json({ pendingConfirm: true })),
       http.post('/api/config/commit/confirm', () => new HttpResponse(null, { status: 204 })),
     )
-    renderWithProviders(<ImportConfigPanel />)
+    renderWithProviders(<ImportPage />)
 
     await user.upload(screen.getByLabelText(/configuration file/i), makeFile('interfaces {\n}\n'))
     await user.click(screen.getByRole('button', { name: /import configuration/i }))
@@ -253,7 +258,7 @@ describe('ImportConfigPanel', () => {
   it('shows an error message when the import fails', async () => {
     const user = userEvent.setup()
     server.use(http.post('/api/config/import', () => HttpResponse.json({ error: 'malformed config' }, { status: 422 })))
-    renderWithProviders(<ImportConfigPanel />)
+    renderWithProviders(<ImportPage />)
 
     await user.upload(screen.getByLabelText(/configuration file/i), makeFile('bogus'))
     await user.click(screen.getByRole('button', { name: /import configuration/i }))
@@ -263,7 +268,7 @@ describe('ImportConfigPanel', () => {
 
   it('disables import when safe-apply seconds are out of range', async () => {
     const user = userEvent.setup()
-    renderWithProviders(<ImportConfigPanel />)
+    renderWithProviders(<ImportPage />)
 
     await user.upload(screen.getByLabelText(/configuration file/i), makeFile('interfaces {\n}\n'))
     const secondsInput = screen.getByDisplayValue('90')
@@ -272,5 +277,29 @@ describe('ImportConfigPanel', () => {
 
     expect(screen.getByRole('button', { name: /import configuration/i })).toBeDisabled()
     expect(screen.getByText(/must be between/i)).toBeInTheDocument()
+  })
+
+  it('refuses a masked file with an explanation', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<ImportPage />)
+    await user.upload(
+      screen.getByLabelText(/configuration file/i),
+      makeFile("set system login user a authentication encrypted-password '••••••••'\n"),
+    )
+    expect(await screen.findByText(/passwords and keys are masked in this file/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /import configuration/i })).toBeDisabled()
+
+    await user.upload(screen.getByLabelText(/configuration file/i), makeFile("set system host-name 'r1'\n"))
+    await waitFor(() => expect(screen.getByRole('button', { name: /import configuration/i })).toBeEnabled())
+  })
+
+  it('asks for the acknowledgment again for another file', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<ImportPage />)
+    await user.upload(screen.getByLabelText(/configuration file/i), makeFile('interfaces {\n}\n'))
+    await user.click(screen.getByRole('radio', { name: /full replace/i }))
+    await user.click(screen.getByRole('checkbox', { name: /i understand/i }))
+    await user.upload(screen.getByLabelText(/configuration file/i), makeFile('system {\n}\n'))
+    expect(screen.getByRole('checkbox', { name: /i understand/i })).not.toBeChecked()
   })
 })

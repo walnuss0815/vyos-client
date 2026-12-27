@@ -112,6 +112,7 @@ export VYOS_API_INSECURE_SKIP_VERIFY=true
 # path - that one never talks to VyOS at all, so a real VM adds nothing
 # over the existing unit/integration tests for it.
 export SESSION_SECRET="e2e-test-session-secret-not-for-production-0123456789"
+export FILE_BROWSER_ENABLED=true
 export LISTEN_ADDR=":$UI_PORT"
 "$repo_root/backend/bin/vyos-client" > "$vyos_client_log" 2>&1 &
 vyos_client_pid=$!

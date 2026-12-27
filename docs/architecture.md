@@ -108,7 +108,8 @@ mirrors this exactly rather than inventing its own semantics:
   value; the mark isn't sent to the backend.
 - `frontend/src/lib/queuedRows.ts` applies the queue to the fetched
   configuration, so a page shows queued items as new, changed or to be
-  deleted before the commit, and forms continue from what is queued. All
+  deleted before the commit, and forms continue from what is queued. The
+  Config Tree applies it to the whole configuration. All
   Service and VPN pages work with this state, and so do the VRF, NAT,
   Local Route and Registries pages; the others show the committed state.
   The configuration warnings always read the committed state. See
@@ -386,7 +387,7 @@ vyos-1x's own `op-mode-definitions/show-log.xml.in` and
   the overlap between what's already displayed and what a new poll
   returned (the longest suffix-of-previous that matches a prefix-of-
   next) and appends only what's actually new, so the Logs page's
-  opt-in auto-poll mode (its own 5-second interval and toggle, same
+  opt-in "Load new lines every 5 seconds" (its own interval and toggle, same
   reasoning as the Dashboard's) reads like a live-appending tail
   instead of replacing/flickering the view on every poll.
 - **Only two of those several dozen subcommands take a line-count
