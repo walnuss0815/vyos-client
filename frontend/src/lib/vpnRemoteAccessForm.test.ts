@@ -115,7 +115,7 @@ it('changes a pool from a range to a network', () => {
 
 it('reads and changes the settings', () => {
   const radius = parseRemoteAccessRadius(VPN)
-  expect(radius).toEqual({ sourceAddress: '', timeout: '5', nasIdentifier: 'router' })
+  expect(radius).toEqual({ timeout: '5', nasIdentifier: 'router' })
   expect(remoteAccessRadiusToOps(radius, { ...radius, timeout: '' })).toEqual([
     { op: 'delete', path: [...BASE, 'radius', 'timeout'] },
   ])

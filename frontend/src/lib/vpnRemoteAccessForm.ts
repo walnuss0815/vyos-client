@@ -180,19 +180,17 @@ export function remoteAccessPoolToOps(before: RemoteAccessPool | undefined, afte
 // --- settings for all connections ---------------------------------------------------
 
 export interface RemoteAccessRadius {
-  sourceAddress: string
   timeout: string
   nasIdentifier: string
 }
 
 const RADIUS_PATHS: FieldPaths<RemoteAccessRadius> = {
-  sourceAddress: ['source-address'],
   timeout: ['timeout'],
   nasIdentifier: ['nas-identifier'],
 }
 
 export function parseRemoteAccessRadius(vpn: unknown): RemoteAccessRadius {
-  const blank = { sourceAddress: '', timeout: '', nasIdentifier: '' }
+  const blank = { timeout: '', nasIdentifier: '' }
   return readFields(child(remoteAccessNode(vpn), 'radius'), blank, RADIUS_PATHS)
 }
 
