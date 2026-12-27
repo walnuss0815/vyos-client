@@ -1,157 +1,206 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
+import { Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
-import { useSessionStore } from '../../store/session'
-import { usePendingChangesStore } from '../../store/pendingChanges'
+import { fill, renderWithProviders } from '../../test/testUtils'
+import IpsecPeerPage from './IpsecPeerPage'
 import IpsecSiteToSitePage from './IpsecSiteToSitePage'
+import {
+  check,
+  choice,
+  click,
+  entry,
+  field,
+  loadVpn,
+  openDrawer,
+  queuedOps,
+  queuedTexts,
+  queueDrawer,
+  resetQueue,
+  storedQueue,
+} from './vpnTestUtils'
+
+const VPN = {
+  ipsec: {
+    'ike-group': { IKE: { 'key-exchange': 'ikev2' }, OLD: {} },
+    'esp-group': { ESP: {}, TRANSPORT: { mode: 'transport' } },
+    authentication: { ppk: { quantum: { id: 'q1', secret: '••••' } } },
+    'site-to-site': {
+      peer: {
+        branch: {
+          description: 'Branch office',
+          'remote-address': ['203.0.113.1'],
+          'local-address': '192.0.2.1',
+          'ike-group': 'IKE',
+          'default-esp-group': 'ESP',
+          authentication: {
+            mode: 'x509',
+            x509: { certificate: 'router', passphrase: '••••', 'ca-certificate': 'root' },
+          },
+          tunnel: {
+            '1': { local: { prefix: '192.168.1.0/24' }, remote: { prefix: '10.0.0.0/24', port: '443' } },
+          },
+        },
+        routed: { disable: {}, 'dhcp-interface': 'eth0', authentication: { mode: 'rsa' }, vti: { bind: 'vti0' } },
+      },
+    },
+  },
+}
+const path = (name: string, ...rest: string[]) => ['vpn', 'ipsec', 'site-to-site', 'peer', name, ...rest]
+const optionsOf = (select: HTMLElement) =>
+  within(select)
+    .getAllByRole('option')
+    .map((option) => option.textContent)
 
 beforeEach(() => {
-  usePendingChangesStore.setState({ changes: [] })
-  sessionStorage.clear()
-  useSessionStore.setState({ user: 'admin', status: 'authenticated' })
+  resetQueue()
+  loadVpn(VPN)
 })
 
-describe('IpsecSiteToSitePage', () => {
-  it('renders empty state when vpn is absent', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    renderWithProviders(<IpsecSiteToSitePage />)
-    expect(await screen.findByText(/no site-to-site peers configured yet/i)).toBeInTheDocument()
+function open(route: string) {
+  renderWithProviders(
+    <Routes>
+      <Route path="/vpn/ipsec-site-to-site" element={<IpsecSiteToSitePage />} />
+      <Route path="/vpn/ipsec-site-to-site/:name" element={<IpsecPeerPage />} />
+    </Routes>,
+    { route: `/vpn/ipsec-site-to-site${route}` },
+  )
+}
+
+describe('the list of peers', () => {
+  it('shows tunnels and VTI interfaces', async () => {
+    open('')
+    const rows = (await screen.findAllByRole('row')).slice(1).map((row) => row.textContent)
+    expect(rows).toEqual([
+      'branch203.0.113.1192.0.2.1x509192.168.1.0/24 ↔ 10.0.0.0/24Branch office',
+      'routedDisabledanyfrom DHCPrsavti0',
+    ])
   })
 
-  it('shows an error message when the query fails', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
-    renderWithProviders(<IpsecSiteToSitePage />)
-    expect(await screen.findByText(/failed to load vpn configuration/i)).toBeInTheDocument()
+  it('adds a peer with everything VyOS needs in one go', async () => {
+    open('')
+    await openDrawer('Add peer')
+    await queueDrawer()
+    for (const error of ['Enter a name.', 'Choose a method.', 'Add at least one tunnel or a VTI interface.']) {
+      expect(screen.getByText(error)).toBeInTheDocument()
+    }
+    await fill(field('Name'), 'new')
+    await userEvent.type(choice('Remote addresses'), '203.0.113.9{Enter}')
+    await fill(choice('Local address'), '192.0.2.1')
+    await userEvent.selectOptions(choice('IKE group'), 'IKE')
+    await userEvent.selectOptions(choice('ESP group'), 'ESP')
+    await userEvent.selectOptions(choice('Method'), 'pre-shared-secret')
+    await click('Add tunnel')
+    const tunnel = entry('tunnel 1')
+    expect(tunnel.getByRole('textbox', { name: 'Number' })).toHaveValue('1')
+    await userEvent.type(tunnel.getByRole('combobox', { name: 'Local networks' }), '192.168.1.0/24{Enter}')
+    await userEvent.type(tunnel.getByRole('combobox', { name: 'Remote networks' }), '10.9.0.0/24{Enter}')
+    await queueDrawer()
+
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: path('new', 'remote-address'), value: '203.0.113.9', additive: true },
+      { op: 'set', path: path('new', 'local-address'), value: '192.0.2.1' },
+      { op: 'set', path: path('new', 'ike-group'), value: 'IKE' },
+      { op: 'set', path: path('new', 'default-esp-group'), value: 'ESP' },
+      { op: 'set', path: path('new', 'authentication', 'mode'), value: 'pre-shared-secret' },
+      { op: 'set', path: path('new', 'tunnel', '1', 'local', 'prefix'), value: '192.168.1.0/24', additive: true },
+      { op: 'set', path: path('new', 'tunnel', '1', 'remote', 'prefix'), value: '10.9.0.0/24', additive: true },
+    ])
+    expect(queuedTexts()[0]).toBe('IPsec peer new')
+    // The page of the new peer is there before the commit.
+    await userEvent.click(screen.getByRole('link', { name: 'new' }))
+    expect(await screen.findByRole('heading', { name: 'new' })).toBeInTheDocument()
+    expect(choice('Local address')).toHaveValue('192.0.2.1')
   })
 
-  it('creates a new peer with a remote address', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
-    renderWithProviders(<IpsecSiteToSitePage />)
-    await screen.findByRole('button', { name: /\+ new peer/i })
-
-    await user.click(screen.getByRole('button', { name: /\+ new peer/i }))
-    await user.type(screen.getByLabelText(/^name/i), 'peer-1')
-    await user.type(screen.getByLabelText(/remote address/i), '203.0.113.1')
-    await user.click(screen.getByRole('button', { name: /queue creation/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['vpn', 'ipsec', 'site-to-site', 'peer', 'peer-1'],
-    })
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['vpn', 'ipsec', 'site-to-site', 'peer', 'peer-1', 'remote-address'],
-      value: '203.0.113.1',
-      additive: true,
-    })
+  it('offers keys and certificates from PKI, only those that can be used', async () => {
+    open('')
+    await openDrawer('Add peer')
+    await userEvent.selectOptions(choice('Method'), 'x509')
+    expect(optionsOf(choice('Certificate'))).toEqual(['Choose a certificate', 'router'])
+    await userEvent.selectOptions(choice('Method'), 'rsa')
+    expect(optionsOf(choice('Local key'))).toEqual(['Choose a key pair', 'own'])
+    expect(optionsOf(choice('Remote key'))).toEqual(['Choose a key pair', 'own', 'theirs'])
   })
 
-  // Regression test: a peer's first tunnel used to only be addable
-  // AFTER the peer already existed - TunnelsSection only ever
-  // operates on an already-fetched peer.
-  it('creates a new peer with a first tunnel, all in one commit', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
-    renderWithProviders(<IpsecSiteToSitePage />)
-    await screen.findByRole('button', { name: /\+ new peer/i })
+  it('asks before it cuts the tunnels', async () => {
+    open('')
+    const dialog = await openDrawer('Delete IPsec peer branch')
+    expect(dialog.getByText(/the tunnels to this peer are cut.*you lose access/i)).toBeInTheDocument()
+    expect(queuedOps()).toEqual([])
+    await userEvent.click(dialog.getByRole('button', { name: 'Delete' }))
+    expect(queuedOps()).toEqual([{ op: 'delete', path: path('branch') }])
+  })
+})
 
-    await user.click(screen.getByRole('button', { name: /\+ new peer/i }))
-    await user.type(screen.getByLabelText(/^name/i), 'peer-1')
-    await user.type(screen.getByLabelText(/tunnel #/i), '0')
-    await user.type(screen.getByLabelText(/^local prefix/i), '192.168.1.0/24')
-    await user.type(screen.getByLabelText(/^remote prefix/i), '10.0.0.0/24')
-    await user.click(screen.getByRole('button', { name: /queue creation/i }))
-
-    const ops = usePendingChangesStore.getState().changes.map((c) => c.op)
-    expect(ops).toContainEqual({
-      op: 'set',
-      path: ['vpn', 'ipsec', 'site-to-site', 'peer', 'peer-1', 'tunnel', '0'],
-    })
-    expect(ops).toContainEqual({
-      op: 'set',
-      path: ['vpn', 'ipsec', 'site-to-site', 'peer', 'peer-1', 'tunnel', '0', 'local', 'prefix'],
-      value: '192.168.1.0/24',
-      additive: true,
-    })
-    expect(ops).toContainEqual({
-      op: 'set',
-      path: ['vpn', 'ipsec', 'site-to-site', 'peer', 'peer-1', 'tunnel', '0', 'remote', 'prefix'],
-      value: '10.0.0.0/24',
-      additive: true,
-    })
+describe('the page of a peer', () => {
+  it('shows what is set, and queues nothing without a change', async () => {
+    open('/branch')
+    await screen.findByRole('heading', { name: 'branch' })
+    expect(field('Description')).toHaveValue('Branch office')
+    expect(choice('Certificate')).toHaveValue('router')
+    expect(screen.getByLabelText('Passphrase of its key')).toHaveValue('')
+    expect(field('Remote port')).toHaveValue('443')
+    expect(screen.getByRole('button', { name: 'Queue changes' })).toHaveAttribute('aria-disabled', 'true')
   })
 
-  it('strips non-numeric characters from the first-tunnel and post-create tunnel # fields', async () => {
-    // Regression test: VyOS tunnel IDs are always numeric, but neither
-    // field constrained input to digits - a stray character would
-    // only fail at commit time instead of being caught inline.
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
-    renderWithProviders(<IpsecSiteToSitePage />)
-    await screen.findByRole('button', { name: /\+ new peer/i })
-
-    await user.click(screen.getByRole('button', { name: /\+ new peer/i }))
-    await user.type(screen.getByLabelText(/^name/i), 'peer-1')
-    await user.type(screen.getByLabelText(/tunnel #/i), 'a1b2')
-    expect(screen.getByLabelText(/tunnel #/i)).toHaveValue('12')
+  it('changes the method, tunnels, VTI and the post-quantum key together', async () => {
+    open('/branch')
+    await screen.findByRole('heading', { name: 'branch' })
+    await userEvent.selectOptions(choice('Method'), 'rsa')
+    await userEvent.selectOptions(choice('Local key'), 'own')
+    await userEvent.selectOptions(choice('Remote key'), 'theirs')
+    await fill(screen.getByLabelText('Passphrase of the local key'), 'super-secret')
+    await fill(field('Local port'), '8443')
+    await click('Post-quantum key')
+    await fill(choice('Key ID'), 'q1')
+    await click('VTI interface')
+    await fill(choice('Interface'), 'vti1')
+    await check('Always use UDP')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: path('branch', 'authentication', 'mode'), value: 'rsa' },
+      { op: 'set', path: path('branch', 'authentication', 'ppk', 'id'), value: 'q1' },
+      { op: 'set', path: path('branch', 'vti', 'bind'), value: 'vti1' },
+      { op: 'set', path: path('branch', 'force-udp-encapsulation') },
+      { op: 'delete', path: path('branch', 'authentication', 'x509') },
+      { op: 'set', path: path('branch', 'authentication', 'rsa', 'local-key'), value: 'own' },
+      { op: 'set', path: path('branch', 'authentication', 'rsa', 'remote-key'), value: 'theirs' },
+      { op: 'set', path: path('branch', 'authentication', 'rsa', 'passphrase'), value: 'super-secret' },
+      { op: 'set', path: path('branch', 'tunnel', '1', 'local', 'port'), value: '8443' },
+    ])
+    expect(document.documentElement.innerHTML).not.toContain('super-secret')
+    expect(storedQueue()).not.toContain('super-secret')
+    expect(screen.getByText('Changes queued')).toBeInTheDocument()
   })
 
-  it('shows peer details and adds a tunnel', async () => {
-    const vpn = { ipsec: { 'site-to-site': { peer: { 'peer-1': { 'remote-address': ['203.0.113.1'] } } } } }
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: vpn })))
-    const user = userEvent.setup()
-    renderWithProviders(<IpsecSiteToSitePage />)
-
-    expect(await screen.findByText('peer-1')).toBeInTheDocument()
-    const card = screen.getByText('peer-1').closest('div.rounded-xl')
-    if (!card) throw new Error('peer card not found')
-    await user.click(within(card as HTMLElement).getByRole('button', { name: /details/i }))
-    await user.click(within(card as HTMLElement).getByRole('button', { name: /\+ add tunnel/i }))
-    await user.type(within(card as HTMLElement).getByPlaceholderText('tunnel #'), '0')
-    await user.click(within(card as HTMLElement).getByRole('button', { name: /^add tunnel$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['vpn', 'ipsec', 'site-to-site', 'peer', 'peer-1', 'tunnel', '0'],
-    })
+  it('says what VyOS would reject', async () => {
+    open('/branch')
+    await screen.findByRole('heading', { name: 'branch' })
+    await userEvent.selectOptions(choice('IKE group'), 'OLD')
+    await userEvent.selectOptions(choice('Childless IKE'), 'allow')
+    expect(screen.getByText('Needs ikev2 as the IKE version of group OLD.')).toBeInTheDocument()
+    await userEvent.selectOptions(choice('ESP group'), 'TRANSPORT')
+    expect(screen.getAllByText(/not possible with esp group TRANSPORT/i)).toHaveLength(2)
+    await click('Remove tunnel 1')
+    await click('Queue changes')
+    expect(screen.getByText('Add at least one tunnel or a VTI interface.')).toBeInTheDocument()
+    expect(queuedOps()).toEqual([])
   })
 
-  it('strips non-numeric characters from the post-create "+ Add tunnel" field', async () => {
-    const vpn = { ipsec: { 'site-to-site': { peer: { 'peer-1': { 'remote-address': ['203.0.113.1'] } } } } }
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: vpn })))
-    const user = userEvent.setup()
-    renderWithProviders(<IpsecSiteToSitePage />)
-
-    expect(await screen.findByText('peer-1')).toBeInTheDocument()
-    const card = screen.getByText('peer-1').closest('div.rounded-xl')
-    if (!card) throw new Error('peer card not found')
-    await user.click(within(card as HTMLElement).getByRole('button', { name: /details/i }))
-    await user.click(within(card as HTMLElement).getByRole('button', { name: /\+ add tunnel/i }))
-    await user.type(within(card as HTMLElement).getByPlaceholderText('tunnel #'), 'a1b2')
-    expect(within(card as HTMLElement).getByPlaceholderText('tunnel #')).toHaveValue('12')
+  it('accepts a DHCP interface instead of a local address', async () => {
+    open('/routed')
+    await screen.findByRole('heading', { name: 'routed' })
+    await userEvent.selectOptions(choice('IKE group'), 'IKE')
+    await userEvent.selectOptions(choice('ESP group'), 'ESP')
+    await userEvent.selectOptions(choice('Local key'), 'own')
+    await userEvent.selectOptions(choice('Remote key'), 'theirs')
+    await click('Queue changes')
+    expect(queuedOps()).toHaveLength(4)
   })
 
-  it('deletes a peer', async () => {
-    const vpn = { ipsec: { 'site-to-site': { peer: { 'peer-1': {} } } } }
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: vpn })))
-    const user = userEvent.setup()
-    renderWithProviders(<IpsecSiteToSitePage />)
-
-    expect(await screen.findByText('peer-1')).toBeInTheDocument()
-    const card = screen.getByText('peer-1').closest('div.rounded-xl')
-    if (!card) throw new Error('peer card not found')
-    await user.click(within(card as HTMLElement).getByRole('button', { name: /^delete$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'delete',
-      path: ['vpn', 'ipsec', 'site-to-site', 'peer', 'peer-1'],
-    })
+  it('says when there is no such peer', async () => {
+    open('/gone')
+    expect(await screen.findByText('There is no IPsec peer gone.')).toBeInTheDocument()
   })
 })

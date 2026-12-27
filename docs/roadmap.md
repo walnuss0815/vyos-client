@@ -1135,7 +1135,8 @@ not a silently-missing gap.
   8 tabs (4 for IPsec, one each for L2TP/PPTP/SSTP/OpenConnect).
   Corrects a stale roadmap note: `rsa-keys` no longer exists in
   current VyOS (removed in favor of x509 certificates).
-  - **IPsec** (`vpn ipsec`, see `vpnIpsecTypes.ts`'s doc comment):
+  - **IPsec** (`vpn ipsec`, `vpnCryptoForm.ts`, `vpnPeerForm.ts` and
+    `vpnRemoteAccessForm.ts`):
     global `authentication` stores for PSK and PPK (referenced by
     local/remote ID, not embedded per-peer - confirmed via XML, not
     assumed), `esp-group`/`ike-group` crypto proposal definitions
@@ -1147,8 +1148,8 @@ not a silently-missing gap.
     Deliberately excludes `vpn ipsec profile` (DMVPN/NHRP glue -
     depends on `protocols nhrp`, out of scope until DMVPN itself is
     built).
-  - **L2TP / PPTP / SSTP** (`vpn l2tp`/`pptp`/`sstp`, see
-    `vpnAccelPppTypes.ts`'s doc comment): one `kind`-parametrized
+  - **L2TP / PPTP / SSTP** (`vpn l2tp`/`pptp`/`sstp`,
+    `vpnAccelPppForm.ts`): one `kind`-parametrized
     module covers all three accel-ppp-based servers, which share an
     almost identical field set confirmed via XML - authentication
     (mode/protocols, local users with static-IP/rate-limit, RADIUS),
@@ -1161,8 +1162,7 @@ not a silently-missing gap.
     definition) and `lns` (shared-secret/host-name); SSTP additionally
     has `ssl` (CA/certificate PKI references) and `port`/`host-name`
     (TLS SNI matching). PPTP has no protocol-specific extras.
-  - **OpenConnect** (`vpn openconnect`, see
-    `vpnOpenconnectTypes.ts`'s doc comment): its own distinct shape,
+  - **OpenConnect** (`vpn openconnect`, `vpnOpenconnectForm.ts`): its own distinct shape,
     not accel-ppp based - accounting (RADIUS), authentication (local
     password/OTP/password-otp modes with per-user 2FA OTP secrets,
     RADIUS, certificate user-identifier field, selectable client
@@ -1176,9 +1176,9 @@ not a silently-missing gap.
     inclusion from `/config/auth` - a niche, filesystem-dependent
     feature not modeled elsewhere in this app either).
   - **Not yet built**: `vpn ipsec profile` (DMVPN/NHRP), OpenConnect's
-    `identity-based-config`, and the full embedded esp-group/ike-group
-    definitions under L2TP's `ipsec-settings` - all still fully
-    editable via Config Tree.
+    `identity-based-config`, and the certificate, esp-group and ike-group
+    under L2TP's `ipsec-settings` - all still fully editable via Config
+    Tree.
 
 - **WebUI quality-of-life improvements**: config export/import, a
   reusable tooltip system, a GitHub link, and session-expiry handling.

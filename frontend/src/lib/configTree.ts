@@ -1,3 +1,5 @@
+import { compareNames } from './sortable'
+
 // Helpers for walking the untyped JSON tree VyOS returns for a config
 // section. VyOS emits a single-valued leaf as a bare string, a
 // multi-valued leaf as an array, and a valueless flag node as an empty
@@ -33,6 +35,11 @@ export function asStringArray(v: unknown): string[] {
 export function child(node: unknown, key: string): unknown {
   if (!isRecord(node)) return undefined
   return node[key]
+}
+
+/** The entries of a list below its node, such as `peer`, sorted by name. */
+export function entriesOf(node: unknown): [string, unknown][] {
+  return isRecord(node) ? Object.entries(node).sort(([a], [b]) => compareNames(a, b)) : []
 }
 
 /** Whether a valueless flag node (an empty object in the tree) is set. */

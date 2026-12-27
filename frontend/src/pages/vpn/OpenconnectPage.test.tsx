@@ -1,166 +1,127 @@
-import { screen, within } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
-import { useSessionStore } from '../../store/session'
-import { usePendingChangesStore } from '../../store/pendingChanges'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import OpenconnectPage from './OpenconnectPage'
+import {
+  cells,
+  check,
+  choice,
+  click,
+  field,
+  loadVpn,
+  openDrawer,
+  queuedOps,
+  queueDrawer,
+  resetQueue,
+  storedQueue,
+} from './vpnTestUtils'
+
+const VPN = {
+  openconnect: {
+    authentication: {
+      mode: { local: 'password' },
+      'local-users': { username: { alice: { password: '••••' }, bob: { password: '••••', disable: {} } } },
+      radius: { server: { '192.0.2.9': { key: '••••' } } },
+    },
+    accounting: { radius: { server: { '192.0.2.10': { key: '••••', port: '1646' } } } },
+    ssl: { certificate: 'router', passphrase: '••••' },
+    'network-settings': { 'client-ip-settings': { subnet: '10.0.0.0/24' } },
+  },
+}
+const path = (...rest: string[]) => ['vpn', 'openconnect', ...rest]
+const user = (name: string, ...rest: string[]) => path('authentication', 'local-users', 'username', name, ...rest)
+const OTP_KEY = '00112233445566778899'
 
 beforeEach(() => {
-  usePendingChangesStore.setState({ changes: [] })
-  sessionStorage.clear()
-  useSessionStore.setState({ user: 'admin', status: 'authenticated' })
+  resetQueue()
+  loadVpn(VPN)
 })
 
 describe('OpenconnectPage', () => {
-  it('shows an enable prompt when absent', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
+  it('is switched on with a certificate and the first user', async () => {
+    loadVpn({})
     renderWithProviders(<OpenconnectPage />)
-
-    expect(await screen.findByText(/openconnect is not configured/i)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /enable openconnect/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'set', path: ['vpn', 'openconnect'] })
+    await openDrawer('Switch on OpenConnect')
+    await userEvent.selectOptions(choice('Clients sign in with'), 'password-otp')
+    await queueDrawer()
+    for (const error of ['Enter a name.', 'Enter a password.', 'Enter a key.', /^Choose a certificate\./]) {
+      expect(screen.getByText(error)).toBeInTheDocument()
+    }
+    await fill(field('First user'), 'alice')
+    await fill(screen.getByLabelText(/^Password/), 'user-secret')
+    await fill(screen.getByLabelText(/^Key for one-time codes/), OTP_KEY)
+    await userEvent.selectOptions(choice('Certificate'), 'router')
+    await fill(field('IPv4 network for clients'), '10.0.0.0/24')
+    await queueDrawer()
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: path('authentication', 'mode', 'local'), value: 'password-otp' },
+      { op: 'set', path: path('network-settings', 'client-ip-settings', 'subnet'), value: '10.0.0.0/24' },
+      { op: 'set', path: path('ssl', 'certificate'), value: 'router' },
+      { op: 'set', path: user('alice', 'password'), value: 'user-secret' },
+      { op: 'set', path: user('alice', 'otp', 'key'), value: OTP_KEY },
+    ])
+    expect(storedQueue()).not.toMatch(/user-secret|00112233/)
+    expect(document.documentElement.innerHTML).not.toMatch(/user-secret|00112233/)
   })
 
-  it('shows an error message when the query fails', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
+  it('shows users and both kinds of RADIUS servers', async () => {
     renderWithProviders(<OpenconnectPage />)
-    expect(await screen.findByText(/failed to load vpn configuration/i)).toBeInTheDocument()
+    await screen.findByText('alice')
+    expect(cells('Users')).toEqual([
+      ['alice', 'set', 'none'],
+      ['bobDisabled', 'set', 'none'],
+    ])
+    expect(cells('RADIUS servers')).toEqual([['192.0.2.9', '1812', 'set']])
+    expect(cells('Accounting servers')).toEqual([['192.0.2.10', '1646', 'set']])
   })
 
-  it('saves settings without leaking the SSL passphrase anywhere else', async () => {
-    const vpn = { openconnect: {} }
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: vpn })))
-    const user = userEvent.setup()
+  it('changes the way to sign in, and says what is missing then', async () => {
     renderWithProviders(<OpenconnectPage />)
-    await screen.findAllByRole('button', { name: /save settings/i })
+    await screen.findByText('alice')
+    await userEvent.selectOptions(choice('Clients sign in with'), 'password-otp')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: path('authentication', 'mode', 'local'), value: 'password-otp' },
+    ])
+    expect(screen.getByText('Users without a one-time code key: alice, bob.')).toBeInTheDocument()
 
-    await user.type(screen.getByLabelText(/listen port \(tcp\)/i), '8443')
-    await user.type(screen.getByLabelText(/private key passphrase/i), 'super-secret-pass')
-    await user.click(screen.getAllByRole('button', { name: /save settings/i })[0])
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['vpn', 'openconnect', 'listen-ports', 'tcp'],
-      value: '8443',
-    })
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['vpn', 'openconnect', 'ssl', 'passphrase'],
-      value: 'super-secret-pass',
-    })
+    await openDrawer('Edit OpenConnect user alice')
+    await queueDrawer()
+    expect(screen.getByText('Enter a key.')).toBeInTheDocument()
+    await fill(screen.getByLabelText(/^Key/), 'abc')
+    expect(screen.getByText(/at least 20 characters/i)).toBeInTheDocument()
+    await fill(screen.getByLabelText(/^Key/), OTP_KEY)
+    await queueDrawer()
+    expect(queuedOps()[1]).toEqual({ op: 'set', path: user('alice', 'otp', 'key'), value: OTP_KEY })
+    expect(screen.getByText('Users without a one-time code key: bob.')).toBeInTheDocument()
   })
 
-  it('adds a local user with OTP fields without leaking secrets', async () => {
-    const vpn = { openconnect: {} }
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: vpn })))
-    const user = userEvent.setup()
+  it('switches to RADIUS with accounting', async () => {
     renderWithProviders(<OpenconnectPage />)
-    await screen.findByRole('button', { name: /\+ add user/i })
-
-    const addUserButton = screen.getByRole('button', { name: /\+ add user/i })
-    const usersSection = addUserButton.closest('div.border-t')
-    if (!usersSection) throw new Error('local users section not found')
-    await user.click(addUserButton)
-    await user.type(screen.getByPlaceholderText('username'), 'alice')
-    await user.type(screen.getByPlaceholderText('password'), 'super-secret')
-    await user.type(screen.getByPlaceholderText(/otp key/i), 'deadbeefdeadbeefdeadbeef')
-    await user.click(within(usersSection as HTMLElement).getByRole('button', { name: /^add$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['vpn', 'openconnect', 'authentication', 'local-users', 'username', 'alice'],
-    })
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['vpn', 'openconnect', 'authentication', 'local-users', 'username', 'alice', 'otp', 'key'],
-      value: 'deadbeefdeadbeefdeadbeef',
-    })
+    await screen.findByText('alice')
+    await userEvent.selectOptions(choice('Clients sign in with'), 'radius')
+    await check('Report sessions to the accounting servers')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'delete', path: path('authentication', 'mode', 'local') },
+      { op: 'set', path: path('authentication', 'mode', 'radius') },
+      { op: 'set', path: path('accounting', 'mode', 'radius') },
+    ])
+    expect(screen.queryByText(/vyos will reject/i)).not.toBeInTheDocument()
   })
 
-  it('toggles accounting RADIUS mode and adds an accounting RADIUS server', async () => {
-    const vpn = { openconnect: {} }
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: vpn })))
-    const user = userEvent.setup()
+  it('adds an accounting server', async () => {
     renderWithProviders(<OpenconnectPage />)
-
-    await user.click(await screen.findByRole('checkbox', { name: /use radius for accounting/i }))
-    let { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['vpn', 'openconnect', 'accounting', 'mode', 'radius'],
-    })
-
-    const accountingHeading = screen.getByText('Accounting')
-    const accountingSection = accountingHeading.closest('div')
-    if (!accountingSection) throw new Error('accounting section not found')
-    await user.click(within(accountingSection as HTMLElement).getByRole('button', { name: /\+ add server/i }))
-    await user.type(within(accountingSection as HTMLElement).getByPlaceholderText('192.0.2.9'), '192.0.2.9')
-    await user.click(within(accountingSection as HTMLElement).getByRole('button', { name: /^add server$/i }))
-
-    ;({ changes } = usePendingChangesStore.getState())
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['vpn', 'openconnect', 'accounting', 'radius', 'server', '192.0.2.9'],
-    })
-  })
-
-  it('disables OpenConnect entirely', async () => {
-    const vpn = { openconnect: {} }
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: vpn })))
-    const user = userEvent.setup()
-    renderWithProviders(<OpenconnectPage />)
-
-    await user.click(await screen.findByRole('button', { name: /disable openconnect entirely/i }))
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({ op: 'delete', path: ['vpn', 'openconnect'] })
-  })
-
-  // Regression test: see lib/queuedRows.ts's queuedConfig.
-  it('shows the settings form immediately after clicking Enable, without committing', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
-    renderWithProviders(<OpenconnectPage />)
-
-    await user.click(await screen.findByRole('button', { name: /enable openconnect/i }))
-
-    expect(await screen.findByRole('button', { name: /\+ add user/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /disable openconnect entirely/i })).toBeInTheDocument()
-  })
-
-  it('reverts to the enable prompt immediately after clicking Disable, without committing', async () => {
-    const vpn = { openconnect: {} }
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: vpn })))
-    const user = userEvent.setup()
-    renderWithProviders(<OpenconnectPage />)
-    await screen.findByRole('button', { name: /disable openconnect entirely/i })
-
-    await user.click(screen.getByRole('button', { name: /disable openconnect entirely/i }))
-
-    expect(await screen.findByText(/openconnect is not configured/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /enable openconnect/i })).toBeInTheDocument()
-  })
-
-  // Regression test: see store/pendingChanges.ts's latestPendingOp.
-  it('can be re-enabled after an enable -> disable -> enable cycle, all uncommitted', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
-    renderWithProviders(<OpenconnectPage />)
-
-    await user.click(await screen.findByRole('button', { name: /enable openconnect/i }))
-    await user.click(await screen.findByRole('button', { name: /disable openconnect entirely/i }))
-    await screen.findByRole('button', { name: /enable openconnect/i })
-    await user.click(screen.getByRole('button', { name: /enable openconnect/i }))
-
-    expect(await screen.findByRole('button', { name: /\+ add user/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /disable openconnect entirely/i })).toBeInTheDocument()
+    await openDrawer('Add accounting server')
+    await fill(field('Address'), '192.0.2.11')
+    await fill(screen.getByLabelText(/^Key/), 'radius-secret')
+    await fill(field('Port'), '1813')
+    await queueDrawer()
+    const server = path('accounting', 'radius', 'server', '192.0.2.11')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...server, 'key'], value: 'radius-secret' },
+      { op: 'set', path: [...server, 'port'], value: '1813' },
+    ])
   })
 })

@@ -24,7 +24,7 @@ export default function Section({ title, help, action, children }: SectionProps)
           </Title>
           {help && <InfoTooltip text={help} />}
         </Group>
-        {action}
+        {action && <div className="shrink-0">{action}</div>}
       </Group>
       {children}
     </section>

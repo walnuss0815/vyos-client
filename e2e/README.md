@@ -197,7 +197,8 @@ lists and a route map, created, changed and deleted),
 `policy-local-route.spec.ts` (IPv4 and IPv6 rules, created, changed and
 deleted), `service-console-server.spec.ts` (devices, likewise),
 `service-mdns.spec.ts` (switched on, changed and paused), `vpn.spec.ts` (IPsec
-ESP group), `load-balancing.spec.ts` (HAProxy backend/server + service),
+peers with a pre-shared key, a certificate and a key pair, IKEv2 remote
+access, L2TP and OpenConnect, created, changed and deleted), `load-balancing.spec.ts` (HAProxy backend/server + service),
 `high-availability.spec.ts` (VRRP groups, a sync group and conntrack-sync,
 set up in one commit, then changed and removed),
 `container.spec.ts` (networks and a container that never starts, created,
