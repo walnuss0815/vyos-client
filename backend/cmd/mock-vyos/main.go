@@ -51,7 +51,7 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 	// Keep GET /info consistent with the seeded `system host-name`
 	// below, rather than NewHandler's generic "vyos-test" default.
 	fake.Info["hostname"] = "edge-router1"
-	fake.Info["version"] = "2026.02-rolling"
+	fake.Info["version"] = "2026.11.28-0014-rolling"
 	// Most real routers don't have a login banner configured at all -
 	// clear NewHandler's generic "Welcome to VyOS (fake)" default
 	// rather than showing boilerplate that gives away it's a fake.
@@ -1195,10 +1195,13 @@ func seedShowOutputs(fake *testutil.FakeVyOS, elapsed func() time.Duration) {
 	// vyos.ShowDHCPLeases's doc comment) - formatTabulateTable produces
 	// the same tabulate "simple" text shape vyos.ShowDHCPLeases parses,
 	// matching the subnets seeded in fake.Config above.
-	fake.ShowOutputs["dhcp server leases"] = formatTabulateTable(
-		[]string{"IP Address", "MAC address", "State", "Lease start", "Lease expiration", "Remaining", "Pool", "Hostname", "Origin"},
-		dhcpLeases(),
-	)
+	start := time.Now().UTC()
+	fake.ShowFuncs["dhcp server leases"] = func() string {
+		return formatTabulateTable(
+			[]string{"IP Address", "MAC address", "State", "Lease start", "Lease expiration", "Remaining", "Pool", "Hostname", "Origin"},
+			dhcpLeases(start, elapsed()),
+		)
+	}
 
 	setShowOutputJSON(fake, "container image json", []map[string]any{
 		{"Id": strings.Repeat("a1b2c3d4", 8), "Names": []string{"ghcr.io/walnuss0815/vyos-client:1.0.0"}, "Size": 17825792, "Containers": 1, "Created": 1764547200},
@@ -1211,9 +1214,9 @@ func seedShowOutputs(fake *testutil.FakeVyOS, elapsed func() time.Duration) {
 	fake.ShowOutputs["system image"] = formatTabulateTable(
 		[]string{"Name", "Default boot", "Running"},
 		[][]string{
-			{"2026.02-rolling", "Yes", "Yes"},
-			{"2025.11-rolling", "", ""},
-			{"1.4.3", "", ""},
+			{"2026.11.28-0014-rolling", "Yes", "Yes"},
+			{"2026.09.14-0021-rolling", "", ""},
+			{"2025.11", "", ""},
 		},
 	)
 	fake.ShowOutputs["vrrp"] = formatTabulateTable(
@@ -1233,42 +1236,51 @@ func seedShowOutputs(fake *testutil.FakeVyOS, elapsed func() time.Duration) {
 	// through the REST API either (see vyos.ShowUptime's doc comment) -
 	// these are the plain-text shapes vyos.Client's corresponding Show*
 	// parsers expect, not JSON.
-	fake.ShowOutputs["system cpu"] = "CPU Vendor:        AuthenticAMD\n" +
-		"Model:             AMD EPYC 7302P 16-Core Processor\n" +
+	fake.ShowOutputs["system cpu"] = "CPU Vendor:        GenuineIntel\n" +
+		"Model:             Intel(R) N100\n" +
 		"Sockets:           1\n" +
 		"Cores per socket:  4\n" +
 		"Threads per core:  1\n"
-	fake.ShowOutputs["system storage"] = "Filesystem: /dev/vda1\nSize:       8.9G\nUsed:       2.1G (25%)\nAvailable:  6.4G (75%)"
-	fake.ShowOutputs["interfaces ethernet eth0 physical"] = "Settings for eth0:\n" +
-		"\tSpeed: 1000Mb/s\n" +
-		"\tDuplex: Full\n" +
-		"\tLink detected: yes"
-	fake.ShowOutputs["interfaces ethernet eth1 physical"] = "Settings for eth1:\n" +
-		"\tSpeed: 10000Mb/s\n" +
-		"\tDuplex: Full\n" +
-		"\tLink detected: yes"
+	fake.ShowOutputs["system storage"] = "Filesystem: /dev/nvme0n1p3\nSize:       117G\nUsed:       14G (13%)\nAvailable:  98G (87%)"
+	for name, speed := range map[string]string{"eth0": "1000Mb/s", "eth1": "2500Mb/s", "eth2": "2500Mb/s", "eth4": "1000Mb/s"} {
+		fake.ShowOutputs["interfaces ethernet "+name+" physical"] = "Settings for " + name + ":\n" +
+			"\tSpeed: " + speed + "\n\tDuplex: Full\n\tLink detected: yes"
+	}
+	for _, name := range []string{"eth3", "eth5"} {
+		fake.ShowOutputs["interfaces ethernet "+name+" physical"] = "Settings for " + name + ":\n" +
+			"\tSpeed: Unknown!\n\tDuplex: Unknown! (255)\n\tLink detected: no"
+	}
 }
 
 // dhcpLeases has some devices in the LAN, two of them with a static mapping,
 // and enough others to make the networks for guests and phones quite full.
-func dhcpLeases() [][]string {
-	lease := func(address, mac, start, end, remaining, pool, hostname string) []string {
-		return []string{address, mac, "active", "2026-08-26 " + start, "2026-08-26 " + end, remaining, pool, hostname, "local"}
+// The devices renew their leases after half of the time.
+func dhcpLeases(start time.Time, elapsed time.Duration) [][]string {
+	now := start.Add(elapsed)
+	lease := func(address, mac string, valid, age time.Duration, pool, hostname string) []string {
+		begin := now.Add(-(age + elapsed) % (valid / 2))
+		end := begin.Add(valid)
+		left := int(end.Sub(now).Seconds())
+		return []string{
+			address, mac, "active", begin.Format(time.DateTime), end.Format(time.DateTime),
+			fmt.Sprintf("%d:%02d:%02d", left/3600, left/60%60, left%60), pool, hostname, "local",
+		}
 	}
+	const day = 24 * time.Hour
 	leases := [][]string{
-		lease("192.168.1.10", "02:00:00:12:34:57", "08:00:00", "20:00:00", "9:15:00", "LAN", "nas"),
-		lease("192.168.1.20", "02:00:00:12:34:56", "08:10:00", "20:10:00", "9:25:00", "LAN", "printer"),
-		lease("192.168.1.50", "52:54:00:11:22:33", "10:00:00", "22:00:00", "11:15:00", "LAN", "laptop-anna"),
-		lease("192.168.1.51", "52:54:00:44:55:66", "10:05:00", "22:05:00", "11:20:00", "LAN", "-"),
-		lease("192.168.1.52", "52:54:00:77:88:99", "10:20:00", "22:20:00", "11:35:00", "LAN", "workstation-3.lan.example.com"),
+		lease("192.168.1.10", "02:00:00:12:34:57", day, 165*time.Minute, "LAN", "nas"),
+		lease("192.168.1.20", "02:00:00:12:34:56", day, 515*time.Minute, "LAN", "printer"),
+		lease("192.168.1.50", "52:54:00:11:22:33", day, 45*time.Minute, "LAN", "laptop-anna"),
+		lease("192.168.1.51", "52:54:00:44:55:66", day, 640*time.Minute, "LAN", "-"),
+		lease("192.168.1.52", "52:54:00:77:88:99", day, 212*time.Minute, "LAN", "workstation-3.lan.example.com"),
 	}
 	for i := range 38 {
 		leases = append(leases, lease(fmt.Sprintf("192.168.50.%d", 100+i), fmt.Sprintf("52:54:00:50:00:%02x", i),
-			"10:00:00", "11:00:00", fmt.Sprintf("0:%02d:00", 10+i), "GUESTS", fmt.Sprintf("guest-%d", i+1)))
+			time.Hour, time.Duration(i*47)*time.Second, "GUESTS", fmt.Sprintf("guest-%d", i+1)))
 	}
 	for i := range 9 {
 		leases = append(leases, lease(fmt.Sprintf("192.168.30.%d", 100+i), fmt.Sprintf("52:54:00:30:00:%02x", i),
-			"06:00:00", "06:00:00", "19:15:00", "PHONES", fmt.Sprintf("phone-%d", 201+i)))
+			day, time.Duration(i*71)*time.Minute, "PHONES", fmt.Sprintf("phone-%d", 201+i)))
 	}
 	return leases
 }
@@ -1302,7 +1314,7 @@ func seedLogs(fake *testutil.FakeVyOS, elapsed func() time.Duration) {
 	start := time.Now()
 	messages := []string{
 		"systemd[1]: Started session of user admin.",
-		"kernel: [ipv4-INP-filter-default-D]IN=eth0 OUT= SRC=198.51.100.23 DST=203.0.113.2 PROTO=TCP DPT=23",
+		"kernel: [ipv4-INP-filter-default-D]IN=eth0 OUT= SRC=198.51.100.23 DST=203.0.113.50 PROTO=TCP DPT=23",
 		"sshd[2144]: Accepted publickey for backup from 192.168.1.10 port 51522 ssh2",
 		"kea-dhcp4[1822]: DHCP4_LEASE_ALLOC lease 192.168.1.50 has been allocated for 3600 seconds",
 		"Keepalived_vrrp[1633]: (LAN) Entering MASTER STATE",

@@ -36,7 +36,7 @@ func vpnConfig() map[string]any {
 		},
 		"authentication": map[string]any{
 			"psk": map[string]any{
-				"hamburg": map[string]any{"id": []any{"203.0.113.2", "198.51.100.10"}, "secret": mockSecret},
+				"hamburg": map[string]any{"id": []any{"203.0.113.50", "198.51.100.10"}, "secret": mockSecret},
 			},
 			"ppk": map[string]any{
 				"offices": map[string]any{"id": "offices-2026", "secret": mockSecret},
@@ -47,7 +47,7 @@ func vpnConfig() map[string]any {
 				"hamburg": map[string]any{
 					"description":       "Branch office Hamburg",
 					"remote-address":    "198.51.100.10",
-					"local-address":     "203.0.113.2",
+					"local-address":     "203.0.113.50",
 					"ike-group":         "IKE-OFFICES",
 					"default-esp-group": "ESP-OFFICES",
 					"authentication":    map[string]any{"mode": "pre-shared-secret"},
@@ -67,7 +67,7 @@ func vpnConfig() map[string]any {
 				"datacenter": map[string]any{
 					"description":       "Servers, routed through vti0",
 					"remote-address":    "dc.example.com",
-					"local-address":     "203.0.113.2",
+					"local-address":     "203.0.113.50",
 					"ike-group":         "IKE-OFFICES",
 					"default-esp-group": "ESP-OFFICES",
 					"childless":         "allow",
@@ -84,7 +84,7 @@ func vpnConfig() map[string]any {
 				},
 				"old-supplier": map[string]any{
 					"remote-address":  "192.0.2.77",
-					"local-address":   "203.0.113.2",
+					"local-address":   "203.0.113.50",
 					"ike-group":       "IKE-OLD",
 					"connection-type": "none",
 					"disable":         on,
@@ -106,7 +106,7 @@ func vpnConfig() map[string]any {
 			"connection": map[string]any{
 				"phones": map[string]any{
 					"description":   "Phones of the staff",
-					"local-address": "203.0.113.2",
+					"local-address": "203.0.113.50",
 					"ike-group":     "IKE-OFFICES",
 					"esp-group":     "ESP-PHONES",
 					"pool":          "staff",
@@ -152,7 +152,7 @@ func vpnConfig() map[string]any {
 		"l2tp": map[string]any{
 			"remote-access": map[string]any{
 				"description":     "Older laptops",
-				"outside-address": "203.0.113.2",
+				"outside-address": "203.0.113.50",
 				"gateway-address": "192.168.80.1",
 				"default-pool":    "clients",
 				"name-server":     "192.168.1.1",

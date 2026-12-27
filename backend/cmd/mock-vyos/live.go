@@ -60,15 +60,16 @@ func load1(t float64) float64 {
 
 func uptimeOutput(elapsed time.Duration) string {
 	t := elapsed.Seconds()
-	return fmt.Sprintf("Uptime: 3w 2d 5h 12m 45s\n\n"+
+	up := int(t) + ((23*24+5)*60+12)*60 + 45
+	return fmt.Sprintf("Uptime: %dw %dd %dh %dm %ds\n\n"+
 		"Load averages:\n"+
 		"1  minute:   %.1f%%\n"+
 		"5  minutes:  %.1f%%\n"+
-		"15 minutes:  %.1f%%", load1(t), load5.at(t), load15.at(t))
+		"15 minutes:  %.1f%%", up/604800, up/86400%7, up/3600%24, up/60%60, up%60, load1(t), load5.at(t), load15.at(t))
 }
 
 func memoryOutput(elapsed time.Duration) string {
-	const total = 383 // hundredths of a GB, so free + used is exactly total
+	const total = 764 // hundredths of a GB, so free + used is exactly total
 	used := int(math.Round(total * memoryUsed.at(elapsed.Seconds()) / 100))
 	gb := func(hundredths int) float64 { return float64(hundredths) / 100 }
 	return fmt.Sprintf("Total: %.2f GB\nFree:  %.2f GB\nUsed:  %.2f GB", gb(total), gb(total-used), gb(used))
@@ -83,8 +84,8 @@ func interfacesOutput(elapsed time.Duration) string {
 		lanFactor    = 1.02 // eth1 also carries some traffic for the router itself
 	)
 	t := elapsed.Seconds()
-	down := 48923847162 + bytesPerMbit*downRate.integral(t)
-	up := 12938471625 + bytesPerMbit*upRate.integral(t)
+	down := 1893482947162 + bytesPerMbit*downRate.integral(t)
+	up := 228148663091 + bytesPerMbit*upRate.integral(t)
 
 	interfaces := []map[string]any{
 		{
@@ -129,23 +130,25 @@ func interfacesOutput(elapsed time.Duration) string {
 			},
 		},
 	}
-	// The others are idle. eth5 has no configuration, and the configured
-	// eth6 is missing.
+	// The others have a share of the traffic above. eth5 has no
+	// configuration, and the configured eth6 is missing.
 	for _, i := range []struct {
 		name, state, mac, alias, address string
 		prefixLen, mtu                   int
+		rx, tx                           float64 // bytes before the start
+		share                            float64
 	}{
-		{"eth1.50", "UP", "52:54:00:dd:ee:ff", "Guests", "192.168.50.1", 24, 1500},
-		{"eth1.60", "DOWN", "52:54:00:dd:ee:ff", "Cameras", "", 0, 1500},
-		{"eth2", "UP", "52:54:00:11:00:02", "Switch, port 1", "", 0, 9000},
-		{"eth3", "DOWN", "52:54:00:11:00:02", "Switch, port 2", "", 0, 9000},
-		{"eth4", "UP", "52:54:00:11:00:04", "", "", 0, 1500},
-		{"eth5", "DOWN", "52:54:00:11:00:05", "", "", 0, 1500},
-		{"bond0", "UP", "52:54:00:11:00:02", "Uplink to the switch", "192.168.2.1", 24, 9000},
-		{"bond0.20", "UP", "52:54:00:11:00:02", "Servers", "192.168.20.1", 24, 9000},
-		{"bond0.30", "UP", "52:54:00:11:00:02", "Phones", "192.168.30.1", 24, 1500},
-		{"br0", "UP", "52:54:00:11:00:04", "Lab", "192.168.3.1", 24, 1500},
-		{"br0.70", "UP", "52:54:00:11:00:04", "Test devices", "192.168.70.1", 24, 1500},
+		{"eth1.50", "UP", "52:54:00:dd:ee:ff", "Guests", "192.168.50.1", 24, 1500, 21.4e9, 187.2e9, 0.12},
+		{"eth1.60", "DOWN", "52:54:00:dd:ee:ff", "Cameras", "", 0, 1500, 0, 0, 0},
+		{"eth2", "UP", "52:54:00:11:00:02", "Switch, port 1", "", 0, 9000, 612.8e9, 594.1e9, 0.31},
+		{"eth3", "DOWN", "52:54:00:11:00:02", "Switch, port 2", "", 0, 9000, 0, 0, 0},
+		{"eth4", "UP", "52:54:00:11:00:04", "", "", 0, 1500, 3.2e9, 9.7e9, 0.01},
+		{"eth5", "DOWN", "52:54:00:11:00:05", "", "", 0, 1500, 0, 0, 0},
+		{"bond0", "UP", "52:54:00:11:00:02", "Uplink to the switch", "192.168.2.1", 24, 9000, 612.8e9, 594.1e9, 0.31},
+		{"bond0.20", "UP", "52:54:00:11:00:02", "Servers", "192.168.20.1", 24, 9000, 583.5e9, 566.4e9, 0.28},
+		{"bond0.30", "UP", "52:54:00:11:00:02", "Phones", "192.168.30.1", 24, 1500, 18.9e9, 19.3e9, 0.02},
+		{"br0", "UP", "52:54:00:11:00:04", "Lab", "192.168.3.1", 24, 1500, 3.1e9, 9.5e9, 0.01},
+		{"br0.70", "UP", "52:54:00:11:00:04", "Test devices", "192.168.70.1", 24, 1500, 1.2e9, 4.4e9, 0.005},
 	} {
 		flags := []string{"BROADCAST", "MULTICAST"}
 		if i.name != "eth1.60" {
@@ -166,8 +169,8 @@ func interfacesOutput(elapsed time.Duration) string {
 			"flags":     flags,
 			"addr_info": addresses,
 			"stats64": map[string]any{
-				"rx": map[string]any{"bytes": 48213004},
-				"tx": map[string]any{"bytes": 21840112},
+				"rx": map[string]any{"bytes": int64(i.rx + i.share*bytesPerMbit*upRate.integral(t))},
+				"tx": map[string]any{"bytes": int64(i.tx + i.share*bytesPerMbit*downRate.integral(t))},
 			},
 		})
 	}
