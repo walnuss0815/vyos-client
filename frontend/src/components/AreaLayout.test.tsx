@@ -39,6 +39,7 @@ function renderArea(SecondPage = lazyPage(async () => ({ default: () => <p>Secon
 
 afterEach(() => {
   Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  vi.restoreAllMocks()
 })
 
 describe('AreaLayout', () => {
@@ -78,13 +79,17 @@ describe('AreaLayout', () => {
     expect(screen.getByRole('heading', { name: 'Area' })).toBe(heading)
   })
 
-  it('scrolls the open tab into view', () => {
+  it.each([
+    ['scrolls the open tab into view if the tabs are cut off', 500, [['One']]],
+    ['does not scroll if all tabs are visible', 0, []],
+  ])('%s', (_, scrollWidth, calls) => {
+    vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(scrollWidth)
     const scrolled = vi.fn()
     Element.prototype.scrollIntoView = function () {
       scrolled(this.textContent)
     }
     renderArea()
-    expect(scrolled).toHaveBeenCalledWith('One')
+    expect(scrolled.mock.calls).toEqual(calls)
   })
 })
 

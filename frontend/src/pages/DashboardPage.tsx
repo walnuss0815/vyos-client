@@ -198,9 +198,9 @@ export default function DashboardPage() {
       {/* Unlike Interfaces above, these show every route, not just a
           preview slice - routing tables are usually short enough that
           a hard cutoff would hide routes someone's specifically
-          looking for. The dedicated Routing page (linked below) still
+          looking for. The dedicated Protocols page (linked below) still
           exists as a separate, dashboard-clutter-free full view. */}
-      <PreviewSection title="IPv4 Routing" totalCount={routesQuery.data?.ipv4.length} viewAllHref="/routes">
+      <PreviewSection title="IPv4 Routing" totalCount={routesQuery.data?.ipv4.length} viewAllHref="/protocols">
         {routesQuery.isLoading && <p className="text-sm text-slate-400">Loading…</p>}
         {routesQuery.isError && (
           <LoadError>Failed to load routing information.</LoadError>
@@ -208,7 +208,7 @@ export default function DashboardPage() {
         {routesQuery.data && <RoutesTable routes={routesQuery.data.ipv4} />}
       </PreviewSection>
 
-      <PreviewSection title="IPv6 Routing" totalCount={routesQuery.data?.ipv6.length} viewAllHref="/routes">
+      <PreviewSection title="IPv6 Routing" totalCount={routesQuery.data?.ipv6.length} viewAllHref="/protocols">
         {routesQuery.isLoading && <p className="text-sm text-slate-400">Loading…</p>}
         {routesQuery.isError && (
           <LoadError>Failed to load routing information.</LoadError>

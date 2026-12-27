@@ -133,6 +133,13 @@ describe('useSessionStore', () => {
       expect(usePendingChangesStore.getState().changes).toHaveLength(1)
     })
 
+    it('still flags sessionExpired when several requests fail at once', () => {
+      useSessionStore.setState({ user: 'admin', status: 'authenticated', generation: 0 })
+      useSessionStore.getState().handleUnauthorized(0)
+      useSessionStore.getState().handleUnauthorized(0)
+      expect(useSessionStore.getState().sessionExpired).toBe(true)
+    })
+
     it('keeps pending changes when the same user logs back in after expiry', async () => {
       await useSessionStore.getState().login('admin', 'correct-password')
       usePendingChangesStore.getState().add({ op: { op: 'set', path: ['a'], value: '1' }, label: 'a' })

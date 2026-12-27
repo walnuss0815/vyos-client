@@ -44,7 +44,7 @@ test('sets a BGP system AS and redistribute-connected, and they round-trip throu
   const systemAs = '65001'
 
   await login(page)
-  await page.goto('/routes/bgp')
+  await page.goto('/protocols/bgp')
 
   // BGPGlobalSettings.tsx's "System AS *" input - placeholder "64512"
   // doubles as a stable locator since the field starts empty on this
@@ -68,7 +68,7 @@ test('sets a BGP system AS and redistribute-connected, and they round-trip throu
 
   // Reload from scratch (not just trusting the UI's optimistic state)
   // so this re-fetches GET /api/config/tree fresh from the real VM.
-  await page.goto('/routes/bgp')
+  await page.goto('/protocols/bgp')
   await expect(page.getByLabel('System AS')).toHaveValue(systemAs)
   // Not `exact: true` - BGPNetworksAndRedistribution.tsx renders the
   // family and source as adjacent text nodes with no space between
@@ -110,6 +110,6 @@ test('sets a BGP system AS and redistribute-connected, and they round-trip throu
   await bgpRow.getByRole('button', { name: 'Remove' }).click()
   await commitPendingChanges(page)
 
-  await page.goto('/routes/bgp')
+  await page.goto('/protocols/bgp')
   await expect(page.getByLabel('System AS')).toHaveValue('')
 })

@@ -1,14 +1,19 @@
+import { Alert, Button, Paper, Stack, TextInput, Title } from '@mantine/core'
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useSystemInfo } from '../hooks/useSystemInfo'
 import { ApiError } from '../lib/api'
 import { DEFAULT_DOCUMENT_TITLE } from '../lib/constants'
+import { loginTarget } from '../lib/loginTarget'
 import { useSessionStore } from '../store/session'
 
 export default function LoginPage() {
   const login = useSessionStore((s) => s.login)
   const sessionExpired = useSessionStore((s) => s.sessionExpired)
   const navigate = useNavigate()
+  const { state } = useLocation()
+  const queryClient = useQueryClient()
   const systemInfoQuery = useSystemInfo()
 
   const [username, setUsername] = useState('')
@@ -21,8 +26,9 @@ export default function LoginPage() {
     setError(null)
     setSubmitting(true)
     try {
-      await login(username, password)
-      navigate('/', { replace: true })
+      const userChanged = await login(username, password)
+      if (userChanged) queryClient.clear()
+      navigate(userChanged ? '/' : loginTarget(state), { replace: true })
     } catch (err) {
       if (err instanceof ApiError && err.status === 429) {
         setError('Too many failed attempts. Please wait before trying again.')
@@ -56,78 +62,56 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-surface-950 px-4">
+    <main className="flex min-h-screen items-center justify-center bg-surface-950 px-4 py-8">
       <div className="w-full max-w-sm">
-        <div className="mb-8 text-center">
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">VyOS Client</p>
-          <h1 className="mt-1 text-xl font-semibold text-white">
-            {systemInfoQuery.data?.hostname ?? DEFAULT_DOCUMENT_TITLE}
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">Sign in to manage this router</p>
+        <div className="mb-6 text-center">
+          <img src="/logo.svg" alt="" className="mx-auto mb-3 h-16 w-16" />
+          <Title order={1} size="h3">
+            {DEFAULT_DOCUMENT_TITLE}
+          </Title>
+          <p className="min-h-6 truncate text-slate-400">{systemInfoQuery.data?.hostname}</p>
         </div>
 
         {sessionExpired && (
-          <div
-            role="alert"
-            className="mb-4 rounded-lg border border-warning-500/30 bg-warning-500/10 px-3 py-2 text-sm text-warning-500"
-          >
+          <Alert color="yellow" mb="md" py="xs">
             Your session expired. Please sign in again.
-          </div>
+          </Alert>
         )}
 
-        <form
-          onSubmit={handleSubmit}
-          className="rounded-xl border border-surface-border bg-surface-900 p-6 shadow-xl"
-        >
-          <div className="mb-4">
-            <label htmlFor="username" className="mb-1 block text-sm font-medium text-slate-300">
-              Username
-            </label>
-            <input
-              id="username"
+        <Paper component="form" onSubmit={handleSubmit} withBorder p="lg">
+          <Stack gap="md">
+            <TextInput
+              label="Username"
               name="username"
               autoComplete="username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               required
-              className="w-full rounded-lg border border-surface-border bg-surface-800 px-3 py-2 text-sm text-white outline-none focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
+              withAsterisk={false}
+              size="sm"
             />
-          </div>
-
-          <div className="mb-6">
-            <label htmlFor="password" className="mb-1 block text-sm font-medium text-slate-300">
-              Password
-            </label>
-            <input
-              id="password"
+            <TextInput
+              label="Password"
               name="password"
               type="password"
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              className="w-full rounded-lg border border-surface-border bg-surface-800 px-3 py-2 text-sm text-white outline-none focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
+              withAsterisk={false}
+              size="sm"
             />
-          </div>
-
-          {error && (
-            <div
-              role="alert"
-              className="mb-4 rounded-lg border border-danger-500/30 bg-danger-500/10 px-3 py-2 text-sm text-danger-500"
-            >
-              {error}
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-accent-500 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {submitting ? 'Signing in…' : 'Sign in'}
-          </button>
-        </form>
+            {error && (
+              <Alert color="red" py="xs">
+                {error}
+              </Alert>
+            )}
+            <Button type="submit" size="sm" fullWidth disabled={submitting}>
+              {submitting ? 'Signing in…' : 'Sign in'}
+            </Button>
+          </Stack>
+        </Paper>
       </div>
-    </div>
+    </main>
   )
 }

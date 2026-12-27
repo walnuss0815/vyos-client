@@ -13,14 +13,16 @@ export type SessionStatus = 'unknown' | 'authenticated' | 'anonymous'
 const LAST_USER_KEY = 'vyos-client-last-user'
 
 /** Records `user` as this tab's user, first clearing the queued changes
- * if they were made by someone else. */
+ * if they were made by someone else. Returns whether that was the case. */
 function rememberUser(previous: string | null, user: string) {
   const last = previous ?? sessionStorage.getItem(LAST_USER_KEY)
-  if (last !== null && last !== user) {
+  const changed = last !== null && last !== user
+  if (changed) {
     usePendingChangesStore.getState().clear()
     useConfirmWindowStore.getState().forgetChanges()
   }
   sessionStorage.setItem(LAST_USER_KEY, user)
+  return changed
 }
 
 interface SessionState {
@@ -36,12 +38,16 @@ interface SessionState {
    * reads this to show "Your session expired" instead of a bare
    * login form. Cleared on the next successful login. */
   sessionExpired: boolean
+  /** Set by logout: the next login starts on the dashboard instead of
+   * the page that was open. */
+  signedOut: boolean
   /** Bumped every time this store establishes a new authoritative
    * "authenticated" session (checkSession's first successful probe,
    * or a successful login) - see handleUnauthorized for why. */
   generation: number
   checkSession: () => Promise<void>
-  login: (username: string, password: string) => Promise<void>
+  /** Resolves to whether someone else used this tab before. */
+  login: (username: string, password: string) => Promise<boolean>
   logout: () => Promise<void>
   /** Invoked by lib/api.ts's global 401 handler with the session
    * generation that was active when the *failing request* was issued
@@ -69,6 +75,7 @@ export const useSessionStore = create<SessionState>((set, get) => {
     lastUser: null,
     status: 'unknown',
     sessionExpired: false,
+    signedOut: false,
     generation: 0,
 
     checkSession: async () => {
@@ -92,21 +99,23 @@ export const useSessionStore = create<SessionState>((set, get) => {
       const res = await api.login(username, password)
       // Changes queued by someone else must not be committed (or seen)
       // by this user.
-      rememberUser(get().lastUser, res.user)
+      const userChanged = rememberUser(get().lastUser, res.user)
       set((state) => ({
         user: res.user,
         lastUser: res.user,
         status: 'authenticated',
         sessionExpired: false,
+        signedOut: false,
         generation: state.generation + 1,
       }))
+      return userChanged
     },
 
     logout: async () => {
       try {
         await api.logout()
       } finally {
-        set({ user: null, lastUser: null, status: 'anonymous' })
+        set({ user: null, lastUser: null, status: 'anonymous', signedOut: true })
         sessionStorage.removeItem(LAST_USER_KEY)
         // Any queued-but-uncommitted operations may embed raw, unmasked
         // values (e.g. a secret typed into a form but never committed).
@@ -142,7 +151,7 @@ export const useSessionStore = create<SessionState>((set, get) => {
       const wasAuthenticated = state.status === 'authenticated'
       // Queued changes are kept on expiry so re-login doesn't lose
       // work; login() clears them if a different user signs in.
-      set({ user: null, status: 'anonymous', sessionExpired: wasAuthenticated })
+      set({ user: null, status: 'anonymous', sessionExpired: wasAuthenticated || state.sessionExpired })
     },
   }
 })

@@ -1,12 +1,12 @@
 import AreaLayout from '../../components/AreaLayout'
 
 const tabs = [
-  { to: '/routes/live', label: 'Live Routes' },
-  { to: '/routes/static', label: 'Static Routes' },
-  { to: '/routes/bgp', label: 'BGP' },
-  { to: '/routes/ospf', label: 'OSPF' },
+  { to: '/protocols/live', label: 'Live Routes' },
+  { to: '/protocols/static', label: 'Static Routes' },
+  { to: '/protocols/bgp', label: 'BGP' },
+  { to: '/protocols/ospf', label: 'OSPF' },
 ]
 
 export default function RoutingLayout() {
-  return <AreaLayout title="Routing" tabs={tabs} />
+  return <AreaLayout title="Protocols" tabs={tabs} />
 }

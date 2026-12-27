@@ -219,7 +219,7 @@ describe('DashboardPage', () => {
     // Unlike the interfaces preview, routes are not cut off - all 12
     // IPv4 routes render, including the 11th (index 10).
     expect(ipv4Section.getByText('10.0.0.0/24-10')).toBeInTheDocument()
-    expect(ipv4Section.getByRole('link', { name: /view all/i })).toHaveAttribute('href', '/routes')
+    expect(ipv4Section.getByRole('link', { name: /view all/i })).toHaveAttribute('href', '/protocols')
 
     const ipv6Section = within(screen.getByText('IPv6 Routing').closest('section') as HTMLElement)
     expect(ipv6Section.getByText('(3)')).toBeInTheDocument()

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { Route, Routes } from 'react-router-dom'
@@ -7,7 +7,8 @@ import { lazyPage } from '../lib/lazyPage'
 import { server } from '../test/mocks/server'
 import { createTestQueryClient, renderWithProviders } from '../test/testUtils'
 import { useSessionStore } from '../store/session'
-import Layout, { DEFAULT_DOCUMENT_TITLE } from './Layout'
+import { DEFAULT_DOCUMENT_TITLE } from '../lib/constants'
+import Layout from './Layout'
 
 beforeEach(() => {
   useSessionStore.setState({ user: 'admin', status: 'authenticated' })
@@ -18,20 +19,23 @@ afterEach(() => {
 })
 
 describe('Layout', () => {
-  it('sets the document title to the default while the hostname is loading', () => {
+  it('shows the default name in the tab title while the hostname is loading', () => {
     server.use(http.get('/api/system/info', () => new Promise(() => {})))
     renderWithProviders(<Layout />)
-    expect(document.title).toBe(DEFAULT_DOCUMENT_TITLE)
+    expect(document.title).toBe(`Dashboard · ${DEFAULT_DOCUMENT_TITLE}`)
   })
 
-  it("sets the document title to the router's hostname once it loads", async () => {
+  it.each([
+    ['/', 'Dashboard'],
+    ['/nat/source', 'NAT'],
+    ['/config-tree', 'Config Tree'],
+    ['/nowhere', 'Page not found'],
+  ])('names page and router in the tab title of %s', async (route, page) => {
     server.use(
       http.get('/api/system/info', () => HttpResponse.json({ hostname: 'my-router', version: '1.5' })),
     )
-    renderWithProviders(<Layout />)
-    await waitFor(() => {
-      expect(document.title).toBe('my-router')
-    })
+    renderWithProviders(<Layout />, { route })
+    await waitFor(() => expect(document.title).toBe(`${page} · my-router`))
   })
 
   it('falls back to the default title if the hostname query fails', async () => {
@@ -44,7 +48,7 @@ describe('Layout', () => {
     await waitFor(() => {
       expect(screen.getByText('admin')).toBeInTheDocument()
     })
-    expect(document.title).toBe(DEFAULT_DOCUMENT_TITLE)
+    expect(document.title).toBe(`Dashboard · ${DEFAULT_DOCUMENT_TITLE}`)
   })
 
   it('clears the query cache once logout completes', async () => {
@@ -59,10 +63,35 @@ describe('Layout', () => {
     expect(useSessionStore.getState().status).toBe('anonymous')
   })
 
-  it('labels the routing nav item "Routing", not "Routes"', () => {
+  it('groups the menu entries in labelled lists', () => {
     renderWithProviders(<Layout />)
-    expect(screen.getByRole('link', { name: 'Routing' })).toHaveAttribute('href', '/routes')
-    expect(screen.queryByRole('link', { name: 'Routes' })).not.toBeInTheDocument()
+    const menu = within(screen.getByRole('navigation', { name: 'Main menu' }))
+    const labels = (group: string) =>
+      within(menu.getByRole('list', { name: group }))
+        .getAllByRole('link')
+        .map((link) => link.textContent)
+
+    expect(labels('Network')).toEqual(['Interfaces', 'Protocols', 'Load Balancing', 'QoS', 'High Availability'])
+    expect(labels('Security')).toEqual(['Firewall', 'NAT', 'VPN', 'Policy', 'PKI'])
+    expect(labels('Services')).toEqual(['Service', 'DHCP', 'Container'])
+    expect(labels('System')).toEqual(['System', 'Logs', 'Files', 'Config Tree'])
+    expect(menu.getAllByRole('link')).toHaveLength(18)
+    expect(menu.getByRole('link', { name: 'Protocols' })).toHaveAttribute('href', '/protocols')
+  })
+
+  it('marks the open area for screen readers', () => {
+    renderWithProviders(<Layout />, { route: '/nat/source' })
+    const menu = within(screen.getByRole('navigation', { name: 'Main menu' }))
+    expect(menu.getByRole('link', { current: 'page' })).toHaveTextContent('NAT')
+  })
+
+  it('has a link that skips the menu', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<Layout />)
+    await user.tab()
+    const link = screen.getByRole('link', { name: 'Skip to content' })
+    expect(link).toHaveFocus()
+    expect(link).toHaveAttribute('href', `#${screen.getByRole('main').id}`)
   })
 
   it('hints the Files nav item is off when the file browser is disabled', async () => {
@@ -92,19 +121,11 @@ describe('Layout', () => {
       http.get('/api/system/info', () => HttpResponse.json({ hostname: 'my-router', version: '1.5' })),
     )
     renderWithProviders(<Layout />)
-    // Appears twice: once in the always-present sidebar header, once
-    // in the mobile-only top bar (hidden via CSS at lg: and up, but
-    // still present in the DOM in jsdom, which doesn't evaluate media
-    // queries) - see Layout.tsx's off-canvas sidebar.
+    // Also in the phone's top bar, which only CSS hides.
     expect(await screen.findAllByText('my-router')).toHaveLength(2)
-    // No leftover lowercase static label from before the hostname was
-    // shown here - distinct from the deliberate "VyOS Client" brand
-    // eyebrow asserted below, which is a small permanent label above
-    // the hostname, not a hostname replacement.
-    expect(screen.queryByText('vyos-client')).not.toBeInTheDocument()
   })
 
-  it('shows a permanent "VyOS Client" brand label in the sidebar header, regardless of hostname load state', async () => {
+  it('shows the app name next to the hostname', async () => {
     server.use(
       http.get('/api/system/info', () => HttpResponse.json({ hostname: 'my-router', version: '1.5' })),
     )
@@ -113,17 +134,14 @@ describe('Layout', () => {
     expect(screen.getByText('VyOS Client')).toBeInTheDocument()
   })
 
-  it('shows the default title in the sidebar header while loading', () => {
+  it('shows the default name in the menu while the hostname is loading', () => {
     server.use(http.get('/api/system/info', () => new Promise(() => {})))
     renderWithProviders(<Layout />)
-    // The mobile top bar's hostname-or-fallback span, plus the
-    // sidebar's own hostname-or-fallback span, plus the sidebar's
-    // permanent "VyOS Client" brand eyebrow (always literally
-    // DEFAULT_DOCUMENT_TITLE's own text) - three, not two.
+    // In the menu above the app name, and in the phone's top bar.
     expect(screen.getAllByText(DEFAULT_DOCUMENT_TITLE)).toHaveLength(3)
   })
 
-  it('shows the theme toggle in the sidebar header', () => {
+  it('shows the theme toggle in the sidebar', () => {
     renderWithProviders(<Layout />)
     expect(screen.getByRole('group', { name: 'Theme' })).toBeInTheDocument()
   })
@@ -136,43 +154,40 @@ describe('Layout', () => {
     expect(link).toHaveAttribute('rel', 'noreferrer')
   })
 
-  describe('off-canvas sidebar (below the lg: breakpoint)', () => {
-    it('has no backdrop until the hamburger button is clicked', () => {
+  describe('phone menu', () => {
+    async function openMenu(route = '/') {
+      const user = userEvent.setup()
+      renderWithProviders(<Layout />, { route })
+      const button = screen.getByRole('button', { name: 'Open menu' })
+      await user.click(button)
+      return { user, button, menu: within(screen.getByRole('dialog', { name: /^Menu/ })) }
+    }
+
+    it('is not in the page until it is opened', () => {
       renderWithProviders(<Layout />)
-      expect(document.querySelector('[aria-hidden="true"].bg-black\\/60')).not.toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.getAllByRole('link', { name: 'Firewall' })).toHaveLength(1)
     })
 
-    it('shows a backdrop after opening the drawer', async () => {
-      const user = userEvent.setup()
-      renderWithProviders(<Layout />)
+    it('takes the focus and gives it back on Escape', async () => {
+      const { user, button } = await openMenu()
+      await waitFor(() => expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement))
 
-      await user.click(screen.getByRole('button', { name: 'Open menu' }))
-
-      expect(document.querySelector('[aria-hidden="true"].bg-black\\/60')).toBeInTheDocument()
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      await waitFor(() => expect(button).toHaveFocus())
     })
 
-    it('closes the drawer when the backdrop is clicked', async () => {
-      const user = userEvent.setup()
-      renderWithProviders(<Layout />)
-
-      await user.click(screen.getByRole('button', { name: 'Open menu' }))
-      const backdrop = document.querySelector('[aria-hidden="true"].bg-black\\/60')
-      if (!backdrop) throw new Error('backdrop not found')
-      await user.click(backdrop)
-
-      expect(document.querySelector('[aria-hidden="true"].bg-black\\/60')).not.toBeInTheDocument()
+    it('closes with its close button', async () => {
+      const { user, menu } = await openMenu()
+      await user.click(menu.getByRole('button', { name: 'Close' }))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
-    it('closes the drawer after navigating to a different page', async () => {
-      const user = userEvent.setup()
-      renderWithProviders(<Layout />)
-
-      await user.click(screen.getByRole('button', { name: 'Open menu' }))
-      expect(document.querySelector('[aria-hidden="true"].bg-black\\/60')).toBeInTheDocument()
-
-      await user.click(screen.getByRole('link', { name: 'Firewall' }))
-
-      expect(document.querySelector('[aria-hidden="true"].bg-black\\/60')).not.toBeInTheDocument()
+    it.each(['Firewall', 'Dashboard'])('closes after choosing %s on the dashboard', async (name) => {
+      const { user, menu } = await openMenu()
+      await user.click(menu.getByRole('link', { name }))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
   })
 })

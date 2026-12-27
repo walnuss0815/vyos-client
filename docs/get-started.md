@@ -119,7 +119,7 @@ password (the default `vyos-users` auth mode from step 2) — or with
 - **Interfaces** — live operational state, plus dedicated config forms
   for Ethernet, Bonding, and Bridge interfaces (addressing, description,
   MTU, VRF assignment, VLAN sub-interfaces) and VRF create/delete.
-- **Routing** — a Live Routes tab (the same live IPv4/IPv6 routing
+- **Protocols** — a Live Routes tab (the same live IPv4/IPv6 routing
   table data the Dashboard previews, as a dedicated full view), a
   Static Routes tab for configuring destinations via a next-hop
   address, an outbound interface, a DHCP-derived gateway, or an
