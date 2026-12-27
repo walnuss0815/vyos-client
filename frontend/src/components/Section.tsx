@@ -17,14 +17,14 @@ export default function Section({ title, help, action, children }: SectionProps)
 
   return (
     <section aria-labelledby={id} className="mb-6">
-      <Group justify="space-between" wrap="nowrap" mb="xs" mih={30}>
+      <Group justify="space-between" gap="xs" mb="xs" mih={30}>
         <Group gap={6} wrap="nowrap">
           <Title order={2} size="h5" id={id}>
             {title}
           </Title>
           {help && <InfoTooltip text={help} />}
         </Group>
-        {action && <div className="shrink-0">{action}</div>}
+        {action}
       </Group>
       {children}
     </section>

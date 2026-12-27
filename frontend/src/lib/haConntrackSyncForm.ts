@@ -5,7 +5,7 @@ import type { ConfigOp } from './vyosApi'
 export const CONNTRACK_SYNC_PROTOCOLS = ['tcp', 'udp', 'icmp', 'icmp6', 'sctp', 'dccp']
 export const EXPECT_SYNC_PROTOCOLS = ['all', 'ftp', 'sip', 'h323', 'nfs', 'sqlnet']
 
-export interface ConntrackSyncInterface {
+interface ConntrackSyncInterface {
   name: string
   peer: string
   port: string

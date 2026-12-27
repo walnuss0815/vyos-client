@@ -39,7 +39,7 @@ export default function ImagesPage() {
     const names = containersWithImage(image, containers)
     if (names.length > 0) return names.join(', ')
     if (image.containers > 0) return `${image.containers} ${image.containers === 1 ? 'container' : 'containers'}`
-    return unused.includes(image) ? 'none' : 'unknown'
+    return unused.includes(image) ? 'nothing' : 'unknown'
   }
 
   const columns: Column<ContainerImage>[] = [

@@ -1,3 +1,4 @@
+import { Text, UnstyledButton } from '@mantine/core'
 import { useState } from 'react'
 import { useConfigWarnings } from '../hooks/useConfigWarnings'
 import { useSystemInfo } from '../hooks/useSystemInfo'
@@ -45,17 +46,23 @@ function ConfigWarningsBannerContent() {
   return (
     <div className="border-b border-warning-500/40 bg-warning-500/10">
       <div className="px-6 py-2">
-        <button
+        <UnstyledButton
           onClick={() => setExpanded((v) => !v)}
-          className="flex w-full items-center justify-between gap-2 text-left text-sm font-medium text-warning-500"
+          aria-expanded={expanded}
+          fz="sm"
+          fw={500}
+          c="yellow"
+          className="flex w-full items-center justify-between gap-2"
         >
           <span>
             {warnings.length} configuration warning{warnings.length === 1 ? '' : 's'}
           </span>
-          <span className="text-xs text-warning-500/80">{expanded ? 'Hide' : 'Show'}</span>
-        </button>
+          <Text span inherit fz="xs">
+            {expanded ? 'Hide' : 'Show'}
+          </Text>
+        </UnstyledButton>
         {expanded && (
-          <ul className="mt-2 space-y-1 text-xs text-slate-300">
+          <ul className="mt-2 space-y-1 text-xs">
             {warnings.map((w) => (
               <li key={w.id}>{w.message}</li>
             ))}

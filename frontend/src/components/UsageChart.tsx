@@ -8,7 +8,7 @@ import type { Sample } from '../hooks/useSampleHistory'
 const VIEW_WIDTH = 100
 const VIEW_HEIGHT = 32
 
-export interface ChartSeries {
+interface ChartSeries {
   points: Sample[]
   /** A Tailwind text-color utility (e.g. `text-accent-500`) - the SVG
    * paths use `stroke="currentColor"`/`fill="currentColor"`, the same

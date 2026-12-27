@@ -9,7 +9,7 @@ import { mergeLogLines } from '../lib/mergeLogLines'
  * shared 15/30/60s auto-refresh preference, since every poll is a real
  * op-mode round-trip to the router and this is opt-in via its own
  * toggle, not tied to that shared setting. */
-export const LOG_AUTO_POLL_MS = 5000
+const LOG_AUTO_POLL_MS = 5000
 
 /** Upper bound on how much accumulated log text auto-poll mode keeps
  * on screen - each poll can only append what mergeLogLines finds to be

@@ -28,7 +28,7 @@ interface DataTableProps<T> {
    * `rows`. */
   columns: Column<T>[]
   /** Shown next to the name, such as a "Disabled" badge. */
-  badges?: (row: T) => ReactNode
+  badges?: (row: Queued<T>) => ReactNode
   /** RowActions at the end of the row. */
   actions?: (row: Queued<T>) => ReactNode
   /** Shown instead of rows, such as "No VRFs yet." */
@@ -74,7 +74,7 @@ export default function DataTable<T>({
 
   return (
     <Paper withBorder={!embedded} style={{ overflowX: 'auto' }}>
-      <Table highlightOnHover={rows.length > 0} verticalSpacing={6} horizontalSpacing="sm">
+      <Table highlightOnHover={rows.length > 0} verticalSpacing={6} horizontalSpacing="xs">
         <Table.Thead>
           <Table.Tr>
             {shown.map((column) =>

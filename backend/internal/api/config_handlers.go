@@ -366,8 +366,7 @@ func (s *Server) handleReveal(w http.ResponseWriter, r *http.Request) {
 
 	// Every successful reveal is logged at Warn (not Info) so it's
 	// easy to grep/alert on separately from ordinary request traffic -
-	// this is the audit trail the roadmap's "explicitly-audited
-	// endpoint" framing calls for. A failed attempt (bad path, VyOS
+	// this is the audit trail. A failed attempt (bad path, VyOS
 	// unreachable, ...) is already covered by the generic request
 	// logger and handleVyOSError's own error-level logging; it isn't
 	// a security event worth a second log line.

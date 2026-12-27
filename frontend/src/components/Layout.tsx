@@ -86,7 +86,7 @@ function MenuLink({ to, label, icon: Icon }: typeof dashboard) {
       className={({ isActive }) =>
         `mantine-focus-auto flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm font-medium transition ${
           isActive
-            ? 'bg-accent-600/15 text-accent-500'
+            ? 'bg-accent-600/15 text-accent-400'
             : 'text-slate-400 hover:bg-surface-800 hover:text-slate-200'
         }`
       }
@@ -214,10 +214,10 @@ export default function Layout() {
   }, [page, hostname])
 
   return (
-    <div className="flex h-screen overflow-hidden bg-surface-950">
+    <div className="flex h-dvh overflow-hidden bg-surface-950">
       <a
         href="#content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-accent-600 focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-accent-600 focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-[#fff]"
       >
         Skip to content
       </a>
@@ -264,19 +264,21 @@ export default function Layout() {
         <Menu />
       </aside>
 
-      <main id="content" tabIndex={-1} className="flex-1 overflow-y-auto pt-14 pb-44 outline-none lg:pt-0 lg:pb-24">
-        {/* The Dashboard lists the warnings itself. */}
-        {location.pathname !== '/' && <ConfigWarningsBanner />}
-        <ErrorBoundary pageKey={location.pathname}>
-          {/* Only the first page shows the fallback: the router navigates
-              in a transition, which keeps the previous page meanwhile. */}
-          <Suspense fallback={<p className="px-6 py-8 text-sm text-slate-400">Loading…</p>}>
-            <Outlet />
-          </Suspense>
-        </ErrorBoundary>
-      </main>
+      <div className="flex min-w-0 flex-1 flex-col pt-14 lg:pt-0">
+        <main id="content" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none">
+          {/* The Dashboard lists the warnings itself. */}
+          {location.pathname !== '/' && <ConfigWarningsBanner />}
+          <ErrorBoundary pageKey={location.pathname}>
+            {/* Only the first page shows the fallback: the router navigates
+                in a transition, which keeps the previous page meanwhile. */}
+            <Suspense fallback={<p className="px-6 py-8 text-sm text-slate-400">Loading…</p>}>
+              <Outlet />
+            </Suspense>
+          </ErrorBoundary>
+        </main>
 
-      <PendingChangesBar />
+        <PendingChangesBar />
+      </div>
       <ThroughputRecorder />
     </div>
   )

@@ -13,7 +13,7 @@ import (
 // verifyUnixCrypt reports whether plaintext matches hash, a crypt(3)
 // -style hash as stored in VyOS's `system login user <name>
 // authentication encrypted-password` (confirmed retrievable verbatim
-// via VyOS's REST API - see docs/roadmap.md and docs/security.md for
+// via VyOS's REST API - see docs/security.md for
 // how). VyOS's own conf-mode script always produces $6$ (sha512_crypt,
 // via passlib's linux_context) for auto-generated hashes, but the
 // schema also accepts a hand-pasted $1$ (md5_crypt), $5$

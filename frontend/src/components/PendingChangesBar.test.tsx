@@ -544,9 +544,8 @@ describe('PendingChangesBar', () => {
     expect(screen.getByText(/contains an unsupported single quote/i)).toBeInTheDocument()
   })
 
-  // Regression test: a handful of form producers (bgpGlobalForm.ts's
-  // addNetworkOp/addRedistributionOps, haVrrpForm.ts's
-  // vrrpGroupToOps) embed user-typed text directly into a
+  // Regression test: a handful of form producers (such as
+  // haVrrpForm.ts's vrrpGroupToOps) embed user-typed text directly into a
   // *path* segment - a tag-node value like `network <prefix>` or
   // `address <addr>` - rather than a scalar leaf's `value` field, so
   // the resulting op has no `value` at all for the offending text.

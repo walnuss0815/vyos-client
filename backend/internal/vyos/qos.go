@@ -22,7 +22,7 @@ import (
 // class list rather than an error - VyOS's own op-mode script has no
 // equivalent stats view for those types at all (cake has a separate,
 // differently-shaped `show qos cake interface <ifname>` command, not
-// implemented here - see docs/roadmap.md's "Not yet built" note).
+// implemented here).
 type QosShaperClassStats struct {
 	Class     string
 	Type      string

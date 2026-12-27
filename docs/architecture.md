@@ -5,9 +5,9 @@
 ```text
 Browser (React SPA)                    Container on VyOS (host networking)
   - Login form                                    Go backend
-  - Dashboard / Interfaces /       <--HTTPS-->     - serves the embedded SPA
-    Routes / Config Tree /         (session          - /api/auth/*  (login/logout)
-    Firewall / Service pages        cookie,           - /api/config/* (BFF, config)
+  - Dashboard and a page for      <--HTTPS-->     - serves the embedded SPA
+    each area of VyOS              (session          - /api/auth/*  (login/logout)
+                                    cookie,           - /api/config/* (BFF, config)
   - client-side "pending changes"   CSRF)            - /api/system/*, /api/interfaces,
     cart (sessionStorage)                              /api/routes (BFF, operational)
                                                        - holds VYOS_API_KEY
@@ -92,9 +92,7 @@ VyOS itself distinguishes **commit** (apply to the running configuration)
 from **save** (persist the running configuration to disk). VyOS Client
 mirrors this exactly rather than inventing its own semantics:
 
-- Every editable page (Config Tree, Firewall, Interface Configuration,
-  and the DHCP server's networks today — see [roadmap.md](roadmap.md) for
-  what's still planned) writes into one shared client-side store —
+- Every editable page writes into one shared client-side store —
   `frontend/src/store/pendingChanges.ts` — as a list of
   `{op: set|delete|comment, path, value}` entries. This is genuinely the
   only place in-progress edits exist; nothing is sent to the backend
@@ -109,10 +107,7 @@ mirrors this exactly rather than inventing its own semantics:
 - `frontend/src/lib/queuedRows.ts` applies the queue to the fetched
   configuration, so a page shows queued items as new, changed or to be
   deleted before the commit, and forms continue from what is queued. The
-  Config Tree applies it to the whole configuration. All
-  Service and VPN pages work with this state, and so do the VRF, NAT,
-  Local Route and Registries pages; the others show the committed state.
-  The configuration warnings always read the committed state. See
+  configuration warnings always read the committed state. See
   [How to build a page](development.md#how-to-build-a-page).
 - `PendingChangesBar.tsx` describes each entry in words, taken from the
   `summary` the page queued with it or else from the config paths, and
@@ -214,9 +209,7 @@ different VyOS REST endpoints and never conflated:
 
 - **Configuration** (`GET /api/config/*`) — what's *set*, via VyOS's
   `/retrieve` (`showConfig`) endpoint (`vyos.Client.ShowConfig`). This is
-  what the Config Tree, Firewall, Interface Configuration
-  (Ethernet/Bonding/Bridge/VRFs), and the DHCP server's networks
-  (with their subnets) read and write.
+  what lists and forms read and write.
 - **Operational data** (`GET /api/system/info`, `/api/system/resources`,
   `/api/interfaces`, `/api/routes`, `/api/dhcp/leases`) — what's
   actually *running*, via VyOS's `/show` op-mode endpoint
@@ -240,8 +233,7 @@ would print at the CLI, and that output isn't uniformly structured:
   `ShowRoutes` decode that text into typed Go structs before the BFF
   ever returns it to the frontend — see their doc comments for the
   exact shapes and, for routes specifically, a still-open shape
-  ambiguity that needs validating against a real router (also tracked
-  in [roadmap.md](roadmap.md)).
+  ambiguity that needs validating against a real router.
 - For `show dhcp server leases`, there is **no JSON output mode at
   all** — confirmed against both vyos-1x's source and VyOS's own
   documentation — and the underlying lease data lives behind Kea's
@@ -265,8 +257,8 @@ would print at the CLI, and that output isn't uniformly structured:
   scripts) back into plain bytes.
 
 Operational data changes on its own (link state, routes, resource
-usage) in a way configuration doesn't, so the Dashboard/Interfaces/
-Routes/DHCP-leases pages auto-refresh on a shared, user-configurable
+usage) in a way configuration doesn't, so the Dashboard and the pages with
+interfaces, routes and DHCP leases auto-refresh on a shared, user-configurable
 interval
 (`frontend/src/store/refreshSettings.ts`, persisted to `localStorage` -
 deliberately not `sessionStorage`, since this is a UI preference the
@@ -781,11 +773,6 @@ dropped rather than built.
 
 ## Load Balancing: two unrelated features, one config-tree prefix
 
-(Nav label/heading is "Load Balancing" — only the user-facing text
-changed from the original "Load-balancing"; the route, VyOS config-
-tree path segments, and every internal identifier still use the
-hyphenated form, matching VyOS's own naming.)
-
 `load-balancing wan` (multi-uplink failover/distribution) and
 `load-balancing haproxy` (a TCP/HTTP reverse-proxy) are entirely
 separate VyOS features that merely share a common config-tree
@@ -912,9 +899,7 @@ whole `high-availability` node, only the Config Tree page can.
 Deliberately out of scope: `high-availability virtual-server` (an
 unrelated IPVS/LVS load-balancer feature that happens to share the
 same XML parent node as `vrrp` in VyOS's schema, with a different
-backend than VRRP entirely, and a naming collision with this app's own
-"Load-balancing" nav item) — see docs/roadmap.md's "Not yet built"
-note.
+backend than VRRP entirely).
 
 ## QoS: 8 of 12 policy types, one shared match-rule editor
 
@@ -934,8 +919,7 @@ tool — delay/loss/corruption injection — not a real QoS mechanism).
 True ingress *shaping* (as opposed to `limiter`'s policing) requires
 orchestrating an IFB pseudo-interface across three separate config
 trees (`qos`, `interfaces ... redirect`, `interfaces input`) and is
-also out of scope for now — see docs/roadmap.md's "Not yet built" note
-for both.
+also out of scope for now.
 
 Configuration needed zero backend changes, same as Load-balancing/High
 Availability — all typed modeling is frontend-only
@@ -970,7 +954,7 @@ the same `qos interface` bindings list, so a user can at least see
 which interfaces exist to try, even though only `shaper`-bound ones
 will return anything.
 
-## Frontend: pages load when opened, two style systems
+## Frontend: pages load when opened
 
 Every page is its own file, declared with `lazyPage()`
 (`frontend/src/lib/lazyPage.ts`) in `App.tsx`; only the login page, the
@@ -981,7 +965,7 @@ because the container was updated and the old file no longer exists,
 doesn't reload by itself, since queued changes that contain secrets
 aren't kept across a reload.
 
-Components come from Mantine or are styled with Tailwind. The `@layer`
+Components come from Mantine, Tailwind is for layout. The `@layer`
 line at the top of `frontend/src/index.css` puts Mantine above
 Tailwind's reset and below its utilities.
 `frontend/src/lib/mantineTheme.ts` gives Mantine the same palette as
@@ -995,6 +979,9 @@ Pages are built from shared parts in `frontend/src/components`, see
 [How to build a page](development.md#how-to-build-a-page). How the main
 ones behave:
 
+- `Layout`: the menu and the page, with `PendingChangesBar` below the
+  page, not on top of it. So the bar can be of any height without covering
+  anything.
 - `AreaLayout`: title and tabs of an area. It stays in place while the
   tab changes, so a page puts its main button there with `AreaAction`,
   a portal.
@@ -1003,7 +990,10 @@ ones behave:
 - `DataTable` with `RowAction`: sortable table. On narrow screens, only
   the first column stays and the others move below it.
 - `FormDrawer`: form in a side drawer. It doesn't submit while a field
-  shows an error, and asks before it discards input.
+  shows an error, and asks before it discards input. Like `SettingsForm`,
+  it lets the browser ask before the tab is closed with input in it. There
+  is no question when another page of the app is opened: React Router can
+  only block that with a data router, and `main.tsx` uses `BrowserRouter`.
 - `DeleteAction`: a row's delete button. For a row that is queued for
   deletion, it takes that back instead.
 - `SettingsForm`: form on the page. It stores only the edited fields and
@@ -1077,7 +1067,8 @@ supported).
 
 ## Tested against
 
-Pinned VyOS builds: the current rolling release plus the last 4 VyOS
+VyOS rolling and Stream are supported, the LTS versions 1.4 and 1.5 are
+not. Pinned builds: the current rolling release plus the last 4 VyOS
 Stream releases, recorded in
 [`e2e/vyos-versions.env`](../e2e/vyos-versions.env) — see
 [../e2e/README.md](../e2e/README.md) for how the real-VyOS end-to-end

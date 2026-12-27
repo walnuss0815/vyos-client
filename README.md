@@ -1,3 +1,5 @@
+<img src="frontend/public/logo.svg" alt="" width="96">
+
 # VyOS Client
 
 A modern web UI for [VyOS](https://vyos.io), designed to run as a container
@@ -22,19 +24,16 @@ risky changes.
 
 ## Features
 
-- **Dashboard** — hostname, VyOS version, uptime/load, CPU/memory/disk
-  usage, live charts for CPU, memory and throughput, and the state of the
-  interfaces.
-- **Config Tree editor** — the entire VyOS running configuration, as an
-  editable tree or as flat `set` commands, covering anything not (yet)
-  covered by a dedicated page.
-- **Dedicated config UIs** — typed forms instead of raw config paths for
-  Firewall, DHCP, Interfaces, Routing (Static/BGP/OSPF), NAT, Policy,
-  PKI, System, Container, Service (a list with a page for each), VPN
-  (8 tabs), Load Balancing, High Availability, and Traffic Policy/QoS,
-  plus a Logs viewer and an optional read-only Files browser — see
-  **[docs/get-started.md](docs/get-started.md)**'s Tour for the full
-  breakdown of what each area covers.
+- **Dashboard** — VyOS version, uptime, CPU, memory and storage, live
+  charts, and the state of the interfaces.
+- **Pages for most areas** — Interfaces, Protocols, Load Balancing, QoS,
+  High Availability, Firewall, NAT, VPN, Policy, PKI, Service, Container and
+  System, plus Logs and an optional read-only Files browser. The
+  [tour](docs/get-started.md#5-tour) says what is where.
+- **Config Tree** — the entire running configuration, as an editable tree
+  or as `set` commands, for everything without a page of its own.
+- **Queued changes** — lists and forms show what is queued as new, changed
+  or to be deleted, before you commit it.
 - **Commit / Save, matching VyOS's own model** — nothing is sent to VyOS
   until you click Commit; Save (persist to `/config/config.boot`) is a
   separate, independent action, exactly like the CLI. Committed-but-
@@ -55,6 +54,12 @@ risky changes.
 See **[docs/get-started.md](docs/get-started.md)** for the full walkthrough
 (enable the API, deploy the container, log in).
 
+### Supported VyOS versions
+
+VyOS **rolling** and **Stream**. The LTS versions 1.4 and 1.5 are **not
+supported**. The exact builds that are tested are in
+[e2e/vyos-versions.env](e2e/vyos-versions.env).
+
 ### Try it locally without a router
 
 ```sh
@@ -74,15 +79,7 @@ testing — see [docs/development.md](docs/development.md) for details.
 - [Development](docs/development.md)
 - [Roadmap](docs/roadmap.md)
 
-## Status
-
-Foundation, auth, the commit/save engine, the Config Tree editor, the
-Dashboard, and dedicated config UIs for Firewall, DHCP, Interfaces,
-Routing, NAT, Policy, PKI, System, Container, Service, VPN, Load
-Balancing, High Availability, and Traffic Policy/QoS are implemented and
-tested, including real-VyOS VM-based end-to-end testing. See
-[docs/roadmap.md](docs/roadmap.md) for exactly what's covered and the
-remaining `service` sub-areas still planned.
+See the roadmap for what has a page and what only the Config Tree can edit.
 
 ## License
 

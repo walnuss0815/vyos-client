@@ -54,15 +54,18 @@ export const GROUP_MEMBER_LEAF: Record<GroupType, string> = {
 }
 
 export const GROUP_TYPE_LABELS: Record<GroupType, string> = {
-  'address-group': 'Address groups',
-  'ipv6-address-group': 'IPv6 address groups',
-  'network-group': 'Network groups',
-  'ipv6-network-group': 'IPv6 network groups',
-  'port-group': 'Port groups',
-  'interface-group': 'Interface groups',
-  'mac-group': 'MAC groups',
-  'domain-group': 'Domain groups',
+  'address-group': 'address group',
+  'ipv6-address-group': 'IPv6 address group',
+  'network-group': 'network group',
+  'ipv6-network-group': 'IPv6 network group',
+  'port-group': 'port group',
+  'interface-group': 'interface group',
+  'mac-group': 'MAC group',
+  'domain-group': 'domain group',
 }
+
+/** The label at the start of a title. */
+export const groupTypeTitle = (type: GroupType) => GROUP_TYPE_LABELS[type].replace(/^./, (c) => c.toUpperCase())
 
 export interface FirewallGroup {
   type: GroupType
@@ -80,7 +83,7 @@ export interface RulesetNames {
 }
 
 /** The rulesets for traffic that enters a zone from `zone`. */
-export interface ZoneSource extends RulesetNames {
+interface ZoneSource extends RulesetNames {
   zone: string
 }
 

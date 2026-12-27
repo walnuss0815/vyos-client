@@ -50,8 +50,8 @@ only two are usable here:
   upcoming LTS release, also free for everyone. Published at
   <https://vyos.net/get/stream/> (a plain download page, not an API).
 - **LTS**: requires a paid or contributor subscription
-  (support.vyos.io) to even download - not usable for this repo's
-  public CI, so it's out of scope entirely.
+  (support.vyos.io) to even download, so it can't be tested here. The LTS
+  versions 1.4 and 1.5 are not supported.
 
 This suite tests against **5 targets**: the current rolling build, plus
 the **last 4 VyOS Stream releases** - one GitHub Actions matrix job per
@@ -144,7 +144,7 @@ passes before merging.
 
 ### What's actually tested
 
-`tests/specs/` has 29 specs total. Three cover the login/masking/commit
+`tests/specs/` has a spec for each area. Three more cover the login/masking/commit
 pipeline itself:
 
 - **`AUTH_MODE=vyos-users` login against a real VyOS-hashed password**
@@ -164,7 +164,7 @@ pipeline itself:
 - **Masking against real VyOS config** (`masking.spec.ts`): the test
   API key added during bootstrap is a genuine `service https api keys
   id <name> key <secret>` entry in the VM's actual running config - the
-  Config Tree's "Set Commands" page is asserted to show the masked
+  Config Tree's "Set Commands" tab is asserted to show the masked
   `••••••••` placeholder and never the real key value.
 - **Real commit round-trips** (`commit.spec.ts`): changes `system
   host-name` and creates, changes and deletes a static host name in the
@@ -180,7 +180,7 @@ during the countdown and keeps the change.
 by link and by address. `run.sh` and `dev-vm.sh` turn the file browser on
 for it.
 
-The remaining 25 cover most other major configuration areas - one spec
+The others cover most major configuration areas - one spec
 per area, each driving that area's own real page/form (not raw Config
 Tree edits), committing against the real VM, and reloading to confirm
 the change genuinely persisted: `interfaces.spec.ts` (eth0 description,
@@ -293,7 +293,7 @@ happened, not a real test failure; just retry once load settles.
   it against a fake VyOS server.
 - **CPU/memory/uptime/storage parser formats were reconstructed from
   vyos-1x's Python source, not confirmed against a real router** at
-  the time they were written (see `docs/roadmap.md`) - `login.spec.ts`
+  the time they were written - `login.spec.ts`
   asserts that the Dashboard shows the first three in the expected form,
   but not storage, which a live image may not report.
 - **The routes JSON-shape ambiguity** (`vyos.ShowRoutes`'s doc comment)

@@ -3,7 +3,7 @@ import { tftpServerPath } from './serviceTftpParse'
 import type { TFTPServerConfig } from './serviceTftpTypes'
 import type { ConfigOp } from './vyosApi'
 
-export interface TFTPListenAddressFormValues {
+interface TFTPListenAddressFormValues {
   address: string
   vrf: string
 }

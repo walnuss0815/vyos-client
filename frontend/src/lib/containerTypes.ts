@@ -195,7 +195,7 @@ export function blankContainerDefinition(): Omit<ContainerDefinition, 'name'> {
   }
 }
 
-export interface ContainerNetworkMacvlan {
+interface ContainerNetworkMacvlan {
   mode?: string
   parent?: string
 }

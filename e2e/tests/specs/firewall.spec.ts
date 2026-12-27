@@ -50,7 +50,7 @@ test('creates, changes, moves and deletes rulesets, rules, a group and options t
 
   await page.goto('/firewall/groups')
   let form = await openDrawer(page, 'Add group')
-  await choice(form, 'Type').selectOption('IPv6 address groups')
+  await choice(form, 'Type').selectOption('IPv6 address group')
   await text(form, 'Name').fill(GROUPS)
   await addToList(form, 'Members', '2001:db8::1', '2001:db8::10-2001:db8::20')
   await queue(form)
@@ -149,7 +149,7 @@ test('creates, changes, moves and deletes rulesets, rules, a group and options t
   await choice(form, 'Action').selectOption('accept')
   await queue(form)
   await page.goto('/firewall/groups')
-  form = await openDrawer(page, `Edit ipv6-address-group ${GROUPS}`)
+  form = await openDrawer(page, `Edit IPv6 address group ${GROUPS}`)
   await text(form, 'Description').fill('E2E group')
   await form.getByRole('button', { name: 'Remove 2001:db8::1', exact: true }).click()
   await queue(form)
@@ -163,7 +163,9 @@ test('creates, changes, moves and deletes rulesets, rules, a group and options t
   await expect(choice(options, 'TCP SYN cookies')).toHaveValue('')
   await expect(choice(options, 'Related connections')).toHaveValue('')
   await page.goto('/firewall/groups')
-  await expect(tableRow(page, GROUPS)).toHaveText(/E2E-HOSTS\s*2001:db8::10-2001:db8::20\s*E2E group/)
+  await expect(tableRow(page, GROUPS)).toHaveText(
+    /E2E-HOSTS\s*2001:db8::10-2001:db8::20\s*IPv6 rule 10 of E2ECHAIN\s*E2E group/,
+  )
   await openRuleset(page, 'ipv4/base/forward')
   await expect(tableRow(page, 'E2E other jump')).toHaveText(/20\s*accept\s*E2E other jump/)
   await openRuleset(page, `ipv4/custom/${CHAIN}`)
@@ -199,7 +201,7 @@ test('creates, changes, moves and deletes rulesets, rules, a group and options t
     await dialog.getByRole('button', { name: 'Delete' }).click()
   }
   await page.goto('/firewall/groups')
-  await page.getByRole('button', { name: `Delete ipv6-address-group ${GROUPS}` }).click()
+  await page.getByRole('button', { name: `Delete IPv6 address group ${GROUPS}` }).click()
   await commitPendingChanges(page)
 
   await page.goto('/firewall/rulesets')

@@ -2,6 +2,7 @@ import { Button, Drawer, Group } from '@mantine/core'
 import { useState, type ReactNode } from 'react'
 import { useCheckedSubmit } from '../hooks/useCheckedSubmit'
 import { useReturnFocus } from '../hooks/useReturnFocus'
+import { useUnloadQuestion } from '../hooks/useUnloadQuestion'
 import Modal from './Modal'
 
 interface FormDrawerProps {
@@ -27,6 +28,7 @@ export default function FormDrawer({ title, dirty, onSubmit, onClose, children }
   })
   const [asking, setAsking] = useState(false)
   useReturnFocus()
+  useUnloadQuestion(dirty)
 
   function close() {
     if (dirty) setAsking(true)

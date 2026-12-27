@@ -262,7 +262,7 @@ export function clientPoolToOps(kind: AccelPppKind, before: ClientPool | undefin
 
 // --- IPv6 pools -------------------------------------------------------------------
 
-export interface Ipv6PoolPrefix {
+interface Ipv6PoolPrefix {
   prefix: string
   /** The prefix length that each client gets. */
   mask: string

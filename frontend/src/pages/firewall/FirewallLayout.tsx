@@ -4,7 +4,7 @@ const tabs = [
   { to: '/firewall/zones', label: 'Zones' },
   { to: '/firewall/rulesets', label: 'Rulesets' },
   { to: '/firewall/groups', label: 'Groups' },
-  { to: '/firewall/global-options', label: 'Global options' },
+  { to: '/firewall/global-options', label: 'Global Options' },
 ]
 
 export default function FirewallLayout() {

@@ -209,7 +209,7 @@ function RouteForm({ family, route, routes, onClose }: RouteFormProps) {
 
   return (
     <FormDrawer
-      title={route ? `Edit ${label} route ${destination}` : `Add ${label} route`}
+      title={route ? `Edit static route ${destination}` : `Add ${label} route`}
       dirty={ops.length > 0 || (!route && destination !== '')}
       onSubmit={() =>
         queueChanges(ops, { kind: route ? 'changed' : 'new', text: `static route ${destination}` })

@@ -19,7 +19,7 @@ var ErrInvalidCredentials = errors.New("auth: invalid credentials")
 // whether they're valid, honoring per-source rate limiting. sourceKey
 // should uniquely identify the caller for rate-limiting purposes
 // (typically client IP). Two implementations exist, selected at
-// startup by AUTH_MODE (see docs/security.md and docs/roadmap.md):
+// startup by AUTH_MODE (see docs/security.md):
 // StaticVerifier (AUTH_MODE=static, the single shared UI admin
 // account) and VyOSUserVerifier (AUTH_MODE=vyos-users, verifies
 // against a real VyOS local user's own password).

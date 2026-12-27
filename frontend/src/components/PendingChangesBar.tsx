@@ -1,4 +1,6 @@
 import { ActionIcon, Button, Group, Text, UnstyledButton } from '@mantine/core'
+import IconChevronDown from '@tabler/icons-react/icons/IconChevronDown'
+import IconChevronUp from '@tabler/icons-react/icons/IconChevronUp'
 import IconX from '@tabler/icons-react/icons/IconX'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
@@ -37,12 +39,8 @@ const KEEP_COPY = {
 // Checks every path segment too, not just value: most producers only
 // ever put free text into value (a scalar leaf's own field), but a
 // handful embed user-typed text directly into a path segment instead
-// - e.g. bgpGlobalForm.ts's addNetworkOp/addRedistributionOps (a typed
-// prefix/source becomes a `network <prefix>`/`redistribute <source>`
-// tag-node segment) and haVrrpForm.ts's vrrpGroupToOps (a
-// typed address becomes an `address <addr>` tag-node segment) - both
-// producing ops with no `value` field at all for the offending
-// segment, which the old value-only check couldn't see.
+// - e.g. haVrrpForm.ts's vrrpGroupToOps (a typed address becomes an
+// `address <addr>` tag-node segment), whose op has no `value` at all.
 function hasInvalidQuote(op: ConfigOp): boolean {
   return (typeof op.value === 'string' && op.value.includes("'")) || op.path.some((segment) => segment.includes("'"))
 }
@@ -53,12 +51,45 @@ const TONES = {
   danger: 'border-danger-500/40',
 }
 
-/** Sits beside the sidebar from `lg` up, and below the menu on a phone. */
+/** Below the page, so it never covers any of it. */
 function Bar({ tone = 'neutral', children }: { tone?: keyof typeof TONES; children: ReactNode }) {
   return (
-    <div className={`fixed inset-x-0 bottom-0 z-20 border-t bg-surface-900 lg:left-56 ${TONES[tone]}`}>
+    <div className={`max-h-[70dvh] shrink-0 overflow-y-auto border-t bg-surface-900 ${TONES[tone]}`}>
       <div className="mx-auto max-w-5xl px-4 py-3 sm:px-6">{children}</div>
     </div>
+  )
+}
+
+interface ChangeCountProps {
+  expanded: boolean
+  onToggle: () => void
+  color?: string
+  children: ReactNode
+}
+
+/** How many changes there are. Shows or hides their list. */
+function ChangeCount({ expanded, onToggle, color, children }: ChangeCountProps) {
+  const Chevron = expanded ? IconChevronDown : IconChevronUp
+  return (
+    <UnstyledButton
+      onClick={onToggle}
+      aria-expanded={expanded}
+      fz="sm"
+      fw={500}
+      c={color}
+      className="flex items-center gap-1"
+    >
+      {children}
+      <Chevron aria-hidden size={16} className="shrink-0" />
+    </UnstyledButton>
+  )
+}
+
+function Note({ color, children }: { color: string; children: ReactNode }) {
+  return (
+    <Text size="sm" c={color} mt="xs">
+      {children}
+    </Text>
   )
 }
 
@@ -88,7 +119,7 @@ function ChangeList({ entries, onRemove }: { entries: PendingChange[][]; onRemov
               <div className="min-w-0 grow wrap-anywhere">
                 <Text size="sm">{text}</Text>
                 {invalidQuote && (
-                  <Text size="xs" c="var(--mantine-color-error)">
+                  <Text size="xs" c="red">
                     Contains an unsupported single quote.
                   </Text>
                 )}
@@ -151,10 +182,10 @@ export default function PendingChangesBar() {
   if (changes.length === 0 && !confirmShown && !error && !hasUnsavedCommit && dropped === 0) return null
 
   const droppedSecretsNotice = dropped > 0 && (
-    <div className="mt-2 text-sm text-warning-500">
-      <p className="flex flex-wrap items-center gap-2">
+    <Text component="div" size="sm" c="yellow" mt="xs">
+      <p>
         {dropped} change{dropped === 1 ? ' with secrets was' : 's with secrets were'} not restored after the
-        page reloaded; re-enter {dropped === 1 ? 'it' : 'them'} if still needed:
+        page reloaded; re-enter {dropped === 1 ? 'it' : 'them'} if still needed:{' '}
         <Button variant="subtle" color="gray" size="compact-xs" onClick={dismissDroppedSecrets}>
           Dismiss
         </Button>
@@ -164,7 +195,7 @@ export default function PendingChangesBar() {
           <li key={p}>{p}</li>
         ))}
       </ul>
-    </div>
+    </Text>
   )
 
   // An invalid Safe apply value must block committing (visibly, via the
@@ -314,16 +345,18 @@ export default function PendingChangesBar() {
       <Bar tone="warning">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="font-medium text-warning-500">{copy.question}</p>
-            <p className="text-sm text-slate-400">
+            <Text fw={500} c="yellow">
+              {copy.question}
+            </Text>
+            <Text size="sm" c="dimmed">
               {undoNotice?.text} ({confirm.secondsLeft}s&nbsp;left)
-            </p>
+            </Text>
           </div>
           <Button size="sm" color="green" className="shrink-0" onClick={() => void handleKeep()} disabled={busy}>
             {copy.button}
           </Button>
         </div>
-        {error && <p className="mt-2 text-sm text-danger-500">{error}</p>}
+        {error && <Note color="red">{error}</Note>}
       </Bar>
     )
   }
@@ -331,7 +364,9 @@ export default function PendingChangesBar() {
   if (changes.length === 0 && confirm.undoing) {
     return (
       <Bar tone="warning">
-        <p className="text-sm text-warning-500">{confirm.blockedReason}</p>
+        <Text size="sm" c="yellow">
+          {confirm.blockedReason}
+        </Text>
       </Bar>
     )
   }
@@ -342,7 +377,9 @@ export default function PendingChangesBar() {
     return (
       <Bar tone="danger">
         <Group justify="space-between" wrap="nowrap">
-          <p className="text-sm text-danger-500">{error}</p>
+          <Text size="sm" c="red">
+            {error}
+          </Text>
           <Button variant="default" className="shrink-0" onClick={() => setError(null)}>
             Dismiss
           </Button>
@@ -357,14 +394,9 @@ export default function PendingChangesBar() {
     return (
       <Bar tone="warning">
         <Group justify="space-between">
-          <UnstyledButton
-            onClick={() => setExpanded((v) => !v)}
-            aria-expanded={expanded}
-            className="text-sm font-medium text-warning-500 hover:brightness-110"
-          >
-            {committedEntries.length} change{committedEntries.length === 1 ? '' : 's'} committed but not saved{' '}
-            {expanded ? '▼' : '▲'}
-          </UnstyledButton>
+          <ChangeCount expanded={expanded} onToggle={() => setExpanded((v) => !v)} color="yellow">
+            {committedEntries.length} change{committedEntries.length === 1 ? '' : 's'} committed but not saved
+          </ChangeCount>
 
           <Group gap="xs">
             <Button variant="subtle" color="gray" onClick={() => setAsking('saved')}>
@@ -379,10 +411,10 @@ export default function PendingChangesBar() {
           </Group>
         </Group>
 
-        <p className="mt-2 text-xs text-slate-500">
+        <Text size="xs" c="dimmed" mt="xs">
           Unsaved changes are lost on reboot. Rollback discards them and restores the last saved configuration.
-        </p>
-        {blocked && <p className="mt-2 text-sm text-warning-500">{confirm.blockedReason}</p>}
+        </Text>
+        {blocked && <Note color="yellow">{confirm.blockedReason}</Note>}
         {droppedSecretsNotice}
 
         {expanded && <ChangeList entries={committedEntries} />}
@@ -420,25 +452,21 @@ export default function PendingChangesBar() {
 
   return (
     <Bar>
-      <Group justify="space-between">
-        <UnstyledButton
-          onClick={() => setExpanded((v) => !v)}
-          aria-expanded={expanded}
-          className="text-sm font-medium text-slate-200 hover:text-white"
-        >
-          {entries.length} change{entries.length === 1 ? '' : 's'} queued{' '}
-          <span className="text-slate-500">{expanded ? '▼' : '▲'}</span>
-        </UnstyledButton>
+      <Group justify="space-between" gap="xs">
+        <ChangeCount expanded={expanded} onToggle={() => setExpanded((v) => !v)}>
+          {entries.length} change{entries.length === 1 ? '' : 's'} queued
+        </ChangeCount>
 
-        <Group gap="xs">
+        <div className="sm:ml-auto">
           <SafeApplyField
-            kind="commit"
             enabled={safeApply}
             onEnabledChange={safeApplyInput.setEnabled}
             seconds={confirmSeconds}
             onSecondsChange={safeApplyInput.setSeconds}
             valid={confirmSecondsValid}
           />
+        </div>
+        <Group gap="xs" wrap="nowrap">
           <Button variant="default" onClick={() => setAsking('discard')} disabled={busy}>
             Discard all
           </Button>
@@ -458,16 +486,21 @@ export default function PendingChangesBar() {
         </Group>
       </Group>
 
-      {blocked && <p className="mt-2 text-sm text-warning-500">{confirm.blockedReason}</p>}
-      {!confirmSecondsValid && <p className="mt-2 text-sm text-danger-500">{SAFE_APPLY_RANGE_MESSAGE}</p>}
+      {safeApply && (
+        <Text size="xs" c="dimmed" mt="xs">
+          {undoNotice?.short}
+        </Text>
+      )}
+      {blocked && <Note color="yellow">{confirm.blockedReason}</Note>}
+      {!confirmSecondsValid && <Note color="red">{SAFE_APPLY_RANGE_MESSAGE}</Note>}
       {hasInvalidQuoteValue && (
-        <p className="mt-2 text-sm text-danger-500">
+        <Note color="red">
           {invalidQuoteChanges.length} queued change{invalidQuoteChanges.length === 1 ? ' contains' : 's contain'} a
           single quote (') character, which VyOS configuration values can't contain. Edit or discard{' '}
           {invalidQuoteChanges.length === 1 ? 'it' : 'them'} before committing.
-        </p>
+        </Note>
       )}
-      {error && <p className="mt-2 text-sm text-danger-500">{error}</p>}
+      {error && <Note color="red">{error}</Note>}
       {droppedSecretsNotice}
 
       {expanded && <ChangeList entries={entries} onRemove={remove} />}

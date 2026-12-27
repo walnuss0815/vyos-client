@@ -1,6 +1,7 @@
 import { Button, Group, Paper, Text } from '@mantine/core'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useCheckedSubmit } from '../hooks/useCheckedSubmit'
+import { useUnloadQuestion } from '../hooks/useUnloadQuestion'
 import type { ConfigOp } from '../lib/vyosApi'
 import { queueChanges } from '../store/pendingChanges'
 import QueuedBadge from './QueuedBadge'
@@ -47,6 +48,7 @@ export default function SettingsForm<V extends object>({
   const values = { ...saved, ...edits }
   const ops = toOps(saved, values)
   const edited = Object.keys(edits).length > 0
+  useUnloadQuestion(edited)
 
   const { submitted, onSubmit, clearSubmitted } = useCheckedSubmit(() => {
     if (ops.length > 0) {
@@ -93,10 +95,9 @@ export default function SettingsForm<V extends object>({
           justify="flex-end"
           gap="xs"
           mt="md"
-          // Just above the commit bar, for which the page has a padding.
           className={
             long
-              ? 'sticky -bottom-9 z-10 rounded-lg border border-surface-border bg-surface-900 p-2 shadow-lg lg:-bottom-8'
+              ? 'sticky bottom-2 z-10 rounded-lg border border-surface-border bg-surface-900 p-2 shadow-lg'
               : undefined
           }
         >

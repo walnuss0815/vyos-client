@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
 import { descriptionError, newNameError } from '../../lib/fieldChecks'
 import { groupNameError, groupToOps, memberError } from '../../lib/firewallGroupForm'
-import { GROUP_TYPE_LABELS, GROUP_TYPES, type FirewallGroup, type GroupType } from '../../lib/firewallTypes'
+import { GROUP_TYPE_LABELS, GROUP_TYPES, groupTypeTitle, type FirewallGroup, type GroupType } from '../../lib/firewallTypes'
 import type { Queued } from '../../lib/queuedRows'
 import { queueChanges } from '../../store/pendingChanges'
 import FormDrawer from '../FormDrawer'
@@ -37,14 +37,15 @@ export default function GroupForm({ group, groups, onClose }: GroupFormProps) {
   const interfaceNames = useInterfaceNames()
 
   const name = nameInput.trim()
+  const target = `${GROUP_TYPE_LABELS[type]} ${name}`
   const ops = groupToOps(type, name, group, { description, members })
   const sameType = groups.filter((other) => other.type === type)
 
   return (
     <FormDrawer
-      title={group ? `Edit ${type} ${name}` : 'Add group'}
+      title={group ? `Edit ${target}` : 'Add group'}
       dirty={ops.length > 0 || (!group && name !== '')}
-      onSubmit={() => queueChanges(ops, { kind: group ? 'changed' : 'new', text: `${type} ${name}` })}
+      onSubmit={() => queueChanges(ops, { kind: group ? 'changed' : 'new', text: target })}
       onClose={onClose}
     >
       {(submitted) => (
@@ -56,7 +57,7 @@ export default function GroupForm({ group, groups, onClose }: GroupFormProps) {
               data-autofocus={group ? undefined : true}
               value={type}
               onChange={(e) => setType(e.target.value as GroupType)}
-              data={GROUP_TYPES.map((value) => ({ value, label: GROUP_TYPE_LABELS[value] }))}
+              data={GROUP_TYPES.map((value) => ({ value, label: groupTypeTitle(value) }))}
             />
             <TextField
               label="Name"

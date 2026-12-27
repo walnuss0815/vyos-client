@@ -43,7 +43,10 @@ export default function CertificatesPage() {
     { label: 'Name', render: (cert) => cert.name, compare: (a, b) => compareStrings(a.name, b.name), mono: true },
     { label: 'Description', render: (cert) => cert.description },
     { label: 'ACME domains', render: (cert) => cert.acme.domainNames.join(', '), mono: true },
-    { label: 'Expires', render: (cert) => <ExpiryBadge entry={expiry.get(cert.name)} /> },
+    {
+      label: 'Expires',
+      render: (cert) => expiry.get(cert.name)?.notAfter && <ExpiryBadge entry={expiry.get(cert.name)} />,
+    },
   ]
   const addButton = <Button onClick={() => setForm({})}>Add certificate</Button>
 

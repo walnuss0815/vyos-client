@@ -3,7 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 import type { ContainerImageUpdateCheck } from '../lib/vyosApi'
 
 /** One remembered "Check for update" result for a single container. */
-export interface CachedContainerImageUpdateCheck {
+interface CachedContainerImageUpdateCheck {
   result: ContainerImageUpdateCheck
   /** The exact image reference this result was checked against - a
    * cached entry is only ever shown when it still matches the

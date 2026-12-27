@@ -1,4 +1,4 @@
-import { Button, Title } from '@mantine/core'
+import { Button, Text, Title } from '@mantine/core'
 import { Link } from 'react-router-dom'
 
 export default function NotFoundPage() {
@@ -7,7 +7,9 @@ export default function NotFoundPage() {
       <Title order={1} size="h3" mb="xs">
         Page not found
       </Title>
-      <p className="mb-4 text-sm text-slate-400">There is no page at this address.</p>
+      <Text size="sm" c="dimmed" mb="md">
+        There is no page at this address.
+      </Text>
       <Button component={Link} to="/">
         Go to the dashboard
       </Button>

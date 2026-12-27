@@ -1,5 +1,6 @@
 import { child, entriesOf } from './configTree'
 import { fieldOps } from './configOps'
+import { rulesetName } from './firewallGroupUses'
 import { rulesetPath, type RulesetRef } from './firewallParse'
 import type { FirewallRuleset } from './firewallTypes'
 import type { ConfigOp } from './vyosApi'
@@ -58,7 +59,7 @@ export function rulesetUsers(firewall: unknown, { id, family }: RulesetRef): str
     entriesOf(node)
       .filter(([key]) => chain !== 'name' || key !== id)
       .flatMap(([key, ruleset]) => {
-        const name = chain === 'name' ? key : [chain, key].filter((part) => part !== 'filter').join(' ')
+        const name = rulesetName(chain, key)
         return [
           child(ruleset, 'default-jump-target') === id && `the default action of ${name}`,
           ...entriesOf(child(ruleset, 'rule'))

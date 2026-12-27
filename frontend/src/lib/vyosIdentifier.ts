@@ -8,7 +8,7 @@
  * round-trip to VyOS's own commit-time validation, surfaced as an
  * opaque 422 error.
  */
-export const VYOS_IDENTIFIER_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/
+const VYOS_IDENTIFIER_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/
 
 export function isValidVyOSIdentifier(name: string): boolean {
   return VYOS_IDENTIFIER_PATTERN.test(name)

@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { renderWithProviders } from '../test/testUtils'
 import ErrorBoundary from './ErrorBoundary'
 
 function Bomb({ shouldThrow }: { shouldThrow: boolean }) {
@@ -12,7 +13,7 @@ function Bomb({ shouldThrow }: { shouldThrow: boolean }) {
 
 describe('ErrorBoundary', () => {
   it('renders children normally when nothing throws', () => {
-    render(
+    renderWithProviders(
       <ErrorBoundary>
         <Bomb shouldThrow={false} />
       </ErrorBoundary>,
@@ -24,7 +25,7 @@ describe('ErrorBoundary', () => {
     // React logs the error to the console by default; keep test output clean.
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-    render(
+    renderWithProviders(
       <ErrorBoundary>
         <Bomb shouldThrow={true} />
       </ErrorBoundary>,
@@ -42,7 +43,7 @@ describe('ErrorBoundary', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     const user = userEvent.setup()
 
-    const { rerender } = render(
+    const { rerender } = renderWithProviders(
       <ErrorBoundary>
         <Bomb shouldThrow={true} />
       </ErrorBoundary>,
@@ -72,7 +73,7 @@ describe('ErrorBoundary', () => {
   it('leaves errors other than failed page downloads to the boundary above', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-    render(
+    renderWithProviders(
       <ErrorBoundary>
         <p>Menu</p>
         <ErrorBoundary pageKey="/logs">

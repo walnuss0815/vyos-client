@@ -6,7 +6,7 @@ import { useLiveChartsStore } from './liveCharts'
 import { usePendingChangesStore } from './pendingChanges'
 import { useUnsavedCommitStore } from './unsavedCommit'
 
-export type SessionStatus = 'unknown' | 'authenticated' | 'anonymous'
+type SessionStatus = 'unknown' | 'authenticated' | 'anonymous'
 
 // Mirrors lastUser in sessionStorage, where the pending-changes cart
 // lives too, so a reload can't hand one user's queue to another.
