@@ -1,264 +1,330 @@
+import { Alert, Badge, Button, Fieldset, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
-import StaticRouteCard from '../../components/routing/StaticRouteCard'
-import LoadError from '../../components/LoadError'
-import { useRoutingConfig } from '../../hooks/useRoutingConfig'
-import { staticRoutePath } from '../../lib/routingParse'
-import type { RouteFamily } from '../../lib/routingTypes'
-import { buttonClass, inputClass, labelClass } from '../../lib/formStyles'
-import { noExtensionInputProps } from '../../lib/inputProtection'
-import { usePendingChangesStore } from '../../store/pendingChanges'
+import CheckField from '../../components/CheckField'
+import DataTable, { type Column } from '../../components/DataTable'
+import DeleteAction from '../../components/DeleteAction'
+import EntriesField from '../../components/EntriesField'
+import FormDrawer from '../../components/FormDrawer'
+import InterfaceField from '../../components/InterfaceField'
+import ListField from '../../components/ListField'
+import LoadState from '../../components/LoadState'
+import RowAction from '../../components/RowAction'
+import Section from '../../components/Section'
+import SelectField from '../../components/SelectField'
+import TextField from '../../components/TextField'
+import { useInterfaceNames } from '../../hooks/useInterfaceNames'
+import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { ipAddressError, newNameError, numberError, prefixError } from '../../lib/fieldChecks'
+import type { Queued } from '../../lib/queuedRows'
+import { compareNames } from '../../lib/sortable'
+import {
+  blankDiscard,
+  blankRoutePath,
+  blankStaticRoute,
+  DISCARD_KINDS,
+  isDefaultRoute,
+  parseStaticRoutes,
+  staticRoutePath,
+  staticRouteToOps,
+  type Discard,
+  type DiscardKind,
+  type RouteFamily,
+  type RoutePath,
+  type StaticRoute,
+  type StaticRouteValues,
+} from '../../lib/staticRouteForm'
+import { queueChanges } from '../../store/pendingChanges'
+
+const FAMILIES = [
+  { family: 'ipv4', label: 'IPv4', prefix: '198.51.100.0/24', nextHop: '192.0.2.1' },
+  { family: 'ipv6', label: 'IPv6', prefix: '2001:db8:1::/48', nextHop: '2001:db8::1' },
+] as const
+
+const columns: Column<StaticRoute>[] = [
+  {
+    label: 'Destination',
+    render: (route) => route.destination,
+    compare: (a, b) => compareNames(a.destination, b.destination),
+    mono: true,
+  },
+  {
+    label: 'Paths',
+    render: (route) =>
+      describePaths(route).map((path) => (
+        <span key={path} className="block">
+          {path}
+        </span>
+      )),
+    mono: true,
+  },
+]
+
+function describePaths(route: StaticRoute): string[] {
+  const describe = (path: string, { distance, tag, disabled }: Partial<RoutePath & Discard>) =>
+    [path, distance && `distance ${distance}`, tag && `tag ${tag}`, disabled && '(disabled)'].filter(Boolean).join(' ')
+  const paths = [
+    ...route.nextHops.map((path) => describe(path.via, path)),
+    ...route.interfaces.map((path) => describe(path.via, path)),
+    ...route.dhcpInterfaces.map((name) => `DHCP gateway on ${name}`),
+    ...DISCARD_KINDS.filter((kind) => route[kind].active).map((kind) =>
+      describe(kind, { ...route[kind], disabled: route.disabledDiscards.includes(kind) }),
+    ),
+  ]
+  return paths.length > 0 ? paths : ['none']
+}
 
 export default function StaticRoutesPage() {
-  const { data, staticRoutes, isLoading, isError } = useRoutingConfig()
-  const [showCreate, setShowCreate] = useState(false)
-
-  const ipv4Routes = staticRoutes.filter((r) => r.family === 'ipv4')
-  const ipv6Routes = staticRoutes.filter((r) => r.family === 'ipv6')
+  const { rows, loaded, isError } = useQueuedConfig('protocols')
 
   return (
-    <div>
-      <div className="mb-4 flex items-center justify-between">
-        <p className="text-sm text-slate-400">
-          Manually configured paths to specific destinations - via a next-hop address, an
-          outbound interface, a DHCP-derived gateway, or an explicit reject/blackhole.
-        </p>
-        <button
-          onClick={() => setShowCreate((v) => !v)}
-          className={`shrink-0 bg-accent-600 ${buttonClass}`}
-        >
-          {showCreate ? 'Cancel' : '+ New route'}
-        </button>
-      </div>
-
-      {showCreate && (
-        <CreateRouteForm
-          existingDestinations={staticRoutes.map((r) => `${r.family} ${r.destination}`)}
-          onDone={() => setShowCreate(false)}
+    <LoadState loaded={loaded} isError={isError} error="Failed to load static routes.">
+      {FAMILIES.map(({ family }) => (
+        <RouteSection
+          key={family}
+          family={family}
+          routes={rows(
+            (protocols) => parseStaticRoutes(protocols, family),
+            (route) => staticRoutePath(family, route.destination),
+          )}
         />
-      )}
-
-      {isLoading && <p className="text-sm text-slate-400">Loading…</p>}
-      {isError && <LoadError>Failed to load routing configuration.</LoadError>}
-
-      {data && (
-        <div className="space-y-8">
-          <section>
-            <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-slate-500">
-              IPv4 ({ipv4Routes.length})
-            </h2>
-            <div className="space-y-3">
-              {ipv4Routes.map((route) => (
-                <StaticRouteCard key={route.destination} route={route} />
-              ))}
-              {ipv4Routes.length === 0 && (
-                <p className="text-sm text-slate-500">No IPv4 static routes configured yet.</p>
-              )}
-            </div>
-          </section>
-          <section>
-            <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-slate-500">
-              IPv6 ({ipv6Routes.length})
-            </h2>
-            <div className="space-y-3">
-              {ipv6Routes.map((route) => (
-                <StaticRouteCard key={route.destination} route={route} />
-              ))}
-              {ipv6Routes.length === 0 && (
-                <p className="text-sm text-slate-500">No IPv6 static routes configured yet.</p>
-              )}
-            </div>
-          </section>
-        </div>
-      )}
-    </div>
+      ))}
+    </LoadState>
   )
 }
 
-type ViaKind = 'next-hop' | 'interface' | 'dhcp-interface' | 'reject' | 'blackhole'
-
-const VIA_LABELS: Record<ViaKind, string> = {
-  'next-hop': 'Next-hop address',
-  interface: 'Interface',
-  'dhcp-interface': 'DHCP interface',
-  reject: 'Reject',
-  blackhole: 'Blackhole',
-}
-
-function CreateRouteForm({
-  existingDestinations,
-  onDone,
-}: {
-  existingDestinations: string[]
-  onDone: () => void
-}) {
-  const [family, setFamily] = useState<RouteFamily>('ipv4')
-  const [destination, setDestination] = useState('')
-  const [viaKind, setViaKind] = useState<ViaKind>('next-hop')
-  const [viaValue, setViaValue] = useState('')
-  const [distance, setDistance] = useState('')
-  const [tag, setTag] = useState('')
-  const add = usePendingChangesStore((s) => s.add)
-
-  const trimmedDestination = destination.trim()
-  // IPv4 gets a real CIDR regex (matching every other IPv4-CIDR field
-  // in this app, e.g. DHCP's subnet creation); IPv6 CIDR validation is
-  // deliberately looser (non-empty with a prefix length) rather than a
-  // full address-format regex, consistent with how this codebase
-  // generally favors light client-side validation and leaves full
-  // correctness to VyOS's own commit-time checks.
-  const destinationValid =
-    family === 'ipv4'
-      ? /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\/\d{1,2}$/.test(trimmedDestination)
-      : /^[0-9a-fA-F:]+\/\d{1,3}$/.test(trimmedDestination)
-  const destinationTaken = existingDestinations.includes(`${family} ${trimmedDestination}`)
-  const needsViaValue = viaKind === 'next-hop' || viaKind === 'interface' || viaKind === 'dhcp-interface'
-  const needsDistance = viaKind !== 'dhcp-interface'
-  const valid = destinationValid && !destinationTaken && (!needsViaValue || viaValue.trim() !== '')
-
-  function submit() {
-    if (!valid) return
-    const base = staticRoutePath(family, trimmedDestination)
-    const chain = family === 'ipv6' ? 'route6' : 'route'
-    const pathLabel = `protocols static ${chain} ${trimmedDestination}`
-    const trimmedDistance = distance.trim()
-    const trimmedTag = tag.trim()
-
-    if (viaKind === 'dhcp-interface') {
-      add({
-        op: { op: 'set', path: [...base, 'dhcp-interface'], value: viaValue.trim(), additive: true },
-        label: `set ${pathLabel} dhcp-interface '${viaValue.trim()}'`,
-      })
-    } else if (viaKind === 'reject' || viaKind === 'blackhole') {
-      const viaPath = [...base, viaKind]
-      add({ op: { op: 'set', path: viaPath }, label: `set ${pathLabel} ${viaKind}` })
-      if (trimmedDistance) {
-        add({
-          op: { op: 'set', path: [...viaPath, 'distance'], value: trimmedDistance },
-          label: `set ${pathLabel} ${viaKind} distance '${trimmedDistance}'`,
-        })
-      }
-      if (trimmedTag) {
-        add({
-          op: { op: 'set', path: [...viaPath, 'tag'], value: trimmedTag },
-          label: `set ${pathLabel} ${viaKind} tag '${trimmedTag}'`,
-        })
-      }
-    } else {
-      const entryPath = [...base, viaKind, viaValue.trim()]
-      add({ op: { op: 'set', path: entryPath }, label: `set ${pathLabel} ${viaKind} ${viaValue.trim()}` })
-      if (trimmedDistance) {
-        add({
-          op: { op: 'set', path: [...entryPath, 'distance'], value: trimmedDistance },
-          label: `set ${pathLabel} ${viaKind} ${viaValue.trim()} distance '${trimmedDistance}'`,
-        })
-      }
-    }
-    onDone()
-  }
+function RouteSection({ family, routes }: { family: RouteFamily; routes: Queued<StaticRoute>[] }) {
+  const { label } = FAMILIES.find((f) => f.family === family)!
+  const [form, setForm] = useState<{ route?: StaticRoute }>()
 
   return (
-    <div className="mb-4 rounded-xl border border-surface-border bg-surface-900 p-4">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <label className={labelClass}>
-          Family
-          <select
-            value={family}
-            onChange={(e) => setFamily(e.target.value as RouteFamily)}
-            className={inputClass}
-          >
-            <option value="ipv4">IPv4</option>
-            <option value="ipv6">IPv6</option>
-          </select>
-        </label>
-        <label className={`${labelClass} col-span-2`}>
-          Destination
-          <input
-            {...noExtensionInputProps}
-            autoFocus
-            value={destination}
-            onChange={(e) => setDestination(e.target.value)}
-            placeholder={family === 'ipv6' ? '2001:db8::/32' : '192.0.2.0/24'}
-            className={inputClass}
-          />
-          {trimmedDestination !== '' && !destinationValid && (
-            <span className="text-danger-500">Must be a valid CIDR.</span>
-          )}
-          {destinationTaken && (
-            <span className="text-danger-500">This destination is already configured.</span>
-          )}
-        </label>
-        <label className={labelClass}>
-          Via
-          <select
-            value={viaKind}
-            onChange={(e) => setViaKind(e.target.value as ViaKind)}
-            className={inputClass}
-          >
-            {(Object.keys(VIA_LABELS) as ViaKind[]).map((kind) => (
-              <option key={kind} value={kind}>
-                {VIA_LABELS[kind]}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      {needsViaValue && (
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          <label className={labelClass}>
-            {viaKind === 'next-hop' ? 'Next-hop address' : 'Interface name'}
-            <input
-              {...noExtensionInputProps}
-              value={viaValue}
-              onChange={(e) => setViaValue(e.target.value)}
-              placeholder={
-                viaKind === 'next-hop' ? (family === 'ipv6' ? '2001:db8::1' : '10.0.0.254') : 'eth0'
-              }
-              className={inputClass}
-            />
-          </label>
-          {needsDistance && (
-            <label className={labelClass}>
-              Distance (optional)
-              <input
-                {...noExtensionInputProps}
-                value={distance}
-                onChange={(e) => setDistance(e.target.value.replace(/[^0-9]/g, ''))}
-                placeholder="1-255"
-                className={inputClass}
+    <Section title={`${label} routes`} action={<Button onClick={() => setForm({})}>Add {label} route</Button>}>
+      <DataTable
+        rows={routes}
+        rowKey={(route) => route.destination}
+        columns={columns}
+        badges={(route) => isDefaultRoute(route.destination) && <Badge color="gray">Default route</Badge>}
+        actions={(route) => {
+          const target = `static route ${route.destination}`
+          return (
+            <>
+              {route.queued !== 'deleted' && (
+                <RowAction kind="edit" target={target} onClick={() => setForm({ route })} />
+              )}
+              <DeleteAction
+                row={route}
+                path={staticRoutePath(family, route.destination)}
+                target={target}
+                warning={
+                  isDefaultRoute(route.destination)
+                    ? 'This is the default route. Without it, the router can lose its internet access, and you can lose access to this app.'
+                    : undefined
+                }
               />
-            </label>
+            </>
+          )
+        }}
+        empty={`No ${label} static routes yet.`}
+      />
+      {form && <RouteForm family={family} route={form.route} routes={routes} onClose={() => setForm(undefined)} />}
+    </Section>
+  )
+}
+
+interface RouteFormProps {
+  family: RouteFamily
+  /** undefined = adding a new route. */
+  route?: StaticRoute
+  /** All routes of the family. */
+  routes: Queued<StaticRoute>[]
+  onClose: () => void
+}
+
+function RouteForm({ family, route, routes, onClose }: RouteFormProps) {
+  const { label, prefix, nextHop } = FAMILIES.find((f) => f.family === family)!
+  const ipv6 = family === 'ipv6'
+  const [destinationInput, setDestination] = useState(route?.destination ?? '')
+  const [values, setValues] = useState<StaticRouteValues>(route ?? blankStaticRoute())
+  const interfaceNames = useInterfaceNames()
+
+  const destination = destinationInput.trim()
+  const ops = staticRouteToOps(family, destination, route, values)
+  const hasPath =
+    values.nextHops.length + values.interfaces.length + values.dhcpInterfaces.length > 0 ||
+    DISCARD_KINDS.some((kind) => values[kind].active)
+
+  // VyOS accepts only one of them, unless the other is disabled.
+  const discardKind = DISCARD_KINDS.filter((kind) => values[kind].active).sort(
+    (a, b) => Number(isDisabled(a)) - Number(isDisabled(b)),
+  )[0]
+  const discard = discardKind ? values[discardKind] : blankDiscard()
+
+  function isDisabled(kind: DiscardKind) {
+    return route?.disabledDiscards.includes(kind) ?? false
+  }
+
+  function updateDiscard(changed: Partial<Discard>) {
+    update({ [discardKind]: { ...discard, ...changed } })
+  }
+
+  function update(changed: Partial<StaticRouteValues>) {
+    setValues((v) => ({ ...v, ...changed }))
+  }
+
+  function destinationError(submitted: boolean) {
+    if (route) return
+    if (!destination) return submitted && 'Enter a destination.'
+    return (
+      prefixError(destination, ipv6) ??
+      newNameError(
+        destination,
+        routes.map((other) => ({ name: other.destination, queued: other.queued })),
+      )
+    )
+  }
+
+  function viaError(paths: RoutePath[], index: number, submitted: boolean) {
+    const via = paths[index].via.trim()
+    if (!via) return submitted && 'Fill this in, or remove the entry.'
+    if (paths.findIndex((path) => path.via.trim() === via) !== index) return `${via} is already in the list.`
+  }
+
+  const distanceField = (distance: string, onChange: (distance: string) => void) => (
+    <TextField
+      label="Distance"
+      inputMode="numeric"
+      placeholder="1"
+      value={distance}
+      onChange={onChange}
+      error={numberError(distance, 1, 255)}
+      hint="The router uses the path with the lowest distance. The others are only used when it fails."
+    />
+  )
+
+  const pathFields = (path: RoutePath, updatePath: (path: Partial<RoutePath>) => void) => (
+    <>
+      {distanceField(path.distance, (distance) => updatePath({ distance }))}
+      <CheckField label="Disabled" value={path.disabled} onChange={(disabled) => updatePath({ disabled })} />
+    </>
+  )
+
+  return (
+    <FormDrawer
+      title={route ? `Edit ${label} route ${destination}` : `Add ${label} route`}
+      dirty={ops.length > 0 || (!route && destination !== '')}
+      onSubmit={() =>
+        queueChanges(ops, { kind: route ? 'changed' : 'new', text: `static route ${destination}` })
+      }
+      onClose={onClose}
+    >
+      {(submitted) => (
+        <Stack gap="sm">
+          {isDefaultRoute(destination) && (
+            <Alert color="yellow" py="xs">
+              This is the default route. If its path doesn't work, the router can lose its internet access, and you can
+              lose access to this app. Use Safe apply for such a change.
+            </Alert>
           )}
-        </div>
-      )}
+          <TextField
+            label="Destination"
+            required={!route}
+            data-autofocus={route ? undefined : true}
+            disabled={!!route}
+            placeholder={prefix}
+            value={destinationInput}
+            onChange={setDestination}
+            error={destinationError(submitted)}
+            hint={route ? undefined : `The network to reach, or ${ipv6 ? '::/0' : '0.0.0.0/0'} for the default route.`}
+          />
 
-      {(viaKind === 'reject' || viaKind === 'blackhole') && (
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          <label className={labelClass}>
-            Distance (optional)
-            <input
-              {...noExtensionInputProps}
-              value={distance}
-              onChange={(e) => setDistance(e.target.value.replace(/[^0-9]/g, ''))}
-              placeholder="1-255"
-              className={inputClass}
-            />
-          </label>
-          <label className={labelClass}>
-            Tag (optional)
-            <input
-              {...noExtensionInputProps}
-              value={tag}
-              onChange={(e) => setTag(e.target.value.replace(/[^0-9]/g, ''))}
-              className={inputClass}
-            />
-          </label>
-        </div>
-      )}
+          <EntriesField
+            legend="Next hops"
+            entryName="next hop"
+            entries={values.nextHops}
+            onChange={(nextHops) => update({ nextHops })}
+            blank={blankRoutePath}
+            error={submitted && !hasPath && 'Add at least one path, here or below.'}
+          >
+            {(path, updatePath, isNew) => (
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+                <TextField
+                  label="Address"
+                  disabled={!isNew}
+                  placeholder={nextHop}
+                  value={path.via}
+                  onChange={(via) => updatePath({ via })}
+                  error={viaError(values.nextHops, values.nextHops.indexOf(path), submitted) || ipAddressError(path.via, label)}
+                />
+                {pathFields(path, updatePath)}
+              </SimpleGrid>
+            )}
+          </EntriesField>
 
-      <button onClick={submit} disabled={!valid} className={`mt-3 bg-accent-600 ${buttonClass}`}>
-        Queue route creation
-      </button>
-    </div>
+          <EntriesField
+            legend="Interfaces without a next hop"
+            entryName="interface"
+            entries={values.interfaces}
+            onChange={(interfaces) => update({ interfaces })}
+            blank={blankRoutePath}
+          >
+            {(path, updatePath, isNew) => (
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+                <InterfaceField
+                  label="Interface"
+                  disabled={!isNew}
+                  placeholder="wg0"
+                  value={path.via}
+                  onChange={(via) => updatePath({ via })}
+                  error={viaError(values.interfaces, values.interfaces.indexOf(path), submitted)}
+                />
+                {pathFields(path, updatePath)}
+              </SimpleGrid>
+            )}
+          </EntriesField>
+
+          {!ipv6 && (
+            <ListField
+              label="Gateway from DHCP on"
+              placeholder="eth0"
+              suggestions={interfaceNames}
+              value={values.dhcpInterfaces}
+              onChange={(dhcpInterfaces) => update({ dhcpInterfaces })}
+              hint="Interfaces that get their address by DHCP. The route uses the gateway that they get with it."
+            />
+          )}
+
+          <Fieldset legend="Drop the traffic">
+            <Stack gap="xs">
+              <SelectField
+                label="Drop"
+                options={DISCARD_KINDS}
+                empty="No"
+                value={discardKind ?? ''}
+                onChange={(kind) =>
+                  update({
+                    ...(discardKind && { [discardKind]: blankDiscard() }),
+                    ...(kind && { [kind]: { ...discard, active: true } }),
+                  })
+                }
+                hint="Blackhole drops the traffic silently. Reject also tells the sender that the destination can't be reached."
+              />
+              {discardKind && (
+                <SimpleGrid cols={2} spacing="xs">
+                  {distanceField(discard.distance, (distance) => updateDiscard({ distance }))}
+                  <TextField
+                    label="Tag"
+                    inputMode="numeric"
+                    placeholder="none"
+                    value={discard.tag}
+                    onChange={(tag) => updateDiscard({ tag })}
+                    error={numberError(discard.tag, 1, 4294967295)}
+                    hint="A number that route maps can match."
+                  />
+                </SimpleGrid>
+              )}
+            </Stack>
+          </Fieldset>
+        </Stack>
+      )}
+    </FormDrawer>
   )
 }

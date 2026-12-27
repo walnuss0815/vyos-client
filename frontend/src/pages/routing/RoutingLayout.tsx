@@ -5,6 +5,7 @@ const tabs = [
   { to: '/protocols/static', label: 'Static Routes' },
   { to: '/protocols/bgp', label: 'BGP' },
   { to: '/protocols/ospf', label: 'OSPF' },
+  { to: '/protocols/ospfv3', label: 'OSPFv3' },
 ]
 
 export default function RoutingLayout() {

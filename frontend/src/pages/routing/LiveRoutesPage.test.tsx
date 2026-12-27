@@ -1,10 +1,19 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { useRefreshSettingsStore } from '../../store/refreshSettings'
 import { server } from '../../test/mocks/server'
 import { renderWithProviders } from '../../test/testUtils'
-import { useRefreshSettingsStore } from '../../store/refreshSettings'
 import LiveRoutesPage from './LiveRoutesPage'
+
+const defaultRoute = (prefix: string) => ({
+  prefix,
+  protocol: 'static',
+  selected: true,
+  distance: 1,
+  metric: 0,
+  nexthops: [],
+})
 
 beforeEach(() => {
   localStorage.clear()
@@ -12,25 +21,17 @@ beforeEach(() => {
 })
 
 describe('LiveRoutesPage', () => {
-  it('renders separate IPv4 and IPv6 sections with their own counts and the refresh control', async () => {
+  it('shows a table for each family and the refresh control', async () => {
     server.use(
       http.get('/api/routes', () =>
-        HttpResponse.json({
-          ipv4: [
-            { prefix: '0.0.0.0/0', protocol: 'static', selected: true, distance: 1, metric: 0, nexthops: [] },
-          ],
-          ipv6: [
-            { prefix: '::/0', protocol: 'static', selected: true, distance: 1, metric: 0, nexthops: [] },
-          ],
-        }),
+        HttpResponse.json({ ipv4: [defaultRoute('0.0.0.0/0')], ipv6: [defaultRoute('::/0')] }),
       ),
     )
     renderWithProviders(<LiveRoutesPage />)
 
-    expect(await screen.findByText('0.0.0.0/0')).toBeInTheDocument()
-    expect(screen.getByText('::/0')).toBeInTheDocument()
-    expect(screen.getByText('IPv4 (1)')).toBeInTheDocument()
-    expect(screen.getByText('IPv6 (1)')).toBeInTheDocument()
+    const ipv4 = await screen.findByRole('region', { name: 'IPv4 routes' })
+    expect(within(ipv4).getByText('0.0.0.0/0')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'IPv6 routes' })).getByText('::/0')).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: /auto-refresh/i })).toBeInTheDocument()
   })
 
@@ -38,6 +39,6 @@ describe('LiveRoutesPage', () => {
     server.use(http.get('/api/routes', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
     renderWithProviders(<LiveRoutesPage />)
 
-    expect(await screen.findByText(/failed to load routing information/i)).toBeInTheDocument()
+    expect(await screen.findByText(/failed to load the live routes/i)).toBeInTheDocument()
   })
 })

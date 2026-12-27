@@ -1,115 +1,120 @@
-import { useSort } from '../hooks/useSort'
-import { compareNumbers, compareStrings, sortRows } from '../lib/sortable'
+import { Badge, Stack, Text } from '@mantine/core'
+import { useMemo, useState } from 'react'
+import { compareNumbers, compareStrings } from '../lib/sortable'
 import type { Route } from '../lib/vyosApi'
-import SortableHeader from './SortableHeader'
+import DataTable, { type Column } from './DataTable'
+import TextField from './TextField'
 
-const PROTOCOL_COLOR: Record<string, string> = {
-  connected: 'text-success-500',
-  static: 'text-accent-500',
-  bgp: 'text-warning-500',
-  ospf: 'text-warning-500',
-  rip: 'text-warning-500',
+/** Routers can have many thousand routes. */
+const MAX_ROWS = 100
+
+const PROTOCOL_COLORS: Record<string, string> = {
+  connected: 'green',
+  static: 'blue',
+  bgp: 'yellow',
+  ospf: 'yellow',
+  ospf6: 'yellow',
+  rip: 'yellow',
 }
 
-type SortColumn = 'prefix' | 'protocol' | 'distanceMetric' | 'uptime'
+/** A prefix can have several routes, so its place in the list is the key. */
+type Row = Route & { index: number }
 
-const COMPARATORS: Record<SortColumn, (a: Route, b: Route) => number> = {
-  prefix: (a, b) => compareStrings(a.prefix, b.prefix),
-  protocol: (a, b) => compareStrings(a.protocol, b.protocol),
-  // Distance and metric are shown as one combined column, so they
-  // sort together too: primarily by distance, tie-broken by metric.
-  distanceMetric: (a, b) => compareNumbers(a.distance, b.distance) || compareNumbers(a.metric, b.metric),
-  uptime: (a, b) => compareStrings(a.uptime ?? '', b.uptime ?? ''),
-}
+const columns: Column<Row>[] = [
+  {
+    label: 'Prefix',
+    render: (route) => (
+      <span>
+        {route.prefix}
+        {route.selected && <span> *</span>}
+      </span>
+    ),
+    compare: (a, b) => compareNumbers(a.index, b.index),
+    mono: true,
+  },
+  {
+    label: 'Protocol',
+    render: ({ protocol }) => <Badge color={PROTOCOL_COLORS[protocol] ?? 'gray'}>{protocol}</Badge>,
+    compare: (a, b) => compareStrings(a.protocol, b.protocol),
+  },
+  {
+    label: 'Distance/Metric',
+    render: (route) => `${route.distance}/${route.metric}`,
+    compare: (a, b) => compareNumbers(a.distance, b.distance) || compareNumbers(a.metric, b.metric),
+    mono: true,
+  },
+  {
+    label: 'Next hop',
+    render: ({ nexthops }) =>
+      nexthops.length > 0
+        ? nexthops.map(({ ip, interfaceName, directlyConnected }, i) => (
+            <span key={i} className="block">
+              {directlyConnected ? 'directly connected' : (ip ?? '—')}
+              {interfaceName && ` via ${interfaceName}`}
+            </span>
+          ))
+        : '—',
+    mono: true,
+  },
+  {
+    label: 'Uptime',
+    render: (route) => route.uptime || '—',
+    compare: (a, b) => compareNumbers(uptimeSeconds(a.uptime), uptimeSeconds(b.uptime)),
+    mono: true,
+  },
+]
 
-/** Renders one routing table (a single address family's worth of
- * routes) - prefix, protocol, distance/metric, next hop(s), uptime.
- * Shared by the Dashboard preview (sliced) and the full Routes page
- * (one instance per family, since IPv4 and IPv6 routing tables are
- * conceptually separate lists, not one mixed one).
- * Sortable by every scalar column (not Next hop, which is
- * array-valued); sort state is local and resets on remount, defaults
- * to Protocol ascending. */
+/** The live routes of one address family. */
 export default function RoutesTable({ routes }: { routes: Route[] }) {
-  const { sort, toggle } = useSort<SortColumn>('protocol')
-  const sorted = sortRows(routes, sort.direction, COMPARATORS[sort.column])
+  const [filter, setFilter] = useState('')
+
+  // The backend doesn't return them in a fixed order.
+  const rows = useMemo(() => {
+    const { compare } = new Intl.Collator(undefined, { numeric: true })
+    return [...routes].sort((a, b) => compare(a.prefix, b.prefix)).map((route, index) => ({ ...route, index }))
+  }, [routes])
+
+  const text = filter.trim().toLowerCase()
+  const shown = text ? rows.filter((route) => matches(route, text)) : rows
+  const count = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'route' : 'routes'}`
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-surface-border">
-      <table className="w-full text-sm">
-        <thead className="bg-surface-900 text-left text-xs uppercase tracking-wide text-slate-500">
-          <tr>
-            <SortableHeader
-              label="Prefix"
-              active={sort.column === 'prefix'}
-              direction={sort.direction}
-              onClick={() => toggle('prefix')}
-            />
-            <SortableHeader
-              label="Protocol"
-              active={sort.column === 'protocol'}
-              direction={sort.direction}
-              onClick={() => toggle('protocol')}
-            />
-            <SortableHeader
-              label="Distance/Metric"
-              active={sort.column === 'distanceMetric'}
-              direction={sort.direction}
-              onClick={() => toggle('distanceMetric')}
-            />
-            <th className="px-3 py-2">Next hop</th>
-            <SortableHeader
-              label="Uptime"
-              active={sort.column === 'uptime'}
-              direction={sort.direction}
-              onClick={() => toggle('uptime')}
-            />
-          </tr>
-        </thead>
-        <tbody>
-          {sorted.map((route, i) => (
-            <tr
-              key={`${route.prefix}-${i}`}
-              className="border-t border-surface-border bg-surface-900/50 hover:bg-surface-800"
-            >
-              <td className="px-3 py-2 font-mono text-xs text-white">
-                {route.prefix}
-                {route.selected && <span className="ml-1 text-success-500">*</span>}
-              </td>
-              <td
-                className={`px-3 py-2 font-mono text-xs ${PROTOCOL_COLOR[route.protocol] ?? 'text-slate-400'}`}
-              >
-                {route.protocol}
-              </td>
-              <td className="px-3 py-2 font-mono text-xs text-slate-400">
-                {route.distance}/{route.metric}
-              </td>
-              <td className="px-3 py-2 font-mono text-xs text-slate-400">
-                {route.nexthops.length > 0 ? (
-                  <ul className="space-y-0.5">
-                    {route.nexthops.map((n, j) => (
-                      <li key={j}>
-                        {n.directlyConnected ? 'directly connected' : (n.ip ?? '—')}
-                        {n.interfaceName && <span className="text-slate-600"> via {n.interfaceName}</span>}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  '—'
-                )}
-              </td>
-              <td className="px-3 py-2 font-mono text-xs text-slate-400">{route.uptime || '—'}</td>
-            </tr>
-          ))}
-          {routes.length === 0 && (
-            <tr>
-              <td colSpan={5} className="px-3 py-6 text-center text-sm text-slate-500">
-                No routes found.
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-    </div>
+    <Stack gap="xs">
+      <TextField
+        label="Filter"
+        type="search"
+        placeholder="Part of a prefix, protocol, next hop or interface"
+        value={filter}
+        onChange={setFilter}
+        maw={400}
+      />
+      <Text size="xs" c="dimmed" role="status">
+        {text ? `${shown.length.toLocaleString('en')} of ${count(rows.length)}` : count(rows.length)}
+        {shown.length > MAX_ROWS && `, only the first ${MAX_ROWS} are shown. Use the filter to find the others.`}
+      </Text>
+      <DataTable
+        rows={shown}
+        rowKey={(route) => String(route.index)}
+        columns={columns}
+        sortedBy="Protocol"
+        limit={MAX_ROWS}
+        empty={text ? 'No route matches the filter.' : 'No routes found.'}
+      />
+    </Stack>
   )
+}
+
+function matches({ prefix, protocol, nexthops }: Route, text: string): boolean {
+  return [prefix, protocol, ...nexthops.flatMap(({ ip, interfaceName }) => [ip, interfaceName])].some((value) =>
+    value?.toLowerCase().includes(text),
+  )
+}
+
+const UNIT_SECONDS: Record<string, number> = { y: 31536000, w: 604800, d: 86400, h: 3600, m: 60, s: 1 }
+
+/** FRR writes 00:12:34, 1d02h34m, 3w2d05h or 1y02w3d. */
+function uptimeSeconds(uptime = ''): number {
+  const clock = /^(\d+):(\d+):(\d+)$/.exec(uptime)
+  if (clock) return Number(clock[1]) * 3600 + Number(clock[2]) * 60 + Number(clock[3])
+  return [...uptime.matchAll(/(\d+)([ywdhms])/g)].reduce((sum, [, n, unit]) => sum + Number(n) * UNIT_SECONDS[unit], 0)
 }

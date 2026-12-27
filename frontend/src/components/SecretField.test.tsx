@@ -70,6 +70,11 @@ describe('SecretField', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
+  it('offers nothing to remove if a value is required', () => {
+    renderWithProviders(<Form required />)
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
   it('reveals the current value only on request', async () => {
     const reveal = vi.fn()
     server.use(

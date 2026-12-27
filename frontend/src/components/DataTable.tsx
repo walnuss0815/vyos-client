@@ -37,6 +37,11 @@ interface DataTableProps<T> {
   emptyAction?: ReactNode
   /** Leaves out the frame, for a table inside a card. */
   embedded?: boolean
+  /** The label of the column to sort by at first, if not by the name. */
+  sortedBy?: string
+  /** Shows only the first rows in the chosen order, because thousands of
+   * rows make the page unusable. Tell the user about it. */
+  limit?: number
 }
 
 /** A table that moves the columns after the name below it when the screen is
@@ -50,12 +55,14 @@ export default function DataTable<T>({
   empty,
   emptyAction,
   embedded,
+  sortedBy,
+  limit,
 }: DataTableProps<T>) {
   // Not `visibleFrom`: that would put every value on the page twice.
   const narrow = useMediaQuery('(max-width: 61.99em)', false, { getInitialValueInEffect: false })
   const fixed = columns.filter((column) => column.fixed)
   const [nameColumn, ...details] = columns.filter((column) => !column.fixed)
-  const { sort, toggle } = useSort(nameColumn.label)
+  const { sort, toggle } = useSort(sortedBy ?? nameColumn.label)
 
   const compare = columns.find((column) => column.label === sort.column)?.compare
   const sorted = compare ? sortRows(rows, sort.direction, compare) : rows
@@ -87,7 +94,7 @@ export default function DataTable<T>({
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
-          {sorted.map((row) => (
+          {sorted.slice(0, limit).map((row) => (
             <Table.Tr key={rowKey(row)} c={row.queued === 'deleted' ? 'dimmed' : undefined}>
               {fixed.map((column) => (
                 <ValueCell key={column.label} column={column} row={row} />

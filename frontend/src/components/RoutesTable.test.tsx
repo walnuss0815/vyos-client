@@ -1,89 +1,103 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { Route } from '../lib/vyosApi'
+import { fill, renderWithProviders } from '../test/testUtils'
 import RoutesTable from './RoutesTable'
 
-/** Reads the "Prefix" column of every data row, in the order they're
- * currently rendered - for asserting sort order. */
-function renderedPrefixes() {
-  const rows = screen.getAllByRole('row').slice(1) // drop the header row
-  return rows.map((row) => within(row).getAllByRole('cell')[0].textContent)
-}
-
-const staticRoute: Route = {
-  prefix: '0.0.0.0/0',
+const route = (prefix: string, options: Partial<Route> = {}): Route => ({
+  prefix,
   protocol: 'static',
-  selected: true,
+  selected: false,
   distance: 1,
   metric: 0,
-  uptime: '1d02h34m',
-  nexthops: [{ ip: '203.0.113.1', interfaceName: 'eth0', active: true }],
-}
-
-const connectedRoute: Route = {
-  prefix: '192.168.1.0/24',
-  protocol: 'connected',
-  selected: true,
-  distance: 0,
-  metric: 0,
-  nexthops: [{ interfaceName: 'eth1', active: true, directlyConnected: true }],
-}
-
-describe('RoutesTable', () => {
-  it('renders each route with its prefix, protocol, distance/metric, next hop, and uptime', () => {
-    render(<RoutesTable routes={[staticRoute]} />)
-
-    expect(screen.getByText('0.0.0.0/0')).toBeInTheDocument()
-    expect(screen.getByText('static')).toBeInTheDocument()
-    expect(screen.getByText('1/0')).toBeInTheDocument()
-    expect(screen.getByText('203.0.113.1')).toBeInTheDocument()
-    expect(screen.getByText(/via eth0/)).toBeInTheDocument()
-    expect(screen.getByText('1d02h34m')).toBeInTheDocument()
-  })
-
-  it('shows "directly connected" for a connected route with no IP next hop', () => {
-    render(<RoutesTable routes={[connectedRoute]} />)
-    expect(screen.getByText('directly connected')).toBeInTheDocument()
-  })
-
-  it('shows an empty-state message when there are no routes', () => {
-    render(<RoutesTable routes={[]} />)
-    expect(screen.getByText(/no routes found/i)).toBeInTheDocument()
-  })
+  nexthops: [],
+  ...options,
 })
 
-describe('RoutesTable sorting', () => {
-  // Protocols and distances are deliberately inversely correlated with
-  // prefix, so a sort by distance/metric produces a distinguishable
-  // row order from the default sort by protocol.
-  const a: Route = { prefix: 'a.0.0.0/8', protocol: 'zprotocol', selected: false, distance: 10, metric: 0, nexthops: [] }
-  const m: Route = { prefix: 'm.0.0.0/8', protocol: 'mprotocol', selected: false, distance: 5, metric: 0, nexthops: [] }
-  const z: Route = { prefix: 'z.0.0.0/8', protocol: 'aprotocol', selected: false, distance: 1, metric: 0, nexthops: [] }
-  const routes = [a, m, z]
+const cells = () =>
+  screen
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) =>
+      within(row)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    )
+const prefixes = () => cells().map(([prefix]) => prefix)
+const sortBy = (name: string) => userEvent.click(screen.getByRole('button', { name }))
 
-  it('sorts by protocol ascending by default', () => {
-    render(<RoutesTable routes={routes} />)
-    // aprotocol (z), mprotocol (m), zprotocol (a)
-    expect(renderedPrefixes()).toEqual(['z.0.0.0/8', 'm.0.0.0/8', 'a.0.0.0/8'])
+describe('RoutesTable', () => {
+  it('shows a route with its next hops', () => {
+    renderWithProviders(
+      <RoutesTable
+        routes={[
+          route('0.0.0.0/0', {
+            selected: true,
+            uptime: '1d02h34m',
+            nexthops: [
+              { ip: '203.0.113.1', interfaceName: 'eth0', active: true },
+              { interfaceName: 'eth1', active: true, directlyConnected: true },
+            ],
+          }),
+        ]}
+      />,
+    )
+    expect(cells()).toEqual([
+      ['0.0.0.0/0 *', 'static', '1/0', '203.0.113.1 via eth0directly connected via eth1', '1d02h34m'],
+    ])
+    expect(screen.getByRole('status')).toHaveTextContent(/^1 route$/)
   })
 
-  it('sorts by distance/metric when that column is clicked, then reverses on a second click', async () => {
-    const user = userEvent.setup()
-    render(<RoutesTable routes={routes} />)
-
-    await user.click(screen.getByRole('button', { name: 'Distance/Metric' }))
-    expect(renderedPrefixes()).toEqual(['z.0.0.0/8', 'm.0.0.0/8', 'a.0.0.0/8']) // distance 1, 5, 10
-
-    await user.click(screen.getByRole('button', { name: 'Distance/Metric' }))
-    expect(renderedPrefixes()).toEqual(['a.0.0.0/8', 'm.0.0.0/8', 'z.0.0.0/8']) // distance 10, 5, 1
+  it('says that there are no routes', () => {
+    renderWithProviders(<RoutesTable routes={[]} />)
+    expect(screen.getByText('No routes found.')).toBeInTheDocument()
   })
 
-  it('sorts by prefix when that column is clicked', async () => {
-    const user = userEvent.setup()
-    render(<RoutesTable routes={routes} />)
+  it('sorts by protocol at first, and prefixes with the same protocol by number', async () => {
+    renderWithProviders(
+      <RoutesTable
+        routes={[
+          route('10.10.0.0/16', { distance: 5 }),
+          route('10.9.0.0/16', { distance: 10 }),
+          route('172.16.0.0/12', { protocol: 'connected', distance: 0 }),
+          route('10.9.0.0/16', { distance: 20 }),
+        ]}
+      />,
+    )
+    expect(prefixes()).toEqual(['172.16.0.0/12', '10.9.0.0/16', '10.9.0.0/16', '10.10.0.0/16'])
 
-    await user.click(screen.getByRole('button', { name: 'Prefix' }))
-    expect(renderedPrefixes()).toEqual(['a.0.0.0/8', 'm.0.0.0/8', 'z.0.0.0/8'])
+    await sortBy('Prefix')
+    expect(prefixes()).toEqual(['10.9.0.0/16', '10.9.0.0/16', '10.10.0.0/16', '172.16.0.0/12'])
+    await sortBy('Distance/Metric')
+    expect(cells().map((row) => row[2])).toEqual(['0/0', '5/0', '10/0', '20/0'])
+    await sortBy('Distance/Metric')
+    expect(cells().map((row) => row[2])).toEqual(['20/0', '10/0', '5/0', '0/0'])
+  })
+
+  it('sorts by how long routes are up', async () => {
+    const uptimes = ['1d02h34m', '00:12:34', '3w2d05h', '23:00:00', '1y02w3d']
+    renderWithProviders(<RoutesTable routes={uptimes.map((uptime, i) => route(`10.${i}.0.0/16`, { uptime }))} />)
+    await sortBy('Uptime')
+    expect(cells().map((row) => row[4])).toEqual(['00:12:34', '23:00:00', '1d02h34m', '3w2d05h', '1y02w3d'])
+  })
+
+  it('shows the first of very many routes, and finds the others', async () => {
+    const routes = Array.from({ length: 20000 }, (_, i) =>
+      route(`10.${i >> 8}.${i & 255}.0/24`, {
+        protocol: 'bgp',
+        nexthops: [{ ip: i === 19999 ? '192.0.2.77' : '192.0.2.1', interfaceName: 'eth0', active: true }],
+      }),
+    )
+    renderWithProviders(<RoutesTable routes={routes} />)
+    expect(prefixes()).toHaveLength(100)
+    expect(screen.getByRole('status')).toHaveTextContent('20,000 routes, only the first 100 are shown.')
+
+    await fill(screen.getByLabelText('Filter'), '192.0.2.77')
+    expect(prefixes()).toEqual(['10.78.31.0/24'])
+    expect(screen.getByRole('status')).toHaveTextContent(/^1 of 20,000 routes$/)
+
+    await fill(screen.getByLabelText('Filter'), 'ospf')
+    expect(screen.getByText('No route matches the filter.')).toBeInTheDocument()
   })
 })

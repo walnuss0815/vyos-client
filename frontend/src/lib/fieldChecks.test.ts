@@ -9,6 +9,7 @@ import {
   numberError,
   portError,
   portListError,
+  prefixError,
 } from './fieldChecks'
 
 // What VyOS accepts and rejects was tried out on a router.
@@ -148,4 +149,14 @@ it('checks the name of a new entry', () => {
   expect(newNameError('A', rows)).toBe('A already exists.')
   expect(newNameError('B', rows)).toMatch(/commit the deletion of B/i)
   expect(newNameError('C', rows)).toBeUndefined()
+})
+
+it('checks prefixes', () => {
+  expect(prefixError('192.0.2.0/24', false)).toBeUndefined()
+  expect(prefixError('0.0.0.0/0', false)).toBeUndefined()
+  expect(prefixError('', false)).toBeUndefined()
+  expect(prefixError('192.0.2.1', false)).toBe('Enter a prefix like 192.0.2.0/24.')
+  expect(prefixError('192.0.2.1/24', false)).toBe('Use 192.0.2.0/24 for the whole network.')
+  expect(prefixError('2001:db8::/32', true)).toBeUndefined()
+  expect(prefixError('2001:db8::1', true)).toBe('Enter a prefix like 2001:db8::/32.')
 })

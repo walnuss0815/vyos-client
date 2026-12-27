@@ -402,6 +402,112 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 		},
 	}
 	fake.Config["pki"] = pkiConfig(time.Now())
+	fake.Config["protocols"] = map[string]any{
+		"static": map[string]any{
+			"route": map[string]any{
+				"0.0.0.0/0": map[string]any{
+					"next-hop": map[string]any{
+						"203.0.113.1":  map[string]any{},
+						"198.51.100.1": map[string]any{"distance": "10"},
+					},
+				},
+				"10.20.0.0/16": map[string]any{
+					"next-hop":  map[string]any{"192.168.2.20": map[string]any{}, "192.168.2.21": map[string]any{"disable": map[string]any{}}},
+					"blackhole": map[string]any{"distance": "250"},
+				},
+				"10.30.0.0/16": map[string]any{"interface": map[string]any{"wg0": map[string]any{}}},
+				"100.64.0.0/10": map[string]any{
+					"reject": map[string]any{"tag": "64"},
+				},
+				"192.0.2.53/32": map[string]any{"dhcp-interface": "eth0"},
+			},
+			"route6": map[string]any{
+				"fd00:1234:9999::/48": map[string]any{
+					"next-hop": map[string]any{"fd00:1234:5678::20": map[string]any{}},
+				},
+				"2001:db8::/32": map[string]any{"blackhole": map[string]any{}},
+			},
+		},
+		"bgp": map[string]any{
+			"system-as":  "64500",
+			"parameters": map[string]any{"router-id": "203.0.113.50"},
+			"neighbor": map[string]any{
+				"203.0.113.1": map[string]any{
+					"remote-as":   "64501",
+					"description": "Provider",
+					"password":    "mock-bgp-password",
+					"address-family": map[string]any{
+						"ipv4-unicast": map[string]any{
+							"route-map":            map[string]any{"import": "PROVIDER-IN", "export": "PROVIDER-OUT"},
+							"soft-reconfiguration": map[string]any{"inbound": map[string]any{}},
+							"maximum-prefix":       "1000000",
+						},
+					},
+				},
+				"192.168.2.20": map[string]any{"peer-group": "BRANCHES", "description": "Branch office Hamburg"},
+				"192.168.2.21": map[string]any{"peer-group": "BRANCHES", "description": "Branch office Munich", "shutdown": map[string]any{}},
+				"eth4":         map[string]any{"interface": map[string]any{"v6only": map[string]any{"remote-as": "external"}}, "description": "Lab switch"},
+			},
+			"peer-group": map[string]any{
+				"BRANCHES": map[string]any{
+					"remote-as":     "64510",
+					"update-source": "bond0",
+					"address-family": map[string]any{
+						"ipv4-unicast": map[string]any{"nexthop-self": map[string]any{}},
+						"ipv6-unicast": map[string]any{},
+					},
+				},
+			},
+			"address-family": map[string]any{
+				"ipv4-unicast": map[string]any{
+					"network":      map[string]any{"203.0.113.0/24": map[string]any{}, "198.51.100.0/24": map[string]any{}},
+					"redistribute": map[string]any{"connected": map[string]any{}, "static": map[string]any{"metric": "100"}},
+				},
+				"ipv6-unicast": map[string]any{
+					"network": map[string]any{"2001:db8::/32": map[string]any{}},
+				},
+			},
+		},
+		"ospf": map[string]any{
+			"parameters": map[string]any{"router-id": "192.168.2.1"},
+			"auto-cost":  map[string]any{"reference-bandwidth": "10000"},
+			"area": map[string]any{
+				"0": map[string]any{"network": []any{"192.168.2.0/24", "192.168.20.0/24"}, "authentication": "md5"},
+				"10": map[string]any{
+					"network":   "192.168.3.0/24",
+					"area-type": map[string]any{"stub": map[string]any{"no-summary": map[string]any{}}},
+					"range":     map[string]any{"192.168.0.0/18": map[string]any{"cost": "20"}},
+				},
+			},
+			"interface": map[string]any{
+				"bond0": map[string]any{
+					"cost": "10",
+					"authentication": map[string]any{
+						"md5": map[string]any{
+							"key-id": map[string]any{
+								"1": map[string]any{"md5-key": "mock-old-key"},
+								"2": map[string]any{"md5-key": "mock-new-key"},
+							},
+						},
+					},
+				},
+				"bond0.20": map[string]any{"passive": map[string]any{}},
+				"br0":      map[string]any{"network": "point-to-point", "hello-interval": "5", "dead-interval": "20"},
+			},
+			"redistribute":        map[string]any{"static": map[string]any{"metric": "50", "metric-type": "1"}},
+			"default-information": map[string]any{"originate": map[string]any{"always": map[string]any{}}},
+		},
+		"ospfv3": map[string]any{
+			"area": map[string]any{
+				"0": map[string]any{"range": map[string]any{"fd00:1234:5678::/48": map[string]any{}}},
+			},
+			"interface": map[string]any{
+				"bond0.30": map[string]any{"area": "0"},
+				"eth1":     map[string]any{"area": "0", "passive": map[string]any{}},
+			},
+			"redistribute": map[string]any{"connected": map[string]any{}},
+		},
+	}
 	fake.Config["container"] = map[string]any{
 		"name": map[string]any{
 			"vyos-client": map[string]any{
@@ -630,9 +736,39 @@ func seedShowOutputs(fake *testutil.FakeVyOS, elapsed func() time.Duration) {
 			"nexthops": []map[string]any{{"ip": "203.0.113.1", "interface_name": "eth0", "active": true}},
 		},
 		{
+			"prefix": "0.0.0.0/0", "protocol": "bgp", "selected": false, "distance": 20, "metric": 0,
+			"uptime":   "1d04h11m",
+			"nexthops": []map[string]any{{"ip": "203.0.113.1", "interface_name": "eth0", "active": true}},
+		},
+		{
+			"prefix": "10.20.0.0/16", "protocol": "static", "selected": true, "distance": 1, "metric": 0,
+			"uptime":   "3d02h15m",
+			"nexthops": []map[string]any{{"ip": "192.168.2.20", "interface_name": "bond0", "active": true}},
+		},
+		{
+			"prefix": "10.21.0.0/16", "protocol": "bgp", "selected": true, "distance": 20, "metric": 0,
+			"uptime":   "04:12:33",
+			"nexthops": []map[string]any{{"ip": "192.168.2.20", "interface_name": "bond0", "active": true}},
+		},
+		{
+			"prefix": "10.100.0.0/24", "protocol": "ospf", "selected": true, "distance": 110, "metric": 20,
+			"uptime":   "1d02h34m",
+			"nexthops": []map[string]any{{"ip": "192.168.2.20", "interface_name": "bond0", "active": true}, {"ip": "192.168.2.21", "interface_name": "bond0", "active": true}},
+		},
+		{
+			"prefix": "100.64.0.0/10", "protocol": "static", "selected": true, "distance": 1, "metric": 0,
+			"uptime":   "3w2d05h",
+			"nexthops": []map[string]any{},
+		},
+		{
 			"prefix": "192.168.1.0/24", "protocol": "connected", "selected": true, "distance": 0, "metric": 0,
 			"uptime":   "3w2d05h",
 			"nexthops": []map[string]any{{"interface_name": "eth1", "active": true, "directly_connected": true}},
+		},
+		{
+			"prefix": "192.168.2.0/24", "protocol": "connected", "selected": true, "distance": 0, "metric": 0,
+			"uptime":   "3w2d05h",
+			"nexthops": []map[string]any{{"interface_name": "bond0", "active": true, "directly_connected": true}},
 		},
 	})
 
@@ -641,6 +777,16 @@ func seedShowOutputs(fake *testutil.FakeVyOS, elapsed func() time.Duration) {
 			"prefix": "fd00:1234:5678::/64", "protocol": "connected", "selected": true, "distance": 0, "metric": 0,
 			"uptime":   "3w2d05h",
 			"nexthops": []map[string]any{{"interface_name": "eth1", "active": true, "directly_connected": true}},
+		},
+		{
+			"prefix": "fd00:1234:9999::/48", "protocol": "static", "selected": true, "distance": 1, "metric": 0,
+			"uptime":   "3d02h15m",
+			"nexthops": []map[string]any{{"ip": "fd00:1234:5678::20", "interface_name": "eth1", "active": true}},
+		},
+		{
+			"prefix": "fd00:1234:aaaa::/64", "protocol": "ospf6", "selected": true, "distance": 110, "metric": 10,
+			"uptime":   "00:43:10",
+			"nexthops": []map[string]any{{"ip": "fe80::5054:ff:fe11:2233", "interface_name": "bond0.30", "active": true}},
 		},
 	})
 

@@ -15,6 +15,7 @@ import EthernetPage from './interfaces/EthernetPage'
 import VrfPage from './interfaces/VrfPage'
 import BGPPage from './routing/BGPPage'
 import OSPFPage from './routing/OSPFPage'
+import OSPFv3Page from './routing/OSPFv3Page'
 import StaticRoutesPage from './routing/StaticRoutesPage'
 
 const ETH0 = { name: 'eth0', mac: '', mtu: 1500, operState: 'up', adminState: 'up', addresses: [] }
@@ -24,9 +25,10 @@ const PAGES: { name: string; Page: ComponentType; empty: RegExp }[] = [
   { name: 'Zones', Page: ZonesPage, empty: /no zones configured yet/i },
   { name: 'Groups', Page: GroupsPage, empty: /no address groups configured yet/i },
   { name: 'Rulesets', Page: RulesetsPage, empty: /no rulesets found|default action/i },
-  { name: 'Static Routes', Page: StaticRoutesPage, empty: /no ipv[46] static routes|IPv[46] \(0\)/i },
-  { name: 'BGP', Page: BGPPage, empty: /no neighbors configured yet|^redistribution$/i },
-  { name: 'OSPF', Page: OSPFPage, empty: /no areas configured yet|^redistribution$/i },
+  { name: 'Static Routes', Page: StaticRoutesPage, empty: /no ipv[46] static routes yet/i },
+  { name: 'BGP', Page: BGPPage, empty: /^switch on$/i },
+  { name: 'OSPF', Page: OSPFPage, empty: /^switch on$/i },
+  { name: 'OSPFv3', Page: OSPFv3Page, empty: /^switch on$/i },
   { name: 'Ethernet', Page: EthernetPage, empty: /no ethernet ports found/i },
   { name: 'Bonding', Page: BondingPage, empty: /no bonds yet/i },
   { name: 'Bridge', Page: BridgePage, empty: /no bridges yet/i },
@@ -99,22 +101,5 @@ describe('partly failed loads', () => {
     await screen.findByRole('alert')
     await waitFor(() => expect(queryClient.isFetching()).toBe(0))
     expect(screen.queryByText('eth0')).not.toBeInTheDocument()
-  })
-
-  it('shows the OSPF version that loaded when only the other one failed', async () => {
-    const user = userEvent.setup()
-    server.use(
-      http.get('/api/config/tree', ({ request }) =>
-        new URL(request.url).searchParams.get('path') === 'protocols,ospfv3'
-          ? failure()
-          : HttpResponse.json({ data: {} }),
-      ),
-    )
-    renderWithProviders(<OSPFPage />)
-    await screen.findByRole('alert')
-    expect(screen.getByText(/no areas configured yet/i)).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: /ospfv3/i }))
-    expect(screen.queryByText(/no areas configured yet/i)).not.toBeInTheDocument()
   })
 })

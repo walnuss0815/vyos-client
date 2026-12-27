@@ -65,6 +65,7 @@ const KeyMaterialPage = lazyPage(() => import('./pages/pki/KeyMaterialPage'))
 const BGPPage = lazyPage(() => import('./pages/routing/BGPPage'))
 const LiveRoutesPage = lazyPage(() => import('./pages/routing/LiveRoutesPage'))
 const OSPFPage = lazyPage(() => import('./pages/routing/OSPFPage'))
+const OSPFv3Page = lazyPage(() => import('./pages/routing/OSPFv3Page'))
 const StaticRoutesPage = lazyPage(() => import('./pages/routing/StaticRoutesPage'))
 const BroadcastRelayPage = lazyPage(() => import('./pages/service/BroadcastRelayPage'))
 const ConsoleServerPage = lazyPage(() => import('./pages/service/ConsoleServerPage'))
@@ -161,6 +162,7 @@ export default function App() {
             <Route path="static" element={<StaticRoutesPage />} />
             <Route path="bgp" element={<BGPPage />} />
             <Route path="ospf" element={<OSPFPage />} />
+            <Route path="ospfv3" element={<OSPFv3Page />} />
           </Route>
 
           <Route path="/nat" element={<NATLayout />}>

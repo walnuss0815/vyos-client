@@ -144,7 +144,7 @@ passes before merging.
 
 ### What's actually tested
 
-`tests/specs/` has 26 specs total. Three cover the login/masking/commit
+`tests/specs/` has 27 specs total. Three cover the login/masking/commit
 pipeline itself:
 
 - **`AUTH_MODE=vyos-users` login against a real VyOS-hashed password**
@@ -175,13 +175,15 @@ pipeline itself:
 `safe-apply.spec.ts` commits a VRF with Safe apply, reloads the page
 during the countdown and keeps the change.
 
-The remaining 21 cover most other major configuration areas - one spec
+The remaining 22 cover most other major configuration areas - one spec
 per area, each driving that area's own real page/form (not raw Config
 Tree edits), committing against the real VM, and reloading to confirm
 the change genuinely persisted: `interfaces.spec.ts` (eth0 description,
 VLANs, a bond and a bridge, created, changed and deleted),
 `interfaces-vrf.spec.ts` (VRF, created and deleted),
-`static-routes.spec.ts`, `firewall.spec.ts` (custom ruleset + rule),
+`static-routes.spec.ts` (IPv4 and IPv6 routes, created, changed and
+deleted, and looked up in the live routes), `firewall.spec.ts` (custom
+ruleset + rule),
 `firewall-zones.spec.ts` (zone + member interfaces),
 `nat.spec.ts` (source, destination and static rules, created, changed
 and deleted), `dhcp.spec.ts` (shared network/
@@ -203,8 +205,10 @@ anywhere including the Config Tree, then changed and deleted),
 `system.spec.ts` (settings, static host names and syslog, created, changed
 and deleted), `service-snmp.spec.ts` (an
 intentionally-weak "public" community, exercising the config-warnings
-rule that flags it), and `routing-bgp.spec.ts` (system AS +
-redistribute-connected).
+rule that flags it), `routing-bgp.spec.ts` (neighbors, a peer group,
+networks and redistribution, created, changed and removed) and
+`routing-ospf.spec.ts` (OSPF and OSPFv3 with areas, interfaces and keys,
+likewise).
 
 Each of these areas needed real, this-suite-discovered VyOS behavior to
 actually pass - not just "does the request get accepted syntactically."
@@ -308,7 +312,7 @@ happened, not a real test failure; just retry once load settles.
   real WAN interfaces with actual health-check targets to be
   meaningful, which the single-`eth0` bootstrap VM can't provide safely.
 - **BGP/OSPF neighbor/peering behavior isn't exercised** - only
-  standalone config (system AS, redistribution) that doesn't need a
-  peer. A real two-VM (or VM + FRR container) setup would be needed to
+  config that doesn't need a peer that answers. A real two-VM (or VM +
+  FRR container) setup would be needed to
   test actual route exchange, a larger undertaking than this suite
   currently attempts.
