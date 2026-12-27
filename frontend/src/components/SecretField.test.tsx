@@ -1,0 +1,99 @@
+import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { useState } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Secret } from '../lib/configOps'
+import { queueChanges, usePendingChangesStore } from '../store/pendingChanges'
+import { server } from '../test/mocks/server'
+import { renderWithProviders } from '../test/testUtils'
+import SecretField from './SecretField'
+
+const PATH = ['system', 'login', 'user', 'bob', 'authentication', 'plaintext-password']
+const changed = vi.fn()
+
+function Form({ isSet = true, revealable = false }) {
+  const [value, setValue] = useState<Secret>()
+  return (
+    <SecretField
+      label="Password"
+      path={PATH}
+      isSet={isSet}
+      revealable={revealable}
+      value={value}
+      onChange={(next) => {
+        changed(next)
+        setValue(next)
+      }}
+    />
+  )
+}
+
+const input = () => screen.getByLabelText('Password')
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+
+beforeEach(() => {
+  usePendingChangesStore.setState({ changes: [] })
+  sessionStorage.clear()
+  changed.mockClear()
+})
+
+describe('SecretField', () => {
+  it('replaces the secret, or keeps it when the text is cleared again', async () => {
+    renderWithProviders(<Form />)
+    expect(input()).toHaveValue('')
+    expect(input()).toHaveAttribute('type', 'password')
+    expect(input()).toHaveAttribute('placeholder', 'Set, leave blank to keep')
+    await userEvent.type(input(), 'x')
+    await userEvent.clear(input())
+    expect(changed.mock.calls).toEqual([['x'], [undefined]])
+  })
+
+  it('removes the secret and takes that back', async () => {
+    renderWithProviders(<Form />)
+    await click('Remove Password')
+    expect(changed).toHaveBeenLastCalledWith(null)
+    expect(input()).toHaveAttribute('readonly')
+    expect(input()).toHaveAttribute('placeholder', 'Will be removed')
+    await click('Keep Password')
+    expect(changed).toHaveBeenLastCalledWith(undefined)
+  })
+
+  it('offers nothing to remove or reveal if no secret is set', () => {
+    renderWithProviders(<Form isSet={false} revealable />)
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('reveals the current value only on request', async () => {
+    const reveal = vi.fn()
+    server.use(
+      http.post('/api/config/reveal', async ({ request }) => {
+        reveal(await request.json())
+        return HttpResponse.json({ value: 'hunter2' })
+      }),
+    )
+    renderWithProviders(<Form revealable />)
+    expect(reveal).not.toHaveBeenCalled()
+    await click('Reveal Password')
+    expect(await screen.findByText('hunter2')).toBeInTheDocument()
+    expect(reveal).toHaveBeenCalledExactlyOnceWith({ path: PATH })
+    expect(changed).not.toHaveBeenCalled()
+
+    await click('Hide Password')
+    expect(screen.queryByText('hunter2')).not.toBeInTheDocument()
+  })
+
+  it('shows why the value can not be revealed', async () => {
+    server.use(http.post('/api/config/reveal', () => HttpResponse.json({ error: 'not found' }, { status: 404 })))
+    renderWithProviders(<Form revealable />)
+    await click('Reveal Password')
+    expect(await screen.findByText('not found')).toBeInTheDocument()
+  })
+
+  it('says that a new value is queued', () => {
+    queueChanges([{ op: 'set', path: PATH, value: 'hunter2' }], { kind: 'changed', text: 'user bob' })
+    renderWithProviders(<Form revealable />)
+    expect(input()).toHaveAttribute('placeholder', 'New value queued, leave blank to keep')
+    expect(screen.queryByRole('button', { name: 'Reveal Password' })).not.toBeInTheDocument()
+  })
+})

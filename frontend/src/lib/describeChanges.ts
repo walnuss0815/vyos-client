@@ -23,12 +23,7 @@ export function commandOf({ op, path, value }: ConfigOp): string {
  * else the common part of its config paths and what is set below it. */
 export function describeEntry(entry: PendingChange[]): { kind: QueuedStatus | 'set'; text: string } {
   const summary = entry.find((c) => c.summary)?.summary
-  if (summary) {
-    const text = entry
-      .filter((c) => carriesSecret(c.op))
-      .reduce((masked, c) => masked.replaceAll(c.op.value as string, MASK_PLACEHOLDER), summary.text)
-    return { kind: summary.kind, text }
-  }
+  if (summary) return summary
 
   const ops = entry.map((c) => c.op).filter((op, i, all) => !isReplaced(op, all.slice(i + 1)))
   const deletesOnly = ops.every((op) => op.op === 'delete')
@@ -48,6 +43,11 @@ export function describeEntry(entry: PendingChange[]): { kind: QueuedStatus | 's
     kind: deletesOnly ? 'deleted' : 'set',
     text: [common.join(' '), details.join(', ')].filter(Boolean).join(': '),
   }
+}
+
+/** `text` without the secrets that `ops` contain. */
+export function maskSecrets(text: string, ops: ConfigOp[]): string {
+  return ops.filter(carriesSecret).reduce((masked, op) => masked.replaceAll(op.value as string, MASK_PLACEHOLDER), text)
 }
 
 /** Whether `op` only makes room for a value or a node that is set again. */

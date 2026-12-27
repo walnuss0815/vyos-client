@@ -1,31 +1,39 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
-import { useSessionStore } from '../../store/session'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import TftpPage from './TftpPage'
+
+const TFTP = { 'tftp-server': { directory: '/config/tftp', 'listen-address': { '192.0.2.1': { vrf: 'red' } } } }
+const PATH = ['service', 'tftp-server']
+
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+const field = (name: string) => screen.getByRole('textbox', { name })
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+const load = (data: unknown) => server.use(http.get('/api/config/tree', () => HttpResponse.json({ data })))
 
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
-  useSessionStore.setState({ user: 'admin', status: 'authenticated' })
+  load(TFTP)
 })
+const address = (n: number) => within(screen.getByRole('group', { name: `listen address ${n}` }))
+
+async function open() {
+  renderWithProviders(<TftpPage />)
+  await screen.findByRole('group', { name: 'TFTP server' })
+}
 
 describe('TftpPage', () => {
-  it('shows an enable prompt when absent', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
-    renderWithProviders(<TftpPage />)
-
-    expect(await screen.findByText(/tftp server is not configured/i)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /enable tftp server/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'set', path: ['service', 'tftp-server'] })
+  it('shows the settings, and no pause, which VyOS does not have for it', async () => {
+    await open()
+    expect(field('Directory')).toHaveValue('/config/tftp')
+    expect(address(1).getByRole('textbox', { name: 'Address' })).toHaveValue('192.0.2.1')
+    expect(address(1).getByRole('combobox', { name: 'VRF' })).toHaveValue('red')
+    expect(screen.queryByRole('button', { name: 'Pause TFTP server' })).not.toBeInTheDocument()
   })
 
   it('shows an error message when the query fails', async () => {
@@ -34,59 +42,44 @@ describe('TftpPage', () => {
     expect(await screen.findByText(/failed to load service configuration/i)).toBeInTheDocument()
   })
 
-  it('saves settings and adds a listen-address', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { 'tftp-server': {} } })))
-    const user = userEvent.setup()
-    renderWithProviders(<TftpPage />)
-    await screen.findByRole('button', { name: /save settings/i })
+  it('needs a directory and an address to be switched on', async () => {
+    load({})
+    await open()
+    await click('Switch on TFTP server')
+    await click('Queue changes')
+    expect(field('Directory')).toHaveAccessibleDescription('Enter a directory.')
+    expect(screen.getByText('Add an address of the router.')).toBeInTheDocument()
 
-    await user.type(screen.getByPlaceholderText('/srv/tftp'), '/srv/tftp')
-    await user.click(screen.getByRole('button', { name: /save settings/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['service', 'tftp-server', 'directory'],
-      value: '/srv/tftp',
-    })
+    await fill(field('Directory'), '/config/tftp')
+    await click('Add listen address')
+    await fill(address(1).getByRole('textbox', { name: 'Address' }), '192.0.2.1')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...PATH, 'directory'], value: '/config/tftp' },
+      { op: 'set', path: [...PATH, 'listen-address', '192.0.2.1'] },
+    ])
   })
 
-  // Regression test: see store/pendingChanges.ts's withPendingEnable.
-  it('shows the settings form immediately after clicking Enable, without committing', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
-    renderWithProviders(<TftpPage />)
-
-    await user.click(await screen.findByRole('button', { name: /enable tftp server/i }))
-
-    expect(await screen.findByRole('button', { name: /save settings/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /disable tftp server entirely/i })).toBeInTheDocument()
+  it('changes the listen addresses', async () => {
+    await open()
+    expect(address(1).getByRole('textbox', { name: 'Address' })).toBeDisabled()
+    await userEvent.clear(address(1).getByRole('combobox', { name: 'VRF' }))
+    await click('Add listen address')
+    const added = address(2).getByRole('textbox', { name: 'Address' })
+    await fill(added, '192.0.2.1')
+    expect(added).toHaveAccessibleDescription('Already in the list.')
+    await fill(added, '2001:db8::1')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'delete', path: [...PATH, 'listen-address', '192.0.2.1', 'vrf'] },
+      { op: 'set', path: [...PATH, 'listen-address', '2001:db8::1'] },
+    ])
+    expect(address(2).getByRole('textbox', { name: 'Address' })).toBeDisabled()
   })
 
-  it('reverts to the enable prompt immediately after clicking Disable, without committing', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { 'tftp-server': {} } })))
-    const user = userEvent.setup()
-    renderWithProviders(<TftpPage />)
-    await screen.findByRole('button', { name: /save settings/i })
-
-    await user.click(screen.getByRole('button', { name: /disable tftp server entirely/i }))
-
-    expect(await screen.findByText(/tftp server is not configured/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /enable tftp server/i })).toBeInTheDocument()
-  })
-
-  // Regression test: see store/pendingChanges.ts's latestPendingOp.
-  it('can be re-enabled after an enable -> disable -> enable cycle, all uncommitted', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
-    renderWithProviders(<TftpPage />)
-
-    await user.click(await screen.findByRole('button', { name: /enable tftp server/i }))
-    await user.click(await screen.findByRole('button', { name: /disable tftp server entirely/i }))
-    await screen.findByRole('button', { name: /enable tftp server/i })
-    await user.click(screen.getByRole('button', { name: /enable tftp server/i }))
-
-    expect(await screen.findByRole('button', { name: /save settings/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /disable tftp server entirely/i })).toBeInTheDocument()
+  it('warns while uploads are allowed', async () => {
+    await open()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Allow uploads' }))
+    expect(screen.getByText(/everyone who reaches the server can write files/i)).toBeInTheDocument()
   })
 })

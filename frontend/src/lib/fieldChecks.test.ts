@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { descriptionError, ipv4Error, portError, portListError } from './fieldChecks'
+import {
+  descriptionError,
+  ipAddressError,
+  ipv4Error,
+  ipv6Error,
+  numberError,
+  portError,
+  portListError,
+} from './fieldChecks'
 
 // What VyOS accepts and rejects was tried out on a router.
 
@@ -37,6 +45,51 @@ describe('ipv4Error', () => {
     ['255.255.255.255/1', '128.0.0.0/1'],
   ])('names the network of %s', (value, network) => {
     expect(ipv4Error(value)).toBe(`Use ${network} for the whole network.`)
+  })
+})
+
+describe('ipv6Error', () => {
+  it.each(['', '2001:db8::1', '2001:DB8::/32', '::/0', '::1/128', ' fe80::1 ', '::ffff:192.0.2.1'])(
+    'accepts "%s"',
+    (value) => {
+      expect(ipv6Error(value)).toBeUndefined()
+    },
+  )
+
+  it.each(['192.0.2.1', 'example.com', '2001:db8', '2001:db8::/129', '2001:db8::/', '2001:db8::1/64/1', '::1]:80/[::'])(
+    'rejects "%s"',
+    (value) => {
+      expect(ipv6Error(value)).toMatch(/^Enter an address or a prefix/)
+    },
+  )
+})
+
+it.each([
+  ['2001:db8::1/32', '2001:db8::/32'],
+  ['2001:db8:ffff:ffff::1/47', '2001:db8:fffe::/47'],
+  ['2001:DB8:0:0:1:2:3:4/64', '2001:db8::/64'],
+  ['::1/0', '::/0'],
+])('names the network of %s', (value, network) => {
+  expect(ipv6Error(value)).toBe(`Use ${network} for the whole network.`)
+})
+
+describe('ipAddressError', () => {
+  it.each(['', '192.0.2.1', '2001:db8::1'])('accepts "%s"', (value) => {
+    expect(ipAddressError(value)).toBeUndefined()
+  })
+
+  it.each(['192.0.2.0/24', '2001:db8::/32', 'example.com'])('rejects "%s"', (value) => {
+    expect(ipAddressError(value)).toMatch(/^Enter an address/)
+  })
+})
+
+describe('numberError', () => {
+  it.each(['', '1', '10', ' 5 '])('accepts "%s"', (value) => {
+    expect(numberError(value, 1, 10)).toBeUndefined()
+  })
+
+  it.each(['0', '11', '-1', '1.5', 'x'])('rejects "%s"', (value) => {
+    expect(numberError(value, 1, 10)).toBe('Enter a number from 1 to 10.')
   })
 })
 

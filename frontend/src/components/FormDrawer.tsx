@@ -1,6 +1,6 @@
 import { Button, Drawer, Group } from '@mantine/core'
 import { useState, type ReactNode } from 'react'
-import { flushSync } from 'react-dom'
+import { useCheckedSubmit } from '../hooks/useCheckedSubmit'
 import { useReturnFocus } from '../hooks/useReturnFocus'
 import Modal from './Modal'
 
@@ -21,24 +21,16 @@ interface FormDrawerProps {
 /** A form in a drawer on the right, open for as long as it is rendered.
  * The focus starts on the field with `data-autofocus`. */
 export default function FormDrawer({ title, dirty, onSubmit, onClose, children }: FormDrawerProps) {
-  const [submitted, setSubmitted] = useState(false)
+  const { submitted, onSubmit: submit } = useCheckedSubmit(() => {
+    onSubmit()
+    onClose()
+  })
   const [asking, setAsking] = useState(false)
   useReturnFocus()
 
   function close() {
     if (dirty) setAsking(true)
     else onClose()
-  }
-
-  function submit(e: React.SubmitEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const form = e.currentTarget
-    // Renders the errors now, so that the query below finds them.
-    flushSync(() => setSubmitted(true))
-    const invalid = form.querySelector<HTMLElement>('[aria-invalid="true"]')
-    if (invalid) return invalid.focus()
-    onSubmit()
-    onClose()
   }
 
   return (

@@ -81,7 +81,7 @@ describe('SshPage', () => {
 
   // Regression test: the settings form used to stay hidden behind the
   // Enable button until the pending "set service ssh" was committed
-  // and refetched - see store/pendingChanges.ts's withPendingEnable.
+  // and refetched - see lib/queuedRows.ts's queuedConfig.
   it('shows the settings form immediately after clicking Enable, without committing', async () => {
     server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
     const user = userEvent.setup()

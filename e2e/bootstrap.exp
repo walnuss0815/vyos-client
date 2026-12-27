@@ -137,6 +137,11 @@ send "set system login user $login_user authentication plaintext-password $login
 expect_or_die {vyos@vyos# } "after adding the test login user"
 log_user 1
 
+log_user 0
+send "set system login user ${login_user}2 authentication plaintext-password $login_password\r"
+expect_or_die {vyos@vyos# } "after adding the second test login user"
+log_user 1
+
 send "commit\r"
 expect {
     -re "Commit failed" {

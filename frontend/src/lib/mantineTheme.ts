@@ -34,6 +34,8 @@ export const theme = createTheme({
     // With an error, the placeholder would be red like a value.
     Input: { vars: () => ({ wrapper: { '--input-placeholder-color': 'var(--mantine-color-placeholder)' } }) },
     InputWrapper: { styles: { label: { color: 'var(--mantine-color-dimmed)' } } },
+    NativeSelect: { defaultProps: { size: 'xs' } },
+    TagsInput: { defaultProps: { size: 'xs' } },
     TextInput: { defaultProps: { size: 'xs' } },
     Tooltip: {
       defaultProps: {

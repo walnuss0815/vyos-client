@@ -39,9 +39,10 @@ export function useConfigWarnings(): { warnings: ConfigWarning[]; isLoading: boo
     () =>
       evaluateConfigWarnings({
         rulesets: firewall.rulesets,
-        ssh: service.ssh,
-        https: service.https,
-        snmp: service.snmp,
+        // A queued fix must not hide the warning before it is committed.
+        ssh: service.ssh.committed,
+        https: service.https.committed,
+        snmp: service.snmp.committed,
         users: system.users,
       }),
     [firewall.rulesets, service.ssh, service.https, service.snmp, system.users],

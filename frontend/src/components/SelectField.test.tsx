@@ -1,0 +1,12 @@
+import { screen } from '@testing-library/react'
+import { expect, it } from 'vitest'
+import { renderWithProviders } from '../test/testUtils'
+import SelectField from './SelectField'
+
+it('shows a value that it does not know', () => {
+  renderWithProviders(
+    <SelectField label="Speed" options={['9600']} empty="Default" value="1234" onChange={() => {}} hint="In baud." />,
+  )
+  expect(screen.getByRole('combobox', { name: 'Speed' })).toHaveDisplayValue('1234')
+  expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Default', '9600', '1234'])
+})

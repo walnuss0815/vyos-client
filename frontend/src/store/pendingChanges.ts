@@ -1,8 +1,8 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
-import { commandOf } from '../lib/describeChanges'
+import { commandOf, maskSecrets } from '../lib/describeChanges'
 import { carriesSecret } from '../lib/masking'
-import { groupOf, type QueuedStatus } from '../lib/queuedRows'
+import { changesBelow, changesDeleting, groupOf, type QueuedStatus } from '../lib/queuedRows'
 import type { ConfigOp } from '../lib/vyosApi'
 
 export interface PendingChange {
@@ -77,41 +77,9 @@ export function pendingValue(changes: PendingChange[], path: string[], committed
   return op.op === 'set' ? op.value : undefined
 }
 
-/** Whether the most recently queued op for exactly `path` is a `set`.
- * Used by useServiceConfig.ts/useVpnConfig.ts so a feature gated
- * behind an "Enable X" button (which queues `set <path>`) becomes
- * immediately configurable, without waiting for a commit + refetch to
- * see it reflected in the fetched config. */
+/** Whether the most recently queued op for exactly `path` is a `set`. */
 export function hasPendingSet(changes: PendingChange[], path: string[]): boolean {
   return latestPendingOp(changes, path)?.op === 'set'
-}
-
-/** The mirror of hasPendingSet: whether the most recently queued op
- * for exactly `path` is a `delete`. Used for the reverse case - a
- * "Disable X entirely" button (which queues `delete <path>`) should
- * immediately revert the UI to the "not configured" view, rather than
- * keep showing the settings form with stale values until commit. */
-export function hasPendingDelete(changes: PendingChange[], path: string[]): boolean {
-  return latestPendingOp(changes, path)?.op === 'delete'
-}
-
-/** Overrides `parsed.enabled` so a feature gated behind an "Enable X"/
- * "Disable X entirely" button pair (which queue `set <path>`/
- * `delete <path>` respectively) is immediately reflected in the UI,
- * without waiting for a commit + refetch. Since hasPendingSet/
- * hasPendingDelete both look only at the most recent op for `path`,
- * they're mutually exclusive - whichever the user did last (possibly
- * several times over, e.g. enable/disable/enable again) is what wins,
- * matching how VyOS itself would apply the same sequence of set/
- * delete commands in one commit (last one wins). */
-export function withPendingEnable<T extends { enabled: boolean }>(
-  parsed: T,
-  path: string[],
-  changes: PendingChange[],
-): T {
-  if (hasPendingDelete(changes, path)) return parsed.enabled ? { ...parsed, enabled: false } : parsed
-  if (!parsed.enabled && hasPendingSet(changes, path)) return { ...parsed, enabled: true }
-  return parsed
 }
 
 let group: string | null = null
@@ -149,8 +117,7 @@ export const usePendingChangesStore = create<PendingChangesState>()(
       // Any reader needing "what does this path currently resolve to,
       // given possibly-conflicting queued ops" should look at the LAST
       // matching entry, not just whether one exists - see
-      // latestPendingOp/hasPendingSet/hasPendingDelete/
-      // withPendingEnable above.
+      // latestPendingOp/hasPendingSet above.
       add: (change) =>
         set((state) => {
           const { op } = change
@@ -221,7 +188,19 @@ export const usePendingChangesStore = create<PendingChangesState>()(
 
 /** Queues what one user action does, such as submitting a form. `summary`
  * describes it in the commit bar. */
-export function queueChanges(ops: ConfigOp[], summary: PendingChange['summary']) {
+export function queueChanges(ops: ConfigOp[], { kind, text }: NonNullable<PendingChange['summary']>) {
   const { add } = usePendingChangesStore.getState()
+  // Before it is stored: the summary outlives the secret, see partialize.
+  const summary = { kind, text: maskSecrets(text, ops) }
   for (const op of ops) add({ op, label: commandOf(op), summary })
+}
+
+/** Queues the deletion of the node at `path`, called `target` in the commit
+ * bar. A new node is dropped from the queue instead, and one that is already
+ * queued for deletion is restored. */
+export function toggleDeletion(queued: QueuedStatus | undefined, path: string[], target: string) {
+  const { changes, removeMany } = usePendingChangesStore.getState()
+  if (queued === 'deleted') removeMany(changesDeleting(changes, path))
+  else if (queued === 'new') removeMany(changesBelow(changes, path))
+  else queueChanges([{ op: 'delete', path }], { kind: 'deleted', text: target })
 }

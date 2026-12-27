@@ -143,40 +143,77 @@ See the [Makefile](../Makefile) for all available targets.
 
 ## How to build a page
 
-Follow this for every page that lists and edits configuration. The NAT
-pages are the example:
+Follow this for every page that lists and edits configuration. Every page
+is one of these kinds:
+
+| Kind | For | Example |
+|---|---|---|
+| Table and drawer | lists of simple things | [NAT rules](../frontend/src/components/nat/NATRuleList.tsx), [Console server](../frontend/src/pages/service/ConsoleServerPage.tsx) |
+| Table and a page per entry | entries with lists of their own | `EntryPage`, see below |
+| Cards with a small table | few entries to compare | |
+| Settings form | single settings | [mDNS](../frontend/src/pages/service/MdnsPage.tsx), [TFTP](../frontend/src/pages/service/TftpPage.tsx) |
+| Live data and actions | what happens at once, without the queue | |
+
+A small page is one file. A bigger one is split like NAT:
 [list](../frontend/src/components/nat/NATRuleList.tsx),
 [form](../frontend/src/components/nat/NATRuleForm.tsx),
-[hook](../frontend/src/hooks/useNATConfig.ts),
-[ops](../frontend/src/lib/natRuleForm.ts). If a page is small, put it in
-one file like
-[VrfPage.tsx](../frontend/src/pages/interfaces/VrfPage.tsx). The parts
-are in `frontend/src/components/` and describe their props themselves.
+[hook](../frontend/src/hooks/useNATConfig.ts). The ops are always in
+`lib/` ([example](../frontend/src/lib/localRouteForm.ts)). The parts are
+in `frontend/src/components/` and describe their props themselves.
 
 **Page**
 
 - `AreaLayout` is the frame of an area with title, help and tabs.
-  `AreaAction` puts the page's main button into it.
-- `LoadState` shows the loader or the error until there is data.
+  `AreaAction` puts the page's main button into it. A page with several
+  lists has a `Section` for each, with its own button
+  ([example](../frontend/src/pages/policy/LocalRoutePage.tsx)).
+- `LoadState` shows the loader or the error until there is data. Don't
+  return early on an error: that would throw away what is being typed.
 - `DataTable` shows the list. The first column is the name. Put a short
   column that must come before it, like a rule number, first and mark it
   `fixed`. States like "Disabled" are `badges`.
 - `RowAction` and `DeleteAction` are the buttons of a row. A row queued
   for deletion has no edit button.
+- `EntryPage` is the page of one entry, with the way back, markers and
+  delete button. Its route is below the list's, such as
+  `containers/:name`. Link to it with `encodeURIComponent(name)`. Give it
+  the entry's row from `rows`, or undefined if there is none.
+- `ServiceSwitch` switches a service on, pauses and removes it. If VyOS
+  doesn't accept the service without settings, `start` shows the form for
+  them. Pass a `warning` if removing it can lock the user out.
+- `InstantAction` is for what doesn't wait for a commit, such as deleting
+  an image: it asks first and shows progress and errors. Its `run` also
+  refreshes the data.
 
 **Form**
 
-- `FormDrawer` holds the form. Render it only while it is open, and keep
-  the row it edits in the state as it was when it opened.
+- `FormDrawer` holds the form of a list entry. Render it only while it is
+  open, and keep the row it edits in the state as it was when it opened.
+- `SettingsForm` is a form on the page. It keeps only what was edited, so
+  don't copy its values into a state of your own.
 - Show all fields at once, no tabs. Group many fields with Mantine's
   `Fieldset`. Use `OptionalFieldset` for a group that is often empty: it
   starts folded.
-- `TextField` is the normal field. `SuggestField` also suggests values,
-  but takes any text. `InterfaceField` and `FirewallGroupField` know what
-  exists on the router and in the queue. They load it when they are shown
-  and still work if that fails.
+
+| Field | For |
+|---|---|
+| `TextField` | text and numbers |
+| `SuggestField` | text with suggestions, any text is allowed |
+| `InterfaceField`, `VrfField`, `FirewallGroupField` | names of what exists on the router and in the queue |
+| `SelectField` | a fixed set of values, if VyOS accepts no others |
+| `ListField` | several values, such as addresses; `check` looks at each |
+| `EntriesField` | several entries with a few fields each, such as next hops |
+| `SecretField` | passwords and keys |
+
+- Lists are part of the form and are queued with it. Everything can be
+  entered in one go, also for a new entry.
+- In `EntriesField`, the name or number of an existing entry stays
+  `disabled` (`isNew`). For numbered entries, `blank` returns the next
+  free number.
 - Put new suggestions into a hook like
-  [useInterfaceNames.ts](../frontend/src/hooks/useInterfaceNames.ts).
+  [useVrfNames.ts](../frontend/src/hooks/useVrfNames.ts).
+- `data-autofocus` marks the first field of a drawer. Leave it out with
+  `undefined`: `false` counts as set.
 
 **Wording**
 
@@ -184,8 +221,10 @@ are in `frontend/src/components/` and describe their props themselves.
   rule", "Edit source NAT rule 10".
 - Empty list: "No source NAT rules yet."
 - Explain only what the label doesn't say, in one or two short sentences:
-  in `hint` for a field, in the `help` of the area for the rest. No
-  paragraphs on the page. Use your own words, not VyOS's help texts.
+  in `hint` for a field, in the `help` of the area or section for the
+  rest. No paragraphs on the page, except for warnings about lockout, data
+  loss and security: those stay visible. Use your own words, not VyOS's
+  help texts.
 - Errors say what to do: "Enter a name."
 
 **Checks**
@@ -202,12 +241,23 @@ are in `frontend/src/components/` and describe their props themselves.
 
 **Queue and markers**
 
-- The hook passes the fetched tree through `queuedRows`. The list then
-  shows the state after the commit, with markers, and a form continues
-  from what is already queued.
-- The `…FormToOps` function compares the form with the row and returns
-  only the differences. If a field is the only one in its node, find out
-  what VyOS does with the empty node; often the node has to be deleted.
+- [useQueuedConfig](../frontend/src/hooks/useQueuedConfig.ts) fetches a
+  part of the configuration and applies the queue: `rows` reads a list and
+  `node` a single node. The page then shows the state after the commit,
+  with markers, and forms continue from what is already queued. A node also
+  has its state on the router in `committed`.
+- `useServiceConfig` and `useVpnConfig` return every service like that.
+  Lists below a service come from their `rows`, in the page.
+- Anything that warns about the router's current state, like
+  [useConfigWarnings.ts](../frontend/src/hooks/useConfigWarnings.ts), reads
+  `committed`. Otherwise the warning is gone before the commit.
+- `fieldOps` and `entryOps` in
+  [configOps.ts](../frontend/src/lib/configOps.ts) compare two states of a
+  form and return only the differences.
+- VyOS keeps a node when its last value is deleted. Find out what it does
+  with the empty node: often it is rejected, or it means something else. If
+  so, name it in `nodes` of `fieldOps`. Deleting the last entry can leave a
+  service running without any, see the Console server page.
 - `queueChanges` queues the ops of one user action. Its summary is what
   the commit bar shows: "source NAT rule 10: LAN to WAN".
 
@@ -215,12 +265,16 @@ are in `frontend/src/components/` and describe their props themselves.
 
 - Test the ops as plain functions, and the page through its roles and
   labels: list, add, edit, delete, errors
-  ([example](../frontend/src/pages/nat/SourceRulesPage.test.tsx)). Fields
-  with suggestions have the role `combobox`. Enter text with `fill` from
-  `testUtils.tsx`; typing key by key is slow in a big form.
+  ([example](../frontend/src/pages/policy/LocalRoutePage.test.tsx)). Fields
+  with suggestions, several values or a selection have the role
+  `combobox`, a `SecretField` has none: use `getByLabelText`. Enter text
+  with `fill` from `testUtils.tsx`; typing key by key is slow in a big
+  form.
 - Test creating, changing and deleting against a real router
-  ([example](../e2e/tests/specs/nat.spec.ts)). Put several changes into one
-  commit: the app allows 50 commits in 5 minutes, and all specs share them.
+  ([example](../e2e/tests/specs/service-mdns.spec.ts)), with the functions
+  in [helpers.ts](../e2e/tests/specs/helpers.ts) for tables, drawers and
+  settings forms. Put several changes into one commit: the app allows 50
+  commits in 5 minutes, and all specs share them.
 - Look at the page with the demo router in light, dark and at phone width.
   Add example data in `backend/cmd/mock-vyos/main.go`.
 

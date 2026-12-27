@@ -144,7 +144,7 @@ passes before merging.
 
 ### What's actually tested
 
-`tests/specs/` has 21 specs total. Three cover the login/masking/commit
+`tests/specs/` has 25 specs total. Three cover the login/masking/commit
 pipeline itself:
 
 - **`AUTH_MODE=vyos-users` login against a real VyOS-hashed password**
@@ -175,7 +175,7 @@ pipeline itself:
 `safe-apply.spec.ts` commits a VRF with Safe apply, reloads the page
 during the countdown and keeps the change.
 
-The remaining 17 cover most other major configuration areas - one spec
+The remaining 20 cover most other major configuration areas - one spec
 per area, each driving that area's own real page/form (not raw Config
 Tree edits), committing against the real VM, and reloading to confirm
 the change genuinely persisted: `interfaces.spec.ts` (eth0 description),
@@ -185,7 +185,10 @@ the change genuinely persisted: `interfaces.spec.ts` (eth0 description),
 `nat.spec.ts` (source, destination and static rules, created, changed
 and deleted), `dhcp.spec.ts` (shared network/
 subnet + static mapping), `qos.spec.ts` (rate-control policy + eth0
-binding), `policy.spec.ts` (prefix-list + rule), `vpn.spec.ts` (IPsec
+binding), `policy.spec.ts` (prefix-list + rule),
+`policy-local-route.spec.ts` (IPv4 and IPv6 rules, created, changed and
+deleted), `service-console-server.spec.ts` (devices, likewise),
+`service-mdns.spec.ts` (switched on, changed and paused), `vpn.spec.ts` (IPsec
 ESP group), `load-balancing.spec.ts` (HAProxy backend/server + service),
 `high-availability.spec.ts` (VRRP group + virtual address),
 `container.spec.ts` (network + gateway/prefix), `pki.spec.ts`

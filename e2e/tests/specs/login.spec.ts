@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test'
 import { login } from './helpers'
 
 test('logs in and shows real data from the VyOS VM on the Dashboard', async ({ page }) => {
-  await login(page)
+  const loginUser = process.env.E2E_UI_ADMIN_USER ?? 'e2elogin'
+  await login(page, loginUser)
 
   // The live-ISO default hostname, and the VyOS version card showing
   // some real value fetched live from the VM (not the '…' loading/
@@ -30,7 +31,6 @@ test('logs in and shows real data from the VyOS VM on the Dashboard', async ({ p
   // in, not just *that* someone did. Scoped to the sidebar
   // (role=complementary, the <aside>) which is the only place that
   // renders it.
-  const loginUser = process.env.E2E_UI_ADMIN_USER ?? 'e2elogin'
   await expect(page.getByRole('complementary').getByText(loginUser, { exact: true })).toBeVisible()
 })
 

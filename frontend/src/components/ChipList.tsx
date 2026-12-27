@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { buttonClass, inputClass } from '../lib/formStyles'
+import { onEnter } from '../lib/onEnter'
 import { noExtensionInputProps } from '../lib/inputProtection'
 import type { ConfigOp } from '../lib/vyosApi'
 import { usePendingChangesStore } from '../store/pendingChanges'
@@ -81,6 +82,7 @@ export default function ChipList({
           >
             {value}
             <button
+              type="button"
               onClick={() => queueRemove(value)}
               className="text-slate-500 hover:text-danger-500"
               aria-label={`Remove ${value}`}
@@ -96,10 +98,16 @@ export default function ChipList({
           {...noExtensionInputProps}
           value={newValue}
           onChange={(e) => setNewValue(e.target.value)}
+          onKeyDown={onEnter(queueAdd)}
           placeholder={placeholder}
           className={inputClass}
         />
-        <button onClick={queueAdd} disabled={!trimmedValue || taken} className={`bg-accent-600 ${buttonClass}`}>
+        <button
+          type="button"
+          onClick={queueAdd}
+          disabled={!trimmedValue || taken}
+          className={`bg-accent-600 ${buttonClass}`}
+        >
           Add
         </button>
       </div>

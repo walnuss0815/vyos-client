@@ -8,12 +8,21 @@ export type QueuedStatus = 'new' | 'changed' | 'deleted'
 /** A list row and what the queued changes do to it, if anything. */
 export type Queued<T> = T & { queued?: QueuedStatus }
 
-interface QueuedRowsOptions<T> {
+/** A single node, such as a service, as it will be after the commit. */
+export type QueuedNode<T> = Queued<T> & {
+  /** The same as it is on the router now. */
+  committed: T
+}
+
+interface QueuedConfigOptions {
   /** The path `tree` was fetched from, such as ['vrf']. */
   root: string[]
   /** The committed configuration below `root`. */
   tree: unknown
   changes: PendingChange[]
+}
+
+interface QueuedRowsOptions<T> extends QueuedConfigOptions {
   /** Reads the rows from a tree like `tree`. For a nested list, it also
    * finds the parent: a queued change can create that too. */
   parse: (tree: unknown) => Queued<T>[]
@@ -21,34 +30,56 @@ interface QueuedRowsOptions<T> {
   path: (row: T) => string[]
 }
 
-/**
- * The rows of a list as they will be after the commit, in the order
- * `parse` returns them. Rows queued for deletion are still included, with
- * their committed values. Queued secrets are masked like committed ones.
- */
-export function queuedRows<T>({ root, tree, changes, parse, path }: QueuedRowsOptions<T>): Queued<T>[] {
-  const ops = changes.map((c) => c.op).filter((op) => op.path[0] === root[0])
-  if (ops.length === 0) return parse(tree)
+/** The rows of a single list, see `rows` of queuedConfig. */
+export function queuedRows<T>({ parse, path, ...options }: QueuedRowsOptions<T>): Queued<T>[] {
+  return queuedConfig(options).rows(parse, path)
+}
 
+/** Applies the queued changes to a part of the configuration, to read lists
+ * and single nodes from it. Queued secrets are masked like committed ones. */
+export function queuedConfig({ root, tree, changes }: QueuedConfigOptions) {
+  const ops = changes.map((c) => c.op).filter((op) => op.path[0] === root[0])
   const committed = root.reduceRight<unknown>((node, key) => ({ [key]: node }), tree)
   const after = ops.reduce(applyOp, committed)
-
-  let shown = ops
+  const masked = ops
     .map((op) => (op.value ? { ...op, value: maskValue(op.path, op.value) } : op))
     .reduce(applyOp, committed)
-  for (const row of parse(tree)) {
-    const node = get(committed, path(row))
-    if (node !== undefined && get(after, path(row)) === undefined) shown = update(shown, path(row), () => node)
+
+  function statusOf(path: string[]): QueuedStatus | undefined {
+    const before = get(committed, path)
+    const now = get(after, path)
+    if (before === undefined) return now === undefined ? undefined : 'new'
+    if (now === undefined) return 'deleted'
+    return isSame(before, now) ? undefined : 'changed'
   }
 
-  return parse(get(shown, root)).map((row) => {
-    const before = get(committed, path(row))
-    const now = get(after, path(row))
-    if (before === undefined && now === undefined) return row
-    if (before === undefined) return { ...row, queued: 'new' }
-    if (now === undefined) return { ...row, queued: 'deleted' }
-    return isSame(before, now) ? row : { ...row, queued: 'changed' }
-  })
+  function withStatus<T>(value: T, path: string[]): Queued<T> {
+    const queued = statusOf(path)
+    return queued ? { ...value, queued } : (value as Queued<T>)
+  }
+
+  return {
+    /**
+     * The rows of a list as they will be after the commit, in the order
+     * `parse` returns them. Rows queued for deletion are still included, with
+     * their committed values.
+     */
+    rows<T>(parse: QueuedRowsOptions<T>['parse'], path: QueuedRowsOptions<T>['path']): Queued<T>[] {
+      let shown = masked
+      for (const row of parse(tree)) {
+        if (statusOf(path(row)) === 'deleted') shown = update(shown, path(row), () => get(committed, path(row)))
+      }
+      return parse(get(shown, root)).map((row) => withStatus(row, path(row)))
+    },
+
+    /**
+     * What `parse` reads from the tree after the commit, and the status of
+     * the node at `path`. A node queued for deletion is read as missing.
+     */
+    node<T extends object>(parse: (tree: unknown) => T, path: string[]): QueuedNode<T> {
+      return { ...withStatus(parse(get(masked, root)), path), committed: parse(tree) }
+    },
+  }
 }
 
 /** The queued changes to drop to take back the deletion of the row at

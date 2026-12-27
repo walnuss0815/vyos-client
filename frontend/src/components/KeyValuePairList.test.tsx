@@ -224,4 +224,19 @@ describe('KeyValuePairList', () => {
       expect(valueInput).toHaveValue('')
     })
   })
+
+  // Pages with a form around it exist: neither may submit that.
+  it('does not submit the form around it', async () => {
+    const onSubmit = vi.fn((e: React.FormEvent) => e.preventDefault())
+    render(
+      <form onSubmit={onSubmit}>
+        <KeyValuePairList items={[{ id: 'TZ', value: 'UTC' }]} basePath={basePath} pathLabel={pathLabel} />
+      </form>,
+    )
+    await userEvent.type(screen.getByPlaceholderText('name'), 'DEBUG{Enter}')
+    await userEvent.type(screen.getByPlaceholderText('value'), 'false{Enter}')
+    await userEvent.click(screen.getByLabelText('Remove TZ'))
+    expect(usePendingChangesStore.getState().changes).toHaveLength(2)
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
 })

@@ -79,7 +79,7 @@ describe('InterfaceField', () => {
         { op: 'set', path: ['interfaces', 'wireguard', 'wg0', 'port'], value: '51820' },
         { op: 'delete', path: ['interfaces', 'ethernet', 'eth1'] },
       ],
-      undefined,
+      { kind: 'changed', text: '' },
     )
     await open()
     await waitFor(() => expect(options()).toEqual(['eth0', 'eth0.10', 'tun5', 'wg0']))
@@ -104,7 +104,7 @@ describe('FirewallGroupField', () => {
         { op: 'set', path: ['firewall', 'group', 'address-group', 'GUESTS', 'address'], value: '192.0.2.1' },
         { op: 'delete', path: ['firewall', 'group', 'address-group', 'PRINTERS'] },
       ],
-      undefined,
+      { kind: 'changed', text: '' },
     )
     renderWithProviders(<TestField field={(props) => <FirewallGroupField type="address-group" {...props} />} />)
     await userEvent.click(screen.getByRole('combobox', { name: 'Address group' }))

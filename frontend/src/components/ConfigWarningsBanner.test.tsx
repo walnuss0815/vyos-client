@@ -1,7 +1,8 @@
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { queueChanges, usePendingChangesStore } from '../store/pendingChanges'
 import { server } from '../test/mocks/server'
 import { renderWithProviders } from '../test/testUtils'
 import ConfigWarningsBanner from './ConfigWarningsBanner'
@@ -120,5 +121,24 @@ describe('ConfigWarningsBanner - disabled by default', () => {
     server.use(http.get('/api/system/info', () => new Promise(() => {})))
     const { container } = renderWithProviders(<ConfigWarningsBanner />)
     expect(container).toBeEmptyDOMElement()
+  })
+
+  it('keeps a warning until its fix is committed', async () => {
+    mockConfigTree(WITH_WARNINGS)
+    renderWithProviders(<ConfigWarningsBanner />)
+    const before = (await screen.findByText(/configuration warning/i)).textContent
+
+    act(() =>
+      queueChanges(
+        [
+          { op: 'delete', path: ['service', 'ssh'] },
+          { op: 'delete', path: ['service', 'snmp'] },
+          { op: 'set', path: ['service', 'https', 'allow-client', 'address'], value: '192.0.2.0/24' },
+        ],
+        { kind: 'changed', text: '' },
+      ),
+    )
+    expect(screen.getByText(/configuration warning/i)).toHaveTextContent(before!)
+    usePendingChangesStore.setState({ changes: [] })
   })
 })

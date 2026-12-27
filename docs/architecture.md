@@ -107,9 +107,11 @@ mirrors this exactly rather than inventing its own semantics:
   `additive`, because VyOS uses the same command to replace a single
   value; the mark isn't sent to the backend.
 - `frontend/src/lib/queuedRows.ts` applies the queue to the fetched
-  configuration, so a list shows queued items as new, changed or to be
-  deleted before the commit. The VRF and NAT pages use it so far; the
-  other lists show the committed state. See
+  configuration, so a page shows queued items as new, changed or to be
+  deleted before the commit, and forms continue from what is queued. All
+  Service and VPN pages work with this state, and so do the VRF, NAT,
+  Local Route and Registries pages; the others show the committed state.
+  The configuration warnings always read the committed state. See
   [How to build a page](development.md#how-to-build-a-page).
 - `PendingChangesBar.tsx` describes each entry in words, taken from the
   `summary` the page queued with it or else from the config paths, and
@@ -1004,8 +1006,9 @@ Icons come from `@tabler/icons-react`. Import each one by its own path
 (`@tabler/icons-react/icons/IconTrash`): the package's main file loads
 all of its thousands of icons in tests and in the dev server.
 
-Pages are built from a few shared parts in `frontend/src/components`;
-`pages/interfaces/VrfPage.tsx` uses all of them:
+Pages are built from shared parts in `frontend/src/components`, see
+[How to build a page](development.md#how-to-build-a-page). How the main
+ones behave:
 
 - `AreaLayout`: title and tabs of an area. It stays in place while the
   tab changes, so a page puts its main button there with `AreaAction`,
@@ -1018,6 +1021,18 @@ Pages are built from a few shared parts in `frontend/src/components`;
   shows an error, and asks before it discards input.
 - `DeleteAction`: a row's delete button. For a row that is queued for
   deletion, it takes that back instead.
+- `SettingsForm`: form on the page. It stores only the edited fields and
+  shows the queued configuration in all others. So a refresh keeps the
+  input, and what is queued is always the difference between the queued
+  state and what the form shows. A value that is set back to the committed
+  one queues another change that cancels the first.
+- `ServiceSwitch`: state of a service, with pausing (`disable`) kept apart
+  from removing it.
+- `EntryPage`: page of one list entry. While the entry is queued for
+  deletion, a disabled `fieldset` around the content blocks every control.
+- `SecretField`: only ever holds a new value, never the current one.
+  `queueChanges` takes secrets out of the text for the commit bar before it
+  is stored.
 
 `FormDrawer` and `Modal` are open for as long as they are rendered, so
 every opening starts with fresh form state.

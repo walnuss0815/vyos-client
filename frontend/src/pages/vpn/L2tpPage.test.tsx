@@ -25,7 +25,7 @@ describe('L2tpPage', () => {
 
     const { changes } = usePendingChangesStore.getState()
     expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'set', path: ['vpn', 'l2tp'] })
+    expect(changes[0].op).toEqual({ op: 'set', path: ['vpn', 'l2tp', 'remote-access'] })
   })
 
   it('shows an error message when the query fails', async () => {
@@ -178,10 +178,10 @@ describe('L2tpPage', () => {
 
     await user.click(await screen.findByRole('button', { name: /disable l2tp entirely/i }))
     const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({ op: 'delete', path: ['vpn', 'l2tp'] })
+    expect(changes.map((c) => c.op)).toContainEqual({ op: 'delete', path: ['vpn', 'l2tp', 'remote-access'] })
   })
 
-  // Regression test: see store/pendingChanges.ts's withPendingEnable.
+  // Regression test: see lib/queuedRows.ts's queuedConfig.
   it('shows the settings form immediately after clicking Enable, without committing', async () => {
     server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
     const user = userEvent.setup()

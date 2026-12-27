@@ -86,6 +86,12 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 			"eth1": map[string]any{
 				"address":     []any{"192.168.1.1/24", "fd00:1234:5678::1/64"},
 				"description": "LAN",
+				"vif": map[string]any{
+					"50": map[string]any{
+						"address":     "192.168.50.1/24",
+						"description": "Guests",
+					},
+				},
 			},
 		},
 	}
@@ -114,6 +120,76 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 						},
 					},
 				},
+			},
+		},
+		"mdns": map[string]any{
+			"repeater": map[string]any{
+				"interface":     []any{"eth1", "eth1.50"},
+				"ip-version":    "ipv4",
+				"allow-service": []any{"_ipp._tcp", "_airplay._tcp"},
+			},
+		},
+		"console-server": map[string]any{
+			"device": map[string]any{
+				"ttyS1": map[string]any{
+					"description": "Core switch",
+					"alias":       "core-switch",
+					"speed":       "9600",
+					"ssh":         map[string]any{"port": "2201"},
+				},
+				"usb0b1.2p1.0": map[string]any{
+					"description": "Backup firewall",
+					"speed":       "115200",
+				},
+			},
+		},
+		"tftp-server": map[string]any{
+			"directory": "/config/tftp",
+			"listen-address": map[string]any{
+				"192.168.1.1":  map[string]any{},
+				"192.168.50.1": map[string]any{},
+			},
+		},
+	}
+	fake.Config["policy"] = map[string]any{
+		"local-route": map[string]any{
+			"rule": map[string]any{
+				"10": map[string]any{
+					"destination": map[string]any{"address": []any{"10.20.0.0/16", "10.30.0.0/16"}},
+					"set":         map[string]any{"table": "main"},
+				},
+				"20": map[string]any{
+					"source":   map[string]any{"address": "192.168.50.0/24"},
+					"protocol": "tcp",
+					"set":      map[string]any{"table": "100"},
+				},
+				"30": map[string]any{
+					"fwmark":            "7",
+					"inbound-interface": "eth1",
+					"set":               map[string]any{"table": "100"},
+				},
+			},
+		},
+		"local-route6": map[string]any{
+			"rule": map[string]any{
+				"10": map[string]any{
+					"source": map[string]any{"address": "fd00:1234:5678::/64"},
+					"set":    map[string]any{"table": "100"},
+				},
+			},
+		},
+	}
+	fake.Config["container"] = map[string]any{
+		"registry": map[string]any{
+			"docker.io": map[string]any{
+				"mirror": map[string]any{"host-name": "mirror.example.com", "port": "5000"},
+			},
+			"registry.example.com": map[string]any{
+				"authentication": map[string]any{"username": "edge-router1", "password": "mock-registry-password"},
+			},
+			"test.example.com": map[string]any{
+				"insecure": map[string]any{},
+				"disable":  map[string]any{},
 			},
 		},
 	}

@@ -14,3 +14,111 @@ export function multiValueDiffOps(path: string[], oldValues: readonly string[], 
   }
   return ops
 }
+
+/** A password or key in a form: the new value, null to remove it, or
+ * undefined to leave it as it is. */
+export type Secret = string | null | undefined
+
+type FieldValue = string | boolean | string[] | Secret
+
+/** Where the fields of a form are in the configuration, relative to its
+ * node. Lists of objects are left out, see entryOps. */
+export type FieldPaths<V> = {
+  [K in keyof V as NonNullable<V[K]> extends string | boolean | string[] ? K : never]-?: string[]
+}
+
+/**
+ * What to queue below `base` to turn the form values `before` into `after`:
+ * nothing for fields that stay the same, and a `delete` for cleared ones.
+ *
+ * `nodes` are those that VyOS doesn't accept, or misunderstands, when they
+ * are empty: they are deleted as a whole once none of their fields has a
+ * value. Only list nodes whose options are all in the form.
+ */
+export function fieldOps<V extends object>(
+  base: string[],
+  before: V,
+  after: V,
+  paths: FieldPaths<V>,
+  nodes: string[][] = [],
+): ConfigOp[] {
+  const fields = Object.entries<string[]>(paths).map(([key, path]) => ({
+    path,
+    before: trimmed((before as Record<string, FieldValue>)[key]),
+    after: trimmed((after as Record<string, FieldValue>)[key]),
+  }))
+  const emptied = nodes.filter((node) => {
+    const inside = fields.filter(({ path }) => isBelow(path, node))
+    return inside.some((field) => !isEmpty(field.before)) && inside.every((field) => isEmpty(field.after))
+  })
+
+  return [
+    ...fields
+      .filter(({ path }) => !emptied.some((node) => isBelow(path, node)))
+      .flatMap((field) => valueOps([...base, ...field.path], field.before, field.after)),
+    ...emptied.map((node): ConfigOp => ({ op: 'delete', path: [...base, ...node] })),
+  ]
+}
+
+interface EntryOpsOptions<E, K extends keyof E> {
+  /** The path of the list, without the entry's own name. */
+  path: string[]
+  /** The field with the entry's name or number. */
+  id: K
+  before: E[]
+  after: E[]
+  /** What an entry without any options looks like. */
+  blank: Omit<E, K>
+  fields: FieldPaths<Omit<E, K>>
+  /** See fieldOps. */
+  nodes?: string[][]
+}
+
+/** What to queue to turn one list of entries, each with a node of its own,
+ * into another. Entries with the same id are the same entry, so options that
+ * the form doesn't know stay as they are. */
+export function entryOps<E extends object, K extends keyof E>({
+  path,
+  id,
+  before,
+  after,
+  blank,
+  fields,
+  nodes,
+}: EntryOpsOptions<E, K>): ConfigOp[] {
+  const idOf = (entry: E) => String(entry[id]).trim()
+  const ids = after.map(idOf)
+
+  return [
+    ...before
+      .filter((entry) => !ids.includes(idOf(entry)))
+      .map((entry): ConfigOp => ({ op: 'delete', path: [...path, idOf(entry)] })),
+    ...after.flatMap((entry) => {
+      const base = [...path, idOf(entry)]
+      const old = before.find((other) => idOf(other) === idOf(entry))
+      const ops = fieldOps<Omit<E, K>>(base, old ?? blank, entry, fields, nodes)
+      return !old && ops.length === 0 ? [{ op: 'set', path: base } satisfies ConfigOp] : ops
+    }),
+  ]
+}
+
+function valueOps(path: string[], before: FieldValue, after: FieldValue): ConfigOp[] {
+  if (Array.isArray(after)) return multiValueDiffOps(path, Array.isArray(before) ? before : [], after)
+  if (after === before || after === undefined) return []
+  if (after === true) return [{ op: 'set', path }]
+  if (!after) return [{ op: 'delete', path }]
+  return [{ op: 'set', path, value: after }]
+}
+
+function trimmed(value: FieldValue): FieldValue {
+  return typeof value === 'string' ? value.trim() : value
+}
+
+/** A secret that is left as it is can have a value. */
+function isEmpty(value: FieldValue): boolean {
+  return value !== undefined && (Array.isArray(value) ? value.length === 0 : !value)
+}
+
+function isBelow(path: string[], node: string[]): boolean {
+  return node.every((key, i) => path[i] === key)
+}

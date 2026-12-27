@@ -1,4 +1,13 @@
-import { expect, request, type Locator, type Page } from '@playwright/test'
+import path from 'node:path'
+import { expect, request, test, type Locator, type Page } from '@playwright/test'
+
+/** The app allows 50 commits per user in 5 minutes. The specs share them
+ * between the two users that bootstrap.exp creates. */
+function specUser(): string {
+  const user = process.env.E2E_UI_ADMIN_USER ?? 'e2elogin'
+  const sum = [...path.basename(test.info().file)].reduce((acc, c) => acc + c.charCodeAt(0), 0)
+  return sum % 2 === 0 ? user : `${user}2`
+}
 
 /** Logs in with the credentials run.sh configured
  * (E2E_UI_ADMIN_USER/E2E_UI_ADMIN_PASSWORD - a real `system login
@@ -6,8 +15,7 @@ import { expect, request, type Locator, type Page } from '@playwright/test'
  * genuinely VyOS-hashed password, exercising AUTH_MODE=vyos-users
  * end to end), waiting for the redirect to the Dashboard that
  * confirms success. */
-export async function login(page: Page): Promise<void> {
-  const username = process.env.E2E_UI_ADMIN_USER ?? 'e2elogin'
+export async function login(page: Page, username = specUser()): Promise<void> {
   const password = process.env.E2E_UI_ADMIN_PASSWORD ?? 'admin'
 
   await page.goto('/login')
@@ -55,6 +63,66 @@ export async function commitPendingChanges(page: Page): Promise<void> {
  */
 export function cardWithText(page: Page, text: string | RegExp): Locator {
   return page.locator('.rounded-xl.border.border-surface-border.bg-surface-900.p-4').filter({ hasText: text })
+}
+
+/** A text field of a drawer, a settings form or an entry of a list. */
+export const textField = (scope: Page | Locator, label: string) =>
+  scope.getByRole('textbox', { name: label, exact: true })
+
+/** A field with suggestions, several values or a fixed set of values. For
+ * the last kind, use `selectOption` on it. */
+export const choiceField = (scope: Page | Locator, label: string) =>
+  scope.getByRole('combobox', { name: label, exact: true })
+
+/** Adds values to a ListField. */
+export async function addToList(scope: Page | Locator, label: string, ...values: string[]): Promise<void> {
+  for (const value of values) {
+    await choiceField(scope, label).fill(value)
+    await choiceField(scope, label).press('Enter')
+  }
+}
+
+/** Adds an entry to an EntriesField and returns it, to fill in its fields. */
+export async function addEntry(scope: Page | Locator, entryName: string): Promise<Locator> {
+  await scope.getByRole('button', { name: `Add ${entryName}`, exact: true }).click()
+  return scope.getByRole('group', { name: new RegExp(`^${entryName} \\d+$`) }).last()
+}
+
+/** Clicks the button that opens a drawer, such as "Add rule" or "Edit VRF
+ * red", and returns the drawer. */
+export async function openDrawer(page: Page, button: string): Promise<Locator> {
+  // Without any rows, the empty table has a second "Add rule".
+  await page.getByRole('button', { name: button, exact: true }).first().click()
+  return page.getByRole('dialog')
+}
+
+/** Submits a drawer and waits until it is closed. */
+export async function queueDrawer(drawer: Locator): Promise<void> {
+  await drawer.getByRole('button', { name: 'Queue changes' }).click()
+  await expect(drawer).toHaveCount(0)
+}
+
+/** The SettingsForm of a page, by its `target`. */
+export const settingsForm = (page: Page, target: string) => page.getByRole('form', { name: `${target} settings` })
+
+/** Submits a settings form and waits until its input is queued. */
+export async function queueSettings(form: Locator): Promise<void> {
+  await form.getByRole('button', { name: 'Queue changes' }).click()
+  await expect(form.getByText('Your input is not queued yet.')).toHaveCount(0)
+  await expect(form.locator('[aria-invalid="true"]')).toHaveCount(0)
+}
+
+/** The row of a table with this text. */
+export const tableRow = (scope: Page | Locator, text: string | RegExp) =>
+  scope.getByRole('row').filter({ hasText: text })
+
+/** The panel of a ServiceSwitch, with its state and buttons. */
+export const serviceSwitch = (page: Page, name: string) => page.getByRole('group', { name, exact: true })
+
+/** Queues the removal of a service and confirms it. */
+export async function removeService(page: Page, name: string): Promise<void> {
+  await page.getByRole('button', { name: `Remove ${name}`, exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click()
 }
 
 /**

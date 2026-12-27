@@ -68,14 +68,11 @@ describe('describeEntry', () => {
     expect(describeEntry(entry(...ops))).toEqual({ kind, text })
   })
 
-  it('prefers the summary, but never shows a secret in it', () => {
-    const [user, password] = entry(
-      { op: 'set', path: ['system', 'login', 'user', 'bob'] },
-      { op: 'set', path: PASSWORD, value: 'hunter2' },
-    )
-    expect(describeEntry([{ ...user, summary: { kind: 'new', text: 'User bob: password hunter2' } }, password])).toEqual({
+  it('prefers the summary', () => {
+    const [change] = entry({ op: 'set', path: RULE })
+    expect(describeEntry([{ ...change, summary: { kind: 'new', text: 'source NAT rule 10' } }])).toEqual({
       kind: 'new',
-      text: 'User bob: password ••••••••',
+      text: 'source NAT rule 10',
     })
   })
 })

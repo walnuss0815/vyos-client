@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseTFTPServerConfig, tftpListenAddressPath, tftpServerPath } from './serviceTftpParse'
+import { parseTFTPServerConfig, tftpServerPath } from './serviceTftpParse'
 
 describe('parseTFTPServerConfig', () => {
   it('returns a blank, disabled config when absent', () => {
@@ -29,14 +29,7 @@ describe('parseTFTPServerConfig', () => {
 })
 
 describe('path builders', () => {
-  it('builds base and listen-address paths', () => {
+  it('builds paths', () => {
     expect(tftpServerPath('directory')).toEqual(['service', 'tftp-server', 'directory'])
-    expect(tftpListenAddressPath('192.0.2.1', 'vrf')).toEqual([
-      'service',
-      'tftp-server',
-      'listen-address',
-      '192.0.2.1',
-      'vrf',
-    ])
   })
 })

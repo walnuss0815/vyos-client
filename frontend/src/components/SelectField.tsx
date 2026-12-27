@@ -1,0 +1,40 @@
+import { Combobox, Group, NativeSelect, type NativeSelectProps } from '@mantine/core'
+import InfoTooltip from './InfoTooltip'
+
+interface SelectFieldProps extends Omit<NativeSelectProps, 'data' | 'onChange'> {
+  value: string
+  onChange: (value: string) => void
+  /** The only values VyOS accepts. If it accepts others, use SuggestField. */
+  options: readonly string[]
+  /** What no value means, such as "Default (8)". */
+  empty: string
+  /** A short explanation behind an "i" icon in the field. */
+  hint?: string
+}
+
+/** A form field with a fixed set of values. */
+export default function SelectField({ value, onChange, options, empty, hint, ...props }: SelectFieldProps) {
+  // Otherwise the field would show another value than the one that is set.
+  const known = value === '' || options.includes(value)
+
+  return (
+    <NativeSelect
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      data={[{ value: '', label: empty }, ...options, ...(known ? [] : [value])]}
+      rightSectionWidth={hint ? 48 : undefined}
+      rightSection={
+        hint && (
+          <Group gap={4} wrap="nowrap">
+            {/* The section lets clicks through to the select below it. */}
+            <span className="pointer-events-auto flex">
+              <InfoTooltip text={hint} />
+            </span>
+            <Combobox.Chevron size="xs" />
+          </Group>
+        )
+      }
+      {...props}
+    />
+  )
+}

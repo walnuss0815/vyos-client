@@ -1,41 +1,217 @@
+import { Button, Fieldset, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
-import LocalRouteSection from '../../components/policy/LocalRouteSection'
-import LoadError from '../../components/LoadError'
-import { usePolicyConfig } from '../../hooks/usePolicyConfig'
-import type { LocalRouteFamily } from '../../lib/policyTypes'
+import DataTable, { type Column } from '../../components/DataTable'
+import DeleteAction from '../../components/DeleteAction'
+import FormDrawer from '../../components/FormDrawer'
+import InterfaceField from '../../components/InterfaceField'
+import ListField from '../../components/ListField'
+import LoadState from '../../components/LoadState'
+import RowAction from '../../components/RowAction'
+import Section from '../../components/Section'
+import SuggestField from '../../components/SuggestField'
+import TextField from '../../components/TextField'
+import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { useVrfNames } from '../../hooks/useVrfNames'
+import { ipv4Error, ipv6Error, numberError } from '../../lib/fieldChecks'
+import {
+  blankLocalRouteFormValues,
+  localRouteFormToOps,
+  localRouteToFormValues,
+  type LocalRouteFormValues,
+} from '../../lib/localRouteForm'
+import { localRouteRulePath, parsePolicyConfig } from '../../lib/policyParse'
+import type { LocalRouteFamily, LocalRouteRule } from '../../lib/policyTypes'
+import type { Queued } from '../../lib/queuedRows'
+import { nextRuleNumber, ruleNumberError } from '../../lib/ruleNumbers'
+import { queueChanges } from '../../store/pendingChanges'
 
-const FAMILY_TABS: { family: LocalRouteFamily; label: string }[] = [
-  { family: 'ipv4', label: 'IPv4' },
-  { family: 'ipv6', label: 'IPv6' },
+const FAMILIES = [
+  { family: 'ipv4', label: 'IPv4', example: '192.0.2.0/24', addressError: ipv4Error },
+  { family: 'ipv6', label: 'IPv6', example: '2001:db8::/32', addressError: ipv6Error },
+] as const
+
+const PROTOCOLS = ['tcp', 'udp', 'icmp', 'gre', 'esp', 'ah', 'ospf']
+
+const columns: Column<LocalRouteRule>[] = [
+  { label: '#', render: (rule) => rule.number, mono: true },
+  { label: 'Source', render: (rule) => describeEnd(rule.sourceAddresses, rule.sourcePort), mono: true },
+  { label: 'Destination', render: (rule) => describeEnd(rule.destinationAddresses, rule.destinationPort), mono: true },
+  { label: 'Other conditions', render: describeOthers, mono: true },
+  { label: 'Routed with', render: describeTarget, mono: true },
 ]
 
-export default function LocalRoutePage() {
-  const [family, setFamily] = useState<LocalRouteFamily>('ipv4')
-  const { localRoutes, isLoading, isError } = usePolicyConfig()
+function describeEnd(addresses: string[], port?: string) {
+  return [addresses.join(', '), port && `:${port}`].filter(Boolean).join(' ') || 'any'
+}
 
-  if (isLoading) return <p className="text-sm text-slate-400">Loading…</p>
-  if (isError) return <LoadError>Failed to load policy configuration.</LoadError>
+function describeOthers({ protocol, inboundInterface, fwmark }: LocalRouteRule) {
+  const conditions = [protocol, inboundInterface && `from ${inboundInterface}`, fwmark && `mark ${fwmark}`]
+  return conditions.filter(Boolean).join(', ') || 'none'
+}
+
+function describeTarget({ table, vrf }: LocalRouteRule) {
+  return vrf ? `VRF ${vrf}` : `table ${table ?? '?'}`
+}
+
+export default function LocalRoutePage() {
+  const { rows, loaded, isError } = useQueuedConfig('policy')
 
   return (
-    <div>
-      <div className="mb-4 flex gap-1 rounded-lg border border-surface-border bg-surface-900 p-1 text-xs">
-        {FAMILY_TABS.map((t) => (
-          <button
-            key={t.family}
-            onClick={() => setFamily(t.family)}
-            className={`rounded px-3 py-1.5 font-medium ${
-              family === t.family ? 'bg-accent-600 text-white' : 'text-slate-400'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-      <LocalRouteSection
-        key={family}
-        family={family}
-        rules={localRoutes.filter((r) => r.family === family)}
+    <LoadState loaded={loaded} isError={isError} error="Failed to load policy configuration.">
+      {FAMILIES.map(({ family }) => (
+        <RuleSection
+          key={family}
+          family={family}
+          rules={rows(
+            (policy) => parsePolicyConfig(policy).localRoutes.filter((rule) => rule.family === family),
+            (rule) => localRouteRulePath(family, rule.number),
+          )}
+        />
+      ))}
+    </LoadState>
+  )
+}
+
+function RuleSection({ family, rules }: { family: LocalRouteFamily; rules: Queued<LocalRouteRule>[] }) {
+  const { label } = FAMILIES.find((f) => f.family === family)!
+  const [form, setForm] = useState<{ rule?: LocalRouteRule }>()
+
+  return (
+    <Section title={`${label} rules`} action={<Button onClick={() => setForm({})}>Add {label} rule</Button>}>
+      <DataTable
+        rows={rules}
+        rowKey={(rule) => rule.number}
+        columns={columns}
+        actions={(rule) => {
+          const target = `${label} local route rule ${rule.number}`
+          return (
+            <>
+              {rule.queued !== 'deleted' && <RowAction kind="edit" target={target} onClick={() => setForm({ rule })} />}
+              <DeleteAction row={rule} path={localRouteRulePath(family, rule.number)} target={target} />
+            </>
+          )
+        }}
+        empty={`No ${label} rules yet.`}
       />
-    </div>
+      {form && <RuleForm family={family} rule={form.rule} rules={rules} onClose={() => setForm(undefined)} />}
+    </Section>
+  )
+}
+
+interface RuleFormProps {
+  family: LocalRouteFamily
+  /** undefined = creating a new rule. */
+  rule?: LocalRouteRule
+  /** All rules of the family. */
+  rules: Queued<LocalRouteRule>[]
+  onClose: () => void
+}
+
+function RuleForm({ family, rule, rules, onClose }: RuleFormProps) {
+  const { label, example, addressError } = FAMILIES.find((f) => f.family === family)!
+  const [ruleNumber, setRuleNumber] = useState(rule?.number ?? nextRuleNumber(rules))
+  const [values, setValues] = useState(rule ? localRouteToFormValues(rule) : blankLocalRouteFormValues())
+  const vrfNames = useVrfNames()
+
+  const number = ruleNumber.trim()
+  const name = `${label} local route rule`
+  const ops = localRouteFormToOps(family, number, rule, values)
+
+  const { table, vrf, ...conditions } = values
+  const hasCondition = Object.values(conditions).some((value) => (Array.isArray(value) ? value.length : value.trim()))
+
+  function field<K extends keyof LocalRouteFormValues>(key: K) {
+    return {
+      value: values[key],
+      onChange: (value: LocalRouteFormValues[K]) => setValues((v) => ({ ...v, [key]: value })),
+    }
+  }
+
+  return (
+    <FormDrawer
+      title={rule ? `Edit ${name} ${number}` : `Add ${name}`}
+      dirty={ops.length > 0}
+      onSubmit={() => queueChanges(ops, { kind: rule ? 'changed' : 'new', text: `${name} ${number}` })}
+      onClose={onClose}
+    >
+      {(submitted) => (
+        <Stack gap="sm">
+          <TextField
+            label="Rule number"
+            inputMode="numeric"
+            disabled={!!rule}
+            value={ruleNumber}
+            onChange={setRuleNumber}
+            error={!rule && ruleNumberError(ruleNumber, rules, 32765)}
+            hint={rule ? undefined : 'Rules are checked from the lowest to the highest number. The first match wins.'}
+          />
+
+          <Fieldset legend="Conditions">
+            <Stack gap="xs">
+              <ListField
+                label="Source addresses"
+                data-autofocus
+                placeholder={example}
+                {...field('sourceAddresses')}
+                check={addressError}
+                error={submitted && !hasCondition && 'Enter at least one condition, here or below.'}
+              />
+              <ListField
+                label="Destination addresses"
+                placeholder={example}
+                {...field('destinationAddresses')}
+                check={addressError}
+              />
+              <SimpleGrid cols={2} spacing="xs">
+                <TextField
+                  label="Source port"
+                  inputMode="numeric"
+                  placeholder="any"
+                  {...field('sourcePort')}
+                  error={numberError(values.sourcePort, 1, 65535)}
+                />
+                <TextField
+                  label="Destination port"
+                  inputMode="numeric"
+                  placeholder="any"
+                  {...field('destinationPort')}
+                  error={numberError(values.destinationPort, 1, 65535)}
+                />
+                <SuggestField label="Protocol" placeholder="any" suggestions={PROTOCOLS} {...field('protocol')} />
+                <InterfaceField label="Inbound interface" placeholder="any" {...field('inboundInterface')} />
+              </SimpleGrid>
+              <TextField
+                label="Firewall mark"
+                inputMode="numeric"
+                placeholder="any"
+                {...field('fwmark')}
+                error={numberError(values.fwmark, 1, 2147483647)}
+                hint="Matches traffic that a firewall rule has marked with this number."
+              />
+            </Stack>
+          </Fieldset>
+
+          <Fieldset legend="Route with">
+            <SimpleGrid cols={2} spacing="xs">
+              <SuggestField
+                label="Routing table"
+                placeholder="100"
+                suggestions={['main']}
+                {...field('table')}
+                error={submitted && !table.trim() && !vrf.trim() && 'Enter a routing table or a VRF.'}
+                hint="The number of the table, or main for the router's normal one."
+              />
+              <SuggestField
+                label="VRF"
+                placeholder="none"
+                suggestions={['default', ...vrfNames]}
+                {...field('vrf')}
+                error={table.trim() && vrf.trim() && "Can't be combined with a routing table."}
+              />
+            </SimpleGrid>
+          </Fieldset>
+        </Stack>
+      )}
+    </FormDrawer>
   )
 }

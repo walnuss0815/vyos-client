@@ -1,10 +1,11 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
+import { describeEntry } from '../../lib/describeChanges'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import LocalRoutePage from './LocalRoutePage'
 
 const POLICY = {
@@ -12,25 +13,60 @@ const POLICY = {
     rule: {
       '100': {
         protocol: 'tcp',
-        source: { address: ['192.0.2.0/24'] },
+        source: { address: ['192.0.2.0/24', '198.51.100.1'], port: '80' },
         set: { table: '100' },
       },
+      '20': { fwmark: '7', 'inbound-interface': 'eth1', destination: { address: '203.0.113.1' }, set: { vrf: 'red' } },
     },
   },
 }
+const rulePath = (number: string, ...rest: string[]) => ['policy', 'local-route', 'rule', number, ...rest]
+
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+const field = (name: string) => screen.getByRole('textbox', { name })
+const choice = (name: string) => screen.getByRole('combobox', { name })
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+const load = (policy: unknown) =>
+  server.use(
+    http.get('/api/config/tree', ({ request }) => {
+      const path = new URL(request.url).searchParams.get('path')
+      const data = path === 'policy' ? policy : path === 'vrf' ? { name: { red: { table: '200' } } } : {}
+      return HttpResponse.json({ data })
+    }),
+  )
 
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
-  server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: POLICY })))
+  load(POLICY)
 })
+const section = (name: string) => within(screen.getByRole('region', { name }))
+const cells = (name: string) =>
+  section(name)
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) =>
+      within(row)
+        .getAllByRole('cell')
+        .slice(0, -1)
+        .map((cell) => cell.textContent),
+    )
+
+async function openForm(button: string) {
+  renderWithProviders(<LocalRoutePage />)
+  await userEvent.click(await screen.findByRole('button', { name: button }))
+  await waitFor(() => expect(choice('Source addresses')).toHaveFocus())
+}
 
 describe('LocalRoutePage', () => {
-  it('renders a local-route rule with its source addresses', async () => {
+  it('lists the rules of both families by number', async () => {
     renderWithProviders(<LocalRoutePage />)
-    expect(await screen.findByText('#100')).toBeInTheDocument()
-    expect(screen.getByText('192.0.2.0/24')).toBeInTheDocument()
-    expect(screen.getByText('table 100')).toBeInTheDocument()
+    await screen.findByText('table 100')
+    expect(cells('IPv4 rules')).toEqual([
+      ['20', 'any', '203.0.113.1', 'from eth1, mark 7', 'VRF red'],
+      ['100', '192.0.2.0/24, 198.51.100.1 :80', 'any', 'tcp', 'table 100'],
+    ])
+    expect(section('IPv6 rules').getByText('No IPv6 rules yet.')).toBeInTheDocument()
   })
 
   it('shows an error message when the query fails', async () => {
@@ -39,67 +75,74 @@ describe('LocalRoutePage', () => {
     expect(await screen.findByText(/failed to load policy configuration/i)).toBeInTheDocument()
   })
 
-  it('creates a new rule', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<LocalRoutePage />)
-    await screen.findByText('#100')
-
-    await user.click(screen.getByRole('button', { name: /\+ new rule/i }))
-    await user.type(screen.getByLabelText(/rule number/i), '200')
-    await user.type(screen.getByLabelText(/^protocol/i), 'udp')
-    await user.click(screen.getByRole('button', { name: /queue rule creation/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({
-      op: 'set',
-      path: ['policy', 'local-route', 'rule', '200', 'protocol'],
-      value: 'udp',
+  it('adds a rule with several addresses in one go', async () => {
+    await openForm('Add IPv4 rule')
+    expect(field('Rule number')).toHaveValue('110')
+    await userEvent.type(choice('Source addresses'), '192.0.2.1{Enter}192.0.2.2')
+    await fill(choice('Routing table'), 'main')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: rulePath('110', 'source', 'address'), value: '192.0.2.1', additive: true },
+      { op: 'set', path: rulePath('110', 'source', 'address'), value: '192.0.2.2', additive: true },
+      { op: 'set', path: rulePath('110', 'set', 'table'), value: 'main' },
+    ])
+    expect(describeEntry(usePendingChangesStore.getState().changes)).toEqual({
+      kind: 'new',
+      text: 'IPv4 local route rule 110',
     })
+    expect(cells('IPv4 rules')[2]).toEqual(['110New', '192.0.2.1, 192.0.2.2', 'any', 'none', 'table main'])
   })
 
-  it('deletes an existing rule', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<LocalRoutePage />)
-    await screen.findByText('#100')
-
-    const ruleCard = screen.getByText('#100').closest('div.rounded-lg')
-    if (!ruleCard) throw new Error('rule card not found')
-    await user.click(within(ruleCard as HTMLElement).getByRole('button', { name: /delete/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'delete', path: ['policy', 'local-route', 'rule', '100'] })
+  it('needs a condition and a target', async () => {
+    await openForm('Add IPv4 rule')
+    await click('Queue changes')
+    expect(choice('Source addresses')).toHaveAccessibleDescription(/enter at least one condition/i)
+    expect(choice('Routing table')).toHaveAccessibleDescription('Enter a routing table or a VRF.')
+    expect(queuedOps()).toEqual([])
   })
 
-  it('adds a source address via the ChipList', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<LocalRoutePage />)
-    await screen.findByText('192.0.2.0/24')
-
-    const sourceSection = screen.getByText('Source addresses').closest('div')
-    if (!sourceSection) throw new Error('source addresses section not found')
-    await user.type(within(sourceSection as HTMLElement).getByPlaceholderText('192.0.2.0/24'), '198.51.100.0/24')
-    await user.click(within(sourceSection as HTMLElement).getByRole('button', { name: /^add$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({
-      op: 'set',
-      path: ['policy', 'local-route', 'rule', '100', 'source', 'address'],
-      value: '198.51.100.0/24',
-      additive: true,
-    })
+  it('rejects what VyOS rejects', async () => {
+    await openForm('Add IPv4 rule')
+    await fill(field('Rule number'), '32766')
+    expect(field('Rule number')).toHaveAccessibleDescription('Enter a number from 1 to 32765.')
+    await fill(choice('Source addresses'), '2001:db8::1')
+    expect(choice('Source addresses')).toHaveAccessibleDescription(/^2001:db8::1: Enter an address/)
+    await fill(field('Source port'), '80-90')
+    expect(field('Source port')).toHaveAccessibleDescription('Enter a number from 1 to 65535.')
+    await fill(choice('Routing table'), '100')
+    await fill(choice('VRF'), 'red')
+    expect(choice('VRF')).toHaveAccessibleDescription("Can't be combined with a routing table.")
   })
 
-  it('switches to IPv6 rules', async () => {
-    const user = userEvent.setup()
+  it('has separate numbers and addresses for IPv6', async () => {
+    await openForm('Add IPv6 rule')
+    expect(field('Rule number')).toHaveValue('10')
+    await userEvent.type(choice('Destination addresses'), '2001:db8::/32{Enter}')
+    await userEvent.click(choice('VRF'))
+    await userEvent.click(await screen.findByRole('option', { name: 'red' }))
+    await click('Queue changes')
+    const path = ['policy', 'local-route6', 'rule', '10']
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...path, 'destination', 'address'], value: '2001:db8::/32', additive: true },
+      { op: 'set', path: [...path, 'set', 'vrf'], value: 'red' },
+    ])
+  })
+
+  it('changes a rule', async () => {
+    await openForm('Edit IPv4 local route rule 100')
+    await click('Remove 192.0.2.0/24')
+    await userEvent.clear(field('Source port'))
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'delete', path: rulePath('100', 'source', 'address'), value: '192.0.2.0/24' },
+      { op: 'delete', path: rulePath('100', 'source', 'port') },
+    ])
+    expect(cells('IPv4 rules')[1]).toEqual(['100Changed', '198.51.100.1', 'any', 'tcp', 'table 100'])
+  })
+
+  it('deletes a rule', async () => {
     renderWithProviders(<LocalRoutePage />)
-    await screen.findByText('#100')
-
-    await user.click(screen.getByRole('button', { name: 'IPv6' }))
-
-    expect(await screen.findByText(/no rules configured yet/i)).toBeInTheDocument()
-    expect(screen.queryByText('#100')).not.toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete IPv4 local route rule 100' }))
+    expect(queuedOps()).toEqual([{ op: 'delete', path: rulePath('100') }])
   })
 })

@@ -20,7 +20,7 @@ import { blankAccelPppConfig } from './vpnAccelPppTypes'
 
 describe('enable/disable', () => {
   it('enable sets the kind root; disable deletes it', () => {
-    expect(enableAccelPppOp('l2tp')).toEqual({ op: 'set', path: ['vpn', 'l2tp'] })
+    expect(enableAccelPppOp('l2tp')).toEqual({ op: 'set', path: ['vpn', 'l2tp', 'remote-access'] })
     expect(disableAccelPppOp('sstp')).toEqual({ op: 'delete', path: ['vpn', 'sstp'] })
   })
 })
