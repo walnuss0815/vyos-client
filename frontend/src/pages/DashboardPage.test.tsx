@@ -148,48 +148,6 @@ describe('failed requests', () => {
   })
 })
 
-describe('problem hints', () => {
-  const mockUserWithoutPassword = () =>
-    server.use(
-      http.get('/api/config/tree', ({ request }) =>
-        HttpResponse.json({
-          data: new URL(request.url).searchParams.get('path') === 'system' ? { login: { user: { alice: {} } } } : {},
-        }),
-      ),
-    )
-
-  it('lists the configuration warnings', async () => {
-    mockInfo({ configWarningsEnabled: true })
-    mockUserWithoutPassword()
-    renderDashboard()
-    expect(await screen.findByRole('alert', { name: '1 configuration warning' })).toHaveTextContent(
-      'User "alice" has no password',
-    )
-  })
-
-  it('shows nothing, and loads no configuration, if the warnings are turned off', async () => {
-    const requested = vi.fn()
-    mockInfo({ configWarningsEnabled: false })
-    server.use(
-      http.get('/api/config/tree', () => {
-        requested()
-        return HttpResponse.json({ data: {} })
-      }),
-    )
-    renderDashboard()
-    await screen.findByText('test-router')
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(requested).not.toHaveBeenCalled()
-  })
-
-  it('says if the check failed', async () => {
-    mockInfo({ configWarningsEnabled: true })
-    server.use(http.get('/api/config/tree', failure))
-    renderDashboard()
-    expect(await screen.findByText('Failed to check the configuration for warnings.')).toBeInTheDocument()
-  })
-})
-
 describe('interfaces', () => {
   it('shows the first 10 and links to the others', async () => {
     mockInterfaces(...Array.from({ length: 15 }, (_, i) => `eth${i}`))

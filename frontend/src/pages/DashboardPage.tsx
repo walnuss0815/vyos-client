@@ -1,4 +1,4 @@
-import { Alert, Anchor, Group, List, NativeSelect, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core'
+import { Anchor, Group, NativeSelect, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AreaAction } from '../components/AreaLayout'
@@ -9,7 +9,6 @@ import LoadState from '../components/LoadState'
 import RefreshControl from '../components/RefreshControl'
 import Section from '../components/Section'
 import UsageChart from '../components/UsageChart'
-import { useConfigWarnings } from '../hooks/useConfigWarnings'
 import { useInterfaceLinks } from '../hooks/useInterfaceLinks'
 import { useInterfaces } from '../hooks/useInterfaces'
 import { DEFAULT_MAX_SAMPLES, useSampleHistory } from '../hooks/useSampleHistory'
@@ -67,8 +66,6 @@ export default function DashboardPage() {
           <RefreshControl />
         </Group>
       </AreaAction>
-
-      {info.data?.configWarningsEnabled && <ProblemHints />}
 
       {info.data?.loginBanner && (
         <Paper withBorder px="md" py="xs" mb="md">
@@ -167,31 +164,6 @@ export default function DashboardPage() {
           )}
         </LoadState>
       </Section>
-    </>
-  )
-}
-
-/** Shows nothing without a hint: that doesn't mean that all is well. */
-function ProblemHints() {
-  const { warnings, isError } = useConfigWarnings()
-
-  return (
-    <>
-      {isError && <LoadError>Failed to check the configuration for warnings.</LoadError>}
-      {warnings.length > 0 && (
-        <Alert
-          color="yellow"
-          py="xs"
-          mb="md"
-          title={`${warnings.length} configuration ${warnings.length === 1 ? 'warning' : 'warnings'}`}
-        >
-          <List size="sm" listStyleType="disc">
-            {warnings.map(({ id, message }) => (
-              <List.Item key={id}>{message}</List.Item>
-            ))}
-          </List>
-        </Alert>
-      )}
     </>
   )
 }

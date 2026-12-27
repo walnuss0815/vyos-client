@@ -51,20 +51,16 @@ describe('Layout', () => {
     expect(document.title).toBe(`Dashboard · ${DEFAULT_DOCUMENT_TITLE}`)
   })
 
-  it.each([
-    ['/nat/source', 1],
-    ['/', 0],
-  ])('shows the configuration warnings on %s %i times', async (route, times) => {
+  it.each(['/nat/source', '/'])('keeps the configuration warnings in view on %s', async (route) => {
     server.use(
       http.get('/api/system/info', () =>
         HttpResponse.json({ hostname: 'my-router', version: '1.5', configWarningsEnabled: true }),
       ),
       http.get('/api/config/tree', () => HttpResponse.json({ data: { login: { user: { alice: {} } } } })),
     )
-    const { queryClient } = renderWithProviders(<Layout />, { route })
-    await waitFor(() => expect(document.title).toContain('my-router'))
-    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
-    expect(screen.queryAllByText('1 configuration warning')).toHaveLength(times)
+    renderWithProviders(<Layout />, { route })
+    // Only what is in <main> scrolls.
+    expect(screen.getByRole('main')).not.toContainElement(await screen.findByText('1 configuration warning'))
   })
 
   it('clears the query cache once logout completes', async () => {
