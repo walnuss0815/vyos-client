@@ -1,31 +1,48 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
-import { useSessionStore } from '../../store/session'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import SshPage from './SshPage'
+
+const SERVICE = {
+  ssh: { port: ['22'], 'access-control': { allow: { user: 'alice' } }, loglevel: 'verbose', 'dynamic-protection': {} },
+}
+const PATH = ['service', 'ssh']
+
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+const field = (name: string) => screen.getByRole('textbox', { name })
+const choice = (name: string) => screen.getByRole('combobox', { name })
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+const check = (name: string) => userEvent.click(screen.getByRole('checkbox', { name }))
+const drawer = () => within(screen.getByRole('dialog'))
+const load = (data: unknown) =>
+  server.use(
+    http.get('/api/config/tree', ({ request }) =>
+      HttpResponse.json({ data: new URL(request.url).searchParams.get('path') === 'service' ? data : {} }),
+    ),
+  )
 
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
-  useSessionStore.setState({ user: 'admin', status: 'authenticated' })
+  load(SERVICE)
 })
 
+async function open() {
+  renderWithProviders(<SshPage />)
+  await screen.findByRole('form', { name: 'SSH settings' })
+}
+
 describe('SshPage', () => {
-  it('shows an enable prompt when service ssh is absent', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
-    renderWithProviders(<SshPage />)
-
-    expect(await screen.findByText(/ssh access is not configured/i)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /enable ssh/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'set', path: ['service', 'ssh'] })
+  it('shows the settings and warns about losing access', async () => {
+    await open()
+    expect(screen.getByText('22')).toBeInTheDocument()
+    expect(screen.getByText('alice')).toBeInTheDocument()
+    expect(choice('Log level')).toHaveValue('verbose')
+    expect(screen.getByText(/can lock you out/)).toBeInTheDocument()
   })
 
   it('shows an error message when the query fails', async () => {
@@ -34,92 +51,40 @@ describe('SshPage', () => {
     expect(await screen.findByText(/failed to load service configuration/i)).toBeInTheDocument()
   })
 
-  it('renders settings and chip lists when enabled', async () => {
-    const ssh = {
-      ssh: {
-        port: ['22'],
-        'access-control': { allow: { user: ['alice'] } },
-        loglevel: 'verbose',
-      },
-    }
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: ssh })))
-    renderWithProviders(<SshPage />)
-
-    expect(await screen.findByText('22')).toBeInTheDocument()
-    expect(screen.getByText('alice')).toBeInTheDocument()
-    expect(screen.getByDisplayValue('verbose')).toBeInTheDocument()
+  it('queues changes of all kinds together', async () => {
+    await open()
+    await check('Only with a key, not with a password')
+    await userEvent.type(choice('Ports'), '2222,')
+    await fill(field('Points until blocked'), '50')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...PATH, 'port'], value: '2222', additive: true },
+      { op: 'set', path: [...PATH, 'disable-password-authentication'] },
+      { op: 'set', path: [...PATH, 'dynamic-protection', 'threshold'], value: '50' },
+    ])
   })
 
-  it('saves settings changes', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { ssh: {} } })))
-    const user = userEvent.setup()
-    renderWithProviders(<SshPage />)
-    await screen.findByRole('button', { name: /save settings/i })
-
-    await user.click(screen.getByRole('checkbox', { name: /disable password authentication/i }))
-    await user.click(screen.getByRole('button', { name: /save settings/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['service', 'ssh', 'disable-password-authentication'],
-    })
+  it('needs an amount of data for new session keys', async () => {
+    await open()
+    await click('Encryption')
+    await fill(field('New session key after (minutes)'), '60')
+    await click('Queue changes')
+    expect(field('New session key after (MB)')).toHaveAccessibleDescription('Needed together with the minutes.')
+    expect(queuedOps()).toEqual([])
   })
 
-  it('disables ssh entirely', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { ssh: {} } })))
-    const user = userEvent.setup()
-    renderWithProviders(<SshPage />)
-    await screen.findByRole('button', { name: /save settings/i })
-
-    await user.click(screen.getByRole('button', { name: /disable ssh entirely/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'delete', path: ['service', 'ssh'] })
+  it('names the consequence before it is removed', async () => {
+    await open()
+    await click('Remove SSH')
+    expect(drawer().getByText(/can't reach the command line/)).toBeInTheDocument()
+    await userEvent.click(drawer().getByRole('button', { name: 'Remove' }))
+    expect(queuedOps()).toEqual([{ op: 'delete', path: PATH }])
   })
 
-  // Regression test: the settings form used to stay hidden behind the
-  // Enable button until the pending "set service ssh" was committed
-  // and refetched - see lib/queuedRows.ts's queuedConfig.
-  it('shows the settings form immediately after clicking Enable, without committing', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
+  it('can be switched on', async () => {
+    load({})
     renderWithProviders(<SshPage />)
-
-    await user.click(await screen.findByRole('button', { name: /enable ssh/i }))
-
-    expect(await screen.findByRole('button', { name: /save settings/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /disable ssh entirely/i })).toBeInTheDocument()
-  })
-
-  // The mirror case: clicking "Disable SSH entirely" should revert to
-  // the Enable prompt immediately too, not keep showing the (now
-  // stale) form until the pending delete is committed.
-  it('reverts to the enable prompt immediately after clicking Disable, without committing', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { ssh: {} } })))
-    const user = userEvent.setup()
-    renderWithProviders(<SshPage />)
-    await screen.findByRole('button', { name: /save settings/i })
-
-    await user.click(screen.getByRole('button', { name: /disable ssh entirely/i }))
-
-    expect(await screen.findByText(/ssh access is not configured/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /enable ssh/i })).toBeInTheDocument()
-  })
-
-  // Regression test: see store/pendingChanges.ts's latestPendingOp.
-  it('can be re-enabled after an enable -> disable -> enable cycle, all uncommitted', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
-    renderWithProviders(<SshPage />)
-
-    await user.click(await screen.findByRole('button', { name: /enable ssh/i }))
-    await user.click(await screen.findByRole('button', { name: /disable ssh entirely/i }))
-    await screen.findByRole('button', { name: /enable ssh/i })
-    await user.click(screen.getByRole('button', { name: /enable ssh/i }))
-
-    expect(await screen.findByRole('button', { name: /save settings/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /disable ssh entirely/i })).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Switch on SSH' }))
+    expect(queuedOps()).toEqual([{ op: 'set', path: PATH }])
   })
 })

@@ -219,6 +219,254 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 				},
 			},
 		},
+		"ntp": map[string]any{
+			"server": map[string]any{
+				"0.pool.ntp.org": map[string]any{
+					"pool":   map[string]any{},
+					"prefer": map[string]any{},
+				},
+				"ptbtime1.ptb.de": map[string]any{"nts": map[string]any{}},
+				"192.168.1.10":    map[string]any{"noselect": map[string]any{}},
+			},
+			"allow-client":   map[string]any{"address": []any{"192.168.0.0/16", "fd00:1234:5678::/48"}},
+			"listen-address": []any{"192.168.1.1", "fd00:1234:5678::1"},
+		},
+		"ssh": map[string]any{
+			"port":                            "22",
+			"listen-address":                  []any{"192.168.1.1"},
+			"disable-password-authentication": map[string]any{},
+			"dynamic-protection":              map[string]any{"threshold": "20", "allow-from": "192.168.1.0/24"},
+		},
+		"dhcp-relay": map[string]any{
+			"listen-interface":   "eth1.60",
+			"upstream-interface": "eth1",
+			"server":             "192.168.1.10",
+			"disable":            map[string]any{},
+		},
+		"dhcpv6-server": map[string]any{
+			"global-parameters": map[string]any{"name-server": "fd00:1234:5678::1"},
+			"shared-network-name": map[string]any{
+				"LAN": map[string]any{
+					"description": "Office",
+					"option":      map[string]any{"domain-search": "lan.example.com"},
+					"subnet": map[string]any{
+						"fd00:1234:5678::/64": map[string]any{
+							"subnet-id": "1",
+							"range":     map[string]any{"1": map[string]any{"start": "fd00:1234:5678::100", "stop": "fd00:1234:5678::1ff"}},
+							"static-mapping": map[string]any{
+								"printer": map[string]any{"mac": "02:00:00:12:34:56", "ipv6-address": "fd00:1234:5678::20"},
+								"nas": map[string]any{
+									"duid":         "00:01:00:01:2a:bc:de:f0:02:00:00:12:34:57",
+									"ipv6-address": "fd00:1234:5678::10",
+								},
+							},
+						},
+					},
+				},
+				"ROUTERS": map[string]any{
+					"description": "Prefixes for the branch offices",
+					"subnet": map[string]any{
+						"fd00:1234:5678:30::/64": map[string]any{
+							"subnet-id": "2",
+							"range":     map[string]any{"1": map[string]any{"prefix": "fd00:1234:5678:30::1000/116"}},
+							"prefix-delegation": map[string]any{
+								"prefix": map[string]any{"fd00:1234:9000::": map[string]any{"prefix-length": "48", "delegated-length": "56"}},
+							},
+						},
+					},
+				},
+			},
+		},
+		"router-advert": map[string]any{
+			"interface": map[string]any{
+				"eth1": map[string]any{
+					"prefix": map[string]any{
+						"fd00:1234:5678::/64": map[string]any{},
+						"2001:db8:1::/64":     map[string]any{"valid-lifetime": "infinity", "preferred-lifetime": "7200"},
+					},
+					"name-server":       "fd00:1234:5678::1",
+					"dnssl":             "lan.example.com",
+					"other-config-flag": map[string]any{},
+				},
+				"bond0.30": map[string]any{
+					"prefix": map[string]any{
+						"fd00:1234:5678:30::/64": map[string]any{"no-autonomous-flag": map[string]any{}},
+					},
+					"route":          map[string]any{"fd00:1234::/32": map[string]any{"route-preference": "high"}},
+					"managed-flag":   map[string]any{},
+					"no-send-advert": map[string]any{},
+				},
+			},
+		},
+		"dns": map[string]any{
+			"forwarding": map[string]any{
+				"listen-address": []any{"192.168.1.1", "fd00:1234:5678::1"},
+				"allow-from":     []any{"192.168.0.0/16", "fd00:1234:5678::/48"},
+				"name-server": map[string]any{
+					"192.0.2.53":   map[string]any{},
+					"2001:db8::53": map[string]any{"port": "5353"},
+				},
+				"cache-size": "20000",
+				"domain": map[string]any{
+					"corp.example.com": map[string]any{
+						"name-server": map[string]any{
+							"10.20.0.53": map[string]any{},
+							"10.20.1.53": map[string]any{},
+						},
+						"addnta": map[string]any{},
+					},
+					"example.org": map[string]any{
+						"name-server":       map[string]any{"192.168.1.10": map[string]any{"port": "5300"}},
+						"recursion-desired": map[string]any{},
+					},
+				},
+			},
+			"dynamic": map[string]any{
+				"name": map[string]any{
+					"home": map[string]any{
+						"description": "VPN of the office",
+						"protocol":    "cloudflare",
+						"address":     map[string]any{"interface": "eth0"},
+						"host-name":   []any{"vpn.example.com", "office.example.com"},
+						"zone":        "example.com",
+						"password":    "mock-token",
+					},
+					"own-dns": map[string]any{
+						"protocol":  "nsupdate",
+						"address":   map[string]any{"web": map[string]any{"url": "https://ip.example.net"}},
+						"host-name": "router.example.org",
+						"server":    "ns1.example.org",
+						"zone":      "example.org",
+						"key":       "/config/auth/example-org.key",
+					},
+				},
+			},
+		},
+		"snmp": map[string]any{
+			"contact":        "noc@example.com",
+			"location":       "Rack 3",
+			"listen-address": map[string]any{"192.168.1.1": map[string]any{}},
+			"community": map[string]any{
+				"mock-monitoring": map[string]any{"client": "192.168.1.10"},
+				"mock-legacy":     map[string]any{"authorization": "rw", "network": "192.168.20.0/24"},
+			},
+			"trap-target": map[string]any{"192.168.1.10": map[string]any{"community": "mock-traps"}},
+			"v3": map[string]any{
+				"engineid": "80001f88800123456789abcdef",
+				"view": map[string]any{
+					"everything": map[string]any{
+						"oid": map[string]any{"1": map[string]any{}},
+					},
+					"interfaces": map[string]any{
+						"oid": map[string]any{
+							"1.3.6.1.2.1.2":  map[string]any{},
+							"1.3.6.1.2.1.31": map[string]any{"exclude": "1.3.6.1.2.1.31.1.4"},
+						},
+					},
+				},
+				"group": map[string]any{
+					"monitoring": map[string]any{"view": "everything", "seclevel": "priv"},
+					"billing":    map[string]any{"view": "interfaces", "seclevel": "auth"},
+				},
+				"user": map[string]any{
+					"zabbix": map[string]any{
+						"group":   "monitoring",
+						"auth":    map[string]any{"type": "sha", "encrypted-password": "0123456789abcdef"},
+						"privacy": map[string]any{"type": "aes", "encrypted-password": "0123456789abcdef"},
+					},
+				},
+				"trap-target": map[string]any{
+					"192.168.1.11": map[string]any{
+						"user":    "zabbix",
+						"type":    "trap",
+						"auth":    map[string]any{"type": "sha", "plaintext-password": "mock-password"},
+						"privacy": map[string]any{"type": "aes", "plaintext-password": "mock-password"},
+					},
+				},
+			},
+		},
+		"broadcast-relay": map[string]any{
+			"id": map[string]any{
+				"1": map[string]any{
+					"description": "Wake-on-LAN",
+					"port":        "9",
+					"interface":   []any{"eth1", "eth1.50", "bond0.20"},
+				},
+				"2": map[string]any{
+					"description": "Games",
+					"port":        "6112",
+					"interface":   []any{"eth1", "bond0"},
+					"address":     "192.168.1.1",
+					"disable":     map[string]any{},
+				},
+			},
+		},
+		"lldp": map[string]any{
+			"interface": map[string]any{
+				"eth1": map[string]any{
+					"location": map[string]any{
+						"coordinate-based": map[string]any{"latitude": "52.516274N", "longitude": "13.377704E"},
+					},
+				},
+				"bond0": map[string]any{"mode": "tx"},
+				"eth0":  map[string]any{"mode": "disable"},
+			},
+			"legacy-protocols":   map[string]any{"cdp": map[string]any{}},
+			"management-address": "192.168.1.1",
+		},
+		"ndp-proxy": map[string]any{
+			"interface": map[string]any{
+				"eth0": map[string]any{
+					"prefix": map[string]any{
+						"2001:db8:1::/64": map[string]any{"mode": "interface", "interface": "eth1"},
+						"2001:db8:2::/64": map[string]any{"mode": "auto"},
+					},
+				},
+			},
+		},
+		"event-handler": map[string]any{
+			"event": map[string]any{
+				"link-down": map[string]any{
+					"filter": map[string]any{"pattern": "eth0: .* link down", "syslog-identifier": "kernel"},
+					"script": map[string]any{
+						"path":      "/config/scripts/notify.sh",
+						"arguments": "--urgent",
+						"environment": map[string]any{
+							"CHANNEL":   map[string]any{"value": "network"},
+							"API_TOKEN": map[string]any{"value": "mock-token"},
+						},
+					},
+				},
+				"ssh-login": map[string]any{
+					"filter": map[string]any{"pattern": "Accepted publickey for", "syslog-identifier": "sshd"},
+					"script": map[string]any{"path": "/config/scripts/log-login.sh"},
+				},
+			},
+		},
+		"monitoring": map[string]any{
+			"prometheus": map[string]any{
+				"node-exporter": map[string]any{
+					"listen-address": "192.168.1.1",
+					"collectors":     map[string]any{"textfile": map[string]any{}},
+				},
+				"frr-exporter": map[string]any{
+					"listen-address": "192.168.1.1",
+					"collector": map[string]any{
+						"bgp":             map[string]any{"peer-group": map[string]any{}},
+						"detailed-routes": map[string]any{},
+					},
+				},
+			},
+			"zabbix-agent": map[string]any{
+				"server":        "192.168.1.10",
+				"server-active": map[string]any{"192.168.1.10": map[string]any{"port": "10051"}},
+				"host-name":     "edge-router1",
+				"authentication": map[string]any{
+					"mode": "pre-shared-secret",
+					"psk":  map[string]any{"id": "edge-router1", "secret": "0123456789abcdef0123456789abcdef"},
+				},
+			},
+		},
 		"dhcp-server": map[string]any{
 			"shared-network-name": map[string]any{
 				"LAN": map[string]any{

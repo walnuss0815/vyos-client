@@ -42,6 +42,11 @@ export function entriesOf(node: unknown): [string, unknown][] {
   return isRecord(node) ? Object.entries(node).sort(([a], [b]) => compareNames(a, b)) : []
 }
 
+/** The entries of the list `key` below a node, sorted by name. */
+export function childEntries(node: unknown, key: string): [string, unknown][] {
+  return entriesOf(child(node, key))
+}
+
 /** Whether a valueless flag node (an empty object in the tree) is set. */
 export function isFlagPresent(node: unknown, key: string): boolean {
   return isRecord(node) && key in node

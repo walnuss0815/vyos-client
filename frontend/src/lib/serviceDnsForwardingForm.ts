@@ -1,157 +1,109 @@
-import { dnsForwardingDomainPath, dnsForwardingPath } from './serviceDnsForwardingParse'
-import type { DNSForwardingConfig, DNSForwardingDomain } from './serviceDnsForwardingTypes'
+import { entryOps, fieldOps, readEntries, readFields, type FieldPaths } from './configOps'
+import { child, childEntries } from './configTree'
 import type { ConfigOp } from './vyosApi'
 
-export interface DNSForwardingSettingsFormValues {
-  cacheSize: string
-  dnssec: string
-  ignoreHostsFile: boolean
-  noServeRfc1918: boolean
-  negativeTtl: string
-  useSystemNameServers: boolean
+export const DNSSEC_MODES = ['off', 'process-no-validate', 'process', 'log-fail', 'validate']
+
+export interface NameServer {
+  address: string
   port: string
 }
 
-export function blankDNSForwardingSettingsFormValues(): DNSForwardingSettingsFormValues {
-  return {
-    cacheSize: '',
-    dnssec: '',
-    ignoreHostsFile: false,
-    noServeRfc1918: false,
-    negativeTtl: '',
-    useSystemNameServers: false,
-    port: '',
-  }
+export interface DnsForwardingValues {
+  listenAddresses: string[]
+  port: string
+  allowFrom: string[]
+  nameServers: NameServer[]
+  useSystem: boolean
+  dhcpInterfaces: string[]
+  sourceAddresses: string[]
+  dnssec: string
+  cacheSize: string
+  negativeTtl: string
+  ignoreHostsFile: boolean
+  noServeRfc1918: boolean
 }
 
-export function dnsForwardingConfigToFormValues(config: DNSForwardingConfig): DNSForwardingSettingsFormValues {
-  return {
-    cacheSize: config.cacheSize ?? '',
-    dnssec: config.dnssec ?? '',
-    ignoreHostsFile: config.ignoreHostsFile,
-    noServeRfc1918: config.noServeRfc1918,
-    negativeTtl: config.negativeTtl ?? '',
-    useSystemNameServers: config.useSystemNameServers,
-    port: config.port ?? '',
-  }
+export interface DnsForwardingConfig extends DnsForwardingValues {
+  enabled: boolean
 }
 
-interface FlagField {
-  get: (v: DNSForwardingSettingsFormValues) => boolean
-  segment: string
-}
-
-const FLAG_FIELDS: FlagField[] = [
-  { get: (v) => v.ignoreHostsFile, segment: 'ignore-hosts-file' },
-  { get: (v) => v.noServeRfc1918, segment: 'no-serve-rfc1918' },
-  { get: (v) => v.useSystemNameServers, segment: 'system' },
-]
-
-interface ScalarField {
-  get: (v: DNSForwardingSettingsFormValues) => string
-  segment: string
-}
-
-const SCALAR_FIELDS: ScalarField[] = [
-  { get: (v) => v.cacheSize, segment: 'cache-size' },
-  { get: (v) => v.dnssec, segment: 'dnssec' },
-  { get: (v) => v.negativeTtl, segment: 'negative-ttl' },
-  { get: (v) => v.port, segment: 'port' },
-]
-
-/** Diffs `before` against `values`, same set-or-delete-per-field
- * approach as bgpPeerForm.ts's peerFormToOps. */
-export function dnsForwardingSettingsFormToOps(
-  before: DNSForwardingConfig,
-  values: DNSForwardingSettingsFormValues,
-): ConfigOp[] {
-  const beforeValues = dnsForwardingConfigToFormValues(before)
-  const ops: ConfigOp[] = []
-
-  for (const field of FLAG_FIELDS) {
-    const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    const path = dnsForwardingPath(field.segment)
-    ops.push(newValue ? { op: 'set', path } : { op: 'delete', path })
-  }
-
-  for (const field of SCALAR_FIELDS) {
-    const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    const path = dnsForwardingPath(field.segment)
-    if (newValue.trim() === '') ops.push({ op: 'delete', path })
-    else ops.push({ op: 'set', path, value: newValue.trim() })
-  }
-
-  return ops
-}
-
-export function enableDNSForwardingOp(): ConfigOp {
-  return { op: 'set', path: dnsForwardingPath() }
-}
-
-export function disableDNSForwardingOp(): ConfigOp {
-  return { op: 'delete', path: dnsForwardingPath() }
-}
-
-// --- domains -------------------------------------------------------------
-
-export interface DNSForwardingDomainFormValues {
-  addnta: boolean
+export interface DnsDomainValues {
+  nameServers: NameServer[]
+  noDnssec: boolean
   recursionDesired: boolean
 }
 
-export function blankDNSForwardingDomainFormValues(): DNSForwardingDomainFormValues {
-  return { addnta: false, recursionDesired: false }
+export interface DnsDomain extends DnsDomainValues {
+  name: string
 }
 
-export function dnsForwardingDomainToFormValues(domain: DNSForwardingDomain): DNSForwardingDomainFormValues {
-  return { addnta: domain.addnta, recursionDesired: domain.recursionDesired }
+const BLANK: DnsForwardingValues = {
+  listenAddresses: [],
+  port: '',
+  allowFrom: [],
+  nameServers: [],
+  useSystem: false,
+  dhcpInterfaces: [],
+  sourceAddresses: [],
+  dnssec: '',
+  cacheSize: '',
+  negativeTtl: '',
+  ignoreHostsFile: false,
+  noServeRfc1918: false,
 }
 
-export function dnsForwardingDomainFormToOps(
-  fqdn: string,
-  before: DNSForwardingDomain | undefined,
-  values: DNSForwardingDomainFormValues,
-): ConfigOp[] {
-  const beforeValues = before ? dnsForwardingDomainToFormValues(before) : blankDNSForwardingDomainFormValues()
-  const ops: ConfigOp[] = []
-  const base = dnsForwardingDomainPath(fqdn)
-
-  if (before === undefined) ops.push({ op: 'set', path: base })
-
-  if (beforeValues.addnta !== values.addnta) {
-    const path = [...base, 'addnta']
-    ops.push(values.addnta ? { op: 'set', path } : { op: 'delete', path })
-  }
-  if (beforeValues.recursionDesired !== values.recursionDesired) {
-    const path = [...base, 'recursion-desired']
-    ops.push(values.recursionDesired ? { op: 'set', path } : { op: 'delete', path })
-  }
-
-  return ops
+const PATHS: FieldPaths<DnsForwardingValues> = {
+  listenAddresses: ['listen-address'],
+  port: ['port'],
+  allowFrom: ['allow-from'],
+  useSystem: ['system'],
+  dhcpInterfaces: ['dhcp'],
+  sourceAddresses: ['source-address'],
+  dnssec: ['dnssec'],
+  cacheSize: ['cache-size'],
+  negativeTtl: ['negative-ttl'],
+  ignoreHostsFile: ['ignore-hosts-file'],
+  noServeRfc1918: ['no-serve-rfc1918'],
 }
 
-export function deleteDNSForwardingDomainOp(fqdn: string): ConfigOp {
-  return { op: 'delete', path: dnsForwardingDomainPath(fqdn) }
+export const BLANK_DNS_DOMAIN: DnsDomainValues = { nameServers: [], noDnssec: false, recursionDesired: false }
+
+const DOMAIN_PATHS: FieldPaths<DnsDomainValues> = { noDnssec: ['addnta'], recursionDesired: ['recursion-desired'] }
+
+const NAME_SERVER = { id: 'address' as const, blank: { port: '' }, fields: { port: ['port'] } }
+
+export const dnsForwardingPath = () => ['service', 'dns', 'forwarding']
+export const dnsDomainPath = (name: string) => [...dnsForwardingPath(), 'domain', name]
+
+const parseNameServers = (node: unknown) => readEntries<NameServer, 'address'>(child(node, 'name-server'), NAME_SERVER)
+
+export function parseDnsForwarding(node: unknown): DnsForwardingConfig {
+  return { ...readFields(node, BLANK, PATHS), enabled: node !== undefined, nameServers: parseNameServers(node) }
 }
 
-// --- name servers (shared shape: top-level forwarders + per-domain) ------
-
-/** Generic add/remove for a `name-server <address> [port <port>]`
- * tagNode - the exact same shape whether mounted at the top level
- * (system-wide forwarders) or under a specific `domain <fqdn>`, so
- * both call sites share these functions via an explicit `base` path,
- * rather than duplicating per mount point. */
-export function addNameServerOps(base: string[], address: string, port: string): ConfigOp[] {
-  const entryBase = [...base, address]
-  const ops: ConfigOp[] = [{ op: 'set', path: entryBase }]
-  if (port.trim()) ops.push({ op: 'set', path: [...entryBase, 'port'], value: port.trim() })
-  return ops
+export function parseDnsDomains(forwarding: unknown): DnsDomain[] {
+  return childEntries(forwarding, 'domain').map(([name, domain]) => ({
+    ...readFields(domain, BLANK_DNS_DOMAIN, DOMAIN_PATHS),
+    name,
+    nameServers: parseNameServers(domain),
+  }))
 }
 
-export function removeNameServerOp(base: string[], address: string): ConfigOp {
-  return { op: 'delete', path: [...base, address] }
+function nameServerOps(path: string[], before: NameServer[], after: NameServer[]): ConfigOp[] {
+  return entryOps<NameServer, 'address'>({ path: [...path, 'name-server'], before, after, ...NAME_SERVER })
+}
+
+export function dnsForwardingToOps(before: DnsForwardingValues, after: DnsForwardingValues): ConfigOp[] {
+  return [
+    ...fieldOps(dnsForwardingPath(), before, after, PATHS),
+    ...nameServerOps(dnsForwardingPath(), before.nameServers, after.nameServers),
+  ]
+}
+
+/** `before` is undefined for a new domain. */
+export function dnsDomainToOps(name: string, before: DnsDomainValues | undefined, after: DnsDomainValues): ConfigOp[] {
+  const path = dnsDomainPath(name)
+  const old = before ?? BLANK_DNS_DOMAIN
+  return [...fieldOps(path, old, after, DOMAIN_PATHS), ...nameServerOps(path, old.nameServers, after.nameServers)]
 }

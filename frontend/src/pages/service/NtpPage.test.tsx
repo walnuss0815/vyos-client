@@ -2,34 +2,44 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
-import { useSessionStore } from '../../store/session'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import NtpPage from './NtpPage'
 
 const SERVICE = {
   ntp: {
-    server: { '0.pool.ntp.org': { prefer: {} } },
-    'allow-client': { address: ['192.0.2.0/24'] },
-    vrf: 'RED',
+    server: { '0.pool.ntp.org': { pool: {}, prefer: {} }, '192.0.2.1': {} },
+    'allow-client': { address: '192.0.2.0/24' },
   },
 }
+const PATH = ['service', 'ntp']
+
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+const field = (name: string) => screen.getByRole('textbox', { name })
+const choice = (name: string) => screen.getByRole('combobox', { name })
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+const check = (name: string) => userEvent.click(screen.getByRole('checkbox', { name }))
+const drawer = () => within(screen.getByRole('dialog'))
+const queueDrawer = () => userEvent.click(drawer().getByRole('button', { name: 'Queue changes' }))
+const row = (name: RegExp) => screen.getByRole('row', { name })
+const load = (data: unknown) =>
+  server.use(
+    http.get('/api/config/tree', ({ request }) =>
+      HttpResponse.json({ data: new URL(request.url).searchParams.get('path') === 'service' ? data : {} }),
+    ),
+  )
 
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
-  useSessionStore.setState({ user: 'admin', status: 'authenticated' })
-  server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: SERVICE })))
+  load(SERVICE)
 })
 
 describe('NtpPage', () => {
-  it('renders configured servers and general settings', async () => {
+  it('lists the servers and shows the settings', async () => {
     renderWithProviders(<NtpPage />)
-
-    expect(await screen.findByText('0.pool.ntp.org')).toBeInTheDocument()
-    expect(screen.getByText('Prefer')).toBeInTheDocument()
-    expect(screen.getByDisplayValue('RED')).toBeInTheDocument()
+    expect(await screen.findByRole('row', { name: /0\.pool\.ntp\.org pool, preferred/ })).toBeInTheDocument()
     expect(screen.getByText('192.0.2.0/24')).toBeInTheDocument()
   })
 
@@ -39,54 +49,59 @@ describe('NtpPage', () => {
     expect(await screen.findByText(/failed to load service configuration/i)).toBeInTheDocument()
   })
 
-  it('adds a new server with flags', async () => {
-    const user = userEvent.setup()
+  it('adds a server with options', async () => {
     renderWithProviders(<NtpPage />)
-    await screen.findByText('0.pool.ntp.org')
-
-    await user.click(screen.getByRole('button', { name: /\+ add server/i }))
-    await user.type(screen.getByPlaceholderText('0.pool.ntp.org'), '192.0.2.1')
-    await user.click(screen.getByRole('checkbox', { name: /^prefer/i }))
-    await user.click(screen.getByRole('button', { name: /^add server$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['service', 'ntp', 'server', '192.0.2.1'],
-    })
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['service', 'ntp', 'server', '192.0.2.1', 'prefer'],
-    })
+    await screen.findByText('192.0.2.1')
+    await click('Add server')
+    await queueDrawer()
+    expect(field('Server')).toHaveAccessibleDescription('Enter a name.')
+    await fill(field('Server'), '192.0.2.1')
+    expect(field('Server')).toHaveAccessibleDescription('192.0.2.1 already exists.')
+    await fill(field('Server'), 'time.example.com')
+    await check('Encrypted with NTS')
+    // VyOS rejects it unless PTP is on for the whole service.
+    expect(screen.queryByRole('checkbox', { name: 'Over PTP' })).not.toBeInTheDocument()
+    await queueDrawer()
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...PATH, 'server', 'time.example.com'] },
+      { op: 'set', path: [...PATH, 'server', 'time.example.com', 'nts'] },
+    ])
+    expect(row(/time\.example\.com New NTS/)).toBeInTheDocument()
   })
 
-  it('removes a server', async () => {
-    const user = userEvent.setup()
+  it('changes and deletes servers', async () => {
     renderWithProviders(<NtpPage />)
-    await screen.findByText('0.pool.ntp.org')
-
-    const card = screen.getByText('0.pool.ntp.org').closest('div.rounded-xl')
-    if (!card) throw new Error('server card not found')
-    await user.click(within(card as HTMLElement).getByRole('button', { name: /remove/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'delete', path: ['service', 'ntp', 'server', '0.pool.ntp.org'] })
+    await screen.findByText('192.0.2.1')
+    await click('Edit NTP server 0.pool.ntp.org')
+    expect(field('Server')).toBeDisabled()
+    await check('Preferred')
+    await queueDrawer()
+    await click('Delete NTP server 192.0.2.1')
+    expect(queuedOps()).toEqual([
+      { op: 'delete', path: [...PATH, 'server', '0.pool.ntp.org', 'prefer'] },
+      { op: 'delete', path: [...PATH, 'server', '192.0.2.1'] },
+    ])
   })
 
-  it('saves general settings', async () => {
-    const user = userEvent.setup()
+  it('queues settings, and allows one listen address of each family', async () => {
     renderWithProviders(<NtpPage />)
-    await screen.findByText('0.pool.ntp.org')
+    await screen.findByText('192.0.2.1')
+    await userEvent.type(choice('Listen addresses'), '192.0.2.1,192.0.2.2,')
+    expect(choice('Listen addresses')).toHaveAccessibleDescription('Enter at most one IPv4 and one IPv6 address.')
+    await click('Remove 192.0.2.2')
+    await userEvent.selectOptions(choice('Leap seconds'), 'smear')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...PATH, 'listen-address'], value: '192.0.2.1', additive: true },
+      { op: 'set', path: [...PATH, 'leap-second'], value: 'smear' },
+    ])
+  })
 
-    await user.selectOptions(screen.getByDisplayValue('Default (timezone)'), 'smear')
-    await user.click(screen.getByRole('button', { name: /save general settings/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['service', 'ntp', 'leap-second'],
-      value: 'smear',
-    })
+  it('can be switched on', async () => {
+    load({})
+    renderWithProviders(<NtpPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Switch on NTP' }))
+    expect(queuedOps()).toEqual([{ op: 'set', path: PATH }])
+    expect(screen.getByRole('button', { name: 'Add server' })).toBeInTheDocument()
   })
 })

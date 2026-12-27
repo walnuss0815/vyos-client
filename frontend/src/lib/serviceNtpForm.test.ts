@@ -1,70 +1,50 @@
-import { describe, expect, it } from 'vitest'
-import {
-  addNTPServerOps,
-  blankNTPGeneralFormValues,
-  blankNTPServerFlags,
-  ntpConfigToGeneralFormValues,
-  ntpGeneralFormToOps,
-  removeNTPServerOp,
-} from './serviceNtpForm'
-import { blankNTPConfig } from './serviceNtpTypes'
+import { expect, it } from 'vitest'
+import { BLANK_NTP_SERVER, ntpServerToOps, ntpToOps, parseNtp, parseNtpServers } from './serviceNtpForm'
 
-describe('ntpGeneralFormToOps', () => {
-  it('queues nothing for a blank diff', () => {
-    expect(ntpGeneralFormToOps(blankNTPConfig(), blankNTPGeneralFormValues())).toEqual([])
+const PATH = ['service', 'ntp']
+const NODE = {
+  server: { '0.pool.ntp.org': { pool: {}, prefer: {}, minpoll: '4' }, '192.0.2.1': {} },
+  'allow-client': { address: '192.0.2.0/24' },
+  'listen-address': ['192.0.2.1', '2001:db8::1'],
+  vrf: 'red',
+  ptp: { port: '320' },
+}
+
+it('reads the settings and servers', () => {
+  expect(parseNtp(undefined).enabled).toBe(false)
+  expect(parseNtp(NODE)).toEqual({
+    enabled: true,
+    allowClientAddresses: ['192.0.2.0/24'],
+    listenAddresses: ['192.0.2.1', '2001:db8::1'],
+    sourceAddresses: [],
+    interface: '',
+    sourceInterface: '',
+    vrf: 'red',
+    leapSecond: '',
+    localStratum: '',
+    ptp: true,
   })
-
-  it('queues set ops for changed scalar fields', () => {
-    const values = blankNTPGeneralFormValues()
-    values.vrf = 'RED'
-    values.leapSecond = 'smear'
-    values.localStratum = '5'
-
-    expect(ntpGeneralFormToOps(blankNTPConfig(), values)).toEqual([
-      { op: 'set', path: ['service', 'ntp', 'vrf'], value: 'RED' },
-      { op: 'set', path: ['service', 'ntp', 'leap-second'], value: 'smear' },
-      { op: 'set', path: ['service', 'ntp', 'local-stratum'], value: '5' },
-    ])
-  })
-
-  it('queues a delete when a field is cleared', () => {
-    const before = { ...blankNTPConfig(), vrf: 'RED' }
-    const values = ntpConfigToGeneralFormValues(before)
-    values.vrf = ''
-
-    expect(ntpGeneralFormToOps(before, values)).toEqual([
-      { op: 'delete', path: ['service', 'ntp', 'vrf'] },
-    ])
-  })
+  expect(parseNtpServers(NODE)).toEqual([
+    { ...BLANK_NTP_SERVER, name: '0.pool.ntp.org', pool: true, prefer: true },
+    { ...BLANK_NTP_SERVER, name: '192.0.2.1' },
+  ])
 })
 
-describe('addNTPServerOps', () => {
-  it('always sets the server tag itself, even with no flags', () => {
-    expect(addNTPServerOps('192.0.2.1', blankNTPServerFlags())).toEqual([
-      { op: 'set', path: ['service', 'ntp', 'server', '192.0.2.1'] },
-    ])
-  })
-
-  it('queues one set op per enabled flag', () => {
-    const flags = { ...blankNTPServerFlags(), prefer: true, nts: true }
-    const ops = addNTPServerOps('192.0.2.1', flags)
-
-    expect(ops).toEqual(
-      expect.arrayContaining([
-        { op: 'set', path: ['service', 'ntp', 'server', '192.0.2.1'] },
-        { op: 'set', path: ['service', 'ntp', 'server', '192.0.2.1', 'prefer'] },
-        { op: 'set', path: ['service', 'ntp', 'server', '192.0.2.1', 'nts'] },
-      ]),
-    )
-    expect(ops).toHaveLength(3)
-  })
+it('queues the differences', () => {
+  const before = parseNtp(NODE)
+  expect(ntpToOps(before, before)).toEqual([])
+  expect(ntpToOps(before, { ...before, listenAddresses: ['192.0.2.1'], vrf: '', leapSecond: 'smear' })).toEqual([
+    { op: 'delete', path: [...PATH, 'listen-address'], value: '2001:db8::1' },
+    { op: 'delete', path: [...PATH, 'vrf'] },
+    { op: 'set', path: [...PATH, 'leap-second'], value: 'smear' },
+  ])
 })
 
-describe('removeNTPServerOp', () => {
-  it('builds a delete op for the whole server entry', () => {
-    expect(removeNTPServerOp('192.0.2.1')).toEqual({
-      op: 'delete',
-      path: ['service', 'ntp', 'server', '192.0.2.1'],
-    })
-  })
+it('adds and changes a server', () => {
+  const path = [...PATH, 'server', '192.0.2.1']
+  expect(ntpServerToOps('192.0.2.1', undefined, BLANK_NTP_SERVER)).toEqual([{ op: 'set', path }])
+  expect(ntpServerToOps('192.0.2.1', { ...BLANK_NTP_SERVER, pool: true }, { ...BLANK_NTP_SERVER, nts: true })).toEqual([
+    { op: 'delete', path: [...path, 'pool'] },
+    { op: 'set', path: [...path, 'nts'] },
+  ])
 })

@@ -1,118 +1,155 @@
-import { sshDynamicProtectionPath, sshPath, sshRekeyPath } from './serviceSshParse'
-import type { SSHConfig } from './serviceSshTypes'
+import { fieldOps, readFields, type FieldPaths } from './configOps'
 import type { ConfigOp } from './vyosApi'
 
-export interface SSHFormValues {
-  disableHostValidation: boolean
+export const SSH_LOG_LEVELS = ['quiet', 'fatal', 'error', 'info', 'verbose']
+
+// Other versions of VyOS know other algorithms, so these are only suggested.
+export const SSH_CIPHERS = [
+  'chacha20-poly1305@openssh.com',
+  'aes256-gcm@openssh.com',
+  'aes128-gcm@openssh.com',
+  'aes256-ctr',
+  'aes192-ctr',
+  'aes128-ctr',
+]
+export const SSH_KEY_ALGORITHMS = [
+  'ssh-ed25519',
+  'ssh-ed25519-cert-v01@openssh.com',
+  'sk-ssh-ed25519@openssh.com',
+  'sk-ssh-ed25519-cert-v01@openssh.com',
+  'ecdsa-sha2-nistp256',
+  'ecdsa-sha2-nistp256-cert-v01@openssh.com',
+  'ecdsa-sha2-nistp384',
+  'ecdsa-sha2-nistp384-cert-v01@openssh.com',
+  'ecdsa-sha2-nistp521',
+  'ecdsa-sha2-nistp521-cert-v01@openssh.com',
+  'sk-ecdsa-sha2-nistp256@openssh.com',
+  'sk-ecdsa-sha2-nistp256-cert-v01@openssh.com',
+  'rsa-sha2-512',
+  'rsa-sha2-512-cert-v01@openssh.com',
+  'rsa-sha2-256',
+  'rsa-sha2-256-cert-v01@openssh.com',
+]
+export const SSH_KEY_EXCHANGES = [
+  'curve25519-sha256',
+  'curve25519-sha256@libssh.org',
+  'ecdh-sha2-nistp521',
+  'ecdh-sha2-nistp384',
+  'ecdh-sha2-nistp256',
+  'diffie-hellman-group18-sha512',
+  'diffie-hellman-group16-sha512',
+  'diffie-hellman-group14-sha256',
+  'diffie-hellman-group-exchange-sha256',
+]
+export const SSH_MACS = [
+  'hmac-sha2-512-etm@openssh.com',
+  'hmac-sha2-256-etm@openssh.com',
+  'umac-128-etm@openssh.com',
+  'hmac-sha2-512',
+  'hmac-sha2-256',
+  'umac-128@openssh.com',
+]
+
+export interface SshValues {
+  ports: string[]
+  listenAddresses: string[]
+  vrfs: string[]
   disablePasswordAuthentication: boolean
   fidoPinRequired: boolean
   fidoTouchRequired: boolean
-  dynamicProtectionBlockTime: string
-  dynamicProtectionDetectTime: string
-  dynamicProtectionThreshold: string
-  loglevel: string
+  trustedUserCA: string
+  allowUsers: string[]
+  allowGroups: string[]
+  denyUsers: string[]
+  denyGroups: string[]
+  dynamicProtection: boolean
+  blockTime: string
+  detectTime: string
+  threshold: string
+  allowFrom: string[]
+  ciphers: string[]
+  keyExchanges: string[]
+  macs: string[]
+  hostkeyAlgorithms: string[]
+  pubkeyAlgorithms: string[]
   rekeyData: string
   rekeyTime: string
-  clientKeepaliveInterval: string
-  trustedUserCA: string
+  disableHostValidation: boolean
+  keepaliveInterval: string
+  loglevel: string
 }
 
-export function blankSSHFormValues(): SSHFormValues {
-  return {
-    disableHostValidation: false,
-    disablePasswordAuthentication: false,
-    fidoPinRequired: false,
-    fidoTouchRequired: false,
-    dynamicProtectionBlockTime: '',
-    dynamicProtectionDetectTime: '',
-    dynamicProtectionThreshold: '',
-    loglevel: '',
-    rekeyData: '',
-    rekeyTime: '',
-    clientKeepaliveInterval: '',
-    trustedUserCA: '',
-  }
+export interface SshConfig extends SshValues {
+  enabled: boolean
 }
 
-export function sshConfigToFormValues(config: SSHConfig): SSHFormValues {
-  return {
-    disableHostValidation: config.disableHostValidation,
-    disablePasswordAuthentication: config.disablePasswordAuthentication,
-    fidoPinRequired: config.fidoPinRequired,
-    fidoTouchRequired: config.fidoTouchRequired,
-    dynamicProtectionBlockTime: config.dynamicProtectionBlockTime ?? '',
-    dynamicProtectionDetectTime: config.dynamicProtectionDetectTime ?? '',
-    dynamicProtectionThreshold: config.dynamicProtectionThreshold ?? '',
-    loglevel: config.loglevel ?? '',
-    rekeyData: config.rekeyData ?? '',
-    rekeyTime: config.rekeyTime ?? '',
-    clientKeepaliveInterval: config.clientKeepaliveInterval ?? '',
-    trustedUserCA: config.trustedUserCA ?? '',
-  }
+const BLANK: SshValues = {
+  ports: [],
+  listenAddresses: [],
+  vrfs: [],
+  disablePasswordAuthentication: false,
+  fidoPinRequired: false,
+  fidoTouchRequired: false,
+  trustedUserCA: '',
+  allowUsers: [],
+  allowGroups: [],
+  denyUsers: [],
+  denyGroups: [],
+  dynamicProtection: false,
+  blockTime: '',
+  detectTime: '',
+  threshold: '',
+  allowFrom: [],
+  ciphers: [],
+  keyExchanges: [],
+  macs: [],
+  hostkeyAlgorithms: [],
+  pubkeyAlgorithms: [],
+  rekeyData: '',
+  rekeyTime: '',
+  disableHostValidation: false,
+  keepaliveInterval: '',
+  loglevel: '',
 }
 
-interface FlagField {
-  get: (v: SSHFormValues) => boolean
-  path: string[]
+const PATHS: FieldPaths<SshValues> = {
+  ports: ['port'],
+  listenAddresses: ['listen-address'],
+  vrfs: ['vrf'],
+  disablePasswordAuthentication: ['disable-password-authentication'],
+  fidoPinRequired: ['fido', 'pin-required'],
+  fidoTouchRequired: ['fido', 'touch-required'],
+  trustedUserCA: ['trusted-user-ca'],
+  allowUsers: ['access-control', 'allow', 'user'],
+  allowGroups: ['access-control', 'allow', 'group'],
+  denyUsers: ['access-control', 'deny', 'user'],
+  denyGroups: ['access-control', 'deny', 'group'],
+  dynamicProtection: ['dynamic-protection'],
+  blockTime: ['dynamic-protection', 'block-time'],
+  detectTime: ['dynamic-protection', 'detect-time'],
+  threshold: ['dynamic-protection', 'threshold'],
+  allowFrom: ['dynamic-protection', 'allow-from'],
+  ciphers: ['cipher'],
+  keyExchanges: ['key-exchange'],
+  macs: ['mac'],
+  hostkeyAlgorithms: ['hostkey-algorithm'],
+  pubkeyAlgorithms: ['pubkey-accepted-algorithm'],
+  rekeyData: ['rekey', 'data'],
+  rekeyTime: ['rekey', 'time'],
+  disableHostValidation: ['disable-host-validation'],
+  keepaliveInterval: ['client-keepalive-interval'],
+  loglevel: ['loglevel'],
 }
 
-const FLAG_FIELDS: FlagField[] = [
-  { get: (v) => v.disableHostValidation, path: sshPath('disable-host-validation') },
-  { get: (v) => v.disablePasswordAuthentication, path: sshPath('disable-password-authentication') },
-  { get: (v) => v.fidoPinRequired, path: sshPath('fido', 'pin-required') },
-  { get: (v) => v.fidoTouchRequired, path: sshPath('fido', 'touch-required') },
-]
+export const sshPath = () => ['service', 'ssh']
 
-interface ScalarField {
-  get: (v: SSHFormValues) => string
-  path: string[]
+export function parseSsh(node: unknown): SshConfig {
+  return { ...readFields(node, BLANK, PATHS), enabled: node !== undefined }
 }
 
-const SCALAR_FIELDS: ScalarField[] = [
-  { get: (v) => v.dynamicProtectionBlockTime, path: sshDynamicProtectionPath('block-time') },
-  { get: (v) => v.dynamicProtectionDetectTime, path: sshDynamicProtectionPath('detect-time') },
-  { get: (v) => v.dynamicProtectionThreshold, path: sshDynamicProtectionPath('threshold') },
-  { get: (v) => v.loglevel, path: sshPath('loglevel') },
-  { get: (v) => v.rekeyData, path: sshRekeyPath('data') },
-  { get: (v) => v.rekeyTime, path: sshRekeyPath('time') },
-  { get: (v) => v.clientKeepaliveInterval, path: sshPath('client-keepalive-interval') },
-  { get: (v) => v.trustedUserCA, path: sshPath('trusted-user-ca') },
-]
-
-/** Diffs `before` against `values`, same set-or-delete-per-field
- * approach as bgpPeerForm.ts's peerFormToOps. */
-export function sshFormToOps(before: SSHConfig, values: SSHFormValues): ConfigOp[] {
-  const beforeValues = sshConfigToFormValues(before)
-  const ops: ConfigOp[] = []
-
-  for (const field of FLAG_FIELDS) {
-    const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    ops.push(newValue ? { op: 'set', path: field.path } : { op: 'delete', path: field.path })
-  }
-
-  for (const field of SCALAR_FIELDS) {
-    const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    if (newValue.trim() === '') ops.push({ op: 'delete', path: field.path })
-    else ops.push({ op: 'set', path: field.path, value: newValue.trim() })
-  }
-
-  return ops
-}
-
-/** Enables SSH by creating the (otherwise-empty) `service ssh` node -
- * VyOS applies every leaf default once this exists. */
-export function enableSSHOp(): ConfigOp {
-  return { op: 'set', path: sshPath() }
-}
-
-/** Disables SSH entirely, removing every setting under `service ssh`
- * - a real risk if this is your only remote CLI access path, though
- * it doesn't affect this app's own HTTPS API access. Commit-confirm is
- * the safety net, same as everywhere else in this app. */
-export function disableSSHOp(): ConfigOp {
-  return { op: 'delete', path: sshPath() }
+export function sshToOps(before: SshValues, after: SshValues): ConfigOp[] {
+  const { blockTime, detectTime, threshold, allowFrom } = before
+  // Its options go with the node. Queued on their own, they would bring it back.
+  const values = after.dynamicProtection ? after : { ...after, blockTime, detectTime, threshold, allowFrom }
+  return fieldOps(sshPath(), before, values, PATHS, [['rekey']])
 }

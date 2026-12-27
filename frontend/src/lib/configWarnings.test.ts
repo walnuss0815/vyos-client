@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { buildConfigWarningFacts, evaluateConfigWarnings, type ConfigWarningInputs } from './configWarnings'
 import type { FirewallRuleset } from './firewallTypes'
-import { blankHTTPSConfig } from './serviceHttpsTypes'
-import { blankSNMPConfig } from './serviceSnmpTypes'
-import { blankSSHConfig } from './serviceSshTypes'
+import { parseHttps } from './serviceHttpsForm'
+import { parseSnmp } from './serviceSnmpForm'
+import { parseSsh } from './serviceSshForm'
 import type { SystemUser } from './systemTypes'
 
 function ruleset(overrides: Partial<FirewallRuleset> = {}): FirewallRuleset {
@@ -17,9 +17,9 @@ function user(overrides: Partial<SystemUser> = {}): SystemUser {
 function inputs(overrides: Partial<ConfigWarningInputs> = {}): ConfigWarningInputs {
   return {
     rulesets: [],
-    ssh: blankSSHConfig(),
-    https: blankHTTPSConfig(),
-    snmp: blankSNMPConfig(),
+    ssh: parseSsh(undefined),
+    https: parseHttps(undefined),
+    snmp: parseSnmp(undefined),
     users: [],
     ...overrides,
   }
@@ -68,48 +68,48 @@ describe('evaluateConfigWarnings: firewall default-accept rule', () => {
 
 describe('evaluateConfigWarnings: SSH password auth rule', () => {
   it('flags password auth allowed when SSH is enabled', () => {
-    expect(evaluateConfigWarnings(inputs({ ssh: { ...blankSSHConfig(), enabled: true } }))).toHaveLength(1)
+    expect(evaluateConfigWarnings(inputs({ ssh: { ...parseSsh(undefined), enabled: true } }))).toHaveLength(1)
   })
 
   it('does not flag when disable-password-authentication is set', () => {
     expect(
       evaluateConfigWarnings(
-        inputs({ ssh: { ...blankSSHConfig(), enabled: true, disablePasswordAuthentication: true } }),
+        inputs({ ssh: { ...parseSsh(undefined), enabled: true, disablePasswordAuthentication: true } }),
       ),
     ).toEqual([])
   })
 
   it('does not flag when SSH is not enabled at all', () => {
-    expect(evaluateConfigWarnings(inputs({ ssh: blankSSHConfig() }))).toEqual([])
+    expect(evaluateConfigWarnings(inputs({ ssh: parseSsh(undefined) }))).toEqual([])
   })
 })
 
 describe('evaluateConfigWarnings: HTTPS API restriction rule', () => {
   it('flags an enabled HTTPS API with no allow-client addresses', () => {
-    expect(evaluateConfigWarnings(inputs({ https: { ...blankHTTPSConfig(), enabled: true } }))).toHaveLength(1)
+    expect(evaluateConfigWarnings(inputs({ https: { ...parseHttps(undefined), enabled: true } }))).toHaveLength(1)
   })
 
   it('does not flag when at least one allow-client address is set', () => {
     expect(
       evaluateConfigWarnings(
-        inputs({ https: { ...blankHTTPSConfig(), enabled: true, allowClientAddresses: ['192.0.2.0/24'] } }),
+        inputs({ https: { ...parseHttps(undefined), enabled: true, allowClientAddresses: ['192.0.2.0/24'] } }),
       ),
     ).toEqual([])
   })
 
   it('does not flag when HTTPS is not enabled', () => {
-    expect(evaluateConfigWarnings(inputs({ https: blankHTTPSConfig() }))).toEqual([])
+    expect(evaluateConfigWarnings(inputs({ https: parseHttps(undefined) }))).toEqual([])
   })
 })
 
 describe('evaluateConfigWarnings: SNMP weak community rule', () => {
   it('flags "public" and "private" communities, case-insensitively', () => {
     const snmp = {
-      ...blankSNMPConfig(),
+      ...parseSnmp(undefined),
       communities: [
-        { name: 'Public', clients: [], networks: [] },
-        { name: 'PRIVATE', clients: [], networks: [] },
-        { name: 'my-secret-community', clients: [], networks: [] },
+        { name: 'Public', authorization: '', clients: [], networks: [] },
+        { name: 'PRIVATE', authorization: '', clients: [], networks: [] },
+        { name: 'my-secret-community', authorization: '', clients: [], networks: [] },
       ],
     }
     const warnings = evaluateConfigWarnings(inputs({ snmp }))
@@ -117,12 +117,12 @@ describe('evaluateConfigWarnings: SNMP weak community rule', () => {
   })
 
   it('does not flag a non-default community name', () => {
-    const snmp = { ...blankSNMPConfig(), communities: [{ name: 'my-secret-community', clients: [], networks: [] }] }
+    const snmp = { ...parseSnmp(undefined), communities: [{ name: 'my-secret-community', authorization: '', clients: [], networks: [] }] }
     expect(evaluateConfigWarnings(inputs({ snmp }))).toEqual([])
   })
 
   it('returns nothing when there are no communities', () => {
-    expect(evaluateConfigWarnings(inputs({ snmp: blankSNMPConfig() }))).toEqual([])
+    expect(evaluateConfigWarnings(inputs({ snmp: parseSnmp(undefined) }))).toEqual([])
   })
 })
 
@@ -156,7 +156,7 @@ describe('evaluateConfigWarnings: multiple rules combined', () => {
     const warnings = evaluateConfigWarnings(
       inputs({
         rulesets: [ruleset({ id: 'input' })],
-        ssh: { ...blankSSHConfig(), enabled: true },
+        ssh: { ...parseSsh(undefined), enabled: true },
         users: [user()],
       }),
     )
@@ -191,9 +191,9 @@ describe('buildConfigWarningFacts', () => {
 
   it('adds a precomputed lower-cased nameLower field to each SNMP community', () => {
     const facts = buildConfigWarningFacts(
-      inputs({ snmp: { ...blankSNMPConfig(), communities: [{ name: 'PubLIc', clients: [], networks: [] }] } }),
+      inputs({ snmp: { ...parseSnmp(undefined), communities: [{ name: 'PubLIc', authorization: '', clients: [], networks: [] }] } }),
     )
     const snmp = facts.snmp as { communities: Array<{ name: string; nameLower: string }> }
-    expect(snmp.communities[0]).toEqual({ name: 'PubLIc', clients: [], networks: [], nameLower: 'public' })
+    expect(snmp.communities[0]).toEqual({ name: 'PubLIc', authorization: '', clients: [], networks: [], nameLower: 'public' })
   })
 })

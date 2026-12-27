@@ -1,83 +1,48 @@
-import { describe, expect, it } from 'vitest'
-import {
-  blankLLDPGeneralFormValues,
-  blankLLDPInterfaceFormValues,
-  deleteLLDPInterfaceOp,
-  disableLLDPOp,
-  enableLLDPOp,
-  lldpGeneralFormToOps,
-  lldpInterfaceFormToOps,
-  lldpInterfaceToFormValues,
-} from './serviceLldpForm'
-import { blankLLDPInterface, type LLDPInterface } from './serviceLldpTypes'
+import { expect, it } from 'vitest'
+import { BLANK_LLDP_INTERFACE, lldpInterfaceToOps, lldpToOps, parseLldp, parseLldpInterfaces } from './serviceLldpForm'
 
-function emptyInterface(overrides: Partial<LLDPInterface> = {}): LLDPInterface {
-  return { interfaceName: 'eth0', ...blankLLDPInterface(), ...overrides }
+const PATH = ['service', 'lldp']
+const NODE = {
+  interface: {
+    all: { mode: 'rx' },
+    eth0: { location: { 'coordinate-based': { latitude: '52.5N', longitude: '13.4E' }, elin: '0123456789' } },
+  },
+  'legacy-protocols': { cdp: {} },
+  'management-address': '192.0.2.1',
 }
 
-describe('lldpInterfaceFormToOps - creating', () => {
-  it('always sets the interface tag itself, even with a blank form', () => {
-    expect(lldpInterfaceFormToOps('eth0', undefined, blankLLDPInterfaceFormValues())).toEqual([
-      { op: 'set', path: ['service', 'lldp', 'interface', 'eth0'] },
-    ])
+it('reads the settings and interfaces', () => {
+  expect(parseLldp(undefined).enabled).toBe(false)
+  expect(parseLldp(NODE)).toEqual({
+    enabled: true,
+    managementAddresses: ['192.0.2.1'],
+    snmp: false,
+    legacyCdp: true,
+    legacyEdp: false,
+    legacyFdp: false,
+    legacySonmp: false,
   })
-
-  it('queues mode, coordinate fields, and elin', () => {
-    const values = blankLLDPInterfaceFormValues()
-    values.mode = 'rx'
-    values.altitude = '10'
-    values.elin = '911'
-
-    const ops = lldpInterfaceFormToOps('eth0', undefined, values)
-    expect(ops).toEqual([
-      { op: 'set', path: ['service', 'lldp', 'interface', 'eth0'] },
-      { op: 'set', path: ['service', 'lldp', 'interface', 'eth0', 'mode'], value: 'rx' },
-      {
-        op: 'set',
-        path: ['service', 'lldp', 'interface', 'eth0', 'location', 'coordinate-based', 'altitude'],
-        value: '10',
-      },
-      { op: 'set', path: ['service', 'lldp', 'interface', 'eth0', 'location', 'elin'], value: '911' },
-    ])
-  })
+  expect(parseLldpInterfaces(NODE)).toEqual([
+    { ...BLANK_LLDP_INTERFACE, name: 'all', mode: 'rx' },
+    { ...BLANK_LLDP_INTERFACE, name: 'eth0', latitude: '52.5N', longitude: '13.4E', elin: '0123456789' },
+  ])
 })
 
-describe('lldpInterfaceFormToOps - editing', () => {
-  it('queues nothing when unchanged (no base set re-issued)', () => {
-    const iface = emptyInterface({ mode: 'rx' })
-    expect(lldpInterfaceFormToOps('eth0', iface, lldpInterfaceToFormValues(iface))).toEqual([])
-  })
+it('queues only what changed', () => {
+  const before = parseLldp(NODE)
+  expect(lldpToOps(before, before)).toEqual([])
+  expect(lldpToOps(before, { ...before, legacyCdp: false, snmp: true })).toEqual([
+    { op: 'set', path: [...PATH, 'snmp'] },
+    { op: 'delete', path: [...PATH, 'legacy-protocols', 'cdp'] },
+  ])
 })
 
-describe('deleteLLDPInterfaceOp', () => {
-  it('builds a delete op', () => {
-    expect(deleteLLDPInterfaceOp('eth0')).toEqual({
-      op: 'delete',
-      path: ['service', 'lldp', 'interface', 'eth0'],
-    })
-  })
-})
-
-describe('lldpGeneralFormToOps', () => {
-  it('queues nothing for a blank diff', () => {
-    expect(lldpGeneralFormToOps(blankLLDPGeneralFormValues(), blankLLDPGeneralFormValues())).toEqual([])
-  })
-
-  it('queues legacy protocol and snmp flags', () => {
-    const values = blankLLDPGeneralFormValues()
-    values.legacyCdp = true
-    values.snmp = true
-
-    expect(lldpGeneralFormToOps(blankLLDPGeneralFormValues(), values)).toEqual([
-      { op: 'set', path: ['service', 'lldp', 'legacy-protocols', 'cdp'] },
-      { op: 'set', path: ['service', 'lldp', 'snmp'] },
-    ])
-  })
-})
-
-describe('enableLLDPOp / disableLLDPOp', () => {
-  it('builds the expected ops', () => {
-    expect(enableLLDPOp()).toEqual({ op: 'set', path: ['service', 'lldp'] })
-    expect(disableLLDPOp()).toEqual({ op: 'delete', path: ['service', 'lldp'] })
-  })
+it('adds an interface, and removes its position as a whole', () => {
+  expect(lldpInterfaceToOps('eth1', undefined, BLANK_LLDP_INTERFACE)).toEqual([
+    { op: 'set', path: [...PATH, 'interface', 'eth1'] },
+  ])
+  const [, eth0] = parseLldpInterfaces(NODE)
+  expect(lldpInterfaceToOps('eth0', eth0, { ...eth0, latitude: '', longitude: '' })).toEqual([
+    { op: 'delete', path: [...PATH, 'interface', 'eth0', 'location', 'coordinate-based'] },
+  ])
 })

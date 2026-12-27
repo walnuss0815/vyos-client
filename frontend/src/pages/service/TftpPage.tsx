@@ -1,4 +1,5 @@
-import { Alert, Checkbox, SimpleGrid, Stack } from '@mantine/core'
+import { Alert, SimpleGrid, Stack } from '@mantine/core'
+import CheckField from '../../components/CheckField'
 import EntriesField from '../../components/EntriesField'
 import LoadState from '../../components/LoadState'
 import ServiceSwitch from '../../components/ServiceSwitch'
@@ -61,10 +62,10 @@ function TftpForm({ config, onClose }: { config: QueuedNode<TFTPServerConfig>; o
               error={numberError(values.port, 1, 65535)}
             />
           </SimpleGrid>
-          <Checkbox
+          <CheckField
             label="Allow uploads"
-            checked={values.allowUpload}
-            onChange={(e) => update('allowUpload', e.target.checked)}
+            value={values.allowUpload}
+            onChange={(value) => update('allowUpload', value)}
           />
           {values.allowUpload && (
             <Alert color="yellow" py="xs">

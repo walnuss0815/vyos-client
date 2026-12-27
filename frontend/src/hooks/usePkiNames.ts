@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { parsePKIConfig, pkiCAPath, pkiCertificatePath, pkiKeyPairPath } from '../lib/pkiParse'
+import { childEntries } from '../lib/configTree'
+import { parsePKIConfig, pkiCAPath, pkiCertificatePath, pkiDHPath, pkiKeyPairPath } from '../lib/pkiParse'
 import { useQueuedConfig } from './useQueuedConfig'
 
 interface PkiNames {
@@ -8,6 +9,8 @@ interface PkiNames {
   cas: string[]
   privateKeys: string[]
   publicKeys: string[]
+  dhParams: string[]
+  opensshKeys: string[]
 }
 
 /** The names of the certificates and keys that a service can use after the
@@ -40,6 +43,20 @@ export function usePkiNames(): PkiNames {
       ),
       privateKeys: names(keyPairs, ({ hasPrivateKey }) => hasPrivateKey),
       publicKeys: names(keyPairs, ({ hasPublicKey }) => hasPublicKey),
+      dhParams: names(
+        rows(
+          (pki) => parsePKIConfig(pki).dhParams,
+          ({ name }) => pkiDHPath(name),
+        ),
+        () => true,
+      ),
+      opensshKeys: names(
+        rows(
+          (pki) => childEntries(pki, 'openssh').map(([name]) => ({ name })),
+          ({ name }) => ['pki', 'openssh', name],
+        ),
+        () => true,
+      ),
     }
   }, [rows])
 }

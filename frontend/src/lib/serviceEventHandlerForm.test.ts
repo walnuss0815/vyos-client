@@ -1,65 +1,58 @@
-import { describe, expect, it } from 'vitest'
-import {
-  blankEventHandlerEventFormValues,
-  deleteEventHandlerEventOp,
-  disableEventHandlerOp,
-  enableEventHandlerOp,
-  eventHandlerEventFormToOps,
-  eventHandlerEventToFormValues,
-} from './serviceEventHandlerForm'
-import { blankEventHandlerEvent, type EventHandlerEvent } from './serviceEventHandlerTypes'
+import { expect, it } from 'vitest'
+import { BLANK_EVENT, eventToOps, parseEvents } from './serviceEventHandlerForm'
 
-function emptyEvent(overrides: Partial<EventHandlerEvent> = {}): EventHandlerEvent {
-  return { name: 'link-down', ...blankEventHandlerEvent(), ...overrides }
+const PATH = ['service', 'event-handler', 'event', 'link-down']
+const NODE = {
+  event: {
+    'link-down': {
+      filter: { pattern: 'link down', 'syslog-identifier': 'kernel' },
+      script: {
+        path: '/config/scripts/notify.sh',
+        environment: { LEVEL: { value: 'critical' }, API_TOKEN: { value: '••••••••' } },
+      },
+    },
+  },
 }
 
-describe('eventHandlerEventFormToOps - creating', () => {
-  it('always sets the event tag itself, even with a blank form', () => {
-    expect(eventHandlerEventFormToOps('link-down', undefined, blankEventHandlerEventFormValues())).toEqual([
-      { op: 'set', path: ['service', 'event-handler', 'event', 'link-down'] },
-    ])
-  })
-
-  it('queues filter and script fields', () => {
-    const values = blankEventHandlerEventFormValues()
-    values.filterPattern = 'eth0.*down'
-    values.scriptPath = '/config/scripts/notify.sh'
-
-    expect(eventHandlerEventFormToOps('link-down', undefined, values)).toEqual([
-      { op: 'set', path: ['service', 'event-handler', 'event', 'link-down'] },
-      {
-        op: 'set',
-        path: ['service', 'event-handler', 'event', 'link-down', 'filter', 'pattern'],
-        value: 'eth0.*down',
-      },
-      {
-        op: 'set',
-        path: ['service', 'event-handler', 'event', 'link-down', 'script', 'path'],
-        value: '/config/scripts/notify.sh',
-      },
-    ])
-  })
+it('reads events, without values that are masked', () => {
+  expect(parseEvents(undefined)).toEqual([])
+  expect(parseEvents(NODE)).toEqual([
+    {
+      name: 'link-down',
+      pattern: 'link down',
+      syslogIdentifier: 'kernel',
+      scriptPath: '/config/scripts/notify.sh',
+      scriptArguments: '',
+      environment: [
+        { name: 'LEVEL', value: 'critical' },
+        { name: 'API_TOKEN', value: undefined },
+      ],
+    },
+  ])
 })
 
-describe('eventHandlerEventFormToOps - editing', () => {
-  it('queues nothing when unchanged (no base set re-issued)', () => {
-    const event = emptyEvent({ scriptPath: '/config/scripts/notify.sh' })
-    expect(eventHandlerEventFormToOps('link-down', event, eventHandlerEventToFormValues(event))).toEqual([])
-  })
+it('queues the differences, also in the environment', () => {
+  const [before] = parseEvents(NODE)
+  expect(eventToOps('link-down', before, before)).toEqual([])
+  const after = {
+    ...before,
+    syslogIdentifier: '',
+    environment: [
+      { name: 'API_TOKEN', value: 'new' },
+      { name: 'SITE', value: 'A' },
+    ],
+  }
+  expect(eventToOps('link-down', before, after)).toEqual([
+    { op: 'delete', path: [...PATH, 'filter', 'syslog-identifier'] },
+    { op: 'delete', path: [...PATH, 'script', 'environment', 'LEVEL'] },
+    { op: 'set', path: [...PATH, 'script', 'environment', 'API_TOKEN', 'value'], value: 'new' },
+    { op: 'set', path: [...PATH, 'script', 'environment', 'SITE', 'value'], value: 'A' },
+  ])
 })
 
-describe('deleteEventHandlerEventOp', () => {
-  it('builds a delete op', () => {
-    expect(deleteEventHandlerEventOp('link-down')).toEqual({
-      op: 'delete',
-      path: ['service', 'event-handler', 'event', 'link-down'],
-    })
-  })
-})
-
-describe('enableEventHandlerOp / disableEventHandlerOp', () => {
-  it('builds the expected ops', () => {
-    expect(enableEventHandlerOp()).toEqual({ op: 'set', path: ['service', 'event-handler'] })
-    expect(disableEventHandlerOp()).toEqual({ op: 'delete', path: ['service', 'event-handler'] })
-  })
+it('adds an event in one go', () => {
+  expect(eventToOps('up', undefined, { ...BLANK_EVENT, pattern: 'up', scriptPath: '/config/up.sh' })).toEqual([
+    { op: 'set', path: ['service', 'event-handler', 'event', 'up', 'filter', 'pattern'], value: 'up' },
+    { op: 'set', path: ['service', 'event-handler', 'event', 'up', 'script', 'path'], value: '/config/up.sh' },
+  ])
 })

@@ -2,30 +2,54 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
-import { useSessionStore } from '../../store/session'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import DnsForwardingPage from './DnsForwardingPage'
+
+const SERVICE = {
+  dns: {
+    forwarding: {
+      'listen-address': '192.0.2.1',
+      'allow-from': '192.0.2.0/24',
+      'name-server': { '198.51.100.1': { port: '5353' } },
+      domain: { 'corp.example.com': { 'name-server': { '192.0.2.53': {} }, addnta: {} } },
+    },
+  },
+}
+const PATH = ['service', 'dns', 'forwarding']
+
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+const field = (name: string) => screen.getByRole('textbox', { name })
+const choice = (name: string) => screen.getByRole('combobox', { name })
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+const check = (name: string) => userEvent.click(screen.getByRole('checkbox', { name }))
+const row = (name: RegExp) => screen.getByRole('row', { name })
+const drawer = () => within(screen.getByRole('dialog'))
+const queueDrawer = () => userEvent.click(drawer().getByRole('button', { name: 'Queue changes' }))
+const load = (data: unknown) =>
+  server.use(
+    http.get('/api/config/tree', ({ request }) =>
+      HttpResponse.json({ data: new URL(request.url).searchParams.get('path') === 'service' ? data : {} }),
+    ),
+  )
 
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
-  useSessionStore.setState({ user: 'admin', status: 'authenticated' })
+  load(SERVICE)
 })
 
+const nameServer = (n: number) => within(screen.getByRole('group', { name: `name server ${n}` }))
+
 describe('DnsForwardingPage', () => {
-  it('shows an enable prompt when service dns forwarding is absent', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
+  it('shows the settings and domains', async () => {
     renderWithProviders(<DnsForwardingPage />)
-
-    expect(await screen.findByText(/dns forwarding is not configured/i)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /enable dns forwarding/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'set', path: ['service', 'dns', 'forwarding'] })
+    expect(
+      await screen.findByRole('row', { name: /corp\.example\.com 192\.0\.2\.53 not expected/ }),
+    ).toBeInTheDocument()
+    expect(nameServer(1).getByRole('textbox', { name: 'Address' })).toHaveValue('198.51.100.1')
+    expect(nameServer(1).getByRole('textbox', { name: 'Port' })).toHaveValue('5353')
   })
 
   it('shows an error message when the query fails', async () => {
@@ -34,107 +58,58 @@ describe('DnsForwardingPage', () => {
     expect(await screen.findByText(/failed to load service configuration/i)).toBeInTheDocument()
   })
 
-  it('renders forwarders and per-domain entries, and lets a domain name server be added', async () => {
-    const dns = {
-      dns: {
-        forwarding: {
-          'name-server': { '8.8.8.8': {} },
-          domain: { 'example.com': {} },
-        },
-      },
-    }
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: dns })))
-    const user = userEvent.setup()
+  it('needs a listen address and a network to be switched on', async () => {
+    load({})
     renderWithProviders(<DnsForwardingPage />)
-
-    expect(await screen.findByText('8.8.8.8')).toBeInTheDocument()
-    expect(screen.getByText('example.com')).toBeInTheDocument()
-
-    const card = screen.getByText('example.com').closest('div.rounded-xl')
-    if (!card) throw new Error('domain card not found')
-    await user.click(within(card as HTMLElement).getByRole('button', { name: /name servers/i }))
-    await user.click(within(card as HTMLElement).getByRole('button', { name: /\+ add/i }))
-    await user.type(within(card as HTMLElement).getByPlaceholderText('8.8.8.8'), '192.0.2.53')
-    await user.click(within(card as HTMLElement).getByRole('button', { name: /^add$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['service', 'dns', 'forwarding', 'domain', 'example.com', 'name-server', '192.0.2.53'],
-    })
+    await userEvent.click(await screen.findByRole('button', { name: 'Switch on DNS forwarding' }))
+    await click('Queue changes')
+    expect(choice('Listen addresses')).toHaveAccessibleDescription('Enter an address of the router.')
+    expect(choice('Allowed networks')).toHaveAccessibleDescription('Enter the network of your devices.')
+    await userEvent.type(choice('Listen addresses'), '192.0.2.1,')
+    await userEvent.type(choice('Allowed networks'), '192.0.2.0/24,')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...PATH, 'listen-address'], value: '192.0.2.1', additive: true },
+      { op: 'set', path: [...PATH, 'allow-from'], value: '192.0.2.0/24', additive: true },
+    ])
   })
 
-  it('saves settings changes', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { dns: { forwarding: {} } } })))
-    const user = userEvent.setup()
+  it('queues settings and name servers together', async () => {
     renderWithProviders(<DnsForwardingPage />)
-    await screen.findByRole('button', { name: /save settings/i })
-
-    await user.type(screen.getByPlaceholderText('53'), '5353')
-    await user.click(screen.getByRole('button', { name: /save settings/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['service', 'dns', 'forwarding', 'port'],
-      value: '5353',
-    })
+    await screen.findByText('corp.example.com')
+    await check('Also use the name servers of the router')
+    await click('Remove name server 1')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...PATH, 'system'] },
+      { op: 'delete', path: [...PATH, 'name-server', '198.51.100.1'] },
+    ])
   })
 
-  it('creates a new per-domain forwarder', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { dns: { forwarding: {} } } })))
-    const user = userEvent.setup()
+  it('adds a domain, which needs a name server', async () => {
     renderWithProviders(<DnsForwardingPage />)
-    await screen.findByRole('button', { name: /\+ new domain/i })
-
-    await user.click(screen.getByRole('button', { name: /\+ new domain/i }))
-    await user.type(screen.getByPlaceholderText('internal.example.com'), 'lan.example.com')
-    await user.click(screen.getByRole('button', { name: /^add domain$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['service', 'dns', 'forwarding', 'domain', 'lan.example.com'],
-    })
+    await screen.findByText('corp.example.com')
+    await click('Add domain')
+    await fill(field('Domain'), 'example.org')
+    await queueDrawer()
+    expect(drawer().getByText('Add at least one name server.')).toBeInTheDocument()
+    await userEvent.click(drawer().getByRole('button', { name: 'Add name server' }))
+    await fill(drawer().getByRole('textbox', { name: 'Address' }), '192.0.2.54')
+    await queueDrawer()
+    expect(queuedOps()).toEqual([{ op: 'set', path: [...PATH, 'domain', 'example.org', 'name-server', '192.0.2.54'] }])
+    expect(row(/example\.org New 192\.0\.2\.54/)).toBeInTheDocument()
   })
 
-  it('disables DNS forwarding entirely', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { dns: { forwarding: {} } } })))
-    const user = userEvent.setup()
+  it('changes and deletes a domain', async () => {
     renderWithProviders(<DnsForwardingPage />)
-    await screen.findByRole('button', { name: /save settings/i })
-
-    await user.click(screen.getByRole('button', { name: /disable dns forwarding entirely/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'delete', path: ['service', 'dns', 'forwarding'] })
-  })
-
-  // Regression test: see lib/queuedRows.ts's queuedConfig.
-  it('shows the settings form immediately after clicking Enable, without committing', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
-    renderWithProviders(<DnsForwardingPage />)
-
-    await user.click(await screen.findByRole('button', { name: /enable dns forwarding/i }))
-
-    expect(await screen.findByRole('button', { name: /save settings/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /disable dns forwarding entirely/i })).toBeInTheDocument()
-  })
-
-  // Regression test: see store/pendingChanges.ts's latestPendingOp.
-  it('can be re-enabled after an enable -> disable -> enable cycle, all uncommitted', async () => {
-    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
-    const user = userEvent.setup()
-    renderWithProviders(<DnsForwardingPage />)
-
-    await user.click(await screen.findByRole('button', { name: /enable dns forwarding/i }))
-    await user.click(await screen.findByRole('button', { name: /disable dns forwarding entirely/i }))
-    await screen.findByRole('button', { name: /enable dns forwarding/i })
-    await user.click(screen.getByRole('button', { name: /enable dns forwarding/i }))
-
-    expect(await screen.findByRole('button', { name: /save settings/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /disable dns forwarding entirely/i })).toBeInTheDocument()
+    await screen.findByText('corp.example.com')
+    await click('Edit DNS domain corp.example.com')
+    await check('Domain has no DNSSEC')
+    await queueDrawer()
+    await click('Delete DNS domain corp.example.com')
+    expect(queuedOps()).toEqual([
+      { op: 'delete', path: [...PATH, 'domain', 'corp.example.com', 'addnta'] },
+      { op: 'delete', path: [...PATH, 'domain', 'corp.example.com'] },
+    ])
   })
 })

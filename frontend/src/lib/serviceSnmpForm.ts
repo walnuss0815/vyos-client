@@ -1,219 +1,347 @@
-import {
-  snmpCommunityPath,
-  snmpListenAddressPath,
-  snmpPath,
-  snmpTrapTargetPath,
-  snmpV3GroupPath,
-  snmpV3Path,
-  snmpV3TrapTargetPath,
-  snmpV3UserPath,
-  snmpV3ViewOidPath,
-  snmpV3ViewPath,
-} from './serviceSnmpParse'
-import type { SNMPConfig } from './serviceSnmpTypes'
+import { entryOps, fieldOps, readEntries, readFields, type FieldPaths, type Secret } from './configOps'
+import { child, childEntries, isFlagPresent } from './configTree'
 import type { ConfigOp } from './vyosApi'
 
-export interface SNMPSettingsFormValues {
+export const SNMP_ACCESS_MODES = ['ro', 'rw']
+export const SNMP_PROTOCOLS = ['udp', 'tcp']
+
+export const snmpPath = (...rest: string[]) => ['service', 'snmp', ...rest]
+
+// --- settings of all versions, and v1/v2c
+
+export interface SnmpListenAddress {
+  address: string
+  port: string
+}
+
+export interface SnmpTrapTarget {
+  address: string
+  community: Secret
+  hasCommunity: boolean
+  port: string
+}
+
+export interface SnmpValues {
   contact: string
   location: string
   description: string
-  trapSource: string
   protocol: string
+  listenAddresses: SnmpListenAddress[]
+  trapSource: string
+  trapTargets: SnmpTrapTarget[]
 }
 
-export function blankSNMPSettingsFormValues(): SNMPSettingsFormValues {
-  return { contact: '', location: '', description: '', trapSource: '', protocol: '' }
+export interface SnmpCommunityValues {
+  authorization: string
+  clients: string[]
+  networks: string[]
 }
 
-export function snmpConfigToFormValues(config: SNMPConfig): SNMPSettingsFormValues {
+export interface SnmpCommunity extends SnmpCommunityValues {
+  /** Works like a password. */
+  name: string
+}
+
+export interface SnmpConfig extends SnmpValues {
+  enabled: boolean
+  communities: SnmpCommunity[]
+}
+
+const BLANK: SnmpValues = {
+  contact: '',
+  location: '',
+  description: '',
+  protocol: '',
+  listenAddresses: [],
+  trapSource: '',
+  trapTargets: [],
+}
+
+const PATHS: FieldPaths<SnmpValues> = {
+  contact: ['contact'],
+  location: ['location'],
+  description: ['description'],
+  protocol: ['protocol'],
+  trapSource: ['trap-source'],
+}
+
+const LISTEN_ADDRESS = { id: 'address' as const, blank: { port: '' }, fields: { port: ['port'] } }
+
+export const BLANK_SNMP_COMMUNITY: SnmpCommunityValues = { authorization: '', clients: [], networks: [] }
+
+const COMMUNITY_PATHS: FieldPaths<SnmpCommunityValues> = {
+  authorization: ['authorization'],
+  clients: ['client'],
+  networks: ['network'],
+}
+
+export const snmpCommunityPath = (name: string) => snmpPath('community', name)
+export const snmpTrapTargetPath = (address: string) => snmpPath('trap-target', address)
+
+export function parseSnmpCommunities(snmp: unknown): SnmpCommunity[] {
+  return readEntries<SnmpCommunity, 'name'>(child(snmp, 'community'), {
+    id: 'name',
+    blank: BLANK_SNMP_COMMUNITY,
+    fields: COMMUNITY_PATHS,
+  })
+}
+
+export function parseSnmp(node: unknown): SnmpConfig {
   return {
-    contact: config.contact ?? '',
-    location: config.location ?? '',
-    description: config.description ?? '',
-    trapSource: config.trapSource ?? '',
-    protocol: config.protocol ?? '',
+    ...readFields(node, BLANK, PATHS),
+    enabled: node !== undefined,
+    communities: parseSnmpCommunities(node),
+    listenAddresses: readEntries<SnmpListenAddress, 'address'>(child(node, 'listen-address'), LISTEN_ADDRESS),
+    trapTargets: childEntries(node, 'trap-target').map(([address, target]) => ({
+      ...readFields(target, { port: '' }, { port: ['port'] }),
+      address,
+      community: undefined,
+      hasCommunity: isFlagPresent(target, 'community'),
+    })),
   }
 }
 
-const SCALAR_FIELDS: { get: (v: SNMPSettingsFormValues) => string; segment: string }[] = [
-  { get: (v) => v.contact, segment: 'contact' },
-  { get: (v) => v.location, segment: 'location' },
-  { get: (v) => v.description, segment: 'description' },
-  { get: (v) => v.trapSource, segment: 'trap-source' },
-  { get: (v) => v.protocol, segment: 'protocol' },
-]
-
-/** Diffs `before` against `values`, same set-or-delete-per-field
- * approach as bgpPeerForm.ts's peerFormToOps. */
-export function snmpSettingsFormToOps(before: SNMPConfig, values: SNMPSettingsFormValues): ConfigOp[] {
-  const beforeValues = snmpConfigToFormValues(before)
-  const ops: ConfigOp[] = []
-
-  for (const field of SCALAR_FIELDS) {
-    const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    const path = snmpPath(field.segment)
-    if (newValue.trim() === '') ops.push({ op: 'delete', path })
-    else ops.push({ op: 'set', path, value: newValue.trim() })
-  }
-
-  return ops
+export function snmpToOps(before: SnmpValues, after: SnmpValues): ConfigOp[] {
+  const target = ({ address, community, port }: SnmpTrapTarget) => ({ address, community, port })
+  return [
+    ...fieldOps(snmpPath(), before, after, PATHS),
+    ...entryOps<SnmpListenAddress, 'address'>({
+      path: snmpPath('listen-address'),
+      before: before.listenAddresses,
+      after: after.listenAddresses,
+      ...LISTEN_ADDRESS,
+    }),
+    ...entryOps<Omit<SnmpTrapTarget, 'hasCommunity'>, 'address'>({
+      path: snmpPath('trap-target'),
+      id: 'address',
+      before: before.trapTargets.map(target),
+      after: after.trapTargets.map(target),
+      blank: { community: undefined, port: '' },
+      fields: { community: ['community'], port: ['port'] },
+    }),
+  ]
 }
 
-export function enableSNMPOp(): ConfigOp {
-  return { op: 'set', path: snmpPath() }
+/** `before` is undefined for a new community. */
+export function snmpCommunityToOps(
+  name: string,
+  before: SnmpCommunityValues | undefined,
+  after: SnmpCommunityValues,
+): ConfigOp[] {
+  const path = snmpCommunityPath(name)
+  const ops = fieldOps(path, before ?? BLANK_SNMP_COMMUNITY, after, COMMUNITY_PATHS)
+  return before ? ops : [{ op: 'set', path }, ...ops]
 }
 
-export function disableSNMPOp(): ConfigOp {
-  return { op: 'delete', path: snmpPath() }
+// --- v3
+
+export const SNMP_SECURITY_LEVELS = ['noauth', 'auth', 'priv']
+export const SNMP_AUTH_TYPES = ['md5', 'sha']
+export const SNMP_PRIVACY_TYPES = ['des', 'aes']
+export const SNMP_TRAP_TYPES = ['inform', 'trap']
+
+const v3Path = (...rest: string[]) => snmpPath('v3', ...rest)
+
+export const snmpEngineIdPath = () => v3Path('engineid')
+export const snmpViewPath = (name: string) => v3Path('view', name)
+export const snmpGroupPath = (name: string) => v3Path('group', name)
+export const snmpUserPath = (name: string) => v3Path('user', name)
+export const snmpV3TrapTargetPath = (address: string) => v3Path('trap-target', address)
+
+export interface SnmpEngineId {
+  engineId: string
 }
 
-export function addSNMPCommunityOps(name: string, authorization: string): ConfigOp[] {
-  const base = snmpCommunityPath(name)
-  const ops: ConfigOp[] = [{ op: 'set', path: base }]
-  if (authorization) ops.push({ op: 'set', path: [...base, 'authorization'], value: authorization })
-  return ops
+export function parseSnmpEngineId(snmp: unknown): SnmpEngineId {
+  return readFields(child(snmp, 'v3'), { engineId: '' }, { engineId: ['engineid'] })
 }
 
-export function removeSNMPCommunityOp(name: string): ConfigOp {
-  return { op: 'delete', path: snmpCommunityPath(name) }
+export function snmpEngineIdToOps(before: SnmpEngineId, after: SnmpEngineId): ConfigOp[] {
+  return fieldOps(v3Path(), before, after, { engineId: ['engineid'] })
 }
 
-export function addSNMPListenAddressOps(address: string, port: string): ConfigOp[] {
-  const base = snmpListenAddressPath(address)
-  const ops: ConfigOp[] = [{ op: 'set', path: base }]
-  if (port.trim()) ops.push({ op: 'set', path: [...base, 'port'], value: port.trim() })
-  return ops
+/** In the format of the SNMP daemon for random IDs. */
+export function randomEngineId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(8))
+  return `80001f8880${[...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('')}`
 }
 
-export function removeSNMPListenAddressOp(address: string): ConfigOp {
-  return { op: 'delete', path: snmpListenAddressPath(address) }
+export interface SnmpViewOid {
+  oid: string
+  exclude: string[]
+  mask: string
 }
 
-export function addSNMPTrapTargetOps(address: string, community: string, port: string): ConfigOp[] {
-  const base = snmpTrapTargetPath(address)
-  const ops: ConfigOp[] = [{ op: 'set', path: base }]
-  if (community.trim()) ops.push({ op: 'set', path: [...base, 'community'], value: community.trim() })
-  if (port.trim()) ops.push({ op: 'set', path: [...base, 'port'], value: port.trim() })
-  return ops
+export interface SnmpView {
+  name: string
+  oids: SnmpViewOid[]
 }
 
-export function removeSNMPTrapTargetOp(address: string): ConfigOp {
-  return { op: 'delete', path: snmpTrapTargetPath(address) }
+const VIEW_OID = {
+  id: 'oid' as const,
+  blank: { exclude: [], mask: '' },
+  fields: { exclude: ['exclude'], mask: ['mask'] },
 }
 
-// --- SNMPv3 ----------------------------------------------------------------
+export const blankSnmpViewOid = (): SnmpViewOid => ({ oid: '', ...VIEW_OID.blank })
 
-export function snmpV3EngineIdFormToOps(before: string | undefined, value: string): ConfigOp[] {
-  const beforeValue = before ?? ''
-  if (beforeValue === value) return []
-  const path = snmpV3Path('engineid')
-  const trimmedValue = value.trim()
-  if (trimmedValue === '') return [{ op: 'delete', path }]
-  return [{ op: 'set', path, value: trimmedValue }]
+export function parseSnmpViews(snmp: unknown): SnmpView[] {
+  return childEntries(child(snmp, 'v3'), 'view').map(([name, view]) => ({
+    name,
+    oids: readEntries<SnmpViewOid, 'oid'>(child(view, 'oid'), VIEW_OID),
+  }))
 }
 
-export function addSNMPv3GroupOps(name: string, mode: string, seclevel: string, view: string): ConfigOp[] {
-  const base = snmpV3GroupPath(name)
-  const ops: ConfigOp[] = [{ op: 'set', path: base }]
-  if (mode) ops.push({ op: 'set', path: [...base, 'mode'], value: mode })
-  if (seclevel) ops.push({ op: 'set', path: [...base, 'seclevel'], value: seclevel })
-  if (view.trim()) ops.push({ op: 'set', path: [...base, 'view'], value: view.trim() })
-  return ops
+export function snmpViewToOps(name: string, before: SnmpViewOid[], after: SnmpViewOid[]): ConfigOp[] {
+  return entryOps<SnmpViewOid, 'oid'>({ path: [...snmpViewPath(name), 'oid'], before, after, ...VIEW_OID })
 }
 
-export function removeSNMPv3GroupOp(name: string): ConfigOp {
-  return { op: 'delete', path: snmpV3GroupPath(name) }
+export interface SnmpGroupValues {
+  mode: string
+  securityLevel: string
+  view: string
 }
 
-export interface SNMPv3UserFormOptions {
-  authPassword: string
+export interface SnmpGroup extends SnmpGroupValues {
+  name: string
+}
+
+export const BLANK_SNMP_GROUP: SnmpGroupValues = { mode: '', securityLevel: '', view: '' }
+
+const GROUP_PATHS: FieldPaths<SnmpGroupValues> = { mode: ['mode'], securityLevel: ['seclevel'], view: ['view'] }
+
+export function parseSnmpGroups(snmp: unknown): SnmpGroup[] {
+  return readEntries<SnmpGroup, 'name'>(child(child(snmp, 'v3'), 'group'), {
+    id: 'name',
+    blank: BLANK_SNMP_GROUP,
+    fields: GROUP_PATHS,
+  })
+}
+
+export function snmpGroupToOps(name: string, before: SnmpGroupValues | undefined, after: SnmpGroupValues): ConfigOp[] {
+  return fieldOps(snmpGroupPath(name), before ?? BLANK_SNMP_GROUP, after, GROUP_PATHS)
+}
+
+/** The two passwords of a user or a trap target. */
+export interface SnmpKeyValues {
+  authPassword: Secret
   authType: string
+  privacyPassword: Secret
+  privacyType: string
+}
+
+/** What is known about the passwords that are set already. */
+export interface SnmpKeyState {
+  hasAuthPassword: boolean
+  hasPrivacyPassword: boolean
+  /** Whether VyOS only has a hash of it. That is made from the password, the
+   * type of authentication and the engine ID, and only fits those. */
+  isAuthHashed: boolean
+  isPrivacyHashed: boolean
+}
+
+const BLANK_KEYS: SnmpKeyValues = { authPassword: undefined, authType: '', privacyPassword: undefined, privacyType: '' }
+
+const KEY_PATHS: FieldPaths<SnmpKeyValues> = {
+  authPassword: ['auth', 'plaintext-password'],
+  authType: ['auth', 'type'],
+  privacyPassword: ['privacy', 'plaintext-password'],
+  privacyType: ['privacy', 'type'],
+}
+
+function parseKeyState(node: unknown): SnmpKeyState {
+  const [auth, privacy] = [child(node, 'auth'), child(node, 'privacy')]
+  const isAuthHashed = isFlagPresent(auth, 'encrypted-password')
+  const isPrivacyHashed = isFlagPresent(privacy, 'encrypted-password')
+  return {
+    isAuthHashed,
+    isPrivacyHashed,
+    hasAuthPassword: isAuthHashed || isFlagPresent(auth, 'plaintext-password'),
+    hasPrivacyPassword: isPrivacyHashed || isFlagPresent(privacy, 'plaintext-password'),
+  }
+}
+
+/** VyOS rejects a trap target with both a new password and an old hash. */
+function oldHashOps(path: string[], before: SnmpKeyState | undefined, after: SnmpKeyValues): ConfigOp[] {
+  const ops: ConfigOp[] = []
+  if (before?.isAuthHashed && after.authPassword)
+    ops.push({ op: 'delete', path: [...path, 'auth', 'encrypted-password'] })
+  if (before?.isPrivacyHashed && after.privacyPassword) {
+    ops.push({ op: 'delete', path: [...path, 'privacy', 'encrypted-password'] })
+  }
+  return ops
+}
+
+export interface SnmpUserValues extends SnmpKeyValues {
   group: string
   mode: string
-  privacyPassword: string
-  privacyType: string
 }
 
-/** Always queues fresh auth/privacy passwords when non-blank,
- * regardless of any prior `hasPassword` state - write-only, same
- * convention as every other masked credential in this app (see
- * SystemUserFormValues.password's doc comment). */
-export function addSNMPv3UserOps(name: string, options: SNMPv3UserFormOptions): ConfigOp[] {
-  const base = snmpV3UserPath(name)
-  const ops: ConfigOp[] = [{ op: 'set', path: base }]
-  if (options.group.trim()) ops.push({ op: 'set', path: [...base, 'group'], value: options.group.trim() })
-  if (options.mode) ops.push({ op: 'set', path: [...base, 'mode'], value: options.mode })
-  const trimmedAuthPassword = options.authPassword.trim()
-  if (trimmedAuthPassword) {
-    ops.push({ op: 'set', path: [...base, 'auth', 'plaintext-password'], value: trimmedAuthPassword })
-  }
-  if (options.authType) ops.push({ op: 'set', path: [...base, 'auth', 'type'], value: options.authType })
-  const trimmedPrivacyPassword = options.privacyPassword.trim()
-  if (trimmedPrivacyPassword) {
-    ops.push({ op: 'set', path: [...base, 'privacy', 'plaintext-password'], value: trimmedPrivacyPassword })
-  }
-  if (options.privacyType) ops.push({ op: 'set', path: [...base, 'privacy', 'type'], value: options.privacyType })
-  return ops
+export interface SnmpUser extends SnmpUserValues, SnmpKeyState {
+  name: string
 }
 
-export function removeSNMPv3UserOp(name: string): ConfigOp {
-  return { op: 'delete', path: snmpV3UserPath(name) }
+export const BLANK_SNMP_USER: SnmpUserValues = { ...BLANK_KEYS, group: '', mode: '' }
+
+const USER_PATHS: FieldPaths<SnmpUserValues> = { ...KEY_PATHS, group: ['group'], mode: ['mode'] }
+
+export function parseSnmpUsers(snmp: unknown): SnmpUser[] {
+  return childEntries(child(snmp, 'v3'), 'user').map(([name, user]) => ({
+    ...readFields(user, BLANK_SNMP_USER, USER_PATHS),
+    ...parseKeyState(user),
+    name,
+  }))
 }
 
-export function addSNMPv3ViewOp(name: string): ConfigOp {
-  return { op: 'set', path: snmpV3ViewPath(name) }
+export function snmpUserToOps(name: string, before: SnmpUser | undefined, after: SnmpUserValues): ConfigOp[] {
+  const path = snmpUserPath(name)
+  return [...oldHashOps(path, before, after), ...fieldOps(path, before ?? BLANK_SNMP_USER, after, USER_PATHS)]
 }
 
-export function removeSNMPv3ViewOp(name: string): ConfigOp {
-  return { op: 'delete', path: snmpV3ViewPath(name) }
-}
-
-export function addSNMPv3ViewOidOps(viewName: string, oid: string, mask: string): ConfigOp[] {
-  const base = snmpV3ViewOidPath(viewName, oid)
-  const ops: ConfigOp[] = [{ op: 'set', path: base }]
-  if (mask.trim()) ops.push({ op: 'set', path: [...base, 'mask'], value: mask.trim() })
-  return ops
-}
-
-export function removeSNMPv3ViewOidOp(viewName: string, oid: string): ConfigOp {
-  return { op: 'delete', path: snmpV3ViewOidPath(viewName, oid) }
-}
-
-export interface SNMPv3TrapTargetFormOptions {
-  authPassword: string
-  authType: string
-  privacyPassword: string
-  privacyType: string
-  port: string
-  protocol: string
-  type: string
+export interface SnmpV3TrapTargetValues extends SnmpKeyValues {
   user: string
+  type: string
+  protocol: string
+  port: string
 }
 
-/** Always queues fresh auth/privacy passwords when non-blank, same
- * write-only convention as addSNMPv3UserOps. */
-export function addSNMPv3TrapTargetOps(address: string, options: SNMPv3TrapTargetFormOptions): ConfigOp[] {
-  const base = snmpV3TrapTargetPath(address)
-  const ops: ConfigOp[] = [{ op: 'set', path: base }]
-  const trimmedAuthPassword = options.authPassword.trim()
-  if (trimmedAuthPassword) {
-    ops.push({ op: 'set', path: [...base, 'auth', 'plaintext-password'], value: trimmedAuthPassword })
-  }
-  if (options.authType) ops.push({ op: 'set', path: [...base, 'auth', 'type'], value: options.authType })
-  const trimmedPrivacyPassword = options.privacyPassword.trim()
-  if (trimmedPrivacyPassword) {
-    ops.push({ op: 'set', path: [...base, 'privacy', 'plaintext-password'], value: trimmedPrivacyPassword })
-  }
-  if (options.privacyType) ops.push({ op: 'set', path: [...base, 'privacy', 'type'], value: options.privacyType })
-  if (options.port.trim()) ops.push({ op: 'set', path: [...base, 'port'], value: options.port.trim() })
-  if (options.protocol) ops.push({ op: 'set', path: [...base, 'protocol'], value: options.protocol })
-  if (options.type) ops.push({ op: 'set', path: [...base, 'type'], value: options.type })
-  if (options.user.trim()) ops.push({ op: 'set', path: [...base, 'user'], value: options.user.trim() })
-  return ops
+export interface SnmpV3TrapTarget extends SnmpV3TrapTargetValues, SnmpKeyState {
+  /** Its address. */
+  name: string
 }
 
-export function removeSNMPv3TrapTargetOp(address: string): ConfigOp {
-  return { op: 'delete', path: snmpV3TrapTargetPath(address) }
+export const BLANK_SNMP_V3_TRAP_TARGET: SnmpV3TrapTargetValues = {
+  ...BLANK_KEYS,
+  user: '',
+  type: '',
+  protocol: '',
+  port: '',
+}
+
+const TRAP_TARGET_PATHS: FieldPaths<SnmpV3TrapTargetValues> = {
+  ...KEY_PATHS,
+  user: ['user'],
+  type: ['type'],
+  protocol: ['protocol'],
+  port: ['port'],
+}
+
+export function parseSnmpV3TrapTargets(snmp: unknown): SnmpV3TrapTarget[] {
+  return childEntries(child(snmp, 'v3'), 'trap-target').map(([name, target]) => ({
+    ...readFields(target, BLANK_SNMP_V3_TRAP_TARGET, TRAP_TARGET_PATHS),
+    ...parseKeyState(target),
+    name,
+  }))
+}
+
+export function snmpV3TrapTargetToOps(
+  address: string,
+  before: SnmpV3TrapTarget | undefined,
+  after: SnmpV3TrapTargetValues,
+): ConfigOp[] {
+  const path = snmpV3TrapTargetPath(address)
+  return [
+    ...oldHashOps(path, before, after),
+    ...fieldOps(path, before ?? BLANK_SNMP_V3_TRAP_TARGET, after, TRAP_TARGET_PATHS),
+  ]
 }

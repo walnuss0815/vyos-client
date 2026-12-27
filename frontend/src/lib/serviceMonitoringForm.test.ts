@@ -1,173 +1,91 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addZabbixServerActiveOps,
-  blankFrrExporterFormValues,
-  blankNetworkEventFormValues,
-  blankNodeExporterFormValues,
-  blankZabbixAgentFormValues,
-  disableFrrExporterOp,
-  disableNodeExporterOp,
-  disableZabbixAgentOp,
-  enableFrrExporterOp,
-  enableNodeExporterOp,
-  enableZabbixAgentOp,
-  frrExporterFormToOps,
-  networkEventFormToOps,
-  nodeExporterFormToOps,
-  removeZabbixServerActiveOp,
-  zabbixAgentFormToOps,
+  frrExporterToOps,
+  networkEventToOps,
+  nodeExporterToOps,
+  parseFrrExporter,
+  parseNetworkEvent,
+  parseNodeExporter,
+  parseZabbixAgent,
+  zabbixAgentToOps,
 } from './serviceMonitoringForm'
-import {
-  blankNetworkEventConfig,
-  blankPrometheusFrrExporterConfig,
-  blankPrometheusNodeExporterConfig,
-  blankZabbixAgentConfig,
-} from './serviceMonitoringTypes'
 
-describe('nodeExporterFormToOps', () => {
-  it('queues nothing for a blank diff', () => {
-    expect(nodeExporterFormToOps(blankPrometheusNodeExporterConfig(), blankNodeExporterFormValues())).toEqual([])
+const PATH = ['service', 'monitoring']
+
+it('reads and changes the node exporter', () => {
+  expect(parseNodeExporter(undefined).enabled).toBe(false)
+  const before = parseNodeExporter({ port: '9101', collectors: { textfile: {} } })
+  expect(before).toEqual({ enabled: true, listenAddresses: [], port: '9101', vrf: '', textfile: true })
+  const path = [...PATH, 'prometheus', 'node-exporter']
+  expect(nodeExporterToOps(before, { ...before, port: '', listenAddresses: ['192.0.2.1'] })).toEqual([
+    { op: 'set', path: [...path, 'listen-address'], value: '192.0.2.1', additive: true },
+    { op: 'delete', path: [...path, 'port'] },
+  ])
+})
+
+it('reads and changes the FRR exporter', () => {
+  const before = parseFrrExporter({ collector: { bgp: { 'peer-group': {} }, 'ospf-instance': ['1', '2'], pim: {} } })
+  expect(before).toMatchObject({ enabled: true, bgpPeerGroup: true, ospfInstances: ['1', '2'], pim: true })
+  const path = [...PATH, 'prometheus', 'frr-exporter', 'collector']
+  expect(frrExporterToOps(before, { ...before, pim: false, bgpPeerDescription: 'plain-text' })).toEqual([
+    { op: 'set', path: [...path, 'bgp', 'peer-description'], value: 'plain-text' },
+    { op: 'delete', path: [...path, 'pim'] },
+  ])
+})
+
+describe('Zabbix agent', () => {
+  const path = [...PATH, 'zabbix-agent']
+  const psk = [...path, 'authentication', 'psk']
+  const NODE = {
+    server: ['192.0.2.1'],
+    'server-active': { 'zabbix.example.com': { port: '10055' } },
+    authentication: { mode: 'pre-shared-secret', psk: { id: 'router', secret: '••••••••' } },
+  }
+
+  it('reads the settings without the secret', () => {
+    expect(parseZabbixAgent(NODE)).toMatchObject({
+      enabled: true,
+      servers: ['192.0.2.1'],
+      activeServers: [{ address: 'zabbix.example.com', port: '10055' }],
+      pskId: 'router',
+      pskSecret: undefined,
+      hasPskSecret: true,
+    })
   })
 
-  it('queues flag and scalar fields', () => {
-    const values = blankNodeExporterFormValues()
-    values.collectTextfile = true
-    values.port = '9200'
+  it('sets the mode together with a key', () => {
+    const before = parseZabbixAgent({ server: '192.0.2.1' })
+    expect(zabbixAgentToOps(before, { ...before, pskId: 'router', pskSecret: 'ab' })).toEqual([
+      { op: 'set', path: [...path, 'authentication', 'mode'], value: 'pre-shared-secret' },
+      { op: 'set', path: [...psk, 'id'], value: 'router' },
+      { op: 'set', path: [...psk, 'secret'], value: 'ab' },
+    ])
+  })
 
-    expect(nodeExporterFormToOps(blankPrometheusNodeExporterConfig(), values)).toEqual([
-      { op: 'set', path: ['service', 'monitoring', 'prometheus', 'node-exporter', 'collectors', 'textfile'] },
-      { op: 'set', path: ['service', 'monitoring', 'prometheus', 'node-exporter', 'port'], value: '9200' },
+  it('removes the mode together with the key, and leaves both alone otherwise', () => {
+    const before = parseZabbixAgent(NODE)
+    expect(zabbixAgentToOps(before, before)).toEqual([])
+    expect(zabbixAgentToOps(before, { ...before, pskId: '', pskSecret: null })).toEqual([
+      { op: 'delete', path: [...path, 'authentication', 'mode'] },
+      { op: 'delete', path: [...psk, 'id'] },
+      { op: 'delete', path: [...psk, 'secret'] },
+    ])
+  })
+
+  it('changes the active servers', () => {
+    const before = parseZabbixAgent(NODE)
+    expect(zabbixAgentToOps(before, { ...before, activeServers: [{ address: '192.0.2.9', port: '' }] })).toEqual([
+      { op: 'delete', path: [...path, 'server-active', 'zabbix.example.com'] },
+      { op: 'set', path: [...path, 'server-active', '192.0.2.9'] },
     ])
   })
 })
 
-describe('enableNodeExporterOp / disableNodeExporterOp', () => {
-  it('builds the expected ops', () => {
-    expect(enableNodeExporterOp()).toEqual({
-      op: 'set',
-      path: ['service', 'monitoring', 'prometheus', 'node-exporter'],
-    })
-    expect(disableNodeExporterOp()).toEqual({
-      op: 'delete',
-      path: ['service', 'monitoring', 'prometheus', 'node-exporter'],
-    })
-  })
-})
-
-describe('frrExporterFormToOps', () => {
-  it('queues nothing for a blank diff', () => {
-    expect(frrExporterFormToOps(blankPrometheusFrrExporterConfig(), blankFrrExporterFormValues())).toEqual([])
-  })
-
-  it('queues bgp collector flags and peer-description', () => {
-    const values = blankFrrExporterFormValues()
-    values.collectBgpAcceptFilteredPrefixes = true
-    values.collectBgpPeerDescription = 'plain-text'
-
-    expect(frrExporterFormToOps(blankPrometheusFrrExporterConfig(), values)).toEqual([
-      {
-        op: 'set',
-        path: ['service', 'monitoring', 'prometheus', 'frr-exporter', 'collector', 'bgp', 'accept-filtered-prefixes'],
-      },
-      {
-        op: 'set',
-        path: ['service', 'monitoring', 'prometheus', 'frr-exporter', 'collector', 'bgp', 'peer-description'],
-        value: 'plain-text',
-      },
-    ])
-  })
-})
-
-describe('enableFrrExporterOp / disableFrrExporterOp', () => {
-  it('builds the expected ops', () => {
-    expect(enableFrrExporterOp()).toEqual({
-      op: 'set',
-      path: ['service', 'monitoring', 'prometheus', 'frr-exporter'],
-    })
-    expect(disableFrrExporterOp()).toEqual({
-      op: 'delete',
-      path: ['service', 'monitoring', 'prometheus', 'frr-exporter'],
-    })
-  })
-})
-
-describe('zabbixAgentFormToOps', () => {
-  it('queues nothing for a blank diff', () => {
-    expect(zabbixAgentFormToOps(blankZabbixAgentConfig(), blankZabbixAgentFormValues())).toEqual([])
-  })
-
-  it('queues host-name and log flags', () => {
-    const values = blankZabbixAgentFormValues()
-    values.hostName = 'router1'
-    values.logRemoteCommands = true
-
-    expect(zabbixAgentFormToOps(blankZabbixAgentConfig(), values)).toEqual([
-      { op: 'set', path: ['service', 'monitoring', 'zabbix-agent', 'log', 'remote-commands'] },
-      { op: 'set', path: ['service', 'monitoring', 'zabbix-agent', 'host-name'], value: 'router1' },
-    ])
-  })
-
-  it('sets authentication mode and writes only the plaintext psk secret when a PSK id/secret is given', () => {
-    const values = blankZabbixAgentFormValues()
-    values.pskId = 'router1'
-    values.pskSecret = 'super-secret-psk'
-
-    const ops = zabbixAgentFormToOps(blankZabbixAgentConfig(), values)
-    expect(ops).toEqual(
-      expect.arrayContaining([
-        { op: 'set', path: ['service', 'monitoring', 'zabbix-agent', 'authentication', 'psk', 'id'], value: 'router1' },
-        { op: 'set', path: ['service', 'monitoring', 'zabbix-agent', 'authentication', 'mode'], value: 'pre-shared-secret' },
-        {
-          op: 'set',
-          path: ['service', 'monitoring', 'zabbix-agent', 'authentication', 'psk', 'secret'],
-          value: 'super-secret-psk',
-        },
-      ]),
-    )
-  })
-
-  it('never queues anything for the psk secret when left blank', () => {
-    const before = { ...blankZabbixAgentConfig(), hasPskSecret: true }
-    expect(zabbixAgentFormToOps(before, blankZabbixAgentFormValues())).toEqual([])
-  })
-})
-
-describe('enableZabbixAgentOp / disableZabbixAgentOp', () => {
-  it('builds the expected ops', () => {
-    expect(enableZabbixAgentOp()).toEqual({ op: 'set', path: ['service', 'monitoring', 'zabbix-agent'] })
-    expect(disableZabbixAgentOp()).toEqual({ op: 'delete', path: ['service', 'monitoring', 'zabbix-agent'] })
-  })
-})
-
-describe('zabbix server-active ops', () => {
-  it('always sets the tag, plus port when given', () => {
-    expect(addZabbixServerActiveOps('192.0.2.2', '10052')).toEqual([
-      { op: 'set', path: ['service', 'monitoring', 'zabbix-agent', 'server-active', '192.0.2.2'] },
-      { op: 'set', path: ['service', 'monitoring', 'zabbix-agent', 'server-active', '192.0.2.2', 'port'], value: '10052' },
-    ])
-  })
-
-  it('builds a remove op', () => {
-    expect(removeZabbixServerActiveOp('192.0.2.2')).toEqual({
-      op: 'delete',
-      path: ['service', 'monitoring', 'zabbix-agent', 'server-active', '192.0.2.2'],
-    })
-  })
-})
-
-describe('networkEventFormToOps', () => {
-  it('queues nothing for a blank diff', () => {
-    expect(networkEventFormToOps(blankNetworkEventConfig(), blankNetworkEventFormValues())).toEqual([])
-  })
-
-  it('queues event flags and scalar fields', () => {
-    const values = blankNetworkEventFormValues()
-    values.eventRoute = true
-    values.queueSize = '5000'
-
-    expect(networkEventFormToOps(blankNetworkEventConfig(), values)).toEqual([
-      { op: 'set', path: ['service', 'monitoring', 'network-event', 'event', 'route'] },
-      { op: 'set', path: ['service', 'monitoring', 'network-event', 'queue-size'], value: '5000' },
-    ])
-  })
+it('reads and changes network events', () => {
+  const before = parseNetworkEvent({ event: { link: {} }, 'log-level': 'info' })
+  expect(before).toMatchObject({ enabled: true, link: true, route: false, logLevel: 'info' })
+  expect(networkEventToOps(before, { ...before, link: false, addr: true })).toEqual([
+    { op: 'delete', path: [...PATH, 'network-event', 'event', 'link'] },
+    { op: 'set', path: [...PATH, 'network-event', 'event', 'addr'] },
+  ])
 })

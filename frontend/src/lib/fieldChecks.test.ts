@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
+  cidrError,
   descriptionError,
   hostAddressError,
   ipAddressError,
   ipv4Error,
   ipv6Error,
+  listenAddressError,
+  networkError,
   newNameError,
   numberError,
+  onePerFamilyError,
   portError,
   portListError,
   prefixError,
@@ -159,4 +163,20 @@ it('checks prefixes', () => {
   expect(prefixError('192.0.2.1/24', false)).toBe('Use 192.0.2.0/24 for the whole network.')
   expect(prefixError('2001:db8::/32', true)).toBeUndefined()
   expect(prefixError('2001:db8::1', true)).toBe('Enter a prefix like 2001:db8::/32.')
+})
+
+it('accepts a prefix with an address in it only where VyOS does', () => {
+  for (const value of ['', '192.0.2.1', '192.0.2.1/24', '192.0.2.0/24', '2001:db8::1/64']) {
+    expect(cidrError(value)).toBeUndefined()
+  }
+  for (const value of ['192.0.2.1/33', '192.0.2.1/', '2001:db8::/129', 'lan']) expect(cidrError(value)).toBeDefined()
+  expect(networkError('192.0.2.1/24')).toBe('Use 192.0.2.0/24 for the whole network.')
+  expect(networkError('2001:db8::1/64')).toBe('Use 2001:db8::/64 for the whole network.')
+})
+
+it('checks the addresses that a service listens on', () => {
+  expect(listenAddressError('fe80::1%eth0')).toBeUndefined()
+  expect(listenAddressError('192.0.2.0/24')).toBeDefined()
+  expect(onePerFamilyError(['192.0.2.1', '2001:db8::1'])).toBeUndefined()
+  expect(onePerFamilyError(['192.0.2.1', '192.0.2.2'])).toBe('Enter at most one IPv4 and one IPv6 address.')
 })

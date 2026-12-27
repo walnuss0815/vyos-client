@@ -1,300 +1,146 @@
 import { describe, expect, it } from 'vitest'
+import { nextSubnetId, subnetIdError } from './dhcpSubnetIds'
 import {
-  addDHCPv6PrefixDelegationOps,
-  addDHCPv6RangeOps,
-  addDHCPv6StaticMappingOps,
-  blankDHCPv6GlobalFormValues,
-  blankDHCPv6SharedNetworkFormValues,
-  blankDHCPv6SubnetFormValues,
-  deleteDHCPv6SharedNetworkOp,
-  deleteDHCPv6SubnetOp,
-  dhcpv6ConfigToGlobalFormValues,
-  dhcpv6GlobalFormToOps,
-  dhcpv6SharedNetworkFormToOps,
-  dhcpv6SharedNetworkToFormValues,
-  dhcpv6SubnetFormToOps,
-  dhcpv6SubnetToFormValues,
-  disableDHCPv6ServerOp,
-  enableDHCPv6ServerOp,
-  removeDHCPv6PrefixDelegationOp,
-  removeDHCPv6RangeOp,
-  removeDHCPv6StaticMappingOp,
+  BLANK_DHCPV6_NETWORK,
+  BLANK_DHCPV6_SUBNET,
+  blankDhcpv6Range,
+  dhcpv6NetworkToOps,
+  dhcpv6ServerToOps,
+  dhcpv6SubnetToOps,
+  parseDhcpv6Networks,
+  parseDhcpv6Server,
 } from './serviceDhcpv6ServerForm'
-import {
-  blankDHCPv6ServerConfig,
-  blankDHCPv6SharedNetwork,
-  blankDHCPv6Subnet,
-  type DHCPv6SharedNetwork,
-  type DHCPv6Subnet,
-} from './serviceDhcpv6ServerTypes'
 
-describe('dhcpv6GlobalFormToOps', () => {
-  it('queues nothing for a blank diff', () => {
-    expect(dhcpv6GlobalFormToOps(blankDHCPv6ServerConfig(), blankDHCPv6GlobalFormValues())).toEqual([])
-  })
-
-  it('queues flags and scalars', () => {
-    const values = blankDHCPv6GlobalFormValues()
-    values.disabled = true
-    values.preference = '10'
-
-    expect(dhcpv6GlobalFormToOps(blankDHCPv6ServerConfig(), values)).toEqual([
-      { op: 'set', path: ['service', 'dhcpv6-server', 'disable'] },
-      { op: 'set', path: ['service', 'dhcpv6-server', 'preference'], value: '10' },
-    ])
-  })
-
-  it('queues a delete when cleared', () => {
-    const before = { ...blankDHCPv6ServerConfig(), preference: '10' }
-    const values = dhcpv6ConfigToGlobalFormValues(before)
-    values.preference = ''
-
-    expect(dhcpv6GlobalFormToOps(before, values)).toEqual([
-      { op: 'delete', path: ['service', 'dhcpv6-server', 'preference'] },
-    ])
-  })
-})
-
-describe('enableDHCPv6ServerOp / disableDHCPv6ServerOp', () => {
-  it('builds the expected ops', () => {
-    expect(enableDHCPv6ServerOp()).toEqual({ op: 'set', path: ['service', 'dhcpv6-server'] })
-    expect(disableDHCPv6ServerOp()).toEqual({ op: 'delete', path: ['service', 'dhcpv6-server'] })
-  })
-})
-
-function emptyNetwork(overrides: Partial<DHCPv6SharedNetwork> = {}): DHCPv6SharedNetwork {
-  return { name: 'LAN', ...blankDHCPv6SharedNetwork(), ...overrides }
+const PATH = ['service', 'dhcpv6-server']
+const LAN = [...PATH, 'shared-network-name', 'LAN']
+const CIDR = '2001:db8::/64'
+const SUBNET = [...LAN, 'subnet', CIDR]
+const NODE = {
+  disable: {},
+  preference: '10',
+  'global-parameters': { 'name-server': '2001:db8::53' },
+  'shared-network-name': {
+    LAN: {
+      description: 'Office',
+      option: { 'domain-search': 'example.com', 'sip-server': '2001:db8::5060' },
+      subnet: {
+        [CIDR]: {
+          'subnet-id': '7',
+          'lease-time': { default: '3600' },
+          range: { 1: { start: '2001:db8::100', stop: '2001:db8::1ff' } },
+          'static-mapping': { printer: { duid: '00:01', 'ipv6-address': '2001:db8::10' } },
+          'prefix-delegation': { prefix: { '2001:db8:1::': { 'prefix-length': '48', 'delegated-length': '56' } } },
+        },
+      },
+    },
+  },
 }
 
-describe('dhcpv6SharedNetworkFormToOps', () => {
-  it('always sets the network tag for a brand-new network', () => {
-    expect(dhcpv6SharedNetworkFormToOps('LAN', undefined, blankDHCPv6SharedNetworkFormValues())).toEqual([
-      { op: 'set', path: ['service', 'dhcpv6-server', 'shared-network-name', 'LAN'] },
-    ])
+it('reads the settings, networks and subnets', () => {
+  expect(parseDhcpv6Server(undefined)).toMatchObject({ enabled: false, disabled: false })
+  expect(parseDhcpv6Server(NODE)).toEqual({
+    enabled: true,
+    disabled: true,
+    listenInterfaces: [],
+    nameServers: ['2001:db8::53'],
+    preference: '10',
+    logLevel: '',
+    disableRouteAutoinstall: false,
   })
-
-  it('queues description and disable', () => {
-    const values = blankDHCPv6SharedNetworkFormValues()
-    values.description = 'Main LAN'
-    values.disabled = true
-
-    const ops = dhcpv6SharedNetworkFormToOps('LAN', undefined, values)
-    expect(ops).toEqual(
-      expect.arrayContaining([
-        { op: 'set', path: ['service', 'dhcpv6-server', 'shared-network-name', 'LAN', 'description'], value: 'Main LAN' },
-        { op: 'set', path: ['service', 'dhcpv6-server', 'shared-network-name', 'LAN', 'disable'] },
-      ]),
-    )
-  })
-
-  it('queues nothing extra when editing unchanged', () => {
-    const network = emptyNetwork({ description: 'Main LAN' })
-    expect(dhcpv6SharedNetworkFormToOps('LAN', network, dhcpv6SharedNetworkToFormValues(network))).toEqual([])
-  })
-})
-
-describe('deleteDHCPv6SharedNetworkOp', () => {
-  it('builds a delete op', () => {
-    expect(deleteDHCPv6SharedNetworkOp('LAN')).toEqual({
-      op: 'delete',
-      path: ['service', 'dhcpv6-server', 'shared-network-name', 'LAN'],
-    })
-  })
-})
-
-function emptySubnet(overrides: Partial<DHCPv6Subnet> = {}): DHCPv6Subnet {
-  return { cidr: '2001:db8::/64', ...blankDHCPv6Subnet(), ...overrides }
-}
-
-describe('dhcpv6SubnetFormToOps', () => {
-  it('always sets the subnet tag for a brand-new subnet', () => {
-    expect(dhcpv6SubnetFormToOps('LAN', '2001:db8::/64', undefined, blankDHCPv6SubnetFormValues())).toEqual([
-      { op: 'set', path: ['service', 'dhcpv6-server', 'shared-network-name', 'LAN', 'subnet', '2001:db8::/64'] },
-    ])
-  })
-
-  it('queues lease-time fields', () => {
-    const values = blankDHCPv6SubnetFormValues()
-    values.leaseDefault = '3600'
-
-    const ops = dhcpv6SubnetFormToOps('LAN', '2001:db8::/64', undefined, values)
-    expect(ops).toContainEqual({
-      op: 'set',
-      path: ['service', 'dhcpv6-server', 'shared-network-name', 'LAN', 'subnet', '2001:db8::/64', 'lease-time', 'default'],
-      value: '3600',
-    })
-  })
-
-  it('queues nothing extra when editing unchanged', () => {
-    const subnet = emptySubnet({ subnetId: '1' })
-    expect(dhcpv6SubnetFormToOps('LAN', '2001:db8::/64', subnet, dhcpv6SubnetToFormValues(subnet))).toEqual([])
-  })
-})
-
-describe('deleteDHCPv6SubnetOp', () => {
-  it('builds a delete op', () => {
-    expect(deleteDHCPv6SubnetOp('LAN', '2001:db8::/64')).toEqual({
-      op: 'delete',
-      path: ['service', 'dhcpv6-server', 'shared-network-name', 'LAN', 'subnet', '2001:db8::/64'],
-    })
-  })
-})
-
-describe('range ops', () => {
-  it('always sets the range tag, plus prefix/start/stop when given', () => {
-    const ops = addDHCPv6RangeOps('LAN', '2001:db8::/64', 'r0', '2001:db8::/72', '2001:db8::1', '2001:db8::ff')
-    expect(ops).toEqual([
-      { op: 'set', path: ['service', 'dhcpv6-server', 'shared-network-name', 'LAN', 'subnet', '2001:db8::/64', 'range', 'r0'] },
-      {
-        op: 'set',
-        path: ['service', 'dhcpv6-server', 'shared-network-name', 'LAN', 'subnet', '2001:db8::/64', 'range', 'r0', 'prefix'],
-        value: '2001:db8::/72',
-      },
-      {
-        op: 'set',
-        path: ['service', 'dhcpv6-server', 'shared-network-name', 'LAN', 'subnet', '2001:db8::/64', 'range', 'r0', 'start'],
-        value: '2001:db8::1',
-      },
-      {
-        op: 'set',
-        path: ['service', 'dhcpv6-server', 'shared-network-name', 'LAN', 'subnet', '2001:db8::/64', 'range', 'r0', 'stop'],
-        value: '2001:db8::ff',
-      },
-    ])
-  })
-
-  it('builds a remove op', () => {
-    expect(removeDHCPv6RangeOp('LAN', '2001:db8::/64', 'r0')).toEqual({
-      op: 'delete',
-      path: ['service', 'dhcpv6-server', 'shared-network-name', 'LAN', 'subnet', '2001:db8::/64', 'range', 'r0'],
-    })
-  })
-})
-
-describe('static mapping ops', () => {
-  it('always sets the mapping tag, plus mac/duid/disable when given', () => {
-    const ops = addDHCPv6StaticMappingOps('LAN', '2001:db8::/64', 'client1', {
-      mac: 'aa:bb:cc:dd:ee:ff',
-      duid: '',
-      disabled: true,
-    })
-    expect(ops).toEqual([
-      {
-        op: 'set',
-        path: ['service', 'dhcpv6-server', 'shared-network-name', 'LAN', 'subnet', '2001:db8::/64', 'static-mapping', 'client1'],
-      },
-      {
-        op: 'set',
-        path: [
-          'service',
-          'dhcpv6-server',
-          'shared-network-name',
-          'LAN',
-          'subnet',
-          '2001:db8::/64',
-          'static-mapping',
-          'client1',
-          'mac',
-        ],
-        value: 'aa:bb:cc:dd:ee:ff',
-      },
-      {
-        op: 'set',
-        path: [
-          'service',
-          'dhcpv6-server',
-          'shared-network-name',
-          'LAN',
-          'subnet',
-          '2001:db8::/64',
-          'static-mapping',
-          'client1',
-          'disable',
-        ],
-      },
-    ])
-  })
-
-  it('builds a remove op', () => {
-    expect(removeDHCPv6StaticMappingOp('LAN', '2001:db8::/64', 'client1')).toEqual({
-      op: 'delete',
-      path: ['service', 'dhcpv6-server', 'shared-network-name', 'LAN', 'subnet', '2001:db8::/64', 'static-mapping', 'client1'],
-    })
-  })
-})
-
-describe('prefix delegation ops', () => {
-  it('always sets the prefix tag, plus any given options', () => {
-    const ops = addDHCPv6PrefixDelegationOps('LAN', '2001:db8::/64', '2001:db8:1::', {
-      prefixLength: '48',
-      delegatedLength: '64',
-      excludedPrefix: '',
-      excludedPrefixLength: '',
-    })
-    expect(ops).toEqual([
-      {
-        op: 'set',
-        path: [
-          'service',
-          'dhcpv6-server',
-          'shared-network-name',
-          'LAN',
-          'subnet',
-          '2001:db8::/64',
-          'prefix-delegation',
-          'prefix',
-          '2001:db8:1::',
-        ],
-      },
-      {
-        op: 'set',
-        path: [
-          'service',
-          'dhcpv6-server',
-          'shared-network-name',
-          'LAN',
-          'subnet',
-          '2001:db8::/64',
-          'prefix-delegation',
-          'prefix',
-          '2001:db8:1::',
-          'prefix-length',
-        ],
-        value: '48',
-      },
-      {
-        op: 'set',
-        path: [
-          'service',
-          'dhcpv6-server',
-          'shared-network-name',
-          'LAN',
-          'subnet',
-          '2001:db8::/64',
-          'prefix-delegation',
-          'prefix',
-          '2001:db8:1::',
-          'delegated-length',
-        ],
-        value: '64',
-      },
-    ])
-  })
-
-  it('builds a remove op', () => {
-    expect(removeDHCPv6PrefixDelegationOp('LAN', '2001:db8::/64', '2001:db8:1::')).toEqual({
-      op: 'delete',
-      path: [
-        'service',
-        'dhcpv6-server',
-        'shared-network-name',
-        'LAN',
-        'subnet',
-        '2001:db8::/64',
-        'prefix-delegation',
-        'prefix',
-        '2001:db8:1::',
+  expect(parseDhcpv6Networks(NODE)).toEqual([
+    {
+      ...BLANK_DHCPV6_NETWORK,
+      name: 'LAN',
+      description: 'Office',
+      domainSearch: ['example.com'],
+      subnets: [
+        {
+          ...BLANK_DHCPV6_SUBNET,
+          name: CIDR,
+          subnetId: '7',
+          leaseDefault: '3600',
+          ranges: [{ name: '1', start: '2001:db8::100', stop: '2001:db8::1ff', prefix: '' }],
+          reservations: [
+            { name: 'printer', mac: '', duid: '00:01', addresses: ['2001:db8::10'], prefixes: [], disabled: false },
+          ],
+          delegations: [
+            {
+              prefix: '2001:db8:1::',
+              prefixLength: '48',
+              delegatedLength: '56',
+              excludedPrefix: '',
+              excludedPrefixLength: '',
+            },
+          ],
+        },
       ],
-    })
+    },
+  ])
+})
+
+it('queues changes of the settings and a network', () => {
+  const server = parseDhcpv6Server(NODE)
+  expect(dhcpv6ServerToOps(server, { ...server, preference: '', nameServers: [] })).toEqual([
+    { op: 'delete', path: [...PATH, 'global-parameters', 'name-server'], value: '2001:db8::53' },
+    { op: 'delete', path: [...PATH, 'preference'] },
+  ])
+  const [network] = parseDhcpv6Networks(NODE)
+  expect(dhcpv6NetworkToOps('LAN', network, network)).toEqual([])
+  expect(dhcpv6NetworkToOps('LAN', network, { ...network, interface: 'eth1', disabled: true })).toEqual([
+    { op: 'set', path: [...LAN, 'interface'], value: 'eth1' },
+    { op: 'set', path: [...LAN, 'disable'] },
+  ])
+})
+
+describe('dhcpv6SubnetToOps', () => {
+  const [before] = parseDhcpv6Networks(NODE)[0].subnets
+
+  it('queues only what changed, also in the lists', () => {
+    expect(dhcpv6SubnetToOps('LAN', CIDR, before, before)).toEqual([])
+    const after = {
+      ...before,
+      leaseDefault: '',
+      ranges: [...before.ranges, { name: '2', start: '', stop: '', prefix: '2001:db8::1000/120' }],
+      reservations: [{ ...before.reservations[0], addresses: ['2001:db8::11'] }],
+    }
+    expect(dhcpv6SubnetToOps('LAN', CIDR, before, after)).toEqual([
+      { op: 'delete', path: [...SUBNET, 'lease-time', 'default'] },
+      { op: 'set', path: [...SUBNET, 'range', '2', 'prefix'], value: '2001:db8::1000/120' },
+      {
+        op: 'set',
+        path: [...SUBNET, 'static-mapping', 'printer', 'ipv6-address'],
+        value: '2001:db8::11',
+        additive: true,
+      },
+      { op: 'delete', path: [...SUBNET, 'static-mapping', 'printer', 'ipv6-address'], value: '2001:db8::10' },
+    ])
   })
+
+  it('leaves no empty prefix delegation, which VyOS rejects', () => {
+    expect(dhcpv6SubnetToOps('LAN', CIDR, before, { ...before, delegations: [] })).toEqual([
+      { op: 'delete', path: [...SUBNET, 'prefix-delegation'] },
+    ])
+  })
+})
+
+it('gives every new range a free number, also before a commit', () => {
+  const first = blankDhcpv6Range([])
+  const second = blankDhcpv6Range([first])
+  expect([first.name, second.name, blankDhcpv6Range([{ ...first, name: 'guests' }, second]).name]).toEqual([
+    '1',
+    '2',
+    '3',
+  ])
+})
+
+it('suggests and checks subnet IDs', () => {
+  const others = [
+    { name: 'a', subnetId: '3' },
+    { name: 'b', subnetId: '' },
+  ]
+  expect(nextSubnetId([])).toBe('1')
+  expect(nextSubnetId(others)).toBe('4')
+  expect(subnetIdError('4', others)).toBeUndefined()
+  expect(subnetIdError('3', others)).toBe('Already used by a.')
+  expect(subnetIdError('', others)).toBe('Enter a number from 1 to 4294967294.')
 })

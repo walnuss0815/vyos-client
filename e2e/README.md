@@ -144,7 +144,7 @@ passes before merging.
 
 ### What's actually tested
 
-`tests/specs/` has 27 specs total. Three cover the login/masking/commit
+`tests/specs/` has 28 specs total. Three cover the login/masking/commit
 pipeline itself:
 
 - **`AUTH_MODE=vyos-users` login against a real VyOS-hashed password**
@@ -179,7 +179,7 @@ during the countdown and keeps the change.
 by link and by address. `run.sh` and `dev-vm.sh` turn the file browser on
 for it.
 
-The remaining 22 cover most other major configuration areas - one spec
+The remaining 24 cover most other major configuration areas - one spec
 per area, each driving that area's own real page/form (not raw Config
 Tree edits), committing against the real VM, and reloading to confirm
 the change genuinely persisted: `interfaces.spec.ts` (eth0 description,
@@ -208,9 +208,12 @@ request up to certbot), `system-users.spec.ts` (a
 password-protected user, confirming the password is never exposed
 anywhere including the Config Tree, then changed and deleted),
 `system.spec.ts` (settings, static host names and syslog, created, changed
-and deleted), `service-snmp.spec.ts` (an
-intentionally-weak "public" community, exercising the config-warnings
-rule that flags it), `routing-bgp.spec.ts` (neighbors, a peer group,
+and deleted), `service-snmp.spec.ts` (settings, a
+community, and a view, group, user and trap targets of version 3, set up in
+one commit, then changed), `service-dhcpv6-server.spec.ts` (a network with
+a range, a reservation and a delegated prefix, likewise),
+`service-router-advert.spec.ts` (prefixes, name servers and a route,
+likewise), `routing-bgp.spec.ts` (neighbors, a peer group,
 networks and redistribution, created, changed and removed) and
 `routing-ospf.spec.ts` (OSPF and OSPFv3 with areas, interfaces and keys,
 likewise).

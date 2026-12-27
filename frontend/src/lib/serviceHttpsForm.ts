@@ -1,137 +1,112 @@
-import {
-  httpsApiKeyPath,
-  httpsCertificatesPath,
-  httpsGraphqlAuthPath,
-  httpsPath,
-} from './serviceHttpsParse'
-import type { HTTPSConfig } from './serviceHttpsTypes'
-import { multiValueDiffOps } from './configOps'
+import { fieldOps, readFields, type FieldPaths, type Secret } from './configOps'
+import { child, childEntries } from './configTree'
 import type { ConfigOp } from './vyosApi'
 
-export interface HTTPSFormValues {
-  restStrict: boolean
-  graphqlIntrospection: boolean
+export const HTTPS_GRAPHQL_AUTH_TYPES = ['key', 'token']
+export const HTTPS_TLS_VERSIONS = ['1.2', '1.3']
+
+export interface HttpsApiKey {
+  name: string
+  /** The key itself is never shown. */
+  hasKey: boolean
+}
+
+export interface HttpsValues {
+  port: string
+  listenAddresses: string[]
+  vrf: string
+  allowClientAddresses: string[]
   enableHttpRedirect: boolean
+  certificate: string
+  caCertificate: string
+  dhParams: string
+  tlsVersions: string[]
+  requestBodySizeLimit: string
+  restStrict: boolean
+  graphql: boolean
   graphqlAuthType: string
   graphqlExpiration: string
   graphqlSecretLength: string
-  port: string
-  requestBodySizeLimit: string
-  caCertificate: string
-  certificate: string
-  dhParams: string
-  vrf: string
-  tlsVersions: string[]
+  graphqlCorsAllowOrigins: string[]
+  graphqlIntrospection: boolean
 }
 
-export function blankHTTPSFormValues(): HTTPSFormValues {
-  return {
-    restStrict: false,
-    graphqlIntrospection: false,
-    enableHttpRedirect: false,
-    graphqlAuthType: '',
-    graphqlExpiration: '',
-    graphqlSecretLength: '',
-    port: '',
-    requestBodySizeLimit: '',
-    caCertificate: '',
-    certificate: '',
-    dhParams: '',
-    vrf: '',
-    tlsVersions: [],
-  }
+export interface HttpsConfig extends HttpsValues {
+  enabled: boolean
 }
 
-export function httpsConfigToFormValues(config: HTTPSConfig): HTTPSFormValues {
-  return {
-    restStrict: config.restStrict,
-    graphqlIntrospection: config.graphqlIntrospection,
-    enableHttpRedirect: config.enableHttpRedirect,
-    graphqlAuthType: config.graphqlAuthType ?? '',
-    graphqlExpiration: config.graphqlExpiration ?? '',
-    graphqlSecretLength: config.graphqlSecretLength ?? '',
-    port: config.port ?? '',
-    requestBodySizeLimit: config.requestBodySizeLimit ?? '',
-    caCertificate: config.caCertificate ?? '',
-    certificate: config.certificate ?? '',
-    dhParams: config.dhParams ?? '',
-    vrf: config.vrf ?? '',
-    tlsVersions: config.tlsVersions,
-  }
+const BLANK: HttpsValues = {
+  port: '',
+  listenAddresses: [],
+  vrf: '',
+  allowClientAddresses: [],
+  enableHttpRedirect: false,
+  certificate: '',
+  caCertificate: '',
+  dhParams: '',
+  tlsVersions: [],
+  requestBodySizeLimit: '',
+  restStrict: false,
+  graphql: false,
+  graphqlAuthType: '',
+  graphqlExpiration: '',
+  graphqlSecretLength: '',
+  graphqlCorsAllowOrigins: [],
+  graphqlIntrospection: false,
 }
 
-interface FlagField {
-  get: (v: HTTPSFormValues) => boolean
-  path: string[]
+const PATHS: FieldPaths<HttpsValues> = {
+  port: ['port'],
+  listenAddresses: ['listen-address'],
+  vrf: ['vrf'],
+  allowClientAddresses: ['allow-client', 'address'],
+  enableHttpRedirect: ['enable-http-redirect'],
+  certificate: ['certificates', 'certificate'],
+  caCertificate: ['certificates', 'ca-certificate'],
+  dhParams: ['certificates', 'dh-params'],
+  tlsVersions: ['tls-version'],
+  requestBodySizeLimit: ['request-body-size-limit'],
+  restStrict: ['api', 'rest', 'strict'],
+  graphql: ['api', 'graphql'],
+  graphqlAuthType: ['api', 'graphql', 'authentication', 'type'],
+  graphqlExpiration: ['api', 'graphql', 'authentication', 'expiration'],
+  graphqlSecretLength: ['api', 'graphql', 'authentication', 'secret-length'],
+  graphqlCorsAllowOrigins: ['api', 'graphql', 'cors', 'allow-origin'],
+  graphqlIntrospection: ['api', 'graphql', 'introspection'],
 }
 
-const FLAG_FIELDS: FlagField[] = [
-  { get: (v) => v.restStrict, path: httpsPath('api', 'rest', 'strict') },
-  { get: (v) => v.graphqlIntrospection, path: httpsPath('api', 'graphql', 'introspection') },
-  { get: (v) => v.enableHttpRedirect, path: httpsPath('enable-http-redirect') },
-]
+export const httpsPath = () => ['service', 'https']
+export const httpsApiKeyPath = (name: string) => [...httpsPath(), 'api', 'keys', 'id', name]
 
-interface ScalarField {
-  get: (v: HTTPSFormValues) => string
-  path: string[]
+export function parseHttps(node: unknown): HttpsConfig {
+  return { ...readFields(node, BLANK, PATHS), enabled: node !== undefined }
 }
 
-const SCALAR_FIELDS: ScalarField[] = [
-  { get: (v) => v.graphqlAuthType, path: httpsGraphqlAuthPath('type') },
-  { get: (v) => v.graphqlExpiration, path: httpsGraphqlAuthPath('expiration') },
-  { get: (v) => v.graphqlSecretLength, path: httpsGraphqlAuthPath('secret-length') },
-  { get: (v) => v.port, path: httpsPath('port') },
-  { get: (v) => v.requestBodySizeLimit, path: httpsPath('request-body-size-limit') },
-  { get: (v) => v.caCertificate, path: httpsCertificatesPath('ca-certificate') },
-  { get: (v) => v.certificate, path: httpsCertificatesPath('certificate') },
-  { get: (v) => v.dhParams, path: httpsCertificatesPath('dh-params') },
-  { get: (v) => v.vrf, path: httpsPath('vrf') },
-]
-
-/** Diffs `before` against `values`, same set-or-delete-per-field
- * approach as bgpPeerForm.ts's peerFormToOps. `tlsVersions` (a fixed
- * 2-value enum) is diffed as a set, same convention as
- * containerForm.ts's `capabilities` diffing. */
-export function httpsFormToOps(before: HTTPSConfig, values: HTTPSFormValues): ConfigOp[] {
-  const beforeValues = httpsConfigToFormValues(before)
-  const ops: ConfigOp[] = []
-
-  for (const field of FLAG_FIELDS) {
-    const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    ops.push(newValue ? { op: 'set', path: field.path } : { op: 'delete', path: field.path })
-  }
-
-  for (const field of SCALAR_FIELDS) {
-    const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    if (newValue.trim() === '') ops.push({ op: 'delete', path: field.path })
-    else ops.push({ op: 'set', path: field.path, value: newValue.trim() })
-  }
-
-  ops.push(...multiValueDiffOps(httpsPath('tls-version'), beforeValues.tlsVersions, values.tlsVersions))
-
-  return ops
+export function parseHttpsApiKeys(node: unknown): HttpsApiKey[] {
+  return childEntries(child(child(node, 'api'), 'keys'), 'id').map(([name, options]) => ({
+    name,
+    hasKey: child(options, 'key') !== undefined,
+  }))
 }
 
-/** Enables the HTTPS API by creating the (otherwise-empty) `service
- * https` node - VyOS applies every leaf default once this exists. */
-export function enableHTTPSOp(): ConfigOp {
-  return { op: 'set', path: httpsPath() }
+export function httpsToOps(before: HttpsValues, after: HttpsValues): ConfigOp[] {
+  const { graphqlAuthType, graphqlExpiration, graphqlSecretLength, graphqlCorsAllowOrigins, graphqlIntrospection } =
+    before
+  // The options of GraphQL go with its node. Queued on their own, they would
+  // bring it back.
+  const values = after.graphql
+    ? after
+    : {
+        ...after,
+        graphqlAuthType,
+        graphqlExpiration,
+        graphqlSecretLength,
+        graphqlCorsAllowOrigins,
+        graphqlIntrospection,
+      }
+  return fieldOps(httpsPath(), before, values, PATHS)
 }
 
-/** Disables the HTTPS API entirely - see this file's HTTPSConfig doc
- * comment for why this is self-referentially risky for this app. */
-export function disableHTTPSOp(): ConfigOp {
-  return { op: 'delete', path: httpsPath() }
-}
-
-export function addHTTPSAPIKeyOp(id: string, key: string): ConfigOp {
-  return { op: 'set', path: [...httpsApiKeyPath(id), 'key'], value: key }
-}
-
-export function removeHTTPSAPIKeyOp(id: string): ConfigOp {
-  return { op: 'delete', path: httpsApiKeyPath(id) }
+export function httpsApiKeyToOps(name: string, key: Secret): ConfigOp[] {
+  return fieldOps<{ key: Secret }>(httpsApiKeyPath(name), { key: undefined }, { key }, { key: ['key'] })
 }

@@ -1,61 +1,10 @@
-import { ntpPath, ntpServerPath } from './serviceNtpParse'
-import type { NTPConfig } from './serviceNtpTypes'
+import { fieldOps, readEntries, readFields, type FieldPaths } from './configOps'
+import { child } from './configTree'
 import type { ConfigOp } from './vyosApi'
 
-export interface NTPGeneralFormValues {
-  interface: string
-  sourceInterface: string
-  vrf: string
-  leapSecond: string
-  localStratum: string
-}
+export const NTP_LEAP_SECOND_MODES = ['ignore', 'smear', 'system', 'timezone']
 
-export function blankNTPGeneralFormValues(): NTPGeneralFormValues {
-  return { interface: '', sourceInterface: '', vrf: '', leapSecond: '', localStratum: '' }
-}
-
-export function ntpConfigToGeneralFormValues(config: NTPConfig): NTPGeneralFormValues {
-  return {
-    interface: config.interface ?? '',
-    sourceInterface: config.sourceInterface ?? '',
-    vrf: config.vrf ?? '',
-    leapSecond: config.leapSecond ?? '',
-    localStratum: config.localStratum ?? '',
-  }
-}
-
-interface ScalarField {
-  get: (v: NTPGeneralFormValues) => string
-  segment: string
-}
-
-const SCALAR_FIELDS: ScalarField[] = [
-  { get: (v) => v.interface, segment: 'interface' },
-  { get: (v) => v.sourceInterface, segment: 'source-interface' },
-  { get: (v) => v.vrf, segment: 'vrf' },
-  { get: (v) => v.leapSecond, segment: 'leap-second' },
-  { get: (v) => v.localStratum, segment: 'local-stratum' },
-]
-
-/** Diffs `before` against `values`, same set-or-delete-per-field
- * approach as bgpPeerForm.ts's peerFormToOps. */
-export function ntpGeneralFormToOps(before: NTPConfig, values: NTPGeneralFormValues): ConfigOp[] {
-  const beforeValues = ntpConfigToGeneralFormValues(before)
-  const ops: ConfigOp[] = []
-
-  for (const field of SCALAR_FIELDS) {
-    const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    const path = ntpPath(field.segment)
-    if (newValue.trim() === '') ops.push({ op: 'delete', path })
-    else ops.push({ op: 'set', path, value: newValue.trim() })
-  }
-
-  return ops
-}
-
-export interface NTPServerFlags {
+export interface NtpServerValues {
   prefer: boolean
   pool: boolean
   noselect: boolean
@@ -64,22 +13,91 @@ export interface NTPServerFlags {
   interleave: boolean
 }
 
-export function blankNTPServerFlags(): NTPServerFlags {
-  return { prefer: false, pool: false, noselect: false, nts: false, ptp: false, interleave: false }
+export interface NtpServer extends NtpServerValues {
+  /** Its address or host name. */
+  name: string
 }
 
-/** Creating an NTP server always sets the whole set of flags fresh
- * (there's no "before" state for a brand-new server) - same one-shot
- * creation pattern as containerNestedForm.ts's addNetworkAttachmentOps. */
-export function addNTPServerOps(address: string, flags: NTPServerFlags): ConfigOp[] {
-  const base = ntpServerPath(address)
-  const ops: ConfigOp[] = [{ op: 'set', path: base }]
-  for (const [flag, enabled] of Object.entries(flags)) {
-    if (enabled) ops.push({ op: 'set', path: [...base, flag] })
-  }
-  return ops
+export interface NtpValues {
+  allowClientAddresses: string[]
+  listenAddresses: string[]
+  sourceAddresses: string[]
+  interface: string
+  sourceInterface: string
+  vrf: string
+  leapSecond: string
+  localStratum: string
+  ptp: boolean
 }
 
-export function removeNTPServerOp(address: string): ConfigOp {
-  return { op: 'delete', path: ntpServerPath(address) }
+export interface NtpConfig extends NtpValues {
+  enabled: boolean
+}
+
+export const BLANK_NTP_SERVER: NtpServerValues = {
+  prefer: false,
+  pool: false,
+  noselect: false,
+  nts: false,
+  ptp: false,
+  interleave: false,
+}
+
+const SERVER_PATHS: FieldPaths<NtpServerValues> = {
+  prefer: ['prefer'],
+  pool: ['pool'],
+  noselect: ['noselect'],
+  nts: ['nts'],
+  ptp: ['ptp'],
+  interleave: ['interleave'],
+}
+
+const BLANK: NtpValues = {
+  allowClientAddresses: [],
+  listenAddresses: [],
+  sourceAddresses: [],
+  interface: '',
+  sourceInterface: '',
+  vrf: '',
+  leapSecond: '',
+  localStratum: '',
+  ptp: false,
+}
+
+const PATHS: FieldPaths<NtpValues> = {
+  allowClientAddresses: ['allow-client', 'address'],
+  listenAddresses: ['listen-address'],
+  sourceAddresses: ['source-address'],
+  interface: ['interface'],
+  sourceInterface: ['source-interface'],
+  vrf: ['vrf'],
+  leapSecond: ['leap-second'],
+  localStratum: ['local-stratum'],
+  ptp: ['ptp'],
+}
+
+export const ntpPath = () => ['service', 'ntp']
+export const ntpServerPath = (name: string) => [...ntpPath(), 'server', name]
+
+export function parseNtp(node: unknown): NtpConfig {
+  return { ...readFields(node, BLANK, PATHS), enabled: node !== undefined }
+}
+
+export function parseNtpServers(ntp: unknown): NtpServer[] {
+  return readEntries<NtpServer, 'name'>(child(ntp, 'server'), {
+    id: 'name',
+    blank: BLANK_NTP_SERVER,
+    fields: SERVER_PATHS,
+  })
+}
+
+export function ntpToOps(before: NtpValues, after: NtpValues): ConfigOp[] {
+  return fieldOps(ntpPath(), before, after, PATHS)
+}
+
+/** `before` is undefined for a new server. */
+export function ntpServerToOps(name: string, before: NtpServerValues | undefined, after: NtpServerValues): ConfigOp[] {
+  const path = ntpServerPath(name)
+  const ops = fieldOps(path, before ?? BLANK_NTP_SERVER, after, SERVER_PATHS)
+  return before ? ops : [{ op: 'set', path }, ...ops]
 }

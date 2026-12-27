@@ -4,7 +4,7 @@ import { noExtensionInputProps } from '../lib/inputProtection'
 import InfoTooltip from './InfoTooltip'
 
 export interface ListFieldProps
-  extends Pick<TagsInputProps, 'label' | 'placeholder' | 'required' | 'disabled' | 'error'> {
+  extends Pick<TagsInputProps, 'label' | 'placeholder' | 'required' | 'disabled' | 'error' | 'className'> {
   'data-autofocus'?: true
   value: string[]
   onChange: (value: string[]) => void

@@ -1,97 +1,59 @@
-import { describe, expect, it } from 'vitest'
+import { expect, it } from 'vitest'
 import {
-  addNDPProxyPrefixOps,
-  blankNDPProxyGlobalFormValues,
-  blankNDPProxyInterfaceFormValues,
-  deleteNDPProxyInterfaceOp,
-  disableNDPProxyOp,
-  enableNDPProxyOp,
-  ndpProxyGlobalFormToOps,
-  ndpProxyInterfaceFormToOps,
-  ndpProxyInterfaceToFormValues,
-  removeNDPProxyPrefixOp,
+  BLANK_NDP_PROXY_INTERFACE,
+  ndpProxyInterfaceToOps,
+  ndpProxySettingsToOps,
+  parseNdpProxy,
+  parseNdpProxyInterfaces,
 } from './serviceNdpProxyForm'
-import { blankNDPProxyInterface, type NDPProxyInterface } from './serviceNdpProxyTypes'
 
-function emptyInterface(overrides: Partial<NDPProxyInterface> = {}): NDPProxyInterface {
-  return { interfaceName: 'eth0', ...blankNDPProxyInterface(), ...overrides }
+const PATH = ['service', 'ndp-proxy']
+const ETH0 = [...PATH, 'interface', 'eth0']
+const NODE = {
+  'route-refresh': '20000',
+  interface: {
+    eth0: {
+      'enable-router-bit': {},
+      prefix: { '2001:db8::/64': { mode: 'interface', interface: 'eth1' }, '2001:db8:1::1': { disable: {} } },
+    },
+  },
 }
 
-describe('ndpProxyInterfaceFormToOps - creating', () => {
-  it('always sets the interface tag itself, even with a blank form', () => {
-    expect(ndpProxyInterfaceFormToOps('eth0', undefined, blankNDPProxyInterfaceFormValues())).toEqual([
-      { op: 'set', path: ['service', 'ndp-proxy', 'interface', 'eth0'] },
-    ])
-  })
-
-  it('queues flags and scalars', () => {
-    const values = blankNDPProxyInterfaceFormValues()
-    values.enableRouterBit = true
-    values.timeout = '1000'
-
-    expect(ndpProxyInterfaceFormToOps('eth0', undefined, values)).toEqual([
-      { op: 'set', path: ['service', 'ndp-proxy', 'interface', 'eth0'] },
-      { op: 'set', path: ['service', 'ndp-proxy', 'interface', 'eth0', 'enable-router-bit'] },
-      { op: 'set', path: ['service', 'ndp-proxy', 'interface', 'eth0', 'timeout'], value: '1000' },
-    ])
-  })
+it('reads the settings and interfaces', () => {
+  expect(parseNdpProxy({ 'route-refresh': '20000' })).toEqual({ enabled: false, routeRefresh: '20000' })
+  expect(parseNdpProxy(NODE)).toEqual({ enabled: true, routeRefresh: '20000' })
+  expect(parseNdpProxyInterfaces(NODE)).toEqual([
+    {
+      ...BLANK_NDP_PROXY_INTERFACE,
+      name: 'eth0',
+      enableRouterBit: true,
+      prefixes: [
+        { prefix: '2001:db8::/64', mode: 'interface', interface: 'eth1', disabled: false },
+        { prefix: '2001:db8:1::1', mode: '', interface: '', disabled: true },
+      ],
+    },
+  ])
 })
 
-describe('ndpProxyInterfaceFormToOps - editing', () => {
-  it('queues nothing when unchanged (no base set re-issued)', () => {
-    const iface = emptyInterface({ ttl: '30000' })
-    expect(ndpProxyInterfaceFormToOps('eth0', iface, ndpProxyInterfaceToFormValues(iface))).toEqual([])
-  })
+it('queues the differences', () => {
+  expect(ndpProxySettingsToOps({ routeRefresh: '20000' }, { routeRefresh: '' })).toEqual([
+    { op: 'delete', path: [...PATH, 'route-refresh'] },
+  ])
+  const [before] = parseNdpProxyInterfaces(NODE)
+  expect(ndpProxyInterfaceToOps('eth0', before, before)).toEqual([])
+  const after = { ...before, ttl: '20000', prefixes: [{ ...before.prefixes[0], mode: 'auto' }] }
+  expect(ndpProxyInterfaceToOps('eth0', before, after)).toEqual([
+    { op: 'set', path: [...ETH0, 'ttl'], value: '20000' },
+    { op: 'delete', path: [...ETH0, 'prefix', '2001:db8:1::1'] },
+    { op: 'set', path: [...ETH0, 'prefix', '2001:db8::/64', 'mode'], value: 'auto' },
+    { op: 'delete', path: [...ETH0, 'prefix', '2001:db8::/64', 'interface'] },
+  ])
 })
 
-describe('deleteNDPProxyInterfaceOp', () => {
-  it('builds a delete op', () => {
-    expect(deleteNDPProxyInterfaceOp('eth0')).toEqual({
-      op: 'delete',
-      path: ['service', 'ndp-proxy', 'interface', 'eth0'],
-    })
-  })
-})
-
-describe('prefix ops', () => {
-  it('always sets the prefix tag, plus any given options', () => {
-    const ops = addNDPProxyPrefixOps('eth0', '2001:db8::/64', {
-      mode: 'auto',
-      interfaceRef: '',
-      disabled: true,
-    })
-    expect(ops).toEqual([
-      { op: 'set', path: ['service', 'ndp-proxy', 'interface', 'eth0', 'prefix', '2001:db8::/64'] },
-      { op: 'set', path: ['service', 'ndp-proxy', 'interface', 'eth0', 'prefix', '2001:db8::/64', 'mode'], value: 'auto' },
-      { op: 'set', path: ['service', 'ndp-proxy', 'interface', 'eth0', 'prefix', '2001:db8::/64', 'disable'] },
-    ])
-  })
-
-  it('builds a remove op', () => {
-    expect(removeNDPProxyPrefixOp('eth0', '2001:db8::/64')).toEqual({
-      op: 'delete',
-      path: ['service', 'ndp-proxy', 'interface', 'eth0', 'prefix', '2001:db8::/64'],
-    })
-  })
-})
-
-describe('ndpProxyGlobalFormToOps', () => {
-  it('queues nothing for a blank diff', () => {
-    expect(ndpProxyGlobalFormToOps({}, blankNDPProxyGlobalFormValues())).toEqual([])
-  })
-
-  it('queues route-refresh', () => {
-    const values = blankNDPProxyGlobalFormValues()
-    values.routeRefresh = '60000'
-    expect(ndpProxyGlobalFormToOps({}, values)).toEqual([
-      { op: 'set', path: ['service', 'ndp-proxy', 'route-refresh'], value: '60000' },
-    ])
-  })
-})
-
-describe('enableNDPProxyOp / disableNDPProxyOp', () => {
-  it('builds the expected ops', () => {
-    expect(enableNDPProxyOp()).toEqual({ op: 'set', path: ['service', 'ndp-proxy'] })
-    expect(disableNDPProxyOp()).toEqual({ op: 'delete', path: ['service', 'ndp-proxy'] })
-  })
+it('adds an interface with its prefixes in one go', () => {
+  const prefixes = [{ prefix: '2001:db8::/64', mode: '', interface: '', disabled: false }]
+  expect(ndpProxyInterfaceToOps('eth0', undefined, { ...BLANK_NDP_PROXY_INTERFACE, prefixes })).toEqual([
+    { op: 'set', path: ETH0 },
+    { op: 'set', path: [...ETH0, 'prefix', '2001:db8::/64'] },
+  ])
 })

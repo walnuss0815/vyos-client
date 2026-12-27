@@ -1,270 +1,156 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addSNMPCommunityOps,
-  addSNMPListenAddressOps,
-  addSNMPTrapTargetOps,
-  addSNMPv3GroupOps,
-  addSNMPv3TrapTargetOps,
-  addSNMPv3UserOps,
-  addSNMPv3ViewOidOps,
-  addSNMPv3ViewOp,
-  blankSNMPSettingsFormValues,
-  disableSNMPOp,
-  enableSNMPOp,
-  removeSNMPCommunityOp,
-  removeSNMPListenAddressOp,
-  removeSNMPTrapTargetOp,
-  removeSNMPv3GroupOp,
-  removeSNMPv3TrapTargetOp,
-  removeSNMPv3UserOp,
-  removeSNMPv3ViewOidOp,
-  removeSNMPv3ViewOp,
-  snmpConfigToFormValues,
-  snmpSettingsFormToOps,
-  snmpV3EngineIdFormToOps,
+  BLANK_SNMP_COMMUNITY,
+  BLANK_SNMP_GROUP,
+  BLANK_SNMP_USER,
+  BLANK_SNMP_V3_TRAP_TARGET,
+  parseSnmp,
+  parseSnmpEngineId,
+  parseSnmpGroups,
+  parseSnmpUsers,
+  parseSnmpV3TrapTargets,
+  parseSnmpViews,
+  randomEngineId,
+  snmpCommunityToOps,
+  snmpEngineIdToOps,
+  snmpGroupToOps,
+  snmpToOps,
+  snmpUserToOps,
+  snmpV3TrapTargetToOps,
+  snmpViewToOps,
 } from './serviceSnmpForm'
-import { blankSNMPConfig } from './serviceSnmpTypes'
 
-describe('snmpSettingsFormToOps', () => {
-  it('queues nothing for a blank diff', () => {
-    expect(snmpSettingsFormToOps(blankSNMPConfig(), blankSNMPSettingsFormValues())).toEqual([])
-  })
+const PATH = ['service', 'snmp']
+const HIDDEN = '••••••••'
+const NODE = {
+  contact: 'noc@example.com',
+  community: { internal: { authorization: 'rw', network: '192.0.2.0/24' } },
+  'listen-address': { '192.0.2.1': { port: '1161' } },
+  'trap-target': { '192.0.2.10': { community: HIDDEN } },
+  v3: {
+    engineid: '000000000000000000000002',
+    view: { all: { oid: { '1': { exclude: '1.3.6.1.2.1.4.21' } } } },
+    group: { admins: { view: 'all', seclevel: 'priv' } },
+    user: {
+      alice: {
+        group: 'admins',
+        auth: { 'encrypted-password': HIDDEN, type: 'sha' },
+        privacy: { 'encrypted-password': HIDDEN, type: 'aes' },
+      },
+    },
+    'trap-target': {
+      '192.0.2.11': { auth: { 'plaintext-password': HIDDEN }, privacy: { 'encrypted-password': HIDDEN } },
+    },
+  },
+}
 
-  it('queues scalar fields', () => {
-    const values = blankSNMPSettingsFormValues()
-    values.contact = 'admin@example.com'
-    values.protocol = 'tcp'
-
-    expect(snmpSettingsFormToOps(blankSNMPConfig(), values)).toEqual([
-      { op: 'set', path: ['service', 'snmp', 'contact'], value: 'admin@example.com' },
-      { op: 'set', path: ['service', 'snmp', 'protocol'], value: 'tcp' },
-    ])
-  })
-
-  it('queues a delete when cleared', () => {
-    const before = { ...blankSNMPConfig(), contact: 'admin@example.com' }
-    const values = snmpConfigToFormValues(before)
-    values.contact = ''
-
-    expect(snmpSettingsFormToOps(before, values)).toEqual([
-      { op: 'delete', path: ['service', 'snmp', 'contact'] },
-    ])
-  })
-})
-
-describe('enableSNMPOp / disableSNMPOp', () => {
-  it('builds the expected ops', () => {
-    expect(enableSNMPOp()).toEqual({ op: 'set', path: ['service', 'snmp'] })
-    expect(disableSNMPOp()).toEqual({ op: 'delete', path: ['service', 'snmp'] })
-  })
-})
-
-describe('community ops', () => {
-  it('always sets the tag, plus authorization when given', () => {
-    expect(addSNMPCommunityOps('public', 'ro')).toEqual([
-      { op: 'set', path: ['service', 'snmp', 'community', 'public'] },
-      { op: 'set', path: ['service', 'snmp', 'community', 'public', 'authorization'], value: 'ro' },
-    ])
-  })
-
-  it('builds a remove op', () => {
-    expect(removeSNMPCommunityOp('public')).toEqual({
-      op: 'delete',
-      path: ['service', 'snmp', 'community', 'public'],
+describe('settings and communities', () => {
+  it('reads them without the community of a trap target', () => {
+    expect(parseSnmp(undefined).enabled).toBe(false)
+    expect(parseSnmp(NODE)).toEqual({
+      enabled: true,
+      contact: 'noc@example.com',
+      location: '',
+      description: '',
+      protocol: '',
+      trapSource: '',
+      communities: [{ name: 'internal', authorization: 'rw', clients: [], networks: ['192.0.2.0/24'] }],
+      listenAddresses: [{ address: '192.0.2.1', port: '1161' }],
+      trapTargets: [{ address: '192.0.2.10', community: undefined, hasCommunity: true, port: '' }],
     })
   })
-})
 
-describe('listen-address ops', () => {
-  it('always sets the tag, plus port when given', () => {
-    expect(addSNMPListenAddressOps('192.0.2.1', '1161')).toEqual([
-      { op: 'set', path: ['service', 'snmp', 'listen-address', '192.0.2.1'] },
-      { op: 'set', path: ['service', 'snmp', 'listen-address', '192.0.2.1', 'port'], value: '1161' },
+  it('queues the differences', () => {
+    const before = parseSnmp(NODE)
+    expect(snmpToOps(before, before)).toEqual([])
+    const after = {
+      ...before,
+      contact: '',
+      listenAddresses: [],
+      trapTargets: [{ ...before.trapTargets[0], community: 'new' }],
+    }
+    expect(snmpToOps(before, after)).toEqual([
+      { op: 'delete', path: [...PATH, 'contact'] },
+      { op: 'delete', path: [...PATH, 'listen-address', '192.0.2.1'] },
+      { op: 'set', path: [...PATH, 'trap-target', '192.0.2.10', 'community'], value: 'new' },
     ])
   })
 
-  it('builds a remove op', () => {
-    expect(removeSNMPListenAddressOp('192.0.2.1')).toEqual({
-      op: 'delete',
-      path: ['service', 'snmp', 'listen-address', '192.0.2.1'],
-    })
-  })
-})
-
-describe('trap-target ops', () => {
-  it('always sets the tag, plus community/port when given', () => {
-    expect(addSNMPTrapTargetOps('192.0.2.2', 'public', '1162')).toEqual([
-      { op: 'set', path: ['service', 'snmp', 'trap-target', '192.0.2.2'] },
-      { op: 'set', path: ['service', 'snmp', 'trap-target', '192.0.2.2', 'community'], value: 'public' },
-      { op: 'set', path: ['service', 'snmp', 'trap-target', '192.0.2.2', 'port'], value: '1162' },
-    ])
-  })
-
-  it('builds a remove op', () => {
-    expect(removeSNMPTrapTargetOp('192.0.2.2')).toEqual({
-      op: 'delete',
-      path: ['service', 'snmp', 'trap-target', '192.0.2.2'],
-    })
-  })
-})
-
-describe('snmpV3EngineIdFormToOps', () => {
-  it('queues nothing when unchanged', () => {
-    expect(snmpV3EngineIdFormToOps(undefined, '')).toEqual([])
-  })
-
-  it('queues a set when given', () => {
-    expect(snmpV3EngineIdFormToOps(undefined, '0102030405060708090a0b0c0d0e0f10')).toEqual([
-      { op: 'set', path: ['service', 'snmp', 'v3', 'engineid'], value: '0102030405060708090a0b0c0d0e0f10' },
-    ])
-  })
-
-  it('queues a delete when cleared', () => {
-    expect(snmpV3EngineIdFormToOps('0102030405060708090a0b0c0d0e0f10', '')).toEqual([
-      { op: 'delete', path: ['service', 'snmp', 'v3', 'engineid'] },
-    ])
-  })
-
-  // Regression test: this used to check the raw (untrimmed) value, so
-  // whitespace-only input queued a `set` with a literal whitespace
-  // value instead of being treated the same as actually clearing the
-  // field.
-  it('treats whitespace-only input the same as clearing it', () => {
-    expect(snmpV3EngineIdFormToOps('0102030405060708090a0b0c0d0e0f10', '   ')).toEqual([
-      { op: 'delete', path: ['service', 'snmp', 'v3', 'engineid'] },
+  it('adds a community without options', () => {
+    expect(snmpCommunityToOps('x', undefined, BLANK_SNMP_COMMUNITY)).toEqual([
+      { op: 'set', path: [...PATH, 'community', 'x'] },
     ])
   })
 })
 
-describe('v3 group ops', () => {
-  it('always sets the tag, plus mode/seclevel/view when given', () => {
-    expect(addSNMPv3GroupOps('admins', 'rw', 'priv', 'all')).toEqual([
-      { op: 'set', path: ['service', 'snmp', 'v3', 'group', 'admins'] },
-      { op: 'set', path: ['service', 'snmp', 'v3', 'group', 'admins', 'mode'], value: 'rw' },
-      { op: 'set', path: ['service', 'snmp', 'v3', 'group', 'admins', 'seclevel'], value: 'priv' },
-      { op: 'set', path: ['service', 'snmp', 'v3', 'group', 'admins', 'view'], value: 'all' },
+describe('v3', () => {
+  const V3 = [...PATH, 'v3']
+  const [alice] = parseSnmpUsers(NODE)
+
+  it('reads everything without passwords', () => {
+    expect(parseSnmpEngineId(NODE)).toEqual({ engineId: '000000000000000000000002' })
+    expect(parseSnmpViews(NODE)).toEqual([
+      { name: 'all', oids: [{ oid: '1', exclude: ['1.3.6.1.2.1.4.21'], mask: '' }] },
     ])
-  })
-
-  it('builds a remove op', () => {
-    expect(removeSNMPv3GroupOp('admins')).toEqual({
-      op: 'delete',
-      path: ['service', 'snmp', 'v3', 'group', 'admins'],
-    })
-  })
-})
-
-describe('v3 user ops', () => {
-  it('always sets the tag, plus given fields, writing only plaintext passwords', () => {
-    const ops = addSNMPv3UserOps('alice', {
-      authPassword: 'super-secret1',
-      authType: 'sha',
+    expect(parseSnmpGroups(NODE)).toEqual([{ name: 'admins', mode: '', securityLevel: 'priv', view: 'all' }])
+    expect(alice).toEqual({
+      ...BLANK_SNMP_USER,
+      name: 'alice',
       group: 'admins',
-      mode: 'rw',
-      privacyPassword: 'super-secret2',
-      privacyType: 'aes',
-    })
-    expect(ops).toEqual([
-      { op: 'set', path: ['service', 'snmp', 'v3', 'user', 'alice'] },
-      { op: 'set', path: ['service', 'snmp', 'v3', 'user', 'alice', 'group'], value: 'admins' },
-      { op: 'set', path: ['service', 'snmp', 'v3', 'user', 'alice', 'mode'], value: 'rw' },
-      {
-        op: 'set',
-        path: ['service', 'snmp', 'v3', 'user', 'alice', 'auth', 'plaintext-password'],
-        value: 'super-secret1',
-      },
-      { op: 'set', path: ['service', 'snmp', 'v3', 'user', 'alice', 'auth', 'type'], value: 'sha' },
-      {
-        op: 'set',
-        path: ['service', 'snmp', 'v3', 'user', 'alice', 'privacy', 'plaintext-password'],
-        value: 'super-secret2',
-      },
-      { op: 'set', path: ['service', 'snmp', 'v3', 'user', 'alice', 'privacy', 'type'], value: 'aes' },
-    ])
-  })
-
-  it('omits blank passwords', () => {
-    const ops = addSNMPv3UserOps('alice', {
-      authPassword: '',
-      authType: '',
-      group: '',
-      mode: '',
-      privacyPassword: '',
-      privacyType: '',
-    })
-    expect(ops).toEqual([{ op: 'set', path: ['service', 'snmp', 'v3', 'user', 'alice'] }])
-  })
-
-  it('builds a remove op', () => {
-    expect(removeSNMPv3UserOp('alice')).toEqual({
-      op: 'delete',
-      path: ['service', 'snmp', 'v3', 'user', 'alice'],
-    })
-  })
-})
-
-describe('v3 view ops', () => {
-  it('builds add/remove ops for the view itself', () => {
-    expect(addSNMPv3ViewOp('all')).toEqual({ op: 'set', path: ['service', 'snmp', 'v3', 'view', 'all'] })
-    expect(removeSNMPv3ViewOp('all')).toEqual({ op: 'delete', path: ['service', 'snmp', 'v3', 'view', 'all'] })
-  })
-
-  it('always sets the OID tag, plus mask when given', () => {
-    expect(addSNMPv3ViewOidOps('all', '1.3.6.1', 'ff.ff')).toEqual([
-      { op: 'set', path: ['service', 'snmp', 'v3', 'view', 'all', 'oid', '1.3.6.1'] },
-      { op: 'set', path: ['service', 'snmp', 'v3', 'view', 'all', 'oid', '1.3.6.1', 'mask'], value: 'ff.ff' },
-    ])
-  })
-
-  it('builds an OID remove op', () => {
-    expect(removeSNMPv3ViewOidOp('all', '1.3.6.1')).toEqual({
-      op: 'delete',
-      path: ['service', 'snmp', 'v3', 'view', 'all', 'oid', '1.3.6.1'],
-    })
-  })
-})
-
-describe('v3 trap-target ops', () => {
-  it('always sets the tag, plus given fields, writing only plaintext passwords', () => {
-    const ops = addSNMPv3TrapTargetOps('192.0.2.3', {
-      authPassword: 'secret',
       authType: 'sha',
-      privacyPassword: 'secret2',
       privacyType: 'aes',
-      port: '1162',
-      protocol: 'tcp',
-      type: 'trap',
-      user: 'alice',
+      hasAuthPassword: true,
+      hasPrivacyPassword: true,
+      isAuthHashed: true,
+      isPrivacyHashed: true,
     })
-    expect(ops).toEqual([
-      { op: 'set', path: ['service', 'snmp', 'v3', 'trap-target', '192.0.2.3'] },
+    expect(parseSnmpV3TrapTargets(NODE)).toEqual([
       {
-        op: 'set',
-        path: ['service', 'snmp', 'v3', 'trap-target', '192.0.2.3', 'auth', 'plaintext-password'],
-        value: 'secret',
+        ...BLANK_SNMP_V3_TRAP_TARGET,
+        name: '192.0.2.11',
+        hasAuthPassword: true,
+        hasPrivacyPassword: true,
+        isAuthHashed: false,
+        isPrivacyHashed: true,
       },
-      { op: 'set', path: ['service', 'snmp', 'v3', 'trap-target', '192.0.2.3', 'auth', 'type'], value: 'sha' },
-      {
-        op: 'set',
-        path: ['service', 'snmp', 'v3', 'trap-target', '192.0.2.3', 'privacy', 'plaintext-password'],
-        value: 'secret2',
-      },
-      {
-        op: 'set',
-        path: ['service', 'snmp', 'v3', 'trap-target', '192.0.2.3', 'privacy', 'type'],
-        value: 'aes',
-      },
-      { op: 'set', path: ['service', 'snmp', 'v3', 'trap-target', '192.0.2.3', 'port'], value: '1162' },
-      { op: 'set', path: ['service', 'snmp', 'v3', 'trap-target', '192.0.2.3', 'protocol'], value: 'tcp' },
-      { op: 'set', path: ['service', 'snmp', 'v3', 'trap-target', '192.0.2.3', 'type'], value: 'trap' },
-      { op: 'set', path: ['service', 'snmp', 'v3', 'trap-target', '192.0.2.3', 'user'], value: 'alice' },
     ])
   })
 
-  it('builds a remove op', () => {
-    expect(removeSNMPv3TrapTargetOp('192.0.2.3')).toEqual({
-      op: 'delete',
-      path: ['service', 'snmp', 'v3', 'trap-target', '192.0.2.3'],
-    })
+  it('makes engine IDs that VyOS accepts', () => {
+    expect(randomEngineId()).toMatch(/^([0-9a-f]{2}){1,18}$/)
+    expect(snmpEngineIdToOps({ engineId: 'ab' }, { engineId: '' })).toEqual([
+      { op: 'delete', path: [...V3, 'engineid'] },
+    ])
+  })
+
+  it('queues views and groups', () => {
+    const [view] = parseSnmpViews(NODE)
+    expect(snmpViewToOps('all', view.oids, [{ oid: '1', exclude: [], mask: 'ff' }])).toEqual([
+      { op: 'delete', path: [...V3, 'view', 'all', 'oid', '1', 'exclude'], value: '1.3.6.1.2.1.4.21' },
+      { op: 'set', path: [...V3, 'view', 'all', 'oid', '1', 'mask'], value: 'ff' },
+    ])
+    expect(snmpGroupToOps('g', undefined, { ...BLANK_SNMP_GROUP, view: 'all' })).toEqual([
+      { op: 'set', path: [...V3, 'group', 'g', 'view'], value: 'all' },
+    ])
+  })
+
+  it('replaces the hash of a password by a new password', () => {
+    expect(snmpUserToOps('alice', alice, alice)).toEqual([])
+    expect(snmpUserToOps('alice', alice, { ...alice, mode: 'rw', authPassword: 'password1' })).toEqual([
+      { op: 'delete', path: [...V3, 'user', 'alice', 'auth', 'encrypted-password'] },
+      { op: 'set', path: [...V3, 'user', 'alice', 'auth', 'plaintext-password'], value: 'password1' },
+      { op: 'set', path: [...V3, 'user', 'alice', 'mode'], value: 'rw' },
+    ])
+  })
+
+  it('queues trap targets, and deletes only hashes that exist', () => {
+    const [target] = parseSnmpV3TrapTargets(NODE)
+    const after = { ...target, authPassword: 'password1', privacyPassword: 'password2' }
+    const path = [...V3, 'trap-target', '192.0.2.11']
+    expect(snmpV3TrapTargetToOps('192.0.2.11', target, after)).toEqual([
+      { op: 'delete', path: [...path, 'privacy', 'encrypted-password'] },
+      { op: 'set', path: [...path, 'auth', 'plaintext-password'], value: 'password1' },
+      { op: 'set', path: [...path, 'privacy', 'plaintext-password'], value: 'password2' },
+    ])
   })
 })

@@ -75,6 +75,7 @@ const StaticRoutesPage = lazyPage(() => import('./pages/routing/StaticRoutesPage
 const BroadcastRelayPage = lazyPage(() => import('./pages/service/BroadcastRelayPage'))
 const ConsoleServerPage = lazyPage(() => import('./pages/service/ConsoleServerPage'))
 const DhcpRelayPage = lazyPage(() => import('./pages/service/DhcpRelayPage'))
+const Dhcpv6NetworkPage = lazyPage(() => import('./pages/service/Dhcpv6NetworkPage'))
 const Dhcpv6ServerPage = lazyPage(() => import('./pages/service/Dhcpv6ServerPage'))
 const DnsDynamicPage = lazyPage(() => import('./pages/service/DnsDynamicPage'))
 const DnsForwardingPage = lazyPage(() => import('./pages/service/DnsForwardingPage'))
@@ -85,6 +86,7 @@ const MdnsPage = lazyPage(() => import('./pages/service/MdnsPage'))
 const MonitoringPage = lazyPage(() => import('./pages/service/MonitoringPage'))
 const NdpProxyPage = lazyPage(() => import('./pages/service/NdpProxyPage'))
 const NtpPage = lazyPage(() => import('./pages/service/NtpPage'))
+const RouterAdvertInterfacePage = lazyPage(() => import('./pages/service/RouterAdvertInterfacePage'))
 const RouterAdvertPage = lazyPage(() => import('./pages/service/RouterAdvertPage'))
 const SnmpPage = lazyPage(() => import('./pages/service/SnmpPage'))
 const SshPage = lazyPage(() => import('./pages/service/SshPage'))
@@ -222,7 +224,9 @@ export default function App() {
             <Route path="dns-dynamic" element={<DnsDynamicPage />} />
             <Route path="dns-forwarding" element={<DnsForwardingPage />} />
             <Route path="router-advert" element={<RouterAdvertPage />} />
+            <Route path="router-advert/:name" element={<RouterAdvertInterfacePage />} />
             <Route path="dhcpv6-server" element={<Dhcpv6ServerPage />} />
+            <Route path="dhcpv6-server/:name" element={<Dhcpv6NetworkPage />} />
             <Route path="snmp" element={<SnmpPage />} />
             <Route path="tftp" element={<TftpPage />} />
             <Route path="broadcast-relay" element={<BroadcastRelayPage />} />

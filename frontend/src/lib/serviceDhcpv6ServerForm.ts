@@ -1,249 +1,254 @@
-import {
-  dhcpv6PrefixDelegationPath,
-  dhcpv6RangePath,
-  dhcpv6ServerPath,
-  dhcpv6SharedNetworkPath,
-  dhcpv6StaticMappingPath,
-  dhcpv6SubnetPath,
-} from './serviceDhcpv6ServerParse'
-import type { DHCPv6ServerConfig, DHCPv6SharedNetwork, DHCPv6Subnet } from './serviceDhcpv6ServerTypes'
+import { entryOps, fieldOps, readEntries, readFields, type FieldPaths } from './configOps'
+import { child, childEntries, isFlagPresent } from './configTree'
 import type { ConfigOp } from './vyosApi'
 
-// --- global settings ---------------------------------------------------
+export const DHCPV6_LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug']
 
-export interface DHCPv6GlobalFormValues {
-  disabled: boolean
-  disableRouteAutoinstall: boolean
+// --- settings
+
+export interface Dhcpv6ServerValues {
+  listenInterfaces: string[]
+  nameServers: string[]
   preference: string
   logLevel: string
+  disableRouteAutoinstall: boolean
 }
 
-export function blankDHCPv6GlobalFormValues(): DHCPv6GlobalFormValues {
-  return { disabled: false, disableRouteAutoinstall: false, preference: '', logLevel: '' }
-}
-
-export function dhcpv6ConfigToGlobalFormValues(config: DHCPv6ServerConfig): DHCPv6GlobalFormValues {
-  return {
-    disabled: config.disabled,
-    disableRouteAutoinstall: config.disableRouteAutoinstall,
-    preference: config.preference ?? '',
-    logLevel: config.logLevel ?? '',
-  }
-}
-
-export function dhcpv6GlobalFormToOps(
-  before: DHCPv6ServerConfig,
-  values: DHCPv6GlobalFormValues,
-): ConfigOp[] {
-  const beforeValues = dhcpv6ConfigToGlobalFormValues(before)
-  const ops: ConfigOp[] = []
-
-  if (beforeValues.disabled !== values.disabled) {
-    const path = dhcpv6ServerPath('disable')
-    ops.push(values.disabled ? { op: 'set', path } : { op: 'delete', path })
-  }
-  if (beforeValues.disableRouteAutoinstall !== values.disableRouteAutoinstall) {
-    const path = dhcpv6ServerPath('disable-route-autoinstall')
-    ops.push(values.disableRouteAutoinstall ? { op: 'set', path } : { op: 'delete', path })
-  }
-  if (beforeValues.preference !== values.preference) {
-    const path = dhcpv6ServerPath('preference')
-    if (values.preference.trim() === '') ops.push({ op: 'delete', path })
-    else ops.push({ op: 'set', path, value: values.preference.trim() })
-  }
-  if (beforeValues.logLevel !== values.logLevel) {
-    const path = dhcpv6ServerPath('log-level')
-    if (values.logLevel.trim() === '') ops.push({ op: 'delete', path })
-    else ops.push({ op: 'set', path, value: values.logLevel.trim() })
-  }
-
-  return ops
-}
-
-export function enableDHCPv6ServerOp(): ConfigOp {
-  return { op: 'set', path: dhcpv6ServerPath() }
-}
-
-export function disableDHCPv6ServerOp(): ConfigOp {
-  return { op: 'delete', path: dhcpv6ServerPath() }
-}
-
-// --- shared network ------------------------------------------------------
-
-export interface DHCPv6SharedNetworkFormValues {
+export interface Dhcpv6ServerConfig extends Dhcpv6ServerValues {
+  enabled: boolean
   disabled: boolean
+}
+
+const BLANK_SERVER: Dhcpv6ServerValues = {
+  listenInterfaces: [],
+  nameServers: [],
+  preference: '',
+  logLevel: '',
+  disableRouteAutoinstall: false,
+}
+
+const SERVER_PATHS: FieldPaths<Dhcpv6ServerValues> = {
+  listenInterfaces: ['listen-interface'],
+  nameServers: ['global-parameters', 'name-server'],
+  preference: ['preference'],
+  logLevel: ['log-level'],
+  disableRouteAutoinstall: ['disable-route-autoinstall'],
+}
+
+export const dhcpv6ServerPath = () => ['service', 'dhcpv6-server']
+
+export function parseDhcpv6Server(node: unknown): Dhcpv6ServerConfig {
+  return {
+    ...readFields(node, BLANK_SERVER, SERVER_PATHS),
+    enabled: node !== undefined,
+    disabled: isFlagPresent(node, 'disable'),
+  }
+}
+
+export function dhcpv6ServerToOps(before: Dhcpv6ServerValues, after: Dhcpv6ServerValues): ConfigOp[] {
+  return fieldOps(dhcpv6ServerPath(), before, after, SERVER_PATHS)
+}
+
+// --- networks
+
+/** What devices are told, for a whole network or a subnet. */
+export interface Dhcpv6Options {
+  nameServers: string[]
+  domainSearch: string[]
+  sntpServers: string[]
+}
+
+export interface Dhcpv6NetworkValues extends Dhcpv6Options {
   description: string
   interface: string
+  disabled: boolean
 }
 
-export function blankDHCPv6SharedNetworkFormValues(): DHCPv6SharedNetworkFormValues {
-  return { disabled: false, description: '', interface: '' }
+export interface Dhcpv6Network extends Dhcpv6NetworkValues {
+  name: string
+  subnets: Dhcpv6Subnet[]
 }
 
-export function dhcpv6SharedNetworkToFormValues(network: DHCPv6SharedNetwork): DHCPv6SharedNetworkFormValues {
-  return { disabled: network.disabled, description: network.description ?? '', interface: network.interface ?? '' }
+const BLANK_OPTIONS: Dhcpv6Options = { nameServers: [], domainSearch: [], sntpServers: [] }
+
+const OPTION_PATHS: FieldPaths<Dhcpv6Options> = {
+  nameServers: ['option', 'name-server'],
+  domainSearch: ['option', 'domain-search'],
+  sntpServers: ['option', 'sntp-server'],
 }
 
-export function dhcpv6SharedNetworkFormToOps(
-  name: string,
-  before: DHCPv6SharedNetwork | undefined,
-  values: DHCPv6SharedNetworkFormValues,
-): ConfigOp[] {
-  const beforeValues = before ? dhcpv6SharedNetworkToFormValues(before) : blankDHCPv6SharedNetworkFormValues()
-  const ops: ConfigOp[] = []
-  const base = dhcpv6SharedNetworkPath(name)
-
-  if (before === undefined) ops.push({ op: 'set', path: base })
-
-  if (beforeValues.disabled !== values.disabled) {
-    const path = [...base, 'disable']
-    ops.push(values.disabled ? { op: 'set', path } : { op: 'delete', path })
-  }
-  if (beforeValues.description !== values.description) {
-    const path = [...base, 'description']
-    if (values.description.trim() === '') ops.push({ op: 'delete', path })
-    else ops.push({ op: 'set', path, value: values.description.trim() })
-  }
-  if (beforeValues.interface !== values.interface) {
-    const path = [...base, 'interface']
-    if (values.interface.trim() === '') ops.push({ op: 'delete', path })
-    else ops.push({ op: 'set', path, value: values.interface.trim() })
-  }
-
-  return ops
+export const BLANK_DHCPV6_NETWORK: Dhcpv6NetworkValues = {
+  ...BLANK_OPTIONS,
+  description: '',
+  interface: '',
+  disabled: false,
 }
 
-export function deleteDHCPv6SharedNetworkOp(name: string): ConfigOp {
-  return { op: 'delete', path: dhcpv6SharedNetworkPath(name) }
+const NETWORK_PATHS: FieldPaths<Dhcpv6NetworkValues> = {
+  ...OPTION_PATHS,
+  description: ['description'],
+  interface: ['interface'],
+  disabled: ['disable'],
 }
 
-// --- subnet --------------------------------------------------------------
+export const dhcpv6NetworkPath = (name: string) => [...dhcpv6ServerPath(), 'shared-network-name', name]
 
-export interface DHCPv6SubnetFormValues {
-  interface: string
+export function parseDhcpv6Networks(server: unknown): Dhcpv6Network[] {
+  return childEntries(server, 'shared-network-name').map(([name, network]) => ({
+    ...readFields(network, BLANK_DHCPV6_NETWORK, NETWORK_PATHS),
+    name,
+    subnets: childEntries(network, 'subnet').map(([cidr, subnet]) => parseSubnet(cidr, subnet)),
+  }))
+}
+
+export function dhcpv6NetworkToOps(name: string, before: Dhcpv6NetworkValues, after: Dhcpv6NetworkValues): ConfigOp[] {
+  return fieldOps(dhcpv6NetworkPath(name), before, after, NETWORK_PATHS)
+}
+
+// --- subnets
+
+export interface Dhcpv6Range {
+  name: string
+  start: string
+  stop: string
+  /** Instead of start and stop. */
+  prefix: string
+}
+
+export interface Dhcpv6Reservation {
+  /** A host name. */
+  name: string
+  mac: string
+  duid: string
+  addresses: string[]
+  prefixes: string[]
+  disabled: boolean
+}
+
+export interface Dhcpv6Delegation {
+  /** The address at the start of the prefix. */
+  prefix: string
+  prefixLength: string
+  delegatedLength: string
+  excludedPrefix: string
+  excludedPrefixLength: string
+}
+
+export interface Dhcpv6SubnetValues extends Dhcpv6Options {
   subnetId: string
+  interface: string
   leaseDefault: string
-  leaseMaximum: string
   leaseMinimum: string
+  leaseMaximum: string
+  ranges: Dhcpv6Range[]
+  reservations: Dhcpv6Reservation[]
+  delegations: Dhcpv6Delegation[]
 }
 
-export function blankDHCPv6SubnetFormValues(): DHCPv6SubnetFormValues {
-  return { interface: '', subnetId: '', leaseDefault: '', leaseMaximum: '', leaseMinimum: '' }
+export interface Dhcpv6Subnet extends Dhcpv6SubnetValues {
+  /** Such as 2001:db8::/64. */
+  name: string
 }
 
-export function dhcpv6SubnetToFormValues(subnet: DHCPv6Subnet): DHCPv6SubnetFormValues {
+export const BLANK_DHCPV6_SUBNET: Dhcpv6SubnetValues = {
+  ...BLANK_OPTIONS,
+  subnetId: '',
+  interface: '',
+  leaseDefault: '',
+  leaseMinimum: '',
+  leaseMaximum: '',
+  ranges: [],
+  reservations: [],
+  delegations: [],
+}
+
+const SUBNET_PATHS: FieldPaths<Dhcpv6SubnetValues> = {
+  ...OPTION_PATHS,
+  subnetId: ['subnet-id'],
+  interface: ['interface'],
+  leaseDefault: ['lease-time', 'default'],
+  leaseMinimum: ['lease-time', 'minimum'],
+  leaseMaximum: ['lease-time', 'maximum'],
+}
+
+const RANGE = {
+  id: 'name' as const,
+  blank: { start: '', stop: '', prefix: '' },
+  fields: { start: ['start'], stop: ['stop'], prefix: ['prefix'] },
+}
+
+const RESERVATION = {
+  id: 'name' as const,
+  blank: { mac: '', duid: '', addresses: [], prefixes: [], disabled: false },
+  fields: {
+    mac: ['mac'],
+    duid: ['duid'],
+    addresses: ['ipv6-address'],
+    prefixes: ['ipv6-prefix'],
+    disabled: ['disable'],
+  },
+}
+
+const DELEGATION = {
+  id: 'prefix' as const,
+  blank: { prefixLength: '', delegatedLength: '', excludedPrefix: '', excludedPrefixLength: '' },
+  fields: {
+    prefixLength: ['prefix-length'],
+    delegatedLength: ['delegated-length'],
+    excludedPrefix: ['excluded-prefix'],
+    excludedPrefixLength: ['excluded-prefix-length'],
+  },
+}
+
+/** Its name is the next free number, which is unique also before a commit. */
+export function blankDhcpv6Range(ranges: Dhcpv6Range[]): Dhcpv6Range {
+  const numbers = ranges.map(({ name }) => Number(name)).filter(Number.isInteger)
+  return { name: String(Math.max(0, ...numbers) + 1), ...RANGE.blank }
+}
+
+export const blankDhcpv6Reservation = (): Dhcpv6Reservation => ({ name: '', ...RESERVATION.blank })
+export const blankDhcpv6Delegation = (): Dhcpv6Delegation => ({ prefix: '', ...DELEGATION.blank })
+
+export const dhcpv6SubnetPath = (network: string, subnet: string) => [...dhcpv6NetworkPath(network), 'subnet', subnet]
+
+function parseSubnet(name: string, node: unknown): Dhcpv6Subnet {
   return {
-    interface: subnet.interface ?? '',
-    subnetId: subnet.subnetId ?? '',
-    leaseDefault: subnet.leaseDefault ?? '',
-    leaseMaximum: subnet.leaseMaximum ?? '',
-    leaseMinimum: subnet.leaseMinimum ?? '',
+    ...readFields(node, BLANK_DHCPV6_SUBNET, SUBNET_PATHS),
+    name,
+    ranges: readEntries<Dhcpv6Range, 'name'>(child(node, 'range'), RANGE),
+    reservations: readEntries<Dhcpv6Reservation, 'name'>(child(node, 'static-mapping'), RESERVATION),
+    delegations: readEntries<Dhcpv6Delegation, 'prefix'>(child(child(node, 'prefix-delegation'), 'prefix'), DELEGATION),
   }
 }
 
-const SUBNET_SCALAR_FIELDS: { get: (v: DHCPv6SubnetFormValues) => string; segments: string[] }[] = [
-  { get: (v) => v.interface, segments: ['interface'] },
-  { get: (v) => v.subnetId, segments: ['subnet-id'] },
-  { get: (v) => v.leaseDefault, segments: ['lease-time', 'default'] },
-  { get: (v) => v.leaseMaximum, segments: ['lease-time', 'maximum'] },
-  { get: (v) => v.leaseMinimum, segments: ['lease-time', 'minimum'] },
-]
-
-export function dhcpv6SubnetFormToOps(
-  networkName: string,
-  cidr: string,
-  before: DHCPv6Subnet | undefined,
-  values: DHCPv6SubnetFormValues,
+/** `before` is undefined for a new subnet. */
+export function dhcpv6SubnetToOps(
+  network: string,
+  subnet: string,
+  before: Dhcpv6SubnetValues | undefined,
+  after: Dhcpv6SubnetValues,
 ): ConfigOp[] {
-  const beforeValues = before ? dhcpv6SubnetToFormValues(before) : blankDHCPv6SubnetFormValues()
-  const ops: ConfigOp[] = []
-  const base = dhcpv6SubnetPath(networkName, cidr)
-
-  if (before === undefined) ops.push({ op: 'set', path: base })
-
-  for (const field of SUBNET_SCALAR_FIELDS) {
-    const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    const path = [...base, ...field.segments]
-    if (newValue.trim() === '') ops.push({ op: 'delete', path })
-    else ops.push({ op: 'set', path, value: newValue.trim() })
-  }
-
-  return ops
-}
-
-export function deleteDHCPv6SubnetOp(networkName: string, cidr: string): ConfigOp {
-  return { op: 'delete', path: dhcpv6SubnetPath(networkName, cidr) }
-}
-
-// --- range -----------------------------------------------------------------
-
-export function addDHCPv6RangeOps(
-  networkName: string,
-  cidr: string,
-  id: string,
-  prefix: string,
-  start: string,
-  stop: string,
-): ConfigOp[] {
-  const base = dhcpv6RangePath(networkName, cidr, id)
-  const ops: ConfigOp[] = [{ op: 'set', path: base }]
-  if (prefix.trim()) ops.push({ op: 'set', path: [...base, 'prefix'], value: prefix.trim() })
-  if (start.trim()) ops.push({ op: 'set', path: [...base, 'start'], value: start.trim() })
-  if (stop.trim()) ops.push({ op: 'set', path: [...base, 'stop'], value: stop.trim() })
-  return ops
-}
-
-export function removeDHCPv6RangeOp(networkName: string, cidr: string, id: string): ConfigOp {
-  return { op: 'delete', path: dhcpv6RangePath(networkName, cidr, id) }
-}
-
-// --- static mapping ----------------------------------------------------
-
-export function addDHCPv6StaticMappingOps(
-  networkName: string,
-  cidr: string,
-  hostname: string,
-  options: { mac: string; duid: string; disabled: boolean },
-): ConfigOp[] {
-  const base = dhcpv6StaticMappingPath(networkName, cidr, hostname)
-  const ops: ConfigOp[] = [{ op: 'set', path: base }]
-  if (options.mac.trim()) ops.push({ op: 'set', path: [...base, 'mac'], value: options.mac.trim() })
-  if (options.duid.trim()) ops.push({ op: 'set', path: [...base, 'duid'], value: options.duid.trim() })
-  if (options.disabled) ops.push({ op: 'set', path: [...base, 'disable'] })
-  return ops
-}
-
-export function removeDHCPv6StaticMappingOp(networkName: string, cidr: string, hostname: string): ConfigOp {
-  return { op: 'delete', path: dhcpv6StaticMappingPath(networkName, cidr, hostname) }
-}
-
-// --- prefix delegation -------------------------------------------------
-
-export function addDHCPv6PrefixDelegationOps(
-  networkName: string,
-  cidr: string,
-  prefix: string,
-  options: { prefixLength: string; delegatedLength: string; excludedPrefix: string; excludedPrefixLength: string },
-): ConfigOp[] {
-  const base = dhcpv6PrefixDelegationPath(networkName, cidr, prefix)
-  const ops: ConfigOp[] = [{ op: 'set', path: base }]
-  if (options.prefixLength.trim()) {
-    ops.push({ op: 'set', path: [...base, 'prefix-length'], value: options.prefixLength.trim() })
-  }
-  if (options.delegatedLength.trim()) {
-    ops.push({ op: 'set', path: [...base, 'delegated-length'], value: options.delegatedLength.trim() })
-  }
-  if (options.excludedPrefix.trim()) {
-    ops.push({ op: 'set', path: [...base, 'excluded-prefix'], value: options.excludedPrefix.trim() })
-  }
-  if (options.excludedPrefixLength.trim()) {
-    ops.push({ op: 'set', path: [...base, 'excluded-prefix-length'], value: options.excludedPrefixLength.trim() })
-  }
-  return ops
-}
-
-export function removeDHCPv6PrefixDelegationOp(networkName: string, cidr: string, prefix: string): ConfigOp {
-  return { op: 'delete', path: dhcpv6PrefixDelegationPath(networkName, cidr, prefix) }
+  const path = dhcpv6SubnetPath(network, subnet)
+  const old = before ?? BLANK_DHCPV6_SUBNET
+  // VyOS rejects an empty `prefix-delegation` node.
+  const delegationOps: ConfigOp[] =
+    old.delegations.length > 0 && after.delegations.length === 0
+      ? [{ op: 'delete', path: [...path, 'prefix-delegation'] }]
+      : entryOps<Dhcpv6Delegation, 'prefix'>({
+          path: [...path, 'prefix-delegation', 'prefix'],
+          before: old.delegations,
+          after: after.delegations,
+          ...DELEGATION,
+        })
+  return [
+    ...fieldOps(path, old, after, SUBNET_PATHS),
+    ...entryOps<Dhcpv6Range, 'name'>({ path: [...path, 'range'], before: old.ranges, after: after.ranges, ...RANGE }),
+    ...entryOps<Dhcpv6Reservation, 'name'>({
+      path: [...path, 'static-mapping'],
+      before: old.reservations,
+      after: after.reservations,
+      ...RESERVATION,
+    }),
+    ...delegationOps,
+  ]
 }

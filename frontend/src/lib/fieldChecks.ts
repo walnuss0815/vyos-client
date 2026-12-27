@@ -51,16 +51,36 @@ export function ipAddressError(input: string, family?: 'IPv4' | 'IPv6'): string 
   if (input.includes('/') || (ipv4Error(input) && ipv6Error(input))) return 'Enter an address without a prefix length.'
 }
 
+/** An address that a service listens on. */
+export function listenAddressError(input: string): string | undefined {
+  // A link-local address names its interface: fe80::1%eth0.
+  return ipAddressError(input.replace(/%.*/, ''))
+}
+
+/** For lists in which VyOS allows one address of each family. */
+export function onePerFamilyError(addresses: string[]): string | undefined {
+  const ipv6 = addresses.filter((address) => address.includes(':')).length
+  if (ipv6 > 1 || addresses.length - ipv6 > 1) return 'Enter at most one IPv4 and one IPv6 address.'
+}
+
+/** An address or a whole network, of any family. */
+export function networkError(input: string): string | undefined {
+  return input.includes(':') ? ipv6Error(input) : ipv4Error(input)
+}
+
+/** Like networkError, where VyOS also accepts an address with a prefix
+ * length, such as 192.0.2.1/24. */
+export function cidrError(input: string): string | undefined {
+  if (!isCidr(input.trim())) return 'Enter an address or a prefix like 192.0.2.0/24.'
+}
+
 /** An address that an interface can have, with or without a prefix length. */
 export function hostAddressError(input: string): string | undefined {
   const value = input.trim()
-  const [address, length, ...rest] = value.split('/')
-  const maxLength = address.includes(':') ? 128 : 32
-  if (value === '') return
-  if (!address || ipAddressError(address) || rest.length > 0 || (length !== undefined && numberError(length || '-', 0, maxLength))) {
-    return 'Enter an address like 192.0.2.1/24 or 2001:db8::1/64.'
+  if (!isCidr(value)) return 'Enter an address like 192.0.2.1/24 or 2001:db8::1/64.'
+  if (Number(value.split('/')[1]) < 31 && networkOf(value) === value) {
+    return `${value} is the whole network. Enter an address in it.`
   }
-  if (Number(length) < 31 && networkOf(value) === value) return `${value} is the whole network. Enter an address in it.`
 }
 
 /** A whole number in a range that includes both ends. */
@@ -100,6 +120,13 @@ export function descriptionError(input: string): string | undefined {
   if (input.includes("'")) return "Can't contain a single quote (')."
 }
 
+function isCidr(text: string): boolean {
+  const [address, length, ...rest] = text.split('/')
+  if (text === '') return true
+  const validLength = length === undefined || !numberError(length || '-', 0, address.includes(':') ? 128 : 32)
+  return address !== '' && !ipAddressError(address) && rest.length === 0 && validLength
+}
+
 function isAddress(text: string): boolean {
   return !/\s/.test(text) && ipv4ToInt(text) !== undefined
 }
@@ -110,7 +137,7 @@ function isRange(text: string): boolean {
 }
 
 /** The eight numbers of an IPv6 address, or undefined if it isn't one. */
-function ipv6Groups(text: string): number[] | undefined {
+export function ipv6Groups(text: string): number[] | undefined {
   if (!text.includes(':') || !URL.canParse(`http://[${text}]`)) return
   const [start, end] = shortIpv6(text)
     .split('::')

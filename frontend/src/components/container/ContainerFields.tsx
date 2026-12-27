@@ -1,13 +1,10 @@
 import { Checkbox, Fieldset, SimpleGrid, Stack } from '@mantine/core'
 import {
   blankDevice,
-  blankNameValue,
   blankPort,
   blankTmpfs,
   blankVolume,
-  isSecretName,
   type ContainerFormValues,
-  type NameValueFormValues,
 } from '../../lib/containerForm'
 import {
   CONTAINER_PORT_PROTOCOLS,
@@ -15,11 +12,12 @@ import {
   CONTAINER_VOLUME_PROPAGATIONS,
   type ContainerNetwork,
 } from '../../lib/containerTypes'
-import { ipAddressError, numberError, portError } from '../../lib/fieldChecks'
+import { ipAddressError, listenAddressError, numberError, onePerFamilyError, portError } from '../../lib/fieldChecks'
 import type { Queued } from '../../lib/queuedRows'
 import EntriesField from '../EntriesField'
+import EntryNameField from '../EntryNameField'
 import ListField from '../ListField'
-import SecretField from '../SecretField'
+import NameValuesField from '../NameValuesField'
 import SelectField from '../SelectField'
 import TextField from '../TextField'
 
@@ -30,33 +28,6 @@ export interface ContainerFieldsProps {
   values: ContainerFormValues
   update: <K extends keyof ContainerFormValues>(key: K, value: ContainerFormValues[K]) => void
   submitted: boolean
-}
-
-interface EntryNameFieldProps {
-  names: string[]
-  value: string
-  onChange: (name: string) => void
-  isNew: boolean
-  submitted: boolean
-  placeholder: string
-  /** What is wrong with a name that isn't empty. */
-  check?: (name: string) => string | false
-}
-
-/** The name of an entry in a list of the container. */
-function EntryNameField({ names, value, isNew, submitted, check, ...props }: EntryNameFieldProps) {
-  const name = value.trim()
-  const isTwice = names.filter((other) => other.trim() === name).length > 1
-  return (
-    <TextField
-      label="Name"
-      required={isNew}
-      disabled={!isNew}
-      value={value}
-      error={name ? isTwice ? 'Already in the list.' : isNew && check?.(name) : submitted && 'Enter a name.'}
-      {...props}
-    />
-  )
 }
 
 export function NetworkFields({
@@ -72,7 +43,6 @@ export function NetworkFields({
 }) {
   const { allowHostNetworks: shared, network, addresses } = values
   const names = networks.filter((other) => other.queued !== 'deleted').map((other) => other.name)
-  const isIpv6 = (address: string) => address.includes(':')
 
   function networkError() {
     if (shared) return
@@ -114,11 +84,7 @@ export function NetworkFields({
             value={shared ? [] : addresses}
             onChange={(value) => update('addresses', value)}
             check={ipAddressError}
-            error={
-              !shared &&
-              (addresses.filter(isIpv6).length > 1 || addresses.filter((address) => !isIpv6(address)).length > 1) &&
-              'Enter at most one IPv4 and one IPv6 address.'
-            }
+            error={!shared && onePerFamilyError(addresses)}
             hint="From the prefix of the network. Its first address is reserved."
           />
         </SimpleGrid>
@@ -177,8 +143,7 @@ export function PortsField({ values, update, submitted }: ContainerFieldsProps) 
             placeholder="all"
             value={port.listenAddresses}
             onChange={(listenAddresses) => updatePort({ listenAddresses })}
-            // A link-local address can name its interface: fe80::1%eth0.
-            check={(address) => ipAddressError(address.replace(/%.*/, ''))}
+            check={listenAddressError}
             hint="Addresses of the router. Without any, the port is open on all of them, also on the one facing the internet."
           />
         </Stack>
@@ -338,70 +303,6 @@ export function DevicesField({ values, update, submitted }: ContainerFieldsProps
           />
         </SimpleGrid>
       )}
-    </EntriesField>
-  )
-}
-
-interface NameValuesFieldProps {
-  legend: string
-  /** What one entry is, such as "variable". */
-  entryName: string
-  entries: NameValueFormValues[]
-  onChange: (entries: NameValueFormValues[]) => void
-  submitted: boolean
-  /** The full config path of the list. */
-  path: string[]
-  /** An example of an entry. */
-  example: { name: string; value: string }
-  /** What is wrong with a name that isn't empty. */
-  checkName?: (name: string) => string | false
-}
-
-function NameValuesField({ legend, entryName, entries, onChange, submitted, path, example, checkName }: NameValuesFieldProps) {
-  function valueError(value: string, isKept: boolean) {
-    if (value.includes("'")) return "Can't contain a single quote (')."
-    return submitted && !value.trim() && !isKept && 'Enter a value.'
-  }
-
-  return (
-    <EntriesField legend={legend} entryName={entryName} entries={entries} onChange={onChange} blank={blankNameValue}>
-      {({ name, value }, updateEntry, isNew) => {
-        const isSecret = isSecretName(name)
-        return (
-          <SimpleGrid cols={2} spacing="xs">
-            <EntryNameField
-              names={entries.map((entry) => entry.name)}
-              value={name}
-              onChange={(next) => updateEntry({ name: next })}
-              isNew={isNew}
-              submitted={submitted}
-              placeholder={example.name}
-              check={checkName}
-            />
-            {isSecret ? (
-              <SecretField
-                label="Value"
-                required
-                value={value}
-                onChange={(next) => updateEntry({ value: next })}
-                isSet={!isNew}
-                path={[...path, name.trim(), 'value']}
-                revealable
-                error={valueError(value ?? '', !isNew)}
-              />
-            ) : (
-              <TextField
-                label="Value"
-                required
-                placeholder={example.value}
-                value={value ?? ''}
-                onChange={(next) => updateEntry({ value: next })}
-                error={valueError(value ?? '', false)}
-              />
-            )}
-          </SimpleGrid>
-        )
-      }}
     </EntriesField>
   )
 }
