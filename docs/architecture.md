@@ -970,6 +970,23 @@ the same `qos interface` bindings list, so a user can at least see
 which interfaces exist to try, even though only `shaper`-bound ones
 will return anything.
 
+## Frontend: pages load when opened, two style systems
+
+Every page is its own file, declared with `lazyPage()`
+(`frontend/src/lib/lazyPage.ts`) in `App.tsx`; only the login page, the
+menu and the area layouts are part of the first download. While a page
+loads, the previous one stays visible. If it can't be loaded, e.g.
+because the container was updated and the old file no longer exists,
+`ErrorBoundary` shows a message inside the content area. The app
+doesn't reload by itself, since queued changes that contain secrets
+aren't kept across a reload.
+
+Components come from Mantine or are styled with Tailwind. The `@layer`
+line at the top of `frontend/src/index.css` puts Mantine above
+Tailwind's reset and below its utilities.
+`frontend/src/lib/mantineTheme.ts` gives Mantine the same palette as
+`index.css` and takes light/dark/auto from `store/theme.ts`.
+
 ## Auth: stateless sessions
 
 `backend/internal/auth/session.go` issues HMAC-SHA256-signed session

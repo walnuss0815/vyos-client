@@ -15,9 +15,9 @@ export default defineConfig({
     // blocks outright (see backend/internal/api/security_headers.go).
     // Every browser this app targets already supports modulepreload
     // natively, so the polyfill has no purpose here beyond tripping
-    // that CSP - disabling it removes the inline script entirely
-    // rather than carving out a CSP exception for it.
-    modulePreload: false,
+    // that CSP. The preloading itself stays on: it fetches a page's
+    // files at once instead of one after the other.
+    modulePreload: { polyfill: false },
   },
   resolve: {
     alias: {
