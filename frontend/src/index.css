@@ -1,4 +1,7 @@
+/* Mantine sits above Tailwind's reset (base) and below its utilities. */
+@layer theme, base, mantine, components, utilities;
 @import 'tailwindcss';
+@import '@mantine/core/styles.layer.css';
 
 @theme {
   --font-sans: 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
@@ -127,16 +130,18 @@
   --color-accent-500: #b91c1c;
 }
 
+/* Unlayered so Mantine's own body rule can't restyle the pages. */
+body {
+  @apply bg-surface-950 font-sans text-slate-200 antialiased;
+  line-height: 1.5;
+  font-feature-settings: 'tnum';
+}
+
 @layer base {
   html,
   body,
   #root {
     height: 100%;
-  }
-
-  body {
-    @apply bg-surface-950 text-slate-200 antialiased;
-    font-feature-settings: 'tnum';
   }
 
   ::selection {
