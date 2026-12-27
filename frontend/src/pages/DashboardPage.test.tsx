@@ -215,7 +215,10 @@ describe('charts', () => {
     expect(await region('CPU load').findByRole('img')).toHaveAccessibleName(
       'Last 5 minutes. CPU load: latest 12%, lowest 12%, highest 12%',
     )
-    expect(region('Memory').getByText('Memory used: 38%')).toBeInTheDocument()
+    expect(region('Memory').getByText('Memory used: 38% (6.00 GB)')).toBeInTheDocument()
+    // The top of the scale is the total.
+    expect(region('Memory').getByText('100% (16.00 GB)')).toBeInTheDocument()
+    expect(region('Storage').getByText('Storage used: 25% (25.00 GB)')).toBeInTheDocument()
     expect(region('Storage').getByRole('img', { name: /Storage used: latest \d+%/ })).toBeInTheDocument()
 
     // The old line would look like a live one.
