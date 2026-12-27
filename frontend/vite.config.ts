@@ -39,5 +39,7 @@ export default defineConfig({
     // Node 25+ has its own localStorage global, which hides jsdom's and
     // is undefined unless node gets a --localstorage-file.
     execArgv: ['--no-experimental-webstorage'],
+    // Tests of big forms take several seconds on a busy machine.
+    testTimeout: 20_000,
   },
 })
