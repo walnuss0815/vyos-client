@@ -5,6 +5,8 @@ import (
 	"path"
 	"regexp"
 	"strings"
+
+	"github.com/walnuss0815/vyos-client/backend/internal/mask"
 )
 
 // fileBrowserRoots is the closed set of directories this app will
@@ -170,6 +172,10 @@ func (s *Server) handleFiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	content := file.Content
+	if strings.HasPrefix(file.Path, "/var/log/") {
+		content = mask.RedactLog(content)
+	}
 	writeJSON(w, http.StatusOK, fileBrowserResponse{
 		Enabled:     true,
 		Path:        file.Path,
@@ -179,7 +185,7 @@ func (s *Server) handleFiles(w http.ResponseWriter, r *http.Request) {
 		Permissions: file.Permissions,
 		Modified:    file.Modified,
 		IsBinary:    file.IsBinary,
-		Content:     file.Content,
+		Content:     content,
 		Truncated:   file.Truncated,
 	})
 }
