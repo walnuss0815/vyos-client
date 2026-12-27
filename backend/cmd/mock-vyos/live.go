@@ -109,8 +109,8 @@ func interfacesOutput(elapsed time.Duration) string {
 				{"family": "inet", "local": "203.0.113.50", "prefixlen": 24, "scope": "global"},
 			},
 			"stats64": map[string]any{
-				"rx": map[string]any{"bytes": int64(down)},
-				"tx": map[string]any{"bytes": int64(up)},
+				"rx": map[string]any{"bytes": int64(down), "errors": 0, "dropped": 340 + int64(t/45)},
+				"tx": map[string]any{"bytes": int64(up), "errors": 0, "dropped": 0},
 			},
 		},
 		{
@@ -137,18 +137,20 @@ func interfacesOutput(elapsed time.Duration) string {
 		prefixLen, mtu                   int
 		rx, tx                           float64 // bytes before the start
 		share                            float64
+		errors                           int64
 	}{
-		{"eth1.50", "UP", "52:54:00:dd:ee:ff", "Guests", "192.168.50.1", 24, 1500, 21.4e9, 187.2e9, 0.12},
-		{"eth1.60", "DOWN", "52:54:00:dd:ee:ff", "Cameras", "", 0, 1500, 0, 0, 0},
-		{"eth2", "UP", "52:54:00:11:00:02", "Switch, port 1", "", 0, 9000, 612.8e9, 594.1e9, 0.31},
-		{"eth3", "DOWN", "52:54:00:11:00:02", "Switch, port 2", "", 0, 9000, 0, 0, 0},
-		{"eth4", "UP", "52:54:00:11:00:04", "", "", 0, 1500, 3.2e9, 9.7e9, 0.01},
-		{"eth5", "DOWN", "52:54:00:11:00:05", "", "", 0, 1500, 0, 0, 0},
-		{"bond0", "UP", "52:54:00:11:00:02", "Uplink to the switch", "192.168.2.1", 24, 9000, 612.8e9, 594.1e9, 0.31},
-		{"bond0.20", "UP", "52:54:00:11:00:02", "Servers", "192.168.20.1", 24, 9000, 583.5e9, 566.4e9, 0.28},
-		{"bond0.30", "UP", "52:54:00:11:00:02", "Phones", "192.168.30.1", 24, 1500, 18.9e9, 19.3e9, 0.02},
-		{"br0", "UP", "52:54:00:11:00:04", "Lab", "192.168.3.1", 24, 1500, 3.1e9, 9.5e9, 0.01},
-		{"br0.70", "UP", "52:54:00:11:00:04", "Test devices", "192.168.70.1", 24, 1500, 1.2e9, 4.4e9, 0.005},
+		{"eth1.50", "UP", "52:54:00:dd:ee:ff", "Guests", "192.168.50.1", 24, 1500, 21.4e9, 187.2e9, 0.12, 0},
+		{"eth1.60", "DOWN", "52:54:00:dd:ee:ff", "Cameras", "", 0, 1500, 0, 0, 0, 0},
+		{"eth2", "UP", "52:54:00:11:00:02", "Switch, port 1", "", 0, 9000, 612.8e9, 594.1e9, 0.31, 0},
+		{"eth3", "DOWN", "52:54:00:11:00:02", "Switch, port 2", "", 0, 9000, 0, 0, 0, 0},
+		// A bad cable.
+		{"eth4", "UP", "52:54:00:11:00:04", "", "", 0, 1500, 3.2e9, 9.7e9, 0.01, 12 + int64(t/90)},
+		{"eth5", "DOWN", "52:54:00:11:00:05", "", "", 0, 1500, 0, 0, 0, 0},
+		{"bond0", "UP", "52:54:00:11:00:02", "Uplink to the switch", "192.168.2.1", 24, 9000, 612.8e9, 594.1e9, 0.31, 0},
+		{"bond0.20", "UP", "52:54:00:11:00:02", "Servers", "192.168.20.1", 24, 9000, 583.5e9, 566.4e9, 0.28, 0},
+		{"bond0.30", "UP", "52:54:00:11:00:02", "Phones", "192.168.30.1", 24, 1500, 18.9e9, 19.3e9, 0.02, 0},
+		{"br0", "UP", "52:54:00:11:00:04", "Lab", "192.168.3.1", 24, 1500, 3.1e9, 9.5e9, 0.01, 0},
+		{"br0.70", "UP", "52:54:00:11:00:04", "Test devices", "192.168.70.1", 24, 1500, 1.2e9, 4.4e9, 0.005, 0},
 	} {
 		flags := []string{"BROADCAST", "MULTICAST"}
 		if i.name != "eth1.60" {
@@ -169,8 +171,8 @@ func interfacesOutput(elapsed time.Duration) string {
 			"flags":     flags,
 			"addr_info": addresses,
 			"stats64": map[string]any{
-				"rx": map[string]any{"bytes": int64(i.rx + i.share*bytesPerMbit*upRate.integral(t))},
-				"tx": map[string]any{"bytes": int64(i.tx + i.share*bytesPerMbit*downRate.integral(t))},
+				"rx": map[string]any{"bytes": int64(i.rx + i.share*bytesPerMbit*upRate.integral(t)), "errors": i.errors, "dropped": 0},
+				"tx": map[string]any{"bytes": int64(i.tx + i.share*bytesPerMbit*downRate.integral(t)), "errors": 0, "dropped": 0},
 			},
 		})
 	}

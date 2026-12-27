@@ -13,6 +13,11 @@ type APIError struct {
 	Message    string
 }
 
+// ErrNotConfigured is returned for the state of a service that VyOS
+// reports as not configured. The app shows that as a state, not as a
+// failure.
+var ErrNotConfigured = errors.New("not configured")
+
 func (e *APIError) Error() string {
 	return fmt.Sprintf("vyos api error (http %d): %s", e.StatusCode, e.Message)
 }

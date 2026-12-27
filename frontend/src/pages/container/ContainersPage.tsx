@@ -10,11 +10,14 @@ import {
   type ContainerFieldsProps,
 } from '../../components/container/ContainerFields'
 import ContainerImageField from '../../components/container/ContainerImageField'
+import ContainerStateBadge from '../../components/container/ContainerStateBadge'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
 import FormDrawer from '../../components/FormDrawer'
+import LoadError from '../../components/LoadError'
 import LoadState from '../../components/LoadState'
 import TextField from '../../components/TextField'
+import { useContainerStates } from '../../hooks/useContainerStates'
 import { useOwnContainer } from '../../hooks/useOwnContainer'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { containerFormToOps, containerToFormValues } from '../../lib/containerForm'
@@ -31,17 +34,18 @@ import { compareStrings } from '../../lib/sortable'
 import { useContainerImageUpdateChecksStore } from '../../store/containerImageUpdateChecks'
 import { queueChanges } from '../../store/pendingChanges'
 
-const columns: Column<ContainerDefinition>[] = [
-  {
-    label: 'Name',
-    render: ({ name }) => (
-      <Anchor component={Link} to={`/container/containers/${encodeURIComponent(name)}`} inherit>
-        {name}
-      </Anchor>
-    ),
-    compare: (a, b) => compareStrings(a.name, b.name),
-    mono: true,
-  },
+const nameColumn: Column<ContainerDefinition> = {
+  label: 'Name',
+  render: ({ name }) => (
+    <Anchor component={Link} to={`/container/containers/${encodeURIComponent(name)}`} inherit>
+      {name}
+    </Anchor>
+  ),
+  compare: (a, b) => compareStrings(a.name, b.name),
+  mono: true,
+}
+
+const configColumns: Column<ContainerDefinition>[] = [
   { label: 'Image', render: (container) => container.image, mono: true },
   {
     label: 'Network',
@@ -62,10 +66,19 @@ export default function ContainersPage() {
   const containers = rows(parseContainers, (container) => containerNamePath(container.name))
   const networks = rows(parseContainerNetworks, (network) => containerNetworkPath(network.name))
   const { ownName, deleteWarning } = useOwnContainer()
+  const states = useContainerStates()
   const checks = useContainerImageUpdateChecksStore((s) => s.checks)
   const [adding, setAdding] = useState(false)
 
   const addButton = <Button onClick={() => setAdding(true)}>Add container</Button>
+
+  const stateColumn: Column<ContainerDefinition> = {
+    label: 'State',
+    render: ({ name }) => {
+      const state = states.stateOf(name)
+      return state && <ContainerStateBadge state={state} />
+    },
+  }
 
   function hasUpdate({ name, image }: ContainerDefinition) {
     const check = checks[name]
@@ -77,16 +90,17 @@ export default function ContainersPage() {
       <AreaAction>{addButton}</AreaAction>
 
       <LoadState loaded={loaded} isError={isError} error="Failed to load container configuration.">
+        {states.isError && <LoadError>Failed to load the state of the containers.</LoadError>}
         <DataTable
           rows={containers}
           rowKey={(container) => container.name}
-          columns={columns}
+          columns={[nameColumn, stateColumn, ...configColumns]}
           badges={(container) => (
             <>
-              {container.name === ownName && <Badge>This app</Badge>}
-              {container.disabled && <Badge color="gray">Disabled</Badge>}
-              {container.privileged && <Badge color="yellow">Privileged</Badge>}
-              {hasUpdate(container) && <Badge color="blue">Update available</Badge>}
+              {container.name === ownName && <Badge miw="max-content">This app</Badge>}
+              {container.disabled && <Badge color="gray" miw="max-content">Disabled</Badge>}
+              {container.privileged && <Badge color="yellow" miw="max-content">Privileged</Badge>}
+              {hasUpdate(container) && <Badge color="blue" miw="max-content">Update available</Badge>}
             </>
           )}
           actions={(container) => (

@@ -294,6 +294,11 @@ export interface NetworkInterface {
    * for how a bytes/sec rate is derived from successive polls. */
   rxBytes?: number
   txBytes?: number
+  /** Packets since the interface last came up, absent like the bytes. */
+  rxErrors?: number
+  txErrors?: number
+  rxDropped?: number
+  txDropped?: number
 }
 
 export interface InterfacesResponse {
@@ -514,6 +519,24 @@ export function importConfig(
   return apiRequest<CommitResponse>('/api/config/import', {
     body: { content, mode, confirmSeconds: confirmSeconds || undefined },
   })
+}
+
+/** A container on the router. The backend leaves out everything that could
+ * contain a secret. */
+export interface ContainerState {
+  name: string
+  /** Podman's own word, such as "running". */
+  state: string
+  /** Absent without a health check. */
+  health?: 'healthy' | 'unhealthy' | 'starting'
+  /** How long it has been running by the clock of the router: "3 days". */
+  upFor?: string
+  exitCode: number
+  restarts: number
+}
+
+export function getContainerStates(): Promise<{ containers: ContainerState[] }> {
+  return apiRequest('/api/container/states')
 }
 
 export interface ContainerImage {

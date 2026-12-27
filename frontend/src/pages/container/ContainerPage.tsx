@@ -13,13 +13,16 @@ import {
 } from '../../components/container/ContainerFields'
 import ContainerImageField from '../../components/container/ContainerImageField'
 import ContainerImageUpdateCheck from '../../components/container/ContainerImageUpdateCheck'
+import ContainerStateBadge from '../../components/container/ContainerStateBadge'
 import EntryPage from '../../components/EntryPage'
 import ListField from '../../components/ListField'
+import LoadError from '../../components/LoadError'
 import LoadState from '../../components/LoadState'
 import OptionalFieldset from '../../components/OptionalFieldset'
 import SelectField from '../../components/SelectField'
 import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
+import { useContainerStates } from '../../hooks/useContainerStates'
 import { useOwnContainer } from '../../hooks/useOwnContainer'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { containerFormToOps, containerToFormValues } from '../../lib/containerForm'
@@ -49,6 +52,8 @@ export default function ContainerPage() {
   )
   const { ownName, deleteWarning } = useOwnContainer()
   const isOwn = name === ownName
+  const { stateOf, isError: isStateError } = useContainerStates()
+  const state = stateOf(name)
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load container configuration.">
@@ -61,6 +66,7 @@ export default function ContainerPage() {
         warning={deleteWarning(name)}
         badges={
           <>
+            {state && <ContainerStateBadge state={state} />}
             {isOwn && <Badge>This app</Badge>}
             {container?.disabled && <Badge color="gray">Disabled</Badge>}
             {container?.privileged && <Badge color="yellow">Privileged</Badge>}
@@ -69,6 +75,7 @@ export default function ContainerPage() {
       >
         {(row) => (
           <>
+            {isStateError && <LoadError>Failed to load the state of the container.</LoadError>}
             {isOwn && (
               <Alert color="yellow" mb="md" py="xs">
                 This app runs in this container. Each change restarts it, so you can't reach the app for a moment after

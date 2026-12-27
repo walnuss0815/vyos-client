@@ -83,6 +83,20 @@ describe('InterfacesTable', () => {
     expect(screen.getByText('fe80::1/64 (link)')).toBeInTheDocument()
   })
 
+  it('shows errors and drops of both directions together, and nothing without any', () => {
+    const state = (counters: Partial<NetworkInterface>) => {
+      const { unmount } = render(<InterfacesTable interfaces={[{ ...eth0, ...counters }]} />)
+      const text = screen.getAllByRole('cell')[1].textContent
+      unmount()
+      return text
+    }
+    expect(state({ rxErrors: 10, txErrors: 2, rxDropped: 300, txDropped: 40 })).toBe('up 12 errors340 dropped')
+    expect(state({ rxErrors: 1, txErrors: 0, rxDropped: 0, txDropped: 0 })).toBe('up 1 error')
+    expect(state({ rxErrors: 1234567, txErrors: 0 })).toBe('up 1.2M errors')
+    expect(state({ rxErrors: 0, txErrors: 0, rxDropped: 0, txDropped: 0 })).toBe('up')
+    expect(state({})).toBe('up')
+  })
+
   it('shows an empty-state message when there are no interfaces', () => {
     render(<InterfacesTable interfaces={[]} />)
     expect(screen.getByText(/no interfaces found/i)).toBeInTheDocument()

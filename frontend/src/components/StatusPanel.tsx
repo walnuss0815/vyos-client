@@ -1,6 +1,7 @@
 import { Badge, Button, Group, Paper, Text } from '@mantine/core'
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
+import { isNotConfigured } from '../hooks/useLiveState'
 import LoadState from './LoadState'
 import Section from './Section'
 
@@ -16,7 +17,7 @@ interface StatusPanelProps<D> {
 
 /** The live state of a service on the router. The queue doesn't affect it. */
 export default function StatusPanel<D>({ query, error, notRunning, children }: StatusPanelProps<D>) {
-  const { data, isEnabled, isError, isFetching, refetch } = query
+  const { data, error: failure, isEnabled, isError, isFetching, refetch } = query
 
   return (
     <Section
@@ -29,7 +30,11 @@ export default function StatusPanel<D>({ query, error, notRunning, children }: S
         )
       }
     >
-      {notRunning && !isError ? (
+      {isNotConfigured(failure) ? (
+        <Paper withBorder px="md" py="xs">
+          <Badge color="gray">Not configured</Badge>
+        </Paper>
+      ) : notRunning && !isError ? (
         <Paper withBorder px="md" py="xs">
           <Group gap="xs">
             <Badge color="gray">Not running</Badge>

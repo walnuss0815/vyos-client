@@ -92,7 +92,12 @@ export default function InterfacesTable({ interfaces, links, linksLoading }: Int
   )
 }
 
-function describeState({ operState, adminState }: NetworkInterface) {
+/** Short, so that the column stays narrow: 1.2K. */
+const formatCount = new Intl.NumberFormat('en', { notation: 'compact' }).format
+
+function describeState({ operState, adminState, ...counters }: NetworkInterface) {
+  const errors = (counters.rxErrors ?? 0) + (counters.txErrors ?? 0)
+  const dropped = (counters.rxDropped ?? 0) + (counters.txDropped ?? 0)
   return (
     <>
       <Badge color={STATE_COLORS[operState] ?? 'gray'} miw="max-content">
@@ -105,6 +110,20 @@ function describeState({ operState, adminState }: NetworkInterface) {
             (admin: {adminState})
           </Text>
         </>
+      )}
+      {errors > 0 && (
+        <>
+          {' '}
+          {/* Reaches into the padding of the cell: the table has no space left. */}
+          <Badge color="yellow" miw="max-content" px={5} mr={-10}>
+            {formatCount(errors)} {errors === 1 ? 'error' : 'errors'}
+          </Badge>
+        </>
+      )}
+      {dropped > 0 && (
+        <Text span size="xs" c="dimmed" className="block">
+          {formatCount(dropped)} dropped
+        </Text>
       )}
     </>
   )

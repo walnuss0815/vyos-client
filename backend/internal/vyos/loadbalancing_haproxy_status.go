@@ -47,7 +47,7 @@ func ParseHAProxyStatus(raw string) []HAProxyStatusRow {
 // ShowHAProxyStatus runs `show haproxy` and parses its
 // frontend/backend/server status table.
 func (c *Client) ShowHAProxyStatus(ctx context.Context) ([]HAProxyStatusRow, error) {
-	raw, err := c.Show(ctx, []string{"haproxy"})
+	raw, err := c.showService(ctx, []string{"haproxy"})
 	if err != nil {
 		return nil, err
 	}

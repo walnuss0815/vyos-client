@@ -159,6 +159,7 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /api/dhcp/leases", authed(s.handleDHCPLeases))
 	mux.Handle("GET /api/logs", authed(s.handleLogs))
 
+	mux.Handle("GET /api/container/states", authed(s.handleContainerStates))
 	mux.Handle("GET /api/container/images", authed(s.handleContainerImages))
 	mux.Handle("POST /api/container/images", authed(s.handlePullContainerImage))
 	mux.Handle("DELETE /api/container/images", authed(s.handleDeleteContainerImage))

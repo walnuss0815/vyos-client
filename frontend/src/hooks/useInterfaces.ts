@@ -1,6 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
 import { getInterfaces } from '../lib/vyosApi'
-import { useRefetchInterval } from '../store/refreshSettings'
+import { useLiveState } from './useLiveState'
 
 /** Live interface state (MAC, addresses, link state), shared by the
  * Dashboard preview and the full Interfaces page. Auto-refreshes per
@@ -19,11 +18,10 @@ import { useRefetchInterval } from '../store/refreshSettings'
  * too, rather than issuing a second redundant request for the same
  * data. */
 export function useInterfaces(refetchIntervalOverride?: number | false) {
-  const sharedRefetchInterval = useRefetchInterval()
-  return useQuery({
+  return useLiveState({
     queryKey: ['interfaces'],
     queryFn: getInterfaces,
     select: (res) => res.interfaces,
-    refetchInterval: refetchIntervalOverride ?? sharedRefetchInterval,
+    refetchInterval: refetchIntervalOverride,
   })
 }
