@@ -1,7 +1,12 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { PageLoadError } from '../lib/lazyPage'
 
 interface Props {
   children: ReactNode
+  /** Set (to the current path) only around the routed page. The boundary
+   * then handles nothing but failed page downloads, until this changes;
+   * every other error goes on to the boundary above. */
+  pageKey?: string
 }
 
 interface State {
@@ -34,6 +39,10 @@ export default class ErrorBoundary extends Component<Props, State> {
     console.error('Unhandled UI error:', error, info.componentStack)
   }
 
+  componentDidUpdate(prevProps: Props, prevState: State) {
+    if (prevState.error && prevProps.pageKey !== this.props.pageKey) this.handleReset()
+  }
+
   handleReset = () => {
     this.setState({ error: null })
   }
@@ -41,6 +50,25 @@ export default class ErrorBoundary extends Component<Props, State> {
   render() {
     const { error } = this.state
     if (!error) return this.props.children
+
+    if (this.props.pageKey !== undefined) {
+      if (!(error instanceof PageLoadError)) throw error
+      return (
+        <div role="alert" className="mx-auto max-w-5xl px-6 py-8">
+          <p className="mb-1 text-lg font-semibold text-white">This page couldn&apos;t be loaded</p>
+          <p className="mb-4 text-sm text-slate-400">
+            The router may be restarting, or this app was updated in the meantime. Queued changes
+            are kept when you reload, except those that contain secrets.
+          </p>
+          <button
+            onClick={() => window.location.reload()}
+            className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-500"
+          >
+            Reload
+          </button>
+        </div>
+      )
+    }
 
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-surface-950 px-4 text-center">

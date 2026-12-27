@@ -1,7 +1,9 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
+import { Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { lazyPage } from '../lib/lazyPage'
 import { server } from '../test/mocks/server'
 import { createTestQueryClient, renderWithProviders } from '../test/testUtils'
 import { useSessionStore } from '../store/session'
@@ -172,5 +174,48 @@ describe('Layout', () => {
 
       expect(document.querySelector('[aria-hidden="true"].bg-black\\/60')).not.toBeInTheDocument()
     })
+  })
+})
+
+describe('Layout with pages that are downloaded when opened', () => {
+  function renderWithLogsPage(load: Parameters<typeof lazyPage>[0]) {
+    const LogsPage = lazyPage(load)
+    renderWithProviders(
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="/" element={<p>Dashboard content</p>} />
+          <Route path="/logs" element={<LogsPage />} />
+          <Route path="/files" element={<p>Files content</p>} />
+        </Route>
+      </Routes>,
+    )
+  }
+
+  it('keeps the previous page visible until the next one is loaded', async () => {
+    const user = userEvent.setup()
+    let finish = (_page: { default: () => React.JSX.Element }) => {}
+    renderWithLogsPage(() => new Promise((resolve) => (finish = resolve)))
+
+    await user.click(screen.getByRole('link', { name: 'Logs' }))
+    expect(screen.getByText('Dashboard content')).toBeVisible()
+
+    finish({ default: () => <p>Logs content</p> })
+    expect(await screen.findByText('Logs content')).toBeVisible()
+    expect(screen.queryByText('Dashboard content')).not.toBeInTheDocument()
+  })
+
+  it('offers a reload when a page fails to load, and still opens other pages', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const user = userEvent.setup()
+    renderWithLogsPage(() => Promise.reject(new TypeError('Failed to fetch')))
+
+    await user.click(screen.getByRole('link', { name: 'Logs' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent("This page couldn't be loaded")
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeVisible()
+
+    await user.click(screen.getByRole('link', { name: /^Files/ }))
+    expect(await screen.findByText('Files content')).toBeVisible()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    consoleError.mockRestore()
   })
 })

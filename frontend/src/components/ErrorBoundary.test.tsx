@@ -68,4 +68,21 @@ describe('ErrorBoundary', () => {
     expect(screen.getByText('All good')).toBeInTheDocument()
     consoleError.mockRestore()
   })
+
+  it('leaves errors other than failed page downloads to the boundary above', () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    render(
+      <ErrorBoundary>
+        <p>Menu</p>
+        <ErrorBoundary pageKey="/logs">
+          <Bomb shouldThrow={true} />
+        </ErrorBoundary>
+      </ErrorBoundary>,
+    )
+
+    expect(screen.getByText('Something went wrong')).toBeInTheDocument()
+    expect(screen.queryByText('Menu')).not.toBeInTheDocument()
+    consoleError.mockRestore()
+  })
 })

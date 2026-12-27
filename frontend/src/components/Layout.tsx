@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useSystemInfo } from '../hooks/useSystemInfo'
 import { DEFAULT_DOCUMENT_TITLE } from '../lib/constants'
 import { useSessionStore } from '../store/session'
 import ConfigWarningsBanner from './ConfigWarningsBanner'
+import ErrorBoundary from './ErrorBoundary'
 import PendingChangesBar from './PendingChangesBar'
 import ThemeToggle from './ThemeToggle'
 import ThroughputRecorder from './ThroughputRecorder'
@@ -186,7 +187,13 @@ export default function Layout() {
 
       <main className="flex-1 overflow-y-auto pt-14 pb-24 lg:pt-0">
         <ConfigWarningsBanner />
-        <Outlet />
+        <ErrorBoundary pageKey={location.pathname}>
+          {/* Only the first page shows the fallback: the router navigates
+              in a transition, which keeps the previous page meanwhile. */}
+          <Suspense fallback={<p className="px-6 py-8 text-sm text-slate-400">Loading…</p>}>
+            <Outlet />
+          </Suspense>
+        </ErrorBoundary>
       </main>
 
       <PendingChangesBar />

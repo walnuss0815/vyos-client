@@ -18,6 +18,7 @@
     var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
     var dark = mode === 'dark' || (mode === 'auto' && prefersDark)
     if (dark) document.documentElement.classList.add('dark')
+    document.documentElement.setAttribute('data-mantine-color-scheme', dark ? 'dark' : 'light')
   } catch {
     // Storage disabled/corrupt/etc. - fall through to the light
     // default rather than block rendering.
