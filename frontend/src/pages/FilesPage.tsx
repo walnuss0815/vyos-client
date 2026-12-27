@@ -16,7 +16,9 @@ import type { FileBrowserEntry, FileBrowserResult } from '../lib/vyosApi'
  * them can be opened. */
 export default function FilesPage() {
   const { data, isError } = useFileBrowserRoots()
-  const address = useParams()['*']
+  // Without `top`, `*` is that of the route around App.
+  const { top, '*': rest } = useParams()
+  const address = top && `${top}/${rest}`
 
   function content() {
     if (!data?.enabled) return <Disabled />

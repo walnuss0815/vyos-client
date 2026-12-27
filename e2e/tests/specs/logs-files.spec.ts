@@ -35,7 +35,7 @@ test('browses the files of the router, with an address for each of them', async 
   await page.goBack()
   await expect(tableRow(page, 'vyos-postconfig-bootup.script')).toBeVisible()
   await page.goto('/files/config/config.boot')
-  await expect(page.getByText("This app doesn't show /config/config.boot.")).toBeVisible()
+  await expect(page.getByText("This app doesn't show /config/config.boot, because it contains passwords")).toBeVisible()
   await page.goto('/files/etc/shadow')
   await expect(page.getByText("This app doesn't show /etc/shadow.")).toBeVisible()
   await page.getByRole('link', { name: '/var/log' }).click()
