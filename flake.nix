@@ -34,6 +34,7 @@
             qemu
             minisign # verify VyOS nightly build signatures
             expect # serial console automation for VM bootstrap
+            openssl # random API key/password for the VM, test certificates
             playwright-driver # e2e/tests' browser - see PLAYWRIGHT_BROWSERS_PATH below
 
             # --- Misc ---
