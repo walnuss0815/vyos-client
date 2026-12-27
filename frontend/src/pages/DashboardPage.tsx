@@ -121,14 +121,24 @@ export default function DashboardPage() {
         </SimpleGrid>
       </Paper>
 
-      <div className="mb-4 grid gap-4 md:grid-cols-[1fr_1fr_1.4fr]">
+      <div className="mb-4 grid gap-4 md:grid-cols-3">
         <ChartPanel title="CPU load">
           <PercentChart {...percentChart} label="CPU load" value={liveCharts ? uptime?.load1 : undefined} />
         </ChartPanel>
         <ChartPanel title="Memory">
           <PercentChart {...percentChart} label="Memory used" value={liveCharts ? memoryPercent : undefined} />
         </ChartPanel>
-        <ThroughputPanel names={shownInterfaces?.map(({ name }) => name) ?? []} emptyLabel={emptyLabel(interfaces)} />
+        <ChartPanel title="Storage">
+          <PercentChart
+            {...percentChart}
+            emptyLabel={percentChart.emptyLabel ?? (storage ? undefined : 'Unavailable')}
+            label="Storage used"
+            value={liveCharts ? storagePercent : undefined}
+          />
+        </ChartPanel>
+        <div className="md:col-span-3">
+          <ThroughputPanel names={shownInterfaces?.map(({ name }) => name) ?? []} emptyLabel={emptyLabel(interfaces)} />
+        </div>
       </div>
 
       <Section

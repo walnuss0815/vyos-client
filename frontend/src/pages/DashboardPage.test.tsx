@@ -121,6 +121,7 @@ describe('failed requests', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load uptime, CPU, memory and storage.')
     expect(region('CPU load').getByText('Unable to load')).toBeInTheDocument()
     expect(region('Memory').getByText('Unable to load')).toBeInTheDocument()
+    expect(region('Storage').getByText('Unable to load')).toBeInTheDocument()
     expect(await screen.findByText('test-router')).toBeInTheDocument()
     expect(await region('Throughput').findByText('Collecting data…')).toBeInTheDocument()
   })
@@ -242,12 +243,12 @@ describe('charts', () => {
   it('collects data first', async () => {
     mockInterfaces('eth0')
     renderDashboard()
-    // CPU, memory and throughput.
-    await waitFor(() => expect(screen.getAllByText('Collecting data…')).toHaveLength(3))
+    // CPU, memory, storage and throughput.
+    await waitFor(() => expect(screen.getAllByText('Collecting data…')).toHaveLength(4))
     expect(region('Throughput').getByText('Download: —')).toBeInTheDocument()
   })
 
-  it('draws CPU and memory after two polls', async () => {
+  it('draws CPU, memory and storage after two polls', async () => {
     mockResources()
     const { queryClient } = renderDashboard()
     await screen.findByText('3w 2d 5h 12m 45s')
@@ -257,6 +258,7 @@ describe('charts', () => {
       'Last 5 minutes. CPU load: latest 12%, lowest 12%, highest 12%',
     )
     expect(region('Memory').getByText('Memory used: 38%')).toBeInTheDocument()
+    expect(region('Storage').getByRole('img', { name: /Storage used: latest \d+%/ })).toBeInTheDocument()
 
     // The old line would look like a live one.
     await userEvent.click(chartsToggle())
@@ -275,7 +277,7 @@ describe('charts', () => {
     renderDashboard()
     expect(chartsToggle()).not.toBeChecked()
     await screen.findByRole('combobox', { name: 'Throughput interface' })
-    expect(screen.getAllByText('Live charts are off')).toHaveLength(3)
+    expect(screen.getAllByText('Live charts are off')).toHaveLength(4)
     expect(screen.queryByText('Collecting data…')).not.toBeInTheDocument()
     expect(region('Throughput').getByText('Upload: —')).toBeInTheDocument()
   })
