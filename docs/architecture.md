@@ -31,6 +31,15 @@ and no config file of its own — only environment variables at startup
 transiently, signed session tokens that need no server-side storage at
 all (see [Auth: stateless sessions](#auth-stateless-sessions) below).
 
+The backend also serves the built frontend, embedded in its binary
+(`backend/internal/webapp`). Scripts, styles, SVG images and the start
+page are compressed once at startup. Files below `/assets/` have a
+content hash in their name, so browsers may keep them for good, and a
+missing one is a 404; everything else is revalidated on each visit, and
+unknown paths open the app. API responses are deliberately not
+compressed: they can contain secrets, and compressing those together
+with user input is a known attack surface (BREACH).
+
 ## Why REST only (no SSH, no GraphQL)
 
 This was a deliberate scoping decision, not an oversight — worth
