@@ -2374,8 +2374,9 @@ func TestFiles_DirectoryListing(t *testing.T) {
 		Path        string `json:"path"`
 		IsDirectory bool   `json:"isDirectory"`
 		Entries     []struct {
-			Name  string `json:"name"`
-			IsDir bool   `json:"isDir"`
+			Name    string `json:"name"`
+			IsDir   bool   `json:"isDir"`
+			Blocked bool   `json:"blocked"`
 		} `json:"entries"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
@@ -2385,7 +2386,10 @@ func TestFiles_DirectoryListing(t *testing.T) {
 		t.Fatalf("out = %+v", out)
 	}
 	if len(out.Entries) != 2 || out.Entries[0].Name != "scripts" || !out.Entries[0].IsDir {
-		t.Errorf("Entries = %+v", out.Entries)
+		t.Fatalf("Entries = %+v", out.Entries)
+	}
+	if out.Entries[0].Blocked || !out.Entries[1].Blocked {
+		t.Errorf("only config.boot must be blocked: %+v", out.Entries)
 	}
 }
 

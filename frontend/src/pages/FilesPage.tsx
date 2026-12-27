@@ -1,4 +1,4 @@
-import { Alert, Anchor, Breadcrumbs, Button, Code, Paper, Stack, Text, Title } from '@mantine/core'
+import { Alert, Anchor, Badge, Breadcrumbs, Button, Code, Paper, Stack, Text, Title } from '@mantine/core'
 import IconFile from '@tabler/icons-react/icons/IconFile'
 import IconFolder from '@tabler/icons-react/icons/IconFolder'
 import { Link, Navigate, useParams } from 'react-router-dom'
@@ -53,20 +53,31 @@ function PathView({ path, roots }: { path: string; roots: string[] }) {
     {
       label: 'Name',
       mono: true,
-      render: ({ name, isDir, linkTarget }) => {
+      render: ({ name, isDir, linkTarget, blocked }) => {
         const Icon = isDir ? IconFolder : IconFile
+        const label = (
+          <>
+            <Icon aria-hidden size={16} stroke={1.75} className="shrink-0" />
+            {isDir ? `${name}/` : name}
+          </>
+        )
         return (
           <>
-            <Anchor
-              component={Link}
-              to={fileAddress(`${path}/${name}`)}
-              inherit
-              fz="xs"
-              className="inline-flex items-center gap-1.5"
-            >
-              <Icon aria-hidden size={16} stroke={1.75} className="shrink-0" />
-              {isDir ? `${name}/` : name}
-            </Anchor>
+            {blocked ? (
+              <Text span size="xs" ff="monospace" c="dimmed" className="inline-flex items-center gap-1.5">
+                {label} <Badge color="gray">Not shown</Badge>
+              </Text>
+            ) : (
+              <Anchor
+                component={Link}
+                to={fileAddress(`${path}/${name}`)}
+                inherit
+                fz="xs"
+                className="inline-flex items-center gap-1.5"
+              >
+                {label}
+              </Anchor>
+            )}
             {linkTarget && (
               <Text span size="xs" ff="monospace" c="dimmed">
                 → {linkTarget}
@@ -101,8 +112,20 @@ function PathView({ path, roots }: { path: string; roots: string[] }) {
 
       {refused ? (
         <Alert color="yellow">
-          This app doesn't show {path}. It only opens files below {roots.join(' and ')}, but none that can contain
-          unmasked passwords or keys, and none with unusual characters in the name.
+          {path.endsWith('.boot') ? (
+            <>
+              This app doesn't show {path}, because it contains passwords and keys in plain text. See{' '}
+              <Anchor component={Link} to="/config-tree/set-commands" inherit>
+                Set Commands
+              </Anchor>{' '}
+              for the running configuration, with these values hidden.
+            </>
+          ) : (
+            <>
+              This app doesn't show {path}. It only opens files below {roots.join(' and ')}, but none that can contain
+              unmasked passwords or keys, and none with unusual characters in the name.
+            </>
+          )}
         </Alert>
       ) : (
         <LoadState loaded={entry !== undefined} isError={isError} error={`Failed to load ${path}.`}>

@@ -1354,6 +1354,8 @@ func seedFiles(fake *testutil.FakeVyOS) {
 	script := "#!/bin/sh\n# This script is executed at boot time after VyOS configuration is fully applied.\n" +
 		"# Any modifications required to work around unfixed bugs can be placed here.\n\n/config/scripts/notify.sh booted\n"
 	file("/config/scripts/vyos-postconfig-bootup.script", "POSIX shell script, ASCII text executable", script)
+	file("/config/scripts/vyos-preconfig-bootup.script", "POSIX shell script, ASCII text executable",
+		"#!/bin/sh\n# This script is executed at boot time before VyOS configuration is applied.\n")
 	file("/config/first-boot.sh", "POSIX shell script, ASCII text executable", script)
 	file("/config/random-seed", "data",
 		"00000000  8f 3a 51 c0 77 1e d4 09  b2 66 fa 10 4d 93 e8 2b  |.:Q.w....f..M..+|\n"+
@@ -1363,6 +1365,9 @@ func seedFiles(fake *testutil.FakeVyOS) {
 		"-rw-r----- 1 root 1.2M Dec 27 16:02 messages",
 		"-rw-r----- 1 root 3.1M Dec 27 00:00 vyos-router.log")
 	directory("/var/log/nginx", "-rw-r----- 1 www-data 48K Dec 27 16:01 access.log")
+	file("/var/log/nginx/access.log", "ASCII text",
+		strings.Repeat("192.168.1.10 - - [27/Dec/2026:16:01:07 +0000] \"POST /retrieve HTTP/1.1\" 200 412\n", 200))
+	file("/var/log/vyos-router.log", "ASCII text", strings.Repeat("Dec 27 00:00:03 vyos-router[812]: Mounting VyOS Config...done.\n", 300))
 	file("/var/log/messages", "ASCII text", strings.Repeat("Dec 27 16:02:11 systemd[1]: Started session of user admin.\n", 40000))
 }
 

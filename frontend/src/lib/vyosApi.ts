@@ -727,6 +727,8 @@ export function getFileBrowserRoots(): Promise<FileBrowserRootsResponse> {
 export interface FileBrowserEntry {
   name: string
   isDir: boolean
+  /** The backend refuses to open it. */
+  blocked?: boolean
   /** ls -hlFGL's permission string, e.g. "drwxr-xr-x" - shown as-is,
    * not reinterpreted. */
   permissions: string

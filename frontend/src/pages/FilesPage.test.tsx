@@ -230,6 +230,33 @@ describe('FilesPage', () => {
     expect(path.getAllByRole('link').map((link) => link.textContent)).toEqual(['/var/log'])
   })
 
+  it('does not link to files that can not be opened', async () => {
+    const file = { isDir: false, permissions: '-rw-r--r--', size: '14K', modified: 'Jan 1' }
+    server.use(
+      http.get('/api/files', () =>
+        HttpResponse.json({
+          path: '/config',
+          isDirectory: true,
+          entries: [
+            { ...file, name: 'config.boot', blocked: true },
+            { ...file, name: 'notes.txt' },
+          ],
+        }),
+      ),
+    )
+    renderFiles()
+    expect(await screen.findByRole('link', { name: 'notes.txt' })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: /config\.boot.*Not shown/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'config.boot' })).not.toBeInTheDocument()
+  })
+
+  it('points to the masked configuration instead of a configuration file', async () => {
+    server.use(http.get('/api/files', () => HttpResponse.json({ error: 'refused' }, { status: 400 })))
+    renderFiles('/files/config/config.boot')
+    expect(await screen.findByRole('alert')).toHaveTextContent('contains passwords and keys in plain text')
+    expect(screen.getByRole('link', { name: 'Set Commands' })).toHaveAttribute('href', '/config-tree/set-commands')
+  })
+
   it('explains why a path is refused', async () => {
     server.use(http.get('/api/files', () => HttpResponse.json({ error: 'refused' }, { status: 400 })))
     renderFiles('/files/etc/shadow')
