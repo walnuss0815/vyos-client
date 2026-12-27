@@ -231,6 +231,15 @@ func (c *Client) ShowCPU(ctx context.Context) (*SystemCPU, error) {
 //	Cores:            8
 //	Current MHz:      3943.420
 //
+// Newer VyOS versions print one block per CPU *type* instead, with
+// "Clusters" and "Cores per cluster" on some ARM systems:
+//
+//	CPU Vendor:        AuthenticAMD
+//	Model:             AMD Ryzen 7 PRO 5850U with Radeon Graphics
+//	Sockets:           1
+//	Cores per socket:  8
+//	Threads per core:  2
+//
 // Sums Cores across every block and reports the first block's Model
 // as representative - a router with multiple physical CPU packages of
 // different models would be highly unusual. Individual fields can be
@@ -240,16 +249,24 @@ func (c *Client) ShowCPU(ctx context.Context) (*SystemCPU, error) {
 // prefix rather than fixed column position so that's harmless here.
 func ParseSystemCPU(text string) *SystemCPU {
 	out := &SystemCPU{}
+	packages := 1 // sockets or clusters of the current block
 	for _, line := range strings.Split(text, "\n") {
-		if rest, ok := strings.CutPrefix(line, "Model:"); ok {
+		label, value, _ := strings.Cut(line, ":")
+		value = strings.TrimSpace(value)
+		switch label {
+		case "":
+			packages = 1
+		case "Model":
 			if out.Model == "" {
-				out.Model = strings.TrimSpace(rest)
+				out.Model = value
 			}
-			continue
-		}
-		if rest, ok := strings.CutPrefix(line, "Cores:"); ok {
-			if n, err := strconv.Atoi(strings.TrimSpace(rest)); err == nil {
-				out.Cores += n
+		case "Sockets", "Clusters":
+			if n, err := strconv.Atoi(value); err == nil {
+				packages = n
+			}
+		case "Cores", "Cores per socket", "Cores per cluster":
+			if n, err := strconv.Atoi(value); err == nil {
+				out.Cores += packages * n
 			}
 		}
 	}

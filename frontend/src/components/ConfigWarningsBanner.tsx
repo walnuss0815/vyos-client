@@ -7,7 +7,8 @@ import { useSystemInfo } from '../hooks/useSystemInfo'
  * see lib/configWarnings.ts for the individual checks and
  * hooks/useConfigWarnings.ts for how they're sourced. Rendered inline
  * at the top of Layout.tsx's <main>, above the page's own content, on
- * every authenticated page - not a dedicated audit page, and not
+ * every authenticated page except the Dashboard, which lists the
+ * warnings itself - not a dedicated audit page, and not
  * inline per-page warnings (both considered and explicitly not chosen
  * for this pass).
  *

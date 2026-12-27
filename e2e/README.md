@@ -159,7 +159,8 @@ pipeline itself:
   not a hardcoded value - proving the whole hash-verification pipeline
   determined *who* logged in, not just *that* someone did. Also
   confirms real operational data: the Dashboard shows the live VM's
-  actual hostname and VyOS version, via a real `GET /api/system/info`.
+  actual hostname, VyOS version, uptime, CPU, memory and interfaces, draws
+  the live charts, and doesn't request the routing tables.
 - **Masking against real VyOS config** (`masking.spec.ts`): the test
   API key added during bootstrap is a genuine `service https api keys
   id <name> key <secret>` entry in the VM's actual running config - the
@@ -292,10 +293,9 @@ happened, not a real test failure; just retry once load settles.
   it against a fake VyOS server.
 - **CPU/memory/uptime/storage parser formats were reconstructed from
   vyos-1x's Python source, not confirmed against a real router** at
-  the time they were written (see `docs/roadmap.md`) - this suite
-  doesn't currently assert on the Dashboard's resource cards
-  specifically, so it wouldn't yet catch a subtle text-format mismatch
-  there. Worth adding once this suite is running reliably on schedule.
+  the time they were written (see `docs/roadmap.md`) - `login.spec.ts`
+  asserts that the Dashboard shows the first three in the expected form,
+  but not storage, which a live image may not report.
 - **The routes JSON-shape ambiguity** (`vyos.ShowRoutes`'s doc comment)
   is similarly not yet directly exercised - the bootstrap VM has no
   routes beyond the QEMU NAT default, so there's nothing interesting

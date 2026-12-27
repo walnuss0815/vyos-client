@@ -23,7 +23,8 @@ risky changes.
 ## Features
 
 - **Dashboard** — hostname, VyOS version, uptime/load, CPU/memory/disk
-  usage, a live interface preview, and full IPv4/IPv6 routing tables.
+  usage, live charts for CPU, memory and throughput, and the state of the
+  interfaces.
 - **Config Tree editor** — the entire VyOS running configuration, as an
   editable tree or as flat `set` commands, covering anything not (yet)
   covered by a dedicated page.

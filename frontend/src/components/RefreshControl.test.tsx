@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useRefreshSettingsStore } from '../store/refreshSettings'
+import { renderWithProviders as render } from '../test/testUtils'
 import RefreshControl from './RefreshControl'
 
 beforeEach(() => {

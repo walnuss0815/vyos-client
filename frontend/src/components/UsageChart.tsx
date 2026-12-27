@@ -16,10 +16,10 @@ export interface ChartSeries {
    * other hand-rolled SVGs use (see ThemeToggle.tsx), rather than a
    * literal color prop. */
   colorClassName: string
-  /** Shown in the hover tooltip next to this series' value, e.g.
-   * "CPU load" or "Download". */
+  /** Shown next to this series' value below the chart and in the hover
+   * tooltip, e.g. "CPU load" or "Download". */
   label: string
-  /** Formats one raw value for the hover tooltip, e.g. `(v) =>
+  /** Formats one raw value with its unit, e.g. `(v) =>
    * `${Math.round(v)}%`` or an existing bytes/sec formatter. */
   formatValue: (v: number) => string
 }
@@ -42,9 +42,8 @@ export interface UsageChartProps {
    * window drop off the left), unlike naive index-based spacing which
    * would rescale/compress every existing point on every new sample. */
   windowMs: number
-  /** Accessible label for the chart as a whole (e.g. "CPU load over
-   * the last 5 minutes") - the SVG itself is `aria-hidden`, decorative
-   * markup only. */
+  /** What the chart shows, for screen readers. The latest, lowest and
+   * highest value of each series follow it. */
   ariaLabel: string
   /** Shown in place of the chart while there are fewer than 2 points
    * to draw a line between. */
@@ -90,9 +89,12 @@ export default function UsageChart({
   const [hoverX, setHoverX] = useState<number | null>(null)
 
   const allPoints = series.flatMap((s) => s.points)
-  if (allPoints.length < 2) {
+  if (series.every((s) => s.points.length < 2)) {
     return (
-      <div className="flex h-24 items-center justify-center text-xs text-slate-500">{emptyLabel}</div>
+      <div>
+        <div className="flex h-32 items-center justify-center text-xs text-slate-500">{emptyLabel}</div>
+        <Legend series={series} />
+      </div>
     )
   }
 
@@ -113,6 +115,13 @@ export default function UsageChart({
     const clamped = Math.min(Math.max(v, yMin), yMax)
     return VIEW_HEIGHT - ((clamped - yMin) / (yMax - yMin)) * VIEW_HEIGHT
   }
+
+  const description = series.map((s) => {
+    const shown = s.points.filter((p) => latestT - p.t <= windowMs).map((p) => p.v)
+    if (shown.length === 0) return `${s.label}: no data`
+    const [latest, lowest, highest] = [shown[shown.length - 1], Math.min(...shown), Math.max(...shown)].map(s.formatValue)
+    return `${s.label}: latest ${latest}, lowest ${lowest}, highest ${highest}`
+  })
 
   const plotted: PlottedSeries[] = series.map((s) => ({
     ...s,
@@ -146,56 +155,82 @@ export default function UsageChart({
   return (
     <div
       ref={containerRef}
-      className="relative h-24 w-full"
       onPointerMove={handlePointerMove}
       onPointerLeave={() => setHoverX(null)}
     >
-      <svg
-        viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
-        preserveAspectRatio="none"
-        className="h-full w-full"
-        role="img"
-        aria-label={ariaLabel}
-      >
-        {plotted.map((s, i) => (
-          <ChartLine key={i} points={s.points} colorClassName={s.colorClassName} />
-        ))}
-        {crosshair && (
-          <line
-            x1={crosshair.x}
-            x2={crosshair.x}
-            y1={0}
-            y2={VIEW_HEIGHT}
-            stroke="currentColor"
-            strokeWidth={0.5}
-            vectorEffect="non-scaling-stroke"
-            className="text-slate-500"
+      <div aria-hidden="true" className="h-4 text-xs text-slate-500">
+        {series[0].formatValue(yMax)}
+      </div>
+      <div className="relative h-24 border-y border-surface-border">
+        <svg
+          viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
+          preserveAspectRatio="none"
+          className="h-full w-full"
+          role="img"
+          aria-label={`${ariaLabel}. ${description.join('. ')}`}
+        >
+          {plotted.map((s, i) => (
+            <ChartLine key={i} points={s.points} colorClassName={s.colorClassName} />
+          ))}
+          {crosshair && (
+            <line
+              x1={crosshair.x}
+              x2={crosshair.x}
+              y1={0}
+              y2={VIEW_HEIGHT}
+              stroke="currentColor"
+              strokeWidth={0.5}
+              vectorEffect="non-scaling-stroke"
+              className="text-slate-500"
+            />
+          )}
+        </svg>
+
+        {/* Hover dots are plain HTML, not SVG circles: this chart's
+            preserveAspectRatio="none" stretches x and y independently,
+            which would turn an SVG <circle> into a visible ellipse - an
+            HTML element positioned by CSS percentages renders as a true
+            circle regardless of the container's aspect ratio. */}
+        {hoverEntries?.map((entry, i) => (
+          <div
+            key={i}
+            aria-hidden="true"
+            className={`pointer-events-none absolute h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full ${entry.colorClassName}`}
+            style={{
+              left: `${(entry.point.x / VIEW_WIDTH) * 100}%`,
+              top: `${(entry.point.y / VIEW_HEIGHT) * 100}%`,
+              backgroundColor: 'currentColor',
+            }}
           />
+        ))}
+
+        {hoverEntries && hoverEntries.length > 0 && (
+          <ChartTooltip entries={hoverEntries} xPercent={(hoverEntries[0].point.x / VIEW_WIDTH) * 100} />
         )}
-      </svg>
-
-      {/* Hover dots are plain HTML, not SVG circles: this chart's
-          preserveAspectRatio="none" stretches x and y independently,
-          which would turn an SVG <circle> into a visible ellipse - an
-          HTML element positioned by CSS percentages renders as a true
-          circle regardless of the container's aspect ratio. */}
-      {hoverEntries?.map((entry, i) => (
-        <div
-          key={i}
-          aria-hidden="true"
-          className={`pointer-events-none absolute h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full ${entry.colorClassName}`}
-          style={{
-            left: `${(entry.point.x / VIEW_WIDTH) * 100}%`,
-            top: `${(entry.point.y / VIEW_HEIGHT) * 100}%`,
-            backgroundColor: 'currentColor',
-          }}
-        />
-      ))}
-
-      {hoverEntries && hoverEntries.length > 0 && (
-        <ChartTooltip entries={hoverEntries} xPercent={(hoverEntries[0].point.x / VIEW_WIDTH) * 100} />
-      )}
+      </div>
+      <div aria-hidden="true" className="flex h-4 justify-between text-xs text-slate-500">
+        <span>{Math.round(windowMs / 60_000)} min ago</span>
+        <span>now</span>
+      </div>
+      <Legend series={series} />
     </div>
+  )
+}
+
+/** Names the lines and shows their latest values. */
+function Legend({ series }: { series: ChartSeries[] }) {
+  return (
+    <ul className="mt-1 flex flex-wrap gap-x-4 text-xs text-slate-300">
+      {series.map(({ label, colorClassName, points, formatValue }) => {
+        const latest = points.at(-1)
+        return (
+          <li key={label} className="flex items-center gap-1.5">
+            <span aria-hidden="true" className={`h-2 w-2 rounded-full bg-current ${colorClassName}`} />
+            {label}: {latest ? formatValue(latest.v) : '—'}
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 
@@ -234,10 +269,8 @@ function ChartLine({ points, colorClassName }: { points: PlottedPoint[]; colorCl
   )
 }
 
-/** Floating value box shown at the hovered point - clamped away from
- * the container's left/right edges so it doesn't overflow, since
- * there's no library layout engine here to measure and reposition it
- * automatically. */
+/** Floating value box shown at the hovered point. It moves from the right
+ * of the point to its left along the chart, so it never sticks out. */
 function ChartTooltip({
   entries,
   xPercent,
@@ -245,14 +278,14 @@ function ChartTooltip({
   entries: { label: string; colorClassName: string; point: PlottedPoint; formatValue: (v: number) => string }[]
   xPercent: number
 }) {
-  const clampedLeftPercent = Math.min(Math.max(xPercent, 15), 85)
+  const left = Math.max(xPercent, 0)
   const time = new Date(entries[0].point.t).toLocaleTimeString()
 
   return (
     <div
       role="tooltip"
-      className="pointer-events-none absolute bottom-full z-10 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg border border-surface-border bg-surface-800 px-2.5 py-1.5 text-xs text-slate-200 shadow-lg"
-      style={{ left: `${clampedLeftPercent}%` }}
+      className="pointer-events-none absolute bottom-full z-10 mb-1.5 whitespace-nowrap rounded-lg border border-surface-border bg-surface-800 px-2.5 py-1.5 text-xs text-slate-200 shadow-lg"
+      style={{ left: `${left}%`, transform: `translateX(-${left}%)` }}
     >
       <p className="mb-1 text-slate-400">{time}</p>
       {entries.map((entry, i) => (

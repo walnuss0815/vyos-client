@@ -314,10 +314,10 @@ though it's the same synchronous op-mode round-trip described above,
 firing it every 2 seconds is a meaningfully higher rate than anything
 else in this app asks of the router, so the "Live charts" toggle (kept
 in the same in-memory store, so "off" stays off across page changes
-until a reload) turns it off entirely. Turning it off also drops the
-throughput recording, so an old rate is never shown as current when the
-Dashboard is opened later; the charts say "Live charts are off"
-instead. `UsageChart.tsx` (a hand-rolled
+until a reload) turns it off: the shared preference then applies again.
+Turning it off also drops the throughput recording, so an old rate is
+never shown as current when the Dashboard is opened later; the charts say
+"Live charts are off" instead. `UsageChart.tsx` (a hand-rolled
 SVG line/area sparkline, not a charting library dependency — matching
 this app's existing preference for small hand-rolled SVG over a
 library, e.g. `ThemeToggle.tsx`) renders whatever bounded, in-memory
@@ -334,7 +334,8 @@ sample arrived, since the denominator changes with the count; the
 time-based mapping instead shifts existing points left at a constant,
 real-time-matched rate as new ones arrive at the right, with old ones
 dropping off the left edge — the scale itself never changes. The same
-component also tracks pointer position to show a Grafana-style hover
+component labels its scale and time span, repeats the latest, lowest and highest
+values as a text alternative, and tracks pointer position to show a Grafana-style hover
 tooltip (crosshair line, a dot per series, a floating box with the
 exact timestamp/value at the nearest point) — still hand-rolled SVG
 plus a few HTML overlay elements (used for the dots/tooltip

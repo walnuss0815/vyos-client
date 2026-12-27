@@ -106,8 +106,9 @@ password (the default `vyos-users` auth mode from step 2) — or with
 ## 5. Tour
 
 - **Dashboard** — hostname, VyOS version, uptime/load, CPU/memory/disk
-  usage, a live interface preview, and full IPv4/IPv6 routing tables,
-  all sortable and auto-refreshing.
+  usage, live charts for CPU, memory and throughput, and the state of the
+  physical and VLAN interfaces. It also lists the configuration warnings,
+  if they are turned on.
 - **Firewall** — zones with a from/to matrix of the IPv4 and IPv6
   rulesets between them, base and custom rulesets with rules you can
   move, IPv4 and IPv6 groups, and global options, with typed forms
@@ -115,8 +116,8 @@ password (the default `vyos-users` auth mode from step 2) — or with
 - **Interfaces** — live operational state, plus dedicated config forms
   for Ethernet, Bonding, and Bridge interfaces (addressing, description,
   MTU, VRF assignment, VLAN sub-interfaces) and VRF create/delete.
-- **Protocols** — a Live Routes tab (the same live IPv4/IPv6 routing
-  table data the Dashboard previews, with a filter), a
+- **Protocols** — a Live Routes tab (the IPv4 and IPv6 routing
+  tables, with a filter), a
   Static Routes tab for configuring destinations via next hops,
   interfaces, a DHCP-derived gateway, or an explicit reject/blackhole, a
   BGP tab for neighbors, peer groups, networks, redistribution and the

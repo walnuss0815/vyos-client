@@ -141,7 +141,9 @@ export default function App() {
 
       <Route element={<ProtectedRoute />}>
         <Route element={<Layout />}>
-          <Route path="/" element={<DashboardPage />} />
+          <Route path="/" element={<AreaLayout title="Dashboard" />}>
+            <Route index element={<DashboardPage />} />
+          </Route>
 
           <Route path="/firewall" element={<FirewallLayout />}>
             <Route index element={<AreaIndex to="zones" page={ZonesPage} />} />

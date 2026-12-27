@@ -17,6 +17,48 @@ describe('UsageChart', () => {
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
 
+  it('shows units, the time span and the latest values', () => {
+    render(
+      <UsageChart
+        series={[
+          {
+            points: [
+              { t: 1000, v: 10 },
+              { t: 2000, v: 20 },
+            ],
+            colorClassName: 'text-accent-500',
+            label: 'CPU',
+            formatValue: formatPercent,
+          },
+          { points: [], colorClassName: 'text-warning-500', label: 'Other', formatValue: formatPercent },
+        ]}
+        max={100}
+        windowMs={300_000}
+        ariaLabel="Load"
+      />,
+    )
+    expect(screen.getByText('100%')).toBeInTheDocument()
+    expect(screen.getByText('5 min ago')).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['CPU: 20%', 'Other: —'])
+  })
+
+  it('needs two points of the same series', () => {
+    const point = [{ t: 1, v: 5 }]
+    render(
+      <UsageChart
+        series={['Download', 'Upload'].map((label) => ({
+          points: point,
+          colorClassName: 'text-accent-500',
+          label,
+          formatValue: formatPercent,
+        }))}
+        windowMs={10000}
+        ariaLabel="Throughput"
+      />,
+    )
+    expect(screen.getByText('Collecting data…')).toBeInTheDocument()
+  })
+
   it('supports a custom empty-state label', () => {
     render(
       <UsageChart
@@ -48,7 +90,9 @@ describe('UsageChart', () => {
         ariaLabel="CPU load over the last 5 minutes"
       />,
     )
-    expect(screen.getByRole('img', { name: 'CPU load over the last 5 minutes' })).toBeInTheDocument()
+    expect(screen.getByRole('img', {
+        name: 'CPU load over the last 5 minutes. CPU: latest 15%, lowest 10%, highest 20%',
+      })).toBeInTheDocument()
     expect(screen.queryByText('Collecting data…')).not.toBeInTheDocument()
   })
 
