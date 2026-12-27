@@ -83,7 +83,7 @@ func ParseWANLoadBalanceStatus(raw string) []WANInterfaceStatus {
 // ShowWANLoadBalanceStatus runs `show wan-load-balance` and parses its
 // per-interface health-check status blocks.
 func (c *Client) ShowWANLoadBalanceStatus(ctx context.Context) ([]WANInterfaceStatus, error) {
-	raw, err := c.Show(ctx, []string{"wan-load-balance"})
+	raw, err := c.showService(ctx, []string{"wan-load-balance"})
 	if err != nil {
 		return nil, err
 	}

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { Route, Routes } from 'react-router-dom'
@@ -49,6 +49,21 @@ describe('ContainerPage', () => {
     server.use(http.get('/api/config/tree', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
     renderWithProviders(<ContainerPage />)
     expect(await screen.findByText(/failed to load container configuration/i)).toBeInTheDocument()
+  })
+
+  it('shows the state of the container, and stays usable without it', async () => {
+    const web = { name: 'web', state: 'running', health: 'unhealthy', upFor: '3 days', exitCode: 0, restarts: 0 }
+    server.use(http.get('/api/container/states', () => HttpResponse.json({ containers: [web] })))
+    await open()
+    expect(await screen.findByText('Unhealthy')).toBeInTheDocument()
+    expect(screen.getByText('for 3 days')).toBeInTheDocument()
+
+    server.use(http.get('/api/container/states', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
+    cleanup()
+    await open()
+    expect(await screen.findByText('Failed to load the state of the container.')).toBeInTheDocument()
+    expect(screen.queryByText('Not running')).not.toBeInTheDocument()
+    expect(field('Check command')).toBeEnabled()
   })
 
   // A health check that was typed in used to be lost without its own button.

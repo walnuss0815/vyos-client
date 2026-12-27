@@ -394,6 +394,11 @@ var configWriteActions = map[string]bool{
 // generically (with full detail logged server-side) rather than
 // leaking API-key-related internals to the browser.
 func (s *Server) handleVyOSError(w http.ResponseWriter, action string, err error) {
+	if errors.Is(err, vyos.ErrNotConfigured) {
+		// The frontend looks for this text, see useLiveState.ts.
+		writeError(w, http.StatusNotFound, "not configured")
+		return
+	}
 	apiErr, ok := err.(*vyos.APIError)
 	if !ok {
 		var netErr net.Error

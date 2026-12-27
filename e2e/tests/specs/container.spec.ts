@@ -105,14 +105,19 @@ test('creates, changes and deletes a container and its network through real VyOS
   await textField(device, 'Device in the container').fill('/dev/null')
   await form.getByRole('checkbox', { name: 'net-raw' }).check()
   await queueSettings(form)
+  const state = page.getByRole('main').getByText('Not running')
+  await expect(state).toHaveCount(0)
   await commitPendingChanges(page)
+  await expect(state).toBeVisible()
 
   await page.goto('/container/networks')
   await expect(tableRow(page, '172.20.100.0/24')).toHaveText(
     /E2ENET\s*172\.20\.100\.0\/24, fd00:e2e::\/64\s*172\.20\.100\.254\s*bridge\s*e2e/,
   )
   await page.goto('/container/containers')
-  await expect(tableRow(page, CONTAINER)).toHaveText(/e2e-web\s*localhost\/e2e\/none:1\.0\s*E2ENET\s*18081→80\/tcp/)
+  await expect(tableRow(page, CONTAINER)).toHaveText(
+    /e2e-web\s*Not running\s*localhost\/e2e\/none:1\.0\s*E2ENET\s*18081→80\/tcp/,
+  )
   await page.goto(`/container/containers/${CONTAINER}`)
   form = settingsForm(page, `container ${CONTAINER}`)
   if (hasHealthCheck) await expect(textField(form, 'Check command')).toHaveValue('curl -f http://localhost')

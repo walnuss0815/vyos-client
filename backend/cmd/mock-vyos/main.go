@@ -854,6 +854,13 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 				"network":    map[string]any{"IOT": map[string]any{}},
 				"device":     map[string]any{"usb": map[string]any{"source": "/dev/ttyUSB0", "destination": "/dev/ttyUSB0"}},
 			},
+			"metrics": map[string]any{
+				"image":        "docker.io/example/metrics:3.1",
+				"description":  "Graphs of the network",
+				"network":      map[string]any{"SERVICES": map[string]any{}},
+				"port":         map[string]any{"http": map[string]any{"source": "3000", "destination": "3000"}},
+				"health-check": map[string]any{"command": "curl -f http://localhost:3000/health", "interval": "30", "retry": "3"},
+			},
 		},
 		"network": map[string]any{
 			"SERVICES": map[string]any{
@@ -1208,7 +1215,15 @@ func seedShowOutputs(fake *testutil.FakeVyOS, elapsed func() time.Duration) {
 		{"Id": strings.Repeat("b2c3d4e5", 8), "Names": []string{"docker.io/library/nginx:1.27"}, "Size": 192937984, "Containers": 1, "Created": 1764633600},
 		{"Id": strings.Repeat("c3d4e5f6", 8), "Names": []string{"docker.io/library/nginx:1.25"}, "Size": 188743680, "Containers": 0, "Created": 1733097600},
 		{"Id": strings.Repeat("d4e5f6a7", 8), "Names": []string{"docker.io/library/postgres:16"}, "Size": 453427200, "Containers": 0, "Created": 1762041600},
+		{"Id": strings.Repeat("f6a7b8c9", 8), "Names": []string{"docker.io/example/metrics:3.1"}, "Size": 398458880, "Containers": 1, "Created": 1763251200},
 		{"Id": strings.Repeat("e5f6a7b8", 8), "Size": 96468992, "Containers": 0, "Created": 1730419200},
+	})
+
+	// "database" is disabled, and "sensor" should run but has stopped.
+	setShowOutputJSON(fake, "container json", []map[string]any{
+		{"names": []string{"vyos-client"}, "state": "running", "status": "Up 3 weeks", "exit_code": 0, "restarts": 0},
+		{"names": []string{"web"}, "state": "running", "status": "Up 3 days (healthy)", "exit_code": 0, "restarts": 0},
+		{"names": []string{"metrics"}, "state": "running", "status": "Up About an hour (unhealthy)", "exit_code": 0, "restarts": 2},
 	})
 
 	fake.ShowOutputs["system image"] = formatTabulateTable(

@@ -112,7 +112,7 @@ func splitTrimmedCommaList(s string) []string {
 // ShowConntrackSyncStatus runs `show conntrack-sync status` and parses
 // its fixed text block.
 func (c *Client) ShowConntrackSyncStatus(ctx context.Context) (*ConntrackSyncStatus, error) {
-	raw, err := c.Show(ctx, []string{"conntrack-sync", "status"})
+	raw, err := c.showService(ctx, []string{"conntrack-sync", "status"})
 	if err != nil {
 		return nil, err
 	}

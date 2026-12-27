@@ -34,8 +34,8 @@ const interfacesKernelJSONFixture = `[
       {"family": "inet6", "local": "fe80::5054:ff:fe12:3456", "prefixlen": 64, "scope": "link"}
     ],
     "stats64": {
-      "rx": {"bytes": 123456789, "packets": 98765, "errors": 0, "dropped": 0},
-      "tx": {"bytes": 987654321, "packets": 65432, "errors": 0, "dropped": 0}
+      "rx": {"bytes": 123456789, "packets": 98765, "errors": 12, "dropped": 340},
+      "tx": {"bytes": 987654321, "packets": 65432, "errors": 3, "dropped": 0}
     }
   },
   {
@@ -123,6 +123,20 @@ func TestShowInterfaces(t *testing.T) {
 		t.Errorf("eth0.TxBytes = %v, want pointer to 987654321", eth0.TxBytes)
 	}
 
+	for name, counter := range map[string]struct {
+		got  *int64
+		want int64
+	}{
+		"RxErrors":  {eth0.RxErrors, 12},
+		"TxErrors":  {eth0.TxErrors, 3},
+		"RxDropped": {eth0.RxDropped, 340},
+		"TxDropped": {eth0.TxDropped, 0},
+	} {
+		if counter.got == nil || *counter.got != counter.want {
+			t.Errorf("eth0.%s = %v, want pointer to %d", name, counter.got, counter.want)
+		}
+	}
+
 	// eth1 has no admin-up flag and no addresses - a down, unconfigured
 	// interface must not error or panic, just report empty/down.
 	eth1 := got[2]
@@ -141,6 +155,9 @@ func TestShowInterfaces(t *testing.T) {
 	// apart from "genuinely zero traffic".
 	if eth1.RxBytes != nil || eth1.TxBytes != nil {
 		t.Errorf("eth1 RxBytes/TxBytes = %v/%v, want both nil (no stats64 in fixture)", eth1.RxBytes, eth1.TxBytes)
+	}
+	if eth1.RxErrors != nil || eth1.TxErrors != nil || eth1.RxDropped != nil || eth1.TxDropped != nil {
+		t.Errorf("eth1 has errors or drops, want all nil (no stats64 in fixture): %+v", eth1)
 	}
 }
 

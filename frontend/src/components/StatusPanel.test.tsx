@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
+import { ApiError } from '../lib/api'
 import { renderWithProviders } from '../test/testUtils'
 import StatusPanel from './StatusPanel'
 
@@ -39,4 +40,14 @@ it('says why there is nothing to show, without a request', () => {
   expect(screen.getByText('It is off.')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Refresh' })).not.toBeInTheDocument()
   expect(load).not.toHaveBeenCalled()
+})
+
+it('shows a service that is not configured as a state, not as an error', async () => {
+  const load = vi.fn().mockResolvedValueOnce('MASTER').mockRejectedValueOnce(new ApiError(404, 'not configured'))
+  renderWithProviders(<Panel load={load} />)
+  await screen.findByText('state: MASTER')
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+  expect(await screen.findByText('Not configured')).toBeInTheDocument()
+  expect(screen.queryByText('state: MASTER')).not.toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })

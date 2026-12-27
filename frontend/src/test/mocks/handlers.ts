@@ -102,6 +102,10 @@ export const handlers = [
     return HttpResponse.json({ images: [] })
   }),
 
+  http.get('/api/container/states', () => {
+    return HttpResponse.json({ containers: [] })
+  }),
+
   // Fetched by the lists of certificates and CAs.
   http.get('/api/pki/expiry', () => {
     return HttpResponse.json({ certificates: [], cas: [] })

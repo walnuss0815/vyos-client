@@ -43,11 +43,13 @@ function setup({ route = '/firewall', idleMs }: { route?: string; idleMs?: numbe
     await waitFor(() => expect(result.current).not.toBe(before))
   }
   /** How many observers ask for the 2s live-chart polling - the router load the toggle exists to cut. */
-  const fastPollers = () =>
-    queryClient
-      .getQueryCache()
-      .find({ queryKey: ['interfaces'] })
-      ?.observers.filter((o) => o.options.refetchInterval === LIVE_CHART_REFETCH_MS).length
+  const fastPollers = () => {
+    const query = queryClient.getQueryCache().find({ queryKey: ['interfaces'] })
+    return query?.observers.filter(({ options: { refetchInterval } }) => {
+      const interval = typeof refetchInterval === 'function' ? refetchInterval(query) : refetchInterval
+      return interval === LIVE_CHART_REFETCH_MS
+    }).length
+  }
   return { poll, fastPollers, calls: () => calls }
 }
 

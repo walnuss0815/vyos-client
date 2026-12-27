@@ -208,8 +208,8 @@ services, backends and rules, created, changed and removed),
 likewise),
 `high-availability.spec.ts` (VRRP groups, a sync group and conntrack-sync,
 set up in one commit, then changed and removed),
-`container.spec.ts` (networks and a container that never starts, created,
-changed and deleted, and a pull that fails), `pki.spec.ts` (CA,
+`container.spec.ts` (networks and a container that never starts, so its
+state is "Not running", created, changed and deleted, and a pull that fails), `pki.spec.ts` (CA,
 certificate, key pair and DH parameters from real PEM files, and an ACME
 request up to certbot), `system-users.spec.ts` (a
 password-protected user, confirming the password is never exposed

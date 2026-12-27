@@ -38,6 +38,12 @@ type Interface struct {
 	// traffic".
 	RxBytes *int64 `json:"rxBytes,omitempty"`
 	TxBytes *int64 `json:"txBytes,omitempty"`
+	// Packets with errors and dropped packets, counted and omitted like
+	// the bytes above.
+	RxErrors  *int64 `json:"rxErrors,omitempty"`
+	TxErrors  *int64 `json:"txErrors,omitempty"`
+	RxDropped *int64 `json:"rxDropped,omitempty"`
+	TxDropped *int64 `json:"txDropped,omitempty"`
 }
 
 // InterfaceAddress is one IPv4 or IPv6 address assigned to an
@@ -79,13 +85,15 @@ type kernelInterfaceJSON struct {
 	// (rather than a zeroed-out struct) is distinguishable, though in
 	// practice every real interface - including loopback - reports it.
 	Stats64 *struct {
-		RX struct {
-			Bytes int64 `json:"bytes"`
-		} `json:"rx"`
-		TX struct {
-			Bytes int64 `json:"bytes"`
-		} `json:"tx"`
+		RX kernelCountersJSON `json:"rx"`
+		TX kernelCountersJSON `json:"tx"`
 	} `json:"stats64,omitempty"`
+}
+
+type kernelCountersJSON struct {
+	Bytes   int64 `json:"bytes"`
+	Errors  int64 `json:"errors"`
+	Dropped int64 `json:"dropped"`
 }
 
 // ShowInterfaces returns the live operational state of every network
@@ -122,9 +130,10 @@ func (c *Client) ShowInterfaces(ctx context.Context) ([]Interface, error) {
 			Addresses:   addrs,
 		}
 		if k.Stats64 != nil {
-			rx, tx := k.Stats64.RX.Bytes, k.Stats64.TX.Bytes
-			iface.RxBytes = &rx
-			iface.TxBytes = &tx
+			rx, tx := k.Stats64.RX, k.Stats64.TX
+			iface.RxBytes, iface.TxBytes = &rx.Bytes, &tx.Bytes
+			iface.RxErrors, iface.TxErrors = &rx.Errors, &tx.Errors
+			iface.RxDropped, iface.TxDropped = &rx.Dropped, &tx.Dropped
 		}
 		out = append(out, iface)
 	}

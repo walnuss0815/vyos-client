@@ -1,9 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { invalidateConfigQueries } from '../../lib/invalidateConfigQueries'
 import { useContainerImageUpdateChecksStore } from '../../store/containerImageUpdateChecks'
-import { usePendingChangesStore } from '../../store/pendingChanges'
+import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
 import { fill, renderWithProviders } from '../../test/testUtils'
 import ContainersPage from './ContainersPage'
@@ -40,6 +41,9 @@ const cells = () =>
 const runIn = (containerName: string) =>
   server.use(http.get('/api/system/self-upgrade', () => HttpResponse.json({ enabled: true, containerName })))
 
+const showStates = (containers: object[]) =>
+  server.use(http.get('/api/container/states', () => HttpResponse.json({ containers })))
+
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
   useContainerImageUpdateChecksStore.setState({ checks: {} })
@@ -58,9 +62,96 @@ describe('ContainersPage', () => {
     renderWithProviders(<ContainersPage />)
     expect(await screen.findByRole('link', { name: 'web' })).toHaveAttribute('href', '/container/containers/web')
     expect(cells()).toEqual([
-      ['dbDisabledPrivileged', 'postgres:16', 'shared with router', 'none', ''],
-      ['web', 'nginx:1.25', 'lan', '8080→80/tcp', 'Web server'],
+      ['dbDisabledPrivileged', '', 'postgres:16', 'shared with router', 'none', ''],
+      ['web', '', 'nginx:1.25', 'lan', '8080→80/tcp', 'Web server'],
     ])
+  })
+
+  it('shows the state of the containers that should run', async () => {
+    const running = { state: 'running', exitCode: 0, restarts: 0 }
+    const states: [object, string][] = [
+      [{ ...running, health: 'healthy', upFor: '3 days' }, 'Running, healthy for 3 days'],
+      [{ ...running, upFor: 'about an hour', restarts: 2 }, 'Running for about an hour, 2 restarts'],
+      [{ ...running, health: 'starting', upFor: '4 seconds' }, 'Starting for 4 seconds'],
+      [{ ...running, health: 'unhealthy', restarts: 1 }, 'Unhealthy 1 restart'],
+      [{ ...running, state: 'restarting' }, 'Restarting '],
+      [{ ...running, state: 'exited', exitCode: 137 }, 'Exited, exit code 137 '],
+      [{ ...running, state: '' }, 'Unknown '],
+    ]
+    for (const [state, text] of states) {
+      showStates([{ name: 'web', ...state }, { name: 'db', ...running }])
+      const { unmount } = renderWithProviders(<ContainersPage />)
+      await waitFor(() => expect(cells().map((row) => row[1])).toEqual(['', text]))
+      unmount()
+    }
+  })
+
+  it('says that a container is not running only if that is certain', async () => {
+    let answer = () => {}
+    const answered = new Promise<void>((resolve) => (answer = resolve))
+    server.use(
+      http.get('/api/container/states', async () => {
+        await answered
+        return HttpResponse.json({ containers: [] })
+      }),
+    )
+    queueChanges([{ op: 'set', path: path('cache', 'image'), value: 'redis:7' }], { kind: 'new', text: 'cache' })
+    const { queryClient } = renderWithProviders(<ContainersPage />)
+    await screen.findByText('web')
+    const stateCells = () => cells().map(([name, state]) => [name, state])
+    expect(stateCells().map(([, state]) => state)).toEqual(['', '', ''])
+    answer()
+    await screen.findByText('Not running')
+    expect(stateCells()).toEqual([
+      ['cacheNew', ''],
+      ['dbDisabledPrivileged', ''],
+      ['web', 'Not running'],
+    ])
+
+    server.use(http.get('/api/container/states', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
+    await act(() => queryClient.refetchQueries({ queryKey: ['container-states'] }))
+    expect(await screen.findByText('Failed to load the state of the containers.')).toBeInTheDocument()
+    expect(screen.queryByText('Not running')).not.toBeInTheDocument()
+    expect(screen.getByText('nginx:1.25')).toBeInTheDocument()
+  })
+
+  it('waits for the new state of a container that was just committed', async () => {
+    const web = { name: 'web', state: 'running', exitCode: 0, restarts: 0 }
+    showStates([web])
+    const { queryClient } = renderWithProviders(<ContainersPage />)
+    await screen.findByText('Running')
+
+    let answer = () => {}
+    const answered = new Promise<void>((resolve) => (answer = resolve))
+    server.use(
+      http.get('/api/config/tree', () =>
+        HttpResponse.json({ data: { ...CONTAINER, name: { ...CONTAINER.name, cache: { image: 'redis:7' } } } }),
+      ),
+      http.get('/api/container/states', async () => {
+        await answered
+        return HttpResponse.json({ containers: [web] })
+      }),
+    )
+    act(() => invalidateConfigQueries(queryClient))
+    await screen.findByText('cache')
+    expect(screen.queryByText('Not running')).not.toBeInTheDocument()
+    expect(screen.getByText('Running')).toBeInTheDocument()
+    answer()
+    expect(await screen.findByText('Not running')).toBeInTheDocument()
+  })
+
+  it('does not ask for a state if no container should run', async () => {
+    const asked = vi.fn()
+    server.use(
+      http.get('/api/config/tree', () => HttpResponse.json({ data: { name: { db: CONTAINER.name.db } } })),
+      http.get('/api/container/states', () => {
+        asked()
+        return HttpResponse.json({ containers: [] })
+      }),
+    )
+    renderWithProviders(<ContainersPage />)
+    await screen.findByText('db')
+    expect(asked).not.toHaveBeenCalled()
   })
 
   it('remembers that there is an update, as long as the image is the same', async () => {

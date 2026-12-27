@@ -1955,6 +1955,40 @@ func TestLogs_DefaultsToFiveHundredLinesWhenUnspecified(t *testing.T) {
 	}
 }
 
+func TestContainerStates_RequiresAuth(t *testing.T) {
+	e := newTestEnv(t)
+	resp := e.doJSON(t, http.MethodGet, "/api/container/states", nil)
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("status = %d, want 401", resp.StatusCode)
+	}
+}
+
+// The command line, labels and mounts can contain secrets.
+func TestContainerStates_PassesOnNothingElse(t *testing.T) {
+	e := newTestEnv(t)
+	e.login(t)
+	e.fakeVyOS.ShowOutputs["container json"] = `[{
+		"auto_remove": true, "command": ["server", "--password=hunter2"], "created_at": "53 seconds ago",
+		"cid_file": "", "exited": false, "exited_at": -62135596800, "exit_code": 0, "id": "0123456789ab",
+		"image": "docker.io/library/nginx:1.27", "labels": {"com.example.token": "hunter2"},
+		"mounts": ["/config/hunter2"], "names": ["web"], "namespaces": {}, "networks": ["lan"], "pid": 4711,
+		"ports": null, "restarts": 2, "size": null, "started_at": 1798410566, "state": "running",
+		"status": "Up 53 seconds (healthy)", "created": 1798410565
+	}]`
+
+	resp := e.doJSON(t, http.MethodGet, "/api/container/states", nil)
+	defer func() { _ = resp.Body.Close() }()
+	b, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status=%d body=%s", resp.StatusCode, b)
+	}
+	want := `{"containers":[{"name":"web","state":"running","health":"healthy","upFor":"53 seconds","exitCode":0,"restarts":2}]}`
+	if got := strings.TrimSpace(string(b)); got != want {
+		t.Errorf("body = %s, want exactly %s", got, want)
+	}
+}
+
 func TestContainerImages_RequiresAuth(t *testing.T) {
 	e := newTestEnv(t)
 	resp := e.doJSON(t, http.MethodGet, "/api/container/images", nil)
@@ -2573,16 +2607,16 @@ func TestWANLoadBalanceStatus_ReturnsParsedInterfaces(t *testing.T) {
 	}
 }
 
-func TestWANLoadBalanceStatus_PropagatesUnconfiguredError(t *testing.T) {
+func TestWANLoadBalanceStatus_NotConfigured(t *testing.T) {
 	e := newTestEnv(t)
 	e.login(t)
 	e.fakeVyOS.ShowErrors["wan-load-balance"] = "WAN load-balancing is not configured"
 
 	resp := e.doJSON(t, http.MethodGet, "/api/load-balancing/wan/status", nil)
 	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusUnprocessableEntity {
+	if resp.StatusCode != http.StatusNotFound {
 		b, _ := io.ReadAll(resp.Body)
-		t.Fatalf("status=%d body=%s, want 422", resp.StatusCode, b)
+		t.Fatalf("status=%d body=%s, want 404", resp.StatusCode, b)
 	}
 }
 
@@ -2622,16 +2656,16 @@ func TestHAProxyStatus_ReturnsParsedRows(t *testing.T) {
 	}
 }
 
-func TestHAProxyStatus_PropagatesUnconfiguredError(t *testing.T) {
+func TestHAProxyStatus_NotConfigured(t *testing.T) {
 	e := newTestEnv(t)
 	e.login(t)
 	e.fakeVyOS.ShowErrors["haproxy"] = "Haproxy is not configured"
 
 	resp := e.doJSON(t, http.MethodGet, "/api/load-balancing/haproxy/status", nil)
 	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusUnprocessableEntity {
+	if resp.StatusCode != http.StatusNotFound {
 		b, _ := io.ReadAll(resp.Body)
-		t.Fatalf("status=%d body=%s, want 422", resp.StatusCode, b)
+		t.Fatalf("status=%d body=%s, want 404", resp.StatusCode, b)
 	}
 }
 
@@ -2721,16 +2755,16 @@ func TestConntrackSyncStatus_ReturnsParsedFields(t *testing.T) {
 	}
 }
 
-func TestConntrackSyncStatus_PropagatesVyOSError(t *testing.T) {
+func TestConntrackSyncStatus_NotConfigured(t *testing.T) {
 	e := newTestEnv(t)
 	e.login(t)
 	e.fakeVyOS.ShowErrors["conntrack-sync status"] = "conntrack-sync is not configured!"
 
 	resp := e.doJSON(t, http.MethodGet, "/api/high-availability/conntrack-sync/status", nil)
 	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusUnprocessableEntity {
-		b, _ := io.ReadAll(resp.Body)
-		t.Fatalf("status=%d body=%s, want 422", resp.StatusCode, b)
+	b, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusNotFound || strings.TrimSpace(string(b)) != `{"error":"not configured"}` {
+		t.Fatalf("status=%d body=%s, want 404 and \"not configured\"", resp.StatusCode, b)
 	}
 }
 

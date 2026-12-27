@@ -2,8 +2,11 @@ package vyos
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
+	"strings"
 	"time"
 )
 
@@ -19,6 +22,25 @@ func (c *Client) Show(ctx context.Context, path []string) (string, error) {
 		return "", err
 	}
 	return out, nil
+}
+
+// The whole output, such as "Haproxy is not configured".
+var notConfiguredPattern = regexp.MustCompile(`(?i)^[^\n]* not configured[.!]?$`)
+
+// showService is Show for the state of a service. It returns
+// ErrNotConfigured if VyOS says that the service isn't configured, which
+// it does with a success and that text as the output.
+func (c *Client) showService(ctx context.Context, path []string) (string, error) {
+	out, err := c.Show(ctx, path)
+	text := out
+	var apiErr *APIError
+	if errors.As(err, &apiErr) {
+		text = apiErr.Message
+	}
+	if notConfiguredPattern.MatchString(strings.TrimSpace(text)) {
+		return "", ErrNotConfigured
+	}
+	return out, err
 }
 
 // ShowWithTimeout is Show, but with timeout used in place of this

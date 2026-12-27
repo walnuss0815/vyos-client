@@ -205,7 +205,7 @@ in `frontend/src/components/` and describe their props themselves.
   above its settings
   ([example](../frontend/src/pages/highavailability/VrrpPage.tsx)). Say in
   `notRunning` why there is nothing to show, and don't send the request if
-  VyOS has no status then.
+  VyOS has no status then. See "Live state" below.
 - `EntryList` is a section with a table and `EntryDrawer` the form of its
   entries, for lists that need nothing special
   ([example](../frontend/src/pages/vpn/IpsecCryptoPage.tsx)).
@@ -218,6 +218,34 @@ in `frontend/src/components/` and describe their props themselves.
 - `TextView` shows a long text, such as a log or a file. An area with a
   single page has an `AreaLayout` without `tabs`
   ([example](../frontend/src/pages/LogsPage.tsx)).
+
+**Live state**
+
+- The live state stands next to the configuration it belongs to: as a column
+  and at the top of the entry's page
+  ([example](../frontend/src/hooks/useContainerStates.ts)), or in a
+  `StatusPanel`. It never replaces the configuration. If it can't be loaded, a
+  `LoadError` says so and everything else stays usable.
+- Fetch it with [useLiveState](../frontend/src/hooks/useLiveState.ts) instead
+  of `useQuery`. It then refreshes with the interval that the user has chosen,
+  and after each commit, rollback and import. Only what is on the screen is
+  requested. A page whose main content is live also gets a `RefreshControl`.
+- Heavy queries get `refetchInterval: false`. They still refresh after a
+  commit, and otherwise with the button of the `StatusPanel`.
+- In the backend, call `showService` instead of `Show` if VyOS can answer
+  that the service isn't configured. The `StatusPanel` then shows "Not
+  configured", and the request isn't repeated until the next commit. If VyOS
+  uses other words, return `ErrNotConfigured` yourself. Elsewhere,
+  `isNotConfigured` recognises the error.
+- Say that something is missing or not running only if that is certain: the
+  state is loaded, it is not from before the last commit, and the entry is
+  `committed` and enabled.
+- The backend passes on only the fields that the page shows. If VyOS's answer
+  can contain secrets, like the command line of a container, test the whole
+  response (`TestContainerStates_PassesOnNothingElse` in
+  [server_test.go](../backend/internal/api/server_test.go)).
+- The clocks of router and browser can differ. Show durations that the router
+  has calculated, not the difference between its time and `Date.now()`.
 
 **Form**
 

@@ -113,7 +113,16 @@ test('creates, changes and deletes interfaces through real VyOS commits', async 
   await page.goto('/interfaces/bonding')
   await expect(page.getByText('No bonds yet.')).toBeVisible()
 
+  const answer = page.waitForResponse('**/api/interfaces')
   await page.goto('/interfaces/live')
+  const { interfaces } = await (await answer).json()
+  expect(interfaces.find(({ name }: { name: string }) => name === 'eth0')).toMatchObject({
+    rxErrors: expect.any(Number),
+    txErrors: expect.any(Number),
+    rxDropped: expect.any(Number),
+    txDropped: expect.any(Number),
+  })
+  await expect(tableRow(page, /^eth0/)).toContainText('up')
   await expect(tableRow(page, 'br7')).toBeVisible()
   await expect(tableRow(page, 'bond7')).toHaveCount(0)
 })
