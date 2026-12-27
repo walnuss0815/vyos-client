@@ -194,9 +194,10 @@ deleted), `service-console-server.spec.ts` (devices, likewise),
 ESP group), `load-balancing.spec.ts` (HAProxy backend/server + service),
 `high-availability.spec.ts` (VRRP groups, a sync group and conntrack-sync,
 set up in one commit, then changed and removed),
-`container.spec.ts` (network + gateway/prefix), `pki.spec.ts`
-(certificate, cross-validating the expiry-parsing feature against a
-real X.509 cert + masking its private key), `system-users.spec.ts` (a
+`container.spec.ts` (networks and a container that never starts, created,
+changed and deleted, and a pull that fails), `pki.spec.ts` (CA,
+certificate, key pair and DH parameters from real PEM files, and an ACME
+request up to certbot), `system-users.spec.ts` (a
 password-protected user, confirming the password is never exposed
 anywhere including the Config Tree, then changed and deleted),
 `system.spec.ts` (settings, static host names and syslog, created, changed
@@ -217,9 +218,7 @@ specs (not worked around in the tests):
   `NetworksPage.tsx`'s `CreateNetworkForm` gained optional "first
   range" fields specifically to break it.
 - **Container networks need a prefix to commit at all**, same deadlock
-  shape (`ChipList` likewise only operates on an already-fetched
-  network). `NetworkForm.tsx` gained an optional "Initial prefix"
-  field.
+  shape at the time. The form now has the prefixes and requires one.
 - **HAProxy's `verify()` requires both a service and a backend (and
   every backend needs a server) on *every* commit that touches the
   subtree, not just eventually** - so a backend can never be committed
@@ -298,8 +297,8 @@ happened, not a real test failure; just retry once load settles.
   leftover state. Reboot the dev VM (`dev-vm.sh stop && start`) between
   full-suite iterations if this happens, rather than relying on
   Playwright's own retry to recover.
-- **Container image pull/delete isn't covered** (see `container.spec.ts`'s
-  own doc comment) - deliberately out of scope for now, since it needs
+- **A successful container image pull and deleting an image aren't
+  covered** - deliberately out of scope for now, since it needs
   the VM to have outbound internet access to a real registry, which
   isn't guaranteed reliable in this QEMU/CI environment and can be
   slow. A good candidate for its own dedicated future spec once in-VM

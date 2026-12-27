@@ -1,9 +1,10 @@
 import { Alert, Anchor, Button, Group, Text, Title } from '@mantine/core'
 import IconArrowLeft from '@tabler/icons-react/icons/IconArrowLeft'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { Queued } from '../lib/queuedRows'
 import { toggleDeletion } from '../store/pendingChanges'
+import DeleteDialog from './DeleteDialog'
 import QueuedBadge from './QueuedBadge'
 
 interface EntryPageProps<T> {
@@ -17,6 +18,8 @@ interface EntryPageProps<T> {
   row: Queued<T> | undefined
   /** The full config path of the entry's own node, unless VyOS always has it. */
   path?: string[]
+  /** What stops working without it. Asks before deleting. */
+  warning?: string
   /** Shown next to the name, such as a "Disabled" badge. */
   badges?: ReactNode
   /** Buttons for the whole entry. */
@@ -34,16 +37,20 @@ export default function EntryPage<T>({
   kind,
   row,
   path,
+  warning,
   badges,
   actions,
   children,
 }: EntryPageProps<T>) {
   const navigate = useNavigate()
+  const [asking, setAsking] = useState(false)
   const target = `${kind} ${name}`
   const deleted = row?.queued === 'deleted'
+  const asksFirst = warning && !deleted && row?.queued !== 'new'
 
   function onDelete() {
     if (!path) return
+    setAsking(false)
     toggleDeletion(row?.queued, path, target)
     // The list offers to restore it, and a new entry has no page anymore.
     if (!deleted) navigate(back.to)
@@ -73,7 +80,7 @@ export default function EntryPage<T>({
                   variant={deleted ? 'default' : 'subtle'}
                   color={deleted ? undefined : 'red'}
                   aria-label={`${deleted ? 'Restore' : 'Delete'} ${target}`}
-                  onClick={onDelete}
+                  onClick={asksFirst ? () => setAsking(true) : onDelete}
                 >
                   {deleted ? 'Restore' : 'Delete'}
                 </Button>
@@ -84,6 +91,9 @@ export default function EntryPage<T>({
             <Alert color="red" mb="md" py="xs">
               This {kind} will be deleted with the next commit. Restore it to change it.
             </Alert>
+          )}
+          {asking && warning && (
+            <DeleteDialog target={target} warning={warning} onDelete={onDelete} onClose={() => setAsking(false)} />
           )}
           <fieldset disabled={deleted} className="min-w-0">
             {children(row)}

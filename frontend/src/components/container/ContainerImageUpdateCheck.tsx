@@ -1,73 +1,41 @@
+import { Alert, Button, Code, Group, Paper, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
+import { usePullContainerImage } from '../../hooks/useContainerImages'
 import { containerNamePath } from '../../lib/containerParse'
-import { buttonClass } from '../../lib/formStyles'
-import { checkContainerImageUpdate, pullContainerImage, type ContainerImageUpdateCheck as CheckResult } from '../../lib/vyosApi'
-import { hasPendingSet, usePendingChangesStore } from '../../store/pendingChanges'
+import type { QueuedStatus } from '../../lib/queuedRows'
+import { checkContainerImageUpdate } from '../../lib/vyosApi'
 import { useContainerImageUpdateChecksStore } from '../../store/containerImageUpdateChecks'
+import { pendingValue, queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
+import InstantAction from '../InstantAction'
 
-/** Per-container "Check for update" button on the Containers page -
- * see docs/architecture.md's "Container image update checks" section.
- * Entirely disabled by default (CONTAINER_UPDATE_CHECKS_ENABLED) - the
- * disabled state is only discovered after the operator actually
- * clicks the button (rather than fetched up front for every
- * container, the way UpgradesPage.tsx's single self-upgrade check
- * does), since there's no cheap way to know it in advance without a
- * request per container.
- *
- * Deliberately manual/on-demand only, never triggered automatically
- * (e.g. on mount or when the Containers page loads) - unlike
- * self-upgrade's single, server-cached GitHub check, this contacts
- * whatever registry the container's own image reference happens to
- * point at, with no server-side caching, so an operator with many
- * containers configured shouldn't have all of them checked at once
- * just from visiting the page.
- *
- * The last result IS remembered client-side though
- * (store/containerImageUpdateChecks.ts, backed by localStorage) so it
- * survives a reload/browser restart instead of vanishing the instant
- * this component unmounts - see that store's own doc comment for why
- * this doesn't conflict with "manual only": nothing here ever
- * triggers a check on its own, it only stops discarding one the
- * operator already explicitly asked for. */
-export default function ContainerImageUpdateCheck({ image, containerName }: { image: string; containerName: string }) {
-  const add = usePendingChangesStore((s) => s.add)
-  const changes = usePendingChangesStore((s) => s.changes)
-  const cached = useContainerImageUpdateChecksStore((s) => s.checks[containerName])
-  const setCachedCheck = useContainerImageUpdateChecksStore((s) => s.setCheck)
-  // A cached entry only counts if it was checked against the image
-  // this container currently has - if the operator edited the image
-  // since (or already accepted this very update), the old result no
-  // longer describes anything real.
-  const cachedForCurrentImage = cached?.image === image ? cached : undefined
+interface ContainerImageUpdateCheckProps {
+  /** The container as it will be after the commit. */
+  container: { name: string; image?: string; queued?: QueuedStatus }
+  /** Whether this app runs in it. */
+  isOwn: boolean
+}
 
+/** Looks for a newer version of a container's image, only on request: it
+ * asks the image's registry, see docs/architecture.md. The last result is
+ * remembered in the browser, for as long as the image is the same. */
+export default function ContainerImageUpdateCheck({ container, isOwn }: ContainerImageUpdateCheckProps) {
+  const { name, image = '', queued } = container
+  const imagePath = containerNamePath(name, 'image')
+  const cached = useContainerImageUpdateChecksStore((s) => s.checks[name])
+  const setCheck = useContainerImageUpdateChecksStore((s) => s.setCheck)
+  const isImageQueued = usePendingChangesStore((s) => queued === 'changed' && pendingValue(s.changes, imagePath) === image)
+  const pullImage = usePullContainerImage()
   const [checking, setChecking] = useState(false)
-  // Lazily hydrated from the persisted cache on mount (not on every
-  // render - a later cache change from another instance/tab
-  // shouldn't yank a value out from under an in-progress check).
-  const [result, setResult] = useState<CheckResult | null>(() => cachedForCurrentImage?.result ?? null)
-  const [checkedAt, setCheckedAt] = useState<number | null>(() => cachedForCurrentImage?.checkedAt ?? null)
-  const [error, setError] = useState<string | null>(null)
-  const [pulling, setPulling] = useState(false)
-  const [queued, setQueued] = useState(false)
+  const [error, setError] = useState<string>()
 
-  const imagePath = containerNamePath(containerName, 'image')
-  const upgradeAlreadyQueued = hasPendingSet(changes, imagePath)
-  // Kept as a reference to `result` itself (not a plain boolean) so
-  // TypeScript can narrow `upgradeInfo.newImageRef`/`.latestTag` as
-  // non-null below, rather than needing a separate non-null assertion.
-  const upgradeInfo = result && result.enabled && result.recognized && result.updateAvailable && !queued ? result : null
+  const check = cached?.image === image ? cached : undefined
+  const result = check?.result
 
-  async function check() {
+  async function lookUp() {
     setChecking(true)
-    setError(null)
-    setResult(null)
-    setQueued(false)
+    setError(undefined)
     try {
-      const checkResult = await checkContainerImageUpdate(image)
-      const now = Date.now()
-      setResult(checkResult)
-      setCheckedAt(now)
-      setCachedCheck(containerName, image, checkResult)
+      setCheck(name, image, await checkContainerImageUpdate(image))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to check for updates.')
     } finally {
@@ -75,101 +43,94 @@ export default function ContainerImageUpdateCheck({ image, containerName }: { im
     }
   }
 
-  async function upgrade(newImageRef: string) {
-    if (upgradeAlreadyQueued) return
-    setPulling(true)
-    setError(null)
-    try {
-      await pullContainerImage(newImageRef)
-      add({ op: { op: 'set', path: imagePath, value: newImageRef }, label: `set ${imagePath.join(' ')} '${newImageRef}'` })
-      setQueued(true)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to pull the new image.')
-    } finally {
-      setPulling(false)
+  async function upgrade(newImage: string) {
+    await pullImage(newImage)
+    queueChanges([{ op: 'set', path: imagePath, value: newImage }], {
+      kind: 'changed',
+      text: `container ${name}: image ${newImage}`,
+    })
+  }
+
+  function describeResult() {
+    if (!result) return 'Not checked for a newer version yet.'
+    if (!result.enabled) {
+      return (
+        <>
+          Update checks are off. To use them, start this app with <Code>CONTAINER_UPDATE_CHECKS_ENABLED=true</Code>.
+        </>
+      )
     }
+    if (!result.recognized) {
+      return (
+        <>
+          <Code>{result.currentTag}</Code> is not a version number, so there is nothing to compare.
+        </>
+      )
+    }
+    if (!result.updateAvailable) return 'Up to date, there is no newer version.'
+    return (
+      <>
+        Update available: <Code>{result.latestTag}</Code>
+      </>
+    )
   }
 
   return (
-    <div className="mt-2 text-xs">
-      {upgradeInfo ? (
-        <>
-          <button
-            onClick={() => void upgrade(upgradeInfo.newImageRef)}
-            disabled={pulling || upgradeAlreadyQueued}
-            className={`bg-accent-600 ${buttonClass}`}
-          >
-            {pulling ? 'Pulling…' : 'Upgrade'}
-          </button>{' '}
-          <button
-            onClick={() => void check()}
-            disabled={checking || pulling}
-            className={`bg-surface-800 ${buttonClass}`}
-          >
-            {checking ? 'Checking…' : 'Re-check'}
-          </button>
-          <p className="mt-1 text-warning-500">
-            Update available: <span className="font-mono">{upgradeInfo.latestTag}</span>
-          </p>
-          {upgradeInfo.majorUpdate && (
-            <p className="mt-1 text-warning-500">
-              Major version change: check the upgrade notes before updating.
-            </p>
-          )}
-        </>
-      ) : (
-        !queued && (
-          <button onClick={() => void check()} disabled={checking} className={`bg-surface-800 ${buttonClass}`}>
-            {checking ? 'Checking…' : 'Check for update'}
-          </button>
-        )
-      )}
-
-      {result && checkedAt && (
-        <p className="mt-1 text-slate-500">Checked at {new Date(checkedAt).toLocaleString()}.</p>
-      )}
-
-      {error && <p className="mt-1 text-danger-500">{error}</p>}
-
-      {result && !result.enabled && (
-        <p className="mt-1 text-slate-500">
-          Container image update checks are disabled - set{' '}
-          <code className="rounded bg-surface-800 px-1 py-0.5 font-mono">CONTAINER_UPDATE_CHECKS_ENABLED=true</code> to
-          turn this on.
-        </p>
-      )}
-
-      {result?.enabled && !result.recognized && (
-        <p className="mt-1 text-slate-500">
-          <span className="font-mono">{result.currentTag}</span> isn&apos;t a recognized version tag - can&apos;t
-          check for updates.
-        </p>
-      )}
-
-      {result?.enabled && result.recognized && !result.updateAvailable && (
-        <p className="mt-1 text-slate-500">Up to date (no newer tag found).</p>
-      )}
-
-      {upgradeInfo && pulling && (
-        <p className="mt-1 text-slate-500">
-          Pulling can take several minutes for a large image, with no progress shown until it finishes - this
-          isn&apos;t stuck.
-        </p>
-      )}
-
-      {queued && (
-        <p className="mt-1 text-success-500">
-          Pulled and queued image <span className="font-mono">{result?.newImageRef}</span> - review and commit below
-          (Safe apply recommended: this change recreates the container, and Safe apply reverts the change unless you
-          click Keep before the timer ends).
-        </p>
-      )}
-      {upgradeAlreadyQueued && !queued && (
-        <p className="mt-1 text-slate-500">
-          An image change is already queued for this container - commit or discard it in the pending changes bar
-          before queuing another.
-        </p>
-      )}
-    </div>
+    <Paper withBorder p="sm" mb="md">
+      <Stack gap="xs">
+        <Group justify="space-between">
+          <div className="min-w-0">
+            <Text size="sm" ff="monospace" style={{ overflowWrap: 'anywhere' }}>
+              {image}
+            </Text>
+            <Text size="xs" c="dimmed">
+              {describeResult()}
+              {check && ` Checked at ${new Date(check.checkedAt).toLocaleString()}.`}
+            </Text>
+          </div>
+          <Group gap="xs">
+            <Button variant="default" loading={checking} onClick={() => void lookUp()}>
+              {result ? 'Check again' : 'Check for update'}
+            </Button>
+            {result?.enabled && result.recognized && result.updateAvailable && (
+              <InstantAction
+                title={`Upgrade ${name} to ${result.latestTag}?`}
+                confirmLabel="Pull and queue"
+                run={() => upgrade(result.newImageRef)}
+                trigger={(props) => <Button {...props}>Upgrade to {result.latestTag}</Button>}
+              >
+                <Stack gap="xs">
+                  <span>
+                    The image {result.newImageRef} is pulled now. That can take several minutes, without showing any
+                    progress. The change of the container is then queued, and restarts it when you commit.
+                  </span>
+                  {result.majorUpdate && (
+                    <Alert color="yellow" py="xs">
+                      This is a new major version. Read its upgrade notes first.
+                    </Alert>
+                  )}
+                </Stack>
+              </InstantAction>
+            )}
+          </Group>
+        </Group>
+        {result?.majorUpdate && (
+          <Text size="xs" c="var(--mantine-color-yellow-light-color)">
+            This is a new major version. Read its upgrade notes first.
+          </Text>
+        )}
+        {error && (
+          <Alert color="red" py="xs">
+            {error}
+          </Alert>
+        )}
+        {isImageQueued && (
+          <Alert color="yellow" py="xs">
+            This image is queued. The container restarts with it when you commit.
+            {!isOwn && ' With Safe apply, the router goes back to the old one unless you keep the change in time.'}
+          </Alert>
+        )}
+      </Stack>
+    </Paper>
   )
 }

@@ -149,10 +149,10 @@ is one of these kinds:
 | Kind | For | Example |
 |---|---|---|
 | Table and drawer | lists of simple things | [NAT rules](../frontend/src/components/nat/NATRuleList.tsx), [Console server](../frontend/src/pages/service/ConsoleServerPage.tsx) |
-| Table and a page per entry | entries with lists of their own | `EntryPage`, see below |
 | Cards with a small table | entries with one list each, to compare | [Prefix lists](../frontend/src/components/policy/PolicySection.tsx) |
+| Table and a page per entry | entries with lists of their own | [Containers](../frontend/src/pages/container/ContainersPage.tsx) and [one container](../frontend/src/pages/container/ContainerPage.tsx) |
 | Settings form | single settings | [mDNS](../frontend/src/pages/service/MdnsPage.tsx), [TFTP](../frontend/src/pages/service/TftpPage.tsx) |
-| Live data and actions | what happens at once, without the queue | |
+| Live data and actions | what happens at once, without the queue | [Container images](../frontend/src/pages/container/ImagesPage.tsx) |
 
 A small page is one file. A bigger one is split like NAT:
 [list](../frontend/src/components/nat/NATRuleList.tsx),
@@ -173,7 +173,8 @@ in `frontend/src/components/` and describe their props themselves.
   column that must come before it, like a rule number, first and mark it
   `fixed`. States like "Disabled" are `badges`.
 - `RowAction` and `DeleteAction` are the buttons of a row. A row queued
-  for deletion has no edit button.
+  for deletion has no edit button. If deleting it can lock the user out,
+  pass a `warning` to `DeleteAction` and `EntryPage`: they then ask first.
 - `EntryCards` shows a card for each entry, with an `embedded` `DataTable`
   inside. Name and options of the entry have a drawer, and each row has one
   of its own. A new card is there before the commit, so its rows can be
@@ -185,7 +186,12 @@ in `frontend/src/components/` and describe their props themselves.
 - `EntryPage` is the page of one entry, with the way back, markers and
   delete button. Its route is below the list's, such as
   `containers/:name`. Link to it with `encodeURIComponent(name)`. Give it
-  the entry's row from `rows`, or undefined if there is none.
+  the entry's row from `rows`, or undefined if there is none. The drawer
+  that adds an entry has what VyOS needs and what most people set at once,
+  the page has everything. Both use the same components for their common
+  fields. Put the page's fields into one `SettingsForm`: with several, it
+  is easy to queue one and forget the others. `long` keeps its buttons in
+  view.
 - `ServiceSwitch` switches a service on, pauses and removes it. If VyOS
   doesn't accept the service without settings, `start` shows the form for
   them. Pass a `warning` if removing it can lock the user out.
@@ -216,7 +222,7 @@ in `frontend/src/components/` and describe their props themselves.
 | `SelectField` | a fixed set of values, if VyOS accepts no others |
 | `ListField` | several values, such as addresses; `check` looks at each |
 | `EntriesField` | several entries with a few fields each, such as next hops |
-| `SecretField` | passwords and keys |
+| `SecretField` | passwords and keys; `required` if it can only be replaced |
 | `CheckField` | on or off |
 
 - Lists are part of the form and are queued with it. Everything can be

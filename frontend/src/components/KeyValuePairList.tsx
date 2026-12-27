@@ -10,8 +10,8 @@ import { usePendingChangesStore } from '../store/pendingChanges'
 
 /**
  * Generic add/remove UI for any VyOS tagNode-keyed id+value pair list
- * (`<tag> <id> value <value>`) - e.g. container `environment`/`label`
- * entries, or a container's `sysctl parameter`. Mirrors ChipList.tsx's
+ * (`<tag> <id> value <value>`) - e.g. an event handler's
+ * `environment` entries. Mirrors ChipList.tsx's
  * "build ops inline, queue immediately by default" convention for
  * simple multi-entry leaves, extended to two fields (an id and a
  * value) instead of one.
@@ -22,8 +22,6 @@ export default function KeyValuePairList({
   pathLabel,
   idPlaceholder,
   valuePlaceholder,
-  onAdd,
-  onRemove,
 }: {
   items: { id: string; value: string }[]
   /** Path up to and including the tagNode name itself, e.g.
@@ -34,15 +32,6 @@ export default function KeyValuePairList({
   pathLabel: string
   idPlaceholder?: string
   valuePlaceholder?: string
-  /** Overrides what "Add" does, in place of the default "immediately
-   * queue a real `set` op" - see ChipList.tsx's onAdd doc comment for
-   * why (buffering a not-yet-created parent's nested entries locally
-   * until its own submit, so an abandoned creation never leaves an
-   * orphaned queued op behind). `items` must then be whatever local
-   * state `onAdd`/`onRemove` write to. */
-  onAdd?: (id: string, value: string) => void
-  /** The mirror of onAdd, for Remove. */
-  onRemove?: (id: string) => void
 }) {
   const [newId, setNewId] = useState('')
   const [newValue, setNewValue] = useState('')
@@ -54,34 +43,16 @@ export default function KeyValuePairList({
 
   function queueAdd() {
     if (!valid) return
-    if (onAdd) {
-      onAdd(trimmedId, newValue.trim())
-    } else {
-      const op: ConfigOp = { op: 'set', path: [...basePath, trimmedId, 'value'], value: newValue.trim() }
-      add({ op, label: `set ${pathLabel} ${trimmedId} value '${newValue.trim()}'` })
-    }
+    const op: ConfigOp = { op: 'set', path: [...basePath, trimmedId, 'value'], value: newValue.trim() }
+    add({ op, label: `set ${pathLabel} ${trimmedId} value '${newValue.trim()}'` })
     setNewId('')
     setNewValue('')
   }
 
   function queueRemove(id: string) {
-    if (onRemove) {
-      onRemove(id)
-      return
-    }
     const op: ConfigOp = { op: 'delete', path: [...basePath, id] }
     add({ op, label: `delete ${pathLabel} ${id}` })
   }
-
-  // Masking/Reveal only ever applies to already-committed entries
-  // fetched from the backend (the default "queue immediately" mode) -
-  // never to onAdd/onRemove's local draft state, which is whatever
-  // the user is actively typing right now for a container that
-  // doesn't exist on the router yet (see ContainerCreateNestedSections.tsx).
-  // There's nothing there to reveal: it was never fetched, so it was
-  // never server-masked in the first place, and hiding the user's own
-  // just-typed value from them would be actively unhelpful.
-  const committed = !onAdd
 
   return (
     <div>
@@ -91,7 +62,7 @@ export default function KeyValuePairList({
             key={item.id}
             item={item}
             path={[...basePath, item.id, 'value']}
-            masked={committed && isMaskedPath([...basePath, item.id, 'value'])}
+            masked={isMaskedPath([...basePath, item.id, 'value'])}
             onRemove={() => queueRemove(item.id)}
           />
         ))}
@@ -144,11 +115,6 @@ function Entry({
   const [revealing, setRevealing] = useState(false)
   const [revealError, setRevealError] = useState<string | null>(null)
 
-  // Deliberately gated on the `masked` prop rather than recomputing
-  // isMaskedPath(path) here - the parent already folded in the
-  // committed-vs-draft distinction (see its own comment), and
-  // duplicating the check here without that gate would re-mask a
-  // container-create-time draft value the user just typed themselves.
   const displayValue = revealed ?? (masked ? MASK_PLACEHOLDER : item.value)
 
   async function reveal() {

@@ -97,18 +97,18 @@ export const handlers = [
     return HttpResponse.json({ lines: [], truncated: false })
   }),
 
-  // ContainerForm's ImagePullPrompt (see ContainerForm.tsx) fetches
-  // this on every render to cross-reference the typed image field -
-  // default to "nothing pulled yet" so tests that don't care about
-  // the pull-prompt feature don't need their own handler.
+  // Fetched by every page with an image field.
   http.get('/api/container/images', () => {
     return HttpResponse.json({ images: [] })
   }),
 
-  // CertificateList.tsx/CAList.tsx (see ExpiryBadge.tsx) fetch this on
-  // every render - default to "nothing to show" so tests that don't
-  // care about expiry badges don't need their own handler.
+  // Fetched by the lists of certificates and CAs.
   http.get('/api/pki/expiry', () => {
     return HttpResponse.json({ certificates: [], cas: [] })
+  }),
+
+  // Tells the container pages which container the app runs in.
+  http.get('/api/system/self-upgrade', () => {
+    return HttpResponse.json({ enabled: false })
   }),
 ]

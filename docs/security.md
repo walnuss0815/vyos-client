@@ -187,14 +187,12 @@ just containers — it also covers `service event-handler ... script
 environment`. Deliberately scoped to that one generic `value` leaf, not
 applied as a blanket rule against arbitrary structural field names —
 otherwise a leaf named `authentication` would incorrectly match the
-`auth` substring pattern. The frontend's `KeyValuePairList.tsx` (the
-shared UI for container/event-handler environment variables, labels,
-and sysctl parameters) offers the same masked-display and on-demand
-Reveal treatment as the Config Tree view for entries matched this way —
-but only for already-fetched, already-committed entries: a not-yet-
-created container's local draft entries (typed by the user, never
-fetched from the router) are shown in the clear, since there's nothing
-server-masked to reveal.
+`auth` substring pattern. The frontend offers the same
+masked display and on-demand Reveal as the Config Tree view for entries
+matched this way: `KeyValuePairList.tsx` for event handlers, and
+`ContainerFields.tsx` for the environment variables, labels and sysctl
+parameters of a container. There, the value becomes a password field as
+soon as the name looks sensitive, also for a new entry.
 
 **SNMP community names:** the identifier-substring matching above only
 fires when there's a separate generic `value` leaf to mask, but an SNMP

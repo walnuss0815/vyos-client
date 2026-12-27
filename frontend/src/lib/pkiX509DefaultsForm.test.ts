@@ -1,38 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import {
-  blankX509DefaultsFormValues,
-  x509DefaultsFormToOps,
-  x509DefaultsToFormValues,
-} from './pkiX509DefaultsForm'
-import { blankX509Defaults } from './pkiTypes'
+import { x509DefaultsFormToOps, x509DefaultsToFormValues } from './pkiX509DefaultsForm'
 
-describe('x509DefaultsToFormValues / x509DefaultsFormToOps', () => {
-  it('normalizes undefined fields to blank', () => {
-    expect(x509DefaultsToFormValues(blankX509Defaults())).toEqual(blankX509DefaultsFormValues())
-  })
+const path = (key: string) => ['pki', 'x509', 'default', key]
 
-  it('queues nothing when unchanged', () => {
-    const defaults = { ...blankX509Defaults(), country: 'US' }
-    expect(x509DefaultsFormToOps(defaults, x509DefaultsToFormValues(defaults))).toEqual([])
-  })
-
-  it('queues a set for a changed field', () => {
-    const defaults = blankX509Defaults()
-    const values = x509DefaultsToFormValues(defaults)
-    values.organization = 'Acme'
-
-    expect(x509DefaultsFormToOps(defaults, values)).toEqual([
-      { op: 'set', path: ['pki', 'x509', 'default', 'organization'], value: 'Acme' },
-    ])
-  })
-
-  it('queues a delete for a cleared field', () => {
-    const defaults = { ...blankX509Defaults(), locality: 'SF' }
-    const values = x509DefaultsToFormValues(defaults)
-    values.locality = ''
-
-    expect(x509DefaultsFormToOps(defaults, values)).toEqual([
-      { op: 'delete', path: ['pki', 'x509', 'default', 'locality'] },
+describe('x509DefaultsFormToOps', () => {
+  it('queues only what changed', () => {
+    const before = x509DefaultsToFormValues({ country: 'GB', organization: 'VyOS' })
+    expect(x509DefaultsFormToOps(before, before)).toEqual([])
+    expect(x509DefaultsFormToOps(before, { ...before, country: 'DE', state: 'Berlin', organization: ' ' })).toEqual([
+      { op: 'set', path: path('country'), value: 'DE' },
+      { op: 'set', path: path('state'), value: 'Berlin' },
+      { op: 'delete', path: path('organization') },
     ])
   })
 })

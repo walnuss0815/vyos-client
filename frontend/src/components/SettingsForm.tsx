@@ -17,6 +17,8 @@ interface SettingsFormProps<V> {
   /** For a form that switches something on: has to stop rendering it, after
    * Cancel and after its changes are queued. */
   onClose?: () => void
+  /** Keeps the buttons in view, for a form that is longer than the screen. */
+  long?: boolean
   /** The fields. `submitted` turns true with the first attempt to submit:
    * from then on, empty required fields should show their error too. */
   children: (form: {
@@ -34,6 +36,7 @@ export default function SettingsForm<V extends object>({
   committed,
   toOps,
   onClose,
+  long,
   children,
 }: SettingsFormProps<V>) {
   // Only what was edited. All other fields follow the configuration.
@@ -86,7 +89,17 @@ export default function SettingsForm<V extends object>({
     <Paper withBorder p="md">
       <form ref={form} noValidate onSubmit={onSubmit} aria-label={`${target} settings`}>
         <Fragment key={resets}>{children({ values, update, submitted })}</Fragment>
-        <Group justify="flex-end" gap="xs" mt="md">
+        <Group
+          justify="flex-end"
+          gap="xs"
+          mt="md"
+          // Just above the commit bar, for which the page has a padding.
+          className={
+            long
+              ? 'sticky -bottom-9 z-10 rounded-lg border border-surface-border bg-surface-900 p-2 shadow-lg lg:-bottom-8'
+              : undefined
+          }
+        >
           {(isQueued || isPending) && (
             <Group gap="xs" mr="auto" w={{ base: '100%', xs: 'auto' }}>
               {isQueued && <QueuedBadge kind="changed">Changes queued</QueuedBadge>}

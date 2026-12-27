@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"strings"
 	"time"
 )
 
@@ -112,7 +114,7 @@ func (c *Client) PullContainerImage(ctx context.Context, name string) (string, e
 	if err := c.doWithClient(ctx, client, "/container-image", containerImageOp{Op: "add", Name: name}, &out); err != nil {
 		return "", err
 	}
-	return out, nil
+	return out, containerImageError(out)
 }
 
 // DeleteContainerImage runs `delete container image <name>` (`podman
@@ -136,5 +138,18 @@ func (c *Client) DeleteContainerImage(ctx context.Context, name string) (string,
 	if err := c.doWithClient(ctx, client, "/container-image", containerImageOp{Op: "delete", Name: name}, &out); err != nil {
 		return "", err
 	}
-	return out, nil
+	return out, containerImageError(out)
+}
+
+// containerImageError finds the error in the output of a failed pull or
+// delete: /container-image answers those with success and the text that
+// podman or VyOS's script printed (seen on 2026.12.24-0014-rolling).
+func containerImageError(out string) error {
+	for line := range strings.Lines(out) {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "Error: ") || strings.HasPrefix(line, "Cannot delete image ") {
+			return &APIError{StatusCode: http.StatusBadRequest, Message: line}
+		}
+	}
+	return nil
 }

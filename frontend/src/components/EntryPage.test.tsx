@@ -10,7 +10,7 @@ import EntryPage from './EntryPage'
 
 const VRF = { name: { 'a/b': { table: '100' } } }
 
-function VrfPage() {
+function VrfPage({ warning }: { warning?: string }) {
   const { name = '' } = useParams()
   const changes = usePendingChangesStore((s) => s.changes)
   const vrfs = queuedRows({ root: ['vrf'], tree: VRF, changes, parse: parseVrfs, path: (vrf) => vrfPath(vrf.name) })
@@ -21,6 +21,7 @@ function VrfPage() {
       name={name}
       row={vrfs.find((vrf) => vrf.name === name)}
       path={vrfPath(name)}
+      warning={warning}
       actions={<button>Ping</button>}
     >
       {(vrf) => <button>Edit table {vrf.table}</button>}
@@ -28,11 +29,11 @@ function VrfPage() {
   )
 }
 
-const open = (name: string) =>
+const open = (name: string, warning?: string) =>
   renderWithProviders(
     <Routes>
       <Route path="/vrfs" element={<Link to={`/vrfs/${encodeURIComponent('a/b')}`}>The list</Link>} />
-      <Route path="/vrfs/:name" element={<VrfPage />} />
+      <Route path="/vrfs/:name" element={<VrfPage warning={warning} />} />
     </Routes>,
     { route: `/vrfs/${encodeURIComponent(name)}` },
   )
@@ -64,6 +65,16 @@ describe('EntryPage', () => {
     await userEvent.click(button('Restore VRF a/b'))
     expect(button('Edit table 100')).toBeEnabled()
     expect(usePendingChangesStore.getState().changes).toEqual([])
+  })
+
+  it('asks first if there is a warning', async () => {
+    open('a/b', 'You lose access.')
+    await userEvent.click(button('Delete VRF a/b'))
+    expect(screen.getByRole('dialog')).toHaveTextContent('You lose access.')
+    expect(usePendingChangesStore.getState().changes).toEqual([])
+    await userEvent.click(button('Delete'))
+    expect(screen.getByText('The list')).toBeInTheDocument()
+    expect(usePendingChangesStore.getState().changes).toHaveLength(1)
   })
 
   it('shows an entry that is only queued', async () => {

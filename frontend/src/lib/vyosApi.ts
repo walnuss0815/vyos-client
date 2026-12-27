@@ -784,7 +784,7 @@ export function getFile(path: string): Promise<FileBrowserResult> {
  * when the entry has no certificate stored yet or it couldn't be
  * parsed - this app's PKI area allows creating a name before pasting
  * in its certificate PEM, so that's an expected, non-alarming case,
- * not shown as an error in the UI (see PKIExpiryBadge.tsx). */
+ * not shown as an error in the UI (see ExpiryBadge.tsx). */
 export interface PKIExpiryEntry {
   name: string
   notBefore?: string

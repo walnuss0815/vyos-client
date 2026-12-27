@@ -1,0 +1,162 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { Route, Routes } from 'react-router-dom'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
+import ContainerPage from './ContainerPage'
+
+const CONTAINER = {
+  name: {
+    web: {
+      image: 'nginx:1.25',
+      network: { lan: { address: '172.20.0.5' } },
+      environment: { TZ: { value: 'UTC' }, DB_PASSWORD: { value: '••••••••' } },
+      volume: { data: { source: '/var/web', destination: '/data' } },
+      'health-check': { command: 'true' },
+    },
+  },
+  network: { lan: { prefix: '172.20.0.0/24' } },
+}
+const path = (...rest: string[]) => ['container', 'name', 'web', ...rest]
+
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+const field = (name: string) => screen.getByRole('textbox', { name })
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+const entry = (name: string) => within(screen.getByRole('group', { name }))
+
+beforeEach(() => {
+  usePendingChangesStore.setState({ changes: [] })
+  sessionStorage.clear()
+  server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: CONTAINER })))
+})
+
+async function open(name = 'web') {
+  renderWithProviders(
+    <Routes>
+      <Route path="/container/containers" element="The list" />
+      <Route path="/container/containers/:name" element={<ContainerPage />} />
+    </Routes>,
+    { route: `/container/containers/${name}` },
+  )
+  await screen.findByRole('link', { name: 'Containers' })
+}
+
+describe('ContainerPage', () => {
+  it('shows an error message when the query fails', async () => {
+    server.use(http.get('/api/config/tree', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
+    renderWithProviders(<ContainerPage />)
+    expect(await screen.findByText(/failed to load container configuration/i)).toBeInTheDocument()
+  })
+
+  // A health check that was typed in used to be lost without its own button.
+  it('queues everything that was entered, from all groups', async () => {
+    await open()
+    await fill(field('Check command'), 'curl localhost')
+    await fill(field('Retries'), '3')
+    await click('Program')
+    await fill(field('Host name'), 'web1')
+    await click('Limits and log')
+    await fill(field('Memory in MB'), '1024')
+    await click('Add directory')
+    await fill(entry('directory 1').getByRole('textbox', { name: 'Name' }), 'run')
+    await fill(entry('directory 1').getByRole('textbox', { name: 'Path in the container' }), '/run')
+    await fill(field('Size in MB'), '64')
+    await click('Add label')
+    await fill(entry('label 1').getByRole('textbox', { name: 'Name' }), 'team')
+    await fill(entry('label 1').getByRole('textbox', { name: 'Value' }), 'net')
+    await click('Add parameter')
+    await fill(entry('parameter 1').getByRole('textbox', { name: 'Name' }), 'net.core.somaxconn')
+    await fill(entry('parameter 1').getByRole('textbox', { name: 'Value' }), '1024')
+    await click('Add device')
+    await fill(entry('device 1').getByRole('textbox', { name: 'Name' }), 'tun')
+    await fill(field('Device on the router'), '/dev/net/tun')
+    await fill(field('Device in the container'), '/dev/net/tun')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'net-admin' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: "Share the router's processes" }))
+    await click('Queue changes')
+
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: path('host-name'), value: 'web1' },
+      { op: 'set', path: path('memory'), value: '1024' },
+      { op: 'set', path: path('allow-host-pid') },
+      { op: 'set', path: path('capability'), value: 'net-admin', additive: true },
+      { op: 'set', path: path('health-check', 'command'), value: 'curl localhost' },
+      { op: 'set', path: path('health-check', 'retry'), value: '3' },
+      { op: 'set', path: path('tmpfs', 'run', 'destination'), value: '/run' },
+      { op: 'set', path: path('tmpfs', 'run', 'size'), value: '64' },
+      { op: 'set', path: path('device', 'tun', 'source'), value: '/dev/net/tun' },
+      { op: 'set', path: path('device', 'tun', 'destination'), value: '/dev/net/tun' },
+      { op: 'set', path: path('label', 'team', 'value'), value: 'net' },
+      { op: 'set', path: path('sysctl', 'parameter', 'net.core.somaxconn', 'value'), value: '1024' },
+    ])
+    expect(screen.getByText('Changed')).toBeInTheDocument()
+    expect(field('Check command')).toHaveValue('curl localhost')
+  }, 20_000)
+
+  it('reveals and replaces a secret variable, but never removes only its value', async () => {
+    server.use(http.post('/api/config/reveal', () => HttpResponse.json({ value: 'hunter2' })))
+    await open()
+    const secret = entry('variable 1')
+    expect(secret.getByLabelText(/^Value/)).toHaveValue('')
+    expect(secret.queryByRole('button', { name: 'Remove Value' })).not.toBeInTheDocument()
+    await userEvent.click(secret.getByRole('button', { name: 'Reveal Value' }))
+    expect(await secret.findByText('hunter2')).toBeInTheDocument()
+
+    await fill(secret.getByLabelText(/^Value/), 'new-secret')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([{ op: 'set', path: path('environment', 'DB_PASSWORD', 'value'), value: 'new-secret' }])
+    expect(document.body.innerHTML + JSON.stringify({ ...sessionStorage })).not.toContain('new-secret')
+  })
+
+  it('says what an upgrade of VyOS deletes, and what gives access to the router', async () => {
+    await open()
+    expect(field('Path on the router')).toHaveAccessibleDescription(/Only what is below \/config survives/)
+    await fill(field('Path on the router'), '/config/web')
+    expect(field('Path on the router')).not.toHaveAccessibleDescription(/survives/)
+    expect(screen.getByRole('checkbox', { name: 'Privileged' })).toHaveAccessibleDescription(/controls the router/)
+  })
+
+  it('rejects what VyOS rejects', async () => {
+    await open()
+    await click('Program')
+    await fill(field('Group ID'), '1000')
+    await fill(field('Command'), 'sh -c "true"')
+    expect(field('Command')).toHaveAccessibleDescription(/&quot;/)
+    await click('Add parameter')
+    await fill(entry('parameter 1').getByRole('textbox', { name: 'Name' }), 'net.core.somaxconn')
+    await userEvent.click(screen.getByRole('checkbox', { name: "Share the router's network" }))
+    await click('Queue changes')
+    expect(field('User ID')).toHaveAccessibleDescription('A group ID needs a user ID.')
+    expect(entry('parameter 1').getByRole('textbox', { name: 'Name' })).toHaveAccessibleDescription(/^Not possible/)
+    expect(queuedOps()).toEqual([])
+  })
+
+  it('shows and changes a container that is only queued', async () => {
+    queueChanges(
+      [
+        { op: 'set', path: ['container', 'name', 'cache', 'image'], value: 'redis:7' },
+        { op: 'set', path: ['container', 'name', 'cache', 'network', 'lan'] },
+      ],
+      { kind: 'new', text: 'container cache' },
+    )
+    await open('cache')
+    expect(screen.getByText('New')).toBeInTheDocument()
+    await fill(field('Description'), 'Cache')
+    await click('Queue changes')
+    expect(queuedOps().at(-1)).toEqual({ op: 'set', path: ['container', 'name', 'cache', 'description'], value: 'Cache' })
+  })
+
+  it('warns on the page of its own container, and before deleting it', async () => {
+    server.use(http.get('/api/system/self-upgrade', () => HttpResponse.json({ enabled: true, containerName: 'web' })))
+    await open()
+    expect(await screen.findByText(/^This app runs in this container\. Each change/)).toBeInTheDocument()
+    await click('Delete container web')
+    expect(screen.getByRole('dialog')).toHaveTextContent(/you can no longer reach the app/)
+    await click('Delete')
+    expect(screen.getByText('The list')).toBeInTheDocument()
+    expect(queuedOps()).toEqual([{ op: 'delete', path: path() }])
+  })
+})

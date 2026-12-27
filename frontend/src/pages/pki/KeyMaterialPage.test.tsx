@@ -1,16 +1,21 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import KeyMaterialPage from './KeyMaterialPage'
 
 const PKI = {
-  'key-pair': { wg0: { public: { key: 'pub' }, private: { key: 'priv' } } },
-  dh: { dh2048: { parameters: 'MIIB...' } },
+  'key-pair': { office: { public: { key: '••••••••' } } },
+  dh: { dh2048: { parameters: 'MIIBdh' } },
 }
+
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+const field = (name: string) => screen.getByRole('textbox', { name })
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+const section = (name: string) => within(screen.getByRole('region', { name }))
 
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
@@ -18,11 +23,17 @@ beforeEach(() => {
   server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: PKI })))
 })
 
+async function open(button: string) {
+  renderWithProviders(<KeyMaterialPage />)
+  await userEvent.click(await screen.findByRole('button', { name: button }))
+}
+
 describe('KeyMaterialPage', () => {
-  it('renders key-pairs and DH params', async () => {
+  it('lists key pairs and DH parameters', async () => {
     renderWithProviders(<KeyMaterialPage />)
-    expect(await screen.findByText('wg0')).toBeInTheDocument()
-    expect(screen.getByText('dh2048')).toBeInTheDocument()
+    await screen.findByText('office')
+    expect(section('Key pairs').getAllByRole('row')[1]).toHaveTextContent(/^officesetnone/)
+    expect(section('Diffie-Hellman parameters').getByText('dh2048')).toBeInTheDocument()
   })
 
   it('shows an error message when the query fails', async () => {
@@ -31,71 +42,49 @@ describe('KeyMaterialPage', () => {
     expect(await screen.findByText(/failed to load pki configuration/i)).toBeInTheDocument()
   })
 
-  it('creates a new key-pair', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<KeyMaterialPage />)
-    await screen.findByText('wg0')
-
-    await user.click(screen.getByRole('button', { name: /\+ new key-pair/i }))
-    await user.type(screen.getByLabelText(/^name/i), 'wg1')
-    const [publicKeyField, privateKeyField] = screen.getAllByRole('textbox').filter((el) => el.tagName === 'TEXTAREA')
-    await user.type(publicKeyField, 'newpublickey')
-    await user.type(privateKeyField, 'newprivatekey')
-    await user.click(screen.getByRole('button', { name: /queue key-pair creation/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toEqual(
-      expect.arrayContaining([
-        { op: 'set', path: ['pki', 'key-pair', 'wg1', 'public', 'key'], value: 'newpublickey' },
-        { op: 'set', path: ['pki', 'key-pair', 'wg1', 'private', 'key'], value: 'newprivatekey' },
-      ]),
-    )
+  it('adds a key pair', async () => {
+    await open('Add key pair')
+    await waitFor(() => expect(field('Name')).toHaveFocus())
+    await fill(field('Name'), 'branch')
+    await fill(screen.getByLabelText('Public key'), '-----BEGIN PUBLIC KEY----- MIIB -----END PUBLIC KEY-----')
+    await fill(screen.getByLabelText('Private key'), 'MIIE')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: ['pki', 'key-pair', 'branch', 'public', 'key'], value: 'MIIB' },
+      { op: 'set', path: ['pki', 'key-pair', 'branch', 'private', 'key'], value: 'MIIE' },
+    ])
   })
 
-  it('deletes a key-pair', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<KeyMaterialPage />)
-    await screen.findByText('wg0')
-
-    const row = screen.getByText('wg0').closest('div.flex.items-center.justify-between')
-    if (!row) throw new Error('key-pair row not found')
-    await user.click(within(row as HTMLElement).getByRole('button', { name: /delete/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'delete', path: ['pki', 'key-pair', 'wg0'] })
+  it('changes a key pair', async () => {
+    await open('Edit key pair office')
+    expect(screen.getByLabelText('Public key')).toHaveAttribute('placeholder', 'Set, leave blank to keep')
+    await fill(screen.getByLabelText('Private key'), 'MIIE')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([{ op: 'set', path: ['pki', 'key-pair', 'office', 'private', 'key'], value: 'MIIE' }])
   })
 
-  it('creates new DH parameters', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<KeyMaterialPage />)
-    await screen.findByText('dh2048')
-
-    await user.click(screen.getByRole('button', { name: /\+ new dh params/i }))
-    await user.type(screen.getByLabelText(/^name/i), 'dh4096')
-    await user.type(screen.getByLabelText(/parameters/i), 'MIIBnewdh')
-    await user.click(screen.getByRole('button', { name: /queue dh creation/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({
-      op: 'set',
-      path: ['pki', 'dh', 'dh4096', 'parameters'],
-      value: 'MIIBnewdh',
-    })
+  it('adds and changes DH parameters', async () => {
+    await open('Add parameters')
+    await fill(field('Name'), 'dh4096')
+    await click('Queue changes')
+    expect(field('Parameters')).toHaveAccessibleDescription('Paste the parameters.')
+    await fill(field('Parameters'), 'MIICdh')
+    await click('Queue changes')
+    await click('Edit DH parameters dh2048')
+    await fill(field('Parameters'), 'MIIBnew')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: ['pki', 'dh', 'dh4096', 'parameters'], value: 'MIICdh' },
+      { op: 'set', path: ['pki', 'dh', 'dh2048', 'parameters'], value: 'MIIBnew' },
+    ])
   })
 
-  it('deletes a DH entry', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<KeyMaterialPage />)
-    await screen.findByText('dh2048')
-
-    const row = screen.getByText('dh2048').closest('div.flex.items-center.justify-between')
-    if (!row) throw new Error('DH row not found')
-    await user.click(within(row as HTMLElement).getByRole('button', { name: /delete/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'delete', path: ['pki', 'dh', 'dh2048'] })
+  it('deletes both kinds', async () => {
+    await open('Delete key pair office')
+    await click('Delete DH parameters dh2048')
+    expect(queuedOps()).toEqual([
+      { op: 'delete', path: ['pki', 'key-pair', 'office'] },
+      { op: 'delete', path: ['pki', 'dh', 'dh2048'] },
+    ])
   })
 })

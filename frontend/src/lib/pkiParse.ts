@@ -1,7 +1,6 @@
 import {
   blankAcmeSettings,
   blankX509Defaults,
-  type PKIAcmeRSAKeySize,
   type PKICertificate,
   type PKICertificateAuthority,
   type PKIConfig,
@@ -51,7 +50,7 @@ function parseCertificate(name: string, raw: unknown): PKICertificate {
           domainNames: asStringArray(child(acmeRoot, 'domain-name')),
           email: asString(child(acmeRoot, 'email')),
           listenAddress: asString(child(acmeRoot, 'listen-address')),
-          rsaKeySize: asString(child(acmeRoot, 'rsa-key-size')) as PKIAcmeRSAKeySize | undefined,
+          rsaKeySize: asString(child(acmeRoot, 'rsa-key-size')),
           url: asString(child(acmeRoot, 'url')),
         }
       : blankAcmeSettings(),
@@ -114,6 +113,11 @@ export function parsePKIConfig(pki: unknown): PKIConfig {
     keyPairs: parseKeyPairs(child(pki, 'key-pair')),
     x509Defaults: parseX509Defaults(pki),
   }
+}
+
+/** What VyOS doesn't accept as the name of a CA, a certificate or DH parameters. */
+export function pkiNameError(name: string): string | undefined {
+  if (!/^[-_a-zA-Z0-9][-\w.+]*$/.test(name)) return 'Use only letters, digits, dots, -, _ and +.'
 }
 
 // --- path builders -----------------------------------------------------

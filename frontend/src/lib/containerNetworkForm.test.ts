@@ -3,106 +3,62 @@ import {
   blankContainerNetworkFormValues,
   containerNetworkFormToOps,
   containerNetworkToFormValues,
-  deleteContainerNetworkOp,
 } from './containerNetworkForm'
 import { blankContainerNetwork, type ContainerNetwork } from './containerTypes'
 
-function emptyNetwork(overrides: Partial<ContainerNetwork> = {}): ContainerNetwork {
-  return { name: 'NET01', ...blankContainerNetwork(), ...overrides }
-}
+const NETWORK: ContainerNetwork = { name: 'lan', ...blankContainerNetwork(), prefixes: ['172.20.0.0/24'] }
+const path = (...rest: string[]) => ['container', 'network', 'lan', ...rest]
 
-describe('containerNetworkFormToOps - creating a new network', () => {
-  it('queues nothing for a blank form', () => {
-    expect(containerNetworkFormToOps('NET01', undefined, blankContainerNetworkFormValues())).toEqual([])
-  })
+const change = (network: ContainerNetwork, values: Partial<ReturnType<typeof blankContainerNetworkFormValues>>) =>
+  containerNetworkFormToOps('lan', network, { ...containerNetworkToFormValues(network), ...values })
 
-  it('queues description, mtu, and vrf', () => {
-    const values = blankContainerNetworkFormValues()
-    values.description = 'Container LAN'
-    values.mtu = '1500'
-    values.vrf = 'RED'
-
-    expect(containerNetworkFormToOps('NET01', undefined, values)).toEqual([
-      { op: 'set', path: ['container', 'network', 'NET01', 'description'], value: 'Container LAN' },
-      { op: 'set', path: ['container', 'network', 'NET01', 'mtu'], value: '1500' },
-      { op: 'set', path: ['container', 'network', 'NET01', 'vrf'], value: 'RED' },
+describe('containerNetworkFormToOps', () => {
+  it('adds a network with everything in one go', () => {
+    const values = {
+      ...blankContainerNetworkFormValues(),
+      description: 'Containers',
+      prefixes: ['172.20.0.0/24', 'fd00::/64'],
+      gateways: ['172.20.0.1'],
+      mtu: '1400',
+      noNameServer: true,
+      vrf: 'red',
+      type: 'bridge',
+    }
+    expect(containerNetworkFormToOps('lan', undefined, values)).toEqual([
+      { op: 'set', path: path('description'), value: 'Containers' },
+      { op: 'set', path: path('prefix'), value: '172.20.0.0/24', additive: true },
+      { op: 'set', path: path('prefix'), value: 'fd00::/64', additive: true },
+      { op: 'set', path: path('gateway'), value: '172.20.0.1', additive: true },
+      { op: 'set', path: path('mtu'), value: '1400' },
+      { op: 'set', path: path('no-name-server') },
+      { op: 'set', path: path('vrf'), value: 'red' },
+      { op: 'set', path: path('type', 'bridge') },
     ])
   })
 
-  it('queues no-name-server', () => {
-    const values = blankContainerNetworkFormValues()
-    values.noNameServer = true
-    expect(containerNetworkFormToOps('NET01', undefined, values)).toEqual([
-      { op: 'set', path: ['container', 'network', 'NET01', 'no-name-server'] },
+  it('queues only what changed', () => {
+    expect(change(NETWORK, {})).toEqual([])
+    expect(change(NETWORK, { prefixes: ['172.21.0.0/24'] })).toEqual([
+      { op: 'set', path: path('prefix'), value: '172.21.0.0/24', additive: true },
+      { op: 'delete', path: path('prefix'), value: '172.20.0.0/24' },
     ])
   })
 
-  it('queues bridge type', () => {
-    const values = blankContainerNetworkFormValues()
-    values.type = 'bridge'
-    expect(containerNetworkFormToOps('NET01', undefined, values)).toEqual([
-      { op: 'set', path: ['container', 'network', 'NET01', 'type', 'bridge'] },
+  it('replaces the type', () => {
+    const bridge: ContainerNetwork = { ...NETWORK, type: 'bridge' }
+    const macvlan: ContainerNetwork = { ...NETWORK, type: 'macvlan', macvlan: { mode: 'bridge', parent: 'eth1' } }
+    expect(change(bridge, { type: 'macvlan', macvlanMode: 'vepa', macvlanParent: 'eth1' })).toEqual([
+      { op: 'delete', path: path('type', 'bridge') },
+      { op: 'set', path: path('type', 'macvlan', 'mode'), value: 'vepa' },
+      { op: 'set', path: path('type', 'macvlan', 'parent'), value: 'eth1' },
     ])
-  })
-
-  it('queues macvlan type with mode and parent', () => {
-    const values = blankContainerNetworkFormValues()
-    values.type = 'macvlan'
-    values.macvlanMode = 'bridge'
-    values.macvlanParent = 'eth0'
-    expect(containerNetworkFormToOps('NET01', undefined, values)).toEqual([
-      { op: 'set', path: ['container', 'network', 'NET01', 'type', 'macvlan'] },
-      { op: 'set', path: ['container', 'network', 'NET01', 'type', 'macvlan', 'mode'], value: 'bridge' },
-      { op: 'set', path: ['container', 'network', 'NET01', 'type', 'macvlan', 'parent'], value: 'eth0' },
+    expect(change(macvlan, { type: 'bridge' })).toEqual([
+      { op: 'set', path: path('type', 'bridge') },
+      { op: 'delete', path: path('type', 'macvlan') },
     ])
-  })
-})
-
-describe('containerNetworkFormToOps - editing an existing network', () => {
-  it('queues nothing when unchanged', () => {
-    const network = emptyNetwork({ type: 'bridge' })
-    expect(containerNetworkFormToOps('NET01', network, containerNetworkToFormValues(network))).toEqual([])
-  })
-
-  it('deletes the old type variant before setting a new one when switching bridge -> macvlan', () => {
-    const network = emptyNetwork({ type: 'bridge' })
-    const values = containerNetworkToFormValues(network)
-    values.type = 'macvlan'
-    values.macvlanMode = 'vepa'
-
-    expect(containerNetworkFormToOps('NET01', network, values)).toEqual([
-      { op: 'delete', path: ['container', 'network', 'NET01', 'type'] },
-      { op: 'set', path: ['container', 'network', 'NET01', 'type', 'macvlan'] },
-      { op: 'set', path: ['container', 'network', 'NET01', 'type', 'macvlan', 'mode'], value: 'vepa' },
+    expect(change(macvlan, { macvlanMode: 'private' })).toEqual([
+      { op: 'set', path: path('type', 'macvlan', 'mode'), value: 'private' },
     ])
-  })
-
-  it('diffs macvlan mode/parent directly without delete+recreate when type stays macvlan', () => {
-    const network = emptyNetwork({ type: 'macvlan', macvlan: { mode: 'bridge', parent: 'eth0' } })
-    const values = containerNetworkToFormValues(network)
-    values.macvlanMode = 'private'
-
-    expect(containerNetworkFormToOps('NET01', network, values)).toEqual([
-      { op: 'set', path: ['container', 'network', 'NET01', 'type', 'macvlan', 'mode'], value: 'private' },
-    ])
-  })
-
-  it('clears the type entirely when set back to unset', () => {
-    const network = emptyNetwork({ type: 'bridge' })
-    const values = containerNetworkToFormValues(network)
-    values.type = ''
-
-    expect(containerNetworkFormToOps('NET01', network, values)).toEqual([
-      { op: 'delete', path: ['container', 'network', 'NET01', 'type'] },
-    ])
-  })
-})
-
-describe('deleteContainerNetworkOp', () => {
-  it('builds a delete op for the whole network', () => {
-    expect(deleteContainerNetworkOp('NET01')).toEqual({
-      op: 'delete',
-      path: ['container', 'network', 'NET01'],
-    })
+    expect(change(bridge, { type: '' })).toEqual([{ op: 'delete', path: path('type', 'bridge') }])
   })
 })

@@ -1,124 +1,134 @@
 import { describe, expect, it } from 'vitest'
-import {
-  blankContainerFormValues,
-  containerFormToOps,
-  containerToFormValues,
-  deleteContainerOp,
-} from './containerForm'
-import { blankContainerDefinition, type ContainerDefinition } from './containerTypes'
+import { containerFormToOps, containerToFormValues, type ContainerFormValues } from './containerForm'
+import { parseContainers } from './containerParse'
+import { blankContainerDefinition } from './containerTypes'
 
-function emptyContainer(overrides: Partial<ContainerDefinition> = {}): ContainerDefinition {
-  return { name: 'web', ...blankContainerDefinition(), ...overrides }
-}
+const path = (...rest: string[]) => ['container', 'name', 'web', ...rest]
+const set = (keys: string[], value?: string) => ({ op: 'set', path: path(...keys), ...(value && { value }) })
+const add = (keys: string[], value: string) => ({ ...set(keys, value), additive: true })
+const del = (keys: string[], value?: string) => ({ op: 'delete', path: path(...keys), ...(value && { value }) })
 
-describe('containerFormToOps - creating a new container', () => {
-  // Regression test: without an unconditional base op, a new
-  // container created with every field left blank (name only) queued
-  // nothing at all - every field-diff against a blank form is a
-  // no-op, so there was nothing to commit and the Commit button/
-  // pending-changes bar never appeared.
-  it('always sets the container itself, even with a blank form', () => {
-    expect(containerFormToOps('web', undefined, blankContainerFormValues())).toEqual([
-      { op: 'set', path: ['container', 'name', 'web'] },
-    ])
-  })
-
-  it('queues image and scalar fields', () => {
-    const values = blankContainerFormValues()
-    values.image = 'nginx:latest'
-    values.hostName = 'web-host'
-    values.restart = 'always'
-
-    const ops = containerFormToOps('web', undefined, values)
-
-    expect(ops).toEqual([
-      { op: 'set', path: ['container', 'name', 'web'] },
-      { op: 'set', path: ['container', 'name', 'web', 'image'], value: 'nginx:latest' },
-      { op: 'set', path: ['container', 'name', 'web', 'host-name'], value: 'web-host' },
-      { op: 'set', path: ['container', 'name', 'web', 'restart'], value: 'always' },
-    ])
-  })
-
-  it('queues boolean flags as valueless sets', () => {
-    const values = blankContainerFormValues()
-    values.disabled = true
-    values.allowHostPid = true
-    values.allowHostNetworks = true
-    values.privileged = true
-
-    const ops = containerFormToOps('web', undefined, values)
-
-    expect(ops).toEqual([
-      { op: 'set', path: ['container', 'name', 'web'] },
-      { op: 'set', path: ['container', 'name', 'web', 'disable'] },
-      { op: 'set', path: ['container', 'name', 'web', 'allow-host-pid'] },
-      { op: 'set', path: ['container', 'name', 'web', 'allow-host-networks'] },
-      { op: 'set', path: ['container', 'name', 'web', 'privileged'] },
-    ])
-  })
-
-  it('queues one set op per added capability', () => {
-    const values = blankContainerFormValues()
-    values.capabilities = ['net-admin', 'sys-time']
-
-    const ops = containerFormToOps('web', undefined, values)
-
-    expect(ops).toEqual(
-      expect.arrayContaining([
-        { op: 'set', path: ['container', 'name', 'web'] },
-        { op: 'set', path: ['container', 'name', 'web', 'capability'], value: 'net-admin', additive: true },
-        { op: 'set', path: ['container', 'name', 'web', 'capability'], value: 'sys-time', additive: true },
-      ]),
-    )
-    expect(ops).toHaveLength(3)
-  })
+const blank = containerToFormValues(blankContainerDefinition())
+const [container] = parseContainers({
+  name: {
+    web: {
+      image: 'nginx:1',
+      memory: '256',
+      capability: ['net-raw', 'chown'],
+      network: { lan: { address: '172.20.0.5', mac: '02:00:00:00:00:01' } },
+      port: { http: { source: '8080', destination: '80', 'listen-address': '192.0.2.1' } },
+      volume: { data: { source: '/config/web', destination: '/data', mode: 'ro' } },
+      environment: { TZ: { value: 'UTC' }, DB_PASSWORD: { value: '••••••••' } },
+      'health-check': { command: 'true', timeout: '5' },
+    },
+  },
 })
+const before = containerToFormValues(container)
+const change = (values: Partial<ContainerFormValues>) => containerFormToOps('web', before, { ...before, ...values })
 
-describe('containerFormToOps - editing an existing container', () => {
-  it('queues nothing when unchanged', () => {
-    const container = emptyContainer({ image: 'nginx:latest' })
-    expect(containerFormToOps('web', container, containerToFormValues(container))).toEqual([])
-  })
-
-  it('queues a delete when a scalar field is cleared', () => {
-    const container = emptyContainer({ image: 'nginx:latest' })
-    const values = containerToFormValues(container)
-    values.image = ''
-
-    expect(containerFormToOps('web', container, values)).toEqual([
-      { op: 'delete', path: ['container', 'name', 'web', 'image'] },
+describe('containerFormToOps', () => {
+  it('adds a container with everything in one go', () => {
+    const ops = containerFormToOps('web', blank, {
+      ...blank,
+      image: ' nginx:1 ',
+      restart: 'always',
+      uid: '1000',
+      privileged: true,
+      capabilities: ['net-raw'],
+      nameServers: ['192.0.2.53'],
+      healthCommand: 'curl localhost',
+      network: 'lan',
+      addresses: ['172.20.0.5'],
+      mac: 'auto',
+      ports: [{ id: 'http', source: '8080', destination: '80', protocol: 'udp', listenAddresses: ['192.0.2.1'] }],
+      volumes: [{ id: 'data', source: '/config/web', destination: '/data', mode: 'ro', propagation: 'shared' }],
+      tmpfs: [{ id: 'run', destination: '/run', size: '64' }],
+      devices: [{ id: 'tun', source: '/dev/net/tun', destination: '/dev/net/tun' }],
+      environment: [{ name: 'DB_PASSWORD', value: 'hunter2' }],
+      labels: [{ name: 'team', value: 'net' }],
+      sysctl: [{ name: 'net.core.somaxconn', value: '1024' }],
+    })
+    expect(ops).toEqual([
+      set(['image'], 'nginx:1'),
+      set(['restart'], 'always'),
+      set(['uid'], '1000'),
+      set(['privileged']),
+      add(['capability'], 'net-raw'),
+      add(['name-server'], '192.0.2.53'),
+      set(['health-check', 'command'], 'curl localhost'),
+      set(['network', 'lan']),
+      add(['network', 'lan', 'address'], '172.20.0.5'),
+      set(['network', 'lan', 'mac'], 'auto'),
+      set(['port', 'http', 'source'], '8080'),
+      set(['port', 'http', 'destination'], '80'),
+      set(['port', 'http', 'protocol'], 'udp'),
+      add(['port', 'http', 'listen-address'], '192.0.2.1'),
+      set(['volume', 'data', 'source'], '/config/web'),
+      set(['volume', 'data', 'destination'], '/data'),
+      set(['volume', 'data', 'mode'], 'ro'),
+      set(['volume', 'data', 'propagation'], 'shared'),
+      set(['tmpfs', 'run', 'destination'], '/run'),
+      set(['tmpfs', 'run', 'size'], '64'),
+      set(['device', 'tun', 'source'], '/dev/net/tun'),
+      set(['device', 'tun', 'destination'], '/dev/net/tun'),
+      set(['environment', 'DB_PASSWORD', 'value'], 'hunter2'),
+      set(['label', 'team', 'value'], 'net'),
+      set(['sysctl', 'parameter', 'net.core.somaxconn', 'value'], '1024'),
     ])
   })
 
-  it('queues a delete when a boolean flag is unchecked', () => {
-    const container = emptyContainer({ privileged: true })
-    const values = containerToFormValues(container)
-    values.privileged = false
+  it('queues nothing for an unchanged container', () => {
+    expect(change({})).toEqual([])
+  })
 
-    expect(containerFormToOps('web', container, values)).toEqual([
-      { op: 'delete', path: ['container', 'name', 'web', 'privileged'] },
+  it('never has the mask of a secret as its value', () => {
+    expect(before.environment).toEqual([
+      { name: 'DB_PASSWORD', value: undefined },
+      { name: 'TZ', value: 'UTC' },
     ])
   })
 
-  it('diffs capabilities: adds new ones, removes dropped ones, leaves unchanged ones alone', () => {
-    const container = emptyContainer({ capabilities: ['net-admin', 'chown'] })
-    const values = containerToFormValues(container)
-    values.capabilities = ['net-admin', 'sys-time']
-
-    const ops = containerFormToOps('web', container, values)
-
-    expect(ops).toEqual(
-      expect.arrayContaining([
-        { op: 'set', path: ['container', 'name', 'web', 'capability'], value: 'sys-time', additive: true },
-        { op: 'delete', path: ['container', 'name', 'web', 'capability'], value: 'chown' },
-      ]),
-    )
-    expect(ops).toHaveLength(2)
+  it('queues only what changed', () => {
+    expect(
+      change({
+        memory: '',
+        capabilities: ['net-raw', 'sys-time'],
+        ports: [{ ...before.ports[0], source: '8081', listenAddresses: [] }],
+        volumes: [],
+        environment: [{ name: 'DB_PASSWORD', value: 'new' }],
+      }),
+    ).toEqual([
+      del(['memory']),
+      add(['capability'], 'sys-time'),
+      del(['capability'], 'chown'),
+      set(['port', 'http', 'source'], '8081'),
+      del(['port', 'http', 'listen-address'], '192.0.2.1'),
+      del(['volume', 'data']),
+      del(['environment', 'TZ']),
+      set(['environment', 'DB_PASSWORD', 'value'], 'new'),
+    ])
   })
-})
 
-describe('deleteContainerOp', () => {
-  it('builds a delete op for the whole container', () => {
-    expect(deleteContainerOp('web')).toEqual({ op: 'delete', path: ['container', 'name', 'web'] })
+  it('removes the health check with its last value', () => {
+    expect(change({ healthCommand: '' })).toEqual([del(['health-check', 'command'])])
+    expect(change({ healthCommand: '', healthTimeout: '' })).toEqual([del(['health-check'])])
+  })
+
+  it('moves to another network, with the address there', () => {
+    expect(change({ network: 'dmz', addresses: ['172.21.0.5'], mac: '' })).toEqual([
+      del(['network', 'lan']),
+      set(['network', 'dmz']),
+      add(['network', 'dmz', 'address'], '172.21.0.5'),
+    ])
+  })
+
+  it("leaves its network when it shares the router's", () => {
+    const shared = { ...before, allowHostNetworks: true }
+    expect(containerFormToOps('web', before, shared)).toEqual([set(['allow-host-networks']), del(['network', 'lan'])])
+    expect(containerFormToOps('web', { ...shared, network: '', addresses: [], mac: '' }, { ...before, mac: '' })).toEqual([
+      del(['allow-host-networks']),
+      set(['network', 'lan']),
+      add(['network', 'lan', 'address'], '172.20.0.5'),
+    ])
   })
 })

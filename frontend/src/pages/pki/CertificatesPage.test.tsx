@@ -1,20 +1,24 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import CertificatesPage from './CertificatesPage'
 
 const PKI = {
   certificate: {
-    vyos_cert: {
-      certificate: 'MIIB...',
-      acme: { 'domain-name': ['vyos.example.com'] },
-    },
+    vyos: { acme: { 'domain-name': ['vyos.example.com'], email: 'admin@example.com' } },
+    syslog: { description: 'For syslog', certificate: 'MIIB', private: { key: '••••••••' }, revoke: {} },
   },
 }
+const certPath = (name: string, ...rest: string[]) => ['pki', 'certificate', name, ...rest]
+
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+const field = (name: string) => screen.getByRole('textbox', { name })
+const domains = () => screen.getByRole('combobox', { name: 'Domains' })
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
 
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
@@ -22,11 +26,21 @@ beforeEach(() => {
   server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: PKI })))
 })
 
+async function openForm(button: string, focus: string) {
+  renderWithProviders(<CertificatesPage />)
+  await userEvent.click(await screen.findByRole('button', { name: button }))
+  await waitFor(() => expect(field(focus)).toHaveFocus())
+}
+
 describe('CertificatesPage', () => {
-  it('renders a certificate with its ACME domain names', async () => {
+  it('lists the certificates', async () => {
     renderWithProviders(<CertificatesPage />)
-    expect(await screen.findByText('vyos_cert')).toBeInTheDocument()
-    expect(screen.getByText('vyos.example.com')).toBeInTheDocument()
+    await screen.findByText('vyos')
+    const rows = screen.getAllByRole('row').slice(1)
+    expect(rows.map((row) => within(row).getAllByRole('cell').slice(0, -1).map((cell) => cell.textContent))).toEqual([
+      ['syslogRevokedPrivate key', 'For syslog', '', ''],
+      ['vyos', '', 'vyos.example.com', ''],
+    ])
   })
 
   it('shows an error message when the query fails', async () => {
@@ -35,75 +49,62 @@ describe('CertificatesPage', () => {
     expect(await screen.findByText(/failed to load pki configuration/i)).toBeInTheDocument()
   })
 
-  it('creates a new certificate with ACME settings', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<CertificatesPage />)
-    await screen.findByText('vyos_cert')
+  it('adds a certificate with its key', async () => {
+    await openForm('Add certificate', 'Name')
+    await fill(field('Name'), 'web')
+    await fill(field('Certificate'), 'MIIBweb=')
+    await fill(screen.getByLabelText('Private key'), 'MIIEweb=')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: certPath('web', 'certificate'), value: 'MIIBweb=' },
+      { op: 'set', path: certPath('web', 'private', 'key'), value: 'MIIEweb=' },
+    ])
+  })
 
-    await user.click(screen.getByRole('button', { name: /\+ new certificate/i }))
-    await user.type(screen.getByLabelText(/^name/i), 'new_cert')
-    await user.click(screen.getByRole('button', { name: 'acme' }))
-    await user.type(screen.getByPlaceholderText('admin@example.com'), 'me@example.com')
-    await user.click(screen.getByRole('button', { name: /queue certificate creation/i }))
+  // The old form had no field for the domain, so VyOS rejected the commit.
+  it('adds an ACME certificate, which needs a domain and an email address', async () => {
+    await openForm('Add certificate', 'Name')
+    await fill(field('Name'), 'web')
+    await click('Request it automatically (ACME)')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'RSA key size' }), '4096')
+    await click('Queue changes')
+    expect(domains()).toHaveAccessibleDescription('Enter at least one domain.')
+    expect(field('Email')).toHaveAccessibleDescription('Enter an email address.')
 
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['pki', 'certificate', 'new_cert', 'acme', 'email'],
-      value: 'me@example.com',
-    })
+    await fill(domains(), '*.example.com')
+    expect(domains()).toHaveAccessibleDescription(/without a wildcard/)
+    await click('Remove *.example.com')
+    await userEvent.type(domains(), 'a.example.com{Enter}b.example.com')
+    await fill(field('Email'), 'admin@example')
+    expect(field('Email')).toHaveAccessibleDescription(/^Enter an address like/)
+    await fill(field('Email'), 'admin@example.com')
+    await fill(field('Server'), 'acme.example.com')
+    expect(field('Server')).toHaveAccessibleDescription(/starts with https/)
+    await userEvent.clear(field('Server'))
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: certPath('web', 'acme', 'domain-name'), value: 'a.example.com', additive: true },
+      { op: 'set', path: certPath('web', 'acme', 'domain-name'), value: 'b.example.com', additive: true },
+      { op: 'set', path: certPath('web', 'acme', 'email'), value: 'admin@example.com' },
+      { op: 'set', path: certPath('web', 'acme', 'rsa-key-size'), value: '4096' },
+    ])
+  })
+
+  it('switches from ACME to a pasted certificate', async () => {
+    await openForm('Edit certificate vyos', 'Description')
+    await fill(field('Certificate'), 'MIIBnew=')
+    await click('Remove vyos.example.com')
+    await userEvent.clear(field('Email'))
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: certPath('vyos', 'certificate'), value: 'MIIBnew=' },
+      { op: 'delete', path: certPath('vyos', 'acme') },
+    ])
   })
 
   it('deletes a certificate', async () => {
-    const user = userEvent.setup()
     renderWithProviders(<CertificatesPage />)
-    await screen.findByText('vyos_cert')
-
-    const card = screen.getByText('vyos_cert').closest('div.rounded-xl')
-    if (!card) throw new Error('certificate card not found')
-    await user.click(within(card as HTMLElement).getByRole('button', { name: /^delete$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'delete', path: ['pki', 'certificate', 'vyos_cert'] })
-  })
-
-  it('adds an ACME domain name via the ChipList', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<CertificatesPage />)
-    await screen.findByText('vyos_cert')
-
-    await user.type(screen.getByPlaceholderText('example.com'), 'www.vyos.example.com')
-    await user.click(screen.getByRole('button', { name: /^add$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({
-      op: 'set',
-      path: ['pki', 'certificate', 'vyos_cert', 'acme', 'domain-name'],
-      value: 'www.vyos.example.com',
-      additive: true,
-    })
-  })
-
-  it("shows an expiry badge sourced from the certificate's parsed validity window", async () => {
-    server.use(
-      http.get('/api/pki/expiry', () =>
-        HttpResponse.json({
-          certificates: [{ name: 'vyos_cert', notAfter: '2000-01-01T00:00:00Z' }],
-          cas: [],
-        }),
-      ),
-    )
-    renderWithProviders(<CertificatesPage />)
-    await screen.findByText('vyos_cert')
-    expect(await screen.findByText(/^expired /i)).toBeInTheDocument()
-  })
-
-  it('shows no expiry badge for a certificate the expiry endpoint has no entry for', async () => {
-    server.use(http.get('/api/pki/expiry', () => HttpResponse.json({ certificates: [], cas: [] })))
-    renderWithProviders(<CertificatesPage />)
-    await screen.findByText('vyos_cert')
-    expect(screen.queryByText(/expire/i)).not.toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete certificate vyos' }))
+    expect(queuedOps()).toEqual([{ op: 'delete', path: certPath('vyos') }])
   })
 })

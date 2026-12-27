@@ -28,16 +28,9 @@
  *    credential, disable, insecure, mirror address/host-name/port/
  *    path).
  *
- * Container image pull/list/delete (`add container image`, `show
- * container image`, `delete container image`) is a separate, later
- * addition - see hooks/useContainerImages.ts, lib/vyosApi.ts's
- * pullContainerImage/deleteContainerImage, and
- * pages/container/ImagesPage.tsx. Those are VyOS *op-mode* commands,
- * not part of `/configure` at all, so they're applied immediately
- * rather than staged through the pending-changes cart like everything
- * in this file - a container definition here can still reference an
- * image that hasn't been pulled yet (ContainerForm.tsx's
- * ImagePullPrompt flags this case in the UI, rather than blocking it).
+ * The images are not part of the configuration, see
+ * hooks/useContainerImages.ts. A container can name one that isn't on the
+ * router yet.
  */
 
 export const CONTAINER_CAPABILITIES = [

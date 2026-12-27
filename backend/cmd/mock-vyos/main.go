@@ -401,7 +401,64 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 			},
 		},
 	}
+	fake.Config["pki"] = pkiConfig(time.Now())
 	fake.Config["container"] = map[string]any{
+		"name": map[string]any{
+			"vyos-client": map[string]any{
+				"image":               "ghcr.io/walnuss0815/vyos-client:1.0.0",
+				"description":         "This web interface",
+				"allow-host-networks": map[string]any{},
+				"environment": map[string]any{
+					"VYOS_API_URL":   map[string]any{"value": "https://127.0.0.1:8443"},
+					"VYOS_API_KEY":   map[string]any{"value": "mock-api-key"},
+					"SESSION_SECRET": map[string]any{"value": "mock-session-secret"},
+				},
+			},
+			"web": map[string]any{
+				"image":       "docker.io/library/nginx:1.27",
+				"description": "Status page",
+				"restart":     "always",
+				"memory":      "256",
+				"network":     map[string]any{"SERVICES": map[string]any{"address": "172.20.0.10"}},
+				"port": map[string]any{
+					"http":  map[string]any{"source": "8080", "destination": "80"},
+					"https": map[string]any{"source": "8443", "destination": "443", "listen-address": []any{"192.168.1.1"}},
+				},
+				"volume": map[string]any{
+					"config": map[string]any{"source": "/config/web/nginx.conf", "destination": "/etc/nginx/nginx.conf", "mode": "ro"},
+					"cache":  map[string]any{"source": "/var/cache/web", "destination": "/var/cache/nginx"},
+				},
+				"environment":  map[string]any{"TZ": map[string]any{"value": "Europe/Berlin"}},
+				"label":        map[string]any{"com.example.team": map[string]any{"value": "network"}},
+				"health-check": map[string]any{"command": "curl -f http://localhost", "interval": "30", "retry": "3"},
+			},
+			"database": map[string]any{
+				"image":       "docker.io/library/postgres:16",
+				"disable":     map[string]any{},
+				"network":     map[string]any{"SERVICES": map[string]any{}},
+				"volume":      map[string]any{"data": map[string]any{"source": "/config/postgres", "destination": "/var/lib/postgresql/data"}},
+				"environment": map[string]any{"POSTGRES_PASSWORD": map[string]any{"value": "mock-database-password"}},
+			},
+			"sensor": map[string]any{
+				"image":      "docker.io/example/sensor:2.4.1",
+				"privileged": map[string]any{},
+				"capability": []any{"net-admin", "net-raw"},
+				"network":    map[string]any{"IOT": map[string]any{}},
+				"device":     map[string]any{"usb": map[string]any{"source": "/dev/ttyUSB0", "destination": "/dev/ttyUSB0"}},
+			},
+		},
+		"network": map[string]any{
+			"SERVICES": map[string]any{
+				"description": "Services on the router",
+				"prefix":      []any{"172.20.0.0/24", "fd00:20::/64"},
+				"gateway":     "172.20.0.1",
+			},
+			"IOT": map[string]any{
+				"description": "Directly in the LAN",
+				"prefix":      "192.168.1.0/24",
+				"type":        map[string]any{"macvlan": map[string]any{"mode": "bridge", "parent": "eth1"}},
+			},
+		},
 		"registry": map[string]any{
 			"docker.io": map[string]any{
 				"mirror": map[string]any{"host-name": "mirror.example.com", "port": "5000"},
@@ -598,6 +655,14 @@ func seedShowOutputs(fake *testutil.FakeVyOS, elapsed func() time.Duration) {
 			{"192.168.1.51", "52:54:00:44:55:66", "active", "2026/08/26 10:05:00", "2026/08/26 11:05:00", "0:50:00", "LAN", "-", "local"},
 		},
 	)
+
+	setShowOutputJSON(fake, "container image json", []map[string]any{
+		{"Id": strings.Repeat("a1b2c3d4", 8), "Names": []string{"ghcr.io/walnuss0815/vyos-client:1.0.0"}, "Size": 17825792, "Containers": 1, "Created": 1764547200},
+		{"Id": strings.Repeat("b2c3d4e5", 8), "Names": []string{"docker.io/library/nginx:1.27"}, "Size": 192937984, "Containers": 1, "Created": 1764633600},
+		{"Id": strings.Repeat("c3d4e5f6", 8), "Names": []string{"docker.io/library/nginx:1.25"}, "Size": 188743680, "Containers": 0, "Created": 1733097600},
+		{"Id": strings.Repeat("d4e5f6a7", 8), "Names": []string{"docker.io/library/postgres:16"}, "Size": 453427200, "Containers": 0, "Created": 1762041600},
+		{"Id": strings.Repeat("e5f6a7b8", 8), "Size": 96468992, "Containers": 0, "Created": 1730419200},
+	})
 
 	fake.ShowOutputs["system image"] = formatTabulateTable(
 		[]string{"Name", "Default boot", "Running"},

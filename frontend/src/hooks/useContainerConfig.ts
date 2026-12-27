@@ -3,14 +3,8 @@ import { useMemo } from 'react'
 import { parseContainerConfig } from '../lib/containerParse'
 import { getConfigTree } from '../lib/vyosApi'
 
-/**
- * Shared data source for the Container pages (Containers, Networks,
- * Registries): fetches `container` once (query key `['config-tree',
- * 'container']`, matching the `['config-tree', ...]` prefix
- * PendingChangesBar invalidates after a commit - see
- * useNATConfig.ts for the identical single-fetch
- * pattern) and derives the typed ContainerConfig shape.
- */
+/** The containers on the router, without queued changes. For pages that
+ * show or change the configuration, use useQueuedConfig instead. */
 export function useContainerConfig() {
   const query = useQuery({
     queryKey: ['config-tree', 'container'],
