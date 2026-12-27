@@ -44,7 +44,7 @@ no config file. This is the complete list, matching
 - Login rate limiting: 5 attempts before exponential backoff kicks in
   (1s, doubling up to a 5 minute cap), reset after 15 minutes of
   inactivity. See `backend/internal/auth/ratelimit.go`.
-- Config commit/import rate limiting: 30 requests per 5 minutes per
+- Config commit/import rate limiting: 50 requests per 5 minutes per
   authenticated user, applied to `POST /api/config/commit`,
   `POST /api/config/commit/confirm`, `POST /api/config/import`, and
   `POST /api/config/rollback` - the routes that trigger a real VyOS
