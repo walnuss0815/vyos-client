@@ -123,7 +123,12 @@ export default function DashboardPage() {
           <PercentChart {...percentChart} label="CPU load" value={liveCharts ? uptime?.load1 : undefined} />
         </ChartPanel>
         <ChartPanel title="Memory">
-          <PercentChart {...percentChart} label="Memory used" value={liveCharts ? memoryPercent : undefined} />
+          <PercentChart
+            {...percentChart}
+            label="Memory used"
+            value={liveCharts ? memoryPercent : undefined}
+            totalBytes={memory?.totalBytes}
+          />
         </ChartPanel>
         <ChartPanel title="Storage">
           <PercentChart
@@ -131,6 +136,7 @@ export default function DashboardPage() {
             emptyLabel={percentChart.emptyLabel ?? (storage ? undefined : 'Unavailable')}
             label="Storage used"
             value={liveCharts ? storagePercent : undefined}
+            totalBytes={storage?.sizeBytes}
           />
         </ChartPanel>
         <div className="md:col-span-3">
@@ -214,14 +220,18 @@ interface PercentChartProps {
   label: string
   value: number | undefined
   updatedAt: number
+  /** What 100% is, to show the amount next to the percentage. */
+  totalBytes?: number
   emptyLabel?: string
 }
 
-function PercentChart({ label, value, updatedAt, emptyLabel }: PercentChartProps) {
+function PercentChart({ label, value, updatedAt, totalBytes, emptyLabel }: PercentChartProps) {
   const points = useSampleHistory(updatedAt, value)
+  const formatValue = (percent: number) =>
+    totalBytes ? `${formatPercent(percent)} (${formatBytes((percent / 100) * totalBytes)})` : formatPercent(percent)
   return (
     <UsageChart
-      series={[{ points, colorClassName: 'text-accent-500', label, formatValue: formatPercent }]}
+      series={[{ points, colorClassName: 'text-accent-500', label, formatValue }]}
       max={100}
       windowMs={CHART_WINDOW_MS}
       ariaLabel="Last 5 minutes"
