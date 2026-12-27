@@ -94,6 +94,8 @@ type fileBrowserEntryResponse struct {
 	Size        string `json:"size"`
 	Modified    string `json:"modified"`
 	LinkTarget  string `json:"linkTarget,omitempty"`
+	// Blocked is true if validateFileBrowserPath refuses the entry.
+	Blocked bool `json:"blocked,omitempty"`
 }
 
 // fileBrowserResponse is a discriminated union (on IsDirectory) of a
@@ -156,6 +158,7 @@ func (s *Server) handleFiles(w http.ResponseWriter, r *http.Request) {
 				Size:        e.Size,
 				Modified:    e.Modified,
 				LinkTarget:  e.LinkTarget,
+				Blocked:     !validateFileBrowserPath(path.Clean(reqPath) + "/" + e.Name),
 			})
 		}
 		writeJSON(w, http.StatusOK, fileBrowserResponse{
