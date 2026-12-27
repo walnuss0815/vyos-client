@@ -158,8 +158,7 @@ export interface QosShaperDefaultClass {
   /** Priority for excess-bandwidth allocation, nominally 0-7 (the
    * XML's own default value of 20 for this field is likely a
    * copy-paste bug from the match-priority field elsewhere - see
-   * docs/architecture.md's "Traffic Policy / QoS" section - kept
-   * as-is rather than silently corrected). */
+   * docs/architecture.md's "QoS" section - kept as-is rather than silently corrected). */
   priority: number
   queueAveragePacket?: number
   queueMaximumThreshold?: number

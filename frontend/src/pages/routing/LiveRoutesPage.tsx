@@ -3,10 +3,8 @@ import RoutesTable from '../../components/RoutesTable'
 import LoadError from '../../components/LoadError'
 import { useRoutes } from '../../hooks/useRoutes'
 
-/** The original /routes page content, now the "Live Routes" tab
- * alongside the new "Static Routes" config tab - live IPv4/IPv6
- * routing tables, sourced from FRR via VyOS's operational data. See
- * RoutingLayout.tsx. */
+/** The "Live Routes" tab: live IPv4/IPv6 routing tables, sourced
+ * from FRR via VyOS's operational data. */
 export default function LiveRoutesPage() {
   const { data, isLoading, isError } = useRoutes()
 

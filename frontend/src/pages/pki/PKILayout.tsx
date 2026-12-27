@@ -10,7 +10,7 @@ const tabs = [
 export default function PKILayout() {
   return (
     <AreaLayout
-      title="Public Key Infrastructure (PKI)"
+      title="PKI"
       help="Stores certificates and keys that you already have. It does not generate new ones."
       tabs={tabs}
     />

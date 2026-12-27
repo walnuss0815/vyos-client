@@ -6,12 +6,10 @@ const tabs = [
   { to: '/qos/match-groups', label: 'Match Groups' },
 ]
 
-/** VyOS renamed `traffic-policy` to `qos`; the title keeps the better
- * known name. */
 export default function QosLayout() {
   return (
     <AreaLayout
-      title="Traffic Policy / QoS"
+      title="QoS"
       help="A policy has no effect until it is assigned to an interface."
       tabs={tabs}
     />
