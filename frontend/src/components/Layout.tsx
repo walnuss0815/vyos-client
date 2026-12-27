@@ -265,7 +265,8 @@ export default function Layout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col pt-14 lg:pt-0">
-        <main id="content" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none">
+        {/* `relative`: hidden texts inside would stretch the whole document. */}
+        <main id="content" tabIndex={-1} className="relative min-h-0 flex-1 overflow-y-auto outline-none">
           {/* The Dashboard lists the warnings itself. */}
           {location.pathname !== '/' && <ConfigWarningsBanner />}
           <ErrorBoundary pageKey={location.pathname}>

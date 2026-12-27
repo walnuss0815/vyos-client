@@ -52,6 +52,8 @@ test('shows the state of the router on the Dashboard', async ({ page }) => {
   }
   await expect(main.getByRole('region', { name: 'Interfaces' }).getByRole('row', { name: /^eth0 / })).toBeVisible()
   await expect(main.getByRole('alert')).toHaveCount(0)
+  // Only the content scrolls, never the menu next to it.
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0)
 
   expect(requested).toContain('/api/interfaces')
   expect(requested).not.toContain('/api/routes')
