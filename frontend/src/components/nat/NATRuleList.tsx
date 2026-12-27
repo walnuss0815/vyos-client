@@ -2,7 +2,8 @@ import { Badge, Button } from '@mantine/core'
 import { useState } from 'react'
 import { useNATConfig } from '../../hooks/useNATConfig'
 import { natRulePath } from '../../lib/natParse'
-import type { NATMatch, NATRule, NATRuleKind } from '../../lib/natTypes'
+import type { NATRule, NATRuleKind } from '../../lib/natTypes'
+import { OTHER_CONDITIONS, summarizeMatch } from '../../lib/ruleSummary'
 import { AreaAction } from '../AreaLayout'
 import DataTable, { type Column } from '../DataTable'
 import DeleteAction from '../DeleteAction'
@@ -13,7 +14,7 @@ import NATRuleForm from './NATRuleForm'
 const columns: Column<NATRule>[] = [
   { label: '#', render: (rule) => rule.number, mono: true, fixed: true },
   { label: 'Description', render: (rule) => rule.description },
-  { label: 'Interface', render: (rule) => rule.interfaceName ?? 'any', mono: true },
+  { label: 'Interface', render: summarizeConditions, mono: true },
   { label: 'Source', render: (rule) => summarizeMatch(rule.source), mono: true },
   { label: 'Destination', render: (rule) => summarizeMatch(rule.destination), mono: true },
   { label: 'Translation', render: summarizeTranslation, mono: true },
@@ -58,14 +59,9 @@ export default function NATRuleList({ kind }: { kind: NATRuleKind }) {
   )
 }
 
-function summarizeMatch(match: NATMatch): string {
-  const parts: string[] = []
-  if (match.address) parts.push(match.address)
-  if (match.port) parts.push(`:${match.port}`)
-  if (match.addressGroup) parts.push(`grp:${match.addressGroup}`)
-  if (match.networkGroup) parts.push(`grp:${match.networkGroup}`)
-  if (match.portGroup) parts.push(`grp:${match.portGroup}`)
-  return parts.length > 0 ? parts.join(' ') : 'any'
+function summarizeConditions({ interfaceName, interfaceGroup, otherConditions }: NATRule): string {
+  const interfaces = interfaceName ?? (interfaceGroup ? `grp:${interfaceGroup}` : 'any')
+  return otherConditions ? `${interfaces}, ${OTHER_CONDITIONS}` : interfaces
 }
 
 function summarizeTranslation(rule: NATRule): string {

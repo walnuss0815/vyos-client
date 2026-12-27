@@ -68,6 +68,16 @@ describe('the list', () => {
     ])
   })
 
+  it('says that a rule has conditions the form does not know', async () => {
+    const rule = { 'outbound-interface': { group: 'WAN' }, 'packet-type': 'host', source: { fqdn: 'example.com' }, exclude: {} }
+    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { source: { rule: { '10': rule } } } })))
+    renderWithProviders(<SourceRulesPage />)
+    await screen.findByText('not translated')
+    expect(cells()).toEqual([
+      ['10', '', 'grp:WAN, other conditions', 'other conditions', 'any', 'not translated'],
+    ])
+  })
+
   it('offers to add a rule when there are none', async () => {
     server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
     renderWithProviders(<SourceRulesPage />)

@@ -108,10 +108,10 @@ password (the default `vyos-users` auth mode from step 2) — or with
 - **Dashboard** — hostname, VyOS version, uptime/load, CPU/memory/disk
   usage, a live interface preview, and full IPv4/IPv6 routing tables,
   all sortable and auto-refreshing.
-- **Firewall** — zones (list or visual from/to matrix view), IPv4 and
-  IPv6 rulesets (base chains and custom, with drag-and-drop rule
-  reordering), groups, and global options, with typed forms instead of
-  raw config paths.
+- **Firewall** — zones with a from/to matrix of the IPv4 and IPv6
+  rulesets between them, base and custom rulesets with rules you can
+  move, IPv4 and IPv6 groups, and global options, with typed forms
+  instead of raw config paths.
 - **DHCP** — live leases grouped by pool with a one-click "make static"
   action per lease, plus a Networks tab for shared-network/subnet
   configuration: pool-utilization bars, dynamic ranges, excluded

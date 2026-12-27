@@ -840,14 +840,21 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 				"member":         map[string]any{"interface": "eth1"},
 				"default-action": "drop",
 				"from": map[string]any{
-					"WAN": map[string]any{"firewall": map[string]any{"name": "WAN-LAN-v4"}},
+					"WAN":   map[string]any{"firewall": map[string]any{"name": "WAN-LAN-v4", "ipv6-name": "WAN-LAN-v6"}},
+					"LOCAL": map[string]any{"firewall": map[string]any{"name": "ALLOW-ALL-v4", "ipv6-name": "ALLOW-ALL-v6"}},
 				},
 			},
 			"WAN": map[string]any{
 				"member":         map[string]any{"interface": "eth0"},
 				"default-action": "drop",
+				"default-log":    map[string]any{},
+				"from": map[string]any{
+					"LAN":   map[string]any{"firewall": map[string]any{"name": "ALLOW-ALL-v4", "ipv6-name": "ALLOW-ALL-v6"}},
+					"LOCAL": map[string]any{"firewall": map[string]any{"name": "ALLOW-ALL-v4"}},
+				},
 			},
 			"LOCAL": map[string]any{
+				"description":    "The router itself",
 				"local-zone":     map[string]any{},
 				"default-action": "drop",
 				"from": map[string]any{
@@ -873,6 +880,21 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 					"port": []any{"80", "443"},
 				},
 			},
+			"ipv6-address-group": map[string]any{
+				"MOCK-SERVERS-6": map[string]any{
+					"address":     []any{"fd00:1234:5678::10", "fd00:1234:5678::11"},
+					"description": "Example servers",
+				},
+			},
+			"interface-group": map[string]any{
+				"TRUSTED": map[string]any{"interface": []any{"eth1", "eth1.50"}},
+			},
+			"mac-group": map[string]any{
+				"PRINTERS": map[string]any{"mac-address": "52:54:00:12:34:56"},
+			},
+			"domain-group": map[string]any{
+				"UPDATES": map[string]any{"address": []any{"deb.example.com", "updates.example.com"}},
+			},
 		},
 		"ipv4": map[string]any{
 			"input": map[string]any{
@@ -882,6 +904,21 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 						"10": map[string]any{
 							"action":      "accept",
 							"description": "Allow established/related",
+							"state":       []any{"established", "related"},
+						},
+						"20": map[string]any{
+							"action":            "accept",
+							"description":       "Management from the LAN",
+							"protocol":          "tcp",
+							"inbound-interface": map[string]any{"group": "TRUSTED"},
+							"destination":       map[string]any{"port": "22,443"},
+						},
+						"30": map[string]any{
+							"action":      "accept",
+							"description": "Ping, but not too often",
+							"protocol":    "icmp",
+							"icmp":        map[string]any{"type-name": "echo-request"},
+							"limit":       map[string]any{"rate": "5/second"},
 						},
 					},
 				},
@@ -900,9 +937,59 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 								"group": map[string]any{"address-group": "MOCK-SERVERS"},
 							},
 						},
+						"20": map[string]any{
+							"action":      "jump",
+							"jump-target": "BRANCHES-v4",
+							"description": "Branch offices",
+							"source":      map[string]any{"group": map[string]any{"network-group": "BRANCH-OFFICES"}},
+						},
+						"30": map[string]any{
+							"action":      "drop",
+							"description": "Known attackers",
+							"source":      map[string]any{"address": "198.51.100.0/24"},
+							"log":         map[string]any{},
+							"disable":     map[string]any{},
+						},
+					},
+				},
+				"BRANCHES-v4": map[string]any{
+					"default-action": "return",
+					"description":    "What the branch offices may use",
+					"rule": map[string]any{
+						"10": map[string]any{"action": "accept", "protocol": "tcp_udp", "destination": map[string]any{"port": "53"}},
 					},
 				},
 				"LAN-LOCAL-v4": map[string]any{
+					"default-action": "accept",
+				},
+				"ALLOW-ALL-v4": map[string]any{
+					"default-action": "accept",
+				},
+			},
+		},
+		"ipv6": map[string]any{
+			"name": map[string]any{
+				"WAN-LAN-v6": map[string]any{
+					"default-action": "drop",
+					"description":    "WAN to LAN",
+					"rule": map[string]any{
+						"10": map[string]any{
+							"action":      "accept",
+							"protocol":    "tcp",
+							"description": "Allow web to servers",
+							"destination": map[string]any{
+								"port":  "443",
+								"group": map[string]any{"address-group": "MOCK-SERVERS-6"},
+							},
+						},
+						"20": map[string]any{
+							"action":   "accept",
+							"protocol": "ipv6-icmp",
+							"icmpv6":   map[string]any{"type-name": "echo-request"},
+						},
+					},
+				},
+				"ALLOW-ALL-v6": map[string]any{
 					"default-action": "accept",
 				},
 			},
@@ -910,6 +997,11 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 		"global-options": map[string]any{
 			"all-ping":    "enable",
 			"syn-cookies": "enable",
+			"state-policy": map[string]any{
+				"established": map[string]any{"action": "accept"},
+				"related":     map[string]any{"action": "accept"},
+				"invalid":     map[string]any{"action": "drop"},
+			},
 		},
 	}
 	fake.Config["nat"] = map[string]any{

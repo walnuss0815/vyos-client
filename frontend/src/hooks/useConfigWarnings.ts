@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { evaluateConfigWarnings, type ConfigWarning } from '../lib/configWarnings'
+import { parseRulesets } from '../lib/firewallParse'
 import { parseUsers } from '../lib/systemParse'
-import { useFirewallConfig } from './useFirewallConfig'
 import { useQueuedConfig } from './useQueuedConfig'
 import { useServiceConfig } from './useServiceConfig'
 
@@ -13,9 +13,8 @@ import { useServiceConfig } from './useServiceConfig'
  * (components/ConfigWarningsBanner.tsx, wired into Layout.tsx so it's
  * visible from any page).
  *
- * Deliberately calls the same useFirewallConfig/useServiceConfig/
- * useQueuedConfig hooks the Firewall/Service/System pages themselves
- * use, rather than fetching or re-parsing anything of its own - each
+ * Deliberately calls the same useServiceConfig/useQueuedConfig hooks
+ * the Firewall/Service/System pages themselves use, rather than fetching or re-parsing anything of its own - each
  * uses its own `['config-tree', ...]` query key, so TanStack Query
  * dedupes/caches identically regardless of whether this hook or a
  * page component (or both, e.g. this one via Layout.tsx plus
@@ -30,7 +29,8 @@ import { useServiceConfig } from './useServiceConfig'
  * before the underlying config has actually arrived.
  */
 export function useConfigWarnings(): { warnings: ConfigWarning[]; isLoading: boolean } {
-  const firewall = useFirewallConfig()
+  const firewall = useQueuedConfig('firewall')
+  const firewallTree = firewall.data?.data
   const service = useServiceConfig()
   const system = useQueuedConfig('system')
   const systemTree = system.data?.data
@@ -40,14 +40,14 @@ export function useConfigWarnings(): { warnings: ConfigWarning[]; isLoading: boo
   const warnings = useMemo<ConfigWarning[]>(
     () =>
       evaluateConfigWarnings({
-        rulesets: firewall.rulesets,
         // A queued fix must not hide the warning before it is committed.
+        rulesets: parseRulesets(firewallTree),
         ssh: service.ssh.committed,
         https: service.https.committed,
         snmp: service.snmp.committed,
         users: parseUsers(systemTree),
       }),
-    [firewall.rulesets, service.ssh, service.https, service.snmp, systemTree],
+    [firewallTree, service.ssh, service.https, service.snmp, systemTree],
   )
 
   return { warnings, isLoading }

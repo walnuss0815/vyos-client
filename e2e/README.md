@@ -186,9 +186,10 @@ the change genuinely persisted: `interfaces.spec.ts` (eth0 description,
 VLANs, a bond and a bridge, created, changed and deleted),
 `interfaces-vrf.spec.ts` (VRF, created and deleted),
 `static-routes.spec.ts` (IPv4 and IPv6 routes, created, changed and
-deleted, and looked up in the live routes), `firewall.spec.ts` (custom
-ruleset + rule),
-`firewall-zones.spec.ts` (zone + member interfaces),
+deleted, and looked up in the live routes), `firewall.spec.ts` (an IPv4
+and an IPv6 ruleset with rules, a move, an IPv6 group and global options,
+created, changed and deleted), `firewall-zones.spec.ts` (zones with
+members and rulesets of both families, likewise),
 `nat.spec.ts` (source, destination and static rules, created, changed
 and deleted), `dhcp.spec.ts` (shared network/
 subnet + static mapping), `qos.spec.ts` (rate-control policy + eth0

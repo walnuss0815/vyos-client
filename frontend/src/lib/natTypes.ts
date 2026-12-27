@@ -52,6 +52,8 @@ export interface NATMatch {
   addressGroup?: string
   networkGroup?: string
   portGroup?: string
+  /** Whether it has conditions besides these. */
+  other: boolean
 }
 
 export interface NATRule {
@@ -63,6 +65,10 @@ export interface NATRule {
    * name` for destination rules - both just the interface name, not
    * VyOS's separate interface-group matching. */
   interfaceName?: string
+  /** A group of interfaces instead of a single one, which has no field. */
+  interfaceGroup?: string
+  /** Whether it has conditions that this type doesn't cover. */
+  otherConditions: boolean
   protocol?: string
   source: NATMatch
   destination: NATMatch

@@ -13,13 +13,17 @@ interface DeleteActionProps {
   target: string
   /** What stops working without it, such as access to this app. Asks first. */
   warning?: string
+  /** Also asks before a new row is dropped, if others in the queue need it. */
+  warnNew?: boolean
+  /** See RowAction. */
+  disabled?: boolean
 }
 
 /** The delete button of a DataTable row. A new row is dropped from the
  * queue, and a row queued for deletion gets an undo button instead. */
-export default function DeleteAction({ row, path, target, warning }: DeleteActionProps) {
+export default function DeleteAction({ row, path, target, warning, warnNew, disabled }: DeleteActionProps) {
   const [asking, setAsking] = useState(false)
-  const asksFirst = warning && row.queued !== 'deleted' && row.queued !== 'new'
+  const asksFirst = warning && row.queued !== 'deleted' && (warnNew || row.queued !== 'new')
 
   function toggle() {
     setAsking(false)
@@ -31,6 +35,7 @@ export default function DeleteAction({ row, path, target, warning }: DeleteActio
       <RowAction
         kind={row.queued === 'deleted' ? 'undo' : 'delete'}
         target={target}
+        disabled={disabled}
         onClick={asksFirst ? () => setAsking(true) : toggle}
       />
       {asking && warning && (

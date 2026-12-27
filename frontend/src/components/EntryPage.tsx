@@ -20,6 +20,8 @@ interface EntryPageProps<T> {
   path?: string[]
   /** What stops working without it. Asks before deleting. */
   warning?: string
+  /** Also asks before a new entry is dropped, if others in the queue need it. */
+  warnNew?: boolean
   /** Shown next to the name, such as a "Disabled" badge. */
   badges?: ReactNode
   /** Buttons for the whole entry. */
@@ -38,6 +40,7 @@ export default function EntryPage<T>({
   row,
   path,
   warning,
+  warnNew,
   badges,
   actions,
   children,
@@ -46,7 +49,7 @@ export default function EntryPage<T>({
   const [asking, setAsking] = useState(false)
   const target = `${kind} ${name}`
   const deleted = row?.queued === 'deleted'
-  const asksFirst = warning && !deleted && row?.queued !== 'new'
+  const asksFirst = warning && !deleted && (warnNew || row?.queued !== 'new')
 
   function onDelete() {
     if (!path) return

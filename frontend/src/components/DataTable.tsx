@@ -1,4 +1,4 @@
-import { Group, Paper, Stack, Table, Text } from '@mantine/core'
+import { Group, Paper, Stack, Table, Text, type TableTrProps } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import type { ReactNode } from 'react'
 import { useSort } from '../hooks/useSort'
@@ -42,6 +42,9 @@ interface DataTableProps<T> {
   /** Shows only the first rows in the chosen order, because thousands of
    * rows make the page unusable. Tell the user about it. */
   limit?: number
+  /** Attributes of a row, for example to drop something on it. `index` is its
+   * place in the table. */
+  rowProps?: (index: number) => TableTrProps
 }
 
 /** A table that moves the columns after the name below it when the screen is
@@ -57,6 +60,7 @@ export default function DataTable<T>({
   embedded,
   sortedBy,
   limit,
+  rowProps,
 }: DataTableProps<T>) {
   // Not `visibleFrom`: that would put every value on the page twice.
   const narrow = useMediaQuery('(max-width: 61.99em)', false, { getInitialValueInEffect: false })
@@ -94,8 +98,12 @@ export default function DataTable<T>({
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
-          {sorted.slice(0, limit).map((row) => (
-            <Table.Tr key={rowKey(row)} c={row.queued === 'deleted' ? 'dimmed' : undefined}>
+          {sorted.slice(0, limit).map((row, index) => (
+            <Table.Tr
+              key={rowKey(row)}
+              c={row.queued === 'deleted' ? 'dimmed' : undefined}
+              {...rowProps?.(index)}
+            >
               {fixed.map((column) => (
                 <ValueCell key={column.label} column={column} row={row} />
               ))}

@@ -1,5 +1,7 @@
 import { ActionIcon, Tooltip } from '@mantine/core'
 import IconArrowBackUp from '@tabler/icons-react/icons/IconArrowBackUp'
+import IconArrowDown from '@tabler/icons-react/icons/IconArrowDown'
+import IconArrowUp from '@tabler/icons-react/icons/IconArrowUp'
 import IconDownload from '@tabler/icons-react/icons/IconDownload'
 import IconEye from '@tabler/icons-react/icons/IconEye'
 import IconEyeOff from '@tabler/icons-react/icons/IconEyeOff'
@@ -16,6 +18,8 @@ const KINDS = {
   pull: { label: 'Pull', icon: IconDownload },
   default: { label: 'Set as default', icon: IconStar },
   reveal: { label: 'Reveal', icon: IconEye },
+  up: { label: 'Move up', icon: IconArrowUp },
+  down: { label: 'Move down', icon: IconArrowDown },
   hide: { label: 'Hide', icon: IconEyeOff },
 }
 
@@ -27,14 +31,25 @@ interface RowActionProps {
   onClick: () => void
   /** Shows a loader and ignores clicks. */
   loading?: boolean
+  /** Tell the user why, unless it is obvious. */
+  disabled?: boolean
 }
 
 /** An icon button at the end of a DataTable row. */
-export default function RowAction({ kind, target, onClick, loading }: RowActionProps) {
+export default function RowAction({ kind, target, onClick, loading, disabled }: RowActionProps) {
   const { label, icon: Icon } = KINDS[kind]
   return (
     <Tooltip label={label}>
-      <ActionIcon aria-label={`${label} ${target}`} onClick={onClick} loading={loading}>
+      <ActionIcon
+        aria-label={`${label} ${target}`}
+        onClick={disabled ? undefined : onClick}
+        loading={loading}
+        // Unlike `disabled`, this keeps the focus on the button.
+        data-disabled={disabled || undefined}
+        aria-disabled={disabled || undefined}
+        bg={disabled ? 'transparent' : undefined}
+        opacity={disabled ? 0.4 : undefined}
+      >
         <Icon aria-hidden size={16} stroke={1.75} />
       </ActionIcon>
     </Tooltip>

@@ -5,45 +5,48 @@ import {
   GROUP_TYPES,
   type BaseChain,
   type FirewallFamily,
-  type FirewallGlobalOptions,
   type FirewallGroup,
   type FirewallMatch,
   type FirewallRule,
   type FirewallRuleset,
   type FirewallZone,
   type GroupType,
-  type RuleAction,
+  type RulesetNames,
 } from './firewallTypes'
-import { isRecord, asString, asArray, child, isFlagPresent } from './configTree'
+import { isRecord, asString, asArray, child, entriesOf, hasOtherKeys, isFlagPresent } from './configTree'
 
 // --- zones ---------------------------------------------------------------
 
+const parseRulesetNames = (raw: unknown): RulesetNames => ({
+  name: asString(child(raw, 'name')) ?? '',
+  ipv6Name: asString(child(raw, 'ipv6-name')) ?? '',
+})
+
 export function parseZones(firewall: unknown): FirewallZone[] {
-  const zoneRoot = child(firewall, 'zone')
-  if (!isRecord(zoneRoot)) return []
+  return entriesOf(child(firewall, 'zone')).map(([name, raw]) => {
+    const member = child(raw, 'member')
+    const oldMemberPath = child(raw, 'interface') !== undefined
+    return {
+      name,
+      description: asString(child(raw, 'description')) ?? '',
+      localZone: isFlagPresent(raw, 'local-zone'),
+      interfaces: asArray(oldMemberPath ? child(raw, 'interface') : child(member, 'interface')),
+      oldMemberPath,
+      vrfs: asArray(child(member, 'vrf')),
+      defaultAction: asString(child(raw, 'default-action')) ?? '',
+      defaultLog: isFlagPresent(raw, 'default-log'),
+      defaultRulesets: parseRulesetNames(child(raw, 'default-firewall')),
+      from: entriesOf(child(raw, 'from')).map(([zone, source]) => ({
+        zone,
+        ...parseRulesetNames(child(source, 'firewall')),
+      })),
+    }
+  })
+}
 
-  return Object.entries(zoneRoot)
-    .map(([name, raw]) => {
-      const from: Record<string, string> = {}
-      const fromRoot = child(raw, 'from')
-      if (isRecord(fromRoot)) {
-        for (const [srcZone, fromRaw] of Object.entries(fromRoot)) {
-          const rulesetName = asString(child(child(fromRaw, 'firewall'), 'name'))
-          if (rulesetName) from[srcZone] = rulesetName
-        }
-      }
-
-      return {
-        name,
-        description: asString(child(raw, 'description')),
-        localZone: isFlagPresent(raw, 'local-zone'),
-        interfaces: asArray(child(child(raw, 'member'), 'interface')),
-        defaultAction: asString(child(raw, 'default-action')),
-        defaultLog: isFlagPresent(raw, 'default-log'),
-        from,
-      } satisfies FirewallZone
-    })
-    .sort((a, b) => a.name.localeCompare(b.name))
+/** What is wrong with the name of a zone or a custom ruleset. */
+export function firewallNameError(name: string): string | undefined {
+  if (!/^[a-zA-Z0-9][\w\-.]*$/.test(name)) return 'Use only letters, digits, -, _ and ., starting with a letter or digit.'
 }
 
 export function zonePath(name: string, ...rest: string[]): string[] {
@@ -53,23 +56,15 @@ export function zonePath(name: string, ...rest: string[]): string[] {
 // --- groups ----------------------------------------------------------------
 
 export function parseGroups(firewall: unknown): FirewallGroup[] {
-  const groupRoot = child(firewall, 'group')
-  if (!isRecord(groupRoot)) return []
-
-  const groups: FirewallGroup[] = []
-  for (const type of GROUP_TYPES) {
-    const typeRoot = child(groupRoot, type)
-    if (!isRecord(typeRoot)) continue
-    for (const [name, raw] of Object.entries(typeRoot)) {
-      groups.push({
-        type,
-        name,
-        description: asString(child(raw, 'description')),
-        members: asArray(child(raw, GROUP_MEMBER_LEAF[type])),
-      })
-    }
-  }
-  return groups.sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name))
+  return GROUP_TYPES.flatMap((type) =>
+    entriesOf(child(child(firewall, 'group'), type)).map(([name, raw]) => ({
+      type,
+      name,
+      description: asString(child(raw, 'description')) ?? '',
+      members: asArray(child(raw, GROUP_MEMBER_LEAF[type])),
+      includes: asArray(child(raw, 'include')),
+    })),
+  )
 }
 
 export function groupPath(type: GroupType, name: string, ...rest: string[]): string[] {
@@ -97,7 +92,8 @@ export function rulePath(ref: RulesetRef, ruleNumber: string, ...rest: string[])
   return rulesetPath(ref, 'rule', ruleNumber, ...rest)
 }
 
-export const RULE_ACTIONS: readonly RuleAction[] = [
+/** The actions the rule form offers. A rule can have others. */
+export const RULE_ACTIONS = [
   'accept',
   'drop',
   'reject',
@@ -107,6 +103,8 @@ export const RULE_ACTIONS: readonly RuleAction[] = [
   'return',
   'synproxy',
 ]
+
+const MATCH_GROUPS = ['address-group', 'network-group', 'port-group', 'mac-group', 'domain-group']
 
 function parseMatch(raw: unknown): FirewallMatch {
   const groupRoot = child(raw, 'group')
@@ -119,6 +117,7 @@ function parseMatch(raw: unknown): FirewallMatch {
     portGroup: asString(child(groupRoot, 'port-group')),
     macGroup: asString(child(groupRoot, 'mac-group')),
     domainGroup: asString(child(groupRoot, 'domain-group')),
+    other: hasOtherKeys(raw, ['address', 'port', 'mac-address', 'group']) || hasOtherKeys(groupRoot, MATCH_GROUPS),
   }
 }
 
@@ -129,16 +128,14 @@ function parseMatch(raw: unknown): FirewallMatch {
  * the rule-match level; every other field (including group-reference
  * leaf names like `address-group`/`port-group`) is identical between
  * the two trees. */
-function icmpNodeName(family: FirewallFamily): string {
+export function icmpNodeName(family: FirewallFamily): string {
   return family === 'ipv6' ? 'icmpv6' : 'icmp'
 }
 
 function parseRule(family: FirewallFamily, number: string, raw: unknown): FirewallRule {
-  const actionRaw = asString(child(raw, 'action'))
-  const action = RULE_ACTIONS.find((a) => a === actionRaw)
   return {
     number,
-    action,
+    action: asString(child(raw, 'action')),
     jumpTarget: asString(child(raw, 'jump-target')),
     protocol: asString(child(raw, 'protocol')),
     description: asString(child(raw, 'description')),
@@ -167,8 +164,9 @@ function parseRules(family: FirewallFamily, raw: unknown): FirewallRule[] {
  * that just happen to mirror each other's shape almost exactly (see
  * FirewallFamily's doc comment for the one exception). The raw
  * prerouting/output-raw chains aren't modeled - see the module doc
- * comment in firewallTypes.ts. */
-export function parseRulesets(firewall: unknown): FirewallRuleset[] {
+ * comment in firewallTypes.ts. `allBaseChains` includes those without any
+ * configuration. */
+export function parseRulesets(firewall: unknown, allBaseChains = false): FirewallRuleset[] {
   const rulesets: FirewallRuleset[] = []
 
   for (const family of FIREWALL_FAMILIES) {
@@ -176,12 +174,13 @@ export function parseRulesets(firewall: unknown): FirewallRuleset[] {
 
     for (const chain of BASE_CHAINS as readonly BaseChain[]) {
       const filterRoot = child(child(familyRoot, chain), 'filter')
-      if (!isRecord(filterRoot)) continue
+      if (!isRecord(filterRoot) && !allBaseChains) continue
       rulesets.push({
         id: chain,
         kind: 'base',
         family,
         defaultAction: asString(child(filterRoot, 'default-action')),
+        description: asString(child(filterRoot, 'description')),
         rules: parseRules(family, filterRoot),
       })
     }
@@ -194,6 +193,7 @@ export function parseRulesets(firewall: unknown): FirewallRuleset[] {
           kind: 'custom',
           family,
           defaultAction: asString(child(raw, 'default-action')),
+          defaultJumpTarget: asString(child(raw, 'default-jump-target')),
           description: asString(child(raw, 'description')),
           rules: parseRules(family, raw),
         })
@@ -202,31 +202,4 @@ export function parseRulesets(firewall: unknown): FirewallRuleset[] {
   }
 
   return rulesets
-}
-
-// --- global options ----------------------------------------------------------
-
-export function parseGlobalOptions(firewall: unknown): FirewallGlobalOptions {
-  const root = child(firewall, 'global-options')
-  const stateRoot = child(root, 'state-policy')
-
-  function enableDisable(v: unknown): 'enable' | 'disable' | undefined {
-    const s = asString(v)
-    return s === 'enable' || s === 'disable' ? s : undefined
-  }
-
-  return {
-    allPing: enableDisable(child(root, 'all-ping')),
-    broadcastPing: enableDisable(child(root, 'broadcast-ping')),
-    synCookies: enableDisable(child(root, 'syn-cookies')),
-    logMartians: enableDisable(child(root, 'log-martians')),
-    ipSrcRoute: enableDisable(child(root, 'ip-src-route')),
-    stateInvalidAction: asString(child(child(stateRoot, 'invalid'), 'action')),
-    stateEstablishedAction: asString(child(child(stateRoot, 'established'), 'action')),
-    stateRelatedAction: asString(child(child(stateRoot, 'related'), 'action')),
-  }
-}
-
-export function globalOptionsPath(...rest: string[]): string[] {
-  return ['firewall', 'global-options', ...rest]
 }

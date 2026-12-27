@@ -6,8 +6,9 @@ function emptyRule(kind: NATRule['kind'], overrides: Partial<NATRule> = {}): NAT
   return {
     kind,
     number: '100',
-    source: {},
-    destination: {},
+    otherConditions: false,
+    source: { other: false },
+    destination: { other: false },
     disabled: false,
     exclude: false,
     log: false,

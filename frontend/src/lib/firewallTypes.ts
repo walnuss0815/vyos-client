@@ -8,10 +8,9 @@
  *
  * Anything not modeled here (geoip matching, dynamic groups, remote
  * groups, per-rule log-options, output/prerouting raw chains, granular
- * connection timeouts, IPv6's own ipv6-address-group/ipv6-network-group
- * *definitions* - see GROUP_TYPES - ...) is still fully editable via
- * the Config Tree page - these types intentionally cover the common
- * case, not every field VyOS's firewall supports.
+ * connection timeouts, ...) is still fully editable via the Config Tree
+ * page - these types intentionally cover the common case, not every
+ * field VyOS's firewall supports.
  */
 
 /** Confirmed against VyOS's own docs (docs.vyos.io/.../firewall/ipv6.html):
@@ -28,9 +27,13 @@ export const FIREWALL_FAMILIES: readonly FirewallFamily[] = ['ipv4', 'ipv6']
 export const BASE_CHAINS = ['forward', 'input', 'output'] as const
 export type BaseChain = (typeof BASE_CHAINS)[number]
 
+export const FAMILY_LABELS: Record<FirewallFamily, string> = { ipv4: 'IPv4', ipv6: 'IPv6' }
+
 export const GROUP_TYPES = [
   'address-group',
+  'ipv6-address-group',
   'network-group',
+  'ipv6-network-group',
   'port-group',
   'interface-group',
   'mac-group',
@@ -41,7 +44,9 @@ export type GroupType = (typeof GROUP_TYPES)[number]
 /** The VyOS leaf name each group type stores its members under. */
 export const GROUP_MEMBER_LEAF: Record<GroupType, string> = {
   'address-group': 'address',
+  'ipv6-address-group': 'address',
   'network-group': 'network',
+  'ipv6-network-group': 'network',
   'port-group': 'port',
   'interface-group': 'interface',
   'mac-group': 'mac-address',
@@ -50,7 +55,9 @@ export const GROUP_MEMBER_LEAF: Record<GroupType, string> = {
 
 export const GROUP_TYPE_LABELS: Record<GroupType, string> = {
   'address-group': 'Address groups',
+  'ipv6-address-group': 'IPv6 address groups',
   'network-group': 'Network groups',
+  'ipv6-network-group': 'IPv6 network groups',
   'port-group': 'Port groups',
   'interface-group': 'Interface groups',
   'mac-group': 'MAC groups',
@@ -60,30 +67,44 @@ export const GROUP_TYPE_LABELS: Record<GroupType, string> = {
 export interface FirewallGroup {
   type: GroupType
   name: string
-  description?: string
+  description: string
   members: string[]
+  /** Other groups of the same type whose members count too. */
+  includes: string[]
 }
 
-export interface FirewallZone {
+/** The custom rulesets for each family, or '' for none. */
+export interface RulesetNames {
   name: string
-  description?: string
+  ipv6Name: string
+}
+
+/** The rulesets for traffic that enters a zone from `zone`. */
+export interface ZoneSource extends RulesetNames {
+  zone: string
+}
+
+/** The settings of a zone that its form has. */
+export interface ZoneSettings {
+  description: string
   localZone: boolean
   interfaces: string[]
-  defaultAction?: string
+  /** '' = not set: VyOS drops then. */
+  defaultAction: string
   defaultLog: boolean
-  /** source zone name -> ruleset name applied for traffic from that zone */
-  from: Record<string, string>
+  from: ZoneSource[]
 }
 
-export type RuleAction =
-  | 'accept'
-  | 'continue'
-  | 'drop'
-  | 'jump'
-  | 'queue'
-  | 'reject'
-  | 'return'
-  | 'synproxy'
+export interface FirewallZone extends ZoneSettings {
+  name: string
+  vrfs: string[]
+  /** What applies to sources without an entry in `from`, before the default
+   * action. */
+  defaultRulesets: RulesetNames
+  /** Whether the interfaces are at `interface`, as in older VyOS versions,
+   * instead of `member interface`. */
+  oldMemberPath: boolean
+}
 
 export interface FirewallMatch {
   address?: string
@@ -94,11 +115,13 @@ export interface FirewallMatch {
   macGroup?: string
   domainGroup?: string
   macAddress?: string
+  /** Whether it has conditions besides these. */
+  other: boolean
 }
 
 export interface FirewallRule {
   number: string
-  action?: RuleAction
+  action?: string
   jumpTarget?: string
   protocol?: string
   description?: string
@@ -127,18 +150,11 @@ export interface FirewallRuleset {
    * both simultaneously as unrelated rulesets that just happen to
    * share an id. */
   family: FirewallFamily
+  /** undefined = not set: VyOS accepts then in a base chain, and drops in
+   * a custom one. */
   defaultAction?: string
+  /** Where the default action `jump` leads to. */
+  defaultJumpTarget?: string
   description?: string
   rules: FirewallRule[]
-}
-
-export interface FirewallGlobalOptions {
-  allPing?: 'enable' | 'disable'
-  broadcastPing?: 'enable' | 'disable'
-  synCookies?: 'enable' | 'disable'
-  logMartians?: 'enable' | 'disable'
-  ipSrcRoute?: 'enable' | 'disable'
-  stateInvalidAction?: string
-  stateEstablishedAction?: string
-  stateRelatedAction?: string
 }

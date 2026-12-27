@@ -47,6 +47,12 @@ export function childEntries(node: unknown, key: string): [string, unknown][] {
   return entriesOf(child(node, key))
 }
 
+/** Whether `node` has anything besides `known`, such as an option that a
+ * form doesn't cover. */
+export function hasOtherKeys(node: unknown, known: readonly string[]): boolean {
+  return isRecord(node) && Object.keys(node).some((key) => !known.includes(key))
+}
+
 /** Whether a valueless flag node (an empty object in the tree) is set. */
 export function isFlagPresent(node: unknown, key: string): boolean {
   return isRecord(node) && key in node
