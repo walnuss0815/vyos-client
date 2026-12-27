@@ -171,7 +171,9 @@ in `frontend/src/components/` and describe their props themselves.
   return early on an error: that would throw away what is being typed.
 - `DataTable` shows the list. The first column is the name. Put a short
   column that must come before it, like a rule number, first and mark it
-  `fixed`. States like "Disabled" are `badges`.
+  `fixed`. States like "Disabled" are `badges`. Set a `limit` and offer a
+  filter if there can be thousands of rows
+  ([example](../frontend/src/components/RoutesTable.tsx)).
 - `RowAction` and `DeleteAction` are the buttons of a row. A row queued
   for deletion has no edit button. If deleting it can lock the user out,
   pass a `warning` to `DeleteAction` and `EntryPage`: they then ask first.
@@ -276,6 +278,8 @@ in `frontend/src/components/` and describe their props themselves.
   form and return only the differences. `readFields` reads the values from
   the same table of paths
   ([example](../frontend/src/lib/haConntrackSyncForm.ts)).
+- VyOS answers for an empty node as if there was none. If it means
+  something, like a running OSPF without settings, fetch its parent.
 - VyOS keeps a node when its last value is deleted. Find out what it does
   with the empty node: often it is rejected, or it means something else. If
   so, name it in `nodes` of `fieldOps`. Deleting the last entry can leave a

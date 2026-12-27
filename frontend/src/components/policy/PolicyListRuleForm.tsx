@@ -1,11 +1,10 @@
 import { SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
-import { descriptionError } from '../../lib/fieldChecks'
+import { descriptionError, prefixError } from '../../lib/fieldChecks'
 import {
   blankPolicyListRule,
   largeCommunityError,
   policyListRuleToOps,
-  prefixError,
   prefixLengthError,
   type PolicyListRuleValues,
 } from '../../lib/policyListForm'

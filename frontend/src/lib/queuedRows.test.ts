@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PendingChange } from '../store/pendingChanges'
-import { bgpPeerPath, parseBGPConfig } from './bgpParse'
+import { bgpPeerPath, parseBgpPeers } from './bgpForm'
 import { containerNamePath, parseContainers } from './containerParse'
 import { parseSharedNetworks, staticMappingPath } from './dhcpConfigParse'
 import { parseRulesets, rulePath, type RulesetRef } from './firewallParse'
@@ -209,16 +209,16 @@ describe('queuedRows', () => {
 
   it('handles BGP neighbours with addresses as names', () => {
     const rows = queuedRows({
-      root: ['protocols', 'bgp'],
-      tree: { neighbor: { '2001:db8::1': { 'remote-as': '65001' } } },
+      root: ['protocols'],
+      tree: { bgp: { neighbor: { '2001:db8::1': { 'remote-as': '65001' } } } },
       changes: action(
-        set(bgpPeerPath('neighbor', '192.0.2.1', 'remote-as'), '65002'),
-        set(bgpPeerPath('neighbor', '2001:db8::1', 'remote-as'), '65003'),
+        set([...bgpPeerPath('neighbor', '192.0.2.1'), 'remote-as'], '65002'),
+        set([...bgpPeerPath('neighbor', '2001:db8::1'), 'remote-as'], '65003'),
       ),
-      parse: (bgp) => parseBGPConfig(bgp).neighbors,
-      path: (peer) => bgpPeerPath('neighbor', peer.identifier),
+      parse: (protocols) => parseBgpPeers(protocols, 'neighbor'),
+      path: (peer) => bgpPeerPath('neighbor', peer.name),
     })
-    expect(Object.fromEntries(rows.map((r) => [r.identifier, r.queued]))).toEqual({
+    expect(Object.fromEntries(rows.map((r) => [r.name, r.queued]))).toEqual({
       '192.0.2.1': 'new',
       '2001:db8::1': 'changed',
     })

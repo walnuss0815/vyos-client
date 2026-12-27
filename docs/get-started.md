@@ -120,13 +120,13 @@ password (the default `vyos-users` auth mode from step 2) — or with
   for Ethernet, Bonding, and Bridge interfaces (addressing, description,
   MTU, VRF assignment, VLAN sub-interfaces) and VRF create/delete.
 - **Protocols** — a Live Routes tab (the same live IPv4/IPv6 routing
-  table data the Dashboard previews, as a dedicated full view), a
-  Static Routes tab for configuring destinations via a next-hop
-  address, an outbound interface, a DHCP-derived gateway, or an
-  explicit reject/blackhole, a BGP tab for system AS/router ID,
-  neighbors and peer-groups, network advertisement, and redistribution,
-  and an OSPF tab (with an OSPFv2/OSPFv3 switch) for areas, interfaces,
-  global settings, and redistribution.
+  table data the Dashboard previews, with a filter), a
+  Static Routes tab for configuring destinations via next hops,
+  interfaces, a DHCP-derived gateway, or an explicit reject/blackhole, a
+  BGP tab for neighbors, peer groups, networks, redistribution and the
+  system AS, and an OSPF and an OSPFv3 tab for areas, interfaces,
+  redistribution and settings. BGP and both OSPF versions can be switched
+  on and removed there.
 - **NAT** — Source (masquerading/SNAT), Destination (port forwards/DNAT,
   including redirect-to-localhost), and Static (one-to-one) tabs, with
   the same source/destination address/port/group matching as Firewall

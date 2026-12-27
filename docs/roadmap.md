@@ -557,7 +557,7 @@ definition.
   original page moved to `pages/routing/LiveRoutesPage.tsx` unchanged.
   Zero backend changes, same as every prior config-UI area - reads/
   writes through the existing generic config-tree endpoints
-  (`lib/routingTypes.ts`, `lib/routingParse.ts`, `hooks/useRoutingConfig.ts`).
+  (`lib/staticRouteForm.ts`).
   - `route`/`route6` (confirmed as genuinely separate top-level tag
     nodes, not one `route` node with a family field - the same pattern
     already established for Firewall's `ipv4`/`ipv6` rulesets) are
@@ -565,10 +565,8 @@ definition.
     destination can independently have any combination of: next-hop
     entries (their own tag nodes keyed by address, each with its own
     distance/disable), interface entries (identical shape, keyed by
-    interface name instead - one shared `ViaSection` component handles
-    both, since they're genuinely the same structure), dhcp-interface
-    values (a plain multi-valued leaf, handled by the existing generic
-    `ChipList` component), and/or a single reject or blackhole
+    interface name instead), dhcp-interface values (a plain
+    multi-valued leaf, IPv4 only), and/or a single reject or blackhole
     (distance + tag, not keyed by a value - unlike next-hop/interface,
     there's only ever one of each per destination).
   - Creating a route requires picking its first "via" alongside the
@@ -587,8 +585,7 @@ definition.
   `pages/routing/RoutingLayout.tsx` alongside Live Routes/Static
   Routes. Zero backend changes, same pattern as every prior config-UI
   area - reads/writes through the existing generic config-tree
-  endpoints (`lib/bgpTypes.ts`, `lib/bgpParse.ts`, `lib/bgpPeerForm.ts`,
-  `lib/bgpGlobalForm.ts`, `hooks/useBGPConfig.ts`).
+  endpoints (`lib/bgpForm.ts`, `lib/redistributionForm.ts`).
   - Deliberately a **"broader v1"** per explicit product decision made
     before implementation (not the tighter MVP originally proposed):
     covers system AS, router ID, neighbors *and* peer-groups (identity,
@@ -600,16 +597,15 @@ definition.
     other protocols into BGP.
   - Neighbors and peer-groups take the exact same field set - VyOS
     applies a neighbor's own setting over whatever it inherits from its
-    assigned peer-group - so one shared `BGPPeerForm`/`BGPPeerList`
+    assigned peer-group - so one shared `BgpPeerForm`/`BgpPeerSection`
     component pair (parametrized by `kind: 'neighbor' | 'peer-group'`)
     handles both, rather than duplicating the form.
   - Password follows the same write-only convention as every other
     masked leaf in this app (`password` matches
     `shared/sensitive-fields.json`, so the real value is never
-    round-tripped): `BGPPeer` only tracks `hasPassword`; a non-blank
+    round-tripped): `BgpPeer` only tracks `hasPassword`; a non-blank
     password field always queues a fresh `set`; removing a configured
-    password is a separate explicit "Remove password" action, not part
-    of the diffed form.
+    password is an explicit "Remove" button at the field.
   - **Not yet built** (still fully editable via Config Tree): BGP
     dampening, BFD, capability negotiation, path-attribute
     manipulation, TTL security beyond ebgp-multihop, ADD-PATH,
@@ -627,14 +623,12 @@ definition.
   the XML revealed OSPFv3 area-type stub/NSSA genuinely exists (the
   prose page never mentions it) and OSPFv3's interface cost is a plain
   `cost` leaf, not `ipv6 cost` as the prose docs claim. Adds an "OSPF"
-  tab to `pages/routing/RoutingLayout.tsx` with an OSPFv2/OSPFv3
-  protocol sub-tab, since - unlike BGP's single-process ipv4-unicast/
+  and an "OSPFv3" tab to `pages/routing/RoutingLayout.tsx`, since -
+  unlike BGP's single-process ipv4-unicast/
   ipv6-unicast address families - OSPFv2 and OSPFv3 are genuinely
   separate FRR processes with separate top-level config trees
   (`protocols ospf` / `protocols ospfv3`). Zero backend changes, same
-  pattern as every prior config-UI area (`lib/ospfTypes.ts`,
-  `lib/ospfParse.ts`, `lib/ospfAreaForm.ts`, `lib/ospfInterfaceForm.ts`,
-  `lib/ospfGlobalForm.ts`, `hooks/useOSPFConfig.ts`).
+  pattern as every prior config-UI area (`lib/ospfForm.ts`).
   - A **"solid v1"** per explicit product decision made before
     implementation: areas (network enablement, stub/NSSA area types
     with no-summary/default-cost/translate/
@@ -647,7 +641,7 @@ definition.
     plaintext-password/MD5 interface authentication, real credentials
     like BGP's neighbor password.
   - One shared set of types/parser/forms/components, parametrized by
-    `protocol: 'ospf' | 'ospfv3'`, rather than duplicating two
+    `version: 'ospf' | 'ospfv3'`, rather than duplicating two
     near-identical hierarchies for the two processes - the same
     "shared shape, protocol/kind-conditional fields" approach BGP
     already established for its smaller neighbor/peer-group split.

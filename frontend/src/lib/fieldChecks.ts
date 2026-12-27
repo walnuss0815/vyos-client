@@ -38,8 +38,16 @@ export function ipv6Error(input: string): string | undefined {
   }
 }
 
-/** An IPv4 or IPv6 address without a prefix length. */
-export function ipAddressError(input: string): string | undefined {
+/** An IPv4 or IPv6 prefix, always with its length. */
+export function prefixError(input: string, ipv6: boolean): string | undefined {
+  const value = input.trim()
+  if (value && !value.includes('/')) return `Enter a prefix like ${ipv6 ? '2001:db8::/32' : '192.0.2.0/24'}.`
+  return ipv6 ? ipv6Error(value) : ipv4Error(value)
+}
+
+/** An address without a prefix length, of any family or a certain one. */
+export function ipAddressError(input: string, family?: 'IPv4' | 'IPv6'): string | undefined {
+  if (family && input.trim() && input.includes(':') !== (family === 'IPv6')) return `Enter an ${family} address.`
   if (input.includes('/') || (ipv4Error(input) && ipv6Error(input))) return 'Enter an address without a prefix length.'
 }
 

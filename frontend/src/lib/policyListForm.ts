@@ -1,5 +1,5 @@
 import { fieldOps, readFields, type FieldPaths } from './configOps'
-import { ipv4Error, ipv6Error, numberError } from './fieldChecks'
+import { numberError, prefixError } from './fieldChecks'
 import { policyPath, policyRulePath, type PolicyEntry, type PolicyNode, type PolicyRule } from './policyParse'
 import type { ConfigOp } from './vyosApi'
 
@@ -54,12 +54,6 @@ export function policyListRuleToOps(
   after: PolicyListRuleValues,
 ): ConfigOp[] {
   return fieldOps(policyRulePath(node, rule), before ?? blankPolicyListRule(), after, RULE_PATHS)
-}
-
-export function prefixError(input: string, ipv6: boolean): string | undefined {
-  const value = input.trim()
-  if (value && !value.includes('/')) return `Enter a prefix like ${ipv6 ? '2001:db8::/32' : '192.0.2.0/24'}.`
-  return ipv6 ? ipv6Error(value) : ipv4Error(value)
 }
 
 /** The shortest or longest length to match. It can't be below the length of

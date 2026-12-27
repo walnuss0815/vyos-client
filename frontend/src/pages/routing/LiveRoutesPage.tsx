@@ -1,38 +1,29 @@
+import { AreaAction } from '../../components/AreaLayout'
+import LoadState from '../../components/LoadState'
 import RefreshControl from '../../components/RefreshControl'
 import RoutesTable from '../../components/RoutesTable'
-import LoadError from '../../components/LoadError'
+import Section from '../../components/Section'
 import { useRoutes } from '../../hooks/useRoutes'
 
-/** The "Live Routes" tab: live IPv4/IPv6 routing tables, sourced
- * from FRR via VyOS's operational data. */
+const HELP = 'What the router uses now, from all sources. A * marks the best route to its destination.'
+
 export default function LiveRoutesPage() {
-  const { data, isLoading, isError } = useRoutes()
+  const { data, isError } = useRoutes()
 
   return (
-    <div>
-      <div className="mb-4 flex justify-end">
+    <>
+      <AreaAction>
         <RefreshControl />
-      </div>
+      </AreaAction>
 
-      {isLoading && <p className="text-sm text-slate-400">Loading…</p>}
-      {isError && <LoadError>Failed to load routing information.</LoadError>}
-
-      {data && (
-        <div className="space-y-8">
-          <section>
-            <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-slate-500">
-              IPv4 ({data.ipv4.length})
-            </h2>
-            <RoutesTable routes={data.ipv4} />
-          </section>
-          <section>
-            <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-slate-500">
-              IPv6 ({data.ipv6.length})
-            </h2>
-            <RoutesTable routes={data.ipv6} />
-          </section>
-        </div>
-      )}
-    </div>
+      <LoadState loaded={data !== undefined} isError={isError} error="Failed to load the live routes.">
+        <Section title="IPv4 routes" help={HELP}>
+          <RoutesTable routes={data?.ipv4 ?? []} />
+        </Section>
+        <Section title="IPv6 routes" help={HELP}>
+          <RoutesTable routes={data?.ipv6 ?? []} />
+        </Section>
+      </LoadState>
+    </>
   )
 }
