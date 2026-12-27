@@ -6,10 +6,9 @@ import { useSystemInfo } from '../hooks/useSystemInfo'
 /**
  * Persistent, global "possible security misconfiguration" banner -
  * see lib/configWarnings.ts for the individual checks and
- * hooks/useConfigWarnings.ts for how they're sourced. Rendered inline
- * at the top of Layout.tsx's <main>, above the page's own content, on
- * every authenticated page except the Dashboard, which lists the
- * warnings itself - not a dedicated audit page, and not
+ * hooks/useConfigWarnings.ts for how they're sourced. Rendered above
+ * Layout.tsx's <main> on every authenticated page, so that it stays in
+ * view while the page scrolls - not a dedicated audit page, and not
  * inline per-page warnings (both considered and explicitly not chosen
  * for this pass).
  *
@@ -44,7 +43,7 @@ function ConfigWarningsBannerContent() {
   if (isLoading || warnings.length === 0) return null
 
   return (
-    <div className="border-b border-warning-500/40 bg-warning-500/10">
+    <div className="shrink-0 border-b border-warning-500/40 bg-warning-500/10">
       <div className="px-6 py-2">
         <UnstyledButton
           onClick={() => setExpanded((v) => !v)}
@@ -62,7 +61,7 @@ function ConfigWarningsBannerContent() {
           </Text>
         </UnstyledButton>
         {expanded && (
-          <ul className="mt-2 space-y-1 text-xs">
+          <ul className="mt-2 max-h-[30dvh] space-y-1 overflow-y-auto text-xs">
             {warnings.map((w) => (
               <li key={w.id}>{w.message}</li>
             ))}

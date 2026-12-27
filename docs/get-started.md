@@ -105,8 +105,7 @@ password (the default `vyos-users` auth mode from step 2) — or with
 The menu has the Dashboard and four groups.
 
 **Dashboard** — VyOS version, uptime, CPU, memory and storage, live charts,
-and the physical and VLAN interfaces. It also lists the configuration
-warnings, if they are turned on.
+and the physical and VLAN interfaces.
 
 **Network**
 
