@@ -17,7 +17,7 @@ describe('parseZones', () => {
       zone: {
         LAN: {
           description: 'Main LAN',
-          interface: ['eth1', 'eth2'],
+          member: { interface: ['eth1', 'eth2'] },
           'default-action': 'drop',
           'default-log': {},
           from: {
@@ -41,7 +41,7 @@ describe('parseZones', () => {
   })
 
   it('normalizes a single interface (bare string, not array) into an array', () => {
-    const firewall = { zone: { WAN: { interface: 'eth0' } } }
+    const firewall = { zone: { WAN: { member: { interface: 'eth0' } } } }
     expect(parseZones(firewall)[0].interfaces).toEqual(['eth0'])
   })
 

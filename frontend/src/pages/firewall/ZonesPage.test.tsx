@@ -11,11 +11,11 @@ const FIREWALL_CONFIG = {
   zone: {
     LAN: {
       description: 'Main LAN',
-      interface: ['eth1', 'eth2'],
+      member: { interface: ['eth1', 'eth2'] },
       'default-action': 'drop',
       from: { WAN: { firewall: { name: 'WAN-LAN-v4' } } },
     },
-    WAN: { interface: 'eth0', 'default-action': 'drop' },
+    WAN: { member: { interface: 'eth0' }, 'default-action': 'drop' },
   },
 }
 
@@ -48,8 +48,25 @@ describe('ZonesPage', () => {
     expect(changes).toHaveLength(1)
     expect(changes[0].op).toEqual({
       op: 'delete',
-      path: ['firewall', 'zone', 'LAN', 'interface'],
+      path: ['firewall', 'zone', 'LAN', 'member', 'interface'],
       value: 'eth1',
+    })
+  })
+
+  it('queues an interface addition to an existing zone', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<ZonesPage />)
+    await screen.findByText('LAN')
+
+    await user.type(screen.getAllByPlaceholderText('eth3')[0], 'eth3')
+    await user.click(screen.getAllByRole('button', { name: 'Add interface' })[0])
+
+    const { changes } = usePendingChangesStore.getState()
+    expect(changes).toHaveLength(1)
+    expect(changes[0].op).toEqual({
+      op: 'set',
+      path: ['firewall', 'zone', 'LAN', 'member', 'interface'],
+      value: 'eth3',
     })
   })
 
@@ -74,7 +91,7 @@ describe('ZonesPage', () => {
   it('shows the VyOS default when a delete of the zone default-action is queued', async () => {
     server.use(
       http.get('/api/config/tree', () =>
-        HttpResponse.json({ data: { zone: { LAN: { interface: 'eth1', 'default-action': 'reject' } } } }),
+        HttpResponse.json({ data: { zone: { LAN: { member: { interface: 'eth1' }, 'default-action': 'reject' } } } }),
       ),
     )
     usePendingChangesStore.getState().add({
@@ -114,10 +131,10 @@ describe('ZonesPage', () => {
     expect(changes).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          op: { op: 'set', path: ['firewall', 'zone', 'DMZ', 'interface'], value: 'eth3' },
+          op: { op: 'set', path: ['firewall', 'zone', 'DMZ', 'member', 'interface'], value: 'eth3' },
         }),
         expect.objectContaining({
-          op: { op: 'set', path: ['firewall', 'zone', 'DMZ', 'interface'], value: 'eth4' },
+          op: { op: 'set', path: ['firewall', 'zone', 'DMZ', 'member', 'interface'], value: 'eth4' },
         }),
         expect.objectContaining({
           op: { op: 'set', path: ['firewall', 'zone', 'DMZ', 'default-action'], value: 'drop' },
