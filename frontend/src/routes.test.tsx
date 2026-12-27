@@ -1,0 +1,208 @@
+import { MantineProvider } from '@mantine/core'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { act, configure, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { theme } from './lib/mantineTheme'
+import { routes } from './routes'
+import { usePendingChangesStore } from './store/pendingChanges'
+import { useSessionStore } from './store/session'
+import { useUnqueuedInputStore } from './store/unqueuedInput'
+import { server } from './test/mocks/server'
+import { createTestQueryClient, fill } from './test/testUtils'
+
+// The first test to open a page also loads its code.
+configure({ asyncUtilTimeout: 5000 })
+
+const CONFIG = {
+  system: { 'host-name': 'r1', 'domain-name': 'example.com' },
+  container: { name: { web: { image: 'nginx:1' } } },
+  service: { monitoring: { prometheus: { 'node-exporter': {}, 'frr-exporter': {} } } },
+}
+
+/** Opens the last of `addresses`, as if the others had been open before. */
+function renderRoutes(...addresses: string[]) {
+  const router = createMemoryRouter(routes, { initialEntries: addresses })
+  render(
+    <QueryClientProvider client={createTestQueryClient()}>
+      <MantineProvider theme={theme} env="test" withCssVariables={false} withGlobalClasses={false}>
+        <RouterProvider router={router} />
+      </MantineProvider>
+    </QueryClientProvider>,
+  )
+  return { address: () => router.state.location.pathname, go: (to: number) => act(() => router.navigate(to)), router }
+}
+
+const domainName = () => screen.findByRole('textbox', { name: 'Domain name' })
+const question = () => screen.queryByRole('dialog', { name: 'Discard your input?' })
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+const openLogs = () => userEvent.click(screen.getByRole('link', { name: 'Logs' }))
+const asksOnUnload = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+
+beforeEach(() => {
+  sessionStorage.clear()
+  usePendingChangesStore.setState({ changes: [] })
+  useUnqueuedInputStore.setState({ forms: [], asking: false })
+  useSessionStore.setState({
+    user: 'admin',
+    lastUser: 'admin',
+    status: 'authenticated',
+    sessionExpired: false,
+    signedOut: false,
+  })
+  server.use(
+    http.get('/api/config/tree', ({ request }) => {
+      const path = new URL(request.url).searchParams.get('path')
+      return HttpResponse.json({ data: CONFIG[path as keyof typeof CONFIG] ?? null })
+    }),
+    http.get('/api/logs', () => HttpResponse.json({ text: '' })),
+    http.get('/api/interfaces', () => HttpResponse.json([])),
+  )
+})
+
+describe('unqueued input', () => {
+  it('is only discarded after a question', async () => {
+    const { address } = renderRoutes('/system/general')
+    await fill(await domainName(), 'example.net')
+    expect(asksOnUnload()).toBe(true)
+
+    await openLogs()
+    expect(question()).toBeInTheDocument()
+    await click('Keep editing')
+    expect(question()).not.toBeInTheDocument()
+    expect(await domainName()).toHaveValue('example.net')
+    expect(address()).toBe('/system/general')
+
+    await openLogs()
+    await click('Discard')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Logs' })).toBeVisible()
+    expect(question()).not.toBeInTheDocument()
+    expect(address()).toBe('/logs')
+    expect(asksOnUnload()).toBe(false)
+  })
+
+  it('is also kept by Back and Forward', async () => {
+    const { address, go } = renderRoutes('/logs', '/system/general')
+    await fill(await domainName(), 'example.net')
+
+    await go(-1)
+    await click('Keep editing')
+    expect(address()).toBe('/system/general')
+    await go(-1)
+    await click('Discard')
+    await waitFor(() => expect(address()).toBe('/logs'))
+
+    await go(1)
+    expect(await domainName()).toHaveValue('example.com')
+    expect(address()).toBe('/system/general')
+  })
+
+  it('of several forms is one question', async () => {
+    const { address } = renderRoutes('/service/monitoring')
+    const ports = await screen.findAllByRole('textbox', { name: 'Port' })
+    await fill(ports[0], '9101')
+    await fill(ports[1], '9343')
+    await openLogs()
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    await click('Discard')
+    await waitFor(() => expect(address()).toBe('/logs'))
+    expect(question()).not.toBeInTheDocument()
+  })
+
+  it('in a drawer survives Escape on the question', async () => {
+    const { address, go } = renderRoutes('/logs', '/system/general')
+    await domainName()
+    await click('Add host name')
+    const drawer = within(screen.getByRole('dialog', { name: 'Add host name' }))
+    await fill(drawer.getByRole('textbox', { name: 'Host name' }), 'nas')
+    await go(-1)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Keep editing' })).toHaveFocus())
+    await userEvent.keyboard('{Escape}')
+    expect(question()).not.toBeInTheDocument()
+    expect(drawer.getByRole('textbox', { name: 'Host name' })).toHaveValue('nas')
+    expect(address()).toBe('/system/general')
+  })
+})
+
+describe('no question', () => {
+  it('without a change, or after taking it back', async () => {
+    const { address } = renderRoutes('/system/general')
+    await fill(await domainName(), 'example.net')
+    await fill(await domainName(), 'example.com')
+    await openLogs()
+    await waitFor(() => expect(address()).toBe('/logs'))
+    expect(question()).not.toBeInTheDocument()
+  })
+
+  it('right after queueing', async () => {
+    const { address } = renderRoutes('/system/general')
+    await fill(await domainName(), 'example.net')
+    await click('Queue changes')
+    await openLogs()
+    await waitFor(() => expect(address()).toBe('/logs'))
+    expect(question()).not.toBeInTheDocument()
+    expect(usePendingChangesStore.getState().changes).toHaveLength(1)
+  })
+
+  it('when only the search part or the hash changes', async () => {
+    const { router } = renderRoutes('/system/general')
+    await fill(await domainName(), 'example.net')
+    await act(() => router.navigate('/system/general?a=1#b'))
+    expect(router.state.location.search).toBe('?a=1')
+    expect(question()).not.toBeInTheDocument()
+    expect(await domainName()).toHaveValue('example.net')
+  })
+
+  it('after deleting the entry of the page', async () => {
+    const { address } = renderRoutes('/container/containers/web')
+    await fill(await screen.findByRole('combobox', { name: 'Image' }), 'nginx:2')
+    expect(asksOnUnload()).toBe(true)
+    await click('Delete container web')
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(address()).toBe('/container/containers'))
+    expect(question()).not.toBeInTheDocument()
+  })
+
+  it('on signing out', async () => {
+    const { address } = renderRoutes('/system/general')
+    await fill(await domainName(), 'example.net')
+    await click('Sign out')
+    expect(await screen.findByLabelText('Username')).toBeVisible()
+    expect(address()).toBe('/login')
+    expect(question()).not.toBeInTheDocument()
+    expect(asksOnUnload()).toBe(false)
+  })
+
+  it.each([false, true])('when the session expires, with the question open: %s', async (open) => {
+    const { address } = renderRoutes('/system/general')
+    await fill(await domainName(), 'example.net')
+    if (open) await openLogs()
+    act(() => useSessionStore.getState().handleUnauthorized(useSessionStore.getState().generation))
+    expect(await screen.findByLabelText('Username')).toBeVisible()
+    expect(address()).toBe('/login')
+    expect(question()).not.toBeInTheDocument()
+
+    server.use(http.post('/api/auth/login', () => HttpResponse.json({ user: 'admin' })))
+    await userEvent.type(screen.getByLabelText('Username'), 'admin')
+    await userEvent.type(screen.getByLabelText('Password'), 'pw')
+    await click('Sign in')
+    expect(await domainName()).toHaveValue('example.com')
+    expect(address()).toBe('/system/general')
+  })
+})
+
+it('redirects old addresses', async () => {
+  const { address } = renderRoutes('/routes')
+  await waitFor(() => expect(address()).toBe('/protocols/live'))
+  expect(await screen.findByRole('link', { name: 'Live Routes', current: 'page' })).toBeVisible()
+})
+
+it('shows the own message for an error, not that of the router', async () => {
+  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+  server.use(http.get('/api/system/info', () => HttpResponse.json({ hostname: { not: 'a text' }, version: '1' })))
+  renderRoutes('/logs')
+  expect(await screen.findByText('Something went wrong')).toBeVisible()
+  consoleError.mockRestore()
+})

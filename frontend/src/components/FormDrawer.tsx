@@ -2,8 +2,9 @@ import { Button, Drawer, Group } from '@mantine/core'
 import { useState, type ReactNode } from 'react'
 import { useCheckedSubmit } from '../hooks/useCheckedSubmit'
 import { useReturnFocus } from '../hooks/useReturnFocus'
-import { useUnloadQuestion } from '../hooks/useUnloadQuestion'
-import Modal from './Modal'
+import { useUnqueuedInput } from '../hooks/useUnqueuedInput'
+import { useUnqueuedInputStore } from '../store/unqueuedInput'
+import DiscardDialog from './DiscardDialog'
 
 interface FormDrawerProps {
   title: string
@@ -28,7 +29,8 @@ export default function FormDrawer({ title, dirty, onSubmit, onClose, children }
   })
   const [asking, setAsking] = useState(false)
   useReturnFocus()
-  useUnloadQuestion(dirty)
+  useUnqueuedInput(dirty)
+  const leaving = useUnqueuedInputStore((s) => s.asking)
 
   function close() {
     if (dirty) setAsking(true)
@@ -40,7 +42,7 @@ export default function FormDrawer({ title, dirty, onSubmit, onClose, children }
       <Drawer
         opened
         onClose={close}
-        closeOnEscape={!asking}
+        closeOnEscape={!asking && !leaving}
         position="right"
         size={520}
         title={title}
@@ -77,24 +79,7 @@ export default function FormDrawer({ title, dirty, onSubmit, onClose, children }
         </form>
       </Drawer>
 
-      {asking && (
-        <Modal
-          title="Discard your input?"
-          onClose={() => setAsking(false)}
-          footer={
-            <>
-              <Button variant="default" data-autofocus onClick={() => setAsking(false)}>
-                Keep editing
-              </Button>
-              <Button color="red" onClick={onClose}>
-                Discard
-              </Button>
-            </>
-          }
-        >
-          What you entered has not been queued yet.
-        </Modal>
-      )}
+      {asking && <DiscardDialog onKeep={() => setAsking(false)} onDiscard={onClose} />}
     </>
   )
 }

@@ -3,6 +3,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useUnqueuedInputStore } from '../store/unqueuedInput'
 import { renderWithProviders } from '../test/testUtils'
 import FormDrawer from './FormDrawer'
 
@@ -107,14 +108,14 @@ describe('FormDrawer', () => {
     expect(trigger).toHaveFocus()
   })
 
-  it('lets the browser ask before the tab closes only while there is input', async () => {
-    const leave = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+  it('counts as unqueued input only while there is some', async () => {
+    const hasInput = () => useUnqueuedInputStore.getState().forms.length > 0
     const { user } = await openDrawer()
-    expect(leave()).toBe(false)
+    expect(hasInput()).toBe(false)
     await user.keyboard('red')
-    expect(leave()).toBe(true)
+    expect(hasInput()).toBe(true)
     await user.keyboard('{Enter}')
-    expect(leave()).toBe(false)
+    expect(hasInput()).toBe(false)
   })
 
   it('closes only the question with Escape', async () => {

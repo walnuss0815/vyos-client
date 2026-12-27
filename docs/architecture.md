@@ -990,10 +990,9 @@ ones behave:
 - `DataTable` with `RowAction`: sortable table. On narrow screens, only
   the first column stays and the others move below it.
 - `FormDrawer`: form in a side drawer. It doesn't submit while a field
-  shows an error, and asks before it discards input. Like `SettingsForm`,
-  it lets the browser ask before the tab is closed with input in it. There
-  is no question when another page of the app is opened: React Router can
-  only block that with a data router, and `main.tsx` uses `BrowserRouter`.
+  shows an error, and asks before it discards input.
+- `LeaveQuestion`: asks before another page is opened, or the tab closed,
+  while a `FormDrawer` or `SettingsForm` has input that isn't queued.
 - `DeleteAction`: a row's delete button. For a row that is queued for
   deletion, it takes that back instead.
 - `SettingsForm`: form on the page. It stores only the edited fields and
