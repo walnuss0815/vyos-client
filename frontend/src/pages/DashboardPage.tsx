@@ -1,13 +1,17 @@
+import { Alert, Anchor, Group, List, NativeSelect, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { AreaAction } from '../components/AreaLayout'
+import CheckField from '../components/CheckField'
 import InterfacesTable from '../components/InterfacesTable'
-import RefreshControl from '../components/RefreshControl'
-import RoutesTable from '../components/RoutesTable'
-import UsageChart from '../components/UsageChart'
 import LoadError from '../components/LoadError'
+import LoadState from '../components/LoadState'
+import RefreshControl from '../components/RefreshControl'
+import Section from '../components/Section'
+import UsageChart from '../components/UsageChart'
+import { useConfigWarnings } from '../hooks/useConfigWarnings'
 import { useInterfaceLinks } from '../hooks/useInterfaceLinks'
 import { useInterfaces } from '../hooks/useInterfaces'
-import { useRoutes } from '../hooks/useRoutes'
 import { DEFAULT_MAX_SAMPLES, useSampleHistory } from '../hooks/useSampleHistory'
 import { useSystemInfo } from '../hooks/useSystemInfo'
 import { useSystemResources } from '../hooks/useSystemResources'
@@ -15,444 +19,273 @@ import { formatBytes, formatThroughput } from '../lib/formatBytes'
 import { isPhysicalInterface, isVlanInterface } from '../lib/interfaceType'
 import { LIVE_CHART_REFETCH_MS, type ThroughputSample, useLiveChartsStore } from '../store/liveCharts'
 
-/** How many rows the Dashboard's preview tables show before pointing
- * to the full page for the rest. */
-const PREVIEW_ROW_LIMIT = 10
+const MAX_INTERFACES = 10
 
-/** Fixed time span every UsageChart on this page represents, in
- * lockstep with useSampleHistory/useLiveChartsStore's own
- * DEFAULT_MAX_SAMPLES (150 samples * 2s poll = 5 minutes) - passed to
- * UsageChart so its x-axis stays a fixed 5-minute window regardless of
- * how many samples have accumulated so far, rather than rescaling on
- * every new one. */
+/** 5 minutes, as long as the samples are kept. */
 const CHART_WINDOW_MS = DEFAULT_MAX_SAMPLES * LIVE_CHART_REFETCH_MS
-
-/** Formats a percentage value (0-100) for chart hover tooltips - CPU
- * load and memory usage both use this. */
-function formatPercent(v: number): string {
-  return `${Math.round(v)}%`
-}
-
-/** Shown instead of "Collecting data…" in empty charts while "Live
- * charts" is off, since nothing is being collected then. */
-const CHARTS_OFF_LABEL = 'Live charts are off'
 
 // A fresh [] in the store selector would re-render forever.
 const NO_SAMPLES: ThroughputSample[] = []
 
+const formatPercent = (value: number) => `${Math.round(value)}%`
+
+const percentOf = (used: number, total: number) => (total > 0 ? (used / total) * 100 : undefined)
+
 export default function DashboardPage() {
-  const liveChartsEnabled = useLiveChartsStore((s) => s.enabled)
-  const setLiveChartsEnabled = useLiveChartsStore((s) => s.setEnabled)
-  const [selectedInterfaceName, setSelectedInterfaceName] = useState<string | undefined>(undefined)
+  const liveCharts = useLiveChartsStore((s) => s.enabled)
+  const setLiveCharts = useLiveChartsStore((s) => s.setEnabled)
 
-  const systemInfoQuery = useSystemInfo()
-  const resourcesQuery = useSystemResources(liveChartsEnabled ? LIVE_CHART_REFETCH_MS : false)
-  // Polled every 2s by useThroughputRecorder (in Layout) while live charts are on.
-  const interfacesQuery = useInterfaces()
-  const linksQuery = useInterfaceLinks()
-  const routesQuery = useRoutes()
+  const info = useSystemInfo()
+  const resources = useSystemResources(liveCharts ? LIVE_CHART_REFETCH_MS : undefined)
+  // While live charts are on, useThroughputRecorder makes this faster.
+  const interfaces = useInterfaces()
+  const links = useInterfaceLinks()
 
-  // Unlike the full /interfaces page, the Dashboard's preview is
-  // narrowed to physical + VLAN interfaces - virtual-only interfaces
-  // (bridges, bonds, tunnels, ...) are more often noise than signal in
-  // an at-a-glance overview. The throughput chart's interface picker
-  // reuses this same narrowed set, for the same reason.
-  const dashboardInterfaces = interfacesQuery.data?.filter(
-    (iface) => isPhysicalInterface(iface.name) || isVlanInterface(iface.name),
-  )
-  const effectiveInterfaceName = selectedInterfaceName ?? dashboardInterfaces?.[0]?.name
+  // Bridges, tunnels and the like would hide what matters at a glance.
+  const shownInterfaces = interfaces.data?.filter(({ name }) => isPhysicalInterface(name) || isVlanInterface(name))
 
-  const hostnameValue = systemInfoQuery.isError
-    ? 'Unable to load'
-    : (systemInfoQuery.data?.hostname ?? '…')
-  const versionValue = systemInfoQuery.isError
-    ? 'Unable to load'
-    : (systemInfoQuery.data?.version ?? '…')
+  const { uptime, cpu, memory, storage } = resources.data ?? {}
+  const memoryPercent = memory && percentOf(memory.usedBytes, memory.totalBytes)
+  const storagePercent = storage && percentOf(storage.usedBytes, storage.sizeBytes)
 
-  const resources = resourcesQuery.data
-  const resourcesUnavailable = resourcesQuery.isError ? 'Unable to load' : undefined
-
-  const uptimeValue = resourcesUnavailable ?? resources?.uptime.uptime ?? '…'
-  const uptimeSubtext = resources
-    ? `Load ${Math.round(resources.uptime.load1)}% / ${Math.round(resources.uptime.load5)}% / ${Math.round(resources.uptime.load15)}%`
-    : undefined
-
-  const cpuValue = resourcesUnavailable ?? (resources ? `${resources.cpu.cores} cores` : '…')
-  const cpuSubtext = resources?.cpu.model
-  const cpuHistory = useSampleHistory(resourcesQuery.dataUpdatedAt, resources?.uptime.load1)
-
-  const memoryUsedPercent =
-    resources && resources.memory.totalBytes > 0
-      ? (resources.memory.usedBytes / resources.memory.totalBytes) * 100
-      : undefined
-  const memoryValue =
-    resourcesUnavailable ??
-    (resources ? `${formatBytes(resources.memory.usedBytes)} / ${formatBytes(resources.memory.totalBytes)}` : '…')
-  const memorySubtext =
-    memoryUsedPercent !== undefined ? `${Math.round(memoryUsedPercent)}% used` : undefined
-  const memoryHistory = useSampleHistory(resourcesQuery.dataUpdatedAt, memoryUsedPercent)
-
-  const throughputSamples =
-    useLiveChartsStore((s) => (effectiveInterfaceName ? s.throughput[effectiveInterfaceName] : undefined)) ??
-    NO_SAMPLES
-  const rxPoints = throughputSamples.map((s) => ({ t: s.t, v: s.rxBps }))
-  const txPoints = throughputSamples.map((s) => ({ t: s.t, v: s.txBps }))
-  const latestThroughput = throughputSamples.at(-1)
-
-  const storageValue =
-    resourcesUnavailable ??
-    (resources
-      ? resources.storage
-        ? `${formatBytes(resources.storage.usedBytes)} / ${formatBytes(resources.storage.sizeBytes)}`
-        : 'Unavailable'
-      : '…')
-  const storageSubtext =
-    resources?.storage && resources.storage.sizeBytes > 0
-      ? `${Math.round((resources.storage.usedBytes / resources.storage.sizeBytes) * 100)}% used`
-      : undefined
+  const emptyLabel = ({ data, isError }: { data: unknown; isError: boolean }) => {
+    if (!liveCharts) return 'Live charts are off'
+    if (data === undefined) return isError ? 'Unable to load' : 'Loading…'
+  }
+  const percentChart = {
+    // Drops the history when live charts are turned off.
+    key: String(liveCharts),
+    updatedAt: resources.dataUpdatedAt,
+    emptyLabel: emptyLabel(resources),
+  }
 
   return (
-    <div className="mx-auto max-w-5xl px-6 py-8">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="mb-1 text-lg font-semibold text-white">Dashboard</h1>
-          <p className="text-sm text-slate-400">Overview of this VyOS instance.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-4">
-          <label className="flex items-center gap-1.5 text-xs text-slate-400">
-            <input
-              type="checkbox"
-              checked={liveChartsEnabled}
-              onChange={(e) => setLiveChartsEnabled(e.target.checked)}
-              className="accent-accent-500"
-            />
-            Live charts (2s)
-          </label>
+    <>
+      <AreaAction>
+        <Group className="gap-x-5 gap-y-1" justify="flex-end" maw={{ base: 200, sm: 'none' }}>
+          <CheckField label="Live charts (2s)" value={liveCharts} onChange={setLiveCharts} />
           <RefreshControl />
-        </div>
-      </div>
+        </Group>
+      </AreaAction>
 
-      {systemInfoQuery.data?.loginBanner && (
-        <LoginBanner text={systemInfoQuery.data.loginBanner} />
+      {info.data?.configWarningsEnabled && <ProblemHints />}
+
+      {info.data?.loginBanner && (
+        <Paper withBorder px="md" py="xs" mb="md">
+          <Text size="sm" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+            {info.data.loginBanner}
+          </Text>
+        </Paper>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Card label="Hostname" value={hostnameValue} muted={systemInfoQuery.isError} />
-        <Card label="VyOS version" value={versionValue} muted={systemInfoQuery.isError} />
-        <Card
-          label="Uptime"
-          value={uptimeValue}
-          subtext={uptimeSubtext}
-          muted={resourcesQuery.isError}
-        />
-        <Card
-          label="Storage"
-          value={storageValue}
-          subtext={storageSubtext}
-          muted={resourcesQuery.isError || (!!resources && !resources.storage)}
-        />
+      {info.isError && <LoadError>Failed to load the host name and version.</LoadError>}
+      {resources.isError && <LoadError>Failed to load uptime, CPU, memory and storage.</LoadError>}
+      <Paper withBorder px="md" py="sm" mb="md">
+        <SimpleGrid component="dl" cols={{ base: 2, sm: 3, md: 6 }} spacing="md" verticalSpacing="xs">
+          <Fact label="Host name" query={info} value={info.data?.hostname} />
+          <Fact
+            label="VyOS version"
+            query={info}
+            value={
+              info.data && (
+                <Anchor component={Link} to="/system/images" inherit>
+                  {info.data.version}
+                </Anchor>
+              )
+            }
+          />
+          <Fact
+            label="Uptime"
+            query={resources}
+            value={uptime?.uptime}
+            detail={uptime && `Load ${[uptime.load1, uptime.load5, uptime.load15].map(formatPercent).join(' / ')}`}
+          />
+          <Fact
+            label="CPU"
+            query={resources}
+            value={cpu?.cores ? `${cpu.cores} ${cpu.cores === 1 ? 'core' : 'cores'}` : 'Unavailable'}
+            detail={cpu?.model}
+          />
+          <Fact
+            label="Memory"
+            query={resources}
+            value={memory && `${formatBytes(memory.usedBytes)} / ${formatBytes(memory.totalBytes)}`}
+            detail={memoryPercent !== undefined && `${formatPercent(memoryPercent)} used`}
+          />
+          <Fact
+            label="Storage"
+            query={resources}
+            value={storage ? `${formatBytes(storage.usedBytes)} / ${formatBytes(storage.sizeBytes)}` : 'Unavailable'}
+            detail={storagePercent !== undefined && `${formatPercent(storagePercent)} used`}
+          />
+        </SimpleGrid>
+      </Paper>
+
+      <div className="mb-4 grid gap-4 md:grid-cols-[1fr_1fr_1.4fr]">
+        <ChartPanel title="CPU load">
+          <PercentChart {...percentChart} label="CPU load" value={liveCharts ? uptime?.load1 : undefined} />
+        </ChartPanel>
+        <ChartPanel title="Memory">
+          <PercentChart {...percentChart} label="Memory used" value={liveCharts ? memoryPercent : undefined} />
+        </ChartPanel>
+        <ThroughputPanel names={shownInterfaces?.map(({ name }) => name) ?? []} emptyLabel={emptyLabel(interfaces)} />
       </div>
 
-      <ResourceUsageSection
-        cpuValue={cpuValue}
-        cpuSubtext={cpuSubtext}
-        cpuHistory={cpuHistory}
-        memoryValue={memoryValue}
-        memorySubtext={memorySubtext}
-        memoryHistory={memoryHistory}
-        isError={resourcesQuery.isError}
-        chartsOff={!liveChartsEnabled}
-      />
-
-      <ThroughputSection
-        chartsOff={!liveChartsEnabled}
-        interfaces={dashboardInterfaces}
-        selectedInterfaceName={effectiveInterfaceName}
-        onSelectInterface={setSelectedInterfaceName}
-        rxPoints={rxPoints}
-        txPoints={txPoints}
-        latestRxBps={latestThroughput?.rxBps}
-        latestTxBps={latestThroughput?.txBps}
-        isError={interfacesQuery.isError}
-      />
-
-      <PreviewSection
+      <Section
         title="Interfaces"
-        totalCount={dashboardInterfaces?.length}
-        viewAllHref="/interfaces"
+        help="Only physical and VLAN interfaces."
+        action={
+          <Anchor component={Link} to="/interfaces" size="sm">
+            All interfaces
+          </Anchor>
+        }
       >
-        {interfacesQuery.isLoading && <p className="text-sm text-slate-400">Loading…</p>}
-        {interfacesQuery.isError && (
-          <LoadError>Failed to load interfaces.</LoadError>
-        )}
-        {dashboardInterfaces && (
+        <LoadState
+          loaded={shownInterfaces !== undefined}
+          isError={interfaces.isError}
+          error="Failed to load interfaces."
+        >
           <InterfacesTable
-            interfaces={dashboardInterfaces.slice(0, PREVIEW_ROW_LIMIT)}
-            links={linksQuery.data}
-            linksLoading={linksQuery.isPending}
-            compact
+            interfaces={shownInterfaces?.slice(0, MAX_INTERFACES) ?? []}
+            links={links.data}
+            linksLoading={links.isPending}
           />
-        )}
-      </PreviewSection>
-
-      {/* Unlike Interfaces above, these show every route, not just a
-          preview slice - routing tables are usually short enough that
-          a hard cutoff would hide routes someone's specifically
-          looking for. The dedicated Protocols page (linked below) still
-          exists as a separate, dashboard-clutter-free full view. */}
-      <PreviewSection title="IPv4 Routing" totalCount={routesQuery.data?.ipv4.length} viewAllHref="/protocols">
-        {routesQuery.isLoading && <p className="text-sm text-slate-400">Loading…</p>}
-        {routesQuery.isError && (
-          <LoadError>Failed to load routing information.</LoadError>
-        )}
-        {routesQuery.data && <RoutesTable routes={routesQuery.data.ipv4} />}
-      </PreviewSection>
-
-      <PreviewSection title="IPv6 Routing" totalCount={routesQuery.data?.ipv6.length} viewAllHref="/protocols">
-        {routesQuery.isLoading && <p className="text-sm text-slate-400">Loading…</p>}
-        {routesQuery.isError && (
-          <LoadError>Failed to load routing information.</LoadError>
-        )}
-        {routesQuery.data && <RoutesTable routes={routesQuery.data.ipv6} />}
-      </PreviewSection>
-    </div>
+          {shownInterfaces && shownInterfaces.length > MAX_INTERFACES && (
+            <Text size="xs" c="dimmed" mt={6}>
+              Showing {MAX_INTERFACES} of {shownInterfaces.length}.
+            </Text>
+          )}
+        </LoadState>
+      </Section>
+    </>
   )
 }
 
-/**
- * VyOS's own configured `system login banner` text, shown just below
- * the "Dashboard" page title - not built on ConfigWarningsBanner
- * (that one is global-to-every-page, collapsible, and warning-toned;
- * this is Dashboard-only, always fully shown, and just informational,
- * not a warning). Rendered only when non-empty (see DashboardPage's
- * call site) - most routers won't have one configured.
- * whitespace-pre-wrap preserves line breaks, since these banners are
- * often multi-line (e.g. a legal/security notice).
- */
-function LoginBanner({ text }: { text: string }) {
-  return (
-    <div className="mb-6 rounded-xl border border-surface-border bg-surface-900 p-4">
-      <p className="whitespace-pre-wrap text-sm text-slate-300">{text}</p>
-    </div>
-  )
-}
+/** Shows nothing without a hint: that doesn't mean that all is well. */
+function ProblemHints() {
+  const { warnings, isError } = useConfigWarnings()
 
-function Card({
-  label,
-  value,
-  subtext,
-  muted,
-  chart,
-}: {
-  label: string
-  value: string
-  subtext?: string
-  muted?: boolean
-  /** An optional live-history sparkline (see UsageChart) rendered
-   * below the subtext - only CPU and Memory pass one, since they're
-   * the only cards with an always-present, bounded (0-100%) history
-   * worth trending at a glance. */
-  chart?: ReactNode
-}) {
   return (
-    <div className="rounded-xl border border-surface-border bg-surface-900 p-4">
-      <p className="text-xs uppercase tracking-wide text-slate-500">{label}</p>
-      <p className={`mt-1 text-lg font-medium ${muted ? 'text-slate-500' : 'text-white'}`}>
-        {value}
-      </p>
-      {subtext && <p className="mt-0.5 truncate text-xs text-slate-500">{subtext}</p>}
-      {chart && <div className="mt-2">{chart}</div>}
-    </div>
-  )
-}
-
-/** CPU and Memory, each with a live-history sparkline, in their own
- * dedicated section below the main info grid - separated out from
- * Hostname/VyOS version/Uptime/Storage (which have no comparable
- * always-present, bounded (0-100%) history worth trending) so the two
- * charted metrics get a section of their own, the same treatment
- * ThroughputSection already gets rather than being squeezed into the
- * same flat card grid as everything else. */
-function ResourceUsageSection({
-  cpuValue,
-  cpuSubtext,
-  cpuHistory,
-  memoryValue,
-  memorySubtext,
-  memoryHistory,
-  isError,
-  chartsOff,
-}: {
-  cpuValue: string
-  cpuSubtext: string | undefined
-  cpuHistory: { t: number; v: number }[]
-  memoryValue: string
-  memorySubtext: string | undefined
-  memoryHistory: { t: number; v: number }[]
-  isError: boolean
-  chartsOff: boolean
-}) {
-  const emptyLabel = chartsOff ? CHARTS_OFF_LABEL : undefined
-  return (
-    <section className="mt-4 rounded-xl border border-surface-border bg-surface-900 p-4">
-      <p className="mb-2 text-xs uppercase tracking-wide text-slate-500">Resource usage</p>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Card
-          label="CPU"
-          value={cpuValue}
-          subtext={cpuSubtext}
-          muted={isError}
-          chart={
-            <UsageChart
-              series={[
-                {
-                  points: cpuHistory,
-                  colorClassName: 'text-accent-500',
-                  label: 'CPU load',
-                  formatValue: formatPercent,
-                },
-              ]}
-              max={100}
-              windowMs={CHART_WINDOW_MS}
-              ariaLabel="CPU load history"
-              emptyLabel={emptyLabel}
-            />
-          }
-        />
-        <Card
-          label="Memory"
-          value={memoryValue}
-          subtext={memorySubtext}
-          muted={isError}
-          chart={
-            <UsageChart
-              series={[
-                {
-                  points: memoryHistory,
-                  colorClassName: 'text-accent-500',
-                  label: 'Memory used',
-                  formatValue: formatPercent,
-                },
-              ]}
-              max={100}
-              windowMs={CHART_WINDOW_MS}
-              ariaLabel="Memory usage history"
-              emptyLabel={emptyLabel}
-            />
-          }
-        />
-      </div>
-    </section>
-  )
-}
-
-/** Live rx/tx throughput for one selected interface - a dropdown to
- * pick which of the Dashboard's (physical/VLAN) interfaces to chart,
- * plus a two-line UsageChart (download vs. upload) and the latest
- * instantaneous rate for each direction. Unlike the CPU/Memory cards
- * above, this has no natural fixed ceiling (depends entirely on link
- * speed and actual traffic), so its chart auto-scales instead of
- * passing a `max`. */
-function ThroughputSection({
-  interfaces,
-  selectedInterfaceName,
-  onSelectInterface,
-  rxPoints,
-  txPoints,
-  latestRxBps,
-  latestTxBps,
-  isError,
-  chartsOff,
-}: {
-  interfaces: { name: string }[] | undefined
-  selectedInterfaceName: string | undefined
-  onSelectInterface: (name: string) => void
-  rxPoints: { t: number; v: number }[]
-  txPoints: { t: number; v: number }[]
-  latestRxBps: number | undefined
-  latestTxBps: number | undefined
-  isError: boolean
-  chartsOff: boolean
-}) {
-  const noRate = chartsOff ? '—' : '…'
-  return (
-    <section className="mt-4 rounded-xl border border-surface-border bg-surface-900 p-4">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs uppercase tracking-wide text-slate-500">Throughput</p>
-        {interfaces && interfaces.length > 0 && (
-          <select
-            aria-label="Throughput interface"
-            value={selectedInterfaceName ?? ''}
-            onChange={(e) => onSelectInterface(e.target.value)}
-            className="rounded border border-surface-border bg-surface-800 px-1.5 py-0.5 text-xs text-white outline-none focus:border-accent-500"
-          >
-            {interfaces.map((iface) => (
-              <option key={iface.name} value={iface.name}>
-                {iface.name}
-              </option>
+    <>
+      {isError && <LoadError>Failed to check the configuration for warnings.</LoadError>}
+      {warnings.length > 0 && (
+        <Alert
+          color="yellow"
+          py="xs"
+          mb="md"
+          title={`${warnings.length} configuration ${warnings.length === 1 ? 'warning' : 'warnings'}`}
+        >
+          <List size="sm" listStyleType="disc">
+            {warnings.map(({ id, message }) => (
+              <List.Item key={id}>{message}</List.Item>
             ))}
-          </select>
-        )}
-      </div>
-
-      {isError && <LoadError>Failed to load interfaces.</LoadError>}
-      {!isError && (!interfaces || interfaces.length === 0) && (
-        <p className="text-sm text-slate-400">No interfaces available yet.</p>
+          </List>
+        </Alert>
       )}
-      {!isError && interfaces && interfaces.length > 0 && (
-        <>
-          <UsageChart
-            series={[
-              { points: rxPoints, colorClassName: 'text-accent-500', label: 'Download', formatValue: formatThroughput },
-              { points: txPoints, colorClassName: 'text-slate-400', label: 'Upload', formatValue: formatThroughput },
-            ]}
-            windowMs={CHART_WINDOW_MS}
-            ariaLabel={`${selectedInterfaceName ?? 'interface'} throughput history`}
-            emptyLabel={chartsOff ? CHARTS_OFF_LABEL : undefined}
-          />
-          <div className="mt-2 flex gap-6 text-xs">
-            <span className="flex items-center gap-1.5 text-slate-400">
-              <span className="h-2 w-2 rounded-full bg-accent-500" aria-hidden="true" />
-              Download: {latestRxBps !== undefined ? formatThroughput(latestRxBps) : noRate}
-            </span>
-            <span className="flex items-center gap-1.5 text-slate-400">
-              <span className="h-2 w-2 rounded-full bg-slate-400" aria-hidden="true" />
-              Upload: {latestTxBps !== undefined ? formatThroughput(latestTxBps) : noRate}
-            </span>
-          </div>
-        </>
-      )}
-    </section>
+    </>
   )
 }
 
-/** A titled section with a count and a link to the corresponding full
- * page. Reused for Interfaces (a preview slice) and Routes (the full
- * list) below - "totalCount" always reflects what's actually rendered
- * inside, whether or not that's the complete data set. */
-function PreviewSection({
-  title,
-  totalCount,
-  viewAllHref,
-  children,
-}: {
-  title: string
-  totalCount: number | undefined
-  viewAllHref: string
-  children: ReactNode
-}) {
+interface FactProps {
+  label: string
+  /** Where the value comes from. */
+  query: { data: unknown; isError: boolean }
+  value: ReactNode
+  detail?: ReactNode
+}
+
+function Fact({ label, query, value, detail }: FactProps) {
   return (
-    <section className="mt-8">
-      <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-sm font-medium uppercase tracking-wide text-slate-500">
-          {title}
-          {totalCount !== undefined && <span className="ml-2 text-slate-600">({totalCount})</span>}
-        </h2>
-        <Link to={viewAllHref} className="text-xs text-accent-500 hover:text-accent-400">
-          View all →
-        </Link>
-      </div>
-      {children}
-    </section>
+    <div style={{ overflowWrap: 'anywhere' }}>
+      <Text component="dt" size="xs" c="dimmed">
+        {label}
+      </Text>
+      <Text component="dd" size="sm" fw={500}>
+        {query.data !== undefined ? value : query.isError ? '—' : '…'}
+      </Text>
+      {detail && (
+        <Text component="dd" size="xs" c="dimmed">
+          {detail}
+        </Text>
+      )}
+    </div>
+  )
+}
+
+function ChartPanel({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <Paper component="section" aria-label={title} withBorder px="md" py="xs">
+      <Stack gap={4}>
+        <Group justify="space-between" wrap="nowrap" mih={30}>
+          <Title order={2} size="h6">
+            {title}
+          </Title>
+          {action}
+        </Group>
+        {children}
+      </Stack>
+    </Paper>
+  )
+}
+
+interface PercentChartProps {
+  label: string
+  value: number | undefined
+  updatedAt: number
+  emptyLabel?: string
+}
+
+function PercentChart({ label, value, updatedAt, emptyLabel }: PercentChartProps) {
+  const points = useSampleHistory(updatedAt, value)
+  return (
+    <UsageChart
+      series={[{ points, colorClassName: 'text-accent-500', label, formatValue: formatPercent }]}
+      max={100}
+      windowMs={CHART_WINDOW_MS}
+      ariaLabel="Last 5 minutes"
+      emptyLabel={emptyLabel}
+    />
+  )
+}
+
+function ThroughputPanel({ names, emptyLabel }: { names: string[]; emptyLabel?: string }) {
+  const [selected, setSelected] = useState<string>()
+  const name = names.find((n) => n === selected) ?? names.at(0)
+  const samples = useLiveChartsStore((s) => (name ? s.throughput[name] : undefined)) ?? NO_SAMPLES
+
+  return (
+    <ChartPanel
+      title="Throughput"
+      action={
+        name && (
+          <NativeSelect
+            aria-label="Throughput interface"
+            value={name}
+            onChange={(e) => setSelected(e.target.value)}
+            data={names}
+          />
+        )
+      }
+    >
+      <UsageChart
+        series={[
+          {
+            points: samples.map(({ t, rxBps }) => ({ t, v: rxBps })),
+            colorClassName: 'text-accent-500',
+            label: 'Download',
+            formatValue: formatThroughput,
+          },
+          {
+            points: samples.map(({ t, txBps }) => ({ t, v: txBps })),
+            colorClassName: 'text-warning-500',
+            label: 'Upload',
+            formatValue: formatThroughput,
+          },
+        ]}
+        windowMs={CHART_WINDOW_MS}
+        ariaLabel={`${name}, last 5 minutes`}
+        emptyLabel={emptyLabel ?? (name ? undefined : 'No interfaces')}
+      />
+    </ChartPanel>
   )
 }

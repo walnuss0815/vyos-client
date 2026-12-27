@@ -51,6 +51,22 @@ describe('Layout', () => {
     expect(document.title).toBe(`Dashboard · ${DEFAULT_DOCUMENT_TITLE}`)
   })
 
+  it.each([
+    ['/nat/source', 1],
+    ['/', 0],
+  ])('shows the configuration warnings on %s %i times', async (route, times) => {
+    server.use(
+      http.get('/api/system/info', () =>
+        HttpResponse.json({ hostname: 'my-router', version: '1.5', configWarningsEnabled: true }),
+      ),
+      http.get('/api/config/tree', () => HttpResponse.json({ data: { login: { user: { alice: {} } } } })),
+    )
+    const { queryClient } = renderWithProviders(<Layout />, { route })
+    await waitFor(() => expect(document.title).toContain('my-router'))
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    expect(screen.queryAllByText('1 configuration warning')).toHaveLength(times)
+  })
+
   it('clears the query cache once logout completes', async () => {
     const queryClient = createTestQueryClient()
     const clearSpy = vi.spyOn(queryClient, 'clear')

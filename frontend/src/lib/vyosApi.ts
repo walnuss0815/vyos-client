@@ -56,7 +56,7 @@ export interface SystemInfo {
   hostname: string
   version: string
   /** VyOS's own configured `system login banner` text, empty when the
-   * router has none. Shown as the first element of the Dashboard - see
+   * router has none. Shown at the top of the Dashboard - see
    * DashboardPage.tsx. Not sensitive: it's text VyOS itself shows to
    * anyone reaching the router's CLI/API pre-auth. */
   loginBanner: string

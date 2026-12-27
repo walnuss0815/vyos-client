@@ -46,15 +46,12 @@ const browser = await chromium.launch()
 try {
   const context = await browser.newContext({
     baseURL,
-    // 1792x1008 - exact 16:9 (both divisible by 112), sized so the
-    // visible cut lands in the blank margin right after the
-    // Interfaces table and before the "IPv4 Routing" heading, rather
-    // than mid-table. Note this app's own scrollable region is an
+    // 1792x1008 - exact 16:9 (both divisible by 112). Note this
+    // app's own scrollable region is an
     // inner <main overflow-y-auto>, not the document body, so
     // `fullPage` screenshots can't reach content below the fold
     // regardless of viewport size - only what fits in this viewport
-    // without scrolling is captured (the IPv4/IPv6 Routing tables
-    // further down are deliberately not shown).
+    // without scrolling is captured.
     viewport: { width: 1792, height: 1008 },
     // The backend generates a self-signed cert when no TLS_CERT_FILE
     // is configured (true for the default docker-compose stack) -

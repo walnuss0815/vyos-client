@@ -1233,11 +1233,11 @@ func seedShowOutputs(fake *testutil.FakeVyOS, elapsed func() time.Duration) {
 	// through the REST API either (see vyos.ShowUptime's doc comment) -
 	// these are the plain-text shapes vyos.Client's corresponding Show*
 	// parsers expect, not JSON.
-	fake.ShowOutputs["system cpu"] = "CPU socket: 0\n" +
-		"CPU Vendor:       AuthenticAMD\n" +
-		"Model:            AMD EPYC 7302P 16-Core Processor\n" +
-		"Cores:            4\n" +
-		"Current MHz:      2994.140"
+	fake.ShowOutputs["system cpu"] = "CPU Vendor:        AuthenticAMD\n" +
+		"Model:             AMD EPYC 7302P 16-Core Processor\n" +
+		"Sockets:           1\n" +
+		"Cores per socket:  4\n" +
+		"Threads per core:  1\n"
 	fake.ShowOutputs["system storage"] = "Filesystem: /dev/vda1\nSize:       8.9G\nUsed:       2.1G (25%)\nAvailable:  6.4G (75%)"
 	fake.ShowOutputs["interfaces ethernet eth0 physical"] = "Settings for eth0:\n" +
 		"\tSpeed: 1000Mb/s\n" +

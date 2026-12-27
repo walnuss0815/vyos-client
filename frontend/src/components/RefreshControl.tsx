@@ -1,45 +1,27 @@
+import { Group, NativeSelect } from '@mantine/core'
 import {
   REFRESH_INTERVAL_OPTIONS,
   type RefreshIntervalSeconds,
   useRefreshSettingsStore,
 } from '../store/refreshSettings'
+import CheckField from './CheckField'
 
-/** Toggle + interval picker for live operational data (Dashboard,
- * Interfaces, Routes pages). One shared, persisted preference - see
- * store/refreshSettings.ts - rather than a separate control per page,
- * since there's no reason a user would want different refresh
- * behavior for interfaces vs. routes. */
+/** Toggle + interval picker for live operational data. One shared,
+ * persisted preference for all pages, see store/refreshSettings.ts. */
 export default function RefreshControl() {
-  const enabled = useRefreshSettingsStore((s) => s.enabled)
-  const intervalSeconds = useRefreshSettingsStore((s) => s.intervalSeconds)
-  const setEnabled = useRefreshSettingsStore((s) => s.setEnabled)
-  const setIntervalSeconds = useRefreshSettingsStore((s) => s.setIntervalSeconds)
+  const { enabled, intervalSeconds, setEnabled, setIntervalSeconds } = useRefreshSettingsStore()
 
   return (
-    <div className="flex items-center gap-2 text-xs text-slate-400">
-      <label className="flex items-center gap-1.5">
-        <input
-          type="checkbox"
-          checked={enabled}
-          onChange={(e) => setEnabled(e.target.checked)}
-          className="accent-accent-500"
-        />
-        Auto-refresh
-      </label>
+    <Group gap="xs" wrap="nowrap" mih={30}>
+      <CheckField label="Auto-refresh" value={enabled} onChange={setEnabled} />
       {enabled && (
-        <select
+        <NativeSelect
           aria-label="Auto-refresh interval"
           value={intervalSeconds}
           onChange={(e) => setIntervalSeconds(Number(e.target.value) as RefreshIntervalSeconds)}
-          className="rounded border border-surface-border bg-surface-800 px-1.5 py-0.5 text-xs text-white outline-none focus:border-accent-500"
-        >
-          {REFRESH_INTERVAL_OPTIONS.map((s) => (
-            <option key={s} value={s}>
-              {s}s
-            </option>
-          ))}
-        </select>
+          data={REFRESH_INTERVAL_OPTIONS.map((s) => ({ value: String(s), label: `${s}s` }))}
+        />
       )}
-    </div>
+    </Group>
   )
 }

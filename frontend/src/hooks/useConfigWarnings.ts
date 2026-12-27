@@ -26,9 +26,10 @@ import { useServiceConfig } from './useServiceConfig'
  *
  * `isLoading` is true until all three have loaded at least once -
  * ConfigWarningsBanner.tsx uses it to avoid a flash of "no warnings"
- * before the underlying config has actually arrived.
+ * before the underlying config has actually arrived. With `isError`, the
+ * warnings about the parts that failed to load are missing.
  */
-export function useConfigWarnings(): { warnings: ConfigWarning[]; isLoading: boolean } {
+export function useConfigWarnings(): { warnings: ConfigWarning[]; isLoading: boolean; isError: boolean } {
   const firewall = useQueuedConfig('firewall')
   const firewallTree = firewall.data?.data
   const service = useServiceConfig()
@@ -36,6 +37,7 @@ export function useConfigWarnings(): { warnings: ConfigWarning[]; isLoading: boo
   const systemTree = system.data?.data
 
   const isLoading = firewall.isLoading || service.isLoading || system.isLoading
+  const isError = firewall.isError || service.isError || system.isError
 
   const warnings = useMemo<ConfigWarning[]>(
     () =>
@@ -50,5 +52,5 @@ export function useConfigWarnings(): { warnings: ConfigWarning[]; isLoading: boo
     [firewallTree, service.ssh, service.https, service.snmp, systemTree],
   )
 
-  return { warnings, isLoading }
+  return { warnings, isLoading, isError }
 }

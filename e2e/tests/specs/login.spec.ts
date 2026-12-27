@@ -6,8 +6,8 @@ test('logs in and shows real data from the VyOS VM on the Dashboard', async ({ p
   await login(page, loginUser)
 
   // The live-ISO default hostname, and the VyOS version card showing
-  // some real value fetched live from the VM (not the '…' loading/
-  // error placeholder DashboardPage.tsx falls back to) - a real
+  // some real value fetched live from the VM (not the '…' loading
+  // placeholder DashboardPage.tsx falls back to) - a real
   // round-trip through vyos.Client.Info against the actual VM, not a
   // mock. Scoped to <main> (the Dashboard's Hostname card) since the
   // sidebar header also shows the hostname - both are correct, but
@@ -32,6 +32,29 @@ test('logs in and shows real data from the VyOS VM on the Dashboard', async ({ p
   // (role=complementary, the <aside>) which is the only place that
   // renders it.
   await expect(page.getByRole('complementary').getByText(loginUser, { exact: true })).toBeVisible()
+})
+
+test('shows the state of the router on the Dashboard', async ({ page }) => {
+  const requested: string[] = []
+  page.on('request', (request) => requested.push(new URL(request.url()).pathname))
+  await login(page)
+
+  const main = page.getByRole('main')
+  const fact = (label: string) => main.locator('dl > div').filter({ has: page.getByText(label, { exact: true }) })
+  await expect(fact('Uptime')).toContainText(/\d+[smhdwy].*Load \d+% \/ \d+% \/ \d+%/)
+  await expect(fact('CPU')).toContainText(/[1-9]\d* cores?/)
+  await expect(fact('Memory')).toContainText(/[\d.]+ [MG]B \/ [\d.]+ [MG]B\d+% used/)
+  await expect(fact('Storage')).not.toContainText(/…|—/)
+
+  // A rate needs two polls.
+  for (const name of [/CPU load: latest \d+%/, /Memory used: latest \d+%/, /^eth0, .*Download: latest .*B\/s/]) {
+    await expect(main.getByRole('img', { name })).toBeVisible({ timeout: 20_000 })
+  }
+  await expect(main.getByRole('region', { name: 'Interfaces' }).getByRole('row', { name: /^eth0 / })).toBeVisible()
+  await expect(main.getByRole('alert')).toHaveCount(0)
+
+  expect(requested).toContain('/api/interfaces')
+  expect(requested).not.toContain('/api/routes')
 })
 
 test('rejects a wrong password', async ({ page }) => {

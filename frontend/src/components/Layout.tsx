@@ -265,7 +265,8 @@ export default function Layout() {
       </aside>
 
       <main id="content" tabIndex={-1} className="flex-1 overflow-y-auto pt-14 pb-44 outline-none lg:pt-0 lg:pb-24">
-        <ConfigWarningsBanner />
+        {/* The Dashboard lists the warnings itself. */}
+        {location.pathname !== '/' && <ConfigWarningsBanner />}
         <ErrorBoundary pageKey={location.pathname}>
           {/* Only the first page shows the fallback: the router navigates
               in a transition, which keeps the previous page meanwhile. */}

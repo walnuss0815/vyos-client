@@ -15,13 +15,11 @@ interface InterfacesTableProps {
   links?: Record<string, InterfaceLink>
   /** Shows "…" as the link of Ethernet ports. */
   linksLoading?: boolean
-  /** Leaves out MAC and MTU, for the Dashboard. */
-  compact?: boolean
 }
 
 /** The live state of interfaces. The rates come from the live charts, so
  * there are none while those are off. */
-export default function InterfacesTable({ interfaces, links, linksLoading, compact }: InterfacesTableProps) {
+export default function InterfacesTable({ interfaces, links, linksLoading }: InterfacesTableProps) {
   const liveChartsEnabled = useLiveChartsStore((s) => s.enabled)
   const throughput = useLiveChartsStore((s) => s.throughput)
   const rateOf = ({ name }: NetworkInterface) => (liveChartsEnabled ? throughput[name]?.at(-1) : undefined)
@@ -88,7 +86,7 @@ export default function InterfacesTable({ interfaces, links, linksLoading, compa
     <DataTable
       rows={interfaces}
       rowKey={(iface) => iface.name}
-      columns={compact ? columns.filter(({ label }) => label !== 'MAC' && label !== 'MTU') : columns}
+      columns={columns}
       empty="No interfaces found."
     />
   )

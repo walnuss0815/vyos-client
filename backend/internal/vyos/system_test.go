@@ -161,6 +161,42 @@ func TestShowCPU_MultiSocket(t *testing.T) {
 	}
 }
 
+// TestShowCPU_PerType covers the output of newer VyOS versions.
+func TestShowCPU_PerType(t *testing.T) {
+	tests := map[string]struct {
+		output string
+		cores  int
+		model  string
+	}{
+		"virtual machine": {
+			output: "CPU Vendor:        AuthenticAMD\nModel:             QEMU Virtual CPU version 2.5+\n" +
+				"Sockets:           1\nCores per socket:  4\nThreads per core:  1\n",
+			cores: 4,
+			model: "QEMU Virtual CPU version 2.5+",
+		},
+		"two sockets": {
+			output: "CPU Vendor:        GenuineIntel\nModel:             Xeon\n" +
+				"Sockets:           2\nCores per socket:  8\nThreads per core:  2\nMax MHz:           3000.0\n",
+			cores: 16,
+			model: "Xeon",
+		},
+		"ARM with two types": {
+			output: "CPU Vendor:        ARM\nModel:             Cortex-A53\nClusters:          2\nCores per cluster: 4\n" +
+				"\nCPU Vendor:        ARM\nModel:             Cortex-A72\nCores per cluster: 2\n",
+			cores: 10,
+			model: "Cortex-A53",
+		},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			got := vyos.ParseSystemCPU(tt.output)
+			if got.Cores != tt.cores || got.Model != tt.model {
+				t.Errorf("got %+v, want %d cores, model %q", *got, tt.cores, tt.model)
+			}
+		})
+	}
+}
+
 // TestShowCPU_MissingFieldLeavesBlankLine covers an architecture where
 // a field (e.g. "physical id" on ARM) is absent - VyOS's Jinja2
 // template still emits the surrounding blank line, since only the
