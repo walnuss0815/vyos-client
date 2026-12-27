@@ -7,6 +7,9 @@ import Section from './Section'
 
 interface StatusPanelProps<D> {
   query: UseQueryResult<D>
+  title?: string
+  /** Only for what isn't obvious from the title. */
+  help?: string
   /** What failed, such as "Failed to load the VRRP status." */
   error: string
   /** Why there is nothing to show, if the service isn't running. */
@@ -16,12 +19,20 @@ interface StatusPanelProps<D> {
 }
 
 /** The live state of a service on the router. The queue doesn't affect it. */
-export default function StatusPanel<D>({ query, error, notRunning, children }: StatusPanelProps<D>) {
+export default function StatusPanel<D>({
+  query,
+  title = 'Live status',
+  help,
+  error,
+  notRunning,
+  children,
+}: StatusPanelProps<D>) {
   const { data, error: failure, isEnabled, isError, isFetching, refetch } = query
 
   return (
     <Section
-      title="Live status"
+      title={title}
+      help={help}
       action={
         isEnabled && (
           <Button variant="default" loading={isFetching} onClick={() => void refetch()}>

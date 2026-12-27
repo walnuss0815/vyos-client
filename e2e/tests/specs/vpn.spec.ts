@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import {
   addEntry,
   addToList,
@@ -89,12 +89,19 @@ async function tab(page: Page, name: string) {
   await expect(link).toHaveAttribute('aria-current', 'page')
 }
 
+/** The cell with the live state of a peer in the list. */
+const stateOf = (page: Page, peer: string): Locator =>
+  page.getByRole('row').filter({ has: page.getByRole('link', { name: peer, exact: true }) }).getByRole('cell').nth(1)
+
+/** The live list of the users of a server. */
+const connectedUsers = (page: Page) => page.getByRole('region', { name: 'Connected users' })
+
 /**
  * Creates groups, a pre-shared key and two peers in one commit, changes one
  * peer to a certificate, and deletes everything, reading it back from the VM.
  *
- * Safety: the addresses are from the documentation networks, and the peers
- * don't connect by themselves ("none"), so nothing leaves the VM.
+ * Safety: the addresses are from the documentation networks, and the VM
+ * doesn't have the local one, so it can't reach anyone with it.
  */
 test('creates, changes and deletes a site-to-site peer through real VyOS commits', async ({ page }) => {
   const hasPpk = await vyosHas('vpn', 'ipsec', 'authentication', 'ppk', 'e2e-ppk')
@@ -171,12 +178,16 @@ test('creates, changes and deletes a site-to-site peer through real VyOS commits
   await expect(page.getByText(SECRET)).toHaveCount(0)
 
   await tab(page, 'IPsec Site-to-Site')
+  // It waits for the other side, and a disabled peer has no state.
+  await expect(stateOf(page, 'e2e-peer')).toHaveText('Not connected')
+  await expect(stateOf(page, 'e2e-rsa')).toHaveText('')
   await expect(tableRow(page, 'e2e-rsa')).toHaveText(/e2e-rsa\s*Disabled\s*any\s*any\s*rsa\s*router ↔ peer/)
   await page.getByRole('button', { name: 'Delete IPsec peer e2e-rsa' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   await expect(tableRow(page, 'e2e-peer')).toContainText('198.51.100.0/25 ↔ 198.51.100.128/25')
   await page.getByRole('link', { name: 'e2e-peer' }).click()
   if (hasPpk) await expect(choiceField(form, 'Key ID')).toHaveValue('e2e-id')
+  await choiceField(form, 'Who connects').selectOption('initiate')
   await choiceField(form, 'Method').selectOption('x509')
   await choiceField(form, 'Certificate').selectOption(CERTIFICATE)
   await addToList(form, 'CA certificates', CA)
@@ -188,6 +199,10 @@ test('creates, changes and deletes a site-to-site peer through real VyOS commits
 
   await page.goto('/vpn/ipsec-site-to-site/e2e-peer')
   await expect(choiceField(form, 'Certificate')).toHaveValue(CERTIFICATE)
+  // Now the router should connect, but nobody answers.
+  await expect(tableRow(page.getByRole('region', { name: 'Live status' }), '198.51.100.0/25')).toHaveText(
+    /^1\s*Down\s*198\.51\.100\.0\/25 ↔ 198\.51\.100\.128\/25\s*$/,
+  )
   await expect(form.getByRole('button', { name: `Remove ${CA}` })).toBeVisible()
   await expect(form.getByRole('button', { name: 'Post-quantum key', exact: true })).toHaveAttribute('aria-expanded', 'false')
   await expect(textField(form.getByRole('group', { name: 'tunnel 1' }), 'Remote port')).toHaveValue('443')
@@ -269,7 +284,14 @@ test('sets up, changes and removes remote access servers through real VyOS commi
   await textField(openconnect, 'TCP port').fill('4443')
   await textField(openconnect, 'UDP port').fill('4443')
   await queueSettings(openconnect)
+  await expect(connectedUsers(page)).toHaveCount(0)
   await commitPendingChanges(page)
+
+  // The servers run, but nobody is connected.
+  for (const server of ['ipsec-remote-access', 'openconnect', 'l2tp']) {
+    await page.goto(`/vpn/${server}`)
+    await expect(connectedUsers(page)).toContainText('No users are connected.')
+  }
 
   // Users, pools and servers are changed, not deleted and added again.
   await page.goto('/vpn/l2tp')

@@ -124,7 +124,8 @@ and the physical and VLAN interfaces.
 - **NAT** — source, destination and static rules.
 - **VPN** — IPsec (crypto groups, site-to-site, remote access, settings),
   L2TP, PPTP, SSTP and OpenConnect. Certificates and keys come from PKI,
-  also those that are only queued yet.
+  also those that are only queued yet. Shows which tunnels are up and who is
+  connected.
 - **Policy** — prefix lists, other lists, route maps and local routes.
 - **PKI** — certificate authorities, certificates (also requested with
   ACME), key material and defaults. It stores certificates and keys that you

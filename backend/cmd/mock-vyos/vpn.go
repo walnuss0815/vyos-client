@@ -37,6 +37,7 @@ func vpnConfig() map[string]any {
 		"authentication": map[string]any{
 			"psk": map[string]any{
 				"hamburg": map[string]any{"id": []any{"203.0.113.50", "198.51.100.10"}, "secret": mockSecret},
+				"others":  map[string]any{"id": []any{"203.0.113.50", "198.51.100.20", "field-office"}, "secret": mockSecret},
 			},
 			"ppk": map[string]any{
 				"offices": map[string]any{"id": "offices-2026", "secret": mockSecret},
@@ -82,6 +83,39 @@ func vpnConfig() map[string]any {
 					},
 					"vti": map[string]any{"bind": "vti0"},
 				},
+				"warehouse": map[string]any{
+					"description":       "Warehouse, office and scanners",
+					"remote-address":    "198.51.100.20",
+					"local-address":     "203.0.113.50",
+					"ike-group":         "IKE-OFFICES",
+					"default-esp-group": "ESP-OFFICES",
+					"authentication":    map[string]any{"mode": "pre-shared-secret"},
+					"tunnel": map[string]any{
+						"1": map[string]any{
+							"local":  map[string]any{"prefix": "192.168.1.0/24"},
+							"remote": map[string]any{"prefix": "10.40.0.0/24"},
+						},
+						"2": map[string]any{
+							"local":  map[string]any{"prefix": "192.168.20.0/24"},
+							"remote": map[string]any{"prefix": "10.41.0.0/24"},
+						},
+					},
+				},
+				"field-office": map[string]any{
+					"description":       "Calls from changing addresses",
+					"remote-address":    "any",
+					"local-address":     "203.0.113.50",
+					"connection-type":   "none",
+					"ike-group":         "IKE-OFFICES",
+					"default-esp-group": "ESP-OFFICES",
+					"authentication":    map[string]any{"mode": "pre-shared-secret"},
+					"tunnel": map[string]any{
+						"1": map[string]any{
+							"local":  map[string]any{"prefix": "192.168.1.0/24"},
+							"remote": map[string]any{"prefix": "10.50.0.0/24"},
+						},
+					},
+				},
 				"old-supplier": map[string]any{
 					"remote-address":  "192.0.2.77",
 					"local-address":   "203.0.113.50",
@@ -104,6 +138,17 @@ func vpnConfig() map[string]any {
 		},
 		"remote-access": map[string]any{
 			"connection": map[string]any{
+				"machines": map[string]any{
+					"description":   "Sign in with their certificate",
+					"local-address": "203.0.113.50",
+					"ike-group":     "IKE-OFFICES",
+					"esp-group":     "ESP-PHONES",
+					"pool":          "guests",
+					"authentication": map[string]any{
+						"client-mode": "x509",
+						"x509":        map[string]any{"certificate": "openconnect", "ca-certificate": "example-root"},
+					},
+				},
 				"phones": map[string]any{
 					"description":   "Phones of the staff",
 					"local-address": "203.0.113.50",

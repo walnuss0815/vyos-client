@@ -1,6 +1,7 @@
 import LoadState from '../../components/LoadState'
 import Section from '../../components/Section'
 import ServiceSwitch from '../../components/ServiceSwitch'
+import ConnectedUsers from '../../components/vpn/ConnectedUsers'
 import OpenconnectSettingsForm from '../../components/vpn/OpenconnectSettingsForm'
 import OpenconnectStartForm from '../../components/vpn/OpenconnectStartForm'
 import RadiusServerList from '../../components/vpn/RadiusServerList'
@@ -49,6 +50,7 @@ export default function OpenconnectPage() {
       >
         <div>
           <CommitProblems problems={problems} />
+          <ConnectedUsers server="openconnect" enabled={server.committed.enabled} />
           <VpnUserList
             area={NAME}
             path={usersPath}

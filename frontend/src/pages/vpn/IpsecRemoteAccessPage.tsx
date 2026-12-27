@@ -4,6 +4,7 @@ import LoadState from '../../components/LoadState'
 import Section from '../../components/Section'
 import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
+import ConnectedUsers from '../../components/vpn/ConnectedUsers'
 import ConnectionForm from '../../components/vpn/ConnectionForm'
 import RadiusServerList from '../../components/vpn/RadiusServerList'
 import RemoteAccessPoolList from '../../components/vpn/RemoteAccessPoolList'
@@ -49,6 +50,8 @@ export default function IpsecRemoteAccessPage() {
   const radiusPath = remoteAccessPath('radius', 'server')
 
   const connections = rows(parseConnections, ({ name }) => connectionPath(name))
+  const active = node((vpn) => ({ connections: parseConnections(vpn) }), remoteAccessPath('connection'))
+    .committed.connections.filter((connection) => !connection.disabled)
   const pools = rows(parseRemoteAccessPools, ({ name }) => remoteAccessPath('pool', name))
   const radiusServers = rows(
     (vpn) => parseRadiusServers(child(remoteAccessNode(vpn), 'radius')),
@@ -59,6 +62,14 @@ export default function IpsecRemoteAccessPage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load VPN configuration.">
+      <ConnectedUsers
+        server="ipsec"
+        enabled={active.length > 0}
+        hint={
+          active.some((connection) => connection.clientMode === 'x509') &&
+          'Clients that sign in with only a certificate (x509) are not listed.'
+        }
+      />
       <EntryList
         title="Connections"
         help="Ways in for phones and computers with an IKEv2 client."

@@ -35,3 +35,7 @@ export function hostNameError(input: string): string | undefined {
   const name = input.trim()
   if (name && !/^[A-Za-z0-9][-.A-Za-z0-9]*[A-Za-z0-9]$/.test(name)) return 'Enter a name like vpn.example.com.'
 }
+
+/** Seen from this router. VyOS has rounded the sizes. */
+export const describeTraffic = ({ received, sent }: { received?: string; sent?: string }) =>
+  received && sent && `${received} received, ${sent} sent`

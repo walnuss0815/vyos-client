@@ -20,6 +20,7 @@ import ServiceSwitch from '../ServiceSwitch'
 import AccelPppPools from './AccelPppPools'
 import AccelPppSettingsForm from './AccelPppSettingsForm'
 import AccelPppStartForm from './AccelPppStartForm'
+import ConnectedUsers from './ConnectedUsers'
 import RadiusServerList from './RadiusServerList'
 import CommitProblems from '../CommitProblems'
 import VpnUserList from './VpnUserList'
@@ -71,6 +72,7 @@ export default function AccelPppServer({ kind }: { kind: AccelPppKind }) {
       >
         <div>
           <CommitProblems problems={problems} />
+          <ConnectedUsers server={kind} enabled={server.committed.enabled} />
           <VpnUserList area={name} path={usersPath} users={users} options="ppp" needsPassword />
           <AccelPppPools kind={kind} name={name} pools={pools} ipv6Pools={ipv6Pools} settings={server} />
           <RadiusServerList

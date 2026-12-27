@@ -1116,6 +1116,7 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 
 	seedShowOutputs(fake, elapsed)
 	seedTrafficStatus(fake)
+	seedVPNStatus(fake)
 }
 
 // seedShowOutputs populates the operational-mode ("show ...") data the
