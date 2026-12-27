@@ -4,7 +4,9 @@ import SuggestField, { type SuggestFieldProps } from './SuggestField'
 
 const TYPES: Record<GroupType, { label: string; members: string }> = {
   'address-group': { label: 'Address group', members: 'single hosts or ranges' },
+  'ipv6-address-group': { label: 'Address group', members: 'single IPv6 hosts or ranges' },
   'network-group': { label: 'Network group', members: 'subnets' },
+  'ipv6-network-group': { label: 'Network group', members: 'IPv6 subnets' },
   'port-group': { label: 'Port group', members: 'ports' },
   'interface-group': { label: 'Interface group', members: 'interfaces' },
   'mac-group': { label: 'MAC group', members: 'MAC addresses' },

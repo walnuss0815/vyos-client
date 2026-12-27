@@ -1,60 +1,117 @@
-import { expect, test } from '@playwright/test'
-import { cardWithText, commitPendingChanges, login, resetConfig } from './helpers'
+import { expect, test, type Page } from '@playwright/test'
+import {
+  addEntry,
+  addToList,
+  choiceField as choice,
+  commitPendingChanges,
+  login,
+  openDrawer,
+  queueDrawer as queue,
+  resetConfig,
+  tableRow,
+  textField as text,
+} from './helpers'
 
-const ZONE_NAME = 'E2EZONE'
+const IN = 'E2EIN'
+const OUT = 'E2EOUT'
+const RULESET = 'E2EZONES'
 
 // Leave nothing behind on the shared VM (see resetConfig).
-test.afterEach(() => resetConfig([['firewall', 'zone', ZONE_NAME]]))
+test.afterEach(() =>
+  resetConfig([
+    ['firewall', 'zone', IN],
+    ['firewall', 'zone', OUT],
+    ['firewall', 'ipv4', 'name', RULESET],
+    ['firewall', 'ipv6', 'name', RULESET],
+  ]),
+)
+
+const zones = (page: Page) => page.getByRole('table').first()
+const matrix = (page: Page) => page.getByRole('region', { name: 'Traffic between zones' })
 
 /**
- * Creates a zone, adds and removes member interfaces, then deletes the
- * zone, reloading after every commit to read the members back from the
- * real VM.
+ * Creates two zones with rulesets for both families between them, changes
+ * them and deletes them, reading everything back from the VM.
  *
- * VyOS returns one member as a string and several as a list, so the
- * zone temporarily has two. eth2 does not exist on the VM; VyOS accepts
- * it as a zone member anyway.
+ * VyOS returns one member as a string and several as a list, so a zone
+ * temporarily has two. eth2 and eth3 don't exist on the VM; VyOS accepts
+ * them as zone members anyway.
  *
  * Safety: neither eth0 nor a local zone is involved, so the REST API
  * stays reachable over eth0.
  */
-test('creates a zone, changes its member interfaces and deletes it through real VyOS commits', async ({
+test('creates zones with rulesets between them, changes and deletes them through real VyOS commits', async ({
   page,
 }) => {
   await login(page)
 
-  await page.goto('/firewall/zones')
-  await page.getByRole('button', { name: '+ New zone' }).click()
-  await page.getByPlaceholder('LAN', { exact: true }).fill(ZONE_NAME)
-  await page.getByPlaceholder('eth1, eth2').fill('eth1')
-  await page.getByRole('button', { name: 'Queue zone creation' }).click()
-  await commitPendingChanges(page)
-
-  const zoneCard = cardWithText(page, ZONE_NAME)
-  const removeEth1 = zoneCard.getByLabel(`Remove interface eth1 from zone ${ZONE_NAME}`)
-  const removeEth2 = zoneCard.getByLabel(`Remove interface eth2 from zone ${ZONE_NAME}`)
+  await page.goto('/firewall/rulesets')
+  for (const family of ['IPv4', 'IPv6']) {
+    const form = await openDrawer(page, 'Add ruleset')
+    await text(form, 'Name').fill(RULESET)
+    await choice(form, 'Family').selectOption(family)
+    await queue(form)
+  }
 
   await page.goto('/firewall/zones')
-  await expect(removeEth1).toBeVisible()
-
-  await zoneCard.getByPlaceholder('eth3').fill('eth2')
-  await zoneCard.getByRole('button', { name: 'Add interface' }).click()
-  await commitPendingChanges(page)
-
-  await page.goto('/firewall/zones')
-  await expect(removeEth1).toBeVisible()
-  await expect(removeEth2).toBeVisible()
-
-  await removeEth1.click()
-  await commitPendingChanges(page)
-
-  await page.goto('/firewall/zones')
-  await expect(removeEth2).toBeVisible()
-  await expect(removeEth1).toHaveCount(0)
-
-  await zoneCard.getByRole('button', { name: 'Delete zone' }).click()
+  let form = await openDrawer(page, 'Add zone')
+  await text(form, 'Name').fill(OUT)
+  await addToList(form, 'Interfaces', 'eth3')
+  await queue(form)
+  form = await openDrawer(page, 'Add zone')
+  await text(form, 'Name').fill(IN)
+  await text(form, 'Description').fill('E2E zone')
+  await addToList(form, 'Interfaces', 'eth1', 'eth2')
+  const source = await addEntry(form, 'source zone')
+  await choice(source, 'From zone').fill(OUT)
+  await choice(source, 'IPv4 ruleset').fill(RULESET)
+  await choice(source, 'IPv6 ruleset').fill(RULESET)
+  await queue(form)
   await commitPendingChanges(page)
 
   await page.goto('/firewall/zones')
-  await expect(page.getByText('No zones configured yet.')).toBeVisible()
+  await expect(tableRow(zones(page), 'E2E zone')).toHaveText(/E2EIN\s*eth1, eth2\s*drop\s*E2E zone/)
+  await expect(matrix(page).getByRole('link', { name: RULESET })).toHaveCount(2)
+
+  form = await openDrawer(page, `Edit zone ${IN}`)
+  await text(form, 'Description').fill('')
+  await form.getByRole('button', { name: 'Remove eth1', exact: true }).click()
+  await choice(form, 'Default action').selectOption('reject')
+  await form.getByRole('checkbox', { name: 'Log this traffic' }).check()
+  await choice(form, 'IPv4 ruleset').fill('')
+  await queue(form)
+  form = await openDrawer(page, `Edit traffic from ${IN} to ${OUT}`)
+  await choice(form, 'IPv6 ruleset').fill(RULESET)
+  await queue(form)
+  await commitPendingChanges(page)
+
+  // The IPv6 ruleset stays without the IPv4 one.
+  await page.goto('/firewall/zones')
+  await expect(tableRow(zones(page), IN)).toHaveText(/E2EIN\s*eth2\s*reject, logged/)
+  const links = matrix(page).getByRole('link', { name: RULESET })
+  await expect(links).toHaveCount(2)
+  for (const link of await links.all()) {
+    await expect(link).toHaveAttribute('href', `/firewall/rulesets/ipv6/custom/${RULESET}`)
+  }
+
+  for (const [zone, other] of [
+    [IN, OUT],
+    [OUT, undefined],
+  ]) {
+    await page.getByRole('button', { name: `Delete zone ${zone}` }).click()
+    if (!other) continue
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText(`traffic from ${zone}: ${other}`)
+    await dialog.getByRole('button', { name: 'Delete' }).click()
+  }
+  await page.goto('/firewall/rulesets')
+  for (const family of ['IPv4', 'IPv6']) {
+    await page.getByRole('button', { name: `Delete ${family} ruleset ${RULESET}` }).click()
+    await expect(page.getByRole('dialog')).toContainText('Nothing uses this ruleset.')
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  }
+  await commitPendingChanges(page)
+
+  await page.goto('/firewall/zones')
+  await expect(page.getByText('No zones yet.')).toBeVisible()
 })

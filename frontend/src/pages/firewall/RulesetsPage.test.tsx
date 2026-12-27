@@ -1,189 +1,113 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import RulesetsPage from './RulesetsPage'
 
-const FIREWALL_CONFIG = {
+const FIREWALL = {
+  zone: { LAN: { from: { WAN: { firewall: { name: 'WAN-LAN' } } } } },
   ipv4: {
     forward: { filter: { 'default-action': 'drop', rule: { '10': { action: 'accept' } } } },
-    name: {
-      'WAN-LAN-v4': { 'default-action': 'drop', rule: {} },
-    },
+    name: { 'WAN-LAN': { rule: { '10': { action: 'accept' } }, description: 'Into the LAN' } },
   },
-  ipv6: {
-    name: {
-      'WAN-LAN-v6': { 'default-action': 'drop', rule: {} },
-    },
-  },
+  ipv6: { name: { 'WAN-LAN': { 'default-action': 'reject' } } },
 }
 
-beforeEach(() => {
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+const field = (name: string) => screen.getByRole('textbox', { name })
+const choice = (name: string) => screen.getByRole('combobox', { name })
+const rowsOf = (name: string) =>
+  within(screen.getByRole('region', { name }))
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) =>
+      within(row)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent)
+        .slice(0, 5),
+    )
+
+beforeEach(async () => {
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
-  server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: FIREWALL_CONFIG })))
+  server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: FIREWALL })))
+  renderWithProviders(<RulesetsPage />)
+  await screen.findByText('Into the LAN')
 })
 
 describe('RulesetsPage', () => {
-  it('lists base and custom rulesets with rule counts', async () => {
-    renderWithProviders(<RulesetsPage />)
-
-    expect(await screen.findByText('forward')).toBeInTheDocument()
-    expect(screen.getByText('WAN-LAN-v4')).toBeInTheDocument()
-    expect(screen.getByText('WAN-LAN-v6')).toBeInTheDocument()
-    expect(screen.getByText('Base chain')).toBeInTheDocument()
-    expect(screen.getAllByText('Custom chain')).toHaveLength(2)
-  })
-
-  it('shows each ruleset\'s family', async () => {
-    renderWithProviders(<RulesetsPage />)
-    await screen.findByText('forward')
-
-    expect(screen.getAllByText('ipv4').length).toBeGreaterThanOrEqual(1)
-    expect(screen.getAllByText('ipv6').length).toBeGreaterThanOrEqual(1)
-  })
-
-  it('links each ruleset to its detail page, including its family', async () => {
-    renderWithProviders(<RulesetsPage />)
-    await screen.findByText('forward')
-
-    expect(screen.getByRole('link', { name: 'forward' })).toHaveAttribute(
-      'href',
-      '/firewall/rulesets/ipv4/base/forward',
-    )
-    expect(screen.getByRole('link', { name: 'WAN-LAN-v4' })).toHaveAttribute(
-      'href',
-      '/firewall/rulesets/ipv4/custom/WAN-LAN-v4',
-    )
-    expect(screen.getByRole('link', { name: 'WAN-LAN-v6' })).toHaveAttribute(
-      'href',
-      '/firewall/rulesets/ipv6/custom/WAN-LAN-v6',
-    )
-  })
-
-  it('creates a new custom ruleset with a default-action of drop, defaulting to ipv4', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<RulesetsPage />)
-    await screen.findByText('forward')
-
-    await user.click(screen.getByRole('button', { name: /new custom ruleset/i }))
-    await user.type(screen.getByPlaceholderText('WAN-LAN-v4'), 'DMZ-LAN-v4')
-    await user.click(screen.getByRole('button', { name: /queue ruleset creation/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({
-      op: 'set',
-      path: ['firewall', 'ipv4', 'name', 'DMZ-LAN-v4', 'default-action'],
-      value: 'drop',
-    })
-  })
-
-  it('creates a new ipv6 custom ruleset when the family selector is changed', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<RulesetsPage />)
-    await screen.findByText('forward')
-
-    await user.click(screen.getByRole('button', { name: /new custom ruleset/i }))
-    await user.type(screen.getByPlaceholderText('WAN-LAN-v4'), 'DMZ-LAN-v6')
-    await user.selectOptions(screen.getByLabelText(/family/i), 'ipv6')
-    await user.click(screen.getByRole('button', { name: /queue ruleset creation/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({
-      op: 'set',
-      path: ['firewall', 'ipv6', 'name', 'DMZ-LAN-v6', 'default-action'],
-      value: 'drop',
-    })
-  })
-
-  // Regression test: a ruleset's first rule used to only be addable
-  // AFTER the ruleset already existed - RuleForm.tsx is only ever
-  // reachable from RulesetDetailPage.tsx, which requires the ruleset
-  // to already be in the fetched list.
-  it('creates a new custom ruleset with a first rule, all in one commit', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<RulesetsPage />)
-    await screen.findByText('forward')
-
-    await user.click(screen.getByRole('button', { name: /new custom ruleset/i }))
-    await user.type(screen.getByPlaceholderText('WAN-LAN-v4'), 'DMZ-LAN-v4')
-    await user.selectOptions(screen.getByLabelText(/^action/i), 'accept')
-    await user.type(screen.getByPlaceholderText('tcp'), 'tcp')
-    await user.click(screen.getByRole('button', { name: /queue ruleset creation/i }))
-
-    const ops = usePendingChangesStore.getState().changes.map((c) => c.op)
-    expect(ops).toContainEqual({
-      op: 'set',
-      path: ['firewall', 'ipv4', 'name', 'DMZ-LAN-v4', 'default-action'],
-      value: 'drop',
-    })
-    expect(ops).toContainEqual({
-      op: 'set',
-      path: ['firewall', 'ipv4', 'name', 'DMZ-LAN-v4', 'rule', '10', 'action'],
-      value: 'accept',
-    })
-    expect(ops).toContainEqual({
-      op: 'set',
-      path: ['firewall', 'ipv4', 'name', 'DMZ-LAN-v4', 'rule', '10', 'protocol'],
-      value: 'tcp',
-    })
-  })
-
-  it('rejects an invalid ruleset name', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<RulesetsPage />)
-    await screen.findByText('forward')
-
-    await user.click(screen.getByRole('button', { name: /new custom ruleset/i }))
-    await user.type(screen.getByPlaceholderText('WAN-LAN-v4'), 'invalid name with spaces')
-
-    expect(screen.getByRole('button', { name: /queue ruleset creation/i })).toBeDisabled()
-  })
-
-  it('rejects a name that already exists in the same family, after trimming', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<RulesetsPage />)
-    await screen.findByText('forward')
-
-    await user.click(screen.getByRole('button', { name: /new custom ruleset/i }))
-    await user.type(screen.getByPlaceholderText('WAN-LAN-v4'), ' WAN-LAN-v4 ')
-
-    expect(screen.getByText(/WAN-LAN-v4 already exists/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /queue ruleset creation/i })).toBeDisabled()
-  })
-
-  it('allows a name that only exists in the other family', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<RulesetsPage />)
-    await screen.findByText('forward')
-
-    await user.click(screen.getByRole('button', { name: /new custom ruleset/i }))
-    await user.type(screen.getByPlaceholderText('WAN-LAN-v4'), 'WAN-LAN-v4')
-    await user.selectOptions(screen.getByLabelText(/family/i), 'ipv6')
-
-    expect(screen.getByRole('button', { name: /queue ruleset creation/i })).toBeEnabled()
-  })
-
-  it('queues a trimmed name', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<RulesetsPage />)
-    await screen.findByText('forward')
-
-    await user.click(screen.getByRole('button', { name: /new custom ruleset/i }))
-    await user.type(screen.getByPlaceholderText('WAN-LAN-v4'), ' DMZ ')
-    await user.click(screen.getByRole('button', { name: /queue ruleset creation/i }))
-
-    expect(usePendingChangesStore.getState().changes[0].op.path).toEqual([
-      'firewall',
-      'ipv4',
-      'name',
-      'DMZ',
-      'default-action',
+  it('lists all base rulesets, and the default actions that apply', () => {
+    expect(rowsOf('Base rulesets')).toEqual([
+      ['forward', 'IPv4', 'drop', '1', ''],
+      ['input', 'IPv4', 'accept', '0', ''],
+      ['output', 'IPv4', 'accept', '0', ''],
+      ['forward', 'IPv6', 'accept', '0', ''],
+      ['input', 'IPv6', 'accept', '0', ''],
+      ['output', 'IPv6', 'accept', '0', ''],
     ])
+    expect(rowsOf('Custom rulesets')).toEqual([
+      // Not set means drop here, unlike in a base ruleset.
+      ['WAN-LAN', 'IPv4', 'drop', '1', 'Into the LAN'],
+      ['WAN-LAN', 'IPv6', 'reject', '0', ''],
+    ])
+    expect(screen.getAllByRole('link', { name: 'WAN-LAN' })[1]).toHaveAttribute(
+      'href',
+      '/firewall/rulesets/ipv6/custom/WAN-LAN',
+    )
   })
+
+  it('adds a ruleset that drops by default', async () => {
+    await click('Add ruleset')
+    await userEvent.selectOptions(choice('Family'), 'IPv6')
+    await fill(field('Name'), ' DMZ ')
+    await fill(field('Description'), 'To the DMZ')
+    await click('Queue changes')
+    const path = ['firewall', 'ipv6', 'name', 'DMZ']
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...path, 'description'], value: 'To the DMZ' },
+      { op: 'set', path: [...path, 'default-action'], value: 'drop' },
+    ])
+    expect(rowsOf('Custom rulesets')[0]).toEqual(['DMZNew', 'IPv6', 'drop', '0', 'To the DMZ'])
+  })
+
+  it('adds a ruleset without any option', async () => {
+    await click('Add ruleset')
+    await fill(field('Name'), 'DMZ')
+    await userEvent.selectOptions(choice('Default action'), '')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([{ op: 'set', path: ['firewall', 'ipv4', 'name', 'DMZ'] }])
+  })
+
+  it('rejects a bad or a used name', async () => {
+    await click('Add ruleset')
+    await fill(field('Name'), 'a b')
+    expect(field('Name')).toHaveAccessibleDescription(/^Use only letters/)
+    await fill(field('Name'), 'WAN-LAN')
+    expect(field('Name')).toHaveAccessibleDescription('WAN-LAN already exists.')
+  })
+
+  it('names what uses a ruleset before it deletes it', async () => {
+    await click('Delete IPv4 ruleset WAN-LAN')
+    expect(screen.getByText(/commit fails while .*: zone LAN for traffic from WAN\./)).toBeInTheDocument()
+    await click('Cancel')
+    expect(queuedOps()).toEqual([])
+    await click('Delete IPv6 ruleset WAN-LAN')
+    expect(screen.getByText(/Nothing uses this ruleset/)).toBeInTheDocument()
+    await click('Delete')
+    expect(queuedOps()).toEqual([{ op: 'delete', path: ['firewall', 'ipv6', 'name', 'WAN-LAN'] }])
+  })
+})
+
+it('counts queued uses, also of a new ruleset', async () => {
+  await click('Add ruleset')
+  await fill(field('Name'), 'NEW')
+  await click('Queue changes')
+  const jump = ['firewall', 'ipv4', 'input', 'filter', 'rule', '10', 'jump-target']
+  usePendingChangesStore.getState().add({ op: { op: 'set', path: jump, value: 'NEW' }, label: '' })
+  await click('Delete IPv4 ruleset NEW')
+  expect(await screen.findByText(/commit fails while .*: rule 10 of input\./)).toBeInTheDocument()
 })

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { FirewallRule } from './firewallTypes'
+import type { PendingChange } from '../store/pendingChanges'
+import { parseRulesets } from './firewallParse'
 import {
   blankRuleFormValues,
+  isMoveQueued,
   reorderRuleOps,
   ruleFormToOps,
   ruleToFormValues,
@@ -15,8 +18,8 @@ function emptyRule(overrides: Partial<FirewallRule> = {}): FirewallRule {
     number: '10',
     disabled: false,
     log: false,
-    source: {},
-    destination: {},
+    source: { other: false },
+    destination: { other: false },
     ...overrides,
   }
 }
@@ -134,8 +137,8 @@ describe('ruleFormToOps - editing an existing rule', () => {
 
   it('handles nested source/destination group changes independently', () => {
     const rule = emptyRule({
-      source: { addressGroup: 'OLD' },
-      destination: { port: '80' },
+      source: { addressGroup: 'OLD', other: false },
+      destination: { port: '80', other: false },
     })
     const values = ruleToFormValues(rule)
     values.source.addressGroup = 'NEW'
@@ -204,6 +207,106 @@ describe('ruleFormToOps - editing an existing rule', () => {
   })
 })
 
+describe('ruleFormToOps - with the raw configuration of the rule', () => {
+  const path = (...rest: string[]) => ['firewall', 'ipv4', 'forward', 'filter', 'rule', '10', ...rest]
+
+  function edit(raw: object, change: (values: ReturnType<typeof blankRuleFormValues>) => void) {
+    const [{ rules }] = parseRulesets({ ipv4: { forward: { filter: { rule: { '10': raw } } } } })
+    const values = ruleToFormValues(rules[0])
+    change(values)
+    return ruleFormToOps(ref, '10', rules[0], values)
+  }
+
+  it('drops the jump target with the action jump', () => {
+    const ops = edit({ action: 'jump', 'jump-target': 'X' }, (values) => (values.action = 'accept'))
+    expect(ops).toEqual([
+      { op: 'set', path: path('action'), value: 'accept' },
+      { op: 'delete', path: path('jump-target') },
+    ])
+  })
+
+  it('ignores a jump target that was typed before another action was chosen', () => {
+    const ops = edit({ action: 'drop' }, (values) => Object.assign(values, { action: 'accept', jumpTarget: 'X' }))
+    expect(ops).toEqual([{ op: 'set', path: path('action'), value: 'accept' }])
+  })
+
+  it('drops what VyOS only accepts with the old action, and keeps everything else', () => {
+    const raw = { action: 'queue', queue: '1-2', 'queue-options': { fanout: {} }, state: 'new', limit: { rate: '5/minute' } }
+    expect(edit(raw, (values) => (values.action = 'drop'))).toEqual([
+      { op: 'delete', path: path('queue') },
+      { op: 'delete', path: path('queue-options') },
+      { op: 'set', path: path('action'), value: 'drop' },
+    ])
+    expect(edit(raw, (values) => (values.log = true))).toEqual([{ op: 'set', path: path('log') }])
+  })
+
+  // VyOS refuses to commit a rule with an empty node.
+  it('deletes a node as a whole if nothing is left in it', () => {
+    const raw = {
+      action: 'accept',
+      source: { group: { 'address-group': 'A' } },
+      destination: { address: '192.0.2.1', group: { 'port-group': 'P' } },
+      'inbound-interface': { name: 'eth1' },
+      icmp: { 'type-name': 'echo-request' },
+    }
+    const ops = edit(raw, (values) => {
+      values.source.addressGroup = ''
+      values.destination.portGroup = ''
+      values.inboundInterface = ''
+      values.icmpTypeName = ''
+    })
+    expect(ops).toEqual([
+      { op: 'delete', path: path('source') },
+      { op: 'delete', path: path('destination', 'group') },
+      { op: 'delete', path: path('inbound-interface') },
+      { op: 'delete', path: path('icmp') },
+    ])
+  })
+
+  it('keeps a node with settings the form does not know', () => {
+    const raw = { action: 'accept', source: { address: '192.0.2.1', 'mac-address': '00:11:22:33:44:55' }, icmp: { 'type-name': 'redirect', code: '1' } }
+    const ops = edit(raw, (values) => {
+      values.source.address = ''
+      values.icmpTypeName = ''
+    })
+    expect(ops).toEqual([
+      { op: 'delete', path: path('source', 'address') },
+      { op: 'delete', path: path('icmp', 'type-name') },
+    ])
+  })
+
+  it('replaces one source with another without deleting the node', () => {
+    const ops = edit({ action: 'accept', source: { address: '192.0.2.1' } }, (values) => {
+      values.source.address = ''
+      values.source.networkGroup = 'NETS'
+    })
+    expect(ops).toEqual([
+      { op: 'delete', path: path('source', 'address') },
+      { op: 'set', path: path('source', 'group', 'network-group'), value: 'NETS' },
+    ])
+  })
+})
+
+describe('isMoveQueued', () => {
+  const queue = (group: string, ops: PendingChange['op'][]) => ops.map((op, i): PendingChange => ({ id: `${group}${i}`, label: '', group, op }))
+  const rules = ['10', '20', '30'].map((number) => emptyRule({ number, action: 'accept' }))
+  const [first] = rules
+
+  it('recognizes every move', () => {
+    expect(isMoveQueued(ref, queue('a', reorderRuleOps(ref, rules, 0, 2)))).toBe(true)
+    const dense = ['1', '2', '3'].map((number) => emptyRule({ number, action: 'accept' }))
+    expect(isMoveQueued(ref, queue('a', reorderRuleOps(ref, dense, 2, 0)))).toBe(true)
+  })
+
+  it('does not mistake other changes for one', () => {
+    const base = ['firewall', 'ipv4', 'forward', 'filter', 'rule']
+    const deletion = queue('a', [{ op: 'delete', path: [...base, '10'] }])
+    const addition = queue('b', ruleFormToOps(ref, '40', undefined, ruleToFormValues(first)))
+    expect(isMoveQueued(ref, [...deletion, ...addition])).toBe(false)
+    expect(isMoveQueued({ ...ref, id: 'input' }, queue('a', reorderRuleOps(ref, rules, 0, 2)))).toBe(false)
+  })
+})
+
 describe('reorderRuleOps', () => {
   function rule(number: string, overrides: Partial<FirewallRule> = {}): FirewallRule {
     return emptyRule({ number, action: 'accept', ...overrides })
@@ -240,6 +343,13 @@ describe('reorderRuleOps', () => {
     const setOp = ops.find((o) => o.op === 'set')
     // prev=30, no next -> prev+10 = 40.
     expect(setOp?.path).toEqual(['firewall', 'ipv4', 'forward', 'filter', 'rule', '40', 'action'])
+  })
+
+  it('stays below the highest number VyOS allows', () => {
+    const setNumber = (numbers: string[]) =>
+      reorderRuleOps(ref, numbers.map((number) => rule(number)), 0, numbers.length - 1).find((op) => op.op === 'set')?.path[5]
+    expect(setNumber(['10', '999990'])).toBe('999995')
+    expect(setNumber(['10', '999999'])).toBe('10')
   })
 
   it('places a rule moved between two others at the midpoint', () => {

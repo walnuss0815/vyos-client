@@ -1,45 +1,26 @@
-import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import {
-  parseGlobalOptions,
-  parseGroups,
-  parseRulesets,
-  parseZones,
-} from '../lib/firewallParse'
-import { getConfigTree } from '../lib/vyosApi'
+import { groupPath, parseGroups, parseRulesets, parseZones, rulesetPath, zonePath } from '../lib/firewallParse'
+import type { FirewallRuleset } from '../lib/firewallTypes'
+import { useQueuedConfig } from './useQueuedConfig'
 
-/**
- * Shared data source for every Firewall page: fetches
- * `firewall` once (query key `['config-tree', 'firewall']`, matching
- * the `['config-tree', ...]` prefix PendingChangesBar invalidates
- * after a commit) and derives the typed views each page needs. There
- * is no other cache - this hook doesn't merge in locally-queued
- * pending changes; like the Config Tree page, edits are visible in
- * the Pending Changes bar until committed, then this refetches and
- * shows the real result.
- */
+export const parseRulesetRows = (firewall: unknown): FirewallRuleset[] => parseRulesets(firewall, true)
+
+/** Shared data source for the Firewall pages, with the queued changes. The
+ * base chains are always among the rulesets. */
 export function useFirewallConfig() {
-  const query = useQuery({
-    queryKey: ['config-tree', 'firewall'],
-    queryFn: () => getConfigTree(['firewall']),
-  })
+  const config = useQueuedConfig('firewall')
+  const { rows, node } = config
 
-  const firewall = query.data?.data
-
-  // React Query returns a stable `data` reference across re-renders
-  // when the underlying data hasn't actually changed (structural
-  // sharing), so keying on `firewall` here means these four parse
-  // passes only re-run when the fetched config actually changes, not
-  // on every render of every component that calls this hook.
   const derived = useMemo(
     () => ({
-      zones: parseZones(firewall),
-      groups: parseGroups(firewall),
-      rulesets: parseRulesets(firewall),
-      globalOptions: parseGlobalOptions(firewall),
+      zones: rows(parseZones, ({ name }) => zonePath(name)),
+      groups: rows(parseGroups, ({ type, name }) => groupPath(type, name)),
+      rulesets: rows(parseRulesetRows, (ruleset) => rulesetPath(ruleset)),
+      /** The raw configuration as it will be after the commit. */
+      after: node((firewall) => ({ firewall }), ['firewall']).firewall,
     }),
-    [firewall],
+    [rows, node],
   )
 
-  return { ...query, ...derived }
+  return { ...config, ...derived }
 }

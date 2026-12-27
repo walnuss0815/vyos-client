@@ -1,388 +1,368 @@
-import { act, screen, within } from '@testing-library/react'
+import { act, createEvent, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
+import { describeEntry } from '../../lib/describeChanges'
+import { MASK_PLACEHOLDER } from '../../lib/masking'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import RulesetDetailPage from './RulesetDetailPage'
 
-const FIREWALL_CONFIG = {
+const FIREWALL = {
+  zone: { LAN: { from: { WAN: { firewall: { 'ipv6-name': 'V6' } } } } },
+  group: { 'address-group': { V4HOSTS: {} }, 'ipv6-address-group': { V6HOSTS: {} } },
   ipv4: {
     forward: {
       filter: {
         'default-action': 'drop',
         rule: {
-          '10': { action: 'accept', protocol: 'tcp', description: 'allow web', destination: { port: '443' } },
-          '20': { action: 'drop', description: 'block rest' },
+          '10': {
+            action: 'accept',
+            protocol: 'tcp',
+            description: 'allow web',
+            destination: { port: '443' },
+            state: ['new'],
+            limit: { rate: '5/minute' },
+          },
+          '20': { action: 'jump', 'jump-target': 'CHAIN', 'inbound-interface': { name: 'eth1' } },
+          '30': { action: 'offload', 'offload-target': 'FT', source: { fqdn: 'example.com' }, disable: {} },
         },
       },
     },
+    input: { filter: { rule: { '10': { action: 'accept' } } } },
+    name: { CHAIN: {}, OTHER: {} },
   },
+  ipv6: { name: { V6: { rule: { '10': { action: 'accept' } } } } },
 }
+
+const FORWARD = ['firewall', 'ipv4', 'forward', 'filter']
+const rulePath = (number: string, ...rest: string[]) => [...FORWARD, 'rule', number, ...rest]
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+// The settings of the ruleset stay on the page behind the drawer of a rule.
+const scope = () => (screen.queryByRole('dialog') ? drawer() : screen)
+const button = (name: string) => scope().getByRole('button', { name })
+const click = (name: string) => userEvent.click(button(name))
+const field = (name: string) => scope().getByRole('textbox', { name })
+const choice = (name: string) => scope().getByRole('combobox', { name })
+const drawer = () => within(screen.getByRole('dialog'))
+const rows = () =>
+  screen
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) =>
+      within(row)
+        .getAllByRole('cell')
+        .slice(0, -1)
+        .map((cell) => cell.textContent),
+    )
+const load = (firewall: unknown) =>
+  server.use(
+    http.get('/api/config/tree', ({ request }) => {
+      const path = new URL(request.url).searchParams.get('path')
+      return HttpResponse.json({ data: path === 'firewall' ? firewall : {} })
+    }),
+  )
 
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
-  server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: FIREWALL_CONFIG })))
+  load(FIREWALL)
 })
 
-function renderDetail(route: string) {
-  return renderWithProviders(
+async function open(ruleset = 'ipv4/base/forward') {
+  const result = renderWithProviders(
     <Routes>
+      <Route path="/firewall/rulesets" element="the list" />
       <Route path="/firewall/rulesets/:family/:kind/:id" element={<RulesetDetailPage />} />
     </Routes>,
-    { route },
+    { route: `/firewall/rulesets/${ruleset}` },
   )
+  await screen.findByRole('link', { name: 'Rulesets' })
+  return result
 }
 
+const FORWARD_RULE = 'IPv4 ruleset forward rule'
+
 describe('RulesetDetailPage', () => {
-  it('renders the ruleset rules sorted, with action and match summaries', async () => {
-    renderDetail('/firewall/rulesets/ipv4/base/forward')
-
-    expect(await screen.findByText('forward')).toBeInTheDocument()
-    const table = within(screen.getByRole('table'))
-    expect(table.getByText('accept')).toBeInTheDocument()
-    expect(table.getByText('drop')).toBeInTheDocument()
-    expect(table.getByText('allow web')).toBeInTheDocument()
-    expect(table.getByText(':443')).toBeInTheDocument()
+  it('shows the rules in their order with everything they match', async () => {
+    await open()
+    expect(rows()).toEqual([
+      ['10', 'accept', 'allow web', 'tcp', 'any', ':443', 'state new, other conditions'],
+      ['20', 'jumpCHAIN', '', 'all', 'any', 'any', 'from eth1'],
+      ['30', 'offloadDisabled', '', 'all', 'other conditions', 'any', ''],
+    ])
   })
 
-  // Regression test: a rule with only a domain-group or mac-group
-  // match configured (e.g. created via the Config Tree fallback,
-  // before RuleForm exposed inputs for either) used to show "any" in
-  // the summary table, even though a meaningful match criterion was
-  // actually configured - summarizeMatch didn't check these fields at
-  // all.
-  it('includes MAC group and domain group in the match summary', async () => {
-    server.use(
-      http.get('/api/config/tree', () =>
-        HttpResponse.json({
-          data: {
-            ipv4: {
-              forward: {
-                filter: {
-                  'default-action': 'drop',
-                  rule: {
-                    '10': {
-                      action: 'accept',
-                      source: { group: { 'mac-group': 'KNOWN-DEVICES' } },
-                      destination: { group: { 'domain-group': 'BLOCKED-ADS' } },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        }),
-      ),
+  it.each(['ipv4/nonsense/forward', 'ipv5/base/forward'])('leads from %s to the list', async (ruleset) => {
+    renderWithProviders(
+      <Routes>
+        <Route path="/firewall/rulesets" element="the list" />
+        <Route path="/firewall/rulesets/:family/:kind/:id" element={<RulesetDetailPage />} />
+      </Routes>,
+      { route: `/firewall/rulesets/${ruleset}` },
     )
-    renderDetail('/firewall/rulesets/ipv4/base/forward')
-    await screen.findByText('forward')
-
-    const table = within(screen.getByRole('table'))
-    expect(table.getByText('grp:KNOWN-DEVICES')).toBeInTheDocument()
-    expect(table.getByText('grp:BLOCKED-ADS')).toBeInTheDocument()
+    expect(await screen.findByText('the list')).toBeInTheDocument()
   })
 
-  it('redirects unknown ruleset kinds back to the list', async () => {
-    renderDetail('/firewall/rulesets/ipv4/not-a-kind/forward')
-    // No matching route param value -> component navigates away rather
-    // than rendering; nothing from the detail page should appear.
-    expect(screen.queryByText('forward')).not.toBeInTheDocument()
+  it('says that a ruleset does not exist', async () => {
+    await open('ipv4/custom/NOPE')
+    expect(screen.getByText('There is no IPv4 ruleset NOPE.')).toBeInTheDocument()
   })
 
-  it('redirects unknown ruleset families back to the list', async () => {
-    renderDetail('/firewall/rulesets/ipv5/base/forward')
-    expect(screen.queryByText('forward')).not.toBeInTheDocument()
+  it('sets up a base ruleset without configuration', async () => {
+    await open('ipv6/base/forward')
+    expect(screen.getByText(/^No rules yet/)).toBeInTheDocument()
+    expect(choice('Default action')).toHaveDisplayValue('Default (accept)')
+    expect(screen.queryByRole('button', { name: 'Delete IPv6 ruleset forward' })).not.toBeInTheDocument()
+    await userEvent.selectOptions(choice('Default action'), 'drop')
+    await fill(field('Description'), 'Passing through')
+    await click('Queue changes')
+    const path = ['firewall', 'ipv6', 'forward', 'filter']
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...path, 'description'], value: 'Passing through' },
+      { op: 'set', path: [...path, 'default-action'], value: 'drop' },
+    ])
   })
 
-  it('shows a not-found message for a ruleset with no configuration', async () => {
-    renderDetail('/firewall/rulesets/ipv4/custom/DOES-NOT-EXIST')
-    expect(await screen.findByText(/not found/i)).toBeInTheDocument()
+  it('offers other default actions for a custom ruleset', async () => {
+    await open('ipv6/custom/V6')
+    expect(within(choice('Default action')).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Default (drop)',
+      'accept',
+      'drop',
+      'reject',
+      'return',
+    ])
   })
 
-  it('queues a rule deletion', async () => {
-    const user = userEvent.setup()
-    renderDetail('/firewall/rulesets/ipv4/base/forward')
-    await screen.findByText('forward')
+  it('deletes a custom ruleset after it named what uses it', async () => {
+    await open('ipv6/custom/V6')
+    await click('Delete IPv6 ruleset V6')
+    expect(screen.getByText(/commit fails while .*: zone LAN for traffic from WAN\./)).toBeInTheDocument()
+    await click('Delete')
+    expect(queuedOps()).toEqual([{ op: 'delete', path: ['firewall', 'ipv6', 'name', 'V6'] }])
+    expect(screen.getByText('the list')).toBeInTheDocument()
+  })
 
-    const deleteButtons = screen.getAllByRole('button', { name: /^delete$/i })
-    await user.click(deleteButtons[0])
+  it('warns where a change can lock the user out', async () => {
+    const { unmount } = await open('ipv4/base/input')
+    expect(screen.getByText(/decides who reaches the router itself, including this app.*Safe apply/)).toBeInTheDocument()
+    await click('Delete IPv4 ruleset input rule 10')
+    expect(drawer().getByText(/You can lose access/)).toBeInTheDocument()
+    expect(queuedOps()).toEqual([])
+    await click('Cancel')
+    await click('Edit IPv4 ruleset input rule 10')
+    expect(drawer().getByText(/can decide whether you reach the router/)).toBeInTheDocument()
+    unmount()
+    await open()
+    expect(screen.queryByText(/lose access/)).not.toBeInTheDocument()
+  })
+})
 
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({
-      op: 'delete',
-      path: ['firewall', 'ipv4', 'forward', 'filter', 'rule', '10'],
+describe('the rule form', () => {
+  it('adds rules with different numbers before a commit', async () => {
+    await open()
+    for (const number of ['40', '50']) {
+      await click('Add rule')
+      expect(field('Rule number')).toHaveValue(number)
+      await userEvent.selectOptions(choice('Action'), 'accept')
+      await click('Queue changes')
+    }
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: rulePath('40', 'action'), value: 'accept' },
+      { op: 'set', path: rulePath('50', 'action'), value: 'accept' },
+    ])
+    expect(describeEntry([usePendingChangesStore.getState().changes[0]])).toEqual({
+      kind: 'new',
+      text: 'IPv4 ruleset forward rule 40',
     })
   })
 
-  // Regression test: deleting a rule while its own edit form was still
-  // open didn't close that form. Submitting it afterward diffed the
-  // edited values against the original rule and queued `set` ops for
-  // the same path *after* the delete op already queued - resurrecting
-  // the rule with the edited values instead of it actually being
-  // deleted.
-  it('closes the edit form when the rule being edited is deleted, so it cannot be resurrected by a stale submit', async () => {
-    const user = userEvent.setup()
-    renderDetail('/firewall/rulesets/ipv4/base/forward')
-    await screen.findByText('forward')
-
-    await user.click(screen.getAllByRole('button', { name: /^edit$/i })[0])
-    expect(await screen.findByText('Edit rule 10')).toBeInTheDocument()
-
-    await user.click(screen.getAllByRole('button', { name: /^delete$/i })[0])
-
-    expect(screen.queryByText('Edit rule 10')).not.toBeInTheDocument()
-    // Only the delete should ever be queued - nothing from the form
-    // submission that's no longer reachable.
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({
-      op: 'delete',
-      path: ['firewall', 'ipv4', 'forward', 'filter', 'rule', '10'],
-    })
+  it('has everything in one form', async () => {
+    await open()
+    await click('Add rule')
+    await userEvent.selectOptions(choice('Action'), 'drop')
+    await fill(choice('Protocol'), 'tcp')
+    await click('Source')
+    const source = within(screen.getByRole('group', { name: 'Source' }))
+    await fill(source.getByRole('textbox', { name: 'MAC address' }), '!00:11:22:33:44:55')
+    await userEvent.click(source.getByRole('combobox', { name: 'Address group' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'V4HOSTS' }))
+    await click('Destination')
+    await fill(within(screen.getByRole('group', { name: 'Destination' })).getByRole('textbox', { name: 'Port' }), '22')
+    await click('Interfaces and ICMP')
+    await fill(choice('Outbound interface'), 'eth0')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Log matches' }))
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: rulePath('40', 'action'), value: 'drop' },
+      { op: 'set', path: rulePath('40', 'protocol'), value: 'tcp' },
+      { op: 'set', path: rulePath('40', 'source', 'mac-address'), value: '!00:11:22:33:44:55' },
+      { op: 'set', path: rulePath('40', 'source', 'group', 'address-group'), value: 'V4HOSTS' },
+      { op: 'set', path: rulePath('40', 'destination', 'port'), value: '22' },
+      { op: 'set', path: rulePath('40', 'outbound-interface', 'name'), value: 'eth0' },
+      { op: 'set', path: rulePath('40', 'log') },
+    ])
   })
 
-  it('leaves a different rule\u2019s edit form open when another rule is deleted', async () => {
-    const user = userEvent.setup()
-    renderDetail('/firewall/rulesets/ipv4/base/forward')
-    await screen.findByText('forward')
-
-    await user.click(screen.getAllByRole('button', { name: /^edit$/i })[0])
-    expect(await screen.findByText('Edit rule 10')).toBeInTheDocument()
-
-    // Delete rule 20 instead - editing rule 10's form is unrelated and
-    // should be unaffected.
-    await user.click(screen.getAllByRole('button', { name: /^delete$/i })[1])
-
-    expect(screen.getByText('Edit rule 10')).toBeInTheDocument()
+  it('rejects what VyOS rejects', async () => {
+    await open()
+    await click('Add rule')
+    await click('Queue changes')
+    expect(choice('Action')).toHaveAccessibleDescription('Choose an action.')
+    await userEvent.selectOptions(choice('Action'), 'jump')
+    expect(choice('Jump target')).toHaveAccessibleDescription('Enter a ruleset.')
+    await fill(field('Rule number'), '20')
+    expect(field('Rule number')).toHaveAccessibleDescription('Rule 20 already exists.')
+    await fill(choice('Protocol'), 'ipv6-icmp')
+    expect(choice('Protocol')).toHaveAccessibleDescription('Use icmp for IPv4.')
+    await fill(choice('Protocol'), 'gre')
+    await click('Source')
+    await fill(field('Address'), '192.0.2.1')
+    await fill(choice('Network group'), 'NETS')
+    expect(choice('Network group')).toHaveAccessibleDescription(/^Can't be combined/)
+    await fill(field('Port'), '80')
+    expect(choice('Protocol')).toHaveAccessibleDescription(/^Ports need tcp/)
+    await fill(choice('Port group'), 'WEB')
+    expect(choice('Port group')).toHaveAccessibleDescription("Can't be combined with a port.")
   })
 
-  it('adds a new rule via the rule form', async () => {
-    const user = userEvent.setup()
-    renderDetail('/firewall/rulesets/ipv4/base/forward')
-    await screen.findByText('forward')
-
-    await user.click(screen.getByRole('button', { name: /add rule/i }))
-    // Suggested next number after 10, 20 should be 30.
-    expect(screen.getByDisplayValue('30')).toBeInTheDocument()
-
-    await user.selectOptions(screen.getByLabelText(/^action/i), 'accept')
-    await user.click(screen.getByRole('button', { name: /queue new rule/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({
-      op: 'set',
-      path: ['firewall', 'ipv4', 'forward', 'filter', 'rule', '30', 'action'],
-      value: 'accept',
-    })
+  it('uses IPv6 addresses, groups and message types for an IPv6 ruleset', async () => {
+    await open('ipv6/custom/V6')
+    await click('Edit IPv6 ruleset V6 rule 10')
+    await fill(choice('Protocol'), 'icmp')
+    expect(choice('Protocol')).toHaveAccessibleDescription('Use ipv6-icmp for IPv6.')
+    await fill(choice('Protocol'), 'ipv6-icmp')
+    await click('Source')
+    await userEvent.click(choice('Address group'))
+    expect(await screen.findByRole('option', { name: 'V6HOSTS' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'V4HOSTS' })).not.toBeInTheDocument()
+    await fill(field('Address'), '192.0.2.1')
+    expect(field('Address')).toHaveAccessibleDescription(/like 2001:db8/)
+    await fill(field('Address'), '!2001:db8::1/64')
+    await click('Interfaces and ICMP')
+    await fill(choice('ICMPv6 type'), 'echo-request')
+    await click('Queue changes')
+    const path = ['firewall', 'ipv6', 'name', 'V6', 'rule', '10']
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...path, 'protocol'], value: 'ipv6-icmp' },
+      { op: 'set', path: [...path, 'source', 'address'], value: '!2001:db8::1/64' },
+      { op: 'set', path: [...path, 'icmpv6', 'type-name'], value: 'echo-request' },
+    ])
   })
 
-  it('edits an existing rule, queuing only the changed field', async () => {
-    const user = userEvent.setup()
-    renderDetail('/firewall/rulesets/ipv4/base/forward')
-    await screen.findByText('forward')
-
-    const editButtons = screen.getAllByRole('button', { name: /^edit$/i })
-    await user.click(editButtons[0])
-
-    expect(await screen.findByText('Edit rule 10')).toBeInTheDocument()
-    const protocolInput = screen.getByDisplayValue('tcp')
-    await user.clear(protocolInput)
-    await user.type(protocolInput, 'udp')
-    await user.click(screen.getByRole('button', { name: /queue changes/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({
-      op: 'set',
-      path: ['firewall', 'ipv4', 'forward', 'filter', 'rule', '10', 'protocol'],
-      value: 'udp',
-    })
+  it('drops the jump target with another action', async () => {
+    await open()
+    await click(`Edit ${FORWARD_RULE} 20`)
+    expect(choice('Jump target')).toHaveValue('CHAIN')
+    await userEvent.selectOptions(choice('Action'), 'accept')
+    expect(screen.queryByRole('combobox', { name: 'Jump target' })).not.toBeInTheDocument()
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: rulePath('20', 'action'), value: 'accept' },
+      { op: 'delete', path: rulePath('20', 'jump-target') },
+    ])
   })
 
-  it('shows the family badge and queues an ipv6 rule change under the icmpv6 node', async () => {
-    server.use(
-      http.get('/api/config/tree', () =>
-        HttpResponse.json({
-          data: {
-            ipv6: {
-              name: {
-                'WAN-LAN-v6': {
-                  'default-action': 'drop',
-                  rule: { '10': { action: 'accept', icmpv6: { 'type-name': 'echo-request' } } },
-                },
-              },
-            },
-          },
-        }),
-      ),
-    )
-    const user = userEvent.setup()
-    renderDetail('/firewall/rulesets/ipv6/custom/WAN-LAN-v6')
-    await screen.findByText('WAN-LAN-v6')
-
-    expect(screen.getByText('ipv6')).toBeInTheDocument()
-
-    const editButtons = screen.getAllByRole('button', { name: /^edit$/i })
-    await user.click(editButtons[0])
-    await screen.findByText('Edit rule 10')
-    await user.click(screen.getByRole('button', { name: 'advanced' }))
-
-    expect(screen.getByDisplayValue('echo-request')).toBeInTheDocument()
-    const icmpInput = screen.getByLabelText(/icmpv6 type name/i)
-    await user.clear(icmpInput)
-    await user.type(icmpInput, 'echo-reply')
-    await user.click(screen.getByRole('button', { name: /queue changes/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({
-      op: 'set',
-      path: ['firewall', 'ipv6', 'name', 'WAN-LAN-v6', 'rule', '10', 'icmpv6', 'type-name'],
-      value: 'echo-reply',
-    })
+  it('keeps an unknown action and says that there are other conditions', async () => {
+    await open()
+    await click(`Edit ${FORWARD_RULE} 30`)
+    expect(choice('Action')).toHaveValue('offload')
+    expect(screen.getByText(/other conditions that this form doesn't show/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Disable this rule' }))
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([{ op: 'delete', path: rulePath('30', 'disable') }])
   })
 
-  // Drag-and-drop itself isn't reliably simulatable in jsdom, but the
-  // Move up/down buttons exercise the exact same reorderRule handler
-  // (see RulesetDetailPage's own comment on why they're not just a
-  // fallback) - full coverage of the reordering behavior without
-  // flaky native-drag-event simulation. reorderRuleOps' own unit tests
-  // (firewallRuleForm.test.ts) cover the numbering algorithm itself in
-  // much more depth; this just confirms it's wired up correctly here.
-  describe('reordering rules', () => {
-    it('disables Move up on the first rule and Move down on the last', async () => {
-      renderDetail('/firewall/rulesets/ipv4/base/forward')
-      await screen.findByText('forward')
-
-      expect(screen.getByLabelText('Move rule 10 up')).toBeDisabled()
-      expect(screen.getByLabelText('Move rule 20 down')).toBeDisabled()
-      expect(screen.getByLabelText('Move rule 10 down')).toBeEnabled()
-      expect(screen.getByLabelText('Move rule 20 up')).toBeEnabled()
-    })
-
-    it('queues a renumber when moving a rule down', async () => {
-      const user = userEvent.setup()
-      renderDetail('/firewall/rulesets/ipv4/base/forward')
-      await screen.findByText('forward')
-
-      await user.click(screen.getByLabelText('Move rule 10 down'))
-
-      const { changes } = usePendingChangesStore.getState()
-      const ops = changes.map((c) => c.op)
-      // Rule 10 moves below rule 20 -> only room is above 20, so it's
-      // renumbered to 30 (prev=20, no next -> prev+10).
-      expect(ops).toContainEqual({
-        op: 'delete',
-        path: ['firewall', 'ipv4', 'forward', 'filter', 'rule', '10'],
-      })
-      expect(ops).toContainEqual({
-        op: 'set',
-        path: ['firewall', 'ipv4', 'forward', 'filter', 'rule', '30', 'action'],
-        value: 'accept',
-      })
-      // The delete must be queued before the corresponding set.
-      const deleteIndex = ops.findIndex((o) => o.op === 'delete')
-      const setIndex = ops.findIndex((o) => o.op === 'set' && o.path.includes('30'))
-      expect(deleteIndex).toBeLessThan(setIndex)
-    })
-
-    it('does nothing when there is only one rule', async () => {
-      server.use(
-        http.get('/api/config/tree', () =>
-          HttpResponse.json({
-            data: { ipv4: { forward: { filter: { rule: { '10': { action: 'accept' } } } } } },
-          }),
-        ),
-      )
-      renderDetail('/firewall/rulesets/ipv4/base/forward')
-      await screen.findByText('forward')
-
-      expect(screen.getByLabelText('Move rule 10 up')).toBeDisabled()
-      expect(screen.getByLabelText('Move rule 10 down')).toBeDisabled()
-      // With only one rule, no reordering hint or drag affordance is
-      // needed either.
-      expect(screen.queryByText(/drag the/i)).not.toBeInTheDocument()
-    })
-
-    it('disables Move up/down after a move is queued', async () => {
-      const user = userEvent.setup()
-      renderDetail('/firewall/rulesets/ipv4/base/forward')
-      await screen.findByText('forward')
-
-      await user.click(screen.getByLabelText('Move rule 10 down'))
-
-      expect(screen.getByLabelText('Move rule 10 down')).toBeDisabled()
-      expect(screen.getByLabelText('Move rule 20 up')).toBeDisabled()
-      expect(
-        screen.getByText(/commit or discard the queued rule changes before reordering/i),
-      ).toBeInTheDocument()
-    })
-
-    it('re-enables moving after the queue is discarded', async () => {
-      const user = userEvent.setup()
-      renderDetail('/firewall/rulesets/ipv4/base/forward')
-      await screen.findByText('forward')
-
-      await user.click(screen.getByLabelText('Move rule 10 down'))
-      act(() => usePendingChangesStore.getState().clear())
-
-      expect(screen.getByLabelText('Move rule 10 down')).toBeEnabled()
-    })
-
-    it('does not block moving when queued changes belong to another ruleset', async () => {
-      usePendingChangesStore.getState().add({
-        op: { op: 'delete', path: ['firewall', 'ipv4', 'name', 'OTHER', 'rule', '10'] },
-        label: 'x',
-      })
-      renderDetail('/firewall/rulesets/ipv4/base/forward')
-      await screen.findByText('forward')
-
-      expect(screen.getByLabelText('Move rule 10 down')).toBeEnabled()
-    })
+  it('continues from what is queued', async () => {
+    await open()
+    await click(`Edit ${FORWARD_RULE} 10`)
+    await fill(field('Description'), 'changed')
+    await click('Queue changes')
+    await click(`Edit ${FORWARD_RULE} 10`)
+    expect(field('Description')).toHaveValue('changed')
+    await fill(field('Description'), 'allow web')
+    await click('Queue changes')
+    expect(queuedOps()[1]).toEqual({ op: 'set', path: rulePath('10', 'description'), value: 'allow web' })
   })
+})
 
-  it('changes the ruleset default-action', async () => {
-    const user = userEvent.setup()
-    renderDetail('/firewall/rulesets/ipv4/base/forward')
-    await screen.findByText('forward')
+describe('moving rules', () => {
+  const isLocked = (name: string) => button(name).getAttribute('aria-disabled') === 'true'
 
-    await user.selectOptions(screen.getByLabelText(/default action/i), 'accept')
+  it('replays the whole rule under its new number and then locks the rules', async () => {
+    await open()
+    expect(isLocked(`Move up ${FORWARD_RULE} 10`)).toBe(true)
+    expect(isLocked(`Move down ${FORWARD_RULE} 30`)).toBe(true)
+    button(`Move down ${FORWARD_RULE} 10`).focus()
+    await userEvent.keyboard('{Enter}')
 
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({
-      op: 'set',
-      path: ['firewall', 'ipv4', 'forward', 'filter', 'default-action'],
-      value: 'accept',
+    expect(queuedOps()).toEqual([
+      { op: 'delete', path: rulePath('10') },
+      { op: 'set', path: rulePath('25', 'action'), value: 'accept' },
+      { op: 'set', path: rulePath('25', 'protocol'), value: 'tcp' },
+      { op: 'set', path: rulePath('25', 'description'), value: 'allow web' },
+      { op: 'set', path: rulePath('25', 'destination', 'port'), value: '443' },
+      { op: 'set', path: rulePath('25', 'state'), value: 'new', additive: true },
+      { op: 'set', path: rulePath('25', 'limit', 'rate'), value: '5/minute' },
+    ])
+    expect(describeEntry(usePendingChangesStore.getState().changes)).toEqual({
+      kind: 'changed',
+      text: 'order of IPv4 ruleset forward: rule 10 moved',
     })
-    expect(screen.getByLabelText(/default action/i)).toHaveValue('accept')
-  })
+    expect(rows().map(([number, action]) => [number, action])).toEqual([
+      ['20', 'jumpCHAIN'],
+      ['25', 'acceptChanged'],
+      ['30', 'offloadDisabled'],
+    ])
+    expect(screen.getByText(/^The order of the rules has changed/).closest('[role="alert"]')).toHaveFocus()
 
-  it('shows the VyOS default when a delete of the default-action is queued', async () => {
-    usePendingChangesStore.getState().add({
-      op: { op: 'delete', path: ['firewall', 'ipv4', 'forward', 'filter', 'default-action'] },
-      label: 'x',
-    })
-    renderDetail('/firewall/rulesets/ipv4/base/forward')
-    await screen.findByText('forward')
+    for (const kind of ['Move up', 'Move down', 'Edit', 'Delete']) expect(isLocked(`${kind} ${FORWARD_RULE} 25`)).toBe(true)
+    expect(button('Add rule')).toBeDisabled()
+    await click(`Delete ${FORWARD_RULE} 20`)
+    await click(`Edit ${FORWARD_RULE} 20`)
+    expect(queuedOps()).toHaveLength(7)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
-    expect(screen.getByLabelText(/default action/i)).toHaveValue('accept')
-  })
-
-  it('falls back to the committed default-action after the queue is discarded', async () => {
-    const user = userEvent.setup()
-    renderDetail('/firewall/rulesets/ipv4/base/forward')
-    await screen.findByText('forward')
-
-    await user.selectOptions(screen.getByLabelText(/default action/i), 'accept')
     act(() => usePendingChangesStore.getState().clear())
+    expect(isLocked(`Move down ${FORWARD_RULE} 10`)).toBe(false)
+    expect(button('Add rule')).toBeEnabled()
+  })
 
-    expect(screen.getByLabelText(/default action/i)).toHaveValue('drop')
+  it('moves by dragging', async () => {
+    await open()
+    const row = (number: string) => screen.getAllByRole('row').find((r) => r.textContent?.startsWith(number))!
+    const dataTransfer = { setData: () => {}, setDragImage: () => {} }
+    fireEvent.dragStart(row('30').querySelector('[draggable]')!, { dataTransfer })
+    const over = createEvent.dragOver(row('10'), { dataTransfer })
+    fireEvent(row('10'), over)
+    expect(over.defaultPrevented).toBe(true)
+    fireEvent.drop(row('10'), { dataTransfer })
+    expect(rows().map(([number]) => number)).toEqual(['5', '10', '20'])
+  })
+
+  it('does not move while other changes to the rules are queued', async () => {
+    await open()
+    await click(`Delete ${FORWARD_RULE} 20`)
+    expect(isLocked(`Move down ${FORWARD_RULE} 10`)).toBe(true)
+    expect(screen.getByText(/before you move rules/)).toBeInTheDocument()
+    expect(isLocked(`Edit ${FORWARD_RULE} 10`)).toBe(false)
+    expect(isLocked(`Restore ${FORWARD_RULE} 20`)).toBe(false)
+  })
+
+  it('does not write a hidden value back', async () => {
+    load({
+      ipv4: {
+        forward: {
+          filter: { rule: { '10': { action: 'accept', gre: { key: MASK_PLACEHOLDER } }, '20': { action: 'drop' } } },
+        },
+      },
+    })
+    await open()
+    await click(`Move down ${FORWARD_RULE} 10`)
+    expect(queuedOps()).toEqual([])
+    expect(screen.getByText(/hidden value/)).toBeInTheDocument()
   })
 })

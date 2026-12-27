@@ -130,7 +130,7 @@ export function startsWith(path: string[], prefix: string[]): boolean {
   return prefix.every((key, i) => path[i] === key)
 }
 
-function applyOp(tree: unknown, { op, path, value, additive }: ConfigOp): unknown {
+export function applyOp(tree: unknown, { op, path, value, additive }: ConfigOp): unknown {
   if (op === 'comment') return tree
   if (op === 'set') {
     return update(tree, path, (node) => {

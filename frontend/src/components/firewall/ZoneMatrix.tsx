@@ -1,219 +1,171 @@
-import { useMemo, useState } from 'react'
+import { ActionIcon, Anchor, Badge, Group, Paper, Stack, Table, Text, Tooltip } from '@mantine/core'
+import IconPencil from '@tabler/icons-react/icons/IconPencil'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { zonePath } from '../../lib/firewallParse'
-import type { FirewallRuleset, FirewallZone } from '../../lib/firewallTypes'
-import { usePendingChangesStore } from '../../store/pendingChanges'
-import { buttonClass, inputClass } from '../../lib/formStyles'
-import InfoTooltip from '../InfoTooltip'
+import {
+  FAMILY_LABELS,
+  FIREWALL_FAMILIES,
+  type FirewallFamily,
+  type FirewallRuleset,
+  type FirewallZone,
+  type RulesetNames,
+} from '../../lib/firewallTypes'
+import { zoneToOps } from '../../lib/firewallZoneForm'
+import type { Queued } from '../../lib/queuedRows'
+import { compareStrings } from '../../lib/sortable'
+import { queueChanges } from '../../store/pendingChanges'
+import FormDrawer from '../FormDrawer'
+import LocalZoneWarning from './LocalZoneWarning'
+import RulesetNameFields from './RulesetNameFields'
 
-/**
- * A from/to grid view of every zone pair, as an alternative to
- * ZonesPage's per-zone card list (which shows the same underlying
- * `zone.from` data, just one zone at a time - functionally equivalent,
- * less visual for spotting gaps or unexpected zone-to-zone access at a
- * glance across a router with many zones).
- *
- * Rows are "from" (source) zones, columns are "to" (destination)
- * zones, matching VyOS's own `zone <TO> from <FROM> firewall name
- * <ruleset>` config-tree shape - a cell is that TO zone's `from[FROM]`
- * ruleset name, if set.
- */
-export default function ZoneMatrix({
-  zones,
-  rulesets,
-}: {
-  zones: FirewallZone[]
-  rulesets: FirewallRuleset[]
-}) {
-  const add = usePendingChangesStore((s) => s.add)
-  const [editingCell, setEditingCell] = useState<{ from: string; to: string } | null>(null)
+const NO_RULESETS: RulesetNames = { name: '', ipv6Name: '' }
 
-  // Not just zones.map(z => z.name): a from-entry can in principle
-  // name a zone that isn't (or is no longer) itself a top-level `zone
-  // <name>` entry - included here too so the matrix never silently
-  // hides a configured zone-to-zone rule just because its source zone
-  // lacks its own entry.
-  const zoneNames = useMemo(() => {
-    const names = new Set<string>()
-    for (const zone of zones) {
-      names.add(zone.name)
-      for (const fromZone of Object.keys(zone.from)) names.add(fromZone)
-    }
-    return Array.from(names).sort()
-  }, [zones])
+interface ZoneMatrixProps {
+  zones: Queued<FirewallZone>[]
+  rulesets: Queued<FirewallRuleset>[]
+}
 
-  const zoneByName = useMemo(() => new Map(zones.map((z) => [z.name, z])), [zones])
+/** Which rulesets apply between the zones: from the zone of the row to the
+ * zone of the column. */
+export default function ZoneMatrix({ zones, rulesets }: ZoneMatrixProps) {
+  const [cell, setCell] = useState<{ from: string; to: FirewallZone }>()
 
-  // A zone's `from ... firewall name <ruleset>` entry is itself
-  // family-agnostic - VyOS looks up whichever of `firewall ipv4 name
-  // <ruleset>`/`firewall ipv6 name <ruleset>` exist and applies the
-  // version-appropriate one to matching traffic (the usual convention
-  // is to give both an identical name so one zone assignment covers
-  // both families). If both exist under the same name, this can only
-  // link to one of them (ipv4 first, by parseRulesets' loop order) -
-  // a narrow, documented limitation rather than showing two links for
-  // what's overwhelmingly a single logical ruleset pair in practice.
-  function rulesetLink(rulesetName: string): { kind: 'base' | 'custom'; family: 'ipv4' | 'ipv6' } {
-    const match = rulesets.find((rs) => rs.id === rulesetName)
-    return { kind: match?.kind ?? 'custom', family: match?.family ?? 'ipv4' }
-  }
-
-  function queueSet(toZone: string, fromZone: string, rulesetName: string) {
-    add({
-      op: {
-        op: 'set',
-        path: zonePath(toZone, 'from', fromZone, 'firewall', 'name'),
-        value: rulesetName,
-      },
-      label: `set zone ${toZone} from ${fromZone} firewall name '${rulesetName}'`,
-    })
-    setEditingCell(null)
-  }
-
-  function queueRemove(toZone: string, fromZone: string) {
-    add({
-      op: { op: 'delete', path: zonePath(toZone, 'from', fromZone) },
-      label: `delete zone ${toZone} from ${fromZone}`,
-    })
-    setEditingCell(null)
-  }
-
-  if (zoneNames.length === 0) {
-    return <p className="text-sm text-slate-500">No zones configured yet.</p>
-  }
+  const targets = zones.filter((zone) => zone.queued !== 'deleted')
+  // Also zones that only exist as a source, so that no entry is hidden.
+  const sources = [...new Set(targets.flatMap((zone) => [zone.name, ...zone.from.map((source) => source.zone)]))].sort(
+    compareStrings,
+  )
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-surface-border">
-      <table className="w-full border-collapse text-xs">
-        <thead>
-          <tr>
-            <th className="border-b border-r border-surface-border bg-surface-900 px-3 py-2 text-left font-medium text-slate-500">
-              <span className="inline-flex items-center gap-1">
-                From <span className="text-slate-600">\</span> To
-                <InfoTooltip text="Each cell is the ruleset applied to traffic entering the column's zone, coming from the row's zone - read it as 'row → column'." />
-              </span>
-            </th>
-            {zoneNames.map((toZone) => (
-              <th
-                key={toZone}
-                className="border-b border-surface-border bg-surface-900 px-3 py-2 text-left font-mono font-medium text-slate-300"
-              >
-                {toZone}
-                {zoneByName.get(toZone)?.localZone && (
-                  <span className="ml-1 rounded bg-accent-600/20 px-1 py-0.5 text-[9px] font-medium uppercase text-accent-500">
-                    local
-                  </span>
-                )}
-              </th>
+    <Paper withBorder style={{ overflowX: 'auto' }}>
+      <Table withColumnBorders verticalSpacing={6} horizontalSpacing="sm">
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th w={1} style={{ whiteSpace: 'nowrap' }}>
+              From ↓ To →
+            </Table.Th>
+            {targets.map((zone) => (
+              <Table.Th key={zone.name} ff="monospace">
+                {zone.name} {zone.localZone && <Badge>Local</Badge>}
+              </Table.Th>
             ))}
-          </tr>
-        </thead>
-        <tbody>
-          {zoneNames.map((fromZone) => (
-            <tr key={fromZone}>
-              <th className="border-r border-surface-border bg-surface-900 px-3 py-2 text-left font-mono font-medium text-slate-300">
-                {fromZone}
-              </th>
-              {zoneNames.map((toZone) => {
-                const rulesetName = zoneByName.get(toZone)?.from[fromZone]
-                const isEditing = editingCell?.from === fromZone && editingCell?.to === toZone
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
+          {sources.map((from) => (
+            <Table.Tr key={from}>
+              <Table.Th scope="row" ff="monospace">
+                {from} {!targets.some((zone) => zone.name === from) && <Badge color="red" miw="max-content">Missing</Badge>}
+              </Table.Th>
+              {targets.map((to) => {
+                const names = to.from.find((source) => source.zone === from)
                 return (
-                  <td
-                    key={toZone}
-                    className="border-t border-surface-border bg-surface-900/50 px-3 py-2 hover:bg-surface-800"
-                  >
-                    {isEditing ? (
-                      <MatrixCellEditor
-                        rulesets={rulesets}
-                        initialValue={rulesetName ?? ''}
-                        onSave={(value) => queueSet(toZone, fromZone, value)}
-                        onClear={() => queueRemove(toZone, fromZone)}
-                        onCancel={() => setEditingCell(null)}
-                        hasExistingValue={Boolean(rulesetName)}
-                      />
-                    ) : rulesetName ? (
-                      <div className="flex items-center justify-between gap-2">
-                        <Link
-                          to={`/firewall/rulesets/${rulesetLink(rulesetName).family}/${rulesetLink(rulesetName).kind}/${encodeURIComponent(rulesetName)}`}
-                          className="font-mono text-accent-500 hover:text-accent-400"
-                        >
-                          {rulesetName}
-                        </Link>
-                        <button
-                          onClick={() => setEditingCell({ from: fromZone, to: toZone })}
-                          className="text-slate-500 hover:text-slate-300"
-                          aria-label={`Edit ruleset for traffic from ${fromZone} to ${toZone}`}
-                        >
-                          ✎
-                        </button>
-                      </div>
+                  <Table.Td key={to.name}>
+                    {from === to.name && !names ? (
+                      <Text size="xs" c="dimmed">
+                        same zone
+                      </Text>
                     ) : (
-                      <button
-                        onClick={() => setEditingCell({ from: fromZone, to: toZone })}
-                        className="text-slate-600 hover:text-accent-500"
-                        aria-label={`Add ruleset for traffic from ${fromZone} to ${toZone}`}
-                      >
-                        + add
-                      </button>
+                      <Group justify="space-between" gap="xs" wrap="nowrap">
+                        <Stack gap={2}>
+                          {FIREWALL_FAMILIES.map((family) => (
+                            <CellRuleset key={family} family={family} names={names} zone={to} rulesets={rulesets} />
+                          ))}
+                        </Stack>
+                        <Tooltip label="Edit">
+                          <ActionIcon
+                            aria-label={`Edit traffic from ${from} to ${to.name}`}
+                            onClick={() => setCell({ from, to })}
+                          >
+                            <IconPencil aria-hidden size={16} stroke={1.75} />
+                          </ActionIcon>
+                        </Tooltip>
+                      </Group>
                     )}
-                  </td>
+                  </Table.Td>
                 )
               })}
-            </tr>
+            </Table.Tr>
           ))}
-        </tbody>
-      </table>
-    </div>
+        </Table.Tbody>
+      </Table>
+      {cell && (
+        <CellForm
+          {...cell}
+          isLocal={zones.some((zone) => zone.localZone && [cell.from, cell.to.name].includes(zone.name))}
+          onClose={() => setCell(undefined)}
+        />
+      )}
+    </Paper>
   )
 }
 
-function MatrixCellEditor({
-  rulesets,
-  initialValue,
-  onSave,
-  onClear,
-  onCancel,
-  hasExistingValue,
-}: {
-  rulesets: FirewallRuleset[]
-  initialValue: string
-  onSave: (value: string) => void
-  onClear: () => void
-  onCancel: () => void
-  hasExistingValue: boolean
-}) {
-  const [value, setValue] = useState(initialValue)
+interface CellRulesetProps {
+  family: FirewallFamily
+  names?: RulesetNames
+  zone: FirewallZone
+  rulesets: Queued<FirewallRuleset>[]
+}
+
+/** The ruleset of one family, or what applies without one. */
+function CellRuleset({ family, names = NO_RULESETS, zone, rulesets }: CellRulesetProps) {
+  const key = family === 'ipv6' ? 'ipv6Name' : 'name'
+  const name = names[key] || zone.defaultRulesets[key]
+  const exists = rulesets.some(
+    (ruleset) =>
+      ruleset.kind === 'custom' && ruleset.family === family && ruleset.id === name && ruleset.queued !== 'deleted',
+  )
 
   return (
-    <div className="flex items-center gap-1">
-      <select
-        autoFocus
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        className={`min-w-0 flex-1 ${inputClass}`}
-      >
-        <option value="">Select ruleset…</option>
-        {rulesets.map((rs) => (
-          <option key={`${rs.kind}-${rs.id}`} value={rs.id}>
-            {rs.id}
-          </option>
-        ))}
-      </select>
-      <button
-        onClick={() => value && onSave(value)}
-        disabled={!value}
-        className={`bg-accent-600 ${buttonClass}`}
-      >
-        Save
-      </button>
-      {hasExistingValue && (
-        <button onClick={onClear} className="text-slate-500 hover:text-danger-500">
-          Clear
-        </button>
+    <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>
+      {FAMILY_LABELS[family]}:{' '}
+      {name ? (
+        <>
+          <Anchor component={Link} to={`/firewall/rulesets/${family}/custom/${encodeURIComponent(name)}`} inherit ff="monospace">
+            {name}
+          </Anchor>
+          {!names[key] && ' (default)'} {!exists && <Badge color="red" miw="max-content">Missing</Badge>}
+        </>
+      ) : (
+        zone.defaultAction || 'drop'
       )}
-      <button onClick={onCancel} className="text-slate-500 hover:text-slate-300">
-        ✕
-      </button>
-    </div>
+    </Text>
+  )
+}
+
+interface CellFormProps {
+  from: string
+  to: FirewallZone
+  /** Whether one of the two is the local zone. */
+  isLocal: boolean
+  onClose: () => void
+}
+
+function CellForm({ from, to, isLocal, onClose }: CellFormProps) {
+  const before = to.from.find((source) => source.zone === from)
+  const [values, setValues] = useState<RulesetNames>(before ?? NO_RULESETS)
+
+  const others = to.from.filter((source) => source !== before)
+  const isEmpty = !values.name.trim() && !values.ipv6Name.trim()
+  const after = { ...to, from: isEmpty ? others : [...others, { ...values, zone: from }] }
+  const ops = zoneToOps(to.name, to, after, to.oldMemberPath)
+
+  return (
+    <FormDrawer
+      title={`Traffic from ${from} to ${to.name}`}
+      dirty={ops.length > 0}
+      onSubmit={() => queueChanges(ops, { kind: 'changed', text: `zone ${to.name}: traffic from ${from}` })}
+      onClose={onClose}
+    >
+      {() => (
+        <Stack gap="sm">
+          {isLocal && <LocalZoneWarning />}
+          <RulesetNameFields values={values} onChange={(names) => setValues((v) => ({ ...v, ...names }))} />
+          <Text size="xs" c="dimmed">
+            Without a ruleset, the default of {to.name} applies.
+          </Text>
+        </Stack>
+      )}
+    </FormDrawer>
   )
 }

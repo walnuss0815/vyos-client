@@ -1,0 +1,189 @@
+import { describe, expect, it } from 'vitest'
+import { blankGlobalOptions, globalOptionsToOps, parseGlobalOptions } from './firewallGlobalOptions'
+import { groupNameError, groupToOps, memberError } from './firewallGroupForm'
+import { parseRulesets, parseZones, type RulesetRef } from './firewallParse'
+import { rulesetSettings, rulesetToOps, rulesetUsers } from './firewallRulesetForm'
+import type { GroupType, ZoneSettings } from './firewallTypes'
+import { blankZone, zoneDeleteWarning, zoneToOps } from './firewallZoneForm'
+
+const zone = (...path: string[]) => ['firewall', 'zone', 'LAN', ...path]
+
+describe('zoneToOps', () => {
+  const FIREWALL = {
+    zone: {
+      LAN: {
+        member: { interface: ['eth1', 'eth2'], vrf: 'red' },
+        'default-action': 'drop',
+        'intra-zone-filtering': { action: 'drop' },
+        from: { WAN: { firewall: { name: 'V4', 'ipv6-name': 'V6' } }, DMZ: { firewall: { name: 'D4' } } },
+      },
+    },
+  }
+  const [saved] = parseZones(FIREWALL)
+  const edit = (values: Partial<ZoneSettings>) => zoneToOps('LAN', saved, { ...saved, ...values }, saved.oldMemberPath)
+
+  it('creates a zone in one go', () => {
+    const values = { ...blankZone, interfaces: ['eth1'], from: [{ zone: 'WAN', name: '', ipv6Name: 'V6' }] }
+    expect(zoneToOps('LAN', undefined, values, false)).toEqual([
+      { op: 'set', path: zone('member', 'interface'), value: 'eth1', additive: true },
+      { op: 'set', path: zone('default-action'), value: 'drop' },
+      { op: 'set', path: zone('from', 'WAN', 'firewall', 'ipv6-name'), value: 'V6' },
+    ])
+  })
+
+  it('creates a local zone', () => {
+    expect(zoneToOps('LAN', undefined, { ...blankZone, localZone: true, defaultAction: '' }, false)).toEqual([
+      { op: 'set', path: zone('local-zone') },
+    ])
+  })
+
+  it('queues nothing without a change', () => {
+    expect(edit({})).toEqual([])
+  })
+
+  it('keeps the IPv6 ruleset when the IPv4 one is removed', () => {
+    expect(edit({ from: [{ ...saved.from[1], name: '' }, saved.from[0]] })).toEqual([
+      { op: 'delete', path: zone('from', 'WAN', 'firewall', 'name') },
+    ])
+  })
+
+  it('deletes the whole entry with its last ruleset', () => {
+    const removed = [{ op: 'delete', path: zone('from', 'DMZ') }]
+    expect(edit({ from: [{ ...saved.from[0], name: '' }, saved.from[1]] })).toEqual(removed)
+    expect(edit({ from: [saved.from[1]] })).toEqual(removed)
+  })
+
+  it('changes and unsets the other settings', () => {
+    expect(edit({ interfaces: ['eth2', 'eth3'], defaultAction: '', defaultLog: true, description: 'x' })).toEqual([
+      { op: 'set', path: zone('description'), value: 'x' },
+      { op: 'set', path: zone('member', 'interface'), value: 'eth3', additive: true },
+      { op: 'delete', path: zone('member', 'interface'), value: 'eth1' },
+      { op: 'delete', path: zone('default-action') },
+      { op: 'set', path: zone('default-log') },
+    ])
+  })
+
+  it('uses the member path of older VyOS versions if the router does', () => {
+    const [old] = parseZones({ zone: { LAN: { interface: ['eth1', 'eth2'] } } })
+    expect(zoneToOps('LAN', old, { ...old, interfaces: ['eth2'] }, old.oldMemberPath)).toEqual([
+      { op: 'delete', path: zone('interface'), value: 'eth1' },
+    ])
+  })
+})
+
+describe('zoneDeleteWarning', () => {
+  it('names the zones that refer to it, and the end of the local zone', () => {
+    const zones = parseZones({
+      zone: { LAN: { from: { WAN: {} } }, WAN: {}, ROUTER: { 'local-zone': {}, from: { WAN: {} } } },
+    })
+    const warning = (name: string) => zoneDeleteWarning(zones.find((z) => z.name === name)!, zones)
+    expect(warning('LAN')).toBeUndefined()
+    expect(warning('WAN')).toMatch(/commit fails while .* from WAN: LAN, ROUTER\.$/)
+    expect(warning('ROUTER')).toMatch(/no longer filter/)
+  })
+})
+
+describe('rulesetToOps', () => {
+  const ref: RulesetRef = { id: 'X', kind: 'custom', family: 'ipv6' }
+  const path = (...rest: string[]) => ['firewall', 'ipv6', 'name', 'X', ...rest]
+  const [ruleset] = parseRulesets({ ipv6: { name: { X: { 'default-action': 'jump', 'default-jump-target': 'Y' } } } })
+  const saved = rulesetSettings(ruleset)
+
+  it('creates a ruleset', () => {
+    expect(rulesetToOps(ref, undefined, { ...rulesetSettings(undefined), defaultAction: 'drop' })).toEqual([
+      { op: 'set', path: path('default-action'), value: 'drop' },
+    ])
+  })
+
+  it('keeps the default jump target as long as the default action is jump', () => {
+    expect(rulesetToOps(ref, saved, { ...saved, description: 'x' })).toEqual([
+      { op: 'set', path: path('description'), value: 'x' },
+    ])
+    expect(rulesetToOps(ref, saved, { ...saved, defaultAction: '' })).toEqual([
+      { op: 'delete', path: path('default-action') },
+      { op: 'delete', path: path('default-jump-target') },
+    ])
+  })
+})
+
+describe('rulesetUsers', () => {
+  const firewall = {
+    zone: {
+      LAN: {
+        from: { WAN: { firewall: { name: 'X' } }, DMZ: { firewall: { 'ipv6-name': 'X' } } },
+        'default-firewall': { name: 'X' },
+        'intra-zone-filtering': { firewall: { name: 'X' } },
+      },
+    },
+    ipv4: {
+      input: { filter: { rule: { '10': { action: 'jump', 'jump-target': 'X' }, '20': { action: 'drop' } } } },
+      prerouting: { raw: { rule: { '5': { action: 'jump', 'jump-target': 'X' } } } },
+      name: { X: { rule: { '1': { 'jump-target': 'X' } } }, Y: { 'default-jump-target': 'X' } },
+    },
+  }
+
+  it('finds everything that uses a ruleset of this family', () => {
+    expect(rulesetUsers(firewall, { id: 'X', kind: 'custom', family: 'ipv4' })).toEqual([
+      'zone LAN for traffic from WAN',
+      'zone LAN by default',
+      'zone LAN for traffic within it',
+      'rule 10 of input',
+      'the default action of Y',
+      'rule 5 of prerouting raw',
+    ])
+    expect(rulesetUsers(firewall, { id: 'X', kind: 'custom', family: 'ipv6' })).toEqual([
+      'zone LAN for traffic from DMZ',
+    ])
+    expect(rulesetUsers(undefined, { id: 'X', kind: 'custom', family: 'ipv6' })).toEqual([])
+  })
+})
+
+describe('groupToOps', () => {
+  it('sets, changes and deletes only what differs', () => {
+    const path = ['firewall', 'group', 'ipv6-network-group', 'NETS']
+    const before = { description: 'old', members: ['2001:db8:1::/48', '2001:db8:2::/48'] }
+    expect(groupToOps('ipv6-network-group', 'NETS', undefined, { description: '', members: ['2001:db8::/32'] })).toEqual([
+      { op: 'set', path: [...path, 'network'], value: '2001:db8::/32', additive: true },
+    ])
+    expect(groupToOps('ipv6-network-group', 'NETS', before, { description: '', members: ['2001:db8:2::/48'] })).toEqual([
+      { op: 'delete', path: [...path, 'description'] },
+      { op: 'delete', path: [...path, 'network'], value: '2001:db8:1::/48' },
+    ])
+  })
+})
+
+describe('memberError', () => {
+  it.each<[GroupType, string[], string[]]>([
+    ['address-group', ['192.0.2.1', '192.0.2.1-192.0.2.9'], ['192.0.2.0/24', '2001:db8::1', 'x']],
+    ['ipv6-address-group', ['2001:db8::1', '2001:db8::1-2001:db8::9'], ['2001:db8::/32', '192.0.2.1', '2001:db8::1-']],
+    ['network-group', ['192.0.2.0/24'], ['192.0.2.1', '192.0.2.1/24', '2001:db8::/32']],
+    ['ipv6-network-group', ['2001:db8::/32'], ['2001:db8::1', '192.0.2.0/24']],
+    ['port-group', ['http', '443', '5000-5010'], ['0', '70000', '20-10']],
+    ['mac-group', ['00:11:22:33:44:55'], ['00:11:22']],
+    ['domain-group', ['example.com'], ['a b']],
+    ['interface-group', ['eth1', 'eth1*'], ['eth 1']],
+  ])('checks the members of a %s', (type, valid, invalid) => {
+    expect(valid.map((value) => memberError(type, value))).toEqual(valid.map(() => undefined))
+    for (const value of invalid) expect(memberError(type, value)).toBeTypeOf('string')
+  })
+
+  it('knows the names VyOS rejects', () => {
+    expect(groupNameError('address-group', '_a.b')).toBeUndefined()
+    expect(groupNameError('address-group', 'a b')).toBeTypeOf('string')
+    expect(groupNameError('domain-group', '1a')).toMatch(/not starting with a digit/)
+  })
+})
+
+describe('global options', () => {
+  it('sets, unsets and keeps options', () => {
+    const saved = parseGlobalOptions({
+      'global-options': { 'all-ping': 'enable', 'state-policy': { invalid: { action: 'drop', log: {} } }, timeout: {} },
+    })
+    expect(saved).toEqual({ ...blankGlobalOptions, allPing: 'enable', invalidAction: 'drop' })
+    expect(globalOptionsToOps(saved, { ...saved, allPing: '', synCookies: 'disable', establishedAction: 'accept' })).toEqual([
+      { op: 'delete', path: ['firewall', 'global-options', 'all-ping'] },
+      { op: 'set', path: ['firewall', 'global-options', 'syn-cookies'], value: 'disable' },
+      { op: 'set', path: ['firewall', 'global-options', 'state-policy', 'established', 'action'], value: 'accept' },
+    ])
+  })
+})

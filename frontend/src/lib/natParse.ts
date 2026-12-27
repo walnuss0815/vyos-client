@@ -1,5 +1,5 @@
 import type { NATConfig, NATMatch, NATRule, NATRuleKind, NATStaticRule } from './natTypes'
-import { isRecord, asString, child, isFlagPresent } from './configTree'
+import { isRecord, asString, child, hasOtherKeys, isFlagPresent } from './configTree'
 
 // --- rule matching (shared by source/destination NAT and, within a
 // rule, by the rule's own source/destination match blocks) -------------
@@ -12,6 +12,9 @@ function parseMatch(raw: unknown): NATMatch {
     addressGroup: asString(child(groupRoot, 'address-group')),
     networkGroup: asString(child(groupRoot, 'network-group')),
     portGroup: asString(child(groupRoot, 'port-group')),
+    other:
+      hasOtherKeys(raw, ['address', 'port', 'group']) ||
+      hasOtherKeys(groupRoot, ['address-group', 'network-group', 'port-group']),
   }
 }
 
@@ -25,6 +28,20 @@ function parseOtherTranslation(raw: unknown): NATRule['otherTranslation'] {
   if (redirect && !child(redirect, 'port')) return 'redirect'
 }
 
+const KNOWN_RULE_KEYS = [
+  'description',
+  'destination',
+  'disable',
+  'exclude',
+  'inbound-interface',
+  'load-balance',
+  'log',
+  'outbound-interface',
+  'protocol',
+  'source',
+  'translation',
+]
+
 function parseRule(kind: NATRuleKind, number: string, raw: unknown): NATRule {
   const translationRoot = child(raw, 'translation')
   return {
@@ -32,6 +49,8 @@ function parseRule(kind: NATRuleKind, number: string, raw: unknown): NATRule {
     number,
     description: asString(child(raw, 'description')),
     interfaceName: asString(child(child(raw, interfaceSegment(kind)), 'name')),
+    interfaceGroup: asString(child(child(raw, interfaceSegment(kind)), 'group')),
+    otherConditions: hasOtherKeys(raw, KNOWN_RULE_KEYS),
     protocol: asString(child(raw, 'protocol')),
     source: parseMatch(child(raw, 'source')),
     destination: parseMatch(child(raw, 'destination')),

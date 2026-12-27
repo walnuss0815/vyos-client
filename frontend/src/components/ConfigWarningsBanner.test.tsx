@@ -131,6 +131,7 @@ describe('ConfigWarningsBanner - disabled by default', () => {
     act(() =>
       queueChanges(
         [
+          { op: 'set', path: ['firewall', 'ipv4', 'input', 'filter', 'default-action'], value: 'drop' },
           { op: 'delete', path: ['service', 'ssh'] },
           { op: 'delete', path: ['service', 'snmp'] },
           { op: 'set', path: ['service', 'https', 'allow-client', 'address'], value: '192.0.2.0/24' },

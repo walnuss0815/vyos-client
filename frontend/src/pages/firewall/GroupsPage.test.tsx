@@ -1,145 +1,94 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import GroupsPage from './GroupsPage'
 
-const FIREWALL_CONFIG = {
+const FIREWALL = {
   group: {
-    'address-group': { SERVERS: { address: ['10.0.0.1', '10.0.0.2'], description: 'srv' } },
+    'address-group': {
+      SERVERS: { address: ['10.0.0.1', '10.0.0.2'], description: 'srv', include: 'MORE' },
+      MORE: {},
+    },
     'port-group': { WEB: { port: ['80', '443'] } },
   },
 }
 
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+const field = (name: string) => screen.getByRole('textbox', { name })
+const choice = (name: string) => screen.getByRole('combobox', { name })
+
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
-  server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: FIREWALL_CONFIG })))
+  server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: FIREWALL })))
 })
 
+async function open(button?: string) {
+  renderWithProviders(<GroupsPage />)
+  await screen.findByText('SERVERS')
+  if (button) await click(button)
+}
+
 describe('GroupsPage', () => {
-  it('shows address groups by default', async () => {
-    renderWithProviders(<GroupsPage />)
-    expect(await screen.findByText('SERVERS')).toBeInTheDocument()
-    expect(screen.getByText('10.0.0.1')).toBeInTheDocument()
-    expect(screen.getByText('10.0.0.2')).toBeInTheDocument()
+  it('has a table for each type in use', async () => {
+    await open()
+    expect(screen.getAllByRole('region').map((region) => within(region).getByRole('heading').textContent)).toEqual([
+      'Address groups',
+      'Port groups',
+    ])
+    expect(screen.getByText('10.0.0.1, 10.0.0.2, all of MORE')).toBeInTheDocument()
+    expect(screen.getByText('none')).toBeInTheDocument()
   })
 
-  it('switches to another group type via the tab bar', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<GroupsPage />)
-    await screen.findByText('SERVERS')
-
-    await user.click(screen.getByRole('button', { name: 'Port groups' }))
-
-    expect(screen.getByText('WEB')).toBeInTheDocument()
-    expect(screen.queryByText('SERVERS')).not.toBeInTheDocument()
+  it('creates an IPv6 group with several members', async () => {
+    await open('Add group')
+    await userEvent.selectOptions(choice('Type'), 'IPv6 network groups')
+    // The name is only taken in another type.
+    await fill(field('Name'), 'SERVERS')
+    await userEvent.type(choice('Members'), '2001:db8:1::/48{Enter}2001:db8:2::/48')
+    await click('Queue changes')
+    const path = ['firewall', 'group', 'ipv6-network-group', 'SERVERS', 'network']
+    expect(queuedOps()).toEqual([
+      { op: 'set', path, value: '2001:db8:1::/48', additive: true },
+      { op: 'set', path, value: '2001:db8:2::/48', additive: true },
+    ])
+    expect(screen.getByRole('region', { name: 'IPv6 network groups' })).toHaveTextContent('SERVERSNew')
   })
 
-  it('queues adding a new member to an existing group', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<GroupsPage />)
-    await screen.findByText('SERVERS')
-
-    const [memberInput] = screen.getAllByPlaceholderText(/10.0.0.1 or/i)
-    await user.type(memberInput, '10.0.0.3')
-    await user.click(screen.getByRole('button', { name: /^add$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({
-      op: 'set',
-      path: ['firewall', 'group', 'address-group', 'SERVERS', 'address'],
-      value: '10.0.0.3',
-      additive: true,
-    })
+  it('rejects what VyOS rejects', async () => {
+    await open('Add group')
+    await click('Queue changes')
+    expect(field('Name')).toHaveAccessibleDescription('Enter a name.')
+    expect(choice('Members')).toHaveAccessibleDescription('Enter at least one member.')
+    await fill(field('Name'), ' SERVERS ')
+    expect(field('Name')).toHaveAccessibleDescription('SERVERS already exists.')
+    await fill(field('Name'), 'a b')
+    expect(field('Name')).toHaveAccessibleDescription(/^Use only letters/)
+    await userEvent.type(choice('Members'), '10.0.0.0/24{Enter}')
+    expect(choice('Members')).toHaveAccessibleDescription(/^10\.0\.0\.0\/24: Enter an IPv4 address/)
   })
 
-  it('queues removing a member from a group', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<GroupsPage />)
-    await screen.findByText('SERVERS')
-
-    await user.click(screen.getByLabelText('Remove 10.0.0.1 from group SERVERS'))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes[0].op).toEqual({
-      op: 'delete',
-      path: ['firewall', 'group', 'address-group', 'SERVERS', 'address'],
-      value: '10.0.0.1',
-    })
+  it('changes the description and the members', async () => {
+    await open('Edit address-group SERVERS')
+    await fill(field('Description'), 'Servers')
+    await click('Remove 10.0.0.1')
+    await userEvent.type(choice('Members'), '10.0.0.3')
+    await click('Queue changes')
+    const path = ['firewall', 'group', 'address-group', 'SERVERS']
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...path, 'description'], value: 'Servers' },
+      { op: 'set', path: [...path, 'address'], value: '10.0.0.3', additive: true },
+      { op: 'delete', path: [...path, 'address'], value: '10.0.0.1' },
+    ])
   })
 
-  it('creates a new group with a first member', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<GroupsPage />)
-    await screen.findByText('SERVERS')
-
-    await user.click(screen.getByRole('button', { name: /new group/i }))
-    await user.type(screen.getByPlaceholderText('SERVERS'), 'ADMINS')
-    // The create form's "First member" input renders above the
-    // existing SERVERS card's own "add member" input, which shares
-    // the same placeholder text.
-    const [firstMemberInput] = screen.getAllByPlaceholderText(/10.0.0.1 or/i)
-    await user.type(firstMemberInput, '10.0.0.9')
-    await user.click(screen.getByRole('button', { name: /queue group creation/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({
-      op: 'set',
-      path: ['firewall', 'group', 'address-group', 'ADMINS', 'address'],
-      value: '10.0.0.9',
-      additive: true,
-    })
-  })
-
-  // Regression test: RulesetsPage's CreateRulesetForm validated the
-  // name against VyOS's identifier format client-side, but GroupsPage
-  // only checked non-emptiness - a name with spaces or other invalid
-  // characters was accepted here and only rejected after a round-trip
-  // to VyOS's own commit-time validation. Both now share the same
-  // isValidVyOSIdentifier check.
-  it('rejects an invalid group name', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<GroupsPage />)
-    await screen.findByText('SERVERS')
-
-    await user.click(screen.getByRole('button', { name: /new group/i }))
-    await user.type(screen.getByPlaceholderText('SERVERS'), 'invalid name with spaces')
-    const [firstMemberInput] = screen.getAllByPlaceholderText(/10.0.0.1 or/i)
-    await user.type(firstMemberInput, '10.0.0.9')
-
-    expect(screen.getByRole('button', { name: /queue group creation/i })).toBeDisabled()
-  })
-
-  it('rejects a name that already exists for this group type', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<GroupsPage />)
-    await screen.findByText('SERVERS')
-
-    await user.click(screen.getByRole('button', { name: /new group/i }))
-    await user.type(screen.getByPlaceholderText('SERVERS'), ' SERVERS ')
-    const [firstMemberInput] = screen.getAllByPlaceholderText(/10.0.0.1 or/i)
-    await user.type(firstMemberInput, '10.0.0.9')
-
-    expect(screen.getByText(/SERVERS already exists/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /queue group creation/i })).toBeDisabled()
-  })
-
-  it('allows a name that only exists for another group type', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<GroupsPage />)
-    await screen.findByText('SERVERS')
-
-    await user.click(screen.getByRole('button', { name: /new group/i }))
-    await user.type(screen.getByPlaceholderText('SERVERS'), 'WEB')
-    const [firstMemberInput] = screen.getAllByPlaceholderText(/10.0.0.1 or/i)
-    await user.type(firstMemberInput, '10.0.0.9')
-
-    expect(screen.getByRole('button', { name: /queue group creation/i })).toBeEnabled()
+  it('deletes a group', async () => {
+    await open('Delete port-group WEB')
+    expect(queuedOps()).toEqual([{ op: 'delete', path: ['firewall', 'group', 'port-group', 'WEB'] }])
   })
 })

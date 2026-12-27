@@ -1,0 +1,230 @@
+import { Alert, Badge, Button, Group, Text } from '@mantine/core'
+import IconGripVertical from '@tabler/icons-react/icons/IconGripVertical'
+import { useMemo, useRef, useState, type DragEvent } from 'react'
+import { flushSync } from 'react-dom'
+import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { parseRulesets, rulePath, rulesetPath, type RulesetRef } from '../../lib/firewallParse'
+import { isMoveQueued, reorderRuleOps } from '../../lib/firewallRuleForm'
+import { guardsRouter } from '../../lib/firewallRulesetForm'
+import { FAMILY_LABELS, type FirewallRule } from '../../lib/firewallTypes'
+import { MASK_PLACEHOLDER } from '../../lib/masking'
+import { startsWith, type Queued } from '../../lib/queuedRows'
+import { summarizeConditions, summarizeMatch } from '../../lib/ruleSummary'
+import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
+import DataTable, { type Column } from '../DataTable'
+import DeleteAction from '../DeleteAction'
+import RowAction from '../RowAction'
+import Section from '../Section'
+import RuleForm from './RuleForm'
+
+const ACTION_COLORS: Record<string, string> = { accept: 'green', drop: 'red', reject: 'red', jump: 'blue' }
+
+const columns: Column<FirewallRule>[] = [
+  {
+    label: 'Action',
+    render: ({ action, jumpTarget }) => (
+      <>
+        <Badge color={ACTION_COLORS[action ?? ''] ?? 'gray'} miw="max-content">
+          {action ?? 'none'}
+        </Badge>
+        {jumpTarget && (
+          <Text span size="xs" ff="monospace">
+            {jumpTarget}
+          </Text>
+        )}
+      </>
+    ),
+  },
+  { label: 'Description', render: (rule) => rule.description },
+  { label: 'Protocol', render: (rule) => rule.protocol ?? 'all', mono: true },
+  { label: 'Source', render: (rule) => summarizeMatch(rule.source), mono: true },
+  { label: 'Destination', render: (rule) => summarizeMatch(rule.destination), mono: true },
+  { label: 'Conditions', render: (rule) => summarizeConditions(rule.raw) },
+]
+
+interface RuleListProps {
+  rulesetRef: RulesetRef
+  /** Whether the whole ruleset is queued for deletion. */
+  deleted: boolean
+}
+
+/** The rules of a ruleset in the order VyOS checks them. */
+export default function RuleList({ rulesetRef, deleted }: RuleListProps) {
+  const { rows, isFetching } = useQueuedConfig('firewall')
+  const changes = usePendingChangesStore((s) => s.changes)
+  const [form, setForm] = useState<{ rule?: FirewallRule }>()
+  const [moveError, setMoveError] = useState<string>()
+  const [dragged, setDragged] = useState<number>()
+  const [target, setTarget] = useState<number>()
+  const notice = useRef<HTMLDivElement>(null)
+
+  const { family, kind, id } = rulesetRef
+  const name = `${FAMILY_LABELS[family]} ruleset ${id}`
+  const rules = useMemo(() => {
+    const parse = (firewall: unknown) =>
+      parseRulesets(firewall).find((other) => other.family === family && other.kind === kind && other.id === id)?.rules ??
+      []
+    return rows(parse, (rule) => rulePath({ family, kind, id }, rule.number))
+  }, [rows, family, kind, id])
+
+  // A moved rule gets a new number, which would look like a deleted and a new
+  // rule.
+  const moved = isMoveQueued(rulesetRef, changes)
+  const shown = moved
+    ? rules
+        .filter((rule) => rule.queued !== 'deleted')
+        .map((rule): Queued<FirewallRule> => (rule.queued ? { ...rule, queued: 'changed' } : rule))
+    : rules
+  const indexes = new Map(shown.map((rule, index) => [rule.number, index]))
+  const indexOf = (rule: FirewallRule) => indexes.get(rule.number) ?? 0
+
+  const isEdited = changes.some((change) => startsWith(change.op.path, rulesetPath(rulesetRef, 'rule')))
+  // After a commit, the old numbers are shown until the new ones are loaded.
+  const canMove = !isEdited && !isFetching && !deleted
+
+  function move(from: number, to: number) {
+    if (!canMove) return
+    const ops = reorderRuleOps(rulesetRef, shown, from, to)
+    if (ops.length === 0) return
+    if (ops.some((op) => op.value === MASK_PLACEHOLDER)) {
+      setMoveError('A rule with a hidden value, such as a key, would have to be written again. Move it on the command line.')
+      return
+    }
+    setMoveError(undefined)
+    flushSync(() =>
+      queueChanges(ops, { kind: 'changed', text: `order of ${name}: rule ${shown[from].number} moved` }),
+    )
+    // The button that had the focus is gone or locked now.
+    notice.current?.focus()
+  }
+
+  const rowProps = (index: number) => ({
+    onDragOver: (e: DragEvent) => {
+      if (dragged === undefined) return
+      e.preventDefault()
+      setTarget(index)
+    },
+    onDrop: (e: DragEvent) => {
+      e.preventDefault()
+      if (dragged !== undefined) move(dragged, index)
+      endDrag()
+    },
+    style:
+      dragged !== undefined && target === index && dragged !== index
+        ? { [dragged < index ? 'borderBottom' : 'borderTop']: '2px solid var(--mantine-primary-color-filled)' }
+        : undefined,
+  })
+
+  function endDrag() {
+    setDragged(undefined)
+    setTarget(undefined)
+  }
+
+  const numberColumn: Column<FirewallRule> = {
+    label: '#',
+    fixed: true,
+    mono: true,
+    render: (rule) => (
+      <Group gap={2} wrap="nowrap">
+        {canMove && shown.length > 1 && (
+          <span
+            draggable
+            aria-hidden
+            title="Drag to move"
+            className="cursor-grab"
+            onDragStart={(e) => {
+              e.dataTransfer.effectAllowed = 'move'
+              e.dataTransfer.setData('text/plain', rule.number)
+              const row = e.currentTarget.closest('tr')
+              if (row) e.dataTransfer.setDragImage(row, 0, 0)
+              setDragged(indexOf(rule))
+            }}
+            onDragEnd={endDrag}
+          >
+            <IconGripVertical size={14} />
+          </span>
+        )}
+        {rule.number}
+      </Group>
+    ),
+  }
+
+  const addButton = (
+    <Button disabled={moved} onClick={() => setForm({})}>
+      Add rule
+    </Button>
+  )
+
+  return (
+    <Section
+      title="Rules"
+      help="They are checked from top to bottom, and the first match decides. Drag a rule by its handle or use the arrows to move it: it gets a new number."
+      action={addButton}
+    >
+      {moved && (
+        <Alert ref={notice} tabIndex={-1} color="yellow" mb="xs" py="xs">
+          The order of the rules has changed. Commit or discard that before you add, edit, delete or move rules.
+        </Alert>
+      )}
+      {!moved && isEdited && shown.length > 1 && (
+        <Text size="xs" c="dimmed" mb="xs">
+          Commit or discard the queued rule changes before you move rules.
+        </Text>
+      )}
+      {moveError && (
+        <Alert color="red" mb="xs" py="xs">
+          {moveError}
+        </Alert>
+      )}
+      <DataTable
+        rows={shown}
+        rowKey={(rule) => rule.number}
+        columns={[numberColumn, ...columns]}
+        badges={(rule) => rule.disabled && <Badge color="gray">Disabled</Badge>}
+        rowProps={rowProps}
+        actions={(rule) => {
+          const index = indexOf(rule)
+          const target = `${name} rule ${rule.number}`
+          return (
+            <>
+              {shown.length > 1 && (
+                <>
+                  <RowAction
+                    kind="up"
+                    target={target}
+                    disabled={!canMove || index === 0}
+                    onClick={() => move(index, index - 1)}
+                  />
+                  <RowAction
+                    kind="down"
+                    target={target}
+                    disabled={!canMove || index === shown.length - 1}
+                    onClick={() => move(index, index + 1)}
+                  />
+                </>
+              )}
+              {rule.queued !== 'deleted' && (
+                <RowAction kind="edit" target={target} disabled={moved} onClick={() => setForm({ rule })} />
+              )}
+              <DeleteAction
+                row={rule}
+                path={rulePath(rulesetRef, rule.number)}
+                target={target}
+                disabled={moved}
+                warning={
+                  guardsRouter(rulesetRef)
+                    ? 'You can lose access to the router, including this app, if this rule lets you in. Use Safe apply for the commit.'
+                    : undefined
+                }
+              />
+            </>
+          )
+        }}
+        empty="No rules yet. The default action applies to all traffic."
+        emptyAction={addButton}
+      />
+
+      {form && <RuleForm rulesetRef={rulesetRef} rule={form.rule} rules={rules} onClose={() => setForm(undefined)} />}
+    </Section>
+  )
+}

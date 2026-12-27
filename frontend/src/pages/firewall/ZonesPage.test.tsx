@@ -1,238 +1,202 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
+import { describeEntry } from '../../lib/describeChanges'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import ZonesPage from './ZonesPage'
 
-const FIREWALL_CONFIG = {
+const FIREWALL = {
   zone: {
     LAN: {
       description: 'Main LAN',
       member: { interface: ['eth1', 'eth2'] },
-      'default-action': 'drop',
-      from: { WAN: { firewall: { name: 'WAN-LAN-v4' } } },
+      'default-action': 'reject',
+      'default-log': {},
+      from: { WAN: { firewall: { name: 'WAN-LAN', 'ipv6-name': 'WAN-LAN' } } },
     },
-    WAN: { member: { interface: 'eth0' }, 'default-action': 'drop' },
+    WAN: { member: { interface: 'eth0' }, from: { GONE: { firewall: { name: 'NOWHERE' } } } },
   },
+  ipv4: { name: { 'WAN-LAN': {}, 'LAN-WAN': {} } },
+  ipv6: { name: { 'WAN-LAN': {} } },
 }
+
+const zonePath = (name: string, ...rest: string[]) => ['firewall', 'zone', name, ...rest]
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+const field = (name: string) => screen.getByRole('textbox', { name })
+const choice = (name: string) => screen.getByRole('combobox', { name })
+const load = (firewall: unknown) =>
+  server.use(
+    http.get('/api/config/tree', ({ request }) => {
+      const path = new URL(request.url).searchParams.get('path')
+      return HttpResponse.json({ data: path === 'firewall' ? firewall : {} })
+    }),
+  )
 
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
-  server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: FIREWALL_CONFIG })))
+  load(FIREWALL)
 })
 
+async function open(button?: string) {
+  renderWithProviders(<ZonesPage />)
+  await screen.findByText('Main LAN')
+  if (button) await click(button)
+}
+const matrix = () => within(screen.getByRole('region', { name: 'Traffic between zones' }))
+
 describe('ZonesPage', () => {
-  it('renders zones with their interfaces and from-rulesets', async () => {
-    renderWithProviders(<ZonesPage />)
-
-    expect(await screen.findByText('LAN')).toBeInTheDocument()
-    expect(screen.getByText('Main LAN')).toBeInTheDocument()
-    expect(screen.getByText('eth1')).toBeInTheDocument()
-    expect(screen.getByText('eth2')).toBeInTheDocument()
-    expect(screen.getByText(/WAN-LAN-v4/)).toBeInTheDocument()
-    expect(screen.getByText('WAN')).toBeInTheDocument()
+  it('lists the zones', async () => {
+    await open()
+    const [, lan, wan] = within(screen.getAllByRole('table')[0]).getAllByRole('row')
+    expect(lan).toHaveTextContent('LANeth1, eth2reject, loggedMain LAN')
+    expect(wan).toHaveTextContent('WANeth0drop')
   })
 
-  it('queues an interface removal', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<ZonesPage />)
-    await screen.findByText('LAN')
+  it('creates a zone with rulesets for both families in one go', async () => {
+    await open('Add zone')
+    await fill(field('Name'), 'DMZ')
+    await userEvent.type(choice('Interfaces'), 'eth3{Enter}eth4')
+    await click('Add source zone')
+    await fill(choice('From zone'), 'LAN')
+    await fill(choice('IPv4 ruleset'), 'LAN-DMZ')
+    await fill(choice('IPv6 ruleset'), 'LAN-DMZ6')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: zonePath('DMZ', 'member', 'interface'), value: 'eth3', additive: true },
+      { op: 'set', path: zonePath('DMZ', 'member', 'interface'), value: 'eth4', additive: true },
+      { op: 'set', path: zonePath('DMZ', 'default-action'), value: 'drop' },
+      { op: 'set', path: zonePath('DMZ', 'from', 'LAN', 'firewall', 'name'), value: 'LAN-DMZ' },
+      { op: 'set', path: zonePath('DMZ', 'from', 'LAN', 'firewall', 'ipv6-name'), value: 'LAN-DMZ6' },
+    ])
+    expect(describeEntry(usePendingChangesStore.getState().changes)).toEqual({ kind: 'new', text: 'zone DMZ' })
+  })
 
-    await user.click(screen.getByLabelText('Remove interface eth1 from zone LAN'))
+  it('rejects what VyOS rejects', async () => {
+    await open('Add zone')
+    await click('Queue changes')
+    expect(field('Name')).toHaveAccessibleDescription('Enter a name.')
+    expect(choice('Interfaces')).toHaveAccessibleDescription('Enter an interface.')
+    await fill(field('Name'), 'LAN')
+    expect(field('Name')).toHaveAccessibleDescription('LAN already exists.')
+    await fill(field('Name'), 'a b')
+    expect(field('Name')).toHaveAccessibleDescription(/^Use only letters/)
+    await userEvent.type(choice('Interfaces'), 'eth1{Enter}')
+    expect(choice('Interfaces')).toHaveAccessibleDescription('eth1: It is already in zone LAN.')
+    await click('Add source zone')
+    await click('Queue changes')
+    expect(choice('From zone')).toHaveAccessibleDescription('Enter a zone.')
+    expect(choice('IPv4 ruleset')).toHaveAccessibleDescription('Enter at least one ruleset.')
+    expect(queuedOps()).toEqual([])
+  })
 
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({
-      op: 'delete',
-      path: ['firewall', 'zone', 'LAN', 'member', 'interface'],
-      value: 'eth1',
+  it('warns about the local zone, of which there is only one', async () => {
+    await open('Add zone')
+    await fill(field('Name'), 'ROUTER')
+    await userEvent.type(choice('Interfaces'), 'eth5{Enter}')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Local zone' }))
+    expect(screen.getByText(/blocks all traffic to and from the router by default, including this app/)).toBeInTheDocument()
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: zonePath('ROUTER', 'local-zone') },
+      { op: 'set', path: zonePath('ROUTER', 'default-action'), value: 'drop' },
+    ])
+
+    await click('Edit zone ROUTER')
+    expect(screen.getByText(/blocks all traffic to and from the router by default/)).toBeInTheDocument()
+    await click('Cancel')
+    await click('Edit traffic from ROUTER to LAN')
+    expect(screen.getByText(/blocks all traffic to and from the router by default/)).toBeInTheDocument()
+    await click('Cancel')
+    await click('Add zone')
+    expect(screen.queryByRole('checkbox', { name: 'Local zone' })).not.toBeInTheDocument()
+  })
+
+  it('changes a zone and unsets its default action', async () => {
+    await open('Edit zone LAN')
+    expect(field('Name')).toBeDisabled()
+    expect(choice('From zone')).toBeDisabled()
+    await fill(field('Description'), 'Office')
+    await click('Remove eth1')
+    await userEvent.selectOptions(choice('Default action'), '')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Log this traffic' }))
+    await fill(choice('IPv4 ruleset'), ' ')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: zonePath('LAN', 'description'), value: 'Office' },
+      { op: 'delete', path: zonePath('LAN', 'member', 'interface'), value: 'eth1' },
+      { op: 'delete', path: zonePath('LAN', 'default-action') },
+      { op: 'delete', path: zonePath('LAN', 'default-log') },
+      { op: 'delete', path: zonePath('LAN', 'from', 'WAN', 'firewall', 'name') },
+    ])
+  })
+
+  it('asks before it deletes a zone that others refer to', async () => {
+    await open('Delete zone WAN')
+    expect(within(screen.getByRole('dialog')).getByText(/commit fails while .* from WAN: LAN\./)).toBeInTheDocument()
+    await click('Delete')
+    await click('Delete zone LAN')
+    expect(queuedOps()).toEqual([
+      { op: 'delete', path: zonePath('WAN') },
+      { op: 'delete', path: zonePath('LAN') },
+    ])
+  })
+})
+
+describe('the matrix', () => {
+  it('links the rulesets of both families, and shows the default without one', async () => {
+    await open()
+    const links = matrix().getAllByRole('link', { name: 'WAN-LAN' })
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/firewall/rulesets/ipv4/custom/WAN-LAN',
+      '/firewall/rulesets/ipv6/custom/WAN-LAN',
+    ])
+    const rows = matrix().getAllByRole('row').slice(1)
+    expect(rows.map((row) => row.textContent)).toEqual([
+      // A source that is no zone, with a ruleset that doesn't exist.
+      'GONE MissingIPv4: rejectIPv6: rejectIPv4: NOWHERE MissingIPv6: drop',
+      'LAN same zoneIPv4: dropIPv6: drop',
+      'WAN IPv4: WAN-LAN IPv6: WAN-LAN same zone',
+    ])
+  })
+
+  it('shows the default ruleset of a zone', async () => {
+    load({
+      ...FIREWALL,
+      zone: { ...FIREWALL.zone, WAN: { member: { interface: 'eth0' }, 'default-firewall': { name: 'LAN-WAN' } } },
     })
+    await open()
+    expect(matrix().getByRole('link', { name: 'LAN-WAN' }).closest('p')).toHaveTextContent('IPv4: LAN-WAN (default)')
   })
 
-  it('queues an interface addition to an existing zone', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<ZonesPage />)
-    await screen.findByText('LAN')
-
-    await user.type(screen.getAllByPlaceholderText('eth3')[0], 'eth3')
-    await user.click(screen.getAllByRole('button', { name: 'Add interface' })[0])
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({
-      op: 'set',
-      path: ['firewall', 'zone', 'LAN', 'member', 'interface'],
-      value: 'eth3',
-      additive: true,
-    })
+  it('sets rulesets and shows them before the commit', async () => {
+    await open('Edit traffic from LAN to WAN')
+    await fill(choice('IPv4 ruleset'), 'LAN-WAN')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: zonePath('WAN', 'from', 'LAN', 'firewall', 'name'), value: 'LAN-WAN' },
+    ])
+    expect(matrix().getByRole('link', { name: 'LAN-WAN' })).toBeInTheDocument()
   })
 
-  it('queues a default-action change via the accessibly-labeled select', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<ZonesPage />)
-    await screen.findByText('LAN')
-
-    const [lanDefaultAction] = screen.getAllByLabelText(/default action/i)
-    await user.selectOptions(lanDefaultAction, 'reject')
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({
-      op: 'set',
-      path: ['firewall', 'zone', 'LAN', 'default-action'],
-      value: 'reject',
-    })
-    expect(screen.getAllByLabelText(/default action/i)[0]).toHaveValue('reject')
+  it('removes one ruleset without the other, and the entry with the last one', async () => {
+    await open('Edit traffic from WAN to LAN')
+    await fill(choice('IPv4 ruleset'), ' ')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([{ op: 'delete', path: zonePath('LAN', 'from', 'WAN', 'firewall', 'name') }])
+    await click('Edit traffic from WAN to LAN')
+    await fill(choice('IPv6 ruleset'), ' ')
+    await click('Queue changes')
+    expect(queuedOps()[1]).toEqual({ op: 'delete', path: zonePath('LAN', 'from', 'WAN') })
   })
 
-  it('shows the VyOS default when a delete of the zone default-action is queued', async () => {
-    server.use(
-      http.get('/api/config/tree', () =>
-        HttpResponse.json({ data: { zone: { LAN: { member: { interface: 'eth1' }, 'default-action': 'reject' } } } }),
-      ),
-    )
-    usePendingChangesStore.getState().add({
-      op: { op: 'delete', path: ['firewall', 'zone', 'LAN', 'default-action'] },
-      label: 'x',
-    })
-    renderWithProviders(<ZonesPage />)
-    await screen.findByText('LAN')
-
-    expect(screen.getByLabelText(/default action/i)).toHaveValue('drop')
-  })
-
-  it('queues zone deletion', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<ZonesPage />)
-    await screen.findByText('LAN')
-
-    const deleteButtons = screen.getAllByRole('button', { name: /delete zone/i })
-    await user.click(deleteButtons[0])
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'delete', path: ['firewall', 'zone', 'LAN'] })
-  })
-
-  it('creates a new zone with member interfaces and a default action', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<ZonesPage />)
-    await screen.findByText('LAN')
-
-    await user.click(screen.getByRole('button', { name: /new zone/i }))
-    await user.type(screen.getByPlaceholderText('LAN'), 'DMZ')
-    await user.type(screen.getByPlaceholderText('eth1, eth2'), 'eth3, eth4')
-    await user.click(screen.getByRole('button', { name: /queue zone creation/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          op: { op: 'set', path: ['firewall', 'zone', 'DMZ', 'member', 'interface'], value: 'eth3', additive: true },
-        }),
-        expect.objectContaining({
-          op: { op: 'set', path: ['firewall', 'zone', 'DMZ', 'member', 'interface'], value: 'eth4', additive: true },
-        }),
-        expect.objectContaining({
-          op: { op: 'set', path: ['firewall', 'zone', 'DMZ', 'default-action'], value: 'drop' },
-        }),
-      ]),
-    )
-  })
-
-  // Regression test: a zone's first ruleset assignment used to only
-  // be addable AFTER the zone already existed - ZoneCard's "from"
-  // list only ever operates on an already-fetched zone.
-  it('creates a new zone with a first ruleset assignment, all in one commit', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<ZonesPage />)
-    await screen.findByText('LAN')
-
-    await user.click(screen.getByRole('button', { name: /new zone/i }))
-    const form = screen.getByPlaceholderText('eth1, eth2').closest('div.rounded-xl')
-    if (!form) throw new Error('create form not found')
-    await user.type(within(form as HTMLElement).getByPlaceholderText('LAN'), 'DMZ')
-    await user.type(within(form as HTMLElement).getByPlaceholderText('eth1, eth2'), 'eth3')
-    await user.type(within(form as HTMLElement).getByPlaceholderText('source zone'), 'WAN')
-    await user.type(within(form as HTMLElement).getByPlaceholderText('ruleset name'), 'WAN-DMZ-v4')
-    await user.click(within(form as HTMLElement).getByRole('button', { name: /queue zone creation/i }))
-
-    const ops = usePendingChangesStore.getState().changes.map((c) => c.op)
-    expect(ops).toContainEqual({
-      op: 'set',
-      path: ['firewall', 'zone', 'DMZ', 'from', 'WAN', 'firewall', 'name'],
-      value: 'WAN-DMZ-v4',
-    })
-  })
-
-  // Regression test: RulesetsPage's CreateRulesetForm validated the
-  // name against VyOS's identifier format client-side, but ZonesPage
-  // and GroupsPage only checked non-emptiness - a name with spaces or
-  // other invalid characters was accepted here and only rejected after
-  // a round-trip to VyOS's own commit-time validation. Both now share
-  // the same isValidVyOSIdentifier check.
-  it('rejects an invalid zone name', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<ZonesPage />)
-    await screen.findByText('LAN')
-
-    await user.click(screen.getByRole('button', { name: /new zone/i }))
-    await user.type(screen.getByPlaceholderText('LAN'), 'invalid name with spaces')
-    await user.click(screen.getByLabelText(/this is the local zone/i))
-
-    expect(screen.getByRole('button', { name: /queue zone creation/i })).toBeDisabled()
-  })
-
-  it('rejects a zone name that already exists', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<ZonesPage />)
-    await screen.findByText('Main LAN')
-
-    await user.click(screen.getByRole('button', { name: /new zone/i }))
-    await user.type(screen.getByPlaceholderText('LAN'), 'WAN')
-    await user.click(screen.getByLabelText(/this is the local zone/i))
-
-    expect(screen.getByText(/WAN already exists/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /queue zone creation/i })).toBeDisabled()
-  })
-
-  it('switches to the matrix view and back', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<ZonesPage />)
-    await screen.findByText('LAN')
-
-    // List view (default): zone cards, no matrix table.
-    expect(screen.queryByRole('table')).not.toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'Matrix' }))
-    expect(screen.getByRole('table')).toBeInTheDocument()
-    expect(
-      screen.getByRole('link', { name: 'WAN-LAN-v4' }),
-    ).toHaveAttribute('href', '/firewall/rulesets/ipv4/custom/WAN-LAN-v4')
-
-    await user.click(screen.getByRole('button', { name: 'List' }))
-    expect(screen.queryByRole('table')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Remove interface eth1 from zone LAN')).toBeInTheDocument()
-  })
-
-  it('disables zone creation until a name and (interfaces or local-zone) are provided', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<ZonesPage />)
-    await screen.findByText('LAN')
-
-    await user.click(screen.getByRole('button', { name: /new zone/i }))
-    expect(screen.getByRole('button', { name: /queue zone creation/i })).toBeDisabled()
-
-    await user.type(screen.getByPlaceholderText('LAN'), 'DMZ')
-    expect(screen.getByRole('button', { name: /queue zone creation/i })).toBeDisabled()
-
-    await user.click(screen.getByLabelText(/this is the local zone/i))
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: /queue zone creation/i })).toBeEnabled()
-    })
+  it('suggests only custom rulesets of the family', async () => {
+    await open('Edit traffic from LAN to WAN')
+    await userEvent.click(choice('IPv6 ruleset'))
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['WAN-LAN'])
   })
 })

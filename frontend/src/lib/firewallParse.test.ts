@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  globalOptionsPath,
   groupPath,
-  parseGlobalOptions,
   parseGroups,
   parseRulesets,
   parseZones,
@@ -22,6 +20,7 @@ describe('parseZones', () => {
           'default-log': {},
           from: {
             WAN: { firewall: { name: 'WAN-LAN-v4' } },
+            DMZ: { firewall: { 'ipv6-name': 'DMZ-LAN-v6' } },
           },
         },
       },
@@ -36,13 +35,32 @@ describe('parseZones', () => {
       interfaces: ['eth1', 'eth2'],
       defaultAction: 'drop',
       defaultLog: true,
-      from: { WAN: 'WAN-LAN-v4' },
+      from: [
+        { zone: 'DMZ', name: '', ipv6Name: 'DMZ-LAN-v6' },
+        { zone: 'WAN', name: 'WAN-LAN-v4', ipv6Name: '' },
+      ],
+      vrfs: [],
+      defaultRulesets: { name: '', ipv6Name: '' },
+      oldMemberPath: false,
     })
   })
 
   it('normalizes a single interface (bare string, not array) into an array', () => {
     const firewall = { zone: { WAN: { member: { interface: 'eth0' } } } }
     expect(parseZones(firewall)[0].interfaces).toEqual(['eth0'])
+  })
+
+  it('reads the members of older VyOS versions, VRFs and the default rulesets', () => {
+    const firewall = {
+      zone: {
+        A: { interface: ['eth0', 'eth1'] },
+        B: { member: { vrf: 'red' }, 'default-firewall': { 'ipv6-name': 'V6' } },
+      },
+    }
+    expect(parseZones(firewall)).toMatchObject([
+      { interfaces: ['eth0', 'eth1'], oldMemberPath: true },
+      { interfaces: [], vrfs: ['red'], oldMemberPath: false, defaultRulesets: { name: '', ipv6Name: 'V6' } },
+    ])
   })
 
   it('detects a local zone (no member interfaces)', () => {
@@ -76,11 +94,13 @@ describe('parseGroups', () => {
         'interface-group': { LAN: { interface: 'eth1' } },
         'mac-group': { KNOWN: { 'mac-address': '00:11:22:33:44:55' } },
         'domain-group': { ADS: { address: 'ads.example.com' } },
+        'ipv6-address-group': { HOSTS6: { address: '2001:db8::1' } },
+        'ipv6-network-group': { NETS6: { network: '2001:db8::/32', include: 'MORE6' } },
       },
     }
 
     const groups = parseGroups(firewall)
-    expect(groups).toHaveLength(6)
+    expect(groups).toHaveLength(8)
 
     const byName = Object.fromEntries(groups.map((g) => [g.name, g]))
     expect(byName.SERVERS).toEqual({
@@ -88,7 +108,10 @@ describe('parseGroups', () => {
       name: 'SERVERS',
       description: 'srv',
       members: ['10.0.0.1', '10.0.0.2'],
+      includes: [],
     })
+    expect(byName.HOSTS6.members).toEqual(['2001:db8::1'])
+    expect(byName.NETS6).toMatchObject({ members: ['2001:db8::/32'], includes: ['MORE6'] })
     expect(byName.TRUSTED.members).toEqual(['192.168.1.0/24'])
     expect(byName.WEB.members).toEqual(['80', '443'])
     expect(byName.LAN.type).toBe('interface-group')
@@ -199,6 +222,7 @@ describe('parseRulesets', () => {
       portGroup: undefined,
       macGroup: undefined,
       domainGroup: undefined,
+      other: false,
     })
     expect(rule.destination.port).toBe('443')
     expect(rule.destination.portGroup).toBe('WEB')
@@ -207,11 +231,28 @@ describe('parseRulesets', () => {
     expect(rule.icmpTypeName).toBe('echo-request')
   })
 
-  it('ignores an unrecognized action value rather than throwing', () => {
-    const firewall = {
-      ipv4: { name: { X: { rule: { '10': { action: 'not-a-real-action' } } } } },
-    }
-    expect(parseRulesets(firewall)[0].rules[0].action).toBeUndefined()
+  it('keeps an action that the form does not offer', () => {
+    const firewall = { ipv4: { name: { X: { rule: { '10': { action: 'offload' } } } } } }
+    expect(parseRulesets(firewall)[0].rules[0].action).toBe('offload')
+  })
+
+  it('marks a source or destination with conditions it does not know', () => {
+    const rule = { source: { fqdn: 'example.com' }, destination: { group: { 'remote-group': 'X' } } }
+    const [{ rules }] = parseRulesets({ ipv4: { name: { X: { rule: { '10': rule } } } } })
+    expect([rules[0].source.other, rules[0].destination.other]).toEqual([true, true])
+  })
+
+  it('adds base chains without configuration only if asked to', () => {
+    const firewall = { ipv4: { input: { filter: { 'default-action': 'drop' } } } }
+    expect(parseRulesets(firewall).map((rs) => rs.id)).toEqual(['input'])
+    expect(parseRulesets(firewall, true).map((rs) => `${rs.family} ${rs.id} ${rs.defaultAction}`)).toEqual([
+      'ipv4 forward undefined',
+      'ipv4 input drop',
+      'ipv4 output undefined',
+      'ipv6 forward undefined',
+      'ipv6 input undefined',
+      'ipv6 output undefined',
+    ])
   })
 
   it('returns [] when firewall.ipv4 and firewall.ipv6 are both absent', () => {
@@ -360,44 +401,5 @@ describe('groupPath', () => {
       'SERVERS',
       'address',
     ])
-  })
-})
-
-describe('parseGlobalOptions', () => {
-  it('parses enable/disable toggles and state-policy actions', () => {
-    const firewall = {
-      'global-options': {
-        'all-ping': 'enable',
-        'syn-cookies': 'disable',
-        'state-policy': {
-          established: { action: 'accept' },
-          invalid: { action: 'drop' },
-          related: { action: 'accept' },
-        },
-      },
-    }
-
-    expect(parseGlobalOptions(firewall)).toEqual({
-      allPing: 'enable',
-      broadcastPing: undefined,
-      synCookies: 'disable',
-      logMartians: undefined,
-      ipSrcRoute: undefined,
-      stateInvalidAction: 'drop',
-      stateEstablishedAction: 'accept',
-      stateRelatedAction: 'accept',
-    })
-  })
-
-  it('returns all-undefined for an empty tree', () => {
-    const opts = parseGlobalOptions({})
-    expect(opts.allPing).toBeUndefined()
-    expect(opts.stateInvalidAction).toBeUndefined()
-  })
-})
-
-describe('globalOptionsPath', () => {
-  it('builds the firewall global-options path', () => {
-    expect(globalOptionsPath('all-ping')).toEqual(['firewall', 'global-options', 'all-ping'])
   })
 })

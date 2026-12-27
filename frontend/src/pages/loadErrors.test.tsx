@@ -28,9 +28,9 @@ const ETH0 = { name: 'eth0', mac: '', mtu: 1500, operState: 'up', adminState: 'u
 
 // `empty` matches what each page shows for an empty configuration.
 const PAGES: { name: string; Page: ComponentType; empty: RegExp }[] = [
-  { name: 'Zones', Page: ZonesPage, empty: /no zones configured yet/i },
-  { name: 'Groups', Page: GroupsPage, empty: /no address groups configured yet/i },
-  { name: 'Rulesets', Page: RulesetsPage, empty: /no rulesets found|default action/i },
+  { name: 'Zones', Page: ZonesPage, empty: /no zones yet/i },
+  { name: 'Groups', Page: GroupsPage, empty: /no groups yet/i },
+  { name: 'Rulesets', Page: RulesetsPage, empty: /no custom rulesets yet/i },
   { name: 'Static Routes', Page: StaticRoutesPage, empty: /no ipv[46] static routes yet/i },
   { name: 'BGP', Page: BGPPage, empty: /^switch on$/i },
   { name: 'OSPF', Page: OSPFPage, empty: /^switch on$/i },
@@ -92,16 +92,6 @@ describe.each(PAGES)('$name page load errors', ({ Page, empty }) => {
 })
 
 describe('partly failed loads', () => {
-  it('shows no zone matrix after a failed load', async () => {
-    const user = userEvent.setup()
-    failAll()
-    renderWithProviders(<ZonesPage />)
-    await screen.findByRole('alert')
-
-    await user.click(screen.getByRole('button', { name: 'Matrix' }))
-    expect(screen.queryByText(/no zones configured yet/i)).not.toBeInTheDocument()
-  })
-
   it('shows no blank Ethernet cards when only the configuration failed', async () => {
     const queryClient = createTestQueryClient()
     server.use(
