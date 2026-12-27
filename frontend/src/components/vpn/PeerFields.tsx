@@ -4,7 +4,8 @@ import type { PeerChoices } from '../../hooks/useIpsecPeers'
 import { usePkiNames } from '../../hooks/usePkiNames'
 import { descriptionError, ipAddressError, numberError } from '../../lib/fieldChecks'
 import type { IkeGroup } from '../../lib/vpnCryptoForm'
-import { anyPrefixError, fieldOf, missingError, peerAddressError, type VpnFormProps } from '../../lib/vpnFields'
+import { fieldOf, missingError, type FormState } from '../../lib/formFields'
+import { anyPrefixError, peerAddressError } from '../../lib/vpnFields'
 import { blankTunnel, peerPath, type Peer, type PeerTunnel, type RsaValues } from '../../lib/vpnPeerForm'
 import CheckField from '../CheckField'
 import EntriesField from '../EntriesField'
@@ -18,7 +19,7 @@ import { EspGroupField, IkeGroupField } from './CryptoGroupFields'
 import LocalAddressField from './LocalAddressField'
 import X509Fields from './X509Fields'
 
-type PeerFieldsProps = VpnFormProps<Peer> & PeerChoices
+type PeerFieldsProps = FormState<Peer> & PeerChoices
 
 const usesVti = (peer: Peer) =>
   [peer.vtiInterface, peer.vtiEspGroup, ...peer.vtiLocalPrefixes, ...peer.vtiRemotePrefixes].some(Boolean)
@@ -65,7 +66,7 @@ export function PeerConnectionFields({ ikeGroups, espGroups, ...form }: PeerFiel
   )
 }
 
-export function PeerAuthenticationFields(form: VpnFormProps<Peer>) {
+export function PeerAuthenticationFields(form: FormState<Peer>) {
   const { values, submitted } = form
   const field = fieldOf(form)
   const { authMode, name } = values
@@ -386,7 +387,7 @@ export function PeerOptionFields({ ikeGroups, ppks, ...form }: PeerFieldsProps) 
   )
 }
 
-export function PeerGeneralFields(form: VpnFormProps<Peer>) {
+export function PeerGeneralFields(form: FormState<Peer>) {
   const field = fieldOf(form)
   return (
     <>

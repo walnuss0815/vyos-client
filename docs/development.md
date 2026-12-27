@@ -206,6 +206,11 @@ in `frontend/src/components/` and describe their props themselves.
   ([example](../frontend/src/pages/highavailability/VrrpPage.tsx)). Say in
   `notRunning` why there is nothing to show, and don't send the request if
   VyOS has no status then.
+- `EntryList` is a section with a table and `EntryDrawer` the form of its
+  entries, for lists that need nothing special
+  ([example](../frontend/src/pages/vpn/IpsecCryptoPage.tsx)).
+- `CommitProblems` says why VyOS would reject the queued changes, when no single
+  form can know it ([example](../frontend/src/pages/loadbalancing/HaproxyPage.tsx)).
 - `InstantAction` is for what doesn't wait for a commit, such as deleting
   an image: it asks first and shows progress and errors. Its `run` also
   refreshes the data.

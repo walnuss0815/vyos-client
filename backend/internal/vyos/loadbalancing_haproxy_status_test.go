@@ -77,7 +77,7 @@ func TestShowHAProxyStatus(t *testing.T) {
 	defer fake.Close()
 	c := newTestClient(t, fake)
 
-	fake.ShowOutputs["load-balancing haproxy"] = buildTabulateFixture([][6]string{
+	fake.ShowOutputs["haproxy"] = buildTabulateFixture([][6]string{
 		{"web", "FRONTEND", "OPEN", "0", "", "1d2h"},
 	})
 
@@ -95,7 +95,7 @@ func TestShowHAProxyStatus_PropagatesVyOSError(t *testing.T) {
 	defer fake.Close()
 	c := newTestClient(t, fake)
 
-	fake.ShowErrors["load-balancing haproxy"] = "Haproxy is not configured"
+	fake.ShowErrors["haproxy"] = "Haproxy is not configured"
 
 	_, err := c.ShowHAProxyStatus(context.Background())
 	if err == nil {

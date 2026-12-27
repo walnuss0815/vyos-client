@@ -2,7 +2,8 @@ import { Badge, Fieldset, SimpleGrid } from '@mantine/core'
 import { ipAddressError, numberError } from '../../lib/fieldChecks'
 import type { Queued } from '../../lib/queuedRows'
 import { blankVpnUser, vpnUsersToOps, type VpnUser } from '../../lib/vpnAuthForm'
-import { fieldOf, otpKeyError, type VpnFormProps } from '../../lib/vpnFields'
+import { fieldOf, type FormState } from '../../lib/formFields'
+import { otpKeyError } from '../../lib/vpnFields'
 import { compareStrings } from '../../lib/sortable'
 import CheckField from '../CheckField'
 import type { Column } from '../DataTable'
@@ -10,8 +11,8 @@ import OptionalFieldset from '../OptionalFieldset'
 import SecretField from '../SecretField'
 import SelectField from '../SelectField'
 import TextField from '../TextField'
-import VpnEntryDrawer from './VpnEntryDrawer'
-import VpnList from './VpnList'
+import EntryDrawer from '../EntryDrawer'
+import EntryList from '../EntryList'
 
 const nameColumn: Column<VpnUser> = {
   label: 'User name',
@@ -56,7 +57,7 @@ export default function VpnUserList({ area, path, users, options, needsPassword,
   const isPpp = options === 'ppp'
 
   return (
-    <VpnList
+    <EntryList
       title="Users"
       noun="user"
       area={area}
@@ -65,7 +66,7 @@ export default function VpnUserList({ area, path, users, options, needsPassword,
       columns={[nameColumn, passwordColumn, ...(isPpp ? pppColumns : [otpColumn])]}
       badges={(user) => user.disabled && <Badge color="gray">Disabled</Badge>}
       form={(user, onClose) => (
-        <VpnEntryDrawer
+        <EntryDrawer
           noun="user"
           area={area}
           nameLabel="User name"
@@ -82,13 +83,13 @@ export default function VpnUserList({ area, path, users, options, needsPassword,
               {isPpp ? <PppFields {...form} /> : <OtpFields {...form} path={path} required={!!needsOtp} />}
             </>
           )}
-        </VpnEntryDrawer>
+        </EntryDrawer>
       )}
     />
   )
 }
 
-interface UserPasswordFieldProps extends VpnFormProps<VpnUser> {
+interface UserPasswordFieldProps extends FormState<VpnUser> {
   /** The full config path of the user. */
   path: string[]
   required: boolean
@@ -110,7 +111,7 @@ export function UserPasswordField({ values, update, submitted, path, required }:
   )
 }
 
-function PppFields(form: VpnFormProps<VpnUser>) {
+function PppFields(form: FormState<VpnUser>) {
   const field = fieldOf(form)
   const { uploadLimit, downloadLimit } = form.values
 
@@ -151,7 +152,7 @@ function PppFields(form: VpnFormProps<VpnUser>) {
   )
 }
 
-function OtpFields({ path, required, ...form }: VpnFormProps<VpnUser> & { path: string[]; required: boolean }) {
+function OtpFields({ path, required, ...form }: FormState<VpnUser> & { path: string[]; required: boolean }) {
   const field = fieldOf(form)
   const { name, otpKey, otpLength, otpInterval, otpType, isSet } = form.values
 

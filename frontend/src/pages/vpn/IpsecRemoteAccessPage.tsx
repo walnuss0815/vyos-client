@@ -7,14 +7,14 @@ import TextField from '../../components/TextField'
 import ConnectionForm from '../../components/vpn/ConnectionForm'
 import RadiusServerList from '../../components/vpn/RadiusServerList'
 import RemoteAccessPoolList from '../../components/vpn/RemoteAccessPoolList'
-import VpnList from '../../components/vpn/VpnList'
+import EntryList from '../../components/EntryList'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { child } from '../../lib/configTree'
 import { ipAddressError, numberError } from '../../lib/fieldChecks'
 import { compareStrings } from '../../lib/sortable'
 import { parseRadiusServers } from '../../lib/vpnAuthForm'
 import { cryptoGroupPath, parseEspGroups, parseIkeGroups } from '../../lib/vpnCryptoForm'
-import { fieldOf, keptEntries } from '../../lib/vpnFields'
+import { fieldOf, keptEntries } from '../../lib/formFields'
 import {
   connectionPath,
   parseConnections,
@@ -59,7 +59,7 @@ export default function IpsecRemoteAccessPage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load VPN configuration.">
-      <VpnList
+      <EntryList
         title="Connections"
         help="Ways in for phones and computers with an IKEv2 client."
         noun="connection"

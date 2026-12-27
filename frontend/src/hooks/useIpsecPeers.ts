@@ -1,5 +1,5 @@
 import { cryptoGroupPath, parseEspGroups, parseIkeGroups, parseSharedKeys, sharedKeyPath } from '../lib/vpnCryptoForm'
-import { keptEntries } from '../lib/vpnFields'
+import { keptEntries } from '../lib/formFields'
 import { parsePeers, peerPath } from '../lib/vpnPeerForm'
 import { useQueuedConfig } from './useQueuedConfig'
 

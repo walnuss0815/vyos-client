@@ -1,99 +1,181 @@
+import { entryOps, fieldOps, readFields, type FieldPaths } from './configOps'
+import { child, childEntries } from './configTree'
 import type { ConfigOp } from './vyosApi'
 
-/** A practical subset of QosMatch's full field set, offered when
- * *creating* a new match rule - see qosTypes.ts's QosMatch doc comment
- * for why ether/TCP-flags/max-length matching aren't included here
- * (still parsed/displayed correctly for existing matches, just not
- * exposed in this "add" form). Shared by every classful policy type's
- * class match list and by `qos traffic-match-group`'s own match list -
- * callers pass whichever `basePath` (a class path or a match-group
- * path) the match should be created under. */
-export interface QosMatchOptions {
-  ipSourceAddress: string
-  ipSourcePort: string
-  ipDestinationAddress: string
-  ipDestinationPort: string
-  ipProtocol: string
-  ipDscp: string
-  ipv6SourceAddress: string
-  ipv6SourcePort: string
-  ipv6DestinationAddress: string
-  ipv6DestinationPort: string
-  ipv6Protocol: string
-  ipv6Dscp: string
-  interfaceName: string
+export const qosMatchGroupPath = (name: string) => ['qos', 'traffic-match-group', name]
+
+// --- conditions, of classes and match groups -------------------------------------
+
+/** The conditions for one IP version. */
+export interface QosIpMatch {
+  sourceAddress: string
+  sourcePort: string
+  destinationAddress: string
+  destinationPort: string
+  protocol: string
+  dscp: string
+  maxLength: string
+  ack: boolean
+  syn: boolean
+}
+
+export interface QosMatch {
+  name: string
+  description: string
+  ip: QosIpMatch
+  ipv6: QosIpMatch
+  interface: string
+  vlan: string
   mark: string
-  vif: string
+  etherSource: string
+  etherDestination: string
+  etherProtocol: string
 }
 
-export function blankQosMatchOptions(): QosMatchOptions {
-  return {
-    ipSourceAddress: '',
-    ipSourcePort: '',
-    ipDestinationAddress: '',
-    ipDestinationPort: '',
-    ipProtocol: '',
-    ipDscp: '',
-    ipv6SourceAddress: '',
-    ipv6SourcePort: '',
-    ipv6DestinationAddress: '',
-    ipv6DestinationPort: '',
-    ipv6Protocol: '',
-    ipv6Dscp: '',
-    interfaceName: '',
-    mark: '',
-    vif: '',
-  }
+type OtherConditions = Omit<QosMatch, 'name' | 'ip' | 'ipv6'>
+
+const BLANK_IP: QosIpMatch = {
+  sourceAddress: '',
+  sourcePort: '',
+  destinationAddress: '',
+  destinationPort: '',
+  protocol: '',
+  dscp: '',
+  maxLength: '',
+  ack: false,
+  syn: false,
 }
 
-/** Builds the ops for a new `match <id>` under basePath (a class path
- * or a `qos traffic-match-group <name>` path). VyOS itself rejects
- * mixing `ip`/`ipv6` in one match, and mixing `interface` with `ip`/
- * `ipv6`/`ether` - this app doesn't duplicate that validation
- * client-side, letting VyOS's own commit-time error surface instead,
- * the same "trust the authenticated session, let VyOS validate"
- * approach most of this app's fields already take. */
-export function addQosMatchOps(basePath: string[], matchId: string, options: QosMatchOptions): ConfigOp[] {
-  const base = [...basePath, 'match', matchId]
-  const ops: ConfigOp[] = [{ op: 'set', path: base }]
-
-  if (options.ipSourceAddress) ops.push({ op: 'set', path: [...base, 'ip', 'source', 'address'], value: options.ipSourceAddress })
-  if (options.ipSourcePort) ops.push({ op: 'set', path: [...base, 'ip', 'source', 'port'], value: options.ipSourcePort })
-  if (options.ipDestinationAddress) {
-    ops.push({ op: 'set', path: [...base, 'ip', 'destination', 'address'], value: options.ipDestinationAddress })
-  }
-  if (options.ipDestinationPort) ops.push({ op: 'set', path: [...base, 'ip', 'destination', 'port'], value: options.ipDestinationPort })
-  if (options.ipProtocol) ops.push({ op: 'set', path: [...base, 'ip', 'protocol'], value: options.ipProtocol })
-  if (options.ipDscp) ops.push({ op: 'set', path: [...base, 'ip', 'dscp'], value: options.ipDscp })
-
-  if (options.ipv6SourceAddress) {
-    ops.push({ op: 'set', path: [...base, 'ipv6', 'source', 'address'], value: options.ipv6SourceAddress })
-  }
-  if (options.ipv6SourcePort) ops.push({ op: 'set', path: [...base, 'ipv6', 'source', 'port'], value: options.ipv6SourcePort })
-  if (options.ipv6DestinationAddress) {
-    ops.push({ op: 'set', path: [...base, 'ipv6', 'destination', 'address'], value: options.ipv6DestinationAddress })
-  }
-  if (options.ipv6DestinationPort) {
-    ops.push({ op: 'set', path: [...base, 'ipv6', 'destination', 'port'], value: options.ipv6DestinationPort })
-  }
-  if (options.ipv6Protocol) ops.push({ op: 'set', path: [...base, 'ipv6', 'protocol'], value: options.ipv6Protocol })
-  if (options.ipv6Dscp) ops.push({ op: 'set', path: [...base, 'ipv6', 'dscp'], value: options.ipv6Dscp })
-
-  if (options.interfaceName) ops.push({ op: 'set', path: [...base, 'interface'], value: options.interfaceName })
-  if (options.mark) ops.push({ op: 'set', path: [...base, 'mark'], value: options.mark })
-  if (options.vif) ops.push({ op: 'set', path: [...base, 'vif'], value: options.vif })
-
-  return ops
+const IP_PATHS: FieldPaths<QosIpMatch> = {
+  sourceAddress: ['source', 'address'],
+  sourcePort: ['source', 'port'],
+  destinationAddress: ['destination', 'address'],
+  destinationPort: ['destination', 'port'],
+  protocol: ['protocol'],
+  dscp: ['dscp'],
+  maxLength: ['max-length'],
+  ack: ['tcp', 'ack'],
+  syn: ['tcp', 'syn'],
 }
 
-export function removeQosMatchOp(basePath: string[], matchId: string): ConfigOp {
-  return { op: 'delete', path: [...basePath, 'match', matchId] }
+export const BLANK_QOS_MATCH: QosMatch = {
+  name: '',
+  description: '',
+  ip: BLANK_IP,
+  ipv6: BLANK_IP,
+  interface: '',
+  vlan: '',
+  mark: '',
+  etherSource: '',
+  etherDestination: '',
+  etherProtocol: '',
 }
 
-export function addQosMatchGroupRefOp(basePath: string[], groupName: string): ConfigOp {
-  return { op: 'set', path: [...basePath, 'match-group'], value: groupName, additive: true }
+const OTHER_PATHS: FieldPaths<OtherConditions> = {
+  description: ['description'],
+  interface: ['interface'],
+  vlan: ['vif'],
+  mark: ['mark'],
+  etherSource: ['ether', 'source'],
+  etherDestination: ['ether', 'destination'],
+  etherProtocol: ['ether', 'protocol'],
 }
 
-export function removeQosMatchGroupRefOp(basePath: string[], groupName: string): ConfigOp {
-  return { op: 'delete', path: [...basePath, 'match-group'], value: groupName }
+/** The conditions below a class or a match group. */
+export const parseQosMatches = (node: unknown): QosMatch[] =>
+  childEntries(node, 'match').map(([name, match]) => ({
+    ...readFields<OtherConditions>(match, BLANK_QOS_MATCH, OTHER_PATHS),
+    name,
+    ip: readFields(child(match, 'ip'), BLANK_IP, IP_PATHS),
+    ipv6: readFields(child(match, 'ipv6'), BLANK_IP, IP_PATHS),
+  }))
+
+export function qosMatchOps(path: string[], before: QosMatch[], after: QosMatch[]): ConfigOp[] {
+  return [
+    ...entryOps<Omit<QosMatch, 'ip' | 'ipv6'>, 'name'>({
+      path: [...path, 'match'],
+      id: 'name',
+      before,
+      after,
+      blank: BLANK_QOS_MATCH,
+      fields: OTHER_PATHS,
+      nodes: [['ether']],
+    }),
+    ...after.flatMap((match) => {
+      const name = match.name.trim()
+      const old = before.find((other) => other.name === name) ?? BLANK_QOS_MATCH
+      // VyOS doesn't accept both, and an empty one counts too.
+      return (['ip', 'ipv6'] as const).flatMap((family) =>
+        fieldOps([...path, 'match', name, family], old[family], match[family], IP_PATHS, [[]]),
+      )
+    }),
+  ]
 }
+
+export const hasIpConditions = (match: QosIpMatch) => Object.values(match).some(Boolean)
+
+/** Such as "tcp to 192.0.2.0/24:443, DSCP EF". */
+export function describeQosMatch(match: QosMatch): string {
+  const { ip, ipv6, vlan, mark, etherSource, etherDestination, etherProtocol } = match
+  const ether = [etherProtocol, etherSource && `from ${etherSource}`, etherDestination && `to ${etherDestination}`]
+  const parts = [
+    describeIpMatch(ip),
+    hasIpConditions(ipv6) && `IPv6 ${describeIpMatch(ipv6)}`,
+    match.interface && `in ${match.interface}`,
+    vlan && `VLAN ${vlan}`,
+    mark && `mark ${mark}`,
+    ether.some(Boolean) && `Ethernet ${ether.filter(Boolean).join(' ')}`,
+  ]
+  return parts.filter(Boolean).join(', ') || 'no conditions'
+}
+
+function describeIpMatch(match: QosIpMatch): string {
+  const end = (address: string, port: string) => address + (port && `:${port}`)
+  const source = end(match.sourceAddress, match.sourcePort)
+  const destination = end(match.destinationAddress, match.destinationPort)
+  const flow = [match.protocol, source && `from ${source}`, destination && `to ${destination}`]
+  const parts = [
+    flow.filter(Boolean).join(' '),
+    match.dscp && `DSCP ${match.dscp}`,
+    match.maxLength && `up to ${match.maxLength} bytes`,
+    match.syn && 'SYN',
+    match.ack && 'ACK',
+  ]
+  return parts.filter(Boolean).join(', ')
+}
+
+// --- match groups ----------------------------------------------------------------
+
+export interface QosMatchGroup {
+  name: string
+  description: string
+  /** Other groups whose conditions belong to this one too. */
+  groups: string[]
+  matches: QosMatch[]
+}
+
+export const BLANK_QOS_MATCH_GROUP: QosMatchGroup = { name: '', description: '', groups: [], matches: [] }
+
+const GROUP_PATHS: FieldPaths<Omit<QosMatchGroup, 'name' | 'matches'>> = {
+  description: ['description'],
+  groups: ['match-group'],
+}
+
+export const parseQosMatchGroups = (qos: unknown): QosMatchGroup[] =>
+  childEntries(qos, 'traffic-match-group').map(([name, node]) => ({
+    ...readFields(node, BLANK_QOS_MATCH_GROUP, GROUP_PATHS),
+    name,
+    matches: parseQosMatches(node),
+  }))
+
+export const qosMatchGroupToOps = (before: QosMatchGroup | undefined, after: QosMatchGroup): ConfigOp[] => [
+  ...entryOps<Omit<QosMatchGroup, 'matches'>, 'name'>({
+    path: ['qos', 'traffic-match-group'],
+    id: 'name',
+    before: before ? [before] : [],
+    after: [after],
+    blank: BLANK_QOS_MATCH_GROUP,
+    fields: GROUP_PATHS,
+  }),
+  ...qosMatchOps(qosMatchGroupPath(after.name.trim()), before?.matches ?? [], after.matches),
+]

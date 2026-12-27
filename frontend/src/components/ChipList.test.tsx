@@ -56,7 +56,7 @@ describe('ChipList', () => {
   // value already present in `values` with no feedback at all -
   // harmless at commit time (VyOS just no-ops a redundant set), but
   // silently misleading, unlike every sibling add/remove component
-  // (KeyValuePairList.tsx, dhcp/NetworkCard.tsx) which already guards
+  // (dhcp/NetworkCard.tsx) which already guards
   // against and surfaces this.
   it('disables Add and shows a message for a value that already exists', async () => {
     const user = userEvent.setup()

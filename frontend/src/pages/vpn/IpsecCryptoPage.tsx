@@ -4,7 +4,7 @@ import LoadState from '../../components/LoadState'
 import EspGroupForm from '../../components/vpn/EspGroupForm'
 import IkeGroupForm from '../../components/vpn/IkeGroupForm'
 import SharedKeyList from '../../components/vpn/SharedKeyList'
-import VpnList from '../../components/vpn/VpnList'
+import EntryList from '../../components/EntryList'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import type { Queued } from '../../lib/queuedRows'
 import { compareStrings } from '../../lib/sortable'
@@ -65,7 +65,7 @@ export default function IpsecCryptoPage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load VPN configuration.">
-      <VpnList
+      <EntryList
         title="IKE groups"
         help="How two sides check each other and agree on keys. They need a proposal in common."
         noun="IKE group"
@@ -80,7 +80,7 @@ export default function IpsecCryptoPage() {
         warning={(group) => warning('ike-group', group.name)}
         form={(group, onClose) => <IkeGroupForm group={group} groups={ikeGroups} onClose={onClose} />}
       />
-      <VpnList
+      <EntryList
         title="ESP groups"
         help="How the traffic in a tunnel is encrypted. Both sides need a proposal in common."
         noun="ESP group"

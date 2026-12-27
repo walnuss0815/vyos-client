@@ -1,134 +1,152 @@
 import { expect, test } from '@playwright/test'
-import { cardWithText, commitPendingChanges, login, resetConfig } from './helpers'
+import {
+  addEntry,
+  addToList,
+  choiceField,
+  commitPendingChanges,
+  login,
+  openDrawer,
+  queueDrawer,
+  queueSettings,
+  resetConfig,
+  settingsForm,
+  tableRow,
+  textField,
+} from './helpers'
 
 // Leave nothing behind on the shared VM (see resetConfig).
-test.afterEach(() =>
-  resetConfig([['qos']]),
-)
-
-// An arbitrary bandwidth value - eth1 carries no real traffic this
-// suite depends on, so the specific number doesn't matter beyond
-// being valid VyOS syntax; proves the bandwidth field round-trips
-// through a real VyOS commit.
-const BANDWIDTH = '1gbit'
+test.afterEach(() => resetConfig([['qos']]))
 
 /**
- * A real round-trip through VyOS's `qos policy rate-control <name>`
- * (Token Bucket Filter) and `qos interface <ifname> egress <policy>`
- * binding syntax - PoliciesPage.tsx/InterfacesPage.tsx (via
- * useQosConfig()) send/parse these against the actual `qos` config
- * tree, not a fake modeled on it, so this exercises VyOS's real
- * schema for both nodes plus the interface-binding cross-reference
- * between them.
+ * Sets up policies with classes, matches and a match group, and assigns them
+ * to an interface, all in one commit. Then changes them with a second one.
  *
- * `rate-control` is the simplest of this app's 8 supported policy
- * types (RateControlPolicyList.tsx's own doc comment: "a plain Token
- * Bucket Filter, the simplest real rate limiter - no classes, no
- * match rules"): its "Add policy" flow needs only a name, unlike
- * `shaper`/`shaper-hfsc`/`limiter`/`priority-queue`/`round-robin`
- * (which all also need at least one class before they're useful) or
- * `cake`/`fq-codel` (which have several more optional fields than
- * `rate-control`'s bandwidth/burst/latency/description).
- *
- * Two commits, not three: `RateControlPolicyList`'s "Add policy"
- * button only ever queues a bare `set qos policy rate-control <name>`
- * (creating the tagNode) - it can't also queue a `bandwidth` value in
- * the same step, because the edit-fields panel it opens
- * (`RateControlFields`) renders from the *server's* policy list
- * (`useQosConfig()`), which doesn't yet contain this uncommitted
- * policy. So bandwidth can only be set once the bare policy has been
- * committed and re-fetched - this test folds that bandwidth edit into
- * the *second* commit alongside the interface binding, matching the
- * shopping-cart model's actual mechanics rather than fighting them.
- *
- * Bound to eth1, NOT eth0 - eth0 carries the QEMU hostfwd port mapping
- * every spec's REST API traffic (and this whole suite) depends on
- * (see bootstrap.exp), and binding an egress qos policy to it was
- * observed to reliably break that reachability for the remainder of
- * the run in CI (every subsequent commit-dependent spec then failed,
- * timing out waiting on VyOS), regardless of `1gbit` being nowhere
- * near restrictive for the tiny amount of traffic involved - the
- * exact mechanism (TBF's interaction with a QEMU/virtio-net link) was
- * never conclusively pinned down, so the fix is to simply not take
- * the risk against the management interface at all. eth1 is a second
- * NIC bootstrap.exp boots purely for cases like this - it has no
- * netdev-level port forwarding, so nothing bound to it can affect
- * this VM's reachability from the host.
- *
- * Also why this is still a meaningful test of real interface binding
- * despite not using eth0:
- * - `rate-control` is egress-only in this app's own model
- *   (`QosInterfaceBindingsList.tsx`'s `egressPolicies` list includes
- *   it; `ingressPolicies` only ever includes `limiter` policies - VyOS
- *   itself enforces this at commit time, and the UI pre-filters
- *   accordingly). There is no ingress dropdown option to even
- *   accidentally select here.
- * - The interface-binding field (`QosInterfaceBindingsList.tsx`) is a
- *   plain free-text name input, not a dropdown sourced from VyOS's
- *   known-interfaces list - eth1 doesn't need any config of its own
- *   (address, DHCP, etc.) for this to exercise the real
- *   `qos interface eth1 egress <policy>` binding syntax end-to-end.
- * - Nothing is restored afterward (unlike commit.spec.ts's hostname):
- *   no other spec in this suite asserts on the QoS config being
- *   empty, so leaving this policy/binding in place is harmless.
+ * VyOS checks and applies the policies only while an interface uses one. That
+ * is always eth1, which nothing is connected to: a policy on eth0 could cut
+ * the tests off from the VM.
  */
-test('creates a QoS rate-control policy, binds it to eth1 egress, and both round-trip through a real VyOS commit', async ({
-  page,
-}) => {
-  const policyName = `e2e-rc-${Date.now()}`
-
+test('shapes and limits the traffic of an interface through real VyOS commits', async ({ page }) => {
   await login(page)
 
-  // --- Step 1: create the bare policy (PoliciesPage.tsx) ---
-  await page.goto('/qos/policies')
+  await page.goto('/qos/match-groups')
+  let drawer = await openDrawer(page, 'Add match group')
+  await textField(drawer, 'Name').fill('E2E-VOICE')
+  let match = await addEntry(drawer, 'match')
+  await textField(match, 'Name').fill('ef')
+  await match.getByRole('button', { name: 'IPv4' }).click()
+  await choiceField(match, 'DSCP').fill('EF')
+  await queueDrawer(drawer)
 
-  // RateControlPolicyList's own top-level wrapper - scoping to it
-  // avoids ambiguity with the seven other policy-type sections
-  // (Shaper, Shaper-HFSC, Limiter, Priority Queue, Round Robin, CAKE,
-  // FQ-CoDel) that all render "+ Add policy"/"Add policy" buttons too.
-  const rateControlSection = page.locator('.mb-8').filter({ hasText: 'Rate control (TBF)' })
-  await rateControlSection.getByRole('button', { name: '+ Add policy' }).click()
-  await rateControlSection.getByRole('textbox').fill(policyName)
-  await rateControlSection.getByRole('button', { name: 'Add policy', exact: true }).click()
+  await page.getByRole('link', { name: 'Policies' }).click()
+  drawer = await openDrawer(page, 'Add policy')
+  await textField(drawer, 'Name').fill('E2E-OUT')
+  await textField(drawer, 'Bandwidth').first().fill('100mbit')
+  await textField(drawer, 'Bandwidth').last().fill('50%')
+  await queueDrawer(drawer)
+  drawer = await openDrawer(page, 'Add policy')
+  await choiceField(drawer, 'Type').selectOption('limiter')
+  await textField(drawer, 'Name').fill('E2E-IN')
+  await textField(drawer, 'Bandwidth').fill('80mbit')
+  await queueDrawer(drawer)
+  drawer = await openDrawer(page, 'Add policy')
+  await choiceField(drawer, 'Type').selectOption('cake')
+  await textField(drawer, 'Name').fill('E2E-CAKE')
+  await drawer.getByRole('checkbox', { name: 'Drop needless ACKs' }).check()
+  await queueDrawer(drawer)
+  drawer = await openDrawer(page, 'Add policy')
+  await choiceField(drawer, 'Type').selectOption('shaper-hfsc')
+  await textField(drawer, 'Name').fill('E2E-HFSC')
+  await textField(drawer.getByRole('group', { name: 'Share' }), 'Rate').fill('10mbit')
+  await queueDrawer(drawer)
 
+  // The classes are on the page of the policy, also before the commit.
+  await page.getByRole('link', { name: 'E2E-OUT' }).click()
+  drawer = await openDrawer(page, 'Add class')
+  await textField(drawer, 'Bandwidth').fill('10mbit')
+  await choiceField(drawer, 'Set DSCP').fill('EF')
+  await addToList(drawer, 'Match groups', 'E2E-VOICE')
+  await queueDrawer(drawer)
+  drawer = await openDrawer(page, 'Add class')
+  await expect(textField(drawer, 'Class number')).toHaveValue('20')
+  await textField(drawer, 'Bandwidth').fill('20%')
+  await textField(drawer, 'Up to').fill('60mbit')
+  await choiceField(drawer, 'Queue').selectOption('random-detect')
+  await textField(drawer, 'Drop most at (packets)').fill('40')
+  match = await addEntry(drawer, 'match')
+  await textField(match, 'Name').fill('syn')
+  await match.getByRole('button', { name: 'IPv6' }).click()
+  await choiceField(match, 'Protocol').fill('tcp')
+  await match.getByRole('checkbox', { name: 'Only TCP packets with SYN' }).check()
+  match = await addEntry(drawer, 'match')
+  await textField(match, 'Name').fill('arp')
+  await match.getByRole('button', { name: 'Ethernet' }).click()
+  await choiceField(match, 'Ethernet protocol').fill('arp')
+  await queueDrawer(drawer)
+
+  await page.getByRole('link', { name: 'Interfaces' }).last().click()
+  drawer = await openDrawer(page, 'Add QoS interface')
+  await choiceField(drawer, 'Interface').fill('eth1')
+  await choiceField(drawer, 'Outgoing traffic').selectOption('E2E-OUT')
+  await choiceField(drawer, 'Incoming traffic').selectOption('E2E-IN')
+  await queueDrawer(drawer)
   await commitPendingChanges(page)
 
-  // --- Step 2: reload so the bare policy is real (server-fetched),
-  // then set its bandwidth and bind it to eth1's egress ---
-  await page.goto('/qos/policies')
-  const policyRow = cardWithText(page, policyName)
-  await policyRow.getByRole('button', { name: 'Edit' }).click()
-  await policyRow.getByPlaceholder('bandwidth').fill(BANDWIDTH)
-  await policyRow.getByRole('button', { name: 'Save' }).click()
-
   await page.goto('/qos/interfaces')
-  await page.getByRole('button', { name: '+ Add interface' }).click()
-  await page.getByPlaceholder('eth0').fill('eth1')
+  await expect(tableRow(page, 'eth1')).toHaveText(/eth1\s*E2E-IN\s*E2E-OUT/)
+  await page.goto('/qos/policies')
+  await expect(tableRow(page, /^eth1\s*10/)).toContainText('10.000 Mb')
+  await expect(tableRow(page, /^eth1\s*20/)).toContainText('red')
+  await expect(tableRow(page, 'E2E-OUT')).toHaveText(/E2E-OUT\s*Shaper\s*100mbit\s*2\s*eth1/)
+  await expect(tableRow(page, 'E2E-HFSC')).toContainText('nothing')
 
-  // Selecting the option itself is what queues
-  // `set qos interface eth1 egress <policyName>`
-  // (QosInterfaceBindingsList.tsx's BindingRow calls add() straight
-  // from the <select>'s onChange) - the "Configure" button next to
-  // the name input is just a UI convenience that hides the add panel
-  // afterward, it doesn't queue anything on its own.
-  //
-  // Scoped via the wrapping <label>, not getByLabel('Egress') directly
-  // - the page also has an InfoTooltip whose long aria-label text
-  // happens to contain the substring "egress" (in "...egress accepts
-  // every other policy type"), which getByLabel's case-insensitive
-  // substring match would otherwise also match.
-  await page.locator('label').filter({ hasText: 'Egress' }).locator('select').selectOption(policyName)
+  // Switches the ACK filter off again, and gives a used class other matches.
+  drawer = await openDrawer(page, 'Edit QoS policy E2E-CAKE')
+  await drawer.getByRole('checkbox', { name: 'Drop needless ACKs' }).uncheck()
+  await textField(drawer, 'Bandwidth').fill('30mbit')
+  await queueDrawer(drawer)
+  await page.getByRole('button', { name: 'Delete QoS policy E2E-HFSC' }).click()
+  await page.getByRole('link', { name: 'E2E-OUT' }).click()
+  await expect(tableRow(page, 'E2E-VOICE')).toBeVisible()
+  await expect(tableRow(page, 'random-detect')).toHaveText(/20\s*Ethernet arp; IPv6 tcp, SYN\s*random-detect\s*20%, up to 60mbit/)
+  await page.getByRole('button', { name: 'Delete class 10' }).click()
+  drawer = await openDrawer(page, 'Edit class 20')
+  await expect(textField(drawer, 'Drop most at (packets)')).toHaveValue('40')
+  match = drawer.getByRole('group', { name: 'match 2' })
+  const ipv6 = match.getByRole('group', { name: 'IPv6' })
+  await choiceField(ipv6, 'Protocol').fill('')
+  await ipv6.getByRole('checkbox', { name: 'Only TCP packets with SYN' }).uncheck()
+  await match.getByRole('button', { name: 'IPv4' }).click()
+  await textField(match.getByRole('group', { name: 'IPv4' }), 'Destination port').fill('53')
+  await queueDrawer(drawer)
+  const settings = settingsForm(page, 'QoS policy E2E-OUT')
+  await textField(settings, 'Description').fill('Uplink')
+  await queueSettings(settings)
 
+  await page.getByRole('link', { name: 'Match Groups' }).click()
+  await page.getByRole('button', { name: 'Delete QoS match group E2E-VOICE' }).click()
+  await page.getByRole('link', { name: 'Interfaces' }).last().click()
+  drawer = await openDrawer(page, 'Edit QoS interface eth1')
+  await choiceField(drawer, 'Incoming traffic').selectOption('')
+  await queueDrawer(drawer)
   await commitPendingChanges(page)
 
-  // --- Step 3: reload from scratch and confirm both landed for real ---
-  await page.goto('/qos/policies')
-  await expect(cardWithText(page, policyName).getByText(BANDWIDTH)).toBeVisible()
-
   await page.goto('/qos/interfaces')
-  const bindingRow = cardWithText(page, 'eth1')
-  await expect(bindingRow.getByText('eth1', { exact: true })).toBeVisible()
-  await expect(bindingRow.getByLabel('Egress')).toHaveValue(policyName)
-  // Explicit confirmation that ingress was never touched.
-  await expect(bindingRow.getByLabel('Ingress (limiter only)')).toHaveValue('')
+  await expect(tableRow(page, 'eth1')).toHaveText(/eth1\s*none\s*E2E-OUT/)
+  await page.goto('/qos/match-groups')
+  await expect(page.getByText(/No match groups yet/)).toBeVisible()
+  await page.goto('/qos/policies')
+  await expect(tableRow(page, 'E2E-CAKE')).toContainText('30mbit')
+  await expect(tableRow(page, 'E2E-HFSC')).toHaveCount(0)
+  await expect(tableRow(page, 'Uplink')).toHaveText(/E2E-OUT\s*Shaper\s*100mbit\s*1\s*eth1\s*Uplink/)
+  drawer = await openDrawer(page, 'Edit QoS policy E2E-CAKE')
+  await expect(drawer.getByRole('checkbox', { name: 'Drop needless ACKs' })).not.toBeChecked()
+  await drawer.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('link', { name: 'E2E-OUT' }).click()
+  await expect(tableRow(page, 'random-detect')).toContainText('Ethernet arp; to :53')
+
+  // VyOS would reject this, so the page has to say so.
+  await page.getByRole('button', { name: 'Delete QoS policy E2E-OUT' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Still used by eth1.')
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByText('There is no policy E2E-OUT, but eth1 uses it.')).toBeVisible()
 })

@@ -12,7 +12,7 @@ import {
   type AccelPppKind,
 } from '../../lib/vpnAccelPppForm'
 import { parseRadiusServers, parseVpnUsers, USERS_NODE } from '../../lib/vpnAuthForm'
-import { keptEntries } from '../../lib/vpnFields'
+import { keptEntries } from '../../lib/formFields'
 import { ipsecPath, parseIpsec } from '../../lib/vpnIpsecForm'
 import LoadState from '../LoadState'
 import Section from '../Section'
@@ -21,7 +21,7 @@ import AccelPppPools from './AccelPppPools'
 import AccelPppSettingsForm from './AccelPppSettingsForm'
 import AccelPppStartForm from './AccelPppStartForm'
 import RadiusServerList from './RadiusServerList'
-import VpnProblems from './VpnProblems'
+import CommitProblems from '../CommitProblems'
 import VpnUserList from './VpnUserList'
 
 const NAMES: Record<AccelPppKind, string> = { l2tp: 'L2TP', pptp: 'PPTP', sstp: 'SSTP' }
@@ -70,7 +70,7 @@ export default function AccelPppServer({ kind }: { kind: AccelPppKind }) {
         warning={`All ${name} users are disconnected and can't connect again. If you reach this app through this VPN, you lose access.`}
       >
         <div>
-          <VpnProblems problems={problems} />
+          <CommitProblems problems={problems} />
           <VpnUserList area={name} path={usersPath} users={users} options="ppp" needsPassword />
           <AccelPppPools kind={kind} name={name} pools={pools} ipv6Pools={ipv6Pools} settings={server} />
           <RadiusServerList

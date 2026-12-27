@@ -1,7 +1,8 @@
 import { Fieldset, SimpleGrid, Stack } from '@mantine/core'
 import { ipAddressError, numberError, prefixError } from '../../lib/fieldChecks'
 import type { QueuedNode } from '../../lib/queuedRows'
-import { anyPrefixError, fieldOf, type VpnFormProps } from '../../lib/vpnFields'
+import { fieldOf, type FormState } from '../../lib/formFields'
+import { anyPrefixError } from '../../lib/vpnFields'
 import {
   openconnectPath,
   openconnectSettingsToOps,
@@ -20,7 +21,7 @@ import SuggestField from '../SuggestField'
 import TextField from '../TextField'
 import X509Fields from './X509Fields'
 
-type FormProps = VpnFormProps<OpenconnectSettings>
+type FormProps = FormState<OpenconnectSettings>
 
 export default function OpenconnectSettingsForm({ server }: { server: QueuedNode<Openconnect> }) {
   return (

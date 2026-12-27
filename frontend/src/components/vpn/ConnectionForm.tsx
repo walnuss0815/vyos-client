@@ -3,7 +3,7 @@ import { descriptionError, newNameError, numberError } from '../../lib/fieldChec
 import type { Queued } from '../../lib/queuedRows'
 import { blankVpnUser, USERS_NODE, type RadiusServer } from '../../lib/vpnAuthForm'
 import type { EspGroup, IkeGroup } from '../../lib/vpnCryptoForm'
-import { fieldOf, type VpnFormProps } from '../../lib/vpnFields'
+import { fieldOf, type FormState } from '../../lib/formFields'
 import {
   blankConnection,
   connectionPath,
@@ -21,7 +21,7 @@ import SelectField from '../SelectField'
 import TextField from '../TextField'
 import { EspGroupField, IkeGroupField } from './CryptoGroupFields'
 import LocalAddressField from './LocalAddressField'
-import VpnEntryDrawer from './VpnEntryDrawer'
+import EntryDrawer from '../EntryDrawer'
 import { UserPasswordField } from './VpnUserList'
 import X509Fields from './X509Fields'
 
@@ -42,14 +42,14 @@ interface ConnectionFormProps {
 export default function ConnectionForm(props: ConnectionFormProps) {
   const { connection, connections, ikeGroups, espGroups, onClose } = props
 
-  function ikeGroupError({ values, submitted }: VpnFormProps<Connection>) {
+  function ikeGroupError({ values, submitted }: FormState<Connection>) {
     const group = ikeGroups.find(({ name }) => name === values.ikeGroup)
     if (group && group.keyExchange !== 'ikev2') return `Clients need ikev2 as the IKE version of ${group.name}.`
     if (submitted && !values.ikeGroup) return 'Choose a group.'
   }
 
   return (
-    <VpnEntryDrawer
+    <EntryDrawer
       noun="connection"
       area="IPsec"
       namePlaceholder="staff"
@@ -95,12 +95,12 @@ export default function ConnectionForm(props: ConnectionFormProps) {
           </>
         )
       }}
-    </VpnEntryDrawer>
+    </EntryDrawer>
   )
 }
 
 /** How the router proves to the clients who it is. */
-function RouterFields(form: VpnFormProps<Connection>) {
+function RouterFields(form: FormState<Connection>) {
   const { values, submitted } = form
   const field = fieldOf(form)
   const path = connectionPath(values.name.trim(), 'authentication')
@@ -141,7 +141,7 @@ function RouterFields(form: VpnFormProps<Connection>) {
   )
 }
 
-function ClientFields({ radiusServers, ...form }: VpnFormProps<Connection> & { radiusServers: RadiusServer[] }) {
+function ClientFields({ radiusServers, ...form }: FormState<Connection> & { radiusServers: RadiusServer[] }) {
   const { values, submitted } = form
   const field = fieldOf(form)
   const { clientMode, users } = values
@@ -215,7 +215,7 @@ function SessionFields({
   radiusServers,
   hasDhcpServer,
   ...form
-}: VpnFormProps<Connection> & Pick<ConnectionFormProps, 'pools' | 'radiusServers' | 'hasDhcpServer'>) {
+}: FormState<Connection> & Pick<ConnectionFormProps, 'pools' | 'radiusServers' | 'hasDhcpServer'>) {
   const { values } = form
   const field = fieldOf(form)
   const poolNames = pools.map((pool) => pool.name)

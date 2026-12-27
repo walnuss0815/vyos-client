@@ -2,7 +2,7 @@ package vyos
 
 import "context"
 
-// HAProxyStatusRow is one row of `show load-balancing haproxy`'s
+// HAProxyStatusRow is one row of `show haproxy`'s
 // output - one line per frontend, backend, or backend server (VyOS's
 // own op-mode script, src/op_mode/load-balancing_haproxy.py, groups
 // HAProxy's "show stat json" response into exactly these three kinds
@@ -22,7 +22,7 @@ type HAProxyStatusRow struct {
 	LastChange string
 }
 
-// ParseHAProxyStatus parses `show load-balancing haproxy`'s tabulate-
+// ParseHAProxyStatus parses `show haproxy`'s tabulate-
 // formatted text table via the shared parseTabulateTable helper (see
 // tabulate.go, which DHCP leases and this both use) - HAProxy
 // reporting zero services still prints the header/separator with no
@@ -44,10 +44,10 @@ func ParseHAProxyStatus(raw string) []HAProxyStatusRow {
 	return rows
 }
 
-// ShowHAProxyStatus runs `show load-balancing haproxy` and parses its
+// ShowHAProxyStatus runs `show haproxy` and parses its
 // frontend/backend/server status table.
 func (c *Client) ShowHAProxyStatus(ctx context.Context) ([]HAProxyStatusRow, error) {
-	raw, err := c.Show(ctx, []string{"load-balancing", "haproxy"})
+	raw, err := c.Show(ctx, []string{"haproxy"})
 	if err != nil {
 		return nil, err
 	}

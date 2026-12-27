@@ -41,7 +41,7 @@
  * randomization), and packet-type matching. ("load-balancing
  * backends" - HAProxy's own concept, unrelated to `nat` - used to be
  * listed here too, back when neither had any UI; see
- * loadBalancingTypes.ts now.)
+ * loadBalancingHaproxyForm.ts now.)
  */
 
 export type NATRuleKind = 'source' | 'destination'

@@ -12,6 +12,11 @@ import BondingPage from './interfaces/BondingPage'
 import BridgePage from './interfaces/BridgePage'
 import EthernetPage from './interfaces/EthernetPage'
 import VrfPage from './interfaces/VrfPage'
+import HaproxyPage from './loadbalancing/HaproxyPage'
+import WanPage from './loadbalancing/WanPage'
+import QosInterfacesPage from './qos/InterfacesPage'
+import QosMatchGroupsPage from './qos/MatchGroupsPage'
+import QosPoliciesPage from './qos/PoliciesPage'
 import BGPPage from './routing/BGPPage'
 import OSPFPage from './routing/OSPFPage'
 import OSPFv3Page from './routing/OSPFv3Page'
@@ -44,6 +49,11 @@ const PAGES: { name: string; Page: ComponentType; empty: RegExp }[] = [
   { name: 'DHCP Networks', Page: DhcpNetworksPage, empty: /^switch on$/i },
   { name: 'DHCP Leases', Page: DhcpLeasesPage, empty: /the dhcp server is not running/i },
   { name: 'Services', Page: ServicesPage, empty: /^dhcp server$/i },
+  { name: 'WAN load balancing', Page: WanPage, empty: /no wan rules yet/i },
+  { name: 'HAProxy', Page: HaproxyPage, empty: /no services yet/i },
+  { name: 'QoS policies', Page: QosPoliciesPage, empty: /no qos policies yet/i },
+  { name: 'QoS interfaces', Page: QosInterfacesPage, empty: /no interface has a qos policy yet/i },
+  { name: 'QoS match groups', Page: QosMatchGroupsPage, empty: /no match groups yet/i },
   { name: 'IPsec Crypto Groups', Page: IpsecCryptoPage, empty: /no ike groups yet/i },
   { name: 'IPsec Site-to-Site', Page: IpsecSiteToSitePage, empty: /no site-to-site peers yet/i },
   { name: 'IPsec Remote Access', Page: IpsecRemoteAccessPage, empty: /no connections yet/i },

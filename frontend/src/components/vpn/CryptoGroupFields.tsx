@@ -1,5 +1,5 @@
 import type { EspGroup, IkeGroup } from '../../lib/vpnCryptoForm'
-import { missingError } from '../../lib/vpnFields'
+import { missingError } from '../../lib/formFields'
 import SelectField from '../SelectField'
 
 interface FieldProps {

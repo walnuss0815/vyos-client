@@ -189,7 +189,7 @@ applied as a blanket rule against arbitrary structural field names —
 otherwise a leaf named `authentication` would incorrectly match the
 `auth` substring pattern. The frontend offers the same
 masked display and on-demand Reveal as the Config Tree view for entries
-matched this way: `KeyValuePairList.tsx` for event handlers, and
+matched this way: `NameValuesField.tsx`, for event handlers and in
 `ContainerFields.tsx` for the environment variables, labels and sysctl
 parameters of a container. There, the value becomes a password field as
 soon as the name looks sensitive, also for a new entry.

@@ -1,0 +1,281 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { Route, Routes } from 'react-router-dom'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { usePendingChangesStore } from '../../store/pendingChanges'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
+import InterfacesPage from './InterfacesPage'
+import MatchGroupsPage from './MatchGroupsPage'
+import PoliciesPage from './PoliciesPage'
+import PolicyPage from './PolicyPage'
+
+const QOS = {
+  interface: { eth0: { egress: 'WAN-OUT' } },
+  policy: {
+    shaper: {
+      'WAN-OUT': {
+        bandwidth: '10mbit',
+        default: { bandwidth: '5mbit' },
+        class: {
+          '10': {
+            bandwidth: '1mbit',
+            'match-group': 'VOICE',
+            match: { arp: { ether: { protocol: 'arp' } }, syn: { ip: { tcp: { syn: {} } } } },
+          },
+        },
+      },
+    },
+    limiter: { 'WAN-IN': { default: { bandwidth: '50mbit' } } },
+    'priority-queue': { LAB: { description: 'Old' } },
+    'rate-control': { SLOW: { bandwidth: '1mbit' } },
+    'drop-tail': { SHORT: {} },
+  },
+  'traffic-match-group': { VOICE: { match: { a: { ip: { dscp: 'EF' } } } }, ALL: { 'match-group': 'VOICE' } },
+}
+const path = (...rest: string[]) => ['qos', ...rest]
+
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+const field = (name: string) => screen.getByRole('textbox', { name })
+const choice = (name: string) => screen.getByRole('combobox', { name })
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+const queue = () => userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Queue changes' }))
+const cells = (table: HTMLElement) =>
+  within(table)
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) =>
+      within(row)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    )
+const region = (name: string) => screen.getByRole('region', { name })
+const load = (qos: unknown) =>
+  server.use(
+    http.get('/api/config/tree', ({ request }) => {
+      const isQos = new URL(request.url).searchParams.get('path') === 'qos'
+      return HttpResponse.json({ data: isQos ? qos : {} })
+    }),
+  )
+
+beforeEach(() => {
+  usePendingChangesStore.setState({ changes: [] })
+  sessionStorage.clear()
+  load(QOS)
+  server.use(
+    http.get('/api/qos/shaper-status', ({ request }) => {
+      const name = new URL(request.url).searchParams.get('interface')
+      const row = { class: 'root', type: 'htb', bandwidth: '10.000 Mb', maxBw: '10.000 Mb', bytes: '5  B', packets: '7' }
+      return HttpResponse.json({ interface: name, policyName: 'WAN-OUT', classes: [{ ...row, drops: '1', queued: '2' }] })
+    }),
+  )
+})
+
+async function open(page: string, button?: string) {
+  renderWithProviders(
+    <Routes>
+      <Route path="/qos/policies" element={<PoliciesPage />} />
+      <Route path="/qos/policies/:type/:name" element={<PolicyPage />} />
+      <Route path="/qos/interfaces" element={<InterfacesPage />} />
+      <Route path="/qos/match-groups" element={<MatchGroupsPage />} />
+    </Routes>,
+    { route: `/qos/${page}` },
+  )
+  await screen.findAllByRole('table')
+  if (button) await click(button)
+}
+
+describe('PoliciesPage', () => {
+  it('lists the policies of all types in one table', async () => {
+    await open('policies')
+    expect(cells(region('Policies')).map((row) => row.slice(0, -1))).toEqual([
+      ['LAB', 'Priority queue', '', '0', 'nothing', 'Old'],
+      ['SLOW', 'Rate control', '1mbit', '', 'nothing', ''],
+      ['WAN-IN', 'Limiter', '50mbit', '0', 'nothing', ''],
+      ['WAN-OUT', 'Shaper', '10mbit', '1', 'eth0', ''],
+    ])
+  })
+
+  it('shows the live status of shapers', async () => {
+    await open('policies')
+    await waitFor(() =>
+      expect(cells(region('Live status'))).toEqual([
+        ['eth0', 'all', 'htb', '10.000 Mb', '10.000 Mb', '5  B', '7', '1', '2'],
+      ]),
+    )
+  })
+
+  it('adds a shaper with what VyOS needs', async () => {
+    await open('policies', 'Add policy')
+    await fill(field('Name'), 'SHORT')
+    await queue()
+    expect(field('Name')).toHaveAccessibleDescription('SHORT already exists.')
+    const defaults = within(screen.getByRole('group', { name: 'Traffic without a class' }))
+    expect(defaults.getByRole('textbox', { name: 'Bandwidth' })).toHaveAccessibleDescription('Enter a bandwidth.')
+    await fill(field('Name'), 'LAN')
+    await fill(defaults.getByRole('textbox', { name: 'Bandwidth' }), 'fast')
+    expect(defaults.getByRole('textbox', { name: 'Bandwidth' })).toHaveAccessibleDescription(/Enter a rate/)
+    await fill(defaults.getByRole('textbox', { name: 'Bandwidth' }), '50%')
+    await queue()
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: path('policy', 'shaper', 'LAN', 'default', 'bandwidth'), value: '50%' },
+    ])
+  })
+
+  it('adds and edits a policy without classes in the drawer', async () => {
+    await open('policies', 'Add policy')
+    await userEvent.selectOptions(choice('Type'), 'cake')
+    await fill(field('Name'), 'HOME')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Drop needless ACKs' }))
+    await queue()
+    await click('Edit QoS policy SLOW')
+    expect(choice('Type')).toBeDisabled()
+    await fill(field('Longest delay (ms)'), '100')
+    await queue()
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: path('policy', 'cake', 'HOME', 'ack-filter') },
+      { op: 'set', path: path('policy', 'rate-control', 'SLOW', 'latency'), value: '100' },
+    ])
+  })
+
+  it('names the interfaces that use a policy, also queued ones', async () => {
+    usePendingChangesStore
+      .getState()
+      .add({ op: { op: 'set', path: path('interface', 'eth5', 'egress'), value: 'WAN-OUT' }, label: '' })
+    await open('policies', 'Delete QoS policy WAN-OUT')
+    expect(screen.getByText(/Still used by eth0, eth5/)).toBeInTheDocument()
+    await click('Delete')
+    expect(screen.getByText('There is no policy WAN-OUT, but eth0 uses it.')).toBeInTheDocument()
+    expect(screen.getByText('Still in use')).toBeInTheDocument()
+  })
+})
+
+describe('PolicyPage', () => {
+  it('shows classes with all conditions of their matches', async () => {
+    await open('policies/shaper/WAN-OUT')
+    expect(cells(region('Classes'))[0].slice(0, -1)).toEqual([
+      '10',
+      '',
+      'Ethernet arp; SYN; group VOICE',
+      'fq-codel',
+      '1mbit',
+    ])
+  })
+
+  it('adds a class with matches in one go', async () => {
+    await open('policies/shaper/WAN-OUT', 'Add class')
+    expect(field('Class number')).toHaveValue('20')
+    await fill(within(screen.getByRole('dialog')).getByRole('textbox', { name: 'Bandwidth' }), '2mbit')
+    await userEvent.selectOptions(within(screen.getByRole('dialog')).getByRole('combobox', { name: 'Queue' }), 'drop-tail')
+    await click('Add match')
+    const match = within(screen.getByRole('group', { name: 'match 1' }))
+    await fill(match.getByRole('textbox', { name: 'Name' }), 'dns')
+    await userEvent.click(match.getByRole('button', { name: 'IPv4' }))
+    await fill(match.getByRole('textbox', { name: 'Destination port' }), '53')
+    await queue()
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: path('policy', 'shaper', 'WAN-OUT', 'class', '20', 'bandwidth'), value: '2mbit' },
+      { op: 'set', path: path('policy', 'shaper', 'WAN-OUT', 'class', '20', 'queue-type'), value: 'drop-tail' },
+      { op: 'set', path: path('policy', 'shaper', 'WAN-OUT', 'class', '20', 'match', 'dns') },
+      {
+        op: 'set',
+        path: path('policy', 'shaper', 'WAN-OUT', 'class', '20', 'match', 'dns', 'ip', 'destination', 'port'),
+        value: '53',
+      },
+    ])
+  }, 15_000)
+
+  it('refuses matches that VyOS refuses', async () => {
+    await open('policies/shaper/WAN-OUT', 'Edit class 10')
+    const syn = within(screen.getByRole('group', { name: 'match 2' }))
+    await userEvent.click(syn.getByRole('button', { name: 'IPv6' }))
+    const ipv6 = within(syn.getByRole('group', { name: 'IPv6' }))
+    await fill(ipv6.getByRole('textbox', { name: 'Source port' }), '53')
+    expect(ipv6.getByRole('textbox', { name: 'Source address' })).toHaveAccessibleDescription(/can't be combined/)
+    await userEvent.click(syn.getByRole('button', { name: 'Interface, VLAN and mark' }))
+    await fill(syn.getByRole('textbox', { name: 'VLAN' }), '10')
+    expect(syn.getByRole('textbox', { name: 'VLAN' })).toHaveAccessibleDescription(/Add another match/)
+  })
+
+  it('keeps to the numbers that the type allows', async () => {
+    await open('policies/priority-queue/LAB', 'Add class')
+    expect(field('Class number')).toHaveValue('1')
+    await fill(field('Class number'), '8')
+    expect(field('Class number')).toHaveAccessibleDescription('Enter a number from 1 to 7.')
+  })
+
+  it('changes the description and the default class', async () => {
+    await open('policies/priority-queue/LAB')
+    await fill(field('Description'), 'New')
+    await userEvent.selectOptions(choice('Queue'), 'fair-queue')
+    await fill(field('Queue length (packets)'), '500')
+    expect(field('Queue length (packets)')).toHaveAccessibleDescription('Enter a number from 1 to 127.')
+    await fill(field('Queue length (packets)'), '100')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: path('policy', 'priority-queue', 'LAB', 'description'), value: 'New' },
+      { op: 'set', path: path('policy', 'priority-queue', 'LAB', 'default', 'queue-type'), value: 'fair-queue' },
+      { op: 'set', path: path('policy', 'priority-queue', 'LAB', 'default', 'queue-limit'), value: '100' },
+    ])
+  })
+})
+
+describe('InterfacesPage', () => {
+  it('needs a policy, and offers those for each direction', async () => {
+    await open('interfaces', 'Add QoS interface')
+    await fill(choice('Interface'), 'eth1')
+    await queue()
+    expect(choice('Outgoing traffic')).toHaveAccessibleDescription('Choose a policy for at least one direction.')
+    const options = (name: string) =>
+      within(choice(name))
+        .getAllByRole('option')
+        .map((option) => option.textContent)
+    expect(options('Outgoing traffic')).toEqual(['No policy', 'LAB', 'SHORT', 'SLOW', 'WAN-OUT'])
+    expect(options('Incoming traffic')).toEqual(['No policy', 'WAN-IN'])
+    await userEvent.selectOptions(choice('Incoming traffic'), 'WAN-IN')
+    await queue()
+    expect(queuedOps()).toEqual([{ op: 'set', path: path('interface', 'eth1', 'ingress'), value: 'WAN-IN' }])
+  })
+
+  it('says what the policies still need as soon as one is used', async () => {
+    load({ policy: { 'rate-control': { SLOW: {} } } })
+    await open('interfaces')
+    await userEvent.click(screen.getAllByRole('button', { name: 'Add QoS interface' })[0])
+    await fill(choice('Interface'), 'eth1')
+    await userEvent.selectOptions(choice('Outgoing traffic'), 'SLOW')
+    await queue()
+    expect(screen.getByText('Policy SLOW needs a bandwidth.')).toBeInTheDocument()
+  })
+})
+
+describe('MatchGroupsPage', () => {
+  it('shows matches, references and users', async () => {
+    await open('match-groups')
+    expect(cells(screen.getByRole('table')).map((row) => row.slice(0, -1))).toEqual([
+      ['ALL', 'group VOICE', 'nothing', ''],
+      ['VOICE', 'DSCP EF', 'policy WAN-OUT class 10, match group ALL', ''],
+    ])
+  })
+
+  it('adds a group with a match in one go', async () => {
+    await open('match-groups', 'Add match group')
+    await fill(field('Name'), 'CAMERAS')
+    await click('Add match')
+    const match = within(screen.getByRole('group', { name: 'match 1' }))
+    await fill(match.getByRole('textbox', { name: 'Name' }), 'vlan')
+    expect(match.queryByRole('button', { name: 'Ethernet' })).not.toBeInTheDocument()
+    await userEvent.click(match.getByRole('button', { name: 'VLAN and mark' }))
+    await fill(match.getByRole('textbox', { name: 'VLAN' }), '60')
+    await queue()
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: path('traffic-match-group', 'CAMERAS') },
+      { op: 'set', path: path('traffic-match-group', 'CAMERAS', 'match', 'vlan', 'vif'), value: '60' },
+    ])
+  })
+
+  it('names the users of a group before it is deleted', async () => {
+    await open('match-groups', 'Delete QoS match group VOICE')
+    expect(screen.getByText(/Still used by policy WAN-OUT class 10, match group ALL/)).toBeInTheDocument()
+  })
+})

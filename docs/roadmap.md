@@ -1425,8 +1425,8 @@ not a silently-missing gap.
   changes** — like every other config-tree area, it's read/written via
   the existing generic `GET /api/config/tree`/`POST /api/config/commit`
   endpoints, with all typed modeling living frontend-only
-  (`frontend/src/lib/loadBalancingTypes.ts`/`loadBalancingParse.ts`/
-  `loadBalancingWanForm.ts`/`loadBalancingHaproxyForm.ts`). The **WAN**
+  (`frontend/src/lib/loadBalancingWanForm.ts`/
+  `loadBalancingHaproxyForm.ts`). The **WAN**
   tab covers global toggles (disable-source-nat, enable-local-traffic,
   flush-connections, only-default-route, sticky-connections inbound,
   hook script), `interface-health <ifname>` (nexthop, failure/success
@@ -1456,15 +1456,7 @@ not a silently-missing gap.
   few very recent schema fields (`only-default-route`, HAProxy backend
   `timeout tunnel`/`http-server-close`) confirmed against vyos-1x's
   live source but not yet documented on docs.vyos.io.
-  - **Not yet built**: HAProxy's `tcp-request`/URL-path/SSL-SNI rule
-    matching beyond a basic domain-name + backend-routing rule (the
-    full match vocabulary is modeled in `loadBalancingTypes.ts`/parsed
-    by `loadBalancingParse.ts`, but the add-rule form only exposes
-    domain names, one URL-path-begin value, and the routing target —
-    editing an existing rule's full field set, or the SSL-SNI/
-    wildcard-domain/other URL-path variants, still requires the Config
-    Tree page); HAProxy's `http-compression`/`tcp-request` fields are
-    editable but not exposed with dedicated pickers for every nuance.
+  - **Not yet built**: HAProxy's `ssl checks-only` for backends.
 
 - **High Availability**: a new "High Availability" nav item with VRRP
   and Conntrack-sync tabs, covering `high-availability vrrp` and the
@@ -1555,10 +1547,7 @@ not a silently-missing gap.
     real QoS - all four still fully editable via Config Tree); true
     ingress shaping via IFB (see above); CAKE's own separate `show qos
     cake interface <ifname>` stats command (differently shaped from
-    the shaper one, not implemented); the "add a match" form's field
-    set is a practical subset of the full match schema (no `ether`/
-    TCP-flags/max-length matching when *creating* a new match - still
-    parsed/displayed correctly for existing ones).
+    the shaper one, not implemented).
 
 - **UX/operational batch**: a set of 12 smaller, user-requested
   improvements spanning several existing areas rather than one new

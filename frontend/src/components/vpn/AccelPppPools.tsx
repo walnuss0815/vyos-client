@@ -13,13 +13,14 @@ import {
   type ClientPool,
   type Ipv6ClientPool,
 } from '../../lib/vpnAccelPppForm'
-import { clientRangeError, fieldOf, keptEntries, missingError, poolNameError } from '../../lib/vpnFields'
+import { fieldOf, keptEntries, missingError } from '../../lib/formFields'
+import { clientRangeError, poolNameError } from '../../lib/vpnFields'
 import EntriesField from '../EntriesField'
 import ListField from '../ListField'
 import SelectField from '../SelectField'
 import TextField from '../TextField'
-import VpnEntryDrawer from './VpnEntryDrawer'
-import VpnList from './VpnList'
+import EntryDrawer from '../EntryDrawer'
+import EntryList from '../EntryList'
 
 interface AccelPppPoolsProps {
   kind: AccelPppKind
@@ -49,7 +50,7 @@ export default function AccelPppPools({ kind, name, pools, ipv6Pools, settings }
 
   return (
     <>
-      <VpnList
+      <EntryList
         title="IPv4 pools"
         noun="IPv4 pool"
         area={name}
@@ -62,7 +63,7 @@ export default function AccelPppPools({ kind, name, pools, ipv6Pools, settings }
         ]}
         warning={warning}
         form={(pool, onClose) => (
-          <VpnEntryDrawer
+          <EntryDrawer
             noun="IPv4 pool"
             area={name}
             namePlaceholder="clients"
@@ -100,10 +101,10 @@ export default function AccelPppPools({ kind, name, pools, ipv6Pools, settings }
                 </>
               )
             }}
-          </VpnEntryDrawer>
+          </EntryDrawer>
         )}
       />
-      <VpnList
+      <EntryList
         title="IPv6 pools"
         noun="IPv6 pool"
         area={name}
@@ -119,7 +120,7 @@ export default function AccelPppPools({ kind, name, pools, ipv6Pools, settings }
           },
         ]}
         form={(pool, onClose) => (
-          <VpnEntryDrawer<Ipv6ClientPool>
+          <EntryDrawer<Ipv6ClientPool>
             noun="IPv6 pool"
             area={name}
             namePlaceholder="clients6"
@@ -161,7 +162,7 @@ export default function AccelPppPools({ kind, name, pools, ipv6Pools, settings }
                 )}
               </EntriesField>
             )}
-          </VpnEntryDrawer>
+          </EntryDrawer>
         )}
       />
     </>

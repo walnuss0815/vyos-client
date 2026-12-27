@@ -8,7 +8,7 @@ import TextField from '../../components/TextField'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { numberError } from '../../lib/fieldChecks'
 import { accelPppPath, parseAccelPpp } from '../../lib/vpnAccelPppForm'
-import { fieldOf } from '../../lib/vpnFields'
+import { fieldOf } from '../../lib/formFields'
 import { ipsecPath, ipsecSettingsToOps, parseIpsec, type IpsecSettings } from '../../lib/vpnIpsecForm'
 
 function factorError(input: string) {

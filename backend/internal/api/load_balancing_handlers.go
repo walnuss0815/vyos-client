@@ -61,7 +61,7 @@ type haproxyStatusResponse struct {
 }
 
 // handleHAProxyStatus serves GET /api/load-balancing/haproxy/status -
-// `show load-balancing haproxy`'s frontend/backend/server status table.
+// `show haproxy`'s frontend/backend/server status table.
 func (s *Server) handleHAProxyStatus(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.VyOS.ShowHAProxyStatus(r.Context())
 	if err != nil {

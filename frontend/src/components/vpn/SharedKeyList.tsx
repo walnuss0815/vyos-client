@@ -7,13 +7,13 @@ import {
   type SharedKey,
   type SharedKeyKind,
 } from '../../lib/vpnCryptoForm'
-import { fieldOf } from '../../lib/vpnFields'
+import { fieldOf } from '../../lib/formFields'
 import type { Column } from '../DataTable'
 import ListField from '../ListField'
 import SecretField from '../SecretField'
 import SelectField from '../SelectField'
-import VpnEntryDrawer from './VpnEntryDrawer'
-import VpnList from './VpnList'
+import EntryDrawer from '../EntryDrawer'
+import EntryList from '../EntryList'
 
 const KINDS = {
   psk: {
@@ -48,7 +48,7 @@ export default function SharedKeyList({ kind, keys }: { kind: SharedKeyKind; key
   }
 
   return (
-    <VpnList
+    <EntryList
       title={title}
       help={help}
       noun={noun}
@@ -57,7 +57,7 @@ export default function SharedKeyList({ kind, keys }: { kind: SharedKeyKind; key
       path={(name) => sharedKeyPath(kind, name)}
       columns={columns}
       form={(key, onClose) => (
-        <VpnEntryDrawer
+        <EntryDrawer
           noun={noun}
           area="IPsec"
           namePlaceholder="branch-office"
@@ -99,7 +99,7 @@ export default function SharedKeyList({ kind, keys }: { kind: SharedKeyKind; key
               </>
             )
           }}
-        </VpnEntryDrawer>
+        </EntryDrawer>
       )}
     />
   )

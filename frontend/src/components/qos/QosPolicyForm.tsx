@@ -1,0 +1,86 @@
+import { Fieldset, NativeSelect, Text } from '@mantine/core'
+import { BLANK_QOS_POLICY, QOS_POLICY_TYPES, qosPolicyToOps, type QosPolicy } from '../../lib/qosPolicyForm'
+import type { Queued } from '../../lib/queuedRows'
+import EntryDrawer from '../EntryDrawer'
+import QosOptionFields from './QosOptionFields'
+
+interface QosPolicyFormProps {
+  /** undefined = adding a new policy. */
+  policy?: QosPolicy
+  /** Of all types: a name can only be used once. */
+  policies: Queued<QosPolicy>[]
+  isChecked: boolean
+  onClose: () => void
+}
+
+/** The drawer to add a policy, or to edit one of a type without classes. */
+export default function QosPolicyForm({ policy, policies, isChecked, onClose }: QosPolicyFormProps) {
+  return (
+    <EntryDrawer
+      noun="QoS policy"
+      entry={policy}
+      blank={BLANK_QOS_POLICY}
+      rows={policies}
+      toOps={qosPolicyToOps}
+      namePlaceholder="WAN-OUT"
+      checkName={(name) =>
+        /^[A-Za-z0-9][-_A-Za-z0-9]*$/.test(name) ? undefined : 'Use letters, digits, - and _, and start with a letter or a digit.'
+      }
+      onClose={onClose}
+    >
+      {({ values, update, submitted }) => {
+        const { help, classes } = QOS_POLICY_TYPES[values.type]
+        const options = {
+          type: values.type,
+          submitted,
+          // Without a rate, a new policy could never be used.
+          isChecked: isChecked || !policy,
+        }
+        const hasRate = classes?.defaultOptions.some((option) => option === 'bandwidth' || option === 'linkshareM2')
+
+        return (
+          <>
+            <NativeSelect
+              label="Type"
+              required={!policy}
+              disabled={!!policy}
+              value={values.type}
+              onChange={(e) => update('type', e.target.value)}
+              data={Object.entries(QOS_POLICY_TYPES).map(([value, type]) => ({ value, label: type.label }))}
+              description={help}
+              inputWrapperOrder={['label', 'input', 'description', 'error']}
+            />
+            <QosOptionFields
+              {...options}
+              // Another type has other options and defaults.
+              key={values.type}
+              of="policy"
+              values={values}
+              onChange={(changed) =>
+                Object.entries(changed).forEach(([key, value]) => update(key as keyof QosPolicy, value as never))
+              }
+            />
+            {hasRate && (
+              <Fieldset legend="Traffic without a class">
+                <QosOptionFields
+                  {...options}
+                  key={values.type}
+                  of="default"
+                  values={values.default}
+                  onChange={(changed) => update('default', { ...values.default, ...changed })}
+                  only={['bandwidth', 'ceiling', 'linkshareM2']}
+                />
+              </Fieldset>
+            )}
+            {classes && (
+              <Text size="xs" c="dimmed">
+                You add the classes on the page of the policy, also before you commit it. Without classes, all traffic
+                is treated the same.
+              </Text>
+            )}
+          </>
+        )
+      }}
+    </EntryDrawer>
+  )
+}

@@ -8,7 +8,8 @@ import {
   type AccelPppSettings,
 } from '../../lib/vpnAccelPppForm'
 import { USERS_NODE } from '../../lib/vpnAuthForm'
-import { clientRangeError, fieldOf } from '../../lib/vpnFields'
+import { fieldOf } from '../../lib/formFields'
+import { clientRangeError } from '../../lib/vpnFields'
 import { queueChanges } from '../../store/pendingChanges'
 import FormDrawer from '../FormDrawer'
 import ListField from '../ListField'

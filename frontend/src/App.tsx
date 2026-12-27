@@ -51,9 +51,12 @@ const SourceRulesPage = lazyPage(() => import('./pages/nat/SourceRulesPage'))
 const StaticRulesPage = lazyPage(() => import('./pages/nat/StaticRulesPage'))
 const WanPage = lazyPage(() => import('./pages/loadbalancing/WanPage'))
 const HaproxyPage = lazyPage(() => import('./pages/loadbalancing/HaproxyPage'))
+const HaproxyBackendPage = lazyPage(() => import('./pages/loadbalancing/HaproxyBackendPage'))
+const HaproxyServicePage = lazyPage(() => import('./pages/loadbalancing/HaproxyServicePage'))
 const VrrpPage = lazyPage(() => import('./pages/highavailability/VrrpPage'))
 const ConntrackSyncPage = lazyPage(() => import('./pages/highavailability/ConntrackSyncPage'))
 const PoliciesPage = lazyPage(() => import('./pages/qos/PoliciesPage'))
+const PolicyPage = lazyPage(() => import('./pages/qos/PolicyPage'))
 const InterfacesPage = lazyPage(() => import('./pages/qos/InterfacesPage'))
 const MatchGroupsPage = lazyPage(() => import('./pages/qos/MatchGroupsPage'))
 const ListsPage = lazyPage(() => import('./pages/policy/ListsPage'))
@@ -179,6 +182,8 @@ export default function App() {
             <Route index element={<AreaIndex to="wan" page={WanPage} />} />
             <Route path="wan" element={<WanPage />} />
             <Route path="haproxy" element={<HaproxyPage />} />
+            <Route path="haproxy/services/:name" element={<HaproxyServicePage />} />
+            <Route path="haproxy/backends/:name" element={<HaproxyBackendPage />} />
           </Route>
 
           <Route path="/high-availability" element={<HighAvailabilityLayout />}>
@@ -190,6 +195,7 @@ export default function App() {
           <Route path="/qos" element={<QosLayout />}>
             <Route index element={<AreaIndex to="policies" page={PoliciesPage} />} />
             <Route path="policies" element={<PoliciesPage />} />
+            <Route path="policies/:type/:name" element={<PolicyPage />} />
             <Route path="interfaces" element={<InterfacesPage />} />
             <Route path="match-groups" element={<MatchGroupsPage />} />
           </Route>
