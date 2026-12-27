@@ -57,9 +57,19 @@ beforeEach(() => {
       const path = new URL(request.url).searchParams.get('path')
       return HttpResponse.json({ data: CONFIG[path as keyof typeof CONFIG] ?? null })
     }),
-    http.get('/api/logs', () => HttpResponse.json({ text: '' })),
+    http.get('/api/logs', () => HttpResponse.json({ lines: [], truncated: false })),
     http.get('/api/interfaces', () => HttpResponse.json([])),
   )
+})
+
+it('opens the first directory if the address of Files names none', async () => {
+  server.use(
+    http.get('/api/files/roots', () => HttpResponse.json({ enabled: true, roots: ['/config', '/var/log'] })),
+    http.get('/api/files', () => HttpResponse.json({ path: '/config', isDirectory: true, entries: [] })),
+  )
+  const { address } = renderRoutes('/files')
+  expect(await screen.findByText('This directory is empty.')).toBeInTheDocument()
+  expect(address()).toBe('/files/config')
 })
 
 describe('unqueued input', () => {
@@ -93,6 +103,8 @@ describe('unqueued input', () => {
     await go(-1)
     await click('Discard')
     await waitFor(() => expect(address()).toBe('/logs'))
+    // Until its code is loaded, the previous page stays open.
+    await screen.findByRole('heading', { name: 'Logs' })
 
     await go(1)
     expect(await domainName()).toHaveValue('example.com')

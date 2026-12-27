@@ -287,7 +287,7 @@ export default function App() {
           </Route>
           <Route path="/files" element={<FilesLayout />}>
             <Route index element={<FilesPage />} />
-            <Route path="*" element={<FilesPage />} />
+            <Route path=":top/*" element={<FilesPage />} />
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Route>
