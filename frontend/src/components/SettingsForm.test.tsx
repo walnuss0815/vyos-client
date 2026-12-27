@@ -7,6 +7,7 @@ import { fieldOps } from '../lib/configOps'
 import { describeEntry } from '../lib/describeChanges'
 import { queuedConfig } from '../lib/queuedRows'
 import { queueChanges, usePendingChangesStore } from '../store/pendingChanges'
+import { useUnqueuedInputStore } from '../store/unqueuedInput'
 import { fill, renderWithProviders } from '../test/testUtils'
 import ListField from './ListField'
 import SettingsForm from './SettingsForm'
@@ -133,17 +134,17 @@ describe('SettingsForm', () => {
     expect(queuedOps()).toEqual([])
   })
 
-  it('lets the browser ask before the tab closes only while there is unqueued input', async () => {
-    const leave = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+  it('counts as unqueued input only while there is some', async () => {
+    const hasInput = () => useUnqueuedInputStore.getState().forms.length > 0
     renderWithProviders(<Page ntp={NTP} />)
-    expect(leave()).toBe(false)
+    expect(hasInput()).toBe(false)
     await fill(field('Port'), '124')
-    expect(leave()).toBe(true)
+    expect(hasInput()).toBe(true)
     await fill(field('Port'), '123')
-    expect(leave()).toBe(false)
+    expect(hasInput()).toBe(false)
     await fill(field('Port'), '124')
     await userEvent.click(button('Queue changes'))
-    expect(leave()).toBe(false)
+    expect(hasInput()).toBe(false)
   })
 
   it('switches something on, or closes with Cancel', async () => {

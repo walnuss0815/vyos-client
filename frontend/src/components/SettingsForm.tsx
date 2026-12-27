@@ -1,7 +1,7 @@
 import { Button, Group, Paper, Text } from '@mantine/core'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useCheckedSubmit } from '../hooks/useCheckedSubmit'
-import { useUnloadQuestion } from '../hooks/useUnloadQuestion'
+import { useUnqueuedInput } from '../hooks/useUnqueuedInput'
 import type { ConfigOp } from '../lib/vyosApi'
 import { queueChanges } from '../store/pendingChanges'
 import QueuedBadge from './QueuedBadge'
@@ -48,7 +48,7 @@ export default function SettingsForm<V extends object>({
   const values = { ...saved, ...edits }
   const ops = toOps(saved, values)
   const edited = Object.keys(edits).length > 0
-  useUnloadQuestion(edited)
+  useUnqueuedInput(edited)
 
   const { submitted, onSubmit, clearSubmitted } = useCheckedSubmit(() => {
     if (ops.length > 0) {

@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Queued } from '../lib/queuedRows'
 import { toggleDeletion } from '../store/pendingChanges'
+import { forgetUnqueuedInput } from '../store/unqueuedInput'
 import BackLink from './BackLink'
 import DeleteDialog from './DeleteDialog'
 import QueuedBadge from './QueuedBadge'
@@ -56,7 +57,9 @@ export default function EntryPage<T>({
     setAsking(false)
     toggleDeletion(row?.queued, path, target)
     // The list offers to restore it, and a new entry has no page anymore.
-    if (!deleted) navigate(back.to)
+    if (deleted) return
+    forgetUnqueuedInput()
+    navigate(back.to)
   }
 
   return (

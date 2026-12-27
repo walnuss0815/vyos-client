@@ -159,9 +159,8 @@ warnings, if they are turned on.
 ### From a change to a saved configuration
 
 1. **Queue changes** in a form only collects the change. Lists mark it as
-   new, changed or to be deleted. If you close the tab while a form has input
-   that isn't queued, the browser asks first. If you open another page, that
-   input is lost without a question.
+   new, changed or to be deleted. If you close the tab or open another page
+   while a form has input that isn't queued, you are asked first.
 2. The bar at the bottom lists what is queued, in words or as VyOS commands.
    You can discard single changes there. **Commit** applies them to the
    running configuration, like `commit` on the command line.
