@@ -1,6 +1,5 @@
 import { ActionIcon, Drawer, VisuallyHidden } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
-import IconAddressBook from '@tabler/icons-react/icons/IconAddressBook'
 import IconArrowsExchange from '@tabler/icons-react/icons/IconArrowsExchange'
 import IconBox from '@tabler/icons-react/icons/IconBox'
 import IconBrandGithub from '@tabler/icons-react/icons/IconBrandGithub'
@@ -59,7 +58,6 @@ const menuGroups = [
     label: 'Services',
     items: [
       { to: '/service', label: 'Service', icon: IconServerCog },
-      { to: '/dhcp', label: 'DHCP', icon: IconAddressBook },
       { to: '/container', label: 'Container', icon: IconBox },
     ],
   },

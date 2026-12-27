@@ -29,9 +29,9 @@ risky changes.
   covered by a dedicated page.
 - **Dedicated config UIs** — typed forms instead of raw config paths for
   Firewall, DHCP, Interfaces, Routing (Static/BGP/OSPF), NAT, Policy,
-  PKI, System, Container, Service (17 tabs), VPN (8 tabs), Load
-  Balancing, High Availability, and Traffic Policy/QoS, plus a Logs
-  viewer and an optional read-only Files browser — see
+  PKI, System, Container, Service (a list with a page for each), VPN
+  (8 tabs), Load Balancing, High Availability, and Traffic Policy/QoS,
+  plus a Logs viewer and an optional read-only Files browser — see
   **[docs/get-started.md](docs/get-started.md)**'s Tour for the full
   breakdown of what each area covers.
 - **Commit / Save, matching VyOS's own model** — nothing is sent to VyOS

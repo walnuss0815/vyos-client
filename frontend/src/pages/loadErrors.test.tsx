@@ -5,7 +5,6 @@ import type { ComponentType } from 'react'
 import { describe, expect, it } from 'vitest'
 import { server } from '../test/mocks/server'
 import { createTestQueryClient, renderWithProviders } from '../test/testUtils'
-import DhcpNetworksPage from './dhcp/NetworksPage'
 import GroupsPage from './firewall/GroupsPage'
 import RulesetsPage from './firewall/RulesetsPage'
 import ZonesPage from './firewall/ZonesPage'
@@ -17,6 +16,9 @@ import BGPPage from './routing/BGPPage'
 import OSPFPage from './routing/OSPFPage'
 import OSPFv3Page from './routing/OSPFv3Page'
 import StaticRoutesPage from './routing/StaticRoutesPage'
+import DhcpLeasesPage from './service/DhcpLeasesPage'
+import DhcpNetworksPage from './service/DhcpNetworksPage'
+import ServicesPage from './service/ServicesPage'
 import IpsecCryptoPage from './vpn/IpsecCryptoPage'
 import IpsecRemoteAccessPage from './vpn/IpsecRemoteAccessPage'
 import IpsecSettingsPage from './vpn/IpsecSettingsPage'
@@ -39,7 +41,9 @@ const PAGES: { name: string; Page: ComponentType; empty: RegExp }[] = [
   { name: 'Bonding', Page: BondingPage, empty: /no bonds yet/i },
   { name: 'Bridge', Page: BridgePage, empty: /no bridges yet/i },
   { name: 'VRFs', Page: VrfPage, empty: /no vrfs configured yet|^routing table$/i },
-  { name: 'DHCP Networks', Page: DhcpNetworksPage, empty: /no shared networks configured yet/i },
+  { name: 'DHCP Networks', Page: DhcpNetworksPage, empty: /^switch on$/i },
+  { name: 'DHCP Leases', Page: DhcpLeasesPage, empty: /the dhcp server is not running/i },
+  { name: 'Services', Page: ServicesPage, empty: /^dhcp server$/i },
   { name: 'IPsec Crypto Groups', Page: IpsecCryptoPage, empty: /no ike groups yet/i },
   { name: 'IPsec Site-to-Site', Page: IpsecSiteToSitePage, empty: /no site-to-site peers yet/i },
   { name: 'IPsec Remote Access', Page: IpsecRemoteAccessPage, empty: /no connections yet/i },

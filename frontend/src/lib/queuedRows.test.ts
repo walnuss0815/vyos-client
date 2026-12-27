@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest'
 import type { PendingChange } from '../store/pendingChanges'
 import { bgpPeerPath, parseBgpPeers } from './bgpForm'
 import { containerNamePath, parseContainers } from './containerParse'
-import { parseSharedNetworks, staticMappingPath } from './dhcpConfigParse'
 import { parseRulesets, rulePath, type RulesetRef } from './firewallParse'
 import { reorderRuleOps } from './firewallRuleForm'
 import { parseVrfs, vrfPath } from './interfaceParse'
 import { natRulePath, parseNATConfig } from './natParse'
 import { applyChanges, changesAt, changesBelow, changesDeleting, queuedConfig, queuedRows } from './queuedRows'
+import { dhcpReservationPath, parseDhcpNetworks } from './serviceDhcpServerForm'
 import { mdnsRepeaterPath, parseMdnsRepeaterConfig } from './serviceMdnsParse'
 import type { ConfigOp } from './vyosApi'
 
@@ -195,14 +195,14 @@ describe('queuedRows', () => {
     })
   })
 
-  it('finds a DHCP static mapping in a subnet that is itself queued', () => {
-    const path = staticMappingPath('LAN', '192.0.2.0/24', 'printer')
+  it('finds a DHCP reservation in a subnet that is itself queued', () => {
+    const path = dhcpReservationPath('LAN', '192.0.2.0/24', 'printer')
     const rows = queuedRows({
       root: ['service', 'dhcp-server'],
       tree: null,
       changes: action(set([...path, 'ip-address'], '192.0.2.5')),
-      parse: (tree) => parseSharedNetworks(tree)[0]?.subnets[0]?.staticMappings ?? [],
-      path: (mapping) => staticMappingPath('LAN', '192.0.2.0/24', mapping.name),
+      parse: (tree) => parseDhcpNetworks(tree)[0]?.subnets[0]?.reservations ?? [],
+      path: ({ name }) => dhcpReservationPath('LAN', '192.0.2.0/24', name),
     })
     expect(rows).toMatchObject([{ name: 'printer', queued: 'new' }])
   })

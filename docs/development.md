@@ -164,8 +164,10 @@ in `frontend/src/components/` and describe their props themselves.
 **Page**
 
 - `AreaLayout` is the frame of an area with title, help and tabs.
-  `AreaAction` puts the page's main button into it. A page with several
-  lists has a `Section` for each, with its own button
+  `AreaAction` puts the page's main button into it. Each service is an area
+  of its own with the way `back` to the list, see
+  [ServiceLayout](../frontend/src/pages/service/ServiceLayout.tsx). A page
+  with several lists has a `Section` for each, with its own button
   ([example](../frontend/src/pages/policy/LocalRoutePage.tsx)).
 - `LoadState` shows the loader or the error until there is data. Don't
   return early on an error: that would throw away what is being typed.
@@ -196,7 +198,9 @@ in `frontend/src/components/` and describe their props themselves.
   view.
 - `ServiceSwitch` switches a service on, pauses and removes it. If VyOS
   doesn't accept the service without settings, `start` shows the form for
-  them. Pass a `warning` if removing it can lock the user out.
+  them. Pass a `warning` if removing it can lock the user out. A new service
+  also needs a row in the
+  [list of services](../frontend/src/pages/service/ServicesPage.tsx).
 - `StatusPanel` shows the live state of a service, with a refresh button,
   above its settings
   ([example](../frontend/src/pages/highavailability/VrrpPage.tsx)). Say in

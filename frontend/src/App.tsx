@@ -10,7 +10,6 @@ import ContainerLayout from './pages/container/ContainerLayout'
 // Not a lazyPage: after signing in, it would appear 0.3 seconds later,
 // because React shows a "Loading…" for at least that long.
 import DashboardPage from './pages/DashboardPage'
-import DHCPLayout from './pages/dhcp/DHCPLayout'
 import FilesLayout from './pages/FilesLayout'
 import FirewallLayout from './pages/firewall/FirewallLayout'
 import InterfacesLayout from './pages/interfaces/InterfacesLayout'
@@ -35,8 +34,6 @@ const ContainerPage = lazyPage(() => import('./pages/container/ContainerPage'))
 const ContainerNetworksPage = lazyPage(() => import('./pages/container/NetworksPage'))
 const RegistriesPage = lazyPage(() => import('./pages/container/RegistriesPage'))
 const ImagesPage = lazyPage(() => import('./pages/container/ImagesPage'))
-const LeasesPage = lazyPage(() => import('./pages/dhcp/LeasesPage'))
-const NetworksPage = lazyPage(() => import('./pages/dhcp/NetworksPage'))
 const GlobalOptionsPage = lazyPage(() => import('./pages/firewall/GlobalOptionsPage'))
 const GroupsPage = lazyPage(() => import('./pages/firewall/GroupsPage'))
 const RulesetDetailPage = lazyPage(() => import('./pages/firewall/RulesetDetailPage'))
@@ -74,6 +71,9 @@ const OSPFv3Page = lazyPage(() => import('./pages/routing/OSPFv3Page'))
 const StaticRoutesPage = lazyPage(() => import('./pages/routing/StaticRoutesPage'))
 const BroadcastRelayPage = lazyPage(() => import('./pages/service/BroadcastRelayPage'))
 const ConsoleServerPage = lazyPage(() => import('./pages/service/ConsoleServerPage'))
+const DhcpLeasesPage = lazyPage(() => import('./pages/service/DhcpLeasesPage'))
+const DhcpNetworkPage = lazyPage(() => import('./pages/service/DhcpNetworkPage'))
+const DhcpNetworksPage = lazyPage(() => import('./pages/service/DhcpNetworksPage'))
 const DhcpRelayPage = lazyPage(() => import('./pages/service/DhcpRelayPage'))
 const Dhcpv6NetworkPage = lazyPage(() => import('./pages/service/Dhcpv6NetworkPage'))
 const Dhcpv6ServerPage = lazyPage(() => import('./pages/service/Dhcpv6ServerPage'))
@@ -88,6 +88,7 @@ const NdpProxyPage = lazyPage(() => import('./pages/service/NdpProxyPage'))
 const NtpPage = lazyPage(() => import('./pages/service/NtpPage'))
 const RouterAdvertInterfacePage = lazyPage(() => import('./pages/service/RouterAdvertInterfacePage'))
 const RouterAdvertPage = lazyPage(() => import('./pages/service/RouterAdvertPage'))
+const ServicesPage = lazyPage(() => import('./pages/service/ServicesPage'))
 const SnmpPage = lazyPage(() => import('./pages/service/SnmpPage'))
 const SshPage = lazyPage(() => import('./pages/service/SshPage'))
 const TftpPage = lazyPage(() => import('./pages/service/TftpPage'))
@@ -119,10 +120,10 @@ function AreaIndex({ to, page: Page }: { to: string; page: ComponentType }) {
   )
 }
 
-/** Protocols used to be at /routes. */
-function OldRoutesRedirect() {
+/** For an area that used to be at `from`, such as Protocols at /routes. */
+function OldAreaRedirect({ from, to }: { from: string; to: string }) {
   const { pathname, search, hash } = useLocation()
-  return <Navigate to={pathname.replace(/^\/routes/i, '/protocols') + search + hash} replace />
+  return <Navigate to={to + pathname.slice(from.length) + search + hash} replace />
 }
 
 export default function App() {
@@ -148,12 +149,6 @@ export default function App() {
             <Route path="global-options" element={<GlobalOptionsPage />} />
           </Route>
 
-          <Route path="/dhcp" element={<DHCPLayout />}>
-            <Route index element={<AreaIndex to="leases" page={LeasesPage} />} />
-            <Route path="leases" element={<LeasesPage />} />
-            <Route path="networks" element={<NetworksPage />} />
-          </Route>
-
           <Route path="/interfaces" element={<InterfacesLayout />}>
             <Route index element={<AreaIndex to="live" page={LiveStatePage} />} />
             <Route path="live" element={<LiveStatePage />} />
@@ -163,7 +158,7 @@ export default function App() {
             <Route path="vrfs" element={<VrfPage />} />
           </Route>
 
-          <Route path="/routes/*" element={<OldRoutesRedirect />} />
+          <Route path="/routes/*" element={<OldAreaRedirect from="/routes" to="/protocols" />} />
           <Route path="/protocols" element={<RoutingLayout />}>
             <Route index element={<AreaIndex to="live" page={LiveRoutesPage} />} />
             <Route path="live" element={<LiveRoutesPage />} />
@@ -215,9 +210,16 @@ export default function App() {
             <Route path="defaults" element={<DefaultsPage />} />
           </Route>
 
+          <Route path="/dhcp/*" element={<OldAreaRedirect from="/dhcp" to="/service/dhcp-server" />} />
           <Route path="/service" element={<ServiceLayout />}>
-            <Route index element={<AreaIndex to="ntp" page={NtpPage} />} />
+            <Route index element={<ServicesPage />} />
             <Route path="ntp" element={<NtpPage />} />
+            <Route path="dhcp-server">
+              <Route index element={<AreaIndex to="networks" page={DhcpNetworksPage} />} />
+              <Route path="networks" element={<DhcpNetworksPage />} />
+              <Route path="networks/:name" element={<DhcpNetworkPage />} />
+              <Route path="leases" element={<DhcpLeasesPage />} />
+            </Route>
             <Route path="dhcp-relay" element={<DhcpRelayPage />} />
             <Route path="ssh" element={<SshPage />} />
             <Route path="https" element={<HttpsPage />} />

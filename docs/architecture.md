@@ -7,7 +7,7 @@ Browser (React SPA)                    Container on VyOS (host networking)
   - Login form                                    Go backend
   - Dashboard / Interfaces /       <--HTTPS-->     - serves the embedded SPA
     Routes / Config Tree /         (session          - /api/auth/*  (login/logout)
-    Firewall / DHCP pages          cookie,           - /api/config/* (BFF, config)
+    Firewall / Service pages        cookie,           - /api/config/* (BFF, config)
   - client-side "pending changes"   CSRF)            - /api/system/*, /api/interfaces,
     cart (sessionStorage)                              /api/routes (BFF, operational)
                                                        - holds VYOS_API_KEY
@@ -93,7 +93,7 @@ from **save** (persist the running configuration to disk). VyOS Client
 mirrors this exactly rather than inventing its own semantics:
 
 - Every editable page (Config Tree, Firewall, Interface Configuration,
-  and DHCP's Networks tab today — see [roadmap.md](roadmap.md) for
+  and the DHCP server's networks today — see [roadmap.md](roadmap.md) for
   what's still planned) writes into one shared client-side store —
   `frontend/src/store/pendingChanges.ts` — as a list of
   `{op: set|delete|comment, path, value}` entries. This is genuinely the
@@ -215,8 +215,8 @@ different VyOS REST endpoints and never conflated:
 - **Configuration** (`GET /api/config/*`) — what's *set*, via VyOS's
   `/retrieve` (`showConfig`) endpoint (`vyos.Client.ShowConfig`). This is
   what the Config Tree, Firewall, Interface Configuration
-  (Ethernet/Bonding/Bridge/VRFs), and DHCP's Networks tab
-  (shared networks/subnets) read and write.
+  (Ethernet/Bonding/Bridge/VRFs), and the DHCP server's networks
+  (with their subnets) read and write.
 - **Operational data** (`GET /api/system/info`, `/api/system/resources`,
   `/api/interfaces`, `/api/routes`, `/api/dhcp/leases`) — what's
   actually *running*, via VyOS's `/show` op-mode endpoint

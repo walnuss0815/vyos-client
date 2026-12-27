@@ -112,10 +112,6 @@ password (the default `vyos-users` auth mode from step 2) — or with
   rulesets between them, base and custom rulesets with rules you can
   move, IPv4 and IPv6 groups, and global options, with typed forms
   instead of raw config paths.
-- **DHCP** — live leases grouped by pool with a one-click "make static"
-  action per lease, plus a Networks tab for shared-network/subnet
-  configuration: pool-utilization bars, dynamic ranges, excluded
-  addresses, and full static-mapping (reservation) management.
 - **Interfaces** — live operational state, plus dedicated config forms
   for Ethernet, Bonding, and Bridge interfaces (addressing, description,
   MTU, VRF assignment, VLAN sub-interfaces) and VRF create/delete.
@@ -163,14 +159,16 @@ password (the default `vyos-users` auth mode from step 2) — or with
   this area, since it can take several minutes for a large image) -
   the container-definition form also flags an image that hasn't been
   pulled yet with a "Pull now" prompt inline.
-- **Service** — 17 tabs across two curated batches of `service`
-  sub-areas: NTP, SSH, the HTTPS API this app itself uses (changing it
-  carelessly can lock this app out - commit-confirm is essential
-  here), DHCP/DHCPv6 relay, DNS forwarding, Dynamic DNS, IPv6 Router
+- **Service** — one list of all services that shows which are on, off or
+  paused, with a page for each. The DHCP server has networks with their
+  usage, subnets, ranges and reservations, and a tab with the live leases,
+  which can be made static. The others are NTP, SSH, the HTTPS API this app
+  itself uses (changing it carelessly can lock this app out -
+  commit-confirm is essential here), DHCP/DHCPv6 relay, DNS forwarding, Dynamic DNS, IPv6 Router
   Advertisements, a DHCPv6 server, SNMP (v1/v2c and v3), TFTP server,
   broadcast-relay, mDNS repeater, LLDP, NDP proxy, event handler,
   console server, and Monitoring (Prometheus, Zabbix Agent, network
-  events). See [roadmap.md](roadmap.md) for exactly what each tab
+  events). See [roadmap.md](roadmap.md) for exactly what each page
   covers and excludes.
 - **VPN** — 8 tabs: IPsec (Crypto Groups for IKE and ESP groups, which
   also show who uses them, and the pre-shared keys, Site-to-Site with a
@@ -184,7 +182,7 @@ password (the default `vyos-users` auth mode from step 2) — or with
 - **Config Tree** — the entire running configuration as an editable tree,
   or as flat `set` commands (paste-friendly for bulk edits), each downloadable
   as a file (JSON or flat commands respectively). Every edit everywhere in
-  the app — Firewall, DHCP, Interfaces, or here — queues into the same
+  the app — Firewall, Service, Interfaces, or here — queues into the same
   pending-changes cart at the bottom of the screen — nothing is sent to
   VyOS until you click **Commit**. A separate **Import** tab uploads a
   configuration file and applies it directly through VyOS (not the

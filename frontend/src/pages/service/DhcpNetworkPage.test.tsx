@@ -1,0 +1,197 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { Route, Routes } from 'react-router-dom'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { usePendingChangesStore } from '../../store/pendingChanges'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
+import DhcpNetworkPage from './DhcpNetworkPage'
+
+const SERVICE = {
+  'dhcp-server': {
+    'shared-network-name': {
+      LAN: {
+        subnet: {
+          '192.0.2.0/24': {
+            'subnet-id': '7',
+            range: { 0: { start: '192.0.2.100', stop: '192.0.2.199' } },
+            'static-mapping': { printer: { mac: '02:00:00:00:00:01', 'ip-address': '192.0.2.10' } },
+          },
+        },
+      },
+      GUESTS: { subnet: { '198.51.100.0/24': { 'subnet-id': '9' } } },
+    },
+  },
+}
+const LAN = ['service', 'dhcp-server', 'shared-network-name', 'LAN']
+const SUBNET = [...LAN, 'subnet', '192.0.2.0/24']
+
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+const field = (name: string) => screen.getByRole('textbox', { name })
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+const row = (name: RegExp) => screen.getByRole('row', { name })
+const drawer = () => within(screen.getByRole('dialog'))
+const queueDrawer = () => userEvent.click(drawer().getByRole('button', { name: 'Queue changes' }))
+const load = (data: unknown) => server.use(http.get('/api/config/tree', () => HttpResponse.json({ data })))
+
+/** A text field of an entry in a list. */
+const entryField = (entry: string, name: string) =>
+  within(screen.getByRole('group', { name: entry })).getByRole('textbox', { name })
+
+beforeEach(() => {
+  usePendingChangesStore.setState({ changes: [] })
+  sessionStorage.clear()
+  load(SERVICE)
+})
+
+async function open(name = 'LAN') {
+  renderWithProviders(
+    <Routes>
+      <Route path="/service/dhcp-server/networks" element="The list" />
+      <Route path="/service/dhcp-server/networks/:name" element={<DhcpNetworkPage />} />
+    </Routes>,
+    { route: `/service/dhcp-server/networks/${name}` },
+  )
+  await screen.findByRole('link', { name: 'Networks' })
+}
+
+describe('DhcpNetworkPage', () => {
+  it('shows an error message when the query fails', async () => {
+    server.use(http.get('/api/config/tree', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
+    renderWithProviders(<DhcpNetworkPage />)
+    expect(await screen.findByText(/failed to load service configuration/i)).toBeInTheDocument()
+  })
+
+  it('lists the subnets and changes the network', async () => {
+    await open()
+    expect(row(/192.0.2.0\/24 7 192.0.2.100 - 192.0.2.199 86400 s printer/)).toBeInTheDocument()
+    await fill(field('Default router'), '192.0.2.1')
+    await fill(field('Domain'), 'lan.example.com')
+    await userEvent.type(screen.getByRole('combobox', { name: 'Name servers' }), '192.0.2.1,')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Authoritative' }))
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...LAN, 'option', 'default-router'], value: '192.0.2.1' },
+      { op: 'set', path: [...LAN, 'option', 'name-server'], value: '192.0.2.1', additive: true },
+      { op: 'set', path: [...LAN, 'option', 'domain-name'], value: 'lan.example.com' },
+      { op: 'set', path: [...LAN, 'authoritative'] },
+    ])
+  })
+
+  // The second one used to get the number of the first until the commit.
+  it('gives two new ranges their own numbers, also if the first is only queued', async () => {
+    await open()
+    await click('Edit subnet 192.0.2.0/24')
+    await click('Add range')
+    await fill(entryField('range 2', 'First address'), '192.0.2.20')
+    await fill(entryField('range 2', 'Last address'), '192.0.2.29')
+    await queueDrawer()
+    await click('Edit subnet 192.0.2.0/24')
+    await click('Add range')
+    expect(entryField('range 3', 'Range name')).toHaveValue('2')
+    await fill(entryField('range 3', 'First address'), '192.0.2.30')
+    await fill(entryField('range 3', 'Last address'), '192.0.2.39')
+    await queueDrawer()
+    expect(queuedOps().map(({ path, value }) => [path.at(-2), path.at(-1), value])).toEqual([
+      ['1', 'start', '192.0.2.20'],
+      ['1', 'stop', '192.0.2.29'],
+      ['2', 'start', '192.0.2.30'],
+      ['2', 'stop', '192.0.2.39'],
+    ])
+  })
+
+  it('checks ranges like VyOS', async () => {
+    await open()
+    await click('Edit subnet 192.0.2.0/24')
+    await fill(field('Last address'), '192.0.2.1')
+    expect(field('Last address')).toHaveAccessibleDescription("Can't be before the first address.")
+    await fill(field('Last address'), '192.0.3.1')
+    expect(field('Last address')).toHaveAccessibleDescription('Not in 192.0.2.0/24.')
+    await fill(field('Last address'), '192.0.2.150')
+    await click('Add range')
+    await fill(entryField('range 2', 'First address'), '192.0.2.90')
+    await fill(entryField('range 2', 'Last address'), '192.0.2.200')
+    expect(entryField('range 2', 'Last address')).toHaveAccessibleDescription('Overlaps with range 0.')
+  })
+
+  it('checks and adds a reservation', async () => {
+    await open()
+    await click('Edit subnet 192.0.2.0/24')
+    expect(entryField('reservation 1', 'Host name')).toBeDisabled()
+    await click('Add reservation')
+    const added = (name: string) => entryField('reservation 2', name)
+    await fill(added('Host name'), 'printer')
+    expect(added('Host name')).toHaveAccessibleDescription('printer already exists.')
+    await fill(added('Host name'), 'my_nas')
+    expect(added('Host name')).toHaveAccessibleDescription('Use only letters, digits, dots and -.')
+    await fill(added('Host name'), 'nas')
+    await fill(added('Address'), '192.0.2.10')
+    expect(added('Address')).toHaveAccessibleDescription('Already used by printer.')
+    await fill(added('Address'), '192.0.2.150')
+    expect(screen.getByText(/another device may already use it/)).toBeInTheDocument()
+    await queueDrawer()
+    expect(added('MAC address')).toHaveAccessibleDescription('Enter a MAC address or a DUID.')
+    await fill(added('MAC address'), '02:00:00:00:00:01')
+    expect(added('MAC address')).toHaveAccessibleDescription('Already used by printer.')
+    await fill(added('MAC address'), '02:00:00:00:00:02')
+    await fill(added('DUID'), '00:01')
+    expect(added('MAC address')).toHaveAccessibleDescription('Enter either a MAC address or a DUID.')
+    await fill(added('DUID'), '')
+    await queueDrawer()
+    const path = [...SUBNET, 'static-mapping', 'nas']
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...path, 'mac'], value: '02:00:00:00:00:02' },
+      { op: 'set', path: [...path, 'ip-address'], value: '192.0.2.150' },
+    ])
+  })
+
+  it('keeps a range or a reservation in a subnet, unless it had none', async () => {
+    await open()
+    await click('Edit subnet 192.0.2.0/24')
+    await click('Remove range 1')
+    await click('Remove reservation 1')
+    await queueDrawer()
+    expect(screen.getByText('Add a range or a reservation.')).toBeInTheDocument()
+    expect(queuedOps()).toEqual([])
+  })
+
+  it('keeps a subnet editable that gives no addresses', async () => {
+    await open('GUESTS')
+    await click('Edit subnet 198.51.100.0/24')
+    await fill(field('Lease time (seconds)'), '3600')
+    await queueDrawer()
+    expect(queuedOps()).toHaveLength(1)
+  })
+
+  it('adds a subnet with an ID that no network uses', async () => {
+    await open()
+    await click('Add subnet')
+    expect(field('ID')).toHaveValue('10')
+    await fill(field('Subnet'), '198.51.100.0/24')
+    expect(field('Subnet')).toHaveAccessibleDescription('198.51.100.0/24 already exists.')
+  })
+
+  it('shows only some names of many reservations', async () => {
+    const mappings = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`pc${i}`, i === 1 ? { disable: {} } : {}]))
+    load({
+      'dhcp-server': { 'shared-network-name': { LAN: { subnet: { '192.0.2.0/24': { 'static-mapping': mappings } } } } },
+    })
+    await open()
+    expect(row(/pc0, pc1 \(disabled\), pc2, pc3, pc4 and 2 more/)).toBeInTheDocument()
+  })
+
+  it('warns when the last subnet is deleted, which VyOS rejects', async () => {
+    await open()
+    await click('Delete subnet 192.0.2.0/24')
+    expect(queuedOps()).toEqual([{ op: 'delete', path: SUBNET }])
+    expect(screen.getByText(/doesn't accept a network without a subnet/)).toBeInTheDocument()
+  })
+
+  it('deletes the network and goes back to the list', async () => {
+    await open()
+    await click('Delete network LAN')
+    expect(queuedOps()).toEqual([{ op: 'delete', path: LAN }])
+    expect(screen.getByText('The list')).toBeInTheDocument()
+  })
+})

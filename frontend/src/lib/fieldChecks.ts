@@ -97,6 +97,31 @@ export function portError(input: string): string | undefined {
   return 'Enter a port from 1 to 65535, a range like 80-90 or a name like http.'
 }
 
+/** The name of a domain or host, or only its first part. */
+export function domainError(input: string): string | undefined {
+  const name = input.trim()
+  if (name && !/^[A-Za-z0-9][-.A-Za-z0-9]*$/.test(name)) return 'Use only letters, digits, dots and -.'
+}
+
+/** The name of a DHCP network or range. */
+export function dhcpNameError(input: string): string | undefined {
+  const name = input.trim()
+  if (name && !/^[-_a-zA-Z0-9][\w\-.+]*$/.test(name)) return 'Use only letters, digits and - _ . +.'
+}
+
+export function macError(input: string): string | undefined {
+  const mac = input.trim()
+  if (mac && !/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(mac)) return 'Enter an address like 02:00:00:12:34:56.'
+}
+
+/** The ID that a device chose for DHCP. */
+export function duidError(input: string): string | undefined {
+  const duid = input.trim()
+  if (duid && !/^([0-9a-f]{2}:){0,127}[0-9a-f]{2}$/i.test(duid)) {
+    return 'Enter pairs of digits with colons, like 00:01:ab.'
+  }
+}
+
 /** Ports as firewall and NAT rules match them: also several of them, and
  * with "!" in front everything but those. */
 export function portListError(input: string): string | undefined {

@@ -46,11 +46,14 @@ it("opens an area's first tab from its bare URL", async () => {
 })
 
 it.each([
-  ['/routes', '/protocols/live'],
-  ['/routes/bgp?a=1#b', '/protocols/bgp?a=1#b'],
-])('redirects the old address %s to %s', async (from, to) => {
+  ['/routes', '/protocols/live', 'Protocols'],
+  ['/routes/bgp?a=1#b', '/protocols/bgp?a=1#b', 'Protocols'],
+  ['/dhcp', '/service/dhcp-server/networks', 'DHCP server'],
+  ['/dhcp/networks', '/service/dhcp-server/networks', 'DHCP server'],
+  ['/dhcp/leases?a=1#b', '/service/dhcp-server/leases?a=1#b', 'DHCP server'],
+])('redirects the old address %s to %s', async (from, to, title) => {
   renderApp(from)
-  expect(await screen.findByRole('heading', { name: 'Protocols' })).toBeVisible()
+  expect(await screen.findByRole('heading', { name: title })).toBeVisible()
   await waitFor(() => expect(address()).toBe(to))
 })
 
@@ -61,6 +64,14 @@ it.each([
   renderApp(from)
   expect(await screen.findByRole('link', { name: tab, current: 'page' })).toBeVisible()
   await waitFor(() => expect(address()).toBe(to))
+})
+
+it('leads from a service back to the list of all services', async () => {
+  renderApp('/service/ntp')
+  expect(await screen.findByRole('heading', { level: 1, name: 'NTP' })).toBeVisible()
+  await userEvent.setup().click(screen.getByRole('link', { name: 'All services' }))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Service' })).toBeVisible()
+  expect(address()).toBe('/service')
 })
 
 it.each(['/nowhere', '/nat/nowhere', '//example.com'])('shows that %s does not exist', async (route) => {

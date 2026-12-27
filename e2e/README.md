@@ -191,8 +191,9 @@ and an IPv6 ruleset with rules, a move, an IPv6 group and global options,
 created, changed and deleted), `firewall-zones.spec.ts` (zones with
 members and rulesets of both families, likewise),
 `nat.spec.ts` (source, destination and static rules, created, changed
-and deleted), `dhcp.spec.ts` (shared network/
-subnet + static mapping), `qos.spec.ts` (rate-control policy + eth0
+and deleted), `dhcp.spec.ts` (the server switched on
+from the list of services with two networks, ranges and reservations, then
+changed and paused), `qos.spec.ts` (rate-control policy + eth0
 binding), `policy.spec.ts` (prefix, AS path and community
 lists and a route map, created, changed and deleted),
 `policy-local-route.spec.ts` (IPv4 and IPv6 rules, created, changed and
@@ -225,11 +226,8 @@ Three turned out to be genuine app bugs, fixed as part of writing these
 specs (not worked around in the tests):
 
 - **DHCP subnets need a range or a static mapping to commit at all**,
-  and neither can be added through this app's own UI until the subnet
-  already exists server-side (`RangeList`/`StaticMappingSection` only
-  ever operate on already-fetched config) - a real deadlock.
-  `NetworksPage.tsx`'s `CreateNetworkForm` gained optional "first
-  range" fields specifically to break it.
+  and neither could be added until the subnet existed on the router - a
+  real deadlock. The form for a new subnet now has both and requires one.
 - **Container networks need a prefix to commit at all**, same deadlock
   shape at the time. The form now has the prefixes and requires one.
 - **HAProxy's `verify()` requires both a service and a backend (and
