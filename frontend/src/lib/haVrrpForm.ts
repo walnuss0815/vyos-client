@@ -314,7 +314,7 @@ export function deleteVRRPSyncGroupOp(name: string): ConfigOp {
 }
 
 export function addVRRPSyncGroupMemberOp(syncGroupName: string, memberName: string): ConfigOp {
-  return { op: 'set', path: vrrpSyncGroupPath(syncGroupName, 'member'), value: memberName }
+  return { op: 'set', path: vrrpSyncGroupPath(syncGroupName, 'member'), value: memberName, additive: true }
 }
 
 export function removeVRRPSyncGroupMemberOp(syncGroupName: string, memberName: string): ConfigOp {

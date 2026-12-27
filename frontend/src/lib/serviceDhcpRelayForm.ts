@@ -106,7 +106,7 @@ export function addDHCPv6RelayListenInterfaceOps(interfaceName: string, address:
   const base = dhcpv6RelayListenInterfacePath(interfaceName)
   const ops: ConfigOp[] = [{ op: 'set', path: base }]
   const trimmedAddress = address.trim()
-  if (trimmedAddress) ops.push({ op: 'set', path: [...base, 'address'], value: trimmedAddress })
+  if (trimmedAddress) ops.push({ op: 'set', path: [...base, 'address'], value: trimmedAddress, additive: true })
   return ops
 }
 

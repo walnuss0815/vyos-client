@@ -63,7 +63,7 @@ export function useCommitConfirm(inCommitBar = false) {
   })
   const secondsLeft = secondsBlocked - UNDO_SECONDS
   const timeUp = secondsLeft <= 0
-  const owned = window !== null && window.owner === owner
+  const owned = window !== null && !window.abandoned && window.owner === owner
 
   return {
     kind: window?.kind,
@@ -75,7 +75,9 @@ export function useCommitConfirm(inCommitBar = false) {
         ? null
         : timeUp
           ? 'Time is up. VyOS is undoing the change.'
-          : 'Waiting for your confirmation of the last change.',
+          : window.abandoned
+            ? 'An earlier change was never confirmed. VyOS is about to undo it.'
+            : 'Waiting for your confirmation of the last change.',
     // VyOS rounds the window up to whole minutes, so prefer what it reports.
     start: (
       response: CommitResponse,
@@ -103,6 +105,10 @@ export function useCommitConfirm(inCommitBar = false) {
         // Only what was committed: edits queued during the window stay pending.
         usePendingChangesStore.getState().removeMany(kept.changes.map((c) => c.id))
         useUnsavedCommitStore.getState().markCommitted(kept.changes)
+        // After a reload, these are listed as lost, but they were committed.
+        usePendingChangesStore.setState((state) => ({
+          droppedSecretPaths: state.droppedSecretPaths.filter((path) => !kept.secretPaths?.includes(path)),
+        }))
       }
       return kept.alsoSave
     },

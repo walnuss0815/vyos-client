@@ -47,11 +47,13 @@ describe('static host mapping ops', () => {
         op: 'set',
         path: ['system', 'static-host-mapping', 'host-name', 'fileserver', 'inet'],
         value: '10.0.0.5',
+        additive: true,
       },
       {
         op: 'set',
         path: ['system', 'static-host-mapping', 'host-name', 'fileserver', 'alias'],
         value: 'files',
+        additive: true,
       },
     ])
   })
@@ -63,6 +65,7 @@ describe('static host mapping ops', () => {
         op: 'set',
         path: ['system', 'static-host-mapping', 'host-name', 'fileserver', 'inet'],
         value: '10.0.0.5',
+        additive: true,
       },
     ])
   })

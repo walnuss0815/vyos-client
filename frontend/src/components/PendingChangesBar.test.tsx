@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -20,16 +20,16 @@ beforeEach(() => {
 describe('PendingChangesBar', () => {
   it('renders nothing when there are no pending changes', () => {
     renderWithProviders(<PendingChangesBar />)
-    expect(screen.queryByText(/pending change/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/changes? queued/i)).not.toBeInTheDocument()
   })
 
-  it('shows the pending change count', () => {
+  it('shows the number of queued changes', () => {
     usePendingChangesStore
       .getState()
       .add({ op: { op: 'set', path: ['system', 'host-name'], value: 'r1' }, label: 'set host-name' })
 
     renderWithProviders(<PendingChangesBar />)
-    expect(screen.getByText(/1 pending change/i)).toBeInTheDocument()
+    expect(screen.getByText(/1 change queued/i)).toBeInTheDocument()
   })
 
   it('names the secret changes that were not restored', async () => {
@@ -54,42 +54,76 @@ describe('PendingChangesBar', () => {
     expect(screen.getByText(/re-enter it if still needed/i)).toBeInTheDocument()
   })
 
-  it('clears changes on Discard', async () => {
-    usePendingChangesStore
-      .getState()
-      .add({ op: { op: 'set', path: ['system', 'host-name'], value: 'r1' }, label: 'set host-name' })
-    const user = userEvent.setup()
-    renderWithProviders(<PendingChangesBar />)
+  describe('Discard all', () => {
+    async function openDialog() {
+      usePendingChangesStore
+        .getState()
+        .add({ op: { op: 'set', path: ['system', 'host-name'], value: 'r1' }, label: 'set host-name' })
+      const user = userEvent.setup()
+      renderWithProviders(<PendingChangesBar />)
+      await user.click(screen.getByRole('button', { name: 'Discard all' }))
+      return { user, dialog: within(await screen.findByRole('dialog', { name: 'Discard all queued changes?' })) }
+    }
 
-    await user.click(screen.getByRole('button', { name: /discard/i }))
-    await user.click(screen.getByRole('button', { name: /discard all 1\?/i }))
-    expect(usePendingChangesStore.getState().changes).toHaveLength(0)
+    it('asks first and then clears the queue', async () => {
+      const { user, dialog } = await openDialog()
+      expect(usePendingChangesStore.getState().changes).toHaveLength(1)
+
+      await user.click(dialog.getByRole('button', { name: 'Discard all' }))
+      expect(usePendingChangesStore.getState().changes).toHaveLength(0)
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('keeps the queue on Cancel', async () => {
+      const { user, dialog } = await openDialog()
+      await user.click(dialog.getByRole('button', { name: 'Cancel' }))
+      expect(usePendingChangesStore.getState().changes).toHaveLength(1)
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
   })
 
-  it('first click on Discard only asks for confirmation', async () => {
-    usePendingChangesStore
-      .getState()
-      .add({ op: { op: 'set', path: ['system', 'host-name'], value: 'r1' }, label: 'set host-name' })
-    const user = userEvent.setup()
-    renderWithProviders(<PendingChangesBar />)
+  describe('the list', () => {
+    const { add } = usePendingChangesStore.getState()
+    const commands = () => screen.queryAllByText(/^(set|delete) /).map((e) => e.textContent)
 
-    await user.click(screen.getByRole('button', { name: /discard/i }))
+    /** Queues each group in an event of its own. */
+    async function openList(...groups: Parameters<typeof add>[0][][]) {
+      for (const group of groups) {
+        group.forEach(add)
+        await Promise.resolve()
+      }
+      const user = userEvent.setup()
+      renderWithProviders(<PendingChangesBar />)
+      await user.click(screen.getByRole('button', { name: /queued/ }))
+      return user
+    }
 
-    expect(screen.getByRole('button', { name: /discard all 1\?/i })).toBeInTheDocument()
-    expect(usePendingChangesStore.getState().changes).toHaveLength(1)
-  })
+    const edit = [
+      { op: { op: 'delete' as const, path: ['system', 'host-name'] }, label: '' },
+      { op: { op: 'set' as const, path: ['system', 'host-name'], value: 'r1' }, label: '' },
+    ]
+    const ssh = [{ op: { op: 'set' as const, path: ['service', 'ssh'] }, label: '' }]
 
-  it('Discard confirmation resets on blur', async () => {
-    usePendingChangesStore
-      .getState()
-      .add({ op: { op: 'set', path: ['system', 'host-name'], value: 'r1' }, label: 'set host-name' })
-    const user = userEvent.setup()
-    renderWithProviders(<PendingChangesBar />)
+    it('shows and removes what one user action queued as one entry', async () => {
+      const user = await openList(edit, ssh)
+      expect(screen.getByRole('button', { name: /2 changes queued/ })).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: /discard/i }))
-    await user.click(screen.getByRole('button', { name: /^commit$/i }).parentElement as HTMLElement)
+      await user.click(screen.getByRole('button', { name: 'Discard change: system host-name: r1' }))
+      expect(usePendingChangesStore.getState().changes.map((c) => c.op)).toEqual([ssh[0].op])
+    })
 
-    expect(screen.getByRole('button', { name: /^discard$/i })).toBeInTheDocument()
+    it('shows the exact commands on request', async () => {
+      const user = await openList(edit, ssh)
+      expect(commands()).toEqual([])
+      await user.click(screen.getByRole('button', { name: 'Show VyOS commands' }))
+      expect(commands()).toEqual(['delete system host-name', "set system host-name 'r1'", 'set service ssh'])
+    })
+
+    it('uses the words of the page that queued the change', async () => {
+      await openList([{ ...ssh[0], summary: { kind: 'new', text: 'SSH access' } }])
+      expect(within(screen.getByRole('listitem')).getByText('New')).toBeInTheDocument()
+      expect(screen.getByText('SSH access')).toBeInTheDocument()
+    })
   })
 
   it('commits changes and clears the changeset on success', async () => {
@@ -202,7 +236,7 @@ describe('PendingChangesBar', () => {
 
       expect(screen.queryByText(/keep these changes/i)).not.toBeInTheDocument()
       expect(screen.getByText('Time is up. VyOS is undoing the change.')).toBeInTheDocument()
-      expect(screen.getByText(/1 pending change/i)).toBeInTheDocument()
+      expect(screen.getByText(/1 change queued/i)).toBeInTheDocument()
       expect(usePendingChangesStore.getState().changes).toHaveLength(1)
     } finally {
       vi.useRealTimers()
@@ -315,7 +349,9 @@ describe('PendingChangesBar', () => {
     const user = userEvent.setup()
     renderWithProviders(<PendingChangesBar />)
 
-    await user.click(screen.getByText(/1 pending change/i))
+    await user.click(screen.getByText(/1 change queued/i))
+    await user.click(screen.getByRole('button', { name: 'Show VyOS commands' }))
+    expect(screen.getAllByText(/••••••••/)).toHaveLength(2)
 
     const discardRow = screen.getByRole('button', { name: /discard change:/i })
     expect(discardRow.getAttribute('aria-label')).not.toContain('hunter2-super-secret')
@@ -503,7 +539,7 @@ describe('PendingChangesBar', () => {
     const user = userEvent.setup()
     renderWithProviders(<PendingChangesBar />)
 
-    await user.click(screen.getByRole('button', { name: /1 pending change/i }))
+    await user.click(screen.getByRole('button', { name: /1 change queued/i }))
 
     expect(screen.getByText(/contains an unsupported single quote/i)).toBeInTheDocument()
   })
@@ -548,8 +584,8 @@ describe('PendingChangesBar', () => {
     expect(screen.getByRole('button', { name: /^commit$/i })).toBeDisabled()
 
     const user = userEvent.setup()
-    await user.click(screen.getByRole('button', { name: /discard/i }))
-    await user.click(screen.getByRole('button', { name: /discard all/i }))
+    await user.click(screen.getByRole('button', { name: 'Discard all' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Discard all' }))
 
     expect(usePendingChangesStore.getState().changes).toHaveLength(0)
   })
@@ -572,7 +608,7 @@ describe('PendingChangesBar', () => {
   })
 
   describe('committed but not saved', () => {
-    it('shows a persistent message and Save button after a plain Commit (no Save)', async () => {
+    it('shows a persistent message after a plain Commit (no Save)', async () => {
       usePendingChangesStore
         .getState()
         .add({ op: { op: 'set', path: ['system', 'host-name'], value: 'r1' }, label: 'set host-name' })
@@ -628,7 +664,7 @@ describe('PendingChangesBar', () => {
       renderWithProviders(<PendingChangesBar />)
       await screen.findByText(/committed but not saved/i)
 
-      await user.click(screen.getByRole('button', { name: /^save$/i }))
+      await user.click(screen.getByRole('button', { name: 'Save configuration' }))
 
       await waitFor(() => {
         expect(useUnsavedCommitStore.getState().committedChanges).toHaveLength(0)
@@ -645,7 +681,7 @@ describe('PendingChangesBar', () => {
       renderWithProviders(<PendingChangesBar />)
       await screen.findByText(/committed but not saved/i)
 
-      await user.click(screen.getByRole('button', { name: /^save$/i }))
+      await user.click(screen.getByRole('button', { name: 'Save configuration' }))
 
       expect(await screen.findByText(/disk full/i)).toBeInTheDocument()
       // Must still be present - the config really is unsaved - so
@@ -667,26 +703,15 @@ describe('PendingChangesBar', () => {
       renderWithProviders(<PendingChangesBar />)
       await screen.findByText(/committed but not saved/i)
 
-      await user.click(screen.getByRole('button', { name: /mark as saved/i }))
-      await user.click(screen.getByRole('button', { name: /confirm mark as saved/i }))
+      await user.click(screen.getByRole('button', { name: 'Mark as saved' }))
+      expect(useUnsavedCommitStore.getState().committedChanges).toHaveLength(1)
+      await user.click(
+        within(await screen.findByRole('dialog', { name: 'Mark as saved?' })).getByRole('button', { name: 'Mark as saved' }),
+      )
 
       expect(screen.queryByText(/committed but not saved/i)).not.toBeInTheDocument()
       expect(useUnsavedCommitStore.getState().committedChanges).toHaveLength(0)
       expect(saveSpy).not.toHaveBeenCalled()
-    })
-
-    it('first click on Mark as saved only asks for confirmation', async () => {
-      useUnsavedCommitStore.setState({
-        committedChanges: [{ id: 'c1', op: { op: 'set', path: ['system', 'host-name'], value: 'r1' }, label: '' }],
-      })
-      const user = userEvent.setup()
-      renderWithProviders(<PendingChangesBar />)
-      await screen.findByText(/committed but not saved/i)
-
-      await user.click(screen.getByRole('button', { name: /mark as saved/i }))
-
-      expect(screen.getByRole('button', { name: /confirm mark as saved/i })).toBeInTheDocument()
-      expect(useUnsavedCommitStore.getState().committedChanges).toHaveLength(1)
     })
 
     it('keeps the flag true if Save fails after confirming a commit-confirm without "& Save"', async () => {

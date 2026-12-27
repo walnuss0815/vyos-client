@@ -193,8 +193,8 @@ password (the default `vyos-users` auth mode from step 2) — or with
   removed) or **Full replace** (VyOS's own `load` semantics; can lock
   you out if the file doesn't include a working HTTPS API setup, so use
   Safe apply here too).
-- **Pending changes bar** — review what you've queued, discard it, or
-  commit it. "Safe apply" starts a VyOS commit-confirm timer: if you don't
+- **Pending changes bar** — review what you've queued, in words or as
+  the exact VyOS commands, discard it, or commit it. "Safe apply" starts a VyOS commit-confirm timer: if you don't
   click **Keep changes** within the countdown, VyOS undoes the change —
   useful when you're not 100% sure a change won't lock you out. By default
   the router **reboots** for this and starts with the last saved
@@ -203,16 +203,17 @@ password (the default `vyos-users` auth mode from step 2) — or with
   the previous configuration without a reboot. The app shows which of the
   two applies. Until you confirm, or until 30 seconds after the
   countdown ended, you can queue changes but not commit, save, import or
-  roll back.
+  roll back. The countdown goes on if you reload the page.
 - **Commit vs Save** — mirrors VyOS's own distinction. **Commit** applies
   to the running configuration immediately (like typing `commit` at the
   CLI); **Save** persists the running configuration to `/config/config.boot`
   (like `save`), independent of Commit. If you commit without saving, the
   pending-changes bar stays visible with a collapsed, expandable list of
-  exactly what's committed but not saved, plus a **Save** button, once
+  exactly what's committed but not saved, plus a **Save configuration**
+  button, once
   the cart is otherwise empty — a plain reload doesn't clear it, only
   actually saving does (or dismissing it via "Mark as saved", if it's
-  gone stale). A **Rollback** button next to Save discards those
+  gone stale). A **Rollback** button next to it discards those
   changes entirely, restoring the last saved configuration — always
   behind its own commit-confirm window. If you don't confirm it, only the
   `reload` setting brings the discarded changes back; a reboot also ends

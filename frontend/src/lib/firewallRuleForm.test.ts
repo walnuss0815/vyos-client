@@ -356,8 +356,8 @@ describe('subtreeToSetOps', () => {
     })
     expect(ops).toEqual([
       { op: 'set', path: ['a', 'leaf'], value: 'x' },
-      { op: 'set', path: ['a', 'multi'], value: '1' },
-      { op: 'set', path: ['a', 'multi'], value: '2' },
+      { op: 'set', path: ['a', 'multi'], value: '1', additive: true },
+      { op: 'set', path: ['a', 'multi'], value: '2', additive: true },
       { op: 'set', path: ['a', 'flag'] },
       { op: 'set', path: ['a', 'nested', 'tag', 'deep'], value: 'y' },
     ])

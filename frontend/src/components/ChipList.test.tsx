@@ -33,7 +33,7 @@ describe('ChipList', () => {
 
     const { changes } = usePendingChangesStore.getState()
     expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'set', path: [...basePath, 'name-server'], value: '1.1.1.1' })
+    expect(changes[0].op).toEqual({ op: 'set', path: [...basePath, 'name-server'], value: '1.1.1.1', additive: true })
   })
 
   it('queues a delete op under the given leaf when removing a value', async () => {

@@ -88,6 +88,7 @@ describe('LocalRoutePage', () => {
       op: 'set',
       path: ['policy', 'local-route', 'rule', '100', 'source', 'address'],
       value: '198.51.100.0/24',
+      additive: true,
     })
   })
 

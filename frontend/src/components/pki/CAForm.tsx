@@ -45,7 +45,7 @@ export default function CAForm({ ca, existingNames, onDone }: CAFormProps) {
     // commit+refetch.
     if (isCreate && firstCrl.trim()) {
       add({
-        op: { op: 'set', path: [...pkiCAPath(trimmedName), 'crl'], value: firstCrl.trim() },
+        op: { op: 'set', path: [...pkiCAPath(trimmedName), 'crl'], value: firstCrl.trim(), additive: true },
         label: `set pki ca ${trimmedName} crl '${firstCrl.trim()}'`,
       })
     }

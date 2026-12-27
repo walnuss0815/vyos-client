@@ -50,7 +50,7 @@ export function addPskOps(name: string, options: PskFormOptions): ConfigOp[] {
   const base = ipsecPskPath(name)
   const ops: ConfigOp[] = [{ op: 'set', path: base }]
   for (const id of options.ids) {
-    ops.push({ op: 'set', path: [...base, 'id'], value: id })
+    ops.push({ op: 'set', path: [...base, 'id'], value: id, additive: true })
   }
   const trimmedSecret = options.secret.trim()
   if (trimmedSecret) ops.push({ op: 'set', path: [...base, 'secret'], value: trimmedSecret })
@@ -66,7 +66,7 @@ export function addPpkOps(name: string, options: PskFormOptions): ConfigOp[] {
   const base = ipsecPpkPath(name)
   const ops: ConfigOp[] = [{ op: 'set', path: base }]
   for (const id of options.ids) {
-    ops.push({ op: 'set', path: [...base, 'id'], value: id })
+    ops.push({ op: 'set', path: [...base, 'id'], value: id, additive: true })
   }
   const trimmedSecret = options.secret.trim()
   if (trimmedSecret) ops.push({ op: 'set', path: [...base, 'secret'], value: trimmedSecret })

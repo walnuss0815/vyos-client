@@ -84,7 +84,7 @@ describe('DHCPv6 relay listen-interface ops', () => {
     ])
     expect(addDHCPv6RelayListenInterfaceOps('eth0', 'fe80::1')).toEqual([
       { op: 'set', path: ['service', 'dhcpv6-relay', 'listen-interface', 'eth0'] },
-      { op: 'set', path: ['service', 'dhcpv6-relay', 'listen-interface', 'eth0', 'address'], value: 'fe80::1' },
+      { op: 'set', path: ['service', 'dhcpv6-relay', 'listen-interface', 'eth0', 'address'], value: 'fe80::1', additive: true },
     ])
   })
 

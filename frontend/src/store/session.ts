@@ -19,7 +19,7 @@ function rememberUser(previous: string | null, user: string) {
   const changed = last !== null && last !== user
   if (changed) {
     usePendingChangesStore.getState().clear()
-    useConfirmWindowStore.getState().forgetChanges()
+    useConfirmWindowStore.getState().abandon()
   }
   sessionStorage.setItem(LAST_USER_KEY, user)
   return changed
@@ -123,7 +123,7 @@ export const useSessionStore = create<SessionState>((set, get) => {
         // browser, or be visible to a different administrator who logs
         // in on the same tab afterward.
         usePendingChangesStore.getState().clear()
-        useConfirmWindowStore.getState().forgetChanges()
+        useConfirmWindowStore.getState().abandon()
         // Committed-but-unsaved paths and values must not show to the
         // next user of a shared browser either.
         useUnsavedCommitStore.getState().markSaved()

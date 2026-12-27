@@ -102,7 +102,7 @@ function CreateGroupForm({
     const groupName = trimmedName
     const memberLeaf = GROUP_MEMBER_LEAF[type]
     add({
-      op: { op: 'set', path: groupPath(type, groupName, memberLeaf), value: firstMember.trim() },
+      op: { op: 'set', path: groupPath(type, groupName, memberLeaf), value: firstMember.trim(), additive: true },
       label: `set group ${type} ${groupName} ${memberLeaf} '${firstMember.trim()}'`,
     })
     if (description.trim()) {
@@ -174,7 +174,7 @@ function GroupCard({ group }: { group: FirewallGroup }) {
   function queueAddMember() {
     if (!newMember) return
     add({
-      op: { op: 'set', path: groupPath(group.type, group.name, memberLeaf), value: newMember },
+      op: { op: 'set', path: groupPath(group.type, group.name, memberLeaf), value: newMember, additive: true },
       label: `set group ${group.type} ${group.name} ${memberLeaf} '${newMember}'`,
     })
     setNewMember('')

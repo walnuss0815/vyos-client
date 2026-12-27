@@ -441,6 +441,9 @@ export interface ConfigOp {
   op: ConfigOpKind
   path: string[]
   value?: string
+  /** Set when `value` is added to a list. VyOS uses the same command to
+   * replace a single value. Only for this app, commit() removes it. */
+  additive?: true
 }
 
 export interface CommitResponse {
@@ -458,7 +461,8 @@ export interface CommitResponse {
  * or VyOS undoes the change (see hooks/useUndoNotice.ts). */
 export function commit(ops: ConfigOp[], confirmSeconds?: number): Promise<CommitResponse> {
   return apiRequest<CommitResponse>('/api/config/commit', {
-    body: { ops, confirmSeconds: confirmSeconds || undefined },
+    // The backend rejects unknown fields.
+    body: { ops: ops.map(({ op, path, value }) => ({ op, path, value })), confirmSeconds: confirmSeconds || undefined },
   })
 }
 

@@ -69,7 +69,7 @@ describe('GeneralPage', () => {
 
     const { changes } = usePendingChangesStore.getState()
     expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'set', path: ['system', 'name-server'], value: '9.9.9.9' })
+    expect(changes[0].op).toEqual({ op: 'set', path: ['system', 'name-server'], value: '9.9.9.9', additive: true })
   })
 
   it('creates a new static host mapping', async () => {
@@ -93,6 +93,7 @@ describe('GeneralPage', () => {
       op: 'set',
       path: ['system', 'static-host-mapping', 'host-name', 'printer', 'inet'],
       value: '10.0.0.9',
+      additive: true,
     })
   })
 
@@ -130,16 +131,19 @@ describe('GeneralPage', () => {
       op: 'set',
       path: ['system', 'static-host-mapping', 'host-name', 'printer', 'inet'],
       value: '10.0.0.9',
+      additive: true,
     })
     expect(ops).toContainEqual({
       op: 'set',
       path: ['system', 'static-host-mapping', 'host-name', 'printer', 'inet'],
       value: '10.0.0.10',
+      additive: true,
     })
     expect(ops).toContainEqual({
       op: 'set',
       path: ['system', 'static-host-mapping', 'host-name', 'printer', 'alias'],
       value: 'printer1',
+      additive: true,
     })
   })
 

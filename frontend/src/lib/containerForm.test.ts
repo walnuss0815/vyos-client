@@ -66,8 +66,8 @@ describe('containerFormToOps - creating a new container', () => {
     expect(ops).toEqual(
       expect.arrayContaining([
         { op: 'set', path: ['container', 'name', 'web'] },
-        { op: 'set', path: ['container', 'name', 'web', 'capability'], value: 'net-admin' },
-        { op: 'set', path: ['container', 'name', 'web', 'capability'], value: 'sys-time' },
+        { op: 'set', path: ['container', 'name', 'web', 'capability'], value: 'net-admin', additive: true },
+        { op: 'set', path: ['container', 'name', 'web', 'capability'], value: 'sys-time', additive: true },
       ]),
     )
     expect(ops).toHaveLength(3)
@@ -109,7 +109,7 @@ describe('containerFormToOps - editing an existing container', () => {
 
     expect(ops).toEqual(
       expect.arrayContaining([
-        { op: 'set', path: ['container', 'name', 'web', 'capability'], value: 'sys-time' },
+        { op: 'set', path: ['container', 'name', 'web', 'capability'], value: 'sys-time', additive: true },
         { op: 'delete', path: ['container', 'name', 'web', 'capability'], value: 'chown' },
       ]),
     )

@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import { createJSONStorage, persist } from 'zustand/middleware'
+import { carriesSecret } from '../lib/masking'
 import type { PendingChange } from './pendingChanges'
 
 export interface ConfirmWindow {
@@ -7,11 +9,16 @@ export interface ConfirmWindow {
   endsAt: number
   /** What to record as committed once confirmed (empty for a rollback). */
   changes: PendingChange[]
+  /** After a reload: the paths (space-joined, never values) of committed
+   * changes that are missing in `changes` because they contain a secret. */
+  secretPaths?: string[]
   /** Whether to save right after confirming ("Commit & Save"). */
   alsoSave: boolean
   /** The mounted component offering the "Keep" button, or null when
    * that is up to the commit bar. */
   owner: string | null
+  /** The user who started it has left, so nobody can confirm it here. */
+  abandoned?: true
 }
 
 interface ConfirmWindowState {
@@ -20,9 +27,9 @@ interface ConfirmWindowState {
   close: () => void
   /** Hands the "Keep" button over to the commit bar when `owner` unmounts. */
   release: (owner: string) => void
-  /** Drops the recorded changes but keeps the window, for when another
-   * user may be the next to see it. */
-  forgetChanges: () => void
+  /** For when another user may be the next to use this tab: only blocks
+   * further commits until VyOS has undone the change. */
+  abandon: () => void
 }
 
 /**
@@ -31,13 +38,37 @@ interface ConfirmWindowState {
  * releases apply a second commit even though they reject it while the
  * timer runs, so all three check this before starting anything.
  * Stays set for a while after `endsAt` - see useCommitConfirm.
- * In memory only: a page reload loses it.
+ * Kept in sessionStorage without secrets, so it survives a reload.
  */
-export const useConfirmWindowStore = create<ConfirmWindowState>((set) => ({
-  window: null,
-  open: (window) => set({ window }),
-  close: () => set({ window: null }),
-  release: (owner) =>
-    set((state) => (state.window?.owner === owner ? { window: { ...state.window, owner: null } } : state)),
-  forgetChanges: () => set((state) => (state.window ? { window: { ...state.window, changes: [] } } : state)),
-}))
+export const useConfirmWindowStore = create<ConfirmWindowState>()(
+  persist(
+    (set) => ({
+      window: null,
+      open: (window) => set({ window }),
+      close: () => set({ window: null }),
+      release: (owner) =>
+        set((state) => (state.window?.owner === owner ? { window: { ...state.window, owner: null } } : state)),
+      abandon: () =>
+        set((state) => (state.window ? { window: { ...state.window, changes: [], abandoned: true } } : state)),
+    }),
+    {
+      name: 'vyos-client-confirm-window',
+      storage: createJSONStorage(() => sessionStorage),
+      partialize: ({ window }) => ({
+        window:
+          window === null || window.abandoned
+            ? null
+            : {
+                ...window,
+                changes: window.changes.filter((c) => !carriesSecret(c.op)),
+                secretPaths: [
+                  ...(window.secretPaths ?? []),
+                  ...window.changes.filter((c) => carriesSecret(c.op)).map((c) => c.op.path.join(' ')),
+                ],
+                // After a reload, the component that offered "Keep" is gone.
+                owner: null,
+              },
+      }),
+    },
+  ),
+)

@@ -248,6 +248,7 @@ describe('StaticRoutesPage', () => {
       op: 'set',
       path: ['protocols', 'static', 'route', '192.0.2.0/24', 'dhcp-interface'],
       value: 'eth3',
+      additive: true,
     })
   })
 

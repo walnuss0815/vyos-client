@@ -101,6 +101,18 @@ mirrors this exactly rather than inventing its own semantics:
   until the user clicks Commit. It's persisted to `sessionStorage` so a
   reload doesn't lose your work, but that's scoped to one browser
   tab/session, not shared server-side state.
+  Everything one event handler queues gets the same `group`, so the
+  changes of one user action are one entry in the commit bar and are
+  removed together. A `set` that adds a value to a list is marked
+  `additive`, because VyOS uses the same command to replace a single
+  value; the mark isn't sent to the backend.
+- `frontend/src/lib/queuedRows.ts` applies the queue to the fetched
+  configuration, so a list shows queued items as new, changed or to be
+  deleted before the commit. Only the VRFs page uses it so far; the
+  other lists show the committed state.
+- `PendingChangesBar.tsx` describes each entry in words, taken from the
+  `summary` the page queued with it or else from the config paths, and
+  shows the exact commands on request. Both forms mask secrets.
 - **Commit** batches the queued ops into one call to VyOS's `/configure`
   (`POST /api/config/commit` on the backend), which VyOS applies and
   commits as a single transaction — if any operation fails, nothing in
@@ -117,7 +129,13 @@ mirrors this exactly rather than inventing its own semantics:
   `frontend/src/store/confirmWindow.ts` holds the open window for the
   whole tab: commit, save, import and rollback stay disabled until it is
   confirmed, or until 30 seconds after it ran out, because VyOS can take
-  that long to undo the change.
+  that long to undo the change. It is kept in `sessionStorage`, so the
+  countdown goes on after a page reload. Changes with secrets are not
+  stored: after a reload, "Keep changes" still confirms them, but the
+  list of unsaved commits can't show them. After a logout, or if another
+  user signs in, the window can't be confirmed in that tab anymore; it
+  only blocks further commits until VyOS has undone the change or the
+  page is reloaded.
 - **Save** (`POST /api/config/save`) calls VyOS's `/config-file` with
   `{"op":"save"}`, independent of Commit — useful for persisting changes
   made outside the UI too.
@@ -144,10 +162,10 @@ session, or another browser is invisible to it.
 
 Two actions are offered on that persistent message:
 
-- **Save** — the same `POST /api/config/save` as above, clearing the
-  tracked list on success. A "Mark as saved" link next to it clears the
-  list without calling the API at all, for when it's gone stale (e.g.
-  already saved via the CLI instead).
+- **Save configuration** — the same `POST /api/config/save` as above,
+  clearing the tracked list on success. "Mark as saved" next to it
+  clears the list, after a confirmation, without calling the API at all,
+  for when it's gone stale (e.g. already saved via the CLI instead).
 - **Rollback** (`POST /api/config/rollback`) — discards the tracked
   changes entirely by replacing the running configuration with
   whatever's saved on disk. Backed by a new
@@ -543,19 +561,15 @@ had, rather than any new privileged access:
    protect this specific commit the way it does everywhere else. VyOS's
    commit-confirm is a dumb timer, not a health check: it only avoids
    reverting if something explicitly calls the confirm endpoint within
-   the window (see `configure.go`'s doc comment). But confirming is
+   the window (see `configure.go`'s doc comment). Confirming is
    normally done by a human clicking "Keep changes" in
-   `PendingChangesBar`, from in-memory state that isn't persisted
-   anywhere and is destroyed along with the old container the moment
-   this exact commit recreates it. The new container has no memory of
-   the pending confirm and no mechanism to resume/re-show it, so the
-   window always expires unconfirmed and VyOS always reverts the image
-   change afterward, *regardless of whether the new image came up
-   perfectly healthy* - Safe apply only reliably protects against the
-   new image never coming up at all (nobody could confirm it either
-   way), not against "it worked, but silently got reverted anyway".
-   `UpgradesPage.tsx`'s own success message explains this trade-off
-   rather than recommending Safe apply for this case.
+   `PendingChangesBar`. The browser tab remembers the open window, but
+   this exact commit recreates the container that has to forward the
+   confirmation. If the new one isn't up in time, or nobody signs in
+   again when `SESSION_SECRET` isn't set, VyOS reverts the image change
+   *even if the new image came up perfectly healthy*. `UpgradesPage.tsx`
+   explains this trade-off rather than recommending Safe apply for this
+   case.
 
 One assumption underlies step 4 that this project could not verify in
 CI (there is no container-lifecycle simulation in
@@ -1001,6 +1015,8 @@ Pages are built from a few shared parts in `frontend/src/components`;
   the first column stays and the others move below it.
 - `FormDrawer`: form in a side drawer. It doesn't submit while a field
   shows an error, and asks before it discards input.
+- `DeleteAction`: a row's delete button. For a row that is queued for
+  deletion, it takes that back instead.
 
 `FormDrawer` and `Modal` are open for as long as they are rendered, so
 every opening starts with fresh form state.

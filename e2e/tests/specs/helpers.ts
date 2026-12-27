@@ -36,7 +36,7 @@ export async function login(page: Page): Promise<void> {
 export async function commitPendingChanges(page: Page): Promise<void> {
   await page.getByLabel('Safe apply').uncheck()
   await page.getByRole('button', { name: 'Commit', exact: true }).click()
-  await expect(page.getByText(/pending change/)).toHaveCount(0, { timeout: 30_000 })
+  await expect(page.getByText(/changes? queued/)).toHaveCount(0, { timeout: 30_000 })
 }
 
 /**

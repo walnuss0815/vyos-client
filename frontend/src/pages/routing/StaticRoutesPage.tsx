@@ -125,7 +125,7 @@ function CreateRouteForm({
 
     if (viaKind === 'dhcp-interface') {
       add({
-        op: { op: 'set', path: [...base, 'dhcp-interface'], value: viaValue.trim() },
+        op: { op: 'set', path: [...base, 'dhcp-interface'], value: viaValue.trim(), additive: true },
         label: `set ${pathLabel} dhcp-interface '${viaValue.trim()}'`,
       })
     } else if (viaKind === 'reject' || viaKind === 'blackhole') {

@@ -47,6 +47,7 @@ describe('IpsecSiteToSitePage', () => {
       op: 'set',
       path: ['vpn', 'ipsec', 'site-to-site', 'peer', 'peer-1', 'remote-address'],
       value: '203.0.113.1',
+      additive: true,
     })
   })
 
@@ -75,11 +76,13 @@ describe('IpsecSiteToSitePage', () => {
       op: 'set',
       path: ['vpn', 'ipsec', 'site-to-site', 'peer', 'peer-1', 'tunnel', '0', 'local', 'prefix'],
       value: '192.168.1.0/24',
+      additive: true,
     })
     expect(ops).toContainEqual({
       op: 'set',
       path: ['vpn', 'ipsec', 'site-to-site', 'peer', 'peer-1', 'tunnel', '0', 'remote', 'prefix'],
       value: '10.0.0.0/24',
+      additive: true,
     })
   })
 

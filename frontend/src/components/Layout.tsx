@@ -266,7 +266,7 @@ export default function Layout() {
         <Menu />
       </aside>
 
-      <main id="content" tabIndex={-1} className="flex-1 overflow-y-auto pt-14 pb-24 outline-none lg:pt-0">
+      <main id="content" tabIndex={-1} className="flex-1 overflow-y-auto pt-14 pb-44 outline-none lg:pt-0 lg:pb-24">
         <ConfigWarningsBanner />
         <ErrorBoundary pageKey={location.pathname}>
           {/* Only the first page shows the fallback: the router navigates

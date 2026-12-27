@@ -113,6 +113,7 @@ describe('NetworkCard', () => {
     expect(changes).toEqual([
       {
         id: expect.any(String),
+        group: expect.any(String),
         op: {
           op: 'set',
           path: ['service', 'dhcp-server', 'shared-network-name', 'LAN', 'option', 'default-router'],

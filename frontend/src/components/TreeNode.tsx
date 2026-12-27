@@ -303,7 +303,7 @@ function AddValueForm({ path, existingValues }: { path: string[]; existingValues
 
   function submit() {
     if (!value || taken) return
-    add({ op: { op: 'set', path, value }, label: `set ${path.join(' ')} '${value}'` })
+    add({ op: { op: 'set', path, value, additive: true }, label: `set ${path.join(' ')} '${value}'` })
     setValue('')
   }
 

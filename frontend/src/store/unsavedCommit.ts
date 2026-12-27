@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
-import { isMaskedPath } from '../lib/masking'
+import { carriesSecret } from '../lib/masking'
 import type { PendingChange } from './pendingChanges'
 
 interface UnsavedCommitState {
@@ -99,7 +99,7 @@ export const useUnsavedCommitStore = create<UnsavedCommitState>()(
       // will undercount after one until re-committed, a safer failure
       // mode than persisting the real secret.
       partialize: (state) => ({
-        committedChanges: state.committedChanges.filter((c) => !c.op.value || !isMaskedPath(c.op.path)),
+        committedChanges: state.committedChanges.filter((c) => !carriesSecret(c.op)),
       }),
     },
   ),

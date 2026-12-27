@@ -70,7 +70,12 @@ export default function ImportConfigPanel() {
       // ops to record; a synthetic entry still marks the config as
       // committed but not saved.
       const label = `import (${mode})`
-      const imported: PendingChange = { id: crypto.randomUUID(), op: { op: 'comment', path: [label] }, label }
+      const imported: PendingChange = {
+        id: crypto.randomUUID(),
+        op: { op: 'comment', path: [label] },
+        label,
+        summary: { kind: 'changed', text: `Imported configuration (${mode})` },
+      }
       const result = await api.importConfig(content, mode, safeApply ? confirmSeconds : undefined)
       if (result.pendingConfirm) {
         confirm.start(result, confirmSeconds, { kind: 'import', changes: [imported], alsoSave: false })

@@ -108,6 +108,7 @@ describe('StaticMappingSection', () => {
     expect(changes).toEqual([
       {
         id: expect.any(String),
+        group: expect.any(String),
         op: { op: 'set', path: [...basePath, 'client1', 'ip-address'], value: '192.168.1.200' },
         label: expect.any(String),
       },

@@ -219,9 +219,8 @@ export default function UpgradesPage() {
       {upgradeAlreadyQueued && (
         <p className="text-sm text-warning-500">
           Note that Safe apply can&apos;t actually protect this particular commit: it
-          recreates this very container, so nothing can be left running to show the "Keep changes?"
-          confirm panel or click it - the commit-confirm window will always expire unconfirmed and
-          VyOS will revert it after the timer, even if the new image came up perfectly healthy. A
+          recreates this very container, and only the new one can confirm the change. If that takes
+          longer than the countdown, VyOS reverts the upgrade, even if the new image is healthy. A
           plain Commit (or Commit &amp; Save) is what actually keeps an upgrade - if the new image
           fails to start at all, recovery currently requires the VyOS CLI/console directly, not this
           app.

@@ -156,6 +156,7 @@ describe('routeMapRuleFormToOps - creating a new rule', () => {
           op: 'set',
           path: ['policy', 'route-map', 'EXPORT', 'rule', '10', 'set', 'community', 'add'],
           value: 'no-export',
+          additive: true,
         },
         { op: 'set', path: ['policy', 'route-map', 'EXPORT', 'rule', '10', 'set', 'community', 'none'] },
       ]),

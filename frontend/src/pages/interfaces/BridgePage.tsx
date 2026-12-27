@@ -18,7 +18,7 @@ import { usePendingChangesStore } from '../../store/pendingChanges'
 export default function BridgePage() {
   const { bridgeInterfaces, vrfs, interfacesLoaded, isLoading, isError } = useInterfaceConfig()
   const [showCreate, setShowCreate] = useState(false)
-  const vrfOptions = vrfs.map((v) => v.name)
+  const vrfOptions = vrfs.filter((v) => v.queued !== 'deleted').map((v) => v.name)
 
   return (
     <div>

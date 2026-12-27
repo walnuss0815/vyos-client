@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import ChipList from '../ChipList'
+import { multiValueDiffOps } from '../../lib/configOps'
 import { deleteStaticHostMappingOp } from '../../lib/systemGeneralForm'
 import { staticHostMappingPath } from '../../lib/systemParse'
 import type { StaticHostMapping } from '../../lib/systemTypes'
@@ -112,10 +113,7 @@ function CreateMappingForm({
   function submit() {
     if (!valid) return
     const base = staticHostMappingPath(trimmedHostName)
-    const ops = [
-      ...addresses.map((a) => ({ op: 'set' as const, path: [...base, 'inet'], value: a })),
-      ...aliases.map((al) => ({ op: 'set' as const, path: [...base, 'alias'], value: al })),
-    ]
+    const ops = [...multiValueDiffOps([...base, 'inet'], [], addresses), ...multiValueDiffOps([...base, 'alias'], [], aliases)]
     for (const op of ops) {
       add({ op, label: `${op.op} ${op.path.join(' ')}${op.value ? ` '${op.value}'` : ''}` })
     }

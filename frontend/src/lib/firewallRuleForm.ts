@@ -270,7 +270,7 @@ export function reorderRuleOps(
  * leaf value, an array is a multi-value leaf, and `{}` is a flag node
  * (set with no value). Tag nodes are just nested objects. */
 export function subtreeToSetOps(path: string[], raw: unknown): ConfigOp[] {
-  if (Array.isArray(raw)) return raw.map((v): ConfigOp => ({ op: 'set', path, value: String(v) }))
+  if (Array.isArray(raw)) return raw.map((v): ConfigOp => ({ op: 'set', path, value: String(v), additive: true }))
   if (typeof raw !== 'object' || raw === null) return [{ op: 'set', path, value: String(raw) }]
   const entries = Object.entries(raw)
   if (entries.length === 0) return [{ op: 'set', path }]

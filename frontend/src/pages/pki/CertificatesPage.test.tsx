@@ -82,6 +82,7 @@ describe('CertificatesPage', () => {
       op: 'set',
       path: ['pki', 'certificate', 'vyos_cert', 'acme', 'domain-name'],
       value: 'www.vyos.example.com',
+      additive: true,
     })
   })
 

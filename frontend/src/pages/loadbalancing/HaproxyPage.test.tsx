@@ -145,6 +145,7 @@ describe('HaproxyPage', () => {
       op: 'set',
       path: ['load-balancing', 'haproxy', 'backend', 'db-servers', 'rule', '1', 'domain-name'],
       value: 'db.example.com',
+      additive: true,
     })
     expect(ops).toContainEqual({
       op: 'set',
@@ -181,6 +182,7 @@ describe('HaproxyPage', () => {
       op: 'set',
       path: ['load-balancing', 'haproxy', 'service', 'api', 'rule', '1', 'domain-name'],
       value: 'api.example.com',
+      additive: true,
     })
     expect(ops).toContainEqual({
       op: 'set',

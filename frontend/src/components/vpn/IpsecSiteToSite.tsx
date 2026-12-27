@@ -146,7 +146,7 @@ function PeerForm({
     for (const op of ops) add({ op, label: `${op.op} ${op.path.join(' ')}${op.value ? ` '${op.value}'` : ''}` })
     if (isCreate && remoteAddress.trim()) {
       const path = [...ipsecPeerPath(trimmedName), 'remote-address']
-      add({ op: { op: 'set', path, value: remoteAddress.trim() }, label: `set ${path.join(' ')} '${remoteAddress.trim()}'` })
+      add({ op: { op: 'set', path, value: remoteAddress.trim(), additive: true }, label: `set ${path.join(' ')} '${remoteAddress.trim()}'` })
     }
     // A peer's tunnels (traffic selectors) used to only be addable
     // AFTER the peer already existed - TunnelsSection only ever
@@ -160,13 +160,13 @@ function PeerForm({
       const base = [...ipsecPeerPath(trimmedName), 'tunnel', trimmedTunnelId]
       if (firstTunnelLocalPrefix.trim()) {
         add({
-          op: { op: 'set', path: [...base, 'local', 'prefix'], value: firstTunnelLocalPrefix.trim() },
+          op: { op: 'set', path: [...base, 'local', 'prefix'], value: firstTunnelLocalPrefix.trim(), additive: true },
           label: `set ${base.join(' ')} local prefix '${firstTunnelLocalPrefix.trim()}'`,
         })
       }
       if (firstTunnelRemotePrefix.trim()) {
         add({
-          op: { op: 'set', path: [...base, 'remote', 'prefix'], value: firstTunnelRemotePrefix.trim() },
+          op: { op: 'set', path: [...base, 'remote', 'prefix'], value: firstTunnelRemotePrefix.trim(), additive: true },
           label: `set ${base.join(' ')} remote prefix '${firstTunnelRemotePrefix.trim()}'`,
         })
       }

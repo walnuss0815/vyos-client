@@ -86,7 +86,7 @@ export function addAccelPppClientIpPoolOps(
   const base = accelPppClientIpPoolPath(kind, name)
   const ops: ConfigOp[] = [{ op: 'set', path: base }]
   for (const range of options.ranges) {
-    ops.push({ op: 'set', path: [...base, 'range'], value: range })
+    ops.push({ op: 'set', path: [...base, 'range'], value: range, additive: true })
   }
   if (options.nextPool.trim()) ops.push({ op: 'set', path: [...base, 'next-pool'], value: options.nextPool.trim() })
   return ops

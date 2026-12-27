@@ -85,6 +85,38 @@ describe('VrfPage', () => {
     expect(queuedOps()).toEqual([{ op: 'delete', path: ['vrf', 'name', 'blue'] }])
   })
 
+  it('shows what is queued and lets a deletion be undone', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<VrfPage />)
+    await user.click(await screen.findByRole('button', { name: 'Delete VRF blue' }))
+    expect(names()).toEqual(['blueTo be deleted', 'red'])
+
+    await user.click(screen.getByRole('button', { name: 'Restore VRF blue' }))
+    expect(names()).toEqual(['blue', 'red'])
+    expect(queuedOps()).toEqual([])
+  })
+
+  it('drops a new VRF from the queue instead of deleting it', async () => {
+    const user = await openForm()
+    await user.keyboard('green')
+    await user.type(screen.getByRole('textbox', { name: 'Routing table ID' }), '300{Enter}')
+    expect(names()).toEqual(['blue', 'greenNew', 'red'])
+
+    await user.click(screen.getByRole('button', { name: 'Delete VRF green' }))
+    expect(names()).toEqual(['blue', 'red'])
+    expect(queuedOps()).toEqual([])
+  })
+
+  it.each([
+    ['green', { op: 'set' as const, path: ['vrf', 'name', 'green', 'table'], value: '300' }, 'VRF green already exists.'],
+    ['red', { op: 'delete' as const, path: ['vrf', 'name', 'red'] }, /commit the deletion of vrf red/i],
+  ])('treats the queued name %s as taken', async (name, op, error) => {
+    usePendingChangesStore.getState().add({ op, label: '' })
+    await openForm()
+    await userEvent.keyboard(name)
+    expect(screen.getByText(error)).toBeInTheDocument()
+  })
+
   it('creates a new VRF with a name and routing table ID', async () => {
     const user = await openForm()
     await user.keyboard('green')

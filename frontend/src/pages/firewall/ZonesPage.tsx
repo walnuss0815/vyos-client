@@ -105,7 +105,7 @@ function CreateZoneForm({ existingNames, onDone }: { existingNames: string[]; on
     } else {
       for (const iface of ifaceList) {
         add({
-          op: { op: 'set', path: zonePath(zoneName, 'member', 'interface'), value: iface },
+          op: { op: 'set', path: zonePath(zoneName, 'member', 'interface'), value: iface, additive: true },
           label: `set zone ${zoneName} member interface '${iface}'`,
         })
       }
@@ -236,7 +236,7 @@ function ZoneCard({ zone }: { zone: FirewallZone }) {
   function queueAddInterface() {
     if (!newInterface) return
     add({
-      op: { op: 'set', path: zonePath(zone.name, 'member', 'interface'), value: newInterface },
+      op: { op: 'set', path: zonePath(zone.name, 'member', 'interface'), value: newInterface, additive: true },
       label: `set zone ${zone.name} member interface '${newInterface}'`,
     })
     setNewInterface('')

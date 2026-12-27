@@ -3,6 +3,8 @@ import { useMediaQuery } from '@mantine/hooks'
 import type { ReactNode } from 'react'
 import { useSort } from '../hooks/useSort'
 import { sortRows } from '../lib/sortable'
+import type { Queued } from '../lib/queuedRows'
+import QueuedBadge from './QueuedBadge'
 import SortableHeader from './SortableHeader'
 
 export interface Column<T> {
@@ -14,15 +16,18 @@ export interface Column<T> {
   mono?: boolean
 }
 
+const QUEUED_LABELS = { new: 'New', changed: 'Changed', deleted: 'To be deleted' }
+
 interface DataTableProps<T> {
-  rows: T[]
+  /** Rows from queuedRows get a badge if a queued change affects them. */
+  rows: Queued<T>[]
   rowKey: (row: T) => string
   /** The first column is the row's name. It can also render badges, which
    * are placed next to it. If it is sortable, the table starts sorted by
    * it, otherwise in the order of `rows`. */
   columns: Column<T>[]
   /** RowActions at the end of the row. */
-  actions?: (row: T) => ReactNode
+  actions?: (row: Queued<T>) => ReactNode
   /** Shown instead of rows, such as "No VRFs yet." */
   empty: string
   /** The page's add button, shown below `empty`. */
@@ -68,10 +73,17 @@ export default function DataTable<T>({ rows, rowKey, columns, actions, empty, em
         </Table.Thead>
         <Table.Tbody>
           {sorted.map((row) => (
-            <Table.Tr key={rowKey(row)}>
+            <Table.Tr key={rowKey(row)} c={row.queued === 'deleted' ? 'dimmed' : undefined}>
               <Table.Td ff={nameColumn.mono ? 'monospace' : undefined}>
                 <Group gap={6} style={{ overflowWrap: 'anywhere' }}>
-                  {nameColumn.render(row)}
+                  {row.queued === 'deleted' ? (
+                    <Group gap={6} td="line-through">
+                      {nameColumn.render(row)}
+                    </Group>
+                  ) : (
+                    nameColumn.render(row)
+                  )}
+                  {row.queued && <QueuedBadge kind={row.queued}>{QUEUED_LABELS[row.queued]}</QueuedBadge>}
                 </Group>
                 {narrow &&
                   details.map((column) => (
