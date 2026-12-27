@@ -34,6 +34,14 @@ describe('isSensitiveLeaf', () => {
   })
 })
 
+it('masks leaves that are only secret below certain nodes', () => {
+  const isMasked = (path: string) => isMaskedPath(path.split(' '))
+  expect(isMasked('protocols nhrp tunnel tun0 authentication')).toBe(true)
+  expect(isMasked('system config-management commit-archive location')).toBe(true)
+  expect(isMasked('protocols ospf area 0 authentication')).toBe(false)
+  expect(isMasked('tunnel tun0 authentication')).toBe(false)
+})
+
 describe('isSensitivePath', () => {
   it('checks only the last path segment', () => {
     expect(isSensitivePath(['service', 'https', 'api', 'keys', 'id', 'ui', 'key'])).toBe(true)

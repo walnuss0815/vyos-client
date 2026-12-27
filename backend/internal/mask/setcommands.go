@@ -60,11 +60,7 @@ func redactSetLine(line string) string {
 	if !last.quoted {
 		return line
 	}
-	leaf := tokens[len(tokens)-2]
-	// Reconstructs just the last two semantic path segments for
-	// IsMaskedPath - the leaf name, and the token immediately before
-	// it, which for a tag node is its identifier (e.g. an environment
-	// variable's name). That is enough for IsMaskedPath to catch both
+	// The path without `set` and the value. IsMaskedPath catches both
 	// the ordinary exact-leaf-name case (e.g. ... 'x' key '<value>')
 	// and the generic "<identifier> value '<value>'" shape (e.g.
 	// container/event-handler environment variables) - see that
@@ -74,9 +70,10 @@ func redactSetLine(line string) string {
 	// `environment 'DB_PASSWORD' value 'x'`. Using a bare schema
 	// keyword here (e.g. "authentication") is harmless, since the
 	// identifier only matters when the leaf is the generic "value".
-	// tokens has at least 3 entries here (checked above), so
-	// tokens[len(tokens)-3] never panics.
-	path := []string{tokens[len(tokens)-3].text, leaf.text}
+	path := make([]string, 0, len(tokens)-2)
+	for _, token := range tokens[1 : len(tokens)-1] {
+		path = append(path, token.text)
+	}
 	if !IsMaskedPath(path) {
 		return line
 	}

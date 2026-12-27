@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/walnuss0815/vyos-client/backend/internal/mask"
@@ -277,5 +278,32 @@ func TestSensitiveFieldsListMatchesSharedSource(t *testing.T) {
 				"run: cp %s %s",
 			sharedSource, embeddedCopy,
 		)
+	}
+}
+
+func TestIsMaskedPath_SensitivePaths(t *testing.T) {
+	for path, want := range map[string]bool{
+		"protocols nhrp tunnel tun0 authentication":                true,
+		"nhrp tunnel tun0 authentication":                          true,
+		"system config-management commit-archive location":         true,
+		"protocols ospf area 0 authentication":                     false,
+		"interfaces tunnel tun0 authentication":                    false,
+		"tunnel tun0 authentication":                               false,
+		"service dhcp-server location":                             false,
+		"protocols nhrp tunnel tun0 authentication something-else": false,
+	} {
+		if got := mask.IsMaskedPath(strings.Fields(path)); got != want {
+			t.Errorf("IsMaskedPath(%s) = %v, want %v", path, got, want)
+		}
+	}
+}
+
+func TestRedactSetCommands_SensitivePaths(t *testing.T) {
+	got := mask.RedactSetCommands("set protocols nhrp tunnel tun0 authentication 'secret1'\n" +
+		"set protocols nhrp tunnel 'tun1' authentication 'secret2'\n" +
+		"set system config-management commit-archive location 'scp://u:secret3@192.0.2.1/x'\n" +
+		"set protocols ospf area 0 authentication 'md5'\n")
+	if strings.Contains(got, "secret") || !strings.Contains(got, "authentication 'md5'") {
+		t.Errorf("got %s", got)
 	}
 }

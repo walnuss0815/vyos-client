@@ -170,6 +170,9 @@ many other secret-shaped leaves — API keys, RADIUS/TACACS+ shared
 secrets, IPsec pre-shared secrets, WireGuard private keys — **are**
 returned verbatim by `/retrieve`.
 
+A few names are only a secret in one place, such as `authentication` of an
+NHRP tunnel. The same file lists those as `sensitivePaths`.
+
 **Tag-node identifiers, not just fixed leaf names:** the exact-match
 rule above only ever catches a fixed, known-in-advance schema leaf name
 — it can't help with a container's or event-handler's `environment`
