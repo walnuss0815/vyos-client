@@ -1,58 +1,89 @@
 import { expect, test, type Page } from '@playwright/test'
-import { commitPendingChanges, login, resetConfig } from './helpers'
+import { commitPendingChanges, login, openDrawer, queueDrawer, resetConfig, textField } from './helpers'
 
-// Leave nothing behind on the shared VM (see resetConfig).
-test.afterEach(() =>
-  resetConfig([['system', 'host-name']]),
-)
+const HOST = ['system', 'static-host-mapping', 'host-name', 'e2e-tree']
+const IMPORTED = ['system', 'static-host-mapping', 'host-name', 'e2e-import']
 
-const ORIGINAL_HOSTNAME = 'vyos' // the live-ISO default
+// Leave nothing behind on the shared VM (see resetConfig). Without a host
+// name, VyOS uses "vyos", the default that other specs expect.
+test.afterEach(() => resetConfig([['system', 'host-name'], HOST, IMPORTED]))
 
-/**
- * A real round-trip through the commit pipeline against the actual
- * VyOS VM: edit `system host-name` via the Config Tree, commit
- * (safe-apply off, so it's immediate - no confirm step to wait
- * through), then verify the change actually landed by reloading the
- * Dashboard, which re-fetches GET /api/system/info fresh - a second,
- * independent call to the real VyOS instance, not just trusting the
- * UI's optimistic state. Restores the original hostname at the end so
- * this test doesn't leave the shared VyOS VM (and other specs, which
- * assert on the live-ISO default hostname) mutated regardless of test
- * run order.
- */
-test('edits and commits system host-name, and it round-trips through a real VyOS commit', async ({
-  page,
-}) => {
-  const newHostname = `e2e-${Date.now()}`
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
-  await login(page)
-  await editAndCommitHostname(page, newHostname)
-  await editAndCommitHostname(page, ORIGINAL_HOSTNAME)
-})
-
-async function editAndCommitHostname(page: Page, newValue: string) {
+async function openTree(page: Page, ...nodes: string[]) {
   await page.goto('/config-tree')
+  for (const node of nodes) await button(page, node).click()
+}
 
-  // TreeNode's expand/collapse toggle button's accessible name is the
-  // triangle glyph plus the segment name together (they're both inside
-  // the same <button>), not just the segment name alone - "▸" when
-  // collapsed (its initial state after this fresh navigation, since
-  // only the root's direct children are auto-expanded).
-  await page.getByRole('button', { name: '▸ system' }).click()
+/** Opens the drawer to edit a value and enters another one. */
+async function editValue(page: Page, node: string, value: string) {
+  const drawer = await openDrawer(page, `Edit ${node}`)
+  await textField(drawer, 'Value').fill(value)
+  await queueDrawer(drawer)
+}
 
-  // LeafRow's outer wrapper - not just the inner row div - since the
-  // edit input/Queue button only appear in a sibling div under this
-  // outer one once editing starts, not inside the row div itself.
-  const hostNameRow = page.locator('.flex.flex-col.gap-1.py-1.pl-1').filter({ hasText: 'host-name' })
-  await hostNameRow.getByRole('button', { name: 'Edit' }).click()
-  await hostNameRow.getByRole('textbox').fill(newValue)
-  await hostNameRow.getByRole('button', { name: 'Queue' }).click()
+/** Adds a node without unfolding the tree, or a value to a list. */
+async function add(page: Page, opener: string, node: string | undefined, value: string) {
+  const drawer = await openDrawer(page, opener)
+  if (node) await textField(drawer, 'Node').fill(node)
+  await textField(drawer, 'Value').fill(value)
+  await queueDrawer(drawer)
+}
 
+test('adds, changes and deletes in the Config Tree through real VyOS commits', async ({ page }) => {
+  const hostname = `e2e-${Date.now()}`
+  const host = HOST.join(' ')
+  await login(page)
+
+  await openTree(page)
+  // Also works if the router has no host name, after a retry. If it has one,
+  // VyOS replaces it.
+  await add(page, 'Add node', 'system host-name', hostname)
+  await add(page, 'Add node', `${host} inet`, '192.0.2.9')
+  await add(page, 'Add to system', `${HOST.slice(1).join(' ')} alias`, 'e2e-alias')
+  await expect(page.getByText('3 changes queued')).toBeVisible()
   await commitPendingChanges(page)
 
-  // Reload from scratch (not just trusting the UI's optimistic state)
-  // so this re-fetches GET /api/system/info fresh. Scoped to <main>
-  // since the sidebar header also shows the hostname.
+  // Loaded again from the router.
   await page.goto('/')
-  await expect(page.getByRole('main').getByText(newValue, { exact: true })).toBeVisible()
-}
+  await expect(page.getByRole('main').getByText(hostname, { exact: true })).toBeVisible()
+
+  await openTree(page, 'system', 'static-host-mapping', 'host-name', 'e2e-tree')
+  // VyOS returns a list with one value like a single value.
+  await editValue(page, `${host} inet`, '192.0.2.10')
+  await add(page, `Add to ${host}`, 'inet', '192.0.2.11')
+  await button(page, `Delete ${host} alias`).click()
+  await commitPendingChanges(page)
+
+  await openTree(page, 'system', 'static-host-mapping', 'host-name', 'e2e-tree')
+  const addresses = page.getByRole('list', { name: `${host} inet`, exact: true })
+  await expect(addresses.getByRole('listitem')).toHaveText(['192.0.2.10', '192.0.2.11'])
+  await expect(page.getByText('alias', { exact: true })).toHaveCount(0)
+
+  await button(page, `Delete ${host} inet 192.0.2.10`).click()
+  await expect(addresses).toContainText('To be deleted')
+  await button(page, `Restore ${host} inet`).click()
+  await expect(page.getByText(/changes? queued/)).toHaveCount(0)
+})
+
+test('imports a file, keeps it, and refuses a masked one', async ({ page }) => {
+  await login(page)
+  await page.goto('/config-tree/import')
+  const choose = (text: string) =>
+    page
+      .getByLabel('Configuration file')
+      .setInputFiles({ name: 'config.txt', mimeType: 'text/plain', buffer: Buffer.from(text) })
+
+  await choose("set system login user x authentication encrypted-password '••••••••'\n")
+  await expect(page.getByText(/Passwords and keys are masked in this file/)).toBeVisible()
+  await expect(button(page, 'Import configuration')).toBeDisabled()
+
+  await choose('system {\n static-host-mapping {\n  host-name e2e-import {\n   inet 192.0.2.12\n  }\n }\n}\n')
+  await expect(page.getByLabel('Safe apply')).toBeChecked()
+  await button(page, 'Import configuration').click()
+  await button(page, 'Keep changes').click({ timeout: 60_000 })
+  await expect(page.getByText('Configuration imported successfully.')).toBeVisible()
+
+  await openTree(page, 'system', 'static-host-mapping', 'host-name', 'e2e-import')
+  await expect(page.getByText('192.0.2.12', { exact: true })).toBeVisible()
+})

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 export interface Sample {
   /** `Date.now()`-style epoch milliseconds - not the server's clock,
@@ -44,21 +44,19 @@ export function useSampleHistory(
   value: number | undefined,
   maxSamples: number = DEFAULT_MAX_SAMPLES,
 ): Sample[] {
-  const [samples, setSamples] = useState<Sample[]>([])
+  const [history, setHistory] = useState<{ updatedAt: number; samples: Sample[] }>({ updatedAt: 0, samples: [] })
 
-  useEffect(() => {
-    if (dataUpdatedAt === 0 || value === undefined) return
-    setSamples((prev) => [...prev, { t: dataUpdatedAt, v: value }].slice(-maxSamples))
-    // Deliberately NOT depending on `value` here (see doc comment
-    // above) or `maxSamples` (a fixed prop in practice, and
-    // re-slicing on every value-add already keeps the array bounded
-    // regardless) - only a genuinely new poll should append a sample.
-    // This is also a deliberate, necessary use of setState-in-effect:
-    // accumulating history *is* the synchronization-with-an-external-
-    // event this effect exists for (a completed poll), not derivable
-    // state a plain render could compute instead.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/set-state-in-effect
-  }, [dataUpdatedAt])
+  // During the render, not in an effect: that would first render without the
+  // new sample.
+  if (dataUpdatedAt !== history.updatedAt) {
+    setHistory({
+      updatedAt: dataUpdatedAt,
+      samples:
+        value === undefined
+          ? history.samples
+          : [...history.samples, { t: dataUpdatedAt, v: value }].slice(-maxSamples),
+    })
+  }
 
-  return samples
+  return history.samples
 }

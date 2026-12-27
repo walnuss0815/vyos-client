@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { getLogs, type GetLogsParams } from '../lib/vyosApi'
 import { mergeLogLines } from '../lib/mergeLogLines'
 
@@ -46,48 +46,40 @@ export function useLogs(options: UseLogsOptions) {
   const { autoPoll, enabled = true, ...params } = options
   const { source, facility, priority, container, lines } = params
 
+  const queryKey = ['logs', source, facility, priority, container, lines]
   const query = useQuery({
-    queryKey: ['logs', source, facility, priority, container, lines],
+    queryKey,
     queryFn: () => getLogs(params),
     refetchInterval: autoPoll ? LOG_AUTO_POLL_MS : false,
     enabled,
   })
 
-  const [displayLines, setDisplayLines] = useState<string[]>([])
+  const command = JSON.stringify(queryKey)
+  const [shown, setShown] = useState<{ command: string; updatedAt: number; lines: string[] }>({
+    command,
+    updatedAt: 0,
+    lines: [],
+  })
 
-  useEffect(() => {
-    setDisplayLines([])
-    // Resets the accumulated view whenever the underlying command
-    // changes - intentionally a separate effect from the merge one
-    // below, so a parameter change clears the view immediately rather
-    // than waiting for (and then merging against) the new source's
-    // first poll. This is a deliberate, necessary use of
-    // setState-in-effect: resetting accumulated history *is* the
-    // synchronization-with-an-external-event (the source/params
-    // actually changing) this effect exists for, not derivable state
-    // a plain render could compute instead - same reasoning as
-    // useSampleHistory.ts.
-    // oxlint-disable-next-line react/set-state-in-effect
-  }, [source, facility, priority, container, lines])
-
-  useEffect(() => {
-    if (!query.data) return
-    setDisplayLines((prev) => mergeLogLines(prev, query.data.lines).slice(-MAX_DISPLAY_LINES))
-    // Appends exactly one merge per actual poll - keyed off
-    // dataUpdatedAt (a real fetch just completed) rather than
-    // query.data/query.data.lines directly, so a poll that returns
-    // identical content still ticks the merge (a no-op via
-    // mergeLogLines) instead of the effect silently never re-running.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/set-state-in-effect
-  }, [query.dataUpdatedAt])
+  // During the render, not in an effect: that would show the lines of the
+  // previous log for a moment. `dataUpdatedAt` changes with every poll, even
+  // if it returns the same lines.
+  if (shown.command !== command || shown.updatedAt !== query.dataUpdatedAt) {
+    const previous = shown.command === command ? shown.lines : []
+    setShown({
+      command,
+      updatedAt: query.dataUpdatedAt,
+      lines: query.data ? mergeLogLines(previous, query.data.lines).slice(-MAX_DISPLAY_LINES) : previous,
+    })
+  }
 
   return {
-    lines: displayLines,
+    lines: shown.lines,
     truncated: query.data?.truncated ?? false,
-    isLoading: query.isLoading,
+    loaded: query.data !== undefined,
     isError: query.isError,
     isFetching: query.isFetching,
     refetch: query.refetch,
-    clear: () => setDisplayLines([]),
+    clear: () => setShown({ ...shown, lines: [] }),
   }
 }

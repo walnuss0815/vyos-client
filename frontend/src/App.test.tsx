@@ -54,6 +54,15 @@ it.each([
   await waitFor(() => expect(address()).toBe(to))
 })
 
+it.each([
+  ['/config-tree', '/config-tree/tree', 'Tree'],
+  ['/config-tree/import', '/config-tree/import', 'Import'],
+])('opens %s as %s', async (from, to, tab) => {
+  renderApp(from)
+  expect(await screen.findByRole('link', { name: tab, current: 'page' })).toBeVisible()
+  await waitFor(() => expect(address()).toBe(to))
+})
+
 it.each(['/nowhere', '/nat/nowhere', '//example.com'])('shows that %s does not exist', async (route) => {
   renderApp(route)
   expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeVisible()

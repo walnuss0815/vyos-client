@@ -41,8 +41,7 @@ test('creates and changes a user through real VyOS commits, without exposing the
   await expect(page.getByText(PASSWORD)).toHaveCount(0)
 
   // VyOS has replaced the password with its hash, which stays masked.
-  await page.goto('/config-tree')
-  await page.getByRole('button', { name: 'Set commands' }).click()
+  await page.goto('/config-tree/set-commands')
   const commands = page.locator('pre')
   await expect(commands).toContainText(
     `system login user ${NAME} authentication encrypted-password '••••••••'`,

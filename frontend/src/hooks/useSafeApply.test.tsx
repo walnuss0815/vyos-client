@@ -2,7 +2,7 @@ import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import ImportConfigPanel from '../components/ImportConfigPanel'
+import ImportPage from '../pages/configtree/ImportPage'
 import PendingChangesBar from '../components/PendingChangesBar'
 import PowerPage from '../pages/system/PowerPage'
 import { useConfirmWindowStore, type ConfirmWindow } from '../store/confirmWindow'
@@ -75,7 +75,7 @@ async function clickImport() {
 }
 
 async function startImport() {
-  renderWithProviders(<ImportConfigPanel />)
+  renderWithProviders(<ImportPage />)
   await clickImport()
 }
 
@@ -164,7 +164,7 @@ describe('one confirm window at a time', () => {
   })
 
   it('blocks importing', async () => {
-    renderWithProviders(<ImportConfigPanel />)
+    renderWithProviders(<ImportPage />)
     await chooseFile()
     const button = screen.getByRole('button', { name: /import configuration/i })
     await waitFor(() => expect(button).toBeEnabled())
@@ -187,7 +187,7 @@ describe('one confirm window at a time', () => {
     renderWithProviders(
       <>
         <PendingChangesBar />
-        <ImportConfigPanel />
+        <ImportPage />
       </>,
     )
     act(() => usePendingChangesStore.getState().add(hostName))
@@ -345,7 +345,7 @@ describe('leaving the page that started the window', () => {
   )
 
   it('lets the commit bar confirm an import', async () => {
-    const { rerender } = renderWithProviders(withPage(<ImportConfigPanel />))
+    const { rerender } = renderWithProviders(withPage(<ImportPage />))
     await clickImport()
     expect(await screen.findAllByRole('button', { name: 'Keep changes' })).toHaveLength(1)
 
@@ -353,7 +353,7 @@ describe('leaving the page that started the window', () => {
     expect(screen.getByText('Keep this imported configuration?')).toBeInTheDocument()
 
     // Coming back must not offer a second import.
-    rerender(withPage(<ImportConfigPanel />))
+    rerender(withPage(<ImportPage />))
     expect(screen.getByText(WAITING)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Keep changes' }))
@@ -383,7 +383,7 @@ describe('leaving the page that started the window', () => {
         return HttpResponse.json({ pendingConfirm: true, confirmSeconds: 60 })
       }),
     )
-    const { rerender } = renderWithProviders(withPage(<ImportConfigPanel />))
+    const { rerender } = renderWithProviders(withPage(<ImportPage />))
     await clickImport()
     rerender(withPage(null))
     answer()

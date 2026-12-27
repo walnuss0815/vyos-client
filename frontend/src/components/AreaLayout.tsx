@@ -12,7 +12,8 @@ interface AreaLayoutProps {
   title: string
   /** Only for what isn't obvious from the title and the tabs. */
   help?: string
-  tabs: { to: string; label: string }[]
+  /** Left out for an area with a single page. */
+  tabs?: { to: string; label: string }[]
 }
 
 /** The frame of an area's pages: title, tabs and the open tab's page.
@@ -46,25 +47,27 @@ export default function AreaLayout({ title, help, tabs }: AreaLayoutProps) {
           <div ref={setSlot} className="shrink-0" />
         </Group>
         {/* Links, not Mantine's Tabs: those are for panels within a page. */}
-        <nav ref={nav} aria-label={title} className="overflow-x-auto">
-          <div className="flex min-w-fit gap-1 border-b border-surface-border sm:min-w-0 sm:flex-wrap">
-            {tabs.map((tab) => (
-              <NavLink
-                key={tab.to}
-                to={tab.to}
-                className={({ isActive }) =>
-                  `mantine-focus-auto -mb-px border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap transition focus-visible:-outline-offset-2 ${
-                    isActive
-                      ? 'border-accent-500 text-accent-500'
-                      : 'border-transparent text-slate-400 hover:border-surface-600 hover:text-slate-200'
-                  }`
-                }
-              >
-                {tab.label}
-              </NavLink>
-            ))}
-          </div>
-        </nav>
+        {tabs && (
+          <nav ref={nav} aria-label={title} className="overflow-x-auto">
+            <div className="flex min-w-fit gap-1 border-b border-surface-border sm:min-w-0 sm:flex-wrap">
+              {tabs.map((tab) => (
+                <NavLink
+                  key={tab.to}
+                  to={tab.to}
+                  className={({ isActive }) =>
+                    `mantine-focus-auto -mb-px border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap transition focus-visible:-outline-offset-2 ${
+                      isActive
+                        ? 'border-accent-500 text-accent-500'
+                        : 'border-transparent text-slate-400 hover:border-surface-600 hover:text-slate-200'
+                    }`
+                  }
+                >
+                  {tab.label}
+                </NavLink>
+              ))}
+            </div>
+          </nav>
+        )}
       </header>
 
       <ActionSlot value={slot}>

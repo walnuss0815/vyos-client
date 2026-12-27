@@ -1,10 +1,32 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
+import { Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { server } from '../test/mocks/server'
 import { renderWithProviders } from '../test/testUtils'
+import FilesLayout from './FilesLayout'
 import FilesPage from './FilesPage'
+
+function Address() {
+  return <p data-testid="address">{useLocation().pathname}</p>
+}
+
+const renderFiles = (route = '/files') =>
+  renderWithProviders(
+    <>
+      <Routes>
+        <Route path="/files" element={<FilesLayout />}>
+          <Route index element={<FilesPage />} />
+          <Route path="*" element={<FilesPage />} />
+        </Route>
+      </Routes>
+      <Address />
+    </>,
+    { route },
+  )
+
+const address = () => screen.getByTestId('address').textContent
 
 beforeEach(() => {
   URL.createObjectURL = vi.fn(() => 'blob:mock-url') as unknown as typeof URL.createObjectURL
@@ -17,13 +39,13 @@ beforeEach(() => {
 describe('FilesPage', () => {
   it('shows an error when the roots list fails to load', async () => {
     server.use(http.get('/api/files/roots', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
-    renderWithProviders(<FilesPage />)
+    renderFiles()
     expect(await screen.findByText(/failed to load the list of browsable directories/i)).toBeInTheDocument()
   })
 
   it('shows a disabled explanation when the file browser is not enabled', async () => {
     server.use(http.get('/api/files/roots', () => HttpResponse.json({ enabled: false, roots: [] })))
-    renderWithProviders(<FilesPage />)
+    renderFiles()
     expect(await screen.findByText(/file browser is disabled/i)).toBeInTheDocument()
     expect(screen.getByText('FILE_BROWSER_ENABLED=true')).toBeInTheDocument()
   })
@@ -42,16 +64,16 @@ describe('FilesPage', () => {
         })
       }),
     )
-    renderWithProviders(<FilesPage />)
+    renderFiles()
     expect(await screen.findByText('config.boot')).toBeInTheDocument()
-    expect(screen.getByText('scripts/')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'scripts/' })).toBeInTheDocument()
   })
 
   it('shows a placeholder for an empty directory', async () => {
     server.use(
       http.get('/api/files', () => HttpResponse.json({ path: '/config', isDirectory: true, entries: [] })),
     )
-    renderWithProviders(<FilesPage />)
+    renderFiles()
     expect(await screen.findByText('This directory is empty.')).toBeInTheDocument()
   })
 
@@ -74,7 +96,7 @@ describe('FilesPage', () => {
         })
       }),
     )
-    renderWithProviders(<FilesPage />)
+    renderFiles()
     await user.click(await screen.findByText('scripts/'))
     expect(await screen.findByText('backup.sh')).toBeInTheDocument()
   })
@@ -105,15 +127,16 @@ describe('FilesPage', () => {
         })
       }),
     )
-    renderWithProviders(<FilesPage />)
+    renderFiles()
     await user.click(await screen.findByText('config.boot'))
 
     expect(await screen.findByText(/ASCII text/)).toBeInTheDocument()
     expect(screen.getByText(/set system host-name/)).toBeInTheDocument()
 
-    // Breadcrumb: "config" (ancestor) should navigate back to the directory.
-    await user.click(screen.getByRole('button', { name: 'config' }))
-    expect(await screen.findByText('config.boot')).toBeInTheDocument()
+    expect(address()).toBe('/files/config/config.boot')
+    await user.click(within(screen.getByRole('navigation', { name: 'Path' })).getByRole('link', { name: '/config' }))
+    expect(await screen.findByRole('link', { name: 'config.boot' })).toBeInTheDocument()
+    expect(address()).toBe('/files/config')
   })
 
   it('shows a binary-file note and a hex dump instead of raw content', async () => {
@@ -128,7 +151,7 @@ describe('FilesPage', () => {
         }),
       ),
     )
-    renderWithProviders(<FilesPage />)
+    renderFiles()
     expect(await screen.findByText(/binary file/i)).toBeInTheDocument()
     expect(screen.getByText(/23 21 2f 62/)).toBeInTheDocument()
   })
@@ -145,7 +168,7 @@ describe('FilesPage', () => {
         }),
       ),
     )
-    renderWithProviders(<FilesPage />)
+    renderFiles()
     expect(await screen.findByText(/content truncated/i)).toBeInTheDocument()
   })
 
@@ -161,7 +184,7 @@ describe('FilesPage', () => {
         }),
       ),
     )
-    renderWithProviders(<FilesPage />)
+    renderFiles()
     await user.click(await screen.findByRole('button', { name: 'Download' }))
     expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(1)
   })
@@ -178,16 +201,38 @@ describe('FilesPage', () => {
         })
       }),
     )
-    renderWithProviders(<FilesPage />)
+    renderFiles()
     await screen.findByText('This directory is empty.')
 
-    await user.click(screen.getByRole('button', { name: '/var/log' }))
+    await user.click(screen.getByRole('link', { name: '/var/log' }))
     expect(await screen.findByText('messages')).toBeInTheDocument()
   })
 
   it('shows an error message when a directory/file fetch fails', async () => {
     server.use(http.get('/api/files', () => HttpResponse.json({ error: 'not found' }, { status: 502 })))
-    renderWithProviders(<FilesPage />)
+    renderFiles()
     expect(await screen.findByText(/failed to load \/config/i)).toBeInTheDocument()
+  })
+
+  it('opens the path in the address, and starts the breadcrumbs at the browsable directory', async () => {
+    let requested: string | null = null
+    server.use(
+      http.get('/api/files', ({ request }) => {
+        requested = new URL(request.url).searchParams.get('path')
+        return HttpResponse.json({ path: requested, isDirectory: true, entries: [] })
+      }),
+    )
+    renderFiles('/files/var/log/nginx')
+    expect(await screen.findByText('This directory is empty.')).toBeInTheDocument()
+    expect(requested).toBe('/var/log/nginx')
+    expect(screen.getByRole('link', { name: '/var/log', current: 'page' })).toBeInTheDocument()
+    const path = within(screen.getByRole('navigation', { name: 'Path' }))
+    expect(path.getAllByRole('link').map((link) => link.textContent)).toEqual(['/var/log'])
+  })
+
+  it('explains why a path is refused', async () => {
+    server.use(http.get('/api/files', () => HttpResponse.json({ error: 'refused' }, { status: 400 })))
+    renderFiles('/files/etc/shadow')
+    expect(await screen.findByRole('alert')).toHaveTextContent("This app doesn't show /etc/shadow.")
   })
 })

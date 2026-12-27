@@ -174,6 +174,7 @@ start() {
     VYOS_API_KEY="$API_KEY" \
     VYOS_API_INSECURE_SKIP_VERIFY=true \
     SESSION_SECRET="e2e-dev-vm-session-secret-not-for-production-0123456789" \
+    FILE_BROWSER_ENABLED=true \
     LISTEN_ADDR=":$UI_PORT" \
     nohup "$repo_root/backend/bin/vyos-client" > "$vyos_client_log" 2>&1 &
   vyos_client_pid=$!

@@ -206,6 +206,10 @@ in `frontend/src/components/` and describe their props themselves.
   an image: it asks first and shows progress and errors. Its `run` also
   refreshes the data.
 
+- `TextView` shows a long text, such as a log or a file. An area with a
+  single page has an `AreaLayout` without `tabs`
+  ([example](../frontend/src/pages/LogsPage.tsx)).
+
 **Form**
 
 - `FormDrawer` holds the form of a list entry. Render it only while it is

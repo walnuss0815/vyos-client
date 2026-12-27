@@ -103,7 +103,7 @@ describe('LogsPage', () => {
     await screen.findByRole('combobox', { name: 'Source' })
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Source' }), 'Container…')
-    expect(await screen.findByText('No containers are configured yet.')).toBeInTheDocument()
+    expect(await screen.findByText('No containers yet.')).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Container' })).not.toBeInTheDocument()
     expect(containerFetchCount).toBe(0)
   })
@@ -167,7 +167,7 @@ describe('LogsPage', () => {
     renderWithProviders(<LogsPage />)
     await screen.findByText(/banana split/)
 
-    await user.type(screen.getByPlaceholderText('filter shown lines'), 'apple')
+    await user.type(screen.getByLabelText('Search'), 'apple')
     expect(screen.getByText(/apple pie/)).toBeInTheDocument()
     expect(screen.getByText(/apple sauce/)).toBeInTheDocument()
     expect(screen.queryByText(/banana split/)).not.toBeInTheDocument()
@@ -201,7 +201,7 @@ describe('LogsPage', () => {
 
   it('has an auto-poll toggle, off by default', () => {
     renderWithProviders(<LogsPage />)
-    const toggle = screen.getByRole('checkbox', { name: /auto-poll/i })
+    const toggle = screen.getByRole('checkbox', { name: 'Load new lines every 5 seconds' })
     expect(toggle).not.toBeChecked()
   })
 

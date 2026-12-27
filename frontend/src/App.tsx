@@ -1,14 +1,17 @@
 import type { ComponentType } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import AreaLayout from './components/AreaLayout'
 import Layout from './components/Layout'
 import ProtectedRoute from './components/ProtectedRoute'
 import { useApplyTheme } from './hooks/useApplyTheme'
 import { lazyPage } from './lib/lazyPage'
+import ConfigTreeLayout from './pages/configtree/ConfigTreeLayout'
 import ContainerLayout from './pages/container/ContainerLayout'
 // Not a lazyPage: after signing in, it would appear 0.3 seconds later,
 // because React shows a "Loading…" for at least that long.
 import DashboardPage from './pages/DashboardPage'
 import DHCPLayout from './pages/dhcp/DHCPLayout'
+import FilesLayout from './pages/FilesLayout'
 import FirewallLayout from './pages/firewall/FirewallLayout'
 import InterfacesLayout from './pages/interfaces/InterfacesLayout'
 import LoginPage from './pages/LoginPage'
@@ -24,7 +27,9 @@ import ServiceLayout from './pages/service/ServiceLayout'
 import SystemLayout from './pages/system/SystemLayout'
 import VpnLayout from './pages/vpn/VpnLayout'
 
-const ConfigTreePage = lazyPage(() => import('./pages/ConfigTreePage'))
+const ConfigImportPage = lazyPage(() => import('./pages/configtree/ImportPage'))
+const ConfigTreePage = lazyPage(() => import('./pages/configtree/TreePage'))
+const SetCommandsPage = lazyPage(() => import('./pages/configtree/SetCommandsPage'))
 const ContainersPage = lazyPage(() => import('./pages/container/ContainersPage'))
 const ContainerPage = lazyPage(() => import('./pages/container/ContainerPage'))
 const ContainerNetworksPage = lazyPage(() => import('./pages/container/NetworksPage'))
@@ -255,9 +260,19 @@ export default function App() {
             <Route path="sstp" element={<SstpPage />} />
             <Route path="openconnect" element={<OpenconnectPage />} />
           </Route>
-          <Route path="/config-tree" element={<ConfigTreePage />} />
-          <Route path="/logs" element={<LogsPage />} />
-          <Route path="/files" element={<FilesPage />} />
+          <Route path="/config-tree" element={<ConfigTreeLayout />}>
+            <Route index element={<AreaIndex to="tree" page={ConfigTreePage} />} />
+            <Route path="tree" element={<ConfigTreePage />} />
+            <Route path="set-commands" element={<SetCommandsPage />} />
+            <Route path="import" element={<ConfigImportPage />} />
+          </Route>
+          <Route path="/logs" element={<AreaLayout title="Logs" />}>
+            <Route index element={<LogsPage />} />
+          </Route>
+          <Route path="/files" element={<FilesLayout />}>
+            <Route index element={<FilesPage />} />
+            <Route path="*" element={<FilesPage />} />
+          </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>

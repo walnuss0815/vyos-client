@@ -1,212 +1,164 @@
-import { useState } from 'react'
-import LoadError from '../components/LoadError'
+import { Alert, Anchor, Breadcrumbs, Button, Code, Paper, Stack, Text, Title } from '@mantine/core'
+import IconFile from '@tabler/icons-react/icons/IconFile'
+import IconFolder from '@tabler/icons-react/icons/IconFolder'
+import { Link, Navigate, useParams } from 'react-router-dom'
+import { AreaAction } from '../components/AreaLayout'
+import DataTable, { type Column } from '../components/DataTable'
+import LoadState from '../components/LoadState'
+import TextView from '../components/TextView'
 import { useFileBrowserEntry, useFileBrowserRoots } from '../hooks/useFileBrowser'
+import { ApiError } from '../lib/api'
 import { downloadTextFile } from '../lib/downloadFile'
-import { buttonClass } from '../lib/formStyles'
+import { breadcrumbs, fileAddress, filePath } from '../lib/filePaths'
+import type { FileBrowserEntry, FileBrowserResult } from '../lib/vyosApi'
 
-/** Joins a directory path and a child entry name - dir is always one
- * of the browsable roots or something nested under one, never "/"
- * itself, so a plain "dir/name" join (no special-casing a bare "/"
- * root) is always correct here. */
-function joinPath(dir: string, name: string): string {
-  return dir.endsWith('/') ? `${dir}${name}` : `${dir}/${name}`
-}
-
-/** Clickable path segments from the browsable root down to `path`,
- * e.g. "/config/scripts/foo" -> [config, scripts, foo], each carrying
- * the full path clicking it should navigate to. */
-function breadcrumbsFor(path: string): { label: string; path: string }[] {
-  const segments = path.split('/').filter(Boolean)
-  let acc = ''
-  return segments.map((segment) => {
-    acc = `${acc}/${segment}`
-    return { label: segment, path: acc }
-  })
-}
-
-const codeClass = 'rounded bg-surface-800 px-1 py-0.5 font-mono'
-
-/** Read-only directory/file browser under a curated set of roots (see
- * useFileBrowserRoots) - `show file <path>`, VyOS's one general-
- * purpose op-mode command for this (no JSON form, no size limit, and
- * critically no path restriction of its own at all - this app's own
- * backend enforces the allowed roots, not VyOS). Clicking a directory
- * row navigates into it; clicking a file row shows its content (or a
- * hex dump for anything file(1) doesn't consider text) with a
- * Download button. There is no editor here and never will be one via
- * this endpoint - VyOS's REST API has no supported way to write
- * arbitrary file content back to an arbitrary path.
- *
- * Entirely disabled by default (FILE_BROWSER_ENABLED) - this page
- * always renders (the sidebar always links here, per Layout.tsx),
- * showing an explanatory disabled state rather than being hidden
- * outright, the same as UpgradesPage.tsx does for self-upgrade. */
+/** Shows directories and files of the router. The backend decides which of
+ * them can be opened. */
 export default function FilesPage() {
-  const rootsQuery = useFileBrowserRoots()
+  const { data, isError } = useFileBrowserRoots()
+  const address = useParams()['*']
 
-  const [selectedPath, setSelectedPath] = useState<string | undefined>(undefined)
-
-  if (rootsQuery.isLoading) return <p className="text-sm text-slate-400">Loading…</p>
-  if (rootsQuery.isError || !rootsQuery.data) {
-    return <LoadError>Failed to load the list of browsable directories.</LoadError>
-  }
-
-  if (!rootsQuery.data.enabled) {
-    return (
-      <div className="mx-auto max-w-5xl px-6 py-8">
-        <div className="rounded-xl border border-surface-border bg-surface-900 p-4">
-          <p className="mb-2 text-sm font-medium text-white">The file browser is disabled</p>
-          <p className="text-sm text-slate-400">
-            Set <code className={codeClass}>FILE_BROWSER_ENABLED=true</code> to turn this page on - see the
-            configuration reference docs for details. Disabled by default since, even restricted to a curated set of
-            directories, this is real filesystem read access on the router.
-          </p>
-        </div>
-      </div>
-    )
-  }
-
-  const roots = rootsQuery.data.roots
-  const currentPath = selectedPath ?? roots[0]
-
-  return <FilesBrowser roots={roots} currentPath={currentPath} setSelectedPath={setSelectedPath} />
-}
-
-function FilesBrowser({
-  roots,
-  currentPath,
-  setSelectedPath,
-}: {
-  roots: string[]
-  currentPath: string | undefined
-  setSelectedPath: (path: string) => void
-}) {
-  const entryQuery = useFileBrowserEntry(currentPath)
-  const entry = entryQuery.data
-
-  function handleDownload() {
-    if (!entry || entry.isDirectory || !currentPath) return
-    const name = currentPath.split('/').filter(Boolean).pop() ?? 'file'
-    downloadTextFile(name, entry.content ?? '')
+  function content() {
+    if (!data?.enabled) return <Disabled />
+    if (!address) return <Navigate to={fileAddress(data.roots[0])} replace />
+    return <PathView path={filePath(address)} roots={data.roots} />
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-6 py-8">
-      <div className="mb-6">
-        <h1 className="mb-1 text-lg font-semibold text-white">Files</h1>
-        <p className="text-sm text-slate-400">
-          Browse and view files under a curated set of directories on the router. Read-only:
-          VyOS's REST API has no supported way to write arbitrary file content back to an
-          arbitrary path - use the Config Tree page's import/export for configuration changes.
-        </p>
-      </div>
+    <LoadState loaded={data !== undefined} isError={isError} error="Failed to load the list of browsable directories.">
+      {data && content()}
+    </LoadState>
+  )
+}
 
-      <div className="mb-4 flex gap-1 border-b border-surface-border">
-        {roots.map((root) => (
-          <button
-            key={root}
-            onClick={() => setSelectedPath(root)}
-            className={`border-b-2 px-3 py-2 font-mono text-sm font-medium transition ${
-              currentPath === root || currentPath?.startsWith(`${root}/`)
-                ? 'border-accent-500 text-accent-500'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            {root}
-          </button>
-        ))}
-      </div>
+function Disabled() {
+  return (
+    <Paper withBorder p="md">
+      <Title order={2} size="h5" mb={6}>
+        The file browser is disabled
+      </Title>
+      <Text size="sm" c="dimmed">
+        To use it, start this app with <Code>FILE_BROWSER_ENABLED=true</Code>. Everyone who can sign in here can then
+        read files below /config and /var/log on the router.
+      </Text>
+    </Paper>
+  )
+}
 
-      {currentPath && (
-        <nav className="mb-4 flex flex-wrap items-center gap-1 font-mono text-xs text-slate-400">
-          {breadcrumbsFor(currentPath).map((crumb, i, arr) => (
-            <span key={crumb.path} className="flex items-center gap-1">
-              <button
-                onClick={() => setSelectedPath(crumb.path)}
-                disabled={crumb.path === currentPath}
-                className={crumb.path === currentPath ? 'text-white' : 'hover:text-accent-500'}
-              >
+function PathView({ path, roots }: { path: string; roots: string[] }) {
+  const { data: entry, isError, error } = useFileBrowserEntry(path)
+  const refused = error instanceof ApiError && error.status === 400
+
+  const columns: Column<FileBrowserEntry>[] = [
+    {
+      label: 'Name',
+      mono: true,
+      render: ({ name, isDir, linkTarget }) => {
+        const Icon = isDir ? IconFolder : IconFile
+        return (
+          <>
+            <Anchor
+              component={Link}
+              to={fileAddress(`${path}/${name}`)}
+              inherit
+              fz="xs"
+              className="inline-flex items-center gap-1.5"
+            >
+              <Icon aria-hidden size={16} stroke={1.75} className="shrink-0" />
+              {isDir ? `${name}/` : name}
+            </Anchor>
+            {linkTarget && (
+              <Text span size="xs" ff="monospace" c="dimmed">
+                → {linkTarget}
+              </Text>
+            )}
+          </>
+        )
+      },
+    },
+    { label: 'Permissions', render: (file) => file.permissions, mono: true },
+    { label: 'Size', render: (file) => file.size },
+    { label: 'Modified', render: (file) => file.modified },
+  ]
+
+  return (
+    <Stack gap="md">
+      <nav aria-label="Path">
+        <Breadcrumbs separatorMargin={4} ff="monospace" fz="xs" className="flex-wrap">
+          {breadcrumbs(path, roots).map((crumb) =>
+            crumb.path === path ? (
+              <Text key={crumb.path} span inherit aria-current="page" style={{ overflowWrap: 'anywhere' }}>
                 {crumb.label}
-              </button>
-              {i < arr.length - 1 && <span>/</span>}
-            </span>
-          ))}
-        </nav>
-      )}
-
-      {entryQuery.isLoading && <p className="text-sm text-slate-400">Loading…</p>}
-      {entryQuery.isError && <LoadError>Failed to load {currentPath}.</LoadError>}
-
-      {entry && entry.isDirectory && (
-        <div className="overflow-x-auto rounded-xl border border-surface-border">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-surface-800 text-xs uppercase tracking-wide text-slate-500">
-              <tr>
-                <th className="px-3 py-2">Name</th>
-                <th className="px-3 py-2">Permissions</th>
-                <th className="px-3 py-2">Size</th>
-                <th className="px-3 py-2">Modified</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(entry.entries ?? []).length === 0 && (
-                <tr>
-                  <td colSpan={4} className="px-3 py-4 text-center text-xs text-slate-500">
-                    This directory is empty.
-                  </td>
-                </tr>
-              )}
-              {(entry.entries ?? []).map((row) => (
-                <tr key={row.name} className="border-t border-surface-border">
-                  <td className="px-3 py-2">
-                    <button
-                      onClick={() => setSelectedPath(joinPath(currentPath!, row.name))}
-                      className="font-mono text-xs text-white hover:text-accent-500"
-                    >
-                      {row.name}
-                      {row.isDir && '/'}
-                    </button>
-                    {row.linkTarget && (
-                      <span className="ml-1 font-mono text-xs text-slate-500">-&gt; {row.linkTarget}</span>
-                    )}
-                  </td>
-                  <td className="px-3 py-2 font-mono text-xs text-slate-400">{row.permissions}</td>
-                  <td className="px-3 py-2 text-xs text-slate-400">{row.size}</td>
-                  <td className="px-3 py-2 text-xs text-slate-400">{row.modified}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {entry && !entry.isDirectory && (
-        <div className="rounded-xl border border-surface-border bg-surface-900 p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="text-xs text-slate-400">
-              {entry.type && <span>{entry.type}</span>}
-              {entry.owner && <span> · owner {entry.owner}</span>}
-              {entry.modified && <span> · modified {entry.modified}</span>}
-            </div>
-            <button onClick={handleDownload} className={`bg-accent-600 ${buttonClass}`}>
-              Download
-            </button>
-          </div>
-          {entry.isBinary && (
-            <p className="mb-2 text-xs text-slate-500">
-              Binary file - showing a hex dump instead of raw content.
-            </p>
+              </Text>
+            ) : (
+              <Anchor key={crumb.path} component={Link} to={fileAddress(crumb.path)} inherit>
+                {crumb.label}
+              </Anchor>
+            ),
           )}
-          {entry.truncated && (
-            <p className="mb-2 text-xs text-slate-500">
-              Content truncated - this file is larger than what this app will display inline.
-            </p>
+        </Breadcrumbs>
+      </nav>
+
+      {refused ? (
+        <Alert color="yellow">
+          This app doesn't show {path}. It only opens files below {roots.join(' and ')}, but none that can contain
+          unmasked passwords or keys, and none with unusual characters in the name.
+        </Alert>
+      ) : (
+        <LoadState loaded={entry !== undefined} isError={isError} error={`Failed to load ${path}.`}>
+          {entry?.isDirectory && (
+            <DataTable
+              rows={entry.entries ?? []}
+              rowKey={(file) => file.name}
+              columns={columns}
+              empty="This directory is empty."
+            />
           )}
-          <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap break-all rounded bg-surface-950 p-3 font-mono text-xs text-slate-300">
-            {entry.content}
-          </pre>
-        </div>
+          {entry && !entry.isDirectory && <FileView path={path} file={entry} />}
+        </LoadState>
       )}
-    </div>
+    </Stack>
+  )
+}
+
+function FileView({ path, file }: { path: string; file: FileBrowserResult }) {
+  const name = path.slice(path.lastIndexOf('/') + 1)
+  const details = [
+    file.type,
+    file.owner && `owner ${file.owner}`,
+    file.permissions,
+    file.modified && `modified ${file.modified}`,
+  ]
+
+  return (
+    <Stack gap="xs">
+      <AreaAction>
+        <Button
+          variant="default"
+          onClick={() => downloadTextFile(file.isBinary ? `${name}.hexdump.txt` : name, file.content ?? '')}
+        >
+          {file.isBinary ? 'Download hex dump' : 'Download'}
+        </Button>
+      </AreaAction>
+      <Text size="xs" c="dimmed">
+        {details.filter(Boolean).join(' · ')}
+      </Text>
+      {file.isBinary && (
+        <Text size="sm">Binary file, shown as a hex dump.</Text>
+      )}
+      {file.truncated && (
+        <Alert color="yellow" py="xs">
+          Content truncated: the file is too large. The download is incomplete too.
+        </Alert>
+      )}
+      <TextView
+        label={`Content of ${name}`}
+        mah="70vh"
+        // A hex dump needs its columns.
+        style={file.isBinary ? undefined : { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+      >
+        {file.content}
+      </TextView>
+    </Stack>
   )
 }

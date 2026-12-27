@@ -11,9 +11,12 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
+	"maps"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -729,6 +732,12 @@ func seedShowOutputs(fake *testutil.FakeVyOS, elapsed func() time.Duration) {
 	fake.ShowFuncs["system uptime"] = func() string { return uptimeOutput(elapsed()) }
 	fake.ShowFuncs["system memory"] = func() string { return memoryOutput(elapsed()) }
 
+	fake.ShowFuncs["configuration commands"] = func() string {
+		return strings.Join(setCommands("set", fake.Config), "\n") + "\n"
+	}
+	seedLogs(fake, elapsed)
+	seedFiles(fake)
+
 	setShowOutputJSON(fake, "ip route json", []map[string]any{
 		{
 			"prefix": "0.0.0.0/0", "protocol": "static", "selected": true, "distance": 1, "metric": 0,
@@ -849,6 +858,99 @@ func seedShowOutputs(fake *testutil.FakeVyOS, elapsed func() time.Duration) {
 		"\tSpeed: 10000Mb/s\n" +
 		"\tDuplex: Full\n" +
 		"\tLink detected: yes"
+}
+
+// setCommands lists the commands that create the configuration below prefix.
+func setCommands(prefix string, node any) []string {
+	switch node := node.(type) {
+	case map[string]any:
+		if len(node) == 0 {
+			return []string{prefix}
+		}
+		var commands []string
+		for _, name := range slices.Sorted(maps.Keys(node)) {
+			commands = append(commands, setCommands(prefix+" "+name, node[name])...)
+		}
+		return commands
+	case []any:
+		var commands []string
+		for _, value := range node {
+			commands = append(commands, setCommands(prefix, value)...)
+		}
+		return commands
+	default:
+		return []string{fmt.Sprintf("%s '%v'", prefix, node)}
+	}
+}
+
+// seedLogs fills the logs. The system log gets a new line every three
+// seconds, to try out the automatic refresh of the Logs page.
+func seedLogs(fake *testutil.FakeVyOS, elapsed func() time.Duration) {
+	start := time.Now()
+	messages := []string{
+		"systemd[1]: Started session of user admin.",
+		"kernel: [ipv4-INP-filter-default-D]IN=eth0 OUT= SRC=198.51.100.23 DST=203.0.113.2 PROTO=TCP DPT=23",
+		"sshd[2144]: Accepted publickey for backup from 192.168.1.10 port 51522 ssh2",
+		"kea-dhcp4[1822]: DHCP4_LEASE_ALLOC lease 192.168.1.50 has been allocated for 3600 seconds",
+		"Keepalived_vrrp[1633]: (LAN) Entering MASTER STATE",
+	}
+	const history = 700
+	line := func(i int) string {
+		at := start.Add(time.Duration(i-history) * 3 * time.Second)
+		return at.Format("Jan 02 15:04:05") + " " + messages[i%len(messages)]
+	}
+	for _, count := range []int{100, 500, 1000, 2000} {
+		fake.ShowFuncs[fmt.Sprintf("log tail %d", count)] = func() string {
+			// VyOS returns the newest line first.
+			newest := history + int(elapsed()/(3*time.Second))
+			var b strings.Builder
+			for i := newest; i >= 0 && i > newest-count; i-- {
+				b.WriteString(line(i) + "\n")
+			}
+			return b.String()
+		}
+	}
+	fake.ShowOutputs["log ssh"] = line(2) + "\n" + line(7) + "\n"
+	fake.ShowOutputs["log firewall"] = line(1) + "\n" + line(6) + "\n" + line(11) + "\n"
+	fake.ShowOutputs["container log web"] = "192.168.1.50 - - \"GET / HTTP/1.1\" 200 615\n" +
+		"192.168.1.51 - - \"GET /status HTTP/1.1\" 404 153\n"
+}
+
+func seedFiles(fake *testutil.FakeVyOS) {
+	directory := func(path string, entries ...string) {
+		fake.ShowOutputs["file "+path] = "########## DIRECTORY LISTING ##########\nPath:\t " + path + "\ntotal 24\n" +
+			strings.Join(entries, "\n") + "\n"
+	}
+	file := func(path, kind, content string) {
+		fake.ShowOutputs["file "+path] = "########## FILE INFO ##########\nPath:\t\t" + path + "\nType:\t\t" + kind +
+			"\nOwner:\t\troot:vyattacfg\nPermissions:\t-rw-r--r--\nModified:\tTue Dec 15 09:12:44 2026\n\n" +
+			"########## FILE DATA ##########\n" + content
+	}
+
+	directory("/config",
+		"drwxrwxr-x 2 root 4.0K Dec 15 09:12 archive/",
+		"drwxrwxr-x 2 root 4.0K Dec 01 18:30 empty/",
+		"drwxrwxr-x 2 root 4.0K Dec 15 09:12 scripts/",
+		"-rwxrwxr-x 1 root  14K Dec 15 09:12 config.boot*",
+		"-rw-r--r-- 1 root  512 Dec 01 18:30 random-seed",
+		"lrwxrwxrwx 1 root  812 Dec 15 09:12 first-boot.sh -> scripts/vyos-postconfig-bootup.script*")
+	directory("/config/empty")
+	directory("/config/scripts",
+		"-rwxr-xr-x 1 root 812 Dec 15 09:12 vyos-postconfig-bootup.script*",
+		"-rwxr-xr-x 1 root 230 Nov 20 07:45 vyos-preconfig-bootup.script*")
+	script := "#!/bin/sh\n# This script is executed at boot time after VyOS configuration is fully applied.\n" +
+		"# Any modifications required to work around unfixed bugs can be placed here.\n\n/config/scripts/notify.sh booted\n"
+	file("/config/scripts/vyos-postconfig-bootup.script", "POSIX shell script, ASCII text executable", script)
+	file("/config/first-boot.sh", "POSIX shell script, ASCII text executable", script)
+	file("/config/random-seed", "data",
+		"00000000  8f 3a 51 c0 77 1e d4 09  b2 66 fa 10 4d 93 e8 2b  |.:Q.w....f..M..+|\n"+
+			"00000010  c1 5d 08 9e 34 af 72 e6  1b 80 d7 4c 25 f9 6a 03  |.]..4.r....L%.j.|\n")
+	directory("/var/log",
+		"drwxr-xr-x 2 root 4.0K Dec 27 00:00 nginx/",
+		"-rw-r----- 1 root 1.2M Dec 27 16:02 messages",
+		"-rw-r----- 1 root 3.1M Dec 27 00:00 vyos-router.log")
+	directory("/var/log/nginx", "-rw-r----- 1 www-data 48K Dec 27 16:01 access.log")
+	file("/var/log/messages", "ASCII text", strings.Repeat("Dec 27 16:02:11 systemd[1]: Started session of user admin.\n", 40000))
 }
 
 func setShowOutputJSON(fake *testutil.FakeVyOS, path string, v any) {

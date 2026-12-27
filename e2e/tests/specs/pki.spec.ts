@@ -126,8 +126,7 @@ test('stores, changes and deletes certificates and keys through real VyOS commit
   await page.goto('/pki/certificates')
   await expect(tableRow(page, CERTIFICATE)).toContainText(expiry)
 
-  await page.goto('/config-tree')
-  await page.getByRole('button', { name: 'Set commands' }).click()
+  await page.goto('/config-tree/set-commands')
   const commands = page.locator('pre')
   await expect(commands).toContainText(`pki certificate ${CERTIFICATE} private key '••••••••'`)
   await expect(commands).not.toContainText(body(pem.key).slice(0, 60))
