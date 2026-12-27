@@ -1,46 +1,28 @@
-import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { natRulePath, natStaticRulePath, parseNATConfig } from '../lib/natParse'
-import { queuedRows } from '../lib/queuedRows'
-import { getConfigTree } from '../lib/vyosApi'
-import { usePendingChangesStore } from '../store/pendingChanges'
+import { useQueuedConfig } from './useQueuedConfig'
 
-/**
- * Shared data source for the NAT pages (Source, Destination, Static):
- * fetches `nat` once (query key `['config-tree', 'nat']`, matching the
- * `['config-tree', ...]` prefix PendingChangesBar invalidates after a
- * commit) and derives the typed rules, including the queued changes, see
- * lib/queuedRows.ts.
- */
+/** Shared data source for the NAT pages: the rules with the queued changes. */
 export function useNATConfig() {
-  const query = useQuery({
-    queryKey: ['config-tree', 'nat'],
-    queryFn: () => getConfigTree(['nat']),
-  })
+  const { rows, loaded, isError } = useQueuedConfig('nat')
 
-  const tree = query.data?.data
-  const changes = usePendingChangesStore((s) => s.changes)
+  const rules = useMemo(
+    () => ({
+      sourceRules: rows(
+        (nat) => parseNATConfig(nat).sourceRules,
+        ({ number }) => natRulePath('source', number),
+      ),
+      destinationRules: rows(
+        (nat) => parseNATConfig(nat).destinationRules,
+        ({ number }) => natRulePath('destination', number),
+      ),
+      staticRules: rows(
+        (nat) => parseNATConfig(nat).staticRules,
+        ({ number }) => natStaticRulePath(number),
+      ),
+    }),
+    [rows],
+  )
 
-  const rules = useMemo(() => {
-    const nat = { root: ['nat'], tree, changes }
-    return {
-      sourceRules: queuedRows({
-        ...nat,
-        parse: (tree) => parseNATConfig(tree).sourceRules,
-        path: ({ number }) => natRulePath('source', number),
-      }),
-      destinationRules: queuedRows({
-        ...nat,
-        parse: (tree) => parseNATConfig(tree).destinationRules,
-        path: ({ number }) => natRulePath('destination', number),
-      }),
-      staticRules: queuedRows({
-        ...nat,
-        parse: (tree) => parseNATConfig(tree).staticRules,
-        path: ({ number }) => natStaticRulePath(number),
-      }),
-    }
-  }, [tree, changes])
-
-  return { ...rules, loaded: query.data !== undefined, isError: query.isError }
+  return { ...rules, loaded, isError }
 }

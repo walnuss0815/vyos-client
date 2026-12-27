@@ -1,5 +1,5 @@
-import { changesBelow, changesDeleting, type QueuedStatus } from '../lib/queuedRows'
-import { queueChanges, usePendingChangesStore } from '../store/pendingChanges'
+import type { QueuedStatus } from '../lib/queuedRows'
+import { toggleDeletion } from '../store/pendingChanges'
 import RowAction from './RowAction'
 
 interface DeleteActionProps {
@@ -14,14 +14,11 @@ interface DeleteActionProps {
 /** The delete button of a DataTable row. A new row is dropped from the
  * queue, and a row queued for deletion gets an undo button instead. */
 export default function DeleteAction({ row, path, target }: DeleteActionProps) {
-  const removeMany = usePendingChangesStore((s) => s.removeMany)
-
-  function onClick() {
-    const { changes } = usePendingChangesStore.getState()
-    if (row.queued === 'deleted') removeMany(changesDeleting(changes, path))
-    else if (row.queued === 'new') removeMany(changesBelow(changes, path))
-    else queueChanges([{ op: 'delete', path }], { kind: 'deleted', text: target })
-  }
-
-  return <RowAction kind={row.queued === 'deleted' ? 'undo' : 'delete'} target={target} onClick={onClick} />
+  return (
+    <RowAction
+      kind={row.queued === 'deleted' ? 'undo' : 'delete'}
+      target={target}
+      onClick={() => toggleDeletion(row.queued, path, target)}
+    />
+  )
 }

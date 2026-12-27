@@ -7,7 +7,8 @@ import { parseRulesets, rulePath, type RulesetRef } from './firewallParse'
 import { reorderRuleOps } from './firewallRuleForm'
 import { parseVrfs, vrfPath } from './interfaceParse'
 import { natRulePath, parseNATConfig } from './natParse'
-import { changesBelow, changesDeleting, queuedRows } from './queuedRows'
+import { changesBelow, changesDeleting, queuedConfig, queuedRows } from './queuedRows'
+import { mdnsRepeaterPath, parseMdnsRepeaterConfig } from './serviceMdnsParse'
 import type { ConfigOp } from './vyosApi'
 
 let id = 0
@@ -233,6 +234,55 @@ describe('queuedRows', () => {
       path: (p) => containerNamePath('web', 'port', p.id),
     })
     expect(rows).toMatchObject([{ id: 'http', listenAddresses: ['192.0.2.1', '192.0.2.2'], queued: 'changed' }])
+  })
+})
+
+describe('the node of queuedConfig', () => {
+  const mdns = (changes: PendingChange[], repeater?: unknown) =>
+    queuedConfig({ root: ['service'], tree: repeater && { mdns: { repeater } }, changes }).node(
+      (service) => parseMdnsRepeaterConfig((service as { mdns?: { repeater?: unknown } })?.mdns?.repeater),
+      mdnsRepeaterPath(),
+    )
+
+  it('has no status when nothing is queued for it', () => {
+    const node = mdns(action(set(['service', 'ssh'])), { 'ip-version': 'ipv4' })
+    expect(node).toMatchObject({ enabled: true, ipVersion: 'ipv4', committed: { ipVersion: 'ipv4' } })
+    expect(node.queued).toBeUndefined()
+  })
+
+  it('is new, also without any options', () => {
+    expect(mdns(action(set(mdnsRepeaterPath())))).toMatchObject({
+      enabled: true,
+      queued: 'new',
+      committed: { enabled: false },
+    })
+  })
+
+  it('has the queued values next to the committed ones', () => {
+    const changes = action(set(mdnsRepeaterPath('ip-version'), 'ipv6'), addTo(mdnsRepeaterPath('interface'), 'eth1'))
+    expect(mdns(changes, { interface: 'eth0', 'ip-version': 'ipv4' })).toMatchObject({
+      queued: 'changed',
+      ipVersion: 'ipv6',
+      interfaces: ['eth0', 'eth1'],
+      committed: { ipVersion: 'ipv4', interfaces: ['eth0'] },
+    })
+  })
+
+  it('has no status when a queued value is set back', () => {
+    const path = mdnsRepeaterPath('ip-version')
+    const changes = [...action(set(path, 'ipv6')), ...action(set(path, 'ipv4'))]
+    expect(mdns(changes, { 'ip-version': 'ipv4' }).queued).toBeUndefined()
+  })
+
+  it.each([
+    ['itself', mdnsRepeaterPath()],
+    ['its parent', ['service', 'mdns']],
+  ])('is off when %s is deleted', (_, path) => {
+    expect(mdns(action(del(path)), { 'ip-version': 'ipv4' })).toMatchObject({
+      enabled: false,
+      queued: 'deleted',
+      committed: { enabled: true },
+    })
   })
 })
 

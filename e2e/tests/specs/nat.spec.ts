@@ -1,5 +1,14 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { commitPendingChanges, login, resetConfig } from './helpers'
+import {
+  choiceField as choice,
+  commitPendingChanges,
+  login,
+  openDrawer,
+  queueDrawer as queue,
+  resetConfig,
+  tableRow,
+  textField as text,
+} from './helpers'
 
 // Leave nothing behind on the shared VM (see resetConfig).
 test.afterEach(() => resetConfig([['nat']]))
@@ -61,7 +70,7 @@ test('creates, changes and deletes NAT rules through real VyOS commits', async (
   await expect(await row(page, 'source')).toHaveText(
     /E2E source\s*eth0\s*!198\.51\.100\.0\/24\s*203\.0\.113\.1-203\.0\.113\.9\s*masquerade/,
   )
-  await expect(page.getByRole('row').filter({ hasText: 'E2E queued' })).toHaveText(
+  await expect(tableRow(page, 'E2E queued')).toHaveText(
     /E2E queued\s*any\s*198\.51\.100\.20\s*any\s*203\.0\.113\.20/,
   )
   await expect(await row(page, 'destination')).toHaveText(
@@ -103,20 +112,10 @@ test('creates, changes and deletes NAT rules through real VyOS commits', async (
 
 async function openForm(page: Page, kind: string, button: string): Promise<Locator> {
   await page.goto(`/nat/${kind}`)
-  // Without any rule, the empty table has a second "Add rule".
-  await page.getByRole('button', { name: button }).first().click()
-  return page.getByRole('dialog')
-}
-
-const text = (form: Locator, name: string) => form.getByRole('textbox', { name, exact: true })
-const choice = (form: Locator, name: string) => form.getByRole('combobox', { name, exact: true })
-
-async function queue(form: Locator) {
-  await form.getByRole('button', { name: 'Queue changes' }).click()
-  await expect(form).toHaveCount(0)
+  return openDrawer(page, button)
 }
 
 async function row(page: Page, kind: string): Promise<Locator> {
   await page.goto(`/nat/${kind}`)
-  return page.getByRole('row').filter({ hasText: `E2E ${kind}` })
+  return tableRow(page, `E2E ${kind}`)
 }

@@ -83,7 +83,7 @@ describe('MonitoringPage', () => {
     })
   })
 
-  // Regression tests: see store/pendingChanges.ts's withPendingEnable.
+  // Regression tests: see lib/queuedRows.ts's queuedConfig.
   // Each of Monitoring's 4 sub-areas is gated independently, so each
   // needs its own enable/disable-immediacy coverage.
   it('shows the Node Exporter form immediately after clicking its Enable button, without committing', async () => {

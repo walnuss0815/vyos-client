@@ -1,0 +1,72 @@
+import { Alert, Button, Stack } from '@mantine/core'
+import { useState, type ReactNode } from 'react'
+import Modal from './Modal'
+
+interface InstantActionProps {
+  /** Does it. If it fails, the dialog shows the message of the error. */
+  run: () => Promise<unknown>
+  /** The question, such as "Delete image nginx:1.27?" */
+  title: string
+  /** The button that confirms it, such as "Delete". */
+  confirmLabel: string
+  /** Whether it destroys something. */
+  danger?: boolean
+  /** The RowAction or Button that asks for it. */
+  trigger: (props: { onClick: () => void; loading: boolean }) => ReactNode
+  /** What will happen, and how long it can take. */
+  children: ReactNode
+}
+
+/** An action that doesn't wait for a commit, such as deleting an image. It
+ * asks first, and continues if the dialog is closed in the meantime. */
+export default function InstantAction({ run, title, confirmLabel, danger, trigger, children }: InstantActionProps) {
+  const [asking, setAsking] = useState(false)
+  const [running, setRunning] = useState(false)
+  const [error, setError] = useState<string>()
+
+  async function confirm() {
+    setRunning(true)
+    setError(undefined)
+    try {
+      await run()
+      setAsking(false)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'The action failed.')
+      setAsking(true)
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  function close() {
+    setAsking(false)
+    setError(undefined)
+  }
+
+  return (
+    <>
+      {trigger({ onClick: () => setAsking(true), loading: running })}
+      {asking && (
+        <Modal
+          title={title}
+          onClose={close}
+          footer={
+            <>
+              <Button variant="default" data-autofocus onClick={close}>
+                {running ? 'Close' : 'Cancel'}
+              </Button>
+              <Button color={danger ? 'red' : undefined} loading={running} onClick={() => void confirm()}>
+                {confirmLabel}
+              </Button>
+            </>
+          }
+        >
+          <Stack gap="xs">
+            {error && <Alert color="red">{error}</Alert>}
+            <span>{children}</span>
+          </Stack>
+        </Modal>
+      )}
+    </>
+  )
+}

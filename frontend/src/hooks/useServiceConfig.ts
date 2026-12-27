@@ -1,10 +1,15 @@
-import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
+import { child } from '../lib/configTree'
 import { broadcastRelayPath, parseBroadcastRelayConfig } from '../lib/serviceBroadcastRelayParse'
 import { consoleServerPath, parseConsoleServerConfig } from '../lib/serviceConsoleServerParse'
-import { parseDHCPRelayConfig, parseDHCPv6RelayConfig } from '../lib/serviceDhcpRelayParse'
+import {
+  dhcpRelayPath,
+  parseDHCPRelayConfig,
+  dhcpv6RelayPath,
+  parseDHCPv6RelayConfig,
+} from '../lib/serviceDhcpRelayParse'
 import { dhcpv6ServerPath, parseDHCPv6ServerConfig } from '../lib/serviceDhcpv6ServerParse'
-import { parseDynamicDNSConfig } from '../lib/serviceDnsDynamicParse'
+import { dynamicDnsPath, parseDynamicDNSConfig } from '../lib/serviceDnsDynamicParse'
 import { dnsForwardingPath, parseDNSForwardingConfig } from '../lib/serviceDnsForwardingParse'
 import { eventHandlerPath, parseEventHandlerConfig } from '../lib/serviceEventHandlerParse'
 import { httpsPath, parseHTTPSConfig } from '../lib/serviceHttpsParse'
@@ -18,173 +23,56 @@ import {
   zabbixAgentPath,
 } from '../lib/serviceMonitoringParse'
 import { ndpProxyPath, parseNDPProxyConfig } from '../lib/serviceNdpProxyParse'
-import { parseNTPConfig } from '../lib/serviceNtpParse'
-import { parseRouterAdvertConfig } from '../lib/serviceRouterAdvertParse'
-import { parseSNMPConfig, snmpPath } from '../lib/serviceSnmpParse'
-import { parseSSHConfig, sshPath } from '../lib/serviceSshParse'
-import { parseTFTPServerConfig, tftpServerPath } from '../lib/serviceTftpParse'
-import { getConfigTree } from '../lib/vyosApi'
-import { usePendingChangesStore, withPendingEnable } from '../store/pendingChanges'
-import { child } from '../lib/configTree'
+import { ntpPath, parseNTPConfig } from '../lib/serviceNtpParse'
+import { routerAdvertPath, parseRouterAdvertConfig } from '../lib/serviceRouterAdvertParse'
+import { snmpPath, parseSNMPConfig } from '../lib/serviceSnmpParse'
+import { sshPath, parseSSHConfig } from '../lib/serviceSshParse'
+import { tftpServerPath, parseTFTPServerConfig } from '../lib/serviceTftpParse'
+import { useQueuedConfig } from './useQueuedConfig'
 
 /**
- * Shared data source for every Service sub-area page (NTP, SSH, HTTPS
- * API, DHCP/DHCPv6 relay, DNS forwarding, Dynamic DNS, Router
- * Advertisements, DHCPv6 server, SNMP): fetches `service` once (query
- * key `['config-tree', 'service']`, matching the `['config-tree',
- * ...]` prefix PendingChangesBar invalidates after a commit - see
- * useSystemConfig.ts/useContainerConfig.ts for the identical
- * single-fetch pattern) and derives each area's typed shape from the
- * same raw tree. One fetch, many independently-testable parsers -
- * keeps every sub-area's own parse module simple and avoids 9 separate
- * network round-trips for what's really one config subtree.
+ * Shared data source for the Service pages: fetches `service` once and reads
+ * every service from it as it will be after the commit, with what the queue
+ * does to it (`queued`) and the state on the router (`committed`).
  *
- * Most of these sub-areas are gated behind an "Enable X" button (a
- * `set <path>` with nothing under it yet) before their full settings
- * form is usable. Since the parsers above only see the last-fetched,
- * committed tree, clicking Enable wouldn't otherwise make the form
- * usable until a commit + refetch - withPendingEnable (see
- * store/pendingChanges.ts) closes that gap by also treating a
- * matching queued set/delete as enabling/disabling the feature
- * immediately. ntp/dhcpRelay/dhcpv6Relay/dnsDynamic/routerAdvert have
- * no such gate (always-editable forms/lists) and are left untouched.
+ * For the rows of a list below a service, a page uses `rows` itself.
  */
 export function useServiceConfig() {
-  const query = useQuery({
-    queryKey: ['config-tree', 'service'],
-    queryFn: () => getConfigTree(['service']),
-  })
+  const { node, ...config } = useQueuedConfig('service')
 
-  const changes = usePendingChangesStore((s) => s.changes)
-  const service = query.data?.data
+  const services = useMemo(() => {
+    /** `parse` gets the node at `path`. */
+    const read = <T extends object>(path: string[], parse: (node: unknown) => T) =>
+      node((service) => parse(path.slice(1).reduce(child, service)), path)
+    const monitoring = <K extends keyof ReturnType<typeof parseMonitoringConfig>>(part: K, path: string[]) =>
+      node((service) => parseMonitoringConfig(child(service, 'monitoring'))[part], path)
 
-  const ntp = useMemo(() => parseNTPConfig(child(service, 'ntp')), [service])
-  const dhcpRelay = useMemo(() => parseDHCPRelayConfig(child(service, 'dhcp-relay')), [service])
-  const dhcpv6Relay = useMemo(() => parseDHCPv6RelayConfig(child(service, 'dhcpv6-relay')), [service])
-  const ssh = useMemo(
-    () => withPendingEnable(parseSSHConfig(child(service, 'ssh')), sshPath(), changes),
-    [service, changes],
-  )
-  const https = useMemo(
-    () => withPendingEnable(parseHTTPSConfig(child(service, 'https')), httpsPath(), changes),
-    [service, changes],
-  )
-  const dnsDynamic = useMemo(
-    () => parseDynamicDNSConfig(child(child(service, 'dns'), 'dynamic')),
-    [service],
-  )
-  const dnsForwarding = useMemo(
-    () =>
-      withPendingEnable(
-        parseDNSForwardingConfig(child(child(service, 'dns'), 'forwarding')),
-        dnsForwardingPath(),
-        changes,
-      ),
-    [service, changes],
-  )
-  const routerAdvert = useMemo(
-    () => parseRouterAdvertConfig(child(service, 'router-advert')),
-    [service],
-  )
-  const dhcpv6Server = useMemo(
-    () =>
-      withPendingEnable(
-        parseDHCPv6ServerConfig(child(service, 'dhcpv6-server')),
-        dhcpv6ServerPath(),
-        changes,
-      ),
-    [service, changes],
-  )
-  const snmp = useMemo(
-    () => withPendingEnable(parseSNMPConfig(child(service, 'snmp')), snmpPath(), changes),
-    [service, changes],
-  )
-  const tftp = useMemo(
-    () =>
-      withPendingEnable(parseTFTPServerConfig(child(service, 'tftp-server')), tftpServerPath(), changes),
-    [service, changes],
-  )
-  const broadcastRelay = useMemo(
-    () =>
-      withPendingEnable(
-        parseBroadcastRelayConfig(child(service, 'broadcast-relay')),
-        broadcastRelayPath(),
-        changes,
-      ),
-    [service, changes],
-  )
-  const mdnsRepeater = useMemo(
-    () =>
-      withPendingEnable(
-        parseMdnsRepeaterConfig(child(child(service, 'mdns'), 'repeater')),
-        mdnsRepeaterPath(),
-        changes,
-      ),
-    [service, changes],
-  )
-  const lldp = useMemo(
-    () => withPendingEnable(parseLLDPConfig(child(service, 'lldp')), lldpPath(), changes),
-    [service, changes],
-  )
-  const ndpProxy = useMemo(
-    () => withPendingEnable(parseNDPProxyConfig(child(service, 'ndp-proxy')), ndpProxyPath(), changes),
-    [service, changes],
-  )
-  const eventHandler = useMemo(
-    () =>
-      withPendingEnable(
-        parseEventHandlerConfig(child(service, 'event-handler')),
-        eventHandlerPath(),
-        changes,
-      ),
-    [service, changes],
-  )
-  const consoleServer = useMemo(
-    () =>
-      withPendingEnable(
-        parseConsoleServerConfig(child(service, 'console-server')),
-        consoleServerPath(),
-        changes,
-      ),
-    [service, changes],
-  )
-  const monitoring = useMemo(() => {
-    const parsed = parseMonitoringConfig(child(service, 'monitoring'))
     return {
-      prometheusNodeExporter: withPendingEnable(
-        parsed.prometheusNodeExporter,
-        prometheusNodeExporterPath(),
-        changes,
-      ),
-      prometheusFrrExporter: withPendingEnable(
-        parsed.prometheusFrrExporter,
-        prometheusFrrExporterPath(),
-        changes,
-      ),
-      zabbixAgent: withPendingEnable(parsed.zabbixAgent, zabbixAgentPath(), changes),
-      networkEvent: withPendingEnable(parsed.networkEvent, networkEventPath(), changes),
+      ntp: read(ntpPath(), parseNTPConfig),
+      dhcpRelay: read(dhcpRelayPath(), parseDHCPRelayConfig),
+      dhcpv6Relay: read(dhcpv6RelayPath(), parseDHCPv6RelayConfig),
+      ssh: read(sshPath(), parseSSHConfig),
+      https: read(httpsPath(), parseHTTPSConfig),
+      dnsDynamic: read(dynamicDnsPath(), parseDynamicDNSConfig),
+      dnsForwarding: read(dnsForwardingPath(), parseDNSForwardingConfig),
+      routerAdvert: read(routerAdvertPath(), parseRouterAdvertConfig),
+      dhcpv6Server: read(dhcpv6ServerPath(), parseDHCPv6ServerConfig),
+      snmp: read(snmpPath(), parseSNMPConfig),
+      tftp: read(tftpServerPath(), parseTFTPServerConfig),
+      broadcastRelay: read(broadcastRelayPath(), parseBroadcastRelayConfig),
+      mdnsRepeater: read(mdnsRepeaterPath(), parseMdnsRepeaterConfig),
+      lldp: read(lldpPath(), parseLLDPConfig),
+      ndpProxy: read(ndpProxyPath(), parseNDPProxyConfig),
+      eventHandler: read(eventHandlerPath(), parseEventHandlerConfig),
+      consoleServer: read(consoleServerPath(), parseConsoleServerConfig),
+      monitoring: {
+        prometheusNodeExporter: monitoring('prometheusNodeExporter', prometheusNodeExporterPath()),
+        prometheusFrrExporter: monitoring('prometheusFrrExporter', prometheusFrrExporterPath()),
+        zabbixAgent: monitoring('zabbixAgent', zabbixAgentPath()),
+        networkEvent: monitoring('networkEvent', networkEventPath()),
+      },
     }
-  }, [service, changes])
+  }, [node])
 
-  return {
-    ...query,
-    ntp,
-    dhcpRelay,
-    dhcpv6Relay,
-    ssh,
-    https,
-    dnsDynamic,
-    dnsForwarding,
-    routerAdvert,
-    dhcpv6Server,
-    snmp,
-    tftp,
-    broadcastRelay,
-    mdnsRepeater,
-    lldp,
-    ndpProxy,
-    eventHandler,
-    consoleServer,
-    monitoring,
-  }
+  return { ...config, ...services }
 }

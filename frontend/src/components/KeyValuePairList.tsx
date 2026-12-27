@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { buttonClass, inputClass } from '../lib/formStyles'
 import { noExtensionInputProps } from '../lib/inputProtection'
+import { onEnter } from '../lib/onEnter'
 import { ApiError } from '../lib/api'
 import { MASK_PLACEHOLDER, isMaskedPath } from '../lib/masking'
 import type { ConfigOp } from '../lib/vyosApi'
@@ -101,6 +102,7 @@ export default function KeyValuePairList({
           {...noExtensionInputProps}
           value={newId}
           onChange={(e) => setNewId(e.target.value)}
+          onKeyDown={onEnter(queueAdd)}
           placeholder={idPlaceholder ?? 'name'}
           className={inputClass}
         />
@@ -108,10 +110,11 @@ export default function KeyValuePairList({
           {...noExtensionInputProps}
           value={newValue}
           onChange={(e) => setNewValue(e.target.value)}
+          onKeyDown={onEnter(queueAdd)}
           placeholder={valuePlaceholder ?? 'value'}
           className={inputClass}
         />
-        <button onClick={queueAdd} disabled={!valid} className={`bg-accent-600 ${buttonClass}`}>
+        <button type="button" onClick={queueAdd} disabled={!valid} className={`bg-accent-600 ${buttonClass}`}>
           Add
         </button>
       </div>
@@ -178,11 +181,12 @@ function Entry({
         <div className="flex items-center gap-2">
           {masked &&
             (revealed ? (
-              <button onClick={hide} className="text-accent-500 hover:text-accent-400">
+              <button type="button" onClick={hide} className="text-accent-500 hover:text-accent-400">
                 Hide
               </button>
             ) : (
               <button
+                type="button"
                 onClick={() => void reveal()}
                 disabled={revealing}
                 className="text-accent-500 hover:text-accent-400 disabled:opacity-50"
@@ -191,6 +195,7 @@ function Entry({
               </button>
             ))}
           <button
+            type="button"
             onClick={onRemove}
             className="text-slate-500 hover:text-danger-500"
             aria-label={`Remove ${item.id}`}

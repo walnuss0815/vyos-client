@@ -139,4 +139,18 @@ describe('ChipList', () => {
       expect(input).toHaveValue('')
     })
   })
+
+  // Pages with a form around it exist: neither may submit that.
+  it('does not submit the form around it', async () => {
+    const onSubmit = vi.fn((e: React.FormEvent) => e.preventDefault())
+    render(
+      <form onSubmit={onSubmit}>
+        <ChipList values={['1.1.1.1']} basePath={basePath} leaf="name-server" pathLabel={pathLabel} />
+      </form>,
+    )
+    await userEvent.type(screen.getByRole('textbox'), '{Enter}8.8.8.8{Enter}')
+    await userEvent.click(screen.getByLabelText('Remove 1.1.1.1'))
+    expect(usePendingChangesStore.getState().changes).toHaveLength(2)
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
 })

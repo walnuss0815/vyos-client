@@ -22,6 +22,33 @@ export function ipv4Error(input: string, { range = false, negate = false }: Ipv4
   return `Enter an address${range ? ', a range' : ''} or a prefix like 192.0.2.0/24.`
 }
 
+/** An IPv6 address or prefix. */
+export function ipv6Error(input: string): string | undefined {
+  const value = input.trim()
+  if (value === '') return
+  const [address, length, ...rest] = value.split('/')
+  const validLength = length === undefined || (/^\d{1,3}$/.test(length) && Number(length) <= 128)
+  const groups = ipv6Groups(address)
+  if (rest.length > 0 || !validLength || !groups) return 'Enter an address or a prefix like 2001:db8::/32.'
+  if (length === undefined) return
+  const network = groups.map((group, i) => group & (0xffff0000 >> Math.min(16, Math.max(0, Number(length) - i * 16))))
+  if (network.some((group, i) => group !== groups[i])) {
+    return `Use ${shortIpv6(network.map((group) => group.toString(16)).join(':'))}/${length} for the whole network.`
+  }
+}
+
+/** An IPv4 or IPv6 address without a prefix length. */
+export function ipAddressError(input: string): string | undefined {
+  if (input.includes('/') || (ipv4Error(input) && ipv6Error(input))) return 'Enter an address without a prefix length.'
+}
+
+/** A whole number in a range that includes both ends. */
+export function numberError(input: string, from: number, to: number): string | undefined {
+  const value = input.trim()
+  if (value === '' || (/^\d+$/.test(value) && Number(value) >= from && Number(value) <= to)) return
+  return `Enter a number from ${from} to ${to}.`
+}
+
 /** A port, a range of ports or the name of a service. */
 export function portError(input: string): string | undefined {
   const value = input.trim()
@@ -50,6 +77,20 @@ function isAddress(text: string): boolean {
 function isRange(text: string): boolean {
   const ends = text.split('-')
   return ends.length === 2 && ends.every(isAddress) && ipv4ToInt(ends[0])! <= ipv4ToInt(ends[1])!
+}
+
+/** The eight numbers of an IPv6 address, or undefined if it isn't one. */
+function ipv6Groups(text: string): number[] | undefined {
+  if (!text.includes(':') || !URL.canParse(`http://[${text}]`)) return
+  const [start, end] = shortIpv6(text)
+    .split('::')
+    .map((part) => (part ? part.split(':').map((group) => parseInt(group, 16)) : []))
+  return end ? [...start, ...Array<number>(8 - start.length - end.length).fill(0), ...end] : start
+}
+
+/** An IPv6 address as browsers write it: in lower case and without zeros. */
+function shortIpv6(address: string): string {
+  return new URL(`http://[${address}]`).hostname.slice(1, -1)
 }
 
 /** The network that `text`, an address with a prefix length, is in. */

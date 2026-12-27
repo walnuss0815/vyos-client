@@ -21,3 +21,8 @@ it.each([
 ])('checks the number "%s"', (number, error) => {
   expect(ruleNumberError(number, [{ number: '10' }, { number: '30', queued: 'deleted' }])).toBe(error)
 })
+
+it('checks against another maximum', () => {
+  expect(ruleNumberError('32765', [], 32765)).toBeUndefined()
+  expect(ruleNumberError('32766', [], 32765)).toBe('Enter a number from 1 to 32765.')
+})

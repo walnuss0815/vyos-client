@@ -23,7 +23,3 @@ export function parseTFTPServerConfig(tftp: unknown): TFTPServerConfig {
 export function tftpServerPath(...rest: string[]): string[] {
   return ['service', 'tftp-server', ...rest]
 }
-
-export function tftpListenAddressPath(address: string, ...rest: string[]): string[] {
-  return tftpServerPath('listen-address', address, ...rest)
-}

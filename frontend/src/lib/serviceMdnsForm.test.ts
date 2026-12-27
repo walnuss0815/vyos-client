@@ -1,43 +1,26 @@
-import { describe, expect, it } from 'vitest'
-import {
-  blankMdnsRepeaterFormValues,
-  disableMdnsRepeaterOp,
-  enableMdnsRepeaterOp,
-  mdnsConfigToFormValues,
-  mdnsRepeaterFormToOps,
-} from './serviceMdnsForm'
+import { expect, it } from 'vitest'
+import { mdnsConfigToFormValues, mdnsRepeaterFormToOps } from './serviceMdnsForm'
 import { blankMdnsRepeaterConfig } from './serviceMdnsTypes'
 
-describe('mdnsRepeaterFormToOps', () => {
-  it('queues nothing for a blank diff', () => {
-    expect(mdnsRepeaterFormToOps(blankMdnsRepeaterConfig(), blankMdnsRepeaterFormValues())).toEqual([])
-  })
+it('queues the differences of all fields', () => {
+  const before = mdnsConfigToFormValues({ ...blankMdnsRepeaterConfig(), interfaces: ['eth0'], ipVersion: 'ipv4' })
+  const after = {
+    interfaces: ['eth0', 'eth1'],
+    ipVersion: '',
+    cacheEntries: '100',
+    vrrpDisable: true,
+    browseDomains: ['example.com'],
+    allowServices: ['_ipp._tcp'],
+  }
+  const path = (leaf: string) => ['service', 'mdns', 'repeater', leaf]
 
-  it('queues flag and scalar fields', () => {
-    const values = blankMdnsRepeaterFormValues()
-    values.disabled = true
-    values.ipVersion = 'ipv4'
-
-    expect(mdnsRepeaterFormToOps(blankMdnsRepeaterConfig(), values)).toEqual([
-      { op: 'set', path: ['service', 'mdns', 'repeater', 'disable'] },
-      { op: 'set', path: ['service', 'mdns', 'repeater', 'ip-version'], value: 'ipv4' },
-    ])
-  })
-
-  it('queues a delete when cleared', () => {
-    const before = { ...blankMdnsRepeaterConfig(), ipVersion: 'ipv4' }
-    const values = mdnsConfigToFormValues(before)
-    values.ipVersion = ''
-
-    expect(mdnsRepeaterFormToOps(before, values)).toEqual([
-      { op: 'delete', path: ['service', 'mdns', 'repeater', 'ip-version'] },
-    ])
-  })
-})
-
-describe('enableMdnsRepeaterOp / disableMdnsRepeaterOp', () => {
-  it('builds the expected ops', () => {
-    expect(enableMdnsRepeaterOp()).toEqual({ op: 'set', path: ['service', 'mdns', 'repeater'] })
-    expect(disableMdnsRepeaterOp()).toEqual({ op: 'delete', path: ['service', 'mdns', 'repeater'] })
-  })
+  expect(mdnsRepeaterFormToOps(before, before)).toEqual([])
+  expect(mdnsRepeaterFormToOps(before, after)).toEqual([
+    { op: 'set', path: path('interface'), value: 'eth1', additive: true },
+    { op: 'delete', path: path('ip-version') },
+    { op: 'set', path: path('cache-entries'), value: '100' },
+    { op: 'set', path: path('vrrp-disable') },
+    { op: 'set', path: path('browse-domain'), value: 'example.com', additive: true },
+    { op: 'set', path: path('allow-service'), value: '_ipp._tcp', additive: true },
+  ])
 })

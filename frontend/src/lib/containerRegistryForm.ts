@@ -1,14 +1,11 @@
+import { fieldOps, type Secret } from './configOps'
 import { containerRegistryPath } from './containerParse'
 import type { ContainerRegistry } from './containerTypes'
 import type { ConfigOp } from './vyosApi'
 
 export interface ContainerRegistryFormValues {
   username: string
-  /** Write-only, like SystemUserFormValues.password - see that type's
-   * doc comment for the general convention. Blank means "leave
-   * unchanged"; always queued fresh when non-blank, regardless of
-   * hasPassword. */
-  password: string
+  password: Secret
   disabled: boolean
   insecure: boolean
   mirrorAddress: string
@@ -20,7 +17,7 @@ export interface ContainerRegistryFormValues {
 export function blankContainerRegistryFormValues(): ContainerRegistryFormValues {
   return {
     username: '',
-    password: '',
+    password: undefined,
     disabled: false,
     insecure: false,
     mirrorAddress: '',
@@ -33,7 +30,7 @@ export function blankContainerRegistryFormValues(): ContainerRegistryFormValues 
 export function containerRegistryToFormValues(registry: ContainerRegistry): ContainerRegistryFormValues {
   return {
     username: registry.username ?? '',
-    password: '',
+    password: undefined,
     disabled: registry.disabled,
     insecure: registry.insecure,
     mirrorAddress: registry.mirror?.address ?? '',
@@ -43,72 +40,30 @@ export function containerRegistryToFormValues(registry: ContainerRegistry): Cont
   }
 }
 
-interface ScalarField {
-  get: (v: ContainerRegistryFormValues) => string
-  segments: string[]
-}
-
-const SCALAR_FIELDS: ScalarField[] = [
-  { get: (v) => v.username, segments: ['authentication', 'username'] },
-  { get: (v) => v.mirrorAddress, segments: ['mirror', 'address'] },
-  { get: (v) => v.mirrorHostName, segments: ['mirror', 'host-name'] },
-  { get: (v) => v.mirrorPort, segments: ['mirror', 'port'] },
-  { get: (v) => v.mirrorPath, segments: ['mirror', 'path'] },
-]
-
-interface FlagField {
-  get: (v: ContainerRegistryFormValues) => boolean
-  segment: string
-}
-
-const FLAG_FIELDS: FlagField[] = [
-  { get: (v) => v.disabled, segment: 'disable' },
-  { get: (v) => v.insecure, segment: 'insecure' },
-]
-
-/**
- * Diffs `before` against `values`, same set-or-delete-per-field
- * approach as bgpPeerForm.ts's peerFormToOps, plus the write-only
- * password handling from systemUserForm.ts's userFormToOps.
- */
+/** VyOS rejects `authentication` without a user name and password, and an
+ * empty `mirror` would replace the registry's address with nothing. */
 export function containerRegistryFormToOps(
   name: string,
   before: ContainerRegistry | undefined,
   values: ContainerRegistryFormValues,
 ): ConfigOp[] {
-  const beforeValues = before ? containerRegistryToFormValues(before) : blankContainerRegistryFormValues()
-  const ops: ConfigOp[] = []
   const base = containerRegistryPath(name)
-
-  for (const field of SCALAR_FIELDS) {
-    const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    const path = [...base, ...field.segments]
-    if (newValue.trim() === '') ops.push({ op: 'delete', path })
-    else ops.push({ op: 'set', path, value: newValue.trim() })
-  }
-
-  for (const field of FLAG_FIELDS) {
-    const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    const path = [...base, field.segment]
-    ops.push(newValue ? { op: 'set', path } : { op: 'delete', path })
-  }
-
-  const trimmedPassword = values.password.trim()
-  if (trimmedPassword) {
-    ops.push({
-      op: 'set',
-      path: [...base, 'authentication', 'password'],
-      value: trimmedPassword,
-    })
-  }
-
-  return ops
-}
-
-export function deleteContainerRegistryOp(name: string): ConfigOp {
-  return { op: 'delete', path: containerRegistryPath(name) }
+  const ops = fieldOps(
+    base,
+    before ? containerRegistryToFormValues(before) : blankContainerRegistryFormValues(),
+    values,
+    {
+      username: ['authentication', 'username'],
+      password: ['authentication', 'password'],
+      disabled: ['disable'],
+      insecure: ['insecure'],
+      mirrorAddress: ['mirror', 'address'],
+      mirrorHostName: ['mirror', 'host-name'],
+      mirrorPort: ['mirror', 'port'],
+      mirrorPath: ['mirror', 'path'],
+    },
+    [['authentication'], ['mirror']],
+  )
+  // A registry without any options is valid too.
+  return !before && ops.length === 0 ? [{ op: 'set', path: base }] : ops
 }

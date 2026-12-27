@@ -19,8 +19,6 @@ export interface Column<T> {
   fixed?: boolean
 }
 
-const QUEUED_LABELS = { new: 'New', changed: 'Changed', deleted: 'To be deleted' }
-
 interface DataTableProps<T> {
   /** Rows from queuedRows get a badge if a queued change affects them. */
   rows: Queued<T>[]
@@ -101,7 +99,7 @@ export default function DataTable<T>({
                     nameColumn.render(row)
                   )}
                   {badges?.(row)}
-                  {row.queued && <QueuedBadge kind={row.queued}>{QUEUED_LABELS[row.queued]}</QueuedBadge>}
+                  {row.queued && <QueuedBadge kind={row.queued} />}
                 </Group>
                 {narrow &&
                   details.map((column) => (

@@ -73,7 +73,7 @@ describe('EventHandlerPage', () => {
     })
   })
 
-  // Regression test: see store/pendingChanges.ts's withPendingEnable.
+  // Regression test: see lib/queuedRows.ts's queuedConfig.
   it('shows the full list UI immediately after clicking Enable, without committing', async () => {
     server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
     const user = userEvent.setup()

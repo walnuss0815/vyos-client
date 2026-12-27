@@ -4,7 +4,6 @@ import {
   accelPppClientIpPoolPath,
   accelPppClientIpv6PoolPath,
   accelPppClientIpv6PoolPrefixPath,
-  accelPppKindPath,
   accelPppLocalUserPath,
   accelPppRadiusServerPath,
   l2tpIpsecAuthPath,
@@ -16,12 +15,13 @@ import type { AccelPppConfig, AccelPppKind } from './vpnAccelPppTypes'
 import { multiValueDiffOps } from './configOps'
 import type { ConfigOp } from './vyosApi'
 
+/** For VyOS, L2TP and PPTP are only on with `remote-access`. */
 export function enableAccelPppOp(kind: AccelPppKind): ConfigOp {
-  return { op: 'set', path: accelPppKindPath(kind) }
+  return { op: 'set', path: accelPppBasePath(kind) }
 }
 
 export function disableAccelPppOp(kind: AccelPppKind): ConfigOp {
-  return { op: 'delete', path: accelPppKindPath(kind) }
+  return { op: 'delete', path: accelPppBasePath(kind) }
 }
 
 // --- authentication: local users -------------------------------------------
