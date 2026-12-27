@@ -49,7 +49,8 @@ var conntrackSyncFailoverRE = regexp.MustCompile(`^(\S+)\s+\[sync-group\s+(.*)\]
 // it isn't), so failing to find the expected lines means something
 // about the output format itself has changed, not just "no data yet".
 func ParseConntrackSyncStatus(raw string) (*ConntrackSyncStatus, error) {
-	status := &ConntrackSyncStatus{}
+	// Not nil, which would become null in the API's JSON.
+	status := &ConntrackSyncStatus{SyncInterfaces: []string{}, ExpectSyncProtocols: []string{}}
 	found := map[string]bool{}
 
 	for _, line := range strings.Split(raw, "\n") {

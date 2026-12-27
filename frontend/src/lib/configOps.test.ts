@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { entryOps, fieldOps, multiValueDiffOps, type Secret } from './configOps'
+import { entryOps, fieldOps, multiValueDiffOps, readFields, type Secret } from './configOps'
 
 describe('multiValueDiffOps', () => {
   it('sets added values and deletes removed ones', () => {
@@ -103,5 +103,29 @@ describe('entryOps', () => {
       { op: 'delete', path: [...HOPS, '10.0.0.2'] },
       { op: 'set', path: [...HOPS, '10.0.0.3', 'disable'] },
     ])
+  })
+})
+
+describe('readFields', () => {
+  it('reads each kind of value from its path', () => {
+    const node = { a: { name: 'x' }, flag: {}, list: 'one', password: '***' }
+    const blank = { name: '', other: '', flag: false, off: false, list: [] as string[], password: undefined as Secret }
+    const paths = {
+      name: ['a', 'name'],
+      other: ['b', 'other'],
+      flag: ['flag'],
+      off: ['off'],
+      list: ['list'],
+      password: ['password'],
+    }
+    expect(readFields(node, blank, paths)).toEqual({
+      name: 'x',
+      other: '',
+      flag: true,
+      off: false,
+      list: ['one'],
+      password: undefined,
+    })
+    expect(readFields(undefined, blank, paths)).toEqual(blank)
   })
 })

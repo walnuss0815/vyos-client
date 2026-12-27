@@ -1,102 +1,137 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { beforeEach, describe, expect, it } from 'vitest'
-import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import ConntrackSyncPage from './ConntrackSyncPage'
 
-const CONNTRACK_SYNC_CONFIG = {
-  'accept-protocol': ['tcp'],
+const CONNTRACK_SYNC = {
+  'accept-protocol': 'tcp',
   'failover-mechanism': { vrrp: { 'sync-group': 'INTERNAL' } },
   interface: { eth1: { peer: '192.0.2.2' } },
 }
+const HA = { vrrp: { 'sync-group': { INTERNAL: { member: 'OUTSIDE' } } } }
+const PATH = ['service', 'conntrack-sync']
 
-const HA_CONFIG = {
-  vrrp: { 'sync-group': { INTERNAL: { member: ['OUTSIDE'] } } },
-}
-
-function mockConfigTree() {
+const statusRequest = vi.fn()
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+const field = (name: string) => screen.getByRole('textbox', { name })
+const choice = (name: string) => screen.getByRole('combobox', { name })
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+const load = (service: unknown, ha: unknown = HA) =>
   server.use(
     http.get('/api/config/tree', ({ request }) => {
       const path = new URL(request.url).searchParams.get('path')
-      if (path === 'service,conntrack-sync') {
-        return HttpResponse.json({ data: CONNTRACK_SYNC_CONFIG })
-      }
-      return HttpResponse.json({ data: HA_CONFIG })
+      return HttpResponse.json({ data: path === 'service' ? service : path === 'high-availability' ? ha : {} })
     }),
-    http.get('/api/high-availability/conntrack-sync/status', () =>
-      HttpResponse.json({
+  )
+
+beforeEach(() => {
+  usePendingChangesStore.setState({ changes: [] })
+  sessionStorage.clear()
+  statusRequest.mockClear()
+  load({ 'conntrack-sync': CONNTRACK_SYNC })
+  server.use(
+    http.get('/api/high-availability/conntrack-sync/status', () => {
+      statusRequest()
+      return HttpResponse.json({
         syncInterfaces: ['eth1'],
         failoverMechanism: 'vrrp',
         syncGroup: 'INTERNAL',
         lastTransition: 'no transition yet!',
         expectSyncProtocols: [],
-      }),
-    ),
+      })
+    }),
   )
-}
-
-beforeEach(() => {
-  usePendingChangesStore.setState({ changes: [] })
-  mockConfigTree()
 })
 
+async function open() {
+  renderWithProviders(<ConntrackSyncPage />)
+  await screen.findByRole('group', { name: 'Conntrack-sync' })
+}
+
 describe('ConntrackSyncPage', () => {
-  it('shows an error message when the config fails to load', async () => {
+  it('shows the settings and the live status', async () => {
+    await open()
+    expect(choice('VRRP sync group')).toHaveValue('INTERNAL')
+    expect(choice('Interface')).toHaveValue('eth1')
+    expect(field('Peer address')).toHaveValue('192.0.2.2')
+    expect(await screen.findByText('no transition yet!')).toBeInTheDocument()
+  })
+
+  it('shows an error message when the configuration fails to load', async () => {
     server.use(http.get('/api/config/tree', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
     renderWithProviders(<ConntrackSyncPage />)
     expect(await screen.findByText(/failed to load high availability configuration/i)).toBeInTheDocument()
   })
 
-  it('renders settings reflecting the fetched config, with the VRRP sync-group dropdown populated', async () => {
-    renderWithProviders(<ConntrackSyncPage />)
-    const select = await screen.findByLabelText(/vrrp sync group/i)
-    expect(select).toHaveValue('INTERNAL')
-    expect(screen.getByRole('option', { name: 'INTERNAL' })).toBeInTheDocument()
+  it('is switched on in one go', async () => {
+    load({})
+    await open()
+    expect(screen.getByText('Not running')).toBeInTheDocument()
+    expect(statusRequest).not.toHaveBeenCalled()
+
+    await click('Switch on Conntrack-sync')
+    await click('Queue changes')
+    expect(choice('VRRP sync group')).toHaveAccessibleDescription('Choose a sync group.')
+    expect(screen.getByText('Add at least one interface.')).toBeInTheDocument()
+
+    await userEvent.selectOptions(choice('VRRP sync group'), 'INTERNAL')
+    await click('Add interface')
+    await fill(choice('Interface'), 'eth1')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...PATH, 'failover-mechanism', 'vrrp', 'sync-group'], value: 'INTERNAL' },
+      { op: 'set', path: [...PATH, 'interface', 'eth1'] },
+    ])
+    expect(screen.getByText('On')).toBeInTheDocument()
   })
 
-  it('renders the sync interfaces list', async () => {
-    renderWithProviders(<ConntrackSyncPage />)
-    expect(await screen.findByText(/eth1.*peer 192\.0\.2\.2/)).toBeInTheDocument()
+  it('points to the VRRP page without a sync group', async () => {
+    load({}, {})
+    await open()
+    await click('Switch on Conntrack-sync')
+    await click('Queue changes')
+    expect(choice('VRRP sync group')).toHaveAccessibleDescription('Add a sync group on the VRRP page first.')
   })
 
-  it('adds a new sync interface', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<ConntrackSyncPage />)
-    await screen.findByText(/eth1/)
-
-    await user.click(screen.getByRole('button', { name: '+ Add interface' }))
-    await user.type(screen.getByPlaceholderText('eth1'), 'eth2')
-    await user.click(screen.getByRole('button', { name: 'Add interface' }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(
-      changes.some((c) => c.op.op === 'set' && c.op.path.join(' ') === 'service conntrack-sync interface eth2'),
-    ).toBe(true)
+  it('can be removed', async () => {
+    await open()
+    await click('Remove Conntrack-sync')
+    await click('Remove')
+    expect(queuedOps()).toEqual([{ op: 'delete', path: PATH }])
+    expect(screen.getByText('Off')).toBeInTheDocument()
   })
 
-  it('saves a settings change', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<ConntrackSyncPage />)
-    await screen.findByText(/eth1/)
-
-    const purgeTimeoutInput = screen.getByLabelText(/purge timeout/i)
-    await user.clear(purgeTimeoutInput)
-    await user.type(purgeTimeoutInput, '120')
-    await user.click(screen.getByRole('button', { name: 'Save settings' }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toContainEqual(
-      expect.objectContaining({
-        op: { op: 'set', path: ['service', 'conntrack-sync', 'purge-timeout'], value: '120' },
-      }),
+  it('rejects what VyOS rejects', async () => {
+    await open()
+    await click('Add interface')
+    await fill(screen.getAllByRole('combobox', { name: 'Interface' })[1], 'eth2')
+    await userEvent.type(choice('Expected connections'), 'all{Enter}ftp{Enter}')
+    expect(choice('Expected connections')).toHaveAccessibleDescription("all can't be combined with others.")
+    await fill(field('Multicast group'), '10.0.0.1')
+    expect(field('Multicast group')).toHaveAccessibleDescription(/enter a multicast address/i)
+    await click('Queue changes')
+    expect(screen.getAllByRole('textbox', { name: 'Peer address' })[1]).toHaveAccessibleDescription(
+      'Enter a peer for every interface or for none.',
     )
+    expect(queuedOps()).toEqual([])
   })
 
-  it('shows the live conntrack-sync status panel', async () => {
-    renderWithProviders(<ConntrackSyncPage />)
-    expect(await screen.findByText('no transition yet!')).toBeInTheDocument()
+  it('changes the settings', async () => {
+    await open()
+    await userEvent.type(choice('Protocols'), 'udp{Enter}')
+    await fill(field('Purge timeout (seconds)'), '120')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Request all connections at startup' }))
+    await click('Queue changes')
+    await waitFor(() =>
+      expect(queuedOps()).toEqual([
+        { op: 'set', path: [...PATH, 'accept-protocol'], value: 'udp', additive: true },
+        { op: 'set', path: [...PATH, 'startup-resync'] },
+        { op: 'set', path: [...PATH, 'purge-timeout'], value: '120' },
+      ]),
+    )
   })
 })

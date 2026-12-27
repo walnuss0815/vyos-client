@@ -1,113 +1,76 @@
 import { describe, expect, it } from 'vitest'
 import {
-  blankPolicyListFormValues,
-  blankPolicyListRuleFormValues,
-  deletePolicyListOp,
-  deletePolicyListRuleOp,
-  policyListFormToOps,
-  policyListRuleFormToOps,
-  policyListRuleToFormValues,
-  policyListToFormValues,
+  blankPolicyListRule,
+  largeCommunityError,
+  parsePolicyListRule,
+  policyEntryToOps,
+  policyListRuleToOps,
+  prefixError,
+  prefixLengthError,
 } from './policyListForm'
-import type { PolicyList, PolicyListRule } from './policyTypes'
 
-function emptyList(overrides: Partial<PolicyList> = {}): PolicyList {
-  return { kind: 'as-path', name: 'ASPL', rules: [], ...overrides }
-}
+describe('policyEntryToOps', () => {
+  const PATH = ['policy', 'as-path-list', 'L']
 
-function emptyRule(overrides: Partial<PolicyListRule> = {}): PolicyListRule {
-  return { number: '10', ...overrides }
-}
-
-describe('policyListFormToOps', () => {
-  it('queues nothing for a blank form', () => {
-    expect(policyListFormToOps('as-path', 'ASPL', undefined, blankPolicyListFormValues())).toEqual([])
+  it('adds a list with or without a description', () => {
+    expect(policyEntryToOps('as-path-list', 'L', undefined, 'mine')).toEqual([
+      { op: 'set', path: [...PATH, 'description'], value: 'mine' },
+    ])
+    expect(policyEntryToOps('as-path-list', 'L', undefined, '')).toEqual([{ op: 'set', path: PATH }])
   })
 
-  it('queues a description set', () => {
-    const values = blankPolicyListFormValues()
-    values.description = 'Upstream AS filter'
-    expect(policyListFormToOps('as-path', 'ASPL', undefined, values)).toEqual([
-      { op: 'set', path: ['policy', 'as-path-list', 'ASPL', 'description'], value: 'Upstream AS filter' },
+  it('changes and removes the description', () => {
+    const entry = { name: 'L', description: 'mine' }
+    expect(policyEntryToOps('as-path-list', 'L', entry, 'mine')).toEqual([])
+    expect(policyEntryToOps('as-path-list', 'L', entry, '')).toEqual([{ op: 'delete', path: [...PATH, 'description'] }])
+  })
+})
+
+describe('policyListRuleToOps', () => {
+  const RULE = { list: 'P', number: '10' }
+  const PATH = ['policy', 'prefix-list', 'P', 'rule', '10']
+
+  it('adds a rule', () => {
+    const values = { ...blankPolicyListRule(), action: 'permit', prefix: '192.0.2.0/24', le: '32' }
+    expect(policyListRuleToOps('prefix-list', RULE, undefined, values)).toEqual([
+      { op: 'set', path: [...PATH, 'action'], value: 'permit' },
+      { op: 'set', path: [...PATH, 'prefix'], value: '192.0.2.0/24' },
+      { op: 'set', path: [...PATH, 'le'], value: '32' },
     ])
   })
 
-  it('uses the correct node name per kind', () => {
-    const values = blankPolicyListFormValues()
-    values.description = 'x'
-    expect(policyListFormToOps('large-community', 'LCL', undefined, values)).toEqual([
-      { op: 'set', path: ['policy', 'large-community-list', 'LCL', 'description'], value: 'x' },
-    ])
-  })
-
-  it('queues nothing when unchanged', () => {
-    const list = emptyList({ description: 'x' })
-    expect(policyListFormToOps('as-path', 'ASPL', list, policyListToFormValues(list))).toEqual([])
-  })
-
-  it('queues a delete when description is cleared', () => {
-    const list = emptyList({ description: 'x' })
-    const values = policyListToFormValues(list)
-    values.description = ''
-    expect(policyListFormToOps('as-path', 'ASPL', list, values)).toEqual([
-      { op: 'delete', path: ['policy', 'as-path-list', 'ASPL', 'description'] },
+  it('queues only what changed', () => {
+    const before = parsePolicyListRule({ action: 'permit', prefix: '192.0.2.0/24', le: '32' })
+    expect(policyListRuleToOps('prefix-list', RULE, before, { ...before, action: 'deny', le: '' })).toEqual([
+      { op: 'set', path: [...PATH, 'action'], value: 'deny' },
+      { op: 'delete', path: [...PATH, 'le'] },
     ])
   })
 })
 
-describe('deletePolicyListOp', () => {
-  it('builds a delete op for the whole list', () => {
-    expect(deletePolicyListOp('community', 'CL')).toEqual({
-      op: 'delete',
-      path: ['policy', 'community-list', 'CL'],
-    })
-  })
-})
-
-describe('policyListRuleFormToOps', () => {
-  it('queues nothing for a blank form', () => {
-    expect(policyListRuleFormToOps('as-path', 'ASPL', '10', undefined, blankPolicyListRuleFormValues())).toEqual([])
+describe('checks', () => {
+  it('checks prefixes', () => {
+    expect(prefixError('192.0.2.0/24', false)).toBeUndefined()
+    expect(prefixError('0.0.0.0/0', false)).toBeUndefined()
+    expect(prefixError('', false)).toBeUndefined()
+    expect(prefixError('192.0.2.1', false)).toBe('Enter a prefix like 192.0.2.0/24.')
+    expect(prefixError('192.0.2.1/24', false)).toBe('Use 192.0.2.0/24 for the whole network.')
+    expect(prefixError('2001:db8::/32', true)).toBeUndefined()
+    expect(prefixError('2001:db8::1', true)).toBe('Enter a prefix like 2001:db8::/32.')
   })
 
-  it('queues action/description/regex on creation', () => {
-    const values = blankPolicyListRuleFormValues()
-    values.action = 'permit'
-    values.regex = '^64512'
-
-    const ops = policyListRuleFormToOps('as-path', 'ASPL', '10', undefined, values)
-
-    expect(ops).toEqual([
-      { op: 'set', path: ['policy', 'as-path-list', 'ASPL', 'rule', '10', 'action'], value: 'permit' },
-      { op: 'set', path: ['policy', 'as-path-list', 'ASPL', 'rule', '10', 'regex'], value: '^64512' },
-    ])
+  it('checks lengths against the prefix', () => {
+    expect(prefixLengthError('24', '192.0.2.0/24', false)).toBeUndefined()
+    expect(prefixLengthError('23', '192.0.2.0/24', false)).toBe('Enter a number from 24 to 32.')
+    expect(prefixLengthError('33', '', false)).toBe('Enter a number from 0 to 32.')
+    expect(prefixLengthError('64', '2001:db8::/32', true)).toBeUndefined()
   })
 
-  it('diffs a single field on edit', () => {
-    const rule = emptyRule({ action: 'permit', regex: '^64512' })
-    const values = policyListRuleToFormValues(rule)
-    values.regex = '^64513'
-
-    expect(policyListRuleFormToOps('as-path', 'ASPL', '10', rule, values)).toEqual([
-      { op: 'set', path: ['policy', 'as-path-list', 'ASPL', 'rule', '10', 'regex'], value: '^64513' },
-    ])
+  it.each(['64512:1:1', '64512:.*:[0-9]+', '1:1:1_.*_4:4:4'])('accepts the large community %s', (value) => {
+    expect(largeCommunityError(value)).toBeUndefined()
   })
 
-  it('queues a delete when a field is cleared', () => {
-    const rule = emptyRule({ description: 'old' })
-    const values = policyListRuleToFormValues(rule)
-    values.description = ''
-
-    expect(policyListRuleFormToOps('community', 'CL', '10', rule, values)).toEqual([
-      { op: 'delete', path: ['policy', 'community-list', 'CL', 'rule', '10', 'description'] },
-    ])
-  })
-})
-
-describe('deletePolicyListRuleOp', () => {
-  it('builds a delete op for a single rule', () => {
-    expect(deletePolicyListRuleOp('extcommunity', 'ECL', '10')).toEqual({
-      op: 'delete',
-      path: ['policy', 'extcommunity-list', 'ECL', 'rule', '10'],
-    })
+  it.each(['64512:1', 'foo', 'a:b:c'])('rejects the large community %s', (value) => {
+    expect(largeCommunityError(value)).toMatch(/three parts/)
   })
 })

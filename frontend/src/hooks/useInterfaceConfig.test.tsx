@@ -7,9 +7,8 @@ import { server } from '../test/mocks/server'
 import { createTestQueryClient } from '../test/testUtils'
 import { useInterfaceConfig } from './useInterfaceConfig'
 
-// See useHAConfig.test.tsx's doc comment - same fix, same shape of
-// regression test, for the other of the three hooks that fetch two
-// config-tree roots.
+// This hook fetches two config-tree roots, so it has to combine their error
+// and refetch itself.
 function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={createTestQueryClient()}>{children}</QueryClientProvider>
 }

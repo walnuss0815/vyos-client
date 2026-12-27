@@ -150,7 +150,7 @@ is one of these kinds:
 |---|---|---|
 | Table and drawer | lists of simple things | [NAT rules](../frontend/src/components/nat/NATRuleList.tsx), [Console server](../frontend/src/pages/service/ConsoleServerPage.tsx) |
 | Table and a page per entry | entries with lists of their own | `EntryPage`, see below |
-| Cards with a small table | few entries to compare | |
+| Cards with a small table | entries with one list each, to compare | [Prefix lists](../frontend/src/components/policy/PolicySection.tsx) |
 | Settings form | single settings | [mDNS](../frontend/src/pages/service/MdnsPage.tsx), [TFTP](../frontend/src/pages/service/TftpPage.tsx) |
 | Live data and actions | what happens at once, without the queue | |
 
@@ -174,6 +174,12 @@ in `frontend/src/components/` and describe their props themselves.
   `fixed`. States like "Disabled" are `badges`.
 - `RowAction` and `DeleteAction` are the buttons of a row. A row queued
   for deletion has no edit button.
+- `EntryCards` shows a card for each entry, with an `embedded` `DataTable`
+  inside. Name and options of the entry have a drawer, and each row has one
+  of its own. A new card is there before the commit, so its rows can be
+  added right away. With more than 50 rows together, the cards start folded.
+  Read the rows of all cards with one call of `rows` and filter them for
+  each card: one call for each card is slow with many of them.
 - `EntryPage` is the page of one entry, with the way back, markers and
   delete button. Its route is below the list's, such as
   `containers/:name`. Link to it with `encodeURIComponent(name)`. Give it
@@ -181,6 +187,11 @@ in `frontend/src/components/` and describe their props themselves.
 - `ServiceSwitch` switches a service on, pauses and removes it. If VyOS
   doesn't accept the service without settings, `start` shows the form for
   them. Pass a `warning` if removing it can lock the user out.
+- `StatusPanel` shows the live state of a service, with a refresh button,
+  above its settings
+  ([example](../frontend/src/pages/highavailability/VrrpPage.tsx)). Say in
+  `notRunning` why there is nothing to show, and don't send the request if
+  VyOS has no status then.
 - `InstantAction` is for what doesn't wait for a commit, such as deleting
   an image: it asks first and shows progress and errors. Its `run` also
   refreshes the data.
@@ -204,6 +215,7 @@ in `frontend/src/components/` and describe their props themselves.
 | `ListField` | several values, such as addresses; `check` looks at each |
 | `EntriesField` | several entries with a few fields each, such as next hops |
 | `SecretField` | passwords and keys |
+| `CheckField` | on or off |
 
 - Lists are part of the form and are queued with it. Everything can be
   entered in one go, also for a new entry.
@@ -253,7 +265,9 @@ in `frontend/src/components/` and describe their props themselves.
   `committed`. Otherwise the warning is gone before the commit.
 - `fieldOps` and `entryOps` in
   [configOps.ts](../frontend/src/lib/configOps.ts) compare two states of a
-  form and return only the differences.
+  form and return only the differences. `readFields` reads the values from
+  the same table of paths
+  ([example](../frontend/src/lib/haConntrackSyncForm.ts)).
 - VyOS keeps a node when its last value is deleted. Find out what it does
   with the empty node: often it is rejected, or it means something else. If
   so, name it in `nodes` of `fieldOps`. Deleting the last entry can leave a

@@ -1,245 +1,86 @@
-import {
-  blankRouteMapMatch,
-  blankRouteMapSet,
-  type LocalRouteFamily,
-  type LocalRouteRule,
-  type PolicyConfig,
-  type PolicyList,
-  type PolicyListKind,
-  type PolicyListRule,
-  type PrefixList,
-  type PrefixListFamily,
-  type PrefixListRule,
-  type RouteMap,
-  type RouteMapRule,
-} from './policyTypes'
-import { isRecord, asString, asStringArray, child, isFlagPresent } from './configTree'
+import { asString, asStringArray, child, isRecord } from './configTree'
+import type { LocalRouteFamily, LocalRouteRule } from './policyTypes'
+import { compareStrings } from './sortable'
 
-// --- prefix lists --------------------------------------------------------
+// --- everything that is a named list of numbered rules --------------------
 
-function parsePrefixListRule(number: string, raw: unknown): PrefixListRule {
-  return {
-    number,
-    action: asString(child(raw, 'action')) as 'permit' | 'deny' | undefined,
-    description: asString(child(raw, 'description')),
-    prefix: asString(child(raw, 'prefix')),
-    ge: asString(child(raw, 'ge')),
-    le: asString(child(raw, 'le')),
-  }
+/** The nodes below `policy` with a named list of numbered rules. */
+export type PolicyNode =
+  | 'prefix-list'
+  | 'prefix-list6'
+  | 'as-path-list'
+  | 'community-list'
+  | 'extcommunity-list'
+  | 'large-community-list'
+  | 'route-map'
+
+export interface PolicyEntry {
+  name: string
+  description: string
 }
 
-function parsePrefixLists(family: PrefixListFamily, root: unknown): PrefixList[] {
-  if (!isRecord(root)) return []
-  return Object.entries(root)
-    .map(([name, raw]) => {
-      const ruleRoot = child(raw, 'rule')
-      const rules = isRecord(ruleRoot)
-        ? Object.entries(ruleRoot)
-            .map(([number, r]) => parsePrefixListRule(number, r))
-            .sort((a, b) => Number(a.number) - Number(b.number))
-        : []
-      return { family, name, description: asString(child(raw, 'description')), rules }
-    })
-    .sort((a, b) => a.name.localeCompare(b.name))
+/** Where a rule is. */
+export interface PolicyRule {
+  /** The name of its list or route map. */
+  list: string
+  number: string
 }
 
-// --- as-path/community/extcommunity/large-community lists ----------------
+export const policyPath = (node: PolicyNode, name: string) => ['policy', node, name]
+export const policyRulePath = (node: PolicyNode, { list, number }: PolicyRule) => [
+  ...policyPath(node, list),
+  'rule',
+  number,
+]
 
-function parsePolicyListRule(number: string, raw: unknown): PolicyListRule {
-  return {
-    number,
-    action: asString(child(raw, 'action')) as 'permit' | 'deny' | undefined,
-    description: asString(child(raw, 'description')),
-    regex: asString(child(raw, 'regex')),
-  }
+export function parsePolicyEntries(policy: unknown, node: PolicyNode): PolicyEntry[] {
+  return entriesOf(child(policy, node))
+    .map(([name, options]) => ({ name, description: asString(child(options, 'description')) ?? '' }))
+    .sort((a, b) => compareStrings(a.name, b.name))
 }
 
-function parsePolicyLists(kind: PolicyListKind, root: unknown): PolicyList[] {
-  if (!isRecord(root)) return []
-  return Object.entries(root)
-    .map(([name, raw]) => {
-      const ruleRoot = child(raw, 'rule')
-      const rules = isRecord(ruleRoot)
-        ? Object.entries(ruleRoot)
-            .map(([number, r]) => parsePolicyListRule(number, r))
-            .sort((a, b) => Number(a.number) - Number(b.number))
-        : []
-      return { kind, name, description: asString(child(raw, 'description')), rules }
-    })
-    .sort((a, b) => a.name.localeCompare(b.name))
+/** The rules of all lists of one kind, by number. */
+export function parsePolicyRules<R>(policy: unknown, node: PolicyNode, parse: (rule: unknown) => R): (R & PolicyRule)[] {
+  return entriesOf(child(policy, node))
+    .flatMap(([list, options]) =>
+      entriesOf(child(options, 'rule')).map(([number, rule]) => ({ ...parse(rule), list, number })),
+    )
+    .sort((a, b) => Number(a.number) - Number(b.number))
 }
 
-// --- route maps ----------------------------------------------------------
-
-function parseRouteMapMatch(raw: unknown): RouteMapRule['match'] {
-  const communityRoot = child(raw, 'community')
-  return {
-    ...blankRouteMapMatch(),
-    asPath: asString(child(raw, 'as-path')),
-    communityList: asString(child(communityRoot, 'community-list')),
-    communityExactMatch: isFlagPresent(communityRoot, 'exact-match'),
-    ipPrefixList: asString(child(child(child(raw, 'ip'), 'address'), 'prefix-list')),
-    ipv6PrefixList: asString(child(child(child(raw, 'ipv6'), 'address'), 'prefix-list')),
-    protocol: asString(child(raw, 'protocol')),
-    metric: asString(child(raw, 'metric')),
-    localPreference: asString(child(raw, 'local-preference')),
-    tag: asString(child(raw, 'tag')),
-  }
-}
-
-function parseRouteMapSet(raw: unknown): RouteMapRule['set'] {
-  const asPathRoot = child(raw, 'as-path')
-  const communityRoot = child(raw, 'community')
-  return {
-    ...blankRouteMapSet(),
-    metric: asString(child(raw, 'metric')),
-    localPreference: asString(child(raw, 'local-preference')),
-    asPathPrepend: asString(child(asPathRoot, 'prepend')),
-    asPathExclude: asString(child(asPathRoot, 'exclude')),
-    communityAdd: asStringArray(child(communityRoot, 'add'))[0],
-    communityReplace: asStringArray(child(communityRoot, 'replace'))[0],
-    communityNone: isFlagPresent(communityRoot, 'none'),
-    communityDelete: asString(child(communityRoot, 'delete')),
-    origin: asString(child(raw, 'origin')) as 'igp' | 'egp' | 'incomplete' | undefined,
-    tag: asString(child(raw, 'tag')),
-    weight: asString(child(raw, 'weight')),
-  }
-}
-
-function parseRouteMapRule(number: string, raw: unknown): RouteMapRule {
-  const onMatchRoot = child(raw, 'on-match')
-  return {
-    number,
-    action: asString(child(raw, 'action')) as 'permit' | 'deny' | undefined,
-    description: asString(child(raw, 'description')),
-    call: asString(child(raw, 'call')),
-    onMatchGoto: asString(child(onMatchRoot, 'goto')),
-    onMatchNext: isFlagPresent(onMatchRoot, 'next'),
-    match: parseRouteMapMatch(child(raw, 'match')),
-    set: parseRouteMapSet(child(raw, 'set')),
-  }
-}
-
-function parseRouteMaps(root: unknown): RouteMap[] {
-  if (!isRecord(root)) return []
-  return Object.entries(root)
-    .map(([name, raw]) => {
-      const ruleRoot = child(raw, 'rule')
-      const rules = isRecord(ruleRoot)
-        ? Object.entries(ruleRoot)
-            .map(([number, r]) => parseRouteMapRule(number, r))
-            .sort((a, b) => Number(a.number) - Number(b.number))
-        : []
-      return { name, description: asString(child(raw, 'description')), rules }
-    })
-    .sort((a, b) => a.name.localeCompare(b.name))
+function entriesOf(node: unknown): [string, unknown][] {
+  return isRecord(node) ? Object.entries(node) : []
 }
 
 // --- local route -----------------------------------------------------
 
+const localRouteNode = (family: LocalRouteFamily) => (family === 'ipv6' ? 'local-route6' : 'local-route')
+
+export function localRouteRulePath(family: LocalRouteFamily, number: string): string[] {
+  return ['policy', localRouteNode(family), 'rule', number]
+}
+
+export function parseLocalRoutes(policy: unknown, family: LocalRouteFamily): LocalRouteRule[] {
+  return entriesOf(child(child(policy, localRouteNode(family)), 'rule'))
+    .map(([number, raw]) => parseLocalRouteRule(family, number, raw))
+    .sort((a, b) => Number(a.number) - Number(b.number))
+}
+
 function parseLocalRouteRule(family: LocalRouteFamily, number: string, raw: unknown): LocalRouteRule {
-  const setRoot = child(raw, 'set')
-  const sourceRoot = child(raw, 'source')
-  const destinationRoot = child(raw, 'destination')
+  const target = child(raw, 'set')
+  const source = child(raw, 'source')
+  const destination = child(raw, 'destination')
   return {
     family,
     number,
     protocol: asString(child(raw, 'protocol')),
     fwmark: asString(child(raw, 'fwmark')),
-    sourceAddresses: asStringArray(child(sourceRoot, 'address')),
-    sourcePort: asString(child(sourceRoot, 'port')),
-    destinationAddresses: asStringArray(child(destinationRoot, 'address')),
-    destinationPort: asString(child(destinationRoot, 'port')),
+    sourceAddresses: asStringArray(child(source, 'address')),
+    sourcePort: asString(child(source, 'port')),
+    destinationAddresses: asStringArray(child(destination, 'address')),
+    destinationPort: asString(child(destination, 'port')),
     inboundInterface: asString(child(raw, 'inbound-interface')),
-    table: asString(child(setRoot, 'table')),
-    vrf: asString(child(setRoot, 'vrf')),
+    table: asString(child(target, 'table')),
+    vrf: asString(child(target, 'vrf')),
   }
-}
-
-function parseLocalRoutes(family: LocalRouteFamily, root: unknown): LocalRouteRule[] {
-  const ruleRoot = child(root, 'rule')
-  if (!isRecord(ruleRoot)) return []
-  return Object.entries(ruleRoot)
-    .map(([number, raw]) => parseLocalRouteRule(family, number, raw))
-    .sort((a, b) => Number(a.number) - Number(b.number))
-}
-
-// --- top level -------------------------------------------------------------
-
-export function parsePolicyConfig(policy: unknown): PolicyConfig {
-  return {
-    prefixLists: [
-      ...parsePrefixLists('ipv4', child(policy, 'prefix-list')),
-      ...parsePrefixLists('ipv6', child(policy, 'prefix-list6')),
-    ],
-    asPathLists: parsePolicyLists('as-path', child(policy, 'as-path-list')),
-    communityLists: parsePolicyLists('community', child(policy, 'community-list')),
-    extcommunityLists: parsePolicyLists('extcommunity', child(policy, 'extcommunity-list')),
-    largeCommunityLists: parsePolicyLists('large-community', child(policy, 'large-community-list')),
-    routeMaps: parseRouteMaps(child(policy, 'route-map')),
-    localRoutes: [
-      ...parseLocalRoutes('ipv4', child(policy, 'local-route')),
-      ...parseLocalRoutes('ipv6', child(policy, 'local-route6')),
-    ],
-  }
-}
-
-// --- path builders -----------------------------------------------------
-
-function prefixListNode(family: PrefixListFamily): 'prefix-list' | 'prefix-list6' {
-  return family === 'ipv6' ? 'prefix-list6' : 'prefix-list'
-}
-
-export function prefixListPath(family: PrefixListFamily, name: string, ...rest: string[]): string[] {
-  return ['policy', prefixListNode(family), name, ...rest]
-}
-
-export function prefixListRulePath(
-  family: PrefixListFamily,
-  name: string,
-  number: string,
-  ...rest: string[]
-): string[] {
-  return prefixListPath(family, name, 'rule', number, ...rest)
-}
-
-function policyListNode(kind: PolicyListKind): string {
-  return `${kind}-list`
-}
-
-export function policyListPath(kind: PolicyListKind, name: string, ...rest: string[]): string[] {
-  return ['policy', policyListNode(kind), name, ...rest]
-}
-
-export function policyListRulePath(
-  kind: PolicyListKind,
-  name: string,
-  number: string,
-  ...rest: string[]
-): string[] {
-  return policyListPath(kind, name, 'rule', number, ...rest)
-}
-
-export function routeMapPath(name: string, ...rest: string[]): string[] {
-  return ['policy', 'route-map', name, ...rest]
-}
-
-export function routeMapRulePath(name: string, number: string, ...rest: string[]): string[] {
-  return routeMapPath(name, 'rule', number, ...rest)
-}
-
-function localRouteNode(family: LocalRouteFamily): 'local-route' | 'local-route6' {
-  return family === 'ipv6' ? 'local-route6' : 'local-route'
-}
-
-export function localRoutePath(family: LocalRouteFamily, ...rest: string[]): string[] {
-  return ['policy', localRouteNode(family), ...rest]
-}
-
-export function localRouteRulePath(
-  family: LocalRouteFamily,
-  number: string,
-  ...rest: string[]
-): string[] {
-  return localRoutePath(family, 'rule', number, ...rest)
 }

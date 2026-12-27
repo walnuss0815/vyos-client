@@ -1,4 +1,5 @@
 import { ipv4ToInt } from './ipv4'
+import type { Queued } from './queuedRows'
 
 // Checks for the text of a form field. They return the error to show, or
 // undefined. An empty field is fine: whether it is required is up to the
@@ -42,6 +43,18 @@ export function ipAddressError(input: string): string | undefined {
   if (input.includes('/') || (ipv4Error(input) && ipv6Error(input))) return 'Enter an address without a prefix length.'
 }
 
+/** An address that an interface can have, with or without a prefix length. */
+export function hostAddressError(input: string): string | undefined {
+  const value = input.trim()
+  const [address, length, ...rest] = value.split('/')
+  const maxLength = address.includes(':') ? 128 : 32
+  if (value === '') return
+  if (!address || ipAddressError(address) || rest.length > 0 || (length !== undefined && numberError(length || '-', 0, maxLength))) {
+    return 'Enter an address like 192.0.2.1/24 or 2001:db8::1/64.'
+  }
+  if (Number(length) < 31 && networkOf(value) === value) return `${value} is the whole network. Enter an address in it.`
+}
+
 /** A whole number in a range that includes both ends. */
 export function numberError(input: string, from: number, to: number): string | undefined {
   const value = input.trim()
@@ -62,6 +75,15 @@ export function portListError(input: string): string | undefined {
   const value = input.trim()
   if (value === '' || value.replace(/^!/, '').split(',').every(isPort)) return
   return 'Enter ports from 1 to 65535, ranges or names, like 80,443,8000-8010 without spaces.'
+}
+
+/** The name of a new entry. `rows` are the existing ones. */
+export function newNameError(input: string, rows: Queued<{ name: string }>[]): string | undefined {
+  const name = input.trim()
+  if (name === '') return 'Enter a name.'
+  const existing = rows.find((row) => row.name === name)
+  if (existing?.queued === 'deleted') return `Commit the deletion of ${name} before you use the name again.`
+  if (existing) return `${name} already exists.`
 }
 
 export function descriptionError(input: string): string | undefined {

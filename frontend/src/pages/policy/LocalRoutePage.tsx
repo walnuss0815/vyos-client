@@ -19,7 +19,7 @@ import {
   localRouteToFormValues,
   type LocalRouteFormValues,
 } from '../../lib/localRouteForm'
-import { localRouteRulePath, parsePolicyConfig } from '../../lib/policyParse'
+import { localRouteRulePath, parseLocalRoutes } from '../../lib/policyParse'
 import type { LocalRouteFamily, LocalRouteRule } from '../../lib/policyTypes'
 import type { Queued } from '../../lib/queuedRows'
 import { nextRuleNumber, ruleNumberError } from '../../lib/ruleNumbers'
@@ -63,7 +63,7 @@ export default function LocalRoutePage() {
           key={family}
           family={family}
           rules={rows(
-            (policy) => parsePolicyConfig(policy).localRoutes.filter((rule) => rule.family === family),
+            (policy) => parseLocalRoutes(policy, family),
             (rule) => localRouteRulePath(family, rule.number),
           )}
         />

@@ -1,81 +1,78 @@
 import { describe, expect, it } from 'vitest'
-import {
-  addConntrackSyncInterfaceOps,
-  conntrackSyncFormToOps,
-  conntrackSyncToFormValues,
-  removeConntrackSyncInterfaceOp,
-} from './haConntrackSyncForm'
-import type { ConntrackSyncConfig } from './haTypes'
+import { conntrackSyncToOps, parseConntrackSync } from './haConntrackSyncForm'
 
-const BLANK_CONFIG: ConntrackSyncConfig = {
-  acceptProtocols: [],
-  disableExternalCache: false,
-  disableSyslog: false,
-  eventListenQueueSize: 8,
-  expectSync: [],
-  startupResync: false,
-  ignoreAddresses: [],
-  interfaces: [],
-  listenAddresses: [],
-  mcastGroup: '225.0.0.50',
-  syncQueueSize: 1,
-  purgeTimeout: 60,
+const PATH = ['service', 'conntrack-sync']
+const NODE = {
+  'accept-protocol': ['tcp', 'udp'],
+  'disable-external-cache': {},
+  'expect-sync': 'ftp',
+  'failover-mechanism': { vrrp: { 'sync-group': 'INTERNAL' } },
+  'ignore-address': '198.51.100.1',
+  interface: { eth1: { peer: '192.0.2.2', port: '3781' }, eth2: {} },
+  'listen-address': '192.0.2.1',
+  'mcast-group': '225.0.0.51',
+  'purge-timeout': '120',
 }
 
-describe('conntrack-sync settings form', () => {
-  it('only emits ops for fields that changed', () => {
-    const before = conntrackSyncToFormValues(BLANK_CONFIG)
-    const values = { ...before, vrrpSyncGroup: 'INTERNAL', purgeTimeout: '120' }
-    const ops = conntrackSyncFormToOps(before, values)
-    expect(ops).toEqual([
-      {
-        op: 'set',
-        path: ['service', 'conntrack-sync', 'failover-mechanism', 'vrrp', 'sync-group'],
-        value: 'INTERNAL',
-      },
-      { op: 'set', path: ['service', 'conntrack-sync', 'purge-timeout'], value: '120' },
-    ])
+describe('parseConntrackSync', () => {
+  it('reads the settings, and leaves out what has its default value', () => {
+    expect(parseConntrackSync(NODE)).toEqual({
+      enabled: true,
+      syncGroup: 'INTERNAL',
+      interfaces: [
+        { name: 'eth1', peer: '192.0.2.2', port: '3781' },
+        { name: 'eth2', peer: '', port: '' },
+      ],
+      multicastGroup: '225.0.0.51',
+      listenAddresses: ['192.0.2.1'],
+      protocols: ['tcp', 'udp'],
+      expectProtocols: ['ftp'],
+      ignoreAddresses: ['198.51.100.1'],
+      disableExternalCache: true,
+      disableSyslog: false,
+      startupResync: false,
+      purgeTimeout: '120',
+      eventQueueSize: '',
+      syncQueueSize: '',
+    })
   })
 
-  it('toggles a flag field to set/delete', () => {
-    const before = conntrackSyncToFormValues(BLANK_CONFIG)
-    const values = { ...before, disableExternalCache: true }
-    const ops = conntrackSyncFormToOps(before, values)
-    expect(ops).toEqual([{ op: 'set', path: ['service', 'conntrack-sync', 'disable-external-cache'] }])
-  })
-
-  it('deletes a scalar when cleared back to empty', () => {
-    const configured = { ...BLANK_CONFIG, vrrpSyncGroup: 'INTERNAL' }
-    const before = conntrackSyncToFormValues(configured)
-    const values = { ...before, vrrpSyncGroup: '' }
-    const ops = conntrackSyncFormToOps(before, values)
-    expect(ops).toEqual([
-      { op: 'delete', path: ['service', 'conntrack-sync', 'failover-mechanism', 'vrrp', 'sync-group'] },
-    ])
-  })
-
-  it('emits nothing when nothing changed', () => {
-    const before = conntrackSyncToFormValues(BLANK_CONFIG)
-    expect(conntrackSyncFormToOps(before, before)).toEqual([])
+  it('is off without its node', () => {
+    expect(parseConntrackSync(undefined)).toMatchObject({ enabled: false, syncGroup: '', interfaces: [] })
   })
 })
 
-describe('conntrack-sync interfaces (nested list)', () => {
-  it('addConntrackSyncInterfaceOps only sets provided optional fields', () => {
-    expect(addConntrackSyncInterfaceOps('eth1', '192.0.2.2', '3780')).toEqual([
-      { op: 'set', path: ['service', 'conntrack-sync', 'interface', 'eth1'] },
-      { op: 'set', path: ['service', 'conntrack-sync', 'interface', 'eth1', 'peer'], value: '192.0.2.2' },
-      { op: 'set', path: ['service', 'conntrack-sync', 'interface', 'eth1', 'port'], value: '3780' },
-    ])
-    expect(addConntrackSyncInterfaceOps('eth2', '', '')).toEqual([
-      { op: 'set', path: ['service', 'conntrack-sync', 'interface', 'eth2'] },
+describe('conntrackSyncToOps', () => {
+  const before = parseConntrackSync(NODE)
+
+  it('queues nothing without a change', () => {
+    expect(conntrackSyncToOps(before, before)).toEqual([])
+  })
+
+  it('switches the service on in one go', () => {
+    const off = parseConntrackSync(undefined)
+    const after = { ...off, syncGroup: 'S', interfaces: [{ name: 'eth1', peer: '', port: '' }] }
+    expect(conntrackSyncToOps(off, after)).toEqual([
+      { op: 'set', path: [...PATH, 'failover-mechanism', 'vrrp', 'sync-group'], value: 'S' },
+      { op: 'set', path: [...PATH, 'interface', 'eth1'] },
     ])
   })
 
-  it('removeConntrackSyncInterfaceOp deletes the interface tagNode', () => {
-    expect(removeConntrackSyncInterfaceOp('eth1')).toEqual({
-      op: 'delete',
-      path: ['service', 'conntrack-sync', 'interface', 'eth1'],
-    })
+  it('queues only what changed', () => {
+    const after = {
+      ...before,
+      protocols: ['udp', 'icmp'],
+      disableExternalCache: false,
+      purgeTimeout: '',
+      interfaces: [{ name: 'eth1', peer: '192.0.2.3', port: '3781' }],
+    }
+    expect(conntrackSyncToOps(before, after)).toEqual([
+      { op: 'set', path: [...PATH, 'accept-protocol'], value: 'icmp', additive: true },
+      { op: 'delete', path: [...PATH, 'accept-protocol'], value: 'tcp' },
+      { op: 'delete', path: [...PATH, 'disable-external-cache'] },
+      { op: 'delete', path: [...PATH, 'purge-timeout'] },
+      { op: 'delete', path: [...PATH, 'interface', 'eth2'] },
+      { op: 'set', path: [...PATH, 'interface', 'eth1', 'peer'], value: '192.0.2.3' },
+    ])
   })
 })

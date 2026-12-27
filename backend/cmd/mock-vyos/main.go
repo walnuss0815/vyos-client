@@ -188,6 +188,13 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 				"allow-service": []any{"_ipp._tcp", "_airplay._tcp"},
 			},
 		},
+		"conntrack-sync": map[string]any{
+			"accept-protocol":    []any{"tcp", "udp", "icmp"},
+			"expect-sync":        "ftp",
+			"failover-mechanism": map[string]any{"vrrp": map[string]any{"sync-group": "GATEWAY"}},
+			"interface":          map[string]any{"eth1": map[string]any{"peer": "192.168.1.3"}},
+			"ignore-address":     []any{"192.168.1.2", "192.168.1.3"},
+		},
 		"console-server": map[string]any{
 			"device": map[string]any{
 				"ttyS1": map[string]any{
@@ -210,7 +217,117 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 			},
 		},
 	}
+	fake.Config["high-availability"] = map[string]any{
+		"vrrp": map[string]any{
+			"group": map[string]any{
+				"LAN": map[string]any{
+					"description":    "Gateway of the LAN",
+					"interface":      "eth1",
+					"vrid":           "10",
+					"priority":       "200",
+					"address":        map[string]any{"192.168.1.254/24": map[string]any{}},
+					"authentication": map[string]any{"type": "plaintext-password", "password": "mockpass"},
+				},
+				"GUESTS": map[string]any{
+					"description": "Gateway of the guests",
+					"interface":   "eth1.50",
+					"vrid":        "50",
+					"priority":    "200",
+					"address":     map[string]any{"192.168.50.254/24": map[string]any{}},
+				},
+				"LAN-V6": map[string]any{
+					"interface":        "eth1",
+					"vrid":             "16",
+					"address":          map[string]any{"fe80::1/64": map[string]any{}},
+					"excluded-address": map[string]any{"fd00:1234:5678::fe/64": map[string]any{}},
+					"disable":          map[string]any{},
+				},
+			},
+			"sync-group": map[string]any{
+				"GATEWAY": map[string]any{
+					"member":       []any{"LAN", "GUESTS"},
+					"health-check": map[string]any{"ping": "203.0.113.1", "interval": "10"},
+				},
+			},
+		},
+	}
 	fake.Config["policy"] = map[string]any{
+		"prefix-list": map[string]any{
+			"OWN-NETWORKS": map[string]any{
+				"description": "Announced to the provider",
+				"rule": map[string]any{
+					"10": map[string]any{"action": "permit", "prefix": "203.0.113.0/24"},
+					"20": map[string]any{"action": "permit", "prefix": "198.51.100.0/24", "le": "26", "description": "Also in parts"},
+				},
+			},
+			"BOGONS": map[string]any{
+				"description": "Never valid on the internet",
+				"rule": map[string]any{
+					"10": map[string]any{"action": "deny", "prefix": "10.0.0.0/8", "le": "32"},
+					"20": map[string]any{"action": "deny", "prefix": "192.168.0.0/16", "le": "32"},
+					"30": map[string]any{"action": "permit", "prefix": "0.0.0.0/0", "ge": "8", "le": "24"},
+				},
+			},
+		},
+		"prefix-list6": map[string]any{
+			"OWN-NETWORKS-V6": map[string]any{
+				"rule": map[string]any{
+					"10": map[string]any{"action": "permit", "prefix": "2001:db8::/32", "ge": "48", "le": "64"},
+				},
+			},
+		},
+		"as-path-list": map[string]any{
+			"PROVIDER": map[string]any{
+				"description": "Routes from the provider itself",
+				"rule": map[string]any{
+					"10": map[string]any{"action": "permit", "regex": "^64501$"},
+					"20": map[string]any{"action": "permit", "regex": "^64501_[0-9]+$", "description": "And its customers"},
+				},
+			},
+		},
+		"community-list": map[string]any{
+			"BACKUP-PATH": map[string]any{
+				"rule": map[string]any{
+					"10": map[string]any{"action": "permit", "regex": "64500:80"},
+				},
+			},
+		},
+		"large-community-list": map[string]any{
+			"CUSTOMERS": map[string]any{
+				"rule": map[string]any{
+					"10": map[string]any{"action": "permit", "regex": "64500:1:.*"},
+				},
+			},
+		},
+		"route-map": map[string]any{
+			"PROVIDER-IN": map[string]any{
+				"description": "What we accept from the provider",
+				"rule": map[string]any{
+					"10": map[string]any{
+						"action": "permit",
+						"match":  map[string]any{"community": map[string]any{"community-list": "BACKUP-PATH"}},
+						"set":    map[string]any{"local-preference": "80", "community": map[string]any{"add": []any{"64500:80", "no-export"}}},
+					},
+					"20": map[string]any{
+						"action":      "permit",
+						"description": "Everything valid",
+						"match":       map[string]any{"ip": map[string]any{"address": map[string]any{"prefix-list": "BOGONS"}}},
+						"set":         map[string]any{"local-preference": "100"},
+					},
+				},
+			},
+			"PROVIDER-OUT": map[string]any{
+				"description": "What we announce",
+				"rule": map[string]any{
+					"10": map[string]any{
+						"action": "permit",
+						"match":  map[string]any{"ip": map[string]any{"address": map[string]any{"prefix-list": "OWN-NETWORKS"}}},
+						"set":    map[string]any{"as-path": map[string]any{"prepend": "64500 64500"}, "ip-next-hop": "203.0.113.50"},
+					},
+					"100": map[string]any{"action": "deny"},
+				},
+			},
+		},
 		"local-route": map[string]any{
 			"rule": map[string]any{
 				"10": map[string]any{
@@ -444,6 +561,18 @@ func seedShowOutputs(fake *testutil.FakeVyOS, elapsed func() time.Duration) {
 			{"1.4.3", "", ""},
 		},
 	)
+	fake.ShowOutputs["vrrp"] = formatTabulateTable(
+		[]string{"Name", "Interface", "VRID", "State", "Priority", "Last Transition"},
+		[][]string{
+			{"LAN", "eth1", "10", "MASTER", "200", "3w2d5h"},
+			{"GUESTS", "eth1.50", "50", "MASTER", "200", "3w2d5h"},
+			{"LAN-V6", "eth1", "16", "DISABLED", "", ""},
+		},
+	)
+	fake.ShowOutputs["conntrack-sync status"] = "\nsync-interface        : eth1\n" +
+		"failover-mechanism    : vrrp [sync-group GATEWAY]\n" +
+		"last state transition : MASTER at Thu Dec 03 08:12:31 AM UTC 2026\n\n" +
+		"ExpectationSync       : ftp\n"
 
 	// `show system cpu|storage` have no JSON output mode reachable
 	// through the REST API either (see vyos.ShowUptime's doc comment) -

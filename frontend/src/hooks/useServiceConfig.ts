@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { child } from '../lib/configTree'
+import { conntrackSyncPath, parseConntrackSync } from '../lib/haConntrackSyncForm'
 import { broadcastRelayPath, parseBroadcastRelayConfig } from '../lib/serviceBroadcastRelayParse'
 import { consoleServerPath, parseConsoleServerConfig } from '../lib/serviceConsoleServerParse'
 import {
@@ -64,6 +65,7 @@ export function useServiceConfig() {
       lldp: read(lldpPath(), parseLLDPConfig),
       ndpProxy: read(ndpProxyPath(), parseNDPProxyConfig),
       eventHandler: read(eventHandlerPath(), parseEventHandlerConfig),
+      conntrackSync: read(conntrackSyncPath(), parseConntrackSync),
       consoleServer: read(consoleServerPath(), parseConsoleServerConfig),
       monitoring: {
         prometheusNodeExporter: monitoring('prometheusNodeExporter', prometheusNodeExporterPath()),

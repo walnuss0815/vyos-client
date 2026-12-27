@@ -1,243 +1,169 @@
-import { routeMapPath, routeMapRulePath } from './policyParse'
-import type { RouteMap, RouteMapMatch, RouteMapRule, RouteMapSet } from './policyTypes'
+import { fieldOps, readFields, type FieldPaths } from './configOps'
+import { isRecord } from './configTree'
+import { policyRulePath, type PolicyRule } from './policyParse'
 import type { ConfigOp } from './vyosApi'
 
-// --- the route-map itself ------------------------------------------------
+export const ROUTE_MAP_PROTOCOLS = [
+  'babel',
+  'bgp',
+  'connected',
+  'isis',
+  'kernel',
+  'ospf',
+  'ospfv3',
+  'rip',
+  'ripng',
+  'static',
+  'table',
+  'vnc',
+]
 
-export interface RouteMapFormValues {
-  description: string
-}
+export const WELL_KNOWN_COMMUNITIES = [
+  'no-export',
+  'no-advertise',
+  'local-as',
+  'no-peer',
+  'blackhole',
+  'graceful-shutdown',
+  'accept-own',
+  'accept-own-nexthop',
+  'route-filter-v4',
+  'route-filter-v6',
+  'route-filter-translated-v4',
+  'route-filter-translated-v6',
+  'llgr-stale',
+  'no-llgr',
+]
 
-export function blankRouteMapFormValues(): RouteMapFormValues {
-  return { description: '' }
-}
-
-export function routeMapToFormValues(map: RouteMap): RouteMapFormValues {
-  return { description: map.description ?? '' }
-}
-
-export function routeMapFormToOps(
-  name: string,
-  before: RouteMap | undefined,
-  values: RouteMapFormValues,
-): ConfigOp[] {
-  const beforeValues = before ? routeMapToFormValues(before) : blankRouteMapFormValues()
-  const ops: ConfigOp[] = []
-  if (beforeValues.description !== values.description) {
-    const path = routeMapPath(name, 'description')
-    if (values.description.trim() === '') ops.push({ op: 'delete', path })
-    else ops.push({ op: 'set', path, value: values.description.trim() })
-  }
-  return ops
-}
-
-export function deleteRouteMapOp(name: string): ConfigOp {
-  return { op: 'delete', path: routeMapPath(name) }
-}
-
-// --- rules within a route-map --------------------------------------------
-
-export interface RouteMapMatchFormValues {
-  asPath: string
-  communityList: string
-  communityExactMatch: boolean
-  ipPrefixList: string
-  ipv6PrefixList: string
-  protocol: string
-  metric: string
-  localPreference: string
-  tag: string
-}
-
-function blankMatch(): RouteMapMatchFormValues {
-  return {
-    asPath: '',
-    communityList: '',
-    communityExactMatch: false,
-    ipPrefixList: '',
-    ipv6PrefixList: '',
-    protocol: '',
-    metric: '',
-    localPreference: '',
-    tag: '',
-  }
-}
-
-function matchToFormValues(match: RouteMapMatch): RouteMapMatchFormValues {
-  return {
-    asPath: match.asPath ?? '',
-    communityList: match.communityList ?? '',
-    communityExactMatch: match.communityExactMatch,
-    ipPrefixList: match.ipPrefixList ?? '',
-    ipv6PrefixList: match.ipv6PrefixList ?? '',
-    protocol: match.protocol ?? '',
-    metric: match.metric ?? '',
-    localPreference: match.localPreference ?? '',
-    tag: match.tag ?? '',
-  }
-}
-
-export interface RouteMapSetFormValues {
-  metric: string
-  localPreference: string
-  asPathPrepend: string
-  asPathExclude: string
-  /** Single value for v1 - see policyTypes.ts's doc comment. */
-  communityAdd: string
-  communityReplace: string
-  communityNone: boolean
-  communityDelete: string
-  origin: '' | 'igp' | 'egp' | 'incomplete'
-  tag: string
-  weight: string
-}
-
-function blankSet(): RouteMapSetFormValues {
-  return {
-    metric: '',
-    localPreference: '',
-    asPathPrepend: '',
-    asPathExclude: '',
-    communityAdd: '',
-    communityReplace: '',
-    communityNone: false,
-    communityDelete: '',
-    origin: '',
-    tag: '',
-    weight: '',
-  }
-}
-
-function setToFormValues(set: RouteMapSet): RouteMapSetFormValues {
-  return {
-    metric: set.metric ?? '',
-    localPreference: set.localPreference ?? '',
-    asPathPrepend: set.asPathPrepend ?? '',
-    asPathExclude: set.asPathExclude ?? '',
-    communityAdd: set.communityAdd ?? '',
-    communityReplace: set.communityReplace ?? '',
-    communityNone: set.communityNone,
-    communityDelete: set.communityDelete ?? '',
-    origin: set.origin ?? '',
-    tag: set.tag ?? '',
-    weight: set.weight ?? '',
-  }
-}
-
-export interface RouteMapRuleFormValues {
-  action: '' | 'permit' | 'deny'
+export interface RouteMapRuleValues {
+  action: string
   description: string
   call: string
-  onMatchGoto: string
-  onMatchNext: boolean
-  match: RouteMapMatchFormValues
-  set: RouteMapSetFormValues
+  goto: string
+  next: boolean
+  matchPrefixList: string
+  matchPrefixList6: string
+  matchAsPath: string
+  matchCommunity: string
+  matchCommunityExactly: boolean
+  matchProtocol: string
+  matchMetric: string
+  matchLocalPreference: string
+  matchTag: string
+  setMetric: string
+  setLocalPreference: string
+  setWeight: string
+  setOrigin: string
+  setTag: string
+  setAsPathPrepend: string
+  setAsPathExclude: string
+  addCommunities: string[]
+  replaceCommunities: string[]
+  removeCommunities: boolean
+  removeCommunityList: string
 }
 
-export function blankRouteMapRuleFormValues(): RouteMapRuleFormValues {
+export interface RouteMapRule extends RouteMapRuleValues {
+  /** Whether the rule has options that the form doesn't know. */
+  otherMatch: boolean
+  otherSet: boolean
+}
+
+export const blankRouteMapRule = (): RouteMapRuleValues => ({
+  action: '',
+  description: '',
+  call: '',
+  goto: '',
+  next: false,
+  matchPrefixList: '',
+  matchPrefixList6: '',
+  matchAsPath: '',
+  matchCommunity: '',
+  matchCommunityExactly: false,
+  matchProtocol: '',
+  matchMetric: '',
+  matchLocalPreference: '',
+  matchTag: '',
+  setMetric: '',
+  setLocalPreference: '',
+  setWeight: '',
+  setOrigin: '',
+  setTag: '',
+  setAsPathPrepend: '',
+  setAsPathExclude: '',
+  addCommunities: [],
+  replaceCommunities: [],
+  removeCommunities: false,
+  removeCommunityList: '',
+})
+
+const PATHS: FieldPaths<RouteMapRuleValues> = {
+  action: ['action'],
+  description: ['description'],
+  call: ['call'],
+  goto: ['on-match', 'goto'],
+  next: ['on-match', 'next'],
+  matchPrefixList: ['match', 'ip', 'address', 'prefix-list'],
+  matchPrefixList6: ['match', 'ipv6', 'address', 'prefix-list'],
+  matchAsPath: ['match', 'as-path'],
+  matchCommunity: ['match', 'community', 'community-list'],
+  matchCommunityExactly: ['match', 'community', 'exact-match'],
+  matchProtocol: ['match', 'protocol'],
+  matchMetric: ['match', 'metric'],
+  matchLocalPreference: ['match', 'local-preference'],
+  matchTag: ['match', 'tag'],
+  setMetric: ['set', 'metric'],
+  setLocalPreference: ['set', 'local-preference'],
+  setWeight: ['set', 'weight'],
+  setOrigin: ['set', 'origin'],
+  setTag: ['set', 'tag'],
+  setAsPathPrepend: ['set', 'as-path', 'prepend'],
+  setAsPathExclude: ['set', 'as-path', 'exclude'],
+  addCommunities: ['set', 'community', 'add'],
+  replaceCommunities: ['set', 'community', 'replace'],
+  removeCommunities: ['set', 'community', 'none'],
+  removeCommunityList: ['set', 'community', 'delete'],
+}
+
+export function parseRouteMapRule(rule: unknown): RouteMapRule {
+  const known = Object.values(PATHS).map((path) => `${path.join(' ')} `)
+  // The start of a known path is a node that is left without any options.
+  const others = leafPaths(rule).filter((leaf) => !known.some((path) => path.startsWith(`${leaf.join(' ')} `)))
   return {
-    action: '',
-    description: '',
-    call: '',
-    onMatchGoto: '',
-    onMatchNext: false,
-    match: blankMatch(),
-    set: blankSet(),
+    ...readFields(rule, blankRouteMapRule(), PATHS),
+    otherMatch: others.some(([node]) => node === 'match'),
+    otherSet: others.some(([node]) => node === 'set'),
   }
 }
 
-export function routeMapRuleToFormValues(rule: RouteMapRule): RouteMapRuleFormValues {
-  return {
-    action: rule.action ?? '',
-    description: rule.description ?? '',
-    call: rule.call ?? '',
-    onMatchGoto: rule.onMatchGoto ?? '',
-    onMatchNext: rule.onMatchNext,
-    match: matchToFormValues(rule.match),
-    set: setToFormValues(rule.set),
-  }
+/** The paths of all values, flags and empty nodes. */
+function leafPaths(node: unknown, path: string[] = []): string[][] {
+  if (!isRecord(node) || Object.keys(node).length === 0) return [path]
+  return Object.entries(node).flatMap(([key, value]) => leafPaths(value, [...path, key]))
 }
 
-interface ScalarField {
-  get: (v: RouteMapRuleFormValues) => string
-  segments: string[]
-  /** VyOS adds the value to a list instead of replacing the old one. */
-  additive?: true
-}
-
-const SCALAR_FIELDS: ScalarField[] = [
-  { get: (v) => v.action, segments: ['action'] },
-  { get: (v) => v.description, segments: ['description'] },
-  { get: (v) => v.call, segments: ['call'] },
-  { get: (v) => v.onMatchGoto, segments: ['on-match', 'goto'] },
-  { get: (v) => v.match.asPath, segments: ['match', 'as-path'] },
-  { get: (v) => v.match.communityList, segments: ['match', 'community', 'community-list'] },
-  { get: (v) => v.match.ipPrefixList, segments: ['match', 'ip', 'address', 'prefix-list'] },
-  { get: (v) => v.match.ipv6PrefixList, segments: ['match', 'ipv6', 'address', 'prefix-list'] },
-  { get: (v) => v.match.protocol, segments: ['match', 'protocol'] },
-  { get: (v) => v.match.metric, segments: ['match', 'metric'] },
-  { get: (v) => v.match.localPreference, segments: ['match', 'local-preference'] },
-  { get: (v) => v.match.tag, segments: ['match', 'tag'] },
-  { get: (v) => v.set.metric, segments: ['set', 'metric'] },
-  { get: (v) => v.set.localPreference, segments: ['set', 'local-preference'] },
-  { get: (v) => v.set.asPathPrepend, segments: ['set', 'as-path', 'prepend'] },
-  { get: (v) => v.set.asPathExclude, segments: ['set', 'as-path', 'exclude'] },
-  { get: (v) => v.set.communityAdd, segments: ['set', 'community', 'add'], additive: true },
-  { get: (v) => v.set.communityReplace, segments: ['set', 'community', 'replace'], additive: true },
-  { get: (v) => v.set.communityDelete, segments: ['set', 'community', 'delete'] },
-  { get: (v) => v.set.origin, segments: ['set', 'origin'] },
-  { get: (v) => v.set.tag, segments: ['set', 'tag'] },
-  { get: (v) => v.set.weight, segments: ['set', 'weight'] },
-]
-
-interface FlagField {
-  get: (v: RouteMapRuleFormValues) => boolean
-  segments: string[]
-}
-
-const FLAG_FIELDS: FlagField[] = [
-  { get: (v) => v.onMatchNext, segments: ['on-match', 'next'] },
-  { get: (v) => v.match.communityExactMatch, segments: ['match', 'community', 'exact-match'] },
-  { get: (v) => v.set.communityNone, segments: ['set', 'community', 'none'] },
-]
-
-/**
- * Diffs `before` (the rule as last fetched, or undefined when
- * creating a new rule) against `values`, same set-or-delete-per-field
- * approach as every other diffed form in this codebase (see
- * bgpPeerForm.ts's peerFormToOps). A curated core of route-map's 60+
- * match/set commands - see policyTypes.ts's doc comment for the full
- * list of what's deliberately excluded.
- */
-export function routeMapRuleFormToOps(
-  mapName: string,
-  ruleNumber: string,
-  before: RouteMapRule | undefined,
-  values: RouteMapRuleFormValues,
+/** An empty `on-match` counts as set for VyOS, which rejects it for `deny`. */
+export function routeMapRuleToOps(
+  rule: PolicyRule,
+  before: RouteMapRuleValues | undefined,
+  after: RouteMapRuleValues,
 ): ConfigOp[] {
-  const beforeValues = before ? routeMapRuleToFormValues(before) : blankRouteMapRuleFormValues()
-  const ops: ConfigOp[] = []
-
-  for (const field of SCALAR_FIELDS) {
-    const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    const path = routeMapRulePath(mapName, ruleNumber, ...field.segments)
-    if (newValue.trim() === '') ops.push({ op: 'delete', path })
-    else ops.push({ op: 'set', path, value: newValue.trim(), ...(field.additive && { additive: true }) })
-  }
-
-  for (const field of FLAG_FIELDS) {
-    const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    const path = routeMapRulePath(mapName, ruleNumber, ...field.segments)
-    ops.push(newValue ? { op: 'set', path } : { op: 'delete', path })
-  }
-
-  return ops
+  return fieldOps(policyRulePath('route-map', rule), before ?? blankRouteMapRule(), after, PATHS, [['on-match']])
 }
 
-export function deleteRouteMapRuleOp(mapName: string, ruleNumber: string): ConfigOp {
-  return { op: 'delete', path: routeMapRulePath(mapName, ruleNumber) }
+export function communityError(input: string): string | undefined {
+  const parts = /^(\d+):(\d+)$/.exec(input)
+  if (WELL_KNOWN_COMMUNITIES.includes(input) || (parts && Number(parts[1]) <= 65535 && Number(parts[2]) <= 65535)) return
+  return 'Enter two numbers up to 65535 like 64512:100, or a name like no-export.'
+}
+
+export function metricError(input: string): string | undefined {
+  if (/^([+-]?\d+|[+-]?rtt)?$/.test(input.trim())) return
+  return 'Enter a number, a change like +10 or -10, or rtt.'
+}
+
+export function asPathError(input: string): string | undefined {
+  const numbers = input.trim().split(/\s+/)
+  if (input.trim() === '' || numbers.every((text) => /^\d+$/.test(text) && Number(text) >= 1 && Number(text) < 2 ** 32 - 1)) return
+  return 'Enter AS numbers with spaces between them.'
 }

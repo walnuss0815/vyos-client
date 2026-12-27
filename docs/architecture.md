@@ -861,15 +861,12 @@ trees, linked only by one cross-reference field (conntrack-sync's
 requires to point at a sync-group that actually exists) — confirmed
 directly against vyos-1x's
 `interface-definitions/high-availability.xml.in`/`service_conntrack-sync.xml.in`.
-`useHAConfig()` (`frontend/src/hooks/useHAConfig.ts`) does two
-independent `getConfigTree()` fetches for this reason, mirroring
-`useInterfaceConfig()`'s existing `interfaces` + `vrf` two-fetch shape
-rather than the single-fetch pattern every other area with one config
-root uses.
+The VRRP page reads `high-availability`, and the conntrack-sync page reads
+both that and `service`.
 
 Configuration needed no backend changes (same "zero-backend-changes"
 pattern as Load-balancing) — all typed modeling is frontend-only
-(`haTypes.ts`/`haParse.ts`/`haVrrpForm.ts`/`haConntrackSyncForm.ts`).
+(`haVrrpForm.ts`/`haConntrackSyncForm.ts`).
 Status for both areas is, once again, op-mode text with no JSON form
 reachable through this app's REST-only integration:
 
@@ -895,15 +892,12 @@ reachable through this app's REST-only integration:
   just "no data yet" — a meaningfully different situation from a
   tabulate table that can legitimately have zero data rows.
 
-VRRP sync-group membership (`vrrp sync-group <name> member`) and
-conntrack-sync's `failover-mechanism vrrp sync-group` reference both
-reuse the same "live dropdown fed by a sibling/related config fetch"
-pattern Load-balancing's HAProxy backend picker introduced — the
-sync-group member picker is a checkbox multi-select against the
-groups already loaded by the same `useHAConfig()` call, and
-conntrack-sync's sync-group field is a `<select>` populated from that
-same hook's `syncGroups`, despite conntrack-sync and VRRP being
-otherwise-separate config trees.
+The members of a sync group and conntrack-sync's sync group are chosen from
+what will exist after the commit, so groups, sync groups and conntrack-sync
+can be set up in one commit. If one commit deletes both `service
+conntrack-sync` and the whole `high-availability` node, VyOS leaves
+keepalived running with the old configuration. The app never deletes the
+whole `high-availability` node, only the Config Tree page can.
 
 Deliberately out of scope: `high-availability virtual-server` (an
 unrelated IPVS/LVS load-balancer feature that happens to share the
@@ -941,8 +935,7 @@ Availability — all typed modeling is frontend-only
 One `useQosConfig()` hook fetches the whole `qos` tree once and derives
 every policy type's list, the interface bindings, and the reusable
 `traffic-match-group` filter sets — the same "one fetch, several
-derived views" shape as `useFirewallConfig()`/`useLoadBalancingConfig()`
-/`useHAConfig()`.
+derived views" shape as `useFirewallConfig()`/`useLoadBalancingConfig()`.
 
 **One shared match-rule component covers 5 of the 8 types.** `shaper`,
 `shaper-hfsc`, `limiter`, `priority-queue`, and `round-robin` classes

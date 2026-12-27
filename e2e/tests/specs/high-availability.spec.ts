@@ -1,126 +1,115 @@
 import { expect, test } from '@playwright/test'
-import { cardWithText, commitPendingChanges, login, resetConfig } from './helpers'
+import {
+  addEntry,
+  addToList,
+  choiceField,
+  commitPendingChanges,
+  login,
+  openDrawer,
+  queueDrawer,
+  queueSettings,
+  removeService,
+  resetConfig,
+  serviceSwitch,
+  settingsForm,
+  tableRow,
+  textField,
+} from './helpers'
 
-// Leave nothing behind on the shared VM (see resetConfig).
-test.afterEach(() =>
-  resetConfig([['high-availability']]),
-)
+const CONNTRACK_SYNC = 'Conntrack-sync'
 
-// RFC 5737 TEST-NET-1 - reserved for documentation/testing, never a
-// real allocation, and structurally distinct from the QEMU
-// user-mode-networking subnet (10.0.2.0/24) eth0 itself gets its own
-// DHCP-assigned address from (see bootstrap.exp) - the address every
-// other spec's REST-API reachability depends on. A VRRP `address` is
-// assigned to the interface IN ADDITION to whatever real addresses it
-// already has, never a replacement (see haTypes.ts's VRRPAddress doc
-// comment), so this can't disrupt that DHCP address or reachability.
-// VRID 1 with the plain default priority (100) is the least
-// interesting possible choice, and not used by any other spec.
-const GROUP_NAME = 'E2ETEST'
-const INTERFACE = 'eth1'
-const VRID = '1'
-const PRIORITY = '100'
-const VIRTUAL_ADDRESS = '192.0.2.1/24'
+// Leave nothing behind on the shared VM (see resetConfig). VRRP keeps running
+// without a configuration if VyOS deletes both in the same commit.
+test.afterEach(async () => {
+  await resetConfig([['service', 'conntrack-sync']])
+  await resetConfig([['high-availability']])
+})
 
 /**
- * Creates a new `high-availability vrrp group` bound to eth1 (the spare NIC - never the eth0 management interface) with a
- * test-only virtual address, committing against the real VyOS VM, then
- * reloads and confirms it landed for real - a genuine round-trip
- * through VyOS's *VRRP* schema, which no other spec in this suite
- * touches, exercising the exact `set` ops VrrpGroupList.tsx's
- * VrrpGroupFormPanel/VrrpAddressesSection (via haVrrpForm.ts) generate.
+ * Creates VRRP groups, a sync group and conntrack-sync in one commit, then
+ * changes and removes them in a second one.
  *
- * This needs two commits, not one - for a real reason rooted in VyOS's
- * own validation, not just this test's own structure. vyos-1x's
- * src/conf_mode/high-availability.py verify() unconditionally requires
- * every `vrrp group` to already have `interface`, `vrid`, AND `address`
- * set, raising `ConfigError('Virtual IP address is required but not
- * set in VRRP group "..."')` for any group missing the last one - but
- * VrrpGroupList.tsx's own "+ Add group" creation form deliberately
- * doesn't collect an address at creation time; an address can only
- * ever be added afterward, through that same group's own "Virtual
- * addresses" section (VrrpAddressesSection), which itself only renders
- * for a group that's already real (i.e. already committed and
- * re-fetched from VyOS, not just locally queued) - so there is no
- * single UI action that can produce a fully-valid new group in one
- * shot. The same verify() function returns immediately, before any of
- * those per-group checks run, whenever `high-availability disable` is
- * set - so this test toggles that top-level flag on for exactly the
- * first commit (which also correctly keeps keepalived stopped rather
- * than transiently starting on an under-specified group), creates the
- * group, then in a second commit adds the address and toggles the flag
- * back off together - so the fully-specified group and the re-enable
- * land in the same validated transaction, exactly as VyOS requires.
- *
- * Safety: see this file's own top-of-file comment for why
- * 192.0.2.1/24, VRID 1, and the default priority can't affect eth0's
- * real address or this app's REST-API reachability. This VM has no
- * other VRRP participant either, so once genuinely enabled (after the
- * second commit) this group simply becomes MASTER for its own virtual
- * address with no peer to negotiate against or fail over to - a
- * harmless, self-contained, real VRRP/keepalived run, not a mock.
+ * Safety: the virtual addresses are documentation addresses (RFC 5737) on
+ * eth1, so eth0, which the REST API uses, keeps its own. Conntrack-sync only
+ * sends to such an address over eth0: eth1 has no IPv4 address, which it needs.
  */
-test('creates a VRRP group with a virtual address on eth1, and it round-trips through a real VyOS commit', async ({
-  page,
-}) => {
+test('sets up VRRP and conntrack-sync through real VyOS commits', async ({ page }) => {
   await login(page)
-
-  // --- Step 1: create the group (interface/VRID/priority only - no
-  // address yet), with `high-availability disable` also set so this
-  // incomplete-by-design intermediate state still passes VyOS's
-  // commit-time verify() (see this test's own doc comment above) ---
   await page.goto('/high-availability/vrrp')
-  // Plain .click(), not .check() - this checkbox's `checked` is bound
-  // directly to server-fetched state (VrrpGlobalSettings.tsx), not
-  // local component state (queuing an op doesn't optimistically flip
-  // it), so Playwright's .check() would wait forever for a visual
-  // state change that only happens after a real commit + reload.
-  await page.getByRole('checkbox', { name: /disable high availability entirely/i }).click()
+  const groups = page.getByRole('region', { name: 'Groups', exact: true })
+  const syncGroups = page.getByRole('region', { name: 'Sync groups' })
+  const status = page.getByRole('region', { name: 'Live status' })
+  await expect(status).toContainText('Not running')
 
-  await page.getByRole('button', { name: '+ Add group' }).click()
-  await page.getByPlaceholder('OUTSIDE').fill(GROUP_NAME)
-  await page.getByPlaceholder('eth0').fill(INTERFACE)
-  await page.getByPlaceholder('1-255').fill(VRID)
-  await page.getByPlaceholder('100').fill(PRIORITY)
-  await page.getByRole('button', { name: 'Add group', exact: true }).click()
+  let drawer = await openDrawer(page, 'Add group')
+  await textField(drawer, 'Name').fill('E2ETEST')
+  await choiceField(drawer, 'Interface').fill('eth1')
+  await textField(drawer, 'Virtual router ID').fill('1')
+  const address = await addEntry(drawer, 'virtual address')
+  await textField(address, 'Address').fill('192.0.2.1/24')
+  await drawer.getByRole('button', { name: 'Authentication' }).click()
+  await choiceField(drawer, 'Type').selectOption('plaintext-password')
+  await drawer.getByLabel('Password', { exact: true }).fill('e2etest')
+  await queueDrawer(drawer)
 
+  drawer = await openDrawer(page, 'Add group')
+  await textField(drawer, 'Name').fill('E2ESPARE')
+  await choiceField(drawer, 'Interface').fill('eth1')
+  await textField(drawer, 'Virtual router ID').fill('2')
+  await textField(await addEntry(drawer, 'virtual address'), 'Address').fill('198.51.100.1')
+  await queueDrawer(drawer)
+
+  drawer = await openDrawer(page, 'Add sync group')
+  await textField(drawer, 'Name').fill('E2ESYNC')
+  await addToList(drawer, 'Members', 'E2ETEST')
+  await queueDrawer(drawer)
+
+  await page.getByRole('link', { name: CONNTRACK_SYNC }).click()
+  const service = serviceSwitch(page, CONNTRACK_SYNC)
+  const form = settingsForm(page, CONNTRACK_SYNC)
+  await service.getByRole('button', { name: `Switch on ${CONNTRACK_SYNC}` }).click()
+  await choiceField(form, 'VRRP sync group').selectOption('E2ESYNC')
+  const syncInterface = await addEntry(form, 'interface')
+  await choiceField(syncInterface, 'Interface').fill('eth0')
+  await textField(syncInterface, 'Peer address').fill('203.0.113.2')
+  await addToList(form, 'Protocols', 'tcp', 'udp')
+  await queueSettings(form)
   await commitPendingChanges(page)
 
-  // Reload the list fresh (not just this session's optimistic
-  // pending-changes state) to confirm VyOS actually persisted the new
-  // group - and that it's still globally disabled, as this step
-  // intentionally left it. cardWithText scopes repeated queries to
-  // this one group's card.
+  await page.goto('/high-availability/conntrack-sync')
+  await expect(service).toContainText('On')
+  await expect(choiceField(form, 'VRRP sync group')).toHaveValue('E2ESYNC')
+  await expect(textField(form, 'Peer address')).toHaveValue('203.0.113.2')
+  await expect(status).toContainText('vrrp, sync group E2ESYNC')
+
   await page.goto('/high-availability/vrrp')
-  await expect(page.getByRole('checkbox', { name: /disable high availability entirely/i })).toBeChecked()
-  const groupCard = cardWithText(page, GROUP_NAME)
-  await expect(groupCard.getByText(`${INTERFACE} · vrid ${VRID} · priority ${PRIORITY}`)).toBeVisible()
+  await expect(tableRow(groups, 'E2ETEST')).toContainText('192.0.2.1/24')
+  await expect(tableRow(syncGroups, 'E2ESYNC')).toContainText('E2ETEST')
+  await expect(async () => {
+    await status.getByRole('button', { name: 'Refresh' }).click()
+    await expect(tableRow(status, 'E2ETEST')).toContainText(/MASTER|BACKUP|FAULT/, { timeout: 1000 })
+  }).toPass({ timeout: 20_000 })
 
-  // --- Step 2: add the virtual address and re-enable High
-  // Availability, both in the same commit. VrrpGroupList.tsx renders
-  // two VrrpAddressesSection instances per group ("Virtual addresses"
-  // then "Excluded addresses"), each with its own independent
-  // showAdd/"+ Add address" toggle - scoped via `div:has(> p:text-is
-  // (...))` (the section's title <p> is a direct child of its own
-  // wrapper div) so the later submit "Add" button search can't also
-  // match the *other* section's identically-labeled button once both
-  // happen to be open (e.g. on a re-run against a VM that already has
-  // a leftover group from an earlier attempt).
-  const virtualAddresses = groupCard.locator('div:has(> p:text-is("Virtual addresses"))')
-  await virtualAddresses.getByRole('button', { name: '+ Add address' }).click()
-  await virtualAddresses.getByPlaceholder('192.0.2.254/24').fill(VIRTUAL_ADDRESS)
-  await virtualAddresses.getByRole('button', { name: 'Add', exact: true }).click()
-  // Plain .click() again, same reason as step 1's checkbox click above.
-  await page.getByRole('checkbox', { name: /disable high availability entirely/i }).click()
-
+  // Removes the whole authentication and one of the groups.
+  drawer = await openDrawer(page, 'Edit VRRP group E2ETEST')
+  await textField(drawer, 'Priority').fill('150')
+  await textField(await addEntry(drawer, 'virtual address'), 'Address').fill('192.0.2.2/24')
+  await choiceField(drawer, 'Type').selectOption('')
+  await drawer.getByRole('button', { name: 'Remove Password' }).click()
+  await queueDrawer(drawer)
+  await page.getByRole('button', { name: 'Delete VRRP group E2ESPARE' }).click()
+  const settings = settingsForm(page, 'VRRP')
+  await textField(settings, 'Interval (seconds)').fill('0.5')
+  await queueSettings(settings)
+  await page.getByRole('link', { name: CONNTRACK_SYNC }).click()
+  await removeService(page, CONNTRACK_SYNC)
   await commitPendingChanges(page)
 
-  // Reload once more and confirm both the address and the re-enabled
-  // state are genuinely present in VyOS's running config - a second,
-  // independent fetch from the real VM, not just trusting the UI's
-  // optimistic state. keepalived is now actually running this group on
-  // eth1 (see this test's own doc comment for why that's safe).
+  await page.goto('/high-availability/conntrack-sync')
+  await expect(service).toContainText('Off')
+  await expect(status).toContainText('Not running')
   await page.goto('/high-availability/vrrp')
-  await expect(page.getByRole('checkbox', { name: /disable high availability entirely/i })).not.toBeChecked()
-  await expect(groupCard.getByText(VIRTUAL_ADDRESS, { exact: true })).toBeVisible()
+  await expect(tableRow(groups, 'E2ETEST')).toContainText(/150\s*192\.0\.2\.1\/24, 192\.0\.2\.2\/24/)
+  await expect(tableRow(groups, 'E2ESPARE')).toHaveCount(0)
+  await expect(textField(settings, 'Interval (seconds)')).toHaveValue('0.5')
 })

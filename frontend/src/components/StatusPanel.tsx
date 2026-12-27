@@ -1,0 +1,48 @@
+import { Badge, Button, Group, Paper, Text } from '@mantine/core'
+import type { UseQueryResult } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
+import LoadState from './LoadState'
+import Section from './Section'
+
+interface StatusPanelProps<D> {
+  query: UseQueryResult<D>
+  /** What failed, such as "Failed to load the VRRP status." */
+  error: string
+  /** Why there is nothing to show, if the service isn't running. */
+  notRunning?: string | false
+  /** Shows the state, such as with a DataTable. */
+  children: (data: D) => ReactNode
+}
+
+/** The live state of a service on the router. The queue doesn't affect it. */
+export default function StatusPanel<D>({ query, error, notRunning, children }: StatusPanelProps<D>) {
+  const { data, isEnabled, isError, isFetching, refetch } = query
+
+  return (
+    <Section
+      title="Live status"
+      action={
+        isEnabled && (
+          <Button variant="default" loading={isFetching} onClick={() => void refetch()}>
+            Refresh
+          </Button>
+        )
+      }
+    >
+      {notRunning && !isError ? (
+        <Paper withBorder px="md" py="xs">
+          <Group gap="xs">
+            <Badge color="gray">Not running</Badge>
+            <Text size="sm" c="dimmed">
+              {notRunning}
+            </Text>
+          </Group>
+        </Paper>
+      ) : (
+        <LoadState loaded={data !== undefined} isError={isError} error={error}>
+          {data !== undefined && children(data)}
+        </LoadState>
+      )}
+    </Section>
+  )
+}
