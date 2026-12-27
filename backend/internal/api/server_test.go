@@ -3313,3 +3313,21 @@ func TestLongRunningHandlers_CanExtendWriteDeadline(t *testing.T) {
 		t.Errorf("write deadline not extendable through the handler chain:\n%s", logs.String())
 	}
 }
+
+func TestLogsAndLogFiles_MaskSecrets(t *testing.T) {
+	e := newTestEnv(t)
+	e.apiServer.FileBrowserEnabled = true
+	e.login(t)
+	const line = "Dec 27 keepalived-fifo.py[1]: Loaded configuration: {'authentication': {'password': 'vrrp-secret', 'type': 'ah'}}\n"
+	e.fakeVyOS.ShowOutputs["log tail 100"] = line
+	e.fakeVyOS.ShowOutputs["file /var/log/messages"] = "########## FILE INFO ##########\nType:\t\tASCII text\n\n########## FILE DATA ##########\n" + line
+
+	for _, path := range []string{"/api/logs?source=system&lines=100", "/api/files?path=/var/log/messages"} {
+		resp := e.doJSON(t, http.MethodGet, path, nil)
+		body, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if !strings.Contains(string(body), "Loaded configuration") || strings.Contains(string(body), "vrrp-secret") {
+			t.Errorf("%s: status %d, body %s", path, resp.StatusCode, body)
+		}
+	}
+}

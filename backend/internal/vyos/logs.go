@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/walnuss0815/vyos-client/backend/internal/mask"
 )
 
 // logFetchTimeout is used (via ShowWithTimeout) for every log fetch,
@@ -150,11 +152,12 @@ func cloneLines(lines []string) []string {
 // splitLogLines splits raw command output into lines, dropping only a
 // single trailing newline (the norm for journalctl/command output) so
 // a genuinely blank last log line isn't silently swallowed, and
-// returns an empty (non-nil) slice for empty input.
+// returns an empty (non-nil) slice for empty input. Masks the secrets that
+// VyOS writes into its log.
 func splitLogLines(text string) []string {
 	text = strings.TrimSuffix(text, "\n")
 	if text == "" {
 		return []string{}
 	}
-	return strings.Split(text, "\n")
+	return strings.Split(mask.RedactLog(text), "\n")
 }

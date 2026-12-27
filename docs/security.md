@@ -173,6 +173,12 @@ returned verbatim by `/retrieve`.
 A few names are only a secret in one place, such as `authentication` of an
 NHRP tunnel. The same file lists those as `sensitivePaths`.
 
+VyOS also writes secrets into its own log, for example the VRRP password
+each time keepalived loads its configuration. The Logs page and the files
+below `/var/log` mask the values of the same names there (`mask.RedactLog`).
+This covers only names and values in the form that VyOS's scripts print;
+other programs and containers can log secrets in any form.
+
 **Tag-node identifiers, not just fixed leaf names:** the exact-match
 rule above only ever catches a fixed, known-in-advance schema leaf name
 — it can't help with a container's or event-handler's `environment`
