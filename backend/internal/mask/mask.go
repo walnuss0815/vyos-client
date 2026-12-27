@@ -13,6 +13,7 @@ package mask
 import (
 	_ "embed"
 	"encoding/json"
+	"slices"
 	"strings"
 )
 
@@ -25,10 +26,12 @@ var sensitiveFieldsJSON []byte
 
 type fieldList struct {
 	SensitiveLeafNames   []string `json:"sensitiveLeafNames"`
+	SensitivePaths       []string `json:"sensitivePaths"`
 	SensitiveKeyPatterns []string `json:"sensitiveKeyPatterns"`
 }
 
 var sensitiveLeafNames map[string]struct{}
+var sensitivePaths [][]string
 var sensitiveKeyPatterns []string
 
 func init() {
@@ -39,6 +42,9 @@ func init() {
 	sensitiveLeafNames = make(map[string]struct{}, len(fl.SensitiveLeafNames))
 	for _, name := range fl.SensitiveLeafNames {
 		sensitiveLeafNames[normalize(name)] = struct{}{}
+	}
+	for _, path := range fl.SensitivePaths {
+		sensitivePaths = append(sensitivePaths, strings.Fields(normalize(path)))
 	}
 	sensitiveKeyPatterns = make([]string, len(fl.SensitiveKeyPatterns))
 	for i, pattern := range fl.SensitiveKeyPatterns {
@@ -95,9 +101,26 @@ func IsSensitiveIdentifier(name string) bool {
 	return false
 }
 
+// endsWithSensitivePath reports whether path ends like one of the
+// sensitivePaths in shared/sensitive-fields.json.
+func endsWithSensitivePath(path []string) bool {
+	return slices.ContainsFunc(sensitivePaths, func(end []string) bool {
+		if len(path) < len(end) {
+			return false
+		}
+		for i, name := range path[len(path)-len(end):] {
+			if end[i] != "*" && end[i] != normalize(name) {
+				return false
+			}
+		}
+		return true
+	})
+}
+
 // IsMaskedPath reports whether the leaf at path should be masked -
 // either because its own leaf name is an exact sensitive match (see
-// IsSensitivePath), or because it's the generic "value" leaf of a
+// IsSensitivePath), because the path ends like one of the
+// sensitivePaths, or because it's the generic "value" leaf of a
 // tag-node collection (container/event-handler environment variables,
 // labels, sysctl parameters, and any future config shaped the same
 // way: `<tag> <identifier> value <value>`) whose own identifier - the
@@ -107,11 +130,11 @@ func IsSensitiveIdentifier(name string) bool {
 // far too generic to blanket-mask everywhere it appears in VyOS's
 // schema - most "value" leaves hold nothing secret at all), so this
 // identifier-aware check is the only path that catches this specific
-// shape. Checking only the last two segments (not the leaf's own
+// shape. Checking only the last segments (not the leaf's whole
 // ancestry beyond that) is deliberate: it keeps this correct
 // regardless of how deep the tag-node collection itself is nested.
 func IsMaskedPath(path []string) bool {
-	if IsSensitivePath(path) {
+	if IsSensitivePath(path) || endsWithSensitivePath(path) {
 		return true
 	}
 	if len(path) < 2 || path[len(path)-1] != "value" {

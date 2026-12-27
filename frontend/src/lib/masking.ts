@@ -11,6 +11,8 @@ const sensitiveLeafNames = new Set(
   sensitiveFields.sensitiveLeafNames.map((name) => normalize(name)),
 )
 
+const sensitivePaths = sensitiveFields.sensitivePaths.map((path) => normalize(path).split(' '))
+
 const sensitiveKeyPatterns = sensitiveFields.sensitiveKeyPatterns.map((pattern) => normalize(pattern))
 
 function normalize(name: string): string {
@@ -38,6 +40,15 @@ export function isSensitiveIdentifier(name: string): boolean {
   return sensitiveKeyPatterns.some((pattern) => normalized.includes(pattern))
 }
 
+/** Whether `path` ends like one of the sensitivePaths in
+ * shared/sensitive-fields.json. */
+function endsWithSensitivePath(path: string[]): boolean {
+  return sensitivePaths.some((end) => {
+    const start = path.length - end.length
+    return start >= 0 && end.every((name, i) => name === '*' || name === normalize(path[start + i]))
+  })
+}
+
 /** Mirrors mask.IsMaskedPath in the Go backend - see that function's
  * own doc comment for the full rationale. Broader than
  * isSensitivePath: also catches the generic "value" leaf of a
@@ -45,7 +56,7 @@ export function isSensitiveIdentifier(name: string): boolean {
  * variables, labels, sysctl parameters, ...) whose own identifier -
  * the second-to-last path segment - looks sensitive. */
 export function isMaskedPath(path: string[]): boolean {
-  if (isSensitivePath(path)) return true
+  if (isSensitivePath(path) || endsWithSensitivePath(path)) return true
   if (path.length < 2 || path[path.length - 1] !== 'value') return false
   return isSensitiveIdentifier(path[path.length - 2])
 }
