@@ -11,7 +11,10 @@ import {
   PeerTunnelsField,
   PeerVtiFields,
 } from '../../components/vpn/PeerFields'
+import PeerTunnelStatus from '../../components/vpn/PeerTunnelStatus'
+import TunnelStateBadge from '../../components/vpn/TunnelStateBadge'
 import { useIpsecPeers } from '../../hooks/useIpsecPeers'
+import { useIpsecTunnels } from '../../hooks/useIpsecTunnels'
 import { blankPeer, parsePeers, PEER_WARNING, peerPath, peerToOps, type Peer } from '../../lib/vpnPeerForm'
 
 export default function IpsecPeerPage() {
@@ -22,6 +25,9 @@ export default function IpsecPeerPage() {
     peerPath(name),
   )
   const row = peers.find((peer) => peer.name === name)
+  const { query, stateOf, tunnelsOf } = useIpsecTunnels()
+  const state = stateOf(name)
+  const tunnels = tunnelsOf(name)
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load VPN configuration.">
@@ -32,27 +38,35 @@ export default function IpsecPeerPage() {
         row={row}
         path={peerPath(name)}
         warning={PEER_WARNING}
-        badges={row?.disabled && <Badge color="gray">Disabled</Badge>}
+        badges={
+          <>
+            {state && <TunnelStateBadge state={state} />}
+            {row?.disabled && <Badge color="gray">Disabled</Badge>}
+          </>
+        }
       >
         {(peer) => (
-          <SettingsForm<Peer>
-            target={`IPsec peer ${name}`}
-            long
-            saved={peer}
-            committed={committed}
-            toOps={peerToOps}
-          >
-            {(form) => (
-              <Stack gap="sm">
-                <PeerGeneralFields {...form} />
-                <PeerConnectionFields {...form} {...choices} />
-                <PeerAuthenticationFields {...form} />
-                <PeerTunnelsField {...form} {...choices} />
-                <PeerVtiFields {...form} {...choices} />
-                <PeerOptionFields {...form} {...choices} />
-              </Stack>
-            )}
-          </SettingsForm>
+          <>
+            {tunnels.length > 0 && <PeerTunnelStatus query={query} tunnels={tunnels} />}
+            <SettingsForm<Peer>
+              target={`IPsec peer ${name}`}
+              long
+              saved={peer}
+              committed={committed}
+              toOps={peerToOps}
+            >
+              {(form) => (
+                <Stack gap="sm">
+                  <PeerGeneralFields {...form} />
+                  <PeerConnectionFields {...form} {...choices} />
+                  <PeerAuthenticationFields {...form} />
+                  <PeerTunnelsField {...form} {...choices} />
+                  <PeerVtiFields {...form} {...choices} />
+                  <PeerOptionFields {...form} {...choices} />
+                </Stack>
+              )}
+            </SettingsForm>
+          </>
         )}
       </EntryPage>
     </LoadState>

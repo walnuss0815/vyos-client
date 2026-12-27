@@ -178,6 +178,9 @@ func (s *Server) Routes() http.Handler {
 
 	mux.Handle("GET /api/pki/expiry", authed(s.handlePKIExpiry))
 
+	mux.Handle("GET /api/vpn/ipsec/tunnels", authed(s.handleIPsecTunnels))
+	mux.Handle("GET /api/vpn/users/{server}", authed(s.handleVPNUsers))
+
 	return requestLogger(s.Logger)(mux)
 }
 

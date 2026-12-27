@@ -106,6 +106,14 @@ export const handlers = [
     return HttpResponse.json({ containers: [] })
   }),
 
+  http.get('/api/vpn/ipsec/tunnels', () => {
+    return HttpResponse.json({ tunnels: [] })
+  }),
+
+  http.get('/api/vpn/users/:server', () => {
+    return HttpResponse.json({ running: true, users: [] })
+  }),
+
   // Fetched by the lists of certificates and CAs.
   http.get('/api/pki/expiry', () => {
     return HttpResponse.json({ certificates: [], cas: [] })

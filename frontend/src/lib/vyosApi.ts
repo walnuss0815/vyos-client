@@ -539,6 +539,40 @@ export function getContainerStates(): Promise<{ containers: ContainerState[] }> 
   return apiRequest('/api/container/states')
 }
 
+/** A tunnel of a site-to-site peer. The time and the rounded sizes count from
+ * the last key change. */
+export interface IpsecTunnel {
+  /** The name in strongSwan, see activeTunnels in vpnTunnelState.ts. */
+  name: string
+  /** Empty if VyOS doesn't say it clearly. */
+  state: 'up' | 'down' | ''
+  upFor?: string
+  received?: string
+  sent?: string
+}
+
+export function getIpsecTunnels(): Promise<{ tunnels: IpsecTunnel[] }> {
+  return apiRequest('/api/vpn/ipsec/tunnels')
+}
+
+export type VpnServerKind = 'ipsec' | 'openconnect' | 'l2tp' | 'pptp' | 'sstp'
+
+/** Someone who is connected, with the texts that VyOS prints. This is
+ * personal data: don't store it in the browser. */
+export interface VpnUser {
+  name: string
+  address: string
+  remoteAddress: string
+  connectedFor: string
+  /** Empty if it isn't known. */
+  received: string
+  sent: string
+}
+
+export function getVpnUsers(server: VpnServerKind): Promise<{ running: boolean; users: VpnUser[] }> {
+  return apiRequest(`/api/vpn/users/${server}`)
+}
+
 export interface ContainerImage {
   id: string
   /** Whichever of podman's own "Names"/"RepoTags" fields was

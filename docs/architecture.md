@@ -212,7 +212,8 @@ different VyOS REST endpoints and never conflated:
   what lists and forms read and write.
 - **Operational data** (`GET /api/system/info`, `/api/system/resources`,
   `/api/interfaces`, `/api/routes`, `/api/dhcp/leases`,
-  `/api/container/states` and others) — what's
+  `/api/container/states`, `/api/vpn/ipsec/tunnels`,
+  `/api/vpn/users/{server}` and others) — what's
   actually *running*, via VyOS's `/show` op-mode endpoint
   (`vyos.Client.Show`) and its
   unauthenticated `/info` endpoint. The two can disagree: an interface

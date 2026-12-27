@@ -70,9 +70,10 @@ function open(route: string) {
 describe('the list of peers', () => {
   it('shows tunnels and VTI interfaces', async () => {
     open('')
-    const rows = (await screen.findAllByRole('row')).slice(1).map((row) => row.textContent)
+    await screen.findByText('Unknown')
+    const rows = screen.getAllByRole('row').slice(1).map((row) => row.textContent)
     expect(rows).toEqual([
-      'branch203.0.113.1192.0.2.1x509192.168.1.0/24 ↔ 10.0.0.0/24Branch office',
+      'branchUnknown203.0.113.1192.0.2.1x509192.168.1.0/24 ↔ 10.0.0.0/24Branch office',
       'routedDisabledanyfrom DHCPrsavti0',
     ])
   })

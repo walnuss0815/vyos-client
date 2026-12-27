@@ -202,7 +202,8 @@ lists and a route map, created, changed and deleted),
 deleted), `service-console-server.spec.ts` (devices, likewise),
 `service-mdns.spec.ts` (switched on, changed and paused), `vpn.spec.ts` (IPsec
 peers with a pre-shared key, a certificate and a key pair, IKEv2 remote
-access, L2TP and OpenConnect, created, changed and deleted), `load-balancing.spec.ts` (HAProxy
+access, L2TP and OpenConnect, created, changed and deleted, with a tunnel that
+is down and empty lists of connected users), `load-balancing.spec.ts` (HAProxy
 services, backends and rules, created, changed and removed),
 `load-balancing-wan.spec.ts` (an interface with failing checks and rules,
 likewise),
@@ -317,6 +318,9 @@ happened, not a real test failure; just retry once load settles.
   internet reliability is confirmed.
 - **WAN load balancing** is only tested on eth1, which nothing is connected
   to. That a rule really spreads traffic isn't tested.
+- **VPN tunnels that are up and connected users aren't covered**, because
+  there is no second machine to connect. The parsers are tested with
+  examples instead.
 - **BGP/OSPF neighbor/peering behavior isn't exercised** - only
   config that doesn't need a peer that answers. A real two-VM (or VM +
   FRR container) setup would be needed to
