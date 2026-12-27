@@ -1,5 +1,6 @@
 import { Tooltip } from '@mantine/core'
 import { useClickOutside } from '@mantine/hooks'
+import IconInfoCircle from '@tabler/icons-react/icons/IconInfoCircle'
 import { useState } from 'react'
 
 /**
@@ -34,17 +35,7 @@ export default function InfoTooltip({ text }: { text: string }) {
         onPointerUp={(e) => e.pointerType === 'touch' && setTapped((open) => !open)}
         className="mantine-focus-auto relative inline-flex cursor-help rounded-full text-slate-500 after:absolute after:-inset-1 hover:text-slate-300"
       >
-        <svg
-          viewBox="0 0 20 20"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={1.5}
-          strokeLinecap="round"
-          className="h-3.5 w-3.5"
-        >
-          <circle cx="10" cy="10" r="7.5" />
-          <path d="M10 9v4.5M10 6.5h.01" />
-        </svg>
+        <IconInfoCircle aria-hidden size={14} />
       </span>
     </Tooltip>
   )

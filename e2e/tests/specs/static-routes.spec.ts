@@ -35,7 +35,7 @@ test('adds a static route and it round-trips through a real VyOS commit', async 
   const nextHop = '192.0.2.1'
 
   await login(page)
-  await page.goto('/routes/static')
+  await page.goto('/protocols/static')
 
   await page.getByRole('button', { name: '+ New route' }).click()
   await page.getByPlaceholder('192.0.2.0/24').fill(destination)
@@ -46,7 +46,7 @@ test('adds a static route and it round-trips through a real VyOS commit', async 
 
   // Reload from scratch (not just trusting the UI's optimistic state)
   // so this re-fetches GET /api/config/tree fresh from the real VM.
-  await page.goto('/routes/static')
+  await page.goto('/protocols/static')
   await expect(page.getByRole('heading', { name: destination })).toBeVisible()
   await expect(page.getByText(nextHop)).toBeVisible()
 })

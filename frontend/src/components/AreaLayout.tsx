@@ -23,11 +23,14 @@ export default function AreaLayout({ title, help, tabs }: AreaLayoutProps) {
   const nav = useRef<HTMLElement>(null)
   const { pathname } = useLocation()
 
-  // On a phone, the open tab can be outside of the visible part.
+  // On a phone, the open tab can be outside of the visible part. Only
+  // then, because the Tab key continues from where was scrolled to, past
+  // the "Skip to content" link.
   useEffect(() => {
+    if (!nav.current || nav.current.scrollWidth <= nav.current.clientWidth) return
     nav.current
-      ?.querySelector('[aria-current="page"]')
-      ?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
+      .querySelector('[aria-current="page"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'center' })
   }, [pathname])
 
   return (

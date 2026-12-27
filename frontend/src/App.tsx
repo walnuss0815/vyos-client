@@ -1,15 +1,19 @@
 import type { ComponentType } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Layout from './components/Layout'
 import ProtectedRoute from './components/ProtectedRoute'
 import { useApplyTheme } from './hooks/useApplyTheme'
 import { lazyPage } from './lib/lazyPage'
 import ContainerLayout from './pages/container/ContainerLayout'
+// Not a lazyPage: after signing in, it would appear 0.3 seconds later,
+// because React shows a "Loading…" for at least that long.
+import DashboardPage from './pages/DashboardPage'
 import DHCPLayout from './pages/dhcp/DHCPLayout'
 import FirewallLayout from './pages/firewall/FirewallLayout'
 import InterfacesLayout from './pages/interfaces/InterfacesLayout'
 import LoginPage from './pages/LoginPage'
 import NATLayout from './pages/nat/NATLayout'
+import NotFoundPage from './pages/NotFoundPage'
 import LoadBalancingLayout from './pages/loadbalancing/LoadBalancingLayout'
 import HighAvailabilityLayout from './pages/highavailability/HighAvailabilityLayout'
 import QosLayout from './pages/qos/QosLayout'
@@ -21,7 +25,6 @@ import SystemLayout from './pages/system/SystemLayout'
 import VpnLayout from './pages/vpn/VpnLayout'
 
 const ConfigTreePage = lazyPage(() => import('./pages/ConfigTreePage'))
-const DashboardPage = lazyPage(() => import('./pages/DashboardPage'))
 const ContainersPage = lazyPage(() => import('./pages/container/ContainersPage'))
 const ContainerNetworksPage = lazyPage(() => import('./pages/container/NetworksPage'))
 const RegistriesPage = lazyPage(() => import('./pages/container/RegistriesPage'))
@@ -106,6 +109,12 @@ function AreaIndex({ to, page: Page }: { to: string; page: ComponentType }) {
   )
 }
 
+/** Protocols used to be at /routes. */
+function OldRoutesRedirect() {
+  const { pathname, search, hash } = useLocation()
+  return <Navigate to={pathname.replace(/^\/routes/i, '/protocols') + search + hash} replace />
+}
+
 export default function App() {
   // Applies to every route, including the unauthenticated login page -
   // see the hook's doc comment for why this lives here rather than in
@@ -144,7 +153,8 @@ export default function App() {
             <Route path="vrfs" element={<VrfPage />} />
           </Route>
 
-          <Route path="/routes" element={<RoutingLayout />}>
+          <Route path="/routes/*" element={<OldRoutesRedirect />} />
+          <Route path="/protocols" element={<RoutingLayout />}>
             <Route index element={<AreaIndex to="live" page={LiveRoutesPage} />} />
             <Route path="live" element={<LiveRoutesPage />} />
             <Route path="static" element={<StaticRoutesPage />} />
@@ -244,6 +254,7 @@ export default function App() {
           <Route path="/config-tree" element={<ConfigTreePage />} />
           <Route path="/logs" element={<LogsPage />} />
           <Route path="/files" element={<FilesPage />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>
     </Routes>

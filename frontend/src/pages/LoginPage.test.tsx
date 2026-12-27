@@ -119,31 +119,21 @@ describe('LoginPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/too many failed attempts/i)
   })
 
-  // GET /api/system/info is intentionally unauthenticated (unlike
-  // every other data endpoint) specifically so the login page can show
-  // the router's real hostname instead of the generic "vyos-client"
-  // product name - see backend/internal/api/system_handlers.go's
-  // handleSystemInfo doc comment.
-  it("shows the router's hostname once it loads", async () => {
+  it("shows the app's name, and the router's hostname once it loads", async () => {
     server.use(
       http.get('/api/system/info', () =>
         HttpResponse.json({ hostname: 'my-router', version: '1.5' }),
       ),
     )
     renderLoginPage()
-    expect(await screen.findByRole('heading', { name: 'my-router' })).toBeInTheDocument()
-    expect(screen.queryByText('vyos-client')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'VyOS Client' })).toBeInTheDocument()
+    expect(await screen.findByText('my-router')).toBeInTheDocument()
   })
 
-  it('shows a permanent "VyOS Client" brand label above the hostname heading', async () => {
-    server.use(
-      http.get('/api/system/info', () =>
-        HttpResponse.json({ hostname: 'my-router', version: '1.5' }),
-      ),
-    )
+  it('lets password managers fill the form', () => {
     renderLoginPage()
-    await screen.findByRole('heading', { name: 'my-router' })
-    expect(screen.getByText('VyOS Client')).toBeInTheDocument()
+    expect(screen.getByLabelText('Username')).toHaveAttribute('autocomplete', 'username')
+    expect(screen.getByLabelText('Password')).toHaveAttribute('autocomplete', 'current-password')
   })
 
   it('shows a "session expired" message when sessionExpired is set', () => {
@@ -170,24 +160,5 @@ describe('LoginPage', () => {
     await waitFor(() => {
       expect(useSessionStore.getState().sessionExpired).toBe(false)
     })
-  })
-
-  it('shows the default title while the hostname is loading', () => {
-    server.use(http.get('/api/system/info', () => new Promise(() => {})))
-    renderLoginPage()
-    expect(screen.getByRole('heading', { name: 'VyOS Client' })).toBeInTheDocument()
-  })
-
-  it('falls back to the default title if the hostname query fails', async () => {
-    server.use(
-      http.get('/api/system/info', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })),
-    )
-    renderLoginPage()
-    // Give the (failed) query a tick to settle, then confirm it's
-    // still showing the fallback, not "undefined" or a blank heading.
-    await waitFor(() => {
-      expect(screen.getByLabelText(/username/i)).toBeInTheDocument()
-    })
-    expect(screen.getByRole('heading', { name: 'VyOS Client' })).toBeInTheDocument()
   })
 })

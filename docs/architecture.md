@@ -892,15 +892,13 @@ backend than VRRP entirely, and a naming collision with this app's own
 "Load-balancing" nav item) — see docs/roadmap.md's "Not yet built"
 note.
 
-## Traffic Policy / QoS: 8 of 12 policy types, one shared match-rule editor
+## QoS: 8 of 12 policy types, one shared match-rule editor
 
 VyOS's config-tree root for this area was renamed from `traffic-policy`
 to `qos` in 2022 (confirmed against vyos-1x's interface-definitions/
-qos.xml.in — this app uses the current `qos` path, but kept "Traffic
-Policy / QoS" as the nav label since that's still the more commonly
-recognized term). `qos policy` has **12 sibling policy types** of
-wildly different complexity and popularity; per an explicit product
-scoping decision this app covers 8 — `shaper`/`shaper-hfsc` (the two
+qos.xml.in); this app uses the current name. `qos policy` has **12
+sibling policy types** of wildly different complexity and popularity;
+per an explicit product scoping decision this app covers 8 — `shaper`/`shaper-hfsc` (the two
 classful HTB/HFSC bandwidth-shaping workhorses), `limiter` (the only
 ingress-capable type — VyOS enforces this at commit time, and this
 app's own interface-binding picker pre-filters accordingly rather than
@@ -974,8 +972,8 @@ will return anything.
 
 Every page is its own file, declared with `lazyPage()`
 (`frontend/src/lib/lazyPage.ts`) in `App.tsx`; only the login page, the
-menu and the area layouts are part of the first download. While a page
-loads, the previous one stays visible. If it can't be loaded, e.g.
+dashboard, the menu and the area layouts are part of the first download.
+While a page loads, the previous one stays visible. If it can't be loaded, e.g.
 because the container was updated and the old file no longer exists,
 `ErrorBoundary` shows a message inside the content area. The app
 doesn't reload by itself, since queued changes that contain secrets
@@ -986,6 +984,10 @@ line at the top of `frontend/src/index.css` puts Mantine above
 Tailwind's reset and below its utilities.
 `frontend/src/lib/mantineTheme.ts` gives Mantine the same palette as
 `index.css` and takes light/dark/auto from `store/theme.ts`.
+
+Icons come from `@tabler/icons-react`. Import each one by its own path
+(`@tabler/icons-react/icons/IconTrash`): the package's main file loads
+all of its thousands of icons in tests and in the dev server.
 
 Pages are built from a few shared parts in `frontend/src/components`;
 `pages/interfaces/VrfPage.tsx` uses all of them:

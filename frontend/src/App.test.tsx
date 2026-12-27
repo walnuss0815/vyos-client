@@ -1,18 +1,118 @@
-import { screen } from '@testing-library/react'
+import { act, configure, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { beforeEach, expect, it } from 'vitest'
+import { useLocation } from 'react-router-dom'
+import { beforeEach, describe, expect, it } from 'vitest'
 import App from './App'
 import { useSessionStore } from './store/session'
 import { server } from './test/mocks/server'
-import { renderWithProviders } from './test/testUtils'
+import { createTestQueryClient, renderWithProviders } from './test/testUtils'
+
+// The first test to open a page also loads its code.
+configure({ asyncUtilTimeout: 5000 })
+
+function Address() {
+  const { pathname, search, hash } = useLocation()
+  return <p data-testid="address">{pathname + search + hash}</p>
+}
+
+function renderApp(route: string, queryClient = createTestQueryClient()) {
+  return renderWithProviders(
+    <>
+      <App />
+      <Address />
+    </>,
+    { route, queryClient },
+  )
+}
+
+const address = () => screen.getByTestId('address').textContent
 
 beforeEach(() => {
-  useSessionStore.setState({ user: 'admin', status: 'authenticated' })
+  sessionStorage.clear()
+  useSessionStore.setState({
+    user: 'admin',
+    lastUser: 'admin',
+    status: 'authenticated',
+    sessionExpired: false,
+    signedOut: false,
+  })
+  server.use(http.get('/api/*', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
 })
 
 it("opens an area's first tab from its bare URL", async () => {
-  server.use(http.get('/api/*', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
-  renderWithProviders(<App />, { route: '/nat' })
-
+  renderApp('/nat')
   expect(await screen.findByRole('link', { name: 'Source', current: 'page' })).toBeVisible()
+})
+
+it.each([
+  ['/routes', '/protocols/live'],
+  ['/routes/bgp?a=1#b', '/protocols/bgp?a=1#b'],
+])('redirects the old address %s to %s', async (from, to) => {
+  renderApp(from)
+  expect(await screen.findByRole('heading', { name: 'Protocols' })).toBeVisible()
+  await waitFor(() => expect(address()).toBe(to))
+})
+
+it.each(['/nowhere', '/nat/nowhere', '//example.com'])('shows that %s does not exist', async (route) => {
+  renderApp(route)
+  expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Go to the dashboard' })).toHaveAttribute('href', '/')
+})
+
+describe('the page after signing in', () => {
+  async function signIn(name = 'admin') {
+    server.use(http.post('/api/auth/login', () => HttpResponse.json({ user: name })))
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Username'), name)
+    await user.type(screen.getByLabelText('Password'), 'pw')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    await screen.findByRole('complementary')
+  }
+
+  const expireSession = () =>
+    act(() => useSessionStore.getState().handleUnauthorized(useSessionStore.getState().generation))
+
+  it('is the requested one', async () => {
+    useSessionStore.setState({ user: null, lastUser: null, status: 'anonymous' })
+    renderApp('/nat/destination?a=1#b')
+    await signIn()
+    expect(address()).toBe('/nat/destination?a=1#b')
+  })
+
+  it('is the last one after the session expired', async () => {
+    renderApp('/nat/destination')
+    await screen.findByRole('complementary')
+    expireSession()
+    expect(await screen.findByRole('alert')).toHaveTextContent(/session expired/i)
+    await signIn()
+    expect(address()).toBe('/nat/destination')
+  })
+
+  it("is the dashboard for another user, without the previous user's data", async () => {
+    const queryClient = createTestQueryClient()
+    renderApp('/nat/destination', queryClient)
+    await screen.findByRole('complementary')
+    queryClient.setQueryDefaults(['private'], { gcTime: Infinity })
+    queryClient.setQueryData(['private'], 'data')
+    expireSession()
+    await signIn('bob')
+    expect(address()).toBe('/')
+    expect(queryClient.getQueryData(['private'])).toBeUndefined()
+  })
+
+  it('is the dashboard after signing out', async () => {
+    server.use(http.post('/api/auth/logout', () => HttpResponse.json({})))
+    renderApp('/nat/destination')
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Sign out' }))
+    await signIn()
+    expect(address()).toBe('/')
+  })
+
+  it('is the dashboard if the address points outside of the app', async () => {
+    useSessionStore.setState({ user: null, lastUser: null, status: 'anonymous' })
+    renderApp('//example.com/nat')
+    await signIn()
+    expect(address()).toBe('/')
+  })
 })
