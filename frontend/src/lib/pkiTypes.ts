@@ -67,13 +67,13 @@ export interface PKICertificateAuthority {
   revoked: boolean
 }
 
-export type PKIAcmeRSAKeySize = '2048' | '3072' | '4096'
+export const PKI_ACME_RSA_KEY_SIZES = ['2048', '3072', '4096'] as const
 
 export interface PKIAcmeSettings {
   domainNames: string[]
   email?: string
   listenAddress?: string
-  rsaKeySize?: PKIAcmeRSAKeySize
+  rsaKeySize?: string
   url?: string
 }
 

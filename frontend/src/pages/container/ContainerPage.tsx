@@ -1,0 +1,369 @@
+import { Alert, Badge, Checkbox, Fieldset, SimpleGrid, Stack } from '@mantine/core'
+import { useParams } from 'react-router-dom'
+import {
+  DevicesField,
+  EnvironmentField,
+  LabelsField,
+  NetworkFields,
+  PortsField,
+  SysctlField,
+  TmpfsField,
+  VolumesField,
+  type ContainerFieldsProps,
+} from '../../components/container/ContainerFields'
+import ContainerImageField from '../../components/container/ContainerImageField'
+import ContainerImageUpdateCheck from '../../components/container/ContainerImageUpdateCheck'
+import EntryPage from '../../components/EntryPage'
+import ListField from '../../components/ListField'
+import LoadState from '../../components/LoadState'
+import OptionalFieldset from '../../components/OptionalFieldset'
+import SelectField from '../../components/SelectField'
+import SettingsForm from '../../components/SettingsForm'
+import TextField from '../../components/TextField'
+import { useOwnContainer } from '../../hooks/useOwnContainer'
+import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { containerFormToOps, containerToFormValues } from '../../lib/containerForm'
+import {
+  containerNamePath,
+  containerNetworkPath,
+  parseContainerNetworks,
+  parseContainers,
+} from '../../lib/containerParse'
+import {
+  blankContainerDefinition,
+  CONTAINER_CAPABILITIES,
+  CONTAINER_LOG_DRIVERS,
+  CONTAINER_RESTART_POLICIES,
+} from '../../lib/containerTypes'
+import { descriptionError, ipAddressError, numberError } from '../../lib/fieldChecks'
+
+export default function ContainerPage() {
+  const { name = '' } = useParams()
+  const { rows, node, loaded, isError } = useQueuedConfig('container')
+  const path = containerNamePath(name)
+  const container = rows(parseContainers, (row) => containerNamePath(row.name)).find((row) => row.name === name)
+  const networks = rows(parseContainerNetworks, (network) => containerNetworkPath(network.name))
+  const { committed } = node(
+    (tree) => parseContainers(tree).find((row) => row.name === name) ?? { name, ...blankContainerDefinition() },
+    path,
+  )
+  const { ownName, deleteWarning } = useOwnContainer()
+  const isOwn = name === ownName
+
+  return (
+    <LoadState loaded={loaded} isError={isError} error="Failed to load container configuration.">
+      <EntryPage
+        back={{ to: '/container/containers', label: 'Containers' }}
+        kind="container"
+        name={name}
+        row={container}
+        path={path}
+        warning={deleteWarning(name)}
+        badges={
+          <>
+            {isOwn && <Badge>This app</Badge>}
+            {container?.disabled && <Badge color="gray">Disabled</Badge>}
+            {container?.privileged && <Badge color="yellow">Privileged</Badge>}
+          </>
+        }
+      >
+        {(row) => (
+          <>
+            {isOwn && (
+              <Alert color="yellow" mb="md" py="xs">
+                This app runs in this container. Each change restarts it, so you can't reach the app for a moment after
+                the commit. With a wrong setting it stays unreachable, and you need the command line of VyOS to go back.
+              </Alert>
+            )}
+            {row.image && <ContainerImageUpdateCheck container={row} isOwn={isOwn} />}
+            <SettingsForm
+              target={`container ${name}`}
+              long
+              saved={containerToFormValues(row)}
+              committed={containerToFormValues(committed)}
+              toOps={(before, after) => containerFormToOps(name, before, after)}
+            >
+              {(form) => (
+                <Stack gap="sm">
+                  <GeneralFields {...form} />
+                  <NetworkFields {...form} networks={networks}>
+                    <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+                      <MacField {...form} />
+                      <ListField
+                        label="DNS servers"
+                        placeholder="automatic"
+                        value={form.values.nameServers}
+                        onChange={(value) => form.update('nameServers', value)}
+                        check={ipAddressError}
+                        hint="Only possible if the DNS plugin of the network is disabled, or with the router's network."
+                      />
+                    </SimpleGrid>
+                  </NetworkFields>
+                  <PortsField {...form} />
+                  <VolumesField {...form} />
+                  <EnvironmentField {...form} path={path} />
+                  <ProgramFields {...form} />
+                  <LimitFields {...form} />
+                  <HealthCheckFields {...form} />
+                  <TmpfsField {...form} />
+                  <LabelsField {...form} path={path} />
+                  <SysctlField {...form} path={path} />
+                  <AccessFields {...form} />
+                  <DevicesField {...form} />
+                </Stack>
+              )}
+            </SettingsForm>
+          </>
+        )}
+      </EntryPage>
+    </LoadState>
+  )
+}
+
+function GeneralFields({ values, update, submitted }: ContainerFieldsProps) {
+  return (
+    <Fieldset legend="General">
+      <Stack gap="xs">
+        <ContainerImageField value={values.image} onChange={(image) => update('image', image)} submitted={submitted} />
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+          <TextField
+            label="Description"
+            value={values.description}
+            onChange={(value) => update('description', value)}
+            error={descriptionError(values.description)}
+          />
+          <SelectField
+            label="Restart"
+            options={CONTAINER_RESTART_POLICIES}
+            empty="Default (on-failure)"
+            value={values.restart}
+            onChange={(value) => update('restart', value)}
+            hint="What happens when the container stops: on-failure starts it again after an error, always also after a normal end."
+          />
+        </SimpleGrid>
+        <Checkbox
+          label="Disable this container"
+          checked={values.disabled}
+          onChange={(e) => update('disabled', e.target.checked)}
+        />
+      </Stack>
+    </Fieldset>
+  )
+}
+
+function MacField({ values, update }: ContainerFieldsProps) {
+  const mac = values.mac.trim()
+  return (
+    <TextField
+      label="MAC address"
+      disabled={values.allowHostNetworks}
+      placeholder="automatic"
+      value={values.allowHostNetworks ? '' : values.mac}
+      onChange={(value) => update('mac', value)}
+      error={mac && mac !== 'auto' && !/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(mac) && 'Enter an address like 02:00:00:12:34:56.'}
+      hint="If it is empty, VyOS chooses one and saves it here."
+    />
+  )
+}
+
+/** VyOS writes these texts into a file in which quotes have a meaning. */
+function commandError(text: string) {
+  if (/["']/.test(text)) return "Can't contain quotes. Write &quot; for a double and &apos; for a single one."
+  if (/[^ -~]/.test(text)) return 'Use only letters without accents, digits and signs.'
+}
+
+function ProgramFields({ values, update, submitted }: ContainerFieldsProps) {
+  const { entrypoint, command, hostName, uid, gid } = values
+  const isEmpty = [entrypoint, command, values.arguments, hostName, uid, gid].every((text) => text === '')
+
+  return (
+    <OptionalFieldset legend="Program" empty={isEmpty}>
+      <Stack gap="xs">
+        <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs">
+          <TextField
+            label="Entrypoint"
+            placeholder="from the image"
+            value={entrypoint}
+            onChange={(value) => update('entrypoint', value)}
+            error={commandError(entrypoint)}
+          />
+          <TextField
+            label="Command"
+            placeholder="from the image"
+            value={command}
+            onChange={(value) => update('command', value)}
+            error={commandError(command)}
+          />
+          <TextField
+            label="Arguments"
+            placeholder="none"
+            value={values.arguments}
+            onChange={(value) => update('arguments', value)}
+            error={commandError(values.arguments)}
+          />
+          <TextField
+            label="Host name"
+            placeholder="automatic"
+            value={hostName}
+            onChange={(value) => update('hostName', value)}
+            error={
+              hostName.trim() &&
+              !/^[A-Za-z0-9][-.A-Za-z0-9]*[A-Za-z0-9]$/.test(hostName.trim()) &&
+              'Use at least two letters, digits, dots or -, with a letter or digit at both ends.'
+            }
+          />
+          <TextField
+            label="User ID"
+            inputMode="numeric"
+            placeholder="from the image"
+            value={uid}
+            onChange={(value) => update('uid', value)}
+            error={numberError(uid, 0, 65535) ?? (submitted && gid.trim() && !uid.trim() && 'A group ID needs a user ID.')}
+          />
+          <TextField
+            label="Group ID"
+            inputMode="numeric"
+            placeholder="from the image"
+            value={gid}
+            onChange={(value) => update('gid', value)}
+            error={numberError(gid, 0, 65535)}
+          />
+        </SimpleGrid>
+      </Stack>
+    </OptionalFieldset>
+  )
+}
+
+function LimitFields({ values, update }: ContainerFieldsProps) {
+  const { cpuQuota, memory, sharedMemory, logDriver } = values
+
+  return (
+    <OptionalFieldset
+      legend="Limits and log"
+      empty={[cpuQuota, memory, sharedMemory, logDriver].every((text) => text === '')}
+    >
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+        <TextField
+          label="Memory in MB"
+          inputMode="numeric"
+          placeholder="512"
+          value={memory}
+          onChange={(value) => update('memory', value)}
+          error={numberError(memory, 0, 16384)}
+          hint="0 removes the limit."
+        />
+        <TextField
+          label="Shared memory in MB"
+          inputMode="numeric"
+          placeholder="64"
+          value={sharedMemory}
+          onChange={(value) => update('sharedMemory', value)}
+          error={numberError(sharedMemory, 0, 8192)}
+          hint="0 removes the limit."
+        />
+        <TextField
+          label="CPU cores"
+          inputMode="decimal"
+          placeholder="no limit"
+          value={cpuQuota}
+          onChange={(value) => update('cpuQuota', value)}
+          error={
+            cpuQuota.trim() && !/^(0|[1-9]\d*)(\.\d{1,3})?$/.test(cpuQuota.trim()) && 'Enter a number like 2 or 0.5.'
+          }
+        />
+        <SelectField
+          label="Log"
+          options={CONTAINER_LOG_DRIVERS}
+          empty="Default (journald)"
+          value={logDriver}
+          onChange={(value) => update('logDriver', value)}
+          hint="journald writes to the log of the router, k8s-file to a file, and none discards everything."
+        />
+      </SimpleGrid>
+    </OptionalFieldset>
+  )
+}
+
+function HealthCheckFields({ values, update }: ContainerFieldsProps) {
+  const { healthCommand, healthInterval, healthTimeout, healthRetry } = values
+
+  return (
+    <OptionalFieldset
+      legend="Health check"
+      empty={[healthCommand, healthInterval, healthTimeout, healthRetry].every((text) => text === '')}
+    >
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+        <TextField
+          label="Check command"
+          placeholder="from the image"
+          value={healthCommand}
+          onChange={(value) => update('healthCommand', value)}
+          error={healthCommand.includes("'") && "Can't contain a single quote (')."}
+          hint="Runs in the container and has to succeed. If this whole group is empty, nothing is checked, even if the image has a command for it."
+        />
+        <TextField
+          label="Interval in seconds"
+          placeholder="from the image"
+          value={healthInterval}
+          onChange={(value) => update('healthInterval', value)}
+          error={
+            healthInterval.trim() !== 'disable' &&
+            numberError(healthInterval, 1, 16384) &&
+            'Enter a number from 1 to 16384, or disable.'
+          }
+          hint="With disable, it is never checked on its own."
+        />
+        <TextField
+          label="Timeout in seconds"
+          inputMode="numeric"
+          placeholder="from the image"
+          value={healthTimeout}
+          onChange={(value) => update('healthTimeout', value)}
+          error={numberError(healthTimeout, 1, 16384)}
+        />
+        <TextField
+          label="Retries"
+          inputMode="numeric"
+          placeholder="from the image"
+          value={healthRetry}
+          onChange={(value) => update('healthRetry', value)}
+          error={numberError(healthRetry, 0, 255)}
+          hint="How many checks have to fail in a row before the container counts as unhealthy."
+        />
+      </SimpleGrid>
+    </OptionalFieldset>
+  )
+}
+
+function AccessFields({ values, update }: ContainerFieldsProps) {
+  return (
+    <Fieldset legend="Access to the router">
+      <Stack gap="xs">
+        <Checkbox
+          label="Privileged"
+          description="Almost no isolation: whoever controls the container controls the router."
+          checked={values.privileged}
+          onChange={(e) => update('privileged', e.target.checked)}
+        />
+        <Checkbox
+          label="Share the router's processes"
+          description="The container can see and stop the programs of the router."
+          checked={values.allowHostPid}
+          onChange={(e) => update('allowHostPid', e.target.checked)}
+        />
+        <Checkbox.Group
+          label="Capabilities"
+          description="Each one gives the container more power over the router. sys-admin, sys-module and sys-rawio come close to privileged. Devices below give it direct access to hardware."
+          value={values.capabilities}
+          onChange={(value) => update('capabilities', value)}
+        >
+          <SimpleGrid cols={{ base: 2, xs: 3 }} spacing={6} mt="xs">
+            {CONTAINER_CAPABILITIES.map((capability) => (
+              <Checkbox key={capability} value={capability} label={capability} />
+            ))}
+          </SimpleGrid>
+        </Checkbox.Group>
+      </Stack>
+    </Fieldset>
+  )
+}

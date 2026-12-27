@@ -1,185 +1,186 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { commitPendingChanges, login, resetConfig } from './helpers'
+import {
+  addEntry,
+  addToList,
+  choiceField,
+  commitPendingChanges,
+  login,
+  openDrawer,
+  queueDrawer,
+  queueSettings,
+  resetConfig,
+  settingsForm,
+  tableRow,
+  textField,
+} from './helpers'
+
+const CA = 'e2e-ca'
+const CERTIFICATE = 'e2e-cert'
+const KEY_PAIR = 'e2e-pair'
+const DH = 'e2e-dh'
 
 // Leave nothing behind on the shared VM (see resetConfig).
 test.afterEach(() =>
-  resetConfig([['pki', 'certificate', 'e2e-test-cert']]),
+  resetConfig([
+    ['pki', 'ca', CA],
+    ['pki', 'certificate', CERTIFICATE],
+    ['pki', 'key-pair', KEY_PAIR],
+    ['pki', 'dh', DH],
+    ['pki', 'x509'],
+  ]),
 )
 
-const CERT_NAME = 'e2e-test-cert'
-const CERT_VALIDITY_DAYS = 3650
+const pem: Record<'certificate' | 'key' | 'encryptedKey' | 'publicKey' | 'crl' | 'dh', string> = {
+  certificate: '',
+  key: '',
+  encryptedKey: '',
+  publicKey: '',
+  crl: '',
+  dh: '',
+}
 
-let certDerBase64: string
-let privateKeyDerBase64: string
-let expectedExpiryYear: number
+/** Creates the keys for each run, so that none is in the repository. */
+test.beforeAll(() => {
+  const dir = mkdtempSync(join(tmpdir(), 'vyos-client-pki-'))
+  const file = (name: string) => join(dir, name)
+  const openssl = (...args: string[]) =>
+    execFileSync('openssl', args, { cwd: dir, stdio: ['ignore', 'ignore', 'pipe'] })
+  try {
+    // prettier-ignore
+    openssl('req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', 'key', '-out', 'certificate',
+      '-days', '3650', '-subj', '/CN=e2e-test', '-addext', 'keyUsage=critical,keyCertSign,cRLSign')
+    openssl('pkcs8', '-topk8', '-in', 'key', '-out', 'encryptedKey', '-passout', 'pass:e2e')
+    openssl('pkey', '-in', 'key', '-pubout', '-out', 'publicKey')
+    // VyOS rejects a list without any revoked certificate as invalid.
+    writeFileSync(file('index.txt'), 'R\t351231235959Z\t260101000000Z\t01\tunknown\t/CN=revoked\n')
+    writeFileSync(file('ca.cnf'), '[ca]\ndefault_ca=e2e\n[e2e]\ndatabase=index.txt\n')
+    // prettier-ignore
+    openssl('ca', '-gencrl', '-keyfile', 'key', '-cert', 'certificate', '-out', 'crl', '-crldays', '30', '-md', 'sha256',
+      '-config', 'ca.cnf')
+    openssl('genpkey', '-genparam', '-algorithm', 'DH', '-pkeyopt', 'group:ffdhe2048', '-out', 'dh')
+    for (const name of Object.keys(pem) as (keyof typeof pem)[]) pem[name] = readFileSync(file(name), 'utf8')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+const body = (text: string) => text.replace(/-----[^-]+-----/g, '').replace(/\s/g, '')
 
 /**
- * Generates a throwaway, no-value self-signed test certificate (CN=
- * e2e-test, 2048-bit RSA, ~10-year validity) fresh in a temp directory
- * for every run, rather than embedding real X.509/RSA DER bytes
- * literally in this source file - deliberately, so nothing
- * key-shaped ever sits in version control, even harmless-in-practice
- * throwaway test material (a private security scan flagged the
- * previous hardcoded version as exactly the kind of thing automated
- * secret scanners - GitHub secret scanning, gitleaks, TruffleHog -
- * commonly false-positive on, regardless of how thoroughly it's
- * documented as inert).
- *
- * `openssl` is already an implicit dependency of this whole e2e suite
- * (run.sh/dev-vm.sh already call `openssl rand` for the API key/login
- * password) - this just relies on it more heavily, for real key/cert
- * generation and format conversion, not just randomness. See
- * e2e/README.md's "Requires" line.
- *
- * The three steps mirror the exact manual process this file used to
- * document generating the fixture with:
- *   openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem \
- *     -out cert.pem -days 3650 -subj "/CN=e2e-test"
- *   openssl x509 -in cert.pem -outform DER | base64 -w0
- *   openssl rsa  -in key.pem  -outform DER | base64 -w0
- * - the last two `| base64` pipes are replaced with Node's own
- *   `Buffer.toString('base64')` on the raw DER bytes instead of
- *   shelling out to a separate `base64` binary, which is also more
- *   portable (`-w0` is a GNU-coreutils-specific flag, not universally
- *   available - Node's own base64 encoding has no such platform
- *   dependency).
+ * Pastes real PEM files into every form, and reads them back from the VM: the
+ * expiry comes from the certificate that VyOS stores, and VyOS only accepts
+ * keys that it can read.
  */
-test.beforeAll(() => {
-  const tmpDir = mkdtempSync(join(tmpdir(), 'vyos-client-pki-'))
-  const keyPemPath = join(tmpDir, 'key.pem')
-  const certPemPath = join(tmpDir, 'cert.pem')
-  const certDerPath = join(tmpDir, 'cert.der')
-  const keyDerPath = join(tmpDir, 'key.der')
+test('stores, changes and deletes certificates and keys through real VyOS commits', async ({ page }) => {
+  await login(page)
+  await page.goto('/pki/cas')
+  let drawer = await openDrawer(page, 'Add CA')
+  await textField(drawer, 'Name').fill(CA)
+  await textField(drawer, 'Certificate').fill(pem.certificate)
+  await drawer.getByLabel('Private key', { exact: true }).fill(pem.encryptedKey)
+  await drawer.getByRole('checkbox', { name: 'The key is protected with a password' }).check()
+  await textField(await addEntry(drawer, 'revocation list'), 'Revocation list').fill(pem.crl)
+  await queueDrawer(drawer)
 
-  // openssl writes its own progress noise (key-generation dots,
-  // "writing RSA key") to stderr by default - captured (not printed
-  // live) rather than fully discarded, so it's still available for
-  // debugging via the thrown error's own output if any of these ever
-  // fail, without cluttering every normal test run's console output.
-  const opensslOpts = { stdio: ['ignore', 'ignore', 'pipe'] } as const
+  await page.getByRole('link', { name: 'Certificates' }).click()
+  drawer = await openDrawer(page, 'Add certificate')
+  await textField(drawer, 'Name').fill(CERTIFICATE)
+  await textField(drawer, 'Certificate').fill(pem.certificate)
+  // Pasted like by a user: the browser changes the line breaks.
+  await drawer.getByLabel('Private key', { exact: true }).focus()
+  await page.evaluate((text) => {
+    const data = new DataTransfer()
+    data.setData('text/plain', text)
+    document.activeElement?.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true }))
+    document.execCommand('insertText', false, text)
+  }, pem.key)
+  await queueDrawer(drawer)
 
-  try {
-    execFileSync(
-      'openssl',
-      [
-        'req',
-        '-x509',
-        '-newkey',
-        'rsa:2048',
-        '-nodes',
-        '-keyout',
-        keyPemPath,
-        '-out',
-        certPemPath,
-        '-days',
-        String(CERT_VALIDITY_DAYS),
-        '-subj',
-        '/CN=e2e-test',
-      ],
-      opensslOpts,
-    )
+  await page.getByRole('link', { name: 'Key Material' }).click()
+  drawer = await openDrawer(page, 'Add key pair')
+  await textField(drawer, 'Name').fill(KEY_PAIR)
+  await drawer.getByLabel('Public key', { exact: true }).fill(pem.publicKey)
+  await drawer.getByLabel('Private key', { exact: true }).fill(pem.key)
+  await queueDrawer(drawer)
+  drawer = await openDrawer(page, 'Add parameters')
+  await textField(drawer, 'Name').fill(DH)
+  await textField(drawer, 'Parameters').fill(pem.dh)
+  await queueDrawer(drawer)
 
-    // `openssl x509`/`openssl rsa` (as opposed to the more generic
-    // `openssl pkey`) always read/write PKCS1-flavored RSA structures
-    // regardless of the input key's own wrapping (modern OpenSSL's
-    // `req -newkey rsa:...` defaults to a PKCS8-wrapped key) - this is
-    // what performs the real PKCS8->PKCS1 reformatting the app's
-    // "Private key" field expects (see pkiTypes.ts's doc comment: its
-    // placeholder example, "MIIE...", is a PKCS1-shaped prefix), not
-    // just a PEM-armor-stripping no-op.
-    execFileSync('openssl', ['x509', '-in', certPemPath, '-outform', 'DER', '-out', certDerPath], opensslOpts)
-    execFileSync('openssl', ['rsa', '-in', keyPemPath, '-outform', 'DER', '-out', keyDerPath], opensslOpts)
+  await page.getByRole('link', { name: 'Defaults' }).click()
+  let defaults = settingsForm(page, 'certificate defaults')
+  await textField(defaults, 'Country').fill('DE')
+  await textField(defaults, 'City').fill('Berlin')
+  await queueSettings(defaults)
+  expect(await page.content()).not.toContain(body(pem.key).slice(0, 60))
+  await commitPendingChanges(page)
 
-    certDerBase64 = readFileSync(certDerPath).toString('base64')
-    privateKeyDerBase64 = readFileSync(keyDerPath).toString('base64')
-  } finally {
-    rmSync(tmpDir, { recursive: true, force: true })
-  }
+  const expiry = new RegExp(String(new Date(Date.now() + 3650 * 24 * 60 * 60 * 1000).getFullYear()))
+  await page.goto('/pki/cas')
+  await expect(tableRow(page, CA)).toContainText('Private key')
+  await expect(tableRow(page, CA)).toContainText(expiry)
+  await page.goto('/pki/certificates')
+  await expect(tableRow(page, CERTIFICATE)).toContainText(expiry)
 
-  // `-days 3650` is measured from generation time, not a fixed
-  // calendar date - compute the real expected expiry year instead of
-  // hardcoding one, so this test stays correct regardless of which
-  // year it actually runs in.
-  const expiryDate = new Date()
-  expiryDate.setDate(expiryDate.getDate() + CERT_VALIDITY_DAYS)
-  expectedExpiryYear = expiryDate.getFullYear()
+  await page.goto('/config-tree')
+  await page.getByRole('button', { name: 'Set commands' }).click()
+  const commands = page.locator('pre')
+  await expect(commands).toContainText(`pki certificate ${CERTIFICATE} private key '••••••••'`)
+  await expect(commands).not.toContainText(body(pem.key).slice(0, 60))
+
+  await page.goto('/pki/cas')
+  drawer = await openDrawer(page, `Edit CA ${CA}`)
+  await drawer.getByRole('button', { name: 'Remove Private key' }).click()
+  await drawer.getByRole('button', { name: 'Remove revocation list 1' }).click()
+  await drawer.getByRole('checkbox', { name: 'Trusted by the whole router' }).check()
+  await queueDrawer(drawer)
+  await page.goto('/pki/certificates')
+  drawer = await openDrawer(page, `Edit certificate ${CERTIFICATE}`)
+  await textField(drawer, 'Description').fill('e2e')
+  await drawer.getByRole('checkbox', { name: 'Revoked' }).check()
+  await queueDrawer(drawer)
+  await page.goto('/pki/key-material')
+  await page.getByRole('button', { name: `Delete key pair ${KEY_PAIR}` }).click()
+  await page.getByRole('button', { name: `Delete DH parameters ${DH}` }).click()
+  await page.goto('/pki/defaults')
+  defaults = settingsForm(page, 'certificate defaults')
+  await textField(defaults, 'Country').fill('')
+  await textField(defaults, 'City').fill('')
+  await queueSettings(defaults)
+  await commitPendingChanges(page)
+
+  await page.goto('/pki/cas')
+  await expect(tableRow(page, CA)).toHaveText(/^e2e-ca\s*none/)
+  await page.goto('/pki/certificates')
+  await expect(tableRow(page, CERTIFICATE)).toHaveText(/^e2e-certRevokedPrivate key\s*e2e/)
+  await page.goto('/pki/key-material')
+  await expect(page.getByText('No key pairs yet.')).toBeVisible()
+  await expect(page.getByText('No Diffie-Hellman parameters yet.')).toBeVisible()
 })
 
 /**
- * A real round-trip through this app's PKI storage form against the
- * actual VyOS VM: queue a new `pki certificate` with genuine X.509 DER
- * bytes (not a fixture/mock) via the "New certificate" form, commit
- * (safe-apply off), then verify against the live VM in two
- * independent ways:
- *
- * 1. The certificate is actually stored and VyOS's own config schema
- *    accepted these real DER-as-base64 bytes through this app's
- *    `certificateFormToOps` -> `/configure set` pipeline - not just
- *    that the UI *thinks* it queued something.
- * 2. Reloading re-fetches GET /api/pki/expiry fresh, which drives the
- *    backend's real `crypto/x509.ParseCertificate` (see
- *    backend/internal/api/pki_handlers.go) against the exact bytes
- *    VyOS is now storing for this certificate - so the expiry badge
- *    showing the certificate's real ~10-year `NotAfter` cross-
- *    validates that parsing pipeline end to end against a genuinely
- *    VyOS-stored certificate, the one thing the unit tests (which
- *    only ever exercise it against mocked bytes) can't.
- *
- * Also spot-checks masking.spec.ts's pattern against PKI data
- * specifically: per pkiTypes.ts's doc comment, a certificate's public
- * `certificate` value is deliberately NOT masked (it's public data),
- * but the `private key` we set alongside it very much is - its leaf
- * name is exactly `key`, matching shared/sensitive-fields.json's
- * generic entry - so the Config Tree's "Set commands" view must still
- * show `••••••••` for it, never the real key bytes.
+ * There is no certificate authority to ask on the VM. VyOS checks the
+ * settings first and then runs certbot, so an error of certbot means that it
+ * accepted them.
  */
-test('adds a real certificate to the VM, shows its parsed expiry, and masks its private key', async ({
-  page,
-}) => {
+test('requests an ACME certificate with settings that VyOS accepts', async ({ page }) => {
   await login(page)
   await page.goto('/pki/certificates')
+  const drawer = await openDrawer(page, 'Add certificate')
+  await textField(drawer, 'Name').fill(CERTIFICATE)
+  await drawer.getByRole('button', { name: 'Request it automatically (ACME)' }).click()
+  await addToList(drawer, 'Domains', 'a.example.com', 'b.example.com')
+  await textField(drawer, 'Email').fill('admin@example.com')
+  await textField(drawer, 'Listen address').fill('10.0.2.15')
+  await choiceField(drawer, 'RSA key size').selectOption('4096')
+  await textField(drawer, 'Server').fill('https://127.0.0.1:9/directory')
+  await queueDrawer(drawer)
 
-  await page.getByRole('button', { name: /\+ new certificate/i }).click()
-  await page.getByLabel(/^name/i).fill(CERT_NAME)
-  await page.getByLabel(/^certificate/i).fill(certDerBase64)
-  // getByRole('textbox', ...) rather than getByLabel - the form also
-  // has an unrelated "Private key is password-protected" checkbox
-  // whose accessible name also starts with "Private key", which
-  // getByLabel's substring/regex match would otherwise match too.
-  await page.getByRole('textbox', { name: /^private key/i }).fill(privateKeyDerBase64)
-  await page.getByRole('button', { name: /queue certificate creation/i }).click()
-
-  await commitPendingChanges(page)
-
-  // Reload from scratch (not just trusting the UI's optimistic state)
-  // so this re-fetches both GET /api/config/tree?path=pki and GET
-  // /api/pki/expiry fresh from the real VyOS VM.
-  await page.goto('/pki/certificates')
-  const card = page.locator('.rounded-xl').filter({ hasText: CERT_NAME })
-  await expect(card.getByText(CERT_NAME, { exact: true })).toBeVisible()
-
-  // ExpiryBadge.tsx renders a plain "expires <date>" note (as opposed
-  // to its amber "expiring soon"/red "expired" variants) once the
-  // parsed NotAfter is comfortably beyond its 30-day threshold - true
-  // here since the real cert is valid ~10 years out (see beforeAll).
-  // The exact date format is locale-dependent (Date.toLocaleDateString()
-  // with no explicit locale), so this only asserts on the real year,
-  // which is locale-independent.
-  await expect(card.getByText(new RegExp(`expires.*${expectedExpiryYear}`, 'i'))).toBeVisible()
-
-  // Cross-check the masking behavior against the real VyOS config.
-  await page.goto('/config-tree')
-  await page.getByRole('button', { name: 'Set commands' }).click()
-
-  const commands = page.locator('pre')
-  // No quotes around the name itself - only values get quoted in the
-  // rendered set-commands text (`pki certificate <name> private key
-  // '<value>'`), matching VyOS's own convention.
-  await expect(commands).toContainText(`pki certificate ${CERT_NAME} private key`)
-  await expect(commands).toContainText('••••••••')
-  await expect(commands).not.toContainText(privateKeyDerBase64)
+  await page.getByLabel('Safe apply').uncheck()
+  await page.getByRole('button', { name: 'Commit', exact: true }).click()
+  await expect(page.getByText(/Certbot request failed for "e2e-cert"/).first()).toBeVisible({ timeout: 60_000 })
 })

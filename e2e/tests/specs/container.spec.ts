@@ -1,153 +1,164 @@
 import { expect, test } from '@playwright/test'
-import { cardWithText, commitPendingChanges, login, resetConfig } from './helpers'
+import {
+  addEntry,
+  addToList,
+  choiceField,
+  commitPendingChanges,
+  login,
+  openDrawer,
+  queueDrawer,
+  queueSettings,
+  resetConfig,
+  settingsForm,
+  tableRow,
+  textField,
+} from './helpers'
+
+// VyOS allows 11 characters for a network.
+const NETWORK = 'E2ENET'
+const CONTAINER = 'e2e-web'
+// Nothing can have pulled this, so VyOS warns and doesn't start the container.
+const IMAGE = 'localhost/e2e/none:1.0'
 
 // Leave nothing behind on the shared VM (see resetConfig).
 test.afterEach(() =>
-  resetConfig([['container', 'network', 'E2ETESTNET']]),
+  resetConfig([
+    ['container', 'name', CONTAINER],
+    ['container', 'network', NETWORK],
+    ['container', 'network', `${NETWORK}2`],
+  ]),
 )
 
-// VyOS caps container network names at 11 characters
-// (NetworkForm.tsx's own `tooLong` check, confirmed against vyos-1x's
-// interface-definitions/container.xml.in - see containerTypes.ts's doc
-// comment) - "E2ETESTNET" (10 chars) fits, following the same
-// all-caps convention as dhcp.spec.ts's NETWORK_NAME/policy.spec.ts's
-// PREFIX_LIST_NAME.
-const NETWORK_NAME = 'E2ETESTNET'
-const DESCRIPTION = 'e2e test network - inert, no container attached'
-
-// 172.16.0.0/12 (RFC 1918 private space) is used instead of an
-// RFC 5737 TEST-NET block (this suite's usual choice for addresses
-// that only ever appear inside route/rule config, never actually
-// brought up as a live network) because Podman itself has to accept
-// and instantiate this as a real bridge subnet on commit, not just
-// store it as an opaque string - picking something outside both
-// ranges any locally-running Podman/QEMU networking already uses on
-// this VM keeps that instantiation collision-free:
-//   - QEMU's own user-mode-networking range, 10.0.2.0/24 (RFC 1918
-//     10.0.0.0/8) - the address eth0 itself gets and every other spec's
-//     REST-API reachability depends on (see dhcp.spec.ts).
-//   - Podman's own default bridge subnet, 10.88.0.0/16 (also inside
-//     10.0.0.0/8) - untouched here since no container in this suite is
-//     ever created/attached (see this test's own doc comment below).
-//   - deploy/container-config-examples/bridge-networking.txt's example
-//     network already uses 172.20.0.0/24 - not applied to this VM (it's
-//     a doc example, never run by bootstrap.exp), but ".100." is used
-//     here instead of ".0." regardless, so the two definitions can't
-//     even coincidentally overlap if that example were ever exercised
-//     against a real VM too.
-const PREFIX_CIDR = '172.20.100.0/24'
-const GATEWAY_IP = '172.20.100.1'
-
 /**
- * Creates a brand new `container network` definition - description,
- * an explicit `type bridge`, then a gateway and a prefix added
- * afterward through NetworkList.tsx's generic ChipList UI - committing
- * each step against the real VyOS VM, then reloads and confirms both
- * landed. This is the first real-VyOS proof that this app's
- * hand-modeled `container network` schema (containerNetworkForm.ts/
- * containerParse.ts, built directly against vyos-1x's
- * interface-definitions/container.xml.in per containerTypes.ts's doc
- * comment, not just docs.vyos.io's prose) matches what a real Podman-
- * backed VyOS instance actually accepts - including the `type`
- * discriminated union (`type bridge` is a valueless nested node, not a
- * plain scalar leaf - see containerNetworkFormToOps's doc comment) and
- * the gateway/prefix multi-valued leaves, which - like every other
- * multi-valued leaf in this app - aren't part of the initial creation
- * form at all and only become addable once the network already exists
- * server-side, requiring the same create-commit-reload-then-add-more
- * two-step shape as dhcp.spec.ts's network+static-mapping test.
+ * Creates networks and a container in one commit, changes them in a second
+ * one, and reads them back from the VM after each.
  *
- * Step 1 also fills in NetworkForm.tsx's optional "Initial prefix"
- * field - a real, this-suite-discovered VyOS requirement: a container
- * network with no prefix at all is rejected at commit time (`prefix
- * for network "..." must be defined!`), and NetworkList.tsx's ChipList
- * (the normal way to add one) can't add a prefix until the network
- * already exists server-side - a deadlock the create form's own
- * optional field exists specifically to avoid (see NetworkForm.tsx and
- * docs/roadmap.md, same pattern as dhcp.spec.ts's "first range"
- * fields).
- *
- * Deliberately does NOT touch container *images* (pull/delete) or
- * create an actual `container name <name>` attached to this network.
- * Image pull/delete is a separate, later addition
- * (docs/architecture.md's "Container images: op-mode, synchronous, and
- * immediate" section) that talks to a dedicated `/container-image`
- * VyOS op-mode endpoint entirely outside `/configure` and this app's
- * pending-changes cart - a fundamentally different code path from
- * every other spec in this suite (immediate, no stage/discard, and a
- * pull can legitimately take minutes) - and pulling a real image also
- * needs the VM to have outbound internet access to a registry, which
- * isn't guaranteed reliable in this QEMU/CI environment and would slow
- * this suite down considerably. That's a good candidate for its own
- * dedicated future spec once in-VM internet reliability is confirmed,
- * not something to fold into this one.
- *
- * Safety: this network definition is entirely standalone - nothing
- * created here ever attaches a `container name <name>` to it (no
- * container is created at all in this spec), and VyOS only actually
- * instantiates the underlying Podman bridge/addressing for a container
- * network when something references it (ContainerNetworkAttachment in
- * containerTypes.ts). So, like firewall.spec.ts's unattached custom
- * chain and policy.spec.ts's unreferenced prefix-list, it's inert by
- * construction: zero effect on real traffic, and it can't touch the
- * eth0/REST API reachability every other spec sharing this VM depends
- * on, regardless of run order.
+ * Safety: Podman creates the networks, so their prefixes must not overlap
+ * with QEMU's 10.0.2.0/24, over which the VM is reached. The container never
+ * starts: its image doesn't exist, and the VM needs no internet access.
  */
-test('creates a container network with a gateway and prefix, and both round-trip through a real VyOS commit', async ({
-  page,
-}) => {
+test('creates, changes and deletes a container and its network through real VyOS commits', async ({ page }) => {
   await login(page)
-
-  // --- Step 1: create the network itself (NetworkForm.tsx) ---
   await page.goto('/container/networks')
-  await page.getByRole('button', { name: /\+ new network/i }).click()
-  await page.getByLabel(/^name/i).fill(NETWORK_NAME)
-  await page.getByLabel('Description').fill(DESCRIPTION)
-  // '' (the select's default) would leave `type` unset, relying on
-  // VyOS's own implicit default bridge behavior - selecting 'bridge'
-  // explicitly instead exercises the `type bridge` set-path so this
-  // test actually proves that discriminated-union write works against
-  // a real VyOS commit, not just the implicit-default path.
-  await page.getByLabel(/^type/i).selectOption('bridge')
-  await page.getByLabel(/initial prefix/i).fill(PREFIX_CIDR)
-  await page.getByRole('button', { name: /queue network creation/i }).click()
+  let drawer = await openDrawer(page, 'Add network')
+  await textField(drawer, 'Name').fill(NETWORK)
+  await textField(drawer, 'Description').fill('e2e')
+  await addToList(drawer, 'Prefixes', '172.20.100.0/24', 'fd00:e2e::/64')
+  await addToList(drawer, 'Gateways', '172.20.100.254')
+  await choiceField(drawer, 'Type').selectOption('bridge')
+  await queueDrawer(drawer)
+  drawer = await openDrawer(page, 'Add network')
+  await textField(drawer, 'Name').fill(`${NETWORK}2`)
+  await addToList(drawer, 'Prefixes', '172.20.101.0/24')
+  await drawer.getByRole('checkbox', { name: 'Disable the DNS plugin' }).check()
+  await queueDrawer(drawer)
 
+  // The network is only queued yet.
+  await page.getByRole('link', { name: 'Containers' }).click()
+  drawer = await openDrawer(page, 'Add container')
+  await textField(drawer, 'Name').fill(CONTAINER)
+  await choiceField(drawer, 'Image').fill(IMAGE)
+  await choiceField(drawer, 'Network').selectOption(NETWORK)
+  await addToList(drawer, 'Fixed addresses', '172.20.100.5')
+  const port = await addEntry(drawer, 'port')
+  await textField(port, 'Name').fill('http')
+  await textField(port, 'Port on the router').fill('18081')
+  await textField(port, 'Port in the container').fill('80')
+  const volume = await addEntry(drawer, 'volume')
+  await textField(volume, 'Name').fill('data')
+  // Has to exist on the router.
+  await textField(volume, 'Path on the router').fill('/config')
+  await choiceField(volume, 'Access').selectOption('ro')
+  await textField(volume, 'Path in the container').fill('/data')
+  const variable = await addEntry(drawer, 'variable')
+  await textField(variable, 'Name').fill('DB_PASSWORD')
+  await variable.locator('input[type=password]').fill('e2e-secret')
+  await queueDrawer(drawer)
+
+  // Its other settings, before the first commit.
+  await page.getByRole('link', { name: CONTAINER }).click()
+  let form = settingsForm(page, `container ${CONTAINER}`)
+  await form.getByRole('button', { name: 'Health check' }).click()
+  await textField(form, 'Check command').fill('curl -f http://localhost')
+  await textField(form, 'Interval in seconds').fill('30')
+  await form.getByRole('button', { name: 'Program' }).click()
+  await textField(form, 'Command').fill('sleep 60')
+  await textField(form, 'Host name').fill('e2e-host')
+  await textField(form, 'User ID').fill('1000')
+  const directory = await addEntry(form, 'directory')
+  await textField(directory, 'Name').fill('run')
+  await textField(directory, 'Path in the container').fill('/run')
+  await textField(directory, 'Size in MB').fill('16')
+  const label = await addEntry(form, 'label')
+  await textField(label, 'Name').fill('com.example.team')
+  await textField(label, 'Value').fill('network')
+  const parameter = await addEntry(form, 'parameter')
+  await textField(parameter, 'Name').fill('net.core.somaxconn')
+  await textField(parameter, 'Value').fill('1024')
+  const device = await addEntry(form, 'device')
+  await textField(device, 'Name').fill('null')
+  await textField(device, 'Device on the router').fill('/dev/null')
+  await textField(device, 'Device in the container').fill('/dev/null')
+  await form.getByRole('checkbox', { name: 'net-raw' }).check()
+  await queueSettings(form)
   await commitPendingChanges(page)
 
-  // Reload from scratch (not just trusting the UI's optimistic state)
-  // so NetworksPage's useContainerConfig re-fetches GET /api/config/tree
-  // fresh and re-runs containerParse.ts's parseContainerConfig against
-  // the real VyOS VM's now-committed config, before adding the gateway
-  // on top of it. cardWithText scopes every subsequent query so a
-  // same-named label/button elsewhere on the page can't accidentally
-  // match.
   await page.goto('/container/networks')
-  const networkCard = cardWithText(page, NETWORK_NAME)
-  await expect(networkCard).toContainText(DESCRIPTION)
-  await expect(networkCard).toContainText('bridge')
-  // Not `exact: true` - ChipList.tsx renders each value and its
-  // "Remove" button inside the SAME <span> with no separating element
-  // (`{value}<button>✕</button>`), so no single element's normalized
-  // text is ever exactly the bare value - it's always concatenated
-  // with the "✕" glyph too.
-  await expect(networkCard.getByText(PREFIX_CIDR)).toBeVisible()
+  await expect(tableRow(page, '172.20.100.0/24')).toHaveText(
+    /E2ENET\s*172\.20\.100\.0\/24, fd00:e2e::\/64\s*172\.20\.100\.254\s*bridge\s*e2e/,
+  )
+  await page.goto('/container/containers')
+  await expect(tableRow(page, CONTAINER)).toHaveText(/e2e-web\s*localhost\/e2e\/none:1\.0\s*E2ENET\s*18081→80\/tcp/)
+  await page.goto(`/container/containers/${CONTAINER}`)
+  form = settingsForm(page, `container ${CONTAINER}`)
+  await expect(textField(form, 'Check command')).toHaveValue('curl -f http://localhost')
+  await expect(textField(form, 'Command')).toHaveValue('sleep 60')
+  await expect(textField(form.getByRole('group', { name: 'parameter 1' }), 'Value')).toHaveValue('1024')
+  const secret = form.getByRole('group', { name: 'variable 1' })
+  await expect(secret.locator('input[type=password]')).toHaveValue('')
+  await secret.getByRole('button', { name: 'Reveal Value' }).click()
+  await expect(secret.getByText('e2e-secret')).toBeVisible()
 
-  // --- Step 2: add a gateway (NetworkList.tsx's ChipList) - the
-  // prefix ChipList already has the one from step 1's initial-prefix
-  // field, so only the gateway is added here. ---
-  const gatewayInput = networkCard.getByPlaceholder('192.0.2.1')
-  await gatewayInput.fill(GATEWAY_IP)
-  await gatewayInput.locator('xpath=..').getByRole('button', { name: 'Add' }).click()
-
+  // Another network with DNS servers, no health check, and one entry less.
+  await choiceField(form, 'Network').selectOption(`${NETWORK}2`)
+  await form.getByRole('button', { name: 'Remove 172.20.100.5' }).click()
+  await addToList(form, 'DNS servers', '192.0.2.53')
+  await textField(form, 'MAC address').fill('02:00:00:00:e2:e1')
+  await textField(form, 'Check command').fill('')
+  await textField(form, 'Interval in seconds').fill('')
+  await form.getByRole('button', { name: 'Remove volume 1' }).click()
+  await textField(form.getByRole('group', { name: 'port 1' }), 'Port on the router').fill('18082')
+  await form.getByRole('checkbox', { name: 'Disable this container' }).check()
+  await queueSettings(form)
+  // Nothing uses this one any more.
+  await page.goto('/container/networks')
+  await page.getByRole('button', { name: `Delete network ${NETWORK}`, exact: true }).click()
   await commitPendingChanges(page)
 
-  // Reload once more and confirm the description, type, gateway, and
-  // prefix are all genuinely present in VyOS's running config - a
-  // second, independent fetch from the real VM, not just trusting the
-  // UI's optimistic state.
-  await page.goto('/container/networks')
-  await expect(networkCard).toContainText(DESCRIPTION)
-  await expect(networkCard).toContainText('bridge')
-  await expect(networkCard.getByText(GATEWAY_IP)).toBeVisible()
-  await expect(networkCard.getByText(PREFIX_CIDR)).toBeVisible()
+  await page.goto('/container/containers')
+  await expect(tableRow(page, CONTAINER)).toHaveText(/Disabled\s*localhost\/e2e\/none:1\.0\s*E2ENET2\s*18082→80\/tcp/)
+  await page.getByRole('link', { name: CONTAINER }).click()
+  await expect(textField(form, 'MAC address')).toHaveValue('02:00:00:00:e2:e1')
+  await expect(form.getByRole('button', { name: 'Remove 192.0.2.53' })).toBeVisible()
+  await expect(form.getByRole('button', { name: 'Health check' })).toHaveAttribute('aria-expanded', 'false')
+  await expect(form.getByRole('group', { name: 'volume 1' })).toHaveCount(0)
+
+  await page.getByRole('button', { name: `Delete container ${CONTAINER}` }).click()
+  // The app doesn't know its own container here, so it asks for each.
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await commitPendingChanges(page)
+  await page.goto('/container/containers')
+  await expect(page.getByText('No containers yet.')).toBeVisible()
+})
+
+// VyOS reports a failed pull as a success, with the error in the output.
+test('shows that an image could not be pulled', async ({ page }) => {
+  await login(page)
+  await page.goto('/container/images')
+  await expect(page.getByText('No images yet.')).toBeVisible()
+  await page.getByRole('button', { name: 'Pull image' }).click()
+  const dialog = page.getByRole('dialog')
+  await textField(dialog, 'Image').fill('localhost:1/e2e/none:1.0')
+  await dialog.getByRole('button', { name: 'Pull', exact: true }).click()
+  await expect(dialog.getByRole('alert')).toContainText('Error: ', { timeout: 60_000 })
 })

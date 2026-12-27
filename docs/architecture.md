@@ -480,6 +480,11 @@ Two more details worth knowing if this ever needs revisiting:
   force-delete is genuinely unreachable through the endpoint this app
   talks to. A plain delete still surfaces VyOS's own clear error if the
   image is currently in use by a running container.
+- **`/container-image` reports a failed pull or delete as a success**, with
+  the error only in the text that Podman or VyOS's script printed (seen on
+  VyOS 2026.12.24-0014-rolling). `containerImageError` in
+  `container_image.go` finds it there. Without that, an upgrade would queue
+  an image that was never downloaded.
 
 This app's own name validation (`validateContainerImageName` in
 `container_image_handlers.go`) exists because VyOS's `add_image`/
@@ -588,7 +593,7 @@ before relying on it operationally.
 
 ## Container image update checks
 
-The Containers page's "Check for update" button
+The "Check for update" button on the page of a container
 (`backend/internal/imageupdate`,
 `backend/internal/api/container_update_handlers.go`,
 `frontend/src/components/container/ContainerImageUpdateCheck.tsx`)
@@ -677,7 +682,8 @@ throw away a result the operator already paid the registry round-trip
 for. A cached result is only shown while it still matches the
 container's *current* image (an edited image invalidates it), is
 always shown with a "Checked at ..." timestamp so its age is never
-ambiguous, and a "Re-check" button is always available alongside it.
+ambiguous, and a "Check again" button is always available alongside it.
+The list of containers marks those with a remembered update.
 Nothing here changes the "manual and on-demand only" rule above: no
 code path ever performs a check on its own.
 

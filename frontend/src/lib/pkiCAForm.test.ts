@@ -1,115 +1,67 @@
 import { describe, expect, it } from 'vitest'
-import { blankCAFormValues, caFormToOps, caToFormValues, deleteCAOp } from './pkiCAForm'
+import { blankCAFormValues, caFormToOps, caToFormValues } from './pkiCAForm'
 import type { PKICertificateAuthority } from './pkiTypes'
 
-function emptyCA(overrides: Partial<PKICertificateAuthority> = {}): PKICertificateAuthority {
-  return {
-    name: 'root',
-    hasPrivateKey: false,
-    passwordProtected: false,
-    crls: [],
-    systemInstall: false,
-    revoked: false,
-    ...overrides,
-  }
+const CA: PKICertificateAuthority = {
+  name: 'root',
+  description: 'Root CA',
+  certificate: 'MIIBold=',
+  hasPrivateKey: true,
+  passwordProtected: true,
+  crls: ['MIICone', 'MIICtwo'],
+  systemInstall: false,
+  revoked: true,
 }
+const path = (...rest: string[]) => ['pki', 'ca', 'root', ...rest]
+const pem = (label: string, body: string) => `-----BEGIN ${label}-----\n${body}\n-----END ${label}-----\n`
 
-describe('caFormToOps - creating a new CA', () => {
-  it('queues nothing for a blank form', () => {
-    expect(caFormToOps('root', undefined, blankCAFormValues())).toEqual([])
-  })
-
-  it('queues certificate, description, and private key', () => {
-    const values = blankCAFormValues()
-    values.certificate = 'MIIB...'
-    values.description = 'Root CA'
-    values.privateKey = 'MIIE...'
-
-    const ops = caFormToOps('root', undefined, values)
-
+describe('caFormToOps', () => {
+  it('adds a CA with everything in one go, without the BEGIN and END lines', () => {
+    const ops = caFormToOps('root', undefined, {
+      description: ' Root CA ',
+      certificate: pem('CERTIFICATE', 'MIIB\nnew='),
+      privateKey: pem('ENCRYPTED PRIVATE KEY', 'MIIE\nnew='),
+      passwordProtected: true,
+      crls: [pem('X509 CRL', 'MIIC\nnew=')],
+      systemInstall: true,
+      revoked: true,
+    })
     expect(ops).toEqual([
-      { op: 'set', path: ['pki', 'ca', 'root', 'description'], value: 'Root CA' },
-      { op: 'set', path: ['pki', 'ca', 'root', 'certificate'], value: 'MIIB...' },
-      { op: 'set', path: ['pki', 'ca', 'root', 'private', 'key'], value: 'MIIE...' },
+      { op: 'set', path: path('description'), value: 'Root CA' },
+      { op: 'set', path: path('certificate'), value: 'MIIBnew=' },
+      { op: 'set', path: path('private', 'key'), value: 'MIIEnew=' },
+      { op: 'set', path: path('private', 'password-protected') },
+      { op: 'set', path: path('crl'), value: 'MIICnew=', additive: true },
+      { op: 'set', path: path('system-install') },
+      { op: 'set', path: path('revoke') },
     ])
   })
 
-  it('queues flags', () => {
-    const values = blankCAFormValues()
-    values.passwordProtected = true
-    values.systemInstall = true
-    values.revoked = true
-
-    const ops = caFormToOps('root', undefined, values)
-
-    expect(ops).toEqual(
-      expect.arrayContaining([
-        { op: 'set', path: ['pki', 'ca', 'root', 'private', 'password-protected'] },
-        { op: 'set', path: ['pki', 'ca', 'root', 'system-install'] },
-        { op: 'set', path: ['pki', 'ca', 'root', 'revoke'] },
-      ]),
-    )
-  })
-})
-
-describe('caFormToOps - editing an existing CA', () => {
-  it('queues nothing when unchanged', () => {
-    const ca = emptyCA({ description: 'x' })
-    expect(caFormToOps('root', ca, caToFormValues(ca))).toEqual([])
+  it('adds a CA that only has a name', () => {
+    expect(caFormToOps('root', undefined, blankCAFormValues())).toEqual([{ op: 'set', path: path() }])
   })
 
-  // Regression test: this used to check the raw (untrimmed) value, so
-  // whitespace-only input queued a `set` with a literal whitespace
-  // value instead of being treated the same as actually clearing the
-  // field.
-  it('treats a whitespace-only description the same as clearing it', () => {
-    const ca = emptyCA({ description: 'x' })
-    const values = caToFormValues(ca)
-    values.description = '   '
+  it('queues nothing for an unchanged CA, also if only line breaks differ', () => {
+    const values = caToFormValues(CA)
+    expect(caFormToOps('root', CA, values)).toEqual([])
+    expect(caFormToOps('root', CA, { ...values, certificate: pem('CERTIFICATE', 'MIIB\nold=') })).toEqual([])
+  })
 
-    expect(caFormToOps('root', ca, values)).toEqual([
-      { op: 'delete', path: ['pki', 'ca', 'root', 'description'] },
+  it('queues only what changed', () => {
+    const values = { ...caToFormValues(CA), description: ' ', certificate: '', crls: ['MIICtwo'], revoked: false }
+    expect(caFormToOps('root', CA, values)).toEqual([
+      { op: 'delete', path: path('description') },
+      { op: 'delete', path: path('certificate') },
+      { op: 'delete', path: path('crl'), value: 'MIICone' },
+      { op: 'delete', path: path('revoke') },
     ])
   })
 
-  it('always queues a fresh private key when typed, regardless of hasPrivateKey', () => {
-    const ca = emptyCA({ hasPrivateKey: true })
-    const values = caToFormValues(ca)
-    values.privateKey = 'new-key-data'
-
-    expect(caFormToOps('root', ca, values)).toEqual([
-      { op: 'set', path: ['pki', 'ca', 'root', 'private', 'key'], value: 'new-key-data' },
+  it('replaces the private key, or removes it with its mark', () => {
+    const values = caToFormValues(CA)
+    expect(caFormToOps('root', CA, { ...values, privateKey: 'MIIEnew' })).toEqual([
+      { op: 'set', path: path('private', 'key'), value: 'MIIEnew' },
     ])
-  })
-
-  it('never queues anything for the private key when left blank', () => {
-    const ca = emptyCA({ hasPrivateKey: true })
-    expect(caFormToOps('root', ca, caToFormValues(ca))).toEqual([])
-  })
-
-  it('queues a delete when certificate is cleared', () => {
-    const ca = emptyCA({ certificate: 'MIIB...' })
-    const values = caToFormValues(ca)
-    values.certificate = ''
-
-    expect(caFormToOps('root', ca, values)).toEqual([
-      { op: 'delete', path: ['pki', 'ca', 'root', 'certificate'] },
-    ])
-  })
-
-  it('queues a flag delete when revoked is unchecked', () => {
-    const ca = emptyCA({ revoked: true })
-    const values = caToFormValues(ca)
-    values.revoked = false
-
-    expect(caFormToOps('root', ca, values)).toEqual([
-      { op: 'delete', path: ['pki', 'ca', 'root', 'revoke'] },
-    ])
-  })
-})
-
-describe('deleteCAOp', () => {
-  it('builds a delete op for the whole CA', () => {
-    expect(deleteCAOp('root')).toEqual({ op: 'delete', path: ['pki', 'ca', 'root'] })
+    expect(caFormToOps('root', CA, { ...values, privateKey: null })).toEqual([{ op: 'delete', path: path('private') }])
   })
 })

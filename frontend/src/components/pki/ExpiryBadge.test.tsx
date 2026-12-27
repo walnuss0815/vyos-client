@@ -1,37 +1,21 @@
-import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { renderWithProviders } from '../../test/testUtils'
 import ExpiryBadge from './ExpiryBadge'
 
-const DAY_MS = 1000 * 60 * 60 * 24
-
-function isoDaysFromNow(days: number): string {
-  return new Date(Date.now() + days * DAY_MS).toISOString()
-}
+const inDays = (days: number) => new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString()
+const textOf = (entry?: { notAfter?: string; error?: string }) =>
+  renderWithProviders(<ExpiryBadge entry={entry && { name: 'x', ...entry }} />).container.textContent
 
 describe('ExpiryBadge', () => {
-  it('renders nothing when entry is undefined', () => {
-    const { container } = render(<ExpiryBadge entry={undefined} />)
-    expect(container).toBeEmptyDOMElement()
+  it('shows nothing if the date is not known', () => {
+    expect(textOf()).toBe('')
+    expect(textOf({ error: 'no certificate stored' })).toBe('')
   })
 
-  it('renders nothing when the entry has no notAfter (no certificate stored/parse error)', () => {
-    const { container } = render(<ExpiryBadge entry={{ name: 'x', error: 'no certificate stored' }} />)
-    expect(container).toBeEmptyDOMElement()
-  })
-
-  it('shows a plain "expires" note for a certificate comfortably valid', () => {
-    render(<ExpiryBadge entry={{ name: 'x', notAfter: isoDaysFromNow(365) }} />)
-    expect(screen.getByText(/^expires /i)).toBeInTheDocument()
-    expect(screen.queryByText(/expires in/i)).not.toBeInTheDocument()
-  })
-
-  it('shows an amber "expires in Nd" warning within the expiring-soon window', () => {
-    render(<ExpiryBadge entry={{ name: 'x', notAfter: isoDaysFromNow(10) }} />)
-    expect(screen.getByText(/expires in (9|10)d/i)).toBeInTheDocument()
-  })
-
-  it('shows a red "expired" badge for a past notAfter', () => {
-    render(<ExpiryBadge entry={{ name: 'x', notAfter: isoDaysFromNow(-30) }} />)
-    expect(screen.getByText(/^expired /i)).toBeInTheDocument()
+  it('shows the date, and warns in the last 30 days', () => {
+    expect(textOf({ notAfter: inDays(365) })).toMatch(/^\d/)
+    expect(textOf({ notAfter: inDays(9.5) })).toMatch(/^In 10 days \(/)
+    expect(textOf({ notAfter: inDays(0.5) })).toMatch(/^In 1 day \(/)
+    expect(textOf({ notAfter: inDays(-30) })).toMatch(/^Expired /)
   })
 })

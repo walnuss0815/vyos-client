@@ -2,6 +2,7 @@ package vyos_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/walnuss0815/vyos-client/backend/internal/testutil"
@@ -132,5 +133,32 @@ func TestDeleteContainerImage_PropagatesInUseError(t *testing.T) {
 	}
 	if apiErr.Message == "" {
 		t.Error("expected a non-empty error message describing the in-use conflict")
+	}
+}
+
+// VyOS answers a failed pull or delete with success, and the error is only in
+// the output.
+func TestContainerImage_FindsErrorInOutput(t *testing.T) {
+	fake := testutil.New("test-key")
+	defer fake.Close()
+	c := newTestClient(t, fake)
+
+	const pullError = "Error: unable to copy from source docker://nginx:9: connection refused"
+	const inUseError = `Cannot delete image "abc123" because it is currently being used by container "def456"!`
+	fake.ContainerImageAddOutputs["nginx:9"] = "Trying to pull nginx:9...\n" +
+		"time=\"2026-12-27T14:47:07Z\" level=warning msg=\"Failed, retrying in 1s ... (1/3). Error: refused\"\n" +
+		pullError + "\n\n"
+	fake.ContainerImageDeleteOutputs["abc123"] = inUseError + "\n\n"
+
+	_, pullErr := c.PullContainerImage(context.Background(), "nginx:9")
+	_, deleteErr := c.DeleteContainerImage(context.Background(), "abc123")
+	for want, err := range map[string]error{pullError: pullErr, inUseError: deleteErr} {
+		var apiErr *vyos.APIError
+		if !errors.As(err, &apiErr) {
+			t.Fatalf("expected *vyos.APIError, got %T: %v", err, err)
+		}
+		if apiErr.Message != want {
+			t.Errorf("Message = %q, want %q", apiErr.Message, want)
+		}
 	}
 }

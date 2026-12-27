@@ -1,12 +1,223 @@
-import KeyMaterialSection from '../../components/pki/KeyMaterialSection'
-import LoadError from '../../components/LoadError'
-import { usePKIConfig } from '../../hooks/usePKIConfig'
+import { Button, Stack } from '@mantine/core'
+import { useState } from 'react'
+import DataTable, { type Column } from '../../components/DataTable'
+import DeleteAction from '../../components/DeleteAction'
+import FormDrawer from '../../components/FormDrawer'
+import LoadState from '../../components/LoadState'
+import PemField from '../../components/pki/PemField'
+import PrivateKeyFields from '../../components/pki/PrivateKeyFields'
+import RowAction from '../../components/RowAction'
+import SecretField from '../../components/SecretField'
+import Section from '../../components/Section'
+import TextField from '../../components/TextField'
+import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { newNameError } from '../../lib/fieldChecks'
+import { pemError } from '../../lib/pem'
+import {
+  blankKeyPairFormValues,
+  dhFormToOps,
+  keyPairFormToOps,
+  keyPairToFormValues,
+  type PKIKeyPairFormValues,
+} from '../../lib/pkiKeyMaterialForm'
+import { parsePKIConfig, pkiDHPath, pkiKeyPairPath, pkiNameError } from '../../lib/pkiParse'
+import type { PKIDHParams, PKIKeyPair } from '../../lib/pkiTypes'
+import type { Queued } from '../../lib/queuedRows'
+import { compareStrings } from '../../lib/sortable'
+import { queueChanges } from '../../store/pendingChanges'
+
+const keyPairColumns: Column<PKIKeyPair>[] = [
+  { label: 'Name', render: (pair) => pair.name, compare: (a, b) => compareStrings(a.name, b.name), mono: true },
+  { label: 'Public key', render: (pair) => (pair.hasPublicKey ? 'set' : 'none') },
+  { label: 'Private key', render: (pair) => (pair.hasPrivateKey ? 'set' : 'none') },
+]
+
+const dhColumns: Column<PKIDHParams>[] = [
+  { label: 'Name', render: (dh) => dh.name, compare: (a, b) => compareStrings(a.name, b.name), mono: true },
+]
 
 export default function KeyMaterialPage() {
-  const { keyPairs, dhParams, isLoading, isError } = usePKIConfig()
+  const { rows, loaded, isError } = useQueuedConfig('pki')
 
-  if (isLoading) return <p className="text-sm text-slate-400">Loading…</p>
-  if (isError) return <LoadError>Failed to load PKI configuration.</LoadError>
+  return (
+    <LoadState loaded={loaded} isError={isError} error="Failed to load PKI configuration.">
+      <KeyPairs
+        pairs={rows(
+          (pki) => parsePKIConfig(pki).keyPairs,
+          (pair) => pkiKeyPairPath(pair.name),
+        )}
+      />
+      <DHParameters
+        entries={rows(
+          (pki) => parsePKIConfig(pki).dhParams,
+          (dh) => pkiDHPath(dh.name),
+        )}
+      />
+    </LoadState>
+  )
+}
 
-  return <KeyMaterialSection keyPairs={keyPairs} dhParams={dhParams} isLoading={isLoading} />
+function KeyPairs({ pairs }: { pairs: Queued<PKIKeyPair>[] }) {
+  const [form, setForm] = useState<{ pair?: PKIKeyPair }>()
+
+  return (
+    <Section
+      title="Key pairs"
+      help="Keys without a certificate, for example for IPsec."
+      action={<Button onClick={() => setForm({})}>Add key pair</Button>}
+    >
+      <DataTable
+        rows={pairs}
+        rowKey={(pair) => pair.name}
+        columns={keyPairColumns}
+        actions={(pair) => {
+          const target = `key pair ${pair.name}`
+          return (
+            <>
+              {pair.queued !== 'deleted' && <RowAction kind="edit" target={target} onClick={() => setForm({ pair })} />}
+              <DeleteAction row={pair} path={pkiKeyPairPath(pair.name)} target={target} />
+            </>
+          )
+        }}
+        empty="No key pairs yet."
+      />
+      {form && <KeyPairForm pair={form.pair} pairs={pairs} onClose={() => setForm(undefined)} />}
+    </Section>
+  )
+}
+
+interface KeyPairFormProps {
+  /** undefined = adding a new key pair. */
+  pair?: PKIKeyPair
+  pairs: Queued<PKIKeyPair>[]
+  onClose: () => void
+}
+
+function KeyPairForm({ pair, pairs, onClose }: KeyPairFormProps) {
+  const [nameInput, setNameInput] = useState(pair?.name ?? '')
+  const [values, setValues] = useState(pair ? keyPairToFormValues(pair) : blankKeyPairFormValues())
+
+  const name = nameInput.trim()
+  const ops = keyPairFormToOps(name, pair, values)
+
+  const update = (changed: Partial<PKIKeyPairFormValues>) => setValues((v) => ({ ...v, ...changed }))
+
+  return (
+    <FormDrawer
+      title={pair ? `Edit key pair ${name}` : 'Add key pair'}
+      dirty={pair ? ops.length > 0 : name !== '' || ops[0].path.length > 3}
+      onSubmit={() => queueChanges(ops, { kind: pair ? 'changed' : 'new', text: `key pair ${name}` })}
+      onClose={onClose}
+    >
+      {(submitted) => (
+        <Stack gap="sm">
+          <TextField
+            label="Name"
+            required={!pair}
+            data-autofocus={pair ? undefined : true}
+            disabled={!!pair}
+            value={nameInput}
+            onChange={setNameInput}
+            error={
+              !pair &&
+              (submitted || name) &&
+              (newNameError(name, pairs) ?? (/\s/.test(name) ? "Can't contain spaces." : undefined))
+            }
+          />
+          <SecretField
+            label="Public key"
+            data-autofocus={pair ? true : undefined}
+            placeholder="none"
+            value={values.publicKey}
+            onChange={(publicKey) => update({ publicKey })}
+            isSet={!!pair?.hasPublicKey}
+            path={pkiKeyPairPath(name, 'public', 'key')}
+            error={pemError(values.publicKey ?? '', 'publicKey')}
+            hint="Paste the whole text of the key file. The BEGIN and END lines can stay."
+          />
+          <PrivateKeyFields
+            values={values}
+            onChange={update}
+            isSet={!!pair?.hasPrivateKey}
+            path={pkiKeyPairPath(name, 'private', 'key')}
+          />
+        </Stack>
+      )}
+    </FormDrawer>
+  )
+}
+
+function DHParameters({ entries }: { entries: Queued<PKIDHParams>[] }) {
+  const [form, setForm] = useState<{ dh?: PKIDHParams }>()
+
+  return (
+    <Section
+      title="Diffie-Hellman parameters"
+      help="Some services, such as OpenVPN, use them to agree on a key. They are not secret."
+      action={<Button onClick={() => setForm({})}>Add parameters</Button>}
+    >
+      <DataTable
+        rows={entries}
+        rowKey={(dh) => dh.name}
+        columns={dhColumns}
+        actions={(dh) => {
+          const target = `DH parameters ${dh.name}`
+          return (
+            <>
+              {dh.queued !== 'deleted' && <RowAction kind="edit" target={target} onClick={() => setForm({ dh })} />}
+              <DeleteAction row={dh} path={pkiDHPath(dh.name)} target={target} />
+            </>
+          )
+        }}
+        empty="No Diffie-Hellman parameters yet."
+      />
+      {form && <DHForm dh={form.dh} entries={entries} onClose={() => setForm(undefined)} />}
+    </Section>
+  )
+}
+
+interface DHFormProps {
+  /** undefined = adding new parameters. */
+  dh?: PKIDHParams
+  entries: Queued<PKIDHParams>[]
+  onClose: () => void
+}
+
+function DHForm({ dh, entries, onClose }: DHFormProps) {
+  const [nameInput, setNameInput] = useState(dh?.name ?? '')
+  const [parameters, setParameters] = useState(dh?.parameters ?? '')
+
+  const name = nameInput.trim()
+  const ops = dhFormToOps(name, dh, parameters)
+
+  return (
+    <FormDrawer
+      title={dh ? `Edit DH parameters ${name}` : 'Add DH parameters'}
+      dirty={ops.length > 0 || (!dh && name !== '')}
+      onSubmit={() => queueChanges(ops, { kind: dh ? 'changed' : 'new', text: `DH parameters ${name}` })}
+      onClose={onClose}
+    >
+      {(submitted) => (
+        <Stack gap="sm">
+          <TextField
+            label="Name"
+            required={!dh}
+            data-autofocus={dh ? undefined : true}
+            disabled={!!dh}
+            value={nameInput}
+            onChange={setNameInput}
+            error={!dh && (submitted || name) && (newNameError(name, entries) ?? pkiNameError(name))}
+          />
+          <PemField
+            label="Parameters"
+            required
+            data-autofocus={dh ? true : undefined}
+            value={parameters}
+            onChange={setParameters}
+            error={submitted && !parameters.trim() ? 'Paste the parameters.' : pemError(parameters, 'dh')}
+          />
+        </Stack>
+      )}
+    </FormDrawer>
+  )
 }

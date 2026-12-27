@@ -18,7 +18,7 @@ interface SecretFieldProps extends Omit<TextFieldProps, 'value' | 'onChange' | '
 }
 
 /** A form field for a password or key. The current value is never in the
- * form: it can only be replaced or removed. */
+ * form: it can only be replaced or, unless it is `required`, removed. */
 export default function SecretField({
   value,
   onChange,
@@ -68,14 +68,16 @@ export default function SecretField({
       />
       {isSet && !disabled && (
         <Group gap={4} mt={2}>
-          <Button
-            variant="subtle"
-            size="compact-xs"
-            aria-label={`${removed ? 'Keep' : 'Remove'} ${props.label}`}
-            onClick={() => onChange(removed ? undefined : null)}
-          >
-            {removed ? 'Keep' : 'Remove'}
-          </Button>
+          {!props.required && (
+            <Button
+              variant="subtle"
+              size="compact-xs"
+              aria-label={`${removed ? 'Keep' : 'Remove'} ${props.label}`}
+              onClick={() => onChange(removed ? undefined : null)}
+            >
+              {removed ? 'Keep' : 'Remove'}
+            </Button>
+          )}
           {/* The backend only knows the value on the router. */}
           {revealable && !queued && (
             <Button

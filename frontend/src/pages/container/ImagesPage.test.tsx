@@ -1,210 +1,158 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import ImagesPage from './ImagesPage'
 
-const sampleImage = {
-  id: 'sha256:abcdef0123456789abcdef0123456789',
-  tags: ['docker.io/library/busybox:latest'],
+const image = (id: string, tag: string, containers = 0) => ({
+  id: id.repeat(64),
+  tags: [tag],
   sizeBytes: 4194304,
-  containers: 0,
+  containers,
   createdAt: 1700000000,
-}
+})
+const NGINX = image('a', 'docker.io/library/nginx:1.25')
+const REDIS = image('b', 'docker.io/library/redis:7')
+const OTHER = image('c', 'quay.io/other/app:1', 1)
+
+let images: (typeof NGINX)[]
+const deleted = vi.fn()
+
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+const usedBy = () =>
+  screen
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => within(row).getAllByRole('cell')[4].textContent)
 
 beforeEach(() => {
-  // Default to a container config that references sampleImage's tag,
-  // so the "Cleanup unused images" section (tested separately below)
-  // doesn't unexpectedly render - and duplicate - image text in tests
-  // that aren't about it.
+  usePendingChangesStore.setState({ changes: [] })
+  sessionStorage.clear()
+  deleted.mockClear()
+  images = [NGINX, REDIS, OTHER]
   server.use(
-    http.get('/api/config/tree', () =>
-      HttpResponse.json({
-        data: { name: { web: { image: 'docker.io/library/busybox:latest' } } },
-      }),
-    ),
+    http.get('/api/config/tree', () => HttpResponse.json({ data: { name: { web: { image: 'nginx:1.25' } } } })),
+    http.get('/api/container/images', () => HttpResponse.json({ images })),
+    http.delete('/api/container/images', ({ request }) => {
+      const id = new URL(request.url).searchParams.get('name')
+      deleted(id)
+      images = images.filter((other) => other.id !== id)
+      return HttpResponse.json({ message: '' })
+    }),
   )
 })
 
 describe('ImagesPage', () => {
-  it('shows a placeholder when no images are present', async () => {
-    server.use(http.get('/api/container/images', () => HttpResponse.json({ images: [] })))
+  it('lists the images and who uses them', async () => {
     renderWithProviders(<ImagesPage />)
-    expect(await screen.findByText(/no container images have been pulled/i)).toBeInTheDocument()
+    await screen.findByText('No container uses 1 of the images.')
+    expect(screen.getByText('aaaaaaaaaaaa')).toBeInTheDocument()
+    expect(screen.getAllByText('4.00 MB')).toHaveLength(3)
+    expect(usedBy()).toEqual(['web', 'none', '1 container'])
   })
 
-  it('lists images with their tags, size, and container-usage count', async () => {
-    server.use(http.get('/api/container/images', () => HttpResponse.json({ images: [sampleImage] })))
-    renderWithProviders(<ImagesPage />)
-
-    expect(await screen.findByText('docker.io/library/busybox:latest')).toBeInTheDocument()
-    expect(screen.getByText('sha256:abcde')).toBeInTheDocument()
-    expect(screen.getByText('4.00 MB')).toBeInTheDocument()
-    expect(screen.getByText('—')).toBeInTheDocument()
-  })
-
-  it('shows an error message when the list request fails', async () => {
+  it('shows an error message when the list fails', async () => {
     server.use(http.get('/api/container/images', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
     renderWithProviders(<ImagesPage />)
     expect(await screen.findByText(/failed to load container images/i)).toBeInTheDocument()
   })
 
-  it('pulls an image and refreshes the list on success', async () => {
-    const user = userEvent.setup()
-    let pulledName: string | null = null
-    let listCallCount = 0
+  // All images used to count as unused until the configuration was there.
+  it('calls no image unused while the configuration is loading or failed', async () => {
+    let answer: (response: Response) => void = () => {}
+    server.use(http.get('/api/config/tree', () => new Promise<Response>((resolve) => (answer = resolve))))
+    renderWithProviders(<ImagesPage />)
+    await screen.findByText('docker.io/library/redis:7')
+    expect(screen.queryByRole('button', { name: 'Clean up' })).not.toBeInTheDocument()
+    expect(usedBy()).toEqual(['unknown', 'unknown', '1 container'])
+
+    act(() => answer(HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
+    expect(await screen.findByText(/can't tell which images are unused/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Clean up' })).not.toBeInTheDocument()
+    await click('Delete image docker.io/library/redis:7')
+    expect(screen.getByRole('dialog')).toHaveTextContent(/not known whether a container needs it/)
+  })
+
+  it('counts what a container needs before or after the commit as used', async () => {
+    queueChanges([{ op: 'set', path: ['container', 'name', 'web', 'image'], value: 'redis:7' }], {
+      kind: 'changed',
+      text: 'container web',
+    })
+    renderWithProviders(<ImagesPage />)
+    await waitFor(() => expect(usedBy()).toEqual(['web', 'web', '1 container']))
+    expect(screen.queryByRole('button', { name: 'Clean up' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the image of a container that is queued for deletion', async () => {
+    queueChanges([{ op: 'delete', path: ['container', 'name', 'web'] }], { kind: 'deleted', text: 'container web' })
+    renderWithProviders(<ImagesPage />)
+    await waitFor(() => expect(usedBy()).toEqual(['web', 'none', '1 container']))
+  })
+
+  it('names what a deletion does before it deletes', async () => {
+    renderWithProviders(<ImagesPage />)
+    await screen.findByText('web')
+    await click('Delete image docker.io/library/nginx:1.25')
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent('Delete image docker.io/library/nginx:1.25?')
+    expect(dialog).toHaveTextContent("It belongs to web. Without it, this container can't start again.")
+    expect(deleted).not.toHaveBeenCalled()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(screen.queryByText('docker.io/library/nginx:1.25')).not.toBeInTheDocument())
+    expect(deleted).toHaveBeenCalledExactlyOnceWith(NGINX.id)
+  })
+
+  it('shows why an image was not deleted', async () => {
+    server.use(http.delete('/api/container/images', () => HttpResponse.json({ error: 'in use' }, { status: 422 })))
+    renderWithProviders(<ImagesPage />)
+    await screen.findByText('web')
+    await click('Delete image quay.io/other/app:1')
+    await click('Delete')
+    expect(await screen.findByText('in use')).toBeInTheDocument()
+  })
+
+  it('cleans up exactly the images it lists', async () => {
+    renderWithProviders(<ImagesPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Clean up' }))
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'docker.io/library/redis:7 (4.00 MB)',
+    ])
+    await userEvent.click(dialog.getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(screen.queryByText('docker.io/library/redis:7')).not.toBeInTheDocument())
+    expect(deleted.mock.calls).toEqual([[REDIS.id]])
+  })
+
+  it('says which images it could not clean up', async () => {
+    server.use(http.delete('/api/container/images', () => HttpResponse.json({ error: 'in use' }, { status: 422 })))
+    renderWithProviders(<ImagesPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Clean up' }))
+    await click('Delete')
+    expect(await screen.findByText('Not deleted: docker.io/library/redis:7: in use')).toBeInTheDocument()
+  })
+
+  it('pulls an image', async () => {
     server.use(
-      http.get('/api/container/images', () => {
-        listCallCount++
-        return HttpResponse.json({ images: listCallCount > 1 ? [sampleImage] : [] })
-      }),
       http.post('/api/container/images', async ({ request }) => {
-        const body = (await request.json()) as { name: string }
-        pulledName = body.name
-        return HttpResponse.json({ message: 'pulled successfully' })
-      }),
-    )
-    renderWithProviders(<ImagesPage />)
-    await screen.findByText(/no container images have been pulled/i)
-
-    await user.type(screen.getByPlaceholderText('docker.io/library/nginx:latest'), 'docker.io/library/busybox:latest')
-    await user.click(screen.getByRole('button', { name: 'Pull' }))
-
-    await waitFor(() => expect(pulledName).toBe('docker.io/library/busybox:latest'))
-    expect(await screen.findByText('pulled successfully')).toBeInTheDocument()
-    expect(await screen.findByText('docker.io/library/busybox:latest')).toBeInTheDocument()
-  })
-
-  it('shows an error message when the pull request fails', async () => {
-    const user = userEvent.setup()
-    server.use(
-      http.get('/api/container/images', () => HttpResponse.json({ images: [] })),
-      http.post('/api/container/images', () => HttpResponse.json({ error: 'no such image' }, { status: 502 })),
-    )
-    renderWithProviders(<ImagesPage />)
-    await screen.findByText(/no container images have been pulled/i)
-
-    await user.type(screen.getByPlaceholderText('docker.io/library/nginx:latest'), 'bogus:latest')
-    await user.click(screen.getByRole('button', { name: 'Pull' }))
-
-    expect(await screen.findByText(/no such image/i)).toBeInTheDocument()
-  })
-
-  it('requires a second click on Delete to confirm, then removes the image', async () => {
-    const user = userEvent.setup()
-    let deleteCallCount = 0
-    let deletedName: string | null = null
-    server.use(
-      http.get('/api/container/images', () => {
-        return HttpResponse.json({ images: deleteCallCount > 0 ? [] : [sampleImage] })
-      }),
-      http.delete('/api/container/images', ({ request }) => {
-        deleteCallCount++
-        deletedName = new URL(request.url).searchParams.get('name')
+        const { name } = (await request.json()) as { name: string }
+        if (name === 'nope') return HttpResponse.json({ error: 'Error: not found' }, { status: 422 })
+        images = [...images, image('d', name)]
         return HttpResponse.json({ message: '' })
       }),
     )
     renderWithProviders(<ImagesPage />)
-    await screen.findByText('docker.io/library/busybox:latest')
-
-    await user.click(screen.getByRole('button', { name: 'Delete' }))
-    expect(screen.getByRole('button', { name: 'Confirm delete?' })).toBeInTheDocument()
-    expect(deleteCallCount).toBe(0)
-
-    await user.click(screen.getByRole('button', { name: 'Confirm delete?' }))
-    await waitFor(() => expect(deleteCallCount).toBe(1))
-    expect(deletedName).toBe(sampleImage.id)
-    await waitFor(() => expect(screen.queryByText('docker.io/library/busybox:latest')).not.toBeInTheDocument())
-  })
-
-  it('shows an error message when the delete request fails', async () => {
-    const user = userEvent.setup()
-    server.use(
-      http.get('/api/container/images', () => HttpResponse.json({ images: [sampleImage] })),
-      http.delete('/api/container/images', () =>
-        HttpResponse.json({ error: 'image is in use by a running container' }, { status: 502 }),
-      ),
-    )
-    renderWithProviders(<ImagesPage />)
-    await screen.findByText('docker.io/library/busybox:latest')
-
-    await user.click(screen.getByRole('button', { name: 'Delete' }))
-    await user.click(screen.getByRole('button', { name: 'Confirm delete?' }))
-
-    expect(await screen.findByText(/image is in use by a running container/i)).toBeInTheDocument()
-  })
-
-  it('flags an image not referenced by any container definition as unused, and cleans it up on confirm', async () => {
-    const user = userEvent.setup()
-    let deleteCallCount = 0
-    server.use(
-      http.get('/api/config/tree', () => HttpResponse.json({ data: {} })),
-      http.get('/api/container/images', () =>
-        HttpResponse.json({ images: deleteCallCount > 0 ? [] : [sampleImage] }),
-      ),
-      http.delete('/api/container/images', ({ request }) => {
-        deleteCallCount++
-        expect(new URL(request.url).searchParams.get('name')).toBe(sampleImage.id)
-        return HttpResponse.json({ message: '' })
-      }),
-    )
-    renderWithProviders(<ImagesPage />)
-    await screen.findByText('1 unused image')
-
-    const cleanupBox = screen.getByText('1 unused image').closest('div.rounded-xl')
-    if (!cleanupBox) throw new Error('cleanup box not found')
-    expect(within(cleanupBox as HTMLElement).getByText('docker.io/library/busybox:latest')).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: /delete 1 unused image/i }))
-    expect(screen.getByRole('button', { name: /confirm delete 1 image/i })).toBeInTheDocument()
-    expect(deleteCallCount).toBe(0)
-
-    await user.click(screen.getByRole('button', { name: /confirm delete 1 image/i }))
-    await waitFor(() => expect(deleteCallCount).toBe(1))
-    await waitFor(() => expect(screen.queryByText('1 unused image')).not.toBeInTheDocument())
-  })
-
-  it('does not flag an image that is referenced by a container definition as unused', async () => {
-    server.use(http.get('/api/container/images', () => HttpResponse.json({ images: [sampleImage] })))
-    renderWithProviders(<ImagesPage />)
-    await screen.findByText('docker.io/library/busybox:latest')
-
-    expect(screen.queryByText(/unused image/i)).not.toBeInTheDocument()
-  })
-
-  // Regression test: an earlier version of the cleanup panel only
-  // checked config-tree reference, so it could recommend deleting an
-  // image that a container was actually running.
-  it('does not flag an image as unused if it is currently in use by a running container', async () => {
-    server.use(
-      http.get('/api/config/tree', () => HttpResponse.json({ data: {} })),
-      http.get('/api/container/images', () =>
-        HttpResponse.json({ images: [{ ...sampleImage, containers: 1 }] }),
-      ),
-    )
-    renderWithProviders(<ImagesPage />)
-    await screen.findByText('docker.io/library/busybox:latest')
-
-    expect(screen.queryByText(/unused image/i)).not.toBeInTheDocument()
-  })
-
-  it('reports per-image failures when cleaning up unused images', async () => {
-    const user = userEvent.setup()
-    server.use(
-      http.get('/api/config/tree', () => HttpResponse.json({ data: {} })),
-      http.get('/api/container/images', () => HttpResponse.json({ images: [sampleImage] })),
-      http.delete('/api/container/images', () =>
-        HttpResponse.json({ error: 'image is in use by a running container' }, { status: 502 }),
-      ),
-    )
-    renderWithProviders(<ImagesPage />)
-    await screen.findByText('1 unused image')
-
-    await user.click(screen.getByRole('button', { name: /delete 1 unused image/i }))
-    await user.click(screen.getByRole('button', { name: /confirm delete 1 image/i }))
-
-    expect(await screen.findByText(/image is in use by a running container/i)).toBeInTheDocument()
+    await screen.findByText('web')
+    await click('Pull image')
+    expect(screen.getByRole('button', { name: 'Pull' })).toBeDisabled()
+    await fill(screen.getByRole('textbox', { name: 'Image' }), 'nope')
+    await click('Pull')
+    expect(await screen.findByText('Error: not found')).toBeInTheDocument()
+    await fill(screen.getByRole('textbox', { name: 'Image' }), 'docker.io/library/busybox:1')
+    await click('Pull')
+    expect(await screen.findByText('Pulled docker.io/library/busybox:1.')).toBeInTheDocument()
+    expect(screen.getByText('docker.io/library/busybox:1')).toBeInTheDocument()
   })
 })

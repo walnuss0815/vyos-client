@@ -12,7 +12,7 @@ import SecretField from './SecretField'
 const PATH = ['system', 'login', 'user', 'bob', 'authentication', 'plaintext-password']
 const changed = vi.fn()
 
-function Form({ isSet = true, revealable = false }) {
+function Form({ isSet = true, revealable = false, required = false }) {
   const [value, setValue] = useState<Secret>()
   return (
     <SecretField
@@ -20,6 +20,7 @@ function Form({ isSet = true, revealable = false }) {
       path={PATH}
       isSet={isSet}
       revealable={revealable}
+      required={required}
       value={value}
       onChange={(next) => {
         changed(next)
@@ -57,6 +58,11 @@ describe('SecretField', () => {
     expect(input()).toHaveAttribute('placeholder', 'Will be removed')
     await click('Keep Password')
     expect(changed).toHaveBeenLastCalledWith(undefined)
+  })
+
+  it('offers no removal if it is required', () => {
+    renderWithProviders(<Form required />)
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('offers nothing to remove or reveal if no secret is set', () => {

@@ -26,6 +26,7 @@ import VpnLayout from './pages/vpn/VpnLayout'
 
 const ConfigTreePage = lazyPage(() => import('./pages/ConfigTreePage'))
 const ContainersPage = lazyPage(() => import('./pages/container/ContainersPage'))
+const ContainerPage = lazyPage(() => import('./pages/container/ContainerPage'))
 const ContainerNetworksPage = lazyPage(() => import('./pages/container/NetworksPage'))
 const RegistriesPage = lazyPage(() => import('./pages/container/RegistriesPage'))
 const ImagesPage = lazyPage(() => import('./pages/container/ImagesPage'))
@@ -236,6 +237,7 @@ export default function App() {
           <Route path="/container" element={<ContainerLayout />}>
             <Route index element={<AreaIndex to="containers" page={ContainersPage} />} />
             <Route path="containers" element={<ContainersPage />} />
+            <Route path="containers/:name" element={<ContainerPage />} />
             <Route path="networks" element={<ContainerNetworksPage />} />
             <Route path="registries" element={<RegistriesPage />} />
             <Route path="images" element={<ImagesPage />} />
