@@ -215,6 +215,7 @@ export E2E_BASE_URL="https://localhost:$UI_PORT"
 export E2E_UI_ADMIN_USER="$LOGIN_USER"
 export E2E_UI_ADMIN_PASSWORD="$LOGIN_PASSWORD"
 export E2E_VYOS_API_KEY="$API_KEY"
+export VYOS_API_URL="https://localhost:$API_PORT"
 EOF
 
   echo "--- dev VM ready ---"
