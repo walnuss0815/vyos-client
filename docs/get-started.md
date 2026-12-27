@@ -141,7 +141,8 @@ password (the default `vyos-users` auth mode from step 2) — or with
   certificates/keys, not a certificate-generation workflow - see
   [roadmap.md](roadmap.md) for why.
 - **System** — a General tab for host name, domain name, DNS servers,
-  domain search order, time zone, and static host mappings; a Users
+  domain search order, time zone, static host names, and what happens to
+  a change with Safe apply that isn't confirmed; a Users
   tab for local `system login user` accounts (password, SSH keys,
   disable) - real synergy with `AUTH_MODE=vyos-users`, since those are
   the accounts that can log into this app; a Syslog tab for local
@@ -199,7 +200,7 @@ password (the default `vyos-users` auth mode from step 2) — or with
   useful when you're not 100% sure a change won't lock you out. By default
   the router **reboots** for this and starts with the last saved
   configuration, so earlier unsaved commits are lost too. With
-  `set system config-management commit-confirm action reload` it restores
+  `reload` as the setting under System > General > Safe apply, it restores
   the previous configuration without a reboot. The app shows which of the
   two applies. Until you confirm, or until 30 seconds after the
   countdown ended, you can queue changes but not commit, save, import or

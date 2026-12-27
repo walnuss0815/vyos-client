@@ -133,13 +133,13 @@ type containerImageOp struct {
 // systemImageOp is the request payload for /image (VyOS's own system
 // image install/rollback endpoint - distinct entirely from
 // /container-image, which manages podman images, not VyOS releases
-// itself). "add" takes a url; "delete" takes a name. Confirmed against
+// itself). "add" takes a url; "delete" and "set_default" take a name. Confirmed against
 // docs.vyos.io's VyOS API page: unlike the CLI's `add system image
 // <url>` (which interactively prompts for an image name and a
 // signature-check bypass), the REST model only accepts a URL - VyOS's
 // own REST wrapper answers those prompts itself, non-interactively.
 type systemImageOp struct {
-	Op   string `json:"op"` // "add" | "delete"
+	Op   string `json:"op"` // "add" | "delete" | "set_default"
 	URL  string `json:"url,omitempty"`
 	Name string `json:"name,omitempty"`
 }

@@ -1,168 +1,67 @@
 import { describe, expect, it } from 'vitest'
-import {
-  addPublicKeyOps,
-  blankUserFormValues,
-  deleteUserOp,
-  removePublicKeyOp,
-  userFormToOps,
-  userToFormValues,
-} from './systemUserForm'
 import type { SystemUser } from './systemTypes'
+import { blankUserFormValues, userFormToOps, userToFormValues } from './systemUserForm'
 
-function emptyUser(overrides: Partial<SystemUser> = {}): SystemUser {
-  return { username: 'alice', disabled: false, hasPassword: false, publicKeys: [], ...overrides }
+const base = ['system', 'login', 'user', 'alice']
+const auth = [...base, 'authentication']
+const laptop = [...auth, 'public-keys', 'alice@laptop']
+
+const alice: SystemUser = {
+  username: 'alice',
+  fullName: 'Alice',
+  disabled: false,
+  hasPassword: true,
+  hasPlaintextPassword: false,
+  publicKeys: [{ identifier: 'alice@laptop', type: 'ssh-rsa', hasKey: true }],
 }
 
-describe('userFormToOps - creating a new user', () => {
-  // Regression test: without an unconditional base op, a new user
-  // created with only a username (no full name, no password, not
-  // disabled, no SSH key) queued nothing at all - every field-diff
-  // against a blank form is a no-op, so there was nothing to commit
-  // and the Commit button/pending-changes bar never appeared.
-  it('always sets the user itself, even with a blank form', () => {
-    expect(userFormToOps('alice', undefined, blankUserFormValues())).toEqual([
-      { op: 'set', path: ['system', 'login', 'user', 'alice'] },
+describe('userFormToOps', () => {
+  it('creates a user even without any settings', () => {
+    expect(userFormToOps('alice', undefined, blankUserFormValues())).toEqual([{ op: 'set', path: base }])
+  })
+
+  it('creates a user with everything at once', () => {
+    const values = {
+      fullName: 'Alice',
+      disabled: true,
+      password: 'secret123',
+      publicKeys: [{ identifier: 'alice@laptop', type: 'ssh-ed25519', key: 'AAAA', options: 'no-pty' }],
+    }
+    expect(userFormToOps('alice', undefined, values)).toEqual([
+      { op: 'set', path: [...base, 'full-name'], value: 'Alice' },
+      { op: 'set', path: [...base, 'disable'] },
+      { op: 'set', path: [...auth, 'plaintext-password'], value: 'secret123' },
+      { op: 'set', path: [...laptop, 'type'], value: 'ssh-ed25519' },
+      { op: 'set', path: [...laptop, 'key'], value: 'AAAA' },
+      { op: 'set', path: [...laptop, 'options'], value: 'no-pty' },
     ])
   })
 
-  it('queues full-name, disable, and password', () => {
-    const values = blankUserFormValues()
-    values.fullName = 'Alice Example'
-    values.disabled = true
-    values.password = 'secret123'
-
-    const ops = userFormToOps('alice', undefined, values)
-
-    expect(ops).toEqual([
-      { op: 'set', path: ['system', 'login', 'user', 'alice'] },
-      { op: 'set', path: ['system', 'login', 'user', 'alice', 'full-name'], value: 'Alice Example' },
-      { op: 'set', path: ['system', 'login', 'user', 'alice', 'disable'] },
-      {
-        op: 'set',
-        path: ['system', 'login', 'user', 'alice', 'authentication', 'plaintext-password'],
-        value: 'secret123',
-      },
-    ])
-  })
-})
-
-describe('userFormToOps - editing an existing user', () => {
   it('queues nothing when unchanged', () => {
-    const user = emptyUser({ fullName: 'Alice' })
-    expect(userFormToOps('alice', user, userToFormValues(user))).toEqual([])
+    expect(userFormToOps('alice', alice, userToFormValues(alice))).toEqual([])
   })
 
-  it('always queues a fresh password when typed, regardless of hasPassword', () => {
-    const user = emptyUser({ hasPassword: true })
-    const values = userToFormValues(user)
-    values.password = 'new-secret'
-
-    const ops = userFormToOps('alice', user, values)
-
-    expect(ops).toEqual([
-      {
-        op: 'set',
-        path: ['system', 'login', 'user', 'alice', 'authentication', 'plaintext-password'],
-        value: 'new-secret',
-      },
+  it('replaces the password', () => {
+    expect(userFormToOps('alice', alice, { ...userToFormValues(alice), password: 'new' })).toEqual([
+      { op: 'set', path: [...auth, 'plaintext-password'], value: 'new' },
     ])
   })
 
-  it('never queues anything for password when left blank', () => {
-    const user = emptyUser({ hasPassword: true })
-    expect(userFormToOps('alice', user, userToFormValues(user))).toEqual([])
+  it('removes the hash and a password that is only queued', () => {
+    const remove = (user: SystemUser) => userFormToOps('alice', user, { ...userToFormValues(user), password: null })
+    const hash = { op: 'delete', path: [...auth, 'encrypted-password'] }
+    const queued = { op: 'delete', path: [...auth, 'plaintext-password'] }
+    expect(remove(alice)).toEqual([hash])
+    expect(remove({ ...alice, hasPlaintextPassword: true })).toEqual([hash, queued])
+    expect(remove({ ...alice, hasPassword: false, hasPlaintextPassword: true })).toEqual([queued])
   })
 
-  it('queues a delete when disabled is unchecked', () => {
-    const user = emptyUser({ disabled: true })
-    const values = userToFormValues(user)
-    values.disabled = false
-
-    expect(userFormToOps('alice', user, values)).toEqual([
-      { op: 'delete', path: ['system', 'login', 'user', 'alice', 'disable'] },
+  it('changes, adds and removes keys', () => {
+    const values = userToFormValues(alice)
+    const [key] = values.publicKeys
+    expect(userFormToOps('alice', alice, { ...values, publicKeys: [{ ...key, options: 'no-pty' }] })).toEqual([
+      { op: 'set', path: [...laptop, 'options'], value: 'no-pty' },
     ])
-  })
-})
-
-describe('deleteUserOp', () => {
-  it('builds a delete op for the whole user', () => {
-    expect(deleteUserOp('alice')).toEqual({ op: 'delete', path: ['system', 'login', 'user', 'alice'] })
-  })
-})
-
-describe('public key ops', () => {
-  it('queues key, type, and options', () => {
-    const ops = addPublicKeyOps('alice', 'alice@laptop', 'AAAAB3...', 'ssh-ed25519', 'from="10.0.0.0/24"')
-    expect(ops).toEqual([
-      {
-        op: 'set',
-        path: [
-          'system',
-          'login',
-          'user',
-          'alice',
-          'authentication',
-          'public-keys',
-          'alice@laptop',
-          'key',
-        ],
-        value: 'AAAAB3...',
-      },
-      {
-        op: 'set',
-        path: [
-          'system',
-          'login',
-          'user',
-          'alice',
-          'authentication',
-          'public-keys',
-          'alice@laptop',
-          'type',
-        ],
-        value: 'ssh-ed25519',
-      },
-      {
-        op: 'set',
-        path: [
-          'system',
-          'login',
-          'user',
-          'alice',
-          'authentication',
-          'public-keys',
-          'alice@laptop',
-          'options',
-        ],
-        value: 'from="10.0.0.0/24"',
-      },
-    ])
-  })
-
-  it('omits type/options ops when blank', () => {
-    const ops = addPublicKeyOps('alice', 'alice@laptop', 'AAAAB3...', '', '')
-    expect(ops).toEqual([
-      {
-        op: 'set',
-        path: [
-          'system',
-          'login',
-          'user',
-          'alice',
-          'authentication',
-          'public-keys',
-          'alice@laptop',
-          'key',
-        ],
-        value: 'AAAAB3...',
-      },
-    ])
-  })
-
-  it('builds a delete op for removing a key', () => {
-    expect(removePublicKeyOp('alice', 'alice@laptop')).toEqual({
-      op: 'delete',
-      path: ['system', 'login', 'user', 'alice', 'authentication', 'public-keys', 'alice@laptop'],
-    })
+    expect(userFormToOps('alice', alice, { ...values, publicKeys: [] })).toEqual([{ op: 'delete', path: laptop }])
   })
 })

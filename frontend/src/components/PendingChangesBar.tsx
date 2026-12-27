@@ -432,6 +432,7 @@ export default function PendingChangesBar() {
 
         <Group gap="xs">
           <SafeApplyField
+            kind="commit"
             enabled={safeApply}
             onEnabledChange={safeApplyInput.setEnabled}
             seconds={confirmSeconds}

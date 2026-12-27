@@ -2,6 +2,7 @@ import { ActionIcon, Tooltip } from '@mantine/core'
 import IconArrowBackUp from '@tabler/icons-react/icons/IconArrowBackUp'
 import IconDownload from '@tabler/icons-react/icons/IconDownload'
 import IconPencil from '@tabler/icons-react/icons/IconPencil'
+import IconStar from '@tabler/icons-react/icons/IconStar'
 import IconTrash from '@tabler/icons-react/icons/IconTrash'
 
 const KINDS = {
@@ -9,6 +10,7 @@ const KINDS = {
   delete: { label: 'Delete', icon: IconTrash },
   undo: { label: 'Restore', icon: IconArrowBackUp },
   pull: { label: 'Pull', icon: IconDownload },
+  default: { label: 'Set as default', icon: IconStar },
 }
 
 interface RowActionProps {

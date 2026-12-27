@@ -176,9 +176,8 @@ export function getSelfUpgradeStatus(force?: boolean): Promise<SelfUpgradeStatus
 /** One entry from `show system image` - a VyOS release installed on
  * this router, entirely distinct from container images
  * (ContainerImage above). `isDefaultBoot` is which image starts next
- * time the router reboots (switching it, via a normal
- * `system image default-boot` config write, plus a reboot, is how
- * VyOS rolls back to a previously-installed version - see
+ * time the router reboots (switching it with setDefaultSystemImage,
+ * plus a reboot, is how VyOS rolls back to a previously-installed version - see
  * ImagesPage.tsx under System). */
 export interface SystemImage {
   name: string
@@ -219,6 +218,12 @@ export function deleteSystemImage(name: string): Promise<SystemImageActionRespon
     method: 'DELETE',
     query: { name },
   })
+}
+
+/** Makes an installed VyOS release the one that boots next. Applies at once,
+ * without a commit, and doesn't reboot. */
+export function setDefaultSystemImage(name: string): Promise<SystemImageActionResponse> {
+  return apiRequest<SystemImageActionResponse>('/api/system/images/default', { method: 'PUT', body: { name } })
 }
 
 export interface SystemUptime {

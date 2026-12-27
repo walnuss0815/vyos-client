@@ -1,92 +1,52 @@
 import { describe, expect, it } from 'vitest'
-import {
-  addLocalFacilityOps,
-  addRemoteFacilityOps,
-  addRemoteHostOps,
-  deleteRemoteHostOp,
-  removeLocalFacilityOp,
-  removeRemoteFacilityOp,
-  setRemotePortOp,
-  setRemoteProtocolOp,
-} from './systemSyslogForm'
+import { localRuleFormToOps, remoteFormToOps, remoteToFormValues } from './systemSyslogForm'
 
-describe('local facility ops', () => {
-  it('builds a bare set op with no level', () => {
-    expect(addLocalFacilityOps('all', '')).toEqual([
-      { op: 'set', path: ['system', 'syslog', 'local', 'facility', 'all'] },
+const kern = ['system', 'syslog', 'local', 'facility', 'kern']
+const host = ['system', 'syslog', 'remote', '192.0.2.1']
+
+describe('localRuleFormToOps', () => {
+  it('adds a rule, also without a level', () => {
+    expect(localRuleFormToOps(undefined, { facility: 'kern', level: '' })).toEqual([{ op: 'set', path: kern }])
+    expect(localRuleFormToOps(undefined, { facility: 'kern', level: 'debug' })).toEqual([
+      { op: 'set', path: [...kern, 'level'], value: 'debug' },
     ])
   })
 
-  it('includes the level when given', () => {
-    expect(addLocalFacilityOps('kern', 'debug')).toEqual([
-      { op: 'set', path: ['system', 'syslog', 'local', 'facility', 'kern'] },
-      { op: 'set', path: ['system', 'syslog', 'local', 'facility', 'kern', 'level'], value: 'debug' },
-    ])
-  })
-
-  it('builds a delete op', () => {
-    expect(removeLocalFacilityOp('all')).toEqual({
-      op: 'delete',
-      path: ['system', 'syslog', 'local', 'facility', 'all'],
-    })
+  it('changes the level', () => {
+    const before = { facility: 'kern', level: 'debug' }
+    expect(localRuleFormToOps(before, before)).toEqual([])
+    expect(localRuleFormToOps(before, { ...before, level: '' })).toEqual([{ op: 'delete', path: [...kern, 'level'] }])
   })
 })
 
-describe('remote host ops', () => {
-  it('creates a remote host with its first facility rule, protocol, and port', () => {
-    const ops = addRemoteHostOps('10.0.0.1', 'all', 'debug', 'tcp', '6514')
-    expect(ops).toEqual([
-      { op: 'set', path: ['system', 'syslog', 'remote', '10.0.0.1', 'facility', 'all'] },
-      {
-        op: 'set',
-        path: ['system', 'syslog', 'remote', '10.0.0.1', 'facility', 'all', 'level'],
-        value: 'debug',
-      },
-      { op: 'set', path: ['system', 'syslog', 'remote', '10.0.0.1', 'protocol'], value: 'tcp' },
-      { op: 'set', path: ['system', 'syslog', 'remote', '10.0.0.1', 'port'], value: '6514' },
+describe('remoteFormToOps', () => {
+  const before = { address: '192.0.2.1', protocol: 'tcp', port: '6514', facilities: [{ facility: 'all', level: 'info' }] }
+
+  it('adds a server with its rules', () => {
+    const rules = [
+      { facility: 'all', level: '' },
+      { facility: 'kern', level: 'debug' },
+    ]
+    expect(remoteFormToOps('192.0.2.1', undefined, { protocol: '', port: '1514', rules })).toEqual([
+      { op: 'set', path: [...host, 'port'], value: '1514' },
+      { op: 'set', path: [...host, 'facility', 'all'] },
+      { op: 'set', path: [...host, 'facility', 'kern', 'level'], value: 'debug' },
+    ])
+    expect(remoteFormToOps('192.0.2.1', undefined, { protocol: '', port: '', rules: [] })).toEqual([
+      { op: 'set', path: host },
     ])
   })
 
-  it('omits protocol/port/level when blank', () => {
-    const ops = addRemoteHostOps('10.0.0.1', 'all', '', '', '')
-    expect(ops).toEqual([{ op: 'set', path: ['system', 'syslog', 'remote', '10.0.0.1', 'facility', 'all'] }])
-  })
-
-  it('builds a delete op for the whole remote host', () => {
-    expect(deleteRemoteHostOp('10.0.0.1')).toEqual({
-      op: 'delete',
-      path: ['system', 'syslog', 'remote', '10.0.0.1'],
-    })
-  })
-
-  it('adds a facility rule to an existing remote host', () => {
-    expect(addRemoteFacilityOps('10.0.0.1', 'kern', 'err')).toEqual([
-      { op: 'set', path: ['system', 'syslog', 'remote', '10.0.0.1', 'facility', 'kern'] },
-      {
-        op: 'set',
-        path: ['system', 'syslog', 'remote', '10.0.0.1', 'facility', 'kern', 'level'],
-        value: 'err',
-      },
+  it('queues only what changed', () => {
+    const values = remoteToFormValues(before)
+    expect(remoteFormToOps('192.0.2.1', before, values)).toEqual([])
+    expect(
+      remoteFormToOps('192.0.2.1', before, { protocol: 'udp', port: '', rules: [{ facility: 'auth', level: '' }] }),
+    ).toEqual([
+      { op: 'set', path: [...host, 'protocol'], value: 'udp' },
+      { op: 'delete', path: [...host, 'port'] },
+      { op: 'delete', path: [...host, 'facility', 'all'] },
+      { op: 'set', path: [...host, 'facility', 'auth'] },
     ])
-  })
-
-  it('removes a facility rule from a remote host', () => {
-    expect(removeRemoteFacilityOp('10.0.0.1', 'kern')).toEqual({
-      op: 'delete',
-      path: ['system', 'syslog', 'remote', '10.0.0.1', 'facility', 'kern'],
-    })
-  })
-
-  it('sets protocol and port independently', () => {
-    expect(setRemoteProtocolOp('10.0.0.1', 'udp')).toEqual({
-      op: 'set',
-      path: ['system', 'syslog', 'remote', '10.0.0.1', 'protocol'],
-      value: 'udp',
-    })
-    expect(setRemotePortOp('10.0.0.1', '514')).toEqual({
-      op: 'set',
-      path: ['system', 'syslog', 'remote', '10.0.0.1', 'port'],
-      value: '514',
-    })
   })
 })

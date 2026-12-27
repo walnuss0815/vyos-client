@@ -1,8 +1,9 @@
 import { useMemo } from 'react'
 import { evaluateConfigWarnings, type ConfigWarning } from '../lib/configWarnings'
+import { parseUsers } from '../lib/systemParse'
 import { useFirewallConfig } from './useFirewallConfig'
+import { useQueuedConfig } from './useQueuedConfig'
 import { useServiceConfig } from './useServiceConfig'
-import { useSystemConfig } from './useSystemConfig'
 
 /**
  * Runs the data-driven rules in lib/configWarningRules.json (via
@@ -13,7 +14,7 @@ import { useSystemConfig } from './useSystemConfig'
  * visible from any page).
  *
  * Deliberately calls the same useFirewallConfig/useServiceConfig/
- * useSystemConfig hooks the Firewall/Service/System pages themselves
+ * useQueuedConfig hooks the Firewall/Service/System pages themselves
  * use, rather than fetching or re-parsing anything of its own - each
  * uses its own `['config-tree', ...]` query key, so TanStack Query
  * dedupes/caches identically regardless of whether this hook or a
@@ -31,7 +32,8 @@ import { useSystemConfig } from './useSystemConfig'
 export function useConfigWarnings(): { warnings: ConfigWarning[]; isLoading: boolean } {
   const firewall = useFirewallConfig()
   const service = useServiceConfig()
-  const system = useSystemConfig()
+  const system = useQueuedConfig('system')
+  const systemTree = system.data?.data
 
   const isLoading = firewall.isLoading || service.isLoading || system.isLoading
 
@@ -43,9 +45,9 @@ export function useConfigWarnings(): { warnings: ConfigWarning[]; isLoading: boo
         ssh: service.ssh.committed,
         https: service.https.committed,
         snmp: service.snmp.committed,
-        users: system.users,
+        users: parseUsers(systemTree),
       }),
-    [firewall.rulesets, service.ssh, service.https, service.snmp, system.users],
+    [firewall.rulesets, service.ssh, service.https, service.snmp, systemTree],
   )
 
   return { warnings, isLoading }

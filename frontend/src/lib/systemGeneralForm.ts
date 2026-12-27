@@ -1,21 +1,18 @@
+import { fieldOps } from './configOps'
 import { staticHostMappingPath, systemPath } from './systemParse'
-import type { SystemGeneralSettings } from './systemTypes'
+import type { StaticHostMapping, SystemGeneralSettings } from './systemTypes'
 import type { ConfigOp } from './vyosApi'
 
 export interface SystemGeneralFormValues {
   hostName: string
   domainName: string
   timeZone: string
-}
-
-// Deliberately excludes domainSearch/nameServers (multi-valued leaves,
-// managed directly via the generic ChipList component in the UI, same
-// as StaticRouteCard.tsx's dhcp-interface list) and static host
-// mappings (managed via the add/remove functions below - a separate,
-// simple keyed list, not part of this diffed form).
-
-export function blankGeneralFormValues(): SystemGeneralFormValues {
-  return { hostName: '', domainName: '', timeZone: '' }
+  nameServers: string[]
+  domainSearch: string[]
+  /** What VyOS does when a commit isn't confirmed. */
+  undoAction: string
+  /** Not a field of the form, see generalFormToOps. */
+  commitRevisions: string
 }
 
 export function generalToFormValues(settings: SystemGeneralSettings): SystemGeneralFormValues {
@@ -23,57 +20,48 @@ export function generalToFormValues(settings: SystemGeneralSettings): SystemGene
     hostName: settings.hostName ?? '',
     domainName: settings.domainName ?? '',
     timeZone: settings.timeZone ?? '',
+    nameServers: settings.nameServers,
+    domainSearch: settings.domainSearch,
+    undoAction: settings.undoAction ?? '',
+    commitRevisions: settings.commitRevisions ?? '',
   }
 }
 
-interface ScalarField {
-  get: (v: SystemGeneralFormValues) => string
-  segment: string
+export function generalFormToOps(before: SystemGeneralFormValues, after: SystemGeneralFormValues): ConfigOp[] {
+  // VyOS rejects `reload` unless it keeps old revisions. 100 is what a new
+  // installation is set to.
+  const commitRevisions = after.commitRevisions || (after.undoAction === 'reload' ? '100' : '')
+  return fieldOps(
+    systemPath(),
+    before,
+    { ...after, commitRevisions },
+    {
+      hostName: ['host-name'],
+      domainName: ['domain-name'],
+      timeZone: ['time-zone'],
+      nameServers: ['name-server'],
+      domainSearch: ['domain-search'],
+      undoAction: ['config-management', 'commit-confirm', 'action'],
+      commitRevisions: ['config-management', 'commit-revisions'],
+    },
+    [['config-management', 'commit-confirm']],
+  )
 }
 
-const SCALAR_FIELDS: ScalarField[] = [
-  { get: (v) => v.hostName, segment: 'host-name' },
-  { get: (v) => v.domainName, segment: 'domain-name' },
-  { get: (v) => v.timeZone, segment: 'time-zone' },
-]
-
-export function generalFormToOps(
-  before: SystemGeneralSettings,
-  values: SystemGeneralFormValues,
-): ConfigOp[] {
-  const beforeValues = generalToFormValues(before)
-  const ops: ConfigOp[] = []
-
-  for (const field of SCALAR_FIELDS) {
-    const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    const path = systemPath(field.segment)
-    if (newValue.trim() === '') ops.push({ op: 'delete', path })
-    else ops.push({ op: 'set', path, value: newValue.trim() })
-  }
-
-  return ops
+export interface HostMappingFormValues {
+  addresses: string[]
+  aliases: string[]
 }
 
-/** Creating a static host mapping with zero addresses isn't useful -
- * same reasoning static routes' CreateRouteForm already established
- * for requiring an initial "via". `address` is required; `alias` is
- * optional (a mapping can have addresses with no alias). */
-export function addStaticHostMappingOps(
+export function hostMappingFormToOps(
   hostName: string,
-  address: string,
-  alias: string,
+  before: StaticHostMapping | undefined,
+  after: HostMappingFormValues,
 ): ConfigOp[] {
-  const base = staticHostMappingPath(hostName)
-  const ops: ConfigOp[] = [{ op: 'set', path: [...base, 'inet'], value: address, additive: true }]
-  const trimmedAlias = alias.trim()
-  if (trimmedAlias) {
-    ops.push({ op: 'set', path: [...base, 'alias'], value: trimmedAlias, additive: true })
-  }
-  return ops
-}
-
-export function deleteStaticHostMappingOp(hostName: string): ConfigOp {
-  return { op: 'delete', path: staticHostMappingPath(hostName) }
+  return fieldOps<HostMappingFormValues>(
+    staticHostMappingPath(hostName),
+    before ?? { addresses: [], aliases: [] },
+    after,
+    { addresses: ['inet'], aliases: ['alias'] },
+  )
 }

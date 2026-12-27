@@ -81,7 +81,7 @@ async function startImport() {
 
 async function clickRollback() {
   await user.click(screen.getByRole('button', { name: 'Rollback' }))
-  await user.click(screen.getByRole('button', { name: 'Confirm rollback?' }))
+  await user.click(screen.getByRole('button', { name: 'Roll back' }))
 }
 
 async function startRollback() {

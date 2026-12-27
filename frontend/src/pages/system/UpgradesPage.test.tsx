@@ -77,24 +77,23 @@ describe('UpgradesPage', () => {
   it('shows the current version and an up-to-date message when there is no newer release', async () => {
     server.use(http.get('/api/system/self-upgrade', () => HttpResponse.json(UP_TO_DATE_STATUS)))
     renderWithProviders(<UpgradesPage />)
-    expect(await screen.findByText(/running the latest published release/i)).toBeInTheDocument()
+    expect(await screen.findByText(/running the latest release/i)).toBeInTheDocument()
     expect(screen.getAllByText('1.2.0')).toHaveLength(2)
   })
 
   it('shows a message when the current build\'s version cannot be checked', async () => {
     server.use(http.get('/api/system/self-upgrade', () => HttpResponse.json(DEV_BUILD_STATUS)))
     renderWithProviders(<UpgradesPage />)
-    await screen.findByText(/latest published release/i)
-    expect(screen.getByText(/isn't a recognized release version/i)).toBeInTheDocument()
-    expect(screen.queryByText(/running the latest published release/i)).not.toBeInTheDocument()
+    await screen.findByText(/latest release:/i)
+    expect(screen.getByText(/isn't a released version/i)).toBeInTheDocument()
+    expect(screen.queryByText(/running the latest release/i)).not.toBeInTheDocument()
   })
 
   it('lists a newer release with its rendered notes and an Upgrade button', async () => {
     server.use(http.get('/api/system/self-upgrade', () => HttpResponse.json(UPDATE_AVAILABLE_STATUS)))
     renderWithProviders(<UpgradesPage />)
 
-    expect(await screen.findByText(/1 update available/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Upgrade to 1.3.0' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Upgrade to 1.3.0' })).toBeInTheDocument()
     // The Markdown body should be rendered, not shown as raw source.
     expect(screen.getByRole('heading', { name: 'Features' })).toBeInTheDocument()
     expect(screen.getByText('Added a thing')).toBeInTheDocument()
@@ -114,8 +113,9 @@ describe('UpgradesPage', () => {
     renderWithProviders(<UpgradesPage />)
 
     await user.click(await screen.findByRole('button', { name: 'Upgrade to 1.3.0' }))
-    await screen.findByText(/pulled and queued image/i)
-    expect(screen.getAllByText(/safe apply can't actually protect/i)).toHaveLength(1)
+    expect(usePendingChangesStore.getState().changes).toHaveLength(0)
+    await user.click(await screen.findByRole('button', { name: 'Download and queue' }))
+    expect(await screen.findByText(/leave safe apply off/i)).toBeInTheDocument()
 
     const { changes } = usePendingChangesStore.getState()
     expect(changes).toHaveLength(1)
@@ -165,12 +165,27 @@ describe('UpgradesPage', () => {
 
     const upgradeButton = await screen.findByRole('button', { name: 'Upgrade to 1.3.0' })
     expect(upgradeButton).toBeDisabled()
-    expect(screen.getByText(/an upgrade is already queued/i)).toBeInTheDocument()
-    expect(screen.getByText(/safe apply can't actually protect this particular commit/i)).toBeInTheDocument()
+    expect(screen.getByText('The upgrade is queued')).toBeInTheDocument()
+    expect(screen.getByText(/leave safe apply off/i)).toBeInTheDocument()
 
     await user.click(upgradeButton)
     const { changes } = usePendingChangesStore.getState()
     expect(changes).toHaveLength(1)
+  })
+
+  it.each([
+    ['reboot', /the router reboots with the last saved configuration/],
+    ['reload', /restores the previous configuration without a reboot/],
+  ])('says what Safe apply would do to a queued upgrade with the action %s', async (action, text) => {
+    usePendingChangesStore.setState({
+      changes: [{ id: '1', op: { op: 'set', path: ['container', 'name', 'vyos-client', 'image'], value: 'x' }, label: '' }],
+    })
+    server.use(
+      http.get('/api/system/self-upgrade', () => HttpResponse.json(UPDATE_AVAILABLE_STATUS)),
+      http.get('/api/config/tree', () => HttpResponse.json({ data: action })),
+    )
+    renderWithProviders(<UpgradesPage />)
+    expect(await screen.findByText(text)).toHaveTextContent(/even a working upgrade is undone/)
   })
 
   it('shows an error message when the pull fails, without queuing anything', async () => {
@@ -182,6 +197,7 @@ describe('UpgradesPage', () => {
     renderWithProviders(<UpgradesPage />)
 
     await user.click(await screen.findByRole('button', { name: 'Upgrade to 1.3.0' }))
+    await user.click(await screen.findByRole('button', { name: 'Download and queue' }))
     expect(await screen.findByText(/no space left on device/i)).toBeInTheDocument()
 
     const { changes } = usePendingChangesStore.getState()
@@ -198,7 +214,7 @@ describe('UpgradesPage', () => {
 
     const upgradeButton = await screen.findByRole('button', { name: 'Upgrade to 1.3.0' })
     expect(upgradeButton).toBeDisabled()
-    expect(screen.getByText(/isn't available on ghcr.io yet/i)).toBeInTheDocument()
+    expect(screen.getByText(/image of this release is not available yet/i)).toBeInTheDocument()
   })
 
   it('only checks and offers the newest release, leaving older ones with a neutral hint', async () => {
@@ -220,8 +236,8 @@ describe('UpgradesPage', () => {
 
     expect(await screen.findByRole('button', { name: 'Upgrade to 1.3.0' })).toBeEnabled()
     expect(screen.queryByRole('button', { name: 'Upgrade to 1.2.5' })).not.toBeInTheDocument()
-    expect(screen.getByText(/upgrade to the latest release first/i)).toBeInTheDocument()
-    expect(screen.queryByText(/isn't available on ghcr.io yet/i)).not.toBeInTheDocument()
+    expect(screen.getByText('Included in 1.3.0')).toBeInTheDocument()
+    expect(screen.queryByText(/image of this release is not available yet/i)).not.toBeInTheDocument()
   })
 
   // Regression guard for the explicit requirement that whatever's
@@ -234,8 +250,7 @@ describe('UpgradesPage', () => {
     server.use(http.get('/api/system/self-upgrade', () => HttpResponse.json(UPDATE_AVAILABLE_STATUS)))
     renderWithProviders(<UpgradesPage />)
 
-    expect(await screen.findByText(/1 update available/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Upgrade to 1.3.0' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Upgrade to 1.3.0' })).toBeInTheDocument()
   })
 
   describe('Refresh', () => {
@@ -243,7 +258,7 @@ describe('UpgradesPage', () => {
       server.use(http.get('/api/system/self-upgrade', () => HttpResponse.json(UP_TO_DATE_STATUS)))
       const user = userEvent.setup()
       renderWithProviders(<UpgradesPage />)
-      await screen.findByText(/running the latest published release/i)
+      await screen.findByText(/running the latest release/i)
 
       let requestedForceParam: string | null = null
       server.use(
@@ -254,28 +269,28 @@ describe('UpgradesPage', () => {
       )
       await user.click(screen.getByRole('button', { name: 'Refresh' }))
 
-      expect(await screen.findByText(/1 update available/i)).toBeInTheDocument()
+      expect(await screen.findByRole('button', { name: 'Upgrade to 1.3.0' })).toBeInTheDocument()
       expect(requestedForceParam).toBe('true')
     })
 
-    it('shows "Refreshing…" and disables the button while the forced check is in flight', async () => {
+    it('disables the button while the forced check is in flight', async () => {
       server.use(http.get('/api/system/self-upgrade', () => HttpResponse.json(UP_TO_DATE_STATUS)))
       const user = userEvent.setup()
       renderWithProviders(<UpgradesPage />)
-      await screen.findByText(/running the latest published release/i)
+      await screen.findByText(/running the latest release/i)
 
       server.use(http.get('/api/system/self-upgrade', () => new Promise(() => {})))
       await user.click(screen.getByRole('button', { name: 'Refresh' }))
 
-      const refreshingButton = await screen.findByRole('button', { name: 'Refreshing…' })
-      expect(refreshingButton).toBeDisabled()
+      const button = await screen.findByRole('button', { name: 'Refresh' })
+      expect(button).toBeDisabled()
     })
 
     it('shows an error message when the forced check fails, without discarding the last known status', async () => {
       server.use(http.get('/api/system/self-upgrade', () => HttpResponse.json(UP_TO_DATE_STATUS)))
       const user = userEvent.setup()
       renderWithProviders(<UpgradesPage />)
-      await screen.findByText(/running the latest published release/i)
+      await screen.findByText(/running the latest release/i)
 
       server.use(
         http.get('/api/system/self-upgrade', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })),
@@ -285,7 +300,7 @@ describe('UpgradesPage', () => {
       expect(await screen.findByText(/unreachable/i)).toBeInTheDocument()
       // The last known (successful) status must still be shown - a
       // failed manual refresh shouldn't blank out the page.
-      expect(screen.getByText(/running the latest published release/i)).toBeInTheDocument()
+      expect(screen.getByText(/running the latest release/i)).toBeInTheDocument()
     })
   })
 })

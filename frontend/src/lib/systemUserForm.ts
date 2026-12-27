@@ -1,94 +1,74 @@
-import { publicKeyPath, userPath } from './systemParse'
+import { entryOps, fieldOps, type Secret } from './configOps'
+import { userPath } from './systemParse'
 import type { SystemUser } from './systemTypes'
 import type { ConfigOp } from './vyosApi'
+
+export interface PublicKeyFormValues {
+  identifier: string
+  type: string
+  /** Blank leaves the key of an existing entry as it is. */
+  key: string
+  options: string
+}
 
 export interface SystemUserFormValues {
   fullName: string
   disabled: boolean
-  /** Write-only, like BGPPeerFormValues.password - see that type's
-   * doc comment for the general convention. Sent as
-   * `authentication plaintext-password`; VyOS hashes it into
-   * `encrypted-password` on commit and this app never sees the
-   * result (it's masked). Blank means "leave unchanged"; always
-   * queued fresh when non-blank, regardless of hasPassword. */
-  password: string
+  password: Secret
+  publicKeys: PublicKeyFormValues[]
 }
 
 export function blankUserFormValues(): SystemUserFormValues {
-  return { fullName: '', disabled: false, password: '' }
+  return { fullName: '', disabled: false, password: undefined, publicKeys: [] }
 }
 
 export function userToFormValues(user: SystemUser): SystemUserFormValues {
-  return { fullName: user.fullName ?? '', disabled: user.disabled, password: '' }
+  return {
+    fullName: user.fullName ?? '',
+    disabled: user.disabled,
+    password: undefined,
+    publicKeys: user.publicKeys.map(({ identifier, type = '', options = '' }) => ({
+      identifier,
+      type,
+      key: '',
+      options,
+    })),
+  }
 }
 
-/**
- * Diffs `before` against `values`, same set-or-delete-per-field
- * approach as bgpPeerForm.ts's peerFormToOps. `before === undefined`
- * always includes a bare `set` for the user itself, same convention
- * as serviceLldpForm.ts's lldpInterfaceFormToOps - without it, a new
- * user created with only a username (no full name, no password, not
- * disabled, no SSH key) queued nothing at all: every field-diff below
- * against a blank form is a no-op, so the pending-changes cart stayed
- * empty and there was nothing to commit.
- */
 export function userFormToOps(
   username: string,
   before: SystemUser | undefined,
-  values: SystemUserFormValues,
+  after: SystemUserFormValues,
 ): ConfigOp[] {
-  const beforeValues = before ? userToFormValues(before) : blankUserFormValues()
-  const ops: ConfigOp[] = []
+  const old = before ? userToFormValues(before) : blankUserFormValues()
   const base = userPath(username)
 
-  if (before === undefined) ops.push({ op: 'set', path: base })
-
-  if (beforeValues.fullName !== values.fullName) {
-    const path = [...base, 'full-name']
-    if (values.fullName.trim() === '') ops.push({ op: 'delete', path })
-    else ops.push({ op: 'set', path, value: values.fullName.trim() })
-  }
-
-  if (beforeValues.disabled !== values.disabled) {
-    const path = [...base, 'disable']
-    ops.push(values.disabled ? { op: 'set', path } : { op: 'delete', path })
-  }
-
-  const trimmedPassword = values.password.trim()
-  if (trimmedPassword) {
-    ops.push({
-      op: 'set',
-      path: [...base, 'authentication', 'plaintext-password'],
-      value: trimmedPassword,
-    })
-  }
-
-  return ops
+  const ops = [
+    ...fieldOps(
+      base,
+      old,
+      { ...after, password: after.password ?? undefined },
+      { fullName: ['full-name'], disabled: ['disable'], password: ['authentication', 'plaintext-password'] },
+    ),
+    ...(after.password === null && before ? passwordDeletions(before) : []),
+    ...entryOps({
+      path: [...base, 'authentication', 'public-keys'],
+      id: 'identifier',
+      before: old.publicKeys,
+      after: after.publicKeys,
+      blank: { type: '', key: '', options: '' },
+      fields: { type: ['type'], key: ['key'], options: ['options'] },
+    }),
+  ]
+  return before || ops.length > 0 ? ops : [{ op: 'set', path: base }]
 }
 
-export function deleteUserOp(username: string): ConfigOp {
-  return { op: 'delete', path: userPath(username) }
-}
-
-export function addPublicKeyOps(
-  username: string,
-  identifier: string,
-  key: string,
-  type: string,
-  options: string,
-): ConfigOp[] {
-  const base = publicKeyPath(username, identifier)
-  const ops: ConfigOp[] = [{ op: 'set', path: [...base, 'key'], value: key }]
-  if (type) {
-    ops.push({ op: 'set', path: [...base, 'type'], value: type })
-  }
-  const trimmedOptions = options.trim()
-  if (trimmedOptions) {
-    ops.push({ op: 'set', path: [...base, 'options'], value: trimmedOptions })
-  }
-  return ops
-}
-
-export function removePublicKeyOp(username: string, identifier: string): ConfigOp {
-  return { op: 'delete', path: publicKeyPath(username, identifier) }
+/** VyOS turns a new password into a hash at the commit, so there can be a
+ * hash, a queued password or both. */
+function passwordDeletions({ username, hasPassword, hasPlaintextPassword }: SystemUser): ConfigOp[] {
+  const leaves = [hasPassword && 'encrypted-password', hasPlaintextPassword && 'plaintext-password']
+  return leaves
+    .filter((leaf) => leaf !== false)
+    .map((leaf) => ({ op: 'delete', path: userPath(username, 'authentication', leaf) }))
 }

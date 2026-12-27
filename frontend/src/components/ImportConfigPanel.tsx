@@ -39,7 +39,7 @@ export default function ImportConfigPanel() {
   const [success, setSuccess] = useState(false)
 
   const confirm = useCommitConfirm()
-  const undoNotice = useUndoNotice()
+  const undoNotice = useUndoNotice('import')
 
   const canImport =
     content.trim() !== '' &&
@@ -192,6 +192,7 @@ export default function ImportConfigPanel() {
       )}
 
       <SafeApplyField
+        kind="import"
         enabled={safeApply}
         onEnabledChange={safeApplyInput.setEnabled}
         seconds={confirmSeconds}
