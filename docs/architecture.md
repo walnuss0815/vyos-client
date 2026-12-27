@@ -128,7 +128,10 @@ mirrors this exactly rather than inventing its own semantics:
   reimplemented client-side. How it does so depends on `system
   config-management commit-confirm action`: `reboot` (the default) boots
   the last saved configuration, `reload` restores the previous one
-  without a reboot. The UI reads that setting to say which one applies.
+  without a reboot. VyOS goes by the value after the commit, so a commit
+  that switches the setting already follows the new one. The UI reads the
+  setting, and what is queued for it, to say which one applies
+  (`frontend/src/hooks/useUndoNotice.ts`).
   `frontend/src/store/confirmWindow.ts` holds the open window for the
   whole tab: commit, save, import and rollback stay disabled until it is
   confirmed, or until 30 seconds after it ran out, because VyOS can take
@@ -192,8 +195,8 @@ Two actions are offered on that persistent message:
 that list can only ever reflect what this app itself tracked, these
 exist so an operator can still act proactively regardless of what this
 app does or doesn't know about (e.g. a commit made via the CLI).
-Rollback there additionally requires an explicit "Confirm rollback?"
-click before the request is even sent, since (unlike the bar's own
+Rollback there additionally asks for a
+confirmation before the request is even sent, since (unlike the bar's own
 version) there's no committed-changes list to review first.
 
 See `backend/internal/vyos/configure.go` and `configfile.go` for the exact

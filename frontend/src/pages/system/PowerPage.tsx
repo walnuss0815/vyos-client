@@ -1,179 +1,148 @@
-import { Button } from '@mantine/core'
+import { Alert, Anchor, Button, Group, Paper, Stack, Text, Title } from '@mantine/core'
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import { NavLink } from 'react-router-dom'
-import Modal from '../../components/Modal'
+import { useId, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import InstantAction from '../../components/InstantAction'
+import TextField from '../../components/TextField'
 import { useCommitConfirm } from '../../hooks/useSafeApply'
 import { useSystemInfo } from '../../hooks/useSystemInfo'
 import { useUndoNotice } from '../../hooks/useUndoNotice'
 import { groupChanges } from '../../lib/describeChanges'
-import { buttonClass, inputClass, labelClass } from '../../lib/formStyles'
 import { invalidateConfigQueries } from '../../lib/invalidateConfigQueries'
 import { poweroffSystem, rebootSystem, rollback, save } from '../../lib/vyosApi'
 import { useUnsavedCommitStore } from '../../store/unsavedCommit'
 
-// Fixed commit-confirm window Rollback always requests - no
-// configurable control here (unlike PendingChangesBar.tsx's "Safe
-// apply" seconds input, which is specifically about a normal Commit),
-// matching PendingChangesBar's own Rollback button, which always
-// protects itself the same way with no opt-out. See
-// store/unsavedCommit.ts's doc comment for why rolling back to the
-// saved configuration isn't automatically risk-free.
+// Not configurable, and always on: the saved configuration can be the
+// broken one, see store/unsavedCommit.ts.
 const ROLLBACK_CONFIRM_SECONDS = 90
 
-/**
- * Immediate reboot/poweroff (`reboot now` / `poweroff now` - see
- * lib/vyosApi.ts's rebootSystem/poweroffSystem and the backend's
- * power_handlers.go). Deliberately two very differently-weighted
- * confirmation flows for the two actions:
- *
- * - Reboot uses the same two-click "Reboot -> Confirm reboot?"
- *   pattern as every other destructive action in this app (e.g.
- *   ImagesPage.tsx's image delete) - a reboot is disruptive but
- *   self-recovering.
- * - Poweroff requires typing the router's own hostname into a modal
- *   dialog before it's enabled - a
- *   stronger deliberate-input confirmation, since a remote poweroff
- *   may be unrecoverable without physical/IPMI/PDU access to the
- *   router (nothing in this app can turn it back on).
- *
- * Neither action is staged through the pending-changes cart - these
- * are immediate op-mode commands, not configuration, matching how
- * VyOS's own CLI treats them.
- */
+/** Actions that VyOS runs at once. Save and Rollback are also here because
+ * the commit bar only offers them for commits made with this app. */
 export default function PowerPage() {
-  const { data: info } = useSystemInfo()
-
   return (
-    <div className="space-y-4">
-      <p className="text-xs text-slate-500">
-        Before a reboot or poweroff, consider{' '}
-        <NavLink to="/config-tree" className="text-accent-500 hover:text-accent-400">
-          exporting a copy of the current configuration
-        </NavLink>{' '}
-        from the Config Tree page - a quick safety net if you need to compare or restore it later.
-      </p>
-      <SaveSection />
-      <RollbackSection />
-      <RebootSection />
-      <PoweroffSection hostname={info?.hostname ?? ''} />
-    </div>
+    <Stack gap="md">
+      <SaveCard />
+      <RollbackCard />
+      <RebootCard />
+      <PoweroffCard />
+      <Text size="xs" c="dimmed">
+        An{' '}
+        <Anchor component={Link} to="/config-tree" inherit>
+          export from the Config Tree page
+        </Anchor>{' '}
+        can't be used to restore the router: passwords and keys are masked in it. For a full backup, copy
+        /config/config.boot on the command line.
+      </Text>
+    </Stack>
   )
 }
 
-/**
- * Always-available manual Save, independent of the pending-changes
- * cart or PendingChangesBar.tsx's own "committed but not saved"
- * indicator - see store/unsavedCommit.ts's doc comment for why that
- * indicator can only ever track commits made through this app itself.
- * A commit made via the CLI, another session, or another browser is
- * invisible to it, so this button exists as the way to still save
- * proactively regardless of what this app does or doesn't know about.
- */
-function SaveSection() {
+function Card({ title, action, children }: { title: string; action: ReactNode; children: ReactNode }) {
+  const id = useId()
+  return (
+    <Paper withBorder p="md" component="section" aria-labelledby={id}>
+      <Group justify="space-between" align="flex-start">
+        <Stack gap={6} className="min-w-0 flex-1 basis-64">
+          <Title order={2} size="h5" id={id}>
+            {title}
+          </Title>
+          {children}
+        </Stack>
+        {action}
+      </Group>
+    </Paper>
+  )
+}
+
+const Info = ({ children }: { children: ReactNode }) => (
+  <Text size="sm" c="dimmed">
+    {children}
+  </Text>
+)
+
+function Notice({ color, children }: { color: 'green' | 'yellow' | 'red'; children: ReactNode }) {
+  return (
+    <Alert color={color} py="xs" role={color === 'red' ? 'alert' : 'status'}>
+      {children}
+    </Alert>
+  )
+}
+
+function UnsavedWarning() {
+  const unsaved = useUnsavedCommitStore((s) => groupChanges(s.committedChanges).length)
+  if (unsaved === 0) return null
+  return (
+    <Notice color="yellow">
+      {unsaved} committed change{unsaved === 1 ? " isn't" : "s aren't"} saved and will be lost.
+    </Notice>
+  )
+}
+
+function SaveCard() {
   const markSaved = useUnsavedCommitStore((s) => s.markSaved)
   // Saving an unconfirmed change would keep it across the reboot that undoes it.
   const { blockedReason } = useCommitConfirm()
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string>()
   const [done, setDone] = useState(false)
 
   async function handleSave() {
     setBusy(true)
-    setError(null)
+    setError(undefined)
     setDone(false)
     try {
       await save()
       markSaved()
       setDone(true)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save configuration.')
+      setError(err instanceof Error ? err.message : 'Failed to save the configuration.')
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <div className="rounded-xl border border-surface-border bg-surface-900 p-4">
-      <h2 className="mb-1 text-xs font-medium uppercase tracking-wide text-slate-500">
-        Save configuration
-      </h2>
-      <p className="mb-3 text-xs text-slate-500">
-        Persists the currently running configuration to disk, independent of the pending-changes
-        cart - useful after changes made via the CLI, another session, or a previous visit this
-        app didn't track.
-      </p>
-      <button
-        onClick={() => void handleSave()}
-        disabled={busy || blockedReason !== null}
-        className={`bg-surface-800 ${buttonClass}`}
-      >
-        {busy ? 'Saving…' : 'Save now'}
-      </button>
-      {blockedReason && <p className="mt-2 text-xs text-warning-500">{blockedReason}</p>}
-      {done && !error && <p className="mt-2 text-xs text-success-500">Configuration saved.</p>}
-      {error && <p className="mt-2 text-xs text-danger-500">{error}</p>}
-    </div>
+    <Card
+      title="Save configuration"
+      action={
+        <Button variant="default" loading={busy} disabled={blockedReason !== null} onClick={() => void handleSave()}>
+          Save now
+        </Button>
+      }
+    >
+      <Info>Keeps the running configuration across a reboot, also what was committed outside of this app.</Info>
+      {blockedReason && <Notice color="yellow">{blockedReason}</Notice>}
+      {done && <Notice color="green">Configuration saved.</Notice>}
+      {error && <Notice color="red">{error}</Notice>}
+    </Card>
   )
 }
 
-/**
- * Always-available rollback, independent of PendingChangesBar.tsx's
- * own "committed but not saved" indicator - since that indicator can
- * only ever track commits made through this app (see
- * store/unsavedCommit.ts's doc comment), this exists so an operator
- * can still discard divergence from the saved configuration that this
- * app never noticed (e.g. committed via the CLI).
- *
- * Two-step confirmation, unlike SaveSection: Rollback discards
- * whatever's currently running in favor of the last saved
- * configuration, and this component has no visibility into what
- * exactly that discards (unlike PendingChangesBar.tsx's own Rollback
- * button, which the operator can expand to review first) - so an
- * explicit "Confirm rollback?" click is required before even sending
- * the request, on top of the VyOS-side commit-confirm window every
- * rollback also gets (ROLLBACK_CONFIRM_SECONDS) - if the saved
- * configuration itself turns out to be broken, not confirming within
- * that window lets VyOS undo the rollback (see useUndoNotice.ts).
- */
-function RollbackSection() {
+function RollbackCard() {
   const queryClient = useQueryClient()
   const markSaved = useUnsavedCommitStore((s) => s.markSaved)
-  const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string>()
   const [done, setDone] = useState(false)
   const confirm = useCommitConfirm()
-  const undoNotice = useUndoNotice()
+  const undoNotice = useUndoNotice('rollback')
 
-  async function handleRollback() {
-    if (!confirming) {
-      setConfirming(true)
-      setError(null)
-      return
-    }
-    setConfirming(false)
-    setBusy(true)
-    setError(null)
-    try {
-      const result = await rollback(ROLLBACK_CONFIRM_SECONDS)
-      if (result.pendingConfirm) {
-        confirm.start(result, ROLLBACK_CONFIRM_SECONDS, { kind: 'rollback', changes: [], alsoSave: false })
-      } else {
-        markSaved()
-        invalidateConfigQueries(queryClient)
-        setDone(true)
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to roll back configuration.')
-    } finally {
-      setBusy(false)
+  async function runRollback() {
+    setDone(false)
+    setError(undefined)
+    const result = await rollback(ROLLBACK_CONFIRM_SECONDS)
+    if (result.pendingConfirm) {
+      confirm.start(result, ROLLBACK_CONFIRM_SECONDS, { kind: 'rollback', changes: [], alsoSave: false })
+    } else {
+      markSaved()
+      invalidateConfigQueries(queryClient)
+      setDone(true)
     }
   }
 
   async function handleKeep() {
     setBusy(true)
-    setError(null)
+    setError(undefined)
     try {
       await confirm.keep()
       setDone(true)
@@ -185,183 +154,145 @@ function RollbackSection() {
   }
 
   return (
-    <div className="rounded-xl border border-danger-500/40 bg-surface-900 p-4">
-      <h2 className="mb-1 text-xs font-medium uppercase tracking-wide text-danger-500">Rollback</h2>
-      <p className="mb-3 text-xs text-slate-500">
-        Discards any committed-but-unsaved configuration, restoring the last saved configuration
-        - independent of the pending-changes cart, and independent of whether this app itself
-        tracked the commit (e.g. one made via the CLI). Always protected by a{' '}
-        {ROLLBACK_CONFIRM_SECONDS}-second commit-confirm window. {undoNotice?.short}
-      </p>
-      {done ? (
-        <p className="text-xs text-success-500">Rolled back to the last saved configuration.</p>
-      ) : confirm.active ? (
-        <div>
-          <p className="mb-2 text-xs text-warning-500">
-            Keep this rollback? {undoNotice?.text} ({confirm.secondsLeft}s&nbsp;left)
-          </p>
-          <button
-            onClick={() => void handleKeep()}
-            disabled={busy}
-            className="rounded-lg bg-success-600 px-3 py-1.5 text-xs font-medium text-black hover:brightness-110 disabled:opacity-60"
+    <Card
+      title="Rollback"
+      action={
+        confirm.active ? (
+          <Button color="green" loading={busy} onClick={() => void handleKeep()}>
+            Keep this rollback
+          </Button>
+        ) : (
+          <InstantAction
+            title="Roll back to the saved configuration?"
+            confirmLabel="Roll back"
+            danger
+            run={runRollback}
+            trigger={({ onClick, loading }) => (
+              <Button
+                variant="outline"
+                color="red"
+                onClick={onClick}
+                loading={loading}
+                disabled={confirm.blockedReason !== null}
+              >
+                Rollback
+              </Button>
+            )}
           >
-            {busy ? 'Confirming…' : 'Keep this rollback'}
-          </button>
-        </div>
-      ) : (
-        <button
-          onClick={() => void handleRollback()}
-          disabled={busy || confirm.blockedReason !== null}
-          className={confirming ? `bg-danger-600 ${buttonClass}` : `bg-surface-800 ${buttonClass}`}
-        >
-          {busy ? 'Rolling back…' : confirming ? 'Confirm rollback?' : 'Rollback'}
-        </button>
+            Everything that was committed but not saved is discarded. You then have {ROLLBACK_CONFIRM_SECONDS} seconds
+            to confirm the result. {undoNotice?.text}
+          </InstantAction>
+        )
+      }
+    >
+      <Info>
+        Goes back to the last saved configuration. Everything that was committed since then is lost, also what was
+        committed outside of this app.
+      </Info>
+      {confirm.active && (
+        <Notice color="yellow">
+          Keep this rollback? {undoNotice?.text} ({confirm.secondsLeft}s&nbsp;left)
+        </Notice>
       )}
-      {confirm.blockedReason && !confirm.active && (
-        <p className="mt-2 text-xs text-warning-500">{confirm.blockedReason}</p>
-      )}
-      {error && <p className="mt-2 text-xs text-danger-500">{error}</p>}
-    </div>
+      {confirm.blockedReason && !confirm.active && <Notice color="yellow">{confirm.blockedReason}</Notice>}
+      {done && <Notice color="green">Rolled back to the last saved configuration.</Notice>}
+      {error && <Notice color="red">{error}</Notice>}
+    </Card>
   )
 }
 
-function RebootSection() {
-  const unsaved = useUnsavedCommitStore((s) => groupChanges(s.committedChanges).length)
-  const [confirming, setConfirming] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+function RebootCard() {
   const [done, setDone] = useState(false)
 
-  async function handleReboot() {
-    if (!confirming) {
-      setConfirming(true)
-      setError(null)
-      return
-    }
-    setConfirming(false)
-    setBusy(true)
-    setError(null)
-    try {
-      await rebootSystem()
-      setDone(true)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to reboot.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
   return (
-    <div className="rounded-xl border border-surface-border bg-surface-900 p-4">
-      <h2 className="mb-1 text-xs font-medium uppercase tracking-wide text-slate-500">Reboot</h2>
-      <p className="mb-3 text-xs text-slate-500">
-        Restarts the router immediately. Only saved configuration survives a reboot.
-      </p>
-      {unsaved > 0 && (
-        <p className="mb-3 text-xs text-warning-500">
-          {unsaved} committed change{unsaved === 1 ? " isn't" : "s aren't"} saved and will be lost.
-        </p>
-      )}
-      {done ? (
-        <p className="text-xs text-success-500">
-          Reboot command sent - the router is restarting now. This session will disconnect
-          shortly.
-        </p>
-      ) : (
-        <button
-          onClick={() => void handleReboot()}
-          disabled={busy}
-          className={confirming ? `bg-danger-600 ${buttonClass}` : `bg-surface-800 ${buttonClass}`}
-        >
-          {busy ? 'Rebooting…' : confirming ? 'Confirm reboot?' : 'Reboot'}
-        </button>
-      )}
-      {error && <p className="mt-2 text-xs text-danger-500">{error}</p>}
-    </div>
+    <Card
+      title="Reboot"
+      action={
+        !done && (
+          <InstantAction
+            title="Reboot the router?"
+            confirmLabel="Reboot now"
+            danger
+            run={async () => {
+              await rebootSystem()
+              setDone(true)
+            }}
+            trigger={(props) => (
+              <Button variant="outline" color="red" {...props}>
+                Reboot
+              </Button>
+            )}
+          >
+            <Stack gap="xs">
+              All connections through the router are interrupted until it has started again.
+              <UnsavedWarning />
+            </Stack>
+          </InstantAction>
+        )
+      }
+    >
+      <Info>Restarts the router at once. Only the saved configuration survives.</Info>
+      <UnsavedWarning />
+      {done && <Notice color="green">The router is restarting. You will lose the connection to it shortly.</Notice>}
+    </Card>
   )
 }
 
-function PoweroffSection({ hostname }: { hostname: string }) {
-  const [showModal, setShowModal] = useState(false)
-  const [typedHostname, setTypedHostname] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+function PoweroffCard() {
+  const hostname = useSystemInfo().data?.hostname ?? ''
+  const [typed, setTyped] = useState('')
   const [done, setDone] = useState(false)
 
-  const canConfirm = hostname !== '' && typedHostname === hostname
-
-  function openModal() {
-    setShowModal(true)
-    setTypedHostname('')
-    setError(null)
-  }
-
-  async function handlePoweroff() {
-    if (!canConfirm || busy) return
-    setBusy(true)
-    setError(null)
-    try {
-      await poweroffSystem()
-      setDone(true)
-      setShowModal(false)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to power off.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
   return (
-    <div className="rounded-xl border border-danger-500/40 bg-surface-900 p-4">
-      <h2 className="mb-1 text-xs font-medium uppercase tracking-wide text-danger-500">Power off</h2>
-      <p className="mb-3 text-xs text-slate-500">
-        Shuts the router down immediately. Unlike a reboot, bringing it back online afterwards
-        needs physical access, IPMI, or a remote-controlled PDU - nothing in this app can power it
-        back on.
-      </p>
-      {done ? (
-        <p className="text-xs text-success-500">
-          Poweroff command sent - the router is shutting down now. This session will disconnect
-          shortly.
-        </p>
-      ) : (
-        <button onClick={openModal} className={`bg-danger-600 ${buttonClass}`}>
-          Power off…
-        </button>
-      )}
-
-      {showModal && (
-        <Modal
-          title="Confirm power off"
-          onClose={() => setShowModal(false)}
-          footer={
-            <>
-              <Button variant="default" onClick={() => setShowModal(false)}>
-                Cancel
+    <Card
+      title="Power off"
+      action={
+        !done && (
+          <InstantAction
+            title="Power off the router?"
+            confirmLabel="Power off now"
+            danger
+            disabled={hostname === '' || typed !== hostname}
+            run={async () => {
+              await poweroffSystem()
+              setDone(true)
+            }}
+            trigger={({ onClick, loading }) => (
+              <Button
+                color="red"
+                loading={loading}
+                onClick={() => {
+                  setTyped('')
+                  onClick()
+                }}
+              >
+                Power off…
               </Button>
-              <Button color="red" onClick={() => void handlePoweroff()} disabled={!canConfirm || busy}>
-                {busy ? 'Powering off…' : 'Power off now'}
-              </Button>
-            </>
-          }
-        >
-          <p className="mb-3 text-xs text-slate-400">
-            This shuts the router down immediately - there is no way to remotely power it back on
-            through this app. To confirm, type the router&apos;s hostname (
-            <span className="font-mono text-white">{hostname || '…'}</span>) below.
-          </p>
-          <label className={labelClass}>
-            Hostname
-            <input
-              data-autofocus
-              value={typedHostname}
-              onChange={(e) => setTypedHostname(e.target.value)}
-              className={inputClass}
-            />
-          </label>
-          {error && <p className="mt-2 text-xs text-danger-500">{error}</p>}
-        </Modal>
-      )}
-    </div>
+            )}
+          >
+            <Stack gap="xs">
+              <Alert color="red" py="xs">
+                This app can't switch the router on again. You need access to the device itself or a remote power
+                control.
+              </Alert>
+              <UnsavedWarning />
+              <TextField
+                label="Host name of the router"
+                description={hostname ? `Enter ${hostname} to confirm.` : 'The host name could not be loaded.'}
+                value={typed}
+                onChange={setTyped}
+              />
+            </Stack>
+          </InstantAction>
+        )
+      }
+    >
+      <Info>
+        Shuts the router down at once. To switch it on again, you need access to the device itself or a remote power
+        control.
+      </Info>
+      <UnsavedWarning />
+      {done && <Notice color="green">The router is shutting down. You will lose the connection to it shortly.</Notice>}
+    </Card>
   )
 }

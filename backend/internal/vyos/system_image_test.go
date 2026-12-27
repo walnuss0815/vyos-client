@@ -134,3 +134,20 @@ func TestDeleteSystemImage_PropagatesVyOSError(t *testing.T) {
 		t.Error("expected a non-empty error message")
 	}
 }
+
+func TestSetDefaultSystemImage(t *testing.T) {
+	fake := testutil.New("test-key")
+	defer fake.Close()
+	c := newTestClient(t, fake)
+
+	fake.SystemImageDefaultOutputs["1.4.0"] = "The image \"1.4.0\" is now default boot image\n"
+	fake.SystemImageDefaultErrors["1.3.0"] = "The image \"1.3.0\" cannot be found"
+
+	got, err := c.SetDefaultSystemImage(context.Background(), "1.4.0")
+	if err != nil || got != "The image \"1.4.0\" is now default boot image\n" {
+		t.Errorf("got %q, %v", got, err)
+	}
+	if _, err := c.SetDefaultSystemImage(context.Background(), "1.3.0"); err == nil {
+		t.Error("expected an error for an unknown image")
+	}
+}

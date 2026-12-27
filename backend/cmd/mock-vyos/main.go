@@ -55,7 +55,42 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 	fake.Info["banner"] = ""
 
 	fake.Config["system"] = map[string]any{
-		"host-name": "edge-router1",
+		"host-name":     "edge-router1",
+		"domain-name":   "example.com",
+		"domain-search": []any{"example.com", "lan.example.com"},
+		"name-server":   []any{"192.0.2.53", "2001:db8::53", "eth0"},
+		"time-zone":     "Europe/Berlin",
+		"static-host-mapping": map[string]any{
+			"host-name": map[string]any{
+				"fileserver": map[string]any{
+					"inet":  []any{"192.168.1.10", "fd00:1234:5678::10"},
+					"alias": []any{"files", "nas"},
+				},
+				"printer": map[string]any{"inet": "192.168.1.20"},
+			},
+		},
+		"config-management": map[string]any{"commit-revisions": "100"},
+		"syslog": map[string]any{
+			"local": map[string]any{
+				"facility": map[string]any{
+					"all":    map[string]any{"level": "info"},
+					"local7": map[string]any{"level": "debug"},
+				},
+			},
+			"remote": map[string]any{
+				"192.168.1.10": map[string]any{
+					"facility": map[string]any{
+						"all":  map[string]any{"level": "warning"},
+						"auth": map[string]any{"level": "info"},
+					},
+					"protocol": "tcp",
+					"port":     "1514",
+				},
+				"logs.example.com": map[string]any{
+					"facility": map[string]any{"kern": map[string]any{}},
+				},
+			},
+		},
 		"login": map[string]any{
 			"user": map[string]any{
 				// A genuine sha512_crypt hash for the password
@@ -70,9 +105,33 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 				// login (see docs/development.md) - not just a
 				// masking-demo value in the Config Tree page.
 				"admin": map[string]any{
+					"full-name": "Administrator",
 					"authentication": map[string]any{
+						"public-keys": map[string]any{
+							"admin@laptop": map[string]any{
+								"type": "ssh-ed25519",
+								"key":  "AAAAC3NzaC1lZDI1NTE5AAAAIMockMockMockMockMockMockMockMockMockMockMoc",
+							},
+						},
 						"encrypted-password": "$6$mockvyossalt1$7Pv0dKg5yqCXAQGl1UbioYLPKBjHs5lvGtkCgUtJBD47TkAbRACy.84.bI5qZBBbwmoJrBUR98Q8f6MC5az0N1",
 					},
+				},
+				"backup": map[string]any{
+					"full-name": "Nightly backup",
+					"authentication": map[string]any{
+						"public-keys": map[string]any{
+							"backup@fileserver": map[string]any{
+								"type":    "ssh-rsa",
+								"key":     "AAAAB3NzaC1yc2EAAAADAQABAAABAQMockMockMockMockMockMockMockMockMock",
+								"options": `from="192.168.1.10"`,
+							},
+						},
+					},
+				},
+				"contractor": map[string]any{
+					"full-name":      "External support",
+					"disable":        map[string]any{},
+					"authentication": map[string]any{"encrypted-password": "!"},
 				},
 			},
 		},
@@ -374,6 +433,15 @@ func seedShowOutputs(fake *testutil.FakeVyOS, elapsed func() time.Duration) {
 		[][]string{
 			{"192.168.1.50", "52:54:00:11:22:33", "active", "2026/08/26 10:00:00", "2026/08/26 11:00:00", "0:45:00", "LAN", "mock-laptop", "local"},
 			{"192.168.1.51", "52:54:00:44:55:66", "active", "2026/08/26 10:05:00", "2026/08/26 11:05:00", "0:50:00", "LAN", "-", "local"},
+		},
+	)
+
+	fake.ShowOutputs["system image"] = formatTabulateTable(
+		[]string{"Name", "Default boot", "Running"},
+		[][]string{
+			{"2026.02-rolling", "Yes", "Yes"},
+			{"2025.11-rolling", "", ""},
+			{"1.4.3", "", ""},
 		},
 	)
 

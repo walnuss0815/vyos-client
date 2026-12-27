@@ -27,8 +27,8 @@
  *    limits, SSH certificate principals, and operator groups - all
  *    Config-Tree-only for now.
  * 3. Basic syslog (`system syslog`) - local and remote logging, each
- *    as a set of facility/level rules - SystemSyslogConfig +
- *    SyslogFacilityRule + SyslogRemoteHost. Deliberately excludes
+ *    as a set of facility/level rules - SyslogFacilityRule +
+ *    SyslogRemoteHost. Deliberately excludes
  *    TLS-encrypted remote logging (ties into PKI, which doesn't exist
  *    in this app yet), console logging, global settings (marker
  *    messages, preserve-fqdn), and remote logging's
@@ -52,10 +52,10 @@ export interface SystemGeneralSettings {
   domainSearch: string[]
   nameServers: string[]
   timeZone?: string
-}
-
-export function blankGeneralSettings(): SystemGeneralSettings {
-  return { domainSearch: [], nameServers: [] }
+  /** `config-management commit-confirm action`: `reboot` or `reload`. */
+  undoAction?: string
+  /** `config-management commit-revisions`, which `reload` depends on. */
+  commitRevisions?: string
 }
 
 export interface StaticHostMapping {
@@ -94,6 +94,9 @@ export interface SystemUser {
    * credential - see BGPPeer.hasPassword's doc comment for the
    * general convention. */
   hasPassword: boolean
+  /** Whether a new password is queued. On the router, VyOS replaces it with
+   * the hash, but can keep the empty node. */
+  hasPlaintextPassword: boolean
   publicKeys: SystemUserPublicKey[]
 }
 
@@ -144,22 +147,6 @@ export interface SyslogFacilityRule {
 export interface SyslogRemoteHost {
   address: string
   facilities: SyslogFacilityRule[]
-  protocol?: 'tcp' | 'udp'
+  protocol?: string
   port?: string
-}
-
-export interface SystemSyslogConfig {
-  local: SyslogFacilityRule[]
-  remote: SyslogRemoteHost[]
-}
-
-export function blankSyslogConfig(): SystemSyslogConfig {
-  return { local: [], remote: [] }
-}
-
-export interface SystemConfig {
-  general: SystemGeneralSettings
-  staticHostMappings: StaticHostMapping[]
-  users: SystemUser[]
-  syslog: SystemSyslogConfig
 }

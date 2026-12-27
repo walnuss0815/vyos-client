@@ -14,7 +14,7 @@ export type { ConfigWarning }
  * configWarningRules.schema.json and evaluated by
  * configWarningRules.ts's evaluateConfigWarningRules. This module's
  * only remaining job is bridging already-typed config
- * (useFirewallConfig/useServiceConfig/useSystemConfig's own output -
+ * (useFirewallConfig/useServiceConfig/parseUsers's own output -
  * see hooks/useConfigWarnings.ts) into the plain "facts" object those
  * rules query against.
  *

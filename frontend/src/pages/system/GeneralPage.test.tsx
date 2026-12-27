@@ -1,166 +1,112 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import GeneralPage from './GeneralPage'
 
 const SYSTEM = {
   'host-name': 'router1',
   'domain-name': 'example.com',
   'time-zone': 'UTC',
-  'name-server': ['1.1.1.1'],
+  'name-server': ['192.0.2.53'],
   'domain-search': ['example.com'],
-  'static-host-mapping': {
-    'host-name': { fileserver: { inet: ['10.0.0.5'], alias: ['files'] } },
-  },
+  'config-management': { 'commit-revisions': '50' },
+  'static-host-mapping': { 'host-name': { fileserver: { inet: ['10.0.0.5'], alias: ['files'] } } },
 }
+const mapping = (name: string, leaf: string) => ['system', 'static-host-mapping', 'host-name', name, leaf]
+
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+const settings = () => within(screen.getByRole('form', { name: 'General settings' }))
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
 
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
-  server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: SYSTEM })))
+  server.use(
+    http.get('/api/config/tree', ({ request }) => {
+      const isSystem = new URL(request.url).searchParams.get('path') === 'system'
+      return HttpResponse.json({ data: isSystem ? SYSTEM : {} })
+    }),
+  )
 })
 
+async function open() {
+  renderWithProviders(<GeneralPage />)
+  await screen.findByText('fileserver')
+}
+
 describe('GeneralPage', () => {
-  it('renders identity settings, DNS, and static host mappings', async () => {
-    renderWithProviders(<GeneralPage />)
-
-    expect(await screen.findByDisplayValue('router1')).toBeInTheDocument()
-    expect(screen.getByDisplayValue('example.com')).toBeInTheDocument()
-    expect(screen.getByDisplayValue('UTC')).toBeInTheDocument()
-    expect(screen.getByText('1.1.1.1')).toBeInTheDocument()
-    expect(screen.getByText('fileserver')).toBeInTheDocument()
-    expect(screen.getByText('10.0.0.5')).toBeInTheDocument()
-    expect(screen.getByText('files')).toBeInTheDocument()
-  })
-
   it('shows an error message when the query fails', async () => {
     server.use(http.get('/api/config/tree', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
     renderWithProviders(<GeneralPage />)
     expect(await screen.findByText(/failed to load system configuration/i)).toBeInTheDocument()
   })
 
-  it('saves a changed host-name', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<GeneralPage />)
-    const hostNameInput = await screen.findByDisplayValue('router1')
+  it('shows and changes the settings, all with one button', async () => {
+    await open()
+    const form = settings()
+    expect(form.getByRole('textbox', { name: 'Domain name' })).toHaveValue('example.com')
+    expect(form.getByRole('combobox', { name: 'Time zone' })).toHaveValue('UTC')
+    expect(form.getByRole('button', { name: 'Remove 192.0.2.53' })).toBeInTheDocument()
 
-    await user.clear(hostNameInput)
-    await user.type(hostNameInput, 'router2')
-    await user.click(screen.getByRole('button', { name: /save identity settings/i }))
+    await fill(form.getByRole('textbox', { name: 'Host name' }), 'router2')
+    await fill(form.getByRole('combobox', { name: 'Name servers' }), 'eth0')
+    await userEvent.selectOptions(form.getByRole('combobox', { name: 'If a change is not confirmed' }), 'reload')
+    expect(queuedOps()).toEqual([])
+    await userEvent.click(form.getByRole('button', { name: 'Queue changes' }))
 
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'set', path: ['system', 'host-name'], value: 'router2' })
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: ['system', 'host-name'], value: 'router2' },
+      { op: 'set', path: ['system', 'name-server'], value: 'eth0', additive: true },
+      { op: 'set', path: ['system', 'config-management', 'commit-confirm', 'action'], value: 'reload' },
+    ])
+    expect(form.getByText('Changes queued')).toBeInTheDocument()
+    expect(form.getByRole('textbox', { name: 'Host name' })).toHaveValue('router2')
   })
 
-  it('adds a DNS name server', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<GeneralPage />)
-    await screen.findByText('1.1.1.1')
-
-    const dnsSection = screen.getByText('DNS name servers').closest('div')
-    if (!dnsSection) throw new Error('DNS section not found')
-    await user.type(within(dnsSection as HTMLElement).getByPlaceholderText('1.1.1.1'), '9.9.9.9')
-    await user.click(within(dnsSection as HTMLElement).getByRole('button', { name: /^add$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'set', path: ['system', 'name-server'], value: '9.9.9.9', additive: true })
+  it.each([
+    ['textbox', 'Host name', 'a_b', /letters or digits/],
+    ['textbox', 'Domain name', 'a b', /domain like/],
+  ])('checks the %s %s', async (role, name, value, error) => {
+    await open()
+    const field = settings().getByRole(role, { name })
+    await fill(field, value)
+    expect(field).toHaveAccessibleDescription(error)
   })
 
-  it('creates a new static host mapping', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<GeneralPage />)
-    await screen.findByText('fileserver')
+  it('adds a host name with several addresses and aliases', async () => {
+    await open()
+    await click('Add host name')
+    const drawer = within(await screen.findByRole('dialog'))
+    await waitFor(() => expect(drawer.getByRole('textbox', { name: 'Host name' })).toHaveFocus())
+    await fill(drawer.getByRole('textbox', { name: 'Host name' }), 'printer')
+    await userEvent.click(drawer.getByRole('button', { name: 'Queue changes' }))
+    expect(drawer.getByRole('combobox', { name: 'Addresses' })).toHaveAccessibleDescription('Enter an address.')
 
-    await user.click(screen.getByRole('button', { name: /\+ new mapping/i }))
-    await user.type(screen.getByPlaceholderText('fileserver'), 'printer')
-    const createForm = screen.getByPlaceholderText('fileserver').closest('div.mb-3')
-    if (!createForm) throw new Error('create form not found')
-    const addressesSection = within(createForm as HTMLElement).getByText('Addresses *').closest('div')
-    if (!addressesSection) throw new Error('addresses section not found')
-    await user.type(within(addressesSection as HTMLElement).getByPlaceholderText('10.0.0.5'), '10.0.0.9')
-    await user.click(within(addressesSection as HTMLElement).getByRole('button', { name: /^add$/i }))
-    await user.click(within(createForm as HTMLElement).getByRole('button', { name: /queue mapping creation/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({
-      op: 'set',
-      path: ['system', 'static-host-mapping', 'host-name', 'printer', 'inet'],
-      value: '10.0.0.9',
-      additive: true,
-    })
+    await fill(drawer.getByRole('combobox', { name: 'Addresses' }), '10.0.0.9,2001:db8::9')
+    await fill(drawer.getByRole('combobox', { name: 'Aliases' }), 'laser')
+    await userEvent.click(drawer.getByRole('button', { name: 'Queue changes' }))
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: mapping('printer', 'inet'), value: '10.0.0.9', additive: true },
+      { op: 'set', path: mapping('printer', 'inet'), value: '2001:db8::9', additive: true },
+      { op: 'set', path: mapping('printer', 'alias'), value: 'laser', additive: true },
+    ])
+    expect(screen.getByRole('row', { name: /^printer\s*New/ })).toBeInTheDocument()
   })
 
-  it('also queues additional addresses and aliases when creating a mapping with multiple entries', async () => {
-    // Regression test: additional addresses/aliases beyond the first
-    // used to only be addable AFTER the mapping already existed - the
-    // per-mapping ChipLists rendered above only ever operate on an
-    // already-fetched mapping.
-    const user = userEvent.setup()
-    renderWithProviders(<GeneralPage />)
-    await screen.findByText('fileserver')
+  it('changes and deletes a host name', async () => {
+    await open()
+    await click('Edit host name fileserver')
+    const drawer = within(await screen.findByRole('dialog'))
+    expect(drawer.getByRole('textbox', { name: 'Host name' })).toBeDisabled()
+    await userEvent.click(drawer.getByRole('button', { name: 'Remove files' }))
+    await userEvent.click(drawer.getByRole('button', { name: 'Queue changes' }))
+    expect(queuedOps()).toEqual([{ op: 'delete', path: mapping('fileserver', 'alias'), value: 'files' }])
 
-    await user.click(screen.getByRole('button', { name: /\+ new mapping/i }))
-    await user.type(screen.getByPlaceholderText('fileserver'), 'printer')
-    const createForm = screen.getByPlaceholderText('fileserver').closest('div.mb-3')
-    if (!createForm) throw new Error('create form not found')
-
-    const addressesSection = within(createForm as HTMLElement).getByText('Addresses *').closest('div')
-    if (!addressesSection) throw new Error('addresses section not found')
-    await user.type(within(addressesSection as HTMLElement).getByPlaceholderText('10.0.0.5'), '10.0.0.9')
-    await user.click(within(addressesSection as HTMLElement).getByRole('button', { name: /^add$/i }))
-    await user.type(within(addressesSection as HTMLElement).getByPlaceholderText('10.0.0.5'), '10.0.0.10')
-    await user.click(within(addressesSection as HTMLElement).getByRole('button', { name: /^add$/i }))
-
-    const aliasesSection = within(createForm as HTMLElement).getByText('Aliases').closest('div')
-    if (!aliasesSection) throw new Error('aliases section not found')
-    await user.type(within(aliasesSection as HTMLElement).getByPlaceholderText('nas (optional)'), 'printer1')
-    await user.click(within(aliasesSection as HTMLElement).getByRole('button', { name: /^add$/i }))
-
-    await user.click(within(createForm as HTMLElement).getByRole('button', { name: /queue mapping creation/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    const ops = changes.map((c) => c.op)
-    expect(ops).toContainEqual({
-      op: 'set',
-      path: ['system', 'static-host-mapping', 'host-name', 'printer', 'inet'],
-      value: '10.0.0.9',
-      additive: true,
-    })
-    expect(ops).toContainEqual({
-      op: 'set',
-      path: ['system', 'static-host-mapping', 'host-name', 'printer', 'inet'],
-      value: '10.0.0.10',
-      additive: true,
-    })
-    expect(ops).toContainEqual({
-      op: 'set',
-      path: ['system', 'static-host-mapping', 'host-name', 'printer', 'alias'],
-      value: 'printer1',
-      additive: true,
-    })
-  })
-
-  it('deletes a static host mapping', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<GeneralPage />)
-    await screen.findByText('fileserver')
-
-    const card = screen.getByText('fileserver').closest('div.rounded-lg')
-    if (!card) throw new Error('mapping card not found')
-    await user.click(within(card as HTMLElement).getByRole('button', { name: /delete/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({
-      op: 'delete',
-      path: ['system', 'static-host-mapping', 'host-name', 'fileserver'],
-    })
+    await click('Delete host name fileserver')
+    expect(queuedOps().at(-1)).toEqual({ op: 'delete', path: mapping('fileserver', '').slice(0, -1) })
   })
 })

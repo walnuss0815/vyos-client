@@ -132,6 +132,10 @@ type FakeVyOS struct {
 	// pattern for {"op":"delete"}, keyed by image name.
 	SystemImageDeleteOutputs map[string]string
 	SystemImageDeleteErrors  map[string]string
+	// SystemImageDefaultOutputs / SystemImageDefaultErrors are the same
+	// pattern for {"op":"set_default"}, keyed by image name.
+	SystemImageDefaultOutputs map[string]string
+	SystemImageDefaultErrors  map[string]string
 
 	Server *httptest.Server
 }
@@ -164,6 +168,8 @@ func NewHandler(keys ...string) (*FakeVyOS, http.Handler) {
 		SystemImageAddErrors:        map[string]string{},
 		SystemImageDeleteOutputs:    map[string]string{},
 		SystemImageDeleteErrors:     map[string]string{},
+		SystemImageDefaultOutputs:   map[string]string{},
+		SystemImageDefaultErrors:    map[string]string{},
 	}
 	for _, k := range keys {
 		f.Keys[k] = true
@@ -414,10 +420,11 @@ type systemImagePayload struct {
 	Name string `json:"name"`
 }
 
-// handleSystemImage fakes /image (op: add | delete - see
-// vyos.AddSystemImage/DeleteSystemImage). "add" is keyed by URL (the
-// only identifying field the real REST request has for that op);
-// "delete" is keyed by image name, same as /container-image's delete.
+// handleSystemImage fakes /image (op: add | delete | set_default - see
+// vyos.AddSystemImage/DeleteSystemImage/SetDefaultSystemImage). "add" is
+// keyed by URL (the only identifying field the real REST request has for
+// that op); the others are keyed by image name, same as
+// /container-image's delete.
 func (f *FakeVyOS) handleSystemImage(w http.ResponseWriter, r *http.Request) {
 	raw, ok := f.parseForm(w, r)
 	if !ok {
@@ -445,6 +452,12 @@ func (f *FakeVyOS) handleSystemImage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeSuccess(w, f.SystemImageDeleteOutputs[p.Name])
+	case "set_default":
+		if errMsg, hasErr := f.SystemImageDefaultErrors[p.Name]; hasErr {
+			writeError(w, 400, errMsg)
+			return
+		}
+		writeSuccess(w, f.SystemImageDefaultOutputs[p.Name])
 	default:
 		writeError(w, 400, fmt.Sprintf("'%s' is not a valid operation", p.Op))
 	}

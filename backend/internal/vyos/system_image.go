@@ -15,7 +15,8 @@ const systemImageAddTimeout = 30 * time.Minute
 
 // systemImageDeleteTimeout mirrors containerImageDeleteTimeout's
 // reasoning: deleting an already-installed image is normally fast,
-// but VyOS's own script has no timeout of its own either.
+// but VyOS's own script has no timeout of its own either. Also used for
+// setting the default image.
 const systemImageDeleteTimeout = 2 * time.Minute
 
 // SystemImage is one row of `show system image` (docs.vyos.io/.../
@@ -27,9 +28,8 @@ type SystemImage struct {
 	Name string
 	// IsDefaultBoot is whether this image is the one that boots next
 	// - see docs.vyos.io's "System rollback" section: switching this
-	// (via `set system image default-boot <name>`, an ordinary config
-	// write, not an op-mode action) plus a reboot is how VyOS rolls
-	// back to a previously-installed version.
+	// (SetDefaultSystemImage) plus a reboot is how VyOS rolls back to a
+	// previously-installed version.
 	IsDefaultBoot bool
 	IsRunning     bool
 }
@@ -76,9 +76,7 @@ func (c *Client) ShowSystemImages(ctx context.Context) ([]SystemImage, error) {
 //
 // Installing a new image does not itself make it the default boot
 // image or reboot into it - see ShowSystemImages/IsDefaultBoot and
-// the frontend's "Set as default boot" action (an ordinary
-// `set system image default-boot <name>` config write, queued through
-// the normal pending-changes cart) plus a manual reboot.
+// SetDefaultSystemImage plus a manual reboot.
 func (c *Client) AddSystemImage(ctx context.Context, url string) (string, error) {
 	client := c.withTimeout(systemImageAddTimeout)
 	var out string
@@ -98,6 +96,18 @@ func (c *Client) DeleteSystemImage(ctx context.Context, name string) (string, er
 	client := c.withTimeout(systemImageDeleteTimeout)
 	var out string
 	if err := c.doWithClient(ctx, client, "/image", systemImageOp{Op: "delete", Name: name}, &out); err != nil {
+		return "", err
+	}
+	return out, nil
+}
+
+// SetDefaultSystemImage runs `set system image default-boot <name>` via
+// /image. That is an op-mode command: the same words in configuration
+// mode are rejected as an invalid path.
+func (c *Client) SetDefaultSystemImage(ctx context.Context, name string) (string, error) {
+	client := c.withTimeout(systemImageDeleteTimeout)
+	var out string
+	if err := c.doWithClient(ctx, client, "/image", systemImageOp{Op: "set_default", Name: name}, &out); err != nil {
 		return "", err
 	}
 	return out, nil

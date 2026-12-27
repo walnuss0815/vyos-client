@@ -8,7 +8,7 @@ import { getConfigTree } from '../lib/vyosApi'
  * Registries): fetches `container` once (query key `['config-tree',
  * 'container']`, matching the `['config-tree', ...]` prefix
  * PendingChangesBar invalidates after a commit - see
- * useSystemConfig.ts/useNATConfig.ts for the identical single-fetch
+ * useNATConfig.ts for the identical single-fetch
  * pattern) and derives the typed ContainerConfig shape.
  */
 export function useContainerConfig() {

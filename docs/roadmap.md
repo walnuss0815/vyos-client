@@ -1681,11 +1681,9 @@ not a silently-missing gap.
     timeout for a full ISO) is gated behind an acknowledgment
     checkbox, the same pattern ImportConfigPanel.tsx's "Full replace"
     uses. Rolling back to an already-installed image ("Set as default
-    boot") is genuinely just an ordinary `system image default-boot`
-    config write - it queues through the normal pending-changes cart
-    like any other change, with no separate confirmation dialog needed
-    (delete does get the standard two-click confirm, since that one
-    bypasses the cart). A banner nudges toward rebooting whenever the
+    boot") uses the same endpoint and applies at once, after a
+    confirmation: `set system image default-boot` is an op-mode command,
+    not a configuration path. A banner nudges toward rebooting whenever the
     default-boot and running images differ.
   - **Static-IP validation**: MakeStaticModal.tsx/
     StaticMappingSection.tsx now validate the IP address field's
@@ -2077,7 +2075,7 @@ not a silently-missing gap.
   also gained standalone "Save now" and "Rollback" buttons, independent
   of the tracked list entirely, for acting proactively regardless of
   what this app did or didn't track - Rollback there requires an
-  explicit "Confirm rollback?" click first, since there's no list to
+  explicit confirmation first, since there's no list to
   review in that context. See
   [architecture.md](architecture.md#the-commitsave-engine).
 

@@ -139,7 +139,8 @@ func (s *Server) handleAddSystemImage(w http.ResponseWriter, r *http.Request) {
 
 // systemImageDeleteWriteDeadline is set past vyos.DeleteSystemImage's
 // 2-minute client timeout, for the same reason as
-// systemImageAddWriteDeadline.
+// systemImageAddWriteDeadline. vyos.SetDefaultSystemImage has the same
+// timeout.
 const systemImageDeleteWriteDeadline = 3 * time.Minute
 
 // handleDeleteSystemImage serves DELETE /api/system/images?name=... -
@@ -161,6 +162,37 @@ func (s *Server) handleDeleteSystemImage(w http.ResponseWriter, r *http.Request)
 	message, err := s.VyOS.DeleteSystemImage(r.Context(), name)
 	if err != nil {
 		s.handleVyOSError(w, "deleting system image", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, systemImageActionResponse{Message: message})
+}
+
+type setDefaultSystemImageRequest struct {
+	Name string `json:"name"`
+}
+
+// handleSetDefaultSystemImage serves PUT /api/system/images/default
+// ({"name": "..."}) - which image the router boots next. It applies at
+// once and doesn't reboot.
+func (s *Server) handleSetDefaultSystemImage(w http.ResponseWriter, r *http.Request) {
+	rc := http.NewResponseController(w)
+	if err := rc.SetWriteDeadline(time.Now().Add(systemImageDeleteWriteDeadline)); err != nil {
+		s.Logger.Warn("could not extend write deadline for setting the default system image", "error", err)
+	}
+
+	var body setDefaultSystemImageRequest
+	if err := decodeJSON(w, r, &body); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if !validateSystemImageName(body.Name) {
+		writeError(w, http.StatusBadRequest, "invalid or missing image name")
+		return
+	}
+
+	message, err := s.VyOS.SetDefaultSystemImage(r.Context(), body.Name)
+	if err != nil {
+		s.handleVyOSError(w, "setting the default system image", err)
 		return
 	}
 	writeJSON(w, http.StatusOK, systemImageActionResponse{Message: message})

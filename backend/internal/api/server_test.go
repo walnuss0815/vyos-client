@@ -3202,6 +3202,70 @@ func TestDeleteSystemImage_PropagatesVyOSError(t *testing.T) {
 	}
 }
 
+func TestSetDefaultSystemImage_RequiresAuth(t *testing.T) {
+	e := newTestEnv(t)
+	resp := e.doJSON(t, http.MethodPut, "/api/system/images/default", map[string]string{"name": "1.4.0"})
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("status = %d, want 401", resp.StatusCode)
+	}
+}
+
+func TestSetDefaultSystemImage_RequiresCSRFToken(t *testing.T) {
+	e := newTestEnv(t)
+	e.login(t)
+	req, err := http.NewRequest(http.MethodPut, e.server.URL+"/api/system/images/default", strings.NewReader(`{"name":"1.4.0"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := e.client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusForbidden {
+		t.Errorf("status = %d, want 403", resp.StatusCode)
+	}
+}
+
+func TestSetDefaultSystemImage_Success(t *testing.T) {
+	e := newTestEnv(t)
+	e.login(t)
+	e.fakeVyOS.SystemImageDefaultOutputs["1.4.0"] = "The image \"1.4.0\" is now default boot image\n"
+
+	resp := e.doJSON(t, http.MethodPut, "/api/system/images/default", map[string]string{"name": "1.4.0"})
+	defer func() { _ = resp.Body.Close() }()
+	b, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK || !strings.Contains(string(b), "is now default boot image") {
+		t.Fatalf("status=%d body=%s", resp.StatusCode, b)
+	}
+}
+
+func TestSetDefaultSystemImage_RejectsInvalidName(t *testing.T) {
+	e := newTestEnv(t)
+	e.login(t)
+	for _, name := range []string{"", "../../etc/passwd", "1.4.0; reboot", "--action"} {
+		resp := e.doJSON(t, http.MethodPut, "/api/system/images/default", map[string]string{"name": name})
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Errorf("name=%q: status = %d, want 400", name, resp.StatusCode)
+		}
+	}
+}
+
+func TestSetDefaultSystemImage_PropagatesVyOSError(t *testing.T) {
+	e := newTestEnv(t)
+	e.login(t)
+	e.fakeVyOS.SystemImageDefaultErrors["1.3.0"] = `The image "1.3.0" cannot be found`
+
+	resp := e.doJSON(t, http.MethodPut, "/api/system/images/default", map[string]string{"name": "1.3.0"})
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusUnprocessableEntity {
+		b, _ := io.ReadAll(resp.Body)
+		t.Fatalf("status=%d body=%s, want 422", resp.StatusCode, b)
+	}
+}
+
 func TestLogin_RejectsOversizedCredentials(t *testing.T) {
 	e := newTestEnv(t)
 	for name, creds := range map[string]map[string]string{
@@ -3236,6 +3300,7 @@ func TestLongRunningHandlers_CanExtendWriteDeadline(t *testing.T) {
 		{http.MethodDelete, "/api/container/images?name=abc123"},
 		{http.MethodPost, "/api/system/images"},
 		{http.MethodDelete, "/api/system/images?name=1.4.0"},
+		{http.MethodPut, "/api/system/images/default"},
 	} {
 		resp := e.doJSON(t, tc.method, tc.path, map[string]string{})
 		_ = resp.Body.Close()

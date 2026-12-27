@@ -2,23 +2,23 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import SyslogPage from './SyslogPage'
 
 const SYSTEM = {
   syslog: {
-    local: { facility: { all: { level: 'info' } } },
-    remote: {
-      '10.0.0.1': {
-        facility: { all: { level: 'debug' } },
-        protocol: 'tcp',
-        port: '6514',
-      },
-    },
+    local: { facility: { all: { level: 'info' }, auth: {} } },
+    remote: { '10.0.0.1': { facility: { all: { level: 'debug' } }, protocol: 'tcp', port: '6514' } },
   },
 }
+const local = (...rest: string[]) => ['system', 'syslog', 'local', 'facility', ...rest]
+const remote = (...rest: string[]) => ['system', 'syslog', 'remote', ...rest]
+
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+const choice = (name: string) => screen.getByRole('combobox', { name })
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
 
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
@@ -26,15 +26,19 @@ beforeEach(() => {
   server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: SYSTEM })))
 })
 
-describe('SyslogPage', () => {
-  it('renders local and remote facility rules', async () => {
-    renderWithProviders(<SyslogPage />)
+async function openForm(button: string) {
+  renderWithProviders(<SyslogPage />)
+  await userEvent.click(await screen.findByRole('button', { name: button }))
+  await screen.findByRole('dialog')
+}
 
-    expect(await screen.findByText('10.0.0.1')).toBeInTheDocument()
-    const localList = screen.getByText(/local logging/i).closest('div.rounded-xl')?.querySelector('ul')
-    if (!localList) throw new Error('local facility list not found')
-    expect(within(localList).getByText('all')).toBeInTheDocument()
-    expect(within(localList).getByText('level info')).toBeInTheDocument()
+describe('SyslogPage', () => {
+  it('lists local rules and servers', async () => {
+    renderWithProviders(<SyslogPage />)
+    const rules = within(await screen.findByRole('region', { name: 'Local logging' }))
+    expect(rules.getByRole('row', { name: /^all info/ })).toBeInTheDocument()
+    expect(rules.getByRole('row', { name: /^auth err/ })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: /^10\.0\.0\.1 tcp 6514 all: debug/ })).toBeInTheDocument()
   })
 
   it('shows an error message when the query fails', async () => {
@@ -43,82 +47,56 @@ describe('SyslogPage', () => {
     expect(await screen.findByText(/failed to load system configuration/i)).toBeInTheDocument()
   })
 
-  it('adds a local facility rule', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<SyslogPage />)
-    await screen.findByText('10.0.0.1')
+  it('adds a local rule', async () => {
+    await openForm('Add rule')
+    await userEvent.selectOptions(choice('Facility'), 'auth')
+    expect(choice('Facility')).toHaveAccessibleDescription('There already is a rule for auth.')
+    await userEvent.selectOptions(choice('Facility'), 'kern')
+    await userEvent.selectOptions(choice('Level'), 'warning')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([{ op: 'set', path: local('kern', 'level'), value: 'warning' }])
+  })
 
-    await user.selectOptions(screen.getByLabelText('Local facility'), 'kern')
-    await user.selectOptions(screen.getByLabelText('Local level'), 'err')
-    const localSection = screen.getByText(/local logging/i).closest('div.rounded-xl')
-    if (!localSection) throw new Error('local section not found')
-    await user.click(within(localSection as HTMLElement).getByRole('button', { name: /^add$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toEqual([
-      { op: 'set', path: ['system', 'syslog', 'local', 'facility', 'kern'] },
-      { op: 'set', path: ['system', 'syslog', 'local', 'facility', 'kern', 'level'], value: 'err' },
+  it('changes and deletes a local rule', async () => {
+    await openForm('Edit local logging rule all')
+    expect(choice('Facility')).toBeDisabled()
+    await userEvent.selectOptions(choice('Level'), 'debug')
+    await click('Queue changes')
+    await click('Delete local logging rule auth')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: local('all', 'level'), value: 'debug' },
+      { op: 'delete', path: local('auth') },
     ])
   })
 
-  it('removes a local facility rule', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<SyslogPage />)
-    await screen.findByText('10.0.0.1')
+  it('adds a server, which needs a rule', async () => {
+    await openForm('Add server')
+    await fill(screen.getByRole('textbox', { name: 'Address' }), 'logs.example.com')
+    await click('Queue changes')
+    expect(screen.getByText('Add a rule, or nothing is sent.')).toBeInTheDocument()
+    expect(queuedOps()).toEqual([])
 
-    const localSection = screen.getByText(/local logging/i).closest('div.rounded-xl')
-    if (!localSection) throw new Error('local section not found')
-    await user.click(within(localSection as HTMLElement).getByRole('button', { name: /remove/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'delete', path: ['system', 'syslog', 'local', 'facility', 'all'] })
+    await userEvent.click(screen.getAllByRole('button', { name: 'Add rule' }).at(-1)!)
+    expect(choice('Facility')).toHaveValue('all')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([{ op: 'set', path: remote('logs.example.com', 'facility', 'all') }])
   })
 
-  it('creates a new remote logging host', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<SyslogPage />)
-    await screen.findByText('10.0.0.1')
-
-    await user.click(screen.getByRole('button', { name: /\+ new remote host/i }))
-    await user.type(screen.getByPlaceholderText('10.0.0.1'), '10.0.0.2')
-    await user.selectOptions(screen.getByLabelText('New remote host facility'), 'kern')
-    await user.click(screen.getByRole('button', { name: /queue host creation/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['system', 'syslog', 'remote', '10.0.0.2', 'facility', 'kern'],
-    })
-  })
-
-  it('deletes a remote logging host', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<SyslogPage />)
-    await screen.findByText('10.0.0.1')
-
-    const hostCard = screen.getByText('10.0.0.1').closest('div.rounded-lg')
-    if (!hostCard) throw new Error('host card not found')
-    await user.click(within(hostCard as HTMLElement).getByRole('button', { name: /^delete$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'delete', path: ['system', 'syslog', 'remote', '10.0.0.1'] })
-  })
-
-  it('sets the protocol on an existing remote host', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<SyslogPage />)
-    await screen.findByText('10.0.0.1')
-
-    await user.click(screen.getByRole('button', { name: /^set udp$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({
-      op: 'set',
-      path: ['system', 'syslog', 'remote', '10.0.0.1', 'protocol'],
-      value: 'udp',
-    })
+  // The port could only be changed next to "Add rule", and only with Enter.
+  it('changes protocol, port and rules of a server together', async () => {
+    await openForm('Edit syslog server 10.0.0.1')
+    await userEvent.selectOptions(choice('Protocol'), 'udp')
+    await fill(screen.getByRole('textbox', { name: 'Port' }), '99999')
+    expect(screen.getByRole('textbox', { name: 'Port' })).toHaveAccessibleDescription(/from 1 to 65535/)
+    await fill(screen.getByRole('textbox', { name: 'Port' }), '1514')
+    await userEvent.selectOptions(choice('Level'), 'info')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: remote('10.0.0.1', 'protocol'), value: 'udp' },
+      { op: 'set', path: remote('10.0.0.1', 'port'), value: '1514' },
+      { op: 'set', path: remote('10.0.0.1', 'facility', 'all', 'level'), value: 'info' },
+    ])
+    await click('Delete syslog server 10.0.0.1')
+    expect(queuedOps().at(-1)).toEqual({ op: 'delete', path: remote('10.0.0.1') })
   })
 })

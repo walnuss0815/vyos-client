@@ -1,27 +1,25 @@
-import {
-  blankGeneralSettings,
-  blankSyslogConfig,
-  type StaticHostMapping,
-  type SyslogFacilityRule,
-  type SyslogRemoteHost,
-  type SystemConfig,
-  type SystemGeneralSettings,
-  type SystemSyslogConfig,
-  type SystemUser,
-  type SystemUserPublicKey,
+import type {
+  StaticHostMapping,
+  SyslogFacilityRule,
+  SyslogRemoteHost,
+  SystemGeneralSettings,
+  SystemUser,
+  SystemUserPublicKey,
 } from './systemTypes'
 import { isRecord, asString, asStringArray, child, isFlagPresent } from './configTree'
 
 // --- general settings --------------------------------------------------
 
 export function parseGeneralSettings(system: unknown): SystemGeneralSettings {
-  if (system === undefined) return blankGeneralSettings()
+  const configManagement = child(system, 'config-management')
   return {
     hostName: asString(child(system, 'host-name')),
     domainName: asString(child(system, 'domain-name')),
     domainSearch: asStringArray(child(system, 'domain-search')),
     nameServers: asStringArray(child(system, 'name-server')),
     timeZone: asString(child(system, 'time-zone')),
+    undoAction: asString(child(child(configManagement, 'commit-confirm'), 'action')),
+    commitRevisions: asString(child(configManagement, 'commit-revisions')),
   }
 }
 
@@ -62,6 +60,7 @@ function parseUser(username: string, raw: unknown): SystemUser {
     fullName: asString(child(raw, 'full-name')),
     disabled: isFlagPresent(raw, 'disable'),
     hasPassword: child(authRoot, 'encrypted-password') !== undefined,
+    hasPlaintextPassword: child(authRoot, 'plaintext-password') !== undefined,
     publicKeys,
   }
 }
@@ -88,37 +87,21 @@ function parseRemoteHost(address: string, raw: unknown): SyslogRemoteHost {
   return {
     address,
     facilities: parseFacilityRules(raw),
-    protocol: asString(child(raw, 'protocol')) as 'tcp' | 'udp' | undefined,
+    protocol: asString(child(raw, 'protocol')),
     port: asString(child(raw, 'port')),
   }
 }
 
-export function parseSyslogConfig(system: unknown): SystemSyslogConfig {
-  const syslogRoot = child(system, 'syslog')
-  if (syslogRoot === undefined) return blankSyslogConfig()
-
-  const remoteRoot = child(syslogRoot, 'remote')
-  const remote = isRecord(remoteRoot)
-    ? Object.entries(remoteRoot)
-        .map(([address, raw]) => parseRemoteHost(address, raw))
-        .sort((a, b) => a.address.localeCompare(b.address))
-    : []
-
-  return {
-    local: parseFacilityRules(child(syslogRoot, 'local')),
-    remote,
-  }
+export function parseSyslogLocal(system: unknown): SyslogFacilityRule[] {
+  return parseFacilityRules(child(child(system, 'syslog'), 'local'))
 }
 
-// --- top level -------------------------------------------------------------
-
-export function parseSystemConfig(system: unknown): SystemConfig {
-  return {
-    general: parseGeneralSettings(system),
-    staticHostMappings: parseStaticHostMappings(system),
-    users: parseUsers(system),
-    syslog: parseSyslogConfig(system),
-  }
+export function parseSyslogRemote(system: unknown): SyslogRemoteHost[] {
+  const root = child(child(system, 'syslog'), 'remote')
+  if (!isRecord(root)) return []
+  return Object.entries(root)
+    .map(([address, raw]) => parseRemoteHost(address, raw))
+    .sort((a, b) => a.address.localeCompare(b.address))
 }
 
 // --- path builders -----------------------------------------------------
@@ -133,10 +116,6 @@ export function staticHostMappingPath(hostName: string, ...rest: string[]): stri
 
 export function userPath(username: string, ...rest: string[]): string[] {
   return systemPath('login', 'user', username, ...rest)
-}
-
-export function publicKeyPath(username: string, identifier: string, ...rest: string[]): string[] {
-  return userPath(username, 'authentication', 'public-keys', identifier, ...rest)
 }
 
 export function syslogLocalPath(...rest: string[]): string[] {

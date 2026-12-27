@@ -14,18 +14,13 @@ beforeEach(() => {
   useConfirmWindowStore.setState({ window: null })
 })
 
-describe('PowerPage', () => {
-  it('nudges toward exporting the configuration before a reboot/poweroff', () => {
-    renderWithProviders(<PowerPage />)
-    expect(screen.getByRole('link', { name: /exporting a copy of the current configuration/i })).toHaveAttribute(
-      'href',
-      '/config-tree',
-    )
-  })
+it("doesn't suggest an export for restoring the router", () => {
+  renderWithProviders(<PowerPage />)
+  expect(screen.getByText(/can't be used to restore the router/)).toBeInTheDocument()
 })
 
 describe('PowerPage - reboot', () => {
-  it('requires a second click to confirm, then sends the reboot command', async () => {
+  it('asks first, then sends the reboot command', async () => {
     const user = userEvent.setup()
     let rebootCallCount = 0
     server.use(http.post('/api/system/reboot', () => {
@@ -35,12 +30,12 @@ describe('PowerPage - reboot', () => {
     renderWithProviders(<PowerPage />)
 
     await user.click(screen.getByRole('button', { name: 'Reboot' }))
-    expect(screen.getByRole('button', { name: 'Confirm reboot?' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Reboot the router?' })).toBeInTheDocument()
     expect(rebootCallCount).toBe(0)
 
-    await user.click(screen.getByRole('button', { name: 'Confirm reboot?' }))
+    await user.click(screen.getByRole('button', { name: 'Reboot now' }))
     await waitFor(() => expect(rebootCallCount).toBe(1))
-    expect(await screen.findByText(/reboot command sent/i)).toBeInTheDocument()
+    expect(await screen.findByText(/router is restarting/i)).toBeInTheDocument()
   })
 
   it('shows an error message when the reboot request fails', async () => {
@@ -51,7 +46,7 @@ describe('PowerPage - reboot', () => {
     renderWithProviders(<PowerPage />)
 
     await user.click(screen.getByRole('button', { name: 'Reboot' }))
-    await user.click(screen.getByRole('button', { name: 'Confirm reboot?' }))
+    await user.click(screen.getByRole('button', { name: 'Reboot now' }))
 
     expect(await screen.findByText(/unreachable/i)).toBeInTheDocument()
   })
@@ -60,7 +55,7 @@ describe('PowerPage - reboot', () => {
     const c = (id: string) => ({ id, op: { op: 'set' as const, path: ['system', 'host-name'], value: id }, label: id })
     useUnsavedCommitStore.setState({ committedChanges: [c('a'), c('b')] })
     renderWithProviders(<PowerPage />)
-    expect(screen.getByText(/2 committed changes aren't saved and will be lost/i)).toBeInTheDocument()
+    expect(screen.getAllByText(/2 committed changes aren't saved and will be lost/i)).toHaveLength(2)
   })
 
   it('does not warn when nothing committed is unsaved', () => {
@@ -83,21 +78,21 @@ describe('PowerPage - poweroff', () => {
     renderWithProviders(<PowerPage />)
 
     await user.click(screen.getByRole('button', { name: /power off…/i }))
-    expect(await screen.findByText('router1', { selector: 'span' })).toBeInTheDocument()
+    expect(await screen.findByText('Enter router1 to confirm.')).toBeInTheDocument()
     const confirmButton = screen.getByRole('button', { name: 'Power off now' })
     expect(confirmButton).toBeDisabled()
 
-    await user.type(screen.getByLabelText(/hostname/i), 'wrong-name')
+    await user.type(screen.getByLabelText(/host name of the router/i), 'wrong-name')
     expect(confirmButton).toBeDisabled()
     expect(poweroffCallCount).toBe(0)
 
-    await user.clear(screen.getByLabelText(/hostname/i))
-    await user.type(screen.getByLabelText(/hostname/i), 'router1')
+    await user.clear(screen.getByLabelText(/host name of the router/i))
+    await user.type(screen.getByLabelText(/host name of the router/i), 'router1')
     expect(confirmButton).not.toBeDisabled()
 
     await user.click(confirmButton)
     await waitFor(() => expect(poweroffCallCount).toBe(1))
-    expect(await screen.findByText(/poweroff command sent/i)).toBeInTheDocument()
+    expect(await screen.findByText(/router is shutting down/i)).toBeInTheDocument()
   })
 
   it('shows an error message when the poweroff request fails', async () => {
@@ -109,8 +104,8 @@ describe('PowerPage - poweroff', () => {
     renderWithProviders(<PowerPage />)
 
     await user.click(screen.getByRole('button', { name: /power off…/i }))
-    await screen.findByLabelText(/hostname/i)
-    await user.type(screen.getByLabelText(/hostname/i), 'router1')
+    await screen.findByLabelText(/host name of the router/i)
+    await user.type(screen.getByLabelText(/host name of the router/i), 'router1')
     await user.click(screen.getByRole('button', { name: 'Power off now' }))
 
     expect(await screen.findByText(/unreachable/i)).toBeInTheDocument()
@@ -186,7 +181,7 @@ describe('PowerPage - save configuration', () => {
 })
 
 describe('PowerPage - rollback', () => {
-  it('requires a second click to confirm, then always requests a commit-confirm window', async () => {
+  it('asks first, then always requests a commit-confirm window', async () => {
     const user = userEvent.setup()
     let requestedConfirmSeconds: number | undefined
     server.use(
@@ -199,10 +194,10 @@ describe('PowerPage - rollback', () => {
     renderWithProviders(<PowerPage />)
 
     await user.click(screen.getByRole('button', { name: 'Rollback' }))
-    expect(screen.getByRole('button', { name: 'Confirm rollback?' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Roll back' })).toBeInTheDocument()
     expect(requestedConfirmSeconds).toBeUndefined()
 
-    await user.click(screen.getByRole('button', { name: 'Confirm rollback?' }))
+    await user.click(screen.getByRole('button', { name: 'Roll back' }))
     expect(await screen.findByText(/rolled back to the last saved configuration/i)).toBeInTheDocument()
     expect(requestedConfirmSeconds).toBeGreaterThan(0)
   })
@@ -215,7 +210,7 @@ describe('PowerPage - rollback', () => {
     renderWithProviders(<PowerPage />, { queryClient })
 
     await user.click(screen.getByRole('button', { name: 'Rollback' }))
-    await user.click(screen.getByRole('button', { name: 'Confirm rollback?' }))
+    await user.click(screen.getByRole('button', { name: 'Roll back' }))
     await user.click(await screen.findByRole('button', { name: /keep this rollback/i }))
     await screen.findByText(/rolled back to the last saved configuration/i)
 
@@ -230,7 +225,7 @@ describe('PowerPage - rollback', () => {
     renderWithProviders(<PowerPage />, { queryClient })
 
     await user.click(screen.getByRole('button', { name: 'Rollback' }))
-    await user.click(screen.getByRole('button', { name: 'Confirm rollback?' }))
+    await user.click(screen.getByRole('button', { name: 'Roll back' }))
     await screen.findByText(/rolled back to the last saved configuration/i)
 
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['config-tree'] })
@@ -245,7 +240,7 @@ describe('PowerPage - rollback', () => {
     renderWithProviders(<PowerPage />)
 
     await user.click(screen.getByRole('button', { name: 'Rollback' }))
-    await user.click(screen.getByRole('button', { name: 'Confirm rollback?' }))
+    await user.click(screen.getByRole('button', { name: 'Roll back' }))
 
     await waitFor(() => {
       expect(useUnsavedCommitStore.getState().committedChanges).toHaveLength(0)
@@ -261,7 +256,7 @@ describe('PowerPage - rollback', () => {
     renderWithProviders(<PowerPage />)
 
     await user.click(screen.getByRole('button', { name: 'Rollback' }))
-    await user.click(screen.getByRole('button', { name: 'Confirm rollback?' }))
+    await user.click(screen.getByRole('button', { name: 'Roll back' }))
 
     const keepButton = await screen.findByRole('button', { name: /keep this rollback/i })
     await user.click(keepButton)
@@ -279,7 +274,7 @@ describe('PowerPage - rollback', () => {
       renderWithProviders(<PowerPage />)
 
       await user.click(screen.getByRole('button', { name: 'Rollback' }))
-      await user.click(screen.getByRole('button', { name: 'Confirm rollback?' }))
+      await user.click(screen.getByRole('button', { name: 'Roll back' }))
       await screen.findByRole('button', { name: /keep this rollback/i })
       expect(screen.getByText(/\ds left/)).toBeInTheDocument()
 
@@ -311,7 +306,7 @@ describe('PowerPage - rollback', () => {
     renderWithProviders(<PowerPage />)
 
     await user.click(screen.getByRole('button', { name: 'Rollback' }))
-    await user.click(screen.getByRole('button', { name: 'Confirm rollback?' }))
+    await user.click(screen.getByRole('button', { name: 'Roll back' }))
 
     expect(await screen.findByText(/unreachable/i)).toBeInTheDocument()
   })

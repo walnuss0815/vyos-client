@@ -11,6 +11,8 @@ interface InstantActionProps {
   confirmLabel: string
   /** Whether it destroys something. */
   danger?: boolean
+  /** Whether it can't be confirmed yet, because `children` ask for something. */
+  disabled?: boolean
   /** The RowAction or Button that asks for it. */
   trigger: (props: { onClick: () => void; loading: boolean }) => ReactNode
   /** What will happen, and how long it can take. */
@@ -19,7 +21,15 @@ interface InstantActionProps {
 
 /** An action that doesn't wait for a commit, such as deleting an image. It
  * asks first, and continues if the dialog is closed in the meantime. */
-export default function InstantAction({ run, title, confirmLabel, danger, trigger, children }: InstantActionProps) {
+export default function InstantAction({
+  run,
+  title,
+  confirmLabel,
+  danger,
+  disabled,
+  trigger,
+  children,
+}: InstantActionProps) {
   const [asking, setAsking] = useState(false)
   const [running, setRunning] = useState(false)
   const [error, setError] = useState<string>()
@@ -55,7 +65,12 @@ export default function InstantAction({ run, title, confirmLabel, danger, trigge
               <Button variant="default" data-autofocus onClick={close}>
                 {running ? 'Close' : 'Cancel'}
               </Button>
-              <Button color={danger ? 'red' : undefined} loading={running} onClick={() => void confirm()}>
+              <Button
+                color={danger ? 'red' : undefined}
+                disabled={disabled}
+                loading={running}
+                onClick={() => void confirm()}
+              >
                 {confirmLabel}
               </Button>
             </>
@@ -63,7 +78,7 @@ export default function InstantAction({ run, title, confirmLabel, danger, trigge
         >
           <Stack gap="xs">
             {error && <Alert color="red">{error}</Alert>}
-            <span>{children}</span>
+            <div>{children}</div>
           </Stack>
         </Modal>
       )}

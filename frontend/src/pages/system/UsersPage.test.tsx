@@ -1,11 +1,11 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
-import { useSessionStore } from '../../store/session'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { useSessionStore } from '../../store/session'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import UsersPage from './UsersPage'
 
 const SYSTEM = {
@@ -14,14 +14,19 @@ const SYSTEM = {
       admin: {
         'full-name': 'Administrator',
         authentication: {
-          'encrypted-password': '$6$masked',
-          'public-keys': { 'admin@laptop': { key: 'AAAA...', type: 'ssh-ed25519' } },
+          'encrypted-password': '••••••••',
+          'public-keys': { 'admin@laptop': { key: '••••••••', type: 'ssh-ed25519' } },
         },
       },
-      guest: { disable: {} },
+      guest: { disable: {}, authentication: { 'encrypted-password': '••••••••' } },
     },
   },
 }
+const userPath = (name: string, ...rest: string[]) => ['system', 'login', 'user', name, ...rest]
+
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+const field = (name: string) => screen.getByRole('textbox', { name })
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
 
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
@@ -30,15 +35,18 @@ beforeEach(() => {
   server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: SYSTEM })))
 })
 
-describe('UsersPage', () => {
-  it('renders users with their full name, disabled state, and "you" badge', async () => {
-    renderWithProviders(<UsersPage />)
+async function openForm(button: string) {
+  renderWithProviders(<UsersPage />)
+  await userEvent.click(await screen.findByRole('button', { name: button }))
+  await screen.findByRole('dialog')
+}
 
-    expect(await screen.findByText('admin')).toBeInTheDocument()
-    expect(screen.getByText('guest')).toBeInTheDocument()
-    expect(screen.getByText('Administrator')).toBeInTheDocument()
-    expect(screen.getByText('you')).toBeInTheDocument()
-    expect(screen.getByText('disabled')).toBeInTheDocument()
+describe('UsersPage', () => {
+  it('lists the users and warns about locking oneself out', async () => {
+    renderWithProviders(<UsersPage />)
+    expect(await screen.findByRole('row', { name: /^admin\s*You Administrator set admin@laptop/ })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: /^guest\s*Disabled/ })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(/you are locked out/)
   })
 
   it('shows an error message when the query fails', async () => {
@@ -47,137 +55,84 @@ describe('UsersPage', () => {
     expect(await screen.findByText(/failed to load system configuration/i)).toBeInTheDocument()
   })
 
-  it('creates a new user with a password', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<UsersPage />)
-    await screen.findByText('admin')
-
-    await user.click(screen.getByRole('button', { name: /\+ new user/i }))
-    await user.type(screen.getByLabelText(/username/i), 'bob')
-    await user.type(screen.getByLabelText(/^password/i), 'secret123')
-    await user.click(screen.getByRole('button', { name: /queue user creation/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: ['system', 'login', 'user', 'bob', 'authentication', 'plaintext-password'],
-      value: 'secret123',
-    })
+  it('adds a user with only a name', async () => {
+    await openForm('Add user')
+    await fill(field('Name'), 'bob')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([{ op: 'set', path: userPath('bob') }])
   })
 
-  // Regression test: userFormToOps used to queue nothing at all for a
-  // user created with only a username (no full name, password, disable,
-  // or SSH key), silently leaving the pending-changes cart empty with
-  // nothing to commit.
-  it('queues a pending change for a user created with only a username', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<UsersPage />)
-    await screen.findByText('admin')
+  it('adds a user with a password and a key', async () => {
+    await openForm('Add user')
+    await fill(field('Name'), 'bob')
+    await fill(screen.getByLabelText('Password'), 'secret123')
+    await click('Add SSH key')
+    await click('Queue changes')
+    expect(field('Key name')).toHaveAccessibleDescription('Enter a name.')
+    expect(queuedOps()).toEqual([])
 
-    await user.click(screen.getByRole('button', { name: /\+ new user/i }))
-    await user.type(screen.getByLabelText(/username/i), 'bob')
-    await user.click(screen.getByRole('button', { name: /queue user creation/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({ op: 'set', path: ['system', 'login', 'user', 'bob'] })
+    await fill(field('Key name'), 'bob@laptop')
+    await fill(field('Public key'), 'ssh-ed25519 AAAA bob@laptop')
+    expect(field('Public key')).toHaveAccessibleDescription(/only the long middle part/)
+    await fill(field('Public key'), 'AAAA')
+    await click('Queue changes')
+    const key = userPath('bob', 'authentication', 'public-keys', 'bob@laptop')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: userPath('bob', 'authentication', 'plaintext-password'), value: 'secret123' },
+      { op: 'set', path: [...key, 'type'], value: 'ssh-ed25519' },
+      { op: 'set', path: [...key, 'key'], value: 'AAAA' },
+    ])
+    expect(screen.getByRole('row', { name: /^bob\s*New set bob@laptop/ })).toBeInTheDocument()
+    // The queued key is not lost when the user is opened again.
+    await click('Edit user bob')
+    expect(field('Public key')).toHaveAttribute('placeholder', 'Set, leave blank to keep')
   })
 
-  // Regression test: an SSH public key used to only be addable AFTER
-  // a user already existed - see UserForm.tsx's "First SSH public
-  // key" field.
-  it('creates a new user with a first SSH public key, all in one commit, and no password needed', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<UsersPage />)
-    await screen.findByText('admin')
-
-    await user.click(screen.getByRole('button', { name: /\+ new user/i }))
-    await user.type(screen.getByLabelText(/username/i), 'bob')
-
-    const form = screen.getByText('New user').closest('div.rounded-xl')
-    if (!form) throw new Error('create form not found')
-    await user.type(within(form as HTMLElement).getByPlaceholderText('alice@laptop'), 'bob@laptop')
-    await user.type(within(form as HTMLElement).getByPlaceholderText(/base64 key data only/i), 'AAAABBBB')
-    await user.click(within(form as HTMLElement).getByRole('button', { name: /queue user creation/i }))
-
-    const ops = usePendingChangesStore.getState().changes.map((c) => c.op)
-    // No plaintext-password op at all - a bare username plus a first
-    // key needs no password, and setting the key's own deep path is
-    // enough for VyOS to create the user's ancestor nodes implicitly.
-    expect(ops).not.toContainEqual(
-      expect.objectContaining({ path: ['system', 'login', 'user', 'bob', 'authentication', 'plaintext-password'] }),
-    )
-    expect(ops).toContainEqual({
-      op: 'set',
-      path: ['system', 'login', 'user', 'bob', 'authentication', 'public-keys', 'bob@laptop', 'key'],
-      value: 'AAAABBBB',
-    })
-    expect(ops).toContainEqual({
-      op: 'set',
-      path: ['system', 'login', 'user', 'bob', 'authentication', 'public-keys', 'bob@laptop', 'type'],
-      value: 'ssh-ed25519',
-    })
+  it.each([
+    ['admin', 'admin already exists.'],
+    ['a b', 'Use only letters, digits, dots, - and _.'],
+  ])('rejects the name %s', async (name, error) => {
+    await openForm('Add user')
+    await fill(field('Name'), name)
+    expect(field('Name')).toHaveAccessibleDescription(error)
   })
 
-  it('deletes a user', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<UsersPage />)
-    await screen.findByText('guest')
-
-    const guestCard = screen.getByText('guest').closest('div.rounded-xl')
-    if (!guestCard) throw new Error('guest card not found')
-    await user.click(within(guestCard as HTMLElement).getByRole('button', { name: /^delete$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'delete', path: ['system', 'login', 'user', 'guest'] })
+  it('removes a password and a key', async () => {
+    useSessionStore.setState({ user: 'someone' })
+    await openForm('Edit user admin')
+    await click('Remove Password')
+    await click('Remove SSH key 1')
+    expect(within(screen.getByRole('dialog')).queryByRole('alert')).not.toBeInTheDocument()
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'delete', path: userPath('admin', 'authentication', 'encrypted-password') },
+      { op: 'delete', path: userPath('admin', 'authentication', 'public-keys', 'admin@laptop') },
+    ])
   })
 
-  it('shows configured SSH keys and adds a new one', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<UsersPage />)
-    await screen.findByText('admin@laptop')
+  it('warns before every change that can lock oneself out', async () => {
+    await openForm('Edit user admin')
+    const warning = () => within(screen.getByRole('dialog')).queryByRole('alert')
+    expect(warning()).not.toBeInTheDocument()
 
-    const adminCard = screen.getByText('Administrator').closest('div.rounded-xl')
-    if (!adminCard) throw new Error('admin card not found')
-    await user.click(within(adminCard as HTMLElement).getByRole('button', { name: /\+ add key/i }))
-    await user.type(within(adminCard as HTMLElement).getByPlaceholderText('alice@laptop'), 'admin@phone')
-    await user.type(
-      within(adminCard as HTMLElement).getByPlaceholderText(/base64 key data only/i),
-      'AAAABBBB',
-    )
-    await user.click(within(adminCard as HTMLElement).getByRole('button', { name: /^add key$/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes.map((c) => c.op)).toContainEqual({
-      op: 'set',
-      path: [
-        'system',
-        'login',
-        'user',
-        'admin',
-        'authentication',
-        'public-keys',
-        'admin@phone',
-        'key',
-      ],
-      value: 'AAAABBBB',
-    })
+    await fill(screen.getByLabelText('Password'), 'new')
+    expect(warning()).toHaveTextContent(/only sign in with the new password/)
+    await userEvent.clear(screen.getByLabelText('Password'))
+    await click('Remove Password')
+    expect(warning()).toHaveTextContent(/can't sign in to this app any more/)
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Disable this user' }))
+    expect(warning()).toHaveTextContent(/Once it is disabled/)
   })
 
-  it('removes an existing SSH key', async () => {
-    const user = userEvent.setup()
+  it('asks before it deletes your own user, but not for others', async () => {
     renderWithProviders(<UsersPage />)
-    await screen.findByText('admin@laptop')
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete user guest' }))
+    expect(queuedOps()).toEqual([{ op: 'delete', path: userPath('guest') }])
 
-    const row = screen.getByText('admin@laptop').closest('li')
-    if (!row) throw new Error('key row not found')
-    await user.click(within(row).getByRole('button', { name: /remove/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({
-      op: 'delete',
-      path: ['system', 'login', 'user', 'admin', 'authentication', 'public-keys', 'admin@laptop'],
-    })
+    await click('Delete user admin')
+    expect(screen.getByRole('dialog', { name: 'Delete user admin?' })).toHaveTextContent(/can't sign in with it any more/)
+    expect(queuedOps()).toHaveLength(1)
+    await click('Delete')
+    await waitFor(() => expect(queuedOps().at(-1)).toEqual({ op: 'delete', path: userPath('admin') }))
   })
 })

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
-  parseSystemConfig,
-  publicKeyPath,
+  parseGeneralSettings,
+  parseStaticHostMappings,
+  parseSyslogLocal,
+  parseSyslogRemote,
+  parseUsers,
   staticHostMappingPath,
   syslogLocalPath,
   syslogRemotePath,
@@ -9,40 +12,44 @@ import {
   userPath,
 } from './systemParse'
 
-describe('parseSystemConfig - general settings', () => {
+describe('general settings', () => {
   it('returns blanks when system is absent', () => {
-    const config = parseSystemConfig(undefined)
-    expect(config.general).toEqual({
+    expect(parseGeneralSettings(undefined)).toEqual({
       hostName: undefined,
       domainName: undefined,
       domainSearch: [],
       nameServers: [],
       timeZone: undefined,
     })
-    expect(config.staticHostMappings).toEqual([])
-    expect(config.users).toEqual([])
-    expect(config.syslog).toEqual({ local: [], remote: [] })
+    expect(parseStaticHostMappings(undefined)).toEqual([])
+    expect(parseUsers(undefined)).toEqual([])
+    expect(parseSyslogLocal(undefined)).toEqual([])
+    expect(parseSyslogRemote(undefined)).toEqual([])
   })
 
   it('parses host-name, domain-name, time-zone', () => {
     const system = { 'host-name': 'router1', 'domain-name': 'example.com', 'time-zone': 'UTC' }
-    const config = parseSystemConfig(system)
-    expect(config.general.hostName).toBe('router1')
-    expect(config.general.domainName).toBe('example.com')
-    expect(config.general.timeZone).toBe('UTC')
+    expect(parseGeneralSettings(system).hostName).toBe('router1')
+    expect(parseGeneralSettings(system).domainName).toBe('example.com')
+    expect(parseGeneralSettings(system).timeZone).toBe('UTC')
+  })
+
+  it('parses what happens to an unconfirmed commit', () => {
+    const system = { 'config-management': { 'commit-confirm': { action: 'reload' }, 'commit-revisions': '20' } }
+    expect(parseGeneralSettings(system)).toMatchObject({ undoAction: 'reload', commitRevisions: '20' })
   })
 
   it('parses multi-valued domain-search and name-server, normalizing a single value to a one-element array', () => {
     const multi = { 'domain-search': ['a.com', 'b.com'], 'name-server': ['1.1.1.1', '9.9.9.9'] }
     const single = { 'domain-search': 'a.com', 'name-server': '1.1.1.1' }
-    expect(parseSystemConfig(multi).general.domainSearch).toEqual(['a.com', 'b.com'])
-    expect(parseSystemConfig(multi).general.nameServers).toEqual(['1.1.1.1', '9.9.9.9'])
-    expect(parseSystemConfig(single).general.domainSearch).toEqual(['a.com'])
-    expect(parseSystemConfig(single).general.nameServers).toEqual(['1.1.1.1'])
+    expect(parseGeneralSettings(multi).domainSearch).toEqual(['a.com', 'b.com'])
+    expect(parseGeneralSettings(multi).nameServers).toEqual(['1.1.1.1', '9.9.9.9'])
+    expect(parseGeneralSettings(single).domainSearch).toEqual(['a.com'])
+    expect(parseGeneralSettings(single).nameServers).toEqual(['1.1.1.1'])
   })
 })
 
-describe('parseSystemConfig - static host mappings', () => {
+describe('static host mappings', () => {
   it('parses addresses and aliases for each host-name', () => {
     const system = {
       'static-host-mapping': {
@@ -52,8 +59,7 @@ describe('parseSystemConfig - static host mappings', () => {
         },
       },
     }
-    const config = parseSystemConfig(system)
-    expect(config.staticHostMappings).toEqual([
+    expect(parseStaticHostMappings(system)).toEqual([
       { hostName: 'fileserver', addresses: ['10.0.0.5', '10.0.0.6'], aliases: ['files', 'nas'] },
       { hostName: 'printer', addresses: ['10.0.0.7'], aliases: [] },
     ])
@@ -61,12 +67,11 @@ describe('parseSystemConfig - static host mappings', () => {
 
   it('sorts by host-name', () => {
     const system = { 'static-host-mapping': { 'host-name': { zeta: {}, alpha: {} } } }
-    const config = parseSystemConfig(system)
-    expect(config.staticHostMappings.map((m) => m.hostName)).toEqual(['alpha', 'zeta'])
+    expect(parseStaticHostMappings(system).map((m) => m.hostName)).toEqual(['alpha', 'zeta'])
   })
 })
 
-describe('parseSystemConfig - users', () => {
+describe('users', () => {
   it('parses full-name, disable, and hasPassword', () => {
     const system = {
       login: {
@@ -79,13 +84,13 @@ describe('parseSystemConfig - users', () => {
         },
       },
     }
-    const config = parseSystemConfig(system)
-    expect(config.users).toEqual([
+    expect(parseUsers(system)).toEqual([
       {
         username: 'alice',
         fullName: 'Alice Example',
         disabled: true,
         hasPassword: true,
+        hasPlaintextPassword: false,
         publicKeys: [],
       },
     ])
@@ -95,14 +100,13 @@ describe('parseSystemConfig - users', () => {
     const system = {
       login: { user: { alice: { authentication: { 'encrypted-password': '$6$realhashvalue' } } } },
     }
-    const config = parseSystemConfig(system)
-    expect(config.users[0]).not.toHaveProperty('encryptedPassword')
-    expect(config.users[0]).not.toHaveProperty('password')
+    expect(parseUsers(system)[0]).not.toHaveProperty('encryptedPassword')
+    expect(parseUsers(system)[0]).not.toHaveProperty('password')
   })
 
   it('reports hasPassword false when no password is configured', () => {
     const system = { login: { user: { alice: {} } } }
-    expect(parseSystemConfig(system).users[0].hasPassword).toBe(false)
+    expect(parseUsers(system)[0].hasPassword).toBe(false)
   })
 
   it('parses public keys, never exposing the key value', () => {
@@ -119,25 +123,22 @@ describe('parseSystemConfig - users', () => {
         },
       },
     }
-    const config = parseSystemConfig(system)
-    expect(config.users[0].publicKeys).toEqual([
+    expect(parseUsers(system)[0].publicKeys).toEqual([
       { identifier: 'alice@laptop', type: 'ssh-ed25519', options: 'from="10.0.0.0/24"', hasKey: true },
     ])
-    expect(config.users[0].publicKeys[0]).not.toHaveProperty('key')
+    expect(parseUsers(system)[0].publicKeys[0]).not.toHaveProperty('key')
   })
 
   it('sorts users by username', () => {
     const system = { login: { user: { zeta: {}, alpha: {} } } }
-    const config = parseSystemConfig(system)
-    expect(config.users.map((u) => u.username)).toEqual(['alpha', 'zeta'])
+    expect(parseUsers(system).map((u) => u.username)).toEqual(['alpha', 'zeta'])
   })
 })
 
-describe('parseSystemConfig - syslog', () => {
+describe('syslog', () => {
   it('parses local facility rules', () => {
     const system = { syslog: { local: { facility: { all: { level: 'info' }, kern: {} } } } }
-    const config = parseSystemConfig(system)
-    expect(config.syslog.local).toEqual([
+    expect(parseSyslogLocal(system)).toEqual([
       { facility: 'all', level: 'info' },
       { facility: 'kern', level: undefined },
     ])
@@ -155,8 +156,7 @@ describe('parseSystemConfig - syslog', () => {
         },
       },
     }
-    const config = parseSystemConfig(system)
-    expect(config.syslog.remote).toEqual([
+    expect(parseSyslogRemote(system)).toEqual([
       {
         address: '10.0.0.1',
         facilities: [{ facility: 'all', level: 'debug' }],
@@ -168,8 +168,7 @@ describe('parseSystemConfig - syslog', () => {
 
   it('sorts remote hosts by address', () => {
     const system = { syslog: { remote: { '10.0.0.2': {}, '10.0.0.1': {} } } }
-    const config = parseSystemConfig(system)
-    expect(config.syslog.remote.map((r) => r.address)).toEqual(['10.0.0.1', '10.0.0.2'])
+    expect(parseSyslogRemote(system).map((r) => r.address)).toEqual(['10.0.0.1', '10.0.0.2'])
   })
 })
 
@@ -190,19 +189,6 @@ describe('path builders', () => {
 
   it('builds a user path', () => {
     expect(userPath('alice', 'full-name')).toEqual(['system', 'login', 'user', 'alice', 'full-name'])
-  })
-
-  it('builds a public-key path', () => {
-    expect(publicKeyPath('alice', 'alice@laptop', 'type')).toEqual([
-      'system',
-      'login',
-      'user',
-      'alice',
-      'authentication',
-      'public-keys',
-      'alice@laptop',
-      'type',
-    ])
   })
 
   it('builds syslog local/remote paths', () => {
