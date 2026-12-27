@@ -70,7 +70,7 @@ export function PrefixesField({ values, update, submitted }: RouterAdvertFieldsP
                 value={entry.baseInterface}
                 onChange={(baseInterface) => change({ baseInterface })}
                 error={entry.baseInterface.trim() && entry.prefix.trim() !== '::/64' && 'Only possible for ::/64.'}
-                hint="Takes the prefixes from another interface."
+                hint="Takes the prefixes from another interface. Older versions of VyOS don't have this option."
               />
             )}
           </SimpleGrid>

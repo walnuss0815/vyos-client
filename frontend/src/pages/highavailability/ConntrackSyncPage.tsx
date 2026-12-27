@@ -246,7 +246,7 @@ function ConntrackSyncForm({ config, syncGroups, onClose }: ConntrackSyncFormPro
                 placeholder="60"
                 {...field('purgeTimeout')}
                 error={numberError(values.purgeTimeout, 1, 2147483647)}
-                hint="How long old entries are kept after a takeover."
+                hint="How long old entries are kept after a takeover. Older versions of VyOS don't have this option."
               />
               <TextField
                 label="Event queue (MB)"

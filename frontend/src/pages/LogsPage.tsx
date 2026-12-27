@@ -129,7 +129,7 @@ export default function LogsPage() {
             </Text>
           </LoadState>
         ) : (
-          <LoadState loaded={logs.loaded} isError={logs.isError} error="Failed to load this log.">
+          <LoadState loaded={logs.loaded} isError={logs.isError} error={logs.error ?? 'Failed to load this log.'}>
             <div>
               {logs.truncated && (
                 <Text size="xs" c="dimmed" mb={6}>

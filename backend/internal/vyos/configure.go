@@ -1,6 +1,10 @@
 package vyos
 
-import "context"
+import (
+	"context"
+	"errors"
+	"strings"
+)
 
 // Configure applies a batch of set/delete/comment operations to the
 // running configuration as a single atomic transaction (VyOS validates
@@ -20,6 +24,21 @@ func (c *Client) Configure(ctx context.Context, ops []ConfigOp, confirmTime int)
 		return &APIError{StatusCode: 400, Message: "no operations to apply"}
 	}
 
+	err := c.configure(ctx, ops, confirmTime)
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) || strings.TrimSpace(apiErr.Message) != "Set failed" {
+		return err
+	}
+	// After a set that VyOS rejected, older versions also reject valid ones,
+	// without a reason, until any request succeeds. This one changes nothing.
+	noOp := configureSingle{Op: "delete", Path: []string{"system", "static-host-mapping", "host-name", "vyos-client-no-such-host"}}
+	if c.doConfig(ctx, "/configure", noOp, nil) != nil {
+		return err
+	}
+	return c.configure(ctx, ops, confirmTime)
+}
+
+func (c *Client) configure(ctx context.Context, ops []ConfigOp, confirmTime int) error {
 	if len(ops) == 1 {
 		payload := configureSingle{
 			Op:          ops[0].Op,

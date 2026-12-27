@@ -29,7 +29,11 @@ export default function VrrpSettings({ settings }: { settings: QueuedNode<Settin
               {...field('disabled')}
               hint="Stops all VRRP groups and also the virtual servers, which are only in the Config Tree. To stop a single group, disable that group."
             />
-            <CheckField label="Send SNMP traps" {...field('snmpTraps')} />
+            <CheckField
+              label="Send SNMP traps"
+              {...field('snmpTraps')}
+              hint="Older versions of VyOS don't have this option."
+            />
             <SimpleGrid cols={2} spacing="xs">
               <TextField
                 label="Startup delay (seconds)"

@@ -108,12 +108,12 @@ function SshSettings({ config }: { config: QueuedNode<SshConfig> }) {
                 <CheckField
                   label="Security keys need their PIN"
                   {...field('fidoPinRequired')}
-                  hint="Only for logins with a FIDO2 key, such as a YubiKey."
+                  hint="Only for logins with a FIDO2 key, such as a YubiKey. Older versions of VyOS don't have this option."
                 />
                 <CheckField
                   label="Security keys need a touch"
                   {...field('fidoTouchRequired')}
-                  hint="Only for logins with a FIDO2 key, such as a YubiKey."
+                  hint="Only for logins with a FIDO2 key, such as a YubiKey. Older versions of VyOS don't have this option."
                 />
               </Stack>
             </Fieldset>
@@ -208,7 +208,13 @@ function SshSettings({ config }: { config: QueuedNode<SshConfig> }) {
               ].every((value) => value.length === 0)}
             >
               <Stack gap="xs">
-                <ListField label="Ciphers" placeholder="default" suggestions={SSH_CIPHERS} {...field('ciphers')} />
+                <ListField
+                  label="Ciphers"
+                  placeholder="default"
+                  suggestions={SSH_CIPHERS}
+                  {...field('ciphers')}
+                  hint="Older versions of VyOS don't have this option."
+                />
                 <ListField
                   label="Key exchange"
                   placeholder="default"

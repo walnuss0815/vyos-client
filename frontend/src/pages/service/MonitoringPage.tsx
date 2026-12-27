@@ -1,4 +1,4 @@
-import { Fieldset, SimpleGrid, Stack } from '@mantine/core'
+import { Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
 import CheckField from '../../components/CheckField'
 import EntriesField from '../../components/EntriesField'
 import EntryNameField from '../../components/EntryNameField'
@@ -153,6 +153,9 @@ function FrrExporterForm({ config }: { config: QueuedNode<FrrExporterValues> }) 
           <ListenFields values={values} update={update} defaultPort="9342" hint={NO_LOGIN} />
           <Fieldset legend="Additional values">
             <Stack gap="xs">
+              <Text size="xs" c="dimmed">
+                Older versions of VyOS don&apos;t have these options.
+              </Text>
               <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                 {FRR_OPTIONS.map(({ key, label, hint }) => (
                   <CheckField

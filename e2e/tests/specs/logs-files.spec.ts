@@ -15,7 +15,10 @@ test('shows, searches and switches the logs of the router', async ({ page }) => 
 
   await choiceField(page, 'Source').selectOption('facility')
   await choiceField(page, 'Facility').selectOption('daemon')
-  await expect(log).toContainText('systemd', { timeout: 60_000 })
+  // Only newer versions can filter by facility.
+  await expect(log.filter({ hasText: 'systemd' }).or(page.getByText("This version of VyOS doesn't have this log."))).toBeVisible({
+    timeout: 60_000,
+  })
   await choiceField(page, 'Source').selectOption('container')
   await expect(page.getByText('No containers yet.')).toBeVisible()
 })

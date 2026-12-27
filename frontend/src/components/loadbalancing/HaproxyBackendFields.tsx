@@ -243,7 +243,11 @@ export function HaproxyBackendMoreFields(form: HaproxyBackendFieldsProps) {
         <Stack gap="xs">
           <TimeoutFields form={form} placeholder="from the settings" />
           {!usesTcp && (
-            <CheckField label="Close the connection to the server after each answer" {...field('closeServer')} />
+            <CheckField
+              label="Close the connection to the server after each answer"
+              {...field('closeServer')}
+              hint="Older versions of VyOS don't have this option."
+            />
           )}
         </Stack>
       </OptionalFieldset>
@@ -282,7 +286,7 @@ const TIMEOUTS = [
     key: 'tunnelTimeout',
     label: 'Tunnel (seconds)',
     max: 86400,
-    hint: 'How long both sides of a WebSocket or a similar long connection can be silent.',
+    hint: "How long both sides of a WebSocket or a similar long connection can be silent. Older versions of VyOS don't have this option.",
   },
 ] as const
 

@@ -299,7 +299,7 @@ function HealthCheckFields({ values, update }: ContainerFieldsProps) {
           value={healthCommand}
           onChange={(value) => update('healthCommand', value)}
           error={healthCommand.includes("'") && "Can't contain a single quote (')."}
-          hint="Runs in the container and has to succeed. If this whole group is empty, nothing is checked, even if the image has a command for it."
+          hint="Runs in the container and has to succeed. If this whole group is empty, nothing is checked, even if the image has a command for it. Older versions of VyOS don't have these options."
         />
         <TextField
           label="Interval in seconds"

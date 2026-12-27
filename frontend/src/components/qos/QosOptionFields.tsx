@@ -207,21 +207,21 @@ export default function QosOptionFields({
         <CheckField
           label="Look behind NAT"
           {...field('natLookup')}
-          hint="Needed for fairness between internal hosts, because they all have the same address after source NAT."
+          hint="Needed for fairness between internal hosts, because they all have the same address after source NAT. Older versions of VyOS don't have this option."
         />
       )}
       {has('keepGso') && (
         <CheckField
           label="Don't split large packets"
           {...field('keepGso')}
-          hint="Needs less CPU at high rates, but other packets wait longer."
+          hint="Needs less CPU at high rates, but other packets wait longer. Older versions of VyOS don't have this option."
         />
       )}
       {has('ackFilter') && (
         <CheckField
           label="Drop needless ACKs"
           {...field('ackFilter')}
-          hint="For uplinks that are much slower than the downlink."
+          hint="For uplinks that are much slower than the downlink. Older versions of VyOS don't have this option."
         />
       )}
       {values.ackFilter && <CheckField label="Drop even more ACKs" {...field('ackFilterAggressive')} />}

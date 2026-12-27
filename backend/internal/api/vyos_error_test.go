@@ -11,6 +11,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/walnuss0815/vyos-client/backend/internal/vyos"
 )
 
 func TestHandleVyOSError_TimeoutOnConfigWrite(t *testing.T) {
@@ -55,5 +57,37 @@ func TestHandleVyOSError_TimeoutOnReadKeepsBadGateway(t *testing.T) {
 	s.handleVyOSError(rec, "reading configuration", fmt.Errorf("x: %w", context.DeadlineExceeded))
 	if rec.Code != http.StatusBadGateway {
 		t.Fatalf("status = %d, want 502", rec.Code)
+	}
+}
+
+func TestHandleVyOSError_WithoutTraceback(t *testing.T) {
+	const traceback = "Traceback (most recent call last):\n  File \"/usr/lib/x.py\", line 1, in f\n    g()\nConfigError: Path doesn't exist\n"
+	for message, want := range map[string]string{
+		"Name is missing\n\nCommit failed\n":                                                                 "Name is missing\n\nCommit failed\n",
+		"[ qos ]\n" + traceback + "\n[[qos]] failed\nCommit failed\n":                                        "[ qos ]\nConfigError: Path doesn't exist\n\n[[qos]] failed\nCommit failed\n",
+		traceback + "\nThe above exception was the direct cause of the following exception:\n\n" + traceback: "ConfigError: Path doesn't exist\nConfigError: Path doesn't exist\n",
+	} {
+		if got := withoutTraceback(message); got != want {
+			t.Errorf("withoutTraceback(%q) = %q, want %q", message, got, want)
+		}
+	}
+}
+
+func TestIsUnknownLog(t *testing.T) {
+	for name, tc := range map[string]struct {
+		path  []string
+		lines []string
+		err   error
+		want  bool
+	}{
+		"unknown command":    {path: []string{"log", "facility", "kern"}, err: &vyos.APIError{StatusCode: 400, Message: "\n  Invalid command: show log facility [kern]\n\n"}, want: true},
+		"taken for a number": {path: []string{"log", "frr"}, lines: []string{"'frr' is not a valid number"}, want: true},
+		"log":                {path: []string{"log", "frr"}, lines: []string{"started"}},
+		"empty log":          {path: []string{"log", "frr"}},
+		"other error":        {path: []string{"log", "frr"}, err: context.DeadlineExceeded},
+	} {
+		if got := isUnknownLog(tc.path, &vyos.LogLines{Lines: tc.lines}, tc.err); got != tc.want {
+			t.Errorf("%s: got %v, want %v", name, got, tc.want)
+		}
 	}
 }

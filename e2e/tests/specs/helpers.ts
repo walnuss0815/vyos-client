@@ -117,6 +117,36 @@ export async function removeService(page: Page, name: string): Promise<void> {
  * after failed attempts too, which is exactly when it matters.
  */
 export async function resetConfig(paths: string[][]): Promise<void> {
+  await withVyosApi(async (call) => {
+    const ops: { op: 'delete'; path: string[] }[] = []
+    for (const path of paths) {
+      if ((await call('/retrieve', { op: 'exists', path })).data) {
+        ops.push({ op: 'delete', path })
+      }
+    }
+    if (ops.length > 0) {
+      await call('/configure', ops)
+    }
+  })
+}
+
+/**
+ * Whether this VyOS release has a config path, for the options that older
+ * ones reject. The path must not be set: this deletes it, which only fails if
+ * the release doesn't know it.
+ */
+export async function vyosHas(...path: string[]): Promise<boolean> {
+  return withVyosApi(async (call) => {
+    const { success, error } = await call('/configure', { op: 'delete', path }, true)
+    if (!success && !error?.includes('is not valid')) throw new Error(`VyOS /configure failed: ${error}`)
+    return success
+  })
+}
+
+type VyosAnswer = { success: boolean; data?: unknown; error?: string }
+type VyosCall = (endpoint: string, payload: unknown, canFail?: boolean) => Promise<VyosAnswer>
+
+async function withVyosApi<T>(run: (call: VyosCall) => Promise<T>): Promise<T> {
   const baseUrl = process.env.VYOS_API_URL
   const key = process.env.E2E_VYOS_API_KEY
   if (!baseUrl || !key) {
@@ -125,24 +155,14 @@ export async function resetConfig(paths: string[][]): Promise<void> {
 
   const api = await request.newContext({ baseURL: baseUrl, ignoreHTTPSErrors: true })
   try {
-    const call = async (endpoint: string, payload: unknown) => {
+    return await run(async (endpoint, payload, canFail) => {
       const response = await api.post(endpoint, { multipart: { data: JSON.stringify(payload), key } })
-      const body = (await response.json()) as { success: boolean; data?: unknown; error?: string }
-      if (!body.success) {
+      const body = (await response.json()) as VyosAnswer
+      if (!body.success && !canFail) {
         throw new Error(`VyOS ${endpoint} failed: ${body.error ?? response.status()}`)
       }
-      return body.data
-    }
-
-    const ops: { op: 'delete'; path: string[] }[] = []
-    for (const path of paths) {
-      if (await call('/retrieve', { op: 'exists', path })) {
-        ops.push({ op: 'delete', path })
-      }
-    }
-    if (ops.length > 0) {
-      await call('/configure', ops)
-    }
+      return body
+    })
   } finally {
     await api.dispose()
   }

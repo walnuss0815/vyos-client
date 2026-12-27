@@ -78,7 +78,9 @@ test('imports a file, keeps it, and refuses a masked one', async ({ page }) => {
   await expect(page.getByText(/Passwords and keys are masked in this file/)).toBeVisible()
   await expect(button(page, 'Import configuration')).toBeDisabled()
 
-  await choose('system {\n static-host-mapping {\n  host-name e2e-import {\n   inet 192.0.2.12\n  }\n }\n}\n')
+  // Without a version in the file, VyOS updates it from the oldest one, which
+  // fails on some releases if there are no interfaces.
+  await choose('interfaces {\n loopback lo {\n }\n}\nsystem {\n static-host-mapping {\n  host-name e2e-import {\n   inet 192.0.2.12\n  }\n }\n}\n')
   await expect(page.getByLabel('Safe apply')).toBeChecked()
   await button(page, 'Import configuration').click()
   await button(page, 'Keep changes').click({ timeout: 60_000 })

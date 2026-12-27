@@ -128,6 +128,45 @@ func TestConfigure_ConfirmTimeIsTopLevel(t *testing.T) {
 	}
 }
 
+// TestConfigure_RepairsSession covers older VyOS versions, which reject valid
+// changes after an invalid one until another request succeeds.
+func TestConfigure_RepairsSession(t *testing.T) {
+	const setFailed = `{"success": false, "error": "Set failed\n", "data": null}`
+	const ok = `{"success": true, "data": "", "error": null}`
+	for name, tc := range map[string]struct {
+		answers  []string
+		wantOps  []string
+		wantFail bool
+	}{
+		"repaired":       {[]string{setFailed, ok, ok}, []string{"set", "delete", "set"}, false},
+		"not repairable": {[]string{setFailed, setFailed}, []string{"set", "delete"}, true},
+		"with a reason":  {[]string{`{"success": false, "error": "[x] is not valid\n\nSet failed\n"}`}, []string{"set"}, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var ops []string
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var op struct{ Op string }
+				_ = json.Unmarshal([]byte(r.FormValue("data")), &op)
+				ops = append(ops, op.Op)
+				answer := tc.answers[len(ops)-1]
+				if answer != ok {
+					w.WriteHeader(http.StatusBadRequest)
+				}
+				_, _ = io.WriteString(w, answer)
+			}))
+			defer srv.Close()
+			c, err := vyos.New(vyos.Config{BaseURL: srv.URL, APIKey: "k"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = c.Configure(context.Background(), []vyos.ConfigOp{{Op: vyos.OpSet, Path: []string{"a"}}}, 0)
+			if (err != nil) != tc.wantFail || strings.Join(ops, " ") != strings.Join(tc.wantOps, " ") {
+				t.Errorf("err = %v, ops = %v, want fail = %v, ops = %v", err, ops, tc.wantFail, tc.wantOps)
+			}
+		})
+	}
+}
+
 func TestConfigure_RejectsEmptyOps(t *testing.T) {
 	fake := testutil.New("test-key")
 	defer fake.Close()
