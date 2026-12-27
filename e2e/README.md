@@ -144,7 +144,7 @@ passes before merging.
 
 ### What's actually tested
 
-`tests/specs/` has 19 specs total. Three cover the login/masking/commit
+`tests/specs/` has 20 specs total. Three cover the login/masking/commit
 pipeline itself:
 
 - **`AUTH_MODE=vyos-users` login against a real VyOS-hashed password**
@@ -172,10 +172,11 @@ pipeline itself:
   VM, not just trusting the UI's optimistic state. Restores the
   original hostname afterward.
 
-The remaining 16 cover most other major configuration areas - one spec
+The remaining 17 cover most other major configuration areas - one spec
 per area, each driving that area's own real page/form (not raw Config
 Tree edits), committing against the real VM, and reloading to confirm
 the change genuinely persisted: `interfaces.spec.ts` (eth0 description),
+`interfaces-vrf.spec.ts` (VRF, created and deleted),
 `static-routes.spec.ts`, `firewall.spec.ts` (custom ruleset + rule),
 `firewall-zones.spec.ts` (zone + member interfaces),
 `nat.spec.ts` (source/masquerade rule), `dhcp.spec.ts` (shared network/

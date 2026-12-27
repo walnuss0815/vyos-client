@@ -1,137 +1,120 @@
+import { Button, Stack, TextInput } from '@mantine/core'
 import { useState } from 'react'
-import LoadError from '../../components/LoadError'
+import { AreaAction } from '../../components/AreaLayout'
+import DataTable, { type Column } from '../../components/DataTable'
+import FormDrawer from '../../components/FormDrawer'
+import InfoTooltip from '../../components/InfoTooltip'
+import LoadState from '../../components/LoadState'
+import RowAction from '../../components/RowAction'
 import { useInterfaceConfig } from '../../hooks/useInterfaceConfig'
-import { buttonClass, inputClass, labelClass } from '../../lib/formStyles'
 import { noExtensionInputProps } from '../../lib/inputProtection'
 import { vrfPath } from '../../lib/interfaceParse'
 import type { Vrf } from '../../lib/interfaceTypes'
+import { compareNumbers, compareStrings } from '../../lib/sortable'
 import { isValidVyOSIdentifier } from '../../lib/vyosIdentifier'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 
+const columns: Column<Vrf>[] = [
+  { label: 'Name', render: (vrf) => vrf.name, compare: (a, b) => compareStrings(a.name, b.name), mono: true },
+  {
+    label: 'Routing table',
+    render: (vrf) => vrf.table,
+    compare: (a, b) => compareNumbers(Number(a.table), Number(b.table)),
+    mono: true,
+  },
+]
+
 export default function VrfPage() {
-  const { vrfs, vrfsLoaded, isLoading, isError } = useInterfaceConfig()
-  const [showCreate, setShowCreate] = useState(false)
+  const { vrfs, vrfsLoaded, isError } = useInterfaceConfig()
+  const [adding, setAdding] = useState(false)
+  const add = usePendingChangesStore((s) => s.add)
+
+  function queueDelete({ name }: Vrf) {
+    add({ op: { op: 'delete', path: vrfPath(name) }, label: `delete vrf name ${name}` })
+  }
+
+  const addButton = <Button onClick={() => setAdding(true)}>Add VRF</Button>
 
   return (
-    <div>
-      <div className="mb-4 flex items-center justify-between">
-        <p className="text-sm text-slate-400">
-          A VRF is its own isolated routing table - assign an interface to one from the Ethernet/
-          Bonding/Bridge tabs. VyOS requires a routing table ID when a VRF is created, and it can't
-          be changed afterward - delete and re-create the VRF instead.
-        </p>
-        <button
-          onClick={() => setShowCreate((v) => !v)}
-          className={`shrink-0 bg-accent-600 ${buttonClass}`}
-        >
-          {showCreate ? 'Cancel' : '+ New VRF'}
-        </button>
-      </div>
+    <>
+      <AreaAction>{addButton}</AreaAction>
 
-      {showCreate && <CreateVrfForm onDone={() => setShowCreate(false)} />}
+      <LoadState loaded={vrfsLoaded} isError={isError} error="Failed to load VRF configuration.">
+        <DataTable
+          rows={vrfs}
+          rowKey={(vrf) => vrf.name}
+          columns={columns}
+          actions={(vrf) => <RowAction kind="delete" target={`VRF ${vrf.name}`} onClick={() => queueDelete(vrf)} />}
+          empty="No VRFs yet."
+          emptyAction={addButton}
+        />
+      </LoadState>
 
-      {isLoading && <p className="text-sm text-slate-400">Loading…</p>}
-      {isError && <LoadError>Failed to load VRF configuration.</LoadError>}
-
-      {vrfsLoaded && (
-        <div className="overflow-x-auto rounded-xl border border-surface-border">
-          <table className="w-full text-sm">
-            <thead className="bg-surface-900 text-left text-xs uppercase tracking-wide text-slate-500">
-              <tr>
-                <th className="px-4 py-2">Name</th>
-                <th className="px-4 py-2">Routing table</th>
-                <th className="px-4 py-2" />
-              </tr>
-            </thead>
-            <tbody>
-              {vrfs.map((vrf) => (
-                <VrfRow key={vrf.name} vrf={vrf} />
-              ))}
-              {vrfs.length === 0 && (
-                <tr>
-                  <td colSpan={3} className="px-4 py-6 text-center text-sm text-slate-500">
-                    No VRFs configured yet.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
+      {adding && <VrfForm existingNames={vrfs.map((vrf) => vrf.name)} onClose={() => setAdding(false)} />}
+    </>
   )
 }
 
-function CreateVrfForm({ onDone }: { onDone: () => void }) {
-  const [name, setName] = useState('')
-  const [table, setTable] = useState('')
+function VrfForm({ existingNames, onClose }: { existingNames: string[]; onClose: () => void }) {
+  const [nameInput, setNameInput] = useState('')
+  const [tableInput, setTableInput] = useState('')
   const add = usePendingChangesStore((s) => s.add)
 
-  const tableValid = /^\d+$/.test(table.trim())
-  const valid = isValidVyOSIdentifier(name.trim()) && tableValid
+  const name = nameInput.trim()
+  const table = tableInput.trim()
 
-  function submit() {
-    if (!valid) return
-    const vrfName = name.trim()
-    const tableId = table.trim()
+  function nameError() {
+    if (!name) return 'Enter a name.'
+    if (!isValidVyOSIdentifier(name)) return 'Use only letters, digits, - and _, starting with a letter or digit.'
+    if (existingNames.includes(name)) return `VRF ${name} already exists.`
+  }
+
+  function tableError() {
+    if (!table) return 'Enter a routing table ID.'
+    if (!/^\d+$/.test(table)) return 'Must be a whole number.'
+  }
+
+  function queue() {
     add({
-      op: { op: 'set', path: vrfPath(vrfName, 'table'), value: tableId },
-      label: `set vrf name ${vrfName} table '${tableId}'`,
+      op: { op: 'set', path: vrfPath(name, 'table'), value: table },
+      label: `set vrf name ${name} table '${table}'`,
     })
-    onDone()
   }
 
   return (
-    <div className="mb-4 rounded-xl border border-surface-border bg-surface-900 p-4">
-      <div className="grid grid-cols-2 gap-3">
-        <label className={labelClass}>
-          Name
-          <input
+    <FormDrawer title="Add VRF" dirty={name !== '' || table !== ''} onSubmit={queue} onClose={onClose}>
+      {(submitted) => (
+        <Stack gap="sm">
+          <TextInput
             {...noExtensionInputProps}
-            autoFocus
-            value={name}
-            onChange={(e) => setName(e.target.value)}
+            label="Name"
+            required
+            data-autofocus
             placeholder="red"
-            className={inputClass}
+            value={nameInput}
+            onChange={(e) => setNameInput(e.target.value)}
+            error={(submitted || name) && nameError()}
+            rightSection={
+              <InfoTooltip text="A VRF is a separate, isolated routing table. Interfaces are assigned to it on the Ethernet, Bonding and Bridge tabs." />
+            }
+            rightSectionPointerEvents="all"
           />
-        </label>
-        <label className={labelClass}>
-          Routing table ID
-          <input
+          <TextInput
             {...noExtensionInputProps}
-            value={table}
-            onChange={(e) => setTable(e.target.value)}
+            label="Routing table ID"
+            required
+            inputMode="numeric"
             placeholder="100"
-            className={inputClass}
+            value={tableInput}
+            onChange={(e) => setTableInput(e.target.value)}
+            error={(submitted || table) && tableError()}
+            rightSection={
+              <InfoTooltip text="Can't be changed later. To use another one, delete the VRF and create it again." />
+            }
+            rightSectionPointerEvents="all"
           />
-          {table.trim() !== '' && !tableValid && (
-            <span className="text-danger-500">Must be a whole number.</span>
-          )}
-        </label>
-      </div>
-      <button onClick={submit} disabled={!valid} className={`mt-3 bg-accent-600 ${buttonClass}`}>
-        Queue VRF creation
-      </button>
-    </div>
-  )
-}
-
-function VrfRow({ vrf }: { vrf: Vrf }) {
-  const add = usePendingChangesStore((s) => s.add)
-
-  function queueDelete() {
-    add({ op: { op: 'delete', path: vrfPath(vrf.name) }, label: `delete vrf name ${vrf.name}` })
-  }
-
-  return (
-    <tr className="border-t border-surface-border bg-surface-900/50 hover:bg-surface-800">
-      <td className="px-4 py-2 font-mono text-sm text-white">{vrf.name}</td>
-      <td className="px-4 py-2 font-mono text-xs text-slate-400">{vrf.table}</td>
-      <td className="px-4 py-2 text-right">
-        <button onClick={queueDelete} className="text-xs text-slate-500 hover:text-danger-500">
-          Delete VRF
-        </button>
-      </td>
-    </tr>
+        </Stack>
+      )}
+    </FormDrawer>
   )
 }

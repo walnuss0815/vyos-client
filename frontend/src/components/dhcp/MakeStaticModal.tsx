@@ -1,3 +1,4 @@
+import { Button } from '@mantine/core'
 import { useState } from 'react'
 import Modal from '../Modal'
 import {
@@ -9,7 +10,7 @@ import {
 import type { DHCPStaticMapping, DHCPSubnet } from '../../lib/dhcpConfigTypes'
 import { isAddressInDynamicRange } from '../../lib/dhcpPoolUtilization'
 import { suggestStaticMappingName } from '../../lib/dhcpLeases'
-import { buttonClass, inputClass, labelClass } from '../../lib/formStyles'
+import { inputClass, labelClass } from '../../lib/formStyles'
 import { noExtensionInputProps } from '../../lib/inputProtection'
 import { isValidIpv4 } from '../../lib/ipv4'
 import { isValidVyOSIdentifier } from '../../lib/vyosIdentifier'
@@ -97,15 +98,12 @@ export default function MakeStaticModal({
       onClose={onDone}
       footer={
         <>
-          <button onClick={submit} disabled={!canSubmit} className={`bg-accent-600 ${buttonClass}`}>
-            {isEdit ? 'Save changes' : 'Queue mapping'}
-          </button>
-          <button
-            onClick={onDone}
-            className="rounded border border-surface-border px-2 py-1 text-xs text-slate-300 hover:bg-surface-800"
-          >
+          <Button variant="default" onClick={onDone}>
             Cancel
-          </button>
+          </Button>
+          <Button onClick={submit} disabled={!canSubmit}>
+            {isEdit ? 'Save changes' : 'Queue mapping'}
+          </Button>
         </>
       }
     >
@@ -125,7 +123,7 @@ export default function MakeStaticModal({
           Name
           <input
             {...noExtensionInputProps}
-            autoFocus
+            data-autofocus={!isEdit || undefined}
             disabled={isEdit}
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -137,6 +135,7 @@ export default function MakeStaticModal({
           IP address
           <input
             {...noExtensionInputProps}
+            data-autofocus={isEdit || undefined}
             value={values.ipAddress}
             onChange={(e) => update('ipAddress', e.target.value)}
             className={inputClass}

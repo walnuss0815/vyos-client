@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -9,10 +9,18 @@ import VrfPage from './VrfPage'
 
 const VRF_CONFIG = {
   name: {
-    red: { table: '100' },
+    red: { table: '1000' },
     blue: { table: '200' },
   },
 }
+
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+
+const names = () =>
+  screen
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => within(row).getAllByRole('cell')[0].textContent)
 
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
@@ -20,78 +28,92 @@ beforeEach(() => {
   server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: VRF_CONFIG })))
 })
 
+async function openForm() {
+  const user = userEvent.setup()
+  renderWithProviders(<VrfPage />)
+  await screen.findByText('red')
+  await user.click(screen.getByRole('button', { name: 'Add VRF' }))
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus())
+  return user
+}
+
 describe('VrfPage', () => {
-  it('renders VRFs with their routing table IDs, sorted by name', async () => {
+  it('lists the VRFs by name and sorts them by routing table as a number', async () => {
+    const user = userEvent.setup()
     renderWithProviders(<VrfPage />)
 
-    expect(await screen.findByText('blue')).toBeInTheDocument()
-    expect(screen.getByText('200')).toBeInTheDocument()
-    expect(screen.getByText('red')).toBeInTheDocument()
-    expect(screen.getByText('100')).toBeInTheDocument()
+    expect(await screen.findByText('1000')).toBeInTheDocument()
+    expect(names()).toEqual(['blue', 'red'])
+    await user.click(screen.getByRole('button', { name: 'Routing table' }))
+    expect(names()).toEqual(['blue', 'red'])
+    await user.click(screen.getByRole('button', { name: 'Routing table' }))
+    expect(names()).toEqual(['red', 'blue'])
   })
 
-  it('shows an empty-state message when there are no VRFs', async () => {
+  it('offers to add one when there are no VRFs', async () => {
     server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
+    const user = userEvent.setup()
     renderWithProviders(<VrfPage />)
-    expect(await screen.findByText(/no vrfs configured yet/i)).toBeInTheDocument()
+
+    const cell = await screen.findByRole('cell', { name: /no vrfs yet/i })
+    await user.click(within(cell).getByRole('button', { name: 'Add VRF' }))
+    expect(screen.getByRole('dialog', { name: 'Add VRF' })).toBeInTheDocument()
   })
 
   it('shows an error message when the query fails', async () => {
     server.use(http.get('/api/config/tree', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
     renderWithProviders(<VrfPage />)
     expect(await screen.findByText(/failed to load vrf configuration/i)).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it('keeps the VRFs when only a refresh fails', async () => {
+    const { queryClient } = renderWithProviders(<VrfPage />)
+    await screen.findByText('red')
+    server.use(http.get('/api/config/tree', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
+    await queryClient.refetchQueries()
+
+    expect(await screen.findByText(/failed to load vrf configuration/i)).toBeInTheDocument()
+    expect(screen.getByText('red')).toBeInTheDocument()
   })
 
   it('queues VRF deletion', async () => {
     const user = userEvent.setup()
     renderWithProviders(<VrfPage />)
-    await screen.findByText('red')
+    await user.click(await screen.findByRole('button', { name: 'Delete VRF blue' }))
 
-    const [firstDelete] = screen.getAllByRole('button', { name: /delete vrf/i })
-    await user.click(firstDelete)
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'delete', path: ['vrf', 'name', 'blue'] })
+    expect(queuedOps()).toEqual([{ op: 'delete', path: ['vrf', 'name', 'blue'] }])
   })
 
   it('creates a new VRF with a name and routing table ID', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<VrfPage />)
-    await screen.findByText('red')
+    const user = await openForm()
+    await user.keyboard('green')
+    await user.type(screen.getByRole('textbox', { name: 'Routing table ID' }), '300{Enter}')
 
-    await user.click(screen.getByRole('button', { name: /new vrf/i }))
-    await user.type(screen.getByPlaceholderText('red'), 'green')
-    await user.type(screen.getByPlaceholderText('100'), '300')
-    await user.click(screen.getByRole('button', { name: /queue vrf creation/i }))
-
-    const { changes } = usePendingChangesStore.getState()
-    expect(changes).toHaveLength(1)
-    expect(changes[0].op).toEqual({ op: 'set', path: ['vrf', 'name', 'green', 'table'], value: '300' })
+    expect(queuedOps()).toEqual([{ op: 'set', path: ['vrf', 'name', 'green', 'table'], value: '300' }])
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('rejects a non-numeric routing table ID', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<VrfPage />)
-    await screen.findByText('red')
+  it('asks for the missing fields', async () => {
+    const user = await openForm()
+    await user.click(screen.getByRole('button', { name: 'Queue changes' }))
 
-    await user.click(screen.getByRole('button', { name: /new vrf/i }))
-    await user.type(screen.getByPlaceholderText('red'), 'green')
-    await user.type(screen.getByPlaceholderText('100'), 'not-a-number')
-
-    expect(screen.getByRole('button', { name: /queue vrf creation/i })).toBeDisabled()
-    expect(screen.getByText(/must be a whole number/i)).toBeInTheDocument()
+    expect(screen.getByText('Enter a name.')).toBeInTheDocument()
+    expect(screen.getByText('Enter a routing table ID.')).toBeInTheDocument()
+    expect(queuedOps()).toEqual([])
   })
 
-  it('rejects an invalid VRF name', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<VrfPage />)
-    await screen.findByText('red')
+  it.each([
+    ['green', 'not-a-number', 'Must be a whole number.'],
+    ['invalid name', '300', /use only letters/i],
+    ['red', '300', 'VRF red already exists.'],
+  ])('rejects name "%s" with routing table "%s"', async (name, table, error) => {
+    const user = await openForm()
+    await user.keyboard(name)
+    await user.type(screen.getByRole('textbox', { name: 'Routing table ID' }), table)
+    expect(screen.getByText(error)).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: /new vrf/i }))
-    await user.type(screen.getByPlaceholderText('red'), 'invalid name')
-    await user.type(screen.getByPlaceholderText('100'), '300')
-
-    expect(screen.getByRole('button', { name: /queue vrf creation/i })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Queue changes' }))
+    expect(queuedOps()).toEqual([])
   })
 })
