@@ -1,128 +1,60 @@
+import { Badge, Button } from '@mantine/core'
 import { useState } from 'react'
-import NATRuleForm from './NATRuleForm'
-import { deleteRuleOp } from '../../lib/natRuleForm'
+import { useNATConfig } from '../../hooks/useNATConfig'
+import { natRulePath } from '../../lib/natParse'
 import type { NATMatch, NATRule, NATRuleKind } from '../../lib/natTypes'
-import { usePendingChangesStore } from '../../store/pendingChanges'
+import { AreaAction } from '../AreaLayout'
+import DataTable, { type Column } from '../DataTable'
+import DeleteAction from '../DeleteAction'
+import LoadState from '../LoadState'
+import RowAction from '../RowAction'
+import NATRuleForm from './NATRuleForm'
 
-interface NATRuleListProps {
-  kind: NATRuleKind
-  rules: NATRule[]
-  isLoading: boolean
-}
+const columns: Column<NATRule>[] = [
+  { label: '#', render: (rule) => rule.number, mono: true, fixed: true },
+  { label: 'Description', render: (rule) => rule.description },
+  { label: 'Interface', render: (rule) => rule.interfaceName ?? 'any', mono: true },
+  { label: 'Source', render: (rule) => summarizeMatch(rule.source), mono: true },
+  { label: 'Destination', render: (rule) => summarizeMatch(rule.destination), mono: true },
+  { label: 'Translation', render: summarizeTranslation, mono: true },
+]
 
-/** Table of source or destination NAT rules - mirrors
- * RulesetDetailPage.tsx's table-plus-toggleable-forms structure, minus
- * drag-and-drop reordering (not part of this app's NAT v1 scope - see
- * docs/roadmap.md; renumber by deleting and recreating, or use the
- * Config Tree page). */
-export default function NATRuleList({ kind, rules, isLoading }: NATRuleListProps) {
-  const [showAdd, setShowAdd] = useState(false)
-  const [editingRule, setEditingRule] = useState<string | null>(null)
-  const add = usePendingChangesStore((s) => s.add)
+/** The source or destination NAT rules, in the order VyOS checks them. */
+export default function NATRuleList({ kind }: { kind: NATRuleKind }) {
+  const { sourceRules, destinationRules, loaded, isError } = useNATConfig()
+  const rules = kind === 'source' ? sourceRules : destinationRules
+  // The rule as it was when the form opened: a refresh in between must not
+  // change what the input is compared with.
+  const [form, setForm] = useState<{ rule?: NATRule }>()
 
-  function queueDelete(ruleNumber: string) {
-    const op = deleteRuleOp(kind, ruleNumber)
-    add({ op, label: `delete ${op.path.join(' ')}` })
-  }
-
-  const existingNumbers = rules.map((r) => r.number)
-  const editing = editingRule ? rules.find((r) => r.number === editingRule) : undefined
-  const noun = kind === 'source' ? 'Source NAT' : 'Destination NAT'
+  const addButton = <Button onClick={() => setForm({})}>Add rule</Button>
 
   return (
-    <div>
-      <div className="mb-4 flex items-center justify-between">
-        <p className="text-sm text-slate-400">
-          {kind === 'source'
-            ? 'Rewrites the source address of outbound packets - masquerading private hosts behind a public address, or NAT pools for larger networks.'
-            : 'Rewrites the destination address of inbound packets - port forwards, or redirecting traffic to the router itself.'}
-        </p>
-        <button
-          onClick={() => {
-            setShowAdd((v) => !v)
-            setEditingRule(null)
+    <>
+      <AreaAction>{addButton}</AreaAction>
+
+      <LoadState loaded={loaded} isError={isError} error="Failed to load NAT configuration.">
+        <DataTable
+          rows={rules}
+          rowKey={(rule) => rule.number}
+          columns={columns}
+          badges={(rule) => rule.disabled && <Badge color="gray">Disabled</Badge>}
+          actions={(rule) => {
+            const target = `${kind} NAT rule ${rule.number}`
+            return (
+              <>
+                {rule.queued !== 'deleted' && <RowAction kind="edit" target={target} onClick={() => setForm({ rule })} />}
+                <DeleteAction row={rule} path={natRulePath(kind, rule.number)} target={target} />
+              </>
+            )
           }}
-          className="shrink-0 rounded bg-accent-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-accent-500"
-        >
-          {showAdd ? 'Cancel' : '+ Add rule'}
-        </button>
-      </div>
+          empty={`No ${kind} NAT rules yet.`}
+          emptyAction={addButton}
+        />
+      </LoadState>
 
-      {showAdd && (
-        <div className="mb-4">
-          <NATRuleForm kind={kind} existingNumbers={existingNumbers} onDone={() => setShowAdd(false)} />
-        </div>
-      )}
-
-      {editing && (
-        <div className="mb-4">
-          <NATRuleForm key={editingRule}
-            kind={kind}
-            rule={editing}
-            existingNumbers={existingNumbers}
-            onDone={() => setEditingRule(null)}
-          />
-        </div>
-      )}
-
-      <div className="overflow-x-auto rounded-xl border border-surface-border">
-        <table className="w-full text-sm">
-          <thead className="bg-surface-900 text-left text-xs uppercase tracking-wide text-slate-500">
-            <tr>
-              <th className="px-3 py-2">#</th>
-              <th className="px-3 py-2">Description</th>
-              <th className="px-3 py-2">Interface</th>
-              <th className="px-3 py-2">Source</th>
-              <th className="px-3 py-2">Destination</th>
-              <th className="px-3 py-2">Translation</th>
-              <th className="px-3 py-2" />
-            </tr>
-          </thead>
-          <tbody>
-            {rules.map((rule) => (
-              <tr
-                key={rule.number}
-                className={`border-t border-surface-border bg-surface-900/50 hover:bg-surface-800 ${rule.disabled ? 'opacity-50' : ''}`}
-              >
-                <td className="px-3 py-2 font-mono text-xs text-slate-300">{rule.number}</td>
-                <td className="px-3 py-2 text-xs text-slate-400">
-                  {rule.description}
-                  {rule.disabled && <span className="ml-1 text-slate-500">(disabled)</span>}
-                </td>
-                <td className="px-3 py-2 font-mono text-xs text-slate-400">{rule.interfaceName ?? 'any'}</td>
-                <td className="px-3 py-2 font-mono text-xs text-slate-400">{summarizeMatch(rule.source)}</td>
-                <td className="px-3 py-2 font-mono text-xs text-slate-400">{summarizeMatch(rule.destination)}</td>
-                <td className="px-3 py-2 font-mono text-xs text-slate-400">{summarizeTranslation(rule)}</td>
-                <td className="px-3 py-2 text-right whitespace-nowrap">
-                  <button
-                    onClick={() => {
-                      setEditingRule(rule.number)
-                      setShowAdd(false)
-                    }}
-                    className="text-xs text-accent-500 hover:text-accent-400"
-                  >
-                    Edit
-                  </button>{' '}
-                  <button
-                    onClick={() => queueDelete(rule.number)}
-                    className="ml-2 text-xs text-slate-500 hover:text-danger-500"
-                  >
-                    Delete
-                  </button>
-                </td>
-              </tr>
-            ))}
-            {!isLoading && rules.length === 0 && (
-              <tr>
-                <td colSpan={7} className="px-3 py-6 text-center text-sm text-slate-500">
-                  No {noun.toLowerCase()} rules configured yet.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-    </div>
+      {form && <NATRuleForm kind={kind} rule={form.rule} rules={rules} onClose={() => setForm(undefined)} />}
+    </>
   )
 }
 
@@ -137,6 +69,8 @@ function summarizeMatch(match: NATMatch): string {
 }
 
 function summarizeTranslation(rule: NATRule): string {
+  if (rule.exclude) return 'not translated'
+  if (rule.otherTranslation) return rule.otherTranslation
   if (rule.redirectPort) return `redirect :${rule.redirectPort}`
   const parts: string[] = []
   if (rule.translationAddress) parts.push(rule.translationAddress)

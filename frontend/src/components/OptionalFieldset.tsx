@@ -1,0 +1,45 @@
+import { Fieldset, Text, UnstyledButton } from '@mantine/core'
+import IconChevronRight from '@tabler/icons-react/icons/IconChevronRight'
+import { useState, type ReactNode } from 'react'
+
+interface OptionalFieldsetProps {
+  legend: string
+  /** Whether none of the fields has a value. */
+  empty: boolean
+  children: ReactNode
+}
+
+/** A group of fields that starts folded if it is empty. It can only be
+ * folded while it is empty, so it never hides a value or an error. */
+export default function OptionalFieldset({ legend, empty, children }: OptionalFieldsetProps) {
+  const [open, setOpen] = useState(!empty)
+
+  return (
+    <Fieldset
+      legend={
+        empty ? (
+          <UnstyledButton
+            fz="inherit"
+            fw="inherit"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+            className="flex items-center gap-1"
+          >
+            {legend}
+            <IconChevronRight aria-hidden size={14} className={open ? 'rotate-90' : ''} />
+          </UnstyledButton>
+        ) : (
+          legend
+        )
+      }
+    >
+      {open ? (
+        children
+      ) : (
+        <Text size="xs" c="dimmed">
+          Not set
+        </Text>
+      )}
+    </Fieldset>
+  )
+}

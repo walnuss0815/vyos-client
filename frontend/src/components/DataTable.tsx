@@ -14,6 +14,9 @@ export interface Column<T> {
   compare?: (a: T, b: T) => number
   /** For values as they are in the configuration: names, addresses, … */
   mono?: boolean
+  /** Stays a column of its own on a narrow screen. For short columns before
+   * the name, such as a rule's number. */
+  fixed?: boolean
 }
 
 const QUEUED_LABELS = { new: 'New', changed: 'Changed', deleted: 'To be deleted' }
@@ -22,10 +25,12 @@ interface DataTableProps<T> {
   /** Rows from queuedRows get a badge if a queued change affects them. */
   rows: Queued<T>[]
   rowKey: (row: T) => string
-  /** The first column is the row's name. It can also render badges, which
-   * are placed next to it. If it is sortable, the table starts sorted by
-   * it, otherwise in the order of `rows`. */
+  /** The first column that isn't `fixed` is the row's name. If it is
+   * sortable, the table starts sorted by it, otherwise in the order of
+   * `rows`. */
   columns: Column<T>[]
+  /** Shown next to the name, such as a "Disabled" badge. */
+  badges?: (row: T) => ReactNode
   /** RowActions at the end of the row. */
   actions?: (row: Queued<T>) => ReactNode
   /** Shown instead of rows, such as "No VRFs yet." */
@@ -34,17 +39,26 @@ interface DataTableProps<T> {
   emptyAction?: ReactNode
 }
 
-/** A table that moves all columns but the first below the name when the
- * screen is narrow. */
-export default function DataTable<T>({ rows, rowKey, columns, actions, empty, emptyAction }: DataTableProps<T>) {
+/** A table that moves the columns after the name below it when the screen is
+ * narrow. */
+export default function DataTable<T>({
+  rows,
+  rowKey,
+  columns,
+  badges,
+  actions,
+  empty,
+  emptyAction,
+}: DataTableProps<T>) {
   // Not `visibleFrom`: that would put every value on the page twice.
   const narrow = useMediaQuery('(max-width: 61.99em)', false, { getInitialValueInEffect: false })
-  const [nameColumn, ...details] = columns
+  const fixed = columns.filter((column) => column.fixed)
+  const [nameColumn, ...details] = columns.filter((column) => !column.fixed)
   const { sort, toggle } = useSort(nameColumn.label)
 
   const compare = columns.find((column) => column.label === sort.column)?.compare
   const sorted = compare ? sortRows(rows, sort.direction, compare) : rows
-  const shown = narrow ? [nameColumn] : columns
+  const shown = [...fixed, nameColumn, ...(narrow ? [] : details)]
 
   return (
     <Paper withBorder style={{ overflowX: 'auto' }}>
@@ -74,15 +88,19 @@ export default function DataTable<T>({ rows, rowKey, columns, actions, empty, em
         <Table.Tbody>
           {sorted.map((row) => (
             <Table.Tr key={rowKey(row)} c={row.queued === 'deleted' ? 'dimmed' : undefined}>
+              {fixed.map((column) => (
+                <ValueCell key={column.label} column={column} row={row} />
+              ))}
               <Table.Td ff={nameColumn.mono ? 'monospace' : undefined}>
                 <Group gap={6} style={{ overflowWrap: 'anywhere' }}>
                   {row.queued === 'deleted' ? (
-                    <Group gap={6} td="line-through">
+                    <Text span inherit td="line-through">
                       {nameColumn.render(row)}
-                    </Group>
+                    </Text>
                   ) : (
                     nameColumn.render(row)
                   )}
+                  {badges?.(row)}
                   {row.queued && <QueuedBadge kind={row.queued}>{QUEUED_LABELS[row.queued]}</QueuedBadge>}
                 </Group>
                 {narrow &&
@@ -95,16 +113,7 @@ export default function DataTable<T>({ rows, rowKey, columns, actions, empty, em
                     </Text>
                   ))}
               </Table.Td>
-              {!narrow &&
-                details.map((column) => (
-                  <Table.Td
-                    key={column.label}
-                    ff={column.mono ? 'monospace' : undefined}
-                    fz={column.mono ? 'xs' : undefined}
-                  >
-                    {column.render(row)}
-                  </Table.Td>
-                ))}
+              {!narrow && details.map((column) => <ValueCell key={column.label} column={column} row={row} />)}
               {actions && (
                 <Table.Td>
                   <Group gap={2} justify="flex-end" wrap="nowrap">
@@ -127,5 +136,17 @@ export default function DataTable<T>({ rows, rowKey, columns, actions, empty, em
         </Table.Tbody>
       </Table>
     </Paper>
+  )
+}
+
+function ValueCell<T>({ column, row }: { column: Column<T>; row: T }) {
+  return (
+    <Table.Td
+      w={column.fixed ? 1 : undefined}
+      ff={column.mono ? 'monospace' : undefined}
+      fz={column.mono ? 'xs' : undefined}
+    >
+      {column.render(row)}
+    </Table.Td>
   )
 }

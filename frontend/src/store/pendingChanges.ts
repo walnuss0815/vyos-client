@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
+import { commandOf } from '../lib/describeChanges'
 import { carriesSecret } from '../lib/masking'
 import { groupOf, type QueuedStatus } from '../lib/queuedRows'
 import type { ConfigOp } from '../lib/vyosApi'
@@ -217,3 +218,10 @@ export const usePendingChangesStore = create<PendingChangesState>()(
     },
   ),
 )
+
+/** Queues what one user action does, such as submitting a form. `summary`
+ * describes it in the commit bar. */
+export function queueChanges(ops: ConfigOp[], summary: PendingChange['summary']) {
+  const { add } = usePendingChangesStore.getState()
+  for (const op of ops) add({ op, label: commandOf(op), summary })
+}

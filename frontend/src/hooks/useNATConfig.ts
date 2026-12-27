@@ -1,14 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import { parseNATConfig } from '../lib/natParse'
+import { natRulePath, natStaticRulePath, parseNATConfig } from '../lib/natParse'
+import { queuedRows } from '../lib/queuedRows'
 import { getConfigTree } from '../lib/vyosApi'
+import { usePendingChangesStore } from '../store/pendingChanges'
 
 /**
  * Shared data source for the NAT pages (Source, Destination, Static):
  * fetches `nat` once (query key `['config-tree', 'nat']`, matching the
  * `['config-tree', ...]` prefix PendingChangesBar invalidates after a
- * commit - see useBGPConfig.ts/useRoutingConfig.ts for the identical
- * single-fetch pattern) and derives the typed NATConfig shape.
+ * commit) and derives the typed rules, including the queued changes, see
+ * lib/queuedRows.ts.
  */
 export function useNATConfig() {
   const query = useQuery({
@@ -16,9 +18,29 @@ export function useNATConfig() {
     queryFn: () => getConfigTree(['nat']),
   })
 
-  const nat = query.data?.data
+  const tree = query.data?.data
+  const changes = usePendingChangesStore((s) => s.changes)
 
-  const config = useMemo(() => parseNATConfig(nat), [nat])
+  const rules = useMemo(() => {
+    const nat = { root: ['nat'], tree, changes }
+    return {
+      sourceRules: queuedRows({
+        ...nat,
+        parse: (tree) => parseNATConfig(tree).sourceRules,
+        path: ({ number }) => natRulePath('source', number),
+      }),
+      destinationRules: queuedRows({
+        ...nat,
+        parse: (tree) => parseNATConfig(tree).destinationRules,
+        path: ({ number }) => natRulePath('destination', number),
+      }),
+      staticRules: queuedRows({
+        ...nat,
+        parse: (tree) => parseNATConfig(tree).staticRules,
+        path: ({ number }) => natStaticRulePath(number),
+      }),
+    }
+  }, [tree, changes])
 
-  return { ...query, ...config }
+  return { ...rules, loaded: query.data !== undefined, isError: query.isError }
 }

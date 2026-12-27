@@ -1,84 +1,122 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { commitPendingChanges, login, resetConfig } from './helpers'
 
 // Leave nothing behind on the shared VM (see resetConfig).
-test.afterEach(() =>
-  resetConfig([['nat', 'source']]),
-)
+test.afterEach(() => resetConfig([['nat']]))
 
 /**
- * A real round-trip through the commit pipeline for source NAT
- * (masquerade): queues a new `nat source rule <N>` via the tabbed
- * NATRuleForm (basic/match/translation - see NATRuleForm.tsx), commits
- * it (safe-apply off, immediate), then reloads to confirm VyOS's real
- * config parser (`GET /api/config/tree` → natParse.ts's `parseRule`)
- * accepts and reflects back the exact syntax this app's form
- * generates: `outbound-interface name eth0`, a `source address`
- * match, and `translation address masquerade` - source NAT's
- * dedicated "dynamically use the outbound interface's current
- * address" keyword, nested under `translation` exactly as
- * natRuleForm.ts's SCALAR_FIELDS/natRuleInterfacePath map them. This
- * is the first end-to-end proof that VyOS's actual NAT rule schema
- * matches this app's hand-modeled one, not just the fake REST server
- * in backend/internal/testutil.
+ * Creates, changes and deletes a source, a destination and a static rule,
+ * with one commit for each step, and reads the lists back from the VM.
  *
- * `eth0` is used as the outbound interface (not the frontend test's
- * `eth1`) since it's the only real interface the bootstrap VM
- * configures. `198.51.100.0/24` (RFC 5737 TEST-NET-2 - reserved for
- * documentation/testing, never a real allocation) is used as the
- * source match address instead of the frontend test's `10.0.0.0/24`,
- * so this doesn't ambiguously overlap any real private range on the
- * VM.
+ * Safety: the rules only match documentation addresses (RFC 5737), so the
+ * REST API stays reachable over eth0.
  */
-test('creates a masquerade source NAT rule and it round-trips through a real VyOS commit', async ({
-  page,
-}) => {
+test('creates, changes and deletes NAT rules through real VyOS commits', async ({ page }) => {
   await login(page)
-  await page.goto('/nat/source')
 
-  await page.getByRole('button', { name: /\+ add rule/i }).click()
+  let form = await openForm(page, 'source', 'Add rule')
+  await text(form, 'Description').fill('E2E source')
+  await choice(form, 'Outbound interface').click()
+  await page.getByRole('option', { name: 'eth0', exact: true }).click()
+  await form.getByRole('button', { name: 'Source' }).click()
+  await text(form.getByRole('group', { name: 'Source' }), 'Address').fill('!198.51.100.0/24')
+  await form.getByRole('button', { name: 'Destination' }).click()
+  await text(form.getByRole('group', { name: 'Destination' }), 'Address').fill('203.0.113.1-203.0.113.9')
+  await choice(form, 'Translation address').fill('masquerade')
+  await queue(form)
 
-  // Rule number is auto-suggested by NATRuleForm.tsx's
-  // suggestNextNumber (the bootstrap VM has no pre-existing NAT
-  // config, so this'll be '10', but read it back instead of
-  // hardcoding it - this test shouldn't silently start asserting on
-  // the wrong row if some other rule already exists).
-  const ruleNumber = await page.getByLabel('Rule number').inputValue()
+  // Edited before the commit: takes back some of what is already queued.
+  form = await openForm(page, 'source', 'Add rule')
+  await text(form, 'Description').fill('E2E queued')
+  await choice(form, 'Outbound interface').fill('eth0')
+  await choice(form, 'Translation address').fill('masquerade')
+  await form.getByRole('checkbox', { name: 'Disable this rule' }).check()
+  await queue(form)
+  form = await openForm(page, 'source', 'Edit source NAT rule 20')
+  await choice(form, 'Outbound interface').fill('')
+  await form.getByRole('button', { name: 'Source' }).click()
+  await text(form.getByRole('group', { name: 'Source' }), 'Address').fill('198.51.100.20')
+  await choice(form, 'Translation address').fill('203.0.113.20')
+  await form.getByRole('checkbox', { name: 'Disable this rule' }).uncheck()
+  await queue(form)
 
-  await page.getByLabel(/outbound interface/i).fill('eth0')
+  form = await openForm(page, 'destination', 'Add rule')
+  await text(form, 'Description').fill('E2E destination')
+  await choice(form, 'Inbound interface').fill('eth*')
+  await choice(form, 'Protocol').fill('tcp_udp')
+  await form.getByRole('button', { name: 'Destination' }).click()
+  await text(form, 'Address').fill('198.51.100.10')
+  await text(form, 'Port').fill('80,8000-8010')
+  await text(form, 'Redirect to router port').fill('8080')
+  await queue(form)
 
-  await page.getByRole('button', { name: 'match', exact: true }).click()
-
-  // NATRuleForm.tsx's match tab renders two side-by-side MatchFields
-  // panels (Source/Destination), each with its own "Address"-labeled
-  // input - getByLabel(/^address$/i) alone is ambiguous across both
-  // (a Playwright strict-mode violation). The frontend's own Vitest
-  // test resolves this with RTL's `within(screen.getByText('Source',
-  // { selector: 'h4' }).closest('div'))`; Playwright has no `within`,
-  // so scope with a CSS selector instead: `div:has(> h4:text-is(...))`
-  // matches only the div whose *direct* child is the "Source" <h4> -
-  // i.e. MatchFields' own wrapping <div> - not the outer two-column
-  // grid container, which also "has" both Source and Destination
-  // <h4>s as descendants and would otherwise match too.
-  const sourceFields = page.locator('div:has(> h4:text-is("Source"))')
-  await sourceFields.getByLabel(/^address$/i).fill('198.51.100.0/24')
-
-  await page.getByRole('button', { name: 'translation', exact: true }).click()
-  await page.getByLabel(/translation address/i).fill('masquerade')
-
-  await page.getByRole('button', { name: /queue new rule/i }).click()
-
+  form = await openForm(page, 'static', 'Add rule')
+  await text(form, 'Description').fill('E2E static')
+  await choice(form, 'Inbound interface').fill('eth0')
+  await text(form, 'Destination address').fill('198.51.100.30')
+  await text(form, 'Translation address').fill('203.0.113.30')
+  await queue(form)
   await commitPendingChanges(page)
 
-  // Reload from scratch (not just trusting the UI's optimistic state)
-  // so NATRuleList re-fetches GET /api/config/tree fresh and re-runs
-  // natParse.ts's parseRule against the real VyOS VM's now-committed
-  // config, and scope to this rule's own table row so the interface,
-  // source address, and translation assertions can't accidentally
-  // match some other row.
+  await expect(await row(page, 'source')).toHaveText(
+    /E2E source\s*eth0\s*!198\.51\.100\.0\/24\s*203\.0\.113\.1-203\.0\.113\.9\s*masquerade/,
+  )
+  await expect(page.getByRole('row').filter({ hasText: 'E2E queued' })).toHaveText(
+    /E2E queued\s*any\s*198\.51\.100\.20\s*any\s*203\.0\.113\.20/,
+  )
+  await expect(await row(page, 'destination')).toHaveText(
+    /E2E destination\s*eth\*\s*any\s*198\.51\.100\.10 :80,8000-8010\s*redirect :8080/,
+  )
+  await expect(await row(page, 'static')).toHaveText(/E2E static\s*eth0\s*198\.51\.100\.30\s*203\.0\.113\.30/)
+
+  // Clears the interface, and an address replaces the redirect: both leave
+  // an empty node behind if only the field itself is deleted.
+  form = await openForm(page, 'source', 'Edit source NAT rule 10')
+  await choice(form, 'Outbound interface').fill('')
+  await form.getByRole('checkbox', { name: 'Disable this rule' }).check()
+  await queue(form)
+  form = await openForm(page, 'destination', 'Edit destination NAT rule 10')
+  await text(form, 'Redirect to router port').fill('')
+  await choice(form, 'Translation address').fill('203.0.113.10')
+  await queue(form)
+  form = await openForm(page, 'static', 'Edit static NAT rule 10')
+  await text(form, 'Translation address').fill('203.0.113.31')
+  await queue(form)
+  await commitPendingChanges(page)
+
+  await expect(await row(page, 'source')).toHaveText(/E2E source\s*Disabled\s*any/)
+  await expect(await row(page, 'destination')).toHaveText(/:80,8000-8010\s*203\.0\.113\.10/)
+  await expect(await row(page, 'static')).toContainText('203.0.113.31')
+
+  for (const kind of ['source', 'destination', 'static']) {
+    await (await row(page, kind)).getByRole('button', { name: `Delete ${kind} NAT rule 10` }).click()
+  }
   await page.goto('/nat/source')
-  const row = page.locator('tr').filter({ has: page.getByText(ruleNumber, { exact: true }) })
-  await expect(row.getByText('eth0', { exact: true })).toBeVisible()
-  await expect(row.getByText('198.51.100.0/24', { exact: true })).toBeVisible()
-  await expect(row.getByText('masquerade', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Delete source NAT rule 20' }).click()
+  await commitPendingChanges(page)
+
+  for (const kind of ['source', 'destination', 'static']) {
+    await page.goto(`/nat/${kind}`)
+    await expect(page.getByText(`No ${kind} NAT rules yet.`)).toBeVisible()
+  }
 })
+
+async function openForm(page: Page, kind: string, button: string): Promise<Locator> {
+  await page.goto(`/nat/${kind}`)
+  // Without any rule, the empty table has a second "Add rule".
+  await page.getByRole('button', { name: button }).first().click()
+  return page.getByRole('dialog')
+}
+
+const text = (form: Locator, name: string) => form.getByRole('textbox', { name, exact: true })
+const choice = (form: Locator, name: string) => form.getByRole('combobox', { name, exact: true })
+
+async function queue(form: Locator) {
+  await form.getByRole('button', { name: 'Queue changes' }).click()
+  await expect(form).toHaveCount(0)
+}
+
+async function row(page: Page, kind: string): Promise<Locator> {
+  await page.goto(`/nat/${kind}`)
+  return page.getByRole('row').filter({ hasText: `E2E ${kind}` })
+}

@@ -6,6 +6,7 @@ import {
   parseBondInterfaces,
   parseBridgeInterfaces,
   parseEthernetInterfaces,
+  parseInterfaceNames,
   parseVrfs,
   vlanPath,
   vrfPath,
@@ -196,6 +197,26 @@ describe('parseVrfs', () => {
 
   it('returns an empty array when there is no vrf config at all', () => {
     expect(parseVrfs(undefined)).toEqual([])
+  })
+})
+
+describe('parseInterfaceNames', () => {
+  it('lists interfaces of all types and their VLANs', () => {
+    const interfaces = {
+      ethernet: { eth0: { vif: { '10': {} }, 'vif-s': { '100': { 'vif-c': { '200': {} } } } } },
+      wireguard: { wg0: {} },
+    }
+    expect(parseInterfaceNames(interfaces)).toEqual([
+      { name: 'eth0', path: ['interfaces', 'ethernet', 'eth0'] },
+      { name: 'eth0.10', path: ['interfaces', 'ethernet', 'eth0', 'vif', '10'] },
+      { name: 'eth0.100', path: ['interfaces', 'ethernet', 'eth0', 'vif-s', '100'] },
+      { name: 'eth0.100.200', path: ['interfaces', 'ethernet', 'eth0', 'vif-s', '100', 'vif-c', '200'] },
+      { name: 'wg0', path: ['interfaces', 'wireguard', 'wg0'] },
+    ])
+  })
+
+  it('returns nothing without interfaces', () => {
+    expect(parseInterfaceNames(undefined)).toEqual([])
   })
 })
 

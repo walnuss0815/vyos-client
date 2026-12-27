@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blankRuleFormValues, deleteRuleOp, ruleFormToOps, ruleToFormValues } from './natRuleForm'
+import { blankRuleFormValues, ruleFormToOps, ruleToFormValues } from './natRuleForm'
 import type { NATRule } from './natTypes'
 
 function emptyRule(kind: NATRule['kind'], overrides: Partial<NATRule> = {}): NATRule {
@@ -166,6 +166,31 @@ describe('ruleFormToOps - editing an existing rule', () => {
     ])
   })
 
+  it('deletes the interface node, not just the name', () => {
+    const rule = emptyRule('source', { interfaceName: 'eth0' })
+
+    const ops = ruleFormToOps('source', '100', rule, { ...ruleToFormValues(rule), interfaceName: '' })
+
+    expect(ops).toEqual([{ op: 'delete', path: ['nat', 'source', 'rule', '100', 'outbound-interface'] }])
+  })
+
+  it('ends the redirect when an address replaces it', () => {
+    const rule = emptyRule('destination', { redirectPort: '22' })
+    const values = { ...ruleToFormValues(rule), redirectPort: '', translationAddress: '192.0.2.5' }
+
+    const path = ['nat', 'destination', 'rule', '100', 'translation']
+    expect(ruleFormToOps('destination', '100', rule, values)).toEqual([
+      { op: 'set', path: [...path, 'address'], value: '192.0.2.5' },
+      { op: 'delete', path: [...path, 'redirect'] },
+    ])
+  })
+
+  it('ignores spaces around a value', () => {
+    const rule = emptyRule('source', { protocol: 'tcp', interfaceName: 'eth0' })
+    const values = { ...ruleToFormValues(rule), protocol: 'tcp ', interfaceName: ' eth0', description: ' ' }
+    expect(ruleFormToOps('source', '100', rule, values)).toEqual([])
+  })
+
   it('queues a flag delete when unchecked', () => {
     const rule = emptyRule('source', { exclude: true })
     const values = ruleToFormValues(rule)
@@ -174,14 +199,5 @@ describe('ruleFormToOps - editing an existing rule', () => {
     const ops = ruleFormToOps('source', '100', rule, values)
 
     expect(ops).toEqual([{ op: 'delete', path: ['nat', 'source', 'rule', '100', 'exclude'] }])
-  })
-})
-
-describe('deleteRuleOp', () => {
-  it('builds a delete op for the whole rule', () => {
-    expect(deleteRuleOp('destination', '10')).toEqual({
-      op: 'delete',
-      path: ['nat', 'destination', 'rule', '10'],
-    })
   })
 })

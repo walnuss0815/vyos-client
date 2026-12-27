@@ -53,11 +53,11 @@ export function staticFormToOps(
 
   for (const field of SCALAR_FIELDS) {
     const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
+    const newValue = field.get(values).trim()
     if (oldValue === newValue) continue
     const path = natStaticRulePath(ruleNumber, ...field.segments)
-    if (newValue.trim() === '') ops.push({ op: 'delete', path })
-    else ops.push({ op: 'set', path, value: newValue.trim() })
+    if (newValue === '') ops.push({ op: 'delete', path })
+    else ops.push({ op: 'set', path, value: newValue })
   }
 
   if (beforeValues.log !== values.log) {
@@ -66,8 +66,4 @@ export function staticFormToOps(
   }
 
   return ops
-}
-
-export function deleteStaticRuleOp(ruleNumber: string): ConfigOp {
-  return { op: 'delete', path: natStaticRulePath(ruleNumber) }
 }

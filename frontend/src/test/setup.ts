@@ -9,3 +9,10 @@ afterAll(() => server.close())
 // Mantine's provider calls matchMedia, which jsdom doesn't implement.
 window.matchMedia ??= (query: string) =>
   ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList
+
+// Used by Mantine's dropdowns.
+window.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}

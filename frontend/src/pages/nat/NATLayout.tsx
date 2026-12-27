@@ -10,7 +10,7 @@ export default function NATLayout() {
   return (
     <AreaLayout
       title="NAT"
-      help="IPv4 only (NAT44)."
+      help="For IPv4. Source rules change the sender of outgoing traffic, destination rules forward incoming traffic. A static rule ties an external address to an internal one, in both directions and for all protocols."
       tabs={tabs}
     />
   )

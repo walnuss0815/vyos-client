@@ -35,6 +35,7 @@ describe('parseNATConfig - source rules', () => {
         translationAddress: 'masquerade',
         translationPort: undefined,
         redirectPort: undefined,
+        otherTranslation: undefined,
         disabled: false,
         exclude: false,
         log: false,
@@ -108,6 +109,15 @@ describe('parseNATConfig - destination rules', () => {
     const nat = { destination: { rule: { '10': { translation: { redirect: { port: '22' } } } } } }
     const config = parseNATConfig(nat)
     expect(config.destinationRules[0].redirectPort).toBe('22')
+    expect(config.destinationRules[0].otherTranslation).toBeUndefined()
+  })
+
+  it.each([
+    ['load balancing', { 'load-balance': { backend: { '192.0.2.5': { weight: '100' } } } }],
+    ['redirect', { translation: { redirect: {} } }],
+  ])('names a translation that the form does not cover: %s', (name, rule) => {
+    const config = parseNATConfig({ destination: { rule: { '10': rule } } })
+    expect(config.destinationRules[0].otherTranslation).toBe(name)
   })
 })
 

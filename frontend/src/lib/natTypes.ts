@@ -73,6 +73,9 @@ export interface NATRule {
   /** Destination rules only - `translation redirect port <n>`,
    * VyOS's shorthand for "always redirect to the router itself". */
   redirectPort?: string
+  /** A translation that the form doesn't cover: `load-balance backend`, or
+   * `translation redirect` without a port. */
+  otherTranslation?: 'load balancing' | 'redirect'
   disabled: boolean
   exclude: boolean
   log: boolean

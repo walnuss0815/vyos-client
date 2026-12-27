@@ -201,3 +201,23 @@ export function parseVrfs(vrf: unknown): Vrf[] {
     .map(([name, raw]) => ({ name, table: asString(child(raw, 'table')) ?? '' }) satisfies Vrf)
     .sort((a, b) => a.name.localeCompare(b.name))
 }
+
+// --- names -----------------------------------------------------------------------
+
+/** Every interface of any type, and its VLANs under the names they have on
+ * the router: eth0.10, or eth0.100.200 for a VLAN in a VLAN. */
+export function parseInterfaceNames(interfaces: unknown): { name: string; path: string[] }[] {
+  if (!isRecord(interfaces)) return []
+  return Object.entries(interfaces).flatMap(([type, root]) => namesBelow(root, ['interfaces', type]))
+}
+
+function namesBelow(root: unknown, path: string[], prefix = ''): { name: string; path: string[] }[] {
+  if (!isRecord(root)) return []
+  return Object.entries(root).flatMap(([key, raw]) => {
+    const name = prefix + key
+    const vlans = ['vif', 'vif-s', 'vif-c'].flatMap((type) =>
+      namesBelow(child(raw, type), [...path, key, type], `${name}.`),
+    )
+    return [{ name, path: [...path, key] }, ...vlans]
+  })
+}
