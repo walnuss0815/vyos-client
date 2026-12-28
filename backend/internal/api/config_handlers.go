@@ -174,7 +174,13 @@ func (s *Server) handleCommitConfirm(w http.ResponseWriter, r *http.Request) {
 	// command ...: missing 'path' field". /config-file has no such
 	// requirement and confirms the exact same session-scoped pending
 	// commit-confirm regardless of which endpoint started the timer.
-	if err := s.VyOS.ConfigFileConfirm(r.Context()); err != nil {
+	err := s.VyOS.ConfigFileConfirm(r.Context())
+	if errors.Is(err, vyos.ErrNothingToConfirm) {
+		writeError(w, http.StatusConflict,
+			"VyOS has nothing to confirm. If you changed service https, it is still being applied: try again in a few seconds. Otherwise VyOS has already kept or undone the change.")
+		return
+	}
+	if err != nil {
 		s.handleVyOSError(w, "confirming configuration", err)
 		return
 	}
@@ -384,6 +390,7 @@ var configWriteActions = map[string]bool{
 	"confirming configuration":   true,
 	"importing configuration":    true,
 	"rolling back configuration": true,
+	"restoring configuration":    true,
 	"saving configuration":       true,
 }
 

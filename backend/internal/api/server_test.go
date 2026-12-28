@@ -940,6 +940,13 @@ func TestRollback_WithConfirmSecondsStartsCommitConfirmAndIsConfirmable(t *testi
 	if e.fakeVyOS.PendingConfirm {
 		t.Error("expected pending confirm to be cleared")
 	}
+
+	// VyOS answers with a success although it has confirmed nothing.
+	againResp := e.doJSON(t, http.MethodPost, "/api/config/commit/confirm", nil)
+	defer func() { _ = againResp.Body.Close() }()
+	if againResp.StatusCode != http.StatusConflict {
+		t.Errorf("nothing to confirm: status=%d, want 409", againResp.StatusCode)
+	}
 }
 
 func TestRollback_RejectsOutOfRangeConfirmSeconds(t *testing.T) {
