@@ -289,6 +289,8 @@ in `frontend/src/components/` and describe their props themselves.
 | `EntriesField` | several entries with a few fields each, such as next hops |
 | `SecretField` | passwords and keys; `required` if it can only be replaced |
 | `CheckField` | on or off |
+| `CheckGroupField` | any number of a few fixed values |
+| `FlagSelectField` | flags in the configuration that exclude each other, as one choice |
 
 - Lists are part of the form and are queued with it. Everything can be
   entered in one go, also for a new entry.

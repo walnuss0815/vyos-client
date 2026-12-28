@@ -1,149 +1,344 @@
+import { fieldOps, multiValueDiffOps, readFields, type FieldPaths, type Secret } from './configOps'
 import { child, isRecord } from './configTree'
-import { icmpNodeName, rulePath, rulesetPath, type RulesetRef } from './firewallParse'
-import type { FirewallMatch, FirewallRule } from './firewallTypes'
+import { BLANK_MATCH, hasOtherOptions, MATCH_PATHS, rulePath, rulesetPath, type RulesetRef } from './firewallParse'
+import type { FirewallFamily, FirewallRule, MatchFormValues } from './firewallTypes'
 import { applyOp, get, groupOf, startsWith } from './queuedRows'
 import type { ConfigOp } from './vyosApi'
 import type { PendingChange } from '../store/pendingChanges'
 
-/**
- * Editable form state for a firewall rule. Mirrors FirewallRule but
- * with every optional field normalized to '' instead of undefined, so
- * controlled <input>/<select> elements always have a defined value.
- */
-export interface MatchFormValues {
-  address: string
-  port: string
-  macAddress: string
-  addressGroup: string
-  networkGroup: string
-  portGroup: string
-  macGroup: string
-  domainGroup: string
-}
+// --- what a rule can have ---------------------------------------------
 
-export interface RuleFormValues {
+/** The options of a rule besides its source and destination. */
+interface RuleOptions {
   action: string
   jumpTarget: string
+  queue: string
+  queueOptions: string[]
+  synproxyMss: string
+  synproxyWindowScale: string
   protocol: string
   description: string
   disabled: boolean
+
+  state: string[]
+  inboundInterface: string
+  inboundInterfaceGroup: string
+  outboundInterface: string
+  outboundInterfaceGroup: string
+
+  limitRate: string
+  limitBurst: string
+  recentCount: string
+  recentTime: string
+  startDate: string
+  startTime: string
+  stopDate: string
+  stopTime: string
+  /** As VyOS has it, see weekdaysOf. */
+  weekdays: string
+
+  icmpTypeName: string
+  icmpType: string
+  icmpCode: string
+  tcpMss: string
+
+  ttlEqual: string
+  ttlAbove: string
+  ttlBelow: string
+  packetLength: string[]
+  packetLengthExclude: string[]
+  dscp: string[]
+  dscpExclude: string[]
+  packetType: string
+  laterFragments: boolean
+  noLaterFragments: boolean
+  mark: string
+  connectionMark: string[]
+
+  ipsecIn: boolean
+  noIpsecIn: boolean
+  ipsecOut: boolean
+  noIpsecOut: boolean
+  natStatus: string
+  conntrackHelper: string[]
+  routeLookup: string[]
+  routeType: string
+
+  greVersion: string
+  greKey: Secret
+  greInnerProtocol: string
+  // VyOS has the flag itself for "set", and `unset` below it for the opposite.
+  greHasKey: boolean
+  greHasNoKey: boolean
+  greHasChecksum: boolean
+  greHasNoChecksum: boolean
+  greHasSequence: boolean
+  greHasNoSequence: boolean
+
+  setMark: string
+  setConnectionMark: string
+  setDscp: string
+  setTcpMss: string
+  setTtl: string
+
   log: boolean
+  logLevel: string
+  logGroup: string
+  logSnapshotLength: string
+  logQueueThreshold: string
+  lastUsed: boolean
+}
+
+/** The state of the form of a rule. */
+export interface RuleFormValues extends RuleOptions {
   source: MatchFormValues
   destination: MatchFormValues
-  inboundInterface: string
-  outboundInterface: string
-  icmpTypeName: string
+  /** The TCP flags that have to be set, and those that must not be. */
+  tcpFlags: string[]
+  tcpFlagsUnset: string[]
 }
 
-function blankMatch(): MatchFormValues {
+const BLANK_OPTIONS: RuleOptions = {
+  action: '',
+  jumpTarget: '',
+  queue: '',
+  queueOptions: [],
+  synproxyMss: '',
+  synproxyWindowScale: '',
+  protocol: '',
+  description: '',
+  disabled: false,
+  state: [],
+  inboundInterface: '',
+  inboundInterfaceGroup: '',
+  outboundInterface: '',
+  outboundInterfaceGroup: '',
+  limitRate: '',
+  limitBurst: '',
+  recentCount: '',
+  recentTime: '',
+  startDate: '',
+  startTime: '',
+  stopDate: '',
+  stopTime: '',
+  weekdays: '',
+  icmpTypeName: '',
+  icmpType: '',
+  icmpCode: '',
+  tcpMss: '',
+  ttlEqual: '',
+  ttlAbove: '',
+  ttlBelow: '',
+  packetLength: [],
+  packetLengthExclude: [],
+  dscp: [],
+  dscpExclude: [],
+  packetType: '',
+  laterFragments: false,
+  noLaterFragments: false,
+  mark: '',
+  connectionMark: [],
+  ipsecIn: false,
+  noIpsecIn: false,
+  ipsecOut: false,
+  noIpsecOut: false,
+  natStatus: '',
+  conntrackHelper: [],
+  routeLookup: [],
+  routeType: '',
+  greVersion: '',
+  greKey: undefined,
+  greInnerProtocol: '',
+  greHasKey: false,
+  greHasNoKey: false,
+  greHasChecksum: false,
+  greHasNoChecksum: false,
+  greHasSequence: false,
+  greHasNoSequence: false,
+  setMark: '',
+  setConnectionMark: '',
+  setDscp: '',
+  setTcpMss: '',
+  setTtl: '',
+  log: false,
+  logLevel: '',
+  logGroup: '',
+  logSnapshotLength: '',
+  logQueueThreshold: '',
+  lastUsed: false,
+}
+
+export const blankRuleFormValues = (): RuleFormValues => ({
+  ...BLANK_OPTIONS,
+  source: { ...BLANK_MATCH },
+  destination: { ...BLANK_MATCH },
+  tcpFlags: [],
+  tcpFlagsUnset: [],
+})
+
+export const LOG_LEVELS = ['emerg', 'alert', 'crit', 'err', 'warn', 'notice', 'info', 'debug']
+
+export const GRE_KEY_PATH = ['gre', 'key']
+
+/** Whether a rule has conditions that need the protocol gre. `hasKey` tells
+ * whether it has a key now, which isn't in the form. */
+export function usesGre(values: RuleFormValues, hasKey: boolean): boolean {
+  const { greKey, greVersion, greInnerProtocol, greHasKey, greHasChecksum, greHasSequence } = values
+  const willHaveKey = greKey === undefined ? hasKey : !!greKey
+  return willHaveKey || !!greVersion || !!greInnerProtocol.trim() || greHasKey || greHasChecksum || greHasSequence
+}
+
+function optionPaths(family: FirewallFamily): FieldPaths<RuleOptions> {
+  const icmp = family === 'ipv6' ? 'icmpv6' : 'icmp'
+  const ttl = family === 'ipv6' ? 'hop-limit' : 'ttl'
   return {
-    address: '',
-    port: '',
-    macAddress: '',
-    addressGroup: '',
-    networkGroup: '',
-    portGroup: '',
-    macGroup: '',
-    domainGroup: '',
+    action: ['action'],
+    jumpTarget: ['jump-target'],
+    queue: ['queue'],
+    queueOptions: ['queue-options'],
+    synproxyMss: ['synproxy', 'tcp', 'mss'],
+    synproxyWindowScale: ['synproxy', 'tcp', 'window-scale'],
+    protocol: ['protocol'],
+    description: ['description'],
+    disabled: ['disable'],
+    state: ['state'],
+    inboundInterface: ['inbound-interface', 'name'],
+    inboundInterfaceGroup: ['inbound-interface', 'group'],
+    outboundInterface: ['outbound-interface', 'name'],
+    outboundInterfaceGroup: ['outbound-interface', 'group'],
+    limitRate: ['limit', 'rate'],
+    limitBurst: ['limit', 'burst'],
+    recentCount: ['recent', 'count'],
+    recentTime: ['recent', 'time'],
+    startDate: ['time', 'startdate'],
+    startTime: ['time', 'starttime'],
+    stopDate: ['time', 'stopdate'],
+    stopTime: ['time', 'stoptime'],
+    weekdays: ['time', 'weekdays'],
+    icmpTypeName: [icmp, 'type-name'],
+    icmpType: [icmp, 'type'],
+    icmpCode: [icmp, 'code'],
+    tcpMss: ['tcp', 'mss'],
+    ttlEqual: [ttl, 'eq'],
+    ttlAbove: [ttl, 'gt'],
+    ttlBelow: [ttl, 'lt'],
+    packetLength: ['packet-length'],
+    packetLengthExclude: ['packet-length-exclude'],
+    dscp: ['dscp'],
+    dscpExclude: ['dscp-exclude'],
+    packetType: ['packet-type'],
+    laterFragments: ['fragment', 'match-frag'],
+    noLaterFragments: ['fragment', 'match-non-frag'],
+    mark: ['mark'],
+    connectionMark: ['connection-mark'],
+    ipsecIn: ['ipsec', 'match-ipsec-in'],
+    noIpsecIn: ['ipsec', 'match-none-in'],
+    ipsecOut: ['ipsec', 'match-ipsec-out'],
+    noIpsecOut: ['ipsec', 'match-none-out'],
+    natStatus: ['connection-status', 'nat'],
+    conntrackHelper: ['conntrack-helper'],
+    routeLookup: ['fib', 'lookup'],
+    routeType: ['fib', 'match', 'route-type'],
+    greVersion: ['gre', 'version'],
+    greKey: GRE_KEY_PATH,
+    greInnerProtocol: ['gre', 'inner-proto'],
+    greHasNoKey: ['gre', 'flags', 'key', 'unset'],
+    greHasKey: ['gre', 'flags', 'key'],
+    greHasNoChecksum: ['gre', 'flags', 'checksum', 'unset'],
+    greHasChecksum: ['gre', 'flags', 'checksum'],
+    greHasNoSequence: ['gre', 'flags', 'sequence', 'unset'],
+    greHasSequence: ['gre', 'flags', 'sequence'],
+    setMark: ['set', 'mark'],
+    setConnectionMark: ['set', 'connection-mark'],
+    setDscp: ['set', 'dscp'],
+    setTcpMss: ['set', 'tcp-mss'],
+    setTtl: ['set', ttl],
+    log: ['log'],
+    logLevel: ['log-options', 'level'],
+    logGroup: ['log-options', 'group'],
+    logSnapshotLength: ['log-options', 'snapshot-length'],
+    logQueueThreshold: ['log-options', 'queue-threshold'],
+    lastUsed: ['last-used'],
   }
 }
 
-export function blankRuleFormValues(): RuleFormValues {
+type OptionPaths = FieldPaths<RuleOptions>
+const OPTION_PATHS = { ipv4: optionPaths('ipv4'), ipv6: optionPaths('ipv6') }
+
+function byNode(paths: OptionPaths) {
+  const nodes = new Map<string, [string, string[]][]>()
+  for (const [option, path] of Object.entries(paths)) nodes.set(path[0], [...(nodes.get(path[0]) ?? []), [option, path]])
+  return nodes
+}
+const PATHS_BY_NODE = { ipv4: byNode(OPTION_PATHS.ipv4), ipv6: byNode(OPTION_PATHS.ipv6) }
+
+/** The paths of the options that a rule can have in the nodes that it has.
+ * Looking at all of them is slow with thousands of rules. */
+const usedPaths = (family: FirewallFamily, raw: unknown) =>
+  Object.keys(isRecord(raw) ? raw : {}).flatMap((node) => PATHS_BY_NODE[family].get(node) ?? [])
+
+const TCP_FLAGS_PATH = ['tcp', 'flags']
+const TCP_FLAGS_UNSET_PATH = ['tcp', 'flags', 'not']
+
+/** What only one action can have. VyOS rejects it with any other. */
+const ACTION_OPTIONS: Record<string, Partial<RuleOptions>> = {
+  jump: { jumpTarget: '' },
+  queue: { queue: '', queueOptions: [] },
+  synproxy: { synproxyMss: '', synproxyWindowScale: '' },
+}
+const LOG_OPTIONS: Partial<RuleOptions> = { logLevel: '', logGroup: '', logSnapshotLength: '', logQueueThreshold: '' }
+
+/** What the rules of a ruleset can do. All other options are the same
+ * everywhere. */
+export interface RuleAbilities {
+  /** Besides those that every ruleset has. */
+  actions: string[]
+  matchesInbound: boolean
+  matchesOutbound: boolean
+  changesPackets: boolean
+}
+
+export function ruleAbilities({ kind, id }: RulesetRef): RuleAbilities {
+  const isInput = kind === 'base' && id === 'input'
+  const isOutput = kind === 'base' && id === 'output'
   return {
-    action: '',
-    jumpTarget: '',
-    protocol: '',
-    description: '',
-    disabled: false,
-    log: false,
-    source: blankMatch(),
-    destination: blankMatch(),
-    inboundInterface: '',
-    outboundInterface: '',
-    icmpTypeName: '',
+    actions: isOutput ? [] : ['synproxy'],
+    matchesInbound: !isOutput,
+    matchesOutbound: !isInput,
+    changesPackets: !isInput,
   }
 }
 
-function matchToFormValues(match: FirewallMatch): MatchFormValues {
+// --- reading and writing ----------------------------------------------
+
+export function readRule(family: FirewallFamily, raw: unknown): RuleFormValues {
+  const flagsAt = (path: string[]) => {
+    const flags = get(raw, path)
+    return isRecord(flags) ? Object.keys(flags).filter((flag) => flag !== 'not') : []
+  }
   return {
-    address: match.address ?? '',
-    port: match.port ?? '',
-    macAddress: match.macAddress ?? '',
-    addressGroup: match.addressGroup ?? '',
-    networkGroup: match.networkGroup ?? '',
-    portGroup: match.portGroup ?? '',
-    macGroup: match.macGroup ?? '',
-    domainGroup: match.domainGroup ?? '',
+    ...readFields(raw, BLANK_OPTIONS, Object.fromEntries(usedPaths(family, raw)) as OptionPaths),
+    source: readFields(child(raw, 'source'), BLANK_MATCH, MATCH_PATHS),
+    destination: readFields(child(raw, 'destination'), BLANK_MATCH, MATCH_PATHS),
+    tcpFlags: flagsAt(TCP_FLAGS_PATH),
+    tcpFlagsUnset: flagsAt(TCP_FLAGS_UNSET_PATH),
   }
 }
 
-export function ruleToFormValues(rule: FirewallRule): RuleFormValues {
-  return {
-    action: rule.action ?? '',
-    jumpTarget: rule.jumpTarget ?? '',
-    protocol: rule.protocol ?? '',
-    description: rule.description ?? '',
-    disabled: rule.disabled,
-    log: rule.log,
-    source: matchToFormValues(rule.source),
-    destination: matchToFormValues(rule.destination),
-    inboundInterface: rule.inboundInterface ?? '',
-    outboundInterface: rule.outboundInterface ?? '',
-    icmpTypeName: rule.icmpTypeName ?? '',
-  }
-}
+export const ruleToFormValues = ({ family, raw }: FirewallRule) => readRule(family, raw)
 
-interface ScalarField {
-  get: (v: RuleFormValues) => string
-  /** Static segments, or a function of the target ruleset's family for
-   * the one field (ICMP type name) whose config-tree node name differs
-   * between ipv4 (`icmp`) and ipv6 (`icmpv6`) - see
-   * firewallParse.ts's icmpNodeName. */
-  segments: string[] | ((family: RulesetRef['family']) => string[])
-}
-
-const SCALAR_FIELDS: ScalarField[] = [
-  { get: (v) => v.action, segments: ['action'] },
-  { get: (v) => v.jumpTarget, segments: ['jump-target'] },
-  { get: (v) => v.protocol, segments: ['protocol'] },
-  { get: (v) => v.description, segments: ['description'] },
-  { get: (v) => v.source.address, segments: ['source', 'address'] },
-  { get: (v) => v.source.port, segments: ['source', 'port'] },
-  { get: (v) => v.source.macAddress, segments: ['source', 'mac-address'] },
-  { get: (v) => v.source.addressGroup, segments: ['source', 'group', 'address-group'] },
-  { get: (v) => v.source.networkGroup, segments: ['source', 'group', 'network-group'] },
-  { get: (v) => v.source.portGroup, segments: ['source', 'group', 'port-group'] },
-  { get: (v) => v.source.macGroup, segments: ['source', 'group', 'mac-group'] },
-  { get: (v) => v.source.domainGroup, segments: ['source', 'group', 'domain-group'] },
-  { get: (v) => v.destination.address, segments: ['destination', 'address'] },
-  { get: (v) => v.destination.port, segments: ['destination', 'port'] },
-  { get: (v) => v.destination.addressGroup, segments: ['destination', 'group', 'address-group'] },
-  { get: (v) => v.destination.networkGroup, segments: ['destination', 'group', 'network-group'] },
-  { get: (v) => v.destination.portGroup, segments: ['destination', 'group', 'port-group'] },
-  { get: (v) => v.destination.macGroup, segments: ['destination', 'group', 'mac-group'] },
-  { get: (v) => v.destination.domainGroup, segments: ['destination', 'group', 'domain-group'] },
-  { get: (v) => v.inboundInterface, segments: ['inbound-interface', 'name'] },
-  { get: (v) => v.outboundInterface, segments: ['outbound-interface', 'name'] },
-  {
-    get: (v) => v.icmpTypeName,
-    segments: (family) => [icmpNodeName(family), 'type-name'],
-  },
-]
-
-interface FlagField {
-  get: (v: RuleFormValues) => boolean
-  segments: string[]
-}
-
-const FLAG_FIELDS: FlagField[] = [
-  { get: (v) => v.disabled, segments: ['disable'] },
-  { get: (v) => v.log, segments: ['log'] },
-]
-
-/** Options without a field that VyOS only accepts with their action. */
-const ACTION_OPTIONS: Record<string, string[]> = {
-  queue: ['queue', 'queue-options'],
-  synproxy: ['synproxy'],
+/** Whether a rule has conditions that the form doesn't show, besides those of
+ * its source and destination. */
+export function hasOtherRuleConditions({ family, raw }: Pick<FirewallRule, 'family' | 'raw'>): boolean {
+  return hasOtherOptions(raw, [
+    ...usedPaths(family, raw).map(([, path]) => path),
+    TCP_FLAGS_PATH,
+    ['source'],
+    ['destination'],
+    // These change what happens to a packet, not which packets match.
+    ['add-address-to-group'],
+    ['offload-target'],
+  ])
 }
 
 /** VyOS rejects a rule in which one of these is empty. Inner nodes first. */
@@ -156,60 +351,87 @@ const NODES = [
   ['outbound-interface'],
   ['icmp'],
   ['icmpv6'],
+  ['tcp', 'flags', 'not'],
+  ['tcp', 'flags'],
+  ['tcp'],
+  ['limit'],
+  ['recent'],
+  ['time'],
+  ['ttl'],
+  ['hop-limit'],
+  ['fragment'],
+  ['ipsec'],
+  ['connection-status'],
+  ['fib', 'match'],
+  ['fib'],
+  ['gre', 'flags'],
+  ['gre'],
+  ['set'],
+  ['log-options'],
+  ['synproxy', 'tcp'],
+  ['synproxy'],
 ]
 
 /** Deletes a node as a whole if `ops` would leave nothing in it. */
 function withoutEmptyNodes(raw: unknown, ops: ConfigOp[]): ConfigOp[] {
   return NODES.reduce((ops, node) => {
-    const after = get(ops.reduce(applyOp, raw), node)
-    const isEmptied = isRecord(after) && Object.keys(after).length === 0
     const inside = (op: ConfigOp) => startsWith(op.path, node)
-    if (!isEmptied || !ops.some(inside)) return ops
+    if (!ops.some(inside)) return ops
+    const after = get(ops.reduce(applyOp, raw), node)
+    if (!isRecord(after) || Object.keys(after).length > 0) return ops
     return [...ops.filter((op) => !inside(op)), { op: 'delete', path: node }]
   }, ops)
 }
 
 /**
- * Diffs `before` (the rule as last fetched from VyOS, or undefined
- * when creating a new rule) against `values` (the current form state)
- * and returns only the ConfigOps needed to make VyOS match the form -
- * not a full rewrite of every field. Queuing only the diff keeps the
- * pending-changes review readable and avoids clobbering fields the
- * user didn't touch with redundant (if harmless) `set` calls.
+ * What to queue to turn the rule `raw`, or nothing for a new one, into
+ * `values`: only what differs. `path` is where the rule is, in whatever kind
+ * of ruleset.
  */
 export function ruleFormToOps(
-  ref: RulesetRef,
-  ruleNumber: string,
-  before: FirewallRule | undefined,
+  path: string[],
+  family: FirewallFamily,
+  raw: unknown,
   values: RuleFormValues,
 ): ConfigOp[] {
-  const beforeValues = before ? ruleToFormValues(before) : blankRuleFormValues()
-  // VyOS rejects a jump target with any other action.
-  const newValues = values.action === 'jump' ? values : { ...values, jumpTarget: '' }
-  const ops: ConfigOp[] = []
-
-  if (before?.action && before.action !== values.action) {
-    for (const option of ACTION_OPTIONS[before.action] ?? []) {
-      if (child(before.raw, option) !== undefined) ops.push({ op: 'delete', path: [option] })
-    }
+  const before = readRule(family, raw)
+  const after = { ...values, ...(values.log ? {} : LOG_OPTIONS) }
+  for (const [action, options] of Object.entries(ACTION_OPTIONS)) {
+    if (values.action !== action) Object.assign(after, options)
   }
 
-  for (const field of SCALAR_FIELDS) {
-    const path = typeof field.segments === 'function' ? field.segments(ref.family) : field.segments
-    const newValue = field.get(newValues).trim()
-    if (field.get(beforeValues) === newValue) continue
-    ops.push(newValue === '' ? { op: 'delete', path } : { op: 'set', path, value: newValue })
-  }
+  const flagOps = (flagsPath: string[], old: string[], flags: string[]) =>
+    multiValueDiffOps(flagsPath, old, flags).map(
+      ({ op, value = '' }): ConfigOp => ({ op, path: [...flagsPath, value] }),
+    )
+  const ops = [
+    ...fieldOps<RuleOptions>([], before, after, OPTION_PATHS[family]),
+    ...fieldOps(['source'], before.source, after.source, MATCH_PATHS),
+    ...fieldOps(['destination'], before.destination, after.destination, MATCH_PATHS),
+    ...flagOps(TCP_FLAGS_PATH, before.tcpFlags, after.tcpFlags),
+    ...flagOps(TCP_FLAGS_UNSET_PATH, before.tcpFlagsUnset, after.tcpFlagsUnset),
+  ]
+  return withoutEmptyNodes(raw, ops).map((op) => ({ ...op, path: [...path, ...op.path] }))
+}
 
-  for (const field of FLAG_FIELDS) {
-    const oldValue = field.get(beforeValues)
-    const newValue = field.get(values)
-    if (oldValue === newValue) continue
-    const path = field.segments
-    ops.push(newValue ? { op: 'set', path } : { op: 'delete', path })
-  }
+// --- weekdays ---------------------------------------------------------
 
-  return withoutEmptyNodes(before?.raw, ops).map((op) => ({ ...op, path: rulePath(ref, ruleNumber, ...op.path) }))
+export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+
+/** The names of the days in a value like "Monday,Tuesday". VyOS also accepts
+ * "mon,2" and, for all other days, "!mon,2". */
+export function weekdaysOf(value: string): string[] {
+  const days = value
+    .replace(/^!/, '')
+    .split(',')
+    .map((day) => day.trim())
+    .filter(Boolean)
+    .map((day) => {
+      // 0 is Sunday.
+      if (/^[0-6]$/.test(day)) return WEEKDAYS[(Number(day) + 6) % 7]
+      return WEEKDAYS.find((name) => [name, name.slice(0, 3)].some((n) => n.toLowerCase() === day.toLowerCase())) ?? day
+    })
+  return value.startsWith('!') ? WEEKDAYS.filter((day) => !days.includes(day)) : days
 }
 
 // --- drag-and-drop rule reordering -----------------------------------
@@ -293,11 +515,7 @@ export function reorderRuleOps(
     ops.push({ op: 'delete', path: rulePath(ref, rule.number) })
   }
   for (const { rule, newNumber } of changes) {
-    ops.push(
-      ...(rule.raw !== undefined
-        ? subtreeToSetOps(rulePath(ref, newNumber), rule.raw)
-        : ruleFormToOps(ref, newNumber, undefined, ruleToFormValues(rule))),
-    )
+    ops.push(...subtreeToSetOps(rulePath(ref, newNumber), rule.raw))
   }
   return ops
 }

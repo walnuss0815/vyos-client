@@ -7,11 +7,11 @@ import { hitsColumn, useRuleHits } from '../../hooks/useRuleHits'
 import { child } from '../../lib/configTree'
 import { parseRulesets, rulePath, rulesetPath, type RulesetRef } from '../../lib/firewallParse'
 import { isMoveQueued, reorderRuleOps } from '../../lib/firewallRuleForm'
-import { defaultActionOf, guardsRouter } from '../../lib/firewallRulesetForm'
+import { defaultActionOf } from '../../lib/firewallRulesetForm'
 import { FAMILY_LABELS, type FirewallRule } from '../../lib/firewallTypes'
 import { MASK_PLACEHOLDER } from '../../lib/masking'
 import { startsWith, type Queued } from '../../lib/queuedRows'
-import { summarizeConditions, summarizeMatch } from '../../lib/ruleSummary'
+import { summarizeConditions, summarizeDestination, summarizeEffects, summarizeSource } from '../../lib/ruleSummary'
 import { getFirewallHits } from '../../lib/vyosApi'
 import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
 import DataTable, { type Column } from '../DataTable'
@@ -26,34 +26,44 @@ const ACTION_COLORS: Record<string, string> = { accept: 'green', drop: 'red', re
 const columns: Column<FirewallRule>[] = [
   {
     label: 'Action',
-    render: ({ action, jumpTarget }) => (
-      <>
-        <Badge color={ACTION_COLORS[action ?? ''] ?? 'gray'} miw="max-content">
-          {action ?? 'none'}
-        </Badge>
-        {jumpTarget && (
-          <Text span size="xs" ff="monospace">
-            {jumpTarget}
-          </Text>
-        )}
-      </>
-    ),
+    render: (rule) => {
+      const effects = summarizeEffects(rule)
+      return (
+        <>
+          <Badge color={ACTION_COLORS[rule.action ?? ''] ?? 'gray'} miw="max-content">
+            {rule.action ?? 'none'}
+          </Badge>
+          {rule.jumpTarget && (
+            <Text span size="xs" ff="monospace">
+              {rule.jumpTarget}
+            </Text>
+          )}
+          {effects && (
+            <Text span size="xs" c="dimmed" ff="text">
+              {effects}
+            </Text>
+          )}
+        </>
+      )
+    },
   },
   { label: 'Description', render: (rule) => rule.description },
   { label: 'Protocol', render: (rule) => rule.protocol ?? 'all', mono: true },
-  { label: 'Source', render: (rule) => summarizeMatch(rule.source), mono: true },
-  { label: 'Destination', render: (rule) => summarizeMatch(rule.destination), mono: true },
-  { label: 'Conditions', render: (rule) => summarizeConditions(rule.raw) },
+  { label: 'Source', render: summarizeSource, mono: true },
+  { label: 'Destination', render: summarizeDestination, mono: true },
+  { label: 'Conditions', render: summarizeConditions },
 ]
 
 interface RuleListProps {
   rulesetRef: RulesetRef
   /** Whether the whole ruleset is queued for deletion. */
   deleted: boolean
+  /** Whether the ruleset sees traffic of the router itself. */
+  guardsRouter: boolean
 }
 
 /** The rules of a ruleset in the order VyOS checks them. */
-export default function RuleList({ rulesetRef, deleted }: RuleListProps) {
+export default function RuleList({ rulesetRef, deleted, guardsRouter }: RuleListProps) {
   const { rows, node, isFetching } = useQueuedConfig('firewall')
   const hits = useRuleHits(['firewall-hits'], getFirewallHits)
   const changes = usePendingChangesStore((s) => s.changes)
@@ -108,13 +118,12 @@ export default function RuleList({ rulesetRef, deleted }: RuleListProps) {
   const defaultRow: FirewallRule[] = showsDefault
     ? [
         {
+          family,
           number: 'default',
           action: defaultActionOf(ruleset),
           jumpTarget: ruleset.defaultJumpTarget,
           disabled: false,
-          log: false,
-          source: { other: false },
-          destination: { other: false },
+          raw: ruleset.defaultLog ? { log: {} } : {},
         },
       ]
     : []
@@ -264,7 +273,7 @@ export default function RuleList({ rulesetRef, deleted }: RuleListProps) {
                 target={target}
                 disabled={moved}
                 warning={
-                  guardsRouter(rulesetRef)
+                  guardsRouter
                     ? 'You can lose access to the router, including this app, if this rule lets you in. Use Safe apply for the commit.'
                     : undefined
                 }
@@ -283,7 +292,15 @@ export default function RuleList({ rulesetRef, deleted }: RuleListProps) {
         </HitsNote>
       )}
 
-      {form && <RuleForm rulesetRef={rulesetRef} rule={form.rule} rules={rules} onClose={() => setForm(undefined)} />}
+      {form && (
+        <RuleForm
+          rulesetRef={rulesetRef}
+          rule={form.rule}
+          rules={rules}
+          guardsRouter={guardsRouter}
+          onClose={() => setForm(undefined)}
+        />
+      )}
     </Section>
   )
 }

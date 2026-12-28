@@ -1,15 +1,23 @@
-import { asArray, child, hasOtherKeys, isRecord } from './configTree'
+import { child, isRecord } from './configTree'
+import { parseMatch } from './firewallParse'
+import { GRE_KEY_PATH, hasOtherRuleConditions, readRule, WEEKDAYS, weekdaysOf, type RuleFormValues } from './firewallRuleForm'
 import type { FirewallRule } from './firewallTypes'
+import { get } from './queuedRows'
 
 export const OTHER_CONDITIONS = 'other conditions'
 
+type RawRule = Pick<FirewallRule, 'family' | 'raw'>
+
 interface Match {
   address?: string
+  addressMask?: string
+  fqdn?: string
   port?: string
   addressGroup?: string
   networkGroup?: string
   portGroup?: string
   macAddress?: string
+  macAddressMask?: string
   macGroup?: string
   domainGroup?: string
   /** Whether it has conditions besides these. */
@@ -21,71 +29,149 @@ export function summarizeMatch(match: Match): string {
   const groups = [match.addressGroup, match.networkGroup, match.portGroup, match.macGroup, match.domainGroup]
   const parts = [
     match.address,
+    match.fqdn,
     match.port && `:${match.port}`,
-    match.macAddress,
-    ...groups.map((group) => group && `grp:${group}`),
+    match.macAddress && withMask(match.macAddress, match.macAddressMask),
+    ...groups.map(group),
+    match.addressMask && `mask ${match.addressMask}`,
     match.other && OTHER_CONDITIONS,
   ]
   return parts.filter(Boolean).join(' ') || 'any'
 }
 
-/** An interface or a group of them that a rule matches. */
-function summarizeInterface(node: unknown): string | undefined {
-  const { name, group } = isRecord(node) ? node : {}
-  return [name, group && `grp:${group}`].filter(Boolean).join(' ') || undefined
-}
+const withMask = (address: string, mask?: string) => (mask ? `${address}/${mask}` : address)
 
-const SHOWN_ELSEWHERE = ['action', 'description', 'disable', 'jump-target', 'protocol', 'source', 'destination']
-const SHOWN_HERE = ['inbound-interface', 'outbound-interface', 'icmp', 'icmpv6', 'state']
-// These change what happens to a packet, not which packets match.
-const NO_CONDITIONS = [
-  'add-address-to-group',
-  'log',
-  'log-options',
-  'offload-target',
-  'queue',
-  'queue-options',
-  'set',
-  'synproxy',
-]
-const PARTLY_IN_FORM = [
-  ['inbound-interface', 'name'],
-  ['outbound-interface', 'name'],
-  ['icmp', 'type-name'],
-  ['icmpv6', 'type-name'],
-]
-const KNOWN = [...SHOWN_ELSEWHERE, ...SHOWN_HERE, ...NO_CONDITIONS]
+const words = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(' ')
+const list = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(', ')
+const either = (label: string, values: string[]) => values.length > 0 && `${label} ${values.join(' or ')}`
+const group = (name = '') => name && `grp:${name}`
+const labelled = (label: string, value: string) => value && `${label} ${value}`
 
 /** Whether a firewall rule has conditions that its form doesn't show. */
-export function hasOtherConditions({ raw, source, destination }: FirewallRule): boolean {
+export function hasOtherConditions(rule: RawRule): boolean {
+  const { raw } = rule
   return (
-    hasOtherKeys(raw, KNOWN.filter((key) => key !== 'state')) ||
-    PARTLY_IN_FORM.some(([node, leaf]) => hasOtherKeys(child(raw, node), [leaf])) ||
-    source.other ||
-    destination.other ||
-    !!destination.macAddress ||
-    !!destination.macGroup
+    hasOtherRuleConditions(rule) ||
+    parseMatch(child(raw, 'source')).other ||
+    parseMatch(child(raw, 'destination')).other
   )
 }
+
+/** Remembers the summary of a rule until the rule changes: the list asks for
+ * all of them each time it renders, and there can be thousands. */
+function remembered(summarize: (rule: RawRule) => string) {
+  const summaries = new WeakMap<object, string>()
+  return (rule: RawRule): string => {
+    const key = isRecord(rule.raw) ? rule.raw : {}
+    const summary = summaries.get(key) ?? summarize(rule)
+    summaries.set(key, summary)
+    return summary
+  }
+}
+
+export const summarizeSource = remembered(({ raw }) => summarizeMatch(parseMatch(child(raw, 'source'))))
+export const summarizeDestination = remembered(({ raw }) => summarizeMatch(parseMatch(child(raw, 'destination'))))
 
 /** What a firewall rule matches besides protocol, source and destination.
  * Whatever this app doesn't know counts as a condition, so that a rule never
  * looks less restricted than it is. */
-export function summarizeConditions(rule: unknown): string {
-  const inbound = summarizeInterface(child(rule, 'inbound-interface'))
-  const outbound = summarizeInterface(child(rule, 'outbound-interface'))
-  const icmp = child(rule, 'icmp') ?? child(rule, 'icmpv6')
-  const icmpType = child(icmp, 'type-name')
-  const state = child(rule, 'state')
-  const states = isRecord(state) ? Object.keys(state) : asArray(state)
+export const summarizeConditions = remembered((rule) => {
+  const values = readRule(rule.family, rule.raw)
+  const inbound = words(values.inboundInterface, group(values.inboundInterfaceGroup))
+  const outbound = words(values.outboundInterface, group(values.outboundInterfaceGroup))
+  const ttl = rule.family === 'ipv6' ? 'hop limit' : 'TTL'
 
-  return [
-    inbound && `from ${inbound}`,
-    outbound && `to ${outbound}`,
-    icmpType && `ICMP ${icmpType}`,
-    states.length > 0 && `state ${states.join(' or ')}`,
-    (hasOtherKeys(rule, KNOWN) || hasOtherKeys(icmp, ['type-name'])) && OTHER_CONDITIONS,
-  ]
-    .filter(Boolean)
-    .join(', ')
+  return list(
+    either('state', values.state),
+    labelled('from', inbound),
+    labelled('to', outbound),
+    summarizeIcmp(values),
+    summarizeTcp(values),
+    summarizeGre(values, rule.raw),
+    labelled('at most', values.limitRate),
+    labelled('burst', values.limitBurst),
+    (values.recentCount || values.recentTime) &&
+      `over ${values.recentCount}/${values.recentTime} from the same address`,
+    summarizeTime(values),
+    labelled(ttl, values.ttlEqual),
+    labelled(`${ttl} above`, values.ttlAbove),
+    labelled(`${ttl} below`, values.ttlBelow),
+    either('length', values.packetLength),
+    either('length not', values.packetLengthExclude),
+    either('DSCP', values.dscp),
+    either('DSCP not', values.dscpExclude),
+    labelled('packet type', values.packetType),
+    values.laterFragments && 'later fragments',
+    values.noLaterFragments && 'no later fragments',
+    labelled('mark', values.mark),
+    either('connection mark', values.connectionMark),
+    values.ipsecIn && 'came through IPsec',
+    values.noIpsecIn && 'came without IPsec',
+    values.ipsecOut && 'leaves through IPsec',
+    values.noIpsecOut && 'leaves without IPsec',
+    values.natStatus && `${values.natStatus} NAT`,
+    either('helper', values.conntrackHelper),
+    summarizeRoute(values),
+    hasOtherRuleConditions(rule) && OTHER_CONDITIONS,
+  )
+})
+
+/** What a firewall rule does with a packet besides its action. */
+export const summarizeEffects = remembered(({ family, raw }) => {
+  const values = readRule(family, raw)
+  const changes = list(
+    labelled('mark', values.setMark),
+    labelled('connection mark', values.setConnectionMark),
+    labelled('DSCP', values.setDscp),
+    labelled('MSS', values.setTcpMss),
+    labelled(family === 'ipv6' ? 'hop limit' : 'TTL', values.setTtl),
+  )
+  return list(
+    labelled('to queue', values.queue),
+    values.queueOptions.join(', '),
+    labelled('sets', changes),
+    labelled('MSS', values.synproxyMss),
+    labelled('window scale', values.synproxyWindowScale),
+    values.log && words('logged', labelled('as', values.logLevel), labelled('to group', values.logGroup)),
+    values.lastUsed && 'last use recorded',
+  )
+})
+
+function summarizeIcmp({ icmpTypeName, icmpType, icmpCode }: RuleFormValues) {
+  // VyOS ignores the numbers next to a name.
+  if (icmpTypeName) return `ICMP ${icmpTypeName}`
+  return labelled('ICMP', words(labelled('type', icmpType), labelled('code', icmpCode)))
+}
+
+function summarizeTcp({ tcpFlags, tcpFlagsUnset, tcpMss }: RuleFormValues) {
+  const flags = [...tcpFlags, ...tcpFlagsUnset.map((flag) => `!${flag}`)].join(' ')
+  return list(labelled('TCP flags', flags), labelled('MSS', tcpMss))
+}
+
+function summarizeGre(values: RuleFormValues, raw: unknown) {
+  const flag = (name: string, has: boolean, hasNot: boolean) => (hasNot ? `no ${name}` : has && name)
+  return labelled(
+    'GRE',
+    words(
+      labelled('version', values.greVersion),
+      labelled('with', values.greInnerProtocol),
+      flag('key', values.greHasKey || get(raw, GRE_KEY_PATH) !== undefined, values.greHasNoKey),
+      flag('checksum', values.greHasChecksum, values.greHasNoChecksum),
+      flag('sequence', values.greHasSequence, values.greHasNoSequence),
+    ),
+  )
+}
+
+function summarizeTime(values: RuleFormValues) {
+  return words(
+    ...weekdaysOf(values.weekdays).map((day) => (WEEKDAYS.includes(day) ? day.slice(0, 3) : day)),
+    labelled('from', words(values.startDate, values.startTime)),
+    labelled('until', words(values.stopDate, values.stopTime)),
+  )
+}
+
+function summarizeRoute({ routeLookup, routeType }: RuleFormValues) {
+  if (routeLookup.length === 0 && !routeType) return ''
+  const type = routeType.startsWith('!') ? `not ${routeType.slice(1)}` : routeType
+  return `${routeLookup.join(' and ').replaceAll('-', ' ')} is ${type}`
 }

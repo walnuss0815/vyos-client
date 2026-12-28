@@ -210,7 +210,9 @@ deleted, and that the private key of the device never leaves the page),
 deleted, and looked up in the live routes), `firewall.spec.ts` (an IPv4
 and an IPv6 ruleset with rules, a move, an IPv6 group and global options,
 created, changed and deleted, and the hits of an input rule),
-`firewall-zones.spec.ts` (zones with
+`firewall-rule-options.spec.ts` (rules with nearly every condition and action,
+defaults of rulesets and global options, likewise, and what is left of a rule
+when all of them are removed), `firewall-zones.spec.ts` (zones with
 members and rulesets of both families, likewise),
 `nat.spec.ts` (source, destination and static rules, created, changed
 and deleted, and the hits of a destination rule), `dhcp.spec.ts` (the server switched on

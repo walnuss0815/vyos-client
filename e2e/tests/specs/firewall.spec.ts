@@ -76,7 +76,7 @@ test('creates, changes, moves and deletes rulesets, rules, a group and options t
   await choice(form, 'Protocol').fill('ipv6-icmp')
   await form.getByRole('button', { name: 'Source' }).click()
   await choice(form, 'Address group').fill(GROUPS)
-  await form.getByRole('button', { name: 'Interfaces and ICMP' }).click()
+  await form.getByRole('button', { name: 'ICMP and TCP flags' }).click()
   await choice(form, 'ICMPv6 type').fill('echo-request')
   await queue(form)
 
@@ -89,7 +89,6 @@ test('creates, changes, moves and deletes rulesets, rules, a group and options t
   await text(form.getByRole('group', { name: 'Source' }), 'Address').fill('!198.51.100.1-198.51.100.9')
   await form.getByRole('button', { name: 'Destination' }).click()
   await text(form.getByRole('group', { name: 'Destination' }), 'Port').fill('80,443')
-  await form.getByRole('button', { name: 'Interfaces and ICMP' }).click()
   await choice(form, 'Inbound interface').fill('eth1')
   await form.getByRole('checkbox', { name: 'Log matches' }).check()
   await queue(form)
@@ -130,7 +129,7 @@ test('creates, changes, moves and deletes rulesets, rules, a group and options t
   await expect(tableRow(page, 'E2E jump')).toContainText(CHAIN)
   await openRuleset(page, `ipv4/custom/${CHAIN}`)
   await expect(tableRow(page, 'E2E web')).toHaveText(
-    /10\s*accept\s*E2E web\s*tcp\s*!198\.51\.100\.1-198\.51\.100\.9\s*:80,443\s*from eth1/,
+    /10\s*accept\s*logged\s*E2E web\s*tcp\s*!198\.51\.100\.1-198\.51\.100\.9\s*:80,443\s*from eth1/,
   )
   await expect(choice(settingsForm(page, `IPv4 ruleset ${CHAIN}`), 'Default action')).toHaveValue('drop')
   expect(await ruleNumbers(page)).toEqual(['10', '20', '30'])
@@ -170,7 +169,7 @@ test('creates, changes, moves and deletes rulesets, rules, a group and options t
   await openRuleset(page, 'ipv4/base/forward')
   await expect(tableRow(page, 'E2E other jump')).toHaveText(/20\s*accept\s*E2E other jump/)
   await openRuleset(page, `ipv4/custom/${CHAIN}`)
-  await expect(tableRow(page, 'E2E web')).toHaveText(/10\s*accept\s*E2E web\s*tcp\s*any\s*any/)
+  await expect(tableRow(page, 'E2E web')).toHaveText(/10\s*accept\s*logged\s*E2E web\s*tcp\s*any\s*any/)
   await expect(choice(settings, 'Default action')).toHaveValue('return')
   await expect(text(settings, 'Description')).toHaveValue('E2E changed')
 
@@ -181,7 +180,7 @@ test('creates, changes, moves and deletes rulesets, rules, a group and options t
   await commitPendingChanges(page)
 
   await openRuleset(page, `ipv4/custom/${CHAIN}`)
-  await expect(tableRow(page, 'E2E web')).toHaveText(/25\s*accept\s*E2E web\s*tcp/)
+  await expect(tableRow(page, 'E2E web')).toHaveText(/25\s*accept\s*logged\s*E2E web\s*tcp/)
   expect(await ruleNumbers(page)).toEqual(['20', '25', '30'])
 
   await page.getByRole('button', { name: `Delete IPv4 ruleset ${CHAIN}`, exact: true }).click()

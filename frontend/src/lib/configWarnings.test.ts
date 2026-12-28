@@ -9,7 +9,15 @@ import { parseSsh } from './serviceSshForm'
 import type { SystemUser } from './systemTypes'
 
 function ruleset(overrides: Partial<FirewallRuleset> = {}): FirewallRuleset {
-  return { id: 'input', kind: 'base', family: 'ipv4', rules: [], ...overrides }
+  return {
+    id: 'input',
+    kind: 'base',
+    family: 'ipv4',
+    defaultLog: false,
+    disableConntrack: false,
+    rules: [],
+    ...overrides,
+  }
 }
 
 function user(overrides: Partial<SystemUser> = {}): SystemUser {
