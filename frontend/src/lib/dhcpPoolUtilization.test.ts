@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { computeDhcpv6Utilization, computePoolUtilization, isAddressInDynamicRange } from './dhcpPoolUtilization'
-import { BLANK_DHCP_NETWORK, BLANK_DHCP_SUBNET, type DhcpNetwork, type DhcpRange } from './serviceDhcpServerForm'
-import { BLANK_DHCPV6_NETWORK, BLANK_DHCPV6_SUBNET, type Dhcpv6Network } from './serviceDhcpv6ServerForm'
+import { BLANK_DHCP_NETWORK, BLANK_DHCP_SUBNET, blankDhcpRange, type DhcpNetwork } from './serviceDhcpServerForm'
+import {
+  BLANK_DHCPV6_NETWORK,
+  BLANK_DHCPV6_SUBNET,
+  blankDhcpv6Range,
+  type Dhcpv6Network,
+} from './serviceDhcpv6ServerForm'
 import type { DHCPLease, Dhcpv6Lease } from './vyosApi'
 
 const network = (...ranges: [start: string, stop: string][]): DhcpNetwork => ({
@@ -10,7 +15,7 @@ const network = (...ranges: [start: string, stop: string][]): DhcpNetwork => ({
   subnets: ranges.map(([start, stop], i) => ({
     ...BLANK_DHCP_SUBNET,
     name: `192.0.${i}.0/24`,
-    ranges: [{ name: '0', start, stop }],
+    ranges: [{ ...blankDhcpRange([]), start, stop }],
   })),
 })
 const leases = (...pools: string[]) => pools.map((pool) => ({ pool }) as DHCPLease)
@@ -40,7 +45,7 @@ describe('computeDhcpv6Utilization', () => {
       {
         ...BLANK_DHCPV6_SUBNET,
         name: '2001:db8::/64',
-        ranges: ranges.map(([start, stop, prefix], i) => ({ name: String(i), start, stop, prefix })),
+        ranges: ranges.map(([start, stop, prefix], i) => ({ ...blankDhcpv6Range([]), name: String(i), start, stop, prefix })),
       },
     ],
   })
@@ -59,12 +64,12 @@ describe('computeDhcpv6Utilization', () => {
   })
 })
 
-it.each<[string, DhcpRange[], string[], boolean]>([
-  ['192.0.2.75', [{ name: '0', start: '192.0.2.50', stop: '192.0.2.100' }], [], true],
-  ['192.0.2.200', [{ name: '0', start: '192.0.2.50', stop: '192.0.2.100' }], [], false],
-  ['192.0.2.75', [{ name: '0', start: '192.0.2.50', stop: '192.0.2.100' }], ['192.0.2.75'], false],
-  ['', [{ name: '0', start: '192.0.2.50', stop: '192.0.2.100' }], [], false],
-  ['192.0.2.75', [{ name: '0', start: '192.0.2.50', stop: '' }], [], false],
+it.each<[string, { start: string; stop: string }[], string[], boolean]>([
+  ['192.0.2.75', [{ start: '192.0.2.50', stop: '192.0.2.100' }], [], true],
+  ['192.0.2.200', [{ start: '192.0.2.50', stop: '192.0.2.100' }], [], false],
+  ['192.0.2.75', [{ start: '192.0.2.50', stop: '192.0.2.100' }], ['192.0.2.75'], false],
+  ['', [{ start: '192.0.2.50', stop: '192.0.2.100' }], [], false],
+  ['192.0.2.75', [{ start: '192.0.2.50', stop: '' }], [], false],
   ['192.0.2.75', [], [], false],
 ])('tells whether %s is in %o except %o: %s', (address, ranges, excludes, expected) => {
   expect(isAddressInDynamicRange(address, { ranges, excludes })).toBe(expected)

@@ -1,27 +1,92 @@
-import { entryOps, fieldOps, readEntries, readFields, type FieldPaths } from './configOps'
+import { fieldOps, readFields, type FieldPaths } from './configOps'
 import { child, childEntries, isFlagPresent } from './configTree'
+import { BLANK_DNS_UPDATE, DNS_UPDATE_PATHS, type DnsUpdateValues } from './dhcpDnsUpdateForm'
+import {
+  BLANK_DHCP_OPTIONS,
+  DHCP_OPTION_PATHS,
+  dhcpRouteOps,
+  entryWithDhcpOptionsOps,
+  readEntriesWithDhcpOptions,
+  readWithDhcpOptions,
+  type DhcpOptions,
+} from './dhcpOptions'
 import type { ConfigOp } from './vyosApi'
 
 export const dhcpServerPath = () => ['service', 'dhcp-server']
 
-export function parseDhcpServer(node: unknown): { enabled: boolean; disabled: boolean } {
-  return { enabled: node !== undefined, disabled: isFlagPresent(node, 'disable') }
+// --- settings
+
+export const DHCP_LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug']
+export const HA_MODES = ['active-active', 'active-passive']
+export const HA_ROLES = ['primary', 'secondary']
+
+export interface DhcpServerValues {
+  listenInterfaces: string[]
+  listenAddresses: string[]
+  /** Adds the devices to the host names of the router. */
+  hostNames: boolean
+  logLevel: string
+
+  haRole: string
+  haAddress: string
+  haPeerAddress: string
+  haPeerName: string
+  haMode: string
+  haCertificate: string
+  haCa: string
+}
+
+export interface DhcpServerConfig extends DhcpServerValues {
+  enabled: boolean
+  disabled: boolean
+}
+
+export const BLANK_DHCP_SERVER: DhcpServerValues = {
+  listenInterfaces: [],
+  listenAddresses: [],
+  hostNames: false,
+  logLevel: '',
+  haRole: '',
+  haAddress: '',
+  haPeerAddress: '',
+  haPeerName: '',
+  haMode: '',
+  haCertificate: '',
+  haCa: '',
+}
+
+const SERVER_PATHS: FieldPaths<DhcpServerValues> = {
+  listenInterfaces: ['listen-interface'],
+  listenAddresses: ['listen-address'],
+  hostNames: ['hostfile-update'],
+  logLevel: ['log-level'],
+  haRole: ['high-availability', 'status'],
+  haAddress: ['high-availability', 'source-address'],
+  haPeerAddress: ['high-availability', 'remote'],
+  haPeerName: ['high-availability', 'name'],
+  haMode: ['high-availability', 'mode'],
+  haCertificate: ['high-availability', 'certificate'],
+  haCa: ['high-availability', 'ca-certificate'],
+}
+
+export function parseDhcpServer(node: unknown): DhcpServerConfig {
+  return {
+    ...readFields(node, BLANK_DHCP_SERVER, SERVER_PATHS),
+    enabled: node !== undefined,
+    disabled: isFlagPresent(node, 'disable'),
+  }
+}
+
+export function dhcpServerToOps(before: DhcpServerValues, after: DhcpServerValues): ConfigOp[] {
+  return fieldOps(dhcpServerPath(), before, after, SERVER_PATHS, [['high-availability']])
 }
 
 // --- networks
 
-/** What devices are told, for a whole network or a subnet. */
-export interface DhcpOptions {
-  defaultRouter: string
-  nameServers: string[]
-  domainName: string
-  domainSearch: string[]
-  ntpServers: string[]
-}
-
-export interface DhcpNetworkValues extends DhcpOptions {
+export interface DhcpNetworkValues extends DhcpOptions, DnsUpdateValues {
+  description: string
   authoritative: boolean
-  /** Has no field, like the same in a subnet or reservation. */
+  pingCheck: boolean
   disabled: boolean
 }
 
@@ -30,27 +95,21 @@ export interface DhcpNetwork extends DhcpNetworkValues {
   subnets: DhcpSubnet[]
 }
 
-const BLANK_OPTIONS: DhcpOptions = {
-  defaultRouter: '',
-  nameServers: [],
-  domainName: '',
-  domainSearch: [],
-  ntpServers: [],
+export const BLANK_DHCP_NETWORK: DhcpNetworkValues = {
+  ...BLANK_DHCP_OPTIONS,
+  ...BLANK_DNS_UPDATE,
+  description: '',
+  authoritative: false,
+  pingCheck: false,
+  disabled: false,
 }
-
-const OPTION_PATHS: FieldPaths<DhcpOptions> = {
-  defaultRouter: ['option', 'default-router'],
-  nameServers: ['option', 'name-server'],
-  domainName: ['option', 'domain-name'],
-  domainSearch: ['option', 'domain-search'],
-  ntpServers: ['option', 'ntp-server'],
-}
-
-export const BLANK_DHCP_NETWORK: DhcpNetworkValues = { ...BLANK_OPTIONS, authoritative: false, disabled: false }
 
 const NETWORK_PATHS: FieldPaths<DhcpNetworkValues> = {
-  ...OPTION_PATHS,
+  ...DHCP_OPTION_PATHS,
+  ...DNS_UPDATE_PATHS,
+  description: ['description'],
   authoritative: ['authoritative'],
+  pingCheck: ['ping-check'],
   disabled: ['disable'],
 }
 
@@ -58,28 +117,32 @@ export const dhcpNetworkPath = (name: string) => [...dhcpServerPath(), 'shared-n
 
 export function parseDhcpNetworks(server: unknown): DhcpNetwork[] {
   return childEntries(server, 'shared-network-name').map(([name, network]) => ({
-    ...readFields(network, BLANK_DHCP_NETWORK, NETWORK_PATHS),
+    ...readWithDhcpOptions(network, BLANK_DHCP_NETWORK, NETWORK_PATHS),
     name,
     subnets: childEntries(network, 'subnet').map(([cidr, subnet]) => parseSubnet(cidr, subnet)),
   }))
 }
 
 export function dhcpNetworkToOps(name: string, before: DhcpNetworkValues, after: DhcpNetworkValues): ConfigOp[] {
-  return fieldOps(dhcpNetworkPath(name), before, after, NETWORK_PATHS)
+  const path = dhcpNetworkPath(name)
+  return [...fieldOps(path, before, after, NETWORK_PATHS), ...dhcpRouteOps(path, before.routes, after.routes)]
 }
 
 // --- subnets
 
-export interface DhcpRange {
+export interface DhcpRange extends DhcpOptions {
   name: string
   start: string
   stop: string
+  /** Only devices of this client class get an address from the range. */
+  clientClass: string
 }
 
 /** A `static-mapping`: an address that is kept for one device. */
-export interface DhcpReservation {
+export interface DhcpReservation extends DhcpOptions {
   /** A host name. */
   name: string
+  description: string
   mac: string
   duid: string
   /** Without one, the device gets any address from a range. */
@@ -87,9 +150,14 @@ export interface DhcpReservation {
   disabled: boolean
 }
 
-export interface DhcpSubnetValues extends DhcpOptions {
+export interface DhcpSubnetValues extends DhcpOptions, DnsUpdateValues {
+  description: string
   subnetId: string
   lease: string
+  /** Only devices of this client class get an address from the subnet. */
+  clientClass: string
+  pingCheck: boolean
+  ignoreClientId: boolean
   disabled: boolean
   ranges: DhcpRange[]
   excludes: string[]
@@ -102,9 +170,14 @@ export interface DhcpSubnet extends DhcpSubnetValues {
 }
 
 export const BLANK_DHCP_SUBNET: DhcpSubnetValues = {
-  ...BLANK_OPTIONS,
+  ...BLANK_DHCP_OPTIONS,
+  ...BLANK_DNS_UPDATE,
+  description: '',
   subnetId: '',
   lease: '',
+  clientClass: '',
+  pingCheck: false,
+  ignoreClientId: false,
   disabled: false,
   ranges: [],
   excludes: [],
@@ -112,23 +185,35 @@ export const BLANK_DHCP_SUBNET: DhcpSubnetValues = {
 }
 
 const SUBNET_PATHS: FieldPaths<DhcpSubnetValues> = {
-  ...OPTION_PATHS,
+  ...DHCP_OPTION_PATHS,
+  ...DNS_UPDATE_PATHS,
+  description: ['description'],
   subnetId: ['subnet-id'],
   lease: ['lease'],
+  clientClass: ['client-class'],
+  pingCheck: ['ping-check'],
+  ignoreClientId: ['ignore-client-id'],
   disabled: ['disable'],
   excludes: ['exclude'],
 }
 
 const RANGE = {
   id: 'name' as const,
-  blank: { start: '', stop: '' },
-  fields: { start: ['start'], stop: ['stop'] },
+  blank: { ...BLANK_DHCP_OPTIONS, start: '', stop: '', clientClass: '' },
+  fields: { ...DHCP_OPTION_PATHS, start: ['start'], stop: ['stop'], clientClass: ['client-class'] },
 }
 
 const RESERVATION = {
   id: 'name' as const,
-  blank: { mac: '', duid: '', address: '', disabled: false },
-  fields: { mac: ['mac'], duid: ['duid'], address: ['ip-address'], disabled: ['disable'] },
+  blank: { ...BLANK_DHCP_OPTIONS, description: '', mac: '', duid: '', address: '', disabled: false },
+  fields: {
+    ...DHCP_OPTION_PATHS,
+    description: ['description'],
+    mac: ['mac'],
+    duid: ['duid'],
+    address: ['ip-address'],
+    disabled: ['disable'],
+  },
 }
 
 /** Its name is the next free number, which is unique also before a commit. */
@@ -149,10 +234,10 @@ export const dhcpReservationPath = (network: string, subnet: string, name: strin
 
 function parseSubnet(name: string, node: unknown): DhcpSubnet {
   return {
-    ...readFields(node, BLANK_DHCP_SUBNET, SUBNET_PATHS),
+    ...readWithDhcpOptions(node, BLANK_DHCP_SUBNET, SUBNET_PATHS),
     name,
-    ranges: readEntries<DhcpRange, 'name'>(child(node, 'range'), RANGE),
-    reservations: readEntries<DhcpReservation, 'name'>(child(node, 'static-mapping'), RESERVATION),
+    ranges: readEntriesWithDhcpOptions<DhcpRange>(child(node, 'range'), RANGE),
+    reservations: readEntriesWithDhcpOptions<DhcpReservation>(child(node, 'static-mapping'), RESERVATION),
   }
 }
 
@@ -167,7 +252,13 @@ export function dhcpSubnetToOps(
   const old = before ?? BLANK_DHCP_SUBNET
   return [
     ...fieldOps(path, old, after, SUBNET_PATHS),
-    ...entryOps<DhcpRange, 'name'>({ path: [...path, 'range'], before: old.ranges, after: after.ranges, ...RANGE }),
+    ...dhcpRouteOps(path, old.routes, after.routes),
+    ...entryWithDhcpOptionsOps<DhcpRange>({
+      path: [...path, 'range'],
+      before: old.ranges,
+      after: after.ranges,
+      ...RANGE,
+    }),
     ...dhcpReservationsToOps(network, subnet, old.reservations, after.reservations),
   ]
 }
@@ -178,7 +269,7 @@ export function dhcpReservationsToOps(
   before: DhcpReservation[],
   after: DhcpReservation[],
 ): ConfigOp[] {
-  return entryOps<DhcpReservation, 'name'>({
+  return entryWithDhcpOptionsOps<DhcpReservation>({
     path: [...dhcpSubnetPath(network, subnet), 'static-mapping'],
     before,
     after,

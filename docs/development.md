@@ -186,7 +186,7 @@ in `frontend/src/components/` and describe their props themselves.
   filter if there can be thousands of rows
   ([example](../frontend/src/components/RoutesTable.tsx)).
 - `RowAction` and `DeleteAction` are the buttons of a row. A row queued
-  for deletion has no edit button. If deleting it can lock the user out,
+  for deletion has no edit button. `DisableAction` disables or enables a row. If deleting it can lock the user out,
   pass a `warning` to `DeleteAction` and `EntryPage`: they then ask first.
 - `EntryCards` shows a card for each entry, with an `embedded` `DataTable`
   inside. Name and options of the entry have a drawer, and each row has one

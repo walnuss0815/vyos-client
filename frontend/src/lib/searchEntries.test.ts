@@ -37,6 +37,11 @@ const CONFIG = {
   nat: { destination: { rule: { '10': { description: 'Web server', translation: { address: '192.168.1.10' } } } } },
   service: {
     'dhcp-server': {
+      'listen-address': '192.0.2.78',
+      'client-class': { UEFI: { option: { 'bootfile-server': '192.0.2.79' } } },
+      'dynamic-dns-update': {
+        'forward-domain': { 'lan.example.com.': { 'dns-server': { '1': { address: '192.0.2.80' } } } },
+      },
       'shared-network-name': {
         'my LAN': {
           subnet: { '192.168.1.0/24': { 'static-mapping': { nas: { mac: '02:00:00:12:34:57', 'ip-address': '192.168.1.10' } } } },
@@ -89,6 +94,9 @@ describe('searchEntries', () => {
     ['192.168.1.0/24', 'DHCP server: Network my LAN -> /service/dhcp-server/networks/my%20LAN'],
     ['192.0.2.99', 'System: Login RADIUS server 192.0.2.99 -> /system/more/remote-login'],
     ['nightly', 'System: Scheduled task nightly -> /system/more/tasks'],
+    ['192.0.2.78', 'DHCP server: Settings -> /service/dhcp-server/networks'],
+    ['uefi', 'DHCP server: Client class UEFI -> /service/dhcp-server/classes'],
+    ['192.0.2.80', 'DHCP server: DNS zone lan.example.com. -> /service/dhcp-server/dns-updates'],
     ['192.0.2.77', 'Monitoring: Zabbix agent -> /service/monitoring#zabbix-agent'],
     ['tablet', 'Interfaces: WireGuard peer tablet of wg0 -> /interfaces/wireguard'],
     ['pppoe0', 'Interfaces: PPPoE pppoe0 -> /interfaces/pppoe'],
@@ -143,6 +151,7 @@ describe('searchEntries', () => {
           v3: { user: { zabbix: { auth: { 'plaintext-password': value } } } },
         },
         dns: { dynamic: { name: { home: { password: value } } } },
+        'dhcp-server': { 'dynamic-dns-update': { 'tsig-key': { updates: { secret: value } } } },
       },
       interfaces: { wireguard: { wg0: { 'private-key': value, peer: { a: { 'preshared-key': value } } } } },
       vpn: { ipsec: { authentication: { psk: { office: { id: '192.0.2.8', secret: value } } } } },

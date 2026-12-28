@@ -74,7 +74,7 @@ export function fieldOps<V extends object>(
   ]
 }
 
-interface EntryOpsOptions<E, K extends keyof E> {
+export interface EntryOpsOptions<E, K extends keyof E> {
   /** The path of the list, without the entry's own name. */
   path: string[]
   /** The field with the entry's name or number. */

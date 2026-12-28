@@ -1,19 +1,25 @@
-import { Alert, Badge, Button, Stack } from '@mantine/core'
+import { Alert, Badge, Button, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import CheckField from '../../components/CheckField'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
+import DisableAction from '../../components/DisableAction'
 import EntryPage from '../../components/EntryPage'
 import FormDrawer from '../../components/FormDrawer'
 import LoadState from '../../components/LoadState'
 import RowAction from '../../components/RowAction'
 import Section from '../../components/Section'
-import { OptionFields, SubnetFields } from '../../components/service/DhcpFields'
+import { OwnDnsUpdateFields, PingCheckField, SubnetFields } from '../../components/service/DhcpFields'
+import DhcpOptionFields from '../../components/service/DhcpOptionFields'
+import DhcpServerProblems from '../../components/service/DhcpServerProblems'
 import SettingsForm from '../../components/SettingsForm'
+import TextField from '../../components/TextField'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { child } from '../../lib/configTree'
 import { nextSubnetId } from '../../lib/dhcpSubnetIds'
+import { descriptionError } from '../../lib/fieldChecks'
+import { fieldOf, updateAll } from '../../lib/formFields'
 import type { Queued } from '../../lib/queuedRows'
 import {
   BLANK_DHCP_NETWORK,
@@ -25,7 +31,6 @@ import {
   dhcpSubnetToOps,
   parseDhcpNetworks,
   type DhcpNetworkValues,
-  type DhcpOptions,
   type DhcpSubnet,
   type DhcpSubnetValues,
 } from '../../lib/serviceDhcpServerForm'
@@ -50,6 +55,8 @@ const columns: Column<DhcpSubnet>[] = [
     mono: true,
   },
 ]
+
+const descriptionColumn: Column<DhcpSubnet> = { label: 'Description', render: ({ description }) => description }
 
 const parse = (service: unknown) => parseDhcpNetworks(child(service, 'dhcp-server'))
 
@@ -81,6 +88,7 @@ export default function DhcpNetworkPage() {
       >
         {(row) => (
           <>
+            <DhcpServerProblems />
             <Subnets network={name} subnets={subnets} otherSubnets={otherSubnets} />
             <Section title="Settings">
               <SettingsForm<DhcpNetworkValues>
@@ -88,23 +96,34 @@ export default function DhcpNetworkPage() {
                 saved={row}
                 committed={committed}
                 toOps={(before, after) => dhcpNetworkToOps(name, before, after)}
+                long
               >
-                {({ values, update }) => (
-                  <Stack gap="sm">
-                    <OptionFields
-                      values={values}
-                      onChange={(changed) => {
-                        for (const key of Object.keys(changed) as (keyof DhcpOptions)[]) update(key, changed[key]!)
-                      }}
-                    />
-                    <CheckField
-                      label="Authoritative"
-                      value={values.authoritative}
-                      onChange={(value) => update('authoritative', value)}
-                      hint="For the only DHCP server in this network. It then also tells devices to give up an address that is not from here."
-                    />
-                  </Stack>
-                )}
+                {(form) => {
+                  const { values, update, submitted } = form
+                  const field = fieldOf(form)
+                  return (
+                    <Stack gap="sm">
+                      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+                        <TextField
+                          label="Description"
+                          {...field('description')}
+                          error={descriptionError(values.description)}
+                        />
+                      </SimpleGrid>
+                      <DhcpOptionFields of="network" values={values} onChange={updateAll<DhcpNetworkValues>(update)} submitted={submitted} />
+                      <OwnDnsUpdateFields values={values} onChange={updateAll<DhcpNetworkValues>(update)} inherited="as for the server" />
+                      <Stack gap="xs">
+                        <CheckField
+                          label="Authoritative"
+                          {...field('authoritative')}
+                          hint="For the only DHCP server in this network. It then also tells devices to give up an address that is not from here."
+                        />
+                        <PingCheckField {...field('pingCheck')} />
+                        <CheckField label="Disable this network" {...field('disabled')} />
+                      </Stack>
+                    </Stack>
+                  )
+                }}
               </SettingsForm>
             </Section>
           </>
@@ -129,7 +148,7 @@ function Subnets({ network, subnets, otherSubnets }: SubnetsProps) {
   return (
     <Section
       title="Subnets"
-      help="What a subnet has set itself is used instead of the settings of the network."
+      help="What a reservation has set itself is used first, then the settings of its range, its subnet and the network."
       action={<Button onClick={() => setForm({})}>Add subnet</Button>}
     >
       {subnets.every((subnet) => subnet.queued === 'deleted') && (
@@ -140,7 +159,7 @@ function Subnets({ network, subnets, otherSubnets }: SubnetsProps) {
       <DataTable
         rows={subnets}
         rowKey={(subnet) => subnet.name}
-        columns={columns}
+        columns={subnets.some(({ description }) => description) ? [...columns, descriptionColumn] : columns}
         badges={(subnet) => subnet.disabled && <Badge color="gray">Disabled</Badge>}
         actions={(subnet) => {
           const target = `subnet ${subnet.name}`
@@ -149,6 +168,7 @@ function Subnets({ network, subnets, otherSubnets }: SubnetsProps) {
               {subnet.queued !== 'deleted' && (
                 <RowAction kind="edit" target={target} onClick={() => setForm({ subnet })} />
               )}
+              <DisableAction row={subnet} path={dhcpSubnetPath(network, subnet.name)} target={target} />
               <DeleteAction row={subnet} path={dhcpSubnetPath(network, subnet.name)} target={target} />
             </>
           )

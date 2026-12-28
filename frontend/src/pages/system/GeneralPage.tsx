@@ -24,9 +24,8 @@ import {
   systemPath,
 } from '../../lib/systemParse'
 import type { StaticHostMapping, SystemGeneralSettings } from '../../lib/systemTypes'
+import { TIME_ZONES } from '../../lib/timeZones'
 import { queueChanges } from '../../store/pendingChanges'
-
-const TIME_ZONES = [...new Set(['UTC', ...Intl.supportedValuesOf('timeZone')])]
 
 const columns: Column<StaticHostMapping>[] = [
   {

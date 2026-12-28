@@ -19,3 +19,10 @@ export function keptEntries<T extends { queued?: string }>(entries: T[]): T[] {
 export function missingError(value: string, names: string[], noun: string): string | undefined {
   return value && !names.includes(value) ? `There is no ${noun} ${value}.` : undefined
 }
+
+/** Changes several fields of a SettingsForm at once. */
+export function updateAll<V>(update: FormState<V>['update']) {
+  return (changed: Partial<V>) => {
+    for (const key of Object.keys(changed) as (keyof V)[]) update(key, changed[key]!)
+  }
+}

@@ -18,7 +18,6 @@ import {
   blankDhcpv6Range,
   blankDhcpv6Reservation,
   type Dhcpv6Delegation,
-  type Dhcpv6Options,
   type Dhcpv6Range,
   type Dhcpv6Reservation,
   type Dhcpv6Subnet,
@@ -31,49 +30,9 @@ import InterfaceField from '../InterfaceField'
 import ListField from '../ListField'
 import OptionalFieldset from '../OptionalFieldset'
 import TextField from '../TextField'
+import Dhcpv6OptionFields from './Dhcpv6OptionFields'
 
 // The parts of a DHCPv6 network that more than one of its forms have.
-
-interface OptionFieldsProps {
-  values: Dhcpv6Options
-  onChange: (values: Partial<Dhcpv6Options>) => void
-}
-
-/** What devices are told, for a whole network or a subnet. */
-export function OptionFields({ values, onChange }: OptionFieldsProps) {
-  const { nameServers, domainSearch, sntpServers } = values
-  return (
-    <OptionalFieldset
-      legend="Settings for the devices"
-      empty={nameServers.length + domainSearch.length + sntpServers.length === 0}
-    >
-      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
-        <ListField
-          label="Name servers"
-          placeholder="none"
-          value={nameServers}
-          onChange={(nameServers) => onChange({ nameServers })}
-          check={(value) => ipAddressError(value, 'IPv6')}
-        />
-        <ListField
-          label="Search domains"
-          placeholder="none"
-          value={domainSearch}
-          onChange={(domainSearch) => onChange({ domainSearch })}
-          check={domainError}
-          hint="Devices try short names like nas in these domains."
-        />
-        <ListField
-          label="Time servers"
-          placeholder="none"
-          value={sntpServers}
-          onChange={(sntpServers) => onChange({ sntpServers })}
-          check={(value) => ipAddressError(value, 'IPv6')}
-        />
-      </SimpleGrid>
-    </OptionalFieldset>
-  )
-}
 
 interface SubnetFieldsProps {
   subnet: string
@@ -193,7 +152,7 @@ export function SubnetFields({
           />
         )}
       </EntriesField>
-      <OptionFields values={values} onChange={onChange} />
+      <Dhcpv6OptionFields of="subnet" values={values} onChange={onChange} />
       <OptionalFieldset
         legend="Lease times"
         empty={[leaseDefault, leaseMinimum, leaseMaximum].every((text) => !text.trim())}
@@ -292,6 +251,9 @@ function RangeFields({ range, change, isNew, submitted, ranges, subnet }: RangeF
         placeholder="1"
         check={dhcpNameError}
       />
+      <div className="col-span-full">
+        <Dhcpv6OptionFields of="range" values={range} onChange={change} />
+      </div>
     </SimpleGrid>
   )
 }
@@ -360,6 +322,7 @@ function ReservationFields({ reservation, change, isNew, submitted, names, subne
           hint="If the device is a router that needs networks of its own."
         />
       </SimpleGrid>
+      <Dhcpv6OptionFields of="reservation" values={reservation} onChange={change} />
       <CheckField
         label="Disable this reservation"
         value={reservation.disabled}
