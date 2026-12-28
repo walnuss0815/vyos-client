@@ -133,13 +133,18 @@ function RollbackCard() {
   async function runRollback() {
     setDone(false)
     setError(undefined)
-    const result = await rollback(ROLLBACK_CONFIRM_SECONDS)
-    if (result.pendingConfirm) {
-      confirm.start(result, ROLLBACK_CONFIRM_SECONDS, { kind: 'rollback', changes: [], alsoSave: false })
-    } else {
-      markSaved()
-      invalidateConfigQueries(queryClient)
-      setDone(true)
+    try {
+      const result = await rollback(ROLLBACK_CONFIRM_SECONDS)
+      if (result.pendingConfirm) {
+        confirm.start(result, ROLLBACK_CONFIRM_SECONDS, { kind: 'rollback', changes: [], alsoSave: false })
+      } else {
+        markSaved()
+        invalidateConfigQueries(queryClient)
+        setDone(true)
+      }
+    } catch (err) {
+      // The dialog that shows other errors would cover the commit bar.
+      if (!confirm.startFailed(err, 'rollback')) throw err
     }
   }
 

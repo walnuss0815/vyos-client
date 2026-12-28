@@ -74,6 +74,17 @@ type FakeVyOS struct {
 	// LoadError, if set, makes a "load" or "merge" fail.
 	LoadError string
 
+	// Verify checks a top-level node of a configuration that is committed, or
+	// nil if it is missing. If it returns an error, the commit fails and the
+	// node stays as it was, but the others change, as on a real router.
+	Verify map[string]func(node any) string
+	// TimerSurvivesFailure keeps the timer of a commit-confirm running if the
+	// commit fails, as VyOS 2026.12 does and 2025.11 doesn't.
+	TimerSurvivesFailure bool
+
+	// timerLog is what the log says about timers, newest first.
+	timerLog []string
+
 	// revisions and undo are only used after KeepRevisions.
 	revisions []Revision
 	undo      *time.Timer
@@ -179,6 +190,7 @@ func NewHandler(keys ...string) (*FakeVyOS, http.Handler) {
 		SystemImageDefaultOutputs:   map[string]string{},
 		SystemImageDefaultErrors:    map[string]string{},
 	}
+	f.ShowFuncs["log tail 3000"] = f.showLog
 	for _, k := range keys {
 		f.Keys[k] = true
 	}
@@ -593,6 +605,7 @@ func (f *FakeVyOS) handleConfigure(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	former := deepCopyMap(f.Config)
 	for _, op := range ops {
 		if len(op.Path) == 0 {
 			writeError(w, 400, fmt.Sprintf("Malformed command '%v': 'path' list must be non-empty", op))
@@ -611,8 +624,7 @@ func (f *FakeVyOS) handleConfigure(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	f.committed(p.ConfirmTime)
-	writeSuccess(w, nil)
+	f.commit(w, former, p.ConfirmTime)
 }
 
 type configFilePayload struct {
@@ -658,6 +670,7 @@ func (f *FakeVyOS) handleConfigFile(w http.ResponseWriter, r *http.Request) {
 		if !f.checkConfirm(w, p.ConfirmTime) {
 			return
 		}
+		former := f.Config
 		if p.Op == "load" && p.File != "" {
 			config := f.fileConfig(p.File)
 			if config == nil && p.File != "/config/config.boot" {
@@ -674,8 +687,7 @@ func (f *FakeVyOS) handleConfigFile(w http.ResponseWriter, r *http.Request) {
 			}
 			f.Config = config
 		}
-		f.committed(p.ConfirmTime)
-		writeSuccess(w, nil)
+		f.commit(w, former, p.ConfirmTime)
 	default:
 		writeError(w, 400, fmt.Sprintf("'%s' is not a valid operation", p.Op))
 	}

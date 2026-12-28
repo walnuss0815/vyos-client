@@ -53,7 +53,7 @@ export default function ImportPage() {
     try {
       await action()
     } catch (err) {
-      setError(err instanceof Error ? err.message : failure)
+      if (!confirm.startFailed(err, 'import')) setError(err instanceof Error ? err.message : failure)
     } finally {
       setBusy(false)
     }

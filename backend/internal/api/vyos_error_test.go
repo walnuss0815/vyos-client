@@ -11,6 +11,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/walnuss0815/vyos-client/backend/internal/vyos"
 )
@@ -89,5 +90,18 @@ func TestIsUnknownLog(t *testing.T) {
 		if got := isUnknownLog(tc.path, &vyos.LogLines{Lines: tc.lines}, tc.err); got != tc.want {
 			t.Errorf("%s: got %v, want %v", name, got, tc.want)
 		}
+	}
+}
+
+// VyOS goes on with the commit, and the timer can run already.
+func TestUndoAfterError_Timeout(t *testing.T) {
+	s := &Server{}
+	err := fmt.Errorf("vyos: calling /configure: %w", context.DeadlineExceeded)
+	started := time.Now().Add(-55 * time.Second)
+	if undo := s.undoAfterError(context.Background(), err, 1, started); undo == nil || undo.Certain || undo.Seconds > 5 {
+		t.Errorf("after a timeout = %+v", undo)
+	}
+	if undo := s.undoAfterError(context.Background(), err, 0, started); undo != nil {
+		t.Errorf("without Safe apply = %+v", undo)
 	}
 }

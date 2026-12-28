@@ -8,22 +8,33 @@ import { useUnsavedCommitStore } from '../store/unsavedCommit'
 
 const ACTION_PATH = ['system', 'config-management', 'commit-confirm', 'action']
 
+const KEEP = 'Keep the router as it is'
+
 const REBOOT = {
   text: "If you don't confirm, the router reboots with the last saved configuration. Earlier unsaved commits are lost too.",
   short: "If you don't confirm, the router reboots and all unsaved commits are lost.",
+  failed: (will: string) =>
+    `The router ${will} still reboot with the last saved configuration. All unsaved commits are lost then.`,
+  stop: 'Stop the reboot',
 }
 const RELOAD = {
   text: "If you don't confirm, VyOS restores the previous configuration without a reboot.",
   short: "If you don't confirm, VyOS restores the previous configuration without a reboot.",
+  failed: (will: string) => `VyOS ${will} still restore the previous configuration, without a reboot.`,
+  stop: KEEP,
 }
 const UNKNOWN = {
   text: "If you don't confirm, VyOS undoes the change. Unless configured otherwise, the router reboots for this.",
   short: "If you don't confirm, VyOS undoes the change, by default with a reboot.",
+  failed: (will: string) =>
+    `VyOS ${will} still undo the change. Unless configured otherwise, the router reboots for this.`,
+  stop: KEEP,
 }
 
 /**
  * What this router does when a commit-confirm window runs out, as the full
- * text and a one-line version. Undefined until its setting has been read.
+ * text and a one-line version. `failed` and `stop` are the text and the button
+ * for a change that failed. Undefined until its setting has been read.
  *
  * VyOS goes by the setting as it is after the change that has to be
  * confirmed: a commit that switches it already follows the new value, and

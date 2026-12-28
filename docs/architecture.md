@@ -98,8 +98,9 @@ mirrors this exactly rather than inventing its own semantics:
   shows the exact commands on request. Both forms mask secrets.
 - **Commit** batches the queued ops into one call to VyOS's `/configure`
   (`POST /api/config/commit` on the backend), which VyOS applies and
-  commits as a single transaction — if any operation fails, nothing in
-  that batch is committed.
+  commits together. If VyOS rejects an operation itself, such as an
+  unknown path, nothing in that batch is committed. If a check fails in the
+  commit, other parts can be active, see below.
 - **Safe apply** sets `confirm_time` on that call, starting a VyOS
   commit-confirm timer (in minutes; the UI works in friendlier seconds
   and rounds up). Confirming (`POST /api/config/commit/confirm`) calls
@@ -122,6 +123,22 @@ mirrors this exactly rather than inventing its own semantics:
   user signs in, the window can't be confirmed in that tab anymore; it
   only blocks further commits until VyOS has undone the change or the
   page is reloaded.
+- **A failed change with Safe apply** can be undone too. A commit applies the
+  parts that VyOS accepts, even if others fail. With the timer, 2026.12 starts
+  it before the commit (`reboot`) or despite the error (`reload`), and it goes on
+  running, also if another commit has locked the configuration and nothing was
+  applied. 2025.11 starts none after a failure. What is rejected before the
+  commit, such as an invalid path, never starts one. The answers don't tell the
+  versions apart, and `confirm` would stop the timer, so the backend looks for
+  its start in `show log tail` (`ConfirmTimerStarted` in `confirmtimer.go`).
+  The error of commit, import, restore and rollback then has `undo`, with the
+  seconds left, counted from the start of the request. `certain` is false if the
+  log can't tell, or after a timeout, when VyOS may still be working on it.
+  The commit bar shows the error and the countdown, and offers to stop the timer
+  with the same confirmation. The app never does so by itself: if the change has
+  locked the user out, the timer is the way back. Stopping records nothing as
+  committed. After a page reload the text of the error is missing, because it
+  can quote a secret.
 - **Save** (`POST /api/config/save`) calls VyOS's `/config-file` with
   `{"op":"save"}`, independent of Commit — useful for persisting changes
   made outside the UI too.
@@ -219,8 +236,8 @@ VyOS returns the configuration with its version and as it can load it again.
   came from the oldest version, which changes settings.
 - VyOS converts files of other versions. It leaves out settings that it doesn't
   know, and answers with success. So the page warns if the versions differ.
-- A commit that fails can still have applied some parts. On 2026.12, the
-  commit-confirm timer then keeps running, on 2025.11 it doesn't.
+- A restore that fails can still have applied some parts, see "A failed change
+  with Safe apply" above.
 - VyOS writes a tab in a value as `\t` and reads it back as these two characters.
 
 See `backend/internal/vyos/configure.go` and `configfile.go` for the exact

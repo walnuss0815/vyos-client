@@ -27,6 +27,13 @@ const KEEP_COPY = {
   restore: { question: 'Keep the restored configuration?', button: 'Keep changes' },
 }
 
+const FAILED_TITLES = {
+  commit: 'The commit failed',
+  import: 'The import failed',
+  rollback: 'The rollback failed',
+  restore: 'The restore failed',
+}
+
 // VyOS's own config syntax has no escape mechanism for an embedded
 // single quote, so a literal `'` is rejected at commit time with a
 // raw, VyOS-internals-flavored error ("Cannot use the single quote (')
@@ -261,7 +268,9 @@ export default function PendingChangesBar() {
         await saveAfterSuccessfulCommit()
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to apply changes.')
+      if (!confirm.startFailed(err, 'commit')) {
+        setError(err instanceof ApiError ? err.message : 'Failed to apply changes.')
+      }
     } finally {
       setBusy(false)
     }
@@ -280,6 +289,26 @@ export default function PendingChangesBar() {
             ? 'Failed to confirm the rollback.'
             : 'Failed to confirm changes.',
       )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleStop() {
+    setBusy(true)
+    setError(null)
+    // Still needed to correct the change.
+    const reason = confirm.failed?.error
+      ? `${FAILED_TITLES[confirm.kind ?? 'commit']}: ${confirm.failed.error}`
+      : null
+    // After a timeout, VyOS can still be working on the change.
+    const noTimer = confirm.failed?.certain
+      ? "No timer is running on the router, so it doesn't undo anything."
+      : 'No timer is running on the router. If it is still working on the change, it can start one later.'
+    try {
+      setError((await confirm.stop()) ? reason : [noTimer, reason].join(' ').trim())
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to stop the timer.')
     } finally {
       setBusy(false)
     }
@@ -334,10 +363,41 @@ export default function PendingChangesBar() {
       invalidateConfigQueries(queryClient)
       markSaved()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to roll back configuration.')
+      if (!confirm.startFailed(err, 'rollback')) {
+        setError(err instanceof ApiError ? err.message : 'Failed to roll back configuration.')
+      }
     } finally {
       setBusy(false)
     }
+  }
+
+  if (confirm.active && confirm.failed) {
+    return (
+      <Bar tone="danger">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <Text fw={500} c="red">
+              {FAILED_TITLES[confirm.kind ?? 'commit']}
+            </Text>
+            {confirm.failed.error && (
+              <Text size="sm" className="whitespace-pre-wrap wrap-anywhere">
+                {confirm.failed.error.trim()}
+              </Text>
+            )}
+            <Text size="sm" c="yellow" mt="xs">
+              {undoNotice?.failed(confirm.failed.certain ? 'will' : 'can')} ({confirm.secondsLeft}s&nbsp;left)
+            </Text>
+            <Text size="sm" c="dimmed">
+              Parts of the change may already be active. If you stop this, they stay active, but aren't saved.
+            </Text>
+          </div>
+          <Button size="sm" className="shrink-0" onClick={() => void handleStop()} loading={busy}>
+            {undoNotice?.stop ?? 'Keep the router as it is'}
+          </Button>
+        </div>
+        {error && <Note color="red">{error}</Note>}
+      </Bar>
+    )
   }
 
   if (confirm.active) {

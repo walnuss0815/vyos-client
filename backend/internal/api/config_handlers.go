@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/walnuss0815/vyos-client/backend/internal/auth"
 	"github.com/walnuss0815/vyos-client/backend/internal/configdiff"
@@ -159,8 +160,9 @@ func (s *Server) handleCommit(w http.ResponseWriter, r *http.Request) {
 		ops = append(ops, vyos.ConfigOp{Op: o.Op, Path: o.Path, Value: o.Value})
 	}
 
+	started := time.Now()
 	if err := s.VyOS.Configure(r.Context(), ops, confirmMinutes); err != nil {
-		s.handleVyOSError(w, "applying configuration", err)
+		s.handleChangeError(w, r, "applying configuration", err, confirmMinutes, started)
 		return
 	}
 
@@ -236,6 +238,7 @@ func (s *Server) handleImportConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	started := time.Now()
 	var err error
 	if req.Mode == "load" {
 		err = s.VyOS.ConfigFileLoad(r.Context(), req.Content, confirmMinutes)
@@ -260,7 +263,7 @@ func (s *Server) handleImportConfig(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	if err != nil {
-		s.handleVyOSError(w, "importing configuration", err)
+		s.handleChangeError(w, r, "importing configuration", err, confirmMinutes, started)
 		return
 	}
 
@@ -305,8 +308,9 @@ func (s *Server) handleRollback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	started := time.Now()
 	if err := s.VyOS.ConfigFileLoadFile(r.Context(), savedConfigFile, confirmMinutes); err != nil {
-		s.handleVyOSError(w, "rolling back configuration", err)
+		s.handleChangeError(w, r, "rolling back configuration", err, confirmMinutes, started)
 		return
 	}
 
@@ -424,46 +428,86 @@ var configWriteActions = map[string]bool{
 // generically (with full detail logged server-side) rather than
 // leaking API-key-related internals to the browser.
 func (s *Server) handleVyOSError(w http.ResponseWriter, action string, err error) {
+	status, message := s.vyosError(action, err)
+	writeError(w, status, message)
+}
+
+func (s *Server) vyosError(action string, err error) (status int, message string) {
 	if errors.Is(err, vyos.ErrNotConfigured) {
 		// The frontend looks for this text, see useLiveState.ts.
-		writeError(w, http.StatusNotFound, "not configured")
-		return
+		return http.StatusNotFound, "not configured"
 	}
 	apiErr, ok := err.(*vyos.APIError)
 	if !ok {
-		var netErr net.Error
-		timedOut := errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &netErr) && netErr.Timeout())
-		if timedOut && configWriteActions[action] {
+		if timedOut(err) && configWriteActions[action] {
 			s.Logger.Warn("vyos api call timed out", "action", action, "error", err)
 			msg := "VyOS did not answer in time; the change may still have been applied. Reload before retrying, then Save."
 			if action == "saving configuration" {
 				msg = "VyOS did not answer in time; the configuration may still have been saved. Reload before retrying."
 			}
-			writeError(w, http.StatusGatewayTimeout, msg)
-			return
+			return http.StatusGatewayTimeout, msg
 		}
 		s.Logger.Error("vyos api call failed", "action", action, "error", err)
-		writeError(w, http.StatusBadGateway, "failed "+action)
-		return
+		return http.StatusBadGateway, "failed " + action
 	}
 
 	switch apiErr.StatusCode {
 	case http.StatusUnauthorized:
 		s.Logger.Error("vyos api key rejected", "action", action, "error", apiErr.Message)
-		writeError(w, http.StatusInternalServerError, "server is misconfigured (VyOS API key rejected); contact your administrator")
+		return http.StatusInternalServerError, "server is misconfigured (VyOS API key rejected); contact your administrator"
 	case http.StatusBadRequest, http.StatusUnprocessableEntity:
 		// Typically a real validation error from VyOS's commit
 		// process (e.g. "Protocol must be defined if specifying a
 		// port"); safe and useful to show the user directly.
-		message := withoutTraceback(apiErr.Message)
+		message = withoutTraceback(apiErr.Message)
 		if message != apiErr.Message {
 			s.Logger.Error("vyos script failed", "action", action, "error", apiErr.Message)
 		}
-		writeError(w, http.StatusUnprocessableEntity, message)
+		return http.StatusUnprocessableEntity, message
 	default:
 		s.Logger.Error("vyos api call failed", "action", action, "error", apiErr.Message, "status", apiErr.StatusCode)
-		writeError(w, http.StatusBadGateway, "failed "+action)
+		return http.StatusBadGateway, "failed " + action
 	}
+}
+
+func timedOut(err error) bool {
+	var netErr net.Error
+	return errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &netErr) && netErr.Timeout())
+}
+
+// handleChangeError is handleVyOSError for a change that VyOS was asked for at
+// started, with a commit-confirm timer unless confirmMinutes is 0. The answer
+// says if the timer can be running although the change failed.
+func (s *Server) handleChangeError(w http.ResponseWriter, r *http.Request, action string, err error, confirmMinutes int, started time.Time) {
+	undo := s.undoAfterError(r.Context(), err, confirmMinutes, started)
+	status, message := s.vyosError(action, err)
+	writeJSON(w, status, errorBody{Error: message, Undo: undo})
+}
+
+func (s *Server) undoAfterError(ctx context.Context, err error, confirmMinutes int, started time.Time) *pendingUndo {
+	if confirmMinutes == 0 {
+		return nil
+	}
+	certain := false
+	var apiErr *vyos.APIError
+	switch {
+	case errors.As(err, &apiErr):
+		if apiErr.StatusCode != http.StatusBadRequest && apiErr.StatusCode < http.StatusInternalServerError {
+			return nil
+		}
+		running, logErr := s.VyOS.ConfirmTimerStarted(ctx, time.Since(started))
+		if logErr != nil {
+			s.Logger.Warn("can't tell if VyOS will undo the failed change", "error", logErr)
+		} else if !running {
+			return nil
+		}
+		certain = running
+	case !timedOut(err):
+		return nil
+	}
+	// VyOS can have started the timer before the commit.
+	left := time.Duration(confirmMinutes)*time.Minute - time.Since(started)
+	return &pendingUndo{Seconds: max(1, int(left.Seconds())), Certain: certain}
 }
 
 // tracebackPattern matches Python tracebacks, without the line behind them that

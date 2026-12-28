@@ -58,13 +58,22 @@ export function setSessionGenerationGetter(getter: () => number): void {
   sessionGenerationGetter = getter
 }
 
+/** VyOS will undo a change although it failed, or can do so if it isn't
+ * `certain`. */
+export interface PendingUndo {
+  seconds: number
+  certain: boolean
+}
+
 export class ApiError extends Error {
   status: number
+  undo?: PendingUndo
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, undo?: PendingUndo) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.undo = undo
   }
 }
 
@@ -132,7 +141,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     if (response.status === 401 && !UNAUTHORIZED_HANDLER_EXEMPT_PATHS.includes(path)) {
       unauthorizedHandler?.(requestGeneration)
     }
-    throw new ApiError(response.status, message)
+    throw new ApiError(response.status, message, payload?.undo)
   }
 
   return payload as T

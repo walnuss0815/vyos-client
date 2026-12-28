@@ -85,7 +85,9 @@ export function RestoreRevisionDialog({ revision, onClose }: RevisionDialogProps
       }
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to restore the configuration.')
+      // The dialog would cover the commit bar.
+      if (confirm.startFailed(err, 'restore')) onClose()
+      else setError(err instanceof Error ? err.message : 'Failed to restore the configuration.')
       // The list can be outdated.
       void queryClient.invalidateQueries({ queryKey: ['revisions'], exact: true })
     } finally {

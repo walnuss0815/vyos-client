@@ -4,6 +4,8 @@ import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ImportPage from '../pages/configtree/ImportPage'
 import PendingChangesBar from '../components/PendingChangesBar'
+import BackupRestore from '../components/system/BackupRestore'
+import { RestoreRevisionDialog } from '../components/system/RevisionDialogs'
 import PowerPage from '../pages/system/PowerPage'
 import { useConfirmWindowStore, type ConfirmWindow } from '../store/confirmWindow'
 import { usePendingChangesStore } from '../store/pendingChanges'
@@ -412,4 +414,167 @@ it('forgets the hits of rules when the window opens, because the change is appli
   await user.click(screen.getByRole('button', { name: 'Commit' }))
   expect(await screen.findByRole('button', { name: 'No hits' })).toBeInTheDocument()
   expect(useConfirmWindowStore.getState().window).not.toBeNull()
+})
+
+describe('a change that failed, but that VyOS will undo', () => {
+  const REASON = '[[container]] failed Commit failed'
+  const HINT = /Parts of the change may already be active/
+  const stopButton = () => screen.findByRole('button', { name: 'Stop the reboot' })
+  const queued = () => usePendingChangesStore.getState().changes
+  const committed = () => useUnsavedCommitStore.getState().committedChanges
+
+  function fail(undo?: { seconds: number; certain: boolean }, action: string | null = null) {
+    const failed = () => HttpResponse.json({ error: '[[container]] failed\nCommit failed\n', undo }, { status: 422 })
+    server.use(
+      http.get('/api/config/tree', () => HttpResponse.json({ data: action })),
+      http.post('/api/config/commit', failed),
+      http.post('/api/config/import', failed),
+      http.post('/api/config/rollback', failed),
+      http.post('/api/config/revisions/:number/restore', failed),
+    )
+  }
+  const answerStop = (status: number) =>
+    server.use(
+      http.post('/api/config/commit/confirm', () =>
+        status === 204 ? new HttpResponse(null, { status }) : HttpResponse.json({ error: 'x' }, { status }),
+      ),
+    )
+  const running = { seconds: 118, certain: true }
+
+  async function restoreBackup() {
+    const content = 'system {\n}\n\n// vyos-config-version: "system@33"\n// Release version: 1.5-rolling\n'
+    await user.upload(screen.getByLabelText('Configuration file'), new File([content], 'r1.boot'))
+    await user.click(await screen.findByRole('checkbox', { name: /^I understand/ }))
+    await user.click(screen.getByRole('button', { name: 'Restore backup' }))
+  }
+
+  async function restoreRevision() {
+    await user.click(await screen.findByRole('button', { name: 'Restore' }))
+  }
+
+  const closeDialog = vi.fn()
+  const revision = { number: 1, time: '2026-12-28 12:00:00', newest: '2026-12-28 13:00:00' }
+  const actions = [
+    { action: 'import', title: 'The import failed', page: <ImportPage />, start: clickImport },
+    { action: 'backup', title: 'The restore failed', page: <BackupRestore />, start: restoreBackup },
+    { action: 'rollback', title: 'The rollback failed', page: <PowerPage />, start: clickRollback },
+    {
+      action: 'revision',
+      title: 'The restore failed',
+      page: <RestoreRevisionDialog revision={revision} onClose={closeDialog} />,
+      start: restoreRevision,
+    },
+  ]
+
+  it.each(actions)('shows it in the commit bar after a failed $action', async ({ title, page, start }) => {
+    fail(running)
+    server.use(
+      http.get('/api/config/revisions/1/diff', () =>
+        HttpResponse.json({ lines: [{ added: true, words: ['system', 'host-name', 'x'] }] }),
+      ),
+    )
+    answerStop(204)
+    renderWithProviders(
+      <>
+        <PendingChangesBar />
+        {page}
+      </>,
+    )
+    await start()
+
+    expect(await screen.findByText(title)).toBeInTheDocument()
+    expect(screen.getAllByText(REASON)).toHaveLength(1)
+    // The dialog would cover the bar. This test keeps it open, so the button has no role.
+    expect(closeDialog).toHaveBeenCalledTimes(page.type === RestoreRevisionDialog ? 1 : 0)
+    await user.click(await screen.findByText('Stop the reboot'))
+    await waitFor(() => expect(useConfirmWindowStore.getState().window).toBeNull())
+    expect(committed()).toEqual([])
+  })
+
+  it('counts down after a failed commit and keeps the queue after stopping', async () => {
+    fail(running)
+    answerStop(204)
+    await startCommit()
+
+    const stop = await stopButton()
+    expect(screen.getByText('The commit failed')).toBeInTheDocument()
+    expect(screen.getByText(REASON)).toBeInTheDocument()
+    expect(
+      screen.getByText(/The router will still reboot with the last saved configuration.*\(\d+s\sleft\)/),
+    ).toBeInTheDocument()
+    expect(screen.getByText(HINT)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /commit|keep/i })).not.toBeInTheDocument()
+
+    await user.click(stop)
+    expect(await screen.findByRole('button', { name: 'Commit' })).toBeEnabled()
+    expect(screen.getByText(`The commit failed: ${REASON}`)).toBeInTheDocument()
+    expect(queued()).toHaveLength(1)
+    expect(committed()).toEqual([])
+  })
+
+  it('shows only the error if no timer runs', async () => {
+    fail()
+    await startCommit()
+    expect(await screen.findByText(REASON)).toBeInTheDocument()
+    expect(screen.queryByText(HINT)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Commit' })).toBeEnabled()
+  })
+
+  it('names the button after what VyOS does, and only promises what is certain', async () => {
+    fail({ seconds: 65, certain: false }, 'reload')
+    answerStop(409)
+    await startCommit()
+    expect(await screen.findByText(/VyOS can still restore the previous configuration, without a reboot/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Keep the router as it is' }))
+    expect(await screen.findByText(/^No timer is running on the router. If it is still working/)).toBeInTheDocument()
+  })
+
+  it('closes the window if there is nothing to stop', async () => {
+    fail(running)
+    answerStop(409)
+    await startCommit()
+    await user.click(await stopButton())
+    expect(await screen.findByText(/^No timer is running on the router, so it doesn't undo anything/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Commit' })).toBeEnabled()
+    expect(queued()).toHaveLength(1)
+  })
+
+  it('stays open if stopping fails', async () => {
+    fail(running)
+    answerStop(502)
+    await startCommit()
+    await user.click(await stopButton())
+    expect(await screen.findByText('x')).toBeInTheDocument()
+    expect(await stopButton()).toBeEnabled()
+  })
+
+  it('blocks other changes until VyOS has undone it', async () => {
+    fail(running)
+    renderWithProviders(<PowerPage />)
+    await startCommit()
+    await stopButton()
+    expect(screen.getByRole('button', { name: 'Save now' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Rollback' })).toBeDisabled()
+
+    await advance(119_000)
+    expect(screen.queryByRole('button', { name: 'Stop the reboot' })).not.toBeInTheDocument()
+    expect(screen.getAllByText(TIME_UP)).not.toHaveLength(0)
+    expect(screen.getByRole('button', { name: 'Commit' })).toBeDisabled()
+    await advance(60_000)
+    expect(screen.getByRole('button', { name: 'Commit' })).toBeEnabled()
+    expect(queued()).toHaveLength(1)
+  })
+
+  it('goes on after a page reload, without the error, which can quote a secret', async () => {
+    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: null })))
+    openWindow({ owner: null, failed: { certain: true, error: "'hunter2' is invalid" } })
+    const stored = sessionStorage.getItem('vyos-client-confirm-window')!
+    expect(stored).not.toContain('hunter2')
+    useConfirmWindowStore.setState({ window: null })
+    sessionStorage.setItem('vyos-client-confirm-window', stored)
+    await useConfirmWindowStore.persist.rehydrate()
+    renderWithProviders(<PendingChangesBar />)
+    expect(screen.getByText('The commit failed')).toBeInTheDocument()
+    expect(await stopButton()).toBeEnabled()
+  })
 })

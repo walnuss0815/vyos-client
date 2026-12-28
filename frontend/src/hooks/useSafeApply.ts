@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
 import { forgetRuleHits, invalidateConfigQueries } from '../lib/invalidateConfigQueries'
+import { ApiError } from '../lib/api'
 import { MAX_CONFIRM_SECONDS, MIN_CONFIRM_SECONDS } from '../lib/safeApply'
 import { confirmCommit, type CommitResponse } from '../lib/vyosApi'
 import { useConfirmWindowStore, type ConfirmWindow } from '../store/confirmWindow'
@@ -41,6 +42,9 @@ const UNDO_SECONDS = 60
  * where the "Keep" button belongs: in the component that started the
  * window, or in the commit bar (`inCommitBar`) once that is unmounted. A
  * component that leaves the button to the commit bar also uses `inCommitBar`.
+ *
+ * `failed` is set if VyOS rejected the change and will undo it anyway. That is
+ * always up to the commit bar, which then offers `stop` instead of `keep`.
  */
 export function useCommitConfirm(inCommitBar = false) {
   const queryClient = useQueryClient()
@@ -71,15 +75,20 @@ export function useCommitConfirm(inCommitBar = false) {
     kind: window?.kind,
     active: owned && !timeUp,
     undoing: owned && timeUp,
+    failed: owned ? window.failed : undefined,
     secondsLeft,
     blockedReason:
       window === null
         ? null
         : timeUp
-          ? 'Time is up. VyOS is undoing the change.'
+          ? window.failed?.certain === false
+            ? 'Time is up. VyOS may be undoing the change.'
+            : 'Time is up. VyOS is undoing the change.'
           : window.abandoned
             ? 'An earlier change was never confirmed. VyOS is about to undo it.'
-            : 'Waiting for your confirmation of the last change.',
+            : window.failed
+              ? 'The last change failed. Decide in the bar below whether VyOS may undo it.'
+              : 'Waiting for your confirmation of the last change.',
     // VyOS rounds the window up to whole minutes, so prefer what it reports.
     start: (
       response: CommitResponse,
@@ -93,6 +102,37 @@ export function useCommitConfirm(inCommitBar = false) {
         // The page may have been left while the request was running.
         owner: mounted.current ? owner : null,
       })
+    },
+    /** Opens the window for a change that failed, if VyOS can undo it anyway.
+     * Returns whether it did: the commit bar then shows the error. */
+    startFailed: (error: unknown, kind: ConfirmWindow['kind']): boolean => {
+      if (!(error instanceof ApiError) || !error.undo) return false
+      const { seconds, certain } = error.undo
+      useConfirmWindowStore.getState().open({
+        kind,
+        endsAt: Date.now() + seconds * 1000,
+        changes: [],
+        alsoSave: false,
+        owner: null,
+        failed: { certain, error: error.message },
+      })
+      // Parts of the change can be active.
+      invalidateConfigQueries(queryClient)
+      return true
+    },
+    /** Stops the timer of a change that failed, which records nothing as
+     * committed. Resolves to whether there was one. */
+    stop: async (): Promise<boolean> => {
+      let stopped = true
+      try {
+        await confirmCommit()
+      } catch (error) {
+        if (!(error instanceof ApiError && error.status === 409)) throw error
+        stopped = false
+      }
+      useConfirmWindowStore.getState().close()
+      invalidateConfigQueries(queryClient)
+      return stopped
     },
     /** Confirms the open window and records what it was started for.
      * Resolves to whether the configuration should be saved now. */
