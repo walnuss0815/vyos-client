@@ -828,8 +828,12 @@ export interface NATTranslation extends AddressConnection {
 export interface NATTranslationFilter {
   /** Which end of the connection is translated. */
   kind?: 'source' | 'destination'
-  /** Before or after NAT. */
+  /** Before or after NAT, of either end. */
   address?: string
+  /** Likewise, but not always the one of `address`. */
+  port?: number
+  /** Such as "tcp". */
+  protocol?: string
 }
 
 export interface NATTranslations {

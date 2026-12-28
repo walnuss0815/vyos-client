@@ -113,6 +113,20 @@ it('lets the backend filter by kind and address', async () => {
   expect(requests).toEqual([{}, { kind: 'destination' }, { kind: 'destination', address: '192.0.2.20' }])
 })
 
+it('lets the backend filter by port and protocol too', async () => {
+  const requests = answer([OUTGOING])
+  renderWithProviders(<TranslationsPage />)
+  await fill(screen.getByRole('textbox', { name: 'Port' }), '443')
+  await fill(screen.getByRole('combobox', { name: 'Protocol' }), 'tcp')
+  await show()
+  await screen.findByRole('table')
+  await fill(screen.getByRole('textbox', { name: 'Port' }), '65536')
+  expect(screen.getByRole('textbox', { name: 'Port' })).toBeInvalid()
+  expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Show translations' })).toBeDisabled()
+  expect(requests).toEqual([{ port: 443, protocol: 'tcp' }])
+})
+
 it.each(['example.com', '192.0.2.0/24', '2001:db8::1'])("doesn't ask for %s", async (text) => {
   const requests = answer([])
   renderWithProviders(<TranslationsPage />)
@@ -128,7 +142,7 @@ it('says how many there are if it gets only some of them', async () => {
   renderWithProviders(<TranslationsPage />)
   await show()
   expect(
-    await screen.findByText('50,000 active translations, only 2 of them are shown. Enter an address to find others.'),
+    await screen.findByText('50,000 active translations, only 2 of them are shown. Use the filters to find others.'),
   ).toBeInTheDocument()
 })
 

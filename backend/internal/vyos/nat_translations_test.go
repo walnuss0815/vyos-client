@@ -83,21 +83,32 @@ func TestShowNATTranslations_Filter(t *testing.T) {
 		ping               = "192.0.2.10"
 	)
 	for name, tc := range map[string]struct {
-		kind    vyos.NATKind
-		address string
-		want    []string
+		kind     vyos.NATKind
+		address  string
+		port     uint16
+		protocol string
+		want     []string
 	}{
-		"source NAT":             {kind: vyos.SourceNAT, want: []string{outgoing, both, ping}},
-		"destination NAT":        {kind: vyos.DestinationNAT, want: []string{incoming, both, onlyPort}},
-		"source":                 {address: "192.0.2.10", want: []string{outgoing, both, ping}},
-		"destination":            {address: "198.51.100.7", want: []string{outgoing, ping}},
-		"translated source":      {address: "192.0.2.1", want: []string{both}},
-		"translated destination": {address: "192.0.2.20", want: []string{incoming, both}},
-		"IPv4 in IPv6":           {address: "::ffff:192.0.2.20", want: []string{incoming, both}},
-		"kind and address":       {kind: vyos.SourceNAT, address: "192.0.2.20", want: []string{both}},
-		"start of another":       {address: "192.0.2.2", want: []string{}},
+		"source NAT":                 {kind: vyos.SourceNAT, want: []string{outgoing, both, ping}},
+		"destination NAT":            {kind: vyos.DestinationNAT, want: []string{incoming, both, onlyPort}},
+		"source":                     {address: "192.0.2.10", want: []string{outgoing, both, ping}},
+		"destination":                {address: "198.51.100.7", want: []string{outgoing, ping}},
+		"translated source":          {address: "192.0.2.1", want: []string{both}},
+		"translated destination":     {address: "192.0.2.20", want: []string{incoming, both}},
+		"IPv4 in IPv6":               {address: "::ffff:192.0.2.20", want: []string{incoming, both}},
+		"kind and address":           {kind: vyos.SourceNAT, address: "192.0.2.20", want: []string{both}},
+		"source port":                {port: 40000, want: []string{incoming}},
+		"destination port":           {port: 443, want: []string{outgoing, incoming, both}},
+		"translated port":            {port: 8080, want: []string{onlyPort}},
+		"end of another port":        {port: 43, want: []string{}},
+		"protocol":                   {protocol: "ICMP", want: []string{ping}},
+		"start of a protocol":        {protocol: "tc", want: []string{}},
+		"address and port of a peer": {address: "192.0.2.10", port: 443, want: []string{outgoing, both}},
+		"everything":                 {kind: vyos.DestinationNAT, address: "192.0.2.10", port: 8443, protocol: "tcp", want: []string{both}},
+		"port without the protocol":  {port: 443, protocol: "udp", want: []string{}},
+		"start of another":           {address: "192.0.2.2", want: []string{}},
 	} {
-		filter := vyos.NATFilter{Kind: tc.kind}
+		filter := vyos.NATFilter{Kind: tc.kind, Port: tc.port, Protocol: tc.protocol}
 		if tc.address != "" {
 			filter.Address = netip.MustParseAddr(tc.address)
 		}

@@ -640,8 +640,8 @@ result stays in the memory of the tab until the user signs out.
   all of them. The backend compares the addresses before and after NAT and
   passes on up to 200 connections.
 - NAT > Translations reads the same table, also only on request
-  (`useOnRequest`) and with up to 200 connections. The backend filters by kind
-  and address (`POST /api/nat/translations`).
+  (`useOnRequest`) and with up to 200 connections. The backend filters by kind,
+  address, port and protocol (`POST /api/nat/translations`).
 - **Processes** (`show system processes extensive`): not `show system
   processes`, whose command lines can contain passwords. The CPU load is left
   out, because it is always 0 there.
