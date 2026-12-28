@@ -42,7 +42,7 @@ func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, vyos.ErrNotConfigured):
 		writeError(w, http.StatusConflict,
-			"VyOS doesn't keep a history at the moment, and the backup is taken from it. Set system config-management commit-revisions to the number of commits to keep, such as 100, and try again.")
+			"VyOS doesn't keep a history at the moment, and the backup is taken from it. Enter how many versions to keep under System > More > Commit archive, such as 100, and try again.")
 		return
 	case errors.Is(err, errBackupOutdated):
 		writeError(w, http.StatusConflict,

@@ -26,7 +26,7 @@ an entry.
 | PKI | Certificate Authorities, Certificates (also with ACME), Key Material, Defaults | OpenSSH and OpenVPN keys |
 | Service | DHCP server, relay and leases, DHCPv6 server, relay and leases, router advertisements, NDP proxy, DNS forwarding, Dynamic DNS, mDNS repeater, HTTPS API, SSH, console server, LLDP, SNMP, monitoring (Prometheus, Zabbix, network events), NTP, TFTP server, broadcast relay, event handler | webproxy, config-sync, IPoE and PPPoE server, Suricata, Telegraf, the blackbox exporter, SLA, stunnel, AWS gateway load balancer; high availability and less common options of the DHCP server |
 | Container | Containers, Networks, Registries, Images | - |
-| System | General, Hardware, Users, Syslog, History, Backup, Power, Images, Upgrades | RADIUS and TACACS+, one-time codes, login banners, conntrack, sysctl, IP and IPv6 options, task scheduler, flow accounting, sFlow |
+| System | General, Hardware, Users (also with one-time codes), Syslog, History, Backup, Power, Images, Upgrades; under More: scheduled tasks, commit archive, login options, RADIUS and TACACS+, system options | conntrack, IP and IPv6 options, flow accounting, sFlow |
 | Diagnostics | Ping, Traceroute, Connections, Processes | - |
 | Logs, Files | logs of the router and its containers, `/config` and `/var/log` (read-only) | - |
 
@@ -41,6 +41,7 @@ interfaces, and route maps and prefix lists for BGP neighbors.
   access, also VyOS users with an `operator` group.
 - Sign-in for RADIUS and TACACS+ users: they have no password on the router
   to check against, see [security.md](security.md#why-not-vyos-login-credentials).
+- Asking for the one-time code of a VyOS user when signing in to this app.
 - A record of who changed what. All changes reach VyOS with the same API key.
 - Generating certificates. The app stores certificates and keys that exist
   already, or has VyOS request them with ACME.

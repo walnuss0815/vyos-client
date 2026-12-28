@@ -77,7 +77,7 @@ func redactSetLine(line string) string {
 	if !IsMaskedPath(path) {
 		return line
 	}
-	return line[:last.start] + "'" + MaskPlaceholder + "'"
+	return line[:last.start] + "'" + Value(path, last.text) + "'"
 }
 
 // redactSNMPCommunityName masks the community string in

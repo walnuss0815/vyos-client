@@ -5,6 +5,9 @@ import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
 import EntriesField from '../../components/EntriesField'
 import FormDrawer from '../../components/FormDrawer'
+import ListField from '../../components/ListField'
+import OptionalFieldset from '../../components/OptionalFieldset'
+import OtpFields from '../../components/system/OtpFields'
 import InfoTooltip from '../../components/InfoTooltip'
 import LoadState from '../../components/LoadState'
 import RowAction from '../../components/RowAction'
@@ -13,11 +16,15 @@ import SelectField from '../../components/SelectField'
 import TextField from '../../components/TextField'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import type { Queued } from '../../lib/queuedRows'
+import { keptEntries, missingError } from '../../lib/formFields'
 import { compareStrings } from '../../lib/sortable'
+import { operatorGroupPath, parseOperatorGroups } from '../../lib/systemLoginForm'
 import { parseUsers, userPath } from '../../lib/systemParse'
 import { SSH_KEY_TYPES, type SystemUser } from '../../lib/systemTypes'
 import {
   blankUserFormValues,
+  homeDirectoryError,
+  loginNameError,
   userFormToOps,
   userToFormValues,
   type PublicKeyFormValues,
@@ -42,9 +49,10 @@ const columns: Column<SystemUser>[] = [
 export default function UsersPage() {
   const { rows, loaded, isError } = useQueuedConfig('system')
   const users = rows(parseUsers, (user) => userPath(user.username))
+  const groups = keptEntries(rows(parseOperatorGroups, (group) => operatorGroupPath(group.name)))
   const staticLogin = useSessionStore((s) => s.staticLogin)
   const ownName = useSessionStore((s) => (s.staticLogin ? null : s.user))
-  const [form, setForm] = useState<{ user?: SystemUser }>()
+  const [form, setForm] = useState<{ user?: Queued<SystemUser> }>()
 
   const addButton = <Button onClick={() => setForm({})}>Add user</Button>
 
@@ -69,6 +77,8 @@ export default function UsersPage() {
               <>
                 {user.username === ownName && <Badge>You</Badge>}
                 {user.disabled && <Badge color="gray">Disabled</Badge>}
+                {user.hasOtpKey && <Badge color="gray">One-time code</Badge>}
+                {user.operatorGroups.length > 0 && <Badge color="gray">Operator</Badge>}
               </>
             )}
             actions={(user) => {
@@ -101,6 +111,7 @@ export default function UsersPage() {
         <UserForm
           user={form.user}
           users={users}
+          groups={groups.map((group) => group.name)}
           isOwn={form.user !== undefined && form.user.username === ownName}
           onClose={() => setForm(undefined)}
         />
@@ -110,7 +121,10 @@ export default function UsersPage() {
 }
 
 /** What a change to one's own user means for the next login. */
-function ownUserWarning({ disabled, password }: SystemUserFormValues, wasDisabled: boolean) {
+function ownUserWarning({ disabled, password, operatorGroups }: SystemUserFormValues, wasDisabled: boolean) {
+  if (operatorGroups.length > 0) {
+    return "This is your own user. As an operator, you can't sign in to this app any more."
+  }
   if (disabled && !wasDisabled) {
     return "This is your own user. Once it is disabled, you can't sign in any more, neither to this app nor over SSH."
   }
@@ -122,13 +136,15 @@ function ownUserWarning({ disabled, password }: SystemUserFormValues, wasDisable
 
 interface UserFormProps {
   /** undefined = adding a new user. */
-  user?: SystemUser
+  user?: Queued<SystemUser>
   users: Queued<SystemUser>[]
+  /** The names of the operator groups. */
+  groups: string[]
   isOwn: boolean
   onClose: () => void
 }
 
-function UserForm({ user, users, isOwn, onClose }: UserFormProps) {
+function UserForm({ user, users, groups, isOwn, onClose }: UserFormProps) {
   const [nameInput, setNameInput] = useState(user?.username ?? '')
   const [values, setValues] = useState(user ? userToFormValues(user) : blankUserFormValues())
 
@@ -142,7 +158,7 @@ function UserForm({ user, users, isOwn, onClose }: UserFormProps) {
 
   function nameError() {
     if (!name) return 'Enter a name.'
-    if (!/^[-_a-zA-Z0-9.]{1,100}$/.test(name)) return 'Use only letters, digits, dots, - and _.'
+    if (loginNameError(name)) return loginNameError(name)
     const existing = users.find((other) => other.username === name)
     if (existing?.queued === 'deleted') return `Commit the deletion of ${name} before you add it again.`
     if (existing) return `${name} already exists.`
@@ -210,6 +226,52 @@ function UserForm({ user, users, isOwn, onClose }: UserFormProps) {
               />
             )}
           </EntriesField>
+          <OtpFields user={name} isSet={!!user?.hasOtpKey} values={values} update={update} submitted={submitted} />
+          <OptionalFieldset legend="Operator" empty={values.operatorGroups.length === 0}>
+            <Stack gap="xs">
+              <ListField
+                label="Operator groups"
+                placeholder="none"
+                suggestions={groups}
+                value={values.operatorGroups}
+                onChange={(value) => update('operatorGroups', value)}
+                check={(group) => missingError(group, groups, 'operator group')}
+                hint="The user can then only run the commands of these groups. You add groups at System > More > Login options. Older versions of VyOS don't have this option."
+              />
+              {values.operatorGroups.length > 0 && (
+                <Alert color="yellow" py="xs">
+                  Operators can't sign in to this app.
+                  {user &&
+                    user.queued !== 'new' &&
+                    user.operatorGroups.length === 0 &&
+                    ' And VyOS leaves this user its administrator rights on the router. To take them away, delete the user, commit, and add it again as an operator.'}
+                </Alert>
+              )}
+            </Stack>
+          </OptionalFieldset>
+          <OptionalFieldset
+            legend="Other options"
+            empty={values.homeDirectory === '' && values.principals.length === 0}
+          >
+            <Stack gap="xs">
+              <TextField
+                label="Home directory"
+                placeholder={`/home/${name || 'alice'}`}
+                value={values.homeDirectory}
+                onChange={(value) => update('homeDirectory', value)}
+                error={homeDirectoryError(values.homeDirectory)}
+                hint="Files are not moved to a new directory. VyOS can't change it while the user is signed in."
+              />
+              <ListField
+                label="Names in SSH certificates"
+                placeholder="none"
+                value={values.principals}
+                onChange={(value) => update('principals', value)}
+                check={loginNameError}
+                hint="Who has a certificate with one of these names can sign in as this user. You choose the CA at Service > SSH."
+              />
+            </Stack>
+          </OptionalFieldset>
         </Stack>
       )}
     </FormDrawer>

@@ -58,6 +58,9 @@ VyOS Client supports two login modes, selected by `AUTH_MODE`
     via PAM against a remote server, not a local `encrypted-password`
     leaf, so there's nothing to verify against locally. Only local
     `system login user` accounts work.
+  - **One-time codes are not asked for.** A user with `authentication otp` needs
+    the code for SSH and the console, but signs in to this app with the
+    password alone. The form of the user says so.
   - A disabled account (`system login user <name> disable`) or one
     with no password set (`encrypted-password` defaults to `!`, VyOS's
     "locked" sentinel) is correctly rejected, same as VyOS's own login
@@ -172,6 +175,13 @@ returned verbatim by `/retrieve`.
 
 A few names are only a secret in one place, such as `authentication` of an
 NHRP tunnel. The same file lists those as `sensitivePaths`.
+
+Before 2026.11, a destination of the commit archive is a URL with the login in
+it, such as `scp://user:password@host/dir`. Of these (`sensitiveUrlPaths`),
+only the login is masked, so that they can be told apart. To delete one, the
+browser sends the masked URL, and the backend looks up the real one on the
+router. VyOS repeats the URLs in its answer to a commit, so logins in URLs are
+also masked in its error messages and in the logs.
 
 VyOS also writes secrets into its own log, for example the VRRP password
 each time keepalived loads its configuration. The Logs page and the files

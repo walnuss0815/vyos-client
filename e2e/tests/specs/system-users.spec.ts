@@ -33,6 +33,8 @@ test('creates and changes a user through real VyOS commits, without exposing the
   const key = await addEntry(drawer, 'SSH key')
   await textField(key, 'Key name').fill('e2e@laptop')
   await textField(key, 'Public key').fill(KEY)
+  // VyOS rejects quotes, so the app has to write them in another way.
+  await textField(key, 'Options').fill('from="192.0.2.0/24"')
   await queueDrawer(drawer)
   await commitPendingChanges(page)
 
@@ -50,6 +52,7 @@ test('creates and changes a user through real VyOS commits, without exposing the
 
   await page.goto('/system/users')
   const edit = await openDrawer(page, `Edit user ${NAME}`)
+  await expect(textField(edit, 'Options')).toHaveValue('from="192.0.2.0/24"')
   await textField(edit, 'Full name').fill('')
   await edit.getByRole('button', { name: 'Remove Password' }).click()
   await edit.getByRole('checkbox', { name: 'Disable this user' }).check()

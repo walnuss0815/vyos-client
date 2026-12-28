@@ -328,3 +328,43 @@ func TestWireGuardKeysAreMasked(t *testing.T) {
 		t.Errorf("RedactSetCommands = %s", commands)
 	}
 }
+
+func TestValue_URL(t *testing.T) {
+	path := strings.Fields("system config-management commit-archive location")
+	for in, want := range map[string]string{
+		"scp://bob:hunter2@192.0.2.1/dir":        "scp://••••••••@192.0.2.1/dir",
+		"scp://bob:hunt@er/2@[2001:db8::1]:22/x": "scp://••••••••@[2001:db8::1]:22/x",
+		"git+https://token@example.com/a.git":    "git+https://••••••••@example.com/a.git",
+		"tftp://192.0.2.1/dir":                   "tftp://192.0.2.1/dir",
+		"bob:hunter2@192.0.2.1":                  "••••••••",
+		"scp://bob:hunter2@x/a@b":                "scp://••••••••@b",
+	} {
+		if got := mask.Value(path, in); got != want {
+			t.Errorf("Value(%s) = %s, want %s", in, got, want)
+		}
+		tree := mask.Tree(map[string]any{"commit-archive": map[string]any{"location": []any{in}}}, nil)
+		if got := tree.(map[string]any)["commit-archive"].(map[string]any)["location"].([]any)[0]; got != want {
+			t.Errorf("Tree with %s = %s, want %s", in, got, want)
+		}
+		if got := mask.Words(append(path[:len(path):len(path)], in)); got[len(got)-1] != want {
+			t.Errorf("Words with %s = %s, want %s", in, got, want)
+		}
+		prefix := "set " + strings.Join(path, " ")
+		if got := mask.RedactSetCommands(prefix + " '" + in + "'"); got != prefix+" '"+want+"'" {
+			t.Errorf("RedactSetCommands with %s = %s, want %s", in, got, want)
+		}
+	}
+}
+
+// In newer versions, a location of the commit archive has a name and settings.
+func TestTree_CommitArchiveLocation(t *testing.T) {
+	got := mask.Tree(map[string]any{"commit-archive": map[string]any{"location": map[string]any{"nas": map[string]any{
+		"scp": map[string]any{"server": "192.0.2.1", "authentication": map[string]any{"username": "bob", "password": "hunter2"}},
+	}}}}, nil)
+	want := map[string]any{"commit-archive": map[string]any{"location": map[string]any{"nas": map[string]any{
+		"scp": map[string]any{"server": "192.0.2.1", "authentication": map[string]any{"username": "bob", "password": "••••••••"}},
+	}}}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v", got)
+	}
+}

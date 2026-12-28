@@ -2,10 +2,12 @@ import type { ComponentType } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import AreaLayout from './components/AreaLayout'
 import Layout from './components/Layout'
+import MoreLayout from './components/MoreLayout'
 import ProtectedRoute from './components/ProtectedRoute'
 import { useApplyTheme } from './hooks/useApplyTheme'
 import { lazyPage } from './lib/lazyPage'
 import ConfigTreeLayout from './pages/configtree/ConfigTreeLayout'
+import { MORE_PAGES } from './pages/areaTabs'
 import ContainerLayout from './pages/container/ContainerLayout'
 // Not a lazyPage: after signing in, it would appear 0.3 seconds later,
 // because React shows a "Loading…" for at least that long.
@@ -105,12 +107,18 @@ const SnmpPage = lazyPage(() => import('./pages/service/SnmpPage'))
 const SshPage = lazyPage(() => import('./pages/service/SshPage'))
 const TftpPage = lazyPage(() => import('./pages/service/TftpPage'))
 const BackupPage = lazyPage(() => import('./pages/system/BackupPage'))
+const CommitArchivePage = lazyPage(() => import('./pages/system/CommitArchivePage'))
 const GeneralPage = lazyPage(() => import('./pages/system/GeneralPage'))
 const HardwarePage = lazyPage(() => import('./pages/system/HardwarePage'))
 const HistoryPage = lazyPage(() => import('./pages/system/HistoryPage'))
 const SystemImagesPage = lazyPage(() => import('./pages/system/ImagesPage'))
+const LoginOptionsPage = lazyPage(() => import('./pages/system/LoginOptionsPage'))
+const SystemMorePage = lazyPage(() => import('./pages/system/MorePage'))
+const SystemOptionsPage = lazyPage(() => import('./pages/system/OptionsPage'))
 const PowerPage = lazyPage(() => import('./pages/system/PowerPage'))
+const RemoteLoginPage = lazyPage(() => import('./pages/system/RemoteLoginPage'))
 const SyslogPage = lazyPage(() => import('./pages/system/SyslogPage'))
+const TasksPage = lazyPage(() => import('./pages/system/TasksPage'))
 const UpgradesPage = lazyPage(() => import('./pages/system/UpgradesPage'))
 const UsersPage = lazyPage(() => import('./pages/system/UsersPage'))
 const IpsecCryptoPage = lazyPage(() => import('./pages/vpn/IpsecCryptoPage'))
@@ -282,6 +290,14 @@ export default function App() {
             <Route path="power" element={<PowerPage />} />
             <Route path="images" element={<SystemImagesPage />} />
             <Route path="upgrades" element={<UpgradesPage />} />
+            <Route path="more" element={<MoreLayout to="/system/more" pages={MORE_PAGES.system} />}>
+              <Route index element={<SystemMorePage />} />
+              <Route path="tasks" element={<TasksPage />} />
+              <Route path="commit-archive" element={<CommitArchivePage />} />
+              <Route path="login" element={<LoginOptionsPage />} />
+              <Route path="remote-login" element={<RemoteLoginPage />} />
+              <Route path="options" element={<SystemOptionsPage />} />
+            </Route>
           </Route>
           <Route path="/container" element={<ContainerLayout />}>
             <Route index element={<AreaIndex to="containers" page={ContainersPage} />} />

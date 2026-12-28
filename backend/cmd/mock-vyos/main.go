@@ -127,7 +127,7 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 							"backup@fileserver": map[string]any{
 								"type":    "ssh-rsa",
 								"key":     "AAAAB3NzaC1yc2EAAAADAQABAAABAQMockMockMockMockMockMockMockMockMock",
-								"options": `from="192.168.1.10"`,
+								"options": "from=&quot;192.168.1.10&quot;",
 							},
 						},
 					},
@@ -1166,6 +1166,7 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 	seedServiceStatus(fake)
 	seedHardware(fake, elapsed)
 	seedDiagnostics(fake)
+	seedSystemExtras(fake)
 	// A commit with Safe apply that fails: the router undoes it nevertheless.
 	fake.TimerSurvivesFailure = true
 	fake.Verify = map[string]func(any) string{"container": missingImage}

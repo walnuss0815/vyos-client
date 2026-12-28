@@ -1,26 +1,53 @@
 import { Button, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
+import CheckField from '../../components/CheckField'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
 import EntriesField from '../../components/EntriesField'
 import FormDrawer from '../../components/FormDrawer'
+import ListField from '../../components/ListField'
 import LoadState from '../../components/LoadState'
+import OptionalFieldset from '../../components/OptionalFieldset'
 import RowAction from '../../components/RowAction'
 import Section from '../../components/Section'
 import SelectField from '../../components/SelectField'
+import SettingsForm from '../../components/SettingsForm'
+import SuggestField from '../../components/SuggestField'
 import TextField from '../../components/TextField'
+import VrfField from '../../components/VrfField'
+import { usePkiNames } from '../../hooks/usePkiNames'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
-import { ipAddressError, numberError } from '../../lib/fieldChecks'
+import { ipAddressError, numberError, quotesError } from '../../lib/fieldChecks'
+import { fieldOf } from '../../lib/formFields'
 import type { Queued } from '../../lib/queuedRows'
 import { compareStrings } from '../../lib/sortable'
-import { parseSyslogLocal, parseSyslogRemote, syslogLocalPath, syslogRemotePath } from '../../lib/systemParse'
 import {
-  localRuleFormToOps,
+  parseSyslogConsole,
+  parseSyslogLocal,
+  parseSyslogRemote,
+  syslogConsolePath,
+  syslogLocalPath,
+  syslogRemotePath,
+} from '../../lib/systemParse'
+import {
+  blankRemoteFormValues,
+  parseSyslogSettings,
   remoteFormToOps,
   remoteToFormValues,
+  ruleFormToOps,
+  syslogSettingsToOps,
+  TLS_AUTH_MODES,
+  tlsErrors,
   type SyslogRuleFormValues,
+  type SyslogSettings,
 } from '../../lib/systemSyslogForm'
-import { SYSLOG_FACILITIES, SYSLOG_LEVELS, type SyslogFacilityRule, type SyslogRemoteHost } from '../../lib/systemTypes'
+import {
+  SYSLOG_FACILITIES,
+  SYSLOG_LEVELS,
+  type SyslogFacilityRule,
+  type SyslogRemoteHost,
+  type SyslogRemoteOptions,
+} from '../../lib/systemTypes'
 import { queueChanges } from '../../store/pendingChanges'
 
 const localColumns: Column<SyslogFacilityRule>[] = [
@@ -40,37 +67,20 @@ const remoteColumns: Column<SyslogRemoteHost>[] = [
 ]
 
 export default function SyslogPage() {
-  const { rows, loaded, isError } = useQueuedConfig('system')
-  const rules = rows(parseSyslogLocal, (rule) => syslogLocalPath('facility', rule.facility))
+  const { node, rows, loaded, isError } = useQueuedConfig('system')
+  const settings = node(parseSyslogSettings, ['system', 'syslog'])
   const hosts = rows(parseSyslogRemote, (host) => syslogRemotePath(host.address))
-  const [ruleForm, setRuleForm] = useState<{ rule?: SyslogFacilityRule }>()
   const [hostForm, setHostForm] = useState<{ host?: SyslogRemoteHost }>()
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load system configuration.">
-      <Section
+      <RuleList
         title="Local logging"
         help="Which messages the router keeps itself, in /var/log/messages."
-        action={<Button onClick={() => setRuleForm({})}>Add rule</Button>}
-      >
-        <DataTable
-          rows={rules}
-          rowKey={(rule) => rule.facility}
-          columns={localColumns}
-          actions={(rule) => {
-            const target = `local logging rule ${rule.facility}`
-            return (
-              <>
-                {rule.queued !== 'deleted' && (
-                  <RowAction kind="edit" target={target} onClick={() => setRuleForm({ rule })} />
-                )}
-                <DeleteAction row={rule} path={syslogLocalPath('facility', rule.facility)} target={target} />
-              </>
-            )
-          }}
-          empty="No local logging rules yet."
-        />
-      </Section>
+        noun="local logging rule"
+        rules={rows(parseSyslogLocal, (rule) => syslogLocalPath('facility', rule.facility))}
+        path={syslogLocalPath('facility')}
+      />
 
       <Section
         title="Remote logging"
@@ -96,7 +106,51 @@ export default function SyslogPage() {
         />
       </Section>
 
-      {ruleForm && <LocalRuleForm rule={ruleForm.rule} rules={rules} onClose={() => setRuleForm(undefined)} />}
+      <RuleList
+        title="Console logging"
+        help="Which messages appear on the screen and the serial console of the router."
+        noun="console logging rule"
+        rules={rows(parseSyslogConsole, (rule) => syslogConsolePath('facility', rule.facility))}
+        path={syslogConsolePath('facility')}
+      />
+
+      <Section title="Settings">
+        <SettingsForm<SyslogSettings>
+          target="Syslog"
+          saved={settings}
+          committed={settings.committed}
+          toOps={syslogSettingsToOps}
+        >
+          {({ values, update }) => {
+            const field = fieldOf({ values, update })
+            return (
+              <Stack gap="xs">
+                <CheckField
+                  label="Send the full host name"
+                  {...field('preserveFqdn')}
+                  hint="With the domain name, such as r1.example.com. Both are set at System > General."
+                />
+                <CheckField
+                  label="No marks"
+                  {...field('noMarker')}
+                  hint="A mark is a regular message that shows that logging works. They only go to rules for the facility mark."
+                />
+                {!values.noMarker && (
+                  <TextField
+                    label="A mark every (seconds)"
+                    className="max-w-60"
+                    inputMode="numeric"
+                    placeholder="1200"
+                    {...field('markerInterval')}
+                    error={numberError(values.markerInterval, 1, 65535)}
+                  />
+                )}
+              </Stack>
+            )
+          }}
+        </SettingsForm>
+      </Section>
+
       {hostForm && <RemoteHostForm host={hostForm.host} hosts={hosts} onClose={() => setHostForm(undefined)} />}
     </LoadState>
   )
@@ -139,17 +193,55 @@ function RuleFields({ value, onChange, isNew, error, autoFocus }: RuleFieldsProp
   )
 }
 
-interface LocalRuleFormProps {
+interface RuleListProps {
+  title: string
+  help: string
+  /** What one rule is, such as "local logging rule". */
+  noun: string
+  rules: Queued<SyslogFacilityRule>[]
+  /** The full config path of the list. */
+  path: string[]
+}
+
+function RuleList({ title, help, noun, rules, path }: RuleListProps) {
+  const [form, setForm] = useState<{ rule?: SyslogFacilityRule }>()
+
+  return (
+    <Section title={title} help={help} action={<Button onClick={() => setForm({})}>Add rule</Button>}>
+      <DataTable
+        rows={rules}
+        rowKey={(rule) => rule.facility}
+        columns={localColumns}
+        actions={(rule) => {
+          const target = `${noun} ${rule.facility}`
+          return (
+            <>
+              {rule.queued !== 'deleted' && (
+                <RowAction kind="edit" target={target} onClick={() => setForm({ rule })} />
+              )}
+              <DeleteAction row={rule} path={[...path, rule.facility]} target={target} />
+            </>
+          )
+        }}
+        empty={`No ${noun}s yet.`}
+      />
+      {form && (
+        <RuleForm noun={noun} path={path} rule={form.rule} rules={rules} onClose={() => setForm(undefined)} />
+      )}
+    </Section>
+  )
+}
+
+interface RuleFormProps extends Pick<RuleListProps, 'noun' | 'rules' | 'path'> {
   /** undefined = adding a new rule. */
   rule?: SyslogFacilityRule
-  rules: Queued<SyslogFacilityRule>[]
   onClose: () => void
 }
 
-function LocalRuleForm({ rule, rules, onClose }: LocalRuleFormProps) {
+function RuleForm({ noun, path, rule, rules, onClose }: RuleFormProps) {
   const [values, setValues] = useState({ facility: rule?.facility ?? '', level: rule?.level ?? '' })
   const { facility } = values
-  const ops = localRuleFormToOps(rule, values)
+  const ops = ruleFormToOps(path, rule, values)
 
   function facilityError(submitted: boolean) {
     if (!facility) return submitted && 'Choose a facility.'
@@ -160,12 +252,12 @@ function LocalRuleForm({ rule, rules, onClose }: LocalRuleFormProps) {
 
   return (
     <FormDrawer
-      title={rule ? `Edit local logging rule ${facility}` : 'Add local logging rule'}
+      title={rule ? `Edit ${noun} ${facility}` : `Add ${noun}`}
       dirty={rule ? ops.length > 0 : facility !== '' || values.level !== ''}
       onSubmit={() =>
         queueChanges(ops, {
           kind: rule ? 'changed' : 'new',
-          text: `local logging rule ${facility}: ${values.level || 'err'}`,
+          text: `${noun} ${facility}: ${values.level || 'err'}`,
         })
       }
       onClose={onClose}
@@ -192,7 +284,8 @@ interface RemoteHostFormProps {
 
 function RemoteHostForm({ host, hosts, onClose }: RemoteHostFormProps) {
   const [addressInput, setAddressInput] = useState(host?.address ?? '')
-  const [values, setValues] = useState(host ? remoteToFormValues(host) : { protocol: '', port: '', rules: [] })
+  const [values, setValues] = useState(host ? remoteToFormValues(host) : blankRemoteFormValues())
+  const errors = tlsErrors(values)
 
   const address = addressInput.trim()
   const ops = remoteFormToOps(address, host, values)
@@ -239,6 +332,7 @@ function RemoteHostForm({ host, hosts, onClose }: RemoteHostFormProps) {
               empty="Default (udp)"
               value={values.protocol}
               onChange={(protocol) => setValues((v) => ({ ...v, protocol }))}
+              error={errors.protocol}
               hint="With udp, messages can get lost unnoticed."
             />
             <TextField
@@ -267,8 +361,103 @@ function RemoteHostForm({ host, hosts, onClose }: RemoteHostFormProps) {
               />
             )}
           </EntriesField>
+          <RemoteOptions
+            values={values.options}
+            onChange={(options) => setValues((v) => ({ ...v, options: { ...v.options, ...options } }))}
+            errors={errors}
+          />
         </Stack>
       )}
     </FormDrawer>
+  )
+}
+
+interface RemoteOptionsProps {
+  values: SyslogRemoteOptions
+  onChange: (values: Partial<SyslogRemoteOptions>) => void
+  errors: ReturnType<typeof tlsErrors>
+}
+
+function RemoteOptions({ values, onChange, errors }: RemoteOptionsProps) {
+  const { cas, certificates } = usePkiNames()
+  const field = fieldOf({ values, update: (key, value) => onChange({ [key]: value }) })
+  const { sourceAddress, vrf, includeTimezone, octetCounted, tls, authMode } = values
+
+  return (
+    <>
+      <OptionalFieldset legend="Encryption (TLS)" empty={!tls}>
+        <Stack gap="xs">
+          <CheckField
+            label="Encrypt the messages"
+            {...field('tls')}
+            hint="Needs the protocol tcp, and a server that supports it, usually on port 6514. Older versions of VyOS don't have this option."
+          />
+          {tls && (
+            <>
+              <SelectField
+                label="Check of the server"
+                options={TLS_AUTH_MODES.slice(1)}
+                empty="Default (none)"
+                {...field('authMode')}
+                value={authMode === 'anon' ? '' : authMode}
+                hint="certvalid needs a certificate of the CA below. name and fingerprint also look at whose certificate it is. Without a check, somebody else can pretend to be the server."
+              />
+              <SimpleGrid cols={2} spacing="xs">
+                <SuggestField
+                  label="CA"
+                  placeholder="none"
+                  suggestions={cas}
+                  {...field('caCertificate')}
+                  error={errors.caCertificate}
+                  hint="The certificate authority in the PKI that has signed the certificate of the server."
+                />
+                <SuggestField
+                  label="Certificate"
+                  placeholder="none"
+                  suggestions={certificates}
+                  {...field('certificate')}
+                  hint="Proves to the server who this router is, if it asks for it."
+                />
+              </SimpleGrid>
+              <ListField
+                label="Expected names or fingerprints"
+                placeholder="logs.example.com"
+                {...field('permittedPeers')}
+                check={quotesError}
+                error={errors.permittedPeers}
+                hint="Only used with name or fingerprint. A fingerprint looks like SHA1:E1:FA:…"
+              />
+            </>
+          )}
+        </Stack>
+      </OptionalFieldset>
+      <OptionalFieldset
+        legend="Other options"
+        empty={sourceAddress === '' && vrf === '' && !includeTimezone && !octetCounted}
+      >
+        <Stack gap="xs">
+          <SimpleGrid cols={2} spacing="xs">
+            <TextField
+              label="Source address"
+              placeholder="automatic"
+              {...field('sourceAddress')}
+              error={ipAddressError(sourceAddress)}
+              hint="The address of the router that messages are sent from. Has to be set on an interface."
+            />
+            <VrfField {...field('vrf')} />
+          </SimpleGrid>
+          <CheckField
+            label="Send the time with year and time zone"
+            {...field('includeTimezone')}
+            hint="In the newer format of RFC 5424, which the server has to know."
+          />
+          <CheckField
+            label="Send the length of each message"
+            {...field('octetCounted')}
+            hint="Keeps messages with several lines together. Only useful with tcp, and the server has to know it."
+          />
+        </Stack>
+      </OptionalFieldset>
+    </>
   )
 }

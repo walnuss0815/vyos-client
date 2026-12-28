@@ -1,5 +1,5 @@
 import { menuItems } from '../components/menu'
-import { AREA_TABS, SERVICE_PAGES } from '../pages/areaTabs'
+import { AREA_TABS, MORE_PAGES, SERVICE_PAGES } from '../pages/areaTabs'
 import type { SearchItem } from './search'
 
 /** Other words that people look for, where the page has a different name. */
@@ -31,12 +31,18 @@ export const OTHER_WORDS: Record<string, string> = {
   '/service/monitoring': 'prometheus zabbix exporter network events',
   '/system/general': 'host name dns servers time zone',
   '/system/hardware': 'temperature sensors fans disks',
-  '/system/users': 'passwords ssh keys accounts',
-  '/system/syslog': 'logging',
+  '/system/users': 'passwords ssh keys accounts one-time codes otp totp mfa two-factor 2fa',
+  '/system/syslog': 'logging tls marker console',
   '/system/history': 'commits revisions undo restore changes',
   '/system/backup': 'download export restore',
   '/system/power': 'reboot restart shutdown rollback',
   '/system/images': 'update upgrade vyos version',
+  '/system/more/tasks': 'cron crontab scheduler scripts jobs',
+  '/system/more/commit-archive': 'backup copy upload scp sftp git revisions config management',
+  '/system/more/login': 'banner motd operators session timeout auto logout',
+  '/system/more/remote-login': 'aaa authentication central users',
+  '/system/more/options':
+    'sysctl kernel parameters proxy keyboard layout watchdog kdump performance tuned serial console lcd fips hugepages logrotate mitigations',
   '/diagnostics/connections': 'conntrack sessions',
 }
 
@@ -48,7 +54,12 @@ const page = (area: string | undefined, name: string, to: string): SearchItem =>
   to,
 })
 
-const tabs = Object.values(AREA_TABS).flat()
+const tabs = [
+  ...Object.values(AREA_TABS).flat(),
+  ...Object.values(MORE_PAGES)
+    .flat()
+    .map(({ to, title }) => ({ to, label: title })),
+]
 
 /** Every page of the menu and its tabs. */
 export const searchPages: SearchItem[] = menuItems.flatMap(({ to, label }) => {

@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { otpCode } from '../../lib/otp'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { useSessionStore } from '../../store/session'
 import { server } from '../../test/mocks/server'
@@ -143,5 +144,57 @@ describe('UsersPage', () => {
     expect(queuedOps()).toHaveLength(1)
     await click('Delete')
     await waitFor(() => expect(queuedOps().at(-1)).toEqual({ op: 'delete', path: userPath('admin') }))
+  })
+
+  describe('one-time codes', () => {
+    const key = userPath('admin', 'authentication', 'otp', 'key')
+
+    it('are only queued after a right code, and the secret is shown once', async () => {
+      await openForm('Edit user admin')
+      await click('One-time code')
+      await click('Set up one-time code')
+      const secret = screen.getByText(/^[A-Z2-7]{32}$/).textContent!
+      expect(screen.getByRole('img', { name: 'QR code for the authenticator app' })).toBeInTheDocument()
+      expect(screen.getByText(/This app doesn't ask for it/)).toBeInTheDocument()
+
+      await click('Queue changes')
+      expect(field('Code from the app')).toHaveAccessibleDescription(/Enter the code/)
+      const right = await otpCode(secret, Math.floor(Date.now() / 30_000))
+      await fill(field('Code from the app'), String((Number(right) + 1) % 1_000_000).padStart(6, '0'))
+      await waitFor(() => expect(field('Code from the app')).toHaveAccessibleDescription(/This code is wrong/))
+      await click('Queue changes')
+      expect(queuedOps()).toEqual([])
+
+      await fill(field('Code from the app'), `${right.slice(0, 3)} ${right.slice(3)}`)
+      expect(await screen.findByText('The code is right.')).toBeInTheDocument()
+      await click('Queue changes')
+      expect(queuedOps()).toEqual([{ op: 'set', path: key, value: secret }])
+      expect(sessionStorage.getItem('vyos-client-pending-changes')).not.toContain(secret)
+
+      expect(screen.getByRole('row', { name: /^admin\s*You\s*One-time code/ })).toBeInTheDocument()
+      await click('Edit user admin')
+      expect(screen.getByRole('button', { name: 'Replace one-time code' })).toBeInTheDocument()
+      expect(document.body).not.toHaveTextContent(secret)
+      await click('Remove one-time code')
+      await click('Queue changes')
+      expect(queuedOps().at(-1)).toEqual({ op: 'delete', path: key.slice(0, -1) })
+    })
+  })
+
+  it('says what happens to a user who becomes an operator', async () => {
+    server.use(
+      http.get('/api/config/tree', () =>
+        HttpResponse.json({ data: { login: { ...SYSTEM.login, 'operator-group': { helpdesk: {} } } } }),
+      ),
+    )
+    await openForm('Edit user admin')
+    await click('Operator')
+    await userEvent.type(screen.getByRole('combobox', { name: 'Operator groups' }), 'helpdesk{Enter}')
+    expect(screen.getByText(/As an operator, you can't sign in to this app/)).toBeInTheDocument()
+    expect(screen.getByText(/leaves this user its administrator rights/)).toBeInTheDocument()
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: userPath('admin', 'operator', 'group'), value: 'helpdesk', additive: true },
+    ])
   })
 })

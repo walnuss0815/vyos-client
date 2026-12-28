@@ -177,7 +177,19 @@ const ROWS: Row[] = [
   ['system static-host-mapping host-name *', 'Static host name $1', '/system/general'],
   ['system login user *', 'User $1', '/system/users'],
   ['system syslog local', 'Local log', '/system/syslog'],
+  ['system syslog console', 'Console log', '/system/syslog'],
   ['system syslog remote *', 'Log server $1', '/system/syslog'],
+  ['system task-scheduler task *', 'Scheduled task $1', '/system/more/tasks'],
+  ['system config-management commit-archive', 'Commit archive', '/system/more/commit-archive'],
+  ['system login banner', 'Login banners', '/system/more/login'],
+  ['system login operator-group *', 'Operator group $1', '/system/more/login'],
+  ['system login radius server *', 'Login RADIUS server $1', '/system/more/remote-login'],
+  ['system login tacacs server *', 'Login TACACS+ server $1', '/system/more/remote-login'],
+  ['system option', 'System options', '/system/more/options'],
+  ['system proxy', 'Proxy of the router', '/system/more/options'],
+  ['system sysctl parameter *', 'Kernel parameter $1', '/system/more/options'],
+  ['system console device *', 'Serial console $1', '/system/more/options'],
+  ['system watchdog', 'Watchdog', '/system/more/options'],
 ]
 
 /** The pages that the search can open for an entry. */

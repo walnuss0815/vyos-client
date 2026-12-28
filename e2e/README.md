@@ -240,6 +240,9 @@ certificate, key pair and DH parameters from real PEM files, and an ACME
 request up to certbot), `system-users.spec.ts` (a
 password-protected user, confirming the password is never exposed
 anywhere including the Config Tree, then changed and deleted),
+`system-more.spec.ts` (scheduled tasks, the commit archive, banners, operators,
+RADIUS, one-time codes, system options and rare options of syslog, likewise, and
+that their secrets are masked),
 `system.spec.ts` (settings, static host names and syslog, created, changed
 and deleted), `service-snmp.spec.ts` (settings, a
 community, and a view, group, user and trap targets of version 3, set up in

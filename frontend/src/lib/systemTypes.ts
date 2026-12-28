@@ -21,18 +21,13 @@
  *    synergy with AUTH_MODE=vyos-users (see security.md), since those
  *    are the exact accounts that can log into this app. Covers
  *    full-name, password (write-only, like every other masked
- *    credential), the disable flag, and SSH public keys - SystemUser
- *    + SystemUserPublicKey. Deliberately excludes OTP-based MFA,
- *    RADIUS/TACACS+ remote authentication, login banners, session
- *    limits, SSH certificate principals, and operator groups - all
- *    Config-Tree-only for now.
- * 3. Basic syslog (`system syslog`) - local and remote logging, each
+ *    credential), the disable flag, SSH public keys, one-time codes and
+ *    operator groups - SystemUser + SystemUserPublicKey. Banners, session
+ *    limits, RADIUS and TACACS+ are in files of their own, see
+ *    systemLoginForm.ts and systemRemoteLoginForm.ts.
+ * 3. Syslog (`system syslog`) - local, console and remote logging, each
  *    as a set of facility/level rules - SyslogFacilityRule +
- *    SyslogRemoteHost. Deliberately excludes
- *    TLS-encrypted remote logging (ties into PKI, which doesn't exist
- *    in this app yet), console logging, global settings (marker
- *    messages, preserve-fqdn), and remote logging's
- *    format/source-address/vrf options.
+ *    SyslogRemoteHost. For the other settings, see systemSyslogForm.ts.
  *
  * Note on SSH public keys and masking: `authentication public-keys
  * <id> key <value>` matches shared/sensitive-fields.json's generic
@@ -100,6 +95,16 @@ export interface SystemUser {
    * the hash, but can keep the empty node. */
   hasPlaintextPassword: boolean
   publicKeys: SystemUserPublicKey[]
+  /** Whether SSH and the console ask for a one-time code. */
+  hasOtpKey: boolean
+  otpWindow?: string
+  otpRateLimit?: string
+  otpRateTime?: string
+  /** The names in certificates that this user can sign in with. */
+  principals: string[]
+  homeDirectory?: string
+  /** With any, the user can only run what these groups allow. */
+  operatorGroups: string[]
 }
 
 export const SYSLOG_FACILITIES = [
@@ -151,4 +156,20 @@ export interface SyslogRemoteHost {
   facilities: SyslogFacilityRule[]
   protocol?: string
   port?: string
+  /** Its options that few people need, see systemSyslogForm.ts. */
+  options: SyslogRemoteOptions
+}
+
+export interface SyslogRemoteOptions {
+  sourceAddress: string
+  vrf: string
+  /** Sends the time with its zone and year. */
+  includeTimezone: boolean
+  octetCounted: boolean
+  tls: boolean
+  /** How the server's certificate is checked. */
+  authMode: string
+  caCertificate: string
+  certificate: string
+  permittedPeers: string[]
 }
