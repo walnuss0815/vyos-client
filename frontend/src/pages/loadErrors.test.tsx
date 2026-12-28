@@ -23,6 +23,7 @@ import OSPFv3Page from './routing/OSPFv3Page'
 import StaticRoutesPage from './routing/StaticRoutesPage'
 import DhcpLeasesPage from './service/DhcpLeasesPage'
 import DhcpNetworksPage from './service/DhcpNetworksPage'
+import Dhcpv6LeasesPage from './service/Dhcpv6LeasesPage'
 import ServicesPage from './service/ServicesPage'
 import IpsecCryptoPage from './vpn/IpsecCryptoPage'
 import IpsecRemoteAccessPage from './vpn/IpsecRemoteAccessPage'
@@ -48,6 +49,7 @@ const PAGES: { name: string; Page: ComponentType; empty: RegExp }[] = [
   { name: 'VRFs', Page: VrfPage, empty: /no vrfs configured yet|^routing table$/i },
   { name: 'DHCP Networks', Page: DhcpNetworksPage, empty: /^switch on$/i },
   { name: 'DHCP Leases', Page: DhcpLeasesPage, empty: /the dhcp server is not running/i },
+  { name: 'DHCPv6 Leases', Page: Dhcpv6LeasesPage, empty: /the dhcpv6 server is not running/i },
   { name: 'Services', Page: ServicesPage, empty: /^dhcp server$/i },
   { name: 'WAN load balancing', Page: WanPage, empty: /no wan rules yet/i },
   { name: 'HAProxy', Page: HaproxyPage, empty: /no services yet/i },
@@ -62,7 +64,7 @@ const PAGES: { name: string; Page: ComponentType; empty: RegExp }[] = [
   { name: 'OpenConnect', Page: OpenconnectPage, empty: /^switch on$/i },
 ]
 
-const ENDPOINTS = ['/api/config/tree', '/api/interfaces', '/api/dhcp/leases']
+const ENDPOINTS = ['/api/config/tree', '/api/interfaces', '/api/dhcp/leases', '/api/dhcpv6/leases']
 const failure = () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })
 
 function failAll() {

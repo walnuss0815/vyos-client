@@ -71,7 +71,7 @@ export default function Dhcpv6NetworkPage() {
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
       <EntryPage
-        back={{ to: '/service/dhcpv6-server', label: 'DHCPv6 server' }}
+        back={{ to: '/service/dhcpv6-server/networks', label: 'DHCPv6 server' }}
         kind="network"
         name={name}
         row={row}

@@ -385,6 +385,38 @@ export function getDHCPLeases(): Promise<DHCPLeasesResponse> {
   return apiRequest<DHCPLeasesResponse>('/api/dhcp/leases')
 }
 
+/** An address or a prefix that the DHCPv6 server has given to a device. */
+export interface Dhcpv6Lease {
+  /** With its length if it is a prefix. */
+  address: string
+  /** Whether it is a prefix, for the network behind another router. */
+  delegated: boolean
+  pool: string
+  hostname: string
+  /** The MAC address, or the DUID if VyOS doesn't know it. */
+  device: string
+  state: string
+  remaining: string
+}
+
+export function getDhcpv6Leases(): Promise<{ leases: Dhcpv6Lease[] }> {
+  return apiRequest('/api/dhcpv6/leases')
+}
+
+export interface Neighbor {
+  address: string
+  interface: string
+  /** Empty if the device doesn't answer. */
+  macAddress: string
+  /** As the kernel calls it, such as "STALE", or several with commas. */
+  state: string
+}
+
+/** The ARP table for IPv4, and the NDP table for IPv6. */
+export function getNeighbors(family: 'ipv4' | 'ipv6'): Promise<{ neighbors: Neighbor[] }> {
+  return apiRequest(`/api/neighbors/${family}`)
+}
+
 /** Syslog facility names `?source=facility&facility=<value>` accepts -
  * matches the backend's own `vyos.LogFacilities` list one-for-one
  * (backend/internal/vyos/logs.go), hardcoded here rather than fetched

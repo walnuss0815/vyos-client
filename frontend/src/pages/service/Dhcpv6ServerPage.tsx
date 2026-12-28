@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Button, Fieldset, SimpleGrid, Stack } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import CheckField from '../../components/CheckField'
@@ -7,16 +7,21 @@ import DeleteAction from '../../components/DeleteAction'
 import FormDrawer from '../../components/FormDrawer'
 import InterfaceField from '../../components/InterfaceField'
 import ListField from '../../components/ListField'
+import LoadError from '../../components/LoadError'
 import LoadState from '../../components/LoadState'
 import Section from '../../components/Section'
 import SelectField from '../../components/SelectField'
 import { SubnetFields } from '../../components/service/Dhcpv6Fields'
+import PoolUsage from '../../components/service/PoolUsage'
 import ServiceSwitch from '../../components/ServiceSwitch'
 import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
+import { useDhcpv6Leases } from '../../hooks/useDHCPLeases'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
+import { isNotConfigured } from '../../hooks/useLiveState'
 import { useServiceConfig } from '../../hooks/useServiceConfig'
 import { child } from '../../lib/configTree'
+import { computeDhcpv6Utilization } from '../../lib/dhcpPoolUtilization'
 import { nextSubnetId } from '../../lib/dhcpSubnetIds'
 import { descriptionError, dhcpNameError, ipAddressError, newNameError, numberError } from '../../lib/fieldChecks'
 import type { Queued, QueuedNode } from '../../lib/queuedRows'
@@ -35,16 +40,21 @@ import {
   type Dhcpv6ServerConfig,
   type Dhcpv6ServerValues,
 } from '../../lib/serviceDhcpv6ServerForm'
-import { compareStrings } from '../../lib/sortable'
+import { compareNumbers, compareStrings } from '../../lib/sortable'
+import type { Dhcpv6Lease } from '../../lib/vyosApi'
 import { queueChanges } from '../../store/pendingChanges'
 
 const NAME = 'DHCPv6 server'
 
-const columns: Column<Dhcpv6Network>[] = [
+/** Above, a percentage says nothing: it would always be 0. */
+const MAX_COUNTED_ADDRESSES = 2 ** 16
+
+/** `leases` is undefined if they are not known. */
+const columnsFor = (leases: Dhcpv6Lease[] | undefined): Column<Dhcpv6Network>[] => [
   {
     label: 'Name',
     render: ({ name }) => (
-      <Anchor component={Link} to={`/service/dhcpv6-server/${encodeURIComponent(name)}`} inherit>
+      <Anchor component={Link} to={`/service/dhcpv6-server/networks/${encodeURIComponent(name)}`} inherit>
         {name}
       </Anchor>
     ),
@@ -54,6 +64,15 @@ const columns: Column<Dhcpv6Network>[] = [
   { label: 'Description', render: (network) => network.description },
   { label: 'Subnets', render: (network) => network.subnets.map(({ name }) => name).join(', '), mono: true },
   { label: 'Interface', render: (network) => network.interface || 'automatic', mono: true },
+  {
+    label: 'Usage',
+    render: (network) => <Usage network={network} leases={leases} />,
+    compare: (a, b) =>
+      compareNumbers(
+        computeDhcpv6Utilization(a, leases ?? []).usagePercent,
+        computeDhcpv6Utilization(b, leases ?? []).usagePercent,
+      ),
+  },
 ]
 
 export default function Dhcpv6ServerPage() {
@@ -62,6 +81,8 @@ export default function Dhcpv6ServerPage() {
     (service) => parseDhcpv6Networks(child(service, 'dhcpv6-server')),
     (network) => dhcpv6NetworkPath(network.name),
   )
+  const { committed } = dhcpv6Server
+  const leases = useDhcpv6Leases(committed.enabled && !committed.disabled)
   const [adding, setAdding] = useState(false)
   const isEmpty = networks.every((network) => network.queued === 'deleted')
 
@@ -79,10 +100,13 @@ export default function Dhcpv6ServerPage() {
               VyOS doesn't accept the server without a network. Add one, or remove or pause the server.
             </Alert>
           )}
+          {leases.isError && !isNotConfigured(leases.error) && (
+            <LoadError>Failed to load the leases, so the usage is not known.</LoadError>
+          )}
           <DataTable
             rows={networks}
             rowKey={(network) => network.name}
-            columns={columns}
+            columns={columnsFor(leases.data)}
             badges={(network) => network.disabled && <Badge color="gray">Disabled</Badge>}
             actions={(network) => (
               <DeleteAction
@@ -100,6 +124,30 @@ export default function Dhcpv6ServerPage() {
       </ServiceSwitch>
       {adding && <AddNetwork networks={networks} onClose={() => setAdding(false)} />}
     </LoadState>
+  )
+}
+
+function Usage({ network, leases }: { network: Dhcpv6Network; leases: Dhcpv6Lease[] | undefined }) {
+  const { prefixes, ...usage } = computeDhcpv6Utilization(network, leases ?? [])
+  const isHuge = usage.size > MAX_COUNTED_ADDRESSES
+  if (!leases) return usage.size === 0 ? 'no ranges' : isHuge ? 'not known' : `${usage.size} addresses`
+  return (
+    <Stack gap={2}>
+      {usage.size === 0 ? (
+        'no ranges'
+      ) : isHuge ? (
+        <Text size="xs" span>
+          {usage.leased} leased
+        </Text>
+      ) : (
+        <PoolUsage {...usage} />
+      )}
+      {prefixes > 0 && (
+        <Text size="xs" span>
+          {prefixes} {prefixes === 1 ? 'prefix' : 'prefixes'} delegated
+        </Text>
+      )}
+    </Stack>
   )
 }
 

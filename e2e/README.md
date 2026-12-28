@@ -184,7 +184,8 @@ The others cover most major configuration areas - one spec
 per area, each driving that area's own real page/form (not raw Config
 Tree edits), committing against the real VM, and reloading to confirm
 the change genuinely persisted: `interfaces.spec.ts` (eth0 description,
-VLANs, a bond and a bridge, created, changed and deleted),
+VLANs, a bond and a bridge, created, changed and deleted, and the gateway in
+the list of neighbors),
 `interfaces-vrf.spec.ts` (VRF, created and deleted),
 `static-routes.spec.ts` (IPv4 and IPv6 routes, created, changed and
 deleted, and looked up in the live routes), `firewall.spec.ts` (an IPv4
@@ -220,7 +221,8 @@ anywhere including the Config Tree, then changed and deleted),
 and deleted), `service-snmp.spec.ts` (settings, a
 community, and a view, group, user and trap targets of version 3, set up in
 one commit, then changed), `service-dhcpv6-server.spec.ts` (a network with
-a range, a reservation and a delegated prefix, likewise),
+a range, a reservation and a delegated prefix, likewise, and its empty list
+of leases),
 `service-router-advert.spec.ts` (prefixes, name servers and a route,
 likewise), `routing-bgp.spec.ts` (neighbors, a peer group,
 networks and redistribution, created, changed and removed, and the state of
@@ -323,6 +325,9 @@ happened, not a real test failure; just retry once load settles.
 - **VPN tunnels that are up and connected users aren't covered**, because
   there is no second machine to connect. The parsers are tested with
   examples instead.
+- **DHCP and DHCPv6 leases aren't covered**, because no device asks for one:
+  the specs only see the empty lists. The parsers are tested with examples
+  instead.
 - **BGP/OSPF neighbor/peering behavior isn't exercised** - only
   config that doesn't need a peer that answers, and the live state without
   one. A real two-VM (or VM +

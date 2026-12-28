@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Button, Fieldset, Group, Progress, Stack, Text } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Fieldset, Group, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import DataTable, { type Column } from '../../components/DataTable'
@@ -8,6 +8,7 @@ import LoadError from '../../components/LoadError'
 import LoadState from '../../components/LoadState'
 import Section from '../../components/Section'
 import { SubnetFields } from '../../components/service/DhcpFields'
+import PoolUsage from '../../components/service/PoolUsage'
 import ServiceSwitch from '../../components/ServiceSwitch'
 import TextField from '../../components/TextField'
 import { useDHCPLeases } from '../../hooks/useDHCPLeases'
@@ -121,22 +122,10 @@ export default function DhcpNetworksPage() {
 }
 
 function Usage({ network, leases }: { network: DhcpNetwork; leases: DHCPLease[] | undefined }) {
-  const { size, leased, usagePercent } = computePoolUtilization(network, leases ?? [])
-  if (size === 0) return 'no ranges'
-  if (!leases) return `${size} addresses`
-  return (
-    <Stack gap={2} maw={220}>
-      <Text size="xs" span>
-        {leased} of {size} leased ({usagePercent}%)
-      </Text>
-      <Progress
-        aria-hidden
-        size="sm"
-        value={usagePercent}
-        color={usagePercent >= 90 ? 'red' : usagePercent >= 70 ? 'yellow.5' : 'green'}
-      />
-    </Stack>
-  )
+  const usage = computePoolUtilization(network, leases ?? [])
+  if (usage.size === 0) return 'no ranges'
+  if (!leases) return `${usage.size} addresses`
+  return <PoolUsage {...usage} />
 }
 
 function AddNetwork({ networks, onClose }: { networks: Queued<DhcpNetwork>[]; onClose: () => void }) {

@@ -27,6 +27,12 @@ describe('RefreshControl', () => {
     expect(useRefreshSettingsStore.getState().enabled).toBe(false)
   })
 
+  it('offers no other interval if the page has its own', () => {
+    render(<RefreshControl fixedSeconds={60} />)
+    expect(screen.getByRole('checkbox', { name: 'Auto-refresh every 60s' })).toBeChecked()
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+  })
+
   it('updates the stored interval when a new one is selected', async () => {
     const user = userEvent.setup()
     render(<RefreshControl />)

@@ -38,9 +38,10 @@ export const useRefreshSettingsStore = create<RefreshSettingsState>()(
 
 /** The value to pass as React Query's `refetchInterval` option:
  * `false` (disabling polling entirely) when auto-refresh is off,
- * otherwise the configured interval in milliseconds. */
-export function useRefetchInterval(): number | false {
+ * otherwise the configured interval in milliseconds, or `minimum` for
+ * what VyOS needs seconds to answer. */
+export function useRefetchInterval(minimum = 0): number | false {
   const enabled = useRefreshSettingsStore((s) => s.enabled)
   const intervalSeconds = useRefreshSettingsStore((s) => s.intervalSeconds)
-  return enabled ? intervalSeconds * 1000 : false
+  return enabled ? Math.max(intervalSeconds * 1000, minimum) : false
 }

@@ -39,7 +39,41 @@ describe('Dhcpv6ServerPage', () => {
   it('lists the networks with a link to their page', async () => {
     renderWithProviders(<Dhcpv6ServerPage />)
     expect(await screen.findByRole('row', { name: /LAN Office 2001:db8::\/64 automatic/ })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'LAN' })).toHaveAttribute('href', '/service/dhcpv6-server/LAN')
+    expect(screen.getByRole('link', { name: 'LAN' })).toHaveAttribute('href', '/service/dhcpv6-server/networks/LAN')
+  })
+
+  it('shows how full the networks are, with prefixes on their own', async () => {
+    const range = (value: unknown) => ({ subnet: { '2001:db8::/64': { range: { 1: value } } } })
+    load({
+      'dhcpv6-server': {
+        'shared-network-name': {
+          SMALL: range({ start: '2001:db8::1', stop: '2001:db8::a' }),
+          HUGE: range({ prefix: '2001:db8::/64' }),
+          PREFIXES: { subnet: { '2001:db8::/64': {} } },
+        },
+      },
+    })
+    const lease = (pool: string, count: number, delegated = false) => Array(count).fill({ pool, delegated })
+    server.use(
+      http.get('/api/dhcpv6/leases', () =>
+        HttpResponse.json({
+          leases: [lease('SMALL', 7), lease('SMALL', 1, true), lease('HUGE', 3), lease('PREFIXES', 2, true)].flat(),
+        }),
+      ),
+    )
+    renderWithProviders(<Dhcpv6ServerPage />)
+    const usage = await screen.findByText('7 of 10 leased (70%)')
+    expect(usage.parentElement?.innerHTML).toContain('color-yellow')
+    expect(row(/^SMALL .* 1 prefix delegated/)).toBeInTheDocument()
+    expect(row(/^HUGE .* automatic 3 leased/)).toBeInTheDocument()
+    expect(row(/^PREFIXES .* no ranges ?2 prefixes delegated/)).toBeInTheDocument()
+  })
+
+  it('names the leases if only they fail, and keeps the networks usable', async () => {
+    server.use(http.get('/api/dhcpv6/leases', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
+    renderWithProviders(<Dhcpv6ServerPage />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load the leases')
+    expect(row(/LAN .* 256 addresses/)).toBeInTheDocument()
   })
 
   it('shows an error message when the query fails', async () => {

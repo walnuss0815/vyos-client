@@ -43,6 +43,7 @@ const BondingPage = lazyPage(() => import('./pages/interfaces/BondingPage'))
 const BridgePage = lazyPage(() => import('./pages/interfaces/BridgePage'))
 const EthernetPage = lazyPage(() => import('./pages/interfaces/EthernetPage'))
 const LiveStatePage = lazyPage(() => import('./pages/interfaces/LiveStatePage'))
+const NeighborsPage = lazyPage(() => import('./pages/interfaces/NeighborsPage'))
 const VrfPage = lazyPage(() => import('./pages/interfaces/VrfPage'))
 const LogsPage = lazyPage(() => import('./pages/LogsPage'))
 const FilesPage = lazyPage(() => import('./pages/FilesPage'))
@@ -78,6 +79,7 @@ const DhcpLeasesPage = lazyPage(() => import('./pages/service/DhcpLeasesPage'))
 const DhcpNetworkPage = lazyPage(() => import('./pages/service/DhcpNetworkPage'))
 const DhcpNetworksPage = lazyPage(() => import('./pages/service/DhcpNetworksPage'))
 const DhcpRelayPage = lazyPage(() => import('./pages/service/DhcpRelayPage'))
+const Dhcpv6LeasesPage = lazyPage(() => import('./pages/service/Dhcpv6LeasesPage'))
 const Dhcpv6NetworkPage = lazyPage(() => import('./pages/service/Dhcpv6NetworkPage'))
 const Dhcpv6ServerPage = lazyPage(() => import('./pages/service/Dhcpv6ServerPage'))
 const DnsDynamicPage = lazyPage(() => import('./pages/service/DnsDynamicPage'))
@@ -157,6 +159,7 @@ export default function App() {
           <Route path="/interfaces" element={<InterfacesLayout />}>
             <Route index element={<AreaIndex to="live" page={LiveStatePage} />} />
             <Route path="live" element={<LiveStatePage />} />
+            <Route path="neighbors" element={<NeighborsPage />} />
             <Route path="ethernet" element={<EthernetPage />} />
             <Route path="bonding" element={<BondingPage />} />
             <Route path="bridge" element={<BridgePage />} />
@@ -235,8 +238,16 @@ export default function App() {
             <Route path="dns-forwarding" element={<DnsForwardingPage />} />
             <Route path="router-advert" element={<RouterAdvertPage />} />
             <Route path="router-advert/:name" element={<RouterAdvertInterfacePage />} />
-            <Route path="dhcpv6-server" element={<Dhcpv6ServerPage />} />
-            <Route path="dhcpv6-server/:name" element={<Dhcpv6NetworkPage />} />
+            <Route path="dhcpv6-server">
+              <Route index element={<AreaIndex to="networks" page={Dhcpv6ServerPage} />} />
+              <Route path="networks" element={<Dhcpv6ServerPage />} />
+              <Route path="networks/:name" element={<Dhcpv6NetworkPage />} />
+              <Route path="leases" element={<Dhcpv6LeasesPage />} />
+              <Route
+                path=":name"
+                element={<OldAreaRedirect from="/service/dhcpv6-server" to="/service/dhcpv6-server/networks" />}
+              />
+            </Route>
             <Route path="snmp" element={<SnmpPage />} />
             <Route path="tftp" element={<TftpPage />} />
             <Route path="broadcast-relay" element={<BroadcastRelayPage />} />

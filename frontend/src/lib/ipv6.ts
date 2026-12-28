@@ -5,6 +5,19 @@ export function ipv6ToInt(address: string): bigint | undefined {
   return ipv6Groups(address.trim())?.reduce((sum, group) => sum * 65536n + BigInt(group), 0n)
 }
 
+/** The number of addresses from `start` to `stop`, or 0 if they are no range. */
+export function ipv6RangeSize(start: string, stop: string): bigint {
+  const [first, last] = [ipv6ToInt(start), ipv6ToInt(stop)]
+  return first === undefined || last === undefined || last < first ? 0n : last - first + 1n
+}
+
+/** The number of addresses in a prefix such as 2001:db8::/64, or 0 if it is
+ * none. */
+export function ipv6PrefixSize(prefix: string): bigint {
+  const length = /^[^/]+\/(\d{1,3})$/.exec(prefix.trim())?.[1]
+  return length === undefined || Number(length) > 128 ? 0n : 1n << BigInt(128 - Number(length))
+}
+
 /** Whether an address, or the start of a prefix, is in a network such as
  * 2001:db8::/64. False if one of them is invalid. */
 export function isInIpv6Network(address: string, network: string): boolean {

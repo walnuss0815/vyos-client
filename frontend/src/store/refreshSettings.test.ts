@@ -36,6 +36,11 @@ describe('useRefetchInterval', () => {
     expect(result.current).toBe(15000)
   })
 
+  it('is never below the minimum', () => {
+    const { result } = renderHook(() => useRefetchInterval(60_000))
+    expect(result.current).toBe(60_000)
+  })
+
   it('returns false when disabled, regardless of the configured interval', () => {
     useRefreshSettingsStore.setState({ enabled: false, intervalSeconds: 60 })
     const { result } = renderHook(() => useRefetchInterval())

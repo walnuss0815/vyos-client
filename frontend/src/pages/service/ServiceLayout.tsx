@@ -17,7 +17,14 @@ const pages = [
   { to: '/service/dns-forwarding', title: 'DNS forwarding' },
   { to: '/service/dns-dynamic', title: 'Dynamic DNS' },
   { to: '/service/router-advert', title: 'Router advertisements' },
-  { to: '/service/dhcpv6-server', title: 'DHCPv6 server' },
+  {
+    to: '/service/dhcpv6-server',
+    title: 'DHCPv6 server',
+    tabs: [
+      { to: '/service/dhcpv6-server/networks', label: 'Networks' },
+      { to: '/service/dhcpv6-server/leases', label: 'Leases' },
+    ],
+  },
   { to: '/service/snmp', title: 'SNMP' },
   { to: '/service/tftp', title: 'TFTP server' },
   { to: '/service/broadcast-relay', title: 'Broadcast relay' },
