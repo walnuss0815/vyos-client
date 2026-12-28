@@ -3,12 +3,14 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AreaAction } from '../components/AreaLayout'
 import CheckField from '../components/CheckField'
+import Fact from '../components/Fact'
 import InterfacesTable from '../components/InterfacesTable'
 import LoadError from '../components/LoadError'
 import LoadState from '../components/LoadState'
 import RefreshControl from '../components/RefreshControl'
 import Section from '../components/Section'
 import UsageChart from '../components/UsageChart'
+import { useConnections } from '../hooks/useConnections'
 import { useInterfaceLinks } from '../hooks/useInterfaceLinks'
 import { useInterfaces } from '../hooks/useInterfaces'
 import { DEFAULT_MAX_SAMPLES, useSampleHistory } from '../hooks/useSampleHistory'
@@ -36,6 +38,7 @@ export default function DashboardPage() {
 
   const info = useSystemInfo()
   const resources = useSystemResources(liveCharts ? LIVE_CHART_REFETCH_MS : undefined)
+  const connections = useConnections()
   // While live charts are on, useThroughputRecorder makes this faster.
   const interfaces = useInterfaces()
   const links = useInterfaceLinks()
@@ -77,8 +80,9 @@ export default function DashboardPage() {
 
       {info.isError && <LoadError>Failed to load the host name and version.</LoadError>}
       {resources.isError && <LoadError>Failed to load uptime, CPU, memory and storage.</LoadError>}
+      {connections.isError && <LoadError>Failed to load the number of connections.</LoadError>}
       <Paper withBorder px="md" py="sm" mb="md">
-        <SimpleGrid component="dl" cols={{ base: 2, sm: 3, md: 6 }} spacing="md" verticalSpacing="xs">
+        <SimpleGrid component="dl" cols={{ base: 2, sm: 4, lg: 7 }} spacing="md" verticalSpacing="xs">
           <Fact label="Host name" query={info} value={info.data?.hostname} />
           <Fact
             label="VyOS version"
@@ -114,6 +118,12 @@ export default function DashboardPage() {
             query={resources}
             value={storage ? `${formatBytes(storage.usedBytes)} / ${formatBytes(storage.sizeBytes)}` : 'Unavailable'}
             detail={storagePercent !== undefined && `${formatPercent(storagePercent)} used`}
+          />
+          <Fact
+            label="Connections"
+            query={connections}
+            value={connections.data?.count.toLocaleString('en')}
+            detail={connections.maximum && `of ${connections.maximum.toLocaleString('en')} possible`}
           />
         </SimpleGrid>
       </Paper>
@@ -171,32 +181,6 @@ export default function DashboardPage() {
         </LoadState>
       </Section>
     </>
-  )
-}
-
-interface FactProps {
-  label: string
-  /** Where the value comes from. */
-  query: { data: unknown; isError: boolean }
-  value: ReactNode
-  detail?: ReactNode
-}
-
-function Fact({ label, query, value, detail }: FactProps) {
-  return (
-    <div style={{ overflowWrap: 'anywhere' }}>
-      <Text component="dt" size="xs" c="dimmed">
-        {label}
-      </Text>
-      <Text component="dd" size="sm" fw={500}>
-        {query.data !== undefined ? value : query.isError ? '—' : '…'}
-      </Text>
-      {detail && (
-        <Text component="dd" size="xs" c="dimmed">
-          {detail}
-        </Text>
-      )}
-    </div>
   )
 }
 

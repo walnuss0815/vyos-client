@@ -11,6 +11,7 @@ export default function SystemLayout() {
       title="System"
       tabs={[
         { to: '/system/general', label: 'General' },
+        { to: '/system/hardware', label: 'Hardware' },
         { to: '/system/users', label: 'Users' },
         { to: '/system/syslog', label: 'Syslog' },
         { to: '/system/power', label: 'Power' },

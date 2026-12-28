@@ -130,6 +130,12 @@ export async function resetConfig(paths: string[][]): Promise<void> {
   })
 }
 
+/** Sets config paths, with the value as the last word, straight through VyOS's
+ * REST API in a single commit. Only for what the app has no form for. */
+export async function setConfig(paths: string[][]): Promise<void> {
+  await withVyosApi((call) => call('/configure', paths.map((path) => ({ op: 'set', path }))))
+}
+
 /**
  * Whether this VyOS release has a config path, for the options that older
  * ones reject. The path must not be set: this deletes it, which only fails if

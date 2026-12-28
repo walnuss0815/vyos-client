@@ -66,8 +66,9 @@ describe('system summary', () => {
   it('shows placeholders until something is loaded', () => {
     const pending = () => new Promise<never>(() => {})
     server.use(http.get('/api/system/info', pending), http.get('/api/system/resources', pending))
+    server.use(http.get('/api/system/connections', pending))
     renderDashboard()
-    expect(screen.getAllByText('…')).toHaveLength(6)
+    expect(screen.getAllByText('…')).toHaveLength(7)
   })
 
   it('shows what the router is and how much of it is in use', async () => {
@@ -90,6 +91,25 @@ describe('system summary', () => {
     await screen.findByText('3w 2d 5h 12m 45s')
     expect(fact('CPU')).toHaveTextContent('Unavailable')
     expect(fact('Storage')).toHaveTextContent('Unavailable')
+  })
+
+  it('shows how many connections there are and can be', async () => {
+    server.use(http.get('/api/system/connections', () => HttpResponse.json({ count: 1843 })))
+    renderDashboard()
+    await screen.findByText('1,843')
+    await waitFor(() => expect(fact('Connections')).toHaveTextContent('1,843of 262,144 possible'))
+  })
+
+  it('takes the maximum of the connections from the configuration, if it is known', async () => {
+    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { 'table-size': '500000' } })))
+    const { unmount } = renderDashboard()
+    expect(await screen.findByText('of 500,000 possible')).toBeInTheDocument()
+    unmount()
+
+    server.use(http.get('/api/config/tree', failure), http.get('/api/system/connections', failure))
+    renderDashboard()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load the number of connections.')
+    expect(fact('Connections')).toHaveTextContent('Connections—')
   })
 
   it('shows the login banner as plain text', async () => {

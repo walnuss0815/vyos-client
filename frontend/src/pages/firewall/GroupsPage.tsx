@@ -6,10 +6,11 @@ import DeleteAction from '../../components/DeleteAction'
 import LoadState from '../../components/LoadState'
 import RowAction from '../../components/RowAction'
 import Section from '../../components/Section'
+import DynamicGroups from '../../components/firewall/DynamicGroups'
 import GroupForm from '../../components/firewall/GroupForm'
 import { useFirewallConfig } from '../../hooks/useFirewallConfig'
 import { useFirewallGroupUses } from '../../hooks/useFirewallGroupUses'
-import { groupPath } from '../../lib/firewallParse'
+import { dynamicGroupNames, groupPath } from '../../lib/firewallParse'
 import { GROUP_TYPE_LABELS, GROUP_TYPES, groupTypeTitle, type FirewallGroup } from '../../lib/firewallTypes'
 import { compareStrings } from '../../lib/sortable'
 
@@ -24,7 +25,9 @@ const describeMembers = ({ members, includes }: FirewallGroup) =>
   [...shorten(members), ...includes.map((name) => `all of ${name}`)].join(', ')
 
 export default function GroupsPage() {
-  const { groups } = useFirewallConfig()
+  const { groups, data } = useFirewallConfig()
+  // Those on the router, because only they have members.
+  const dynamicNames = dynamicGroupNames(data?.data)
   const { uses, loaded, isError } = useFirewallGroupUses()
   const [form, setForm] = useState<{ group?: FirewallGroup }>()
 
@@ -76,7 +79,8 @@ export default function GroupsPage() {
             />
           </Section>
         ))}
-        {groups.length === 0 && (
+        {dynamicNames.length > 0 && <DynamicGroups names={dynamicNames} />}
+        {groups.length === 0 && dynamicNames.length === 0 && (
           <Paper withBorder p="lg">
             <Stack align="center" gap="sm" c="dimmed" fz="sm">
               No groups yet.

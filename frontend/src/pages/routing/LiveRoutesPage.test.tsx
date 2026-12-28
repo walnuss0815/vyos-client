@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useRefreshSettingsStore } from '../../store/refreshSettings'
@@ -33,6 +34,27 @@ describe('LiveRoutesPage', () => {
     expect(within(ipv4).getByText('0.0.0.0/0')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'IPv6 routes' })).getByText('::/0')).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: /auto-refresh/i })).toBeInTheDocument()
+  })
+
+  it('shows the routes of a VRF, but offers none without VRFs', async () => {
+    server.use(
+      http.get('/api/config/tree', () => HttpResponse.json({ data: { name: { red: { table: '100' } } } })),
+      http.get('/api/routes', ({ request }) => {
+        const vrf = new URL(request.url).searchParams.get('vrf')
+        return HttpResponse.json({ ipv4: [defaultRoute(vrf === 'red' ? '10.0.0.0/8' : '0.0.0.0/0')], ipv6: [] })
+      }),
+    )
+    const { unmount } = renderWithProviders(<LiveRoutesPage />)
+    await screen.findByText('0.0.0.0/0')
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'VRF' }), 'red')
+    expect(await screen.findByText('10.0.0.0/8')).toBeInTheDocument()
+    expect(screen.queryByText('0.0.0.0/0')).not.toBeInTheDocument()
+    unmount()
+
+    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: null })))
+    renderWithProviders(<LiveRoutesPage />)
+    await screen.findByText('0.0.0.0/0')
+    expect(screen.queryByRole('combobox', { name: 'VRF' })).not.toBeInTheDocument()
   })
 
   it('shows an error message when the routes query fails', async () => {

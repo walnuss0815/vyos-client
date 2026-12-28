@@ -142,13 +142,19 @@ type routesResponse struct {
 	IPv6 []vyos.Route `json:"ipv6"`
 }
 
+// handleRoutes returns the routes of ?vrf=..., or those outside of any VRF.
 func (s *Server) handleRoutes(w http.ResponseWriter, r *http.Request) {
-	ipv4, err := s.VyOS.ShowRoutes(r.Context(), vyos.RouteFamilyIPv4)
+	vrf := r.URL.Query().Get("vrf")
+	if vrf != "" && !vyos.IsVRFName(vrf) {
+		writeError(w, http.StatusBadRequest, "invalid VRF name")
+		return
+	}
+	ipv4, err := s.VyOS.ShowRoutes(r.Context(), vyos.RouteFamilyIPv4, vrf)
 	if err != nil {
 		s.handleVyOSError(w, "fetching IPv4 routes", err)
 		return
 	}
-	ipv6, err := s.VyOS.ShowRoutes(r.Context(), vyos.RouteFamilyIPv6)
+	ipv6, err := s.VyOS.ShowRoutes(r.Context(), vyos.RouteFamilyIPv6, vrf)
 	if err != nil {
 		s.handleVyOSError(w, "fetching IPv6 routes", err)
 		return

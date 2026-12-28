@@ -104,15 +104,15 @@ password (the default `vyos-users` auth mode from step 2) — or with
 
 The menu has the Dashboard and four groups.
 
-**Dashboard** — VyOS version, uptime, CPU, memory and storage, live charts,
-and the physical and VLAN interfaces.
+**Dashboard** — VyOS version, uptime, CPU, memory, storage and the number of
+connections, live charts, and the physical and VLAN interfaces.
 
 **Network**
 
 - **Interfaces** — live state, the devices in the networks (neighbors), and
   the settings of Ethernet, bonding and bridge interfaces with their VLANs,
   and VRFs.
-- **Protocols** — live routes, static routes, BGP, OSPF and OSPFv3.
+- **Protocols** — live routes, also of a VRF, static routes, BGP, OSPF and OSPFv3.
 - **Load Balancing** — WAN spreads outgoing traffic over several uplinks,
   HAProxy spreads incoming requests over several servers.
 - **QoS** — policies, the interfaces that use them, and match groups.
@@ -122,6 +122,7 @@ and the physical and VLAN interfaces.
 
 - **Firewall** — zones with a table of the traffic between them, rulesets
   whose rules you can move, groups with what uses them, and global options.
+  A button shows the addresses in dynamic groups.
 - **NAT** — source, destination and static rules. A button shows the hits of
   source and destination rules, and of those in rulesets.
 - **VPN** — IPsec (crypto groups, site-to-site, remote access, settings),
@@ -140,6 +141,7 @@ and the physical and VLAN interfaces.
   leases and how full each network is. You can make DHCP leases static.
   NTP shows whether the clock is in sync, Dynamic DNS the last result for each
   host name, DNS forwarding how full its cache is, and LLDP the neighbors.
+  SSH shows the fingerprints of the router and the addresses it blocks.
   Be careful with the HTTPS API: this app needs it, so use Safe apply for
   changes to it.
 - **Container** — containers, networks, registries and images. Images are
@@ -148,7 +150,7 @@ and the physical and VLAN interfaces.
 **System**
 
 - **System** — host name, DNS, time zone and what happens after Safe apply
-  isn't confirmed (General), Users, Syslog, Power with "Save now" and
+  isn't confirmed (General), the model, temperatures and disks (Hardware), Users, Syslog, Power with "Save now" and
   "Rollback", Images of VyOS itself with a button to check for updates, and
   Upgrades of this app. Upgrades is
   off by default, see

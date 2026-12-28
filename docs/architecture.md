@@ -270,6 +270,11 @@ pending-changes cart above) rather than only refetching on a page
 reload. DHCP and DHCPv6 leases and the NTP status refresh once a minute at
 most, because VyOS needs several seconds for them on some releases.
 
+Some states are never refreshed automatically. The check of the disks only
+runs when the user asks for it, because it can wake up disks. The names of the
+disks come from VyOS, never from the browser. If the router has no sensors, the
+app doesn't ask for them again: VyOS would search the hardware each time.
+
 The check for VyOS updates (`POST /api/system/images/check-update`) only runs
 when the user asks for it: the router contacts the address in `system
 update-check url` each time. The app itself doesn't contact it. What VyOS

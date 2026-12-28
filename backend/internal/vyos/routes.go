@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 )
 
 // RouteFamily selects IPv4 or IPv6 for ShowRoutes.
@@ -87,8 +88,16 @@ func (e routeEntryJSON) toRoute() Route {
 	}
 }
 
-// ShowRoutes returns the routing table for the given address family,
-// sourced from `show ip route json` (RouteFamilyIPv4) or
+// As in VyOS, except that a name can't start with "-" here.
+var vrfNamePattern = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_-]{0,14}$`)
+
+// IsVRFName reports whether ShowRoutes accepts the name of the VRF.
+func IsVRFName(name string) bool {
+	return vrfNamePattern.MatchString(name)
+}
+
+// ShowRoutes returns the routing table for the given address family and
+// VRF ("" for the routes outside of any VRF), sourced from `show ip route json` (RouteFamilyIPv4) or
 // `show ipv6 route json` (RouteFamilyIPv6).
 //
 // The exact JSON shape of this command's output could not be fully
@@ -103,12 +112,19 @@ func (e routeEntryJSON) toRoute() Route {
 // (its map keys become each entry's Prefix, for entries that don't
 // already carry one). This should be validated against a real router
 // and simplified once confirmed.
-func (c *Client) ShowRoutes(ctx context.Context, family RouteFamily) ([]Route, error) {
+func (c *Client) ShowRoutes(ctx context.Context, family RouteFamily, vrf string) ([]Route, error) {
 	familyWord := "ip"
 	if family == RouteFamilyIPv6 {
 		familyWord = "ipv6"
 	}
-	text, err := c.Show(ctx, []string{familyWord, "route", "json"})
+	path := []string{familyWord, "route", "json"}
+	if vrf != "" {
+		if !IsVRFName(vrf) {
+			return nil, fmt.Errorf("vyos: invalid VRF name %q", vrf)
+		}
+		path = []string{familyWord, "route", "vrf", vrf, "json"}
+	}
+	text, err := c.Show(ctx, path)
 	if err != nil {
 		return nil, err
 	}
