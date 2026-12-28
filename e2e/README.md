@@ -174,7 +174,8 @@ pipeline itself:
   that a masked file is refused.
 
 `safe-apply.spec.ts` commits a VRF with Safe apply, reloads the page
-during the countdown and keeps the change.
+during the countdown and keeps the change. A second commit fails: if VyOS lets
+the timer run, the app has to offer to stop it, and otherwise must not.
 
 `history.spec.ts` looks at two commits in the history, one of them with a
 secret, goes back to the state before the last one with Safe apply and keeps

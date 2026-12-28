@@ -6,6 +6,7 @@ import (
 	"html"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/walnuss0815/vyos-client/backend/internal/configdiff"
 	"github.com/walnuss0815/vyos-client/backend/internal/vyos"
@@ -134,11 +135,12 @@ func (s *Server) handleRestoreRevision(w http.ResponseWriter, r *http.Request) {
 	if !s.checkRevision(w, r, listedRevision{number, req.Time, req.Newest}) {
 		return
 	}
+	started := time.Now()
 	if err := s.VyOS.LoadRevision(r.Context(), number, confirmMinutes); err != nil {
-		s.handleVyOSError(w, "restoring configuration", s.withoutSecrets(err, func() ([]string, error) {
+		s.handleChangeError(w, r, "restoring configuration", s.withoutSecrets(err, func() ([]string, error) {
 			current, revision, err := s.showRevisions(r.Context(), 0, number)
 			return []string{current, revision}, err
-		}))
+		}), confirmMinutes, started)
 		return
 	}
 	writeJSON(w, http.StatusOK, newCommitResponse(confirmMinutes))

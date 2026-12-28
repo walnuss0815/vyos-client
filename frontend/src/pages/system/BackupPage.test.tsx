@@ -148,7 +148,7 @@ it('says that parts can be applied if VyOS rejects the backup in the commit', as
   answerRestore(422, { error: '[[service snmp]] failed\nCommit failed' })
   await userEvent.click(button('Restore backup'))
   expect(await screen.findByText(/service snmp.* failed/)).toBeInTheDocument()
-  expect(screen.getByText(/can have applied parts of the file.*by default with a reboot/)).toBeInTheDocument()
+  expect(screen.getByText('VyOS can have applied parts of the file, and keeps them.')).toBeInTheDocument()
 
   answerRestore(422, { error: 'Syntax error on line 3' })
   await userEvent.click(button('Restore backup'))

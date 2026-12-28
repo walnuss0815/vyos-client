@@ -19,6 +19,9 @@ export interface ConfirmWindow {
   owner: string | null
   /** The user who started it has left, so nobody can confirm it here. */
   abandoned?: true
+  /** VyOS rejected the change, but its timer runs, or can run if that isn't
+   * `certain`. `error` is what VyOS said, missing after a reload. */
+  failed?: { certain: boolean; error?: string }
 }
 
 interface ConfirmWindowState {
@@ -49,7 +52,7 @@ export const useConfirmWindowStore = create<ConfirmWindowState>()(
       release: (owner) =>
         set((state) => (state.window?.owner === owner ? { window: { ...state.window, owner: null } } : state)),
       abandon: () =>
-        set((state) => (state.window ? { window: { ...state.window, changes: [], abandoned: true } } : state)),
+        set((state) => (state.window ? { window: { ...state.window, changes: [], failed: undefined, abandoned: true } } : state)),
     }),
     {
       name: 'vyos-client-confirm-window',
@@ -65,6 +68,8 @@ export const useConfirmWindowStore = create<ConfirmWindowState>()(
                   ...(window.secretPaths ?? []),
                   ...window.changes.filter((c) => carriesSecret(c.op)).map((c) => c.op.path.join(' ')),
                 ],
+                // The error can quote a secret.
+                failed: window.failed && { certain: window.failed.certain },
                 // After a reload, the component that offered "Keep" is gone.
                 owner: null,
               },

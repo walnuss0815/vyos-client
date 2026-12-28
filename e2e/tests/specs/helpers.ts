@@ -155,6 +155,14 @@ export async function vyosHas(...path: string[]): Promise<boolean> {
   })
 }
 
+/** Stops the timer of a commit-confirm and returns whether one was running. */
+export async function stopTimer(): Promise<boolean> {
+  return withVyosApi(async (call) => {
+    const { data } = await call('/config-file', { op: 'confirm' })
+    return !String(data).includes('No confirm pending')
+  })
+}
+
 type VyosAnswer = { success: boolean; data?: unknown; error?: string }
 type VyosCall = (endpoint: string, payload: unknown, canFail?: boolean) => Promise<VyosAnswer>
 

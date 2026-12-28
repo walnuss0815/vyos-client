@@ -197,6 +197,12 @@ a reboot. The app shows which of the two applies. Until you confirm, or until
 60 seconds after the time is up, you can queue changes but not commit, save,
 import, restore or roll back.
 
+A commit that fails can still have applied some parts. Newer versions of VyOS
+then undo them when the time is up, also with a reboot. The app says so, with
+the time left and a button such as **Stop the reboot**. Use it if you can still
+reach everything: the parts that were applied stay active, unsaved, and your
+changes stay queued. If you have lost access, wait, and the router undoes them.
+
 Until you save, the bar shows what is committed but not saved. **Rollback**
 goes back to the last saved configuration, always with Safe apply. The bar
 only knows commits from this app and browser. For others, use "Save now" and

@@ -1168,8 +1168,23 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 	seedServiceStatus(fake)
 	seedHardware(fake, elapsed)
 	seedDiagnostics(fake)
+	// A commit with Safe apply that fails: the router undoes it nevertheless.
+	fake.TimerSurvivesFailure = true
+	fake.Verify = map[string]func(any) string{"container": missingImage}
 	// Last, because it needs the whole configuration.
 	seedRevisions(fake)
+}
+
+// missingImage is the check of VyOS that a container has an image.
+func missingImage(container any) string {
+	node, _ := container.(map[string]any)
+	names, _ := node["name"].(map[string]any)
+	for name, settings := range names {
+		if settings, _ := settings.(map[string]any); settings["image"] == nil {
+			return fmt.Sprintf("Container image for %q is mandatory!", name)
+		}
+	}
+	return ""
 }
 
 // seedShowOutputs populates the operational-mode ("show ...") data the

@@ -40,18 +40,50 @@ func (f *FakeVyOS) checkConfirm(w http.ResponseWriter, confirmTime int) bool {
 	return true
 }
 
-// committed archives the current configuration, or starts the timer of a
-// commit-confirm.
-func (f *FakeVyOS) committed(confirmTime int) {
-	if confirmTime > 0 {
+// commit answers a request that has changed the former configuration into the
+// current one. It archives it, or starts the timer of a commit-confirm.
+func (f *FakeVyOS) commit(w http.ResponseWriter, former map[string]any, confirmTime int) {
+	failed := ""
+	for name, verify := range f.Verify {
+		if message := verify(f.Config[name]); message != "" {
+			failed += fmt.Sprintf("[ %s ]\n%s\n[[%s]] failed\n", name, message, name)
+			delete(f.Config, name)
+			if node, ok := former[name]; ok {
+				f.Config[name] = node
+			}
+		}
+	}
+	if confirmTime > 0 && (failed == "" || f.TimerSurvivesFailure) {
 		f.PendingConfirm = true
+		f.logTimer("Started")
 		if f.revisions != nil {
 			f.undo = time.AfterFunc(time.Duration(confirmTime)*time.Minute, f.undoCommit)
 		}
+	}
+	if failed != "" {
+		writeError(w, 400, failed+"Commit failed\n")
 		return
 	}
-	f.archive()
+	if confirmTime == 0 {
+		f.archive()
+	}
+	writeSuccess(w, nil)
 }
+
+func (f *FakeVyOS) logTimer(event string) {
+	f.timerLog = slices.Insert(f.timerLog, 0, logLine(time.Now(), "systemd[1]: "+event+" /usr/bin/sg vyattacfg /usr/bin/config-mgmt revert."))
+}
+
+// showLog answers "show log tail 3000", which only VyOS Client's search for a
+// timer uses.
+func (f *FakeVyOS) showLog() string {
+	lines := []string{logLine(time.Now(), "vyos-http-api[1]: processing form data")}
+	lines = append(lines, f.timerLog...)
+	lines = append(lines, logLine(time.Now().Add(-24*time.Hour), "systemd[1]: Startup finished."))
+	return strings.Join(lines, "\n") + "\n"
+}
+
+func logLine(at time.Time, message string) string { return at.Format(time.Stamp) + " vyos " + message }
 
 func (f *FakeVyOS) archive() {
 	if f.revisions == nil || reflect.DeepEqual(f.Config, f.revisions[0].Config) {
@@ -68,6 +100,7 @@ func (f *FakeVyOS) confirmed() {
 	}
 	if f.PendingConfirm {
 		f.archive()
+		f.logTimer("Stopped")
 	}
 	f.PendingConfirm = false
 }

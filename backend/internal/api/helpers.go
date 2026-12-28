@@ -12,7 +12,15 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 }
 
 type errorBody struct {
-	Error string `json:"error"`
+	Error string       `json:"error"`
+	Undo  *pendingUndo `json:"undo,omitempty"`
+}
+
+// pendingUndo tells the frontend that VyOS will undo a change that failed, or
+// can do so if Certain is false.
+type pendingUndo struct {
+	Seconds int  `json:"seconds"`
+	Certain bool `json:"certain"`
 }
 
 func writeError(w http.ResponseWriter, status int, msg string) {

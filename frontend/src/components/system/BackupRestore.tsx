@@ -50,6 +50,7 @@ export default function BackupRestore() {
       markCommitted([restored])
       invalidateConfigQueries(queryClient)
     } catch (err) {
+      if (confirm.startFailed(err, 'restore')) return
       const message = err instanceof Error ? err.message : 'Failed to restore the backup.'
       setError({ message, partlyApplied: /Commit failed|rejected this configuration/.test(message) })
     } finally {
@@ -108,14 +109,7 @@ export default function BackupRestore() {
             </Text>
             {error.partlyApplied && (
               <Text size="sm" mt="xs">
-                VyOS can have applied parts of the file.{' '}
-                {safeApply.enabled && (
-                  <>
-                    Newer versions undo them when the time for Safe apply is over, by default with a reboot. To prevent
-                    that, enter <code>confirm</code> in the configuration mode of the router's command line. Older
-                    versions keep them.
-                  </>
-                )}
+                VyOS can have applied parts of the file, and keeps them.
               </Text>
             )}
           </Alert>
