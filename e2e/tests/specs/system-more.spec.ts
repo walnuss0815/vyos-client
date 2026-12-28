@@ -77,8 +77,11 @@ const openMore = async (page: Page, name: string) => {
  */
 test('sets up tasks, archive, logins and options through real VyOS commits', async ({ page }) => {
   test.setTimeout(300_000)
-  // Only newer versions have names for destinations, operators and a watchdog.
+  // Each of these came with another version.
   const isNewer = await vyosHas(...ARCHIVE, 'location', 'e2e-none', 'scp')
+  const hasOperators = await vyosHas('system', 'login', 'operator-group', 'e2e-none', 'command-policy', 'allow')
+  const hasWatchdog = await vyosHas('system', 'watchdog')
+  const hasTls = await vyosHas('system', 'syslog', 'remote', '192.0.2.20', 'tls')
   await login(page)
   await page.goto('/system/more')
 
@@ -110,7 +113,7 @@ test('sets up tasks, archive, logins and options through real VyOS commits', asy
   await textField(loginForm, 'Sessions at the same time').fill('50')
   await textField(loginForm, 'Before the login').fill('E2E\nKeep out')
   await queueSettings(loginForm)
-  if (isNewer) {
+  if (hasOperators) {
     drawer = await openDrawer(page, 'Add operator group')
     await textField(drawer, 'Name').fill('e2e-group')
     await addToList(drawer, 'Allowed commands', 'show interfaces', '* vpn')
@@ -144,7 +147,7 @@ test('sets up tasks, archive, logins and options through real VyOS commits', asy
   const parameter = await addEntry(options, 'parameter')
   await textField(parameter, 'Name').fill('net.ipv4.tcp_mtu_probing')
   await textField(parameter, 'Value').fill('1')
-  if (isNewer) {
+  if (hasWatchdog) {
     await group('After a failure')
     await options.getByRole('checkbox', { name: /^Restart when the system hangs/ }).check()
     await choiceField(options, 'Driver').fill('softdog')
@@ -173,7 +176,7 @@ test('sets up tasks, archive, logins and options through real VyOS commits', asy
   await textField(drawer, 'Address').fill('192.0.2.20')
   await choiceField(drawer, 'Protocol').selectOption('tcp')
   await addEntry(drawer, 'rule')
-  if (isNewer) {
+  if (hasTls) {
     await drawer.getByRole('button', { name: 'Encryption (TLS)' }).click()
     await drawer.getByRole('checkbox', { name: 'Encrypt the messages' }).check()
   }
@@ -249,10 +252,10 @@ test('sets up tasks, archive, logins and options through real VyOS commits', asy
   await options.getByRole('button', { name: 'Remove Proxy password' }).click()
   await options.getByRole('checkbox', { name: 'Fewer messages while starting' }).uncheck()
   await textField(options.getByRole('group', { name: 'parameter 1' }), 'Value').fill('2')
-  if (isNewer) await options.getByRole('checkbox', { name: /^Restart when the system hangs/ }).uncheck()
+  if (hasWatchdog) await options.getByRole('checkbox', { name: /^Restart when the system hangs/ }).uncheck()
   await queueSettings(options)
 
-  if (isNewer) {
+  if (hasOperators) {
     await openTab(page, 'Users')
     drawer = await openDrawer(page, `Edit user ${USER}`)
     await drawer.getByRole('button', { name: 'Remove one-time code' }).click()
@@ -272,20 +275,21 @@ test('sets up tasks, archive, logins and options through real VyOS commits', asy
   expect(await configValue('system', 'proxy', 'url')).toBeUndefined()
   expect(await configValue('system', 'sysctl', 'parameter', 'net.ipv4.tcp_mtu_probing', 'value')).toBe('2')
   await page.goto('/system/users')
-  await expect(tableRow(page, USER)).toContainText(isNewer ? 'Operator' : 'One-time code')
+  await expect(tableRow(page, USER)).toContainText(hasOperators ? 'Operator' : 'One-time code')
 
   // Delete it all.
   if (isNewer) {
     await openMore(page, 'Commit archive')
     await page.getByRole('button', { name: 'Delete destination e2e-nas' }).click()
-    await openMore(page, 'Login options')
-    await page.getByRole('button', { name: 'Delete operator group e2e-group' }).click()
-    await expect(page.getByText(`User ${USER} belongs to the operator group e2e-group`)).toBeVisible()
   } else {
     await openMore(page, 'Commit archive')
     await urls.getByRole('button', { name: 'Remove destination 1' }).click()
     await queueSettings(urls)
-    await openMore(page, 'Login options')
+  }
+  await openMore(page, 'Login options')
+  if (hasOperators) {
+    await page.getByRole('button', { name: 'Delete operator group e2e-group' }).click()
+    await expect(page.getByText(`User ${USER} belongs to the operator group e2e-group`)).toBeVisible()
   }
   await textField(loginForm, 'Sign out after (seconds)').fill('')
   await textField(loginForm, 'Sessions at the same time').fill('')

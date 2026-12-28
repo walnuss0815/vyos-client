@@ -29,9 +29,10 @@ test.afterEach(async () => {
  * in one commit, changes them, and deletes one with its domain.
  */
 test('creates, changes and deletes own DNS records on real VyOS', async ({ page }) => {
-  // 2025.11 doesn't have these yet.
+  // Each of these came with another version.
   await resetConfig([FORWARDING])
-  const isNew = await vyosHas(...FORWARDING, 'zone-cache')
+  const has = (...option: string[]) => vyosHas(...FORWARDING, ...option)
+  const hasZones = await has('zone-cache')
 
   await login(page)
   await page.goto('/service/dns-forwarding')
@@ -50,12 +51,18 @@ test('creates, changes and deletes own DNS records on real VyOS', async ({ page 
   await addToList(settings, 'Servers or domains', 'example.com')
   await addToList(settings, 'Devices in', '192.0.2.0/24', '!10.0.0.0/8')
   await textField(settings, 'Bits of IPv4 addresses').fill('20')
-  if (isNew) {
-    await textField(settings, 'Remember at least (seconds)').fill('5')
-    await textField(settings, 'Renew early (percent)').fill('10')
+  if (await has('minimum-ttl-override')) await textField(settings, 'Remember at least (seconds)').fill('5')
+  if (await has('ttl-percent')) await textField(settings, 'Renew early (percent)').fill('10')
+  if (await has('nothing-below-nxdomain')) {
     await choiceField(settings, 'Names below a missing one').selectOption('yes')
+  }
+  if (await has('recursion-exclude-address')) {
     await addToList(settings, 'Never ask', '198.51.100.0/24', '!192.0.2.53')
+  }
+  if (await has('options', 'security-status-poll-domain')) {
     await textField(settings, 'Domain for security notices').fill('secpoll.example.com')
+  }
+  if (hasZones) {
     await settings.getByRole('button', { name: 'Zones to load completely' }).click()
     const zone = await addEntry(settings, 'zone')
     await textField(zone, 'Domain').fill('example.org')
@@ -166,7 +173,7 @@ test('creates, changes and deletes own DNS records on real VyOS', async ({ page 
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
   await textField(settings, 'Prefix').fill('')
   await textField(settings, 'Bits of IPv4 addresses').fill('')
-  if (isNew) await settings.getByRole('button', { name: 'Remove zone 1' }).click()
+  if (hasZones) await settings.getByRole('button', { name: 'Remove zone 1' }).click()
   await queueSettings(settings)
   await commitPendingChanges(page)
 
