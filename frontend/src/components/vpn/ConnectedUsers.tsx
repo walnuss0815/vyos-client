@@ -37,7 +37,7 @@ export default function ConnectedUsers({ server, enabled, hint }: ConnectedUsers
       }
       query={query}
       error="Failed to load the connected users."
-      notRunning={query.data?.running === false && 'VyOS says that the server is not running.'}
+      notRunning={!query.isError && query.data?.running === false && 'VyOS says that the server is not running.'}
     >
       {({ users }) => (
         <>
