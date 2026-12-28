@@ -1,6 +1,7 @@
-import { Alert, Button, Group, List, Stack, Text } from '@mantine/core'
+import { Alert, Badge, Button, Group, List, Stack, Text } from '@mantine/core'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { AreaAction } from '../../components/AreaLayout'
 import DataTable, { type Column } from '../../components/DataTable'
 import InstantAction from '../../components/InstantAction'
@@ -37,9 +38,25 @@ export default function ImagesPage() {
 
   function describeUse(image: ContainerImage) {
     const names = containersWithImage(image, containers)
-    if (names.length > 0) return names.join(', ')
+    if (names.length > 0) {
+      return (
+        <span className="inline-flex flex-wrap gap-1.5 align-middle">
+          {names.map((name) => (
+            <Badge
+              key={name}
+              component={Link}
+              to={`/container/containers/${encodeURIComponent(name)}`}
+              className="cursor-pointer hover:underline"
+            >
+              {name}
+            </Badge>
+          ))}
+        </span>
+      )
+    }
     if (image.containers > 0) return `${image.containers} ${image.containers === 1 ? 'container' : 'containers'}`
-    return unused.includes(image) ? 'nothing' : 'unknown'
+    // Empty only if it is certain that nothing uses the image.
+    return unused.includes(image) ? null : 'unknown'
   }
 
   const columns: Column<ContainerImage>[] = [
