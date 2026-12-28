@@ -46,7 +46,7 @@ test('adds, changes and deletes in the Config Tree through real VyOS commits', a
 
   // Loaded again from the router.
   await page.goto('/')
-  await expect(page.getByRole('main').getByText(hostname, { exact: true })).toBeVisible()
+  await expect(page.getByRole('complementary').getByText(hostname, { exact: true })).toBeVisible()
 
   await openTree(page, 'system', 'static-host-mapping', 'host-name', 'e2e-tree')
   // VyOS returns a list with one value like a single value.
