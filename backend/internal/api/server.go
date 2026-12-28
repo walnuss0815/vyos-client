@@ -178,6 +178,11 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /api/service/ssh/blocked", authed(s.handleSSHBlocked))
 	mux.Handle("GET /api/logs", authed(s.handleLogs))
 
+	mux.Handle("POST /api/diagnostics/ping", authed(s.handlePing))
+	mux.Handle("POST /api/diagnostics/traceroute", authed(s.handleTraceroute))
+	mux.Handle("POST /api/diagnostics/connections", authed(s.handleAddressConnections))
+	mux.Handle("GET /api/diagnostics/processes", authed(s.handleProcesses))
+
 	mux.Handle("GET /api/firewall/hits", authed(s.handleFirewallHits))
 	mux.Handle("GET /api/firewall/dynamic-groups/members", authed(s.handleDynamicGroupMembers))
 	mux.Handle("GET /api/nat/source/hits", authed(s.handleNATHits("source")))

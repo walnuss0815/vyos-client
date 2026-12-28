@@ -86,8 +86,8 @@ describe('Layout', () => {
     expect(labels('Network')).toEqual(['Interfaces', 'Protocols', 'Load Balancing', 'QoS', 'High Availability'])
     expect(labels('Security')).toEqual(['Firewall', 'NAT', 'VPN', 'Policy', 'PKI'])
     expect(labels('Services')).toEqual(['Service', 'Container'])
-    expect(labels('System')).toEqual(['System', 'Logs', 'Files', 'Config Tree'])
-    expect(menu.getAllByRole('link')).toHaveLength(17)
+    expect(labels('System')).toEqual(['System', 'Diagnostics', 'Logs', 'Files', 'Config Tree'])
+    expect(menu.getAllByRole('link')).toHaveLength(18)
     expect(menu.getByRole('link', { name: 'Protocols' })).toHaveAttribute('href', '/protocols')
   })
 

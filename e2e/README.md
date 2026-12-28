@@ -180,6 +180,10 @@ during the countdown and keeps the change.
 by link and by address. `run.sh` and `dev-vm.sh` turn the file browser on
 for it.
 
+`diagnostics.spec.ts` pings QEMU's gateway, or sees that the version has no
+ping, traces the route to it, finds a connection by its address after NAT and
+lists the processes.
+
 The others cover most major configuration areas - one spec
 per area, each driving that area's own real page/form (not raw Config
 Tree edits), committing against the real VM, and reloading to confirm
@@ -342,6 +346,8 @@ happened, not a real test failure; just retry once load settles.
   are tested with examples instead.
 - **Sensors, failing disks and addresses that SSH blocks aren't covered**,
   because the VM has none. The parsers are tested with examples instead.
+- **A traceroute with several hops isn't covered**, because QEMU's gateway
+  answers for everything itself. The parser is tested with examples instead.
 - **BGP/OSPF neighbor/peering behavior isn't exercised** - only
   config that doesn't need a peer that answers, and the live state without
   one. A real two-VM (or VM +

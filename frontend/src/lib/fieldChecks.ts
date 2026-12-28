@@ -103,6 +103,13 @@ export function domainError(input: string): string | undefined {
   if (name && !/^[A-Za-z0-9][-.A-Za-z0-9]*$/.test(name)) return 'Use only letters, digits, dots and -.'
 }
 
+/** The address or name of a host to ping or trace. */
+export function targetError(input: string): string | undefined {
+  const target = input.trim()
+  const valid = target.includes(':') ? !ipAddressError(target) : /^[\w.-]*$/.test(target) && !/^[-.]/.test(target)
+  if (!valid) return 'Enter an address or a name, such as 192.0.2.1 or example.com.'
+}
+
 /** The name of a DHCP network or range. */
 export function dhcpNameError(input: string): string | undefined {
   const name = input.trim()

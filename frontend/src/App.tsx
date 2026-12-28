@@ -10,6 +10,7 @@ import ContainerLayout from './pages/container/ContainerLayout'
 // Not a lazyPage: after signing in, it would appear 0.3 seconds later,
 // because React shows a "Loading…" for at least that long.
 import DashboardPage from './pages/DashboardPage'
+import DiagnosticsLayout from './pages/diagnostics/DiagnosticsLayout'
 import FilesLayout from './pages/FilesLayout'
 import FirewallLayout from './pages/firewall/FirewallLayout'
 import InterfacesLayout from './pages/interfaces/InterfacesLayout'
@@ -34,6 +35,10 @@ const ContainerPage = lazyPage(() => import('./pages/container/ContainerPage'))
 const ContainerNetworksPage = lazyPage(() => import('./pages/container/NetworksPage'))
 const RegistriesPage = lazyPage(() => import('./pages/container/RegistriesPage'))
 const ImagesPage = lazyPage(() => import('./pages/container/ImagesPage'))
+const ConnectionsPage = lazyPage(() => import('./pages/diagnostics/ConnectionsPage'))
+const PingPage = lazyPage(() => import('./pages/diagnostics/PingPage'))
+const ProcessesPage = lazyPage(() => import('./pages/diagnostics/ProcessesPage'))
+const TraceroutePage = lazyPage(() => import('./pages/diagnostics/TraceroutePage'))
 const GlobalOptionsPage = lazyPage(() => import('./pages/firewall/GlobalOptionsPage'))
 const GroupsPage = lazyPage(() => import('./pages/firewall/GroupsPage'))
 const RulesetDetailPage = lazyPage(() => import('./pages/firewall/RulesetDetailPage'))
@@ -294,6 +299,13 @@ export default function App() {
             <Route path="tree" element={<ConfigTreePage />} />
             <Route path="set-commands" element={<SetCommandsPage />} />
             <Route path="import" element={<ConfigImportPage />} />
+          </Route>
+          <Route path="/diagnostics" element={<DiagnosticsLayout />}>
+            <Route index element={<AreaIndex to="ping" page={PingPage} />} />
+            <Route path="ping" element={<PingPage />} />
+            <Route path="traceroute" element={<TraceroutePage />} />
+            <Route path="connections" element={<ConnectionsPage />} />
+            <Route path="processes" element={<ProcessesPage />} />
           </Route>
           <Route path="/logs" element={<AreaLayout title="Logs" />}>
             <Route index element={<LogsPage />} />
