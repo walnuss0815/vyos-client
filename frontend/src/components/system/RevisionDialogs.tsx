@@ -1,17 +1,17 @@
 import { Alert, Button, Code, Stack, Text } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { useQueuedChangeCount } from '../../hooks/useQueuedChangeCount'
 import { useCommitConfirm, useSafeApplyInput } from '../../hooks/useSafeApply'
 import { useUndoNotice } from '../../hooks/useUndoNotice'
-import { groupChanges } from '../../lib/describeChanges'
 import { invalidateConfigQueries } from '../../lib/invalidateConfigQueries'
 import { getRevisionDiff, restoreRevision, type ListedRevision } from '../../lib/vyosApi'
 import { wholeConfigChange } from '../../lib/wholeConfigChange'
-import { usePendingChangesStore } from '../../store/pendingChanges'
 import { useUnsavedCommitStore } from '../../store/unsavedCommit'
 import LoadState from '../LoadState'
 import Modal from '../Modal'
-import SafeApplyField, { SAFE_APPLY_RANGE_MESSAGE } from '../SafeApplyField'
+import QueuedChangesNote from '../QueuedChangesNote'
+import SafeApplySettings from '../SafeApplySettings'
 import RevisionDiff from './RevisionDiff'
 
 interface RevisionDialogProps {
@@ -65,7 +65,7 @@ export function RestoreRevisionDialog({ revision, onClose }: RevisionDialogProps
   const undoNotice = useUndoNotice('restore')
   const confirm = useCommitConfirm(true)
   const markCommitted = useUnsavedCommitStore((s) => s.markCommitted)
-  const queuedChanges = usePendingChangesStore((s) => groupChanges(s.changes).length)
+  const queuedChanges = useQueuedChangeCount()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
 
@@ -138,29 +138,10 @@ export function RestoreRevisionDialog({ revision, onClose }: RevisionDialogProps
               )}
               {queuedChanges > 0 && (
                 <Alert color="yellow">
-                  {queuedChanges} queued change{queuedChanges === 1 ? ' was' : 's were'} made against the current
-                  configuration; review or discard {queuedChanges === 1 ? 'it' : 'them'} after restoring.
+                  <QueuedChangesNote count={queuedChanges} after="restoring" />
                 </Alert>
               )}
-              <div>
-                <SafeApplyField
-                  enabled={safeApply.enabled}
-                  onEnabledChange={safeApply.setEnabled}
-                  seconds={safeApply.seconds}
-                  onSecondsChange={safeApply.setSeconds}
-                  valid={safeApply.valid}
-                />
-                {safeApply.enabled && (
-                  <Text size="xs" c="dimmed">
-                    {undoNotice?.short}
-                  </Text>
-                )}
-              </div>
-              {!safeApply.valid && (
-                <Alert color="red" py="xs">
-                  {SAFE_APPLY_RANGE_MESSAGE}
-                </Alert>
-              )}
+              <SafeApplySettings safeApply={safeApply} notice={undoNotice?.short} />
               <Text size="sm">
                 Restoring is a new commit: it isn't saved by itself, and you can undo it from the history.
               </Text>

@@ -53,14 +53,9 @@ type FakeVyOS struct {
 	// has before the very first save on a fresh install.
 	//
 	// A "load"/"merge" call carrying inline text (the String field,
-	// rather than File) is NOT simulated against Config at all -
-	// deliberately: this fake has no parser for VyOS's own
-	// curly-brace config-file syntax (nothing in this codebase does;
-	// see docs/architecture.md's "commit/save engine" section), so
-	// there's no way to turn arbitrary config text into this fake's
-	// map[string]any shape. Tests that need to assert on a
-	// string-based load/merge's *effect* on Config aren't supported
-	// by this fake - only its wire shape (op, confirm_time) is.
+	// rather than File) only changes Config if it is a "load" and
+	// KeepRevisions was called. Otherwise, only its wire shape (op,
+	// confirm_time) can be tested.
 	SavedConfig map[string]any
 
 	// Requests records the most recent maxRecordedRequests requests
@@ -659,10 +654,7 @@ func (f *FakeVyOS) handleConfigFile(w http.ResponseWriter, r *http.Request) {
 		}
 		// A file-based load (vyos.Client.ConfigFileLoadFile - the
 		// shape rollback sends) restores Config from whatever was
-		// last saved, simulating VyOS reading its own file back - see
-		// SavedConfig's own doc comment for why a String-based
-		// load/merge (arbitrary config text) can't be simulated the
-		// same way.
+		// last saved, simulating VyOS reading its own file back.
 		if !f.checkConfirm(w, p.ConfirmTime) {
 			return
 		}
@@ -673,6 +665,14 @@ func (f *FakeVyOS) handleConfigFile(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			f.Config = deepCopyMap(config)
+		}
+		if p.Op == "load" && p.String != "" && f.revisions != nil {
+			config, err := parseConfig(p.String)
+			if err != nil {
+				writeError(w, 400, err.Error())
+				return
+			}
+			f.Config = config
 		}
 		f.committed(p.ConfirmTime)
 		writeSuccess(w, nil)

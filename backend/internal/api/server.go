@@ -143,6 +143,7 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("POST /api/config/save", authed(s.handleSave))
 	mux.Handle("POST /api/config/rollback", rateLimited(s.handleRollback))
 	mux.Handle("POST /api/config/import", rateLimited(s.handleImportConfig))
+	mux.Handle("POST /api/config/backup", authed(s.handleBackup))
 	mux.Handle("GET /api/config/revisions", authed(s.handleRevisions))
 	mux.Handle("GET /api/config/revisions/{number}/diff", authed(s.handleRevisionDiff))
 	mux.Handle("POST /api/config/revisions/{number}/restore", rateLimited(s.handleRestoreRevision))

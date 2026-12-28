@@ -55,6 +55,46 @@ func Diff(from, to string) ([]Line, error) {
 	return lines, nil
 }
 
+// Matches reports whether a configuration has the same settings as a tree in
+// the form of VyOS's showConfig. Comments don't count.
+func Matches(text string, tree any) (bool, error) {
+	parsed, err := parse(text)
+	if err != nil {
+		return false, err
+	}
+	settings := map[string]bool{}
+	addSettings(settings, tree, nil)
+	if len(settings) != len(parsed.settings) {
+		return false, nil
+	}
+	for key := range parsed.settings {
+		if !settings[key] {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+func addSettings(settings map[string]bool, node any, path []string) {
+	switch value := node.(type) {
+	case map[string]any:
+		if len(value) == 0 {
+			settings[key(path)] = true
+		}
+		for name, child := range value {
+			addSettings(settings, child, append(path, name))
+		}
+	case []any:
+		for _, v := range value {
+			addSettings(settings, v, path)
+		}
+	default:
+		// VyOS writes a tab like this into its files.
+		text := strings.ReplaceAll(fmt.Sprint(value), "\t", `\t`)
+		settings[key(append(path, text))] = true
+	}
+}
+
 // Redact masks the secrets of the given configurations in a text about them,
 // such as an error of VyOS.
 func Redact(text string, configs ...string) (string, error) {

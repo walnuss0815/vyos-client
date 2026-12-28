@@ -136,6 +136,12 @@ export async function setConfig(paths: string[][]): Promise<void> {
   await withVyosApi((call) => call('/configure', paths.map((path) => ({ op: 'set', path }))))
 }
 
+/** The value of a config path on the router, unmasked, or undefined if it isn't
+ * set. */
+export async function configValue(...path: string[]): Promise<unknown> {
+  return withVyosApi(async (call) => (await call('/retrieve', { op: 'returnValue', path }, true)).data ?? undefined)
+}
+
 /**
  * Whether this VyOS release has a config path, for the options that older
  * ones reject. The path must not be set: this deletes it, which only fails if

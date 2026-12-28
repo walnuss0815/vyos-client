@@ -180,6 +180,9 @@ during the countdown and keeps the change.
 secret, goes back to the state before the last one with Safe apply and keeps
 it. A second restore isn't confirmed, and VyOS undoes it.
 
+`backup.spec.ts` downloads a backup with a wrong and the right password, changes
+the domain name, deletes a pre-shared key and restores the file with Safe apply.
+
 `logs-files.spec.ts` reads real logs, and browses the files of the router
 by link and by address. `run.sh` and `dev-vm.sh` turn the file browser on
 for it.

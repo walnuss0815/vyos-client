@@ -17,6 +17,7 @@ beforeEach(() => {
 it("doesn't suggest an export for restoring the router", () => {
   renderWithProviders(<PowerPage />)
   expect(screen.getByText(/can't be used to restore the router/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'full backup' })).toHaveAttribute('href', '/system/backup')
 })
 
 describe('PowerPage - reboot', () => {

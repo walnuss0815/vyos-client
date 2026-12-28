@@ -1,15 +1,16 @@
-import { Alert, Button, Checkbox, Code, Group, Paper, Radio, Stack, Text, TextInput } from '@mantine/core'
+import { Alert, Anchor, Button, Group, Paper, Radio, Stack } from '@mantine/core'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import SafeApplyField, { SAFE_APPLY_RANGE_MESSAGE } from '../../components/SafeApplyField'
+import { Link } from 'react-router-dom'
+import ConfigFileInput, { type ConfigFile } from '../../components/ConfigFileInput'
+import ReplaceWarning from '../../components/ReplaceWarning'
+import SafeApplySettings from '../../components/SafeApplySettings'
 import { useCommitConfirm, useSafeApplyInput } from '../../hooks/useSafeApply'
 import { useUndoNotice } from '../../hooks/useUndoNotice'
-import { groupChanges } from '../../lib/describeChanges'
 import { invalidateConfigQueries } from '../../lib/invalidateConfigQueries'
 import { MASK_PLACEHOLDER } from '../../lib/masking'
 import { importConfig, type ImportMode } from '../../lib/vyosApi'
 import { wholeConfigChange } from '../../lib/wholeConfigChange'
-import { usePendingChangesStore } from '../../store/pendingChanges'
 import { useUnsavedCommitStore } from '../../store/unsavedCommit'
 
 /** Applies a configuration file at once. It doesn't use the queue, because
@@ -17,14 +18,13 @@ import { useUnsavedCommitStore } from '../../store/unsavedCommit'
  * commit bar: VyOS has a single timer for both. */
 export default function ImportPage() {
   const queryClient = useQueryClient()
-  const [fileName, setFileName] = useState('')
-  const [content, setContent] = useState('')
+  const [file, setFile] = useState<ConfigFile>()
+  const content = file?.content ?? ''
   const [mode, setMode] = useState<ImportMode>('merge')
   const [acknowledged, setAcknowledged] = useState(false)
   const [imports, setImports] = useState(0)
   const safeApply = useSafeApplyInput(true)
   const markCommitted = useUnsavedCommitStore((s) => s.markCommitted)
-  const queuedChanges = usePendingChangesStore((s) => groupChanges(s.changes).length)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const [done, setDone] = useState(false)
@@ -39,19 +39,11 @@ export default function ImportPage() {
     (mode === 'merge' || acknowledged) &&
     confirm.blockedReason === null
 
-  function chooseFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    setFileName(file?.name ?? '')
-    // Nothing of the previous file may be left.
-    setContent('')
+  function chooseFile(chosen?: ConfigFile) {
+    setFile(chosen)
     setAcknowledged(false)
     setDone(false)
     setError(undefined)
-    if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => setContent(typeof reader.result === 'string' ? reader.result : '')
-    reader.onerror = () => setError('Failed to read the file.')
-    reader.readAsText(file)
   }
 
   async function run(action: () => Promise<void>, failure: string) {
@@ -71,8 +63,7 @@ export default function ImportPage() {
     const imported = wholeConfigChange(`import (${mode})`, `Imported configuration (${mode})`)
     const result = await importConfig(content, mode, safeApply.enabled ? safeApply.seconds : undefined)
     // So that the same file isn't imported again by accident.
-    setFileName('')
-    setContent('')
+    setFile(undefined)
     setAcknowledged(false)
     setImports((n) => n + 1)
     if (result.pendingConfirm) {
@@ -114,17 +105,21 @@ export default function ImportPage() {
   return (
     <Paper withBorder p="md">
       <Stack gap="md">
-        <TextInput
+        <ConfigFileInput
           key={imports}
-          type="file"
-          label="Configuration file"
-          accept=".txt,.boot,.conf"
+          file={file}
           onChange={chooseFile}
-          description={fileName && !isMasked ? `${fileName}: ${content.length.toLocaleString()} characters` : undefined}
-          inputWrapperOrder={['label', 'input', 'description', 'error']}
           error={
-            isMasked &&
-            "Passwords and keys are masked in this file, as in every download from this app. Importing it would replace the real ones. Use a copy of /config/config.boot from the router, or enter the real values."
+            isMasked && (
+              <>
+                Passwords and keys are masked in this file, as in every download from the Config Tree. Importing it
+                would replace the real ones. Use a{' '}
+                <Anchor component={Link} to="/system/backup" inherit>
+                  backup
+                </Anchor>{' '}
+                or enter the real values.
+              </>
+            )
           }
         />
 
@@ -148,47 +143,15 @@ export default function ImportPage() {
         </Radio.Group>
 
         {mode === 'load' && (
-          <Alert color="red">
-            <Stack gap="xs">
-              <span>
-                This replaces the <strong>entire</strong> running configuration. If the file has no working HTTPS API (
-                <Code>service https api</Code>), you lose access to this app. Keep Safe apply on, so that VyOS can undo
-                the import then.
-              </span>
-              {queuedChanges > 0 && (
-                <span>
-                  {queuedChanges} queued change{queuedChanges === 1 ? ' was' : 's were'} made against the current
-                  configuration; review or discard {queuedChanges === 1 ? 'it' : 'them'} after importing.
-                </span>
-              )}
-              <Checkbox
-                label="I understand this may lock me out and have reviewed the file."
-                checked={acknowledged}
-                onChange={(e) => setAcknowledged(e.target.checked)}
-              />
-            </Stack>
-          </Alert>
+          <ReplaceWarning
+            action="importing"
+            label="I understand this may lock me out and have reviewed the file."
+            acknowledged={acknowledged}
+            onAcknowledgedChange={setAcknowledged}
+          />
         )}
 
-        <div>
-          <SafeApplyField
-            enabled={safeApply.enabled}
-            onEnabledChange={safeApply.setEnabled}
-            seconds={safeApply.seconds}
-            onSecondsChange={safeApply.setSeconds}
-            valid={safeApply.valid}
-          />
-          {safeApply.enabled && (
-            <Text size="xs" c="dimmed">
-              {undoNotice?.short}
-            </Text>
-          )}
-        </div>
-        {!safeApply.valid && (
-          <Alert color="red" py="xs">
-            {SAFE_APPLY_RANGE_MESSAGE}
-          </Alert>
-        )}
+        <SafeApplySettings safeApply={safeApply} notice={undoNotice?.short} />
 
         {confirm.blockedReason && (
           <Alert color="yellow" py="xs">

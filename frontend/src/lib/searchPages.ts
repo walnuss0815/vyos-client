@@ -30,6 +30,7 @@ export const OTHER_WORDS: Record<string, string> = {
   '/system/users': 'passwords ssh keys accounts',
   '/system/syslog': 'logging',
   '/system/history': 'commits revisions undo restore changes',
+  '/system/backup': 'download export restore',
   '/system/power': 'reboot restart shutdown rollback',
   '/system/images': 'update upgrade vyos version',
   '/diagnostics/connections': 'conntrack sessions',

@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/walnuss0815/vyos-client/backend/internal/auth"
+	"github.com/walnuss0815/vyos-client/backend/internal/configdiff"
 	"github.com/walnuss0815/vyos-client/backend/internal/mask"
 	"github.com/walnuss0815/vyos-client/backend/internal/vyos"
 )
@@ -210,6 +211,11 @@ type importRequest struct {
 func (s *Server) handleImportConfig(w http.ResponseWriter, r *http.Request) {
 	var req importRequest
 	if err := decodeJSON(w, r, &req); err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			writeError(w, http.StatusRequestEntityTooLarge, "The file is too large: this app accepts about 2 MB.")
+			return
+		}
 		writeError(w, http.StatusBadRequest, "malformed request")
 		return
 	}
@@ -235,6 +241,23 @@ func (s *Server) handleImportConfig(w http.ResponseWriter, r *http.Request) {
 		err = s.VyOS.ConfigFileLoad(r.Context(), req.Content, confirmMinutes)
 	} else {
 		err = s.VyOS.ConfigFileMerge(r.Context(), req.Content, confirmMinutes)
+	}
+	// The first is from nginx, the second from the API itself.
+	var apiErr *vyos.APIError
+	if errors.As(err, &apiErr) &&
+		(apiErr.StatusCode == http.StatusRequestEntityTooLarge || strings.Contains(apiErr.Message, "exceeded maximum size")) {
+		writeError(w, http.StatusRequestEntityTooLarge, "The file is larger than VyOS accepts, by default 1 MB.")
+		return
+	}
+	if err != nil && req.Mode == "load" {
+		err = s.withoutSecrets(err, func() ([]string, error) {
+			current, err := s.VyOS.ShowRevision(r.Context(), 0)
+			// VyOS then says which line of the file it can't read either.
+			if _, unreadable := configdiff.Diff(req.Content, req.Content); unreadable != nil {
+				return []string{current}, err
+			}
+			return []string{current, req.Content}, err
+		})
 	}
 	if err != nil {
 		s.handleVyOSError(w, "importing configuration", err)
