@@ -1,6 +1,5 @@
-import { entryOps, fieldOps, multiValueDiffOps, readEntries, readFields, type FieldPaths, type Secret } from './configOps'
+import { entryOps, fieldOps, multiValueDiffOps, readEntries, readFields, type FieldPaths } from './configOps'
 import { asArray, child, childEntries, isFlagPresent } from './configTree'
-import { isMaskedPath } from './masking'
 import { dnsForwardingPath } from './serviceDnsForwardingForm'
 import type { ConfigOp } from './vyosApi'
 
@@ -53,8 +52,6 @@ export interface DnsRecordValues {
   values: string[]
   /** For the others. */
   value: string
-  /** Replaces a text that is masked because of the name of its record. */
-  newText: Secret
   mailServers: MailServer[]
   hosts: ServiceHost[]
   rules: NaptrRule[]
@@ -79,7 +76,6 @@ export interface OwnDomain {
 export const BLANK_DNS_RECORD: DnsRecordValues = {
   values: [],
   value: '',
-  newText: undefined,
   mailServers: [],
   hosts: [],
   rules: [],
@@ -131,11 +127,6 @@ export const dnsRecordPath = ({ domain, type, name }: Pick<DnsRecord, 'domain' |
   type,
   name,
 ]
-
-/** Whether the record has a text that the app doesn't show, such as the one of
- * default._domainkey: names with "key" look like secrets. */
-export const hasMaskedText = (record: DnsRecord) =>
-  record.values.length > 0 && LEAVES[record.type] === 'value' && isMaskedPath([...dnsRecordPath(record), 'value'])
 
 /** VyOS only knows a wildcard for addresses. */
 export const canBeWildcard = (type: DnsRecordType) => type === 'a' || type === 'aaaa'
@@ -229,14 +220,6 @@ function valueOps(path: string[], type: DnsRecordType, before: DnsRecordValues, 
   }
 
   const leaf = [...path, LEAVES[type]!]
-  const newText = after.newText?.trim()
-  // There can be several masked texts, which can't be told apart.
-  if (newText) {
-    return [
-      { op: 'delete', path: leaf },
-      { op: 'set', path: leaf, value: newText },
-    ]
-  }
   if (SINGLE_VALUE.includes(type)) {
     return fieldOps(leaf, { value: before.value }, { value: after.value }, { value: [] })
   }

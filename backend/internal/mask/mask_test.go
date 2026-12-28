@@ -292,6 +292,11 @@ func TestIsMaskedPath_SensitivePaths(t *testing.T) {
 		"tunnel tun0 authentication":                               false,
 		"service dhcp-server location":                             false,
 		"protocols nhrp tunnel tun0 authentication something-else": false,
+
+		"service dns forwarding authoritative-domain example.com records txt default._domainkey value": false,
+		"service dns forwarding authoritative-domain example.com records spf auth value":               false,
+		"service dns forwarding authoritative-domain example.com records txt password":                 true,
+		"container name records environment default._domainkey value":                                  true,
 	} {
 		if got := mask.IsMaskedPath(strings.Fields(path)); got != want {
 			t.Errorf("IsMaskedPath(%s) = %v, want %v", path, got, want)

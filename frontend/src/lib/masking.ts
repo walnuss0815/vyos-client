@@ -13,6 +13,7 @@ const sensitiveLeafNames = new Set(
 
 const sensitivePaths = sensitiveFields.sensitivePaths.map((path) => normalize(path).split(' '))
 const sensitiveUrlPaths = sensitiveFields.sensitiveUrlPaths.map((path) => normalize(path).split(' '))
+const publicValuePaths = sensitiveFields.publicValuePaths.map((path) => normalize(path).split(' '))
 
 const sensitiveKeyPatterns = sensitiveFields.sensitiveKeyPatterns.map((pattern) => normalize(pattern))
 
@@ -58,7 +59,7 @@ function endsLike(path: string[], ends: string[][]): boolean {
  * the second-to-last path segment - looks sensitive. */
 export function isMaskedPath(path: string[]): boolean {
   if (isSensitivePath(path) || endsLike(path, sensitivePaths) || endsLike(path, sensitiveUrlPaths)) return true
-  if (path.length < 2 || path[path.length - 1] !== 'value') return false
+  if (path.length < 2 || path[path.length - 1] !== 'value' || endsLike(path, publicValuePaths)) return false
   return isSensitiveIdentifier(path[path.length - 2])
 }
 

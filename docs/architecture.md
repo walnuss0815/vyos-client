@@ -337,7 +337,7 @@ update-check url` each time. The app itself doesn't contact it. What VyOS
 prints about a failure can contain that address and a password in it, so the
 backend replaces it with a message of its own.
 
-### Problems above every page
+### Problems below every page
 
 The red bar "… need attention" (`NeedsAttention.tsx`, `useHints.ts`) is part of
 the layout, so its states are queried on every page. It has no rules of its own. What
@@ -1059,9 +1059,8 @@ whole domain. Checked with real queries:
   single backslash and the SRV port 65536. The form rejects these, and NAPTR
   rules without a service or replacement, on which VyOS fails.
 
-TXT and SPF records with names like `default._domainkey` are masked like
-secrets, see [Secret masking](#secret-masking). The form can reveal and replace
-their text.
+The texts of TXT and SPF records are never masked, although names like
+`default._domainkey` look like a secret: every device can ask for them.
 
 ## High Availability: two config trees, one shared status-parsing pattern
 

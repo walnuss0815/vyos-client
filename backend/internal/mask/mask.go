@@ -29,12 +29,14 @@ type fieldList struct {
 	SensitiveLeafNames   []string `json:"sensitiveLeafNames"`
 	SensitivePaths       []string `json:"sensitivePaths"`
 	SensitiveURLPaths    []string `json:"sensitiveUrlPaths"`
+	PublicValuePaths     []string `json:"publicValuePaths"`
 	SensitiveKeyPatterns []string `json:"sensitiveKeyPatterns"`
 }
 
 var sensitiveLeafNames map[string]struct{}
 var sensitivePaths [][]string
 var sensitiveURLPaths [][]string
+var publicValuePaths [][]string
 var sensitiveKeyPatterns []string
 
 func init() {
@@ -51,6 +53,9 @@ func init() {
 	}
 	for _, path := range fl.SensitiveURLPaths {
 		sensitiveURLPaths = append(sensitiveURLPaths, strings.Fields(normalize(path)))
+	}
+	for _, path := range fl.PublicValuePaths {
+		publicValuePaths = append(publicValuePaths, strings.Fields(normalize(path)))
 	}
 	sensitiveKeyPatterns = make([]string, len(fl.SensitiveKeyPatterns))
 	for i, pattern := range fl.SensitiveKeyPatterns {
@@ -143,7 +148,7 @@ func IsMaskedPath(path []string) bool {
 	if IsSensitivePath(path) || endsLike(path, sensitivePaths) || endsLike(path, sensitiveURLPaths) {
 		return true
 	}
-	if len(path) < 2 || path[len(path)-1] != "value" {
+	if len(path) < 2 || path[len(path)-1] != "value" || endsLike(path, publicValuePaths) {
 		return false
 	}
 	return IsSensitiveIdentifier(path[len(path)-2])
