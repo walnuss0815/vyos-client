@@ -101,4 +101,21 @@ describe('LldpPage', () => {
       { op: 'delete', path: [...PATH, 'legacy-protocols', 'cdp'] },
     ])
   })
+
+  it('shows the neighbors', async () => {
+    server.use(
+      http.get('/api/service/lldp/neighbors', () =>
+        HttpResponse.json({
+          neighbors: [{ device: 'switch1', localPort: 'eth1', remotePort: 'Gi1/0/24', platform: 'ExampleOS 12' }],
+        }),
+      ),
+    )
+    await open()
+    expect(await screen.findByRole('row', { name: 'switch1 eth1 Gi1/0/24 ExampleOS 12' })).toBeInTheDocument()
+  })
+
+  it('shows that there are none', async () => {
+    await open()
+    expect(await screen.findByText('No neighbors found.')).toBeInTheDocument()
+  })
 })

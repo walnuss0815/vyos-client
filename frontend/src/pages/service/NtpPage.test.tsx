@@ -104,4 +104,43 @@ describe('NtpPage', () => {
     expect(queuedOps()).toEqual([{ op: 'set', path: PATH }])
     expect(screen.getByRole('button', { name: 'Add server' })).toBeInTheDocument()
   })
+
+  it('shows whether the clock is in sync, and the state of each server', async () => {
+    load({ ntp: { server: { 'time.example.com': {}, '192.0.2.1': { noselect: {} }, 'pool.example.com': { pool: {} } } } })
+    server.use(
+      http.get('/api/service/ntp/status', () =>
+        HttpResponse.json({
+          state: 'synced',
+          source: 'a.pool.example.net',
+          sources: [
+            { name: 'a.pool.example.net', state: 'current' },
+            { name: 'time.example.com', state: 'wrong' },
+            { name: '192.0.2.1', state: 'unusable' },
+            { name: 'b.long-name-of-a.pool.ex', truncated: true, state: 'combined' },
+          ],
+        }),
+      ),
+    )
+    renderWithProviders(<NtpPage />)
+    expect(await screen.findByText('In sync')).toBeInTheDocument()
+    expect(row(/^time\.example\.com Wrong time/)).toBeInTheDocument()
+    // Its state would be a problem for any other server.
+    expect(row(/^192\.0\.2\.1 only watched Only watched/)).toBeInTheDocument()
+    expect(within(row(/^pool\.example\.com/)).getAllByRole('cell')[2]).toBeEmptyDOMElement()
+    expect(row(/^a\.pool\.example\.net Current source/)).toBeInTheDocument()
+    expect(row(/^b\.long-name-of-a\.pool\.ex… Also used/)).toBeInTheDocument()
+  })
+
+  it('does not take unknown words for a problem', async () => {
+    server.use(http.get('/api/service/ntp/status', () => HttpResponse.json({ state: '', sources: [] })))
+    renderWithProviders(<NtpPage />)
+    expect(await screen.findByText('Unknown')).toBeInTheDocument()
+  })
+
+  it('stays usable without the status', async () => {
+    server.use(http.get('/api/service/ntp/status', () => HttpResponse.json({ error: 'x' }, { status: 502 })))
+    renderWithProviders(<NtpPage />)
+    expect(await screen.findByText('Failed to load the NTP status.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add server' })).toBeInTheDocument()
+  })
 })

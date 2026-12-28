@@ -112,4 +112,14 @@ describe('DnsForwardingPage', () => {
       { op: 'delete', path: [...PATH, 'domain', 'corp.example.com'] },
     ])
   })
+
+  it('shows how full the cache is', async () => {
+    server.use(
+      http.get('/api/service/dns/forwarding/status', () =>
+        HttpResponse.json({ entries: 1234, maxEntries: 10000, size: '8.14 kbytes' }),
+      ),
+    )
+    renderWithProviders(<DnsForwardingPage />)
+    expect(await screen.findByText('1,234 of at most 10,000 entries, 8.14 kbytes')).toBeInTheDocument()
+  })
 })

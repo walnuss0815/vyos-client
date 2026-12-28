@@ -138,6 +138,8 @@ and the physical and VLAN interfaces.
 - **Service** — a list of all services that shows which are on, off or
   paused, with a page for each. The DHCP and DHCPv6 servers also show their
   leases and how full each network is. You can make DHCP leases static.
+  NTP shows whether the clock is in sync, Dynamic DNS the last result for each
+  host name, DNS forwarding how full its cache is, and LLDP the neighbors.
   Be careful with the HTTPS API: this app needs it, so use Safe apply for
   changes to it.
 - **Container** — containers, networks, registries and images. Images are
@@ -147,7 +149,8 @@ and the physical and VLAN interfaces.
 
 - **System** — host name, DNS, time zone and what happens after Safe apply
   isn't confirmed (General), Users, Syslog, Power with "Save now" and
-  "Rollback", Images of VyOS itself, and Upgrades of this app. Upgrades is
+  "Rollback", Images of VyOS itself with a button to check for updates, and
+  Upgrades of this app. Upgrades is
   off by default, see
   [configuration-reference.md](configuration-reference.md).
 - **Logs** — of the router and its containers.

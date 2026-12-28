@@ -12,10 +12,12 @@ import Section from '../../components/Section'
 import SelectField from '../../components/SelectField'
 import ServiceSwitch from '../../components/ServiceSwitch'
 import SettingsForm from '../../components/SettingsForm'
+import StatusPanel from '../../components/StatusPanel'
 import SuggestField from '../../components/SuggestField'
 import TextField from '../../components/TextField'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
 import { useServiceConfig } from '../../hooks/useServiceConfig'
+import { useLldpNeighbors } from '../../hooks/useServiceStatus'
 import { child } from '../../lib/configTree'
 import { ipAddressError, newNameError } from '../../lib/fieldChecks'
 import type { Queued, QueuedNode } from '../../lib/queuedRows'
@@ -34,6 +36,7 @@ import {
   type LldpValues,
 } from '../../lib/serviceLldpForm'
 import { compareNames } from '../../lib/sortable'
+import type { LldpNeighbor } from '../../lib/vyosApi'
 import { queueChanges } from '../../store/pendingChanges'
 
 const NAME = 'LLDP'
@@ -52,6 +55,23 @@ const columns: Column<LldpInterface>[] = [
   { label: 'Emergency number', render: ({ elin }) => elin, mono: true },
 ]
 
+const neighborColumns: Column<LldpNeighbor>[] = [
+  {
+    label: 'Device',
+    render: ({ device }) => device || 'unnamed',
+    compare: (a, b) => compareNames(a.device, b.device),
+    mono: true,
+  },
+  {
+    label: 'Local port',
+    render: ({ localPort }) => localPort,
+    compare: (a, b) => compareNames(a.localPort, b.localPort),
+    mono: true,
+  },
+  { label: 'Remote port', render: ({ remotePort }) => remotePort, mono: true },
+  { label: 'Platform', render: ({ platform }) => platform },
+]
+
 export default function LldpPage() {
   const { lldp, snmp, rows, loaded, isError } = useServiceConfig()
   const interfaces = rows(
@@ -59,10 +79,23 @@ export default function LldpPage() {
     (row) => lldpInterfacePath(row.name),
   )
   const [form, setForm] = useState<{ row?: LldpInterface }>()
+  const neighbors = useLldpNeighbors(lldp.committed.enabled)
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
       <ServiceSwitch name={NAME} path={lldpPath()} service={lldp}>
+        {lldp.committed.enabled && (
+          <StatusPanel title="Neighbors" query={neighbors} error="Failed to load the LLDP neighbors.">
+            {(rows) => (
+              <DataTable
+                rows={rows}
+                rowKey={(neighbor) => String(rows.indexOf(neighbor))}
+                columns={neighborColumns}
+                empty="No neighbors found."
+              />
+            )}
+          </StatusPanel>
+        )}
         <Section
           title="Interfaces"
           help="Through LLDP, devices on the same cable tell each other who they are. Limit it to networks where everyone may know that."
