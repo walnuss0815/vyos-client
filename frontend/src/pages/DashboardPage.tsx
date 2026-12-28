@@ -10,9 +10,9 @@ import LoadState from '../components/LoadState'
 import RefreshControl from '../components/RefreshControl'
 import Section from '../components/Section'
 import UsageChart from '../components/UsageChart'
+import { UncheckedStates } from '../components/NeedsAttention'
 import { useConnections } from '../hooks/useConnections'
 import { useInterfaceLinks } from '../hooks/useInterfaceLinks'
-import { useHints } from '../hooks/useHints'
 import { useInterfaces } from '../hooks/useInterfaces'
 import { DEFAULT_MAX_SAMPLES, useSampleHistory } from '../hooks/useSampleHistory'
 import { useSystemInfo } from '../hooks/useSystemInfo'
@@ -57,9 +57,6 @@ export default function DashboardPage() {
     if (!liveCharts) return 'Live charts are off'
     if (data === undefined) return isError ? 'Unable to load' : 'Loading…'
   }
-  // The problems themselves are below every page.
-  const { unchecked } = useHints()
-
   const percentChart = {
     // Drops the history when live charts are turned off.
     key: String(liveCharts),
@@ -123,11 +120,7 @@ export default function DashboardPage() {
         </dl>
       </Paper>
 
-      {unchecked.length > 0 && (
-        <Text size="xs" c="dimmed" mb="md">
-          Some states could not be checked: {unchecked.join(', ')}.
-        </Text>
-      )}
+      <UncheckedStates />
 
       <div className="mb-4 grid gap-4 md:grid-cols-3">
         <ChartPanel title="CPU load">

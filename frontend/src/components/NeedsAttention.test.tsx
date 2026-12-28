@@ -42,6 +42,12 @@ afterEach(() => {
 })
 
 const wait = (seconds: number) => act(() => vi.advanceTimersByTimeAsync(seconds * 1000))
+/** With the data of the page loaded. */
+async function renderBar() {
+  const result = renderWithProviders(<NeedsAttention />)
+  await wait(1)
+  return result
+}
 /** Opens the bar if there is one. */
 function hints() {
   const bar = screen.queryByRole('button', { name: /need(s)? attention/, expanded: false })
@@ -55,7 +61,7 @@ it('asks only for what is configured, and says nothing if nothing is wrong', asy
     protocols: { ospf: {} },
     vpn: { ipsec: { 'site-to-site': { peer: { old: { disable: {}, tunnel: { '1': {} } } } } } },
   })
-  renderWithProviders(<NeedsAttention />)
+  await renderBar()
   await wait(20)
   expect(requested).toContain('/api/protocols/ospf/neighbors')
   for (const path of ['container/states', 'vpn/ipsec/tunnels', 'protocols/bgp/neighbors', 'protocols/ospfv3/neighbors', 'system/disks']) {
@@ -69,7 +75,7 @@ it('asks only for what is configured, and says nothing if nothing is wrong', asy
 it('shows a problem once two answers have it, until it is gone, and announces it once', async () => {
   mockConfig(containers('web', 'db'))
   mockContainers('db')
-  renderWithProviders(<NeedsAttention />)
+  await renderBar()
   await wait(5)
   expect(requested).toContain('/api/container/states')
   expect(hints()).toEqual([])
@@ -92,7 +98,7 @@ it('shows a problem once two answers have it, until it is gone, and announces it
 
 it('does not flicker after a commit', async () => {
   mockConfig(containers('web'))
-  const { queryClient } = renderWithProviders(<NeedsAttention />)
+  const { queryClient } = await renderBar()
   await wait(20)
   expect(hints()).toEqual(['Container web is not running'])
 
@@ -120,7 +126,7 @@ it('does not flicker after a commit', async () => {
 
 it('does not show old hints if a state could not be checked', async () => {
   mockConfig({ ...containers('web'), protocols: { bgp: { 'system-as': '64500' } } })
-  renderWithProviders(<NeedsAttention />)
+  await renderBar()
   await wait(20)
   expect(hints()).toHaveLength(1)
   server.use(
@@ -133,11 +139,11 @@ it('does not show old hints if a state could not be checked', async () => {
 
 it('keeps the hints while another page is open', async () => {
   mockConfig(containers('web'))
-  const { unmount } = renderWithProviders(<NeedsAttention />)
+  const { unmount } = await renderBar()
   await wait(20)
   expect(hints()).toHaveLength(1)
   unmount()
-  renderWithProviders(<NeedsAttention />)
+  await renderBar()
   expect(hints()).toEqual([])
   await wait(1)
   expect(hints()).toHaveLength(1)
@@ -147,7 +153,7 @@ it('shows interfaces with new errors, and disks only after a check', async () =>
   const eth0 = { name: 'eth0', mtu: 1500, operState: 'up', adminState: 'up', addresses: [], rxErrors: 5, txErrors: 0 }
   server.use(http.get('/api/interfaces', () => HttpResponse.json({ interfaces: [eth0] })))
   mockConfig({})
-  const { queryClient } = renderWithProviders(<NeedsAttention />)
+  const { queryClient } = await renderBar()
   act(() => useHintsStore.getState().recordErrors([eth0]))
   await wait(1)
   expect(hints()).toEqual([])
@@ -159,7 +165,7 @@ it('shows interfaces with new errors, and disks only after a check', async () =>
 
 it('closes the list when a problem is opened', async () => {
   mockConfig(containers('web', 'db'))
-  renderWithProviders(<NeedsAttention />)
+  await renderBar()
   await wait(20)
   expect(hints()).toHaveLength(2)
   await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByRole('link', { name: 'Container db is not running' }))
