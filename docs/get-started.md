@@ -133,6 +133,8 @@ that is down, a red bar above every page says so. It opens to a list with links.
 
 - **Firewall** — zones with a table of the traffic between them, rulesets
   whose rules you can move, groups with what uses them, and global options.
+  A rule can match the connection state, interfaces, addresses, limits, times
+  and much more: the list shows everything it matches.
   A button shows the addresses in dynamic groups.
 - **NAT** — source, destination and static rules. A button shows the hits of
   source and destination rules, and of those in rulesets.

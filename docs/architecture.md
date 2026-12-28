@@ -918,6 +918,23 @@ that considered adding in-browser editing for files under `/config` -
 the same "no supported write path" conclusion held, so that idea was
 dropped rather than built.
 
+## Firewall rules: one model for every ruleset
+
+`lib/firewallRuleForm.ts` has one table with the config path of each option of
+a rule. The form, the changes to queue, the summary in the list and the check
+for options that the app doesn't know all use it. It doesn't know where the
+rule is: `ruleFormToOps` gets the path, and `ruleAbilities` says what the
+rules of a ruleset can do, such as match an outbound interface. The fields in
+`components/firewall/RuleFields.tsx` only depend on that.
+
+The list shows everything that a rule matches. What the app doesn't know
+appears as "other conditions", so that a rule never looks less restricted than
+it is. The summaries are remembered for each rule, because a ruleset can have
+thousands of them.
+
+VyOS rejects rules with empty nodes, so the last option of a node is removed
+together with the node.
+
 ## Load Balancing: two unrelated features, one config-tree prefix
 
 `load-balancing wan` (multi-uplink failover/distribution) and

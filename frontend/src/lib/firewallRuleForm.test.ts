@@ -1,28 +1,34 @@
 import { describe, expect, it } from 'vitest'
 import type { FirewallRule } from './firewallTypes'
 import type { PendingChange } from '../store/pendingChanges'
-import { parseRulesets } from './firewallParse'
+import { MASK_PLACEHOLDER } from './masking'
+import { applyOp } from './queuedRows'
+import { parseRulesets, rulePath, type RulesetRef } from './firewallParse'
 import {
   blankRuleFormValues,
+  hasOtherRuleConditions,
   isMoveQueued,
+  readRule,
   reorderRuleOps,
+  ruleAbilities,
   ruleFormToOps,
   ruleToFormValues,
   subtreeToSetOps,
+  weekdaysOf,
 } from './firewallRuleForm'
 
 const ref = { id: 'forward', kind: 'base' as const, family: 'ipv4' as const }
 
-function emptyRule(overrides: Partial<FirewallRule> = {}): FirewallRule {
-  return {
-    number: '10',
-    disabled: false,
-    log: false,
-    source: { other: false },
-    destination: { other: false },
-    ...overrides,
-  }
-}
+const toOps = (
+  ref: RulesetRef,
+  number: string,
+  rule: FirewallRule | undefined,
+  values: ReturnType<typeof blankRuleFormValues>,
+) => ruleFormToOps(rulePath(ref, number), ref.family, rule?.raw, values)
+
+/** A rule from its configuration. */
+const emptyRule = ({ number = '10', ...raw }: { number?: string; [option: string]: unknown } = {}): FirewallRule =>
+  parseRulesets({ ipv4: { name: { X: { rule: { [number]: raw } } } } })[0].rules[0]
 
 describe('ruleFormToOps - creating a new rule (before = undefined)', () => {
   it('queues only the fields the user actually filled in', () => {
@@ -31,7 +37,7 @@ describe('ruleFormToOps - creating a new rule (before = undefined)', () => {
     values.protocol = 'tcp'
     values.destination.port = '443'
 
-    const ops = ruleFormToOps(ref, '10', undefined, values)
+    const ops = toOps(ref, '10', undefined, values)
 
     expect(ops).toEqual(
       expect.arrayContaining([
@@ -54,7 +60,7 @@ describe('ruleFormToOps - creating a new rule (before = undefined)', () => {
     values.log = true
     values.disabled = true
 
-    const ops = ruleFormToOps(ref, '10', undefined, values)
+    const ops = toOps(ref, '10', undefined, values)
 
     expect(ops).toContainEqual({
       op: 'set',
@@ -67,14 +73,14 @@ describe('ruleFormToOps - creating a new rule (before = undefined)', () => {
   })
 
   it('queues nothing at all for a completely blank form', () => {
-    expect(ruleFormToOps(ref, '10', undefined, blankRuleFormValues())).toEqual([])
+    expect(toOps(ref, '10', undefined, blankRuleFormValues())).toEqual([])
   })
 })
 
 describe('ruleFormToOps - editing an existing rule', () => {
   it('queues nothing when the form is unchanged', () => {
     const rule = emptyRule({ action: 'accept', protocol: 'tcp', description: 'allow web' })
-    const ops = ruleFormToOps(ref, '10', rule, ruleToFormValues(rule))
+    const ops = toOps(ref, '10', rule, ruleToFormValues(rule))
     expect(ops).toEqual([])
   })
 
@@ -83,7 +89,7 @@ describe('ruleFormToOps - editing an existing rule', () => {
     const values = ruleToFormValues(rule)
     values.protocol = 'udp'
 
-    const ops = ruleFormToOps(ref, '10', rule, values)
+    const ops = toOps(ref, '10', rule, values)
 
     expect(ops).toEqual([
       { op: 'set', path: ['firewall', 'ipv4', 'forward', 'filter', 'rule', '10', 'protocol'], value: 'udp' },
@@ -95,7 +101,7 @@ describe('ruleFormToOps - editing an existing rule', () => {
     const values = ruleToFormValues(rule)
     values.description = ''
 
-    const ops = ruleFormToOps(ref, '10', rule, values)
+    const ops = toOps(ref, '10', rule, values)
 
     expect(ops).toEqual([
       { op: 'delete', path: ['firewall', 'ipv4', 'forward', 'filter', 'rule', '10', 'description'] },
@@ -111,7 +117,7 @@ describe('ruleFormToOps - editing an existing rule', () => {
     const values = ruleToFormValues(rule)
     values.description = '   '
 
-    const ops = ruleFormToOps(ref, '10', rule, values)
+    const ops = toOps(ref, '10', rule, values)
 
     expect(ops).toEqual([
       { op: 'delete', path: ['firewall', 'ipv4', 'forward', 'filter', 'rule', '10', 'description'] },
@@ -119,12 +125,12 @@ describe('ruleFormToOps - editing an existing rule', () => {
   })
 
   it('queues a flag delete when log/disabled is unchecked', () => {
-    const rule = emptyRule({ log: true, disabled: true })
+    const rule = emptyRule({ log: {}, disable: {} })
     const values = ruleToFormValues(rule)
     values.log = false
     values.disabled = false
 
-    const ops = ruleFormToOps(ref, '10', rule, values)
+    const ops = toOps(ref, '10', rule, values)
 
     expect(ops).toEqual(
       expect.arrayContaining([
@@ -137,14 +143,14 @@ describe('ruleFormToOps - editing an existing rule', () => {
 
   it('handles nested source/destination group changes independently', () => {
     const rule = emptyRule({
-      source: { addressGroup: 'OLD', other: false },
-      destination: { port: '80', other: false },
+      source: { group: { 'address-group': 'OLD' } },
+      destination: { port: '80' },
     })
     const values = ruleToFormValues(rule)
     values.source.addressGroup = 'NEW'
     values.destination.portGroup = 'WEB'
 
-    const ops = ruleFormToOps(ref, '10', rule, values)
+    const ops = toOps(ref, '10', rule, values)
 
     expect(ops).toEqual(
       expect.arrayContaining([
@@ -169,7 +175,7 @@ describe('ruleFormToOps - editing an existing rule', () => {
     const values = blankRuleFormValues()
     values.action = 'accept'
 
-    const ops = ruleFormToOps(customRef, '20', undefined, values)
+    const ops = toOps(customRef, '20', undefined, values)
 
     expect(ops).toEqual([
       { op: 'set', path: ['firewall', 'ipv4', 'name', 'WAN-LAN-v4', 'rule', '20', 'action'], value: 'accept' },
@@ -177,13 +183,13 @@ describe('ruleFormToOps - editing an existing rule', () => {
   })
 
   // Regression coverage for the one field whose config-tree node name
-  // is family-dependent (icmp vs icmpv6) - see firewallParse.ts's
-  // icmpNodeName and firewallTypes.ts's FirewallFamily doc comment.
+  // is family-dependent (icmp vs icmpv6) - see
+  // firewallTypes.ts's FirewallFamily doc comment.
   it('uses the icmp node for an ipv4 ruleset', () => {
     const values = blankRuleFormValues()
     values.icmpTypeName = 'echo-request'
 
-    const ops = ruleFormToOps(ref, '10', undefined, values)
+    const ops = toOps(ref, '10', undefined, values)
 
     expect(ops).toContainEqual({
       op: 'set',
@@ -197,7 +203,7 @@ describe('ruleFormToOps - editing an existing rule', () => {
     const values = blankRuleFormValues()
     values.icmpTypeName = 'echo-request'
 
-    const ops = ruleFormToOps(ipv6Ref, '10', undefined, values)
+    const ops = toOps(ipv6Ref, '10', undefined, values)
 
     expect(ops).toContainEqual({
       op: 'set',
@@ -214,7 +220,7 @@ describe('ruleFormToOps - with the raw configuration of the rule', () => {
     const [{ rules }] = parseRulesets({ ipv4: { forward: { filter: { rule: { '10': raw } } } } })
     const values = ruleToFormValues(rules[0])
     change(values)
-    return ruleFormToOps(ref, '10', rules[0], values)
+    return toOps(ref, '10', rules[0], values)
   }
 
   it('drops the jump target with the action jump', () => {
@@ -231,11 +237,11 @@ describe('ruleFormToOps - with the raw configuration of the rule', () => {
   })
 
   it('drops what VyOS only accepts with the old action, and keeps everything else', () => {
-    const raw = { action: 'queue', queue: '1-2', 'queue-options': { fanout: {} }, state: 'new', limit: { rate: '5/minute' } }
+    const raw = { action: 'queue', queue: '1-2', 'queue-options': 'fanout', state: 'new', limit: { rate: '5/minute' } }
     expect(edit(raw, (values) => (values.action = 'drop'))).toEqual([
-      { op: 'delete', path: path('queue') },
-      { op: 'delete', path: path('queue-options') },
       { op: 'set', path: path('action'), value: 'drop' },
+      { op: 'delete', path: path('queue') },
+      { op: 'delete', path: path('queue-options'), value: 'fanout' },
     ])
     expect(edit(raw, (values) => (values.log = true))).toEqual([{ op: 'set', path: path('log') }])
   })
@@ -264,14 +270,14 @@ describe('ruleFormToOps - with the raw configuration of the rule', () => {
   })
 
   it('keeps a node with settings the form does not know', () => {
-    const raw = { action: 'accept', source: { address: '192.0.2.1', 'mac-address': '00:11:22:33:44:55' }, icmp: { 'type-name': 'redirect', code: '1' } }
+    const raw = { action: 'accept', source: { address: '192.0.2.1', geoip: { 'country-code': 'de' } }, icmp: { 'type-name': 'redirect', 'something-new': '1' } }
     const ops = edit(raw, (values) => {
       values.source.address = ''
       values.icmpTypeName = ''
     })
     expect(ops).toEqual([
-      { op: 'delete', path: path('source', 'address') },
       { op: 'delete', path: path('icmp', 'type-name') },
+      { op: 'delete', path: path('source', 'address') },
     ])
   })
 
@@ -301,14 +307,14 @@ describe('isMoveQueued', () => {
   it('does not mistake other changes for one', () => {
     const base = ['firewall', 'ipv4', 'forward', 'filter', 'rule']
     const deletion = queue('a', [{ op: 'delete', path: [...base, '10'] }])
-    const addition = queue('b', ruleFormToOps(ref, '40', undefined, ruleToFormValues(first)))
+    const addition = queue('b', toOps(ref, '40', undefined, ruleToFormValues(first)))
     expect(isMoveQueued(ref, [...deletion, ...addition])).toBe(false)
     expect(isMoveQueued({ ...ref, id: 'input' }, queue('a', reorderRuleOps(ref, rules, 0, 2)))).toBe(false)
   })
 })
 
 describe('reorderRuleOps', () => {
-  function rule(number: string, overrides: Partial<FirewallRule> = {}): FirewallRule {
+  function rule(number: string, overrides: Record<string, unknown> = {}): FirewallRule {
     return emptyRule({ number, action: 'accept', ...overrides })
   }
 
@@ -437,7 +443,7 @@ describe('reorderRuleOps - rules with settings the form does not model', () => {
       tcp: { flags: { not: { syn: {} } } },
     }
     const rules = [
-      emptyRule({ number: '10', action: 'accept', raw }),
+      emptyRule({ number: '10', ...raw }),
       emptyRule({ number: '20', action: 'accept' }),
       emptyRule({ number: '30', action: 'accept' }),
     ]
@@ -487,13 +493,137 @@ describe('ruleToFormValues', () => {
     expect(values.log).toBe(false)
     expect(values.source).toEqual({
       address: '',
+      addressMask: '',
+      fqdn: '',
       port: '',
       macAddress: '',
+      macAddressMask: '',
       addressGroup: '',
       networkGroup: '',
       portGroup: '',
       macGroup: '',
       domainGroup: '',
     })
+  })
+})
+
+// One value for each option that the form has.
+const COMMON = {
+  action: 'accept',
+  description: 'all of it',
+  disable: {},
+  protocol: 'tcp',
+  state: ['new', 'invalid'],
+  'inbound-interface': { name: 'eth1', group: 'LAN' },
+  'outbound-interface': { name: 'eth0', group: 'WAN' },
+  source: {
+    address: '0.0.0.11',
+    'address-mask': '0.0.0.255',
+    fqdn: 'example.com',
+    port: '80',
+    'mac-address': '00:11:22:00:00:00',
+    'mac-address-mask': 'ff:ff:ff:00:00:00',
+    group: { 'address-group': 'A', 'network-group': 'N', 'domain-group': 'D', 'port-group': 'P', 'mac-group': 'M' },
+  },
+  destination: { fqdn: 'example.com', group: { 'mac-group': 'M' } },
+  limit: { rate: '5/minute', burst: '9' },
+  recent: { count: '5', time: 'minute' },
+  time: { startdate: '2026-12-24', starttime: '08:00', stopdate: '2026-12-26', stoptime: '18:00', weekdays: 'Monday' },
+  tcp: { flags: { syn: {}, not: { ack: {}, rst: {} } }, mss: '1-500' },
+  'packet-length': ['64', '100-200'],
+  'packet-length-exclude': '9',
+  dscp: ['10', '20-30'],
+  'dscp-exclude': '40',
+  'packet-type': 'host',
+  fragment: { 'match-frag': {} },
+  mark: '!5',
+  'connection-mark': ['5', '6'],
+  ipsec: { 'match-ipsec-in': {}, 'match-none-out': {} },
+  'connection-status': { nat: 'destination' },
+  'conntrack-helper': ['ftp', 'sip'],
+  fib: { lookup: 'source-address', match: { 'route-type': '!unicast' } },
+  gre: { version: 'gre', key: '7', 'inner-proto': 'ip', flags: { checksum: { unset: {} }, key: {}, sequence: { unset: {} } } },
+  log: {},
+  'log-options': { level: 'info', group: '2', 'snapshot-length': '100', 'queue-threshold': '5' },
+  'last-used': {},
+}
+const SET = { mark: '1', 'connection-mark': '2', dscp: '3', 'tcp-mss': '1400' }
+const ICMP = { 'type-name': 'redirect', type: '5', code: '1' }
+const HOPS = { eq: '1', gt: '2', lt: '3' }
+
+describe.each([
+  ['ipv4' as const, { ...COMMON, icmp: ICMP, ttl: HOPS, set: { ...SET, ttl: '4' } }],
+  ['ipv6' as const, { ...COMMON, icmpv6: ICMP, 'hop-limit': HOPS, set: { ...SET, 'hop-limit': '4' } }],
+])('all options of an %s rule', (family, raw) => {
+  const apply = (tree: unknown, ops: PendingChange['op'][]) => ops.reduce(applyOp, tree)
+
+  it('are read and written back', () => {
+    // The key is masked, so the form has it only when it is typed.
+    const values = { ...readRule(family, raw), greKey: '7' }
+    expect(apply(undefined, ruleFormToOps([], family, undefined, values))).toEqual({
+      ...raw,
+      'packet-length-exclude': ['9'],
+      'dscp-exclude': ['40'],
+      fib: { ...raw.fib, lookup: ['source-address'] },
+    })
+    expect(ruleFormToOps([], family, raw, readRule(family, raw))).toEqual([])
+    expect(hasOtherRuleConditions({ family, raw })).toBe(false)
+  })
+
+  it('are removed without leaving an empty node', () => {
+    const ops = ruleFormToOps([], family, raw, { ...blankRuleFormValues(), action: 'accept', greKey: null })
+    expect(apply(raw, ops)).toEqual({ action: 'accept' })
+  })
+})
+
+describe('options that depend on others', () => {
+  const path = (...rest: string[]) => ['firewall', 'ipv4', 'forward', 'filter', 'rule', '10', ...rest]
+  const edit = (raw: object, change: Partial<ReturnType<typeof blankRuleFormValues>>) =>
+    ruleFormToOps(path(), 'ipv4', raw, { ...readRule('ipv4', raw), ...change })
+
+  it('drops the log options with the log, which VyOS needs for them', () => {
+    expect(edit({ action: 'drop', log: {}, 'log-options': { level: 'info' } }, { log: false })).toEqual([
+      { op: 'delete', path: path('log') },
+      { op: 'delete', path: path('log-options') },
+    ])
+  })
+
+  it('drops synproxy with its action', () => {
+    expect(edit({ action: 'synproxy', synproxy: { tcp: { mss: '1460' } } }, { action: 'drop' })).toEqual([
+      { op: 'set', path: path('action'), value: 'drop' },
+      { op: 'delete', path: path('synproxy') },
+    ])
+  })
+
+  it('turns a GRE flag around and removes it', () => {
+    const raw = { action: 'accept', protocol: 'gre', gre: { version: 'gre', flags: { key: { unset: {} } } } }
+    expect(edit(raw, { greHasNoKey: false }).reduce(applyOp, { firewall: { ipv4: { forward: { filter: { rule: { '10': raw } } } } } })).toEqual({
+      firewall: { ipv4: { forward: { filter: { rule: { '10': { ...raw, gre: { version: 'gre', flags: { key: {} } } } } } } } },
+    })
+    expect(edit(raw, { greHasNoKey: false, greHasKey: false })).toEqual([{ op: 'delete', path: path('gre', 'flags') }])
+  })
+
+  it('never sends the masked GRE key back', () => {
+    const raw = { action: 'accept', gre: { key: MASK_PLACEHOLDER } }
+    expect(edit(raw, { description: 'x' })).toEqual([{ op: 'set', path: path('description'), value: 'x' }])
+  })
+
+  it('knows what each ruleset can do', () => {
+    const can = (id: string, kind: 'base' | 'custom' = 'base') => ruleAbilities({ id, kind, family: 'ipv4' })
+    expect(can('input')).toEqual({ actions: ['synproxy'], matchesInbound: true, matchesOutbound: false, changesPackets: false })
+    expect(can('output')).toEqual({ actions: [], matchesInbound: false, matchesOutbound: true, changesPackets: true })
+    expect(can('input', 'custom')).toMatchObject({ matchesInbound: true, matchesOutbound: true, changesPackets: true })
+  })
+})
+
+describe('weekdaysOf', () => {
+  it.each([
+    ['', []],
+    ['Monday,Sunday', ['Monday', 'Sunday']],
+    ['mon, 0,SAT', ['Monday', 'Sunday', 'Saturday']],
+    ['!sun,Mon', ['Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']],
+    ['someday', ['someday']],
+  ])('reads %s', (value, days) => {
+    expect(weekdaysOf(value)).toEqual(days)
   })
 })

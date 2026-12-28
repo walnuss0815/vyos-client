@@ -27,6 +27,13 @@ func seedRuleHits(fake *testutil.FakeVyOS) {
 		[]string{"30", "accept", "icmp", "812", "68208", "icmp type echo-request limit rate 5/second  accept"},
 		[]string{"40", "drop", "tcp", "96", "5760", "tcp dport 23 iifname \"eth0\" add @DA_SCANNERS { ip saddr timeout 1h }"},
 		[]string{"default", "drop", "all", "183422", "12951004", ""})
+	section(`ipv4 Firewall "forward filter"`, rules,
+		[]string{"10", "continue", "tcp", "88412", "5304720", "oifname \"eth0\" tcp flags & (syn | ack) == syn  tcp option maxseg size set 1360  continue"},
+		[]string{"20", "drop", "all", "1204", "91504", "ether saddr @M_KIDS meta day { \"Monday\", \"Tuesday\" }  drop"},
+		[]string{"30", "drop", "tcp", "731", "43860", "ct state new tcp dport 22 add @RECENT_FWD_filter_30"},
+		[]string{"40", "continue", "udp", "4120", "824000", "ip dscp 46  continue"},
+		[]string{"50", "accept", "all", "310", "24180", "meta ipsec 1  accept"},
+		[]string{"default", "accept", "all", "9120447", "729635760", ""})
 	section(`ipv4 Firewall "name WAN-LAN-v4"`, rules,
 		[]string{"10", "accept", "tcp", "1204331", "72259860", "ip daddr @A_MOCK-SERVERS tcp dport 443  accept"},
 		[]string{"20", "jump", "all", "310", "24180", "ip saddr @N_BRANCH-OFFICES  jump NAME_BRANCHES-v4"},

@@ -1,22 +1,23 @@
-import { Anchor, Button, Fieldset, NativeSelect, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Anchor, Button, Fieldset, NativeSelect, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
-import DefaultActionField from '../../components/firewall/DefaultActionField'
+import RulesetFields from '../../components/firewall/RulesetFields'
 import FormDrawer from '../../components/FormDrawer'
 import LoadState from '../../components/LoadState'
 import Section from '../../components/Section'
 import TextField from '../../components/TextField'
 import { useFirewallConfig } from '../../hooks/useFirewallConfig'
-import { descriptionError, newNameError } from '../../lib/fieldChecks'
+import { newNameError } from '../../lib/fieldChecks'
 import { firewallNameError, rulesetPath } from '../../lib/firewallParse'
 import {
-  defaultActionOf,
+  describeDefault,
   rulesetDeleteWarning,
   rulesetSettings,
   rulesetToOps,
   rulesetUsers,
+  type RulesetSettings,
 } from '../../lib/firewallRulesetForm'
 import { FAMILY_LABELS, FIREWALL_FAMILIES, type FirewallFamily, type FirewallRuleset } from '../../lib/firewallTypes'
 import type { Queued } from '../../lib/queuedRows'
@@ -35,7 +36,7 @@ const nameColumn: Column<FirewallRuleset> = {
 
 const columns: Column<FirewallRuleset>[] = [
   { label: 'Family', render: ({ family }) => FAMILY_LABELS[family] },
-  { label: 'Default action', render: defaultActionOf },
+  { label: 'Default action', render: describeDefault },
   { label: 'Rules', render: ({ rules }) => rules.length },
   { label: 'Description', render: ({ description }) => description },
 ]
@@ -98,7 +99,7 @@ export default function RulesetsPage() {
 function AddRuleset({ rulesets, onClose }: { rulesets: Queued<FirewallRuleset>[]; onClose: () => void }) {
   const [family, setFamily] = useState<FirewallFamily>('ipv4')
   const [nameInput, setNameInput] = useState('')
-  const [values, setValues] = useState({ ...rulesetSettings(undefined), defaultAction: 'drop' })
+  const [values, setValues] = useState<RulesetSettings>({ ...rulesetSettings(undefined), defaultAction: 'drop' })
 
   const id = nameInput.trim()
   const ref = { id, kind: 'custom', family } as const
@@ -141,19 +142,12 @@ function AddRuleset({ rulesets, onClose }: { rulesets: Queued<FirewallRuleset>[]
                 onChange={(e) => setFamily(e.target.value as FirewallFamily)}
                 data={FIREWALL_FAMILIES.map((value) => ({ value, label: FAMILY_LABELS[value] }))}
               />
-              <SimpleGrid cols={2} spacing="xs">
-                <DefaultActionField
-                  kind="custom"
-                  value={values.defaultAction}
-                  onChange={(defaultAction) => setValues({ ...values, defaultAction })}
-                />
-                <TextField
-                  label="Description"
-                  value={values.description}
-                  onChange={(description) => setValues({ ...values, description })}
-                  error={descriptionError(values.description)}
-                />
-              </SimpleGrid>
+              <RulesetFields
+                rulesetRef={ref}
+                values={values}
+                update={(key, value) => setValues((v) => ({ ...v, [key]: value }))}
+                submitted={submitted}
+              />
             </Stack>
           </Fieldset>
           <Text size="xs" c="dimmed">

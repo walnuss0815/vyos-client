@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
+  BLANK_MATCH,
   groupPath,
   parseGroups,
+  parseMatch,
   parseRulesets,
   parseZones,
   rulePath,
   rulesetPath,
   zonePath,
 } from './firewallParse'
+import { blankRuleFormValues, ruleToFormValues } from './firewallRuleForm'
 
 describe('parseZones', () => {
   it('parses a zone with multiple interfaces, a from-ruleset, and flags', () => {
@@ -165,6 +168,8 @@ describe('parseRulesets', () => {
     const rulesets = parseRulesets(firewall)
     expect(rulesets).toEqual([
       {
+        defaultLog: false,
+        disableConntrack: false,
         id: 'WAN-LAN-v4',
         kind: 'custom',
         family: 'ipv4',
@@ -210,25 +215,21 @@ describe('parseRulesets', () => {
     const rule = parseRulesets(firewall)[0].rules[0]
     expect(rule.action).toBe('accept')
     expect(rule.protocol).toBe('tcp')
-    expect(rule.log).toBe(true)
     expect(rule.disabled).toBe(true)
     expect(rule.description).toBe('allow web')
-    expect(rule.source).toEqual({
-      address: '10.0.0.0/24',
-      port: undefined,
-      macAddress: undefined,
-      addressGroup: 'SERVERS',
-      networkGroup: undefined,
-      portGroup: undefined,
-      macGroup: undefined,
-      domainGroup: undefined,
-      other: false,
+    expect(ruleToFormValues(rule)).toEqual({
+      ...blankRuleFormValues(),
+      action: 'accept',
+      protocol: 'tcp',
+      description: 'allow web',
+      disabled: true,
+      source: { ...BLANK_MATCH, address: '10.0.0.0/24', addressGroup: 'SERVERS' },
+      destination: { ...BLANK_MATCH, port: '443', portGroup: 'WEB' },
+      log: true,
+      inboundInterface: 'eth1',
+      outboundInterface: 'eth0',
+      icmpTypeName: 'echo-request',
     })
-    expect(rule.destination.port).toBe('443')
-    expect(rule.destination.portGroup).toBe('WEB')
-    expect(rule.inboundInterface).toBe('eth1')
-    expect(rule.outboundInterface).toBe('eth0')
-    expect(rule.icmpTypeName).toBe('echo-request')
   })
 
   it('keeps an action that the form does not offer', () => {
@@ -237,9 +238,9 @@ describe('parseRulesets', () => {
   })
 
   it('marks a source or destination with conditions it does not know', () => {
-    const rule = { source: { fqdn: 'example.com' }, destination: { group: { 'remote-group': 'X' } } }
-    const [{ rules }] = parseRulesets({ ipv4: { name: { X: { rule: { '10': rule } } } } })
-    expect([rules[0].source.other, rules[0].destination.other]).toEqual([true, true])
+    expect(parseMatch({ geoip: { 'country-code': 'de' } }).other).toBe(true)
+    expect(parseMatch({ group: { 'remote-group': 'X' } }).other).toBe(true)
+    expect(parseMatch({ group: { 'address-group': 'X' } }).other).toBe(false)
   })
 
   it('adds base chains without configuration only if asked to', () => {
@@ -298,6 +299,8 @@ describe('parseRulesets', () => {
         family: 'ipv6',
         description: 'WAN to LAN (v6)',
         defaultAction: 'drop',
+        defaultLog: false,
+        disableConntrack: false,
         rules: [expect.objectContaining({ number: '10', action: 'accept' })],
       },
     ])
@@ -320,7 +323,7 @@ describe('parseRulesets', () => {
     }
 
     const rule = parseRulesets(firewall)[0].rules[0]
-    expect(rule.icmpTypeName).toBe('echo-request')
+    expect(ruleToFormValues(rule).icmpTypeName).toBe('echo-request')
   })
 
   it("does not read an ipv6 rule's ICMP type name from an icmp (v4) node", () => {
@@ -337,7 +340,7 @@ describe('parseRulesets', () => {
     }
 
     const rule = parseRulesets(firewall)[0].rules[0]
-    expect(rule.icmpTypeName).toBeUndefined()
+    expect(ruleToFormValues(rule).icmpTypeName).toBe('')
   })
 })
 

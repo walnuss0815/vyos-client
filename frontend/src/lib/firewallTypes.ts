@@ -7,20 +7,16 @@
  * cart.
  *
  * Anything not modeled here (geoip matching, dynamic groups, remote
- * groups, per-rule log-options, output/prerouting raw chains, granular
- * connection timeouts, ...) is still fully editable via the Config Tree
- * page - these types intentionally cover the common case, not every
- * field VyOS's firewall supports.
+ * groups, output/prerouting raw chains, flowtables, ...) is still fully
+ * editable via the Config Tree page.
  */
 
 /** Confirmed against VyOS's own docs (docs.vyos.io/.../firewall/ipv6.html):
  * `firewall ipv6 ...` mirrors `firewall ipv4 ...` almost exactly (base
  * chains, custom `name <name>` chains, every match/action field this
  * app models) with exactly one structural difference at the rule
- * level - ICMP matching is a `icmpv6` node under ipv6 rules, not
- * `icmp` - handled in firewallParse.ts/firewallRuleForm.ts, not part
- * of this type (FirewallRule.icmpTypeName is deliberately
- * family-agnostic at the UI-type level). */
+ * level: ipv6 rules have `icmpv6` and `hop-limit` nodes instead of
+ * `icmp` and `ttl`, see firewallRuleForm.ts. */
 export type FirewallFamily = 'ipv4' | 'ipv6'
 export const FIREWALL_FAMILIES: readonly FirewallFamily[] = ['ipv4', 'ipv6']
 
@@ -109,36 +105,39 @@ export interface FirewallZone extends ZoneSettings {
   oldMemberPath: boolean
 }
 
-export interface FirewallMatch {
-  address?: string
-  port?: string
-  addressGroup?: string
-  networkGroup?: string
-  portGroup?: string
-  macGroup?: string
-  domainGroup?: string
-  macAddress?: string
+/** The source or destination of a rule, '' for what is not set. */
+export interface MatchFormValues {
+  address: string
+  addressMask: string
+  fqdn: string
+  port: string
+  macAddress: string
+  macAddressMask: string
+  addressGroup: string
+  networkGroup: string
+  domainGroup: string
+  portGroup: string
+  macGroup: string
+}
+
+export interface FirewallMatch extends MatchFormValues {
   /** Whether it has conditions besides these. */
   other: boolean
 }
 
+/** The form and the summaries of the list read everything else from `raw`,
+ * only when they need it: there can be thousands of rules. */
 export interface FirewallRule {
+  family: FirewallFamily
   number: string
   action?: string
   jumpTarget?: string
   protocol?: string
   description?: string
   disabled: boolean
-  log: boolean
-  source: FirewallMatch
-  destination: FirewallMatch
-  inboundInterface?: string
-  outboundInterface?: string
-  icmpTypeName?: string
   /** The rule's full config subtree as VyOS returned it, so settings
-   * the form doesn't model (state, limit, tcp flags, ...) survive a
-   * reorder. */
-  raw?: unknown
+   * the form doesn't model survive a reorder. */
+  raw: unknown
 }
 
 export interface FirewallRuleset {
@@ -158,6 +157,10 @@ export interface FirewallRuleset {
   defaultAction?: string
   /** Where the default action `jump` leads to. */
   defaultJumpTarget?: string
+  /** Whether traffic that no rule matches is logged. */
+  defaultLog: boolean
+  /** Whether connections aren't tracked. Only base chains have this. */
+  disableConntrack: boolean
   description?: string
   rules: FirewallRule[]
 }

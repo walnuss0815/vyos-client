@@ -1,0 +1,36 @@
+import { Checkbox, Group } from '@mantine/core'
+import InfoTooltip from './InfoTooltip'
+
+interface CheckGroupFieldProps {
+  label: string
+  /** The only values VyOS accepts. If there are many, use ListField. */
+  options: readonly string[]
+  value: string[]
+  onChange: (value: string[]) => void
+  error?: string | false
+  /** A short explanation behind an "i" icon after the options. */
+  hint?: string
+}
+
+/** A form field for any number of a few fixed values. */
+export default function CheckGroupField({ label, options, value, onChange, error, hint }: CheckGroupFieldProps) {
+  // Otherwise a value that is set would not show, and be lost with the next click.
+  const all = [...options, ...value.filter((other) => !options.includes(other))]
+
+  return (
+    <Checkbox.Group size="xs" label={label} value={value} onChange={onChange} error={error}>
+      <Group gap="sm" my={6}>
+        {all.map((option, index) => (
+          <Checkbox
+            key={option}
+            value={option}
+            label={option}
+            // The first one gets the focus after a failed submit.
+            aria-invalid={error && index === 0 ? true : undefined}
+          />
+        ))}
+        {hint && <InfoTooltip text={hint} />}
+      </Group>
+    </Checkbox.Group>
+  )
+}

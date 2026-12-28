@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { blankGlobalOptions, globalOptionsToOps, parseGlobalOptions } from './firewallGlobalOptions'
 import { groupNameError, groupToOps, memberError } from './firewallGroupForm'
 import { parseRulesets, parseZones, type RulesetRef } from './firewallParse'
-import { rulesetSettings, rulesetToOps, rulesetUsers } from './firewallRulesetForm'
+import {
+  conntrackProblems,
+  describeDefault,
+  guardsRouter,
+  rulesetSettings,
+  rulesetToOps,
+  rulesetUsers,
+} from './firewallRulesetForm'
 import type { GroupType, ZoneSettings } from './firewallTypes'
 import { blankZone, zoneDeleteWarning, zoneToOps } from './firewallZoneForm'
 
@@ -106,6 +113,60 @@ describe('rulesetToOps', () => {
   })
 })
 
+describe('describeDefault', () => {
+  it('says where a jump leads and what is logged', () => {
+    const rulesets = parseRulesets({
+      ipv4: {
+        input: { filter: { 'default-log': {} } },
+        name: { X: {}, Y: { 'default-action': 'jump', 'default-jump-target': 'X', 'default-log': {} } },
+      },
+    })
+    expect(rulesets.map(describeDefault)).toEqual(['accept, logged', 'drop', 'jump to X, logged'])
+  })
+})
+
+describe('guardsRouter', () => {
+  const jump = (target: string) => ({ rule: { '10': { action: 'jump', 'jump-target': target } } })
+  const firewall = {
+    zone: {
+      LAN: { from: { LOCAL: { firewall: { name: 'REPLIES' } }, WAN: { firewall: { name: 'THROUGH' } } } },
+      WAN: { 'default-firewall': { name: 'REST' } },
+      LOCAL: { 'local-zone': {}, from: { LAN: { firewall: { name: 'REQUESTS', 'ipv6-name': 'SIX' } } } },
+    },
+    ipv4: {
+      input: { filter: jump('A') },
+      forward: { filter: jump('THROUGH') },
+      name: { A: { 'default-action': 'jump', 'default-jump-target': 'B' }, B: jump('A'), THROUGH: {} },
+    },
+  }
+  const guards = (id: string, kind: RulesetRef['kind'] = 'custom', family: RulesetRef['family'] = 'ipv4') =>
+    guardsRouter(firewall, { id, kind, family })
+
+  it('finds what the traffic of the router passes', () => {
+    expect(['input', 'output', 'forward'].map((id) => guards(id, 'base'))).toEqual([true, true, false])
+    expect(['A', 'B', 'REPLIES', 'REQUESTS', 'REST'].map((id) => guards(id))).toEqual([true, true, true, true, true])
+    expect([guards('THROUGH'), guards('SIX'), guards('SIX', 'custom', 'ipv6')]).toEqual([false, false, true])
+    expect(guardsRouter(undefined, { id: 'X', kind: 'custom', family: 'ipv4' })).toBe(false)
+  })
+})
+
+describe('conntrackProblems', () => {
+  const stateful = { rule: { '10': { state: 'new' }, '20': {} } }
+  const problems = (firewall: object, id: string) => conntrackProblems(firewall, { id, kind: 'base', family: 'ipv4' })
+
+  it('names the rules that need tracking', () => {
+    const both = { ipv4: { input: { filter: stateful }, output: { filter: { 'disable-conntrack': {} } } } }
+    expect(problems(both, 'input')).toEqual([expect.stringMatching(/^Rules of input .* \(10\), .* in output\./)])
+    expect(problems(both, 'output')).toHaveLength(1)
+    expect(problems({ ipv4: { forward: { filter: { ...stateful, 'disable-conntrack': {} } } } }, 'forward')).toHaveLength(1)
+  })
+
+  it('is fine with what VyOS accepts', () => {
+    expect(problems({ ipv4: { forward: { filter: stateful }, output: { filter: { 'disable-conntrack': {} } } } }, 'forward')).toEqual([])
+    expect(problems({ ipv4: { input: { filter: stateful } }, ipv6: { input: { filter: { 'disable-conntrack': {} } } } }, 'input')).toEqual([])
+  })
+})
+
 describe('rulesetUsers', () => {
   const firewall = {
     zone: {
@@ -179,11 +240,18 @@ describe('global options', () => {
     const saved = parseGlobalOptions({
       'global-options': { 'all-ping': 'enable', 'state-policy': { invalid: { action: 'drop', log: {} } }, timeout: {} },
     })
-    expect(saved).toEqual({ ...blankGlobalOptions, allPing: 'enable', invalidAction: 'drop' })
+    expect(saved).toEqual({ ...blankGlobalOptions, allPing: 'enable', invalidAction: 'drop', invalidLog: true })
     expect(globalOptionsToOps(saved, { ...saved, allPing: '', synCookies: 'disable', establishedAction: 'accept' })).toEqual([
       { op: 'delete', path: ['firewall', 'global-options', 'all-ping'] },
       { op: 'set', path: ['firewall', 'global-options', 'syn-cookies'], value: 'disable' },
       { op: 'set', path: ['firewall', 'global-options', 'state-policy', 'established', 'action'], value: 'accept' },
+    ])
+  })
+
+  it('deletes the offload node, which VyOS rejects without its flowtable', () => {
+    const saved = parseGlobalOptions({ 'global-options': { 'state-policy': { offload: { 'offload-target': 'FT' } } } })
+    expect(globalOptionsToOps(saved, { ...saved, offloadTarget: '' })).toEqual([
+      { op: 'delete', path: ['firewall', 'global-options', 'state-policy', 'offload'] },
     ])
   })
 })
