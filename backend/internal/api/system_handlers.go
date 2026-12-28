@@ -31,18 +31,15 @@ type systemInfoResponse struct {
 	ConfigWarningsEnabled bool `json:"configWarningsEnabled"`
 	// SelfUpgradeEnabled mirrors Server.SelfUpgradeEnabled - same
 	// piggy-backing reasoning as ConfigWarningsEnabled above, so
-	// SystemLayout.tsx can decide whether to render the Upgrades tab
-	// as enabled or disabled-with-instructions without an extra
-	// round trip. Not sensitive - it's just a deployment-time feature
+	// the UI can leave out the Upgrades page without an extra round
+	// trip. Not sensitive - it's just a deployment-time feature
 	// flag, not VyOS state.
 	SelfUpgradeEnabled bool `json:"selfUpgradeEnabled"`
 	// FileBrowserEnabled mirrors Server.FileBrowserEnabled - same
 	// piggy-backing reasoning as SelfUpgradeEnabled above, so
-	// Layout.tsx can hint the Files nav item is off before the
-	// operator even clicks into it (mirroring SystemLayout.tsx's own
-	// "(off)" suffix for the Upgrades tab). The actual gating still
+	// the UI can leave out the Files page. The actual gating still
 	// happens at handleFileBrowserRoots/handleFiles themselves, not
-	// here - this is purely a UI hint.
+	// here - this is only for the UI.
 	FileBrowserEnabled bool `json:"fileBrowserEnabled"`
 	// ContainerUpdateChecksEnabled mirrors
 	// Server.ContainerUpdateChecksEnabled, so that the page of a container

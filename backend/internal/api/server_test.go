@@ -3386,3 +3386,18 @@ func TestSystemInfo_ReportsContainerUpdateChecks(t *testing.T) {
 		}
 	}
 }
+
+func TestSession_TellsWhetherTheAppHasItsOwnLogin(t *testing.T) {
+	e := newTestEnv(t)
+	e.login(t)
+	for _, static := range []bool{false, true} {
+		e.apiServer.StaticLogin = static
+		resp := e.doJSON(t, http.MethodGet, "/api/auth/session", nil)
+		var out struct{ StaticLogin bool }
+		err := json.NewDecoder(resp.Body).Decode(&out)
+		_ = resp.Body.Close()
+		if err != nil || out.StaticLogin != static {
+			t.Errorf("staticLogin = %v (%v), want %v", out.StaticLogin, err, static)
+		}
+	}
+}

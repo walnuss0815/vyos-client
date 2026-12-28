@@ -63,7 +63,7 @@ func runServer() error {
 			"this is intentional.")
 	}
 	if cfg.SelfUpgradeVarsIgnored {
-		logger.Warn("SELF_UPGRADE_CONTAINER_NAME/SELF_UPGRADE_GITHUB_REPO are set but ignored " +
+		logger.Warn("SELF_UPGRADE_GITHUB_REPO or an invalid SELF_UPGRADE_CONTAINER_NAME is set but ignored " +
 			"because SELF_UPGRADE_ENABLED is not true; set SELF_UPGRADE_ENABLED=true to actually " +
 			"turn on the System > Upgrades page, or remove these vars if that's not intended.")
 	}
@@ -136,6 +136,7 @@ func runServer() error {
 		CookiesSecure:                cfg.CookiesSecure,
 		SafeApplyDefaultSeconds:      cfg.SafeApplyDefaultSeconds,
 		ConfigWarningsEnabled:        cfg.ConfigWarningsEnabled,
+		StaticLogin:                  cfg.AuthMode == config.AuthModeStatic,
 		Version:                      version,
 		SelfUpgradeEnabled:           cfg.SelfUpgradeEnabled,
 		SelfUpgradeContainerName:     cfg.SelfUpgradeContainerName,

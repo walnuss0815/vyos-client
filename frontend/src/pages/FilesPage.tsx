@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Breadcrumbs, Button, Code, Paper, Stack, Text, Title } from '@mantine/core'
+import { Alert, Anchor, Badge, Breadcrumbs, Button, Stack, Text } from '@mantine/core'
 import IconFile from '@tabler/icons-react/icons/IconFile'
 import IconFolder from '@tabler/icons-react/icons/IconFolder'
 import { Link, Navigate, useParams } from 'react-router-dom'
@@ -21,7 +21,8 @@ export default function FilesPage() {
   const address = top && `${top}/${rest}`
 
   function content() {
-    if (!data?.enabled) return <Disabled />
+    // FilesLayout has a page for the other case.
+    if (!data?.enabled) return null
     if (!address) return <Navigate to={fileAddress(data.roots[0])} replace />
     return <PathView path={filePath(address)} roots={data.roots} />
   }
@@ -30,20 +31,6 @@ export default function FilesPage() {
     <LoadState loaded={data !== undefined} isError={isError} error="Failed to load the list of browsable directories.">
       {data && content()}
     </LoadState>
-  )
-}
-
-function Disabled() {
-  return (
-    <Paper withBorder p="md">
-      <Title order={2} size="h5" mb={6}>
-        The file browser is disabled
-      </Title>
-      <Text size="sm" c="dimmed">
-        To use it, start this app with <Code>FILE_BROWSER_ENABLED=true</Code>. Everyone who can sign in here can then
-        read files below /config and /var/log on the router.
-      </Text>
-    </Paper>
   )
 }
 

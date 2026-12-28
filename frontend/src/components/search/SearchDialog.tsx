@@ -5,15 +5,15 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useReturnFocus } from '../../hooks/useReturnFocus'
+import { useSystemInfo } from '../../hooks/useSystemInfo'
 import { noExtensionInputProps } from '../../lib/inputProtection'
 import { search, searchIndex, type SearchResult } from '../../lib/search'
 import { searchEntries } from '../../lib/searchEntries'
 import { searchPages } from '../../lib/searchPages'
+import { isSwitchedOn } from '../../lib/switchedPages'
 import { getConfigTree } from '../../lib/vyosApi'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import LoadError from '../LoadError'
-
-const pageIndex = searchIndex(searchPages)
 
 /** Finds pages, and entries of the configuration on the router. The query
  * stays in the browser. Open for as long as it is rendered. */
@@ -28,8 +28,10 @@ export default function SearchDialog({ onClose }: { onClose: () => void }) {
   useReturnFocus()
 
   const { data, isError } = useQuery({ queryKey: ['config-tree'], queryFn: () => getConfigTree() })
+  const { data: systemInfo } = useSystemInfo()
+  const pageIndex = useMemo(() => searchIndex(searchPages.filter(({ to }) => isSwitchedOn(to, systemInfo))), [systemInfo])
   const entryIndex = useMemo(() => searchIndex(searchEntries(data?.data)), [data])
-  const groups = useMemo(() => [...search(pageIndex, query), ...search(entryIndex, query)], [entryIndex, query])
+  const groups = useMemo(() => [...search(pageIndex, query), ...search(entryIndex, query)], [pageIndex, entryIndex, query])
   const results = groups.flatMap((group) => group.results)
 
   const total = groups.reduce((sum, group) => sum + group.results.length + group.more, 0)

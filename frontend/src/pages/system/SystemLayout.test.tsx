@@ -1,57 +1,29 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { expect, it } from 'vitest'
 import { server } from '../../test/mocks/server'
 import { renderWithProviders } from '../../test/testUtils'
 import SystemLayout from './SystemLayout'
 
-beforeEach(() => {
-  sessionStorage.clear()
+const open = (selfUpgradeEnabled: boolean, route: string) => {
+  server.use(http.get('/api/system/info', () => HttpResponse.json({ hostname: 'r1', version: '1.5', selfUpgradeEnabled })))
+  return renderWithProviders(<SystemLayout />, { route })
+}
+
+it('has the Upgrades tab only if self-upgrade is on', async () => {
+  const { queryClient, unmount } = open(true, '/system/general')
+  expect(await screen.findByRole('link', { name: 'Upgrades' })).toBeInTheDocument()
+  unmount()
+  queryClient.clear()
+
+  const off = open(false, '/system/general')
+  await expect.poll(() => off.queryClient.getQueryState(['system-info'])?.status).toBe('success')
+  expect(screen.getByRole('link', { name: 'General' })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /Upgrades/ })).not.toBeInTheDocument()
 })
 
-describe('SystemLayout', () => {
-  it('always renders the Upgrades tab, annotated as off when self-upgrade is disabled', async () => {
-    server.use(
-      http.get('/api/system/info', () =>
-        HttpResponse.json({
-          hostname: 'test-router',
-          version: '1.2.0',
-          loginBanner: '',
-          configWarningsEnabled: false,
-          selfUpgradeEnabled: false,
-        }),
-      ),
-    )
-    const { queryClient } = renderWithProviders(<SystemLayout />)
-
-    expect(await screen.findByRole('link', { name: /upgrades/i })).toBeInTheDocument()
-    // Wait for the underlying system-info fetch to actually resolve
-    // before asserting the annotation - otherwise this would trivially
-    // pass on the pre-data-loaded render too (systemInfo undefined
-    // also renders without "(off)").
-    await waitFor(() => {
-      expect(queryClient.getQueryState(['system-info'])?.status).toBe('success')
-    })
-    expect(screen.getByRole('link', { name: /upgrades/i })).toHaveTextContent('(off)')
-  })
-
-  it('does not annotate the Upgrades tab when self-upgrade is enabled', async () => {
-    server.use(
-      http.get('/api/system/info', () =>
-        HttpResponse.json({
-          hostname: 'test-router',
-          version: '1.2.0',
-          loginBanner: '',
-          configWarningsEnabled: false,
-          selfUpgradeEnabled: true,
-        }),
-      ),
-    )
-    const { queryClient } = renderWithProviders(<SystemLayout />)
-
-    await waitFor(() => {
-      expect(queryClient.getQueryState(['system-info'])?.status).toBe('success')
-    })
-    expect(screen.getByRole('link', { name: /upgrades/i })).not.toHaveTextContent('(off)')
-  })
+it('has no page for upgrades if self-upgrade is off', async () => {
+  open(false, '/system/upgrades')
+  expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'General' })).not.toBeInTheDocument()
 })

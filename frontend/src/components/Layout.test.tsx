@@ -86,8 +86,8 @@ describe('Layout', () => {
     expect(labels('Network')).toEqual(['Interfaces', 'Protocols', 'Load Balancing', 'QoS', 'High Availability'])
     expect(labels('Security')).toEqual(['Firewall', 'NAT', 'VPN', 'Policy', 'PKI'])
     expect(labels('Services')).toEqual(['Service', 'Container'])
-    expect(labels('System')).toEqual(['System', 'Diagnostics', 'Logs', 'Files', 'Config Tree'])
-    expect(menu.getAllByRole('link')).toHaveLength(18)
+    expect(labels('System')).toEqual(['System', 'Diagnostics', 'Logs', 'Config Tree'])
+    expect(menu.getAllByRole('link')).toHaveLength(17)
     expect(menu.getByRole('link', { name: 'Protocols' })).toHaveAttribute('href', '/protocols')
   })
 
@@ -106,26 +106,22 @@ describe('Layout', () => {
     expect(link).toHaveAttribute('href', `#${screen.getByRole('main').id}`)
   })
 
-  it('hints the Files nav item is off when the file browser is disabled', async () => {
-    server.use(
-      http.get('/api/system/info', () =>
-        HttpResponse.json({ hostname: 'test-router', version: '1.5', fileBrowserEnabled: false }),
-      ),
-    )
-    renderWithProviders(<Layout />)
-    await screen.findAllByText('test-router')
-    expect(screen.getByRole('link', { name: /files/i })).toHaveTextContent('(off)')
-  })
+  it('has Files in the menu and the search only if the file browser is on', async () => {
+    const user = userEvent.setup()
+    for (const fileBrowserEnabled of [false, true]) {
+      server.use(
+        http.get('/api/system/info', () => HttpResponse.json({ hostname: 'test-router', version: '1.5', fileBrowserEnabled })),
+      )
+      const { unmount } = renderWithProviders(<Layout />, { route: '/files' })
+      await screen.findAllByText('test-router')
+      expect(screen.queryAllByRole('link', { name: 'Files' })).toHaveLength(fileBrowserEnabled ? 1 : 0)
+      expect(document.title).toBe(fileBrowserEnabled ? 'Files · test-router' : 'Page not found · test-router')
 
-  it('does not hint the Files nav item is off when the file browser is enabled', async () => {
-    server.use(
-      http.get('/api/system/info', () =>
-        HttpResponse.json({ hostname: 'test-router', version: '1.5', fileBrowserEnabled: true }),
-      ),
-    )
-    renderWithProviders(<Layout />)
-    await screen.findAllByText('test-router')
-    expect(screen.getByRole('link', { name: /files/i })).not.toHaveTextContent('(off)')
+      await user.keyboard('{Control>}k{/Control}')
+      await user.type(await screen.findByRole('combobox', { name: 'Search' }), 'files')
+      expect(screen.queryAllByRole('option', { name: 'Files' })).toHaveLength(fileBrowserEnabled ? 1 : 0)
+      unmount()
+    }
   })
 
   it("shows the router's hostname in the sidebar header once loaded", async () => {
@@ -212,7 +208,7 @@ describe('Layout with pages that are downloaded when opened', () => {
         <Route element={<Layout />}>
           <Route path="/" element={<p>Dashboard content</p>} />
           <Route path="/logs" element={<LogsPage />} />
-          <Route path="/files" element={<p>Files content</p>} />
+          <Route path="/diagnostics" element={<p>Diagnostics content</p>} />
         </Route>
       </Routes>,
     )
@@ -240,8 +236,8 @@ describe('Layout with pages that are downloaded when opened', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent("This page couldn't be loaded")
     expect(screen.getByRole('button', { name: 'Reload' })).toBeVisible()
 
-    await user.click(screen.getByRole('link', { name: /^Files/ }))
-    expect(await screen.findByText('Files content')).toBeVisible()
+    await user.click(screen.getByRole('link', { name: 'Diagnostics' }))
+    expect(await screen.findByText('Diagnostics content')).toBeVisible()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     consoleError.mockRestore()
   })

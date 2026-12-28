@@ -647,8 +647,18 @@ func TestLoad_SelfUpgradeVarsIgnoredWhenDisabled(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if !cfg.SelfUpgradeVarsIgnored {
-		t.Error("expected SelfUpgradeVarsIgnored to be true when SELF_UPGRADE_CONTAINER_NAME is set but the feature is disabled")
+	if cfg.SelfUpgradeContainerName != "vyos-client" || cfg.SelfUpgradeVarsIgnored {
+		t.Errorf("container name = %q, ignored = %v, want it to mark the own container", cfg.SelfUpgradeContainerName, cfg.SelfUpgradeVarsIgnored)
+	}
+
+	for name, value := range map[string]string{"SELF_UPGRADE_CONTAINER_NAME": "not valid", "SELF_UPGRADE_GITHUB_REPO": "a/b"} {
+		cfg, err := config.Load(fakeEnv(map[string]string{"VYOS_API_KEY": "test-key", name: value}))
+		if err != nil {
+			t.Fatalf("Load with %s: %v", name, err)
+		}
+		if cfg.SelfUpgradeContainerName != "" || !cfg.SelfUpgradeVarsIgnored {
+			t.Errorf("%s=%q isn't reported as ignored", name, value)
+		}
 	}
 
 	cfgClean, err := config.Load(fakeEnv(map[string]string{

@@ -8,6 +8,7 @@ import { Suspense, useEffect, useId, useState } from 'react'
 import { matchPath, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useSystemInfo } from '../hooks/useSystemInfo'
 import { DEFAULT_DOCUMENT_TITLE } from '../lib/constants'
+import { isSwitchedOn } from '../lib/switchedPages'
 import { useSessionStore } from '../store/session'
 import ConfigWarningsBanner from './ConfigWarningsBanner'
 import ErrorBoundary from './ErrorBoundary'
@@ -19,10 +20,6 @@ import ThemeToggle from './ThemeToggle'
 import ThroughputRecorder from './ThroughputRecorder'
 
 function MenuLink({ to, label, icon: Icon }: typeof dashboard) {
-  const { data } = useSystemInfo()
-  // Files stays in the menu while it is turned off; its page explains why.
-  const off = to === '/files' && data && !data.fileBrowserEnabled
-
   return (
     <NavLink
       to={to}
@@ -43,10 +40,7 @@ function MenuLink({ to, label, icon: Icon }: typeof dashboard) {
             stroke={1.75}
             className={`shrink-0 ${isActive ? '' : 'text-slate-500'}`}
           />
-          <span>
-            {label}
-            {off && <span className="ml-1 text-xs text-slate-600">(off)</span>}
-          </span>
+          <span>{label}</span>
         </>
       )}
     </NavLink>
@@ -70,6 +64,7 @@ function MenuHeader() {
 
 /** The menu below its header: in the sidebar, or in the phone's drawer. */
 function Menu() {
+  const { data: systemInfo } = useSystemInfo()
   const user = useSessionStore((s) => s.user)
   const logout = useSessionStore((s) => s.logout)
   const queryClient = useQueryClient()
@@ -89,7 +84,7 @@ function Menu() {
             </p>
             {/* Safari ignores lists without bullets unless they have the role. */}
             <ul role="list" aria-labelledby={`${id}-${label}`}>
-              {items.map((item) => (
+              {items.filter(({ to }) => isSwitchedOn(to, systemInfo)).map((item) => (
                 <li key={item.to}>
                   <MenuLink {...item} />
                 </li>
@@ -149,7 +144,9 @@ export default function Layout() {
   }
 
   const page =
-    menuItems.find(({ to }) => matchPath({ path: to, end: to === '/' }, location.pathname))?.label ??
+    menuItems.find(
+      ({ to }) => matchPath({ path: to, end: to === '/' }, location.pathname) && isSwitchedOn(to, systemInfoQuery.data),
+    )?.label ??
     'Page not found'
 
   useEffect(() => {

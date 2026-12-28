@@ -3,10 +3,10 @@ import { useSelfUpgrade } from './useSelfUpgrade'
 const LOSS = 'After the commit, you can no longer reach the app, and need the command line of VyOS to bring it back.'
 
 /** What is known about the container that this app runs in. The app only
- * knows its name if self-upgrade is set up. */
+ * knows its name from SELF_UPGRADE_CONTAINER_NAME. */
 export function useOwnContainer() {
   const { data } = useSelfUpgrade()
-  const ownName = data?.enabled ? data.containerName : undefined
+  const ownName = data?.containerName || undefined
 
   return {
     ownName,
