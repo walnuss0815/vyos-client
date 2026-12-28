@@ -1,7 +1,7 @@
 import { Badge, Text } from '@mantine/core'
 import { Fragment } from 'react'
 import { formatBytes, formatThroughput } from '../lib/formatBytes'
-import { formatValidity } from '../lib/interfaceState'
+import { errorCount, formatValidity } from '../lib/interfaceState'
 import { isEthernetInterface } from '../lib/interfaceType'
 import { compareNames, compareNumbers, compareStrings } from '../lib/sortable'
 import type { InterfaceLink, NetworkInterface } from '../lib/vyosApi'
@@ -97,9 +97,10 @@ export default function InterfacesTable({ interfaces, links, linksLoading }: Int
 /** Short, so that the column stays narrow: 1.2K. */
 const formatCount = new Intl.NumberFormat('en', { notation: 'compact' }).format
 
-function describeState({ operState, adminState, ...counters }: NetworkInterface) {
-  const errors = (counters.rxErrors ?? 0) + (counters.txErrors ?? 0)
-  const dropped = (counters.rxDropped ?? 0) + (counters.txDropped ?? 0)
+function describeState(iface: NetworkInterface) {
+  const { operState, adminState, rxDropped = 0, txDropped = 0 } = iface
+  const errors = errorCount(iface)
+  const dropped = rxDropped + txDropped
   return (
     <>
       <Badge color={STATE_COLORS[operState] ?? 'gray'} miw="max-content">

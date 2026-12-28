@@ -87,6 +87,7 @@ func vpnConfig() map[string]any {
 					"description":       "Warehouse, office and scanners",
 					"remote-address":    "198.51.100.20",
 					"local-address":     "203.0.113.50",
+					"connection-type":   "trap",
 					"ike-group":         "IKE-OFFICES",
 					"default-esp-group": "ESP-OFFICES",
 					"authentication":    map[string]any{"mode": "pre-shared-secret"},

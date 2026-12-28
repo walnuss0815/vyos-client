@@ -13,13 +13,16 @@ const toKey = (name: string) => ipv6ToInt(name) ?? name
 /** The live state of the BGP neighbors in the default VRF. */
 export function useBgpNeighborStates() {
   const queryClient = useQueryClient()
-  const committed = useQueuedConfig('protocols').data?.data
-  const configured = new Set(parseBgpPeers(committed, 'neighbor').map((neighbor) => toKey(neighbor.name)))
-  const { data, isError, isFetching } = useLiveState({
+  const config = useQueuedConfig('protocols')
+  const committed = config.data?.data
+  const names = parseBgpPeers(committed, 'neighbor').map(({ name }) => name)
+  const configured = new Set(names.map(toKey))
+  const query = useLiveState({
     queryKey,
     queryFn: getBgpNeighbors,
     enabled: parseBgp(committed).enabled,
   })
+  const { data, isError, isFetching } = query
   // After a commit, the last answer can still have a deleted neighbor.
   const isOutdated = isFetching && queryClient.getQueryState(queryKey)?.isInvalidated
 
@@ -34,5 +37,5 @@ export function useBgpNeighborStates() {
   const others =
     isError || isOutdated ? [] : (data?.neighbors.filter((neighbor) => !configured.has(toKey(neighbor.name))) ?? [])
 
-  return { stateOf, others, isError }
+  return { names, stateOf, others, isError, config, query, isOutdated }
 }

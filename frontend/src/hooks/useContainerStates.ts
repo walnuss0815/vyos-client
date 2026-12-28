@@ -8,12 +8,14 @@ const queryKey = ['container-states']
 /** The live state of the containers that should run on the router. */
 export function useContainerStates() {
   const queryClient = useQueryClient()
-  const expected = useContainerConfig().containers.filter((container) => !container.disabled)
-  const { data, isError, isFetching } = useLiveState({
+  const config = useContainerConfig()
+  const expected = config.containers.filter((container) => !container.disabled)
+  const query = useLiveState({
     queryKey,
     queryFn: getContainerStates,
     enabled: expected.length > 0,
   })
+  const { data, isError, isFetching } = query
   // After a commit, the last answer doesn't know a new container yet.
   const isOutdated = isFetching && queryClient.getQueryState(queryKey)?.isInvalidated
 
@@ -27,5 +29,5 @@ export function useContainerStates() {
     )
   }
 
-  return { stateOf, isError }
+  return { names: expected.map(({ name }) => name), stateOf, isError, config, query, isOutdated }
 }

@@ -231,9 +231,10 @@ server of the test), `live-states.spec.ts` (the hardware of the VM, SSH host
 keys and blocked addresses, the members of a dynamic firewall group and the
 routes of a VRF), `routing-bgp.spec.ts` (neighbors, a peer group,
 networks and redistribution, created, changed and removed, and the state of
-neighbors that are shut down or don't answer) and
+neighbors that are shut down or don't answer),
 `routing-ospf.spec.ts` (OSPF and OSPFv3 with areas, interfaces and keys,
-likewise).
+likewise) and `dashboard-hints.spec.ts` (a neighbor without an answer and a
+container without an image, listed on the Dashboard until they are deleted).
 
 Each of these areas needed real, this-suite-discovered VyOS behavior to
 actually pass - not just "does the request get accepted syntactically."

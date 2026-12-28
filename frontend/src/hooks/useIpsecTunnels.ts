@@ -12,7 +12,8 @@ const queryKey = ['ipsec-tunnels']
  * only queued have none. */
 export function useIpsecTunnels() {
   const queryClient = useQueryClient()
-  const committed = useQueuedConfig('vpn').data?.data
+  const config = useQueuedConfig('vpn')
+  const committed = config.data?.data
   const peers = useMemo(() => parsePeers(committed), [committed])
   const query = useLiveState({
     queryKey,
@@ -28,5 +29,12 @@ export function useIpsecTunnels() {
     return peer ? tunnelStatuses(peer, data?.tunnels ?? [], data !== undefined && !isError && !isOutdated) : []
   }
 
-  return { query, tunnelsOf, stateOf: (name: string) => peerState(tunnelsOf(name)) }
+  return {
+    names: peers.map(({ name }) => name),
+    tunnelsOf,
+    stateOf: (name: string) => peerState(tunnelsOf(name)),
+    config,
+    query,
+    isOutdated,
+  }
 }

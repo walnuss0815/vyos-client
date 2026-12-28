@@ -761,7 +761,11 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 				},
 				"192.168.2.20": map[string]any{"peer-group": "BRANCHES", "description": "Branch office Hamburg"},
 				"192.168.2.21": map[string]any{"peer-group": "BRANCHES", "description": "Branch office Munich", "shutdown": map[string]any{}},
-				"eth4":         map[string]any{"interface": map[string]any{"v6only": map[string]any{"remote-as": "external"}}, "description": "Lab switch"},
+				"eth4": map[string]any{
+					"interface":      map[string]any{"v6only": map[string]any{"remote-as": "external"}},
+					"description":    "Lab switch",
+					"address-family": map[string]any{"ipv6-unicast": map[string]any{}},
+				},
 			},
 			"listen": map[string]any{"range": map[string]any{"192.168.30.0/24": map[string]any{"peer-group": "BRANCHES"}}},
 			"peer-group": map[string]any{
@@ -1259,7 +1263,7 @@ func seedShowOutputs(fake *testutil.FakeVyOS, elapsed func() time.Duration) {
 	setShowOutputJSON(fake, "container json", []map[string]any{
 		{"names": []string{"vyos-client"}, "state": "running", "status": "Up 3 weeks", "exit_code": 0, "restarts": 0},
 		{"names": []string{"web"}, "state": "running", "status": "Up 3 days (healthy)", "exit_code": 0, "restarts": 0},
-		{"names": []string{"metrics"}, "state": "running", "status": "Up About an hour (unhealthy)", "exit_code": 0, "restarts": 2},
+		{"names": []string{"metrics"}, "state": "running", "status": "Up About an hour (healthy)", "exit_code": 0, "restarts": 2},
 	})
 
 	fake.ShowOutputs["system image"] = formatTabulateTable(

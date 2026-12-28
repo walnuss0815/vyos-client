@@ -8,8 +8,8 @@ import (
 )
 
 // seedVPNStatus fits the servers and peers in vpnConfig: hamburg is
-// connected, warehouse only in part, datacenter is down, and field-office
-// hasn't called.
+// connected, warehouse only in part because it waits for traffic, datacenter is
+// down, and field-office hasn't called.
 func seedVPNStatus(fake *testutil.FakeVyOS) {
 	fake.ShowOutputs["vpn ipsec connections"] = "PPK Codes: none - Not Configured, opt - PPK is Optional, req - PPK is required, " +
 		"no - PPK not negotiated, yes - PPK negotiated\n" + formatTabulateTable(

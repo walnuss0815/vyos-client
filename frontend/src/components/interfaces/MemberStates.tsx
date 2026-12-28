@@ -1,6 +1,13 @@
 import { Badge, Text } from '@mantine/core'
 import type { ReactNode } from 'react'
-import { bondMemberState, bondState, type BondMemberState, type BondState } from '../../lib/interfaceState'
+import {
+  bondMembers,
+  bondMemberState,
+  bridgePortState,
+  liveBondState,
+  type BondMemberState,
+  type BondState,
+} from '../../lib/interfaceState'
 import { compareNames } from '../../lib/sortable'
 import type { NetworkInterface } from '../../lib/vyosApi'
 import InfoTooltip from '../InfoTooltip'
@@ -48,6 +55,7 @@ const BRIDGE_PORT_STATES: Record<string, Label> = {
   listening: { label: 'Listening', color: 'gray', help: 'Starts to forward within 30 seconds.' },
   learning: { label: 'Learning', color: 'gray', help: 'Starts to forward within 30 seconds.' },
   disabled: { label: 'No link', color: 'gray' },
+  switchedOff: BOND_MEMBER_STATES.disabled,
 }
 
 interface LiveProps {
@@ -57,18 +65,10 @@ interface LiveProps {
   interfaces?: NetworkInterface[]
 }
 
-const bondMembers = (name: string, interfaces: NetworkInterface[]) =>
-  interfaces.filter(({ bondPort }) => bondPort?.bond === name).sort((a, b) => compareNames(a.name, b.name))
-
 /** The state of a bond as a whole. Shows nothing for other interfaces. */
 export function BondBadge({ name, interfaces = [] }: LiveProps) {
   const iface = interfaces.find((other) => other.name === name)
-  if (!iface?.bond) return null
-  const { mode } = iface.bond
-  const state = bondState(
-    iface,
-    bondMembers(name, interfaces).map((member) => bondMemberState(mode, member)),
-  )
+  const state = iface && liveBondState(iface, interfaces)
   return state && <Badge color={BOND_STATES[state].color}>{BOND_STATES[state].label}</Badge>
 }
 
@@ -107,9 +107,7 @@ export function MemberStates({ name, interfaces = [] }: LiveProps) {
               <Member
                 key={member.name}
                 name={member.name}
-                {...(member.adminState === 'down'
-                  ? BOND_MEMBER_STATES.disabled
-                  : (BRIDGE_PORT_STATES[member.bridgePort?.state ?? ''] ?? BOND_MEMBER_STATES.unknown))}
+                {...(BRIDGE_PORT_STATES[bridgePortState(member) ?? ''] ?? BOND_MEMBER_STATES.unknown)}
               />
             ))}
         </Members>

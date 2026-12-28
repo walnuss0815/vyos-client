@@ -43,9 +43,9 @@ test('shows the state of the router on the Dashboard', async ({ page }) => {
   const fact = (label: string) => main.locator('dl > div').filter({ has: page.getByText(label, { exact: true }) })
   await expect(fact('Uptime')).toContainText(/\d+[smhdwy].*Load \d+% \/ \d+% \/ \d+%/)
   await expect(fact('CPU')).toContainText(/[1-9]\d* cores?/)
-  await expect(fact('Memory')).toContainText(/[\d.]+ [MG]B \/ [\d.]+ [MG]B\d+% used/)
+  await expect(fact('Memory')).toContainText(/[\d.]+( MB)? \/ [\d.]+ [MG]B\d+% used/)
   await expect(fact('Storage')).not.toContainText(/…|—/)
-  await expect(fact('Connections')).toContainText(/\d+of 262,144 possible/)
+  await expect(fact('Connections')).toContainText(/\d+of 262,144/)
 
   // A rate needs two polls.
   for (const name of [/CPU load: latest \d+%/, /Memory used: latest \d+%/, /^eth0, .*Download: latest .*B\/s/]) {

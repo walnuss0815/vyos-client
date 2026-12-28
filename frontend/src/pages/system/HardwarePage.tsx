@@ -6,6 +6,7 @@ import LoadError from '../../components/LoadError'
 import LoadState from '../../components/LoadState'
 import Section from '../../components/Section'
 import { useDiskCheck, useHardware, useSensors } from '../../hooks/useHardware'
+import { isWornOut } from '../../lib/diskState'
 import { compareNames } from '../../lib/sortable'
 import type { Disk, Sensor } from '../../lib/vyosApi'
 
@@ -105,7 +106,13 @@ function DiskHealth({ checkFailed, health, percentageUsed, temperatureCelsius, p
 const diskColumns: Column<Disk>[] = [
   { label: 'Disk', render: ({ name }) => name, compare: (a, b) => compareNames(a.name, b.name), mono: true },
   { label: 'Health', render: (disk) => <DiskHealth {...disk} /> },
-  { label: 'Life used', render: ({ percentageUsed }) => percentageUsed !== undefined && `${percentageUsed}%` },
+  {
+    label: 'Life used',
+    render: (disk) => {
+      if (disk.percentageUsed === undefined) return
+      return isWornOut(disk) ? <Badge color="yellow">{disk.percentageUsed}%</Badge> : `${disk.percentageUsed}%`
+    },
+  },
   {
     label: 'Temperature',
     render: ({ temperatureCelsius }) => temperatureCelsius !== undefined && `${temperatureCelsius} °C`,
