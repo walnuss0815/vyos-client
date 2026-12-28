@@ -119,3 +119,31 @@ async function row(page: Page, kind: string): Promise<Locator> {
   await page.goto(`/nat/${kind}`)
   return tableRow(page, `E2E ${kind}`)
 }
+
+/** Safety: the rule for the REST API excludes it from NAT, the other one only
+ * matches a documentation address. */
+test('shows how often a destination rule was hit', async ({ page }) => {
+  await login(page)
+  let form = await openForm(page, 'destination', 'Add rule')
+  await text(form, 'Description').fill('E2E destination')
+  await choice(form, 'Protocol').fill('tcp')
+  await form.getByRole('button', { name: 'Destination' }).click()
+  await text(form, 'Port').fill('443')
+  await form.getByRole('checkbox', { name: 'Exclude from NAT' }).check()
+  await queue(form)
+  // Without a rule that translates, VyOS counts nothing for an excluded one.
+  form = await openDrawer(page, 'Add rule')
+  await text(form, 'Description').fill('E2E other')
+  await form.getByRole('button', { name: 'Destination' }).click()
+  await text(form.getByRole('group', { name: 'Destination' }), 'Address').fill('198.51.100.10')
+  await choice(form, 'Translation address').fill('203.0.113.10')
+  await queue(form)
+  await commitPendingChanges(page)
+
+  // Only new connections count, so make one: this looks for the rule.
+  await resetConfig([['nat', 'destination', 'rule', '999']])
+  await page.getByRole('button', { name: 'Show hits' }).click()
+  await expect(page.getByText(/^Counted since the last firewall or NAT change/)).toBeVisible()
+  await expect(tableRow(page, 'E2E destination').getByRole('cell').nth(6)).toHaveText(/^[1-9]\d* \([\d.]+\sK?B\)$/)
+  await expect(tableRow(page, 'E2E other').getByRole('cell').nth(6)).toHaveText(/^0 \(0\sB\)$/)
+})

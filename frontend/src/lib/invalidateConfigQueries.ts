@@ -13,4 +13,11 @@ const CONFIG_QUERY_KEYS = [['config-tree'], ['set-commands'], ['system-info'], [
 export function invalidateConfigQueries(queryClient: QueryClient) {
   for (const queryKey of CONFIG_QUERY_KEYS) void queryClient.invalidateQueries({ queryKey })
   void queryClient.invalidateQueries({ predicate: (query) => query.meta?.live === true })
+  forgetRuleHits(queryClient)
+}
+
+/** Drops the hits of rules (useRuleHits), also those that are being loaded:
+ * VyOS resets the counters as soon as it applies a change. */
+export function forgetRuleHits(queryClient: QueryClient) {
+  void queryClient.resetQueries({ predicate: (query) => query.meta?.ruleHits === true })
 }

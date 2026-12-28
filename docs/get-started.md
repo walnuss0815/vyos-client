@@ -121,7 +121,8 @@ and the physical and VLAN interfaces.
 
 - **Firewall** — zones with a table of the traffic between them, rulesets
   whose rules you can move, groups with what uses them, and global options.
-- **NAT** — source, destination and static rules.
+- **NAT** — source, destination and static rules. A button shows the hits of
+  source and destination rules, and of those in rulesets.
 - **VPN** — IPsec (crypto groups, site-to-site, remote access, settings),
   L2TP, PPTP, SSTP and OpenConnect. Certificates and keys come from PKI,
   also those that are only queued yet. Shows which tunnels are up and who is

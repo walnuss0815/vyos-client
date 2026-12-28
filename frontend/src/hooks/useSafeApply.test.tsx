@@ -10,6 +10,7 @@ import { usePendingChangesStore } from '../store/pendingChanges'
 import { useUnsavedCommitStore } from '../store/unsavedCommit'
 import { server } from '../test/mocks/server'
 import { createTestQueryClient, renderWithProviders } from '../test/testUtils'
+import { useRuleHits } from './useRuleHits'
 
 const WAITING = 'Waiting for your confirmation of the last change.'
 const TIME_UP = 'Time is up. VyOS is undoing the change.'
@@ -54,6 +55,11 @@ function openWindow(window: Partial<ConfirmWindow> = {}) {
       ...window,
     }),
   )
+}
+
+function Hits() {
+  const { data, refetch } = useRuleHits(['hits'], () => Promise.resolve('Loaded hits'))
+  return <button onClick={() => void refetch()}>{data ?? 'No hits'}</button>
 }
 
 async function startCommit() {
@@ -390,4 +396,20 @@ describe('leaving the page that started the window', () => {
 
     expect(await screen.findByText('Keep this imported configuration?')).toBeInTheDocument()
   })
+})
+
+it('forgets the hits of rules when the window opens, because the change is applied then', async () => {
+  usePendingChangesStore.getState().add(hostName)
+  renderWithProviders(
+    <>
+      <PendingChangesBar />
+      <Hits />
+    </>,
+  )
+  await user.click(screen.getByRole('button', { name: 'No hits' }))
+  expect(await screen.findByRole('button', { name: 'Loaded hits' })).toBeInTheDocument()
+  await user.click(screen.getByRole('checkbox', { name: /safe apply/i }))
+  await user.click(screen.getByRole('button', { name: 'Commit' }))
+  expect(await screen.findByRole('button', { name: 'No hits' })).toBeInTheDocument()
+  expect(useConfirmWindowStore.getState().window).not.toBeNull()
 })

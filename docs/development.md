@@ -232,6 +232,11 @@ in `frontend/src/components/` and describe their props themselves.
   requested. A page whose main content is live also gets a `RefreshControl`.
 - Heavy queries get `refetchInterval: false`. They still refresh after a
   commit, and otherwise with the button of the `StatusPanel`.
+- Counters that a commit resets, such as the hits of rules, are only loaded
+  with a button. Fetch them with
+  [useRuleHits](../frontend/src/hooks/useRuleHits.ts): a commit drops them
+  instead of loading them again. Show nothing instead of 0 for what VyOS
+  doesn't count.
 - In the backend, call `showService` instead of `Show` if VyOS can answer
   that the service isn't configured. The `StatusPanel` then shows "Not
   configured", and the request isn't repeated until the next commit. If VyOS

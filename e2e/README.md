@@ -189,10 +189,11 @@ VLANs, a bond and a bridge, created, changed and deleted),
 `static-routes.spec.ts` (IPv4 and IPv6 routes, created, changed and
 deleted, and looked up in the live routes), `firewall.spec.ts` (an IPv4
 and an IPv6 ruleset with rules, a move, an IPv6 group and global options,
-created, changed and deleted), `firewall-zones.spec.ts` (zones with
+created, changed and deleted, and the hits of an input rule),
+`firewall-zones.spec.ts` (zones with
 members and rulesets of both families, likewise),
 `nat.spec.ts` (source, destination and static rules, created, changed
-and deleted), `dhcp.spec.ts` (the server switched on
+and deleted, and the hits of a destination rule), `dhcp.spec.ts` (the server switched on
 from the list of services with two networks, ranges and reservations, then
 changed and paused), `qos.spec.ts` (policies with classes, matches and a
 match group, assigned to eth1, created, changed and deleted),

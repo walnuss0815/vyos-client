@@ -1,0 +1,59 @@
+package main
+
+import (
+	"strings"
+
+	"github.com/walnuss0815/vyos-client/backend/internal/testutil"
+)
+
+// seedRuleHits populates the counters of the firewall and NAT rules. Like
+// on a router, disabled rules are missing.
+func seedRuleHits(fake *testutil.FakeVyOS) {
+	var firewall strings.Builder
+	firewall.WriteString("Rulesets Information\n")
+	section := func(title string, headers []string, rows ...[]string) {
+		firewall.WriteString("\n---------------------------------\n" + title + "\n\n" + formatTabulateTable(headers, rows) + "\n\n")
+	}
+	states := []string{"State", "Packets", "Bytes", "Conditions"}
+	rules := []string{"Rule", "Action", "Protocol", "Packets", "Bytes", "Conditions"}
+
+	section("ipv4 State Policy", states,
+		[]string{"established", "1482033911", "1893482947162", "ct state established  accept"},
+		[]string{"invalid", "20418", "1102572", "ct state invalid"},
+		[]string{"related", "9120", "802560", "ct state related  accept"})
+	section(`ipv4 Firewall "input filter"`, rules,
+		[]string{"10", "accept", "all", "0", "0", "ct state { established, related }  accept"},
+		[]string{"20", "accept", "tcp", "4251", "3005791", "tcp dport { 22, 443 } iifname @I_TRUSTED  accept"},
+		[]string{"30", "accept", "icmp", "812", "68208", "icmp type echo-request limit rate 5/second  accept"},
+		[]string{"default", "drop", "all", "183422", "12951004", ""})
+	section(`ipv4 Firewall "name WAN-LAN-v4"`, rules,
+		[]string{"10", "accept", "tcp", "1204331", "72259860", "ip daddr @A_MOCK-SERVERS tcp dport 443  accept"},
+		[]string{"20", "jump", "all", "310", "24180", "ip saddr @N_BRANCH-OFFICES  jump NAME_BRANCHES-v4"},
+		[]string{"default", "drop", "all", "59027", "3541620", ""})
+	section(`ipv4 Firewall "name BRANCHES-v4"`, rules,
+		[]string{"10", "accept", "tcp_udp", "298", "23244", "meta l4proto { tcp, udp } th dport 53  accept"},
+		[]string{"default", "return", "all", "12", "936", ""})
+	section(`ipv4 Firewall "name LAN-LOCAL-v4"`, rules,
+		[]string{"default", "accept", "all", "88213", "7057040", ""})
+	section(`ipv4 Firewall "name ALLOW-ALL-v4"`, rules,
+		[]string{"default", "accept", "all", "9120447", "729635760", ""})
+	section("ipv6 State Policy", states,
+		[]string{"established", "80221", "68187850", "ct state established  accept"})
+	section(`ipv6 Firewall "name WAN-LAN-v6"`, rules,
+		[]string{"10", "accept", "tcp", "0", "0", "ip6 daddr @A6_MOCK-SERVERS-6 tcp dport 443  accept"},
+		[]string{"20", "accept", "ipv6-icmp", "77", "8008", "icmpv6 type echo-request  accept"},
+		[]string{"default", "drop", "all", "2", "160", ""})
+	section(`ipv6 Firewall "name ALLOW-ALL-v6"`, rules,
+		[]string{"default", "accept", "all", "4410", "352800", ""})
+	fake.ShowOutputs["firewall"] = firewall.String()
+
+	nat := []string{"Rule", "Packets", "Bytes", "Interface"}
+	fake.ShowOutputs["nat source statistics"] = formatTabulateTable(nat, [][]string{
+		{"10", "310", "24180", "eth0"},
+		{"20", "9120447", "729635760", "eth0"},
+	})
+	fake.ShowOutputs["nat destination statistics"] = formatTabulateTable(nat, [][]string{
+		{"10", "1204331", "72259860", "eth0"},
+		{"20", "0", "0", "eth0"},
+	})
+}

@@ -22,6 +22,7 @@ const TARGET = 'E2ETARGET'
 test.afterEach(() =>
   resetConfig([
     ['firewall', 'ipv4', 'forward'],
+    ['firewall', 'ipv4', 'input'],
     ['firewall', 'ipv4', 'name', CHAIN],
     ['firewall', 'ipv4', 'name', TARGET],
     ['firewall', 'ipv6', 'name', CHAIN],
@@ -208,4 +209,37 @@ test('creates, changes, moves and deletes rulesets, rules, a group and options t
   await expect(page.getByText('No custom rulesets yet.')).toBeVisible()
   await page.goto('/firewall/groups')
   await expect(page.getByText('No groups yet.')).toBeVisible()
+})
+
+/**
+ * Safety: the rule lets everything in, and so does the default action of the
+ * input ruleset. The requests of the app itself are what it counts.
+ */
+test('shows how often a rule of the input ruleset was hit', async ({ page }) => {
+  await login(page)
+  await openRuleset(page, 'ipv4/base/input')
+  await expect(page.getByText(/^No rules yet/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Show hits' })).toHaveCount(0)
+  for (const [description, action] of [
+    ['E2E everything', 'accept'],
+    ['E2E disabled', 'accept'],
+  ]) {
+    const form = await openDrawer(page, 'Add rule')
+    await text(form, 'Description').fill(description)
+    await choice(form, 'Action').selectOption(action)
+    if (description === 'E2E disabled') await form.getByRole('checkbox', { name: 'Disable this rule' }).check()
+    await queue(form)
+  }
+  await commitPendingChanges(page)
+
+  await page.getByRole('button', { name: 'Show hits' }).click()
+  await expect(page.getByText(/^Counted since the last firewall change/)).toBeVisible()
+  const hits = (row: string) => tableRow(page, row).getByRole('cell').nth(7)
+  await expect(hits('E2E everything')).toHaveText(/^[1-9][\d,]* \([\d.]+\s[KM]?B\)$/)
+  await expect(hits('E2E disabled')).toHaveText('')
+  await expect(hits('default')).toHaveText(/^\d+ \(/)
+
+  const before = await hits('E2E everything').innerText()
+  await page.getByRole('button', { name: 'Refresh' }).click()
+  await expect(hits('E2E everything')).not.toHaveText(before)
 })
