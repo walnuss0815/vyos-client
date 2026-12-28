@@ -111,9 +111,10 @@ the page of the entry, or its place in the Config Tree if it has none.
 Queued changes, passwords and keys are not found.
 
 **Dashboard** — VyOS version, uptime, CPU, memory, storage and the number of
-connections, live charts, and the physical and VLAN interfaces. "Needs
-attention" lists what is wrong, such as a container that isn't running or a VPN
-tunnel that is down, with links to it. It only appears if there is something.
+connections, live charts, and the physical and VLAN interfaces.
+
+If something is wrong, such as a container that isn't running or a VPN tunnel
+that is down, a red bar above every page says so. It opens to a list with links.
 
 **Network**
 
