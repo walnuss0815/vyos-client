@@ -87,6 +87,13 @@ describe('isMaskedPath', () => {
     expect(isMaskedPath(['container', 'name', 'web', 'environment', 'TZ', 'value'])).toBe(false)
   })
 
+  it('does not mask the texts of DNS records, which are public', () => {
+    const records = ['service', 'dns', 'forwarding', 'authoritative-domain', 'example.com', 'records']
+    expect(isMaskedPath([...records, 'txt', 'default._domainkey', 'value'])).toBe(false)
+    expect(isMaskedPath([...records, 'spf', 'auth', 'value'])).toBe(false)
+    expect(isMaskedPath(['container', 'name', 'web', 'environment', 'default._domainkey', 'value'])).toBe(true)
+  })
+
   it('only checks the immediate second-to-last segment, not any ancestor further up', () => {
     expect(isMaskedPath(['container', 'name', 'my-secret-app', 'environment', 'TZ', 'value'])).toBe(false)
   })

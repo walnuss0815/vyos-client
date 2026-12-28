@@ -13,7 +13,6 @@ import CheckField from '../CheckField'
 import EntriesField from '../EntriesField'
 import EntryNameField from '../EntryNameField'
 import ListField from '../ListField'
-import SecretField from '../SecretField'
 import SuggestField from '../SuggestField'
 import TextField from '../TextField'
 
@@ -21,12 +20,10 @@ interface DnsRecordFieldsProps extends FormState<DnsRecordValues> {
   type: DnsRecordType
   /** Complete names that have an address. */
   hostNames: string[]
-  /** The full config path of a text that the app doesn't show. */
-  maskedPath?: string[]
 }
 
 /** What a record of a certain type answers. */
-export default function DnsRecordFields({ type, hostNames, maskedPath, ...form }: DnsRecordFieldsProps) {
+export default function DnsRecordFields({ type, hostNames, ...form }: DnsRecordFieldsProps) {
   const { values, submitted } = form
   const field = fieldOf(form)
   // VyOS doesn't look at what is missing in a disabled record.
@@ -78,27 +75,7 @@ export default function DnsRecordFields({ type, hostNames, maskedPath, ...form }
         />
       )
     case 'txt':
-    case 'spf':
-      if (maskedPath) {
-        return (
-          <SecretField
-            label="New text"
-            required
-            readable
-            // With several, only the first would be shown.
-            revealable={values.values.length === 1}
-            description={
-              values.values.length > 1 && `Replaces all ${values.values.length} texts. The app can't show them.`
-            }
-            {...field('newText')}
-            isSet
-            path={maskedPath}
-            error={recordTextError(values.newText ?? '')}
-            hint="The app hides texts of names that look like a secret, such as those with key or auth. A new one replaces all of them."
-          />
-        )
-      }
-      return type === 'txt' ? (
+      return (
         <ListField
           label="Texts"
           required
@@ -108,7 +85,9 @@ export default function DnsRecordFields({ type, hostNames, maskedPath, ...form }
           error={isRequired && values.values.length === 0 && 'Enter a text.'}
           hint="Press Enter to add another one."
         />
-      ) : (
+      )
+    case 'spf':
+      return (
         <TextField
           label="Text"
           required

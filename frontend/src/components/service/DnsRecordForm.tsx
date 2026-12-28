@@ -5,11 +5,9 @@ import {
   BLANK_DNS_RECORD,
   canBeWildcard,
   DNS_RECORD_TYPES,
-  dnsRecordPath,
   dnsRecordTitle,
   dnsRecordToOps,
   fullRecordName,
-  hasMaskedText,
   ownDomainError,
   recordNameError,
   type DnsRecord,
@@ -181,7 +179,6 @@ export default function DnsRecordForm({ record, domain, domains, records, forwar
             key={type}
             type={type}
             hostNames={hostNames}
-            maskedPath={record && hasMaskedText(record) ? [...dnsRecordPath(record), 'value'] : undefined}
             values={values}
             update={(key, value) => setValues((v) => ({ ...v, [key]: value }))}
             submitted={submitted}

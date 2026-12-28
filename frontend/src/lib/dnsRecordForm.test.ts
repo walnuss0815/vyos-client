@@ -5,7 +5,6 @@ import {
   dnsNameError,
   dnsRecordTitle,
   dnsRecordToOps,
-  hasMaskedText,
   parseDnsRecords,
   parseOwnDomains,
   recordNameError,
@@ -13,7 +12,6 @@ import {
   type DnsRecord,
   type DnsRecordType,
 } from './dnsRecordForm'
-import { MASK_PLACEHOLDER } from './masking'
 
 const NODE = {
   'authoritative-domain': {
@@ -24,7 +22,7 @@ const NODE = {
         mx: { '@': { server: { 'mail.example.com': { priority: '20' }, 'mail2.example.com': {} } } },
         srv: { '_sip._udp': { entry: { '0': { hostname: 'sip.example.com', port: '5060' } } } },
         naptr: { '@': { rule: { '10': { service: 'SIP+D2U', replacement: '_sip._udp.example.com', 'lookup-srv': {} } } } },
-        txt: { '@': { value: 'v=spf1 -all' }, 'default._domainkey': { value: MASK_PLACEHOLDER } },
+        txt: { '@': { value: 'v=spf1 -all' }, 'default._domainkey': { value: 'v=DKIM1; p=old' } },
       },
     },
     'empty.example': { records: {} },
@@ -56,7 +54,7 @@ it('describes records with their full name', () => {
     'CNAME record www.example.com: nas.example.com',
     'MX record example.com: mail.example.com (20), mail2.example.com (10)',
     'TXT record example.com: v=spf1 -all',
-    `TXT record default._domainkey.example.com: ${MASK_PLACEHOLDER}`,
+    'TXT record default._domainkey.example.com: v=DKIM1; p=old',
     'SRV record _sip._udp.example.com: sip.example.com port 5060',
     'NAPTR record example.com: SIP+D2U _sip._udp.example.com',
   ])
@@ -103,18 +101,6 @@ describe('dnsRecordToOps', () => {
     expect(change(find('naptr', '@'), { rules: [{ ...rule, lookupSrv: false, lookupA: true }] })).toEqual([
       { op: 'delete', path: [...PATH, 'naptr', '@', 'rule', '10', 'lookup-srv'] },
       { op: 'set', path: [...PATH, 'naptr', '@', 'rule', '10', 'lookup-a'] },
-    ])
-  })
-
-  it('replaces a masked text and never sends the placeholder', () => {
-    const record = find('txt', 'default._domainkey')
-    expect(hasMaskedText(record)).toBe(true)
-    expect(hasMaskedText(find('txt', '@'))).toBe(false)
-    const path = [...PATH, 'txt', 'default._domainkey']
-    expect(change(record, { ttl: '60' })).toEqual([{ op: 'set', path: [...path, 'ttl'], value: '60' }])
-    expect(change(record, { newText: 'v=DKIM1; p=abc' })).toEqual([
-      { op: 'delete', path: [...path, 'value'] },
-      { op: 'set', path: [...path, 'value'], value: 'v=DKIM1; p=abc' },
     ])
   })
 })

@@ -147,11 +147,11 @@ test('creates, changes and deletes own DNS records on real VyOS', async ({ page 
   await expect(page.getByRole('row')).toHaveCount(13)
   expect(await configValue(...RECORDS, 'naptr', '@', 'rule', '10', 'regexp')).toBe('!^(.*)$!sip:\\\\1@e2e.example!')
 
-  // The app hides this one because of its name.
+  // Its name looks like a secret, but it is public.
+  await expect(tableRow(page, 'e2e._domainkey.e2e.example')).toContainText('v=DKIM1; p=before')
   drawer = await openDrawer(page, 'Edit TXT record e2e._domainkey.e2e.example')
-  await drawer.getByRole('button', { name: 'Reveal New text' }).click()
-  await expect(drawer.getByText('v=DKIM1; p=before')).toBeVisible()
-  await drawer.getByLabel('New text').first().fill('v=DKIM1; p=after')
+  await drawer.getByRole('button', { name: 'Remove v=DKIM1; p=before' }).click()
+  await addToList(drawer, 'Texts', 'v=DKIM1; p=after')
   await queueDrawer(drawer)
   drawer = await openDrawer(page, 'Edit A record nas.e2e.example')
   await drawer.getByRole('button', { name: 'Remove 192.0.2.11' }).click()

@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { Route, Routes } from 'react-router-dom'
 import { beforeEach, expect, it } from 'vitest'
-import { MASK_PLACEHOLDER } from '../../lib/masking'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
 import { fill, renderWithProviders } from '../../test/testUtils'
@@ -18,7 +17,7 @@ const FORWARDING = {
     'example.com': {
       records: {
         a: { nas: { address: '192.0.2.10' }, any: { address: '192.0.2.99', disable: {} } },
-        txt: { 'default._domainkey': { value: MASK_PLACEHOLDER } },
+        txt: { 'default._domainkey': { value: 'v=DKIM1; p=old' } },
       },
     },
     'home.lan': { records: { a: { tv: { address: '192.0.2.20' } } } },
@@ -141,19 +140,6 @@ it('changes a record', async () => {
     { op: 'set', path: [...path, 'ttl'], value: '60' },
     { op: 'set', path: [...path, 'disable'] },
   ])
-})
-
-it('replaces a hidden text', async () => {
-  open('/example.com')
-  await click('Edit TXT record default._domainkey.example.com')
-  await fill(screen.getByLabelText(/^New text/), 'v=DKIM1; p=abc')
-  await queueDrawer()
-  const path = [...OWN, 'example.com', 'records', 'txt', 'default._domainkey', 'value']
-  expect(queuedOps()).toEqual([
-    { op: 'delete', path },
-    { op: 'set', path, value: 'v=DKIM1; p=abc' },
-  ])
-  expect(screen.queryByText(/DKIM1/)).not.toBeInTheDocument()
 })
 
 it('keeps commas in a text', async () => {
