@@ -1,18 +1,14 @@
+import { useLocation } from 'react-router-dom'
 import AreaLayout from '../../components/AreaLayout'
 import { useSystemInfo } from '../../hooks/useSystemInfo'
+import { isSwitchedOn } from '../../lib/switchedPages'
 import { AREA_TABS } from '../areaTabs'
+import NotFoundPage from '../NotFoundPage'
 
 export default function SystemLayout() {
   const { data: systemInfo } = useSystemInfo()
-  // Self-upgrade is off by default; the tab says so before it is opened.
-  const upgradesOff = systemInfo && !systemInfo.selfUpgradeEnabled
+  const { pathname } = useLocation()
 
-  return (
-    <AreaLayout
-      title="System"
-      tabs={AREA_TABS.system.map((tab) =>
-        upgradesOff && tab.to === '/system/upgrades' ? { ...tab, label: 'Upgrades (off)' } : tab,
-      )}
-    />
-  )
+  if (systemInfo && !isSwitchedOn(pathname.replace(/\/$/, ''), systemInfo)) return <NotFoundPage />
+  return <AreaLayout title="System" tabs={AREA_TABS.system.filter(({ to }) => isSwitchedOn(to, systemInfo))} />
 }

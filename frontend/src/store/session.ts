@@ -28,6 +28,8 @@ function rememberUser(previous: string | null, user: string) {
 
 interface SessionState {
   user: string | null
+  /** Whether `user` is a login of the app itself and none of VyOS's users. */
+  staticLogin: boolean
   /** The last user to authenticate in this tab; survives session
    * expiry (unlike `user`) so login can tell whether queued changes
    * belong to a different user. Cleared on logout. */
@@ -73,6 +75,7 @@ export const useSessionStore = create<SessionState>((set, get) => {
 
   return {
     user: null,
+    staticLogin: false,
     lastUser: null,
     status: 'unknown',
     sessionExpired: false,
@@ -87,6 +90,7 @@ export const useSessionStore = create<SessionState>((set, get) => {
         rememberUser(get().lastUser, res.user)
         set((state) => ({
           user: res.user,
+          staticLogin: res.staticLogin ?? false,
           lastUser: res.user,
           status: 'authenticated',
           generation: state.generation + 1,
@@ -103,6 +107,7 @@ export const useSessionStore = create<SessionState>((set, get) => {
       const userChanged = rememberUser(get().lastUser, res.user)
       set((state) => ({
         user: res.user,
+        staticLogin: res.staticLogin ?? false,
         lastUser: res.user,
         status: 'authenticated',
         sessionExpired: false,

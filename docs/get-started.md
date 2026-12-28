@@ -161,8 +161,8 @@ tunnel that is down, with links to it. It only appears if there is something.
   isn't confirmed (General), the model, temperatures and disks (Hardware), Users, Syslog, what each commit has changed
   and a way back to it (History), the complete configuration as a file
   (Backup), Power with "Save now" and "Rollback", Images of VyOS itself with a button to check for updates, and
-  Upgrades of this app. Upgrades is
-  off by default, see
+  Upgrades of this app. The Upgrades page only
+  exists if it is switched on, see
   [configuration-reference.md](configuration-reference.md).
 - **Diagnostics** — ping, traceroute, the connections of an address, also
   behind NAT, and the processes with the most memory. Ping needs VyOS 2026.11

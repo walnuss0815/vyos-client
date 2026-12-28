@@ -42,7 +42,8 @@ const columns: Column<SystemUser>[] = [
 export default function UsersPage() {
   const { rows, loaded, isError } = useQueuedConfig('system')
   const users = rows(parseUsers, (user) => userPath(user.username))
-  const ownName = useSessionStore((s) => s.user)
+  const staticLogin = useSessionStore((s) => s.staticLogin)
+  const ownName = useSessionStore((s) => (s.staticLogin ? null : s.user))
   const [form, setForm] = useState<{ user?: SystemUser }>()
 
   const addButton = <Button onClick={() => setForm({})}>Add user</Button>
@@ -53,11 +54,13 @@ export default function UsersPage() {
 
       <LoadState loaded={loaded} isError={isError} error="Failed to load system configuration.">
         <Stack gap="md">
-          <Alert color="yellow" py="xs">
-            By default, these are also the logins for this app. If your own user is deleted, disabled or loses its
-            password, you are locked out. Use Safe apply for such a change, and check in another browser that you can
-            still sign in before you keep it.
-          </Alert>
+          {!staticLogin && (
+            <Alert color="yellow" py="xs">
+              These are also the logins for this app. If your own user is deleted, disabled or loses its password, you
+              are locked out. Use Safe apply for such a change, and check in another browser that you can still sign in
+              before you keep it.
+            </Alert>
+          )}
           <DataTable
             rows={users}
             rowKey={(user) => user.username}

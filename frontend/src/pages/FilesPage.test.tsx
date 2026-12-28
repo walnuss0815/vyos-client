@@ -43,11 +43,11 @@ describe('FilesPage', () => {
     expect(await screen.findByText(/failed to load the list of browsable directories/i)).toBeInTheDocument()
   })
 
-  it('shows a disabled explanation when the file browser is not enabled', async () => {
+  it('does not exist if the file browser is off', async () => {
     server.use(http.get('/api/files/roots', () => HttpResponse.json({ enabled: false, roots: [] })))
     renderFiles()
-    expect(await screen.findByText(/file browser is disabled/i)).toBeInTheDocument()
-    expect(screen.getByText('FILE_BROWSER_ENABLED=true')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Files' })).not.toBeInTheDocument()
   })
 
   it('lists the first root directory by default', async () => {

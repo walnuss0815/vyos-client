@@ -1,10 +1,12 @@
 import AreaLayout from '../components/AreaLayout'
 import { useFileBrowserRoots } from '../hooks/useFileBrowser'
 import { fileAddress } from '../lib/filePaths'
+import NotFoundPage from './NotFoundPage'
 
 export default function FilesLayout() {
   const { data } = useFileBrowserRoots()
 
+  if (data && !data.enabled) return <NotFoundPage />
   return (
     <AreaLayout
       title="Files"

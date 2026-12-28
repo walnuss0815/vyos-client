@@ -807,8 +807,9 @@ contents, and there is no separate "list a directory" command at all.
 Deliberately disabled by default (`FILE_BROWSER_ENABLED`) — both
 handlers check it and return `{"enabled": false}` when off, the same
 convention `handleSelfUpgradeStatus`/`handleCheckContainerImageUpdate`
-already use, and `FilesPage.tsx` shows an explanatory disabled state
-rather than being hidden outright (same as `UpgradesPage.tsx`). This
+already use. The UI then has no such page: the menu, the tabs and the
+search leave it out (`frontend/src/lib/switchedPages.ts`), and its
+address shows "Page not found", the same as for System > Upgrades. This
 is opt-in for a different reason than self-upgrade/container-update-
 checks, though: Files makes no outbound-to-the-internet call at all
 (it only ever talks to VyOS's own API, same as almost everything else

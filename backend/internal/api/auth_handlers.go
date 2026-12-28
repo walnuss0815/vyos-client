@@ -28,6 +28,8 @@ var loginVerifySlots = make(chan struct{}, 2)
 
 type loginResponse struct {
 	User string `json:"user"`
+	// StaticLogin mirrors Server.StaticLogin: the user is none of VyOS's.
+	StaticLogin bool `json:"staticLogin,omitempty"`
 }
 
 // sourceKey extracts a rate-limiting key for the request, preferring
@@ -74,7 +76,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, loginResponse{User: req.Username})
+	writeJSON(w, http.StatusOK, loginResponse{User: req.Username, StaticLogin: s.StaticLogin})
 }
 
 // verifyPassword checks a password with everything that protects the login:
@@ -132,5 +134,5 @@ func (s *Server) handleLogout(w http.ResponseWriter, _ *http.Request) {
 
 func (s *Server) handleSessionInfo(w http.ResponseWriter, r *http.Request) {
 	user, _ := auth.UserFromContext(r.Context())
-	writeJSON(w, http.StatusOK, loginResponse{User: user})
+	writeJSON(w, http.StatusOK, loginResponse{User: user, StaticLogin: s.StaticLogin})
 }

@@ -7,8 +7,6 @@ import { renderWithProviders } from '../../test/testUtils'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import UpgradesPage from './UpgradesPage'
 
-const DISABLED_STATUS = { enabled: false }
-
 const UP_TO_DATE_STATUS = {
   enabled: true,
   containerName: 'vyos-client',
@@ -61,13 +59,6 @@ afterEach(() => {
 })
 
 describe('UpgradesPage', () => {
-  it('shows a disabled explanation when self-upgrade is not enabled', async () => {
-    server.use(http.get('/api/system/self-upgrade', () => HttpResponse.json(DISABLED_STATUS)))
-    renderWithProviders(<UpgradesPage />)
-    expect(await screen.findByText(/self-upgrade is disabled/i)).toBeInTheDocument()
-    expect(screen.getByText('SELF_UPGRADE_ENABLED=true')).toBeInTheDocument()
-  })
-
   it('shows an error message when the check fails', async () => {
     server.use(http.get('/api/system/self-upgrade', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
     renderWithProviders(<UpgradesPage />)

@@ -72,7 +72,8 @@ const selfUpgradeStatusTimeout = 45 * time.Second
 // handleSelfUpgradeStatus serves GET /api/system/self-upgrade - the
 // System > Upgrades page's data source. When self-upgrade is disabled
 // (the default - see config.Config.SelfUpgradeEnabled), this returns
-// {"enabled": false} immediately without ever calling GitHub, so a
+// {"enabled": false}, with this app's container name if it is set,
+// immediately without ever calling GitHub, so a
 // deployment that hasn't opted in makes no outbound-to-the-internet
 // request at all (this is otherwise the only such call anywhere in
 // this backend - see internal/selfupgrade's package doc comment).
@@ -103,7 +104,7 @@ const selfUpgradeStatusTimeout = 45 * time.Second
 // stale "up to date" results for up to CacheTTL (30 minutes).
 func (s *Server) handleSelfUpgradeStatus(w http.ResponseWriter, r *http.Request) {
 	if !s.SelfUpgradeEnabled {
-		writeJSON(w, http.StatusOK, selfUpgradeStatusResponse{Enabled: false})
+		writeJSON(w, http.StatusOK, selfUpgradeStatusResponse{Enabled: false, ContainerName: s.SelfUpgradeContainerName})
 		return
 	}
 	// SelfUpgradeGitHub is only ever nil here if SelfUpgradeEnabled is

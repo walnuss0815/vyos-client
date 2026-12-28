@@ -183,7 +183,7 @@ describe('ContainerPage', () => {
   })
 
   it('warns on the page of its own container, and before deleting it', async () => {
-    server.use(http.get('/api/system/self-upgrade', () => HttpResponse.json({ enabled: true, containerName: 'web' })))
+    server.use(http.get('/api/system/self-upgrade', () => HttpResponse.json({ enabled: false, containerName: 'web' })))
     await open()
     expect(await screen.findByText(/^This app runs in this container\. Each change/)).toBeInTheDocument()
     await click('Delete container web')

@@ -31,7 +31,7 @@ const click = (name: string) => userEvent.click(screen.getByRole('button', { nam
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
-  useSessionStore.setState({ user: 'admin', status: 'authenticated' })
+  useSessionStore.setState({ user: 'admin', staticLogin: false, status: 'authenticated' })
   server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: SYSTEM })))
 })
 
@@ -108,6 +108,15 @@ describe('UsersPage', () => {
       { op: 'delete', path: userPath('admin', 'authentication', 'encrypted-password') },
       { op: 'delete', path: userPath('admin', 'authentication', 'public-keys', 'admin@laptop') },
     ])
+  })
+
+  it('does not take a user for your own if the app has its own login', async () => {
+    useSessionStore.setState({ staticLogin: true })
+    await openForm('Edit user admin')
+    await click('Remove Password')
+    expect(within(screen.getByRole('dialog')).queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByText('You')).not.toBeInTheDocument()
+    expect(screen.queryByText(/also the logins for this app/)).not.toBeInTheDocument()
   })
 
   it('warns before every change that can lock oneself out', async () => {

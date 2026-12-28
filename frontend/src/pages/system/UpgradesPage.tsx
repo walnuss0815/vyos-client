@@ -1,4 +1,4 @@
-import { Alert, Anchor, Button, Code, Group, Paper, Stack, Text, Title, Typography } from '@mantine/core'
+import { Alert, Anchor, Button, Group, Paper, Stack, Text, Title, Typography } from '@mantine/core'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState, type ComponentPropsWithoutRef } from 'react'
 import ReactMarkdown, { type ExtraProps } from 'react-markdown'
@@ -31,23 +31,8 @@ export default function UpgradesPage() {
 
   return (
     <LoadState loaded={status !== undefined} isError={isError} error="Failed to check for updates.">
-      {status && (status.enabled ? <Releases status={status} /> : <Disabled />)}
+      {status?.enabled && <Releases status={status} />}
     </LoadState>
-  )
-}
-
-function Disabled() {
-  return (
-    <Paper withBorder p="md">
-      <Title order={2} size="h5" mb={6}>
-        Self-upgrade is disabled
-      </Title>
-      <Text size="sm" c="dimmed">
-        To use it, start this app with <Code>SELF_UPGRADE_ENABLED=true</Code> and{' '}
-        <Code>SELF_UPGRADE_CONTAINER_NAME</Code>, the name of its container on VyOS. The app then contacts GitHub to look
-        for new versions.
-      </Text>
-    </Paper>
   )
 }
 

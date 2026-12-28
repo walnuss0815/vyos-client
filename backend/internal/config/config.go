@@ -168,7 +168,8 @@ type Config struct {
 	// SelfUpgradeContainerName is the name this app was configured
 	// under via `set container name <NAME> image ...` on VyOS - the
 	// backend has no other way to know this about itself. Required
-	// (and only read) when SelfUpgradeEnabled is true.
+	// when SelfUpgradeEnabled is true. Without that, it only marks this
+	// app's own container in the UI, and an invalid one is ignored.
 	SelfUpgradeContainerName string
 	// SelfUpgradeGitHubRepo is the "owner/repo" self-upgrade checks
 	// releases for and pulls images from (ghcr.io/<repo>, since
@@ -177,7 +178,7 @@ type Config struct {
 	// fork publishing its own releases/images under a different repo.
 	SelfUpgradeGitHubRepo string
 	// SelfUpgradeVarsIgnored reports whether
-	// SELF_UPGRADE_CONTAINER_NAME or SELF_UPGRADE_GITHUB_REPO were set
+	// an invalid SELF_UPGRADE_CONTAINER_NAME or SELF_UPGRADE_GITHUB_REPO were set
 	// despite SelfUpgradeEnabled == false, in which case they're
 	// silently unused - same "you configured X but it's ignored"
 	// pattern as UIAdminVarsIgnored/TLSCertFilesIgnored above.
@@ -392,7 +393,10 @@ func Load(getenv func(string) string) (*Config, error) {
 			)
 		}
 	} else {
-		cfg.SelfUpgradeVarsIgnored = rawSelfUpgradeContainerName != "" || rawSelfUpgradeGitHubRepo != ""
+		if selfUpgradeContainerNamePattern.MatchString(rawSelfUpgradeContainerName) {
+			cfg.SelfUpgradeContainerName = rawSelfUpgradeContainerName
+		}
+		cfg.SelfUpgradeVarsIgnored = rawSelfUpgradeContainerName != cfg.SelfUpgradeContainerName || rawSelfUpgradeGitHubRepo != ""
 	}
 
 	if v := getenv("CONTAINER_UPDATE_CHECKS_ENABLED"); v != "" {

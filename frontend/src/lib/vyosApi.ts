@@ -2,6 +2,8 @@ import { apiRequest } from './api'
 
 export interface LoginResponse {
   user: string
+  /** The app has its own login, so this is none of VyOS's users. */
+  staticLogin?: boolean
 }
 
 export function login(username: string, password: string): Promise<LoginResponse> {
@@ -67,16 +69,11 @@ export interface SystemInfo {
   configWarningsEnabled: boolean
   /** Mirrors the backend's SELF_UPGRADE_ENABLED env var (see
    * docs/configuration-reference.md) - an opt-in, disabled-by-default
-   * deployment setting, not VyOS state. SystemLayout.tsx reads this to
-   * decide whether to render the Upgrades tab as enabled or
-   * disabled-with-instructions. */
+   * deployment setting, not VyOS state. Without it, the Upgrades page
+   * doesn't exist, see switchedPages.ts. */
   selfUpgradeEnabled: boolean
-  /** Mirrors the backend's FILE_BROWSER_ENABLED env var - same
-   * piggy-backing reasoning as selfUpgradeEnabled above, so
-   * Layout.tsx can hint the Files nav item is off before the operator
-   * even clicks into it. The actual gating still happens at the
-   * /api/files* endpoints themselves (see FileBrowserRootsResponse/
-   * FileBrowserResult) - this is purely a UI hint. */
+  /** Mirrors the backend's FILE_BROWSER_ENABLED env var. Without it, the
+   * Files page doesn't exist, see switchedPages.ts. */
   fileBrowserEnabled: boolean
   /** Mirrors the backend's CONTAINER_UPDATE_CHECKS_ENABLED env var. */
   containerUpdateChecksEnabled: boolean

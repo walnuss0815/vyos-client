@@ -45,10 +45,12 @@ type Server struct {
 	// for the full rationale on why this is opt-in.
 	ConfigWarningsEnabled bool
 
+	// StaticLogin is true if the app has its own login instead of those of
+	// VyOS's users.
+	StaticLogin bool
 	// SelfUpgradeEnabled mirrors config.Config.SelfUpgradeEnabled -
 	// surfaced to the frontend (via handleSystemInfo) so it knows
-	// whether to show the System > Upgrades tab as enabled or
-	// disabled-with-instructions.
+	// whether there is a System > Upgrades page.
 	SelfUpgradeEnabled bool
 	// SelfUpgradeContainerName mirrors
 	// config.Config.SelfUpgradeContainerName. Only meaningful (and
@@ -96,9 +98,7 @@ type Server struct {
 	// FileBrowserEnabled mirrors config.Config.FileBrowserEnabled -
 	// surfaced both here (handleFileBrowserRoots/handleFiles check it
 	// directly, each returning their own {"enabled": false} shape when
-	// off) and via handleSystemInfo (so Layout.tsx can hint the Files
-	// nav item is off before the operator even clicks into it, the
-	// same way SystemLayout.tsx already does for the Upgrades tab).
+	// off) and via handleSystemInfo (so the UI can leave out the page).
 	FileBrowserEnabled bool
 }
 
