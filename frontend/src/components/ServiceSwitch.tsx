@@ -132,7 +132,13 @@ export default function ServiceSwitch({ name, path, service, start, warning, chi
   )
 }
 
-export function ServiceState({ enabled, paused }: { enabled: boolean; paused?: boolean }) {
-  if (!enabled) return <Badge color="gray">Off</Badge>
-  return paused ? <Badge color="yellow">Paused</Badge> : <Badge color="green">On</Badge>
+interface ServiceStateProps {
+  enabled: boolean
+  paused?: boolean
+  words?: { on: string; off: string }
+}
+
+export function ServiceState({ enabled, paused, words = { on: 'On', off: 'Off' } }: ServiceStateProps) {
+  if (!enabled) return <Badge color="gray">{words.off}</Badge>
+  return paused ? <Badge color="yellow">Paused</Badge> : <Badge color="green">{words.on}</Badge>
 }

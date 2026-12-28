@@ -57,8 +57,10 @@ const CONFIG = {
   system: {
     'host-name': 'edge',
     'name-server': ['192.0.2.53'],
-    login: { user: { anna: { 'full-name': 'Anna Example' } } },
+    login: { user: { anna: { 'full-name': 'Anna Example' } }, radius: { server: { '192.0.2.99': {} } } },
+    'task-scheduler': { task: { nightly: {} } },
     option: { 'keyboard-layout': 'de' },
+    conntrack: { 'table-size': '1000' },
   },
 }
 
@@ -85,6 +87,8 @@ describe('searchEntries', () => {
     ['nas', 'DHCP server: my LAN reservation nas -> /service/dhcp-server/networks/my%20LAN'],
     ['02:00:00:12:34:57', 'DHCP server: my LAN reservation nas -> /service/dhcp-server/networks/my%20LAN'],
     ['192.168.1.0/24', 'DHCP server: Network my LAN -> /service/dhcp-server/networks/my%20LAN'],
+    ['192.0.2.99', 'System: Login RADIUS server 192.0.2.99 -> /system/more/remote-login'],
+    ['nightly', 'System: Scheduled task nightly -> /system/more/tasks'],
     ['192.0.2.77', 'Monitoring: Zabbix agent -> /service/monitoring#zabbix-agent'],
     ['tablet', 'Interfaces: WireGuard peer tablet of wg0 -> /interfaces/wireguard'],
     ['pppoe0', 'Interfaces: PPPoE pppoe0 -> /interfaces/pppoe'],
@@ -114,7 +118,7 @@ describe('searchEntries', () => {
     ['mtu macsec0', 'Config Tree: interfaces macsec macsec0'],
     ['02:00:00:00:00:42', 'Config Tree: interfaces macsec macsec0 security static peer phone'],
     ['192.0.2.9', 'Config Tree: protocols ospf neighbor 192.0.2.9'],
-    ['keyboard-layout', 'Config Tree: system option'],
+    ['table-size', 'Config Tree: system conntrack'],
   ])('finds "%s", which has no page, in the Config Tree', (query, expected) => {
     expect(first(query)?.split(' -> ')[0]).toBe(expected)
   })

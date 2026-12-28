@@ -2,10 +2,12 @@ import type {
   StaticHostMapping,
   SyslogFacilityRule,
   SyslogRemoteHost,
+  SyslogRemoteOptions,
   SystemGeneralSettings,
   SystemUser,
   SystemUserPublicKey,
 } from './systemTypes'
+import { readFields, type FieldPaths } from './configOps'
 import { isRecord, asString, asStringArray, child, isFlagPresent } from './configTree'
 
 // --- general settings --------------------------------------------------
@@ -41,7 +43,8 @@ function parsePublicKey(identifier: string, raw: unknown): SystemUserPublicKey {
   return {
     identifier,
     type: asString(child(raw, 'type')),
-    options: asString(child(raw, 'options')),
+    // VyOS doesn't allow quotes here, and puts them in when it writes the key.
+    options: asString(child(raw, 'options'))?.replaceAll('&quot;', '"'),
     hasKey: child(raw, 'key') !== undefined,
   }
 }
@@ -62,6 +65,13 @@ function parseUser(username: string, raw: unknown): SystemUser {
     hasPassword: child(authRoot, 'encrypted-password') !== undefined,
     hasPlaintextPassword: child(authRoot, 'plaintext-password') !== undefined,
     publicKeys,
+    hasOtpKey: child(child(authRoot, 'otp'), 'key') !== undefined,
+    otpWindow: asString(child(child(authRoot, 'otp'), 'window-size')),
+    otpRateLimit: asString(child(child(authRoot, 'otp'), 'rate-limit')),
+    otpRateTime: asString(child(child(authRoot, 'otp'), 'rate-time')),
+    principals: asStringArray(child(authRoot, 'principal')),
+    homeDirectory: asString(child(raw, 'home-directory')),
+    operatorGroups: asStringArray(child(child(raw, 'operator'), 'group')),
   }
 }
 
@@ -83,17 +93,46 @@ function parseFacilityRules(root: unknown): SyslogFacilityRule[] {
     .sort((a, b) => a.facility.localeCompare(b.facility))
 }
 
+export const BLANK_REMOTE_OPTIONS: SyslogRemoteOptions = {
+  sourceAddress: '',
+  vrf: '',
+  includeTimezone: false,
+  octetCounted: false,
+  tls: false,
+  authMode: '',
+  caCertificate: '',
+  certificate: '',
+  permittedPeers: [],
+}
+
+export const REMOTE_OPTION_PATHS: FieldPaths<SyslogRemoteOptions> = {
+  sourceAddress: ['source-address'],
+  vrf: ['vrf'],
+  includeTimezone: ['format', 'include-timezone'],
+  octetCounted: ['format', 'octet-counted'],
+  tls: ['tls'],
+  authMode: ['tls', 'auth-mode'],
+  caCertificate: ['tls', 'ca-certificate'],
+  certificate: ['tls', 'certificate'],
+  permittedPeers: ['tls', 'permitted-peer'],
+}
+
 function parseRemoteHost(address: string, raw: unknown): SyslogRemoteHost {
   return {
     address,
     facilities: parseFacilityRules(raw),
     protocol: asString(child(raw, 'protocol')),
     port: asString(child(raw, 'port')),
+    options: readFields(raw, BLANK_REMOTE_OPTIONS, REMOTE_OPTION_PATHS),
   }
 }
 
 export function parseSyslogLocal(system: unknown): SyslogFacilityRule[] {
   return parseFacilityRules(child(child(system, 'syslog'), 'local'))
+}
+
+export function parseSyslogConsole(system: unknown): SyslogFacilityRule[] {
+  return parseFacilityRules(child(child(system, 'syslog'), 'console'))
 }
 
 export function parseSyslogRemote(system: unknown): SyslogRemoteHost[] {
@@ -120,6 +159,10 @@ export function userPath(username: string, ...rest: string[]): string[] {
 
 export function syslogLocalPath(...rest: string[]): string[] {
   return systemPath('syslog', 'local', ...rest)
+}
+
+export function syslogConsolePath(...rest: string[]): string[] {
+  return systemPath('syslog', 'console', ...rest)
 }
 
 export function syslogRemotePath(address: string, ...rest: string[]): string[] {

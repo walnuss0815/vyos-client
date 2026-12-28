@@ -27,6 +27,9 @@ var revisionPattern = regexp.MustCompile(
 // ShowRevisions returns the revisions, newest first. It fails with
 // ErrNotConfigured if VyOS doesn't keep any at the moment: the list is
 // outdated then.
+//
+// After the number of revisions was lowered, VyOS still lists all of them, but
+// the files above the limit are gone or belong to other commits.
 func (c *Client) ShowRevisions(ctx context.Context) ([]Revision, error) {
 	text, err := c.Show(ctx, []string{"system", "commit"})
 	if err != nil {
@@ -40,6 +43,13 @@ func (c *Client) ShowRevisions(ctx context.Context) ([]Revision, error) {
 		if number, err := strconv.Atoi(m[1]); err == nil && number == len(revisions) {
 			revisions = append(revisions, Revision{Number: number, Time: m[2], User: m[3], Via: m[4]})
 		}
+	}
+	limit, err := c.ReturnValue(ctx, []string{"system", "config-management", "commit-revisions"})
+	if err != nil && !IsEmptyPath(err) {
+		return nil, err
+	}
+	if n, err := strconv.Atoi(limit); err == nil && n > 0 && n < len(revisions) {
+		revisions = revisions[:n]
 	}
 	return revisions, nil
 }

@@ -109,6 +109,15 @@ describe('maskValue', () => {
     )
   })
 
+  it.each([
+    ['scp://bob:hunt@er/2@192.0.2.1:22/dir', 'scp://••••••••@192.0.2.1:22/dir'],
+    ['git+https://token@example.com/a.git', 'git+https://••••••••@example.com/a.git'],
+    ['tftp://192.0.2.1/dir', 'tftp://192.0.2.1/dir'],
+    ['bob:hunter2@192.0.2.1', MASK_PLACEHOLDER],
+  ])('masks only the user name and password of %s', (url, masked) => {
+    expect(maskValue(['system', 'config-management', 'commit-archive', 'location'], url)).toBe(masked)
+  })
+
   it('leaves a non-sensitive-looking environment variable value unchanged', () => {
     expect(maskValue(['container', 'name', 'web', 'environment', 'TZ', 'value'], 'UTC')).toBe('UTC')
   })

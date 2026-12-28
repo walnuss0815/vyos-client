@@ -152,6 +152,11 @@ export function descriptionError(input: string): string | undefined {
   if (input.includes("'")) return "Can't contain a single quote (')."
 }
 
+/** VyOS doesn't accept quotes in any value. */
+export function quotesError(input: string): string | undefined {
+  if (/['"]/.test(input)) return "Can't contain quotes (' or \")."
+}
+
 function isCidr(text: string): boolean {
   const [address, length, ...rest] = text.split('/')
   if (text === '') return true

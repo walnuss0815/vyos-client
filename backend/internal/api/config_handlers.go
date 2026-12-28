@@ -153,9 +153,15 @@ func (s *Server) handleCommit(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "op must be one of set, delete, comment")
 			return
 		}
-		if o.Op == vyos.OpSet && o.Value == mask.MaskPlaceholder {
-			writeError(w, http.StatusBadRequest, "value is a masked placeholder, not a real value")
-			return
+		if strings.Contains(o.Value, mask.MaskPlaceholder) {
+			if o.Op != vyos.OpDelete {
+				writeError(w, http.StatusBadRequest, "value is a masked placeholder, not a real value")
+				return
+			}
+			var ok bool
+			if o.Value, ok = s.unmaskedValue(w, r, o.Path, o.Value); !ok {
+				return
+			}
 		}
 		ops = append(ops, vyos.ConfigOp{Op: o.Op, Path: o.Path, Value: o.Value})
 	}
@@ -167,6 +173,40 @@ func (s *Server) handleCommit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, newCommitResponse(confirmMinutes))
+}
+
+// unmaskedValue finds the value on the router that is displayed as masked, to
+// delete one of several values of a leaf. If there isn't exactly one, it writes
+// an error and returns false.
+func (s *Server) unmaskedValue(w http.ResponseWriter, r *http.Request, path []string, masked string) (string, bool) {
+	last := len(path) - 1
+	tree, err := s.VyOS.ShowConfig(r.Context(), path[:last])
+	if err != nil && !vyos.IsEmptyPath(err) {
+		s.handleVyOSError(w, "fetching configuration", err)
+		return "", false
+	}
+	node, _ := tree.(map[string]any)
+	values, isList := node[path[last]].([]any)
+	if !isList {
+		values = []any{node[path[last]]}
+	}
+	var found []string
+	for _, value := range values {
+		if text, ok := value.(string); ok && mask.Value(path, text) == masked {
+			found = append(found, text)
+		}
+	}
+	switch len(found) {
+	case 1:
+		return found[0], true
+	case 0:
+		writeError(w, http.StatusConflict,
+			"A value to delete doesn't exist on the router any more. Drop this change from the queue and reload the page.")
+	default:
+		writeError(w, http.StatusUnprocessableEntity,
+			"Several values only differ in their user name or password, so it isn't clear which one to delete. Delete all of them, or use the command line of the router.")
+	}
+	return "", false
 }
 
 func (s *Server) handleCommitConfirm(w http.ResponseWriter, r *http.Request) {
@@ -451,21 +491,23 @@ func (s *Server) vyosError(action string, err error) (status int, message string
 		return http.StatusBadGateway, "failed " + action
 	}
 
+	// A commit also returns what the commit archive says, with the addresses.
+	answer := mask.RedactLog(apiErr.Message)
 	switch apiErr.StatusCode {
 	case http.StatusUnauthorized:
-		s.Logger.Error("vyos api key rejected", "action", action, "error", apiErr.Message)
+		s.Logger.Error("vyos api key rejected", "action", action, "error", answer)
 		return http.StatusInternalServerError, "server is misconfigured (VyOS API key rejected); contact your administrator"
 	case http.StatusBadRequest, http.StatusUnprocessableEntity:
 		// Typically a real validation error from VyOS's commit
 		// process (e.g. "Protocol must be defined if specifying a
 		// port"); safe and useful to show the user directly.
-		message = withoutTraceback(apiErr.Message)
-		if message != apiErr.Message {
-			s.Logger.Error("vyos script failed", "action", action, "error", apiErr.Message)
+		message = withoutTraceback(answer)
+		if message != answer {
+			s.Logger.Error("vyos script failed", "action", action, "error", answer)
 		}
 		return http.StatusUnprocessableEntity, message
 	default:
-		s.Logger.Error("vyos api call failed", "action", action, "error", apiErr.Message, "status", apiErr.StatusCode)
+		s.Logger.Error("vyos api call failed", "action", action, "error", answer, "status", apiErr.StatusCode)
 		return http.StatusBadGateway, "failed " + action
 	}
 }

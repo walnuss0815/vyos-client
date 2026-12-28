@@ -80,6 +80,7 @@ export const AREA_TABS = {
     { to: '/system/power', label: 'Power' },
     { to: '/system/images', label: 'Images' },
     { to: '/system/upgrades', label: 'Upgrades' },
+    { to: '/system/more', label: 'More' },
   ],
   diagnostics: [
     { to: '/diagnostics/ping', label: 'Ping' },
@@ -91,6 +92,17 @@ export const AREA_TABS = {
     { to: '/config-tree/tree', label: 'Tree' },
     { to: '/config-tree/set-commands', label: 'Set Commands' },
     { to: '/config-tree/import', label: 'Import' },
+  ],
+}
+
+/** The pages below the tab "More" of an area, also for the search. */
+export const MORE_PAGES = {
+  system: [
+    { to: '/system/more/tasks', title: 'Scheduled tasks' },
+    { to: '/system/more/commit-archive', title: 'Commit archive' },
+    { to: '/system/more/login', title: 'Login options' },
+    { to: '/system/more/remote-login', title: 'RADIUS and TACACS+' },
+    { to: '/system/more/options', title: 'System options' },
   ],
 }
 

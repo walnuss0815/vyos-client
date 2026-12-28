@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Button, Code, Stack, Text } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Stack, Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -33,10 +33,9 @@ export default function HistoryPage() {
   if (isNotConfigured(error)) {
     return (
       <Alert color="yellow" title="VyOS doesn't keep a history at the moment">
-        For this, set <Code>system config-management commit-revisions</Code> to the number of commits to keep, such as
-        100, in the{' '}
-        <Anchor component={Link} to="/config-tree" inherit>
-          Config Tree
+        For this, enter how many versions to keep, such as 100, in the{' '}
+        <Anchor component={Link} to="/system/more/commit-archive" inherit>
+          commit archive
         </Anchor>
         .
       </Alert>

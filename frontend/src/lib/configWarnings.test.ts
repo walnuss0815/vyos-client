@@ -21,7 +21,17 @@ function ruleset(overrides: Partial<FirewallRuleset> = {}): FirewallRuleset {
 }
 
 function user(overrides: Partial<SystemUser> = {}): SystemUser {
-  return { username: 'alice', disabled: false, hasPassword: false, hasPlaintextPassword: false, publicKeys: [], ...overrides }
+  return {
+    username: 'alice',
+    disabled: false,
+    hasPassword: false,
+    hasPlaintextPassword: false,
+    publicKeys: [],
+    hasOtpKey: false,
+    principals: [],
+    operatorGroups: [],
+    ...overrides,
+  }
 }
 
 function inputs(overrides: Partial<ConfigWarningInputs> = {}): ConfigWarningInputs {

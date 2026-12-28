@@ -32,6 +32,11 @@ func TestShowRevisions(t *testing.T) {
 		t.Errorf("got %+v, %v", got, err)
 	}
 
+	fake.Config["system"] = map[string]any{"config-management": map[string]any{"commit-revisions": "2"}}
+	if got, err := c.ShowRevisions(ctx); err != nil || !slices.Equal(got, want[:2]) {
+		t.Errorf("after the limit was lowered: got %+v, %v", got, err)
+	}
+
 	fake.ShowOutputs["system commit"] = "commit-revisions is not configured;\ncommit log is empty or stale:\n\n0  2026-12-26 22:16:05  by root  via cli\n"
 	if got, err := c.ShowRevisions(ctx); !errors.Is(err, vyos.ErrNotConfigured) {
 		t.Errorf("without commit-revisions: got %+v, %v", got, err)

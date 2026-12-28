@@ -193,6 +193,14 @@ Rollback there additionally asks for a
 confirmation before the request is even sent, since (unlike the bar's own
 version) there's no committed-changes list to review first.
 
+### One-time codes
+
+The secret of a user is created in the browser (`frontend/src/lib/otp.ts`) and
+shown once as a QR code. Like a password, it is only sent with the commit and
+never stored in the browser. It can only be queued after a code from the
+authenticator app was entered, which the browser checks itself. For this, it
+needs the page over HTTPS.
+
 ### History
 
 VyOS archives the configuration after each commit, numbered from 0, the
@@ -208,6 +216,9 @@ from `show system commit`, and can restore one:
   its own file `/config/archive/config.boot.N.gz`, with the same
   commit-confirm timer as a commit. The configuration never reaches the
   browser.
+- After `commit-revisions` was lowered, VyOS still lists the older revisions,
+  but the files with these numbers are gone or belong to other commits.
+  `vyos.ShowRevisions` leaves them out.
 - All numbers shift with each commit. Requests therefore contain the time of
   the revision and of the newest one in the list that the user has seen, and
   the backend answers 409 if they don't match the current list.

@@ -13,6 +13,7 @@ package mask
 import (
 	_ "embed"
 	"encoding/json"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -27,11 +28,13 @@ var sensitiveFieldsJSON []byte
 type fieldList struct {
 	SensitiveLeafNames   []string `json:"sensitiveLeafNames"`
 	SensitivePaths       []string `json:"sensitivePaths"`
+	SensitiveURLPaths    []string `json:"sensitiveUrlPaths"`
 	SensitiveKeyPatterns []string `json:"sensitiveKeyPatterns"`
 }
 
 var sensitiveLeafNames map[string]struct{}
 var sensitivePaths [][]string
+var sensitiveURLPaths [][]string
 var sensitiveKeyPatterns []string
 
 func init() {
@@ -45,6 +48,9 @@ func init() {
 	}
 	for _, path := range fl.SensitivePaths {
 		sensitivePaths = append(sensitivePaths, strings.Fields(normalize(path)))
+	}
+	for _, path := range fl.SensitiveURLPaths {
+		sensitiveURLPaths = append(sensitiveURLPaths, strings.Fields(normalize(path)))
 	}
 	sensitiveKeyPatterns = make([]string, len(fl.SensitiveKeyPatterns))
 	for i, pattern := range fl.SensitiveKeyPatterns {
@@ -101,10 +107,10 @@ func IsSensitiveIdentifier(name string) bool {
 	return false
 }
 
-// endsWithSensitivePath reports whether path ends like one of the
-// sensitivePaths in shared/sensitive-fields.json.
-func endsWithSensitivePath(path []string) bool {
-	return slices.ContainsFunc(sensitivePaths, func(end []string) bool {
+// endsLike reports whether path ends like one of ends, which are from
+// shared/sensitive-fields.json.
+func endsLike(path []string, ends [][]string) bool {
+	return slices.ContainsFunc(ends, func(end []string) bool {
 		if len(path) < len(end) {
 			return false
 		}
@@ -120,7 +126,7 @@ func endsWithSensitivePath(path []string) bool {
 // IsMaskedPath reports whether the leaf at path should be masked -
 // either because its own leaf name is an exact sensitive match (see
 // IsSensitivePath), because the path ends like one of the
-// sensitivePaths, or because it's the generic "value" leaf of a
+// sensitivePaths or sensitiveUrlPaths, or because it's the generic "value" leaf of a
 // tag-node collection (container/event-handler environment variables,
 // labels, sysctl parameters, and any future config shaped the same
 // way: `<tag> <identifier> value <value>`) whose own identifier - the
@@ -134,7 +140,7 @@ func endsWithSensitivePath(path []string) bool {
 // ancestry beyond that) is deliberate: it keeps this correct
 // regardless of how deep the tag-node collection itself is nested.
 func IsMaskedPath(path []string) bool {
-	if IsSensitivePath(path) || endsWithSensitivePath(path) {
+	if IsSensitivePath(path) || endsLike(path, sensitivePaths) || endsLike(path, sensitiveURLPaths) {
 		return true
 	}
 	if len(path) < 2 || path[len(path)-1] != "value" {
@@ -143,9 +149,22 @@ func IsMaskedPath(path []string) bool {
 	return IsSensitiveIdentifier(path[len(path)-2])
 }
 
+// urlLogin matches a URL with a user name or password. A password can contain
+// an unescaped "@", so everything up to the last one is masked.
+var urlLogin = regexp.MustCompile(`(?s)^([A-Za-z][A-Za-z0-9+.-]*://).*@([^@]*)$`)
+
 // Value returns value unchanged if path is not masked, or
-// MaskPlaceholder if it is (see IsMaskedPath).
+// MaskPlaceholder if it is (see IsMaskedPath). Of a URL, only the user name
+// and password are replaced.
 func Value(path []string, value string) string {
+	if endsLike(path, sensitiveURLPaths) {
+		if !strings.Contains(value, "@") {
+			return value
+		}
+		if m := urlLogin.FindStringSubmatch(value); m != nil {
+			return m[1] + MaskPlaceholder + "@" + m[2]
+		}
+	}
 	if IsMaskedPath(path) {
 		return MaskPlaceholder
 	}
@@ -178,30 +197,16 @@ func Tree(node any, path []string) any {
 		}
 		return out
 	case []any:
-		if IsMaskedPath(path) {
-			return maskSlice(len(v))
-		}
 		out := make([]any, len(v))
 		for i, child := range v {
 			out[i] = Tree(child, path)
 		}
 		return out
 	case string:
-		if IsMaskedPath(path) {
-			return MaskPlaceholder
-		}
-		return v
+		return Value(path, v)
 	default:
 		return v
 	}
-}
-
-func maskSlice(n int) []any {
-	out := make([]any, n)
-	for i := range out {
-		out[i] = MaskPlaceholder
-	}
-	return out
 }
 
 // Words returns a copy of the words of a setting, its path and value, with
@@ -211,8 +216,8 @@ func maskSlice(n int) []any {
 func Words(words []string) []string {
 	out := slices.Clone(words)
 	last := len(words) - 1
-	if last > 0 && IsMaskedPath(words[:last]) {
-		out[last] = MaskPlaceholder
+	if last > 0 {
+		out[last] = Value(words[:last], words[last])
 	}
 	for i := 2; i <= last; i++ {
 		if words[i-2] == "snmp" && words[i-1] == "community" {

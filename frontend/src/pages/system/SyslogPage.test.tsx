@@ -10,6 +10,7 @@ import SyslogPage from './SyslogPage'
 const SYSTEM = {
   syslog: {
     local: { facility: { all: { level: 'info' }, auth: {} } },
+    console: { facility: { kern: {} } },
     remote: { '10.0.0.1': { facility: { all: { level: 'debug' } }, protocol: 'tcp', port: '6514' } },
   },
 }
@@ -19,6 +20,7 @@ const remote = (...rest: string[]) => ['system', 'syslog', 'remote', ...rest]
 const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
 const choice = (name: string) => screen.getByRole('combobox', { name })
 const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+const queue = () => userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Queue changes' }))
 
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
@@ -28,7 +30,7 @@ beforeEach(() => {
 
 async function openForm(button: string) {
   renderWithProviders(<SyslogPage />)
-  await userEvent.click(await screen.findByRole('button', { name: button }))
+  await userEvent.click((await screen.findAllByRole('button', { name: button }))[0])
   await screen.findByRole('dialog')
 }
 
@@ -53,7 +55,7 @@ describe('SyslogPage', () => {
     expect(choice('Facility')).toHaveAccessibleDescription('There already is a rule for auth.')
     await userEvent.selectOptions(choice('Facility'), 'kern')
     await userEvent.selectOptions(choice('Level'), 'warning')
-    await click('Queue changes')
+    await queue()
     expect(queuedOps()).toEqual([{ op: 'set', path: local('kern', 'level'), value: 'warning' }])
   })
 
@@ -61,7 +63,7 @@ describe('SyslogPage', () => {
     await openForm('Edit local logging rule all')
     expect(choice('Facility')).toBeDisabled()
     await userEvent.selectOptions(choice('Level'), 'debug')
-    await click('Queue changes')
+    await queue()
     await click('Delete local logging rule auth')
     expect(queuedOps()).toEqual([
       { op: 'set', path: local('all', 'level'), value: 'debug' },
@@ -72,13 +74,13 @@ describe('SyslogPage', () => {
   it('adds a server, which needs a rule', async () => {
     await openForm('Add server')
     await fill(screen.getByRole('textbox', { name: 'Address' }), 'logs.example.com')
-    await click('Queue changes')
+    await queue()
     expect(screen.getByText('Add a rule, or nothing is sent.')).toBeInTheDocument()
     expect(queuedOps()).toEqual([])
 
     await userEvent.click(screen.getAllByRole('button', { name: 'Add rule' }).at(-1)!)
     expect(choice('Facility')).toHaveValue('all')
-    await click('Queue changes')
+    await queue()
     expect(queuedOps()).toEqual([{ op: 'set', path: remote('logs.example.com', 'facility', 'all') }])
   })
 
@@ -90,7 +92,7 @@ describe('SyslogPage', () => {
     expect(screen.getByRole('textbox', { name: 'Port' })).toHaveAccessibleDescription(/from 1 to 65535/)
     await fill(screen.getByRole('textbox', { name: 'Port' }), '1514')
     await userEvent.selectOptions(choice('Level'), 'info')
-    await click('Queue changes')
+    await queue()
     expect(queuedOps()).toEqual([
       { op: 'set', path: remote('10.0.0.1', 'protocol'), value: 'udp' },
       { op: 'set', path: remote('10.0.0.1', 'port'), value: '1514' },
@@ -98,5 +100,34 @@ describe('SyslogPage', () => {
     ])
     await click('Delete syslog server 10.0.0.1')
     expect(queuedOps().at(-1)).toEqual({ op: 'delete', path: remote('10.0.0.1') })
+  })
+
+  it('encrypts what is sent to a server', async () => {
+    await openForm('Edit syslog server 10.0.0.1')
+    await click('Encryption (TLS)')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Encrypt the messages' }))
+    await userEvent.selectOptions(choice('Check of the server'), 'certvalid')
+    expect(choice('CA')).toHaveAccessibleDescription(/Needed to check/)
+    await fill(choice('CA'), 'example-root')
+    await queue()
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: remote('10.0.0.1', 'tls') },
+      { op: 'set', path: remote('10.0.0.1', 'tls', 'auth-mode'), value: 'certvalid' },
+      { op: 'set', path: remote('10.0.0.1', 'tls', 'ca-certificate'), value: 'example-root' },
+    ])
+  })
+
+  it('has rules for the console and settings', async () => {
+    await openForm('Edit console logging rule kern')
+    await userEvent.selectOptions(choice('Level'), 'crit')
+    await queue()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Send the full host name' }))
+    await fill(screen.getByRole('textbox', { name: 'A mark every (seconds)' }), '60')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: ['system', 'syslog', 'console', 'facility', 'kern', 'level'], value: 'crit' },
+      { op: 'set', path: ['system', 'syslog', 'preserve-fqdn'] },
+      { op: 'set', path: ['system', 'syslog', 'marker', 'interval'], value: '60' },
+    ])
   })
 })

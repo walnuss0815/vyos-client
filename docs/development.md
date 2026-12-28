@@ -174,6 +174,10 @@ in `frontend/src/components/` and describe their props themselves.
   them too. If a page shows entries of the configuration, add their paths to
   the table in [searchEntries.ts](../frontend/src/lib/searchEntries.ts):
   otherwise the search opens them in the Config Tree.
+- An area with many rare pages has a tab "More" with a `UsageList` of them.
+  They are in `MORE_PAGES` in [areaTabs.ts](../frontend/src/pages/areaTabs.ts),
+  and `MoreLayout` gives each a title and the way back
+  ([example](../frontend/src/pages/system/MorePage.tsx)).
 - `LoadState` shows the loader or the error until there is data. Don't
   return early on an error: that would throw away what is being typed.
 - `DataTable` shows the list. The first column is the name. Put a short

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  BLANK_REMOTE_OPTIONS,
   parseGeneralSettings,
   parseStaticHostMappings,
   parseSyslogLocal,
@@ -84,7 +85,7 @@ describe('users', () => {
         },
       },
     }
-    expect(parseUsers(system)).toEqual([
+    expect(parseUsers(system)).toMatchObject([
       {
         username: 'alice',
         fullName: 'Alice Example',
@@ -116,7 +117,7 @@ describe('users', () => {
           alice: {
             authentication: {
               'public-keys': {
-                'alice@laptop': { key: 'AAAAB3...', type: 'ssh-ed25519', options: 'from="10.0.0.0/24"' },
+                'alice@laptop': { key: 'AAAAB3...', type: 'ssh-ed25519', options: 'from=&quot;10.0.0.0/24&quot;' },
               },
             },
           },
@@ -127,6 +128,27 @@ describe('users', () => {
       { identifier: 'alice@laptop', type: 'ssh-ed25519', options: 'from="10.0.0.0/24"', hasKey: true },
     ])
     expect(parseUsers(system)[0].publicKeys[0]).not.toHaveProperty('key')
+  })
+
+  it('parses one-time codes, certificates, the home directory and operator groups', () => {
+    const system = {
+      login: {
+        user: {
+          alice: {
+            authentication: { otp: { key: '••••••••', 'window-size': '5' }, principal: 'alice' },
+            'home-directory': '/home/a',
+            operator: { group: ['a', 'b'] },
+          },
+        },
+      },
+    }
+    expect(parseUsers(system)[0]).toMatchObject({
+      hasOtpKey: true,
+      otpWindow: '5',
+      principals: ['alice'],
+      homeDirectory: '/home/a',
+      operatorGroups: ['a', 'b'],
+    })
   })
 
   it('sorts users by username', () => {
@@ -156,7 +178,7 @@ describe('syslog', () => {
         },
       },
     }
-    expect(parseSyslogRemote(system)).toEqual([
+    expect(parseSyslogRemote(system)).toMatchObject([
       {
         address: '10.0.0.1',
         facilities: [{ facility: 'all', level: 'debug' }],
@@ -164,6 +186,18 @@ describe('syslog', () => {
         port: '6514',
       },
     ])
+  })
+
+  it('parses the options of a remote host', () => {
+    const host = { vrf: 'mgmt', format: { 'octet-counted': {} }, tls: { 'auth-mode': 'name', 'permitted-peer': 'a' } }
+    expect(parseSyslogRemote({ syslog: { remote: { '10.0.0.1': host } } })[0].options).toEqual({
+      ...BLANK_REMOTE_OPTIONS,
+      vrf: 'mgmt',
+      octetCounted: true,
+      tls: true,
+      authMode: 'name',
+      permittedPeers: ['a'],
+    })
   })
 
   it('sorts remote hosts by address', () => {

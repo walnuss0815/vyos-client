@@ -171,7 +171,12 @@ that is down, a red bar above every page says so. It opens to a list with links.
   (Backup), Power with "Save now" and "Rollback", Images of VyOS itself with a button to check for updates, and
   Upgrades of this app. The Upgrades page only
   exists if it is switched on, see
-  [configuration-reference.md](configuration-reference.md).
+  [configuration-reference.md](configuration-reference.md). **More** lists what
+  is needed less often: scheduled tasks, a copy of the configuration on a
+  server after each commit, login banners and operators, RADIUS and TACACS+,
+  and system options such as a proxy and kernel parameters. One-time codes are
+  set up for each user under Users. SSH and the console ask for them, this app
+  doesn't.
 - **Diagnostics** — ping, traceroute, the connections of an address, also
   behind NAT, and the processes with the most memory. Ping needs VyOS 2026.11
   or newer.
