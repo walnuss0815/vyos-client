@@ -129,4 +129,48 @@ describe('DnsDynamicPage', () => {
       { op: 'delete', path: [...PATH, 'interval'] },
     ])
   })
+
+  const result = (hostname: string, ipv4Status: string, lastUpdate = '') => ({
+    hostname,
+    ipv4: ipv4Status === 'good' ? '192.0.2.1' : '',
+    ipv4Status,
+    ipv6: '',
+    ipv6Status: 'noconnect',
+    lastUpdate,
+  })
+  const loadResults = (...results: object[]) =>
+    server.use(http.get('/api/service/dns/dynamic/status', () => HttpResponse.json({ results })))
+
+  it('shows the last result for each host name', async () => {
+    loadResults(
+      result('home.example.com', 'good', '2026-12-27 22:14:06'),
+      result('a.example.org', 'badauth', '1970-01-01 00:00:00'),
+    )
+    await open()
+    expect(await screen.findByRole('row', { name: 'home.example.com Updated 192.0.2.1 2026-12-27 22:14:06' })).toBeInTheDocument()
+    expect(row(/^a\.example\.org Failed login rejected never$/)).toBeInTheDocument()
+    expect(screen.queryByText(/doesn't say which host name/)).not.toBeInTheDocument()
+  })
+
+  it('says that VyOS leaves the names out', async () => {
+    loadResults(result('', 'good'), result('', 'badauth'))
+    await open()
+    expect(await screen.findByText(/doesn't say which host name/)).toBeInTheDocument()
+    expect(row(/^not named Failed login rejected$/)).toBeInTheDocument()
+  })
+
+  it('asks for no results without entries', async () => {
+    let asked = false
+    load({})
+    server.use(
+      http.get('/api/service/dns/dynamic/status', () => {
+        asked = true
+        return HttpResponse.json({ results: [] })
+      }),
+    )
+    renderWithProviders(<DnsDynamicPage />)
+    expect(await screen.findByText('No dynamic DNS entries yet.')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Live status' })).not.toBeInTheDocument()
+    expect(asked).toBe(false)
+  })
 })

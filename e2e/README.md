@@ -224,7 +224,9 @@ one commit, then changed), `service-dhcpv6-server.spec.ts` (a network with
 a range, a reservation and a delegated prefix, likewise, and its empty list
 of leases),
 `service-router-advert.spec.ts` (prefixes, name servers and a route,
-likewise), `routing-bgp.spec.ts` (neighbors, a peer group,
+likewise), `service-status.spec.ts` (the live state of NTP, Dynamic DNS, DNS
+forwarding and LLDP without a partner, and checks for updates against a small
+server of the test), `routing-bgp.spec.ts` (neighbors, a peer group,
 networks and redistribution, created, changed and removed, and the state of
 neighbors that are shut down or don't answer) and
 `routing-ospf.spec.ts` (OSPF and OSPFv3 with areas, interfaces and keys,
@@ -328,6 +330,9 @@ happened, not a real test failure; just retry once load settles.
 - **DHCP and DHCPv6 leases aren't covered**, because no device asks for one:
   the specs only see the empty lists. The parsers are tested with examples
   instead.
+- **LLDP neighbors and successful dynamic DNS updates aren't covered**, because
+  they need a second machine or a provider. The parsers are tested with
+  examples instead.
 - **BGP/OSPF neighbor/peering behavior isn't exercised** - only
   config that doesn't need a peer that answers, and the live state without
   one. A real two-VM (or VM +

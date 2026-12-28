@@ -661,6 +661,83 @@ export function getOspfNeighbors(version: 'ospf' | 'ospfv3'): Promise<{ neighbor
   return apiRequest(`/api/protocols/${version}/neighbors`)
 }
 
+/** What the router does with a time server. "wrong" and "variable" ones are
+ * not used, and "unusable" ones don't answer or aren't checked yet. Empty if
+ * it isn't known. */
+export type NtpSourceState = 'current' | 'combined' | 'notCombined' | 'unusable' | 'wrong' | 'variable' | ''
+
+export interface NtpSource {
+  /** Can differ from the name in the configuration. */
+  name: string
+  /** Whether VyOS has cut the end of the name off. */
+  truncated?: boolean
+  state: NtpSourceState
+}
+
+export interface NtpStatus {
+  /** "local" while the router only follows its own clock, and empty if it
+   * isn't known. */
+  state: 'synced' | 'unsynced' | 'local' | ''
+  /** The full name of the server that the clock follows. */
+  source?: string
+  sources: NtpSource[]
+}
+
+export function getNtpStatus(): Promise<NtpStatus> {
+  return apiRequest('/api/service/ntp/status')
+}
+
+/** The last result for a host name, as VyOS prints it. */
+export interface DynamicDnsResult {
+  /** Empty on versions that don't say it. */
+  hostname: string
+  ipv4: string
+  ipv4Status: string
+  ipv6: string
+  ipv6Status: string
+  lastUpdate: string
+}
+
+export function getDynamicDnsStatus(): Promise<{ results: DynamicDnsResult[] }> {
+  return apiRequest('/api/service/dns/dynamic/status')
+}
+
+/** The cache of the DNS forwarder. `size` is a text like "8.14 kbytes". */
+export interface DnsForwardingStatus {
+  entries: number
+  maxEntries: number
+  size: string
+}
+
+export function getDnsForwardingStatus(): Promise<DnsForwardingStatus> {
+  return apiRequest('/api/service/dns/forwarding/status')
+}
+
+export interface LldpNeighbor {
+  device: string
+  localPort: string
+  remotePort: string
+  platform: string
+}
+
+export function getLldpNeighbors(): Promise<{ neighbors: LldpNeighbor[] }> {
+  return apiRequest('/api/service/lldp/neighbors')
+}
+
+/** The version that the update address offers, which isn't always newer. */
+export interface SystemUpdate {
+  installed: string
+  offered: string
+  /** The image. Absent if there is none to show. */
+  url?: string
+}
+
+/** Makes the router contact its update address: only call it when the user
+ * asks for it. */
+export function checkSystemUpdate(): Promise<SystemUpdate> {
+  return apiRequest('/api/system/images/check-update', { method: 'POST' })
+}
+
 export interface ContainerImage {
   id: string
   /** Whichever of podman's own "Names"/"RepoTags" fields was

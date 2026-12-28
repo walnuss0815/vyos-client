@@ -152,6 +152,7 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("POST /api/system/images", authed(s.handleAddSystemImage))
 	mux.Handle("DELETE /api/system/images", authed(s.handleDeleteSystemImage))
 	mux.Handle("PUT /api/system/images/default", authed(s.handleSetDefaultSystemImage))
+	mux.Handle("POST /api/system/images/check-update", authed(s.handleCheckSystemUpdate))
 	mux.Handle("GET /api/system/self-upgrade", authed(s.handleSelfUpgradeStatus))
 	mux.Handle("GET /api/interfaces", authed(s.handleInterfaces))
 	mux.Handle("GET /api/interfaces/link", authed(s.handleInterfaceLinks))
@@ -162,6 +163,10 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /api/dhcp/leases", authed(s.handleDHCPLeases))
 	mux.Handle("GET /api/dhcpv6/leases", authed(s.handleDHCPv6Leases))
 	mux.Handle("GET /api/neighbors/{family}", authed(s.handleNeighbors))
+	mux.Handle("GET /api/service/ntp/status", authed(s.handleNTPStatus))
+	mux.Handle("GET /api/service/dns/dynamic/status", authed(s.handleDynamicDNSStatus))
+	mux.Handle("GET /api/service/dns/forwarding/status", authed(s.handleDNSForwardingStatus))
+	mux.Handle("GET /api/service/lldp/neighbors", authed(s.handleLLDPNeighbors))
 	mux.Handle("GET /api/logs", authed(s.handleLogs))
 
 	mux.Handle("GET /api/firewall/hits", authed(s.handleFirewallHits))

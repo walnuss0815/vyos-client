@@ -1,4 +1,4 @@
-import { Button, Fieldset, SimpleGrid, Stack } from '@mantine/core'
+import { Button, Fieldset, Paper, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import CheckField from '../../components/CheckField'
 import DataTable, { type Column } from '../../components/DataTable'
@@ -13,9 +13,11 @@ import Section from '../../components/Section'
 import SelectField from '../../components/SelectField'
 import ServiceSwitch from '../../components/ServiceSwitch'
 import SettingsForm from '../../components/SettingsForm'
+import StatusPanel from '../../components/StatusPanel'
 import TextField from '../../components/TextField'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
 import { useServiceConfig } from '../../hooks/useServiceConfig'
+import { useDnsForwardingStatus } from '../../hooks/useServiceStatus'
 import { child } from '../../lib/configTree'
 import { ipAddressError, listenAddressError, newNameError, numberError, prefixError } from '../../lib/fieldChecks'
 import type { Queued, QueuedNode } from '../../lib/queuedRows'
@@ -55,6 +57,7 @@ export default function DnsForwardingPage() {
     (domain) => dnsDomainPath(domain.name),
   )
   const [form, setForm] = useState<{ domain?: DnsDomain }>()
+  const status = useDnsForwardingStatus(dnsForwarding.committed.enabled)
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
@@ -64,6 +67,18 @@ export default function DnsForwardingPage() {
         service={dnsForwarding}
         start={(onClose) => <ForwardingForm config={dnsForwarding} onClose={onClose} />}
       >
+        {dnsForwarding.committed.enabled && (
+          <StatusPanel title="Cache" query={status} error="Failed to load the state of the cache.">
+            {({ entries, maxEntries, size }) => (
+              <Paper withBorder px="md" py="xs">
+                <Text size="sm">
+                  {entries.toLocaleString('en')} of at most {maxEntries.toLocaleString('en')} entries
+                  {size && `, ${size}`}
+                </Text>
+              </Paper>
+            )}
+          </StatusPanel>
+        )}
         <Section title="Settings">
           <ForwardingForm config={dnsForwarding} />
         </Section>

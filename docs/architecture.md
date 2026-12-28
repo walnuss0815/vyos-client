@@ -267,8 +267,14 @@ interval
 deliberately not `sessionStorage`, since this is a UI preference the
 user would expect to survive across browser sessions, unlike the
 pending-changes cart above) rather than only refetching on a page
-reload. DHCP and DHCPv6 leases refresh once a minute at most, because
-VyOS needs several seconds for them on some releases.
+reload. DHCP and DHCPv6 leases and the NTP status refresh once a minute at
+most, because VyOS needs several seconds for them on some releases.
+
+The check for VyOS updates (`POST /api/system/images/check-update`) only runs
+when the user asks for it: the router contacts the address in `system
+update-check url` each time. The app itself doesn't contact it. What VyOS
+prints about a failure can contain that address and a password in it, so the
+backend replaces it with a message of its own.
 
 ### Dashboard live charts: bytes/sec is derived client-side
 

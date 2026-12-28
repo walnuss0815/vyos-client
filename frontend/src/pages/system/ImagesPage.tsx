@@ -7,6 +7,7 @@ import DataTable, { type Column } from '../../components/DataTable'
 import InstantAction from '../../components/InstantAction'
 import LoadState from '../../components/LoadState'
 import RowAction from '../../components/RowAction'
+import SystemUpdates from '../../components/system/SystemUpdates'
 import TextField from '../../components/TextField'
 import { useSystemImages } from '../../hooks/useSystemImages'
 import { addSystemImage, deleteSystemImage, setDefaultSystemImage, type SystemImage } from '../../lib/vyosApi'
@@ -26,15 +27,15 @@ export default function ImagesPage() {
   const running = images.find((image) => image.isRunning)
   const next = images.find((image) => image.isDefaultBoot)
 
+  function onInstalled(message: string) {
+    setInstalled(message || 'The image is installed.')
+    return refresh()
+  }
+
   return (
     <>
       <AreaAction>
-        <InstallAction
-          onInstalled={(message) => {
-            setInstalled(message || 'The image is installed.')
-            return refresh()
-          }}
-        />
+        <InstallAction onInstalled={onInstalled} />
       </AreaAction>
 
       <LoadState loaded={data !== undefined} isError={isError} error="Failed to load system images.">
@@ -99,12 +100,24 @@ export default function ImagesPage() {
           />
         </Stack>
       </LoadState>
+      <div className="mt-6">
+        <SystemUpdates
+          install={(url) => <InstallAction key={url} label="Install this version" address={url} onInstalled={onInstalled} />}
+        />
+      </div>
     </>
   )
 }
 
-function InstallAction({ onInstalled }: { onInstalled: (message: string) => Promise<unknown> }) {
-  const [url, setUrl] = useState('')
+interface InstallActionProps {
+  label?: string
+  /** What the field for the address starts with. */
+  address?: string
+  onInstalled: (message: string) => Promise<unknown>
+}
+
+function InstallAction({ label = 'Install image', address = '', onInstalled }: InstallActionProps) {
+  const [url, setUrl] = useState(address)
   const [acknowledged, setAcknowledged] = useState(false)
   const [installing, setInstalling] = useState(false)
 
@@ -112,7 +125,7 @@ function InstallAction({ onInstalled }: { onInstalled: (message: string) => Prom
     setInstalling(true)
     try {
       const { message } = await addSystemImage(url.trim())
-      setUrl('')
+      setUrl(address)
       setAcknowledged(false)
       await onInstalled(message)
     } finally {
@@ -126,7 +139,7 @@ function InstallAction({ onInstalled }: { onInstalled: (message: string) => Prom
       confirmLabel="Install"
       disabled={url.trim() === '' || !acknowledged}
       run={install}
-      trigger={(props) => <Button {...props}>Install image</Button>}
+      trigger={(props) => <Button {...props}>{label}</Button>}
     >
       <Stack gap="sm">
         <TextField

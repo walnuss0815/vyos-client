@@ -73,6 +73,7 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 			},
 		},
 		"config-management": map[string]any{"commit-revisions": "100"},
+		"update-check":      map[string]any{"url": "https://updates.example.com/version.json"},
 		"syslog": map[string]any{
 			"local": map[string]any{
 				"facility": map[string]any{
@@ -1130,6 +1131,7 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 	seedRoutingNeighbors(fake)
 	seedNeighbors(fake)
 	seedDHCPv6Leases(fake, elapsed)
+	seedServiceStatus(fake)
 }
 
 // seedShowOutputs populates the operational-mode ("show ...") data the

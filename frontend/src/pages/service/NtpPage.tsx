@@ -10,13 +10,16 @@ import LoadState from '../../components/LoadState'
 import RowAction from '../../components/RowAction'
 import Section from '../../components/Section'
 import SelectField from '../../components/SelectField'
+import NtpStatusPanel, { NtpSourceBadge } from '../../components/service/NtpStatusPanel'
 import ServiceSwitch from '../../components/ServiceSwitch'
 import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
 import VrfField from '../../components/VrfField'
 import { useServiceConfig } from '../../hooks/useServiceConfig'
+import { useNtpStatus } from '../../hooks/useServiceStatus'
 import { child } from '../../lib/configTree'
 import { cidrError, listenAddressError, newNameError, numberError, onePerFamilyError } from '../../lib/fieldChecks'
+import { matchNtpSources } from '../../lib/ntpSources'
 import type { Queued, QueuedNode } from '../../lib/queuedRows'
 import {
   BLANK_NTP_SERVER,
@@ -70,7 +73,7 @@ const OPTIONS: { key: keyof NtpServerValues; label: string; short: string; hint:
   },
 ]
 
-const columns: Column<NtpServer>[] = [
+const columns: Column<Queued<NtpServer>>[] = [
   { label: 'Server', render: (server) => server.name, compare: (a, b) => compareStrings(a.name, b.name), mono: true },
   {
     label: 'Options',
@@ -82,21 +85,37 @@ const columns: Column<NtpServer>[] = [
 ]
 
 export default function NtpPage() {
-  const { ntp, rows, loaded, isError } = useServiceConfig()
+  const { ntp, rows, data, loaded, isError } = useServiceConfig()
   const servers = rows(
     (service) => parseNtpServers(child(service, 'ntp')),
     (server) => ntpServerPath(server.name),
   )
   const [form, setForm] = useState<{ server?: NtpServer }>()
 
+  const status = useNtpStatus(ntp.committed.enabled)
+  const committed = parseNtpServers(child(data?.data, 'ntp'))
+  const { byServer, others } = matchNtpSources(
+    committed.map((server) => server.name),
+    status.data?.sources ?? [],
+  )
+  const stateColumn: Column<Queued<NtpServer>> = {
+    label: 'State',
+    render: ({ name }) => {
+      const source = byServer.get(name)
+      const watched = committed.some((server) => server.name === name && server.noselect)
+      return source && <NtpSourceBadge source={source} watched={watched} />
+    },
+  }
+
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
       <ServiceSwitch name={NAME} path={ntpPath()} service={ntp}>
+        {ntp.committed.enabled && <NtpStatusPanel query={status} others={others} />}
         <Section title="Servers" action={<Button onClick={() => setForm({})}>Add server</Button>}>
           <DataTable
             rows={servers}
             rowKey={(server) => server.name}
-            columns={columns}
+            columns={byServer.size > 0 ? [...columns, stateColumn] : columns}
             actions={(server) => {
               const target = `NTP server ${server.name}`
               return (

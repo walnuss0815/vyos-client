@@ -101,6 +101,22 @@ export const handlers = [
     return HttpResponse.json({ neighbors: [] })
   }),
 
+  http.get('/api/service/ntp/status', () => {
+    return HttpResponse.json({ state: 'synced', source: 'time.example.net', sources: [] })
+  }),
+
+  http.get('/api/service/dns/dynamic/status', () => {
+    return HttpResponse.json({ results: [] })
+  }),
+
+  http.get('/api/service/dns/forwarding/status', () => {
+    return HttpResponse.json({ entries: 0, maxEntries: 10000, size: '0.00 kbytes' })
+  }),
+
+  http.get('/api/service/lldp/neighbors', () => {
+    return HttpResponse.json({ neighbors: [] })
+  }),
+
   http.get('/api/logs', () => {
     return HttpResponse.json({ lines: [], truncated: false })
   }),

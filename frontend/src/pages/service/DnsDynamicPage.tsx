@@ -11,6 +11,7 @@ import RowAction from '../../components/RowAction'
 import SecretField from '../../components/SecretField'
 import Section from '../../components/Section'
 import SelectField from '../../components/SelectField'
+import DynamicDnsStatusPanel from '../../components/service/DynamicDnsStatusPanel'
 import SettingsForm from '../../components/SettingsForm'
 import SuggestField from '../../components/SuggestField'
 import TextField from '../../components/TextField'
@@ -43,7 +44,7 @@ const columns: Column<DynamicDnsEntry>[] = [
 ]
 
 export default function DnsDynamicPage() {
-  const { dnsDynamic, rows, loaded, isError } = useServiceConfig()
+  const { dnsDynamic, rows, data, loaded, isError } = useServiceConfig()
   const entries = rows(
     (service) => parseDynamicDnsEntries(child(child(service, 'dns'), 'dynamic')),
     (entry) => dynamicDnsEntryPath(entry.name),
@@ -52,6 +53,7 @@ export default function DnsDynamicPage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
+      <DynamicDnsStatusPanel entries={parseDynamicDnsEntries(child(child(data?.data, 'dns'), 'dynamic'))} />
       <Section
         title="Entries"
         help="Tells a DNS provider the current address of the router, so that a name always leads to it."

@@ -111,7 +111,7 @@ describe('ImagesPage (System)', () => {
     await click('Install image')
     await fill(await screen.findByRole('textbox', { name: URL_FIELD }), ISO)
     expect(screen.getByRole('button', { name: 'Install' })).toBeDisabled()
-    await userEvent.click(screen.getByRole('checkbox'))
+    await userEvent.click(screen.getByRole('checkbox', { name: /console/ }))
     await confirm('Install')
 
     expect(await screen.findByText('installed successfully')).toBeInTheDocument()
@@ -126,7 +126,7 @@ describe('ImagesPage (System)', () => {
     renderWithProviders(<ImagesPage />)
     await click('Install image')
     await fill(await screen.findByRole('textbox', { name: URL_FIELD }), ISO)
-    await userEvent.click(screen.getByRole('checkbox'))
+    await userEvent.click(screen.getByRole('checkbox', { name: /console/ }))
     await confirm('Install')
     expect(await screen.findByText('not enough disk space')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: URL_FIELD })).toHaveValue(ISO)
