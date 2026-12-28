@@ -1,0 +1,47 @@
+package main
+
+import "github.com/walnuss0815/vyos-client/backend/internal/testutil"
+
+// seedRoutingNeighbors populates the live state of the BGP, OSPF and OSPFv3
+// neighbors, good and bad ones. 192.168.30.40 connected from a listen range.
+func seedRoutingNeighbors(fake *testutil.FakeVyOS) {
+	type object = map[string]any
+	setShowOutputJSON(fake, "bgp neighbors json", object{
+		"203.0.113.1": object{
+			"remoteAs": 64501, "bgpState": "Established", "bgpTimerUpString": "03w2d05h", "lastResetDueTo": "Waiting for peer OPEN",
+			"addressFamilyInfo": object{"ipv4Unicast": object{"acceptedPrefixCounter": 948213, "sentPrefixCounter": 2}},
+		},
+		"192.168.2.20": object{
+			"remoteAs": 64510, "bgpState": "Active", "lastResetDueTo": "BGP Notification send",
+			"addressFamilyInfo": object{
+				"ipv4Unicast": object{"acceptedPrefixCounter": 0},
+				"ipv6Unicast": object{"acceptedPrefixCounter": 0},
+			},
+		},
+		"192.168.2.21": object{
+			"remoteAs": 64510, "bgpState": "Idle", "adminShutDown": true, "lastResetDueTo": "Admin. shutdown",
+			"addressFamilyInfo": object{},
+		},
+		"eth4": object{
+			"remoteAs": 0, "bgpState": "Idle", "lastResetDueTo": "No AFI/SAFI activated for peer", "addressFamilyInfo": object{},
+		},
+		"192.168.30.40": object{
+			"remoteAs": 64510, "bgpState": "Established", "bgpTimerUpString": "1d02h33m",
+			"addressFamilyInfo": object{
+				"ipv4Unicast": object{"acceptedPrefixCounter": 3, "sentPrefixCounter": 14},
+				"ipv6Unicast": object{"acceptedPrefixCounter": 1, "sentPrefixCounter": 1},
+			},
+		},
+	})
+	setShowOutputJSON(fake, "ip ospf neighbor json", object{"neighbors": object{
+		"192.168.2.2": []object{{"nbrState": "Full/DR", "upTimeInMsec": 2005965000, "ifaceName": "bond0:192.168.2.1"}},
+		"192.168.2.3": []object{{"nbrState": "Full/Backup", "upTimeInMsec": 2005921000, "ifaceName": "bond0:192.168.2.1"}},
+		"192.168.2.4": []object{{"nbrState": "2-Way/DROther", "upTimeInMsec": 95584000, "ifaceName": "bond0:192.168.2.1"}},
+		"192.168.3.9": []object{{"nbrState": "ExStart/-", "upTimeInMsec": 754000, "ifaceName": "br0:192.168.3.1"}},
+	}})
+	fake.ShowOutputs["ipv6 ospfv3 neighbor"] = "Neighbor ID     Pri    DeadTime    State/IfState         Duration I/F[State]\n" +
+		"192.168.30.2      1    00:00:33     Full/DR           23d05:12:45 bond0.30[DROther]\n" +
+		"192.168.30.3      1    00:00:38     Full/BDR          23d05:12:41 bond0.30[DROther]\n" +
+		"192.168.30.4      1    00:00:36   Twoway/DROther       1d02:33:04 bond0.30[DROther]\n" +
+		"192.168.30.5      1    00:00:31     Init/DROther         00:04:19 bond0.30[DROther]\n"
+}

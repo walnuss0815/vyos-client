@@ -750,6 +750,7 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 				"192.168.2.21": map[string]any{"peer-group": "BRANCHES", "description": "Branch office Munich", "shutdown": map[string]any{}},
 				"eth4":         map[string]any{"interface": map[string]any{"v6only": map[string]any{"remote-as": "external"}}, "description": "Lab switch"},
 			},
+			"listen": map[string]any{"range": map[string]any{"192.168.30.0/24": map[string]any{"peer-group": "BRANCHES"}}},
 			"peer-group": map[string]any{
 				"BRANCHES": map[string]any{
 					"remote-as":     "64510",
@@ -1118,6 +1119,7 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 	seedTrafficStatus(fake)
 	seedVPNStatus(fake)
 	seedRuleHits(fake)
+	seedRoutingNeighbors(fake)
 }
 
 // seedShowOutputs populates the operational-mode ("show ...") data the

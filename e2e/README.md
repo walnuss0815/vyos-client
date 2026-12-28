@@ -223,7 +223,8 @@ one commit, then changed), `service-dhcpv6-server.spec.ts` (a network with
 a range, a reservation and a delegated prefix, likewise),
 `service-router-advert.spec.ts` (prefixes, name servers and a route,
 likewise), `routing-bgp.spec.ts` (neighbors, a peer group,
-networks and redistribution, created, changed and removed) and
+networks and redistribution, created, changed and removed, and the state of
+neighbors that are shut down or don't answer) and
 `routing-ospf.spec.ts` (OSPF and OSPFv3 with areas, interfaces and keys,
 likewise).
 
@@ -323,7 +324,8 @@ happened, not a real test failure; just retry once load settles.
   there is no second machine to connect. The parsers are tested with
   examples instead.
 - **BGP/OSPF neighbor/peering behavior isn't exercised** - only
-  config that doesn't need a peer that answers. A real two-VM (or VM +
+  config that doesn't need a peer that answers, and the live state without
+  one. A real two-VM (or VM +
   FRR container) setup would be needed to
   test actual route exchange, a larger undertaking than this suite
   currently attempts.

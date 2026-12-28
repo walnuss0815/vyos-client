@@ -15,6 +15,7 @@ import Section from '../Section'
 import ServiceSwitch from '../ServiceSwitch'
 import OspfAreaSection from './OspfAreaSection'
 import OspfInterfaceSection from './OspfInterfaceSection'
+import OspfNeighbors from './OspfNeighbors'
 import OspfSettings from './OspfSettings'
 
 const NAMES = { ospf: 'OSPF', ospfv3: 'OSPFv3' }
@@ -44,6 +45,7 @@ export default function OspfProcess({ version }: { version: OspfVersion }) {
         warning={`The routes from other ${name} routers are gone. You can lose access to this app, and networks behind this router can become unreachable.`}
       >
         <div>
+          {ospf.committed.enabled && <OspfNeighbors version={version} name={name} />}
           <OspfAreaSection version={version} name={name} areas={areas} interfaces={interfaces} />
           <OspfInterfaceSection version={version} name={name} areas={areas} interfaces={interfaces} />
           <RedistributionSection

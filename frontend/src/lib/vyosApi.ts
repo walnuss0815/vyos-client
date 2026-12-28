@@ -592,6 +592,43 @@ export function getNATHits(kind: 'source' | 'destination'): Promise<{ rules: Rul
   return apiRequest(`/api/nat/${kind}/hits`)
 }
 
+/** A BGP neighbor on the router, with the words of its routing daemon FRR. */
+export interface BgpNeighborState {
+  /** The address, or the interface of a neighbor configured by interface. */
+  name: string
+  remoteAs: number
+  /** Such as "Established" or "Active". */
+  state: string
+  shutDown: boolean
+  /** How long it has been established by the clock of the router: "1d02h33m". */
+  upFor?: string
+  /** Only while the session is down. */
+  lastReset?: string
+  /** Only while the session is established. */
+  families: { name: string; received: number; sent?: number }[]
+}
+
+export function getBgpNeighbors(): Promise<{ neighbors: BgpNeighborState[] }> {
+  return apiRequest('/api/protocols/bgp/neighbors')
+}
+
+/** A neighbor of OSPF or OSPFv3 on the router. */
+export interface OspfNeighbor {
+  /** Empty for a configured neighbor that hasn't answered yet. */
+  routerId: string
+  interface: string
+  /** Such as "Full" or "2-Way". */
+  state: string
+  /** Absent on links without these roles. */
+  role?: 'DR' | 'BDR' | 'DROther'
+  /** By the clock of the router: "1d02:33:04". */
+  stateFor?: string
+}
+
+export function getOspfNeighbors(version: 'ospf' | 'ospfv3'): Promise<{ neighbors: OspfNeighbor[] }> {
+  return apiRequest(`/api/protocols/${version}/neighbors`)
+}
+
 export interface ContainerImage {
   id: string
   /** Whichever of podman's own "Names"/"RepoTags" fields was

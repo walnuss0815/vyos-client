@@ -2,7 +2,7 @@ import { fieldOps, readFields, type FieldPaths, type Secret } from './configOps'
 import { child, isRecord } from './configTree'
 import { ipAddressError, numberError } from './fieldChecks'
 import { compareNames } from './sortable'
-import type { ConfigOp } from './vyosApi'
+import type { BgpNeighborState, ConfigOp } from './vyosApi'
 
 export const bgpPath = (...rest: string[]) => ['protocols', 'bgp', ...rest]
 
@@ -182,6 +182,17 @@ export function bgpPeerToOps(
     ),
   ]
   return !before && ops.length === 0 ? [{ op: 'set', path: base }] : ops
+}
+
+/** The live prefixes of a neighbor: "IPv4: 3 received, 14 sent". */
+export function describePrefixes({ families }: BgpNeighborState): string {
+  return families
+    .map(({ name, received, sent }) => {
+      const label = { ipv4Unicast: 'IPv4', ipv6Unicast: 'IPv6' }[name] ?? name
+      const count = (n: number, what: string) => `${n.toLocaleString('en')} ${what}`
+      return `${label}: ${count(received, 'received')}${sent === undefined ? '' : `, ${count(sent, 'sent')}`}`
+    })
+    .join('; ')
 }
 
 // --- networks and redistribution ----------------------------------------------
