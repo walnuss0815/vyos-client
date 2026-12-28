@@ -534,6 +534,25 @@ never at the live-chart cadence.
 - 2025.11 has no client classes and no log level. It accepts the UniFi controller and
   the check for free addresses, but does nothing with them.
 
+### Tunnels and other virtual interfaces
+
+- `VirtualInterfaces` is the page of every type without VLANs. A new type needs
+  its format and fields, a page, a route, and a row in `MORE_PAGES`,
+  `MorePage.tsx` and `searchEntries.ts`.
+- `frontend/src/lib/tunnelForm.ts` says which options each kind of tunnel uses.
+  VyOS rejects some of the others and ignores the rest. A field that doesn't fit
+  the kind stays visible while it has a value, so that nothing is lost unseen.
+- A tunnel is "up" as soon as it is switched on, and VyOS has no keepalive for it.
+  The page says so instead of showing a green state. A VTI is different: VyOS
+  switches it on with the IPsec connection.
+- The key of a GRE tunnel is no secret, but it is masked like everything called
+  `key`. The app can therefore not tell whether two tunnels have the same one.
+- VyOS lets you delete an interface that a route, a firewall zone or an IPsec peer
+  still uses. With a peer, every later change of IPsec then fails.
+  `frontend/src/lib/interfaceUses.ts` looks for the name in the whole configuration
+  to warn about it.
+- 127.0.0.1 and ::1 always stay on `lo`, whatever the configuration says.
+
 ### Diagnostics
 
 Everything on these pages runs only on request (`diagnostics_handlers.go`,

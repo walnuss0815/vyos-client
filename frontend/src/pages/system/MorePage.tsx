@@ -1,22 +1,12 @@
-import LoadState from '../../components/LoadState'
-import UsageList from '../../components/UsageList'
-import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import MoreList, { type PageUse } from '../../components/MoreList'
 import { child } from '../../lib/configTree'
 import { countOf } from '../../lib/countOf'
 import { archivePath, countLocations } from '../../lib/systemArchiveForm'
 import { parseLoginOptions, parseOperatorGroups } from '../../lib/systemLoginForm'
 import { hasSystemOptions, OPTION_NODES } from '../../lib/systemOptionsForm'
 import { parseTasks } from '../../lib/systemTaskForm'
-import { MORE_PAGES } from '../areaTabs'
 
-interface Use {
-  /** Where its settings are. */
-  paths: string[][]
-  isUsed: (system: unknown) => boolean
-  entries?: (system: unknown) => string | undefined
-}
-
-const USES: Record<string, Use> = {
+const USES: Record<string, PageUse> = {
   '/system/more/tasks': {
     paths: [['system', 'task-scheduler']],
     isUsed: (system) => parseTasks(system).length > 0,
@@ -46,27 +36,5 @@ const USES: Record<string, Use> = {
 
 /** The rare parts of the system, and which of them are used. */
 export default function MorePage() {
-  const { node, loaded, isError } = useQueuedConfig('system')
-
-  return (
-    <LoadState loaded={loaded} isError={isError} error="Failed to load system configuration.">
-      <UsageList
-        kind="Page"
-        rows={MORE_PAGES.system.map(({ to, title }) => {
-          const { paths, isUsed, entries } = USES[to]
-          const { system } = node((system) => ({ system }), ['system'])
-          return {
-            name: title,
-            to,
-            state: {
-              enabled: isUsed(system),
-              queued: paths.some((path) => node(() => ({}), path).queued) ? 'changed' : undefined,
-            },
-            entries: entries?.(system),
-          }
-        })}
-        words={{ on: 'In use', off: 'Not used' }}
-      />
-    </LoadState>
-  )
+  return <MoreList area="system" uses={USES} kind="Page" error="Failed to load system configuration." />
 }

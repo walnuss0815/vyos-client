@@ -155,6 +155,9 @@ export const bridgeFormat: InterfaceFormat<BridgeValues> = {
 
 // --- checks ----------------------------------------------------------------
 
+export const TUNNEL_ADDRESS_HINT =
+  'Addresses of this router in the tunnel, with the prefix length of the whole tunnel network.'
+
 /** An address for a type of interface that can't use DHCP. */
 export function staticAddressError(input: string): string | undefined {
   if (!input.includes('/')) return 'Enter an address with a prefix length like 192.0.2.1/24.'

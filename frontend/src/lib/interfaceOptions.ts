@@ -14,6 +14,7 @@ export interface InterfaceOptions {
   vrf: string
   mtu: string
   mac: string
+  noLinkDetect: boolean
 
   mssIpv4: string
   mssIpv6: string
@@ -87,6 +88,7 @@ export const blankInterfaceOptions: InterfaceOptions = {
   vrf: '',
   mtu: '',
   mac: '',
+  noLinkDetect: false,
   mssIpv4: '',
   mssIpv6: '',
   arpCacheTimeout: '',
@@ -136,6 +138,7 @@ const OPTION_PATHS: FieldPaths<InterfaceOptions> = {
   vrf: ['vrf'],
   mtu: ['mtu'],
   mac: ['mac'],
+  noLinkDetect: ['disable-link-detect'],
   mssIpv4: ['ip', 'adjust-mss'],
   mssIpv6: ['ipv6', 'adjust-mss'],
   arpCacheTimeout: ['ip', 'arp-cache-timeout'],

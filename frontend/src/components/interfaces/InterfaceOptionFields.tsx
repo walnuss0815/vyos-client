@@ -84,6 +84,7 @@ export default function InterfaceOptionFields({ name, values, update, without = 
           'arpAnnounce',
           'arpIgnore',
           'noArpFilter',
+          'noLinkDetect',
         ],
         <>
           <SimpleGrid cols={2} spacing="xs">
@@ -161,6 +162,13 @@ export default function InterfaceOptionFields({ name, values, update, without = 
               label="Answer ARP on every interface"
               {...field('noArpFilter')}
               hint="Usually, only the interface that the router would use for the answer replies."
+            />
+          )}
+          {has('noLinkDetect') && (
+            <CheckField
+              label="Ignore changes of the link"
+              {...field('noLinkDetect')}
+              hint="For an interface that loses its link now and then."
             />
           )}
         </>,

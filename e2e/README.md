@@ -193,7 +193,7 @@ ping, traces the route to it, finds a connection by its address after NAT and
 lists the processes.
 
 `search.spec.ts` finds a rule by its description, an interface by its name, a
-reservation by its address and an interface without a page, and opens them.
+reservation by its address and a node without a page, and opens them.
 
 The others cover most major configuration areas - one spec
 per area, each driving that area's own real page/form (not raw Config
@@ -208,6 +208,9 @@ is given to a second interface so that both really connect, then changed and
 deleted, and that the private key of the device never leaves the page),
 `interfaces-pppoe.spec.ts` (PPPoE and DHCP connections to servers on the same
 router, with a prefix that is only configured, then changed and deleted),
+`interfaces-virtual.spec.ts` (two tunnels that connect the router with a VRF of
+its own, traced through, a VTI with a peer, a dummy interface and an address of the
+loopback interface, created, changed and deleted),
 `static-routes.spec.ts` (IPv4 and IPv6 routes, created, changed and
 deleted, and looked up in the live routes), `firewall.spec.ts` (an IPv4
 and an IPv6 ruleset with rules, a move, an IPv6 group and global options,

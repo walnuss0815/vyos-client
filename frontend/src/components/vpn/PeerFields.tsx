@@ -1,4 +1,5 @@
-import { Fieldset, SimpleGrid, Stack } from '@mantine/core'
+import { Anchor, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Link } from 'react-router-dom'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
 import type { PeerChoices } from '../../hooks/useIpsecPeers'
 import { usePkiNames } from '../../hooks/usePkiNames'
@@ -288,7 +289,7 @@ export function PeerVtiFields({ espGroups, ...form }: PeerFieldsProps) {
           suggestions={interfaces.filter((name) => name.startsWith('vti'))}
           {...field('vtiInterface')}
           error={interfaceError()}
-          hint="The tunnel gets an interface of its own, and routes decide what goes through it. Add the interface in the Config Tree first, under interfaces vti."
+          hint="The tunnel gets an interface of its own, and routes decide what goes through it."
         />
         <EspGroupField label="Other ESP group" groups={espGroups} empty="That of the peer" {...field('vtiEspGroup')} />
         <ListField
@@ -304,6 +305,13 @@ export function PeerVtiFields({ espGroups, ...form }: PeerFieldsProps) {
           check={anyPrefixError}
         />
       </SimpleGrid>
+      <Text size="xs" c="dimmed" mt="xs">
+        Add the interface first and give it its addresses under{' '}
+        <Anchor component={Link} to="/interfaces/more/vti" inherit>
+          Interfaces › More › VTI
+        </Anchor>
+        .
+      </Text>
     </OptionalFieldset>
   )
 }

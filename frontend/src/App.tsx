@@ -48,11 +48,16 @@ const RulesetsPage = lazyPage(() => import('./pages/firewall/RulesetsPage'))
 const ZonesPage = lazyPage(() => import('./pages/firewall/ZonesPage'))
 const BondingPage = lazyPage(() => import('./pages/interfaces/BondingPage'))
 const BridgePage = lazyPage(() => import('./pages/interfaces/BridgePage'))
+const DummyPage = lazyPage(() => import('./pages/interfaces/DummyPage'))
 const EthernetPage = lazyPage(() => import('./pages/interfaces/EthernetPage'))
 const LiveStatePage = lazyPage(() => import('./pages/interfaces/LiveStatePage'))
+const LoopbackPage = lazyPage(() => import('./pages/interfaces/LoopbackPage'))
+const InterfacesMorePage = lazyPage(() => import('./pages/interfaces/MorePage'))
 const NeighborsPage = lazyPage(() => import('./pages/interfaces/NeighborsPage'))
 const PppoePage = lazyPage(() => import('./pages/interfaces/PppoePage'))
+const TunnelsPage = lazyPage(() => import('./pages/interfaces/TunnelsPage'))
 const VrfPage = lazyPage(() => import('./pages/interfaces/VrfPage'))
+const VtiPage = lazyPage(() => import('./pages/interfaces/VtiPage'))
 const WireguardPage = lazyPage(() => import('./pages/interfaces/WireguardPage'))
 const LogsPage = lazyPage(() => import('./pages/LogsPage'))
 const FilesPage = lazyPage(() => import('./pages/FilesPage'))
@@ -189,6 +194,13 @@ export default function App() {
             <Route path="wireguard" element={<WireguardPage />} />
             <Route path="pppoe" element={<PppoePage />} />
             <Route path="vrfs" element={<VrfPage />} />
+            <Route path="more" element={<MoreLayout to="/interfaces/more" pages={MORE_PAGES.interfaces} />}>
+              <Route index element={<InterfacesMorePage />} />
+              <Route path="tunnels" element={<TunnelsPage />} />
+              <Route path="vti" element={<VtiPage />} />
+              <Route path="dummy" element={<DummyPage />} />
+              <Route path="loopback" element={<LoopbackPage />} />
+            </Route>
           </Route>
 
           <Route path="/routes/*" element={<OldAreaRedirect from="/routes" to="/protocols" />} />

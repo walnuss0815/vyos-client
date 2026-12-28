@@ -63,6 +63,7 @@ it.each([
   ['port forwarding', 'NAT › Destination'],
   ['Masquerade', 'NAT › Source'],
   ['reboot', 'System › Power'],
+  ['broker', 'Interfaces › Tunnels'],
   ['leases dhcpv6', 'DHCPv6 server › Leases'],
   ['ssh', 'Service › SSH'],
   ['dashboard', 'Dashboard'],

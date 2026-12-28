@@ -11,6 +11,7 @@ import ZonesPage from './firewall/ZonesPage'
 import BondingPage from './interfaces/BondingPage'
 import BridgePage from './interfaces/BridgePage'
 import EthernetPage from './interfaces/EthernetPage'
+import TunnelsPage from './interfaces/TunnelsPage'
 import VrfPage from './interfaces/VrfPage'
 import HaproxyPage from './loadbalancing/HaproxyPage'
 import WanPage from './loadbalancing/WanPage'
@@ -46,6 +47,7 @@ const PAGES: { name: string; Page: ComponentType; empty: RegExp }[] = [
   { name: 'Ethernet', Page: EthernetPage, empty: /no ethernet ports found/i },
   { name: 'Bonding', Page: BondingPage, empty: /no bonds yet/i },
   { name: 'Bridge', Page: BridgePage, empty: /no bridges yet/i },
+  { name: 'Tunnels', Page: TunnelsPage, empty: /no tunnels yet/i },
   { name: 'VRFs', Page: VrfPage, empty: /no vrfs configured yet|^routing table$/i },
   { name: 'DHCP Networks', Page: DhcpNetworksPage, empty: /^switch on$/i },
   { name: 'DHCP Leases', Page: DhcpLeasesPage, empty: /the dhcp server is not running/i },

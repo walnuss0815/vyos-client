@@ -228,6 +228,7 @@ export function PppoeOptions(props: Props) {
           'arpIgnore',
           'proxyArp',
           'proxyArpPvlan',
+          'noLinkDetect',
           'eui64Prefixes',
           'noLinkLocal',
           'reachableTime',

@@ -99,6 +99,8 @@ func interfacesOutput(elapsed time.Duration) string {
 			"flags":     []string{"LOOPBACK", "UP", "LOWER_UP"},
 			"addr_info": []map[string]any{
 				{"family": "inet", "local": "127.0.0.1", "prefixlen": 8, "scope": "host"},
+				{"family": "inet", "local": "10.255.255.254", "prefixlen": 32, "scope": "global"},
+				{"family": "inet6", "local": "::1", "prefixlen": 128, "scope": "host"},
 			},
 		},
 		{
@@ -192,5 +194,6 @@ func interfacesOutput(elapsed time.Duration) string {
 			iface["master"], iface["linkinfo"] = link.master, link.info
 		}
 	}
+	interfaces = append(interfaces, virtualInterfacesOutput(elapsed)...)
 	return mustJSON(addInternetAccess(interfaces, elapsed))
 }

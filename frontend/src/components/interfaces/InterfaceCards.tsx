@@ -282,6 +282,7 @@ function CommonOptions({ name, values, update, submitted }: TypeFieldsProps<Inte
           'arpIgnore',
           'proxyArp',
           'proxyArpPvlan',
+          'noLinkDetect',
           'reachableTime',
           'acceptDad',
           'dadTransmits',

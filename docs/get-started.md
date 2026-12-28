@@ -126,6 +126,10 @@ that is down, a red bar below every page says so. It opens to a list with links.
   For the internet connection, choose `dhcp` as the address of a port or VLAN, or
   add a PPPoE connection. Both can ask the provider for IPv6 addresses and give
   each of your networks a part of them.
+  **More** lists the types that are needed less often: tunnels without encryption
+  (GRE, IPIP, 6in4 from a tunnel broker and others), VTI for IPsec, dummy and
+  loopback. After you have added the tunnel of a broker, add the static route
+  `::/0` through it.
 - **Protocols** — live routes, also of a VRF, static routes, BGP, OSPF and OSPFv3.
 - **Load Balancing** — WAN spreads outgoing traffic over several uplinks,
   HAProxy spreads incoming requests over several servers.
