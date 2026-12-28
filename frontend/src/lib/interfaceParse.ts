@@ -1,4 +1,6 @@
 import { asArray, asString, child, isRecord } from './configTree'
+import { newNameError } from './fieldChecks'
+import type { Queued } from './queuedRows'
 import { compareNames } from './sortable'
 
 /** Where an interface, or a VLAN of one, is in the configuration. */
@@ -29,6 +31,19 @@ export function parseVlans<V>(
   return entriesOf(child(interfaces, node))
     .flatMap(([parent, raw]) => entriesOf(child(raw, 'vif')).map(([id, vlan]) => ({ ...parse(vlan), parent, id })))
     .sort((a, b) => Number(a.id) - Number(b.id))
+}
+
+/** The first free name for a type whose names start with `prefix`. */
+export function nextInterfaceName(prefix: string | undefined, interfaces: { name: string }[]): string {
+  let number = 0
+  while (interfaces.some(({ name }) => name === `${prefix}${number}`)) number++
+  return `${prefix}${number}`
+}
+
+/** What is wrong with the name of a new interface. */
+export function interfaceNameError(name: string, prefix: string, interfaces: Queued<{ name: string }>[]): string | undefined {
+  if (name && !new RegExp(`^${prefix}\\d+$`).test(name)) return `Use "${prefix}" and a number, like ${prefix}0.`
+  return newNameError(name, interfaces)
 }
 
 /** The interface `name` and all that it runs over: the parent of a VLAN, the

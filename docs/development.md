@@ -214,6 +214,11 @@ in `frontend/src/components/` and describe their props themselves.
 - `EntryList` is a section with a table and `EntryDrawer` the form of its
   entries, for lists that need nothing special
   ([example](../frontend/src/pages/vpn/IpsecCryptoPage.tsx)).
+- `InterfaceForm` is the drawer of all types of interfaces, and
+  `InterfaceOptionFields` the groups of options that most of them share, such as
+  MSS, IPv4 and IPv6. They are read and queued by
+  [interfaceOptions.ts](../frontend/src/lib/interfaceOptions.ts), see
+  [wireguardForm.ts](../frontend/src/lib/wireguardForm.ts).
 - `CommitProblems` says why VyOS would reject the queued changes, when no single
   form can know it ([example](../frontend/src/pages/loadbalancing/HaproxyPage.tsx)).
 - `InstantAction` is for what doesn't wait for a commit, such as deleting

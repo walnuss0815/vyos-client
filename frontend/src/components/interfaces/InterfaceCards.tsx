@@ -1,11 +1,18 @@
 import { Alert, Badge, Button } from '@mantine/core'
 import { useState, type ComponentType, type ReactNode } from 'react'
+import { useConnectionWarnings } from '../../hooks/useConnectionWarnings'
 import { useInterfaces } from '../../hooks/useInterfaces'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { newNameError } from '../../lib/fieldChecks'
 import { plainFormat, type InterfaceFormat, type InterfaceValues } from '../../lib/interfaceConfigForm'
-import { interfacePath, interfacesUnder, parseInterfaces, parseVlans, vlanPath } from '../../lib/interfaceParse'
-import { interfaceWithAddress } from '../../lib/interfaceType'
+import {
+  interfaceNameError,
+  interfacePath,
+  nextInterfaceName,
+  parseInterfaces,
+  parseVlans,
+  vlanPath,
+} from '../../lib/interfaceParse'
 import type { Queued } from '../../lib/queuedRows'
 import { compareNames, compareNumbers } from '../../lib/sortable'
 import { AreaAction } from '../AreaLayout'
@@ -80,23 +87,13 @@ export default function InterfaceCards<V extends InterfaceValues>({ type }: { ty
   // Known ports are better than none if only the live state can't be loaded.
   const showsPorts = !isPort || !!live.data || (live.isError && interfaces.length > 0)
 
-  const own = interfaceWithAddress(window.location.hostname, live.data)
-  // What the router uses now, not what is queued.
-  const underOwn = own ? interfacesUnder(own, data?.data) : []
-  /** How the browser is connected, if that needs the interface `name`. */
-  const connection = (name: string) =>
-    underOwn.includes(name)
-      ? `You are connected to this app through ${own}${own === name ? '' : ', which runs over this interface'}.`
-      : undefined
+  const warnings = useConnectionWarnings(data?.data)
   const editWarning = (name: string) =>
-    connection(name) && (
+    warnings.edit(name) && (
       <Alert color="yellow" py="xs">
-        {connection(name)} If you {own === name ? 'change its addresses or VRF, or disable it' : 'change or disable it'},
-        you can lose access. Use Safe apply for such a change.
+        {warnings.edit(name)}
       </Alert>
     )
-  const deleteWarning = (name: string) =>
-    connection(name) && `${connection(name)} If you delete it, you can lose access.`
 
   const addButton = prefix && <Button onClick={() => setForm({})}>Add {kind}</Button>
   const target = (name: string) => `${kind} ${name}`
@@ -143,7 +140,7 @@ export default function InterfaceCards<V extends InterfaceValues>({ type }: { ty
                   row={iface}
                   path={interfacePath(node, iface.name)}
                   target={target(iface.name)}
-                  warning={deleteWarning(iface.name)}
+                  warning={warnings.delete(iface.name)}
                 />
               )}
             </>
@@ -165,7 +162,7 @@ export default function InterfaceCards<V extends InterfaceValues>({ type }: { ty
                     row={vlan}
                     path={vlanPath(node, vlan)}
                     target={vlanTarget(vlan)}
-                    warning={deleteWarning(`${vlan.parent}.${vlan.id}`)}
+                    warning={warnings.delete(`${vlan.parent}.${vlan.id}`)}
                   />
                 </>
               )}
@@ -181,11 +178,8 @@ export default function InterfaceCards<V extends InterfaceValues>({ type }: { ty
           kind={kind}
           format={format}
           iface={form.iface}
-          initialName={form.iface?.name ?? nextName(prefix, interfaces)}
-          checkName={(name) =>
-            newNameError(name, interfaces) ??
-            (new RegExp(`^${prefix}\\d+$`).test(name) ? undefined : `Use "${prefix}" and a number, like ${prefix}0.`)
-          }
+          initialName={form.iface?.name ?? nextInterfaceName(prefix, interfaces)}
+          checkName={(name) => interfaceNameError(name, prefix ?? '', interfaces)}
           path={(name) => interfacePath(node, name)}
           target={target}
           notice={form.iface && ifaceNotice(form.iface.name)}
@@ -277,12 +271,6 @@ function describe({ addresses, vrf, mtu, mac }: InterfaceValues, options: (strin
   ]
     .filter(Boolean)
     .join(' · ')
-}
-
-function nextName(prefix: string | undefined, interfaces: { name: string }[]): string {
-  let number = 0
-  while (interfaces.some(({ name }) => name === `${prefix}${number}`)) number++
-  return `${prefix}${number}`
 }
 
 function vlanIdError(id: string, vlans: Queued<Vlan>[]): string | undefined {

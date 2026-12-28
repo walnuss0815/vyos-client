@@ -4,6 +4,7 @@ import { descriptionError, numberError } from '../../lib/fieldChecks'
 import {
   interfaceAddressError,
   macError,
+  staticAddressError,
   type InterfaceFormat,
   type InterfaceValues,
 } from '../../lib/interfaceConfigForm'
@@ -41,6 +42,13 @@ interface InterfaceFormProps<V extends InterfaceValues> {
   notice?: ReactNode
   /** The fields that only this type of interface has. */
   Fields?: ComponentType<TypeFieldsProps<V>>
+  /** The less common fields, below the others. */
+  Options?: ComponentType<TypeFieldsProps<V>>
+  /** For types that have no MAC address and can't use DHCP. */
+  isTunnel?: boolean
+  defaultMtu?: string
+  /** What is wrong with the MTU, beyond the usual. */
+  checkMtu?: (values: V) => string | undefined
   onClose: () => void
 }
 
@@ -56,6 +64,10 @@ export default function InterfaceForm<V extends InterfaceValues>({
   target,
   notice,
   Fields,
+  Options,
+  isTunnel,
+  defaultMtu = '1500',
+  checkMtu,
   onClose,
 }: InterfaceFormProps<V>) {
   const [nameInput, setNameInput] = useState(initialName)
@@ -67,6 +79,8 @@ export default function InterfaceForm<V extends InterfaceValues>({
   function update(changed: Partial<InterfaceValues> | Partial<V>) {
     setValues((v) => ({ ...v, ...changed }))
   }
+
+  const typeProps = { name, isNew: !iface, values, update }
 
   function queue() {
     const description = values.description.trim()
@@ -104,35 +118,42 @@ export default function InterfaceForm<V extends InterfaceValues>({
               error={descriptionError(values.description)}
             />
           </SimpleGrid>
-          {Fields && <Fields name={name} isNew={!iface} values={values} update={update} submitted={submitted} />}
+          {Fields && <Fields {...typeProps} submitted={submitted} />}
           <ListField
             label="Addresses"
             placeholder="192.0.2.1/24"
-            suggestions={['dhcp', 'dhcpv6']}
+            suggestions={isTunnel ? [] : ['dhcp', 'dhcpv6']}
             value={values.addresses}
             onChange={(addresses) => update({ addresses })}
-            check={interfaceAddressError}
-            hint="Addresses with a prefix length. Choose dhcp or dhcpv6 to get one from the network."
+            check={isTunnel ? staticAddressError : interfaceAddressError}
+            hint={
+              isTunnel
+                ? 'Addresses of this router in the tunnel, with the prefix length of the whole tunnel network.'
+                : 'Addresses with a prefix length. Choose dhcp or dhcpv6 to get one from the network.'
+            }
           />
           <SimpleGrid cols={2} spacing="xs">
             <VrfField value={values.vrf} onChange={(vrf) => update({ vrf })} />
             <TextField
               label="MTU"
               inputMode="numeric"
-              placeholder="1500"
+              placeholder={defaultMtu}
               value={values.mtu}
               onChange={(mtu) => update({ mtu })}
-              error={numberError(values.mtu, 68, 16000)}
-              hint="The size of the largest packet in bytes. A VLAN can't have more than its interface."
+              error={numberError(values.mtu, 68, 16000) ?? checkMtu?.(values)}
+              hint={`The size of the largest packet in bytes.${isTunnel ? '' : " A VLAN can't have more than its interface."}`}
             />
-            <TextField
-              label="MAC address"
-              value={values.mac}
-              onChange={(mac) => update({ mac })}
-              error={macError(values.mac)}
-              hint="Only to use another one than the interface has by itself."
-            />
+            {!isTunnel && (
+              <TextField
+                label="MAC address"
+                value={values.mac}
+                onChange={(mac) => update({ mac })}
+                error={macError(values.mac)}
+                hint="Only to use another one than the interface has by itself."
+              />
+            )}
           </SimpleGrid>
+          {Options && <Options {...typeProps} submitted={submitted} />}
           <CheckField label="Disabled" value={values.disabled} onChange={(disabled) => update({ disabled })} />
         </Stack>
       )}

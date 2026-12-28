@@ -6,6 +6,7 @@ export const AREA_TABS = {
     { to: '/interfaces/ethernet', label: 'Ethernet' },
     { to: '/interfaces/bonding', label: 'Bonding' },
     { to: '/interfaces/bridge', label: 'Bridge' },
+    { to: '/interfaces/wireguard', label: 'WireGuard' },
     { to: '/interfaces/vrfs', label: 'VRFs' },
   ],
   protocols: [
@@ -48,6 +49,7 @@ export const AREA_TABS = {
     { to: '/vpn/pptp', label: 'PPTP' },
     { to: '/vpn/sstp', label: 'SSTP' },
     { to: '/vpn/openconnect', label: 'OpenConnect' },
+    { to: '/vpn/wireguard', label: 'WireGuard' },
   ],
   policy: [
     { to: '/policy/prefix-lists', label: 'Prefix Lists' },

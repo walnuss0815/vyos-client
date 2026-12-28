@@ -8,6 +8,7 @@ export const OTHER_WORDS: Record<string, string> = {
   '/interfaces/neighbors': 'arp ndp devices mac',
   '/interfaces/ethernet': 'vlan port',
   '/interfaces/bonding': 'lag lacp link aggregation',
+  '/interfaces/wireguard': 'vpn tunnel peer wg qr code',
   '/protocols/live': 'routing table',
   '/firewall/groups': 'aliases',
   '/nat/source': 'masquerade snat',

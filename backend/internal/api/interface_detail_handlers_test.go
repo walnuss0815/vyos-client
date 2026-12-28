@@ -61,3 +61,48 @@ func TestInterfaceDetails(t *testing.T) {
 		}
 	}
 }
+
+// The answer must never contain more than what is shown, whatever VyOS prints.
+func TestWireGuard_PassesOnNoSecrets(t *testing.T) {
+	const (
+		path      = "/api/interfaces/wireguard"
+		routerKey = "UbDPi8Rr6stJ1f0G8bjFOSgLtFAzhb2lSeCyoEp6bUc="
+		phoneKey  = "ZXRtv0/3V4E3puag8vQACa0AxgpnEvTasfTKTvolZQg="
+	)
+	e := newTestEnv(t)
+	var log bytes.Buffer
+	e.apiServer.Logger = slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	get := func() (int, string) {
+		resp := e.doJSON(t, http.MethodGet, path, nil)
+		b, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		return resp.StatusCode, strings.TrimSpace(string(b))
+	}
+	if status, _ := get(); status != http.StatusUnauthorized {
+		t.Errorf("without a login: status = %d, want 401", status)
+	}
+	e.login(t)
+	show := e.fakeVyOS.ShowOutputs
+	show["interfaces kernel json"] = `[{"ifname":"eth1"},{"ifname":"wg0"},{"ifname":"wg1"}]`
+	show["interfaces wireguard wg0 summary"] = "interface: wg0\n  public key: " + routerKey + "\n  private key: secret-1\n\n" +
+		"peer: " + phoneKey + "\n  preshared key: secret-2\n  endpoint: 192.0.2.7:51878\n" +
+		"  latest handshake: 5 seconds ago\n  transfer: 212 B received, 92 B sent\n"
+	show["interfaces wireguard wg1 summary"] = "Unable to access interface: No such device\n"
+	want := `{"interfaces":[{"name":"wg0","publicKey":"` + routerKey + `","peers":[{"publicKey":"` + phoneKey +
+		`","lastHandshakeSeconds":5,"received":"212 B","sent":"92 B"}]}]}`
+	if status, got := get(); status != http.StatusOK || got != want {
+		t.Errorf("%s = %d %s, want exactly %s", path, status, got, want)
+	}
+
+	show["interfaces wireguard wg0 summary"] = "secret-1 in a new format\n"
+	if status, got := get(); status != http.StatusBadGateway || got != `{"error":"failed fetching the WireGuard state"}` {
+		t.Errorf("unknown output = %d %s", status, got)
+	}
+	e.fakeVyOS.ShowErrors["interfaces wireguard wg0 summary"] = "Traceback: secret-1"
+	if status, got := get(); status != http.StatusUnprocessableEntity || got != `{"error":"VyOS could not list the WireGuard state"}` {
+		t.Errorf("failed command = %d %s", status, got)
+	}
+	if strings.Contains(log.String(), "secret-") {
+		t.Errorf("the log contains a secret: %s", log.String())
+	}
+}

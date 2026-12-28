@@ -59,3 +59,32 @@ func (s *Server) handleBridgeMACs(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, bridgeMACsResponse{MACs: macs})
 }
+
+type wireGuardResponse struct {
+	Interfaces []vyos.WireGuardStatus `json:"interfaces"`
+}
+
+// handleWireGuard asks for one interface after the other, like
+// handleBridgeMACs.
+func (s *Server) handleWireGuard(w http.ResponseWriter, r *http.Request) {
+	interfaces, err := s.VyOS.ShowInterfaces(r.Context())
+	if err != nil {
+		s.handleVyOSError(w, "fetching interfaces", err)
+		return
+	}
+	states := []vyos.WireGuardStatus{}
+	for _, iface := range interfaces {
+		if !vyos.IsWireGuardName(iface.Name) {
+			continue
+		}
+		state, err := s.VyOS.ShowWireGuard(r.Context(), iface.Name)
+		if err != nil {
+			s.handleVyOSError(w, "fetching the WireGuard state", err)
+			return
+		}
+		if state != nil {
+			states = append(states, *state)
+		}
+	}
+	writeJSON(w, http.StatusOK, wireGuardResponse{Interfaces: states})
+}

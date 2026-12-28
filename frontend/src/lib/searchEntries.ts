@@ -28,6 +28,8 @@ const ROWS: Row[] = [
     [`interfaces ${type} * vif-s *`, 'VLAN $1.$2'],
     [`interfaces ${type} * vif-s * vif-c *`, 'VLAN $1.$2.$3'],
   ]),
+  ['interfaces wireguard *', 'WireGuard $1', '/interfaces/wireguard'],
+  ['interfaces wireguard * peer *', 'WireGuard peer $2 of $1', '/interfaces/wireguard'],
   ['vrf name *', 'VRF $1', '/interfaces/vrfs'],
 
   ['protocols static route *', 'Static route $1', '/protocols/static'],
