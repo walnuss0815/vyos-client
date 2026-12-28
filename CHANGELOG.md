@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.9.1](https://github.com/walnuss0815/vyos-client/compare/v2.9.0...v2.9.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **config:** mask two more secrets ([dcd29a9](https://github.com/walnuss0815/vyos-client/commit/dcd29a9c826a3e4f45eb557d84dde7422d0bfaf7))
+* **logs:** mask secrets that VyOS logs ([516c3e5](https://github.com/walnuss0815/vyos-client/commit/516c3e50949900a7152770c76f912c6263df0d97))
+* **vpn:** remove a RADIUS option that VyOS rejects ([75163fd](https://github.com/walnuss0815/vyos-client/commit/75163fd1ec642f975b865a73effb431f70e0f75b))
+
 ## [2.9.0](https://github.com/walnuss0815/vyos-client/compare/v2.8.0...v2.9.0) (2026-12-27)
 
 
