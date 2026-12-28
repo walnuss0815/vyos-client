@@ -32,7 +32,6 @@ export default function NeedsAttention() {
         >
           {hints.map(({ text, to, severity }) => (
             <BannerItem key={text} severity={severity}>
-              {/* Closes the list, which covers much of the page on a phone. */}
               <Anchor component={Link} to={to} inherit onClick={() => setExpanded(false)}>
                 {text}
               </Anchor>

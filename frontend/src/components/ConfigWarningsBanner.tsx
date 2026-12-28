@@ -1,4 +1,6 @@
+import { Anchor } from '@mantine/core'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useConfigWarnings } from '../hooks/useConfigWarnings'
 import { useSystemInfo } from '../hooks/useSystemInfo'
 import Banner, { BannerItem } from './Banner'
@@ -51,7 +53,9 @@ function ConfigWarningsBannerContent() {
     >
       {warnings.map((w) => (
         <BannerItem key={w.id} severity="yellow">
-          {w.message}
+          <Anchor component={Link} to={w.to} inherit onClick={() => setExpanded(false)}>
+            {w.message}
+          </Anchor>
         </BannerItem>
       ))}
     </Banner>

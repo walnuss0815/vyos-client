@@ -15,7 +15,8 @@ interface BannerProps {
   title: string
   expanded: boolean
   onToggle: () => void
-  /** The BannerItems of the list below. */
+  /** The BannerItems of the list below. Their links close it, because it
+   * covers much of the page on a phone. */
   children: ReactNode
 }
 
