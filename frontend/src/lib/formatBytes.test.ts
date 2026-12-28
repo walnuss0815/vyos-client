@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatBytes, formatUsage } from './formatBytes'
+import { formatBytes, formatHits, formatUsage } from './formatBytes'
 
 it('shows the unit of a usage twice only if it differs', () => {
   expect(formatUsage(2.6 * 1024 ** 3, 7.64 * 1024 ** 3)).toBe('2.60 / 7.64 GB')
@@ -28,5 +28,12 @@ describe('formatBytes', () => {
     expect(formatBytes(-100)).toBe('0 B')
     expect(formatBytes(NaN)).toBe('0 B')
     expect(formatBytes(Infinity)).toBe('0 B')
+  })
+})
+
+describe('formatHits', () => {
+  it('shows packets and bytes, and keeps the unit with its number', () => {
+    expect(formatHits({ packets: 1204, bytes: 72240 })).toBe('1,204 (70.55\u00a0KB)')
+    expect(formatHits({ packets: 0, bytes: 0 })).toBe('0 (0\u00a0B)')
   })
 })

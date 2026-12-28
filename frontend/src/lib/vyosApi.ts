@@ -1,4 +1,5 @@
 import { apiRequest } from './api'
+import type { AddressConnection } from './diagnosticsApi'
 
 export interface LoginResponse {
   user: string
@@ -793,7 +794,8 @@ export function getVpnUsers(server: VpnServerKind): Promise<{ running: boolean; 
   return apiRequest(`/api/vpn/users/${server}`)
 }
 
-/** What a rule has matched since VyOS last reset its counter. */
+/** What a rule has matched since VyOS last reset its counter, or what a
+ * connection has transferred. */
 export interface Hits {
   packets: number
   bytes: number
@@ -810,6 +812,23 @@ export function getFirewallHits(): Promise<{ rulesets: Partial<Record<string, Ru
 
 export function getNATHits(root: 'nat' | 'nat66', side: 'source' | 'destination'): Promise<{ rules: RuleHits }> {
   return apiRequest(`/api/${root}/${side}/hits`)
+}
+
+/** A connection whose source or destination the router translates now. This is
+ * personal data: don't store it in the browser. */
+export interface NATTranslation extends AddressConnection {
+  /** From the source, and the answers. Missing if the router doesn't count. */
+  sent?: Hits
+  received?: Hits
+  /** Until the router forgets the connection if it stays quiet. */
+  expiresSeconds?: number
+  mark?: string
+  /** The table of the VRF, if any. */
+  zone?: string
+}
+
+export function getNATTranslations(): Promise<{ translations: NATTranslation[] }> {
+  return apiRequest('/api/nat/translations')
 }
 
 /** A BGP neighbor on the router, with the words of its routing daemon FRR. */

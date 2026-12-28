@@ -19,6 +19,11 @@ export function formatBytes(bytes: number): string {
   return `${value.toFixed(unitIndex === 0 ? 0 : 2)} ${UNITS[unitIndex]}`
 }
 
+/** Such as "1,204 (70.55 KB)". A line can only break before the bracket. */
+export function formatHits({ packets, bytes }: { packets: number; bytes: number }): string {
+  return `${packets.toLocaleString('en')} (${formatBytes(bytes).replace(' ', '\u00a0')})`
+}
+
 /** Such as "2.60 / 7.64 GB". The unit is only there twice if it differs. */
 export function formatUsage(used: number, total: number): string {
   const [amount, unit] = formatBytes(used).split(' ')

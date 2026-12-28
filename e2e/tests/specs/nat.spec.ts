@@ -1,3 +1,4 @@
+import net from 'node:net'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import {
   choiceField as choice,
@@ -6,12 +7,13 @@ import {
   openDrawer,
   queueDrawer as queue,
   resetConfig,
+  setConfig,
   tableRow,
   textField as text,
 } from './helpers'
 
 // Leave nothing behind on the shared VM (see resetConfig).
-test.afterEach(() => resetConfig([['nat']]))
+test.afterEach(() => resetConfig([['nat'], ['system', 'conntrack', 'flow-accounting']]))
 
 /**
  * Creates, changes and deletes a source, a destination and a static rule,
@@ -147,3 +149,67 @@ test('shows how often a destination rule was hit', async ({ page }) => {
   await expect(tableRow(page, 'E2E destination').getByRole('cell').nth(7)).toHaveText(/^[1-9]\d* \([\d.]+\sK?B\)$/)
   await expect(tableRow(page, 'E2E other').getByRole('cell').nth(7)).toHaveText(/^0 \(0\sB\)$/)
 })
+
+/** A connection to the REST API that both rules translate, so it gets no
+ * answer and stays in the list. Safety: the rules only match its own port. */
+test('lists the active translations, with their traffic if it is counted', async ({ page }) => {
+  await login(page)
+  let form = await openForm(page, 'destination', 'Add rule')
+  await choice(form, 'Inbound interface').fill('eth0')
+  await choice(form, 'Protocol').fill('tcp')
+  await form.getByRole('button', { name: 'Source' }).click()
+  await text(form.getByRole('group', { name: 'Source' }), 'Port').fill('50100-50199')
+  await choice(form, 'Translation address').fill('198.51.100.10')
+  await queue(form)
+  form = await openForm(page, 'source', 'Add rule')
+  await choice(form, 'Outbound interface').fill('eth0')
+  await form.getByRole('button', { name: 'Destination' }).click()
+  await text(form.getByRole('group', { name: 'Destination' }), 'Address').fill('198.51.100.10')
+  await choice(form, 'Translation address').fill('203.0.113.10')
+  await queue(form)
+  await commitPendingChanges(page)
+
+  // Not the same ports for a retry: the router can still know the last ones.
+  const port = 50100 + 2 * test.info().retry
+  await page.goto('/nat/translations')
+  await expect(page.getByRole('table')).toBeVisible()
+  await withConnection(port, async () => {
+    await expectTranslation(page, port, String.raw`tcp\s*SYN_SENT2?\s*(\d+m )?\d+[ms]`)
+    await expect(page.getByText(/set "system conntrack flow-accounting"/)).toBeVisible()
+  })
+
+  // Only new connections are counted.
+  await setConfig([['system', 'conntrack', 'flow-accounting']])
+  await withConnection(port + 1, async () => {
+    await expectTranslation(
+      page,
+      port + 1,
+      String.raw`tcp\s*SYN_SENT2?\s*(\d+m )?\d+[ms]\s*[1-9]\d* \([\d.]+\sK?B\)\s*0 \(0\sB\)`,
+    )
+  })
+})
+
+async function withConnection(localPort: number, check: () => Promise<void>): Promise<void> {
+  const { port } = new URL(process.env.VYOS_API_URL!)
+  const socket = net.connect({ host: '127.0.0.1', port: Number(port), localPort })
+  socket.on('error', () => {})
+  try {
+    await check()
+  } finally {
+    socket.destroy()
+  }
+}
+
+/** `rest` is what follows the addresses. The router needs a moment to see the
+ * connection. */
+async function expectTranslation(page: Page, port: number, rest: string): Promise<void> {
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Refresh' }).click()
+    await expect(tableRow(page, `203.0.113.10:${port}`)).toHaveText(
+      new RegExp(
+        String.raw`^[\d.]+:${port}→ after NAT 203\.0\.113\.10:${port}\s*[\d.]+:443→ after NAT 198\.51\.100\.10:443\s*${rest}$`,
+      ),
+      { timeout: 3_000 },
+    )
+  }).toPass()
+}

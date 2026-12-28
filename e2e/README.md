@@ -228,7 +228,8 @@ countries, and where their database comes from, created, changed and deleted, wi
 list from a small server of the test), `firewall-zones.spec.ts` (zones with
 members and rulesets of both families, likewise),
 `nat.spec.ts` (source, destination and static rules, created, changed
-and deleted, and the hits of a destination rule), `nat-options.spec.ts` (load balancing,
+and deleted, the hits of a destination rule, and the state and traffic of an active
+translation), `nat-options.spec.ts` (load balancing,
 mappings, domain names, interface and MAC groups of NAT rules, likewise), `nat-ipv6.spec.ts` (NAT66 rules
 and a NAT64 rule with pools, likewise, and DNS64), `dhcp.spec.ts` (the server switched on
 from the list of services with two networks, ranges and reservations, then
