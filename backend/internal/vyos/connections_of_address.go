@@ -48,20 +48,11 @@ func (c *Client) ShowConnectionsOf(ctx context.Context, address netip.Addr, limi
 	if address.Is6() {
 		family = "ipv6"
 	}
-	out, err := c.ShowWithTimeout(ctx, []string{"conntrack", "table", family}, ConnectionsTimeout)
+	rows, err := c.showConnectionTable(ctx, family)
 	if err != nil {
-		return nil, withoutOutput(err, "the connections")
+		return nil, err
 	}
-	result := &AddressConnections{Connections: []AddressConnection{}}
-	if strings.TrimSpace(out) == "Entries not found" {
-		return result, nil
-	}
-	// 2025.11 has other columns than later versions, but these are the same.
-	rows, ok := parseKnownTable(out, "Original src", "Original dst", "Reply src", "Reply dst", "Protocol", "State")
-	if !ok {
-		return nil, errUnknownConnectionTable
-	}
-	result.Tracked = len(rows)
+	result := &AddressConnections{Tracked: len(rows), Connections: []AddressConnection{}}
 	for _, row := range rows {
 		protocol := row["Protocol"]
 		source, isSource := connectionEnd(row["Original src"], protocol, address)
@@ -87,6 +78,24 @@ func (c *Client) ShowConnectionsOf(ctx context.Context, address netip.Addr, limi
 		result.Connections = append(result.Connections, connection)
 	}
 	return result, nil
+}
+
+// showConnectionTable returns all connections that the router tracks for "ipv4"
+// or "ipv6".
+func (c *Client) showConnectionTable(ctx context.Context, family string) ([]map[string]string, error) {
+	out, err := c.ShowWithTimeout(ctx, []string{"conntrack", "table", family}, ConnectionsTimeout)
+	if err != nil {
+		return nil, withoutOutput(err, "the connections")
+	}
+	if strings.TrimSpace(out) == "Entries not found" {
+		return nil, nil
+	}
+	// 2025.11 has other columns than later versions, but these are the same.
+	rows, ok := parseKnownTable(out, "Original src", "Original dst", "Reply src", "Reply dst", "Protocol", "State")
+	if !ok {
+		return nil, errUnknownConnectionTable
+	}
+	return rows, nil
 }
 
 // connectionEnd returns one end of a connection to show, and whether it is

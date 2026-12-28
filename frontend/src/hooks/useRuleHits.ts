@@ -1,6 +1,6 @@
 import { useQuery, type QueryKey } from '@tanstack/react-query'
 import type { Column } from '../components/DataTable'
-import { formatBytes } from '../lib/formatBytes'
+import { formatHits } from '../lib/formatBytes'
 import type { Queued } from '../lib/queuedRows'
 import type { RuleHits } from '../lib/vyosApi'
 
@@ -20,8 +20,7 @@ export function hitsColumn(hits: RuleHits): Column<Queued<{ number: string; disa
     label: 'Hits',
     render: ({ number, disabled, queued }) => {
       const counted = queued || disabled ? undefined : hits[number]
-      // Breaks only before the bracket.
-      return counted && `${counted.packets.toLocaleString('en')} (${formatBytes(counted.bytes).replace(' ', '\u00a0')})`
+      return counted && formatHits(counted)
     },
   }
 }

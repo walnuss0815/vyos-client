@@ -63,20 +63,6 @@ func seedDiagnostics(fake *testutil.FakeVyOS) {
 	connection := func(src, dst, replySrc, replyDst, protocol, state, timeout string) []string {
 		return []string{src, dst, "0", "0", replySrc, replyDst, "0", "0", protocol, state, timeout, "0", ""}
 	}
-	rows := [][]string{
-		// Through source NAT, through destination NAT, and within the LAN.
-		connection("192.168.1.50:51514", "198.51.100.7:443", "198.51.100.7:443", "203.0.113.50:51514", "tcp", "ESTABLISHED", "431984"),
-		connection("192.168.1.50:40112", "198.51.100.53:53", "198.51.100.53:53", "203.0.113.50:40112", "udp", "", "27"),
-		connection("192.168.1.50", "198.51.100.7", "198.51.100.7", "203.0.113.50", "icmp", "", "12"),
-		connection("198.51.100.99:60211", "203.0.113.50:443", "192.168.1.10:443", "198.51.100.99:60211", "tcp", "ESTABLISHED", "431871"),
-		connection("192.168.1.50:49822", "192.168.1.1:443", "192.168.1.1:443", "192.168.1.50:49822", "tcp", "TIME_WAIT", "64"),
-	}
-	// A server with more connections than the page shows.
-	for i := range 240 {
-		client, server := fmt.Sprintf("192.168.1.%d:%d", 60+i%40, 40000+i*13), "192.168.20.10:443"
-		rows = append(rows, connection(client, server, server, client, "tcp", "ESTABLISHED", fmt.Sprint(431000+i)))
-	}
-	fake.ShowOutputs["conntrack table ipv4"] = formatTabulateTable(headers, rows)
 	fake.ShowOutputs["conntrack table ipv6"] = formatTabulateTable(headers, [][]string{
 		connection("fd00:1234:5678::50:39410", "2001:db8:53::1:443", "2001:db8:53::1:443", "fd00:1234:5678::50:39410", "tcp", "ESTABLISHED", "431990"),
 		connection("fd00:1234:5678::50", "2001:db8:53::1", "2001:db8:53::1", "fd00:1234:5678::50", "icmpv6", "", "29"),

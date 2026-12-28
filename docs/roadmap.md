@@ -20,7 +20,7 @@ an entry.
 | QoS | Policies, Interfaces, Match Groups | shaping of incoming traffic |
 | High Availability | VRRP, Virtual Servers, Conntrack-sync | - |
 | Firewall | Zones, Rulesets, Groups, Global Options | bridge rulesets, the `raw` chains, flowtables |
-| NAT | Source, Destination, Static, NAT66, NAT64 | CGNAT, a redirect to the same port of the router |
+| NAT | Source, Destination, Static, NAT66, NAT64, Translations | CGNAT, a redirect to the same port of the router |
 | VPN | IPsec Crypto Groups, IPsec Site-to-Site, IPsec Remote Access, IPsec Settings, L2TP, PPTP, SSTP, OpenConnect, state of WireGuard and OpenVPN | DMVPN profiles, files for OpenVPN clients, certificates and groups for IPsec with L2TP, identity-based configuration of OpenConnect |
 | Policy | Prefix Lists, Lists, Route Maps, Local Route, Policy Routes | access lists, less common matches and changes of route maps |
 | PKI | Certificate Authorities, Certificates (also with ACME), Key Material (also for OpenSSH and OpenVPN), Defaults | - |
