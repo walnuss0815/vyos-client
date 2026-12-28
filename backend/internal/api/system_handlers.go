@@ -44,6 +44,10 @@ type systemInfoResponse struct {
 	// happens at handleFileBrowserRoots/handleFiles themselves, not
 	// here - this is purely a UI hint.
 	FileBrowserEnabled bool `json:"fileBrowserEnabled"`
+	// ContainerUpdateChecksEnabled mirrors
+	// Server.ContainerUpdateChecksEnabled, so that the page of a container
+	// can leave out the check.
+	ContainerUpdateChecksEnabled bool `json:"containerUpdateChecksEnabled"`
 	// SafeApplyDefaultSeconds mirrors Server.SafeApplyDefaultSeconds,
 	// the suggested default commit-confirm countdown for the UI.
 	SafeApplyDefaultSeconds int `json:"safeApplyDefaultSeconds"`
@@ -71,7 +75,8 @@ func (s *Server) handleSystemInfo(w http.ResponseWriter, r *http.Request) {
 		SelfUpgradeEnabled:    s.SelfUpgradeEnabled,
 		FileBrowserEnabled:    s.FileBrowserEnabled,
 
-		SafeApplyDefaultSeconds: s.SafeApplyDefaultSeconds,
+		ContainerUpdateChecksEnabled: s.ContainerUpdateChecksEnabled,
+		SafeApplyDefaultSeconds:      s.SafeApplyDefaultSeconds,
 	})
 }
 

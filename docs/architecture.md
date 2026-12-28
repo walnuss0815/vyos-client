@@ -681,8 +681,8 @@ The "Check for update" button on the page of a container
 generalizes self-upgrade's own pull-and-queue mechanism to **any**
 container configured on the router, not just this app's own -
 deliberately disabled by default
-(`CONTAINER_UPDATE_CHECKS_ENABLED`), for the same reason as
-self-upgrade: it makes this backend call an external service (in this
+(`CONTAINER_UPDATE_CHECKS_ENABLED`; the page doesn't show it then), for
+the same reason as self-upgrade: it makes this backend call an external service (in this
 case, whatever registry the container's own image reference resolves
 to — not a single fixed one).
 
