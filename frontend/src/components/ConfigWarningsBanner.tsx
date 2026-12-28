@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useConfigWarnings } from '../hooks/useConfigWarnings'
 import { useSystemInfo } from '../hooks/useSystemInfo'
-import Banner from './Banner'
+import Banner, { BannerItem } from './Banner'
 
 /**
  * Persistent, global "possible security misconfiguration" banner -
@@ -50,7 +50,9 @@ function ConfigWarningsBannerContent() {
       onToggle={() => setExpanded((v) => !v)}
     >
       {warnings.map((w) => (
-        <li key={w.id}>{w.message}</li>
+        <BannerItem key={w.id} severity="yellow">
+          {w.message}
+        </BannerItem>
       ))}
     </Banner>
   )
