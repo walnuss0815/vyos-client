@@ -373,3 +373,20 @@ func TestTree_CommitArchiveLocation(t *testing.T) {
 		t.Errorf("got %v", got)
 	}
 }
+
+func TestDNSUpdateKeysAreMasked(t *testing.T) {
+	path := []string{"service", "dhcp-server", "dynamic-dns-update", "tsig-key"}
+	tree := mask.Tree(map[string]any{"updates": map[string]any{"algorithm": "sha256", "secret": "c2VjcmV0"}}, path)
+	want := map[string]any{"updates": map[string]any{"algorithm": "sha256", "secret": mask.MaskPlaceholder}}
+	if !reflect.DeepEqual(tree, want) {
+		t.Errorf("Tree = %v, want %v", tree, want)
+	}
+	command := strings.Join(path, " ") + " updates secret "
+	if got := mask.RedactSetCommands("set " + command + "'c2VjcmV0'"); strings.Contains(got, "c2VjcmV0") {
+		t.Errorf("RedactSetCommands = %s", got)
+	}
+	// The history compares the words of the settings.
+	if got := mask.Words(strings.Fields(command + "c2VjcmV0")); got[len(got)-1] != mask.MaskPlaceholder {
+		t.Errorf("Words = %v", got)
+	}
+}

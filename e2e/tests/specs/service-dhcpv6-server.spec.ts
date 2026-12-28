@@ -53,6 +53,10 @@ test('switches the DHCPv6 server on and changes a subnet through real VyOS commi
   await textField(reservation, 'Host name').fill('printer')
   await textField(reservation, 'MAC address').fill('02:00:00:00:00:01')
   await addToList(reservation, 'Addresses', '2001:db8:66::10')
+  await reservation.getByRole('button', { name: 'Settings for this device' }).click()
+  await addToList(reservation, 'Name servers', '2001:db8:66::2')
+  await drawer.getByRole('button', { name: 'IP phones' }).last().click()
+  await addToList(drawer, 'TFTP servers for Cisco phones', '2001:db8:66::69')
   const prefix = await addEntry(drawer, 'prefix')
   await textField(prefix, 'Prefix').fill('2001:db8:6600::')
   await textField(prefix, 'Length').fill('48')
@@ -71,9 +75,10 @@ test('switches the DHCPv6 server on and changes a subnet through real VyOS commi
     /64\s*1\s*2001:db8:66::100 - 2001:db8:66::1ff\s*printer\s*2001:db8:6600::\/48/,
   )
 
-  // Removing the last prefix must not leave a node that VyOS rejects.
+  // Removing the last prefix or phone server must not leave a node that VyOS rejects.
   drawer = await openDrawer(page, `Edit subnet ${SUBNET}`)
   await drawer.getByRole('button', { name: 'Remove prefix 1' }).click()
+  await drawer.getByRole('button', { name: 'Remove 2001:db8:66::69' }).click()
   await textField(drawer, 'MAC address').fill('')
   await textField(drawer, 'DUID').fill('00:01:00:01:12:34')
   const range = await addEntry(drawer, 'range')
@@ -84,6 +89,8 @@ test('switches the DHCPv6 server on and changes a subnet through real VyOS commi
   await textField(form, 'Description').fill('E2E network')
   await form.getByRole('button', { name: 'Settings for the devices' }).click()
   await choiceField(form, 'Name servers').fill('2001:db8:66::1')
+  await form.getByRole('button', { name: 'Login page and access points' }).click()
+  await textField(form, 'Captive portal').fill('https://portal.example.com/api')
   await queueSettings(form)
   await commitPendingChanges(page)
 

@@ -79,6 +79,85 @@ describe('DhcpNetworkPage', () => {
     ])
   })
 
+  it('sets options by what they are for, and warns about a lost default route', async () => {
+    await open()
+    await click('Static routes for the devices')
+    await click('Add route')
+    await fill(field('Network'), '10.0.0.0/8')
+    await fill(field('Router'), '192.0.2.2')
+    expect(screen.getByText(/lose their internet access/)).toBeInTheDocument()
+    await fill(field('Default router'), '192.0.2.1')
+    expect(screen.queryByText(/lose their internet access/)).not.toBeInTheDocument()
+    await click('UniFi and other access points')
+    await fill(field('UniFi controller'), '192.0.2.10')
+    await fill(field('Description'), 'Office')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...LAN, 'option', 'default-router'], value: '192.0.2.1' },
+      { op: 'set', path: [...LAN, 'option', 'vendor-option', 'ubiquiti', 'unifi-controller'], value: '192.0.2.10' },
+      { op: 'set', path: [...LAN, 'description'], value: 'Office' },
+      { op: 'set', path: [...LAN, 'option', 'static-route', '10.0.0.0/8', 'next-hop'], value: '192.0.2.2' },
+    ])
+  })
+
+  it('has options of their own for a range and a reservation', async () => {
+    await open()
+    await click('Edit subnet 192.0.2.0/24')
+    const range = within(screen.getByRole('group', { name: 'range 1' }))
+    await userEvent.click(range.getByRole('button', { name: 'Settings for this range' }))
+    await userEvent.click(range.getByRole('button', { name: 'Network boot (PXE)' }))
+    // VyOS rejects it there.
+    expect(range.queryByRole('textbox', { name: 'Boot file' })).not.toBeInTheDocument()
+    await fill(range.getByRole('textbox', { name: 'Domain' }), 'range.example.com')
+    const reservation = within(screen.getByRole('group', { name: 'reservation 1' }))
+    await userEvent.click(reservation.getByRole('button', { name: 'Settings for this device' }))
+    await fill(reservation.getByRole('textbox', { name: 'Default router' }), '192.0.2.2')
+    await userEvent.click(reservation.getByRole('checkbox', { name: 'Disable this reservation' }))
+    await queueDrawer()
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...SUBNET, 'range', '0', 'option', 'domain-name'], value: 'range.example.com' },
+      { op: 'set', path: [...SUBNET, 'static-mapping', 'printer', 'option', 'default-router'], value: '192.0.2.2' },
+      { op: 'set', path: [...SUBNET, 'static-mapping', 'printer', 'disable'] },
+    ])
+  })
+
+  it('offers client classes and DNS updates only if the server has them', async () => {
+    await open()
+    await click('Edit subnet 192.0.2.0/24')
+    expect(screen.queryByRole('combobox', { name: 'Only for the client class' })).not.toBeInTheDocument()
+    expect(drawer().queryByRole('button', { name: 'DNS updates' })).not.toBeInTheDocument()
+  })
+
+  it('warns that excluded addresses take the client class from a range', async () => {
+    const lan = SERVICE['dhcp-server']['shared-network-name'].LAN.subnet['192.0.2.0/24']
+    load({
+      'dhcp-server': {
+        'client-class': { PHONES: { hostname: { value: 'x' } } },
+        'dynamic-dns-update': {},
+        'shared-network-name': { LAN: { subnet: { '192.0.2.0/24': { ...lan, exclude: '192.0.2.110' } } } },
+      },
+    })
+    await open()
+    await click('Edit subnet 192.0.2.0/24')
+    const range = within(screen.getByRole('group', { name: 'range 1' }))
+    await userEvent.selectOptions(range.getByRole('combobox', { name: 'Only for the client class' }), 'PHONES')
+    expect(range.getByText(/VyOS ignores the client class/)).toBeInTheDocument()
+    await userEvent.click(drawer().getByRole('button', { name: 'DNS updates' }))
+    await userEvent.selectOptions(drawer().getByRole('combobox', { name: 'Send updates' }), 'disable')
+    await queueDrawer()
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...SUBNET, 'dynamic-dns-update', 'send-updates'], value: 'disable' },
+      { op: 'set', path: [...SUBNET, 'range', '0', 'client-class'], value: 'PHONES' },
+    ])
+  })
+
+  it('disables a subnet from the list', async () => {
+    await open()
+    await click('Disable subnet 192.0.2.0/24')
+    expect(queuedOps()).toEqual([{ op: 'set', path: [...SUBNET, 'disable'] }])
+    expect(row(/192.0.2.0\/24 Disabled Changed/)).toBeInTheDocument()
+  })
+
   // The second one used to get the number of the first until the commit.
   it('gives two new ranges their own numbers, also if the first is only queued', async () => {
     await open()

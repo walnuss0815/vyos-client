@@ -56,6 +56,16 @@ export interface Dhcpv6Options {
   nameServers: string[]
   domainSearch: string[]
   sntpServers: string[]
+  sipServers: string[]
+  ciscoTftpServers: string[]
+  capwapController: string
+  captivePortal: string
+  timeZone: string
+  refreshTime: string
+  nisServers: string[]
+  nisDomain: string
+  nisplusServers: string[]
+  nisplusDomain: string
 }
 
 export interface Dhcpv6NetworkValues extends Dhcpv6Options {
@@ -69,16 +79,43 @@ export interface Dhcpv6Network extends Dhcpv6NetworkValues {
   subnets: Dhcpv6Subnet[]
 }
 
-const BLANK_OPTIONS: Dhcpv6Options = { nameServers: [], domainSearch: [], sntpServers: [] }
+export const BLANK_DHCPV6_OPTIONS: Dhcpv6Options = {
+  nameServers: [],
+  domainSearch: [],
+  sntpServers: [],
+  sipServers: [],
+  ciscoTftpServers: [],
+  capwapController: '',
+  captivePortal: '',
+  timeZone: '',
+  refreshTime: '',
+  nisServers: [],
+  nisDomain: '',
+  nisplusServers: [],
+  nisplusDomain: '',
+}
 
 const OPTION_PATHS: FieldPaths<Dhcpv6Options> = {
   nameServers: ['option', 'name-server'],
   domainSearch: ['option', 'domain-search'],
   sntpServers: ['option', 'sntp-server'],
+  sipServers: ['option', 'sip-server'],
+  ciscoTftpServers: ['option', 'vendor-option', 'cisco', 'tftp-server'],
+  capwapController: ['option', 'capwap-controller'],
+  captivePortal: ['option', 'captive-portal'],
+  timeZone: ['option', 'time-zone'],
+  refreshTime: ['option', 'info-refresh-time'],
+  nisServers: ['option', 'nis-server'],
+  nisDomain: ['option', 'nis-domain'],
+  nisplusServers: ['option', 'nisplus-server'],
+  nisplusDomain: ['option', 'nisplus-domain'],
 }
 
+/** VyOS rejects a subnet with an empty one. */
+const OPTION_NODES = [['option', 'vendor-option']]
+
 export const BLANK_DHCPV6_NETWORK: Dhcpv6NetworkValues = {
-  ...BLANK_OPTIONS,
+  ...BLANK_DHCPV6_OPTIONS,
   description: '',
   interface: '',
   disabled: false,
@@ -102,12 +139,12 @@ export function parseDhcpv6Networks(server: unknown): Dhcpv6Network[] {
 }
 
 export function dhcpv6NetworkToOps(name: string, before: Dhcpv6NetworkValues, after: Dhcpv6NetworkValues): ConfigOp[] {
-  return fieldOps(dhcpv6NetworkPath(name), before, after, NETWORK_PATHS)
+  return fieldOps(dhcpv6NetworkPath(name), before, after, NETWORK_PATHS, OPTION_NODES)
 }
 
 // --- subnets
 
-export interface Dhcpv6Range {
+export interface Dhcpv6Range extends Dhcpv6Options {
   name: string
   start: string
   stop: string
@@ -115,7 +152,7 @@ export interface Dhcpv6Range {
   prefix: string
 }
 
-export interface Dhcpv6Reservation {
+export interface Dhcpv6Reservation extends Dhcpv6Options {
   /** A host name. */
   name: string
   mac: string
@@ -151,7 +188,7 @@ export interface Dhcpv6Subnet extends Dhcpv6SubnetValues {
 }
 
 export const BLANK_DHCPV6_SUBNET: Dhcpv6SubnetValues = {
-  ...BLANK_OPTIONS,
+  ...BLANK_DHCPV6_OPTIONS,
   subnetId: '',
   interface: '',
   leaseDefault: '',
@@ -173,20 +210,23 @@ const SUBNET_PATHS: FieldPaths<Dhcpv6SubnetValues> = {
 
 const RANGE = {
   id: 'name' as const,
-  blank: { start: '', stop: '', prefix: '' },
-  fields: { start: ['start'], stop: ['stop'], prefix: ['prefix'] },
+  blank: { ...BLANK_DHCPV6_OPTIONS, start: '', stop: '', prefix: '' },
+  fields: { ...OPTION_PATHS, start: ['start'], stop: ['stop'], prefix: ['prefix'] },
+  nodes: OPTION_NODES,
 }
 
 const RESERVATION = {
   id: 'name' as const,
-  blank: { mac: '', duid: '', addresses: [], prefixes: [], disabled: false },
+  blank: { ...BLANK_DHCPV6_OPTIONS, mac: '', duid: '', addresses: [], prefixes: [], disabled: false },
   fields: {
+    ...OPTION_PATHS,
     mac: ['mac'],
     duid: ['duid'],
     addresses: ['ipv6-address'],
     prefixes: ['ipv6-prefix'],
     disabled: ['disable'],
   },
+  nodes: OPTION_NODES,
 }
 
 const DELEGATION = {
@@ -241,7 +281,7 @@ export function dhcpv6SubnetToOps(
           ...DELEGATION,
         })
   return [
-    ...fieldOps(path, old, after, SUBNET_PATHS),
+    ...fieldOps(path, old, after, SUBNET_PATHS, OPTION_NODES),
     ...entryOps<Dhcpv6Range, 'name'>({ path: [...path, 'range'], before: old.ranges, after: after.ranges, ...RANGE }),
     ...entryOps<Dhcpv6Reservation, 'name'>({
       path: [...path, 'static-mapping'],

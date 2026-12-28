@@ -10,13 +10,15 @@ import InterfaceField from '../../components/InterfaceField'
 import LoadState from '../../components/LoadState'
 import RowAction from '../../components/RowAction'
 import Section from '../../components/Section'
-import { OptionFields, SubnetFields } from '../../components/service/Dhcpv6Fields'
+import { SubnetFields } from '../../components/service/Dhcpv6Fields'
+import Dhcpv6OptionFields from '../../components/service/Dhcpv6OptionFields'
 import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { child } from '../../lib/configTree'
 import { nextSubnetId } from '../../lib/dhcpSubnetIds'
 import { descriptionError } from '../../lib/fieldChecks'
+import { updateAll } from '../../lib/formFields'
 import type { Queued } from '../../lib/queuedRows'
 import {
   BLANK_DHCPV6_NETWORK,
@@ -105,13 +107,10 @@ export default function Dhcpv6NetworkPage() {
                         hint="Only needed if the subnets are not those of an interface."
                       />
                     </SimpleGrid>
-                    <OptionFields
+                    <Dhcpv6OptionFields
+                      of="network"
                       values={values}
-                      onChange={({ nameServers, domainSearch, sntpServers }) => {
-                        if (nameServers) update('nameServers', nameServers)
-                        if (domainSearch) update('domainSearch', domainSearch)
-                        if (sntpServers) update('sntpServers', sntpServers)
-                      }}
+                      onChange={updateAll<Dhcpv6NetworkValues>(update)}
                     />
                     <CheckField
                       label="Disable this network"
@@ -142,7 +141,7 @@ function Subnets({ network, subnets, otherSubnets }: SubnetsProps) {
   const all = [...subnets, ...otherSubnets]
 
   return (
-    <Section title="Subnets" action={<Button onClick={() => setForm({})}>Add subnet</Button>}>
+    <Section title="Subnets" help="What a reservation has set itself is used first, then the settings of its range, its subnet and the network." action={<Button onClick={() => setForm({})}>Add subnet</Button>}>
       {subnets.every((subnet) => subnet.queued === 'deleted') && (
         <Alert color="yellow" mb="xs" py="xs">
           VyOS doesn't accept a network without a subnet. Add one, or delete the network.

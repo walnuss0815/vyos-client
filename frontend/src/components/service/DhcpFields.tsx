@@ -1,8 +1,11 @@
-import { Alert, Fieldset, SimpleGrid, Stack } from '@mantine/core'
+import { Alert, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
+import { useDhcpServerParts } from '../../hooks/useDhcpServerParts'
+import { BLANK_DNS_UPDATE, type DnsUpdateValues } from '../../lib/dhcpDnsUpdateForm'
 import { isAddressInDynamicRange } from '../../lib/dhcpPoolUtilization'
 import { subnetIdError } from '../../lib/dhcpSubnetIds'
 import {
+  descriptionError,
   dhcpNameError,
   domainError,
   duidError,
@@ -12,75 +15,64 @@ import {
   numberError,
   prefixError,
 } from '../../lib/fieldChecks'
-import { ipv4ToInt, isInIpv4Network } from '../../lib/ipv4'
+import { ipv4ToInt, isInIpv4Network, isIpv4InRange } from '../../lib/ipv4'
 import type { Queued } from '../../lib/queuedRows'
 import {
   blankDhcpRange,
   blankDhcpReservation,
-  type DhcpOptions,
   type DhcpRange,
   type DhcpReservation,
   type DhcpSubnet,
   type DhcpSubnetValues,
 } from '../../lib/serviceDhcpServerForm'
+import CheckField from '../CheckField'
 import EntriesField from '../EntriesField'
 import EntryNameField from '../EntryNameField'
 import ListField from '../ListField'
+import OptionalFieldset from '../OptionalFieldset'
+import SelectField from '../SelectField'
 import TextField from '../TextField'
+import DhcpOptionFields from './DhcpOptionFields'
+import DnsUpdateFields from './DnsUpdateFields'
 
 // The parts of a DHCP network that more than one of its forms have.
 
-interface OptionFieldsProps {
-  values: DhcpOptions
-  onChange: (values: Partial<DhcpOptions>) => void
+interface OwnDnsUpdateFieldsProps {
+  values: DnsUpdateValues
+  onChange: (values: Partial<DnsUpdateValues>) => void
+  /** See DnsUpdateFields. */
+  inherited: string
 }
 
-/** What devices are told, for a whole network or a subnet. */
-export function OptionFields({ values, onChange }: OptionFieldsProps) {
+/** The DNS updates of a network or subnet, if the server sends any. */
+export function OwnDnsUpdateFields(props: OwnDnsUpdateFieldsProps) {
+  const { dnsUpdates } = useDhcpServerParts()
+  const empty = (Object.keys(BLANK_DNS_UPDATE) as (keyof DnsUpdateValues)[]).every((key) => !props.values[key])
+  if (!dnsUpdates && empty) return null
   return (
-    <Fieldset legend="Settings for the devices">
-      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
-        <TextField
-          label="Default router"
-          placeholder="none"
-          value={values.defaultRouter}
-          onChange={(defaultRouter) => onChange({ defaultRouter })}
-          error={ipAddressError(values.defaultRouter, 'IPv4')}
-          hint="Usually the address of this router in the subnet. Without one, devices only reach their own network."
-        />
-        <ListField
-          label="Name servers"
-          placeholder="none"
-          value={values.nameServers}
-          onChange={(nameServers) => onChange({ nameServers })}
-          check={(value) => ipAddressError(value, 'IPv4')}
-        />
-        <TextField
-          label="Domain"
-          placeholder="none"
-          value={values.domainName}
-          onChange={(domainName) => onChange({ domainName })}
-          error={domainError(values.domainName)}
-          hint="The domain that the devices are in, such as lan.example.com."
-        />
-        <ListField
-          label="Search domains"
-          placeholder="none"
-          value={values.domainSearch}
-          onChange={(domainSearch) => onChange({ domainSearch })}
-          check={domainError}
-          hint="Devices try short names like nas in these domains."
-        />
-        <ListField
-          label="Time servers"
-          placeholder="none"
-          value={values.ntpServers}
-          onChange={(ntpServers) => onChange({ ntpServers })}
-          check={(value) => ipAddressError(value, 'IPv4')}
-        />
-      </SimpleGrid>
-    </Fieldset>
+    <OptionalFieldset legend="DNS updates" empty={empty}>
+      {!dnsUpdates && (
+        <Alert color="yellow" py="xs" mb="xs">
+          DNS updates are off for the whole server, so this does nothing.
+        </Alert>
+      )}
+      <DnsUpdateFields {...props} />
+    </OptionalFieldset>
   )
+}
+
+interface ClassFieldProps {
+  value: string
+  onChange: (name: string) => void
+  hint: string
+}
+
+/** Older versions of VyOS have no client classes, so it only shows if there
+ * are any. */
+function ClassField(props: ClassFieldProps) {
+  const { classNames } = useDhcpServerParts()
+  if (classNames.length === 0 && !props.value) return null
+  return <SelectField label="Only for the client class" options={classNames} empty="all devices" {...props} />
 }
 
 interface SubnetFieldsProps {
@@ -147,6 +139,12 @@ export function SubnetFields({
           hint="Leases are stored under this number. With another one, the devices lose their current addresses."
         />
       </SimpleGrid>
+      <TextField
+        label="Description"
+        value={values.description}
+        onChange={(description) => onChange({ description })}
+        error={descriptionError(values.description)}
+      />
       <EntriesField
         legend="Ranges"
         entryName="range"
@@ -163,6 +161,7 @@ export function SubnetFields({
             submitted={submitted}
             ranges={ranges}
             subnet={subnet}
+            excludes={values.excludes}
           />
         )}
       </EntriesField>
@@ -174,7 +173,6 @@ export function SubnetFields({
         check={(value) => ipAddressError(value, 'IPv4') ?? outsideError(value, subnet)}
         hint="Addresses in a range that no device gets, for example because they are used already."
       />
-      <OptionFields values={values} onChange={onChange} />
       <TextField
         label="Lease time (seconds)"
         inputMode="numeric"
@@ -184,6 +182,8 @@ export function SubnetFields({
         error={numberError(values.lease, 0, 4294967295)}
         hint="How long a device can use its address before it has to ask again."
       />
+      <DhcpOptionFields of="subnet" values={values} onChange={onChange} submitted={submitted} />
+      <OwnDnsUpdateFields values={values} onChange={onChange} inherited="as for the network" />
       <EntriesField
         legend="Reservations"
         entryName="reservation"
@@ -202,7 +202,36 @@ export function SubnetFields({
           />
         )}
       </EntriesField>
+      <ClassField
+        value={values.clientClass}
+        onChange={(clientClass) => onChange({ clientClass })}
+        hint="All other devices get no address from this subnet."
+      />
+      <Stack gap="xs">
+        <PingCheckField value={values.pingCheck} onChange={(pingCheck) => onChange({ pingCheck })} />
+        <CheckField
+          label="Recognize devices only by their MAC address"
+          value={values.ignoreClientId}
+          onChange={(ignoreClientId) => onChange({ ignoreClientId })}
+          hint="Ignores the client ID that devices send. Helps if copies of a virtual machine get the same address, or if a device gets another address in each of its systems."
+        />
+        <CheckField
+          label="Disable this subnet"
+          value={values.disabled}
+          onChange={(disabled) => onChange({ disabled })}
+        />
+      </Stack>
     </>
+  )
+}
+
+export function PingCheckField(props: { value: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <CheckField
+      label="Check that an address is free"
+      {...props}
+      hint="Pings an address before a device gets it, which takes a moment. Older versions of VyOS accept this, but don't do it."
+    />
   )
 }
 
@@ -213,9 +242,10 @@ interface RangeFieldsProps {
   submitted: boolean
   ranges: DhcpRange[]
   subnet: string
+  excludes: string[]
 }
 
-function RangeFields({ range, change, isNew, submitted, ranges, subnet }: RangeFieldsProps) {
+function RangeFields({ range, change, isNew, submitted, ranges, subnet, excludes }: RangeFieldsProps) {
   const { start, stop } = range
   const [first, last] = [ipv4ToInt(start), ipv4ToInt(stop)]
 
@@ -238,34 +268,48 @@ function RangeFields({ range, change, isNew, submitted, ranges, subnet }: RangeF
   }
 
   return (
-    <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs">
-      <TextField
-        label="First address"
-        required
-        placeholder="192.0.2.100"
-        value={start}
-        onChange={(start) => change({ start })}
-        error={startError()}
+    <Stack gap="xs">
+      <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs">
+        <TextField
+          label="First address"
+          required
+          placeholder="192.0.2.100"
+          value={start}
+          onChange={(start) => change({ start })}
+          error={startError()}
+        />
+        <TextField
+          label="Last address"
+          required
+          placeholder="192.0.2.199"
+          value={stop}
+          onChange={(stop) => change({ stop })}
+          error={stopError()}
+        />
+        <EntryNameField
+          label="Range name"
+          names={ranges.map(({ name }) => name)}
+          value={range.name}
+          onChange={(name) => change({ name })}
+          isNew={isNew}
+          submitted={submitted}
+          placeholder="0"
+          check={dhcpNameError}
+        />
+      </SimpleGrid>
+      <ClassField
+        value={range.clientClass}
+        onChange={(clientClass) => change({ clientClass })}
+        hint="All other devices only get addresses from other ranges."
       />
-      <TextField
-        label="Last address"
-        required
-        placeholder="192.0.2.199"
-        value={stop}
-        onChange={(stop) => change({ stop })}
-        error={stopError()}
-      />
-      <EntryNameField
-        label="Range name"
-        names={ranges.map(({ name }) => name)}
-        value={range.name}
-        onChange={(name) => change({ name })}
-        isNew={isNew}
-        submitted={submitted}
-        placeholder="0"
-        check={dhcpNameError}
-      />
-    </SimpleGrid>
+      {range.clientClass && excludes.some((address) => isIpv4InRange(address, start, stop)) && (
+        <Alert color="yellow" py="xs">
+          VyOS ignores the client class of a range with excluded addresses, so all devices get addresses from it. Split the
+          range around them instead.
+        </Alert>
+      )}
+      <DhcpOptionFields of="range" values={range} onChange={change} submitted={submitted} />
+    </Stack>
   )
 }
 
@@ -360,6 +404,19 @@ export function ReservationFields({
           exclude it.
         </Alert>
       )}
+      <TextField
+        label="Description"
+        value={reservation.description}
+        onChange={(description) => change({ description })}
+        error={descriptionError(reservation.description)}
+      />
+      <DhcpOptionFields of="reservation" values={reservation} onChange={change} submitted={submitted} />
+      <CheckField
+        label="Disable this reservation"
+        value={reservation.disabled}
+        onChange={(disabled) => change({ disabled })}
+        hint="The device then gets any address from a range, like others."
+      />
     </Stack>
   )
 }

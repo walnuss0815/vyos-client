@@ -2,8 +2,10 @@ import { Alert, Anchor, Badge, Button, Fieldset, SimpleGrid, Stack, Text } from 
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import CheckField from '../../components/CheckField'
+import CommitProblems from '../../components/CommitProblems'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
+import DisableAction from '../../components/DisableAction'
 import FormDrawer from '../../components/FormDrawer'
 import InterfaceField from '../../components/InterfaceField'
 import ListField from '../../components/ListField'
@@ -24,6 +26,7 @@ import { child } from '../../lib/configTree'
 import { computeDhcpv6Utilization } from '../../lib/dhcpPoolUtilization'
 import { nextSubnetId } from '../../lib/dhcpSubnetIds'
 import { descriptionError, dhcpNameError, ipAddressError, newNameError, numberError } from '../../lib/fieldChecks'
+import { keptEntries } from '../../lib/formFields'
 import type { Queued, QueuedNode } from '../../lib/queuedRows'
 import {
   BLANK_DHCPV6_NETWORK,
@@ -94,6 +97,13 @@ export default function Dhcpv6ServerPage() {
         service={dhcpv6Server}
         start={(onClose) => <AddNetwork networks={networks} onClose={onClose} />}
       >
+        <CommitProblems
+          problems={
+            !isEmpty && !dhcpv6Server.disabled && keptEntries(networks).every((network) => network.disabled)
+              ? ['All DHCPv6 networks are disabled. Enable one of them, or pause the server instead.']
+              : []
+          }
+        />
         <Section title="Networks" action={<Button onClick={() => setAdding(true)}>Add network</Button>}>
           {isEmpty && !dhcpv6Server.disabled && (
             <Alert color="yellow" mb="xs" py="xs">
@@ -109,11 +119,18 @@ export default function Dhcpv6ServerPage() {
             columns={columnsFor(leases.data)}
             badges={(network) => network.disabled && <Badge color="gray">Disabled</Badge>}
             actions={(network) => (
-              <DeleteAction
-                row={network}
-                path={dhcpv6NetworkPath(network.name)}
-                target={`DHCPv6 network ${network.name}`}
-              />
+              <>
+                <DisableAction
+                  row={network}
+                  path={dhcpv6NetworkPath(network.name)}
+                  target={`DHCPv6 network ${network.name}`}
+                />
+                <DeleteAction
+                  row={network}
+                  path={dhcpv6NetworkPath(network.name)}
+                  target={`DHCPv6 network ${network.name}`}
+                />
+              </>
             )}
             empty="No networks yet."
           />

@@ -510,6 +510,28 @@ never at the live-chart cadence.
   cuts it off, so that two networks can get the same one. The provider can also
   give more than was asked for, so this is only a warning.
 
+### DHCP server
+
+- The options for devices are the same for a network, subnet, range, reservation and
+  client class: `frontend/src/lib/dhcpOptions.ts` reads and queues them, and
+  `DhcpOptionFields` shows them. `Dhcpv6OptionFields` is the same for DHCPv6.
+- The most specific place wins: reservation, range, subnet, network and only then the
+  client class. A boot file is sent twice, in the header and as option 67. In the
+  header the class wins, so devices get two different files if the network has one too.
+- Devices that get static routes take the default route from them. VyOS adds it only if
+  the default router is set in the same place, so the form warns.
+- VyOS accepts several settings that don't work, and the pages warn about them: with
+  a listen address the server only answers relays, a range loses its client class if
+  an address in it is excluded, and a wrong source address of the high availability
+  keeps the whole server from starting.
+- Updates of a DNS server are on as soon as there is a `dynamic-dns-update` node. A
+  zone only matches with a dot at the end of its name, which the app adds. A zone
+  without a DNS server stops all updates.
+- VyOS rejects a server whose networks or client classes are all disabled, or that uses
+  a class or key that doesn't exist. `dhcpServerProblems.ts` finds this in the queue.
+- 2025.11 has no client classes and no log level. It accepts the UniFi controller and
+  the check for free addresses, but does nothing with them.
+
 ### Diagnostics
 
 Everything on these pages runs only on request (`diagnostics_handlers.go`,

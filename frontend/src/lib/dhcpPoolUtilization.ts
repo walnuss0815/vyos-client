@@ -1,6 +1,6 @@
 import { ipv4RangeSize, isIpv4InRange } from './ipv4'
 import { ipv6PrefixSize, ipv6RangeSize } from './ipv6'
-import type { DhcpNetwork, DhcpSubnetValues } from './serviceDhcpServerForm'
+import type { DhcpNetwork } from './serviceDhcpServerForm'
 import type { Dhcpv6Network } from './serviceDhcpv6ServerForm'
 import type { DHCPLease, Dhcpv6Lease } from './vyosApi'
 
@@ -46,7 +46,7 @@ function percent(leased: number, size: number): number {
 /** Whether the server could also give `address` to another device. */
 export function isAddressInDynamicRange(
   address: string,
-  { ranges, excludes }: Pick<DhcpSubnetValues, 'ranges' | 'excludes'>,
+  { ranges, excludes }: { ranges: { start: string; stop: string }[]; excludes: string[] },
 ): boolean {
   return !excludes.includes(address.trim()) && ranges.some(({ start, stop }) => isIpv4InRange(address, start, stop))
 }

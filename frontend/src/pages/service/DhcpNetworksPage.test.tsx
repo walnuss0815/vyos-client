@@ -111,6 +111,71 @@ describe('DhcpNetworksPage', () => {
     expect(field('Subnet')).toHaveAccessibleDescription('Use 192.0.3.0/24 for the whole network.')
   })
 
+  it('disables a network from the list, and says that VyOS needs one', async () => {
+    renderWithProviders(<DhcpNetworksPage />)
+    await screen.findByRole('link', { name: 'LAN' })
+    await click('Disable DHCP network LAN')
+    expect(queuedOps()).toEqual([{ op: 'set', path: [...network('LAN'), 'disable'] }])
+    expect(row(/LAN Authoritative Disabled Changed/)).toBeInTheDocument()
+    expect(screen.getByText(/All DHCP networks are disabled/)).toBeInTheDocument()
+    await click('Enable DHCP network LAN')
+    expect(screen.queryByText(/All DHCP networks are disabled/)).not.toBeInTheDocument()
+  })
+
+  it('shows no usage for a disabled network, whose leases VyOS leaves out', async () => {
+    load({ 'shared-network-name': { LAN: NETWORK, OLD: { ...NETWORK, disable: {} } } })
+    renderWithProviders(<DhcpNetworksPage />)
+    await screen.findByText('1 of 10 leased (10%)')
+    expect(row(/OLD .* 10 addresses/)).toBeInTheDocument()
+  })
+
+  it('changes where the server answers, and warns about devices that lose it', async () => {
+    renderWithProviders(<DhcpNetworksPage />)
+    await screen.findByRole('link', { name: 'LAN' })
+    await click('Where the server answers, and its log')
+    const list = (name: string) => screen.getByRole('combobox', { name })
+    await userEvent.type(list('Only on these interfaces'), 'eth1,')
+    expect(screen.getByText(/Devices on all other interfaces get no addresses/)).toBeInTheDocument()
+    await userEvent.type(list('Only for relays, on these addresses'), '192.0.2.1,')
+    expect(screen.getByText('Choose either interfaces or addresses.')).toBeInTheDocument()
+    await click('Remove eth1')
+    expect(screen.getByText(/only answers requests from DHCP relays/)).toBeInTheDocument()
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([{ op: 'set', path: [...PATH, 'listen-address'], value: '192.0.2.1', additive: true }])
+  })
+
+  it('needs all of the high availability', async () => {
+    renderWithProviders(<DhcpNetworksPage />)
+    await screen.findByRole('link', { name: 'LAN' })
+    await click('High availability')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'This router is the' }), 'primary')
+    await click('Queue changes')
+    expect(field('Host name of the other router')).toHaveAccessibleDescription('Enter its host name.')
+    await fill(field('Host name of the other router'), 'router2')
+    await fill(field('Address of the other router'), '192.0.2.2')
+    await fill(screen.getByRole('combobox', { name: 'Address of this router' }), '192.0.2.99')
+    expect(await screen.findByText(/No interface of this router has the address 192.0.2.99/)).toBeInTheDocument()
+    await fill(screen.getByRole('combobox', { name: 'Certificate of this router' }), 'router1')
+    expect(screen.getByText('Choose the authority too.')).toBeInTheDocument()
+    await fill(screen.getByRole('combobox', { name: 'Certificate of this router' }), '')
+    await click('Queue changes')
+    expect(queuedOps().map(({ path, value }) => [path.at(-1), value])).toEqual([
+      ['status', 'primary'],
+      ['source-address', '192.0.2.99'],
+      ['remote', '192.0.2.2'],
+      ['name', 'router2'],
+    ])
+  })
+
+  it('says if nobody can ask for the names of the devices', async () => {
+    renderWithProviders(<DhcpNetworksPage />)
+    await screen.findByRole('link', { name: 'LAN' })
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Names of the devices in DNS' }))
+    expect(screen.getByText(/DNS forwarding is off/)).toBeInTheDocument()
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([{ op: 'set', path: [...PATH, 'hostfile-update'] }])
+  })
+
   it('offers to remove the server with its last network, because VyOS needs one', async () => {
     renderWithProviders(<DhcpNetworksPage />)
     await screen.findByRole('link', { name: 'LAN' })

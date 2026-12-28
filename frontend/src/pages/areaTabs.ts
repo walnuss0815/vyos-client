@@ -117,6 +117,8 @@ export const SERVICE_PAGES = [
     tabs: [
       { to: '/service/dhcp-server/networks', label: 'Networks' },
       { to: '/service/dhcp-server/leases', label: 'Leases' },
+      { to: '/service/dhcp-server/classes', label: 'Client classes' },
+      { to: '/service/dhcp-server/dns-updates', label: 'DNS updates' },
     ],
   },
   { to: '/service/dhcp-relay', title: 'DHCP relay' },

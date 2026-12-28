@@ -6,6 +6,8 @@ import IconDownload from '@tabler/icons-react/icons/IconDownload'
 import IconEye from '@tabler/icons-react/icons/IconEye'
 import IconEyeOff from '@tabler/icons-react/icons/IconEyeOff'
 import IconPencil from '@tabler/icons-react/icons/IconPencil'
+import IconPlayerPause from '@tabler/icons-react/icons/IconPlayerPause'
+import IconPlayerPlay from '@tabler/icons-react/icons/IconPlayerPlay'
 import IconPlus from '@tabler/icons-react/icons/IconPlus'
 import IconStar from '@tabler/icons-react/icons/IconStar'
 import IconTrash from '@tabler/icons-react/icons/IconTrash'
@@ -14,6 +16,8 @@ const KINDS = {
   add: { label: 'Add to', icon: IconPlus },
   edit: { label: 'Edit', icon: IconPencil },
   delete: { label: 'Delete', icon: IconTrash },
+  disable: { label: 'Disable', icon: IconPlayerPause },
+  enable: { label: 'Enable', icon: IconPlayerPlay },
   undo: { label: 'Restore', icon: IconArrowBackUp },
   pull: { label: 'Pull', icon: IconDownload },
   default: { label: 'Set as default', icon: IconStar },

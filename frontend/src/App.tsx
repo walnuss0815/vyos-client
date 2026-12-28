@@ -84,6 +84,8 @@ const OSPFv3Page = lazyPage(() => import('./pages/routing/OSPFv3Page'))
 const StaticRoutesPage = lazyPage(() => import('./pages/routing/StaticRoutesPage'))
 const BroadcastRelayPage = lazyPage(() => import('./pages/service/BroadcastRelayPage'))
 const ConsoleServerPage = lazyPage(() => import('./pages/service/ConsoleServerPage'))
+const DhcpClassesPage = lazyPage(() => import('./pages/service/DhcpClassesPage'))
+const DhcpDnsUpdatesPage = lazyPage(() => import('./pages/service/DhcpDnsUpdatesPage'))
 const DhcpLeasesPage = lazyPage(() => import('./pages/service/DhcpLeasesPage'))
 const DhcpNetworkPage = lazyPage(() => import('./pages/service/DhcpNetworkPage'))
 const DhcpNetworksPage = lazyPage(() => import('./pages/service/DhcpNetworksPage'))
@@ -252,6 +254,8 @@ export default function App() {
               <Route index element={<AreaIndex to="networks" page={DhcpNetworksPage} />} />
               <Route path="networks" element={<DhcpNetworksPage />} />
               <Route path="networks/:name" element={<DhcpNetworkPage />} />
+              <Route path="classes" element={<DhcpClassesPage />} />
+              <Route path="dns-updates" element={<DhcpDnsUpdatesPage />} />
               <Route path="leases" element={<DhcpLeasesPage />} />
             </Route>
             <Route path="dhcp-relay" element={<DhcpRelayPage />} />

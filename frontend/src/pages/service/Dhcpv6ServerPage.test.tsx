@@ -130,6 +130,14 @@ describe('Dhcpv6ServerPage', () => {
     expect(screen.queryByText(/doesn't accept the server without a network/)).not.toBeInTheDocument()
   })
 
+  it('disables a network from the list, and says that VyOS needs one', async () => {
+    renderWithProviders(<Dhcpv6ServerPage />)
+    await screen.findByText('Office')
+    await click('Disable DHCPv6 network LAN')
+    expect(queuedOps()).toEqual([{ op: 'set', path: [...network('LAN'), 'disable'] }])
+    expect(screen.getByText(/All DHCPv6 networks are disabled/)).toBeInTheDocument()
+  })
+
   it('changes the settings', async () => {
     renderWithProviders(<Dhcpv6ServerPage />)
     await screen.findByText('Office')

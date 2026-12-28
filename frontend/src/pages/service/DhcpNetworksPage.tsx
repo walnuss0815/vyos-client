@@ -3,11 +3,14 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
+import DisableAction from '../../components/DisableAction'
 import FormDrawer from '../../components/FormDrawer'
 import LoadError from '../../components/LoadError'
 import LoadState from '../../components/LoadState'
 import Section from '../../components/Section'
 import { SubnetFields } from '../../components/service/DhcpFields'
+import DhcpServerProblems from '../../components/service/DhcpServerProblems'
+import DhcpServerSettings from '../../components/service/DhcpServerSettings'
 import PoolUsage from '../../components/service/PoolUsage'
 import ServiceSwitch from '../../components/ServiceSwitch'
 import TextField from '../../components/TextField'
@@ -45,6 +48,7 @@ const columnsFor = (leases: DHCPLease[] | undefined): Column<DhcpNetwork>[] => [
     compare: (a, b) => compareStrings(a.name, b.name),
     mono: true,
   },
+  { label: 'Description', render: (network) => network.description },
   { label: 'Subnets', render: (network) => network.subnets.map(({ name }) => name).join(', '), mono: true },
   {
     label: 'Usage',
@@ -76,6 +80,7 @@ export default function DhcpNetworksPage() {
         service={dhcpServer}
         start={(onClose) => <AddNetwork networks={networks} onClose={onClose} />}
       >
+        <DhcpServerProblems />
         <Section
           title="Networks"
           help="A network is what devices are plugged into, such as a LAN or a VLAN. It has one or more subnets."
@@ -106,14 +111,24 @@ export default function DhcpNetworksPage() {
               </>
             )}
             actions={(network) => (
-              <DeleteAction
-                row={network}
-                path={dhcpNetworkPath(network.name)}
-                target={`DHCP network ${network.name}`}
-              />
+              <>
+                <DisableAction
+                  row={network}
+                  path={dhcpNetworkPath(network.name)}
+                  target={`DHCP network ${network.name}`}
+                />
+                <DeleteAction
+                  row={network}
+                  path={dhcpNetworkPath(network.name)}
+                  target={`DHCP network ${network.name}`}
+                />
+              </>
             )}
             empty="No networks yet."
           />
+        </Section>
+        <Section title="Settings">
+          <DhcpServerSettings />
         </Section>
       </ServiceSwitch>
       {adding && <AddNetwork networks={networks} onClose={() => setAdding(false)} />}
@@ -124,7 +139,8 @@ export default function DhcpNetworksPage() {
 function Usage({ network, leases }: { network: DhcpNetwork; leases: DHCPLease[] | undefined }) {
   const usage = computePoolUtilization(network, leases ?? [])
   if (usage.size === 0) return 'no ranges'
-  if (!leases) return `${usage.size} addresses`
+  // VyOS doesn't show the leases of a disabled network.
+  if (!leases || (network.disabled && usage.leased === 0)) return `${usage.size} addresses`
   return <PoolUsage {...usage} />
 }
 

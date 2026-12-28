@@ -1,9 +1,12 @@
 import { expect, it } from 'vitest'
 import {
   BLANK_DHCP_NETWORK,
+  BLANK_DHCP_SERVER,
   BLANK_DHCP_SUBNET,
   blankDhcpRange,
+  blankDhcpReservation,
   dhcpNetworkToOps,
+  dhcpServerToOps,
   dhcpSubnetToOps,
   parseDhcpNetworks,
   parseDhcpServer,
@@ -35,15 +38,16 @@ const network = parseDhcpNetworks(NODE)[0]
 const subnet = network.subnets[0]
 
 it('reads the server, networks and subnets', () => {
-  expect(parseDhcpServer(undefined)).toEqual({ enabled: false, disabled: false })
-  expect(parseDhcpServer({})).toEqual({ enabled: true, disabled: false })
-  expect(parseDhcpServer(NODE)).toEqual({ enabled: true, disabled: true })
+  expect(parseDhcpServer(undefined)).toMatchObject({ enabled: false, disabled: false })
+  expect(parseDhcpServer({})).toMatchObject({ enabled: true, disabled: false })
+  expect(parseDhcpServer(NODE)).toEqual({ ...BLANK_DHCP_SERVER, enabled: true, disabled: true })
   expect(parseDhcpNetworks(undefined)).toEqual([])
   expect(network).toEqual({
     ...BLANK_DHCP_NETWORK,
     name: 'LAN',
     authoritative: true,
     nameServers: ['192.0.2.1', '192.0.2.2'],
+    winsServers: ['192.0.2.3'],
     subnets: [
       {
         ...BLANK_DHCP_SUBNET,
@@ -52,8 +56,16 @@ it('reads the server, networks and subnets', () => {
         lease: '3600',
         defaultRouter: '192.0.2.1',
         excludes: ['192.0.2.110'],
-        ranges: [{ name: '0', start: '192.0.2.100', stop: '192.0.2.199' }],
-        reservations: [{ name: 'printer', mac: '02:00:00:00:00:01', duid: '', address: '192.0.2.10', disabled: true }],
+        ranges: [{ ...blankDhcpRange([]), start: '192.0.2.100', stop: '192.0.2.199' }],
+        reservations: [
+          {
+            ...blankDhcpReservation(),
+            name: 'printer',
+            mac: '02:00:00:00:00:01',
+            address: '192.0.2.10',
+            disabled: true,
+          },
+        ],
       },
     ],
   })
@@ -79,7 +91,7 @@ it('changes ranges, exceptions and reservations of a subnet', () => {
       excludes: [],
       ranges: [
         { ...subnet.ranges[0], stop: '192.0.2.149' },
-        { name: '1', start: '192.0.2.150', stop: '192.0.2.160' },
+        { ...blankDhcpRange(subnet.ranges), start: '192.0.2.150', stop: '192.0.2.160' },
       ],
       reservations: [],
     }),
@@ -95,5 +107,47 @@ it('changes ranges, exceptions and reservations of a subnet', () => {
 
 it('numbers new ranges from 0', () => {
   expect(blankDhcpRange([]).name).toBe('0')
-  expect(blankDhcpRange([{ name: '4', start: '', stop: '' }, { name: 'phones', start: '', stop: '' }]).name).toBe('5')
+  expect(
+    blankDhcpRange([
+      { ...blankDhcpRange([]), name: '4' },
+      { ...blankDhcpRange([]), name: 'phones' },
+    ]).name,
+  ).toBe('5')
+})
+
+it('has the same options in a network, subnet, range and reservation', () => {
+  const options = { bootFile: 'ipxe.efi', routes: [{ network: '10.0.0.0/8', router: '192.0.2.2' }] }
+  const optionOps = (path: string[]) => [
+    { op: 'set', path: [...path, 'option', 'bootfile-name'], value: 'ipxe.efi' },
+    { op: 'set', path: [...path, 'option', 'static-route', '10.0.0.0/8', 'next-hop'], value: '192.0.2.2' },
+  ]
+  expect(dhcpNetworkToOps('LAN', network, { ...network, ...options })).toEqual(optionOps(LAN))
+  const after = {
+    ...subnet,
+    ...options,
+    ranges: [{ ...subnet.ranges[0], ...options }],
+    reservations: [{ ...subnet.reservations[0], ...options }],
+  }
+  expect(dhcpSubnetToOps('LAN', CIDR, subnet, after)).toEqual(
+    [SUBNET, [...SUBNET, 'range', '0'], [...SUBNET, 'static-mapping', 'printer']].flatMap(optionOps),
+  )
+  // And back: what was queued is removed again, and nothing else.
+  expect(dhcpSubnetToOps('LAN', CIDR, after, subnet).map(({ op, path }) => [op, path.at(-1)])).toEqual(
+    Array(3).fill([
+      ['delete', 'bootfile-name'],
+      ['delete', '10.0.0.0/8'],
+    ]).flat(),
+  )
+})
+
+it('changes the settings, and leaves nothing of the high availability', () => {
+  const PATH = ['service', 'dhcp-server']
+  const ha = { ...BLANK_DHCP_SERVER, haRole: 'primary', haPeerName: 'router2' }
+  expect(dhcpServerToOps(BLANK_DHCP_SERVER, { ...ha, hostNames: true, listenInterfaces: ['eth1'] })).toEqual([
+    { op: 'set', path: [...PATH, 'listen-interface'], value: 'eth1', additive: true },
+    { op: 'set', path: [...PATH, 'hostfile-update'] },
+    { op: 'set', path: [...PATH, 'high-availability', 'status'], value: 'primary' },
+    { op: 'set', path: [...PATH, 'high-availability', 'name'], value: 'router2' },
+  ])
+  expect(dhcpServerToOps(ha, BLANK_DHCP_SERVER)).toEqual([{ op: 'delete', path: [...PATH, 'high-availability'] }])
 })
