@@ -204,7 +204,7 @@ it('sorts the connections, with addresses by their numbers', async () => {
 })
 
 it('sorts the processes, at first by the most memory', async () => {
-  const process = (id: number, name: string, memoryBytes: number) => ({ id, name, user: 'root', memoryBytes, memoryPercent: 1 })
+  const process = (id: number, name: string, memoryBytes: number) => ({ id, name, user: 'root', memoryBytes, memoryPercent: memoryBytes / 100 })
   server.use(
     http.get('/api/diagnostics/processes', () =>
       HttpResponse.json({ processes: [process(9, 'b', 300), process(100, 'a', 200), process(20, 'c', 100)] }),
@@ -218,4 +218,6 @@ it('sorts the processes, at first by the most memory', async () => {
   expect(screen.getByRole('columnheader', { name: /Memory/ })).toHaveAttribute('aria-sort', 'descending')
   await userEvent.click(screen.getByRole('button', { name: /^Process ID/ }))
   expect(names()).toEqual(['b', 'c', 'a'])
+  await userEvent.click(screen.getByRole('button', { name: /^Share/ }))
+  expect(names()).toEqual(['c', 'a', 'b'])
 })
