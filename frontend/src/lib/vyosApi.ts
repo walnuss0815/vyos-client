@@ -711,6 +711,26 @@ export function getIpsecTunnels(): Promise<{ tunnels: IpsecTunnel[] }> {
   return apiRequest('/api/vpn/ipsec/tunnels')
 }
 
+/** The state of a peer. The texts are rounded sizes such as "1.21 MiB". */
+export interface WireguardPeerStatus {
+  publicKey: string
+  /** By the clock of the router. Absent if there never was one. */
+  lastHandshakeSeconds?: number
+  received?: string
+  sent?: string
+}
+
+/** The interfaces on the router. Disabled peers are missing. */
+export interface WireguardStatus {
+  name: string
+  publicKey: string
+  peers: WireguardPeerStatus[]
+}
+
+export function getWireguardStatus(): Promise<{ interfaces: WireguardStatus[] }> {
+  return apiRequest('/api/interfaces/wireguard')
+}
+
 export type VpnServerKind = 'ipsec' | 'openconnect' | 'l2tp' | 'pptp' | 'sstp'
 
 /** Someone who is connected, with the texts that VyOS prints. This is

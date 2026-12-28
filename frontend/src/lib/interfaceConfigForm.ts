@@ -14,7 +14,7 @@ export interface InterfaceValues {
   mac: string
 }
 
-const blankInterface: InterfaceValues = {
+export const blankInterface: InterfaceValues = {
   description: '',
   disabled: false,
   addresses: [],
@@ -23,7 +23,7 @@ const blankInterface: InterfaceValues = {
   mac: '',
 }
 
-const INTERFACE_PATHS: FieldPaths<InterfaceValues> = {
+export const INTERFACE_PATHS: FieldPaths<InterfaceValues> = {
   description: ['description'],
   disabled: ['disable'],
   addresses: ['address'],
@@ -50,7 +50,7 @@ export const plainFormat: InterfaceFormat<InterfaceValues> = {
 }
 
 /** A new interface without any options has to be created on its own. */
-function withNode(path: string[], before: unknown, ops: ConfigOp[]): ConfigOp[] {
+export function withNode(path: string[], before: unknown, ops: ConfigOp[]): ConfigOp[] {
   return !before && ops.length === 0 ? [{ op: 'set', path }] : ops
 }
 
@@ -174,6 +174,12 @@ export const bridgeFormat: InterfaceFormat<BridgeValues> = {
 }
 
 // --- checks ----------------------------------------------------------------
+
+/** An address for a type of interface that can't use DHCP. */
+export function staticAddressError(input: string): string | undefined {
+  if (!input.includes('/')) return 'Enter an address with a prefix length like 192.0.2.1/24.'
+  return hostAddressError(input)
+}
 
 export function interfaceAddressError(input: string): string | undefined {
   if (['dhcp', 'dhcpv6'].includes(input)) return

@@ -24,7 +24,14 @@ const CONFIG = {
       eth1: { address: '192.168.1.1/24', description: 'LAN', vif: { '50': { description: 'Guests' } } },
       eth2: { 'vif-s': { '7': { 'vif-c': { '8': {} } } } },
     },
-    wireguard: { wg0: { description: 'Road warriors', mtu: '1420', peer: { phone: { 'allowed-ips': '10.9.0.2/32' } } } },
+    macsec: {
+      macsec0: {
+        description: 'Road warriors',
+        mtu: '1420',
+        security: { static: { peer: { phone: { mac: '02:00:00:00:00:42' } } } },
+      },
+    },
+    wireguard: { wg0: { peer: { tablet: { 'allowed-ips': '10.9.0.7/32' } } } },
   },
   nat: { destination: { rule: { '10': { description: 'Web server', translation: { address: '192.168.1.10' } } } } },
   service: {
@@ -78,6 +85,7 @@ describe('searchEntries', () => {
     ['02:00:00:12:34:57', 'DHCP server: my LAN reservation nas -> /service/dhcp-server/networks/my%20LAN'],
     ['192.168.1.0/24', 'DHCP server: Network my LAN -> /service/dhcp-server/networks/my%20LAN'],
     ['192.0.2.77', 'Monitoring: Zabbix agent -> /service/monitoring#zabbix-agent'],
+    ['tablet', 'Interfaces: WireGuard peer tablet of wg0 -> /interfaces/wireguard'],
     ['branch', 'VPN: IPsec peer BRANCH -> /vpn/ipsec-site-to-site/BRANCH'],
     ['vpn.example.org', 'VPN: IPsec peer BRANCH -> /vpn/ipsec-site-to-site/BRANCH'],
     ['10.20.0.0', 'Protocols: Static route 10.20.0.0/16 -> /protocols/static'],
@@ -97,11 +105,11 @@ describe('searchEntries', () => {
   it.each([
     ['early drop', 'Config Tree: firewall ipv4 prerouting raw rule 5'],
     ['eth2.7.8', 'Config Tree: VLAN eth2.7.8'],
-    ['wireguard', 'Config Tree: interfaces wireguard'],
-    ['wg0', 'Config Tree: interfaces wireguard wg0'],
-    ['road warriors', 'Config Tree: interfaces wireguard wg0'],
-    ['mtu wg0', 'Config Tree: interfaces wireguard wg0'],
-    ['10.9.0.2', 'Config Tree: interfaces wireguard wg0 peer phone'],
+    ['macsec', 'Config Tree: interfaces macsec'],
+    ['macsec0', 'Config Tree: interfaces macsec macsec0'],
+    ['road warriors', 'Config Tree: interfaces macsec macsec0'],
+    ['mtu macsec0', 'Config Tree: interfaces macsec macsec0'],
+    ['02:00:00:00:00:42', 'Config Tree: interfaces macsec macsec0 security static peer phone'],
     ['192.0.2.9', 'Config Tree: protocols ospf neighbor 192.0.2.9'],
     ['keyboard-layout', 'Config Tree: system option'],
   ])('finds "%s", which has no page, in the Config Tree', (query, expected) => {
@@ -109,9 +117,9 @@ describe('searchEntries', () => {
   })
 
   it('opens the Config Tree at the path', () => {
-    const { to } = searchEntries({ interfaces: { wireguard: { 'a/b %': {} } } }).at(-1)!
+    const { to } = searchEntries({ interfaces: { macsec: { 'a/b %': {} } } }).at(-1)!
     expect(to).toMatch(/^\/config-tree\/tree#/)
-    expect(treePath(to.slice(to.indexOf('#')))).toEqual(['interfaces', 'wireguard', 'a/b %'])
+    expect(treePath(to.slice(to.indexOf('#')))).toEqual(['interfaces', 'macsec', 'a/b %'])
   })
 
   it.each([undefined, null, {}, [], 'text'])('finds nothing in %j', (config) => {

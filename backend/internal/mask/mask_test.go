@@ -3,6 +3,7 @@ package mask_test
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -305,5 +306,25 @@ func TestRedactSetCommands_SensitivePaths(t *testing.T) {
 		"set protocols ospf area 0 authentication 'md5'\n")
 	if strings.Contains(got, "secret") || !strings.Contains(got, "authentication 'md5'") {
 		t.Errorf("got %s", got)
+	}
+}
+
+func TestWireGuardKeysAreMasked(t *testing.T) {
+	path := []string{"interfaces", "wireguard", "wg0"}
+	tree := mask.Tree(map[string]any{
+		"private-key": "router-secret",
+		"peer":        map[string]any{"phone": map[string]any{"preshared-key": "shared-secret", "public-key": "public"}},
+	}, path)
+	want := map[string]any{
+		"private-key": mask.MaskPlaceholder,
+		"peer":        map[string]any{"phone": map[string]any{"preshared-key": mask.MaskPlaceholder, "public-key": "public"}},
+	}
+	if !reflect.DeepEqual(tree, want) {
+		t.Errorf("Tree = %v, want %v", tree, want)
+	}
+	commands := mask.RedactSetCommands("set interfaces wireguard wg0 private-key 'router-secret'\n" +
+		"set interfaces wireguard wg0 peer phone preshared-key 'shared-secret'")
+	if strings.Contains(commands, "-secret") {
+		t.Errorf("RedactSetCommands = %s", commands)
 	}
 }

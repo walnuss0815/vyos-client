@@ -50,6 +50,7 @@ const EthernetPage = lazyPage(() => import('./pages/interfaces/EthernetPage'))
 const LiveStatePage = lazyPage(() => import('./pages/interfaces/LiveStatePage'))
 const NeighborsPage = lazyPage(() => import('./pages/interfaces/NeighborsPage'))
 const VrfPage = lazyPage(() => import('./pages/interfaces/VrfPage'))
+const WireguardPage = lazyPage(() => import('./pages/interfaces/WireguardPage'))
 const LogsPage = lazyPage(() => import('./pages/LogsPage'))
 const FilesPage = lazyPage(() => import('./pages/FilesPage'))
 const DestinationRulesPage = lazyPage(() => import('./pages/nat/DestinationRulesPage'))
@@ -120,6 +121,7 @@ const L2tpPage = lazyPage(() => import('./pages/vpn/L2tpPage'))
 const OpenconnectPage = lazyPage(() => import('./pages/vpn/OpenconnectPage'))
 const PptpPage = lazyPage(() => import('./pages/vpn/PptpPage'))
 const SstpPage = lazyPage(() => import('./pages/vpn/SstpPage'))
+const WireguardStatusPage = lazyPage(() => import('./pages/vpn/WireguardStatusPage'))
 
 /** An area's bare URL. Rendering the page next to the redirect holds the
  * redirect back until that page is loaded - on its own it would replace
@@ -171,6 +173,7 @@ export default function App() {
             <Route path="ethernet" element={<EthernetPage />} />
             <Route path="bonding" element={<BondingPage />} />
             <Route path="bridge" element={<BridgePage />} />
+            <Route path="wireguard" element={<WireguardPage />} />
             <Route path="vrfs" element={<VrfPage />} />
           </Route>
 
@@ -297,6 +300,7 @@ export default function App() {
             <Route path="pptp" element={<PptpPage />} />
             <Route path="sstp" element={<SstpPage />} />
             <Route path="openconnect" element={<OpenconnectPage />} />
+            <Route path="wireguard" element={<WireguardStatusPage />} />
           </Route>
           <Route path="/config-tree" element={<ConfigTreeLayout />}>
             <Route index element={<AreaIndex to="tree" page={ConfigTreePage} />} />

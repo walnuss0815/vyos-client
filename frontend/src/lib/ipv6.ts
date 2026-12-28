@@ -28,3 +28,9 @@ export function isInIpv6Network(address: string, network: string): boolean {
   const hostBits = BigInt(128 - Number(length))
   return value >> hostBits === first >> hostBits
 }
+
+/** The opposite of ipv6ToInt, in the short form: 2001:db8::1. */
+export function formatIpv6(value: bigint): string {
+  const groups = Array.from({ length: 8 }, (_, i) => ((value >> BigInt(112 - 16 * i)) & 0xffffn).toString(16))
+  return new URL(`http://[${groups.join(':')}]`).hostname.slice(1, -1)
+}

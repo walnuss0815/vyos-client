@@ -119,7 +119,9 @@ tunnel that is down, with links to it. It only appears if there is something.
 
 - **Interfaces** — live state, the devices in the networks (neighbors), and
   the settings of Ethernet, bonding and bridge interfaces with their VLANs,
-  and VRFs.
+  WireGuard, and VRFs. For a new WireGuard device such as a phone, the app
+  creates the keys and shows the configuration once, as a QR code and a file.
+  It works after the commit, if the firewall lets the port in.
 - **Protocols** — live routes, also of a VRF, static routes, BGP, OSPF and OSPFv3.
 - **Load Balancing** — WAN spreads outgoing traffic over several uplinks,
   HAProxy spreads incoming requests over several servers.
@@ -136,7 +138,7 @@ tunnel that is down, with links to it. It only appears if there is something.
 - **VPN** — IPsec (crypto groups, site-to-site, remote access, settings),
   L2TP, PPTP, SSTP and OpenConnect. Certificates and keys come from PKI,
   also those that are only queued yet. Shows which tunnels are up and who is
-  connected.
+  connected, also for WireGuard.
 - **Policy** — prefix lists, other lists, route maps and local routes.
 - **PKI** — certificate authorities, certificates (also requested with
   ACME), key material and defaults. It stores certificates and keys that you

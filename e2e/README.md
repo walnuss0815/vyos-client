@@ -203,6 +203,9 @@ VLANs, a bond and a bridge, created, changed and deleted, and the gateway in
 the list of neighbors), `interfaces-live.spec.ts` (the state of a bond without
 an LACP partner and of a bridge, link changes, and the DHCP lease of eth0),
 `interfaces-vrf.spec.ts` (VRF, created and deleted),
+`interfaces-wireguard.spec.ts` (an interface and a device, whose configuration
+is given to a second interface so that both really connect, then changed and
+deleted, and that the private key of the device never leaves the page),
 `static-routes.spec.ts` (IPv4 and IPv6 routes, created, changed and
 deleted, and looked up in the live routes), `firewall.spec.ts` (an IPv4
 and an IPv6 ruleset with rules, a move, an IPv6 group and global options,

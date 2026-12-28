@@ -258,7 +258,7 @@ different VyOS REST endpoints and never conflated:
 - **Operational data** (`GET /api/system/info`, `/api/system/resources`,
   `/api/interfaces`, `/api/neighbors/{family}`, `/api/routes`,
   `/api/dhcp/leases`, `/api/dhcpv6/leases`, `/api/dhcp/client-leases`,
-  `/api/container/states`, `/api/vpn/ipsec/tunnels`,
+  `/api/container/states`, `/api/vpn/ipsec/tunnels`, `/api/interfaces/wireguard`,
   `/api/vpn/users/{server}` and others) — what's
   actually *running*, via VyOS's `/show` op-mode endpoint
   (`vyos.Client.Show`) and its
@@ -454,6 +454,28 @@ never at the live-chart cadence.
   most and only while the drawer of an interface with DHCP is open.
 - `GET /api/bridges/macs` asks for each configured bridge in turn, and the
   frontend only sends it if there is one.
+
+### WireGuard
+
+- The browser creates all keys with Web Crypto (X25519, see
+  `frontend/src/lib/wireguardKeys.ts`). The private key of a device is only in
+  the window that shows its configuration: only the public key is queued.
+  Browsers offer Web Crypto only with HTTPS. Without it, or if X25519 is
+  missing, the form asks for a public key instead.
+- `GET /api/interfaces/wireguard` asks for each interface in turn with `show
+  interfaces wireguard <name> summary`. That is the only command with the time of
+  the last handshake that works on all supported versions, and it hides the
+  private and preshared keys itself. The backend passes on only public keys,
+  times and traffic. 2025.11 prints the output of `wg show`, later versions one of
+  their own.
+- The public key of an interface comes from there too. For a queued private key,
+  which the router doesn't have yet, the browser derives it.
+- WireGuard has no connections, only handshakes, about every two minutes while
+  there is traffic. After three minutes without one, a peer is "Not connected",
+  which is normal for a phone. Only a peer with an address and a keepalive can be
+  "Down", because the router then keeps trying.
+- VyOS accepts the same allowed address for two peers, but WireGuard gives it only
+  to the last one, so the form warns.
 
 ### Diagnostics
 

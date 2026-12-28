@@ -89,6 +89,10 @@ export const handlers = [
     return HttpResponse.json({ ups: 1, downs: 0 })
   }),
 
+  http.get('/api/interfaces/wireguard', () => {
+    return HttpResponse.json({ interfaces: [] })
+  }),
+
   http.get('/api/dhcp/client-leases', () => {
     return HttpResponse.json({ leases: [] })
   }),

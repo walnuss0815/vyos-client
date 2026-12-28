@@ -10,11 +10,13 @@ interface ModalProps {
   footer?: ReactNode
   /** The width, if it isn't the usual one. */
   size?: number
+  /** Only closes with its buttons, for what can't be shown again. */
+  persistent?: boolean
 }
 
 /** A dialog, open for as long as it is rendered. The focus starts on the
  * element with `data-autofocus`, otherwise on the close button. */
-export default function Modal({ title, onClose, children, footer, size = 512 }: ModalProps) {
+export default function Modal({ title, onClose, children, footer, size = 512, persistent }: ModalProps) {
   useReturnFocus()
 
   return (
@@ -23,6 +25,8 @@ export default function Modal({ title, onClose, children, footer, size = 512 }: 
       onClose={onClose}
       title={title}
       centered
+      closeOnEscape={!persistent}
+      closeOnClickOutside={!persistent}
       size={size}
       transitionProps={{ duration: 0 }}
       closeButtonProps={{ 'aria-label': 'Close' }}

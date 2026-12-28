@@ -165,6 +165,7 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /api/interfaces", authed(s.handleInterfaces))
 	mux.Handle("GET /api/interfaces/link", authed(s.handleInterfaceLinks))
 	mux.Handle("GET /api/interfaces/{name}/link-changes", authed(s.handleLinkChanges))
+	mux.Handle("GET /api/interfaces/wireguard", authed(s.handleWireGuard))
 	mux.Handle("GET /api/bridges/macs", authed(s.handleBridgeMACs))
 	mux.Handle("GET /api/routes", authed(s.handleRoutes))
 	mux.Handle("GET /api/protocols/bgp/neighbors", authed(s.handleBGPNeighbors))

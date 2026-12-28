@@ -160,6 +160,8 @@ func interfacesOutput(elapsed time.Duration) string {
 		{"bond0.30", "UP", "52:54:00:11:00:02", "Phones", "192.168.30.1", 24, 1500, 18.9e9, 19.3e9, 0.02, 0},
 		{"br0", "UP", "52:54:00:11:00:04", "Lab", "192.168.3.1", 24, 1500, 3.1e9, 9.5e9, 0.01, 0},
 		{"br0.70", "UP", "52:54:00:11:00:04", "Test devices", "192.168.70.1", 24, 1500, 1.2e9, 4.4e9, 0.005, 0},
+		{"wg0", "UNKNOWN", "", "Branch office Cologne", "10.30.255.1", 30, 1420, 18.2e9, 7.1e9, 0.01, 0},
+		{"wg1", "UNKNOWN", "", "Phones and laptops", "10.10.0.1", 24, 1420, 392e6, 5.2e9, 0.005, 0},
 	} {
 		flags := []string{"BROADCAST", "MULTICAST"}
 		if i.name != "eth1.60" {
