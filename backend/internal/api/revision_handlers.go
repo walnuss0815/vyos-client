@@ -135,24 +135,27 @@ func (s *Server) handleRestoreRevision(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.VyOS.LoadRevision(r.Context(), number, confirmMinutes); err != nil {
-		s.handleVyOSError(w, "restoring configuration", s.withoutSecrets(r.Context(), err, number))
+		s.handleVyOSError(w, "restoring configuration", s.withoutSecrets(err, func() ([]string, error) {
+			current, revision, err := s.showRevisions(r.Context(), 0, number)
+			return []string{current, revision}, err
+		}))
 		return
 	}
 	writeJSON(w, http.StatusOK, newCommitResponse(confirmMinutes))
 }
 
-// withoutSecrets masks the secrets of the current configuration and of a
-// revision in what VyOS answered to loading it: unlike in a commit, the user
-// didn't enter them.
-func (s *Server) withoutSecrets(ctx context.Context, err error, number int) error {
+// withoutSecrets masks the secrets of the given configurations, the current one
+// and the loaded one, in what VyOS answered to loading it: unlike in a commit,
+// the user didn't enter them.
+func (s *Server) withoutSecrets(err error, configs func() ([]string, error)) error {
 	var apiErr *vyos.APIError
 	if !errors.As(err, &apiErr) {
 		return err
 	}
 	message := "VyOS rejected this configuration."
-	if current, revision, err := s.showRevisions(ctx, 0, number); err == nil {
+	if texts, err := configs(); err == nil {
 		// VyOS escapes the output of its scripts.
-		if redacted, err := configdiff.Redact(html.UnescapeString(apiErr.Message), current, revision); err == nil {
+		if redacted, err := configdiff.Redact(html.UnescapeString(apiErr.Message), texts...); err == nil {
 			message = redacted
 		}
 	}

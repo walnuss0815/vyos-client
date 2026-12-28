@@ -159,8 +159,8 @@ tunnel that is down, with links to it. It only appears if there is something.
 
 - **System** — host name, DNS, time zone and what happens after Safe apply
   isn't confirmed (General), the model, temperatures and disks (Hardware), Users, Syslog, what each commit has changed
-  and a way back to it (History), Power with "Save now" and
-  "Rollback", Images of VyOS itself with a button to check for updates, and
+  and a way back to it (History), the complete configuration as a file
+  (Backup), Power with "Save now" and "Rollback", Images of VyOS itself with a button to check for updates, and
   Upgrades of this app. Upgrades is
   off by default, see
   [configuration-reference.md](configuration-reference.md).
@@ -207,6 +207,19 @@ the command line. **Show changes** shows what a commit has changed, and
 **Restore** goes back to the configuration after it: it shows first what would
 change, and Safe apply is on. A restore is a new commit, so it isn't saved by
 itself and can be undone from the same list. Passwords and keys are hidden.
+
+### Backup and restore
+
+**System > Backup** downloads the running configuration, also what isn't saved
+yet, as a file that VyOS can load again. It contains all passwords and keys in
+plain text, so the app asks for your login password again. The page lists what
+isn't in it, such as scripts and VPN files in `/config/auth`.
+
+**Restore** replaces the entire configuration with such a file, or with a copy
+of `/config/config.boot`. Safe apply is on: if the file has another API key or no
+HTTPS API, this app loses its access. VyOS converts a file of another version,
+but leaves out what it doesn't know without a message. Look at the changes in
+the history afterwards. VyOS accepts files of up to 1 MB by default.
 
 ## Troubleshooting
 

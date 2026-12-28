@@ -179,6 +179,16 @@ below `/var/log` mask the values of the same names there (`mask.RedactLog`).
 This covers only names and values in the form that VyOS's scripts print;
 other programs and containers can log secrets in any form.
 
+The one exception is a backup (`POST /api/config/backup`): it is the whole
+configuration in plain text, because VyOS couldn't load a masked one. It
+therefore needs the password of the signed-in user again, which is checked like
+at the login and counts toward the same limit of failed attempts. A wrong one
+is answered with 403 and doesn't end the session. The answer may not be cached,
+and each download is logged at `Warn` with the user name, never with content.
+Store the file like the keys in it. If VyOS rejects a file that replaces the
+configuration, the secrets of the file and of the router are masked in its
+message.
+
 Old revisions of the configuration also contain every secret in plain text.
 The backend compares them itself and returns only the differences, masked
 with the same rules (`mask.Words`). A changed secret is still listed, without
@@ -249,9 +259,9 @@ Design choices worth being explicit about:
   only the same active session + CSRF token every other authenticated
   action does, not a fresh password prompt. This is a real trade-off
   (a hijacked or left-open browser session can reveal secrets, not
-  just edit them), accepted for now given this codebase's session
-  model has no existing step-up/re-auth precedent to build on; worth
-  revisiting if that trade-off proves too permissive in practice.
+  just edit them), accepted for now, one value at a time; worth
+  revisiting if it proves too permissive in practice. Only a backup, which
+  has all of them, asks for the password again.
 - **Single-value leaves only** — VyOS's own `returnValue` op (which
   the endpoint calls directly, bypassing masking on purpose) is
   documented as single-value only. A sensitive *multi-value* array

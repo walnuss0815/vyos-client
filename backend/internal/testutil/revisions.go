@@ -123,6 +123,56 @@ func ConfigText(config map[string]any) string {
 	return out.String() + "\n\n// Warning: Do not remove the following line.\n// vyos-config-version: \"system@33\"\n// Release version: 2026.11.28-0014-rolling\n"
 }
 
+// parseConfig reads what ConfigText writes, and tag nodes as VyOS writes them.
+func parseConfig(text string) (map[string]any, error) {
+	open := []map[string]any{{}}
+	for i, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		node := open[len(open)-1]
+		head, isNode := strings.CutSuffix(line, " {")
+		name, value, hasValue := strings.Cut(head, " ")
+		if len(value) > 1 && value[0] == '"' {
+			value = strings.TrimSuffix(value[1:], `"`)
+		}
+		switch {
+		case line == "" || strings.HasPrefix(line, "/"):
+		case line == "}" && len(open) > 1:
+			open = open[:len(open)-1]
+		case isNode:
+			path := []string{name}
+			if hasValue {
+				path = append(path, value)
+			}
+			for _, name := range path {
+				child, ok := node[name].(map[string]any)
+				if !ok {
+					child = map[string]any{}
+					node[name] = child
+				}
+				node = child
+			}
+			open = append(open, node)
+		case name == "set" || name == "}":
+			return nil, fmt.Errorf("ValueError: Failed to parse config: Syntax error on line %d, character 1: Invalid syntax", i+1)
+		case !hasValue:
+			node[name] = map[string]any{}
+		default:
+			switch former := node[name].(type) {
+			case nil:
+				node[name] = value
+			case []any:
+				node[name] = append(former, value)
+			default:
+				node[name] = []any{former, value}
+			}
+		}
+	}
+	if len(open) > 1 {
+		return nil, fmt.Errorf("ValueError: Failed to parse config: the file is incomplete")
+	}
+	return open[0], nil
+}
+
 func writeConfig(out *strings.Builder, node map[string]any, indent string) {
 	for _, name := range slices.Sorted(maps.Keys(node)) {
 		switch value := node[name].(type) {

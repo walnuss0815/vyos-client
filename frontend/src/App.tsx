@@ -102,6 +102,7 @@ const ServicesPage = lazyPage(() => import('./pages/service/ServicesPage'))
 const SnmpPage = lazyPage(() => import('./pages/service/SnmpPage'))
 const SshPage = lazyPage(() => import('./pages/service/SshPage'))
 const TftpPage = lazyPage(() => import('./pages/service/TftpPage'))
+const BackupPage = lazyPage(() => import('./pages/system/BackupPage'))
 const GeneralPage = lazyPage(() => import('./pages/system/GeneralPage'))
 const HardwarePage = lazyPage(() => import('./pages/system/HardwarePage'))
 const HistoryPage = lazyPage(() => import('./pages/system/HistoryPage'))
@@ -272,6 +273,7 @@ export default function App() {
             <Route path="users" element={<UsersPage />} />
             <Route path="syslog" element={<SyslogPage />} />
             <Route path="history" element={<HistoryPage />} />
+            <Route path="backup" element={<BackupPage />} />
             <Route path="power" element={<PowerPage />} />
             <Route path="images" element={<SystemImagesPage />} />
             <Route path="upgrades" element={<UpgradesPage />} />

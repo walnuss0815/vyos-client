@@ -30,8 +30,11 @@ export default function PowerPage() {
         <Anchor component={Link} to="/config-tree" inherit>
           export from the Config Tree page
         </Anchor>{' '}
-        can't be used to restore the router: passwords and keys are masked in it. For a full backup, copy
-        /config/config.boot on the command line.
+        can't be used to restore the router: passwords and keys are masked in it. For that, there is a{' '}
+        <Anchor component={Link} to="/system/backup" inherit>
+          full backup
+        </Anchor>
+        .
       </Text>
     </Stack>
   )

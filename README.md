@@ -45,8 +45,11 @@ risky changes.
   confirm, VyOS undoes the change, by default by rebooting into the last
   saved configuration. No custom revert logic — this is a native VyOS
   feature.
+- **History and backup** — what each commit has changed, a way back to it, and
+  the complete configuration as a file that can be restored.
 - **Secret masking** — API keys, PSKs, RADIUS/TACACS+ secrets, and
-  similar are masked everywhere config is shown, server-side.
+  similar are masked everywhere config is shown, server-side. Only a backup
+  contains them, and it needs the login password again.
 - **Runs on the router** — ships as a small (~17MB), distroless,
   non-root container you deploy with `set container ...`, same as any
   other VyOS container workload.

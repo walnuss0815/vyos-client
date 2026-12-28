@@ -45,3 +45,37 @@ func TestRevisions(t *testing.T) {
 		t.Errorf("a restore is not a new revision: %+v, %v", revisions, err)
 	}
 }
+
+// A backup of the example can be restored without a difference.
+func TestBackupOfTheExample(t *testing.T) {
+	fake, handler := testutil.NewHandler("test-key")
+	seed(fake, "test-key", func() time.Duration { return 0 })
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+	c, err := vyos.New(vyos.Config{BaseURL: server.URL, APIKey: "test-key"})
+	if err != nil {
+		t.Fatalf("vyos.New: %v", err)
+	}
+	ctx := context.Background()
+
+	backup, err := c.ShowRevision(ctx, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.LoadRevision(ctx, 2, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.ConfigFileLoad(ctx, backup, 0); err != nil {
+		t.Fatal(err)
+	}
+	running, err := c.ShowConfig(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if same, err := configdiff.Matches(backup, running); err != nil || !same {
+		t.Errorf("the restored configuration is another one: %v", err)
+	}
+	if err := c.ConfigFileLoad(ctx, backup[:len(backup)/2], 0); err == nil {
+		t.Error("a cut off backup was loaded")
+	}
+}

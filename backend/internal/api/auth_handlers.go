@@ -58,44 +58,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "malformed request")
 		return
 	}
-	if req.Username == "" || req.Password == "" {
-		writeError(w, http.StatusBadRequest, "username and password are required")
-		return
-	}
-	// sha512-crypt's cost grows linearly with the password length, and
-	// the check runs even for usernames that don't exist, so without a
-	// bound a single unauthenticated request could burn seconds of CPU.
-	if len(req.Username) > maxLoginUsernameBytes || len(req.Password) > maxLoginPasswordBytes {
-		writeError(w, http.StatusBadRequest, "username or password too long")
-		return
-	}
-
-	key := sourceKey(r)
-	if allowed, wait := s.Limiter.Allow(key); !allowed {
-		w.Header().Set("Retry-After", strconv.Itoa(max(1, int(wait.Seconds()))))
-		writeError(w, http.StatusTooManyRequests, "too many failed login attempts, try again later")
-		return
-	}
-
-	select {
-	case loginVerifySlots <- struct{}{}:
-		defer func() { <-loginVerifySlots }()
-	case <-r.Context().Done():
-		writeError(w, http.StatusServiceUnavailable, "unable to verify credentials right now, try again shortly")
-		return
-	}
-
-	if err := s.Verifier.Verify(r.Context(), key, req.Username, req.Password); err != nil {
-		if errors.Is(err, auth.ErrAuthBackendUnavailable) {
-			// Distinct from "invalid credentials" - the user likely
-			// didn't mistype anything, VyOS's API itself couldn't be
-			// reached to check. Logged with the underlying cause;
-			// the client only gets a generic-but-honest message.
-			s.Logger.Error("auth backend unavailable during login", "error", err)
-			writeError(w, http.StatusServiceUnavailable, "unable to verify credentials right now, try again shortly")
-			return
-		}
-		writeError(w, http.StatusUnauthorized, "invalid credentials")
+	if !s.verifyPassword(w, r, req.Username, req.Password, http.StatusUnauthorized, "invalid credentials") {
 		return
 	}
 
@@ -112,6 +75,54 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, loginResponse{User: req.Username})
+}
+
+// verifyPassword checks a password with everything that protects the login:
+// limits on length, concurrent checks and failed attempts, which all callers
+// share. If it isn't right, it writes an error, with the given status and
+// message if the password is wrong, and returns false.
+func (s *Server) verifyPassword(w http.ResponseWriter, r *http.Request, username, password string, wrongStatus int, wrongMessage string) bool {
+	if username == "" || password == "" {
+		writeError(w, http.StatusBadRequest, "username and password are required")
+		return false
+	}
+	// sha512-crypt's cost grows linearly with the password length, and
+	// the check runs even for usernames that don't exist, so without a
+	// bound a single unauthenticated request could burn seconds of CPU.
+	if len(username) > maxLoginUsernameBytes || len(password) > maxLoginPasswordBytes {
+		writeError(w, http.StatusBadRequest, "username or password too long")
+		return false
+	}
+
+	key := sourceKey(r)
+	if allowed, wait := s.Limiter.Allow(key); !allowed {
+		w.Header().Set("Retry-After", strconv.Itoa(max(1, int(wait.Seconds()))))
+		writeError(w, http.StatusTooManyRequests, "too many failed login attempts, try again later")
+		return false
+	}
+
+	select {
+	case loginVerifySlots <- struct{}{}:
+		defer func() { <-loginVerifySlots }()
+	case <-r.Context().Done():
+		writeError(w, http.StatusServiceUnavailable, "unable to verify credentials right now, try again shortly")
+		return false
+	}
+
+	if err := s.Verifier.Verify(r.Context(), key, username, password); err != nil {
+		if errors.Is(err, auth.ErrAuthBackendUnavailable) {
+			// Distinct from "invalid credentials" - the user likely
+			// didn't mistype anything, VyOS's API itself couldn't be
+			// reached to check. Logged with the underlying cause;
+			// the client only gets a generic-but-honest message.
+			s.Logger.Error("auth backend unavailable during login", "error", err)
+			writeError(w, http.StatusServiceUnavailable, "unable to verify credentials right now, try again shortly")
+			return false
+		}
+		writeError(w, wrongStatus, wrongMessage)
+		return false
+	}
+	return true
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, _ *http.Request) {

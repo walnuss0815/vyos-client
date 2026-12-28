@@ -623,6 +623,13 @@ export function importConfig(
   })
 }
 
+/** The running configuration with all secrets, for a backup file that
+ * importConfig() can load. Fails with 403 if it isn't the password of the
+ * login. Don't keep the result. */
+export function getBackup(password: string): Promise<{ fileName: string; content: string }> {
+  return apiRequest('/api/config/backup', { body: { password } })
+}
+
 /** A configuration that VyOS keeps in its archive. Number 0 is the running
  * one, and each commit shifts all numbers. */
 export interface Revision {

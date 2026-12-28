@@ -74,5 +74,6 @@ test('shows, restores and undoes commits of a real router', async ({ page }) => 
   await page.getByRole('link', { name: 'General' }).click()
   await expect(domainName(page)).toHaveValue('after.example.com')
   await expect(page.getByText('Time is up. VyOS is undoing the change.')).toBeVisible({ timeout: 90_000 })
-  await expect(domainName(page)).toHaveValue('before.example.com', { timeout: 60_000 })
+  // The app loads it again 60 seconds after that.
+  await expect(domainName(page)).toHaveValue('before.example.com', { timeout: 90_000 })
 })

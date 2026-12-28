@@ -269,3 +269,36 @@ func TestRedact(t *testing.T) {
 		t.Error("no error for a configuration that can't be read")
 	}
 }
+
+func TestMatches(t *testing.T) {
+	const text = `interfaces {
+    dummy dum0 {
+        address "192.0.2.1/32"
+        address "192.0.2.2/32"
+        description "tab\there \n }"
+        disable
+    }
+    loopback lo {
+    }
+}` + footer
+	tree := func(change string) any {
+		var out any
+		config := strings.Replace(`{"interfaces": {"dummy": {"dum0": {"address": ["192.0.2.1/32", "192.0.2.2/32"],
+			"description": "tab\there \\n }", "disable": {}}}, "loopback": {"lo": {}}}}`, "192.0.2.2", change, 1)
+		if err := json.Unmarshal([]byte(config), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	for change, want := range map[string]bool{"192.0.2.2": true, "192.0.2.3": false, "192.0.2.1": false, `9", "192.0.2.2`: false} {
+		if got, err := configdiff.Matches(text, tree(change)); err != nil || got != want {
+			t.Errorf("with %s = %v, %v, want %v", change, got, err, want)
+		}
+	}
+	if got, err := configdiff.Matches(text, map[string]any{}); err != nil || got {
+		t.Errorf("empty tree = %v, %v", got, err)
+	}
+	if _, err := configdiff.Matches(text[:100], tree("")); err == nil {
+		t.Error("a cut off file is no error")
+	}
+}

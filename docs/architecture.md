@@ -204,6 +204,25 @@ from `show system commit`, and can restore one:
   next commit would apply it. `vyos.Client` discards it after such an error
   (`loadConfig` in `configfile.go`).
 
+### Backup
+
+System > Backup (`BackupPage.tsx`) downloads revision 0, the only form in which
+VyOS returns the configuration with its version and as it can load it again.
+
+- Revision 0 isn't always the running configuration: not while a commit waits
+  for its confirmation, and not without `system config-management
+  commit-revisions`. The backend compares both (`configdiff.Matches`) and
+  refuses with 409 if they differ. A text that is cut off, or without the
+  version at its end, is an error.
+- A restore is the `load` of `POST /api/config/import`. The page only accepts
+  files with the version at the end: without it, VyOS converts the file as if it
+  came from the oldest version, which changes settings.
+- VyOS converts files of other versions. It leaves out settings that it doesn't
+  know, and answers with success. So the page warns if the versions differ.
+- A commit that fails can still have applied some parts. On 2026.12, the
+  commit-confirm timer then keeps running, on 2025.11 it doesn't.
+- VyOS writes a tab in a value as `\t` and reads it back as these two characters.
+
 See `backend/internal/vyos/configure.go` and `configfile.go` for the exact
 request shapes, which were verified against vyos-1x's actual pydantic
 request models (`src/services/api/rest/models.py`) rather than assumed

@@ -73,6 +73,7 @@ export const AREA_TABS = {
     { to: '/system/users', label: 'Users' },
     { to: '/system/syslog', label: 'Syslog' },
     { to: '/system/history', label: 'History' },
+    { to: '/system/backup', label: 'Backup' },
     { to: '/system/power', label: 'Power' },
     { to: '/system/images', label: 'Images' },
     { to: '/system/upgrades', label: 'Upgrades' },
