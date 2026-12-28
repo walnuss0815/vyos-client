@@ -1,12 +1,15 @@
 import { SimpleGrid } from '@mantine/core'
 import BgpNetworksSection from '../../components/bgp/BgpNetworksSection'
+import BgpOtherNeighbors from '../../components/bgp/BgpOtherNeighbors'
 import BgpPeerSection from '../../components/bgp/BgpPeerSection'
+import LoadError from '../../components/LoadError'
 import LoadState from '../../components/LoadState'
 import RedistributionSection from '../../components/routing/RedistributionSection'
 import Section from '../../components/Section'
 import ServiceSwitch from '../../components/ServiceSwitch'
 import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
+import { useBgpNeighborStates } from '../../hooks/useBgpNeighborStates'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import {
   BGP_FAMILIES,
@@ -28,6 +31,7 @@ import type { QueuedNode } from '../../lib/queuedRows'
 
 export default function BGPPage() {
   const { rows, node, loaded, isError } = useQueuedConfig('protocols')
+  const states = useBgpNeighborStates()
 
   const bgp = node(parseBgp, bgpPath())
   const peers = (kind: BgpPeerKind) =>
@@ -48,7 +52,9 @@ export default function BGPPage() {
         warning="All BGP sessions end, and the routes from the neighbors are gone. You can lose access to this app, and networks behind this router can become unreachable."
       >
         <div>
-          <BgpPeerSection kind="neighbor" neighbors={neighbors} peerGroups={peerGroups} />
+          {states.isError && <LoadError>Failed to load the state of the neighbors.</LoadError>}
+          <BgpPeerSection kind="neighbor" neighbors={neighbors} peerGroups={peerGroups} stateOf={states.stateOf} />
+          {states.others.length > 0 && <BgpOtherNeighbors neighbors={states.others} />}
           <BgpPeerSection kind="peer-group" neighbors={neighbors} peerGroups={peerGroups} />
           <BgpNetworksSection networks={rows(parseBgpNetworks, (network) => bgpNetworkPath(network.prefix))} />
           {BGP_FAMILIES.map(({ key, label }) => (

@@ -114,6 +114,10 @@ export const handlers = [
     return HttpResponse.json({ running: true, users: [] })
   }),
 
+  http.get('/api/protocols/:protocol/neighbors', () => {
+    return HttpResponse.json({ neighbors: [] })
+  }),
+
   // Fetched by the lists of certificates and CAs.
   http.get('/api/pki/expiry', () => {
     return HttpResponse.json({ certificates: [], cas: [] })

@@ -23,8 +23,9 @@ test.afterEach(() => resetConfig([['protocols', 'bgp']]))
  * third one.
  *
  * Safety: the AS numbers and addresses are for private use and documentation
- * (RFC 6996, RFC 5737). The neighbors are shut down, so the router doesn't
- * try to reach them, and without a session nothing is announced.
+ * (RFC 6996, RFC 5737, RFC 3849). All neighbors but one are shut down, and
+ * nobody answers at the address of that one. Without a session, nothing is
+ * announced.
  */
 test('sets up, changes and removes BGP through real VyOS commits', async ({ page }) => {
   const neighbors = page.getByRole('region', { name: 'Neighbors' })
@@ -62,6 +63,14 @@ test('sets up, changes and removes BGP through real VyOS commits', async ({ page
   await drawer.getByRole('checkbox', { name: 'Exchange IPv6 routes' }).check()
   await queueDrawer(drawer)
 
+  // Never connects. FRR writes the address in lower case.
+  drawer = await openDrawer(page, 'Add neighbor')
+  await choiceField(drawer, 'Address or interface').fill('2001:DB8::3')
+  await choiceField(drawer, 'Remote AS').fill('65003')
+  await drawer.getByRole('checkbox', { name: 'Exchange IPv6 routes' }).check()
+  await queueDrawer(drawer)
+  await expect(tableRow(neighbors, '2001:DB8::3')).not.toContainText('Connecting')
+
   drawer = await openDrawer(page, 'Add networks')
   await addToList(drawer, 'Prefixes', '198.51.100.0/24', '2001:db8:a::/48')
   await queueDrawer(drawer)
@@ -75,6 +84,10 @@ test('sets up, changes and removes BGP through real VyOS commits', async ({ page
   await expect(textField(form, 'System AS')).toHaveValue('65001')
   await expect(tableRow(neighbors, '192.0.2.2')).toContainText('65002 (from the group)')
   await expect(tableRow(neighbors, 'eth1')).toContainText('external')
+  await expect(tableRow(neighbors, '2001:DB8::3').getByRole('cell').nth(1)).toContainText(/Connecting (Idle|Connect|Active)/)
+  await expect(tableRow(neighbors, '192.0.2.2').getByRole('cell').nth(1)).toHaveText(/^Shut down/)
+  await expect(tableRow(neighbors, 'eth1').getByRole('cell').nth(1)).toHaveText(/^Shut down/)
+  await expect(page.getByRole('region', { name: 'Other live neighbors' })).toHaveCount(0)
   await expect(tableRow(groups, 'E2EGROUP')).toContainText('IPv4')
   await expect(tableRow(networks, '2001:db8:a::/48')).toHaveCount(1)
   await expect(tableRow(redistribution, 'connected')).toContainText('50')

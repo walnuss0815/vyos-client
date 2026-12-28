@@ -33,6 +33,7 @@ test.afterEach(() =>
  * (RFC 5737), so OSPF never runs on eth0, which the REST API uses.
  */
 test('sets up, changes and removes OSPF and OSPFv3 through real VyOS commits', async ({ page }) => {
+  const live = page.getByRole('region', { name: 'Live status' })
   const areas = page.getByRole('region', { name: 'Areas' })
   const interfaces = page.getByRole('region', { name: 'Interfaces' })
   const redistribution = page.getByRole('region', { name: 'Redistribution' })
@@ -87,9 +88,11 @@ test('sets up, changes and removes OSPF and OSPFv3 through real VyOS commits', a
   await commitPendingChanges(page)
 
   await page.goto('/protocols/ospfv3')
+  await expect(live).toContainText('No OSPFv3 neighbors found.')
   await expect(tableRow(areas, '2001:db8::/32')).toContainText('stub')
   await expect(tableRow(interfaces, 'eth1')).toContainText('Passive')
   await page.goto('/protocols/ospf')
+  await expect(live).toContainText('No OSPF neighbors found.')
   await expect(tableRow(areas, '192.0.2.0/24, 198.51.100.0/24')).toContainText('md5')
   await expect(tableRow(areas, '0.0.0.1')).toContainText('nssa, no summary')
   await expect(tableRow(areas, '0.0.0.1')).toContainText('203.0.113.0/24 cost 7')

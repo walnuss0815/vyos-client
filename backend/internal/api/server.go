@@ -156,6 +156,9 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /api/interfaces", authed(s.handleInterfaces))
 	mux.Handle("GET /api/interfaces/link", authed(s.handleInterfaceLinks))
 	mux.Handle("GET /api/routes", authed(s.handleRoutes))
+	mux.Handle("GET /api/protocols/bgp/neighbors", authed(s.handleBGPNeighbors))
+	mux.Handle("GET /api/protocols/ospf/neighbors", authed(s.handleOSPFNeighbors))
+	mux.Handle("GET /api/protocols/ospfv3/neighbors", authed(s.handleOSPFv3Neighbors))
 	mux.Handle("GET /api/dhcp/leases", authed(s.handleDHCPLeases))
 	mux.Handle("GET /api/logs", authed(s.handleLogs))
 
