@@ -81,8 +81,8 @@ describe('system summary', () => {
     await screen.findByText('3w 2d 5h 12m 45s')
     expect(fact('Uptime')).toHaveTextContent('Load 12% / 9% / 5%')
     expect(fact('CPU')).toHaveTextContent('8 coresAMD Ryzen 7')
-    expect(fact('Memory')).toHaveTextContent('6.00 GB / 16.00 GB38% used')
-    expect(fact('Storage')).toHaveTextContent('25.00 GB / 100.00 GB25% used')
+    expect(fact('Memory')).toHaveTextContent('6.00 / 16.00 GB38% used')
+    expect(fact('Storage')).toHaveTextContent('25.00 / 100.00 GB25% used')
   })
 
   it('says if VyOS does not report the CPU cores or the storage', async () => {
@@ -97,13 +97,13 @@ describe('system summary', () => {
     server.use(http.get('/api/system/connections', () => HttpResponse.json({ count: 1843 })))
     renderDashboard()
     await screen.findByText('1,843')
-    await waitFor(() => expect(fact('Connections')).toHaveTextContent('1,843of 262,144 possible'))
+    await waitFor(() => expect(fact('Connections')).toHaveTextContent('1,843of 262,144'))
   })
 
   it('takes the maximum of the connections from the configuration, if it is known', async () => {
     server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { 'table-size': '500000' } })))
     const { unmount } = renderDashboard()
-    expect(await screen.findByText('of 500,000 possible')).toBeInTheDocument()
+    expect(await screen.findByText('of 500,000')).toBeInTheDocument()
     unmount()
 
     server.use(http.get('/api/config/tree', failure), http.get('/api/system/connections', failure))

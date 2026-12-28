@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { setSessionGenerationGetter, setUnauthorizedHandler } from '../lib/api'
 import * as api from '../lib/vyosApi'
 import { useConfirmWindowStore } from './confirmWindow'
+import { useHintsStore } from './hints'
 import { useLiveChartsStore } from './liveCharts'
 import { usePendingChangesStore } from './pendingChanges'
 import { useUnsavedCommitStore } from './unsavedCommit'
@@ -128,6 +129,7 @@ export const useSessionStore = create<SessionState>((set, get) => {
         // next user of a shared browser either.
         useUnsavedCommitStore.getState().markSaved()
         useLiveChartsStore.getState().clear()
+        useHintsStore.getState().clear()
       }
     },
 

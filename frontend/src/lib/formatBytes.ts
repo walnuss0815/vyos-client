@@ -19,6 +19,13 @@ export function formatBytes(bytes: number): string {
   return `${value.toFixed(unitIndex === 0 ? 0 : 2)} ${UNITS[unitIndex]}`
 }
 
+/** Such as "2.60 / 7.64 GB". The unit is only there twice if it differs. */
+export function formatUsage(used: number, total: number): string {
+  const [amount, unit] = formatBytes(used).split(' ')
+  const formattedTotal = formatBytes(total)
+  return `${formattedTotal.endsWith(` ${unit}`) ? amount : `${amount} ${unit}`} / ${formattedTotal}`
+}
+
 /** A bytes/sec rate in the same convention as formatBytes, so 1500 ->
  * "1.46 KB/s" - shared by the Dashboard chart and the interfaces table. */
 export function formatThroughput(bytesPerSecond: number): string {

@@ -281,6 +281,25 @@ update-check url` each time. The app itself doesn't contact it. What VyOS
 prints about a failure can contain that address and a password in it, so the
 backend replaces it with a message of its own.
 
+### Dashboard hints
+
+"Needs attention" on the Dashboard (`useHints.ts`) has no rules of its own. What
+counts as a problem is decided by the functions in `frontend/src/lib/` that also
+color the states on the pages, so that a hint and its page never disagree.
+
+- It asks for a state only if the committed configuration has something to
+  check, and only with commands that VyOS answers fast. The result of a disk
+  check is used if the user has run one, but never requested.
+- A problem has to be in two answers in a row, at least 10 seconds apart: right
+  after a commit, much is still starting. So the first hints can take one refresh
+  interval to appear. With auto-refresh off, the second answer only comes when
+  the Dashboard is opened again or after a commit. `store/hints.ts` keeps this
+  in memory while other pages are open.
+- Errors of interfaces count from the first answer after the app was opened. The
+  recording of the throughput (below) compares them on every page.
+- If a state can't be loaded, its hints disappear and a line names it. The
+  Dashboard never says that everything is fine.
+
 ### Dashboard live charts: bytes/sec is derived client-side
 
 `show interfaces kernel json` (`ip -j -d -s address show`) has always

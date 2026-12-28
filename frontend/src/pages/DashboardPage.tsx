@@ -1,4 +1,4 @@
-import { Anchor, Group, NativeSelect, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core'
+import { Anchor, Group, NativeSelect, Paper, Stack, Text, Title } from '@mantine/core'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AreaAction } from '../components/AreaLayout'
@@ -7,6 +7,7 @@ import Fact from '../components/Fact'
 import InterfacesTable from '../components/InterfacesTable'
 import LoadError from '../components/LoadError'
 import LoadState from '../components/LoadState'
+import NeedsAttention from '../components/NeedsAttention'
 import RefreshControl from '../components/RefreshControl'
 import Section from '../components/Section'
 import UsageChart from '../components/UsageChart'
@@ -16,7 +17,7 @@ import { useInterfaces } from '../hooks/useInterfaces'
 import { DEFAULT_MAX_SAMPLES, useSampleHistory } from '../hooks/useSampleHistory'
 import { useSystemInfo } from '../hooks/useSystemInfo'
 import { useSystemResources } from '../hooks/useSystemResources'
-import { formatBytes, formatThroughput } from '../lib/formatBytes'
+import { formatBytes, formatThroughput, formatUsage } from '../lib/formatBytes'
 import { isPhysicalInterface, isVlanInterface } from '../lib/interfaceType'
 import { LIVE_CHART_REFETCH_MS, type ThroughputSample, useLiveChartsStore } from '../store/liveCharts'
 
@@ -82,8 +83,9 @@ export default function DashboardPage() {
       {resources.isError && <LoadError>Failed to load uptime, CPU, memory and storage.</LoadError>}
       {connections.isError && <LoadError>Failed to load the number of connections.</LoadError>}
       <Paper withBorder px="md" py="sm" mb="md">
-        <SimpleGrid component="dl" cols={{ base: 2, sm: 4, lg: 7 }} spacing="md" verticalSpacing="xs">
-          <Fact label="Host name" query={info} value={info.data?.hostname} />
+        {/* As wide as the content, so that all fit into one row on a wide screen. */}
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:flex sm:flex-wrap sm:gap-x-7 xl:justify-between xl:gap-x-4">
+          <Fact className="sm:max-w-50 xl:max-w-28" label="Host name" query={info} value={info.data?.hostname} />
           <Fact
             label="VyOS version"
             query={info}
@@ -96,12 +98,15 @@ export default function DashboardPage() {
             }
           />
           <Fact
+            // The load doesn't move the others when it gets a second digit.
+            className="sm:min-w-36"
             label="Uptime"
             query={resources}
             value={uptime?.uptime}
             detail={uptime && `Load ${[uptime.load1, uptime.load5, uptime.load15].map(formatPercent).join(' / ')}`}
           />
           <Fact
+            className="sm:max-w-50 xl:max-w-28"
             label="CPU"
             query={resources}
             value={cpu?.cores ? `${cpu.cores} ${cpu.cores === 1 ? 'core' : 'cores'}` : 'Unavailable'}
@@ -110,23 +115,25 @@ export default function DashboardPage() {
           <Fact
             label="Memory"
             query={resources}
-            value={memory && `${formatBytes(memory.usedBytes)} / ${formatBytes(memory.totalBytes)}`}
+            value={memory && formatUsage(memory.usedBytes, memory.totalBytes)}
             detail={memoryPercent !== undefined && `${formatPercent(memoryPercent)} used`}
           />
           <Fact
             label="Storage"
             query={resources}
-            value={storage ? `${formatBytes(storage.usedBytes)} / ${formatBytes(storage.sizeBytes)}` : 'Unavailable'}
+            value={storage ? formatUsage(storage.usedBytes, storage.sizeBytes) : 'Unavailable'}
             detail={storagePercent !== undefined && `${formatPercent(storagePercent)} used`}
           />
           <Fact
             label="Connections"
             query={connections}
             value={connections.data?.count.toLocaleString('en')}
-            detail={connections.maximum && `of ${connections.maximum.toLocaleString('en')} possible`}
+            detail={connections.maximum && `of ${connections.maximum.toLocaleString('en')}`}
           />
-        </SimpleGrid>
+        </dl>
       </Paper>
+
+      <NeedsAttention />
 
       <div className="mb-4 grid gap-4 md:grid-cols-3">
         <ChartPanel title="CPU load">

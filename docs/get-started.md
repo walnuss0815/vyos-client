@@ -105,7 +105,9 @@ password (the default `vyos-users` auth mode from step 2) — or with
 The menu has the Dashboard and four groups.
 
 **Dashboard** — VyOS version, uptime, CPU, memory, storage and the number of
-connections, live charts, and the physical and VLAN interfaces.
+connections, live charts, and the physical and VLAN interfaces. "Needs
+attention" lists what is wrong, such as a container that isn't running or a VPN
+tunnel that is down, with links to it. It only appears if there is something.
 
 **Network**
 

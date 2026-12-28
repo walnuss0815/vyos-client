@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { formatBytes } from './formatBytes'
+import { formatBytes, formatUsage } from './formatBytes'
+
+it('shows the unit of a usage twice only if it differs', () => {
+  expect(formatUsage(2.6 * 1024 ** 3, 7.64 * 1024 ** 3)).toBe('2.60 / 7.64 GB')
+  expect(formatUsage(512 * 1024 ** 2, 1.92 * 1024 ** 3)).toBe('512.00 MB / 1.92 GB')
+  expect(formatUsage(0, 1024)).toBe('0 B / 1.00 KB')
+})
 
 describe('formatBytes', () => {
   it('shows whole bytes with no decimal places', () => {

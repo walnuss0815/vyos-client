@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { LIVE_CHART_REFETCH_MS, useLiveChartsStore } from '../store/liveCharts'
+import { useHintsStore } from '../store/hints'
 import { useInterfaces } from './useInterfaces'
 
 /** Every poll renews the login, so an idle tab is signed out this long
@@ -60,6 +61,12 @@ export function useThroughputRecorder(idleMs: number = IDLE_PAUSE_MS): void {
   const onDashboard = useLocation().pathname === '/'
   const active = enabled && (!idle || onDashboard)
   const { data, dataUpdatedAt } = useInterfaces(active ? LIVE_CHART_REFETCH_MS : false)
+
+  // Also without live charts, from whatever loads the interfaces.
+  const recordErrors = useHintsStore((s) => s.recordErrors)
+  useEffect(() => {
+    if (data) recordErrors(data)
+  }, [data, recordErrors])
 
   // Each poll is recorded at most once: on resuming, the last poll from
   // before the pause must not become a baseline for a rate averaged
