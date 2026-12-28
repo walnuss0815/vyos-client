@@ -1,6 +1,6 @@
 ---
 name: vyos-config-review
-description: Use when asked to review, audit, check or harden the configuration of a VyOS router or firewall, given as a file or pasted `show configuration commands` output, including questions such as "is my VyOS config secure", "what is wrong with these set commands" or "which CVEs affect this router".
+description: Use when asked to review, audit, check or harden the configuration of a VyOS router or firewall, given as a file or pasted text with set commands, the bracket format of `config.boot`, or JSON (`show configuration commands`, `show configuration`, `show configuration json`), including questions such as "is my VyOS config secure", "what is wrong with these set commands" or "which CVEs affect this router".
 compatibility: Requires web access.
 ---
 
@@ -30,19 +30,25 @@ Without such a tool, write the background and then the numbered questions to the
 
 ### 1. Get the input
 
-Accepted is the output of `show configuration commands` (lines starting with `set`), as a file path or pasted text.
+Accepted are three formats, as a file path or pasted text. Recognise them by the content, not by the file name:
 
-**Before you read a file**, look up in the current docs and source how to export without secrets (`strip-private`) and what that leaves readable. Then warn the user that everything in the file reaches the model provider, name the kinds of secrets that `strip-private` misses, and wait until they confirm that the secrets are removed.
+- **Set commands:** the output of `show configuration commands`, lines starting with `set`.
+- **Bracket format:** the file `config.boot` or the output of `show configuration`, nested blocks such as `ethernet eth0 {` with one setting per line, without colons or commas.
+- **JSON:** the output of `show configuration json`, with or without `pretty`, one object with sections such as `interfaces` and `system`.
+
+In the bracket format and in JSON, the names on the way to a value are the path of the set command.
+
+**Before you read a file**, look up in the current docs and source how to export without secrets (`strip-private`) and what that leaves readable. Check its patterns against all three formats: a pattern written for `password 'x'` doesn't match `"password": "x"`, so in JSON it can miss every secret. Then warn the user that everything in the file reaches the model provider, name the kinds of secrets that `strip-private` misses, and wait until they confirm that the secrets are removed.
 
 Pasted text has already been sent, so continue without that confirmation.
 
-Stop and explain why if the file can't be read or isn't in this format. For another format, say how to export the right one.
+Stop and explain why if the file can't be read or isn't in one of these formats. For another format, say how to export one of them, preferably set commands, because `strip-private` is made for those.
 
 If you see a secret anyway: name the setting, advise replacing the secret on the router and on every peer that uses it, and continue. A placeholder or masked value is not a secret.
 
 ### 2. Get the version
 
-Take the VyOS version from the input. If it isn't there, ask for the output of `show version` and wait. Don't guess it from the syntax.
+Take the VyOS version from the input. A saved `config.boot` names it in the comments at its end; ask whether the router still runs that version, because the file keeps the one it was saved with. If it isn't there, ask for the output of `show version` and wait. Don't guess it from the syntax.
 
 ### 3. Confirm what the router is for
 
@@ -88,7 +94,7 @@ Give each subagent: the **Rules** above word for word, its row of the table, the
 
 For every finding, before it goes into the report:
 
-1. The quoted lines are in the configuration, or the setting is really missing.
+1. The setting is in the configuration with this value, or is really missing.
 2. The source says what the finding claims, for this version. Open it again if the finding came from a subagent and doesn't quote it.
 3. Every command of the fix is in the docs for this version, and fits the names and rule numbers in the configuration.
 4. It doesn't contradict the purpose the user confirmed.
@@ -120,7 +126,7 @@ Version <version>, <support status>, newest in this line: <version> ([source](ur
 ## Critical
 
 1. **<What is wrong>**
-   - Setting: `<configuration line>`, or "not set: `<path>`"
+   - Setting: `<set command, whatever the input format>`, or "not set: `<path>`"
    - Impact: <who can do what, or what fails>
    - Source: [<title>](url), <"third party" if it is one>
    - Fix:
