@@ -28,7 +28,7 @@ risky changes.
   charts, and the state of the interfaces.
 - **Pages for most areas** — Interfaces, Protocols, Load Balancing, QoS,
   High Availability, Firewall, NAT, VPN, Policy, PKI, Service, Container and
-  System, plus Logs and an optional read-only Files browser. The
+  System, plus Diagnostics, Logs and an optional read-only Files browser. The
   [tour](docs/get-started.md#5-tour) says what is where.
 - **Config Tree** — the entire running configuration, as an editable tree
   or as `set` commands, for everything without a page of its own.

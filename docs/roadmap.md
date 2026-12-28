@@ -27,6 +27,7 @@ an entry.
 | Service | DHCP server, relay and leases, DHCPv6 server, relay and leases, router advertisements, NDP proxy, DNS forwarding, Dynamic DNS, mDNS repeater, HTTPS API, SSH, console server, LLDP, SNMP, monitoring (Prometheus, Zabbix, network events), NTP, TFTP server, broadcast relay, event handler | webproxy, config-sync, IPoE and PPPoE server, Suricata, Telegraf, the blackbox exporter, SLA, stunnel, AWS gateway load balancer; high availability and less common options of the DHCP server |
 | Container | Containers, Networks, Registries, Images | - |
 | System | General, Hardware, Users, Syslog, Power, Images, Upgrades | RADIUS and TACACS+, one-time codes, login banners, conntrack, sysctl, IP and IPv6 options, task scheduler, flow accounting, sFlow |
+| Diagnostics | Ping, Traceroute, Connections, Processes | - |
 | Logs, Files | logs of the router and its containers, `/config` and `/var/log` (read-only) | - |
 
 ## Next
@@ -43,6 +44,6 @@ PPPoE interfaces, and route maps and prefix lists for BGP neighbors.
 - A record of who changed what. All changes reach VyOS with the same API key.
 - Generating certificates. The app stores certificates and keys that exist
   already, or has VyOS request them with ACME.
-- Ping, traceroute and DNS lookups: the REST API can't run them, see
+- DNS lookups: the REST API can't run them, see
   [architecture.md](architecture.md#why-rest-only-no-ssh-no-graphql).
 - arm64 images: VyOS only runs on amd64.

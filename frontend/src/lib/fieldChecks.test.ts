@@ -14,6 +14,7 @@ import {
   portError,
   portListError,
   prefixError,
+  targetError,
 } from './fieldChecks'
 
 // What VyOS accepts and rejects was tried out on a router.
@@ -179,4 +180,13 @@ it('checks the addresses that a service listens on', () => {
   expect(listenAddressError('192.0.2.0/24')).toBeDefined()
   expect(onePerFamilyError(['192.0.2.1', '2001:db8::1'])).toBeUndefined()
   expect(onePerFamilyError(['192.0.2.1', '192.0.2.2'])).toBe('Enter at most one IPv4 and one IPv6 address.')
+})
+
+it('checks the target of a ping', () => {
+  for (const value of ['', '192.0.2.1', ' 2001:db8::1 ', 'nas', 'web-1.example.com.', '_dns.example.com']) {
+    expect(targetError(value)).toBeUndefined()
+  }
+  for (const value of ['-c', '--help', 'a b', 'a;b', '192.0.2.0/24', '2001:db8::1%eth0', '2001:db8::/32']) {
+    expect(targetError(value)).toBeDefined()
+  }
 })

@@ -137,6 +137,12 @@ type FakeVyOS struct {
 	SystemImageDefaultOutputs map[string]string
 	SystemImageDefaultErrors  map[string]string
 
+	// Ping and Traceroute answer POST /ping and /traceroute with an output, or
+	// with an error if that isn't empty. Without Ping, the server is like one
+	// of the versions that have no such endpoint.
+	Ping       func(host string, count int) (output, errMsg string)
+	Traceroute func(host string) (output, errMsg string)
+
 	Server *httptest.Server
 }
 
@@ -187,6 +193,8 @@ func NewHandler(keys ...string) (*FakeVyOS, http.Handler) {
 	mux.HandleFunc("/generate", f.handleSimpleOK)
 	mux.HandleFunc("/container-image", f.handleContainerImage)
 	mux.HandleFunc("/image", f.handleSystemImage)
+	mux.HandleFunc("/ping", f.handlePing)
+	mux.HandleFunc("/traceroute", f.handleTraceroute)
 
 	return f, mux
 }

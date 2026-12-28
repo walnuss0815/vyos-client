@@ -64,27 +64,11 @@ recording since it shapes the auth model:
   `AUTH_MODE=vyos-users` (the default) actually does; see
   [security.md](security.md#why-not-vyos-login-credentials) for the full
   reasoning, both approaches, and their trade-offs.
-- **Network diagnostics (ping/traceroute/DNS lookup) were investigated
-  and found genuinely unreachable through this app's REST-only
-  constraint, not just unbuilt.** VyOS's REST API exposes exactly ten
-  *documented* endpoints, confirmed directly against docs.vyos.io's
-  VyOS API reference rather than assumed: `/info`, `/retrieve`,
-  `/reset`, `/reboot`, `/poweroff`, `/image`, `/show`, `/generate`,
-  `/configure`, `/config-file`. (There's one further, officially-
-  undocumented op-mode endpoint, `/container-image`, that this app
-  does use — see "Container images" below — which doesn't appear on
-  that reference page at all; it doesn't change the conclusion here,
-  since it's just as fixed-dispatch as `/show`, not a generic
-  "run anything" escape hatch.) `/show` only dispatches op-mode commands that begin
-  with the CLI word "show" (its `path` maps directly onto the words
-  *after* "show" — e.g. `path: ["system","image"]` is `show system
-  image`) — `ping`/`traceroute` are top-level op-mode verbs on VyOS's
-  CLI (`ping <host>`, not `show ping <host>`), not `show` sub-commands,
-  so they don't fit that endpoint's dispatch model at all. There is no
-  other generic "run an arbitrary op-mode command" endpoint in the
-  list above either. Building this would need either a new VyOS-side
-  REST endpoint (upstream work, not something this app can add) or
-  SSH — both outside this app's stated scope.
+- There is no endpoint that runs any op-mode command. Each has a fixed
+  purpose: `/show` only runs what begins with "show" on the CLI. Some of the
+  endpoints that this app uses are missing in the API reference of VyOS:
+  `/container-image` (see "Container images" below), and `/ping` and
+  `/traceroute` (see [Diagnostics](#diagnostics)). DNS lookups have none.
 
 ## The commit/save engine
 
@@ -145,7 +129,7 @@ mirrors this exactly rather than inventing its own semantics:
 Committing without saving is a well-known VyOS gotcha: the change is
 live, but silently lost on the next reboot. VyOS's REST API has no
 endpoint to ask "does the running configuration differ from the saved
-one" — it exposes exactly ten documented endpoints (see above), none of them a
+one" — none of its endpoints is a
 config comparison, and building one ourselves would mean diffing `show
 configuration commands`'s flat set-command output against `show file
 /config/config.boot`'s completely different curly-brace format, which
@@ -409,6 +393,29 @@ never at the live-chart cadence.
   most and only while the drawer of an interface with DHCP is open.
 - `GET /api/bridges/macs` asks for each configured bridge in turn, and the
   frontend only sends it if there is one.
+
+### Diagnostics
+
+Everything on these pages runs only on request (`diagnostics_handlers.go`,
+`useDiagnosis.ts`). A diagnosis goes on if another page is opened, and its
+result stays in the memory of the tab until the user signs out.
+
+- **Ping** (`/ping`): VyOS 2026.03 and older have no such endpoint. Their web
+  server answers with a 404, which is how the app notices.
+- **Traceroute** (`/traceroute`): VyOS prints a Python dict, not JSON.
+  `pythonliteral.go` translates it part by part and refuses everything else.
+- **Connections** of an address (`show conntrack table`): VyOS can only list
+  all of them. The backend compares the addresses before and after NAT and
+  passes on up to 200 connections.
+- **Processes** (`show system processes extensive`): not `show system
+  processes`, whose command lines can contain passwords. The CPU load is left
+  out, because it is always 0 there.
+- **Time:** ping waits 10 seconds for the last answer. A traceroute takes 6
+  seconds, but VyOS looks up the name of each hop: without a DNS server that
+  answers, 23 hops took almost 3 minutes. The limits are 1 and 4 minutes, and the
+  handlers extend their write deadline to match.
+- **Privacy:** targets and addresses show who talks to whom. They are sent in
+  the body of a POST request, and neither they nor VyOS's answers are logged.
 
 ### Logs: no incremental fetch, no streaming — polling and merging instead
 

@@ -1156,6 +1156,7 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 	seedDHCPv6Leases(fake, elapsed)
 	seedServiceStatus(fake)
 	seedHardware(fake, elapsed)
+	seedDiagnostics(fake)
 }
 
 // seedShowOutputs populates the operational-mode ("show ...") data the

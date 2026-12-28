@@ -157,6 +157,9 @@ tunnel that is down, with links to it. It only appears if there is something.
   Upgrades of this app. Upgrades is
   off by default, see
   [configuration-reference.md](configuration-reference.md).
+- **Diagnostics** — ping, traceroute, the connections of an address, also
+  behind NAT, and the processes with the most memory. Ping needs VyOS 2026.11
+  or newer.
 - **Logs** — of the router and its containers.
 - **Files** — reads `/config` and `/var/log`. Off by default.
 - **Config Tree** — the entire configuration as an editable tree or as `set`

@@ -18,6 +18,7 @@ import IconScale from '@tabler/icons-react/icons/IconScale'
 import IconServerCog from '@tabler/icons-react/icons/IconServerCog'
 import IconSettings from '@tabler/icons-react/icons/IconSettings'
 import IconShieldLock from '@tabler/icons-react/icons/IconShieldLock'
+import IconStethoscope from '@tabler/icons-react/icons/IconStethoscope'
 import IconWall from '@tabler/icons-react/icons/IconWall'
 import { useQueryClient } from '@tanstack/react-query'
 import { Suspense, useEffect, useId, useState } from 'react'
@@ -65,6 +66,7 @@ const menuGroups = [
     label: 'System',
     items: [
       { to: '/system', label: 'System', icon: IconSettings },
+      { to: '/diagnostics', label: 'Diagnostics', icon: IconStethoscope },
       { to: '/logs', label: 'Logs', icon: IconFileText },
       { to: '/files', label: 'Files', icon: IconFolder },
       { to: '/config-tree', label: 'Config Tree', icon: IconListTree },
