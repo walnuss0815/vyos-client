@@ -6,6 +6,8 @@ interface SelectFieldProps extends Omit<NativeSelectProps, 'data' | 'onChange'> 
   onChange: (value: string) => void
   /** The only values VyOS accepts. If it accepts others, use SuggestField. */
   options: readonly string[]
+  /** What to show instead of the values themselves. */
+  labels?: Record<string, string>
   /** What no value means, such as "Default (8)". */
   empty: string
   /** A short explanation behind an "i" icon in the field. */
@@ -13,7 +15,7 @@ interface SelectFieldProps extends Omit<NativeSelectProps, 'data' | 'onChange'> 
 }
 
 /** A form field with a fixed set of values. */
-export default function SelectField({ value, onChange, options, empty, hint, ...props }: SelectFieldProps) {
+export default function SelectField({ value, onChange, options, labels = {}, empty, hint, ...props }: SelectFieldProps) {
   // Otherwise the field would show another value than the one that is set.
   const known = value === '' || options.includes(value)
 
@@ -21,7 +23,10 @@ export default function SelectField({ value, onChange, options, empty, hint, ...
     <NativeSelect
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      data={[{ value: '', label: empty }, ...options, ...(known ? [] : [value])]}
+      data={[
+        { value: '', label: empty },
+        ...[...options, ...(known ? [] : [value])].map((option) => ({ value: option, label: labels[option] ?? option })),
+      ]}
       rightSectionWidth={hint ? 48 : undefined}
       rightSection={
         hint && (

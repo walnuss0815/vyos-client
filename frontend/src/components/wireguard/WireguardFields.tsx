@@ -101,7 +101,7 @@ export function WireguardOptions({ name, values, update }: TypeFieldsProps<Wireg
   const { fwmark, maxDnsRetry, perClientThread } = values
   return (
     <>
-      <InterfaceOptionFields name={name} values={values} update={update} without={['interfaceId']} />
+      <InterfaceOptionFields name={name} values={values} update={update} without={['interfaceId', 'noLinkDetect']} />
       <OptionalFieldset legend="WireGuard options" empty={!fwmark && !maxDnsRetry && !perClientThread}>
         <Stack gap="xs">
           <SimpleGrid cols={2} spacing="xs">

@@ -1,0 +1,31 @@
+import { expect, it } from 'vitest'
+import { interfaceUses } from './interfaceUses'
+
+const CONFIG = {
+  interfaces: {
+    tunnel: { tun1: { description: 'x' }, tun10: { mirror: { ingress: 'tun1' } } },
+    ethernet: { eth0: { description: 'tun1' } },
+    bridge: { br0: { member: { interface: { tun1: {} } } } },
+  },
+  protocols: { static: { route: { '10.0.0.0/8': { interface: { tun1: {}, tun10: {} } } } } },
+  firewall: {
+    zone: { wan: { member: { interface: ['eth0', 'tun1'] } }, lan: { member: { interface: 'tun10' } } },
+    ipv4: { forward: { filter: { rule: { '10': { 'inbound-interface': { name: '!tun1' } } } } } },
+  },
+  vpn: { ipsec: { 'site-to-site': { peer: { dc: { vti: { bind: 'tun1' } } } } } },
+  service: { 'igmp-proxy': { interface: { tun1: {} } } },
+}
+
+it('finds everything that names an interface', () => {
+  expect(interfaceUses(CONFIG, 'tun1')).toEqual([
+    'Interfaces: Tunnel tun10',
+    'Interfaces: Bridge br0',
+    'Protocols: Static route 10.0.0.0/8',
+    'Firewall: Zone wan',
+    'Firewall: IPv4 forward rule 10',
+    'VPN: IPsec peer dc',
+    'service igmp-proxy interface',
+  ])
+  expect(interfaceUses(CONFIG, 'tun2')).toEqual([])
+  expect(interfaceUses(undefined, 'tun1')).toEqual([])
+})

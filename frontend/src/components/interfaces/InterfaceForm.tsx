@@ -24,7 +24,7 @@ export interface TypeFieldsProps<V> {
   submitted: boolean
 }
 
-interface InterfaceFormProps<V extends InterfaceOptions> {
+export interface InterfaceFormProps<V extends InterfaceOptions> {
   /** What it is, such as "bond" or "VLAN". */
   kind: string
   format: InterfaceFormat<V>
@@ -44,8 +44,10 @@ interface InterfaceFormProps<V extends InterfaceOptions> {
   Fields?: ComponentType<TypeFieldsProps<V>>
   /** The less common fields, below the others. */
   Options?: ComponentType<TypeFieldsProps<V>>
-  /** For types that have no MAC address and can't use DHCP. */
-  isTunnel?: boolean
+  /** The common fields that this type doesn't have. */
+  without?: ('dhcp' | 'vrf' | 'mtu' | 'mac' | 'disabled')[]
+  addressHint?: string
+  mtuHint?: (values: V) => string
   /** For types that get their address when they connect. Their VRF and MTU
    * are in `Options`. */
   isDialUp?: boolean
@@ -71,7 +73,9 @@ export default function InterfaceForm<V extends InterfaceOptions>({
   notice,
   Fields,
   Options,
-  isTunnel,
+  without = [],
+  addressHint = 'Addresses with a prefix length. Choose dhcp or dhcpv6 to get one from the network.',
+  mtuHint = () => "The size of the largest packet in bytes. A VLAN can't have more than its interface.",
   isDialUp,
   defaultMtu = '1500',
   checkMtu,
@@ -88,6 +92,7 @@ export default function InterfaceForm<V extends InterfaceOptions>({
     setValues((v) => ({ ...v, ...changed }))
   }
 
+  const has = (field: (typeof without)[number]) => !without.includes(field)
   const typeProps = { name, isNew: !iface, values, update }
 
   function queue() {
@@ -136,28 +141,26 @@ export default function InterfaceForm<V extends InterfaceOptions>({
               <ListField
                 label="Addresses"
                 placeholder="192.0.2.1/24"
-                suggestions={isTunnel ? [] : ['dhcp', 'dhcpv6']}
+                suggestions={has('dhcp') ? ['dhcp', 'dhcpv6'] : []}
                 value={values.addresses}
                 onChange={(addresses) => update({ addresses })}
-                check={isTunnel ? staticAddressError : interfaceAddressError}
-                hint={
-                  isTunnel
-                    ? 'Addresses of this router in the tunnel, with the prefix length of the whole tunnel network.'
-                    : 'Addresses with a prefix length. Choose dhcp or dhcpv6 to get one from the network.'
-                }
+                check={has('dhcp') ? interfaceAddressError : staticAddressError}
+                hint={addressHint}
               />
               <SimpleGrid cols={2} spacing="xs">
-                <VrfField value={values.vrf} onChange={(vrf) => update({ vrf })} />
-                <TextField
-                  label="MTU"
-                  inputMode="numeric"
-                  placeholder={defaultMtu}
-                  value={values.mtu}
-                  onChange={(mtu) => update({ mtu })}
-                  error={numberError(values.mtu, 68, 16000) ?? checkMtu?.(values)}
-                  hint={`The size of the largest packet in bytes.${isTunnel ? '' : " A VLAN can't have more than its interface."}`}
-                />
-                {!isTunnel && (
+                {has('vrf') && <VrfField value={values.vrf} onChange={(vrf) => update({ vrf })} />}
+                {has('mtu') && (
+                  <TextField
+                    label="MTU"
+                    inputMode="numeric"
+                    placeholder={defaultMtu}
+                    value={values.mtu}
+                    onChange={(mtu) => update({ mtu })}
+                    error={numberError(values.mtu, 68, 16000) ?? checkMtu?.(values)}
+                    hint={mtuHint(values)}
+                  />
+                )}
+                {has('mac') && (
                   <TextField
                     label="MAC address"
                     value={values.mac}
@@ -170,7 +173,9 @@ export default function InterfaceForm<V extends InterfaceOptions>({
             </>
           )}
           {Options && <Options {...typeProps} submitted={submitted} />}
-          <CheckField label="Disabled" value={values.disabled} onChange={(disabled) => update({ disabled })} />
+          {has('disabled') && (
+            <CheckField label="Disabled" value={values.disabled} onChange={(disabled) => update({ disabled })} />
+          )}
         </Stack>
       )}
     </FormDrawer>

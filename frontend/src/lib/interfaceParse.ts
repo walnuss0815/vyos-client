@@ -47,8 +47,8 @@ export function interfaceNameError(name: string, prefix: string, interfaces: Que
 }
 
 /** The interface `name` and all that it runs over: the parent of a VLAN, the
- * members of a bond or bridge, the interface below PPPoE, and what those run
- * over. */
+ * members of a bond or bridge, the interface below PPPoE or a tunnel, and what
+ * those run over. */
 export function interfacesUnder(name: string, interfaces: unknown): string[] {
   const found = [name]
   // Also visits what is added on the way.
@@ -58,7 +58,9 @@ export function interfacesUnder(name: string, interfaces: unknown): string[] {
       const list = child(child(child(child(interfaces, node), current), 'member'), 'interface')
       return isRecord(list) ? Object.keys(list) : asArray(list)
     })
-    const source = asArray(child(child(child(interfaces, 'pppoe'), current), 'source-interface'))
+    const source = ['pppoe', 'tunnel'].flatMap((node) =>
+      asArray(child(child(child(interfaces, node), current), 'source-interface')),
+    )
     found.push(...[...parent, ...members, ...source].filter((other) => !found.includes(other)))
   }
   return found

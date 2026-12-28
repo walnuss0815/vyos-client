@@ -9,6 +9,7 @@ export const AREA_TABS = {
     { to: '/interfaces/wireguard', label: 'WireGuard' },
     { to: '/interfaces/pppoe', label: 'PPPoE' },
     { to: '/interfaces/vrfs', label: 'VRFs' },
+    { to: '/interfaces/more', label: 'More' },
   ],
   protocols: [
     { to: '/protocols/live', label: 'Live Routes' },
@@ -97,6 +98,12 @@ export const AREA_TABS = {
 
 /** The pages below the tab "More" of an area, also for the search. */
 export const MORE_PAGES = {
+  interfaces: [
+    { to: '/interfaces/more/tunnels', title: 'Tunnels' },
+    { to: '/interfaces/more/vti', title: 'VTI' },
+    { to: '/interfaces/more/dummy', title: 'Dummy' },
+    { to: '/interfaces/more/loopback', title: 'Loopback' },
+  ],
   system: [
     { to: '/system/more/tasks', title: 'Scheduled tasks' },
     { to: '/system/more/commit-archive', title: 'Commit archive' },

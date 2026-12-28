@@ -164,7 +164,7 @@ function formatLinkSpeed(mbps: number): string {
 }
 
 /** Screen readers get the labels instead of the arrows. */
-function DownUp({ down, up, labels }: { down: string; up: string; labels: [string, string] }) {
+export function DownUp({ down, up, labels }: { down: string; up: string; labels: [string, string] }) {
   return (
     <>
       <span className="whitespace-nowrap">

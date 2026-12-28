@@ -32,6 +32,10 @@ const ROWS: Row[] = [
   ['interfaces wireguard *', 'WireGuard $1', '/interfaces/wireguard'],
   ['interfaces wireguard * peer *', 'WireGuard peer $2 of $1', '/interfaces/wireguard'],
   ['interfaces pppoe *', 'PPPoE $1', '/interfaces/pppoe'],
+  ['interfaces tunnel *', 'Tunnel $1', '/interfaces/more/tunnels'],
+  ['interfaces vti *', 'VTI interface $1', '/interfaces/more/vti'],
+  ['interfaces dummy *', 'Dummy interface $1', '/interfaces/more/dummy'],
+  ['interfaces loopback *', 'Loopback interface $1', '/interfaces/more/loopback'],
   ['vrf name *', 'VRF $1', '/interfaces/vrfs'],
 
   ['protocols static route *', 'Static route $1', '/protocols/static'],
@@ -247,6 +251,21 @@ function rowEntry([, title, page]: Row, path: string[], names: string[]): Search
   const to = page ? fill(page, encodeURIComponent) : treeAddress(path)
   const own = title.split(' ').findLast((word) => word.includes(`$${names.length}`))
   return { group: areaOf(to), title: fill(title), name: own ? fill(own) : '', facts: [], to }
+}
+
+/** The entry that a path belongs to, if it has a row. */
+export function entryAt(path: string[]): SearchItem | undefined {
+  const names: string[] = []
+  let node: PathNode | undefined = root
+  let entry: SearchItem | undefined
+  for (const [i, key] of path.entries()) {
+    const exact: PathNode | undefined = node.children.get(key)
+    node = exact ?? node.children.get('*')
+    if (!node) break
+    if (!exact) names.push(key)
+    if (node.row) entry = rowEntry(node.row, path.slice(0, i + 1), names)
+  }
+  return entry
 }
 
 function treeEntry(path: string[], name: string): SearchItem {

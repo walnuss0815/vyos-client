@@ -66,6 +66,11 @@ export function liveBondState(iface: NetworkInterface, interfaces: NetworkInterf
 export const bridgePortState = ({ adminState, bridgePort }: NetworkInterface) =>
   adminState === 'down' ? 'switchedOff' : bridgePort?.state
 
+/** Whether an interface is up, as far as this router can tell: a tunnel says
+ * "unknown", and is up even if the other side doesn't answer. */
+export const isUp = ({ adminState, operState }: NetworkInterface) =>
+  adminState === 'up' && !['down', 'lowerlayerdown'].includes(operState)
+
 /** The errors of an interface since it came up, in both directions. */
 export const errorCount = ({ rxErrors = 0, txErrors = 0 }: NetworkInterface) => rxErrors + txErrors
 

@@ -21,7 +21,7 @@ import { useWireguardStates } from '../../hooks/useWireguardStates'
 import { keptEntries } from '../../lib/formFields'
 import { mtuIpv6Error } from '../../lib/interfaceOptions'
 import { interfaceNameError, nextInterfaceName, parseInterfaces } from '../../lib/interfaceParse'
-import type { InterfaceFormat } from '../../lib/interfaceConfigForm'
+import { TUNNEL_ADDRESS_HINT, type InterfaceFormat } from '../../lib/interfaceConfigForm'
 import type { Queued } from '../../lib/queuedRows'
 import { compareNames } from '../../lib/sortable'
 import {
@@ -189,7 +189,9 @@ export default function WireguardPage() {
           }
           Fields={WireguardFields}
           Options={WireguardOptions}
-          isTunnel
+          without={['dhcp', 'mac']}
+          addressHint={TUNNEL_ADDRESS_HINT}
+          mtuHint={() => 'The size of the largest packet in bytes.'}
           defaultMtu="1420"
           checkMtu={mtuIpv6Error}
           onClose={() => setForm(undefined)}

@@ -1,0 +1,205 @@
+import { Alert, Badge, Button, Text } from '@mantine/core'
+import { useState } from 'react'
+import { useConnectionWarnings } from '../../hooks/useConnectionWarnings'
+import { useInterfaces } from '../../hooks/useInterfaces'
+import { useInterfaceUses } from '../../hooks/useInterfaceUses'
+import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { formatBytes } from '../../lib/formatBytes'
+import type { InterfaceFormat } from '../../lib/interfaceConfigForm'
+import { mtuIpv6Error, type InterfaceOptions } from '../../lib/interfaceOptions'
+import { interfaceNameError, interfacePath, nextInterfaceName, parseInterfaces } from '../../lib/interfaceParse'
+import { isUp } from '../../lib/interfaceState'
+import type { Queued } from '../../lib/queuedRows'
+import { compareNames } from '../../lib/sortable'
+import { isSameNetwork } from '../../lib/tunnelAddresses'
+import type { NetworkInterface } from '../../lib/vyosApi'
+import { AreaAction } from '../AreaLayout'
+import DataTable, { type Column } from '../DataTable'
+import DeleteAction from '../DeleteAction'
+import { DownUp } from '../InterfacesTable'
+import LoadError from '../LoadError'
+import LoadState from '../LoadState'
+import RowAction from '../RowAction'
+import InterfaceForm, { type InterfaceFormProps } from './InterfaceForm'
+
+type Named<V> = V & { name: string }
+
+export interface VirtualInterfaceType<V extends InterfaceOptions>
+  extends Pick<
+    InterfaceFormProps<V>,
+    'Fields' | 'Options' | 'without' | 'addressHint' | 'mtuHint' | 'defaultMtu'
+  > {
+  /** The node below `interfaces`, such as "tunnel". */
+  node: string
+  /** What an interface is, such as "dummy interface". */
+  kind: string
+  format: InterfaceFormat<V>
+  /** What the names of new interfaces start with, such as "tun". */
+  prefix: string
+  /** For a type with a single interface that always exists: its name. */
+  only?: string
+}
+
+interface VirtualInterfacesProps<V extends InterfaceOptions> {
+  type: VirtualInterfaceType<V>
+  /** Shown between the state and the addresses. */
+  columns?: Column<Named<V>>[]
+  /** The colors of "Up" and "Down", if they aren't green and red. */
+  stateColor?: (name: string, up: boolean) => string
+}
+
+/** The page for one type of interfaces that has no VLANs. */
+export default function VirtualInterfaces<V extends InterfaceOptions>({
+  type,
+  columns = [],
+  stateColor = (_, up) => (up ? 'green' : 'red'),
+}: VirtualInterfacesProps<V>) {
+  const { node, kind, format, prefix, only, ...formProps } = type
+  const { rows, data, loaded, isError } = useQueuedConfig('interfaces')
+  const live = useInterfaces()
+  const warnings = useConnectionWarnings(data?.data)
+  const uses = useInterfaceUses()
+  const [form, setForm] = useState<{ iface?: Queued<Named<V>> }>()
+
+  const configured = rows(
+    (tree) => parseInterfaces(tree, node, format.parse),
+    ({ name }) => interfacePath(node, name),
+  )
+  const interfaces = only ? [theOnly(configured, only, format)] : configured
+  const onRouter = parseInterfaces(data?.data, node, format.parse)
+  const target = (name: string) => `${kind} ${name}`
+
+  /** The state on the router. A new or disabled interface has none. */
+  function liveOf(name: string): NetworkInterface | undefined {
+    const isActive = name === only || onRouter.some((iface) => iface.name === name && !iface.disabled)
+    return isActive ? live.data?.find((iface) => iface.name === name) : undefined
+  }
+
+  const allColumns: Column<Named<V>>[] = [
+    { label: 'Name', render: ({ name }) => name, compare: (a, b) => compareNames(a.name, b.name), mono: true },
+    {
+      label: 'State',
+      render: ({ name }) => {
+        const iface = liveOf(name)
+        return (
+          iface && (
+            <Badge component="span" color={stateColor(name, isUp(iface))} miw="max-content">
+              {isUp(iface) ? 'Up' : 'Down'}
+            </Badge>
+          )
+        )
+      },
+    },
+    ...columns,
+    { label: 'Addresses', render: (iface) => describeAddresses(iface.addresses, liveOf(iface.name)), mono: true },
+    {
+      label: 'Traffic',
+      render: ({ name }) => {
+        const { rxBytes, txBytes } = liveOf(name) ?? {}
+        return (
+          rxBytes !== undefined &&
+          txBytes !== undefined && (
+            <DownUp down={formatBytes(rxBytes)} up={formatBytes(txBytes)} labels={['Received', 'Sent']} />
+          )
+        )
+      },
+      mono: true,
+    },
+    ...(only ? [] : [{ label: 'VRF', render: ({ vrf }: Named<V>) => vrf, mono: true }]),
+    { label: 'Description', render: ({ description }) => description },
+  ]
+
+  const addButton = only ? undefined : <Button onClick={() => setForm({})}>Add {kind}</Button>
+  const editWarning = form?.iface && warnings.edit(form.iface.name)
+
+  return (
+    <>
+      {addButton && <AreaAction>{addButton}</AreaAction>}
+
+      {live.isError && interfaces.length > 0 && <LoadError>Failed to load the live state of the interfaces.</LoadError>}
+      <LoadState loaded={loaded} isError={isError} error="Failed to load interface configuration.">
+        <DataTable
+          rows={interfaces}
+          rowKey={({ name }) => name}
+          columns={allColumns}
+          badges={({ disabled }) => disabled && <Badge color="gray">Disabled</Badge>}
+          actions={(iface) => (
+            <>
+              {iface.queued !== 'deleted' && (
+                <RowAction kind="edit" target={target(iface.name)} onClick={() => setForm({ iface })} />
+              )}
+              {(!only || iface.queued === 'deleted') && (
+                <DeleteAction
+                  row={iface}
+                  path={interfacePath(node, iface.name)}
+                  target={target(iface.name)}
+                  warning={[warnings.delete(iface.name), uses.warning(iface.name)].filter(Boolean).join(' ')}
+                  warnNew
+                  // Or it would delete without the warning.
+                  disabled={uses.loading}
+                />
+              )}
+            </>
+          )}
+          empty={`No ${kind}s yet.`}
+          emptyAction={addButton}
+        />
+      </LoadState>
+
+      {form && (
+        <InterfaceForm
+          {...formProps}
+          kind={kind}
+          format={format}
+          iface={form.iface}
+          initialName={form.iface?.name ?? nextInterfaceName(prefix, interfaces)}
+          checkName={(name) => interfaceNameError(name, prefix, interfaces)}
+          path={(name) => interfacePath(node, name)}
+          target={target}
+          notice={
+            editWarning && (
+              <Alert color="yellow" py="xs">
+                {editWarning}
+              </Alert>
+            )
+          }
+          checkMtu={mtuIpv6Error}
+          onClose={() => setForm(undefined)}
+        />
+      )}
+    </>
+  )
+}
+
+/** The configured addresses, and those that the router has besides. */
+function describeAddresses(configured: string[], live: NetworkInterface | undefined) {
+  const others = (live?.addresses ?? []).filter(
+    ({ address, scope }) =>
+      scope !== 'link' && !configured.some((other) => isSameNetwork(other.split('/')[0], address)),
+  )
+  if (configured.length + others.length === 0) return
+  return (
+    <>
+      {configured.map((address) => (
+        <span key={address} className="block">
+          {address}
+        </span>
+      ))}
+      {others.map(({ address, prefixLen }) => (
+        <Text key={address} span inherit c="dimmed" className="block">
+          {address}/{prefixLen} (automatic)
+        </Text>
+      ))}
+    </>
+  )
+}
+
+/** It isn't new when it gets its first options. */
+function theOnly<V extends InterfaceOptions>(
+  configured: Queued<Named<V>>[],
+  name: string,
+  { blank }: InterfaceFormat<V>,
+): Queued<Named<V>> {
+  const iface: Queued<Named<V>> = configured.find((other) => other.name === name) ?? { ...blank, name }
+  return iface.queued === 'new' ? { ...iface, queued: 'changed' } : iface
+}
