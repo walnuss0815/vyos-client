@@ -41,11 +41,7 @@ export default function StatusPanel<D>({
         )
       }
     >
-      {isNotConfigured(failure) ? (
-        <Paper withBorder px="md" py="xs">
-          <Badge color="gray">Not configured</Badge>
-        </Paper>
-      ) : notRunning && !isError ? (
+      {notRunning && (!isError || isNotConfigured(failure)) ? (
         <Paper withBorder px="md" py="xs">
           <Group gap="xs">
             <Badge color="gray">Not running</Badge>
@@ -53,6 +49,10 @@ export default function StatusPanel<D>({
               {notRunning}
             </Text>
           </Group>
+        </Paper>
+      ) : isNotConfigured(failure) ? (
+        <Paper withBorder px="md" py="xs">
+          <Badge color="gray">Not configured</Badge>
         </Paper>
       ) : (
         <LoadState loaded={data !== undefined} isError={isError} error={error}>

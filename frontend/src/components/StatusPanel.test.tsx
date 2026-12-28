@@ -51,3 +51,12 @@ it('shows a service that is not configured as a state, not as an error', async (
   expect(screen.queryByText('state: MASTER')).not.toBeInTheDocument()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
+
+it('prefers the reason of the page if VyOS says that the service is not configured', async () => {
+  const load = vi.fn().mockRejectedValue(new ApiError(404, 'not configured'))
+  const { rerender } = renderWithProviders(<Panel load={load} />)
+  await screen.findByText('Not configured')
+  rerender(<Panel load={load} notRunning="It is off." />)
+  expect(screen.getByText('It is off.')).toBeInTheDocument()
+  expect(screen.queryByText('Not configured')).not.toBeInTheDocument()
+})
