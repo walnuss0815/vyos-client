@@ -80,6 +80,8 @@ interface RuleOptions {
   setDscp: string
   setTcpMss: string
   setTtl: string
+  setTable: string
+  setVrf: string
 
   log: boolean
   logLevel: string
@@ -160,6 +162,8 @@ const BLANK_OPTIONS: RuleOptions = {
   setDscp: '',
   setTcpMss: '',
   setTtl: '',
+  setTable: '',
+  setVrf: '',
   log: false,
   logLevel: '',
   logGroup: '',
@@ -253,6 +257,8 @@ function optionPaths(family: FirewallFamily): FieldPaths<RuleOptions> {
     setDscp: ['set', 'dscp'],
     setTcpMss: ['set', 'tcp-mss'],
     setTtl: ['set', ttl],
+    setTable: ['set', 'table'],
+    setVrf: ['set', 'vrf'],
     log: ['log'],
     logLevel: ['log-options', 'level'],
     logGroup: ['log-options', 'group'],
@@ -288,24 +294,57 @@ const ACTION_OPTIONS: Record<string, Partial<RuleOptions>> = {
 }
 const LOG_OPTIONS: Partial<RuleOptions> = { logLevel: '', logGroup: '', logSnapshotLength: '', logQueueThreshold: '' }
 
-/** What the rules of a ruleset can do. All other options are the same
- * everywhere. */
+type RuleOption = keyof RuleOptions | keyof MatchFormValues
+
+/** What the rules of a ruleset or policy can do. */
 export interface RuleAbilities {
-  /** Besides those that every ruleset has. */
+  isPolicy: boolean
   actions: string[]
-  matchesInbound: boolean
-  matchesOutbound: boolean
-  changesPackets: boolean
+  /** Whether VyOS has the option here. */
+  has: (option: RuleOption) => boolean
 }
 
-export function ruleAbilities({ kind, id }: RulesetRef): RuleAbilities {
+const FIREWALL_ACTIONS = ['accept', 'drop', 'reject', 'continue', 'jump', 'queue', 'return']
+const PACKET_CHANGES: RuleOption[] = ['setMark', 'setConnectionMark', 'setDscp', 'setTcpMss', 'setTtl']
+const ONLY_POLICY: RuleOption[] = ['setTable', 'setVrf']
+const NOT_IN_POLICY: RuleOption[] = [
+  'inboundInterface',
+  'outboundInterface',
+  // VyOS accepts it in the configuration, but then can't load the rules.
+  'recentCount',
+  'natStatus',
+  'conntrackHelper',
+  'routeLookup',
+  'greVersion',
+  'setTtl',
+  'logLevel',
+  'lastUsed',
+  'fqdn',
+  'addressMask',
+  'macAddressMask',
+]
+
+/** Of options that only exist together, the first stands for all of them. */
+export function ruleAbilities({ kind, id, family }: RulesetRef): RuleAbilities {
+  const without = (options: RuleOption[]) => (option: RuleOption) => !options.includes(option)
+  if (kind === 'policy') {
+    return {
+      isPolicy: true,
+      actions: ['accept', 'drop', 'reject', 'return'],
+      // For ICMPv6, `type` takes the name or the number.
+      has: without(family === 'ipv6' ? [...NOT_IN_POLICY, 'icmpTypeName', 'icmpCode'] : NOT_IN_POLICY),
+    }
+  }
   const isInput = kind === 'base' && id === 'input'
   const isOutput = kind === 'base' && id === 'output'
   return {
-    actions: isOutput ? [] : ['synproxy'],
-    matchesInbound: !isOutput,
-    matchesOutbound: !isInput,
-    changesPackets: !isInput,
+    isPolicy: false,
+    actions: isOutput ? FIREWALL_ACTIONS : [...FIREWALL_ACTIONS, 'synproxy'],
+    has: without([
+      ...ONLY_POLICY,
+      ...(isInput ? (['outboundInterface', 'ipsecOut', ...PACKET_CHANGES] satisfies RuleOption[]) : []),
+      ...(isOutput ? (['inboundInterface', 'ipsecIn'] satisfies RuleOption[]) : []),
+    ]),
   }
 }
 

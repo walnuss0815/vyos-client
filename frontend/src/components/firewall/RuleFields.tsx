@@ -155,18 +155,31 @@ export function ConnectionFields(props: RuleFieldsProps) {
   const { can, values } = props
   const field = fieldsOf(props)
   const both = "Can't be combined with an interface."
+  const stateField = (advice: string) => (
+    <CheckGroupField
+      label="Connection state"
+      options={STATES}
+      {...field('state')}
+      error={values.action === 'synproxy' && values.state.length > 0 && "synproxy can't match a connection state."}
+      hint={`Without a choice, all. Established: a reply was already seen. Related: belongs to an existing connection, such as an ICMP error. Invalid: fits to no connection. ${advice}`}
+    />
+  )
+
+  if (can.isPolicy) {
+    return (
+      <OptionalFieldset legend="Connection state" empty={isBlank(values, ['state'])}>
+        {stateField(
+          'Usually left empty: a rule for new connections only would send the rest of each connection another way.',
+        )}
+      </OptionalFieldset>
+    )
+  }
 
   return (
     <Fieldset legend="Connection and interfaces">
       <Stack gap="xs">
-        <CheckGroupField
-          label="Connection state"
-          options={STATES}
-          {...field('state')}
-          error={values.action === 'synproxy' && values.state.length > 0 && "synproxy can't match a connection state."}
-          hint="Without a choice, all. Established: a reply was already seen. Related: belongs to an existing connection, such as an ICMP error. Invalid: fits to no connection. Usually the first rule accepts established and related."
-        />
-        {can.matchesInbound && (
+        {stateField('Usually the first rule accepts established and related.')}
+        {can.has('inboundInterface') && (
           <SimpleGrid {...columns(2)}>
             <InterfaceField
               label="Inbound interface"
@@ -182,7 +195,7 @@ export function ConnectionFields(props: RuleFieldsProps) {
             />
           </SimpleGrid>
         )}
-        {can.matchesOutbound && (
+        {can.has('outboundInterface') && (
           <SimpleGrid {...columns(2)}>
             <InterfaceField label="Outbound interface" placeholder="any" {...field('outboundInterface')} />
             <FirewallGroupField
@@ -199,7 +212,7 @@ export function ConnectionFields(props: RuleFieldsProps) {
 }
 
 export function LimitFields(props: RuleFieldsProps) {
-  const { values, onChange } = props
+  const { can, values, onChange } = props
   const field = fieldsOf(props)
   const hasRecent = !!(values.recentCount.trim() || values.recentTime)
 
@@ -242,24 +255,28 @@ export function LimitFields(props: RuleFieldsProps) {
             error={values.limitRate.trim() && numberError(values.limitBurst, 1, 4294967295)}
             hint="How many packets may exceed the limit for a short time. Only used together with it."
           />
-          <TextField
-            label="Address sends more than"
-            inputMode="numeric"
-            placeholder="any number"
-            {...field('recentCount')}
-            error={
-              numberError(values.recentCount, 1, 255) ??
-              (hasRecent && !values.recentCount.trim() && 'Enter a number.')
-            }
-            hint="Matches only while the same source sends more packets than this, for example to drop them."
-          />
-          <SelectField
-            label="In one"
-            options={['second', 'minute', 'hour']}
-            empty="Choose one"
-            {...field('recentTime')}
-            error={hasRecent && !values.recentTime && 'Choose a time.'}
-          />
+          {can.has('recentCount') && (
+            <>
+              <TextField
+                label="Address sends more than"
+                inputMode="numeric"
+                placeholder="any number"
+                {...field('recentCount')}
+                error={
+                  numberError(values.recentCount, 1, 255) ??
+                  (hasRecent && !values.recentCount.trim() && 'Enter a number.')
+                }
+                hint="Matches only while the same source sends more packets than this, for example to drop them."
+              />
+              <SelectField
+                label="In one"
+                options={['second', 'minute', 'hour']}
+                empty="Choose one"
+                {...field('recentTime')}
+                error={hasRecent && !values.recentTime && 'Choose a time.'}
+              />
+            </>
+          )}
         </SimpleGrid>
         <SimpleGrid {...columns(2)}>
           <TextField
@@ -304,9 +321,11 @@ export function LimitFields(props: RuleFieldsProps) {
 }
 
 export function IcmpTcpFields(props: RuleFieldsProps) {
-  const { family, values } = props
+  const { family, can, values } = props
   const field = fieldsOf(props)
   const icmp = family === 'ipv6' ? 'ICMPv6' : 'ICMP'
+  const icmpType = values.icmpType.trim()
+  const hasName = values.icmpTypeName.trim() !== ''
   const bothFlags = values.tcpFlags.filter((flag) => values.tcpFlagsUnset.includes(flag))
 
   return (
@@ -315,30 +334,48 @@ export function IcmpTcpFields(props: RuleFieldsProps) {
       empty={isBlank(values, ['icmpTypeName', 'icmpType', 'icmpCode', 'tcpFlags', 'tcpFlagsUnset', 'tcpMss'])}
     >
       <Stack gap="xs">
-        <SimpleGrid {...columns(3)}>
+        {can.has('icmpTypeName') ? (
+          <SimpleGrid {...columns(3)}>
+            <SuggestField
+              label={`${icmp} type`}
+              placeholder="any"
+              suggestions={ICMP_TYPES[family]}
+              {...field('icmpTypeName')}
+              hint="Matches only this kind of message, such as echo-request for a ping."
+            />
+            <TextField
+              label={`${icmp} type number`}
+              inputMode="numeric"
+              placeholder="any"
+              {...field('icmpType')}
+              error={
+                numberError(values.icmpType, 0, 255) ??
+                (can.isPolicy && icmpType && hasName && "Can't be combined with a type by name.")
+              }
+              hint={`For types without a name.${can.isPolicy ? '' : ' VyOS ignores the number and the code if a type is chosen by its name.'}`}
+            />
+            <TextField
+              label={`${icmp} code`}
+              inputMode="numeric"
+              placeholder="any"
+              {...field('icmpCode')}
+              error={
+                numberError(values.icmpCode, 0, 255) ??
+                (can.isPolicy && values.icmpCode.trim() && !icmpType && 'Needs a type number.')
+              }
+            />
+          </SimpleGrid>
+        ) : (
           <SuggestField
             label={`${icmp} type`}
             placeholder="any"
-            suggestions={ICMP_TYPES[family]}
-            {...field('icmpTypeName')}
-            hint="Matches only this kind of message, such as echo-request for a ping."
-          />
-          <TextField
-            label={`${icmp} type number`}
-            inputMode="numeric"
-            placeholder="any"
+            // Not the names of neighbor discovery: VyOS only takes their numbers here.
+            suggestions={ICMP_TYPES[family].filter((type) => !type.startsWith('nd-'))}
             {...field('icmpType')}
-            error={numberError(values.icmpType, 0, 255)}
-            hint="For types without a name. VyOS ignores the number and the code if a type is chosen by its name."
+            error={/^\d+$/.test(icmpType) && numberError(icmpType, 0, 255)}
+            hint="Matches only this kind of message, by name or number, such as echo-request for a ping."
           />
-          <TextField
-            label={`${icmp} code`}
-            inputMode="numeric"
-            placeholder="any"
-            {...field('icmpCode')}
-            error={numberError(values.icmpCode, 0, 255)}
-          />
-        </SimpleGrid>
+        )}
         <CheckGroupField
           label="TCP flags that are set"
           options={TCP_FLAGS}
@@ -484,7 +521,7 @@ export function OtherMatchFields(props: RuleFieldsProps) {
 
   return (
     <OptionalFieldset
-      legend="IPsec, NAT and other matches"
+      legend={can.isPolicy ? 'IPsec' : 'IPsec, NAT and other matches'}
       empty={isBlank(values, [
         'ipsecIn',
         'noIpsecIn',
@@ -498,17 +535,19 @@ export function OtherMatchFields(props: RuleFieldsProps) {
     >
       <Stack gap="xs">
         <SimpleGrid {...columns(2)}>
-          {can.matchesInbound && (
+          {can.has('ipsecIn') && (
             <FlagSelectField
               label="Came through IPsec"
               choices={{ yes: ['ipsecIn'], no: ['noIpsecIn'] }}
               values={values}
               onChange={onChange}
               empty="any"
-              hint="Whether the packet reached the router through an IPsec tunnel. The output ruleset can't jump to a ruleset that uses this."
+              hint={`Whether the packet reached the router through an IPsec tunnel.${
+                can.isPolicy ? '' : " The output ruleset can't jump to a ruleset that uses this."
+              }`}
             />
           )}
-          {can.matchesOutbound && (
+          {can.has('ipsecOut') && (
             <FlagSelectField
               label="Leaves through IPsec"
               choices={{ yes: ['ipsecOut'], no: ['noIpsecOut'] }}
@@ -517,41 +556,47 @@ export function OtherMatchFields(props: RuleFieldsProps) {
               empty="any"
             />
           )}
-          <SelectField
-            label="Translated by NAT"
-            options={['destination', 'source']}
-            empty="any"
-            {...field('natStatus')}
-            hint="destination: connections that a destination NAT rule redirected, such as forwarded ports."
-          />
+          {can.has('natStatus') && (
+            <SelectField
+              label="Translated by NAT"
+              options={['destination', 'source']}
+              empty="any"
+              {...field('natStatus')}
+              hint="destination: connections that a destination NAT rule redirected, such as forwarded ports."
+            />
+          )}
         </SimpleGrid>
-        <CheckGroupField
-          label="Connection helpers"
-          options={HELPERS}
-          {...field('conntrackHelper')}
-          hint="Matches related connections that such a protocol opens, like the data connection of FTP. The helper has to be on under system conntrack."
-        />
-        <SimpleGrid {...columns(2)}>
-          <SelectField
-            label="Look up a route for"
-            options={['source-address', 'destination-address']}
-            empty="nothing"
-            value={values.routeLookup.join(', ')}
-            onChange={(lookup) => onChange({ routeLookup: lookup ? [lookup] : [] })}
-            error={submitted && values.routeType && values.routeLookup.length === 0 && 'Choose an address.'}
-            hint={`Matches by what the routing table knows about the address. ${NOT_IN_OLDEST}`}
+        {can.has('conntrackHelper') && (
+          <CheckGroupField
+            label="Connection helpers"
+            options={HELPERS}
+            {...field('conntrackHelper')}
+            hint="Matches related connections that such a protocol opens, like the data connection of FTP. The helper has to be on under system conntrack."
           />
-          <SuggestField
-            label="Route type"
-            suggestions={ROUTE_TYPES}
-            {...field('routeType')}
-            error={
-              routeTypeError(values.routeType) ??
-              (submitted && values.routeLookup.length > 0 && !values.routeType.trim() && 'Choose a type.')
-            }
-            hint="local: an address of this router. unicast: any other host. With ! in front, everything but that."
-          />
-        </SimpleGrid>
+        )}
+        {can.has('routeLookup') && (
+          <SimpleGrid {...columns(2)}>
+            <SelectField
+              label="Look up a route for"
+              options={['source-address', 'destination-address']}
+              empty="nothing"
+              value={values.routeLookup.join(', ')}
+              onChange={(lookup) => onChange({ routeLookup: lookup ? [lookup] : [] })}
+              error={submitted && values.routeType && values.routeLookup.length === 0 && 'Choose an address.'}
+              hint={`Matches by what the routing table knows about the address. ${NOT_IN_OLDEST}`}
+            />
+            <SuggestField
+              label="Route type"
+              suggestions={ROUTE_TYPES}
+              {...field('routeType')}
+              error={
+                routeTypeError(values.routeType) ??
+                (submitted && values.routeLookup.length > 0 && !values.routeType.trim() && 'Choose a type.')
+              }
+              hint="local: an address of this router. unicast: any other host. With ! in front, everything but that."
+            />
+          </SimpleGrid>
+        )}
       </Stack>
     </OptionalFieldset>
   )
@@ -646,7 +691,7 @@ function innerProtocolError(input: string) {
 }
 
 export function ChangeFields(props: RuleFieldsProps) {
-  const { family, values } = props
+  const { family, can, values } = props
   const field = fieldsOf(props)
 
   return (
@@ -661,7 +706,9 @@ export function ChangeFields(props: RuleFieldsProps) {
           placeholder="unchanged"
           {...field('setMark')}
           error={numberError(values.setMark, 1, 2147483647)}
-          hint="A number by which later rules and QoS can recognize the packet. It never leaves the router."
+          hint={`A number by which later rules and QoS can recognize the packet. It never leaves the router.${
+            can.isPolicy ? ' Has no effect together with a routing table or VRF, because VyOS uses the mark for them.' : ''
+          }`}
         />
         <TextField
           label="Set connection mark"
@@ -684,16 +731,24 @@ export function ChangeFields(props: RuleFieldsProps) {
           inputMode="numeric"
           placeholder="unchanged"
           {...field('setTcpMss')}
-          error={numberError(values.setTcpMss, 500, 1460)}
+          error={
+            numberError(values.setTcpMss, 500, 1460) ??
+            (can.isPolicy &&
+              values.setTcpMss.trim() &&
+              !values.tcpFlags.includes('syn') &&
+              'Needs the TCP flag syn, under ICMP and TCP flags.')
+          }
           hint="Lowers the segment size of new TCP connections if large packets get lost on the way."
         />
-        <TextField
-          label={family === 'ipv6' ? 'Set hop limit' : 'Set TTL'}
-          inputMode="numeric"
-          placeholder="unchanged"
-          {...field('setTtl')}
-          error={numberError(values.setTtl, 0, 255)}
-        />
+        {can.has('setTtl') && (
+          <TextField
+            label={family === 'ipv6' ? 'Set hop limit' : 'Set TTL'}
+            inputMode="numeric"
+            placeholder="unchanged"
+            {...field('setTtl')}
+            error={numberError(values.setTtl, 0, 255)}
+          />
+        )}
       </SimpleGrid>
     </OptionalFieldset>
   )
@@ -701,7 +756,7 @@ export function ChangeFields(props: RuleFieldsProps) {
 
 /** Logging, and whether the rule is in use. */
 export function RuleStateFields(props: RuleFieldsProps) {
-  const { values } = props
+  const { can, values } = props
   const field = fieldsOf(props)
   const needsGroup = !values.logGroup.trim() && 'Only possible with a log group.'
 
@@ -713,7 +768,7 @@ export function RuleStateFields(props: RuleFieldsProps) {
           {...field('log')}
           hint="Writes a line to the firewall log for each matching packet, which can be a lot."
         />
-        {values.log && (
+        {values.log && can.has('logLevel') && (
           <OptionalFieldset
             legend="Log options"
             empty={isBlank(values, ['logLevel', 'logGroup', 'logSnapshotLength', 'logQueueThreshold'])}
@@ -751,11 +806,13 @@ export function RuleStateFields(props: RuleFieldsProps) {
             </SimpleGrid>
           </OptionalFieldset>
         )}
-        <CheckField
-          label="Remember the last match"
-          {...field('lastUsed')}
-          hint={`"show firewall detail" on the command line then says when the rule last matched. ${NOT_IN_OLDEST}`}
-        />
+        {can.has('lastUsed') && (
+          <CheckField
+            label="Remember the last match"
+            {...field('lastUsed')}
+            hint={`"show firewall detail" on the command line then says when the rule last matched. ${NOT_IN_OLDEST}`}
+          />
+        )}
         <CheckField label="Disable this rule" {...field('disabled')} />
       </Stack>
     </Fieldset>

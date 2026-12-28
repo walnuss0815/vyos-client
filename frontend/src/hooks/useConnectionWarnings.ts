@@ -22,6 +22,7 @@ export function useConnectionWarnings(interfaces: unknown) {
   }
 
   return {
+    connection,
     edit: (name: string) =>
       connection(name) &&
       `${connection(name)} If you ${

@@ -1,5 +1,6 @@
 import {
   BASE_CHAINS,
+  FAMILY_LABELS,
   FIREWALL_FAMILIES,
   GROUP_MEMBER_LEAF,
   GROUP_TYPES,
@@ -82,15 +83,23 @@ export function groupPath(type: GroupType, name: string, ...rest: string[]): str
 
 // --- rulesets / rules ------------------------------------------------------
 
+/** Where rules are: in a ruleset of the firewall, or in a policy route. */
 export interface RulesetRef {
   id: string
-  kind: 'base' | 'custom'
+  kind: 'base' | 'custom' | 'policy'
   family: FirewallFamily
 }
+
+/** What to call it, such as "IPv4 ruleset input". */
+export const rulesetTitle = ({ id, kind, family }: RulesetRef) =>
+  `${FAMILY_LABELS[family]} ${kind === 'policy' ? 'policy route' : 'ruleset'} ${id}`
 
 /** Builds the VyOS path prefix for a ruleset (everything up to, but
  * not including, its own fields like default-action or rule/<N>). */
 export function rulesetPath(ref: RulesetRef, ...rest: string[]): string[] {
+  if (ref.kind === 'policy') {
+    return ['policy', ref.family === 'ipv6' ? 'route6' : 'route', ref.id, ...rest]
+  }
   if (ref.kind === 'base') {
     return ['firewall', ref.family, ref.id, 'filter', ...rest]
   }
@@ -158,7 +167,7 @@ function parseRule(family: FirewallFamily, number: string, raw: unknown): Firewa
   }
 }
 
-function parseRules(family: FirewallFamily, raw: unknown): FirewallRule[] {
+export function parseRules(family: FirewallFamily, raw: unknown): FirewallRule[] {
   const ruleRoot = child(raw, 'rule')
   if (!isRecord(ruleRoot)) return []
   return Object.entries(ruleRoot)

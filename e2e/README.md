@@ -229,7 +229,8 @@ match group, assigned to eth1, created, changed and deleted),
 `policy.spec.ts` (prefix, AS path and community
 lists and a route map, created, changed and deleted),
 `policy-local-route.spec.ts` (IPv4 and IPv6 rules, created, changed and
-deleted), `service-console-server.spec.ts` (devices, likewise),
+deleted), `policy-routes.spec.ts` (a policy, its rules and routing tables with
+their routes, created, changed, moved and deleted), `service-console-server.spec.ts` (devices, likewise),
 `service-mdns.spec.ts` (switched on, changed and paused), `vpn.spec.ts` (IPsec
 peers with a pre-shared key, a certificate and a key pair, IKEv2 remote
 access, L2TP and OpenConnect, created, changed and deleted, with a tunnel that
@@ -357,6 +358,8 @@ happened, not a real test failure; just retry once load settles.
   isn't guaranteed reliable in this QEMU/CI environment and can be
   slow. A good candidate for its own dedicated future spec once in-VM
   internet reliability is confirmed.
+- **Policy routes** are only tested on eth1 too. That traffic really takes the
+  chosen table isn't tested.
 - **WAN load balancing** is only tested on eth1, which nothing is connected
   to. That a rule really spreads traffic isn't tested.
 - **VPN tunnels that are up and connected users aren't covered**, because

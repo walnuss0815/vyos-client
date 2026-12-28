@@ -22,7 +22,7 @@ an entry.
 | Firewall | Zones, Rulesets, Groups, Global Options | geoip, dynamic groups (their members are shown) and remote groups, bridge rulesets, the `raw` chains, flowtables |
 | NAT | Source, Destination, Static | NAT64, NAT66, CGNAT, options of the translation |
 | VPN | IPsec Crypto Groups, IPsec Site-to-Site, IPsec Remote Access, IPsec Settings, L2TP, PPTP, SSTP, OpenConnect, state of WireGuard | DMVPN profiles, OpenVPN, certificates and groups for IPsec with L2TP, identity-based configuration of OpenConnect |
-| Policy | Prefix Lists, Lists, Route Maps, Local Route | access lists, `route` and `route6`, less common matches and changes of route maps |
+| Policy | Prefix Lists, Lists, Route Maps, Local Route, Policy Routes | access lists, GeoIP matches of policy routes, less common matches and changes of route maps |
 | PKI | Certificate Authorities, Certificates (also with ACME), Key Material, Defaults | OpenSSH and OpenVPN keys |
 | Service | DHCP server (also with client classes, updates of a DNS server and high availability), relay and leases, DHCPv6 server, relay and leases, router advertisements, NDP proxy, DNS forwarding with own records, Dynamic DNS, mDNS repeater, HTTPS API, SSH, console server, LLDP, SNMP, monitoring (Prometheus, Zabbix, network events), NTP, TFTP server, broadcast relay, event handler | webproxy, config-sync, IPoE and PPPoE server, Suricata, Telegraf, the blackbox exporter, SLA, stunnel, AWS gateway load balancer |
 | Container | Containers, Networks, Registries, Images | - |

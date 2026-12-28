@@ -58,6 +58,7 @@ export const AREA_TABS = {
     { to: '/policy/lists', label: 'Lists' },
     { to: '/policy/route-maps', label: 'Route Maps' },
     { to: '/policy/local-route', label: 'Local Route' },
+    { to: '/policy/routes', label: 'Policy Routes' },
   ],
   pki: [
     { to: '/pki/cas', label: 'Certificate Authorities' },

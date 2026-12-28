@@ -1010,6 +1010,28 @@ thousands of them.
 VyOS rejects rules with empty nodes, so the last option of a node is removed
 together with the node.
 
+Policy routes (`policy route` and `route6`) use the same form and list.
+`ruleAbilities` says which actions and options each kind of ruleset has.
+
+## Policy routes: what happens to the traffic
+
+Checked with real traffic on the oldest supported release and on rolling:
+
+- VyOS marks the packets, and an `ip rule` sends the mark to the table. A table
+  without a matching route changes nothing: the packet takes the normal route.
+  The same happens when the path of its default route is down, unless the route
+  also has a `blackhole` with a higher distance.
+- A rule without a destination also catches traffic to the other local networks.
+  Traffic to the router itself still arrives, unless there is a VRF: VyOS then
+  looks for its own addresses after the tables of the rules. That is also true
+  for `set table main`, so the page recommends `accept` for exceptions.
+- With strict source validation, the router drops the answers from the other
+  line, because the normal route to their sender is another one.
+- VyOS accepts `time monthdays` and `time utc`, but ignores them, and can't load
+  a rule with `recent`. These have no field.
+- `show policy route` has columns for hits, but VyOS looks for the counters in a
+  chain that doesn't exist. So there is no button for them.
+
 ## Load Balancing: two unrelated features, one config-tree prefix
 
 `load-balancing wan` (multi-uplink failover/distribution) and

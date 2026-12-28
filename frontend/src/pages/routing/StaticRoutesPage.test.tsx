@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
+import { Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { describeEntry } from '../../lib/describeChanges'
 import { usePendingChangesStore } from '../../store/pendingChanges'
@@ -19,8 +20,10 @@ const PROTOCOLS = {
       '10.9.0.0/16': { 'dhcp-interface': 'eth0', interface: { wg0: {} } },
     },
     route6: { '2001:db8::/32': { blackhole: {} } },
+    table: { '100': { description: 'VPN', route: { '0.0.0.0/0': { interface: { wg0: {} } } } }, '20': {} },
   },
 }
+const POLICY = { route: { LAN: { rule: { '10': { set: { table: '100' } } } } } }
 const path = (destination: string, ...rest: string[]) => ['protocols', 'static', 'route', destination, ...rest]
 
 const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
@@ -45,7 +48,12 @@ beforeEach(() => {
   sessionStorage.clear()
   server.use(
     http.get('/api/config/tree', ({ request }) =>
-      HttpResponse.json({ data: new URL(request.url).searchParams.get('path') === 'protocols' ? PROTOCOLS : {} }),
+      HttpResponse.json({
+        data:
+          { protocols: PROTOCOLS, policy: POLICY, vrf: { name: { red: { table: '160' } } } }[
+            new URL(request.url).searchParams.get('path') ?? ''
+          ] ?? {},
+      }),
     ),
   )
 })
@@ -162,5 +170,74 @@ describe('StaticRoutesPage', () => {
     expect(queuedOps()).toHaveLength(1)
     await userEvent.click(dialog.getByRole('button', { name: 'Delete' }))
     expect(queuedOps()[1]).toEqual({ op: 'delete', path: path('0.0.0.0/0') })
+  })
+
+  describe('other tables', () => {
+    const table = (...rest: string[]) => ['protocols', 'static', 'table', ...rest]
+
+    async function openTable(address: string) {
+      renderWithProviders(
+        <Routes>
+          <Route path="/protocols/static" element={<StaticRoutesPage />} />
+          <Route path="/protocols/static/:table" element={<StaticRoutesPage />} />
+        </Routes>,
+        { route: address },
+      )
+      await screen.findByRole('region', { name: 'IPv4 routes' })
+    }
+
+    it('shows the routes of the chosen table and what uses it', async () => {
+      await openTable('/protocols/static')
+      const select = choice('Routing table')
+      expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual([
+        'main: the normal routes',
+        '20',
+        '100 (VPN)',
+      ])
+      await userEvent.selectOptions(select, '100')
+      expect(cells('IPv4 routes')).toEqual([['0.0.0.0/0Default route', 'wg0']])
+      expect(await screen.findByText(/traffic that these send here: IPv4 policy route LAN\./)).toBeInTheDocument()
+    })
+
+    it('adds, edits and deletes routes in it with the same form', async () => {
+      await openTable('/protocols/static/20')
+      await click('Add IPv6 route')
+      expect(field('Destination')).toHaveValue('::/0')
+      expect(screen.queryByText(/this is the default route/i)).not.toBeInTheDocument()
+      await click('Add next hop')
+      await fill(field('Address'), '2001:db8::1')
+      await click('Queue changes')
+      expect(queuedOps()).toEqual([{ op: 'set', path: table('20', 'route6', '::/0', 'next-hop', '2001:db8::1') }])
+      expect(describeEntry(usePendingChangesStore.getState().changes).text).toBe('static route ::/0 in table 20')
+    })
+
+    it('asks before it deletes a table or its default route', async () => {
+      await openTable('/protocols/static/100')
+      await click('Delete static route 0.0.0.0/0 in table 100')
+      expect(await screen.findByText(/is sent to this table takes the normal route/)).toBeInTheDocument()
+      await click('Cancel')
+      await click('Delete table 100')
+      expect(await screen.findByText(/send traffic to it.*IPv4 policy route LAN/)).toBeInTheDocument()
+      await click('Delete')
+      expect(queuedOps()).toEqual([{ op: 'delete', path: table('100') }])
+      expect(screen.getByRole('button', { name: 'Add IPv4 route' })).toBeDisabled()
+    })
+
+    it('adds a table and opens it', async () => {
+      await openTable('/protocols/static')
+      await click('Add table')
+      await fill(field('Number'), '160')
+      expect(screen.getByText('This is the table of the VRF red.')).toBeInTheDocument()
+      await fill(field('Number'), '201')
+      expect(screen.getByText('Enter a number from 1 to 200.')).toBeInTheDocument()
+      await fill(field('Number'), '20')
+      expect(screen.getByText('Table 20 already exists.')).toBeInTheDocument()
+      await fill(field('Number'), '30')
+      await fill(field('Description'), 'Second line')
+      await click('Queue changes')
+      expect(queuedOps()).toEqual([{ op: 'set', path: table('30', 'description'), value: 'Second line' }])
+      expect(choice('Routing table')).toHaveValue('30')
+      expect(cells('IPv4 routes')).toEqual([[]])
+    })
   })
 })

@@ -1,5 +1,6 @@
-import { Button, Fieldset, SimpleGrid, Stack } from '@mantine/core'
+import { Anchor, Button, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
 import FormDrawer from '../../components/FormDrawer'
@@ -58,6 +59,14 @@ export default function LocalRoutePage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load policy configuration.">
+      <Text size="sm" c="dimmed" mb="md">
+        Decides about all traffic, also that of the router itself, by addresses, ports and protocol. For devices behind
+        certain interfaces, with all the conditions of firewall rules, use{' '}
+        <Anchor component={Link} to="/policy/routes" inherit>
+          Policy Routes
+        </Anchor>
+        .
+      </Text>
       {FAMILIES.map(({ family }) => (
         <RuleSection
           key={family}

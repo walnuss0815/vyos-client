@@ -130,7 +130,8 @@ that is down, a red bar below every page says so. It opens to a list with links.
   (GRE, IPIP, 6in4 from a tunnel broker and others), VTI for IPsec, dummy and
   loopback. After you have added the tunnel of a broker, add the static route
   `::/0` through it.
-- **Protocols** — live routes, also of a VRF, static routes, BGP, OSPF and OSPFv3.
+- **Protocols** — live routes, also of a VRF, static routes, also in other
+  routing tables, BGP, OSPF and OSPFv3.
 - **Load Balancing** — WAN spreads outgoing traffic over several uplinks,
   HAProxy spreads incoming requests over several servers.
 - **QoS** — policies, the interfaces that use them, and match groups.
@@ -149,7 +150,8 @@ that is down, a red bar below every page says so. It opens to a list with links.
   L2TP, PPTP, SSTP and OpenConnect. Certificates and keys come from PKI,
   also those that are only queued yet. Shows which tunnels are up and who is
   connected, also for WireGuard.
-- **Policy** — prefix lists, other lists, route maps and local routes.
+- **Policy** — prefix lists, other lists, route maps, local routes and policy
+  routes, which send some devices through a VPN or a second line.
 - **PKI** — certificate authorities, certificates (also requested with
   ACME), key material and defaults. It stores certificates and keys that you
   already have, and doesn't generate any.
