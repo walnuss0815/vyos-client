@@ -3,7 +3,9 @@ package vyos
 import (
 	"context"
 	"net/netip"
+	"slices"
 	"strconv"
+	"strings"
 )
 
 // NATTranslation is a connection whose source or destination the router
@@ -36,8 +38,13 @@ const (
 // NATFilter selects translations. Its zero value selects all of them.
 type NATFilter struct {
 	Kind NATKind
-	// Address is one before or after NAT.
+	// Address is one before or after NAT, of either end.
 	Address netip.Addr
+	// Port is likewise, and doesn't have to be the one of Address: this way,
+	// the address of a client and the port of a server find its connections.
+	Port uint16
+	// Protocol is the name as VyOS writes it, such as "tcp", in any case.
+	Protocol string
 }
 
 // NATTranslations are the active ones.
@@ -92,16 +99,24 @@ func (f NATFilter) matches(t NATTranslation) bool {
 	if f.Kind == SourceNAT && t.TranslatedSource == "" || f.Kind == DestinationNAT && t.TranslatedDestination == "" {
 		return false
 	}
-	if !f.Address.IsValid() {
-		return true
+	if f.Protocol != "" && !strings.EqualFold(f.Protocol, t.Protocol) {
+		return false
 	}
-	address := f.Address.Unmap()
-	for _, end := range []string{t.Source, t.Destination, t.TranslatedSource, t.TranslatedDestination} {
-		if _, ok := connectionEnd(end, t.Protocol, address); ok {
-			return true
+	ends := []string{t.Source, t.Destination, t.TranslatedSource, t.TranslatedDestination}
+	if f.Address.IsValid() {
+		address := f.Address.Unmap()
+		if !slices.ContainsFunc(ends, func(end string) bool {
+			_, ok := connectionEnd(end, t.Protocol, address)
+			return ok
+		}) {
+			return false
 		}
 	}
-	return false
+	if f.Port != 0 {
+		port := ":" + strconv.Itoa(int(f.Port))
+		return slices.ContainsFunc(ends, func(end string) bool { return strings.HasSuffix(end, port) })
+	}
+	return true
 }
 
 // natTranslation reports whether the connection is translated: without NAT,

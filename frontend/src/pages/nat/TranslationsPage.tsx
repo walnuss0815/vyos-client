@@ -3,14 +3,20 @@ import { useState } from 'react'
 import DataTable, { type Column } from '../../components/DataTable'
 import LoadButton from '../../components/LoadButton'
 import Section from '../../components/Section'
+import SuggestField from '../../components/SuggestField'
 import TextField from '../../components/TextField'
 import NothingTracked from '../../components/diagnostics/NothingTracked'
 import { useOnRequest } from '../../hooks/useOnRequest'
-import { ipAddressError } from '../../lib/fieldChecks'
+import { ipAddressError, numberError } from '../../lib/fieldChecks'
 import { formatHits } from '../../lib/formatBytes'
 import { formatDuration } from '../../lib/formatDuration'
 import { compareNames, compareNumbers, compareStrings } from '../../lib/sortable'
-import { getNATTranslations, type NATTranslation, type NATTranslations } from '../../lib/vyosApi'
+import {
+  getNATTranslations,
+  type NATTranslation,
+  type NATTranslationFilter,
+  type NATTranslations,
+} from '../../lib/vyosApi'
 
 type Kind = 'all' | 'source' | 'destination'
 
@@ -19,6 +25,8 @@ const KINDS: { value: Kind; label: string }[] = [
   { value: 'source', label: 'Source' },
   { value: 'destination', label: 'Destination' },
 ]
+
+const PROTOCOLS = ['tcp', 'udp', 'icmp', 'gre']
 
 /** ICMP connections can look the same, so `index` is the key. */
 type Row = NATTranslation & { index: number }
@@ -71,42 +79,67 @@ const trafficColumns: Column<Row>[] = [
 /** The connections that the router translates now, whichever rule does it. */
 export default function TranslationsPage() {
   const [kind, setKind] = useState<Kind>('all')
-  const [input, setInput] = useState('')
-  const address = input.trim()
-  const addressError = ipAddressError(input, 'IPv4')
+  const [address, setAddress] = useState('')
+  const [port, setPort] = useState('')
+  const [protocol, setProtocol] = useState('')
+  const addressError = ipAddressError(address, 'IPv4')
+  const portError = numberError(port, 1, 65535)
+  const filter: NATTranslationFilter = {
+    kind: kind === 'all' ? undefined : kind,
+    address: address.trim() || undefined,
+    port: Number(port) || undefined,
+    protocol: protocol.trim() || undefined,
+  }
   // Another filter needs another answer from VyOS, so it takes away the table.
-  const query = useOnRequest(['nat-translations', kind, address], () =>
-    getNATTranslations({ kind: kind === 'all' ? undefined : kind, address: address || undefined }),
-  )
+  const query = useOnRequest(['nat-translations', filter], () => getNATTranslations(filter))
 
   return (
-    <Section
-      title="Active translations"
-      help="The connections that the router translates now. The source is who opened the connection, and an arrow shows the address after NAT. Sent is what the source sent, received are the answers. VyOS doesn't say which rule it was."
-      action={
-        <LoadButton
-          query={query}
-          label="Show translations"
-          error="Failed to load the NAT translations."
-          disabled={!!addressError}
-        />
-      }
+    <form
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault()
+        void query.refetch()
+      }}
     >
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (!addressError && !query.isFetching) void query.refetch()
-        }}
+      <Section
+        title="Active translations"
+        help="The connections that the router translates now. The source is who opened the connection, and an arrow shows the address after NAT. Sent is what the source sent, received are the answers. VyOS doesn't say which rule it was."
+        action={
+          <LoadButton
+            query={query}
+            label="Show translations"
+            error="Failed to load the NAT translations."
+            disabled={!!(addressError || portError)}
+            submits
+          />
+        }
       >
         <Group align="flex-start" gap="sm" mb="sm">
           <TextField
             label="Address"
             placeholder="192.168.1.20"
             hint="Before or after NAT. Empty for all."
-            value={input}
-            onChange={setInput}
+            value={address}
+            onChange={setAddress}
             error={addressError}
-            w={{ base: '100%', xs: 300 }}
+            w={{ base: '100%', xs: 220 }}
+          />
+          <TextField
+            label="Port"
+            placeholder="443"
+            hint="Of either end, before or after NAT."
+            value={port}
+            onChange={setPort}
+            error={portError}
+            w={{ base: '100%', xs: 130 }}
+          />
+          <SuggestField
+            label="Protocol"
+            placeholder="tcp"
+            suggestions={PROTOCOLS}
+            value={protocol}
+            onChange={setProtocol}
+            w={{ base: '100%', xs: 130 }}
           />
           <SegmentedControl<Kind>
             aria-label="Kind of NAT"
@@ -116,9 +149,9 @@ export default function TranslationsPage() {
             mt={{ base: 0, xs: 24 }}
           />
         </Group>
-      </form>
-      {query.data && <Translations {...query.data} />}
-    </Section>
+        {query.data && <Translations {...query.data} />}
+      </Section>
+    </form>
   )
 }
 
@@ -131,7 +164,7 @@ function Translations({ tracked, total, translations, listsTraffic, countsTraffi
         <Text size="xs" c="dimmed" mb="xs">
           {total.toLocaleString('en')} active {total === 1 ? 'translation' : 'translations'}
           {total > translations.length &&
-            `, only ${translations.length} of them are shown. Enter an address to find others.`}
+            `, only ${translations.length} of them are shown. Use the filters to find others.`}
         </Text>
       )}
       <DataTable

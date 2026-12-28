@@ -12,8 +12,10 @@ const maxNATTranslations = 200
 // natTranslationsRequest comes in the body of a POST request, like the
 // addresses for the diagnostics. What is empty doesn't filter.
 type natTranslationsRequest struct {
-	Kind    vyos.NATKind `json:"kind"`
-	Address string       `json:"address"`
+	Kind     vyos.NATKind `json:"kind"`
+	Address  string       `json:"address"`
+	Port     uint16       `json:"port"`
+	Protocol string       `json:"protocol"`
 }
 
 func (s *Server) handleNATTranslations(w http.ResponseWriter, r *http.Request) {
@@ -22,7 +24,7 @@ func (s *Server) handleNATTranslations(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	filter := vyos.NATFilter{Kind: body.Kind}
+	filter := vyos.NATFilter{Kind: body.Kind, Port: body.Port, Protocol: body.Protocol}
 	switch body.Kind {
 	case "", vyos.SourceNAT, vyos.DestinationNAT:
 	default:

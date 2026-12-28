@@ -56,6 +56,8 @@ func TestNATTranslations(t *testing.T) {
 	check(map[string]any{}, 200, `{"tracked":3,"total":2,"translations":[`+outgoing+`,`+incoming+`],`+traffic)
 	check(map[string]any{"kind": "source"}, 200, `{"tracked":3,"total":1,"translations":[`+outgoing+`],`+traffic)
 	check(map[string]any{"kind": "destination", "address": "192.0.2.20"}, 200, `{"tracked":3,"total":1,"translations":[`+incoming+`],`+traffic)
+	check(map[string]any{"port": 443}, 200, `{"tracked":3,"total":1,"translations":[`+outgoing+`],`+traffic)
+	check(map[string]any{"protocol": "icmp"}, 200, `{"tracked":3,"total":1,"translations":[`+incoming+`],`+traffic)
 	check(map[string]any{"kind": "source", "address": "192.0.2.20"}, 200, `{"tracked":3,"total":0,"translations":[],`+traffic)
 
 	e.fakeVyOS.ShowOutputs[ipv4Connections] = "Entries not found\n"
@@ -95,6 +97,9 @@ func TestNATTranslations_ReturnAtMost200(t *testing.T) {
 		{map[string]any{"kind": "source", "address": "192.0.2.10"}, 300, 200},
 		{map[string]any{"address": "192.0.2.11"}, 150, 150},
 		{map[string]any{"kind": "destination"}, 0, 0},
+		// Beyond the first 200.
+		{map[string]any{"port": 10449}, 1, 1},
+		{map[string]any{"protocol": "udp"}, 0, 0},
 	} {
 		resp := e.doJSON(t, http.MethodPost, natTranslationsRoute, tc.body)
 		var got vyos.NATTranslations
@@ -116,6 +121,8 @@ func TestNATTranslations_RefuseBadInput(t *testing.T) {
 		{"address": "example.com"},
 		{"address": "192.0.2.0/24"},
 		{"address": "2001:db8::1"},
+		{"port": 65536},
+		{"port": -1},
 	} {
 		resp := e.doJSON(t, http.MethodPost, natTranslationsRoute, body)
 		_ = resp.Body.Close()
