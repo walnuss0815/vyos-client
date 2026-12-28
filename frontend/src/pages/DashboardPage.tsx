@@ -57,7 +57,7 @@ export default function DashboardPage() {
     if (!liveCharts) return 'Live charts are off'
     if (data === undefined) return isError ? 'Unable to load' : 'Loading…'
   }
-  // The problems themselves are above every page.
+  // The problems themselves are below every page.
   const { unchecked } = useHints()
 
   const percentChart = {
