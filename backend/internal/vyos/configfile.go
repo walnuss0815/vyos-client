@@ -1,6 +1,13 @@
 package vyos
 
-import "context"
+import (
+	"context"
+	"errors"
+	"strings"
+)
+
+// ErrNothingToConfirm is returned if no commit-confirm timer is running.
+var ErrNothingToConfirm = errors.New("vyos: nothing to confirm")
 
 // ConfigFileSave persists the current running configuration to disk.
 // If file is empty, VyOS saves to /config/config.boot. This is the
@@ -20,7 +27,7 @@ func (c *Client) ConfigFileSave(ctx context.Context, file string) error {
 //
 // If confirmTime > 0, a commit-confirm timer is started (see Configure).
 func (c *Client) ConfigFileMerge(ctx context.Context, configText string, confirmTime int) error {
-	return c.doConfig(ctx, "/config-file", configFileOp{Op: "merge", String: configText, ConfirmTime: confirmTime}, nil)
+	return c.loadConfig(ctx, configFileOp{Op: "merge", String: configText, ConfirmTime: confirmTime})
 }
 
 // ConfigFileLoad replaces the entire candidate configuration with
@@ -36,13 +43,23 @@ func (c *Client) ConfigFileMerge(ctx context.Context, configText string, confirm
 // - strongly recommended here given the lockout risk above, since it
 // gives an operator a window to notice and let VyOS auto-revert.
 func (c *Client) ConfigFileLoad(ctx context.Context, configText string, confirmTime int) error {
-	return c.doConfig(ctx, "/config-file", configFileOp{Op: "load", String: configText, ConfirmTime: confirmTime}, nil)
+	return c.loadConfig(ctx, configFileOp{Op: "load", String: configText, ConfirmTime: confirmTime})
 }
 
 // ConfigFileConfirm confirms a pending commit-confirm started via
-// ConfigFileMerge(..., confirmTime > 0).
+// ConfigFileMerge(..., confirmTime > 0). It fails with ErrNothingToConfirm if
+// there is none. That can also be too early: VyOS commits a change of
+// `service https` after it has answered, and starts the timer after that.
 func (c *Client) ConfigFileConfirm(ctx context.Context) error {
-	return c.doConfig(ctx, "/config-file", confirmOp{Op: "confirm"}, nil)
+	var out string
+	if err := c.doConfig(ctx, "/config-file", confirmOp{Op: "confirm"}, &out); err != nil {
+		return err
+	}
+	// VyOS reports this as a success.
+	if strings.Contains(out, "No confirm pending") {
+		return ErrNothingToConfirm
+	}
+	return nil
 }
 
 // ConfigFileLoadFile replaces the entire candidate configuration with
@@ -61,5 +78,18 @@ func (c *Client) ConfigFileConfirm(ctx context.Context) error {
 // was saved before (it may be exactly what an operator committed a
 // fix over), so the same auto-revert safety net applies.
 func (c *Client) ConfigFileLoadFile(ctx context.Context, file string, confirmTime int) error {
-	return c.doConfig(ctx, "/config-file", configFileOp{Op: "load", File: file, ConfirmTime: confirmTime}, nil)
+	return c.loadConfig(ctx, configFileOp{Op: "load", File: file, ConfirmTime: confirmTime})
+}
+
+// loadConfig sends a load or a merge. If VyOS rejects it, it keeps the loaded
+// configuration in the session that all requests share, and the next commit
+// would apply it. /configure has no way to discard it, but does so when it
+// gets an operation that it doesn't know.
+func (c *Client) loadConfig(ctx context.Context, op configFileOp) error {
+	err := c.doConfig(ctx, "/config-file", op, nil)
+	var apiErr *APIError
+	if errors.As(err, &apiErr) {
+		_ = c.doConfig(ctx, "/configure", configureSingle{Op: "discard", Path: []string{"system"}}, nil)
+	}
+	return err
 }
