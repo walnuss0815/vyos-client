@@ -344,6 +344,8 @@ the layout, so its states are queried on every page. It has no rules of its own.
 counts as a problem is decided by the functions in `frontend/src/lib/` that also
 color the states on the pages, so that a hint and its page never disagree.
 
+- It starts when the first page has loaded its own data (`usePageSettled.ts`),
+  because older versions of VyOS answer one request after the other.
 - It asks for a state only if the committed configuration has something to
   check, and only with commands that VyOS answers fast. The result of a disk
   check is used if the user has run one, but never requested.

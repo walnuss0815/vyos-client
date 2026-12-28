@@ -1,12 +1,17 @@
-import { Anchor, VisuallyHidden } from '@mantine/core'
+import { Anchor, Text, VisuallyHidden } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useHints } from '../hooks/useHints'
+import { usePageSettled } from '../hooks/usePageSettled'
 import Banner, { BannerItem } from './Banner'
 
 /** What is wrong on the router, below every page, with links to where it is
  * shown. Without problems, it doesn't claim that everything is fine. */
 export default function NeedsAttention() {
+  return usePageSettled() ? <Problems /> : null
+}
+
+function Problems() {
   const { hints } = useHints()
   const [expanded, setExpanded] = useState(false)
 
@@ -40,5 +45,20 @@ export default function NeedsAttention() {
         </Banner>
       )}
     </>
+  )
+}
+
+/** Names the states that could not be loaded. */
+export function UncheckedStates() {
+  return usePageSettled() ? <Unchecked /> : null
+}
+
+function Unchecked() {
+  const { unchecked } = useHints()
+  if (unchecked.length === 0) return null
+  return (
+    <Text size="xs" c="dimmed" mb="md">
+      Some states could not be checked: {unchecked.join(', ')}.
+    </Text>
   )
 }
