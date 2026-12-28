@@ -2,6 +2,7 @@ package vyos_test
 
 import (
 	"context"
+	"net/netip"
 	"reflect"
 	"strings"
 	"testing"
@@ -39,7 +40,7 @@ func TestShowNATTranslations(t *testing.T) {
 				Protocol: "tcp", State: "SYN_SENT", Source: "198.51.100.9:40000", Destination: "203.0.113.1:443",
 				TranslatedDestination: "192.0.2.20:8443",
 			},
-			Sent: traffic(3, 180), Received: traffic(0, 0), Mark: "255", Zone: "100",
+			Sent: traffic(3, 180), Received: traffic(0, 0),
 		},
 		// Both ends, and not counted.
 		{
@@ -65,9 +66,63 @@ func TestShowNATTranslations(t *testing.T) {
 			Sent: traffic(1, 84), Received: traffic(1, 84), ExpiresSeconds: seconds(29),
 		},
 	}
-	got, err := c.ShowNATTranslations(context.Background())
-	if err != nil || !got.ListsTraffic || !reflect.DeepEqual(got.Translations, want) {
-		t.Errorf("translations = %+v, %v, want %+v and that it lists traffic", got, err, want)
+	got, err := c.ShowNATTranslations(context.Background(), vyos.NATFilter{}, 200)
+	if err != nil || !reflect.DeepEqual(got, &vyos.NATTranslations{
+		Tracked: 7, Total: 5, Translations: want, ListsTraffic: true, CountsTraffic: true,
+	}) {
+		t.Errorf("translations = %+v, %v, want %+v of 7, with traffic", got, err, want)
+	}
+}
+
+func TestShowNATTranslations_Filter(t *testing.T) {
+	fake, c := newRuleHitsClient(t)
+	fake.ShowOutputs["conntrack table ipv4"] = connectionTable
+	const (
+		outgoing, incoming = "192.0.2.10:51544", "198.51.100.9:40000"
+		both, onlyPort     = "192.0.2.10:51600", "198.51.100.9:5000"
+		ping               = "192.0.2.10"
+	)
+	for name, tc := range map[string]struct {
+		kind    vyos.NATKind
+		address string
+		want    []string
+	}{
+		"source NAT":             {kind: vyos.SourceNAT, want: []string{outgoing, both, ping}},
+		"destination NAT":        {kind: vyos.DestinationNAT, want: []string{incoming, both, onlyPort}},
+		"source":                 {address: "192.0.2.10", want: []string{outgoing, both, ping}},
+		"destination":            {address: "198.51.100.7", want: []string{outgoing, ping}},
+		"translated source":      {address: "192.0.2.1", want: []string{both}},
+		"translated destination": {address: "192.0.2.20", want: []string{incoming, both}},
+		"IPv4 in IPv6":           {address: "::ffff:192.0.2.20", want: []string{incoming, both}},
+		"kind and address":       {kind: vyos.SourceNAT, address: "192.0.2.20", want: []string{both}},
+		"start of another":       {address: "192.0.2.2", want: []string{}},
+	} {
+		filter := vyos.NATFilter{Kind: tc.kind}
+		if tc.address != "" {
+			filter.Address = netip.MustParseAddr(tc.address)
+		}
+		got, err := c.ShowNATTranslations(context.Background(), filter, 200)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		sources := []string{}
+		for _, translation := range got.Translations {
+			sources = append(sources, translation.Source)
+		}
+		// The filter doesn't change what is said about the router.
+		if !reflect.DeepEqual(sources, tc.want) || got.Total != len(tc.want) || got.Tracked != 7 || !got.CountsTraffic {
+			t.Errorf("%s = %+v, want the sources %v", name, got, tc.want)
+		}
+	}
+}
+
+func TestShowNATTranslations_Limit(t *testing.T) {
+	fake, c := newRuleHitsClient(t)
+	fake.ShowOutputs["conntrack table ipv4"] = connectionTable
+	got, err := c.ShowNATTranslations(context.Background(), vyos.NATFilter{Kind: vyos.DestinationNAT}, 2)
+	if err != nil || got.Total != 3 || len(got.Translations) != 2 || got.Translations[1].Source != "192.0.2.10:51600" {
+		t.Errorf("translations = %+v, %v, want the first 2 of 3", got, err)
 	}
 }
 
@@ -80,14 +135,14 @@ func TestShowNATTranslations_WithoutTraffic(t *testing.T) {
 2732174910  192.0.2.10        192.0.2.1         192.0.2.1         192.0.2.10         icmp                     24         0
 `
 	seconds := 431999
-	want := &vyos.NATTranslations{Translations: []vyos.NATTranslation{{
+	want := &vyos.NATTranslations{Tracked: 2, Total: 1, Translations: []vyos.NATTranslation{{
 		AddressConnection: vyos.AddressConnection{
 			Protocol: "tcp", State: "ESTABLISHED", Source: "192.0.2.10:51544", Destination: "198.51.100.7:443",
 			TranslatedSource: "203.0.113.1:51544",
 		},
 		ExpiresSeconds: &seconds,
 	}}}
-	got, err := c.ShowNATTranslations(context.Background())
+	got, err := c.ShowNATTranslations(context.Background(), vyos.NATFilter{}, 200)
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("translations = %+v, %v, want %+v", got, err, want)
 	}
@@ -102,20 +157,20 @@ func TestShowNATTranslations_NoneOrUnknown(t *testing.T) {
 		"no translated":  strings.Join(append(untranslated[:2:2], untranslated[7:]...), "\n"),
 	} {
 		fake.ShowOutputs[path] = text
-		got, err := c.ShowNATTranslations(context.Background())
+		got, err := c.ShowNATTranslations(context.Background(), vyos.NATFilter{}, 200)
 		if err != nil || got.Translations == nil || len(got.Translations) != 0 {
 			t.Errorf("%s = %+v, %v, want an empty list", name, got, err)
 		}
 	}
 	for _, text := range []string{"", "something new", "Original src    Original dst\n--------------  --------------\n192.0.2.2       192.0.2.1\n"} {
 		fake.ShowOutputs[path] = text
-		if got, err := c.ShowNATTranslations(context.Background()); err == nil {
+		if got, err := c.ShowNATTranslations(context.Background(), vyos.NATFilter{}, 200); err == nil {
 			t.Errorf("%q = %+v, want an error", text, got)
 		}
 	}
 	// Errors are logged, the addresses must not be.
 	fake.ShowErrors[path] = "Traceback (most recent call last):\nValueError: 192.0.2.10:51544"
-	if _, err := c.ShowNATTranslations(context.Background()); err == nil || strings.Contains(err.Error(), "192.0.2") {
+	if _, err := c.ShowNATTranslations(context.Background(), vyos.NATFilter{}, 200); err == nil || strings.Contains(err.Error(), "192.0.2") {
 		t.Errorf("a failure = %v, want an error without addresses", err)
 	}
 }

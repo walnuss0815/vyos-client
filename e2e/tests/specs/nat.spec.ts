@@ -151,14 +151,15 @@ test('shows how often a destination rule was hit', async ({ page }) => {
 })
 
 /** A connection to the REST API that both rules translate, so it gets no
- * answer and stays in the list. Safety: the rules only match its own port. */
+ * answer and stays in the list. Safety: the rules only match its own ports.
+ * They are below those that Linux chooses for other connections (32768). */
 test('lists the active translations, with their traffic if it is counted', async ({ page }) => {
   await login(page)
   let form = await openForm(page, 'destination', 'Add rule')
   await choice(form, 'Inbound interface').fill('eth0')
   await choice(form, 'Protocol').fill('tcp')
   await form.getByRole('button', { name: 'Source' }).click()
-  await text(form.getByRole('group', { name: 'Source' }), 'Port').fill('50100-50199')
+  await text(form.getByRole('group', { name: 'Source' }), 'Port').fill('20100-20103')
   await choice(form, 'Translation address').fill('198.51.100.10')
   await queue(form)
   form = await openForm(page, 'source', 'Add rule')
@@ -169,11 +170,11 @@ test('lists the active translations, with their traffic if it is counted', async
   await queue(form)
   await commitPendingChanges(page)
 
-  const listsTraffic = await vyosListsTraffic(page)
   // Not the same ports for a retry: the router can still know the last ones.
-  const port = 50100 + 2 * test.info().retry
+  const port = 20100 + 2 * test.info().retry
   await page.goto('/nat/translations')
-  await expect(page.getByRole('table')).toBeVisible()
+  await text(page, 'Address').fill('203.0.113.10')
+  const listsTraffic = await loadTranslations(page)
   await withConnection(port, async () => {
     await expectTranslation(page, port, String.raw`tcp\s*SYN_SENT2?\s*(\d+m )?\d+[ms]`)
     await expect(page.getByText(/set "system conntrack flow-accounting"/)).toBeVisible({ visible: listsTraffic })
@@ -191,11 +192,14 @@ test('lists the active translations, with their traffic if it is counted', async
   })
 })
 
-/** Older versions of VyOS, such as 2025.11, don't list the traffic. There is
- * always a connection to see it from: the one that asks. */
-async function vyosListsTraffic(page: Page): Promise<boolean> {
+/** Loads them for the first time, and returns whether VyOS lists the traffic.
+ * Older versions, such as 2025.11, don't. There is always a connection to see
+ * it from: the one that asks. */
+async function loadTranslations(page: Page): Promise<boolean> {
   const { version } = await (await page.request.get('/api/system/info')).json()
-  const { listsTraffic } = await (await page.request.get('/api/nat/translations')).json()
+  const answer = page.waitForResponse('**/api/nat/translations')
+  await page.getByRole('button', { name: 'Show translations' }).click()
+  const { listsTraffic } = await (await answer).json()
   if (version >= '2026.12') expect(listsTraffic).toBe(true)
   return listsTraffic
 }

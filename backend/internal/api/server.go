@@ -200,7 +200,7 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /api/nat/destination/hits", authed(s.handleNATHits("nat", "destination")))
 	mux.Handle("GET /api/nat66/source/hits", authed(s.handleNATHits("nat66", "source")))
 	mux.Handle("GET /api/nat66/destination/hits", authed(s.handleNATHits("nat66", "destination")))
-	mux.Handle("GET /api/nat/translations", authed(s.handleNATTranslations))
+	mux.Handle("POST /api/nat/translations", authed(s.handleNATTranslations))
 
 	mux.Handle("GET /api/container/states", authed(s.handleContainerStates))
 	mux.Handle("GET /api/container/images", authed(s.handleContainerImages))

@@ -72,6 +72,10 @@ it.each([
   expect(titles(query)[0]).toBe(title)
 })
 
+it.each(['conntrack', 'sessions', 'connections'])('finds both lists of connections by "%s"', (query) => {
+  expect(titles(query)).toEqual(expect.arrayContaining(['Diagnostics › Connections', 'NAT › Translations']))
+})
+
 it('finds other words only by their start', () => {
   expect(titles('vlan')).toEqual(['Interfaces › Ethernet', 'Interfaces › Bridge'])
   expect(titles('lan')).toBeUndefined()

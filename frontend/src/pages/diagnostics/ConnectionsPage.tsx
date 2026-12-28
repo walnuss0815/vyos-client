@@ -3,6 +3,7 @@ import { useState } from 'react'
 import DataTable, { type Column } from '../../components/DataTable'
 import TextField from '../../components/TextField'
 import DiagnosisForm from '../../components/diagnostics/DiagnosisForm'
+import NothingTracked from '../../components/diagnostics/NothingTracked'
 import { useCheckedSubmit } from '../../hooks/useCheckedSubmit'
 import { useDiagnosis } from '../../hooks/useDiagnosis'
 import { getConnectionsOf, type AddressConnection } from '../../lib/diagnosticsApi'
@@ -50,12 +51,7 @@ export default function ConnectionsPage() {
           w={{ base: '100%', xs: 300 }}
         />
       </DiagnosisForm>
-      {result?.tracked === 0 && (
-        <Text size="sm">
-          VyOS tracks no {family} connections at the moment. It only does so if something needs it, such as NAT or a
-          firewall rule that looks at the state of connections.
-        </Text>
-      )}
+      {result?.tracked === 0 && <NothingTracked family={family} />}
       {result && result.tracked > 0 && (
         <>
           <Text size="sm" mb="xs">
