@@ -51,7 +51,19 @@ describe('ImagesPage', () => {
     await screen.findByText('No container uses 1 of the images.')
     expect(screen.getByText('aaaaaaaaaaaa')).toBeInTheDocument()
     expect(screen.getAllByText('4.00 MB')).toHaveLength(3)
-    expect(usedBy()).toEqual(['web', 'nothing', '1 container'])
+    expect(usedBy()).toEqual(['web', '', '1 container'])
+  })
+
+  it('links to each container that uses an image', async () => {
+    server.use(
+      http.get('/api/config/tree', () =>
+        HttpResponse.json({ data: { name: { web: { image: 'nginx:1.25' }, proxy: { image: 'nginx:1.25' } } } }),
+      ),
+    )
+    renderWithProviders(<ImagesPage />)
+    expect(await screen.findByRole('link', { name: 'web' })).toHaveAttribute('href', '/container/containers/web')
+    expect(screen.getByRole('link', { name: 'proxy' })).toHaveAttribute('href', '/container/containers/proxy')
+    expect(screen.getAllByRole('link')).toHaveLength(2)
   })
 
   it('shows an error message when the list fails', async () => {
@@ -89,7 +101,7 @@ describe('ImagesPage', () => {
   it('keeps the image of a container that is queued for deletion', async () => {
     queueChanges([{ op: 'delete', path: ['container', 'name', 'web'] }], { kind: 'deleted', text: 'container web' })
     renderWithProviders(<ImagesPage />)
-    await waitFor(() => expect(usedBy()).toEqual(['web', 'nothing', '1 container']))
+    await waitFor(() => expect(usedBy()).toEqual(['web', '', '1 container']))
   })
 
   it('names what a deletion does before it deletes', async () => {
