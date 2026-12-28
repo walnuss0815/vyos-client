@@ -16,6 +16,9 @@ type LinkChanges struct {
 	// LastChange is by the clock of the router, which gives no time zone:
 	// "2026-12-27 23:28:26". It is empty if there is none.
 	LastChange string `json:"lastChange,omitempty"`
+	// UpSince is when the link came up, in the same form. It is empty if the
+	// link went down after that, or if the time isn't known.
+	UpSince string `json:"upSince,omitempty"`
 }
 
 var (
@@ -52,7 +55,10 @@ func (c *Client) ShowLinkChanges(ctx context.Context, name string) (LinkChanges,
 	changes.Downs, _ = strconv.Atoi(downs[1])
 	// In this form, the later time is also the greater text. It is "(never)"
 	// without a change.
-	last := max(linkChangePattern.FindString(ups[2]), linkChangePattern.FindString(downs[2]))
-	changes.LastChange = strings.ReplaceAll(last, "/", "-")
+	up, down := linkChangePattern.FindString(ups[2]), linkChangePattern.FindString(downs[2])
+	changes.LastChange = strings.ReplaceAll(max(up, down), "/", "-")
+	if up >= down {
+		changes.UpSince = strings.ReplaceAll(up, "/", "-")
+	}
 	return changes, nil
 }

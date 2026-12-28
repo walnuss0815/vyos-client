@@ -359,6 +359,8 @@ export interface LinkChanges {
   /** By the clock of the router: "2026-12-27 23:28:26". Absent if there was
    * none. */
   lastChange?: string
+  /** When the link came up. Absent if it isn't up, or if that isn't known. */
+  upSince?: string
 }
 
 /** Costs one request to the router, so ask only for an interface that the

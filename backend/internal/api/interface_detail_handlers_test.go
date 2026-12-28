@@ -42,7 +42,7 @@ func TestInterfaceDetails(t *testing.T) {
 	show["bridge br0 fdb"] = "Interface    Mac address        State      Flags\n" +
 		"-----------  -----------------  ---------  -------\n" +
 		"eth1         52:54:00:00:02:01\n"
-	get(paths[0], 200, `{"ups":2,"downs":1,"lastChange":"2026-12-27 23:28:26"}`)
+	get(paths[0], 200, `{"ups":2,"downs":1,"lastChange":"2026-12-27 23:28:26","upSince":"2026-12-27 23:28:26"}`)
 	get("/api/interfaces/$(id)/link-changes", 404, `{"error":"unknown interface"}`)
 	get(paths[1], 200, `{"leases":[{"interface":"eth0","address":"198.51.100.20","active":true,"routers":["198.51.100.1"],"nameServers":[],"server":"","expiry":"Tue Dec 29 00:29:00 CET 2026"}]}`)
 	get(paths[2], 200, `{"macs":[{"macAddress":"52:54:00:00:02:01","port":"eth1","bridge":"br0"}]}`)

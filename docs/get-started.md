@@ -120,9 +120,12 @@ that is down, a red bar above every page says so. It opens to a list with links.
 
 - **Interfaces** — live state, the devices in the networks (neighbors), and
   the settings of Ethernet, bonding and bridge interfaces with their VLANs,
-  WireGuard, and VRFs. For a new WireGuard device such as a phone, the app
+  WireGuard, PPPoE, and VRFs. For a new WireGuard device such as a phone, the app
   creates the keys and shows the configuration once, as a QR code and a file.
   It works after the commit, if the firewall lets the port in.
+  For the internet connection, choose `dhcp` as the address of a port or VLAN, or
+  add a PPPoE connection. Both can ask the provider for IPv6 addresses and give
+  each of your networks a part of them.
 - **Protocols** — live routes, also of a VRF, static routes, BGP, OSPF and OSPFv3.
 - **Load Balancing** — WAN spreads outgoing traffic over several uplinks,
   HAProxy spreads incoming requests over several servers.

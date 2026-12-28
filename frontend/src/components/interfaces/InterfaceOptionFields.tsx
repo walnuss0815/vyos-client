@@ -17,7 +17,10 @@ import SelectField from '../SelectField'
 import SuggestField from '../SuggestField'
 import TextField from '../TextField'
 
-type Option = Exclude<keyof InterfaceOptions, 'description' | 'disabled' | 'addresses' | 'vrf' | 'mtu' | 'mac'>
+type Option = Exclude<
+  keyof InterfaceOptions,
+  'description' | 'disabled' | 'addresses' | 'vrf' | 'mtu' | 'mac' | 'prefixRequests' | `dhcp${string}`
+>
 
 interface InterfaceOptionFieldsProps {
   /** The name of the interface. */
@@ -181,7 +184,7 @@ export default function InterfaceOptionFields({ name, values, update, without = 
             <CheckField
               label="Get an address by itself (SLAAC)"
               {...field('autoconf')}
-              hint="From the router advertisements of another router in this network."
+              hint="From the router advertisements of another router in this network, such as that of the provider. Also sets the IPv6 default route."
             />
           )}
           {has('noLinkLocal') && (

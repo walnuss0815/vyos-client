@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { asString, child } from './configTree'
 import {
+  defaultRouteInterfaces,
   interfacePath,
   interfacesUnder,
   parseInterfaceNames,
@@ -99,6 +100,21 @@ describe('parseInterfaceNames', () => {
 
   it('returns nothing without interfaces', () => {
     expect(parseInterfaceNames(undefined)).toEqual([])
+  })
+})
+
+describe('defaultRouteInterfaces', () => {
+  it('finds those with DHCP or PPPoE, unless they bring no route', () => {
+    const interfaces = {
+      ethernet: {
+        eth0: { address: 'dhcp', vif: { '7': { address: ['dhcp', '192.0.2.1/24'] }, '8': { address: 'dhcp', disable: {} } } },
+        eth1: { address: 'dhcp', 'dhcp-options': { 'no-default-route': {} } },
+        eth2: { address: ['192.0.2.1/24', 'dhcpv6'] },
+      },
+      pppoe: { pppoe0: { 'source-interface': 'eth1' }, pppoe1: { 'no-default-route': {} }, pppoe2: { disable: {} } },
+    }
+    expect(defaultRouteInterfaces(interfaces)).toEqual(['eth0', 'eth0.7', 'pppoe0'])
+    expect(defaultRouteInterfaces(undefined)).toEqual([])
   })
 })
 

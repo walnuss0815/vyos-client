@@ -92,13 +92,18 @@ func TestShowLinkChanges(t *testing.T) {
 				"  Link ups:       6    last: 2026/12/27 23:28:26.69\n" +
 				"  Link downs:    12    last: 2026/12/27 23:28:21.73\n" +
 				"  Total Carrier Changes: 4\n  vrf: default\n",
-			vyos.LinkChanges{Ups: 6, Downs: 12, LastChange: "2026-12-27 23:28:26"},
+			vyos.LinkChanges{Ups: 6, Downs: 12, LastChange: "2026-12-27 23:28:26", UpSince: "2026-12-27 23:28:26"},
 		},
 		"stream": {
 			"Interface eth3 is up, line protocol is up\n" +
 				"  Link ups:       1    last: 2026/12/27 23:38:42.07\n" +
 				"  Link downs:     0    last: (never)\n  vrf: default\n",
-			vyos.LinkChanges{Ups: 1, LastChange: "2026-12-27 23:38:42"},
+			vyos.LinkChanges{Ups: 1, LastChange: "2026-12-27 23:38:42", UpSince: "2026-12-27 23:38:42"},
+		},
+		// 2025.11 can lose track of a PPPoE connection.
+		"down": {
+			"  Link ups:       1    last: 2026/12/27 23:38:42.07\n  Link downs:     1    last: 2026/12/27 23:40:00.01\n",
+			vyos.LinkChanges{Ups: 1, Downs: 1, LastChange: "2026-12-27 23:40:00"},
 		},
 		"never": {
 			"  Link ups:       0    last: (never)\n  Link downs:     0    last: (never)\n",

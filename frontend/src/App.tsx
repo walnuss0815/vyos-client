@@ -49,6 +49,7 @@ const BridgePage = lazyPage(() => import('./pages/interfaces/BridgePage'))
 const EthernetPage = lazyPage(() => import('./pages/interfaces/EthernetPage'))
 const LiveStatePage = lazyPage(() => import('./pages/interfaces/LiveStatePage'))
 const NeighborsPage = lazyPage(() => import('./pages/interfaces/NeighborsPage'))
+const PppoePage = lazyPage(() => import('./pages/interfaces/PppoePage'))
 const VrfPage = lazyPage(() => import('./pages/interfaces/VrfPage'))
 const WireguardPage = lazyPage(() => import('./pages/interfaces/WireguardPage'))
 const LogsPage = lazyPage(() => import('./pages/LogsPage'))
@@ -174,6 +175,7 @@ export default function App() {
             <Route path="bonding" element={<BondingPage />} />
             <Route path="bridge" element={<BridgePage />} />
             <Route path="wireguard" element={<WireguardPage />} />
+            <Route path="pppoe" element={<PppoePage />} />
             <Route path="vrfs" element={<VrfPage />} />
           </Route>
 

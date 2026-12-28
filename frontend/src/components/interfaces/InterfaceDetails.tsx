@@ -1,7 +1,11 @@
 import { Group, Paper, Text } from '@mantine/core'
 import type { ReactNode } from 'react'
 import { useDhcpClientLeases } from '../../hooks/useDHCPLeases'
+import { useInterfaces } from '../../hooks/useInterfaces'
 import { useLiveState } from '../../hooks/useLiveState'
+import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { delegatedAddresses } from '../../lib/delegatedPrefix'
+import type { PrefixRequest } from '../../lib/interfaceOptions'
 import { formatValidity } from '../../lib/interfaceState'
 import { getLinkChanges, type NetworkInterface } from '../../lib/vyosApi'
 import InfoTooltip from '../InfoTooltip'
@@ -12,11 +16,13 @@ interface InterfaceDetailsProps {
   /** Whether it gets its address from a DHCP server on the router now, not
    * only after a commit. */
   dhcp: boolean
+  /** The prefixes that it asks a provider for now. */
+  prefixRequests?: PrefixRequest[]
 }
 
 /** The live state of one interface. Render it only while the user looks at
  * it: it costs requests of its own. */
-export default function InterfaceDetails({ iface, dhcp }: InterfaceDetailsProps) {
+export default function InterfaceDetails({ iface, dhcp, prefixRequests = [] }: InterfaceDetailsProps) {
   const { data: changes, isError } = useLiveState({
     queryKey: ['link-changes', iface.name],
     queryFn: () => getLinkChanges(iface.name),
@@ -45,8 +51,28 @@ export default function InterfaceDetails({ iface, dhcp }: InterfaceDetailsProps)
           )}
         </Row>
       </dl>
+      {(dhcp || prefixRequests.length > 0) && (
+        <Text size="sm" fw={600} mt="xs" mb={4}>
+          From the provider
+        </Text>
+      )}
       {dhcp && <ProviderLease iface={iface} />}
+      {prefixRequests.length > 0 && <DelegatedNetworks requests={prefixRequests} />}
     </Paper>
+  )
+}
+
+function DelegatedNetworks({ requests }: { requests: PrefixRequest[] }) {
+  const { data: live } = useInterfaces()
+  const { data: config } = useQueuedConfig('interfaces')
+  return (
+    <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
+      {delegatedAddresses(requests, live ?? [], config?.data).map(({ name, addresses }) => (
+        <Row key={name} label={`IPv6 on ${name}`} help="The router's own address in the part of the prefix that this network has got.">
+          {addresses.join(', ') || (live ? 'None yet' : '…')}
+        </Row>
+      ))}
+    </dl>
   )
 }
 
@@ -83,9 +109,6 @@ function ProviderLease({ iface }: { iface: NetworkInterface }) {
 
   return (
     <>
-      <Text size="sm" fw={600} mt="xs" mb={4}>
-        From the provider
-      </Text>
       {isError && <LoadError>Failed to load the address from the provider.</LoadError>}
       <Text component="div" size="sm">
         {content()}

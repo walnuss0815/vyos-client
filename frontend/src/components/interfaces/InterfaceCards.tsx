@@ -4,7 +4,8 @@ import { useConnectionWarnings } from '../../hooks/useConnectionWarnings'
 import { useInterfaces } from '../../hooks/useInterfaces'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { newNameError } from '../../lib/fieldChecks'
-import { plainFormat, type InterfaceFormat, type InterfaceValues } from '../../lib/interfaceConfigForm'
+import { plainFormat, type InterfaceFormat } from '../../lib/interfaceConfigForm'
+import { dhcpDefaultRoute, mtuIpv6Error, type InterfaceOptions } from '../../lib/interfaceOptions'
 import {
   interfaceNameError,
   interfacePath,
@@ -22,12 +23,14 @@ import EntryCards from '../EntryCards'
 import LoadError from '../LoadError'
 import LoadState from '../LoadState'
 import RowAction from '../RowAction'
+import DhcpClientFields from './DhcpClientFields'
 import InterfaceDetails from './InterfaceDetails'
 import InterfaceForm, { type TypeFieldsProps } from './InterfaceForm'
+import InterfaceOptionFields from './InterfaceOptionFields'
 import { BondBadge, MemberStates } from './MemberStates'
 
 /** What is different between the types of interfaces. */
-export interface InterfaceType<V extends InterfaceValues> {
+export interface InterfaceType<V extends InterfaceOptions> {
   /** The node below `interfaces`, such as "bonding". */
   node: string
   /** What an interface is, such as "bond". */
@@ -48,7 +51,7 @@ export interface InterfaceType<V extends InterfaceValues> {
 }
 
 type Row<V> = Queued<V & { name: string }>
-type Vlan = InterfaceValues & { parent: string; id: string }
+type Vlan = InterfaceOptions & { parent: string; id: string }
 
 const vlanColumns: Column<Vlan>[] = [
   { label: 'VLAN', render: (vlan) => vlan.id, compare: (a, b) => compareNumbers(Number(a.id), Number(b.id)), mono: true },
@@ -59,7 +62,7 @@ const vlanColumns: Column<Vlan>[] = [
 ]
 
 /** The page for one type of interfaces, with their VLANs. */
-export default function InterfaceCards<V extends InterfaceValues>({ type }: { type: InterfaceType<V> }) {
+export default function InterfaceCards<V extends InterfaceOptions>({ type }: { type: InterfaceType<V> }) {
   const { node, kind, format, prefix, isPort } = type
   const { rows, data, loaded, isError } = useQueuedConfig('interfaces')
   const live = useInterfaces()
@@ -79,9 +82,18 @@ export default function InterfaceCards<V extends InterfaceValues>({ type }: { ty
   const interfaces = isPort ? withPorts(configured, live.data?.map(({ name }) => name).filter(isPort) ?? [], format) : configured
   const liveOf = (name: string) => live.data?.find((iface) => iface.name === name)
   /** Its state on the router. A new interface has none. */
-  const stateOf = (name: string, onRouter: InterfaceValues | undefined) => {
+  const stateOf = (name: string, onRouter: InterfaceOptions | undefined) => {
     const iface = liveOf(name)
-    return iface && <InterfaceDetails iface={iface} dhcp={!!onRouter?.addresses.includes('dhcp') && !onRouter.disabled} />
+    const active = onRouter?.disabled ? undefined : onRouter
+    return (
+      iface && (
+        <InterfaceDetails
+          iface={iface}
+          dhcp={!!active?.addresses.includes('dhcp')}
+          prefixRequests={active?.prefixRequests}
+        />
+      )
+    )
   }
   const isMissing = (name: string) => !!isPort && !!live.data && !liveOf(name)
   // Known ports are better than none if only the live state can't be loaded.
@@ -184,6 +196,9 @@ export default function InterfaceCards<V extends InterfaceValues>({ type }: { ty
           target={target}
           notice={form.iface && ifaceNotice(form.iface.name)}
           Fields={type.Fields}
+          Options={CommonOptions}
+          checkMtu={mtuIpv6Error}
+          defaultRoute={dhcpDefaultRoute}
           onClose={() => setForm(undefined)}
         />
       )}
@@ -198,6 +213,9 @@ export default function InterfaceCards<V extends InterfaceValues>({ type }: { ty
           path={(id) => vlanPath(node, { parent: vlanForm.parent.name, id })}
           target={(id) => vlanTarget({ parent: vlanForm.parent.name, id })}
           notice={vlanNotice()}
+          Options={CommonOptions}
+          checkMtu={mtuIpv6Error}
+          defaultRoute={dhcpDefaultRoute}
           onClose={() => setVlanForm(undefined)}
         />
       )}
@@ -245,11 +263,44 @@ const missingNotice = (
   </Alert>
 )
 
+function CommonOptions({ name, values, update, submitted }: TypeFieldsProps<InterfaceOptions>) {
+  return (
+    <>
+      <DhcpClientFields values={values} update={update} submitted={submitted} />
+      <InterfaceOptionFields
+        name={name}
+        values={values}
+        update={update}
+        without={[
+          'arpCacheTimeout',
+          'sourceValidationIpv4',
+          'noForwardingIpv4',
+          'directedBroadcast',
+          'noArpFilter',
+          'arpAccept',
+          'arpAnnounce',
+          'arpIgnore',
+          'proxyArp',
+          'proxyArpPvlan',
+          'reachableTime',
+          'acceptDad',
+          'dadTransmits',
+          'sourceValidationIpv6',
+          'noForwardingIpv6',
+          'mirrorIngress',
+          'mirrorEgress',
+          'redirect',
+        ]}
+      />
+    </>
+  )
+}
+
 const vlanTarget = ({ parent, id }: { parent: string; id: string }) => `VLAN ${id} of ${parent}`
 
 /** Adds the ports without any configuration. The others aren't new either
  * when they get their first options. */
-function withPorts<V extends InterfaceValues>(
+function withPorts<V extends InterfaceOptions>(
   configured: Row<V>[],
   ports: string[],
   format: InterfaceFormat<V>,
@@ -261,7 +312,7 @@ function withPorts<V extends InterfaceValues>(
   ].sort((a, b) => compareNames(a.name, b.name))
 }
 
-function describe({ addresses, vrf, mtu, mac }: InterfaceValues, options: (string | false)[] = []) {
+function describe({ addresses, vrf, mtu, mac }: InterfaceOptions, options: (string | false)[] = []) {
   return [
     addresses.join(', ') || 'No addresses',
     vrf && `VRF ${vrf}`,

@@ -1,39 +1,11 @@
 import { entryOps, fieldOps, readFields, type FieldPaths } from './configOps'
 import { child, isRecord } from './configTree'
 import { hostAddressError } from './fieldChecks'
+import { blankInterfaceOptions, interfaceOptionOps, parseInterfaceOptions, type InterfaceOptions } from './interfaceOptions'
 import type { ConfigOp } from './vyosApi'
 
-/** The options that all interfaces and their VLANs have. */
-export interface InterfaceValues {
-  description: string
-  disabled: boolean
-  /** Addresses with a prefix length, "dhcp" and "dhcpv6". */
-  addresses: string[]
-  vrf: string
-  mtu: string
-  mac: string
-}
-
-export const blankInterface: InterfaceValues = {
-  description: '',
-  disabled: false,
-  addresses: [],
-  vrf: '',
-  mtu: '',
-  mac: '',
-}
-
-export const INTERFACE_PATHS: FieldPaths<InterfaceValues> = {
-  description: ['description'],
-  disabled: ['disable'],
-  addresses: ['address'],
-  vrf: ['vrf'],
-  mtu: ['mtu'],
-  mac: ['mac'],
-}
-
 /** How to read an interface from the configuration and what to queue for it. */
-export interface InterfaceFormat<V extends InterfaceValues> {
+export interface InterfaceFormat<V extends InterfaceOptions> {
   blank: V
   /** Reads the options from the interface's node. */
   parse: (node: unknown) => V
@@ -42,11 +14,11 @@ export interface InterfaceFormat<V extends InterfaceValues> {
 }
 
 /** An interface or VLAN with only the common options. */
-export const plainFormat: InterfaceFormat<InterfaceValues> = {
-  blank: blankInterface,
-  parse: (node) => readFields(node, blankInterface, INTERFACE_PATHS),
+export const plainFormat: InterfaceFormat<InterfaceOptions> = {
+  blank: blankInterfaceOptions,
+  parse: parseInterfaceOptions,
   toOps: (path, before, after) =>
-    withNode(path, before, fieldOps(path, before ?? blankInterface, after, INTERFACE_PATHS)),
+    withNode(path, before, interfaceOptionOps(path, before ?? blankInterfaceOptions, after)),
 }
 
 /** A new interface without any options has to be created on its own. */
@@ -67,7 +39,7 @@ export const BOND_MODES = [
 ]
 export const BOND_HASH_POLICIES = ['layer2', 'layer2+3', 'layer3+4', 'encap2+3', 'encap3+4']
 
-export interface BondValues extends InterfaceValues {
+export interface BondValues extends InterfaceOptions {
   members: string[]
   /** Empty for the default, 802.3ad. */
   mode: string
@@ -78,7 +50,7 @@ export interface BondValues extends InterfaceValues {
 }
 
 const blankBond: BondValues = {
-  ...blankInterface,
+  ...blankInterfaceOptions,
   members: [],
   mode: '',
   primary: '',
@@ -87,8 +59,9 @@ const blankBond: BondValues = {
   minLinks: '',
 }
 
-const BOND_PATHS: FieldPaths<BondValues> = {
-  ...INTERFACE_PATHS,
+type BondFields = Omit<BondValues, keyof InterfaceOptions>
+
+const BOND_PATHS: FieldPaths<BondFields> = {
   members: ['member', 'interface'],
   mode: ['mode'],
   primary: ['primary'],
@@ -99,8 +72,12 @@ const BOND_PATHS: FieldPaths<BondValues> = {
 
 export const bondFormat: InterfaceFormat<BondValues> = {
   blank: blankBond,
-  parse: (node) => readFields(node, blankBond, BOND_PATHS),
-  toOps: (path, before, after) => withNode(path, before, fieldOps(path, before ?? blankBond, after, BOND_PATHS)),
+  parse: (node) => ({ ...readFields<BondFields>(node, blankBond, BOND_PATHS), ...parseInterfaceOptions(node) }),
+  toOps: (path, before, after) =>
+    withNode(path, before, [
+      ...interfaceOptionOps(path, before ?? blankBond, after),
+      ...fieldOps<BondFields>(path, before ?? blankBond, after, BOND_PATHS),
+    ]),
 }
 
 /** VyOS only accepts a primary member that is one, and only in some modes. */
@@ -120,7 +97,7 @@ export interface BridgeMember {
   cost: string
 }
 
-export interface BridgeValues extends InterfaceValues {
+export interface BridgeValues extends InterfaceOptions {
   members: BridgeMember[]
   stp: boolean
   vlanAware: boolean
@@ -128,15 +105,16 @@ export interface BridgeValues extends InterfaceValues {
 }
 
 const blankBridge: BridgeValues = {
-  ...blankInterface,
+  ...blankInterfaceOptions,
   members: [],
   stp: false,
   vlanAware: false,
   vlanProtocol: '',
 }
 
-const BRIDGE_PATHS: FieldPaths<BridgeValues> = {
-  ...INTERFACE_PATHS,
+type BridgeFields = Omit<BridgeValues, keyof InterfaceOptions>
+
+const BRIDGE_PATHS: FieldPaths<BridgeFields> = {
   stp: ['stp'],
   vlanAware: ['enable-vlan'],
   vlanProtocol: ['protocol'],
@@ -152,7 +130,8 @@ export const bridgeFormat: InterfaceFormat<BridgeValues> = {
   parse: (node) => {
     const members = child(child(node, 'member'), 'interface')
     return {
-      ...readFields(node, blankBridge, BRIDGE_PATHS),
+      ...readFields<BridgeFields>(node, blankBridge, BRIDGE_PATHS),
+      ...parseInterfaceOptions(node),
       members: Object.entries(isRecord(members) ? members : {}).map(([name, options]) => ({
         name,
         ...readFields(options, blankMember, MEMBER_PATHS),
@@ -161,7 +140,8 @@ export const bridgeFormat: InterfaceFormat<BridgeValues> = {
   },
   toOps: (path, before, after) =>
     withNode(path, before, [
-      ...fieldOps(path, before ?? blankBridge, after, BRIDGE_PATHS),
+      ...interfaceOptionOps(path, before ?? blankBridge, after),
+      ...fieldOps<BridgeFields>(path, before ?? blankBridge, after, BRIDGE_PATHS),
       ...entryOps<BridgeMember, 'name'>({
         path: [...path, 'member', 'interface'],
         id: 'name',

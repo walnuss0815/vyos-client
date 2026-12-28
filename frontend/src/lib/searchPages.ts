@@ -6,9 +6,10 @@ import type { SearchItem } from './search'
 export const OTHER_WORDS: Record<string, string> = {
   '/interfaces/live': 'link speed traffic',
   '/interfaces/neighbors': 'arp ndp devices mac',
-  '/interfaces/ethernet': 'vlan port',
+  '/interfaces/ethernet': 'vlan port wan dhcp client prefix delegation',
   '/interfaces/bonding': 'lag lacp link aggregation',
   '/interfaces/wireguard': 'vpn tunnel peer wg qr code',
+  '/interfaces/pppoe': 'internet access dsl fiber provider dial-up wan',
   '/protocols/live': 'routing table',
   '/firewall/rulesets': 'rules connection state rate limit log',
   '/firewall/groups': 'aliases',

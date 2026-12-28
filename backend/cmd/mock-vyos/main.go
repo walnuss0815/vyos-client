@@ -143,8 +143,12 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 	fake.Config["interfaces"] = map[string]any{
 		"ethernet": map[string]any{
 			"eth0": map[string]any{
-				"address":     []any{"dhcp"},
-				"description": "WAN",
+				"address":        []any{"dhcp"},
+				"description":    "WAN",
+				"dhcp-options":   map[string]any{"client-id": "customer-0815"},
+				"dhcpv6-options": prefixDelegationConfig(),
+				"ipv6":           map[string]any{"address": map[string]any{"autoconf": map[string]any{}}},
+				"vif":            map[string]any{"7": map[string]any{"description": "DSL modem"}},
 			},
 			"eth1": map[string]any{
 				"address":     []any{"192.168.1.1/24", "fd00:1234:5678::1/64"},
@@ -207,6 +211,7 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 		"vti": map[string]any{
 			"vti0": map[string]any{"address": "10.255.0.1/30", "description": "Datacenter"},
 		},
+		"pppoe":     pppoeConfig(),
 		"wireguard": wireGuardConfig(),
 	}
 	fake.Config["vrf"] = map[string]any{
@@ -1156,6 +1161,7 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 	seedNeighbors(fake)
 	seedInterfaceDetails(fake, elapsed)
 	seedWireGuard(fake, elapsed)
+	seedInternetAccess(fake)
 	seedDHCPv6Leases(fake, elapsed)
 	seedServiceStatus(fake)
 	seedHardware(fake, elapsed)
