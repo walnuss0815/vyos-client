@@ -143,7 +143,7 @@ it('shows the connections of an address, and how many there are', async () => {
 
   await fill(field('Address'), '192.0.2.50')
   await click('Show connections')
-  expect(await screen.findByText(/^192\.0\.2\.50: 201 of 1,200 IPv4 connections.*, only the first 2 are shown$/)).toBeInTheDocument()
+  expect(await screen.findByText(/^192\.0\.2\.50: 201 of 1,200 IPv4 connections.*, only 2 of them are shown$/)).toBeInTheDocument()
   expect(rows()).toEqual([
     ['192.0.2.50:41000', '198.51.100.7:443', '203.0.113.9:41000', '', 'tcp', 'ESTABLISHED'],
     ['192.0.2.50:41000', '198.51.100.7:443', '', '', 'udp', ''],
@@ -180,4 +180,42 @@ it('shows the processes only on request', async () => {
   expect(await screen.findByText('vyos-ht+')).toBeInTheDocument()
   expect(rows()).toEqual([['vyos-ht+', '182.86 MB', '4.7%', 'root', '363']])
   expect(requests).toBe(1)
+})
+
+it('sorts the connections, with addresses by their numbers', async () => {
+  const connection = { protocol: 'tcp', state: '', destination: '198.51.100.7:443' }
+  answer('connections', {
+    tracked: 3,
+    total: 3,
+    connections: [
+      { ...connection, source: '192.0.2.10:80' },
+      { ...connection, source: '192.0.2.9:80', protocol: 'udp' },
+      { ...connection, source: '192.0.2.100:80' },
+    ],
+  })
+  renderWithProviders(<ConnectionsPage />)
+  await fill(field('Address'), '198.51.100.7')
+  await click('Show connections')
+  await screen.findByRole('table')
+  const sources = () => rows().map(([source]) => source)
+  expect(sources()).toEqual(['192.0.2.9:80', '192.0.2.10:80', '192.0.2.100:80'])
+  await userEvent.click(screen.getByRole('button', { name: /^Protocol/ }))
+  expect(sources()).toEqual(['192.0.2.10:80', '192.0.2.100:80', '192.0.2.9:80'])
+})
+
+it('sorts the processes, at first by the most memory', async () => {
+  const process = (id: number, name: string, memoryBytes: number) => ({ id, name, user: 'root', memoryBytes, memoryPercent: 1 })
+  server.use(
+    http.get('/api/diagnostics/processes', () =>
+      HttpResponse.json({ processes: [process(9, 'b', 300), process(100, 'a', 200), process(20, 'c', 100)] }),
+    ),
+  )
+  renderWithProviders(<ProcessesPage />)
+  await click('Show processes')
+  await screen.findByRole('table')
+  const names = () => rows().map(([name]) => name)
+  expect(names()).toEqual(['b', 'a', 'c'])
+  expect(screen.getByRole('columnheader', { name: /Memory/ })).toHaveAttribute('aria-sort', 'descending')
+  await userEvent.click(screen.getByRole('button', { name: /^Process ID/ }))
+  expect(names()).toEqual(['b', 'c', 'a'])
 })

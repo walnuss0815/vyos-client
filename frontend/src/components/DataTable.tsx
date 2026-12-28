@@ -39,6 +39,8 @@ interface DataTableProps<T> {
   embedded?: boolean
   /** The label of the column to sort by at first, if not by the name. */
   sortedBy?: string
+  /** Starts with the highest value, for example the most memory. */
+  sortedDescending?: boolean
   /** Shows only the first rows in the chosen order, because thousands of
    * rows make the page unusable. Tell the user about it. */
   limit?: number
@@ -59,6 +61,7 @@ export default function DataTable<T>({
   emptyAction,
   embedded,
   sortedBy,
+  sortedDescending,
   limit,
   rowProps,
 }: DataTableProps<T>) {
@@ -66,7 +69,7 @@ export default function DataTable<T>({
   const narrow = useMediaQuery('(max-width: 61.99em)', false, { getInitialValueInEffect: false })
   const fixed = columns.filter((column) => column.fixed)
   const [nameColumn, ...details] = columns.filter((column) => !column.fixed)
-  const { sort, toggle } = useSort(sortedBy ?? nameColumn.label)
+  const { sort, toggle } = useSort(sortedBy ?? nameColumn.label, sortedDescending ? 'desc' : 'asc')
 
   const compare = columns.find((column) => column.label === sort.column)?.compare
   const sorted = compare ? sortRows(rows, sort.direction, compare) : rows
