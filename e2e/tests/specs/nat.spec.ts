@@ -169,14 +169,16 @@ test('lists the active translations, with their traffic if it is counted', async
   await queue(form)
   await commitPendingChanges(page)
 
+  const listsTraffic = await vyosListsTraffic(page)
   // Not the same ports for a retry: the router can still know the last ones.
   const port = 50100 + 2 * test.info().retry
   await page.goto('/nat/translations')
   await expect(page.getByRole('table')).toBeVisible()
   await withConnection(port, async () => {
     await expectTranslation(page, port, String.raw`tcp\s*SYN_SENT2?\s*(\d+m )?\d+[ms]`)
-    await expect(page.getByText(/set "system conntrack flow-accounting"/)).toBeVisible()
+    await expect(page.getByText(/set "system conntrack flow-accounting"/)).toBeVisible({ visible: listsTraffic })
   })
+  if (!listsTraffic) return
 
   // Only new connections are counted.
   await setConfig([['system', 'conntrack', 'flow-accounting']])
@@ -188,6 +190,15 @@ test('lists the active translations, with their traffic if it is counted', async
     )
   })
 })
+
+/** Older versions of VyOS, such as 2025.11, don't list the traffic. There is
+ * always a connection to see it from: the one that asks. */
+async function vyosListsTraffic(page: Page): Promise<boolean> {
+  const { version } = await (await page.request.get('/api/system/info')).json()
+  const { listsTraffic } = await (await page.request.get('/api/nat/translations')).json()
+  if (version >= '2026.12') expect(listsTraffic).toBe(true)
+  return listsTraffic
+}
 
 async function withConnection(localPort: number, check: () => Promise<void>): Promise<void> {
   const { port } = new URL(process.env.VYOS_API_URL!)

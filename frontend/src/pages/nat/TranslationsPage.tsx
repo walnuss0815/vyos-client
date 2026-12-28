@@ -10,7 +10,7 @@ import { formatHits } from '../../lib/formatBytes'
 import { formatDuration } from '../../lib/formatDuration'
 import { translationRows, type TranslationRow } from '../../lib/natTranslations'
 import { compareNumbers, compareStrings } from '../../lib/sortable'
-import { getNATTranslations, type NATTranslation } from '../../lib/vyosApi'
+import { getNATTranslations, type NATTranslation, type NATTranslations } from '../../lib/vyosApi'
 
 const KINDS = [
   { value: 'all', label: 'All' },
@@ -96,13 +96,13 @@ export default function TranslationsPage() {
         help="The connections that the router translates now. The source is who opened the connection, and an arrow shows the address after NAT. Sent is what the source sent, received are the answers. VyOS doesn't say which rule it was."
         error="Failed to load the NAT translations."
       >
-        {({ translations }) => <Translations translations={translations} />}
+        {(data) => <Translations {...data} />}
       </StatusPanel>
     </>
   )
 }
 
-function Translations({ translations }: { translations: NATTranslation[] }) {
+function Translations({ translations, listsTraffic }: NATTranslations) {
   const [kind, setKind] = useState('all')
   const all = useMemo(() => translationRows(translations), [translations])
   const rows = useMemo(() => all.filter((row) => isOfKind(kind, row)), [all, kind])
@@ -136,7 +136,7 @@ function Translations({ translations }: { translations: NATTranslation[] }) {
         filterPlaceholder="Part of an address, port, protocol or state"
         empty={kind === 'all' ? 'No active translations now.' : `No active ${kind} translations now.`}
       />
-      {all.length > 0 && !counted && (
+      {all.length > 0 && listsTraffic && !counted && (
         <Text size="xs" c="dimmed" mt="xs">
           The router doesn't count the traffic of connections. To see it, set "system conntrack flow-accounting" in the
           Config Tree. It then counts for new connections.

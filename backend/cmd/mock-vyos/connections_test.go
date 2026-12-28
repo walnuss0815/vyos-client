@@ -24,11 +24,11 @@ func TestConnections(t *testing.T) {
 
 	for _, elapsed = range []time.Duration{0, 200 * time.Second} {
 		got, err := c.ShowNATTranslations(context.Background())
-		if err != nil || len(got) != 14 {
+		if err != nil || len(got.Translations) != 14 || !got.ListsTraffic {
 			t.Fatalf("translations = %+v, %v, want 14", got, err)
 		}
 		source, destination := 0, 0
-		for _, translation := range got {
+		for _, translation := range got.Translations {
 			if translation.TranslatedSource != "" {
 				source++
 			}
