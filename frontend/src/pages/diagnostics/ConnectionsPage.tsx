@@ -7,16 +7,22 @@ import { useCheckedSubmit } from '../../hooks/useCheckedSubmit'
 import { useDiagnosis } from '../../hooks/useDiagnosis'
 import { getConnectionsOf, type AddressConnection } from '../../lib/diagnosticsApi'
 import { ipAddressError } from '../../lib/fieldChecks'
+import { compareNames, compareStrings } from '../../lib/sortable'
 
 type Row = AddressConnection & { index: number }
 
 const columns: Column<Row>[] = [
-  { label: 'Source', render: ({ source }) => source, mono: true },
-  { label: 'Destination', render: ({ destination }) => destination, mono: true },
+  { label: 'Source', render: ({ source }) => source, compare: (a, b) => compareNames(a.source, b.source), mono: true },
+  {
+    label: 'Destination',
+    render: ({ destination }) => destination,
+    compare: (a, b) => compareNames(a.destination, b.destination),
+    mono: true,
+  },
   { label: 'Source after NAT', render: ({ translatedSource }) => translatedSource, mono: true },
   { label: 'Destination after NAT', render: ({ translatedDestination }) => translatedDestination, mono: true },
-  { label: 'Protocol', render: ({ protocol }) => protocol },
-  { label: 'State', render: ({ state }) => state },
+  { label: 'Protocol', render: ({ protocol }) => protocol, compare: (a, b) => compareStrings(a.protocol, b.protocol) },
+  { label: 'State', render: ({ state }) => state, compare: (a, b) => compareStrings(a.state, b.state) },
 ]
 
 export default function ConnectionsPage() {
@@ -55,7 +61,7 @@ export default function ConnectionsPage() {
           <Text size="sm" mb="xs">
             {input?.address}: {result.total.toLocaleString('en')} of {result.tracked.toLocaleString('en')} {family}{' '}
             connections at {startedAt}
-            {result.total > result.connections.length && `, only the first ${result.connections.length} are shown`}
+            {result.total > result.connections.length && `, only ${result.connections.length} of them are shown`}
           </Text>
           <DataTable
             rows={result.connections.map((connection, index) => ({ ...connection, index }))}
