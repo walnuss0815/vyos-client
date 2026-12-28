@@ -66,6 +66,28 @@ func TestShowNATTranslations(t *testing.T) {
 		},
 	}
 	got, err := c.ShowNATTranslations(context.Background())
+	if err != nil || !got.ListsTraffic || !reflect.DeepEqual(got.Translations, want) {
+		t.Errorf("translations = %+v, %v, want %+v and that it lists traffic", got, err, want)
+	}
+}
+
+// With the columns of 2025.11.
+func TestShowNATTranslations_WithoutTraffic(t *testing.T) {
+	fake, c := newRuleHitsClient(t)
+	fake.ShowOutputs["conntrack table ipv4"] = `Id          Original src      Original dst      Reply src         Reply dst          Protocol    State        Timeout    Mark    Zone
+----------  ----------------  ----------------  ----------------  -----------------  ----------  -----------  ---------  ------  ------
+3208785429  192.0.2.10:51544  198.51.100.7:443  198.51.100.7:443  203.0.113.1:51544  tcp         ESTABLISHED  431999     0
+2732174910  192.0.2.10        192.0.2.1         192.0.2.1         192.0.2.10         icmp                     24         0
+`
+	seconds := 431999
+	want := &vyos.NATTranslations{Translations: []vyos.NATTranslation{{
+		AddressConnection: vyos.AddressConnection{
+			Protocol: "tcp", State: "ESTABLISHED", Source: "192.0.2.10:51544", Destination: "198.51.100.7:443",
+			TranslatedSource: "203.0.113.1:51544",
+		},
+		ExpiresSeconds: &seconds,
+	}}}
+	got, err := c.ShowNATTranslations(context.Background())
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("translations = %+v, %v, want %+v", got, err, want)
 	}
@@ -81,7 +103,7 @@ func TestShowNATTranslations_NoneOrUnknown(t *testing.T) {
 	} {
 		fake.ShowOutputs[path] = text
 		got, err := c.ShowNATTranslations(context.Background())
-		if err != nil || got == nil || len(got) != 0 {
+		if err != nil || got.Translations == nil || len(got.Translations) != 0 {
 			t.Errorf("%s = %+v, %v, want an empty list", name, got, err)
 		}
 	}

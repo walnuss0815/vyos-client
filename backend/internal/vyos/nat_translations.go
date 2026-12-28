@@ -27,24 +27,33 @@ type Traffic struct {
 	Bytes   int64 `json:"bytes"`
 }
 
+// NATTranslations are the active ones.
+type NATTranslations struct {
+	Translations []NATTranslation `json:"translations"`
+	// ListsTraffic is whether this version of VyOS lists the traffic of
+	// connections, if the router counts it. 2025.11 doesn't.
+	ListsTraffic bool `json:"listsTraffic"`
+}
+
 // ShowNATTranslations returns the active translations for IPv4, whatever makes
 // them: source, destination and static rules, but also the port mappings of
 // containers. VyOS doesn't know which rule it was.
 //
 // `show nat source translations` reads the same table, but leaves out the
 // other end of the connection, its state and its traffic.
-func (c *Client) ShowNATTranslations(ctx context.Context) ([]NATTranslation, error) {
+func (c *Client) ShowNATTranslations(ctx context.Context) (*NATTranslations, error) {
 	rows, err := c.showConnectionTable(ctx, "ipv4")
 	if err != nil {
 		return nil, err
 	}
-	translations := []NATTranslation{}
+	result := &NATTranslations{Translations: []NATTranslation{}}
 	for _, row := range rows {
+		_, result.ListsTraffic = row["Original packets"]
 		if translation, ok := natTranslation(row); ok {
-			translations = append(translations, translation)
+			result.Translations = append(result.Translations, translation)
 		}
 	}
-	return translations, nil
+	return result, nil
 }
 
 // natTranslation reports whether the connection is translated: without NAT,

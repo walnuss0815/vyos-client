@@ -32,7 +32,7 @@ const BOTH: NATTranslation = {
   translatedDestination: '192.0.2.10:123',
 }
 const load = (...translations: NATTranslation[]) =>
-  server.use(http.get('/api/nat/translations', () => HttpResponse.json({ translations })))
+  server.use(http.get('/api/nat/translations', () => HttpResponse.json({ translations, listsTraffic: true })))
 const headers = () => screen.getAllByRole('columnheader').map((header) => header.textContent?.replace(/[^\w ]/g, '').trim())
 const rows = () =>
   screen
@@ -89,6 +89,14 @@ it('says how to count the traffic, instead of showing zeros', async () => {
   load(OUTGOING)
   renderWithProviders(<TranslationsPage />)
   expect(await screen.findByText(/set "system conntrack flow-accounting"/)).toBeInTheDocument()
+  expect(headers()).not.toContain('Sent')
+})
+
+it("doesn't say so if this version of VyOS can't list it", async () => {
+  server.use(http.get('/api/nat/translations', () => HttpResponse.json({ translations: [OUTGOING], listsTraffic: false })))
+  renderWithProviders(<TranslationsPage />)
+  await screen.findByText('1 active translation')
+  expect(screen.queryByText(/flow-accounting/)).not.toBeInTheDocument()
   expect(headers()).not.toContain('Sent')
 })
 

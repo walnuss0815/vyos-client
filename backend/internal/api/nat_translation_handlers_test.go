@@ -40,10 +40,10 @@ func TestNATTranslations(t *testing.T) {
 `
 	get(200, `{"translations":[`+
 		`{"protocol":"tcp","state":"ESTABLISHED","source":"192.0.2.10:51544","destination":"198.51.100.7:443","translatedSource":"203.0.113.1:51544","sent":{"packets":12,"bytes":1840},"received":{"packets":0,"bytes":0},"expiresSeconds":431999},`+
-		`{"protocol":"icmp","state":"","source":"192.0.2.10","destination":"198.51.100.7","translatedDestination":"192.0.2.20","mark":"7","zone":"100"}]}`)
+		`{"protocol":"icmp","state":"","source":"192.0.2.10","destination":"198.51.100.7","translatedDestination":"192.0.2.20","mark":"7","zone":"100"}],"listsTraffic":true}`)
 
 	e.fakeVyOS.ShowOutputs[path] = "Entries not found\n"
-	get(200, `{"translations":[]}`)
+	get(200, `{"translations":[],"listsTraffic":false}`)
 	e.fakeVyOS.ShowErrors[path] = "ValueError: 192.0.2.10:51544"
 	get(422, `{"error":"VyOS could not list the connections"}`)
 }

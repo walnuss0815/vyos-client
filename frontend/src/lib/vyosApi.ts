@@ -827,7 +827,13 @@ export interface NATTranslation extends AddressConnection {
   zone?: string
 }
 
-export function getNATTranslations(): Promise<{ translations: NATTranslation[] }> {
+export interface NATTranslations {
+  translations: NATTranslation[]
+  /** Whether this version of VyOS lists the traffic, if the router counts it. */
+  listsTraffic: boolean
+}
+
+export function getNATTranslations(): Promise<NATTranslations> {
   return apiRequest('/api/nat/translations')
 }
 
