@@ -573,6 +573,25 @@ export function getVpnUsers(server: VpnServerKind): Promise<{ running: boolean; 
   return apiRequest(`/api/vpn/users/${server}`)
 }
 
+/** What a rule has matched since VyOS last reset its counter. */
+export interface Hits {
+  packets: number
+  bytes: number
+}
+
+/** By rule number. Rules without a counter are missing. */
+export type RuleHits = Partial<Record<string, Hits>>
+
+/** The hits of all rulesets, by their path below `firewall`, such as "ipv4
+ * name GUESTS". Those of the default action are at "default". */
+export function getFirewallHits(): Promise<{ rulesets: Partial<Record<string, RuleHits>> }> {
+  return apiRequest('/api/firewall/hits')
+}
+
+export function getNATHits(kind: 'source' | 'destination'): Promise<{ rules: RuleHits }> {
+  return apiRequest(`/api/nat/${kind}/hits`)
+}
+
 export interface ContainerImage {
   id: string
   /** Whichever of podman's own "Names"/"RepoTags" fields was

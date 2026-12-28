@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
-import { invalidateConfigQueries } from '../lib/invalidateConfigQueries'
+import { forgetRuleHits, invalidateConfigQueries } from '../lib/invalidateConfigQueries'
 import { MAX_CONFIRM_SECONDS, MIN_CONFIRM_SECONDS } from '../lib/safeApply'
 import { confirmCommit, type CommitResponse } from '../lib/vyosApi'
 import { useConfirmWindowStore, type ConfirmWindow } from '../store/confirmWindow'
@@ -83,13 +83,15 @@ export function useCommitConfirm(inCommitBar = false) {
       response: CommitResponse,
       requestedSeconds: number,
       started: Pick<ConfirmWindow, 'kind' | 'changes' | 'alsoSave'>,
-    ) =>
+    ) => {
+      forgetRuleHits(queryClient)
       useConfirmWindowStore.getState().open({
         ...started,
         endsAt: Date.now() + (response.confirmSeconds ?? requestedSeconds) * 1000,
         // The page may have been left while the request was running.
         owner: mounted.current ? owner : null,
-      }),
+      })
+    },
     /** Confirms the open window and records what it was started for.
      * Resolves to whether the configuration should be saved now. */
     keep: async (): Promise<boolean> => {

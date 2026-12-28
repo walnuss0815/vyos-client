@@ -1,8 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { describeEntry } from '../../lib/describeChanges'
+import { invalidateConfigQueries } from '../../lib/invalidateConfigQueries'
 import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
 import { fill, renderWithProviders } from '../../test/testUtils'
@@ -101,6 +102,37 @@ describe('the list', () => {
 
     await user.click(screen.getByRole('button', { name: 'Restore source NAT rule 100' }))
     expect(queuedOps()).toEqual([])
+  })
+})
+
+describe('the hits', () => {
+  it('are shown for committed and enabled rules after a click', async () => {
+    let requests = 0
+    server.use(
+      http.get('/api/nat/source/hits', () => {
+        requests++
+        return HttpResponse.json({ rules: { '20': { packets: 3, bytes: 3 }, '100': { packets: 1204, bytes: 72240 } } })
+      }),
+    )
+    const { queryClient } = renderWithProviders(<SourceRulesPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Show hits' }))
+    expect(await screen.findByText(/^Counted since the last firewall or NAT change/)).toBeInTheDocument()
+    expect(cells().map((row) => row[6])).toEqual(['', '1,204 (70.55\u00a0KB)'])
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete source NAT rule 100' }))
+    expect(cells().map((row) => row[6])).toEqual(['', ''])
+    act(() => invalidateConfigQueries(queryClient))
+    expect(await screen.findByRole('button', { name: 'Show hits' })).toBeInTheDocument()
+    expect(cells()[0]).toHaveLength(6)
+    expect(requests).toBe(1)
+  })
+
+  it('are not offered without committed rules', async () => {
+    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
+    queueChanges([{ op: 'set', path: rulePath('10', 'exclude') }], { kind: 'new', text: '' })
+    renderWithProviders(<SourceRulesPage />)
+    await screen.findByText('not translated')
+    expect(screen.queryByRole('button', { name: 'Show hits' })).not.toBeInTheDocument()
   })
 })
 

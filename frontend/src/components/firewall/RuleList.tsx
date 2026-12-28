@@ -3,17 +3,21 @@ import IconGripVertical from '@tabler/icons-react/icons/IconGripVertical'
 import { useMemo, useRef, useState, type DragEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { hitsColumn, useRuleHits } from '../../hooks/useRuleHits'
+import { child } from '../../lib/configTree'
 import { parseRulesets, rulePath, rulesetPath, type RulesetRef } from '../../lib/firewallParse'
 import { isMoveQueued, reorderRuleOps } from '../../lib/firewallRuleForm'
-import { guardsRouter } from '../../lib/firewallRulesetForm'
+import { defaultActionOf, guardsRouter } from '../../lib/firewallRulesetForm'
 import { FAMILY_LABELS, type FirewallRule } from '../../lib/firewallTypes'
 import { MASK_PLACEHOLDER } from '../../lib/masking'
 import { startsWith, type Queued } from '../../lib/queuedRows'
 import { summarizeConditions, summarizeMatch } from '../../lib/ruleSummary'
+import { getFirewallHits } from '../../lib/vyosApi'
 import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
 import DataTable, { type Column } from '../DataTable'
 import DeleteAction from '../DeleteAction'
 import RowAction from '../RowAction'
+import { HitsButton, HitsNote } from '../RuleHits'
 import Section from '../Section'
 import RuleForm from './RuleForm'
 
@@ -50,7 +54,8 @@ interface RuleListProps {
 
 /** The rules of a ruleset in the order VyOS checks them. */
 export default function RuleList({ rulesetRef, deleted }: RuleListProps) {
-  const { rows, isFetching } = useQueuedConfig('firewall')
+  const { rows, node, isFetching } = useQueuedConfig('firewall')
+  const hits = useRuleHits(['firewall-hits'], getFirewallHits)
   const changes = usePendingChangesStore((s) => s.changes)
   const [form, setForm] = useState<{ rule?: FirewallRule }>()
   const [moveError, setMoveError] = useState<string>()
@@ -60,12 +65,24 @@ export default function RuleList({ rulesetRef, deleted }: RuleListProps) {
 
   const { family, kind, id } = rulesetRef
   const name = `${FAMILY_LABELS[family]} ruleset ${id}`
-  const rules = useMemo(() => {
-    const parse = (firewall: unknown) =>
-      parseRulesets(firewall).find((other) => other.family === family && other.kind === kind && other.id === id)?.rules ??
-      []
-    return rows(parse, (rule) => rulePath({ family, kind, id }, rule.number))
-  }, [rows, family, kind, id])
+  const { rules, ruleset, committed } = useMemo(() => {
+    const ref = { family, kind, id }
+    const find = (firewall: unknown) =>
+      parseRulesets(firewall).find((other) => other.family === family && other.kind === kind && other.id === id)
+    return {
+      rules: rows(
+        (firewall) => find(firewall)?.rules ?? [],
+        (rule) => rulePath(ref, rule.number),
+      ),
+      ...node(
+        (firewall) => ({
+          ruleset: find(firewall),
+          hasStatePolicy: child(child(firewall, 'global-options'), 'state-policy') !== undefined,
+        }),
+        rulesetPath(ref),
+      ),
+    }
+  }, [rows, node, family, kind, id])
 
   // A moved rule gets a new number, which would look like a deleted and a new
   // rule.
@@ -77,6 +94,30 @@ export default function RuleList({ rulesetRef, deleted }: RuleListProps) {
     : rules
   const indexes = new Map(shown.map((rule, index) => [rule.number, index]))
   const indexOf = (rule: FirewallRule) => indexes.get(rule.number) ?? 0
+
+  // VyOS only counts for what is committed.
+  const canCount = committed.ruleset !== undefined && !deleted
+  const showsHits = canCount && !moved && hits.data !== undefined
+  const rulesetHits = showsHits ? hits.data?.rulesets[rulesetPath(rulesetRef).slice(1).join(' ')] : undefined
+  const showsDefault =
+    rulesetHits?.default &&
+    ruleset &&
+    committed.ruleset &&
+    defaultActionOf(ruleset) === defaultActionOf(committed.ruleset) &&
+    ruleset.defaultJumpTarget === committed.ruleset.defaultJumpTarget
+  const defaultRow: FirewallRule[] = showsDefault
+    ? [
+        {
+          number: 'default',
+          action: defaultActionOf(ruleset),
+          jumpTarget: ruleset.defaultJumpTarget,
+          disabled: false,
+          log: false,
+          source: { other: false },
+          destination: { other: false },
+        },
+      ]
+    : []
 
   const isEdited = changes.some((change) => startsWith(change.op.path, rulesetPath(rulesetRef, 'rule')))
   // After a commit, the old numbers are shown until the new ones are loaded.
@@ -100,7 +141,7 @@ export default function RuleList({ rulesetRef, deleted }: RuleListProps) {
 
   const rowProps = (index: number) => ({
     onDragOver: (e: DragEvent) => {
-      if (dragged === undefined) return
+      if (dragged === undefined || index >= shown.length) return
       e.preventDefault()
       setTarget(index)
     },
@@ -126,7 +167,7 @@ export default function RuleList({ rulesetRef, deleted }: RuleListProps) {
     mono: true,
     render: (rule) => (
       <Group gap={2} wrap="nowrap">
-        {canMove && shown.length > 1 && (
+        {canMove && shown.length > 1 && rule.number !== 'default' && (
           <span
             draggable
             aria-hidden
@@ -149,6 +190,9 @@ export default function RuleList({ rulesetRef, deleted }: RuleListProps) {
     ),
   }
 
+  const shownColumns: Column<FirewallRule>[] = [numberColumn, ...columns]
+  if (rulesetHits) shownColumns.push(hitsColumn(rulesetHits))
+
   const addButton = (
     <Button disabled={moved} onClick={() => setForm({})}>
       Add rule
@@ -158,8 +202,15 @@ export default function RuleList({ rulesetRef, deleted }: RuleListProps) {
   return (
     <Section
       title="Rules"
-      help="They are checked from top to bottom, and the first match decides. Drag a rule by its handle or use the arrows to move it: it gets a new number."
-      action={addButton}
+      help={`They are checked from top to bottom, and the first match decides. Drag a rule by its handle or use the arrows to move it: it gets a new number.${
+        kind === 'custom' ? ' Its hits are the sum for everything that uses this ruleset.' : ''
+      }`}
+      action={
+        <Group gap="xs">
+          {canCount && <HitsButton query={hits} disabled={moved} />}
+          {addButton}
+        </Group>
+      }
     >
       {moved && (
         <Alert ref={notice} tabIndex={-1} color="yellow" mb="xs" py="xs">
@@ -177,12 +228,13 @@ export default function RuleList({ rulesetRef, deleted }: RuleListProps) {
         </Alert>
       )}
       <DataTable
-        rows={shown}
+        rows={[...shown, ...defaultRow]}
         rowKey={(rule) => rule.number}
-        columns={[numberColumn, ...columns]}
+        columns={shownColumns}
         badges={(rule) => rule.disabled && <Badge color="gray">Disabled</Badge>}
         rowProps={rowProps}
         actions={(rule) => {
+          if (rule.number === 'default') return
           const index = indexOf(rule)
           const target = `${name} rule ${rule.number}`
           return (
@@ -223,6 +275,13 @@ export default function RuleList({ rulesetRef, deleted }: RuleListProps) {
         empty="No rules yet. The default action applies to all traffic."
         emptyAction={addButton}
       />
+      {showsHits && (
+        <HitsNote hits={rulesetHits}>
+          Counted since the last firewall change.
+          {committed.hasStatePolicy &&
+            ' Traffic that the connection states in Global Options already accept or drop is not included.'}
+        </HitsNote>
+      )}
 
       {form && <RuleForm rulesetRef={rulesetRef} rule={form.rule} rules={rules} onClose={() => setForm(undefined)} />}
     </Section>

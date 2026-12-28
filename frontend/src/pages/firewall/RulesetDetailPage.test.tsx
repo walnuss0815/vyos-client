@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { describeEntry } from '../../lib/describeChanges'
+import { invalidateConfigQueries } from '../../lib/invalidateConfigQueries'
 import { MASK_PLACEHOLDER } from '../../lib/masking'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
@@ -158,6 +159,130 @@ describe('RulesetDetailPage', () => {
     unmount()
     await open()
     expect(screen.queryByText(/lose access/)).not.toBeInTheDocument()
+  })
+})
+
+describe('the hits', () => {
+  const HITS = {
+    'ipv4 forward filter': {
+      '10': { packets: 4251, bytes: 3005791 },
+      '20': { packets: 0, bytes: 0 },
+      '30': { packets: 7, bytes: 7 },
+      default: { packets: 2, bytes: 120 },
+    },
+    'ipv6 name V6': { default: { packets: 1, bytes: 80 } },
+  }
+  let requests = 0
+  const answer = (rulesets: unknown) =>
+    server.use(
+      http.get('/api/firewall/hits', () => {
+        requests++
+        return HttpResponse.json({ rulesets })
+      }),
+    )
+  // The column is the last one before the buttons.
+  const hits = () => rows().map((cells) => [cells[0], cells[cells.length - 1]])
+  beforeEach(() => {
+    requests = 0
+    answer(HITS)
+  })
+
+  it('are loaded with a button only, and forgotten after a commit', async () => {
+    const { queryClient } = await open()
+    expect(screen.queryByRole('columnheader', { name: 'Hits' })).not.toBeInTheDocument()
+    act(() => invalidateConfigQueries(queryClient))
+    expect(requests).toBe(0)
+
+    await click('Show hits')
+    expect(await screen.findByRole('columnheader', { name: 'Hits' })).toBeInTheDocument()
+    expect(hits()).toEqual([
+      ['10', '4,251 (2.87\u00a0MB)'],
+      ['20', '0 (0\u00a0B)'],
+      ['30', ''],
+      ['default', '2 (120\u00a0B)'],
+    ])
+    expect(rows()[3][1]).toBe('drop')
+    expect(screen.getByText('Counted since the last firewall change.')).toBeInTheDocument()
+    await click('Refresh')
+    expect(requests).toBe(2)
+
+    act(() => invalidateConfigQueries(queryClient))
+    expect(await screen.findByRole('button', { name: 'Show hits' })).toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: 'Hits' })).not.toBeInTheDocument()
+    expect(rows()).toHaveLength(3)
+    expect(requests).toBe(2)
+  })
+
+  it('that arrive after a commit are dropped', async () => {
+    let send = () => {}
+    const sent = new Promise<void>((resolve) => (send = resolve))
+    server.use(
+      http.get('/api/firewall/hits', async () => {
+        await sent
+        return HttpResponse.json({ rulesets: HITS })
+      }),
+    )
+    const { queryClient } = await open()
+    await click('Show hits')
+    act(() => invalidateConfigQueries(queryClient))
+    await act(async () => {
+      send()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    expect(button('Show hits')).toBeEnabled()
+    expect(screen.queryByRole('columnheader', { name: 'Hits' })).not.toBeInTheDocument()
+  })
+
+  it('are left out for what is changed in the queue or unknown', async () => {
+    answer({ 'ipv4 forward filter': { '10': HITS['ipv4 forward filter']['10'], default: { packets: 2, bytes: 120 } } })
+    await open()
+    await click('Show hits')
+    await screen.findByRole('columnheader', { name: 'Hits' })
+    await click(`Delete ${FORWARD_RULE} 10`)
+    expect(hits()).toEqual([
+      ['10', ''],
+      ['20', ''],
+      ['30', ''],
+      ['default', '2 (120\u00a0B)'],
+    ])
+    await userEvent.selectOptions(choice('Default action'), 'accept')
+    await click('Queue changes')
+    expect(rows()).toHaveLength(3)
+  })
+
+  it('disappear while a move is queued', async () => {
+    await open()
+    await click('Show hits')
+    await screen.findByRole('columnheader', { name: 'Hits' })
+    expect(button(`Move down ${FORWARD_RULE} 30`)).toHaveAttribute('aria-disabled', 'true')
+    await click(`Move down ${FORWARD_RULE} 10`)
+    expect(screen.queryByRole('columnheader', { name: 'Hits' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Counted since/)).not.toBeInTheDocument()
+    expect(rows()).toHaveLength(3)
+    expect(button('Refresh')).toBeDisabled()
+  })
+
+  it('say what is counted elsewhere', async () => {
+    load({ ...FIREWALL, 'global-options': { 'state-policy': { established: { action: 'accept' } } } })
+    await open()
+    await click('Show hits')
+    expect(await screen.findByText(/connection states in Global Options already accept/)).toBeInTheDocument()
+  })
+
+  it('are not offered for a ruleset that VyOS does not have yet', async () => {
+    await open('ipv6/base/forward')
+    expect(screen.queryByRole('button', { name: 'Show hits' })).not.toBeInTheDocument()
+  })
+
+  it('can be missing or fail to load', async () => {
+    answer({})
+    await open()
+    await click('Show hits')
+    expect(await screen.findByText('VyOS returned no hits for these rules.')).toBeInTheDocument()
+    server.use(http.get('/api/firewall/hits', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
+    await click('Refresh')
+    expect(await screen.findByText('Failed to load the hits.')).toBeInTheDocument()
+    expect(rows()).toHaveLength(3)
   })
 })
 
