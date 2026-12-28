@@ -25,6 +25,22 @@ const field = (name: string) => screen.getByRole('textbox', { name })
 const choice = (name: string) => screen.getByRole('combobox', { name })
 const member = (number: number) => within(screen.getByRole('group', { name: `member ${number}` }))
 
+/** Interfaces on the router, which are up. */
+const loadInterfaces = (...interfaces: ({ name: string } & Record<string, unknown>)[]) =>
+  server.use(
+    http.get('/api/interfaces', () =>
+      HttpResponse.json({
+        interfaces: interfaces.map((iface) => ({
+          mtu: 1500,
+          operState: 'up',
+          adminState: 'up',
+          addresses: [],
+          ...iface,
+        })),
+      }),
+    ),
+  )
+
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
@@ -65,6 +81,24 @@ describe('BridgePage', () => {
       { op: 'set', path: path('br2', 'protocol'), value: '802.1ad' },
       { op: 'set', path: path('br2', 'member', 'interface', 'eth3', 'cost'), value: '7' },
     ])
+  })
+
+  it('shows the state of the ports and who is the root bridge', async () => {
+    const port = (name: string, state: string, overrides = {}) => ({ name, bridgePort: { bridge: 'br0', state }, ...overrides })
+    loadInterfaces(
+      { name: 'br0', bridge: { stp: true, root: false } },
+      port('eth1', 'forwarding'),
+      port('eth2', 'blocking'),
+      port('eth3', 'disabled'),
+      port('eth4', 'disabled', { adminState: 'down' }),
+      port('eth5', 'new'),
+      { name: 'br1', bridge: { stp: false, root: true } },
+    )
+    renderWithProviders(<BridgePage />)
+    const card = await screen.findByRole('group', { name: 'bridge br0' })
+    await within(card).findByText('Another device is the root bridge.')
+    expect(card).toHaveTextContent(/eth1Forwardingeth2Blockingeth3No linketh4Disabledeth5Unknown/)
+    expect(screen.getByRole('group', { name: 'bridge br1' })).not.toHaveTextContent('root bridge')
   })
 
   it('queues nothing for members that stay the same', async () => {

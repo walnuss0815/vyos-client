@@ -185,7 +185,8 @@ per area, each driving that area's own real page/form (not raw Config
 Tree edits), committing against the real VM, and reloading to confirm
 the change genuinely persisted: `interfaces.spec.ts` (eth0 description,
 VLANs, a bond and a bridge, created, changed and deleted, and the gateway in
-the list of neighbors),
+the list of neighbors), `interfaces-live.spec.ts` (the state of a bond without
+an LACP partner and of a bridge, link changes, and the DHCP lease of eth0),
 `interfaces-vrf.spec.ts` (VRF, created and deleted),
 `static-routes.spec.ts` (IPv4 and IPv6 routes, created, changed and
 deleted, and looked up in the live routes), `firewall.spec.ts` (an IPv4
@@ -333,6 +334,9 @@ happened, not a real test failure; just retry once load settles.
 - **LLDP neighbors and successful dynamic DNS updates aren't covered**, because
   they need a second machine or a provider. The parsers are tested with
   examples instead.
+- **Bonds with a partner, blocked bridge ports and devices behind a bridge
+  aren't covered**, because they need a second machine or a loop. The parsers
+  are tested with examples instead.
 - **BGP/OSPF neighbor/peering behavior isn't exercised** - only
   config that doesn't need a peer that answers, and the live state without
   one. A real two-VM (or VM +

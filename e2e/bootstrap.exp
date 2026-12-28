@@ -32,7 +32,8 @@
 # exhaustion) and the VYOS_E2E_QEMU_MEM/SMP bump below.
 #
 # A third NIC (net2/eth2) has no configuration at all, for specs that need
-# two spare ports, such as a bond and a bridge.
+# two spare ports, such as a bond and a bridge. It reports a speed, because
+# a bond with LACP can't use a port without one.
 #
 # Verified interactively against a real VyOS 2026.08.25-0014-rolling
 # live ISO before being scripted here - see the commit message for
@@ -93,7 +94,7 @@ spawn qemu-system-x86_64 \
     -netdev user,id=net1 \
     -device virtio-net-pci,netdev=net1 \
     -netdev user,id=net2 \
-    -device virtio-net-pci,netdev=net2 \
+    -device virtio-net-pci,netdev=net2,speed=1000,duplex=full \
     -no-reboot
 
 set fp [open $pid_file w]

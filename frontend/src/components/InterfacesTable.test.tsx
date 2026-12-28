@@ -83,6 +83,13 @@ describe('InterfacesTable', () => {
     expect(screen.getByText('fe80::1/64 (link)')).toBeInTheDocument()
   })
 
+  it('marks an address with a time limit and says for how long it is valid', () => {
+    const [ipv4, ipv6] = eth0.addresses
+    render(<InterfacesTable interfaces={[{ ...eth0, addresses: [{ ...ipv4, validSeconds: 82800 }, ipv6] }]} />)
+    expect(screen.getByRole('button', { name: 'Assigned for a limited time, valid for another 23 h.' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /valid for/ })).toHaveLength(1)
+  })
+
   it('shows errors and drops of both directions together, and nothing without any', () => {
     const state = (counters: Partial<NetworkInterface>) => {
       const { unmount } = render(<InterfacesTable interfaces={[{ ...eth0, ...counters }]} />)

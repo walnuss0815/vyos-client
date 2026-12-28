@@ -44,6 +44,11 @@ type Interface struct {
 	TxErrors  *int64 `json:"txErrors,omitempty"`
 	RxDropped *int64 `json:"rxDropped,omitempty"`
 	TxDropped *int64 `json:"txDropped,omitempty"`
+
+	Bond       *Bond       `json:"bond,omitempty"`
+	BondPort   *BondPort   `json:"bondPort,omitempty"`
+	Bridge     *Bridge     `json:"bridge,omitempty"`
+	BridgePort *BridgePort `json:"bridgePort,omitempty"`
 }
 
 // InterfaceAddress is one IPv4 or IPv6 address assigned to an
@@ -56,6 +61,9 @@ type InterfaceAddress struct {
 	Address   string `json:"address"`
 	PrefixLen int    `json:"prefixLen"`
 	Scope     string `json:"scope"`
+	// ValidSeconds is how much longer the address is valid, for addresses with
+	// a time limit, such as those from DHCP.
+	ValidSeconds int64 `json:"validSeconds,omitempty"`
 }
 
 // kernelInterfaceJSON mirrors the subset of `ip -j -d -s address show`
@@ -78,7 +86,11 @@ type kernelInterfaceJSON struct {
 		Local     string `json:"local"`
 		PrefixLen int    `json:"prefixlen"`
 		Scope     string `json:"scope"`
+		Dynamic   bool   `json:"dynamic"`
+		ValidLife int64  `json:"valid_life_time"`
 	} `json:"addr_info"`
+	Master   string             `json:"master"`
+	LinkInfo kernelLinkInfoJSON `json:"linkinfo"`
 	// Stats64 is only present because `show interfaces kernel json`
 	// runs `ip` with `-s` (statistics) in addition to `-d -j` - a bare
 	// `ip -j address show` wouldn't include it. Pointer so its absence
@@ -95,6 +107,9 @@ type kernelCountersJSON struct {
 	Errors  int64 `json:"errors"`
 	Dropped int64 `json:"dropped"`
 }
+
+// validForever is what the kernel reports for addresses without a time limit.
+const validForever = 1<<32 - 1
 
 // ShowInterfaces returns the live operational state of every network
 // interface, sourced from `show interfaces kernel json`.
@@ -113,11 +128,17 @@ func (c *Client) ShowInterfaces(ctx context.Context) ([]Interface, error) {
 	for _, k := range raw {
 		addrs := make([]InterfaceAddress, 0, len(k.AddrInfo))
 		for _, a := range k.AddrInfo {
+			var validSeconds int64
+			if a.Dynamic && a.ValidLife != validForever {
+				validSeconds = a.ValidLife
+			}
 			addrs = append(addrs, InterfaceAddress{
 				Family:    a.Family,
 				Address:   a.Local,
 				PrefixLen: a.PrefixLen,
 				Scope:     a.Scope,
+
+				ValidSeconds: validSeconds,
 			})
 		}
 		iface := Interface{
@@ -135,6 +156,7 @@ func (c *Client) ShowInterfaces(ctx context.Context) ([]Interface, error) {
 			iface.RxErrors, iface.TxErrors = &rx.Errors, &tx.Errors
 			iface.RxDropped, iface.TxDropped = &rx.Dropped, &tx.Dropped
 		}
+		k.LinkInfo.addTo(&iface, k.Master)
 		out = append(out, iface)
 	}
 	return out, nil

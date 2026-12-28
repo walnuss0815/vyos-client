@@ -37,6 +37,12 @@ export function isEthernetInterface(name: string): boolean {
   return ETHERNET_INTERFACE_PATTERN.test(name)
 }
 
+/** True for the bridges of the configuration, but not for those that VyOS
+ * makes for networks of containers. */
+export function isBridgeInterface(name: string): boolean {
+  return /^br\d+$/.test(name)
+}
+
 /** True for VLAN sub-interfaces, e.g. `eth0.10`. */
 export function isVlanInterface(name: string): boolean {
   return name.includes('.')

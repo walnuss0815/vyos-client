@@ -58,9 +58,12 @@ func load1(t float64) float64 {
 	return load1Base.at(t) + peak(15, 97) + peak(12, 151)
 }
 
+// uptimeAtStart is how long the router has been up when the demo starts.
+const uptimeAtStart = (((23*24+5)*60+12)*60 + 45) * time.Second
+
 func uptimeOutput(elapsed time.Duration) string {
 	t := elapsed.Seconds()
-	up := int(t) + ((23*24+5)*60+12)*60 + 45
+	up := int((elapsed + uptimeAtStart).Seconds())
 	return fmt.Sprintf("Uptime: %dw %dd %dh %dm %ds\n\n"+
 		"Load averages:\n"+
 		"1  minute:   %.1f%%\n"+
@@ -106,7 +109,10 @@ func interfacesOutput(elapsed time.Duration) string {
 			"ifalias":   "WAN",
 			"flags":     []string{"BROADCAST", "MULTICAST", "UP", "LOWER_UP"},
 			"addr_info": []map[string]any{
-				{"family": "inet", "local": "203.0.113.50", "prefixlen": 24, "scope": "global"},
+				{
+					"family": "inet", "local": "203.0.113.50", "prefixlen": 24, "scope": "global",
+					"dynamic": true, "valid_life_time": int(providerLeaseLeft(elapsed).Seconds()),
+				},
 			},
 			"stats64": map[string]any{
 				"rx": map[string]any{"bytes": int64(down), "errors": 0, "dropped": 340 + int64(t/45)},
@@ -141,11 +147,14 @@ func interfacesOutput(elapsed time.Duration) string {
 	}{
 		{"eth1.50", "UP", "52:54:00:dd:ee:ff", "Guests", "192.168.50.1", 24, 1500, 21.4e9, 187.2e9, 0.12, 0},
 		{"eth1.60", "DOWN", "52:54:00:dd:ee:ff", "Cameras", "", 0, 1500, 0, 0, 0, 0},
+		{"eth1.90", "UP", "52:54:00:dd:ee:ff", "Second provider", "", 0, 1500, 0, 1.4e6, 0, 0},
 		{"eth2", "UP", "52:54:00:11:00:02", "Switch, port 1", "", 0, 9000, 612.8e9, 594.1e9, 0.31, 0},
 		{"eth3", "DOWN", "52:54:00:11:00:02", "Switch, port 2", "", 0, 9000, 0, 0, 0, 0},
 		// A bad cable.
 		{"eth4", "UP", "52:54:00:11:00:04", "", "", 0, 1500, 3.2e9, 9.7e9, 0.01, 12 + int64(t/90)},
 		{"eth5", "DOWN", "52:54:00:11:00:05", "", "", 0, 1500, 0, 0, 0, 0},
+		{"eth7", "UP", "52:54:00:11:00:07", "Lab, second cable", "", 0, 1500, 4.1e6, 0, 0, 0},
+		{"eth8", "UP", "52:54:00:11:00:02", "Switch, port 3", "", 0, 9000, 0, 2.2e6, 0, 0},
 		{"bond0", "UP", "52:54:00:11:00:02", "Uplink to the switch", "192.168.2.1", 24, 9000, 612.8e9, 594.1e9, 0.31, 0},
 		{"bond0.20", "UP", "52:54:00:11:00:02", "Servers", "192.168.20.1", 24, 9000, 583.5e9, 566.4e9, 0.28, 0},
 		{"bond0.30", "UP", "52:54:00:11:00:02", "Phones", "192.168.30.1", 24, 1500, 18.9e9, 19.3e9, 0.02, 0},
@@ -175,6 +184,11 @@ func interfacesOutput(elapsed time.Duration) string {
 				"tx": map[string]any{"bytes": int64(i.tx + i.share*bytesPerMbit*downRate.integral(t)), "errors": 0, "dropped": 0},
 			},
 		})
+	}
+	for _, iface := range interfaces {
+		if link, ok := linkInfo[iface["ifname"].(string)]; ok {
+			iface["master"], iface["linkinfo"] = link.master, link.info
+		}
 	}
 	return mustJSON(interfaces)
 }

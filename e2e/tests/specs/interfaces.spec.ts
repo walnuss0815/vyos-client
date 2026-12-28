@@ -91,6 +91,7 @@ test('creates, changes and deletes interfaces through real VyOS commits', async 
   await expect(card('bond bond7')).toContainText(
     '198.51.100.1/24, 2001:db8:7::1/64 · members eth2 · active-backup · primary eth2',
   )
+  await expect(card('bond bond7')).toContainText(/Working.*eth2\s*Active/)
   await expect(tableRow(card('bond bond7'), '198.51.101.1/24')).toContainText('E2EIF')
   await page.getByRole('button', { name: 'Delete bond bond7' }).click()
 

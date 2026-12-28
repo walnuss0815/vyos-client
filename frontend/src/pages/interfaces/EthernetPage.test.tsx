@@ -131,6 +131,19 @@ describe('EthernetPage', () => {
     expect(queuedOps()).toEqual([])
   })
 
+  it('shows the live state in the drawer, with a lease only for DHCP on the router', async () => {
+    // Only queued, so there can't be a lease yet.
+    usePendingChangesStore.getState().add({ op: { op: 'set', path: [...ETH1, 'address'], value: 'dhcp', additive: true }, label: '' })
+    await open('Edit Ethernet port eth1')
+    const panel = () => screen.getByRole('region', { name: 'Live state' })
+    expect(await within(panel()).findByText(/1 × up, 0 × down/)).toBeInTheDocument()
+    expect(panel()).not.toHaveTextContent('From the provider')
+    await click('Cancel')
+
+    await click('Edit VLAN 20 of eth1')
+    expect(panel()).toHaveTextContent('From the provider')
+  })
+
   it('says that VyOS rejects changes to a port that is not there', async () => {
     await open('Edit Ethernet port eth7')
     expect(screen.getByRole('alert')).toHaveTextContent(/doesn't have this port/i)

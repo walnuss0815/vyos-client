@@ -42,6 +42,22 @@ const loadLive = (name: string, address: string) =>
     ),
   )
 
+/** Interfaces on the router, which are up. */
+const loadInterfaces = (...interfaces: ({ name: string } & Record<string, unknown>)[]) =>
+  server.use(
+    http.get('/api/interfaces', () =>
+      HttpResponse.json({
+        interfaces: interfaces.map((iface) => ({
+          mtu: 1500,
+          operState: 'up',
+          adminState: 'up',
+          addresses: [],
+          ...iface,
+        })),
+      }),
+    ),
+  )
+
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
@@ -63,6 +79,31 @@ describe('BondingPage', () => {
     const card = within(await screen.findByRole('group', { name: 'bond bond0' }))
     expect(card.getByText('192.0.2.1/24 · members eth1, eth2 · active-backup · primary eth1')).toBeInTheDocument()
     expect(card.getByRole('cell', { name: '20' })).toBeInTheDocument()
+  })
+
+  it('shows the state of the bond and its members', async () => {
+    const port = (state: string, overrides = {}) => ({
+      bondPort: { bond: 'bond0', state, link: 'up', failures: 0, ...overrides },
+    })
+    loadInterfaces(
+      { name: 'bond0', bond: { mode: '802.3ad' } },
+      { name: 'eth10', ...port('backup', { partner: 'none' }) },
+      { name: 'eth2', ...port('active', { partner: 'ready', failures: 3 }) },
+      { name: 'eth3', ...port('active', { bond: 'bond1' }) },
+    )
+    renderWithProviders(<BondingPage />)
+    const card = await screen.findByRole('group', { name: 'bond bond0' })
+    expect(await within(card).findByText('Partly working')).toBeInTheDocument()
+    expect(card).toHaveTextContent(/eth2Activefailed 3 times\s*eth10No partner/)
+    expect(card).not.toHaveTextContent('eth3')
+  })
+
+  it('says if the live state can not be loaded, and nothing about the bond', async () => {
+    server.use(http.get('/api/interfaces', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
+    renderWithProviders(<BondingPage />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load the live state of the interfaces.')
+    const card = within(screen.getByRole('group', { name: 'bond bond0' }))
+    expect(card.queryByText(/working|down|unknown/i)).not.toBeInTheDocument()
   })
 
   it('adds a bond with everything in one go and suggests its name', async () => {

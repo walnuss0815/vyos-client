@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { server } from '../../test/mocks/server'
 import { fill, renderWithProviders } from '../../test/testUtils'
 import NeighborsPage from './NeighborsPage'
@@ -79,4 +79,60 @@ it('shows no empty table if both fail', async () => {
   await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2))
   expect(screen.queryByRole('table')).not.toBeInTheDocument()
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
+})
+
+describe('devices behind bridge ports', () => {
+  const loadInterfaces = (...names: string[]) =>
+    server.use(
+      http.get('/api/interfaces', () =>
+        HttpResponse.json({ interfaces: names.map((name) => ({ name, addresses: [] })) }),
+      ),
+    )
+  const section = () => screen.findByRole('region', { name: 'Devices behind bridge ports' })
+
+  it('lists them if there is a bridge', async () => {
+    loadInterfaces('eth1', 'br0')
+    server.use(
+      http.get('/api/bridges/macs', () =>
+        HttpResponse.json({
+          macs: [
+            { macAddress: '52:54:00:00:02:02', port: 'eth2', bridge: 'br0' },
+            { macAddress: '52:54:00:00:02:01', port: 'eth1', bridge: 'br0' },
+          ],
+        }),
+      ),
+    )
+    renderWithProviders(<NeighborsPage />)
+    const devices = within(await section())
+    await devices.findByText('2 devices')
+    const shown = () => devices.getAllByRole('row').slice(1).map((row) => row.textContent)
+    expect(shown()).toEqual(['52:54:00:00:02:01eth1br0', '52:54:00:00:02:02eth2br0'])
+    await fill(devices.getByRole('searchbox', { name: 'Filter' }), 'eth2')
+    expect(shown()).toEqual(['52:54:00:00:02:02eth2br0'])
+  })
+
+  it('is not there without one, also not for networks of containers', async () => {
+    let requested = false
+    server.use(
+      http.get('/api/bridges/macs', () => {
+        requested = true
+        return HttpResponse.json({ macs: [] })
+      }),
+    )
+    loadInterfaces('eth1', 'br0.70', 'pod-web')
+    load('ipv4', neighbor('192.0.2.1'))
+    renderWithProviders(<NeighborsPage />)
+    await screen.findByText('192.0.2.1')
+    expect(screen.queryByText('Devices behind bridge ports')).not.toBeInTheDocument()
+    expect(requested).toBe(false)
+  })
+
+  it('leaves the neighbors usable if it fails', async () => {
+    loadInterfaces('br0')
+    load('ipv4', neighbor('192.0.2.1'))
+    server.use(http.get('/api/bridges/macs', () => HttpResponse.json({ error: 'x' }, { status: 502 })))
+    renderWithProviders(<NeighborsPage />)
+    expect(await within(await section()).findByRole('alert')).toHaveTextContent('Failed to load the devices')
+    expect(await screen.findByText('192.0.2.1')).toBeInTheDocument()
+  })
 })

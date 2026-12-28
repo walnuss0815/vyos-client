@@ -37,7 +37,7 @@ interface InterfaceFormProps<V extends InterfaceValues> {
   path: (name: string) => string[]
   /** What the commit bar calls it, such as "bond bond0". */
   target: (name: string) => string
-  /** Shown above the fields, such as a warning. */
+  /** Shown above the fields, such as a warning or the live state. */
   notice?: ReactNode
   /** The fields that only this type of interface has. */
   Fields?: ComponentType<TypeFieldsProps<V>>

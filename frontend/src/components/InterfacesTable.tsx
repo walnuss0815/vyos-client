@@ -1,11 +1,13 @@
 import { Badge, Text } from '@mantine/core'
 import { Fragment } from 'react'
 import { formatBytes, formatThroughput } from '../lib/formatBytes'
+import { formatValidity } from '../lib/interfaceState'
 import { isEthernetInterface } from '../lib/interfaceType'
 import { compareNames, compareNumbers, compareStrings } from '../lib/sortable'
 import type { InterfaceLink, NetworkInterface } from '../lib/vyosApi'
 import { useLiveChartsStore } from '../store/liveCharts'
 import DataTable, { type Column } from './DataTable'
+import InfoTooltip from './InfoTooltip'
 
 const STATE_COLORS: Record<string, string> = { up: 'green', down: 'red' }
 
@@ -132,7 +134,7 @@ function describeState({ operState, adminState, ...counters }: NetworkInterface)
 function describeAddresses({ addresses }: NetworkInterface) {
   return (
     addresses.length > 0 &&
-    addresses.map(({ family, address, prefixLen, scope }) => (
+    addresses.map(({ family, address, prefixLen, scope, validSeconds }) => (
       <span key={`${family}-${address}`} className="block">
         {/* Lets a long IPv6 address wrap. */}
         {address.split(':').map((part, i) => (
@@ -144,6 +146,12 @@ function describeAddresses({ addresses }: NetworkInterface) {
         ))}
         /{prefixLen}
         {scope !== 'global' && ` (${scope})`}
+        {validSeconds !== undefined && (
+          <>
+            {' '}
+            <InfoTooltip text={`Assigned for a limited time, valid for another ${formatValidity(validSeconds)}.`} />
+          </>
+        )}
       </span>
     ))
   )
