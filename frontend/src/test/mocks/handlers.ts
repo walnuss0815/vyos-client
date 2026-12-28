@@ -85,6 +85,18 @@ export const handlers = [
     return HttpResponse.json({ links: {} })
   }),
 
+  http.get('/api/interfaces/:name/link-changes', () => {
+    return HttpResponse.json({ ups: 1, downs: 0 })
+  }),
+
+  http.get('/api/dhcp/client-leases', () => {
+    return HttpResponse.json({ leases: [] })
+  }),
+
+  http.get('/api/bridges/macs', () => {
+    return HttpResponse.json({ macs: [] })
+  }),
+
   http.get('/api/routes', () => {
     return HttpResponse.json({ ipv4: [], ipv6: [] })
   }),

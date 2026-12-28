@@ -278,6 +278,9 @@ export interface InterfaceAddress {
   address: string
   prefixLen: number
   scope: string
+  /** How much longer it is valid. Only for addresses with a time limit, such
+   * as those from DHCP. */
+  validSeconds?: number
 }
 
 export interface NetworkInterface {
@@ -299,6 +302,26 @@ export interface NetworkInterface {
   txErrors?: number
   rxDropped?: number
   txDropped?: number
+  bond?: { mode: string }
+  bondPort?: BondPort
+  /** `root` is whether this router is the root bridge, which only means
+   * something with STP. */
+  bridge?: { stp: boolean; root: boolean }
+  /** With the state as the kernel calls it, such as "forwarding". */
+  bridgePort?: { bridge: string; state: string }
+}
+
+/** The state of a member of a bond. */
+export interface BondPort {
+  bond: string
+  /** "active" or "backup". */
+  state: string
+  /** "up", "down", "going_down" or "going_back". */
+  link: string
+  /** The other end of the cable. Only in the mode 802.3ad (LACP). */
+  partner?: 'ready' | 'negotiating' | 'none'
+  /** How often the link failed. */
+  failures: number
 }
 
 export interface InterfacesResponse {
@@ -329,6 +352,50 @@ export interface InterfaceLinksResponse {
  * it at the shared refresh interval, not the live-chart cadence. */
 export function getInterfaceLinks(): Promise<InterfaceLinksResponse> {
   return apiRequest<InterfaceLinksResponse>('/api/interfaces/link')
+}
+
+export interface LinkChanges {
+  ups: number
+  downs: number
+  /** By the clock of the router: "2026-12-27 23:28:26". Absent if there was
+   * none. */
+  lastChange?: string
+}
+
+/** Costs one request to the router, so ask only for an interface that the
+ * user looks at. */
+export function getLinkChanges(name: string): Promise<LinkChanges> {
+  return apiRequest(`/api/interfaces/${encodeURIComponent(name)}/link-changes`)
+}
+
+/** What a DHCP server has given to an interface of the router. */
+export interface DhcpClientLease {
+  interface: string
+  address: string
+  /** Whether the interface has the address at the moment. */
+  active: boolean
+  routers: string[]
+  nameServers: string[]
+  /** Empty if VyOS doesn't say it, like `expiry`. */
+  server: string
+  /** As VyOS prints it: "Tue Dec 29 00:29:00 CET 2026". */
+  expiry: string
+}
+
+/** An interface that never got an answer isn't in the list. */
+export function getDhcpClientLeases(): Promise<{ leases: DhcpClientLease[] }> {
+  return apiRequest('/api/dhcp/client-leases')
+}
+
+/** A device behind a port of a bridge. */
+export interface BridgeMac {
+  macAddress: string
+  port: string
+  bridge: string
+}
+
+export function getBridgeMacs(): Promise<{ macs: BridgeMac[] }> {
+  return apiRequest('/api/bridges/macs')
 }
 
 export interface RouteNexthop {

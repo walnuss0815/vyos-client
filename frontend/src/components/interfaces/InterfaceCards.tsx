@@ -12,9 +12,12 @@ import { AreaAction } from '../AreaLayout'
 import DataTable, { type Column } from '../DataTable'
 import DeleteAction from '../DeleteAction'
 import EntryCards from '../EntryCards'
+import LoadError from '../LoadError'
 import LoadState from '../LoadState'
 import RowAction from '../RowAction'
+import InterfaceDetails from './InterfaceDetails'
 import InterfaceForm, { type TypeFieldsProps } from './InterfaceForm'
+import { BondBadge, MemberStates } from './MemberStates'
 
 /** What is different between the types of interfaces. */
 export interface InterfaceType<V extends InterfaceValues> {
@@ -67,7 +70,13 @@ export default function InterfaceCards<V extends InterfaceValues>({ type }: { ty
   const vlansOf = (name: string) => vlans.filter((vlan) => vlan.parent === name)
 
   const interfaces = isPort ? withPorts(configured, live.data?.map(({ name }) => name).filter(isPort) ?? [], format) : configured
-  const isMissing = (name: string) => !!isPort && !!live.data && !live.data.some((iface) => iface.name === name)
+  const liveOf = (name: string) => live.data?.find((iface) => iface.name === name)
+  /** Its state on the router. A new interface has none. */
+  const stateOf = (name: string, onRouter: InterfaceValues | undefined) => {
+    const iface = liveOf(name)
+    return iface && <InterfaceDetails iface={iface} dhcp={!!onRouter?.addresses.includes('dhcp') && !onRouter.disabled} />
+  }
+  const isMissing = (name: string) => !!isPort && !!live.data && !liveOf(name)
   // Known ports are better than none if only the live state can't be loaded.
   const showsPorts = !isPort || !!live.data || (live.isError && interfaces.length > 0)
 
@@ -96,6 +105,7 @@ export default function InterfaceCards<V extends InterfaceValues>({ type }: { ty
     <>
       {addButton && <AreaAction>{addButton}</AreaAction>}
 
+      {!isPort && live.isError && interfaces.length > 0 && <LoadError>Failed to load the live state of the interfaces.</LoadError>}
       <LoadState
         loaded={loaded && showsPorts}
         isError={isError || (!!isPort && live.isError)}
@@ -109,12 +119,14 @@ export default function InterfaceCards<V extends InterfaceValues>({ type }: { ty
             <>
               {iface.disabled && <Badge color="gray">Disabled</Badge>}
               {isMissing(iface.name) && <Badge color="red">Not present</Badge>}
+              <BondBadge name={iface.name} interfaces={live.data} />
             </>
           )}
           details={(iface) => (
             <>
               {iface.description && <span className="block">{iface.description}</span>}
               {describe(iface, type.describe?.(iface))}
+              <MemberStates name={iface.name} interfaces={live.data} />
             </>
           )}
           rowName="VLAN"
@@ -176,7 +188,7 @@ export default function InterfaceCards<V extends InterfaceValues>({ type }: { ty
           }
           path={(name) => interfacePath(node, name)}
           target={target}
-          notice={form.iface && (isMissing(form.iface.name) ? missingNotice : editWarning(form.iface.name))}
+          notice={form.iface && ifaceNotice(form.iface.name)}
           Fields={type.Fields}
           onClose={() => setForm(undefined)}
         />
@@ -198,16 +210,37 @@ export default function InterfaceCards<V extends InterfaceValues>({ type }: { ty
     </>
   )
 
+  function ifaceNotice(name: string): ReactNode {
+    if (isMissing(name)) return missingNotice
+    return (
+      <>
+        {editWarning(name)}
+        {stateOf(name, parseInterfaces(data?.data, node, plainFormat.parse).find((iface) => iface.name === name))}
+      </>
+    )
+  }
+
   function vlanNotice(): ReactNode {
     const { parent, vlan } = vlanForm!
     const problem = type.vlanProblem?.(parent)
     if (isMissing(parent.name)) return missingNotice
-    const warning = vlan && editWarning(`${parent.name}.${vlan.id}`)
-    if (warning) return warning
-    return problem && (
-      <Alert color="yellow" py="xs">
-        {problem}
-      </Alert>
+    const name = vlan && `${parent.name}.${vlan.id}`
+    return (
+      <>
+        {(name && editWarning(name)) ??
+          (problem && (
+            <Alert color="yellow" py="xs">
+              {problem}
+            </Alert>
+          ))}
+        {name &&
+          stateOf(
+            name,
+            parseVlans(data?.data, node, plainFormat.parse).find(
+              (other) => other.parent === parent.name && other.id === vlan.id,
+            ),
+          )}
+      </>
     )
   }
 }

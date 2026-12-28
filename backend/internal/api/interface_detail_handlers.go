@@ -1,0 +1,61 @@
+package api
+
+import (
+	"net/http"
+
+	"github.com/walnuss0815/vyos-client/backend/internal/vyos"
+)
+
+func (s *Server) handleLinkChanges(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	if !vyos.IsInterfaceName(name) {
+		writeError(w, http.StatusNotFound, "unknown interface")
+		return
+	}
+	changes, err := s.VyOS.ShowLinkChanges(r.Context(), name)
+	if err != nil {
+		s.handleVyOSError(w, "fetching the link changes", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, changes)
+}
+
+type dhcpClientLeasesResponse struct {
+	Leases []vyos.DHCPClientLease `json:"leases"`
+}
+
+func (s *Server) handleDHCPClientLeases(w http.ResponseWriter, r *http.Request) {
+	leases, err := s.VyOS.ShowDHCPClientLeases(r.Context())
+	if err != nil {
+		s.handleVyOSError(w, "fetching the leases of the DHCP client", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, dhcpClientLeasesResponse{Leases: leases})
+}
+
+type bridgeMACsResponse struct {
+	MACs []vyos.BridgeMAC `json:"macs"`
+}
+
+// handleBridgeMACs asks for one bridge after the other: VyOS has no command
+// for all of them. Their names come from VyOS, not from the request.
+func (s *Server) handleBridgeMACs(w http.ResponseWriter, r *http.Request) {
+	interfaces, err := s.VyOS.ShowInterfaces(r.Context())
+	if err != nil {
+		s.handleVyOSError(w, "fetching interfaces", err)
+		return
+	}
+	macs := []vyos.BridgeMAC{}
+	for _, iface := range interfaces {
+		if !vyos.IsBridgeName(iface.Name) {
+			continue
+		}
+		found, err := s.VyOS.ShowBridgeMACs(r.Context(), iface.Name)
+		if err != nil {
+			s.handleVyOSError(w, "fetching the MAC addresses of the bridges", err)
+			return
+		}
+		macs = append(macs, found...)
+	}
+	writeJSON(w, http.StatusOK, bridgeMACsResponse{MACs: macs})
+}

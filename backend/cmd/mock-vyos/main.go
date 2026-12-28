@@ -160,6 +160,7 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 						"vrf":         "cameras",
 						"disable":     map[string]any{},
 					},
+					"90": map[string]any{"address": "dhcp", "description": "Second provider"},
 				},
 			},
 			"eth2": map[string]any{"description": "Switch, port 1"},
@@ -169,12 +170,14 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 				"description": "Old LTE modem",
 				"mtu":         "1400",
 			},
+			"eth7": map[string]any{"description": "Lab, second cable"},
+			"eth8": map[string]any{"description": "Switch, port 3"},
 		},
 		"bonding": map[string]any{
 			"bond0": map[string]any{
 				"description": "Uplink to the switch",
 				"address":     "192.168.2.1/24",
-				"member":      map[string]any{"interface": []any{"eth2", "eth3"}},
+				"member":      map[string]any{"interface": []any{"eth2", "eth3", "eth8"}},
 				"hash-policy": "layer3+4",
 				"lacp-rate":   "fast",
 				"mtu":         "9000",
@@ -193,6 +196,7 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 				"member": map[string]any{
 					"interface": map[string]any{
 						"eth4": map[string]any{"priority": "10", "cost": "50"},
+						"eth7": map[string]any{},
 					},
 				},
 				"vif": map[string]any{
@@ -1130,6 +1134,7 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 	seedRuleHits(fake)
 	seedRoutingNeighbors(fake)
 	seedNeighbors(fake)
+	seedInterfaceDetails(fake, elapsed)
 	seedDHCPv6Leases(fake, elapsed)
 	seedServiceStatus(fake)
 }
@@ -1273,7 +1278,7 @@ func seedShowOutputs(fake *testutil.FakeVyOS, elapsed func() time.Duration) {
 		"Cores per socket:  4\n" +
 		"Threads per core:  1\n"
 	fake.ShowOutputs["system storage"] = "Filesystem: /dev/nvme0n1p3\nSize:       117G\nUsed:       14G (13%)\nAvailable:  98G (87%)"
-	for name, speed := range map[string]string{"eth0": "1000Mb/s", "eth1": "2500Mb/s", "eth2": "2500Mb/s", "eth4": "1000Mb/s"} {
+	for name, speed := range map[string]string{"eth0": "1000Mb/s", "eth1": "2500Mb/s", "eth2": "2500Mb/s", "eth4": "1000Mb/s", "eth7": "1000Mb/s", "eth8": "2500Mb/s"} {
 		fake.ShowOutputs["interfaces ethernet "+name+" physical"] = "Settings for " + name + ":\n" +
 			"\tSpeed: " + speed + "\n\tDuplex: Full\n\tLink detected: yes"
 	}

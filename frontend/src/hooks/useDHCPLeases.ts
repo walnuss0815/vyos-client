@@ -1,4 +1,4 @@
-import { getDHCPLeases, getDhcpv6Leases } from '../lib/vyosApi'
+import { getDhcpClientLeases, getDHCPLeases, getDhcpv6Leases } from '../lib/vyosApi'
 import { useRefetchInterval } from '../store/refreshSettings'
 import { useLiveState } from './useLiveState'
 
@@ -25,4 +25,9 @@ export function useDHCPLeases(running: boolean) {
 /** Like useDHCPLeases, with the addresses and delegated prefixes of IPv6. */
 export function useDhcpv6Leases(running: boolean) {
   return useLeases('dhcpv6-leases', getDhcpv6Leases, running)
+}
+
+/** What the router itself has got from DHCP servers, for all interfaces. */
+export function useDhcpClientLeases() {
+  return useLeases('dhcp-client-leases', getDhcpClientLeases, true)
 }

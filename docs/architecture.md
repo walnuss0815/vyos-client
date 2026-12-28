@@ -212,7 +212,7 @@ different VyOS REST endpoints and never conflated:
   what lists and forms read and write.
 - **Operational data** (`GET /api/system/info`, `/api/system/resources`,
   `/api/interfaces`, `/api/neighbors/{family}`, `/api/routes`,
-  `/api/dhcp/leases`, `/api/dhcpv6/leases`,
+  `/api/dhcp/leases`, `/api/dhcpv6/leases`, `/api/dhcp/client-leases`,
   `/api/container/states`, `/api/vpn/ipsec/tunnels`,
   `/api/vpn/users/{server}` and others) — what's
   actually *running*, via VyOS's `/show` op-mode endpoint
@@ -364,6 +364,27 @@ warning names the port the lookups stopped at, so a few hung ports
 can't lose the response. Since this is one op-mode round trip per
 port, the frontend fetches it at the shared 15/30/60s refresh interval,
 never at the live-chart cadence.
+
+### Bonds, bridges, link changes and the lease of the router
+
+- The state of bonds, bridges and their members, and how long an address is
+  still valid, come from `show interfaces kernel json` too, so they cost no
+  request. `vyos.ShowInterfaces` passes on only the few fields that the pages
+  show, because that answer is loaded every 2 seconds for the live charts.
+- With LACP, a bond and its ports say "up" even if the other end is gone.
+  `frontend/src/lib/interfaceState.ts` therefore goes by what the partner has
+  sent, and the mode of the bond decides whether a member that doesn't carry
+  traffic is a problem.
+- `GET /api/interfaces/{name}/link-changes` runs `show bridge <name> detail`.
+  VyOS passes any name to the routing service, so this works for every
+  interface. VyOS also puts the name into a shell command, so the backend only
+  accepts what can be the name of an interface (`vyos.IsInterfaceName`). It is
+  one request per interface, sent only while its drawer is open.
+- `GET /api/dhcp/client-leases` has what the router itself got from DHCP
+  servers. It reads the text of `show dhcp client leases`, once a minute at
+  most and only while the drawer of an interface with DHCP is open.
+- `GET /api/bridges/macs` asks for each configured bridge in turn, and the
+  frontend only sends it if there is one.
 
 ### Logs: no incremental fetch, no streaming — polling and merging instead
 

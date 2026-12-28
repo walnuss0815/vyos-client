@@ -1,0 +1,55 @@
+import type { NetworkInterface } from './vyosApi'
+
+/** "down", "noPartner" and "unused" are a problem. "waiting" isn't: that
+ * member takes over when the active one fails. */
+export type BondMemberState =
+  | 'active'
+  | 'waiting'
+  | 'down'
+  | 'noPartner'
+  | 'unused'
+  | 'negotiating'
+  | 'checking'
+  | 'disabled'
+  | 'unknown'
+
+/** The state of a member of a bond with this mode. */
+export function bondMemberState(mode: string, { adminState, bondPort }: NetworkInterface): BondMemberState {
+  if (!bondPort) return 'unknown'
+  const { state, link, partner } = bondPort
+  if (adminState === 'down') return 'disabled'
+  if (link === 'down') return 'down'
+  if (['going_down', 'going_back'].includes(link)) return 'checking'
+  if (mode === '802.3ad') {
+    // Without a partner, the link and the bond still say "up".
+    if (partner === 'none') return 'noPartner'
+    if (partner === 'negotiating') return 'negotiating'
+    if (partner !== 'ready') return 'unknown'
+    // Such as with the ports on two switches that don't work together.
+    if (state === 'backup') return 'unused'
+  }
+  if (state === 'active') return 'active'
+  return state === 'backup' && mode === 'active-backup' ? 'waiting' : 'unknown'
+}
+
+export type BondState = 'working' | 'partly' | 'noPartner' | 'down'
+
+/** The state of a bond with these members, or undefined if there is nothing
+ * certain to say. */
+export function bondState({ adminState, operState }: NetworkInterface, members: BondMemberState[]): BondState | undefined {
+  if (adminState === 'down') return
+  // With LACP, a bond says "up" even if it can't use any member.
+  if (operState === 'down' || (members.length > 0 && members.every((state) => state === 'down'))) return 'down'
+  if (!members.includes('active')) return members.includes('noPartner') ? 'noPartner' : undefined
+  if (members.some((state) => ['down', 'noPartner', 'unused'].includes(state))) return 'partly'
+  if (members.every((state) => state === 'active' || state === 'waiting')) return 'working'
+}
+
+/** Such as "23 h", rounded down. */
+export function formatValidity(seconds: number): string {
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 1) return 'few seconds'
+  if (minutes < 120) return `${minutes} min`
+  const hours = Math.floor(minutes / 60)
+  return hours < 48 ? `${hours} h` : `${Math.floor(hours / 24)} days`
+}
