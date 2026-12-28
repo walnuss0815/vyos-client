@@ -30,11 +30,11 @@ test.afterEach(() =>
  * Safety: nobody answers at the address of the neighbor (RFC 5737), and the
  * container never starts, because its image doesn't exist.
  */
-test('shows on the Dashboard what needs attention, until it is solved', async ({ page }) => {
+test('shows above every page what needs attention, until it is solved', async ({ page }) => {
   const dashboard = page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Dashboard' })
-  const hints = page.getByRole('region', { name: 'Needs attention' })
-  const containerHint = hints.getByRole('link', { name: `Container ${CONTAINER} is not running` })
-  const neighborHint = hints.getByRole('link', { name: `BGP neighbor ${NEIGHBOR} is not connected` })
+  const hints = page.getByRole('button', { name: /need(s)? attention/ })
+  const containerHint = page.getByRole('link', { name: `Container ${CONTAINER} is not running` })
+  const neighborHint = page.getByRole('link', { name: `BGP neighbor ${NEIGHBOR} is not connected` })
   const uptime = page.getByRole('main').getByText('Uptime', { exact: true })
 
   await login(page)
@@ -61,7 +61,9 @@ test('shows on the Dashboard what needs attention, until it is solved', async ({
   // Both could still be starting.
   await expect(uptime).toBeVisible()
   await expect(hints).toHaveCount(0)
-  await expect(containerHint).toBeVisible({ timeout: 45_000 })
+  await expect(hints).toContainText('2 problems', { timeout: 60_000 })
+  await hints.click()
+  await expect(containerHint).toBeVisible()
   await expect(neighborHint).toBeVisible()
   await expect(page.getByText(/could not be checked/)).toHaveCount(0)
 
@@ -71,8 +73,8 @@ test('shows on the Dashboard what needs attention, until it is solved', async ({
   await page.getByRole('button', { name: `Delete container ${CONTAINER}` }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
 
-  // It is still a problem until the commit, and known without waiting.
-  await dashboard.click()
+  // It is still a problem until the commit, and shown on every page.
+  await hints.click()
   await expect(containerHint).toBeVisible()
   await neighborHint.click()
   await expect(page).toHaveURL('/protocols/bgp')
@@ -80,7 +82,7 @@ test('shows on the Dashboard what needs attention, until it is solved', async ({
   await removeService(page, 'BGP')
 
   await dashboard.click()
-  await expect(neighborHint).toBeVisible()
+  await expect(hints).toBeVisible()
   await commitPendingChanges(page)
   await expect(hints).toHaveCount(0)
   await expect(uptime).toBeVisible()

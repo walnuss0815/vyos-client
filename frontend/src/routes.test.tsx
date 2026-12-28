@@ -58,7 +58,7 @@ beforeEach(() => {
       return HttpResponse.json({ data: CONFIG[path as keyof typeof CONFIG] ?? null })
     }),
     http.get('/api/logs', () => HttpResponse.json({ lines: [], truncated: false })),
-    http.get('/api/interfaces', () => HttpResponse.json([])),
+    http.get('/api/interfaces', () => HttpResponse.json({ interfaces: [] })),
   )
 })
 

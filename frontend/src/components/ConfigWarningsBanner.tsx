@@ -1,7 +1,7 @@
-import { Text, UnstyledButton } from '@mantine/core'
 import { useState } from 'react'
 import { useConfigWarnings } from '../hooks/useConfigWarnings'
 import { useSystemInfo } from '../hooks/useSystemInfo'
+import Banner from './Banner'
 
 /**
  * Persistent, global "possible security misconfiguration" banner -
@@ -43,31 +43,15 @@ function ConfigWarningsBannerContent() {
   if (isLoading || warnings.length === 0) return null
 
   return (
-    <div className="shrink-0 border-b border-warning-500/40 bg-warning-500/10">
-      <div className="px-6 py-2">
-        <UnstyledButton
-          onClick={() => setExpanded((v) => !v)}
-          aria-expanded={expanded}
-          fz="sm"
-          fw={500}
-          c="yellow"
-          className="flex w-full items-center justify-between gap-2"
-        >
-          <span>
-            {warnings.length} configuration warning{warnings.length === 1 ? '' : 's'}
-          </span>
-          <Text span inherit fz="xs">
-            {expanded ? 'Hide' : 'Show'}
-          </Text>
-        </UnstyledButton>
-        {expanded && (
-          <ul className="mt-2 max-h-[30dvh] space-y-1 overflow-y-auto text-xs">
-            {warnings.map((w) => (
-              <li key={w.id}>{w.message}</li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </div>
+    <Banner
+      color="yellow"
+      title={`${warnings.length} configuration warning${warnings.length === 1 ? '' : 's'}`}
+      expanded={expanded}
+      onToggle={() => setExpanded((v) => !v)}
+    >
+      {warnings.map((w) => (
+        <li key={w.id}>{w.message}</li>
+      ))}
+    </Banner>
   )
 }
