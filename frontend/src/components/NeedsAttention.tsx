@@ -1,15 +1,8 @@
 import { Anchor, VisuallyHidden } from '@mantine/core'
-import IconAlertTriangle from '@tabler/icons-react/icons/IconAlertTriangle'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useHints } from '../hooks/useHints'
-import type { Hint } from '../lib/hints'
-import Banner from './Banner'
-
-const ICON_COLORS: Record<Hint['severity'], string> = {
-  red: 'text-danger-500',
-  yellow: 'text-warning-500',
-}
+import Banner, { BannerItem } from './Banner'
 
 /** What is wrong on the router, above every page, with links to where it is
  * shown. Without problems, it doesn't claim that everything is fine. */
@@ -38,13 +31,12 @@ export default function NeedsAttention() {
           onToggle={() => setExpanded(!expanded)}
         >
           {hints.map(({ text, to, severity }) => (
-            <li key={text} className="flex gap-2">
-              <IconAlertTriangle aria-hidden size={16} className={`mt-0.5 shrink-0 ${ICON_COLORS[severity]}`} />
+            <BannerItem key={text} severity={severity}>
               {/* Closes the list, which covers much of the page on a phone. */}
-              <Anchor component={Link} to={to} size="sm" style={{ overflowWrap: 'anywhere' }} onClick={() => setExpanded(false)}>
+              <Anchor component={Link} to={to} inherit onClick={() => setExpanded(false)}>
                 {text}
               </Anchor>
-            </li>
+            </BannerItem>
           ))}
         </Banner>
       )}
