@@ -13,7 +13,11 @@ const columns: Column<Process>[] = [
     render: ({ memoryBytes }) => formatBytes(memoryBytes),
     compare: (a, b) => compareNumbers(a.memoryBytes, b.memoryBytes),
   },
-  { label: 'Share', render: ({ memoryPercent }) => `${memoryPercent}%` },
+  {
+    label: 'Share',
+    render: ({ memoryPercent }) => `${memoryPercent}%`,
+    compare: (a, b) => compareNumbers(a.memoryPercent, b.memoryPercent),
+  },
   { label: 'User', render: ({ user }) => user, compare: (a, b) => compareStrings(a.user, b.user), mono: true },
   { label: 'Process ID', render: ({ id }) => id, compare: (a, b) => compareNumbers(a.id, b.id), mono: true },
 ]
