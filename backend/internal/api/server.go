@@ -145,6 +145,10 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("POST /api/config/import", rateLimited(s.handleImportConfig))
 
 	mux.Handle("GET /api/system/resources", authed(s.handleSystemResources))
+	mux.Handle("GET /api/system/hardware", authed(s.handleHardware))
+	mux.Handle("GET /api/system/sensors", authed(s.handleSensors))
+	mux.Handle("GET /api/system/disks", authed(s.handleDisks))
+	mux.Handle("GET /api/system/connections", authed(s.handleConnections))
 	mux.Handle("POST /api/system/reboot", authed(s.handleReboot))
 	mux.Handle("POST /api/system/poweroff", authed(s.handlePoweroff))
 
@@ -170,9 +174,12 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /api/service/dns/dynamic/status", authed(s.handleDynamicDNSStatus))
 	mux.Handle("GET /api/service/dns/forwarding/status", authed(s.handleDNSForwardingStatus))
 	mux.Handle("GET /api/service/lldp/neighbors", authed(s.handleLLDPNeighbors))
+	mux.Handle("GET /api/service/ssh/host-keys", authed(s.handleSSHHostKeys))
+	mux.Handle("GET /api/service/ssh/blocked", authed(s.handleSSHBlocked))
 	mux.Handle("GET /api/logs", authed(s.handleLogs))
 
 	mux.Handle("GET /api/firewall/hits", authed(s.handleFirewallHits))
+	mux.Handle("GET /api/firewall/dynamic-groups/members", authed(s.handleDynamicGroupMembers))
 	mux.Handle("GET /api/nat/source/hits", authed(s.handleNATHits("source")))
 	mux.Handle("GET /api/nat/destination/hits", authed(s.handleNATHits("destination")))
 

@@ -67,6 +67,13 @@ export function parseGroups(firewall: unknown): FirewallGroup[] {
   )
 }
 
+/** The groups that rules fill. They have no members in the configuration. */
+export function dynamicGroupNames(firewall: unknown): string[] {
+  return entriesOf(child(child(firewall, 'group'), 'dynamic-group')).flatMap(([, groups]) =>
+    entriesOf(groups).map(([name]) => name),
+  )
+}
+
 export function groupPath(type: GroupType, name: string, ...rest: string[]): string[] {
   return ['firewall', 'group', type, name, ...rest]
 }

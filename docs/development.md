@@ -240,6 +240,10 @@ in `frontend/src/components/` and describe their props themselves.
   [useRuleHits](../frontend/src/hooks/useRuleHits.ts): a commit drops them
   instead of loading them again. Show nothing instead of 0 for what VyOS
   doesn't count.
+- Lists that change all the time but are slow to load, such as blocked
+  addresses, get a `LoadButton` with
+  [useOnRequest](../frontend/src/hooks/useOnRequest.ts). `FilteredTable` shows
+  them with a filter if they are long.
 - In the backend, call `showService` instead of `Show` if VyOS can answer
   that the service isn't configured. The `StatusPanel` then shows "Not
   configured", and the request isn't repeated until the next commit. If VyOS

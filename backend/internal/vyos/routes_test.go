@@ -75,7 +75,7 @@ func TestShowRoutes_FlatArrayShape(t *testing.T) {
 	}
 	fake.ShowOutputs["ip route json"] = routesFlatArrayFixture
 
-	got, err := c.ShowRoutes(context.Background(), vyos.RouteFamilyIPv4)
+	got, err := c.ShowRoutes(context.Background(), vyos.RouteFamilyIPv4, "")
 	if err != nil {
 		t.Fatalf("ShowRoutes: %v", err)
 	}
@@ -91,7 +91,7 @@ func TestShowRoutes_MapShape(t *testing.T) {
 	}
 	fake.ShowOutputs["ip route json"] = routesMapFixture
 
-	got, err := c.ShowRoutes(context.Background(), vyos.RouteFamilyIPv4)
+	got, err := c.ShowRoutes(context.Background(), vyos.RouteFamilyIPv4, "")
 	if err != nil {
 		t.Fatalf("ShowRoutes: %v", err)
 	}
@@ -144,11 +144,33 @@ func TestShowRoutes_IPv6UsesIPv6Path(t *testing.T) {
 	}
 	fake.ShowOutputs["ipv6 route json"] = `[{"prefix": "::/0", "protocol": "static", "distance": 1, "metric": 0, "nexthops": [{"ip": "2001:db8::1", "interface_name": "eth0", "active": true}]}]`
 
-	got, err := c.ShowRoutes(context.Background(), vyos.RouteFamilyIPv6)
+	got, err := c.ShowRoutes(context.Background(), vyos.RouteFamilyIPv6, "")
 	if err != nil {
 		t.Fatalf("ShowRoutes: %v", err)
 	}
 	if len(got) != 1 || got[0].Prefix != "::/0" {
 		t.Errorf("got = %+v, want a single ::/0 route", got)
+	}
+}
+
+func TestShowRoutes_VRF(t *testing.T) {
+	fake := testutil.New("test-key")
+	defer fake.Close()
+	c := newTestClient(t, fake)
+	fake.ShowOutputs["ip route vrf RED json"] = `{"198.51.100.0/24":[{"protocol":"static","selected":true,"vrfName":"RED","distance":1,"nexthops":[]}]}`
+	fake.ShowOutputs["ipv6 route vrf RED json"] = "{\n}\n"
+	fake.ShowOutputs["ip route vrf GONE json"] = "% VRF GONE not found\n"
+
+	ctx := context.Background()
+	if got, err := c.ShowRoutes(ctx, vyos.RouteFamilyIPv4, "RED"); err != nil || len(got) != 1 || got[0].Prefix != "198.51.100.0/24" {
+		t.Errorf("IPv4 = %+v, %v", got, err)
+	}
+	if got, err := c.ShowRoutes(ctx, vyos.RouteFamilyIPv6, "RED"); err != nil || got == nil || len(got) != 0 {
+		t.Errorf("IPv6 = %+v, %v, want an empty list", got, err)
+	}
+	for _, vrf := range []string{"GONE", "a b", "-c", "red;id", "$(id)", "a/b", "sixteencharacter", "red\n"} {
+		if got, err := c.ShowRoutes(ctx, vyos.RouteFamilyIPv4, vrf); err == nil {
+			t.Errorf("%q = %+v, want an error", vrf, got)
+		}
 	}
 }

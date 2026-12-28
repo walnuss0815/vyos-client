@@ -1,7 +1,8 @@
-import { act, screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { invalidateConfigQueries } from '../../lib/invalidateConfigQueries'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
 import { fill, renderWithProviders } from '../../test/testUtils'
@@ -99,6 +100,39 @@ describe('GroupsPage', () => {
     await click('Delete address group SERVERS')
     act(() => usePendingChangesStore.getState().removeMany([usePendingChangesStore.getState().changes[0].id]))
     expect(screen.getByRole('row', { name: /^MORE/ })).not.toHaveTextContent('Still in use')
+  })
+
+  it('shows who is in the dynamic groups on request, until the next commit', async () => {
+    const groups = { 'address-group': { SCANNERS: {} }, 'ipv6-address-group': { 'SCANNERS-6': {} } }
+    const members = [
+      { group: 'SCANNERS', address: '192.0.2.7', expiresSeconds: 3599 },
+      { group: 'SCANNERS-6', address: '2001:db8::7' },
+    ]
+    server.use(
+      http.get('/api/config/tree', () => HttpResponse.json({ data: { group: { 'dynamic-group': groups } } })),
+      http.get('/api/firewall/dynamic-groups/members', () => HttpResponse.json({ members })),
+    )
+    const { queryClient } = renderWithProviders(<GroupsPage />)
+    const section = within(await screen.findByRole('region', { name: 'Dynamic groups' }))
+    expect(section.getByText('Firewall rules add addresses to: SCANNERS, SCANNERS-6')).toBeInTheDocument()
+    expect(screen.queryByText('No groups yet.')).not.toBeInTheDocument()
+    expect(section.queryByRole('table')).not.toBeInTheDocument()
+
+    await click('Show members')
+    await section.findByText('192.0.2.7')
+    expect(section.getAllByRole('row').slice(1).map((row) => row.textContent)).toEqual([
+      '192.0.2.7SCANNERS59m 59s',
+      '2001:db8::7SCANNERS-6stays',
+    ])
+
+    act(() => invalidateConfigQueries(queryClient))
+    await waitFor(() => expect(section.queryByRole('table')).not.toBeInTheDocument())
+    expect(section.getByRole('button', { name: 'Show members' })).toBeInTheDocument()
+  })
+
+  it('has no dynamic groups if there are none', async () => {
+    await open()
+    expect(screen.queryByRole('region', { name: 'Dynamic groups' })).not.toBeInTheDocument()
   })
 
   it('deletes a group that nothing uses at once', async () => {

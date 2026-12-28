@@ -3,7 +3,9 @@ import CheckField from '../../components/CheckField'
 import ListField from '../../components/ListField'
 import LoadState from '../../components/LoadState'
 import OptionalFieldset from '../../components/OptionalFieldset'
+import Section from '../../components/Section'
 import SelectField from '../../components/SelectField'
+import { SshBlocked, SshHostKeys } from '../../components/service/SshState'
 import ServiceSwitch from '../../components/ServiceSwitch'
 import SettingsForm from '../../components/SettingsForm'
 import SuggestField from '../../components/SuggestField'
@@ -40,7 +42,11 @@ export default function SshPage() {
         service={ssh}
         warning="You can't reach the command line of the router over the network any more. This app keeps working."
       >
-        <SshSettings config={ssh} />
+        {ssh.committed.enabled && <SshHostKeys />}
+        {ssh.committed.dynamicProtection && <SshBlocked />}
+        <Section title="Settings">
+          <SshSettings config={ssh} />
+        </Section>
       </ServiceSwitch>
     </LoadState>
   )

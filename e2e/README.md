@@ -159,7 +159,7 @@ pipeline itself:
   not a hardcoded value - proving the whole hash-verification pipeline
   determined *who* logged in, not just *that* someone did. Also
   confirms real operational data: the Dashboard shows the live VM's
-  actual hostname, VyOS version, uptime, CPU, memory and interfaces, draws
+  actual hostname, VyOS version, uptime, CPU, memory, connections and interfaces, draws
   the live charts, and doesn't request the routing tables.
 - **Masking against real VyOS config** (`masking.spec.ts`): the test
   API key added during bootstrap is a genuine `service https api keys
@@ -227,7 +227,9 @@ of leases),
 `service-router-advert.spec.ts` (prefixes, name servers and a route,
 likewise), `service-status.spec.ts` (the live state of NTP, Dynamic DNS, DNS
 forwarding and LLDP without a partner, and checks for updates against a small
-server of the test), `routing-bgp.spec.ts` (neighbors, a peer group,
+server of the test), `live-states.spec.ts` (the hardware of the VM, SSH host
+keys and blocked addresses, the members of a dynamic firewall group and the
+routes of a VRF), `routing-bgp.spec.ts` (neighbors, a peer group,
 networks and redistribution, created, changed and removed, and the state of
 neighbors that are shut down or don't answer) and
 `routing-ospf.spec.ts` (OSPF and OSPFv3 with areas, interfaces and keys,
@@ -337,6 +339,8 @@ happened, not a real test failure; just retry once load settles.
 - **Bonds with a partner, blocked bridge ports and devices behind a bridge
   aren't covered**, because they need a second machine or a loop. The parsers
   are tested with examples instead.
+- **Sensors, failing disks and addresses that SSH blocks aren't covered**,
+  because the VM has none. The parsers are tested with examples instead.
 - **BGP/OSPF neighbor/peering behavior isn't exercised** - only
   config that doesn't need a peer that answers, and the live state without
   one. A real two-VM (or VM +

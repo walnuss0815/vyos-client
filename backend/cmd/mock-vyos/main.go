@@ -963,6 +963,10 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 			"domain-group": map[string]any{
 				"UPDATES": map[string]any{"address": []any{"deb.example.com", "updates.example.com"}},
 			},
+			"dynamic-group": map[string]any{
+				"address-group":      map[string]any{"SCANNERS": map[string]any{"description": "Blocked for an hour"}},
+				"ipv6-address-group": map[string]any{"SCANNERS-6": map[string]any{}},
+			},
 		},
 		"ipv4": map[string]any{
 			"input": map[string]any{
@@ -987,6 +991,16 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 							"protocol":    "icmp",
 							"icmp":        map[string]any{"type-name": "echo-request"},
 							"limit":       map[string]any{"rate": "5/second"},
+						},
+						"40": map[string]any{
+							"action":            "drop",
+							"description":       "Remember port scanners",
+							"protocol":          "tcp",
+							"inbound-interface": map[string]any{"name": "eth0"},
+							"destination":       map[string]any{"port": "23"},
+							"add-address-to-group": map[string]any{
+								"source-address": map[string]any{"address-group": "SCANNERS", "timeout": "1h"},
+							},
 						},
 					},
 				},
@@ -1137,6 +1151,7 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 	seedInterfaceDetails(fake, elapsed)
 	seedDHCPv6Leases(fake, elapsed)
 	seedServiceStatus(fake)
+	seedHardware(fake, elapsed)
 }
 
 // seedShowOutputs populates the operational-mode ("show ...") data the

@@ -129,6 +129,14 @@ export const handlers = [
     return HttpResponse.json({ neighbors: [] })
   }),
 
+  http.get('/api/system/connections', () => {
+    return HttpResponse.json({ count: 0 })
+  }),
+
+  http.get('/api/service/ssh/host-keys', () => {
+    return HttpResponse.json({ keys: [] })
+  }),
+
   http.get('/api/logs', () => {
     return HttpResponse.json({ lines: [], truncated: false })
   }),

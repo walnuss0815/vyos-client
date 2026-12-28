@@ -420,8 +420,9 @@ export interface RoutesResponse {
   ipv6: Route[]
 }
 
-export function getRoutes(): Promise<RoutesResponse> {
-  return apiRequest<RoutesResponse>('/api/routes')
+/** The routes of a VRF, or with '' those outside of any VRF. */
+export function getRoutes(vrf: string): Promise<RoutesResponse> {
+  return apiRequest<RoutesResponse>('/api/routes', { query: { vrf: vrf || undefined } })
 }
 
 export interface DHCPLease {
@@ -789,6 +790,80 @@ export interface LldpNeighbor {
 
 export function getLldpNeighbors(): Promise<{ neighbors: LldpNeighbor[] }> {
   return apiRequest('/api/service/lldp/neighbors')
+}
+
+/** What the router runs on, in VyOS's words. Empty if VyOS doesn't know it. */
+export interface Hardware {
+  /** "bare metal", "container" or such as "KVM guest". */
+  systemType: string
+  vendor: string
+  model: string
+  serial: string
+  bootVia: string
+  /** Always empty on older versions. */
+  secureBoot: string
+}
+
+export function getHardware(): Promise<Hardware> {
+  return apiRequest('/api/system/hardware')
+}
+
+/** A temperature or a fan. `value` is a text like "+45.0°C" or "1180 RPM". */
+export interface Sensor {
+  chip: string
+  name: string
+  value: string
+  tooHot: boolean
+}
+
+export function getSensors(): Promise<{ sensors: Sensor[] }> {
+  return apiRequest('/api/system/sensors')
+}
+
+/** What a disk says about itself. What it doesn't say is missing. */
+export interface Disk {
+  name: string
+  checkFailed: boolean
+  health: 'passed' | 'failed' | ''
+  /** Can be above 100. */
+  percentageUsed?: number
+  temperatureCelsius?: number
+  powerOnHours?: number
+}
+
+export function checkDisks(): Promise<{ disks: Disk[] }> {
+  return apiRequest('/api/system/disks')
+}
+
+export function getConnections(): Promise<{ count: number }> {
+  return apiRequest('/api/system/connections')
+}
+
+export interface SshHostKey {
+  type: string
+  bits: string
+  fingerprint: string
+}
+
+export function getSshHostKeys(): Promise<{ keys: SshHostKey[] }> {
+  return apiRequest('/api/service/ssh/host-keys')
+}
+
+/** Addresses that failed to log in with SSH too often. */
+export function getSshBlocked(): Promise<{ addresses: string[] }> {
+  return apiRequest('/api/service/ssh/blocked')
+}
+
+/** An address that a firewall rule has added to a dynamic group. */
+export interface DynamicGroupMember {
+  group: string
+  address: string
+  /** Missing if it stays in the group. */
+  expiresSeconds?: number
+}
+
+export function getDynamicGroupMembers(): Promise<{ members: DynamicGroupMember[] }> {
+  return apiRequest('/api/firewall/dynamic-groups/members')
 }
 
 /** The version that the update address offers, which isn't always newer. */

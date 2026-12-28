@@ -73,6 +73,43 @@ describe('SshPage', () => {
     expect(queuedOps()).toEqual([])
   })
 
+  it('shows the host keys, and the blocked addresses on request', async () => {
+    const addresses = Array.from({ length: 12 }, (_, i) => `192.0.2.${i + 1}`)
+    server.use(
+      http.get('/api/service/ssh/host-keys', () =>
+        HttpResponse.json({ keys: [{ type: 'ED25519', bits: '256', fingerprint: 'SHA256:abc' }] }),
+      ),
+      http.get('/api/service/ssh/blocked', () => HttpResponse.json({ addresses })),
+    )
+    await open()
+    expect(await screen.findByRole('row', { name: 'ED25519 (256 bits) SHA256:abc' })).toBeInTheDocument()
+    expect(screen.queryByText('192.0.2.12')).not.toBeInTheDocument()
+
+    await click('Show blocked addresses')
+    expect(await screen.findByText('192.0.2.12')).toBeInTheDocument()
+    await fill(screen.getByRole('searchbox', { name: 'Filter' }), '.12')
+    expect(screen.queryByText('192.0.2.1')).not.toBeInTheDocument()
+    await fill(screen.getByRole('searchbox', { name: 'Filter' }), 'x')
+    expect(screen.getByText('Nothing matches the filter.')).toBeInTheDocument()
+  })
+
+  it('says if no address is blocked, and if that is not known', async () => {
+    server.use(http.get('/api/service/ssh/blocked', () => HttpResponse.json({ error: 'failed' }, { status: 502 })))
+    await open()
+    await click('Show blocked addresses')
+    expect(await screen.findByText('Failed to load the blocked addresses.')).toBeInTheDocument()
+    server.use(http.get('/api/service/ssh/blocked', () => HttpResponse.json({ addresses: [] })))
+    await click('Show blocked addresses')
+    expect(await screen.findByText('No address is blocked now.')).toBeInTheDocument()
+  })
+
+  it('has no blocked addresses without the protection', async () => {
+    load({ ssh: {} })
+    await open()
+    expect(screen.getByRole('region', { name: 'Host keys' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Blocked addresses' })).not.toBeInTheDocument()
+  })
+
   it('names the consequence before it is removed', async () => {
     await open()
     await click('Remove SSH')

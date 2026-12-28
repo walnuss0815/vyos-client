@@ -45,6 +45,7 @@ test('shows the state of the router on the Dashboard', async ({ page }) => {
   await expect(fact('CPU')).toContainText(/[1-9]\d* cores?/)
   await expect(fact('Memory')).toContainText(/[\d.]+ [MG]B \/ [\d.]+ [MG]B\d+% used/)
   await expect(fact('Storage')).not.toContainText(/…|—/)
+  await expect(fact('Connections')).toContainText(/\d+of 262,144 possible/)
 
   // A rate needs two polls.
   for (const name of [/CPU load: latest \d+%/, /Memory used: latest \d+%/, /^eth0, .*Download: latest .*B\/s/]) {
