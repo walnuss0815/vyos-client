@@ -120,7 +120,14 @@ export const SERVICE_PAGES = [
     ],
   },
   { to: '/service/dhcp-relay', title: 'DHCP relay' },
-  { to: '/service/dns-forwarding', title: 'DNS forwarding' },
+  {
+    to: '/service/dns-forwarding',
+    title: 'DNS forwarding',
+    tabs: [
+      { to: '/service/dns-forwarding/settings', label: 'Settings' },
+      { to: '/service/dns-forwarding/records', label: 'Own records' },
+    ],
+  },
   { to: '/service/dns-dynamic', title: 'Dynamic DNS' },
   { to: '/service/router-advert', title: 'Router advertisements' },
   {

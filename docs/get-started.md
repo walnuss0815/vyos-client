@@ -157,6 +157,9 @@ that is down, a red bar above every page says so. It opens to a list with links.
   leases and how full each network is. You can make DHCP leases static.
   NTP shows whether the clock is in sync, Dynamic DNS the last result for each
   host name, DNS forwarding how full its cache is, and LLDP the neighbors.
+  Under DNS forwarding > Own records you give devices names, such as
+  `nas.home.example.com`. The router then answers for the whole domain: names
+  without a record don't exist for your devices, even if they do on the internet.
   SSH shows the fingerprints of the router and the addresses it blocks.
   Be careful with the HTTPS API: this app needs it, so use Safe apply for
   changes to it.

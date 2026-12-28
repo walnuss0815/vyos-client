@@ -11,6 +11,7 @@ import LoadState from '../../components/LoadState'
 import RowAction from '../../components/RowAction'
 import Section from '../../components/Section'
 import SelectField from '../../components/SelectField'
+import DnsForwardingOptions from '../../components/service/DnsForwardingOptions'
 import ServiceSwitch from '../../components/ServiceSwitch'
 import SettingsForm from '../../components/SettingsForm'
 import StatusPanel from '../../components/StatusPanel'
@@ -83,7 +84,7 @@ export default function DnsForwardingPage() {
           <ForwardingForm config={dnsForwarding} />
         </Section>
         <Section
-          title="Domains"
+          title="Forwarded domains"
           help="Questions about these domains go to servers of their own, such as those of a company network."
           action={<Button onClick={() => setForm({})}>Add domain</Button>}
         >
@@ -226,6 +227,7 @@ function ForwardingForm({ config, onClose }: { config: QueuedNode<DnsForwardingC
       committed={config.committed}
       toOps={dnsForwardingToOps}
       onClose={onClose}
+      long
     >
       {({ values, update, submitted }) => {
         const field = <K extends keyof DnsForwardingValues>(key: K) => ({
@@ -326,6 +328,7 @@ function ForwardingForm({ config, onClose }: { config: QueuedNode<DnsForwardingC
                 />
               </Stack>
             </Fieldset>
+            <DnsForwardingOptions values={values} update={update} submitted={submitted} />
           </Stack>
         )
       }}

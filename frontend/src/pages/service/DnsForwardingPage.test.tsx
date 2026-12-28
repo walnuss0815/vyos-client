@@ -113,6 +113,49 @@ describe('DnsForwardingPage', () => {
     ])
   })
 
+  it('changes the rare options, and shows only groups with values', async () => {
+    load({ dns: { forwarding: { ...SERVICE.dns.forwarding, options: { 'ecs-ipv4-bits': '20' } } } })
+    renderWithProviders(<DnsForwardingPage />)
+    await screen.findByText('corp.example.com')
+    expect(field('Bits of IPv4 addresses')).toHaveValue('20')
+    expect(screen.queryByRole('textbox', { name: 'Prefix' })).not.toBeInTheDocument()
+
+    await click('Devices with only IPv6 (DNS64)')
+    await fill(field('Prefix'), '64:ff9b::/64')
+    expect(field('Prefix')).toHaveAccessibleDescription('Enter a prefix with the length /96.')
+    await fill(field('Prefix'), '64:ff9b::/96')
+    await fill(field('Bits of IPv4 addresses'), '')
+    await click('Contact with other servers')
+    await userEvent.type(choice('Never ask'), '!192.168.1.53,')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...PATH, 'recursion-exclude-address'], value: '!192.168.1.53', additive: true },
+      { op: 'set', path: [...PATH, 'dns64-prefix'], value: '64:ff9b::/96' },
+      { op: 'delete', path: [...PATH, 'options', 'ecs-ipv4-bits'] },
+    ])
+  })
+
+  it('loads a zone from one source', async () => {
+    renderWithProviders(<DnsForwardingPage />)
+    await screen.findByText('corp.example.com')
+    await click('Zones to load completely')
+    await click('Add zone')
+    const zone = within(screen.getByRole('group', { name: 'zone 1' }))
+    await fill(zone.getByRole('textbox', { name: 'Domain' }), 'example.org')
+    await click('Queue changes')
+    expect(zone.getByText('Enter this or a DNS server.')).toBeInTheDocument()
+    await fill(zone.getByRole('textbox', { name: 'From a web address' }), 'https://example.org/zone')
+    await fill(zone.getByRole('textbox', { name: 'Or from a DNS server' }), '192.0.2.53')
+    expect(zone.getByText('Only one of both is possible.')).toBeInTheDocument()
+    await fill(zone.getByRole('textbox', { name: 'From a web address' }), '')
+    await userEvent.click(zone.getByRole('checkbox', { name: /^Load only when/ }))
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...PATH, 'zone-cache', 'example.org', 'source', 'axfr'], value: '192.0.2.53' },
+      { op: 'set', path: [...PATH, 'zone-cache', 'example.org', 'options', 'refresh', 'on-reload'] },
+    ])
+  })
+
   it('shows how full the cache is', async () => {
     server.use(
       http.get('/api/service/dns/forwarding/status', () =>

@@ -252,7 +252,8 @@ of leases),
 `service-router-advert.spec.ts` (prefixes, name servers and a route,
 likewise), `service-status.spec.ts` (the live state of NTP, Dynamic DNS, DNS
 forwarding and LLDP without a partner, and checks for updates against a small
-server of the test), `live-states.spec.ts` (the hardware of the VM, SSH host
+server of the test), `service-dns-records.spec.ts` (own DNS records of every
+type and the rare options of DNS forwarding, created, changed and deleted), `live-states.spec.ts` (the hardware of the VM, SSH host
 keys and blocked addresses, the members of a dynamic firewall group and the
 routes of a VRF), `routing-bgp.spec.ts` (neighbors, a peer group,
 networks and redistribution, created, changed and removed, and the state of

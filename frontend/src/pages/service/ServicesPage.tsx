@@ -47,7 +47,13 @@ export default function ServicesPage() {
       state: config.routerAdvert,
       entries: count('interface', 'router-advert', 'interface'),
     },
-    { area: 'Names', name: 'DNS forwarding', to: '/service/dns-forwarding', state: config.dnsForwarding },
+    {
+      area: 'Names',
+      name: 'DNS forwarding',
+      to: '/service/dns-forwarding',
+      state: config.dnsForwarding,
+      entries: count('own domain', 'dns', 'forwarding', 'authoritative-domain'),
+    },
     {
       area: 'Names',
       name: 'Dynamic DNS',

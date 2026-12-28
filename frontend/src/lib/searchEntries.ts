@@ -1,5 +1,6 @@
 import { asArray, isRecord } from './configTree'
 import { treeAddress } from './configTreeLink'
+import { DNS_RECORD_TYPES } from './dnsRecordForm'
 import { GROUP_TYPES, groupTypeTitle } from './firewallTypes'
 import { isMaskedPath, isSensitiveLeaf, MASK_PLACEHOLDER } from './masking'
 import { QOS_POLICY_TYPES } from './qosPolicyForm'
@@ -141,8 +142,15 @@ const ROWS: Row[] = [
   }),
   ['service dhcp-relay', 'DHCP relay', '/service/dhcp-relay'],
   ['service dhcpv6-relay', 'DHCPv6 relay', '/service/dhcp-relay#dhcpv6-relay'],
-  ['service dns forwarding', 'Settings', '/service/dns-forwarding'],
-  ['service dns forwarding domain *', 'Domain $1', '/service/dns-forwarding'],
+  ['service dns forwarding', 'Settings', '/service/dns-forwarding/settings'],
+  ['service dns forwarding domain *', 'Forwarded domain $1', '/service/dns-forwarding/settings'],
+  ['service dns forwarding zone-cache *', 'Loaded zone $1', '/service/dns-forwarding/settings'],
+  ['service dns forwarding authoritative-domain *', 'Own domain $1', '/service/dns-forwarding/records/$1'],
+  ...DNS_RECORD_TYPES.map((type): Row => [
+    `service dns forwarding authoritative-domain * records ${type} *`,
+    `${type.toUpperCase()} record $2.$1`,
+    '/service/dns-forwarding/records/$1',
+  ]),
   ['service dns dynamic name *', 'Update $1', '/service/dns-dynamic'],
   ['service router-advert interface *', 'Interface $1', '/service/router-advert/$1'],
   ['service ndp-proxy interface *', 'Interface $1', '/service/ndp-proxy'],

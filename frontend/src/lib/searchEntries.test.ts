@@ -164,3 +164,17 @@ describe('searchEntries', () => {
     }
   })
 })
+
+it('finds a DNS record by its full name and its address', () => {
+  const records = { a: { nas: { address: '192.0.2.10' } }, cname: { www: { target: 'nas.example.com' } } }
+  const config = { service: { dns: { forwarding: { 'authoritative-domain': { 'example.com': { records } } } } } }
+  const index = searchIndex(searchEntries(config))
+  for (const query of ['nas.example.com', '192.0.2.10']) {
+    expect(search(index, query)[0].results[0]).toMatchObject({
+      group: 'DNS forwarding',
+      title: 'A record nas.example.com',
+      to: '/service/dns-forwarding/records/example.com',
+    })
+  }
+  expect(search(index, 'www')[0].results[0].title).toBe('CNAME record www.example.com')
+})
