@@ -1042,6 +1042,27 @@ without an algorithm. The forms reject these. Some nodes mean something when
 they are empty (`sticky-connections`, `limit`, `http-check`, `check`) or make
 VyOS fail (`logging`, `http-compression`), so they are deleted as a whole.
 
+## Own DNS records: what VyOS accepts but shouldn't
+
+`service dns forwarding authoritative-domain` makes the router answer for a
+whole domain. Checked with real queries:
+
+- Names without a record don't exist, also if the domain has no records left or
+  all of them are disabled. So the page deletes the domain with its last record.
+  Only disabling the domain brings back the answers from the internet.
+- A static host name, or one from the DHCP server, is used instead of a record
+  with the same name. Only those get a reverse lookup (PTR) by themselves.
+- A forwarded domain with the same name wins. The page says so.
+- The wildcard is called `any` and exists only for A and AAAA records.
+- VyOS accepts some values with which the DNS server doesn't start, so that
+  nobody gets answers: names with an empty part (`a..b`), texts that end with a
+  single backslash and the SRV port 65536. The form rejects these, and NAPTR
+  rules without a service or replacement, on which VyOS fails.
+
+TXT and SPF records with names like `default._domainkey` are masked like
+secrets, see [Secret masking](#secret-masking). The form can reveal and replace
+their text.
+
 ## High Availability: two config trees, one shared status-parsing pattern
 
 `high-availability vrrp` (VRRP groups/sync-groups) and `service

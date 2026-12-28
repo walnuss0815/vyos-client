@@ -12,6 +12,8 @@ export interface ListFieldProps
   suggestions?: string[]
   /** What is wrong with one of the values, if anything. */
   check?: (value: string) => string | undefined
+  /** Values can contain commas, so that only Enter adds one. */
+  commas?: boolean
   /** A short explanation behind an "i" icon in the field. */
   hint?: string
 }
@@ -25,6 +27,7 @@ export default function ListField({
   check,
   error,
   hint,
+  commas,
   placeholder,
   ...props
 }: ListFieldProps) {
@@ -48,7 +51,7 @@ export default function ListField({
       onSearchChange={(text) => setOpen(text !== '')}
       onClick={() => setOpen(true)}
       isDuplicate={(value, current) => current.includes(value.trim())}
-      splitChars={[',', '\n']}
+      splitChars={commas ? ['\n'] : [',', '\n']}
       onKeyDown={(e) => {
         // TagsInput leaves Enter to the form when there is nothing to add.
         if (e.key === 'Enter' && !e.currentTarget.value.trim()) e.preventDefault()

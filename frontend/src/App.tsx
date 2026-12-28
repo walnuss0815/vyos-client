@@ -91,6 +91,8 @@ const DhcpRelayPage = lazyPage(() => import('./pages/service/DhcpRelayPage'))
 const Dhcpv6LeasesPage = lazyPage(() => import('./pages/service/Dhcpv6LeasesPage'))
 const Dhcpv6NetworkPage = lazyPage(() => import('./pages/service/Dhcpv6NetworkPage'))
 const Dhcpv6ServerPage = lazyPage(() => import('./pages/service/Dhcpv6ServerPage'))
+const DnsDomainPage = lazyPage(() => import('./pages/service/DnsDomainPage'))
+const DnsDomainsPage = lazyPage(() => import('./pages/service/DnsDomainsPage'))
 const DnsDynamicPage = lazyPage(() => import('./pages/service/DnsDynamicPage'))
 const DnsForwardingPage = lazyPage(() => import('./pages/service/DnsForwardingPage'))
 const EventHandlerPage = lazyPage(() => import('./pages/service/EventHandlerPage'))
@@ -256,7 +258,12 @@ export default function App() {
             <Route path="ssh" element={<SshPage />} />
             <Route path="https" element={<HttpsPage />} />
             <Route path="dns-dynamic" element={<DnsDynamicPage />} />
-            <Route path="dns-forwarding" element={<DnsForwardingPage />} />
+            <Route path="dns-forwarding">
+              <Route index element={<AreaIndex to="settings" page={DnsForwardingPage} />} />
+              <Route path="settings" element={<DnsForwardingPage />} />
+              <Route path="records" element={<DnsDomainsPage />} />
+              <Route path="records/:name" element={<DnsDomainPage />} />
+            </Route>
             <Route path="router-advert" element={<RouterAdvertPage />} />
             <Route path="router-advert/:name" element={<RouterAdvertInterfacePage />} />
             <Route path="dhcpv6-server">
