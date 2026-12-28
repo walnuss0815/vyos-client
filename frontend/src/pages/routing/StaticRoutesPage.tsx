@@ -1,43 +1,37 @@
-import { Alert, Badge, Button, Fieldset, SimpleGrid, Stack } from '@mantine/core'
+import { Badge, Button, Group, NativeSelect, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
-import CheckField from '../../components/CheckField'
+import { useNavigate, useParams } from 'react-router-dom'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
-import EntriesField from '../../components/EntriesField'
 import FormDrawer from '../../components/FormDrawer'
-import InterfaceField from '../../components/InterfaceField'
-import ListField from '../../components/ListField'
 import LoadState from '../../components/LoadState'
+import QueuedBadge from '../../components/QueuedBadge'
 import RowAction from '../../components/RowAction'
+import StaticRouteForm from '../../components/routing/StaticRouteForm'
 import Section from '../../components/Section'
-import SelectField from '../../components/SelectField'
 import TextField from '../../components/TextField'
-import { useInterfaceNames } from '../../hooks/useInterfaceNames'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
-import { ipAddressError, newNameError, numberError, prefixError } from '../../lib/fieldChecks'
+import { useRoutingTables } from '../../hooks/useRoutingTables'
+import { descriptionError, numberError } from '../../lib/fieldChecks'
+import { usersOfTable } from '../../lib/policyRoutes'
 import type { Queued } from '../../lib/queuedRows'
+import { tableLabel, tableToOps, type RoutingTable } from '../../lib/routingTables'
 import { compareNames } from '../../lib/sortable'
 import {
-  blankDiscard,
-  blankRoutePath,
-  blankStaticRoute,
-  DISCARD_KINDS,
+  DEFAULT_ROUTES,
+  describePaths,
   isDefaultRoute,
-  parseStaticRoutes,
   staticRoutePath,
-  staticRouteToOps,
-  type Discard,
-  type DiscardKind,
+  tablePath,
   type RouteFamily,
-  type RoutePath,
   type StaticRoute,
-  type StaticRouteValues,
 } from '../../lib/staticRouteForm'
 import { queueChanges } from '../../store/pendingChanges'
+import { forgetUnqueuedInput } from '../../store/unqueuedInput'
 
 const FAMILIES = [
-  { family: 'ipv4', label: 'IPv4', prefix: '198.51.100.0/24', nextHop: '192.0.2.1' },
-  { family: 'ipv6', label: 'IPv6', prefix: '2001:db8:1::/48', nextHop: '2001:db8::1' },
+  { family: 'ipv4', label: 'IPv4' },
+  { family: 'ipv6', label: 'IPv6' },
 ] as const
 
 const columns: Column<StaticRoute>[] = [
@@ -59,272 +53,222 @@ const columns: Column<StaticRoute>[] = [
   },
 ]
 
-function describePaths(route: StaticRoute): string[] {
-  const describe = (path: string, { distance, tag, disabled }: Partial<RoutePath & Discard>) =>
-    [path, distance && `distance ${distance}`, tag && `tag ${tag}`, disabled && '(disabled)'].filter(Boolean).join(' ')
-  const paths = [
-    ...route.nextHops.map((path) => describe(path.via, path)),
-    ...route.interfaces.map((path) => describe(path.via, path)),
-    ...route.dhcpInterfaces.map((name) => `DHCP gateway on ${name}`),
-    ...DISCARD_KINDS.filter((kind) => route[kind].active).map((kind) =>
-      describe(kind, { ...route[kind], disabled: route.disabledDiscards.includes(kind) }),
-    ),
-  ]
-  return paths.length > 0 ? paths : ['none']
-}
-
 export default function StaticRoutesPage() {
-  const { rows, loaded, isError } = useQueuedConfig('protocols')
+  const { table } = useParams()
+  const { loaded, isError, tables, routesOf, vrfOf } = useRoutingTables()
+  const isDeleted = tables.some(({ number, queued }) => number === table && queued === 'deleted')
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load static routes.">
+      <TableChoice table={table} tables={tables} vrfOf={vrfOf} />
+      {/* Another table is another page: an open form must not carry over. */}
       {FAMILIES.map(({ family }) => (
         <RouteSection
-          key={family}
+          key={`${table} ${family}`}
           family={family}
-          routes={rows(
-            (protocols) => parseStaticRoutes(protocols, family),
-            (route) => staticRoutePath(family, route.destination),
-          )}
+          table={table}
+          routes={routesOf(table, family)}
+          isDeleted={isDeleted}
         />
       ))}
     </LoadState>
   )
 }
 
-function RouteSection({ family, routes }: { family: RouteFamily; routes: Queued<StaticRoute>[] }) {
+interface TableChoiceProps {
+  /** undefined = the main one. */
+  table?: string
+  tables: Queued<RoutingTable>[]
+  vrfOf: (table: string) => string | undefined
+}
+
+/** Chooses which routing table the page shows, and adds, edits and deletes
+ * the tables besides the main one. */
+function TableChoice({ table, tables, vrfOf }: TableChoiceProps) {
+  const navigate = useNavigate()
+  const policy = useQueuedConfig('policy').node((policy) => ({ policy }), ['policy']).policy
+  const [form, setForm] = useState<{ table?: RoutingTable }>()
+
+  const row = tables.find(({ number }) => number === table)
+  const users = table ? usersOfTable(policy, table) : []
+  const open = (number: string) =>
+    void navigate(number ? `/protocols/static/${encodeURIComponent(number)}` : '/protocols/static')
+
+  return (
+    <Stack gap="xs" mb="md">
+      <Group gap="xs" align="flex-end">
+        <NativeSelect
+          label="Routing table"
+          value={table ?? ''}
+          onChange={(e) => open(e.target.value)}
+          data={[
+            { value: '', label: 'main: the normal routes' },
+            ...tables.map(({ number }) => ({ value: number, label: tableLabel(number, tables) })),
+            ...(table && !row ? [table] : []),
+          ]}
+        />
+        {row && (
+          <Group gap={2} h={30}>
+            {row.queued && <QueuedBadge kind={row.queued} />}
+            {row.queued !== 'deleted' && (
+              <RowAction kind="edit" target={`table ${row.number}`} onClick={() => setForm({ table: row })} />
+            )}
+            <DeleteAction
+              row={row}
+              path={tablePath(row.number)}
+              target={`table ${row.number}`}
+              warning={`All its routes are deleted too.${users.length > 0 ? ` These send traffic to it, which then takes the normal route: ${users.join(', ')}.` : ''}`}
+            />
+          </Group>
+        )}
+        <Button variant="default" onClick={() => setForm({})}>
+          Add table
+        </Button>
+      </Group>
+      {table && (
+        <Text size="xs" c="dimmed">
+          {users.length > 0
+            ? `Only for the traffic that these send here: ${users.join(', ')}.`
+            : 'Nothing sends traffic to this table yet. Rules under Policy, Policy Routes and Local Route can do that.'}
+        </Text>
+      )}
+      {form && (
+        <TableForm
+          table={form.table}
+          tables={tables}
+          vrfOf={vrfOf}
+          onQueued={open}
+          onClose={() => setForm(undefined)}
+        />
+      )}
+    </Stack>
+  )
+}
+
+interface TableFormProps extends Omit<TableChoiceProps, 'table'> {
+  /** undefined = adding a new table. */
+  table?: RoutingTable
+  onQueued: (number: string) => void
+  onClose: () => void
+}
+
+function TableForm({ table, tables, vrfOf, onQueued, onClose }: TableFormProps) {
+  const [numberInput, setNumber] = useState(table?.number ?? '')
+  const [description, setDescription] = useState(table?.description ?? '')
+  const number = numberInput.trim()
+
+  function newNumberError(submitted: boolean) {
+    if (!number) return submitted && 'Enter a number.'
+    const existing = tables.find((other) => other.number === number)
+    if (existing?.queued === 'deleted') return `Commit the deletion of table ${number} before you add it again.`
+    if (existing) return `Table ${number} already exists.`
+    const vrf = vrfOf(number)
+    return numberError(number, 1, 200) ?? (vrf && `This is the table of the VRF ${vrf}.`)
+  }
+
+  return (
+    <FormDrawer
+      title={table ? `Edit table ${number}` : 'Add table'}
+      dirty={number !== (table?.number ?? '') || description.trim() !== (table?.description ?? '')}
+      onSubmit={() => {
+        queueChanges(tableToOps(number, table?.description, description), {
+          kind: table ? 'changed' : 'new',
+          text: `table ${number}`,
+        })
+        // It is queued now, so opening the table must not ask about it.
+        forgetUnqueuedInput()
+        onQueued(number)
+      }}
+      onClose={onClose}
+    >
+      {(submitted) => (
+        <Stack gap="sm">
+          <TextField
+            label="Number"
+            required={!table}
+            data-autofocus={table ? undefined : true}
+            disabled={!!table}
+            inputMode="numeric"
+            placeholder="100"
+            value={numberInput}
+            onChange={setNumber}
+            error={!table && newNumberError(submitted)}
+          />
+          <TextField
+            label="Description"
+            data-autofocus={table ? true : undefined}
+            placeholder="VPN"
+            value={description}
+            onChange={setDescription}
+            error={descriptionError(description)}
+          />
+        </Stack>
+      )}
+    </FormDrawer>
+  )
+}
+
+interface RouteSectionProps {
+  family: RouteFamily
+  table?: string
+  routes: Queued<StaticRoute>[]
+  /** Whether the whole table is queued for deletion. */
+  isDeleted: boolean
+}
+
+function RouteSection({ family, table, routes, isDeleted }: RouteSectionProps) {
   const { label } = FAMILIES.find((f) => f.family === family)!
   const [form, setForm] = useState<{ route?: StaticRoute }>()
 
   return (
-    <Section title={`${label} routes`} action={<Button onClick={() => setForm({})}>Add {label} route</Button>}>
+    <Section
+      title={`${label} routes`}
+      action={
+        <Button disabled={isDeleted} onClick={() => setForm({})}>
+          Add {label} route
+        </Button>
+      }
+    >
       <DataTable
         rows={routes}
         rowKey={(route) => route.destination}
         columns={columns}
         badges={(route) => isDefaultRoute(route.destination) && <Badge color="gray">Default route</Badge>}
         actions={(route) => {
-          const target = `static route ${route.destination}`
+          const target = `static route ${route.destination}${table ? ` in table ${table}` : ''}`
           return (
             <>
               {route.queued !== 'deleted' && (
                 <RowAction kind="edit" target={target} onClick={() => setForm({ route })} />
               )}
-              <DeleteAction
-                row={route}
-                path={staticRoutePath(family, route.destination)}
-                target={target}
-                warning={
-                  isDefaultRoute(route.destination)
-                    ? 'This is the default route. Without it, the router can lose its internet access, and you can lose access to this app.'
-                    : undefined
-                }
-              />
+              {!isDeleted && (
+                <DeleteAction
+                  row={route}
+                  path={staticRoutePath(family, route.destination, table)}
+                  target={target}
+                  warning={isDefaultRoute(route.destination) ? deleteWarning(table) : undefined}
+                />
+              )}
             </>
           )
         }}
         empty={`No ${label} static routes yet.`}
       />
-      {form && <RouteForm family={family} route={form.route} routes={routes} onClose={() => setForm(undefined)} />}
+      {form && (
+        <StaticRouteForm
+          family={family}
+          table={table}
+          route={form.route}
+          suggested={table && !routes.some((route) => isDefaultRoute(route.destination)) ? DEFAULT_ROUTES[family] : ''}
+          routes={routes}
+          onClose={() => setForm(undefined)}
+        />
+      )}
     </Section>
   )
 }
 
-interface RouteFormProps {
-  family: RouteFamily
-  /** undefined = adding a new route. */
-  route?: StaticRoute
-  /** All routes of the family. */
-  routes: Queued<StaticRoute>[]
-  onClose: () => void
-}
-
-function RouteForm({ family, route, routes, onClose }: RouteFormProps) {
-  const { label, prefix, nextHop } = FAMILIES.find((f) => f.family === family)!
-  const ipv6 = family === 'ipv6'
-  const [destinationInput, setDestination] = useState(route?.destination ?? '')
-  const [values, setValues] = useState<StaticRouteValues>(route ?? blankStaticRoute())
-  const interfaceNames = useInterfaceNames()
-
-  const destination = destinationInput.trim()
-  const ops = staticRouteToOps(family, destination, route, values)
-  const hasPath =
-    values.nextHops.length + values.interfaces.length + values.dhcpInterfaces.length > 0 ||
-    DISCARD_KINDS.some((kind) => values[kind].active)
-
-  // VyOS accepts only one of them, unless the other is disabled.
-  const discardKind = DISCARD_KINDS.filter((kind) => values[kind].active).sort(
-    (a, b) => Number(isDisabled(a)) - Number(isDisabled(b)),
-  )[0]
-  const discard = discardKind ? values[discardKind] : blankDiscard()
-
-  function isDisabled(kind: DiscardKind) {
-    return route?.disabledDiscards.includes(kind) ?? false
-  }
-
-  function updateDiscard(changed: Partial<Discard>) {
-    update({ [discardKind]: { ...discard, ...changed } })
-  }
-
-  function update(changed: Partial<StaticRouteValues>) {
-    setValues((v) => ({ ...v, ...changed }))
-  }
-
-  function destinationError(submitted: boolean) {
-    if (route) return
-    if (!destination) return submitted && 'Enter a destination.'
-    return (
-      prefixError(destination, ipv6) ??
-      newNameError(
-        destination,
-        routes.map((other) => ({ name: other.destination, queued: other.queued })),
-      )
-    )
-  }
-
-  function viaError(paths: RoutePath[], index: number, submitted: boolean) {
-    const via = paths[index].via.trim()
-    if (!via) return submitted && 'Fill this in, or remove the entry.'
-    if (paths.findIndex((path) => path.via.trim() === via) !== index) return `${via} is already in the list.`
-  }
-
-  const distanceField = (distance: string, onChange: (distance: string) => void) => (
-    <TextField
-      label="Distance"
-      inputMode="numeric"
-      placeholder="1"
-      value={distance}
-      onChange={onChange}
-      error={numberError(distance, 1, 255)}
-      hint="The router uses the path with the lowest distance. The others are only used when it fails."
-    />
-  )
-
-  const pathFields = (path: RoutePath, updatePath: (path: Partial<RoutePath>) => void) => (
-    <>
-      {distanceField(path.distance, (distance) => updatePath({ distance }))}
-      <CheckField label="Disabled" value={path.disabled} onChange={(disabled) => updatePath({ disabled })} />
-    </>
-  )
-
-  return (
-    <FormDrawer
-      title={route ? `Edit static route ${destination}` : `Add ${label} route`}
-      dirty={ops.length > 0 || (!route && destination !== '')}
-      onSubmit={() =>
-        queueChanges(ops, { kind: route ? 'changed' : 'new', text: `static route ${destination}` })
-      }
-      onClose={onClose}
-    >
-      {(submitted) => (
-        <Stack gap="sm">
-          {isDefaultRoute(destination) && (
-            <Alert color="yellow" py="xs">
-              This is the default route. If its path doesn't work, the router can lose its internet access, and you can
-              lose access to this app. Use Safe apply for such a change.
-            </Alert>
-          )}
-          <TextField
-            label="Destination"
-            required={!route}
-            data-autofocus={route ? undefined : true}
-            disabled={!!route}
-            placeholder={prefix}
-            value={destinationInput}
-            onChange={setDestination}
-            error={destinationError(submitted)}
-            hint={route ? undefined : `The network to reach, or ${ipv6 ? '::/0' : '0.0.0.0/0'} for the default route.`}
-          />
-
-          <EntriesField
-            legend="Next hops"
-            entryName="next hop"
-            entries={values.nextHops}
-            onChange={(nextHops) => update({ nextHops })}
-            blank={blankRoutePath}
-            error={submitted && !hasPath && 'Add at least one path, here or below.'}
-          >
-            {(path, updatePath, isNew) => (
-              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
-                <TextField
-                  label="Address"
-                  disabled={!isNew}
-                  placeholder={nextHop}
-                  value={path.via}
-                  onChange={(via) => updatePath({ via })}
-                  error={viaError(values.nextHops, values.nextHops.indexOf(path), submitted) || ipAddressError(path.via, label)}
-                />
-                {pathFields(path, updatePath)}
-              </SimpleGrid>
-            )}
-          </EntriesField>
-
-          <EntriesField
-            legend="Interfaces without a next hop"
-            entryName="interface"
-            entries={values.interfaces}
-            onChange={(interfaces) => update({ interfaces })}
-            blank={blankRoutePath}
-          >
-            {(path, updatePath, isNew) => (
-              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
-                <InterfaceField
-                  label="Interface"
-                  disabled={!isNew}
-                  placeholder="wg0"
-                  value={path.via}
-                  onChange={(via) => updatePath({ via })}
-                  error={viaError(values.interfaces, values.interfaces.indexOf(path), submitted)}
-                />
-                {pathFields(path, updatePath)}
-              </SimpleGrid>
-            )}
-          </EntriesField>
-
-          {!ipv6 && (
-            <ListField
-              label="Gateway from DHCP on"
-              placeholder="eth0"
-              suggestions={interfaceNames}
-              value={values.dhcpInterfaces}
-              onChange={(dhcpInterfaces) => update({ dhcpInterfaces })}
-              hint="Interfaces that get their address by DHCP. The route uses the gateway that they get with it."
-            />
-          )}
-
-          <Fieldset legend="Drop the traffic">
-            <Stack gap="xs">
-              <SelectField
-                label="Drop"
-                options={DISCARD_KINDS}
-                empty="No"
-                value={discardKind ?? ''}
-                onChange={(kind) =>
-                  update({
-                    ...(discardKind && { [discardKind]: blankDiscard() }),
-                    ...(kind && { [kind]: { ...discard, active: true } }),
-                  })
-                }
-                hint="Blackhole drops the traffic silently. Reject also tells the sender that the destination can't be reached."
-              />
-              {discardKind && (
-                <SimpleGrid cols={2} spacing="xs">
-                  {distanceField(discard.distance, (distance) => updateDiscard({ distance }))}
-                  <TextField
-                    label="Tag"
-                    inputMode="numeric"
-                    placeholder="none"
-                    value={discard.tag}
-                    onChange={(tag) => updateDiscard({ tag })}
-                    error={numberError(discard.tag, 1, 4294967295)}
-                    hint="A number that route maps can match."
-                  />
-                </SimpleGrid>
-              )}
-            </Stack>
-          </Fieldset>
-        </Stack>
-      )}
-    </FormDrawer>
-  )
-}
+const deleteWarning = (table?: string) =>
+  table
+    ? `This is the default route of table ${table}. Without it, the traffic that is sent to this table takes the normal route.`
+    : 'This is the default route. Without it, the router can lose its internet access, and you can lose access to this app.'

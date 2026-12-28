@@ -19,6 +19,12 @@ import {
 } from '../../lib/firewallRulesetForm'
 import { FAMILY_LABELS, type FirewallRuleset } from '../../lib/firewallTypes'
 
+const LOCKOUT = {
+  edit: 'This rule can decide whether you reach the router, including this app. Use Safe apply for the commit.',
+  delete:
+    'You can lose access to the router, including this app, if this rule lets you in. Use Safe apply for the commit.',
+}
+
 export default function RulesetDetailPage() {
   const { family, kind, id = '' } = useParams()
   if ((family !== 'ipv4' && family !== 'ipv6') || (kind !== 'base' && kind !== 'custom')) {
@@ -77,7 +83,7 @@ function RulesetPage({ rulesetRef }: { rulesetRef: RulesetRef }) {
                 {(form) => <RulesetFields rulesetRef={rulesetRef} guardsRouter={guards} {...form} />}
               </SettingsForm>
             </Section>
-            <RuleList rulesetRef={rulesetRef} deleted={row.queued === 'deleted'} guardsRouter={guards} />
+            <RuleList rulesetRef={rulesetRef} deleted={row.queued === 'deleted'} lockout={guards ? LOCKOUT : undefined} />
           </>
         )}
       </EntryPage>

@@ -77,6 +77,8 @@ const MatchGroupsPage = lazyPage(() => import('./pages/qos/MatchGroupsPage'))
 const ListsPage = lazyPage(() => import('./pages/policy/ListsPage'))
 const LocalRoutePage = lazyPage(() => import('./pages/policy/LocalRoutePage'))
 const PrefixListsPage = lazyPage(() => import('./pages/policy/PrefixListsPage'))
+const PolicyRoutePage = lazyPage(() => import('./pages/policy/PolicyRoutePage'))
+const PolicyRoutesPage = lazyPage(() => import('./pages/policy/PolicyRoutesPage'))
 const RouteMapsPage = lazyPage(() => import('./pages/policy/RouteMapsPage'))
 const CAsPage = lazyPage(() => import('./pages/pki/CAsPage'))
 const CertificatesPage = lazyPage(() => import('./pages/pki/CertificatesPage'))
@@ -208,6 +210,7 @@ export default function App() {
             <Route index element={<AreaIndex to="live" page={LiveRoutesPage} />} />
             <Route path="live" element={<LiveRoutesPage />} />
             <Route path="static" element={<StaticRoutesPage />} />
+            <Route path="static/:table" element={<StaticRoutesPage />} />
             <Route path="bgp" element={<BGPPage />} />
             <Route path="ospf" element={<OSPFPage />} />
             <Route path="ospfv3" element={<OSPFv3Page />} />
@@ -248,6 +251,8 @@ export default function App() {
             <Route path="lists" element={<ListsPage />} />
             <Route path="route-maps" element={<RouteMapsPage />} />
             <Route path="local-route" element={<LocalRoutePage />} />
+            <Route path="routes" element={<PolicyRoutesPage />} />
+            <Route path="routes/:family/:name" element={<PolicyRoutePage />} />
           </Route>
 
           <Route path="/pki" element={<PKILayout />}>

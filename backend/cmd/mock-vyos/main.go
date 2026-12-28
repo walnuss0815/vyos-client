@@ -1154,6 +1154,7 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 
 	seedFirewallRules(fake)
 	seedDNSRecords(fake)
+	seedPolicyRoutes(fake)
 	seedShowOutputs(fake, elapsed)
 	seedTrafficStatus(fake)
 	seedVPNStatus(fake)

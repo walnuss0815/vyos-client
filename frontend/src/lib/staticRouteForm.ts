@@ -54,18 +54,37 @@ export const blankStaticRoute = (): StaticRouteValues => ({
   reject: blankDiscard(),
 })
 
-export const staticRoutePath = (family: RouteFamily, destination: string) => [
-  'protocols',
-  'static',
+/** Without a `table`, the main one: that of the normal routes. */
+export const staticRoutePath = (family: RouteFamily, destination: string, table?: string) => [
+  ...(table ? tablePath(table) : ['protocols', 'static']),
   NODES[family],
   destination,
 ]
 
+export const tablePath = (table: string, ...rest: string[]) => ['protocols', 'static', 'table', table, ...rest]
+
+export const DEFAULT_ROUTES: Record<RouteFamily, string> = { ipv4: '0.0.0.0/0', ipv6: '::/0' }
 export const isDefaultRoute = (destination: string) => destination.endsWith('/0')
 
+/** Each path of a route in short, such as "192.0.2.1 distance 10". */
+export function describePaths(route: StaticRoute): string[] {
+  const describe = (path: string, { distance, tag, disabled }: Partial<RoutePath & Discard>) =>
+    [path, distance && `distance ${distance}`, tag && `tag ${tag}`, disabled && '(disabled)'].filter(Boolean).join(' ')
+  const paths = [
+    ...route.nextHops.map((path) => describe(path.via, path)),
+    ...route.interfaces.map((path) => describe(path.via, path)),
+    ...route.dhcpInterfaces.map((name) => `DHCP gateway on ${name}`),
+    ...DISCARD_KINDS.filter((kind) => route[kind].active).map((kind) =>
+      describe(kind, { ...route[kind], disabled: route.disabledDiscards.includes(kind) }),
+    ),
+  ]
+  return paths.length > 0 ? paths : ['none']
+}
+
 /** Reads the routes from the configuration below `protocols`. */
-export function parseStaticRoutes(protocols: unknown, family: RouteFamily): StaticRoute[] {
-  const routes = child(child(protocols, 'static'), NODES[family])
+export function parseStaticRoutes(protocols: unknown, family: RouteFamily, table?: string): StaticRoute[] {
+  const main = child(protocols, 'static')
+  const routes = child(table ? child(child(main, 'table'), table) : main, NODES[family])
   return Object.entries(isRecord(routes) ? routes : {})
     .sort(([a], [b]) => compareNames(a, b))
     .map(([destination, route]) => ({
@@ -93,8 +112,9 @@ export function staticRouteToOps(
   destination: string,
   before: StaticRouteValues | undefined,
   after: StaticRouteValues,
+  table?: string,
 ): ConfigOp[] {
-  const base = staticRoutePath(family, destination)
+  const base = staticRoutePath(family, destination, table)
   const old = before ?? blankStaticRoute()
   const pathOps = (node: string, key: 'nextHops' | 'interfaces') =>
     entryOps({

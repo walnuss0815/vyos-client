@@ -205,6 +205,15 @@ describe('no question', () => {
   })
 })
 
+it('opens a new routing table without asking about its form', async () => {
+  const { address } = renderRoutes('/protocols/static')
+  await userEvent.click(await screen.findByRole('button', { name: 'Add table' }))
+  await fill(screen.getByRole('textbox', { name: 'Number' }), '110')
+  await click('Queue changes')
+  await waitFor(() => expect(address()).toBe('/protocols/static/110'))
+  expect(question()).not.toBeInTheDocument()
+})
+
 it('redirects old addresses', async () => {
   const { address } = renderRoutes('/routes')
   await waitFor(() => expect(address()).toBe('/protocols/live'))

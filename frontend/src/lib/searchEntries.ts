@@ -40,6 +40,9 @@ const ROWS: Row[] = [
 
   ['protocols static route *', 'Static route $1', '/protocols/static'],
   ['protocols static route6 *', 'Static route $1', '/protocols/static'],
+  ['protocols static table *', 'Routing table $1', '/protocols/static/$1'],
+  ['protocols static table * route *', 'Table $1 route $2', '/protocols/static/$1'],
+  ['protocols static table * route6 *', 'Table $1 route $2', '/protocols/static/$1'],
   ['protocols bgp parameters', 'BGP settings', '/protocols/bgp'],
   ['protocols bgp neighbor *', 'BGP neighbor $1', '/protocols/bgp'],
   ['protocols bgp peer-group *', 'BGP peer group $1', '/protocols/bgp'],
@@ -129,6 +132,14 @@ const ROWS: Row[] = [
     [`policy ${node} *`, `${kind} $1`, `/policy/${page}`],
     [`policy ${node} * rule *`, `${kind} $1 rule $2`, `/policy/${page}`],
   ]),
+  ...FAMILIES.flatMap(([family, label]): Row[] => {
+    const node = family === 'ipv6' ? 'route6' : 'route'
+    const page = `/policy/routes/${family}/$1`
+    return [
+      [`policy ${node} *`, `${label} policy route $1`, page],
+      [`policy ${node} * rule *`, `${label} policy route $1 rule $2`, page],
+    ]
+  }),
   ['policy local-route rule *', 'IPv4 local route rule $1', '/policy/local-route'],
   ['policy local-route6 rule *', 'IPv6 local route rule $1', '/policy/local-route'],
 

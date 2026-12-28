@@ -609,10 +609,18 @@ describe('options that depend on others', () => {
   })
 
   it('knows what each ruleset can do', () => {
-    const can = (id: string, kind: 'base' | 'custom' = 'base') => ruleAbilities({ id, kind, family: 'ipv4' })
-    expect(can('input')).toEqual({ actions: ['synproxy'], matchesInbound: true, matchesOutbound: false, changesPackets: false })
-    expect(can('output')).toEqual({ actions: [], matchesInbound: false, matchesOutbound: true, changesPackets: true })
-    expect(can('input', 'custom')).toMatchObject({ matchesInbound: true, matchesOutbound: true, changesPackets: true })
+    const options = ['inboundInterface', 'ipsecIn', 'outboundInterface', 'ipsecOut', 'setMark', 'setTable', 'fqdn'] as const
+    const can = (id: string, kind: RulesetRef['kind'] = 'base') => {
+      const { actions, has } = ruleAbilities({ id, kind, family: 'ipv4' })
+      return [actions.includes('synproxy'), options.filter(has)]
+    }
+    expect(can('input')).toEqual([true, ['inboundInterface', 'ipsecIn', 'fqdn']])
+    expect(can('output')).toEqual([false, ['outboundInterface', 'ipsecOut', 'setMark', 'fqdn']])
+    expect(can('input', 'custom')).toEqual([
+      true,
+      ['inboundInterface', 'ipsecIn', 'outboundInterface', 'ipsecOut', 'setMark', 'fqdn'],
+    ])
+    expect(can('input', 'policy')).toEqual([false, ['ipsecIn', 'ipsecOut', 'setMark', 'setTable']])
   })
 })
 
