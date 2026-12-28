@@ -1,7 +1,7 @@
 import { Button, Group, Text, UnstyledButton } from '@mantine/core'
 import IconChevronDown from '@tabler/icons-react/icons/IconChevronDown'
 import IconChevronRight from '@tabler/icons-react/icons/IconChevronRight'
-import { memo, useMemo, useState, type ReactNode } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { asArray, isRecord } from '../../lib/configTree'
 import { isMaskedPath, maskValue } from '../../lib/masking'
 import { changesAt, get, startsWith, statusBetween, type QueuedStatus } from '../../lib/queuedRows'
@@ -26,20 +26,24 @@ interface ConfigNodesProps {
   after: unknown
   /** What the queue does to the node at `path`. */
   within?: QueuedStatus
+  /** Where a link leads, from here: what is on the way starts expanded. Empty
+   * for the node itself. */
+  target?: string[]
 }
 
 /** The nodes below `path`, with what the queue does to them. */
-export function ConfigNodes({ path, before, after, within }: ConfigNodesProps) {
+export function ConfigNodes({ path, before, after, within, target }: ConfigNodesProps) {
   const [limit, setLimit] = useState(MAX_SHOWN)
   const names = [
     ...new Set([...(isRecord(before) ? Object.keys(before) : []), ...(isRecord(after) ? Object.keys(after) : [])]),
   ]
+  const isTarget = (name: string) => name === target?.[0]
   // Queued changes must not be hidden.
-  const shown = names.filter((name, i) => i < limit || get(before, [name]) !== get(after, [name]))
+  const shown = names.filter((name, i) => i < limit || isTarget(name) || get(before, [name]) !== get(after, [name]))
 
   return (
     <NodeList path={path} hidden={names.length - shown.length} onShowAll={() => setLimit(Infinity)}>
-      {(within === 'deleted' ? names.slice(0, limit) : shown).map((name) => (
+      {(within === 'deleted' ? names.filter((name, i) => i < limit || isTarget(name)) : shown).map((name) => (
         <ConfigNode
           key={name}
           parent={path}
@@ -47,6 +51,7 @@ export function ConfigNodes({ path, before, after, within }: ConfigNodesProps) {
           before={get(before, [name])}
           after={get(after, [name])}
           within={within}
+          target={isTarget(name) ? target?.slice(1) : undefined}
         />
       ))}
     </NodeList>
@@ -94,8 +99,8 @@ const ConfigNode = memo(function ConfigNode({ parent, name, ...states }: ConfigN
   return <Leaf path={path} {...states} />
 })
 
-function Branch({ path, before, after, within }: ConfigNodesProps) {
-  const [expanded, setExpanded] = useState(false)
+function Branch({ path, before, after, within, target }: ConfigNodesProps) {
+  const [expanded, setExpanded] = useState(target !== undefined)
   const [adding, setAdding] = useState(false)
   const status = statusBetween(before, after)
   const isEmpty = Object.keys({ ...(before as object), ...(after as object) }).length === 0
@@ -108,11 +113,12 @@ function Branch({ path, before, after, within }: ConfigNodesProps) {
         within={within}
         expanded={isEmpty ? undefined : expanded}
         onToggle={() => setExpanded(!expanded)}
+        isTarget={target?.length === 0}
         actions={
           status !== 'deleted' && <RowAction kind="add" target={path.join(' ')} onClick={() => setAdding(true)} />
         }
       />
-      {expanded && !isEmpty && <ConfigNodes path={path} before={before} after={after} within={status} />}
+      {expanded && !isEmpty && <ConfigNodes path={path} before={before} after={after} within={status} target={target} />}
       {adding && (
         <AddNodeDrawer
           path={path}
@@ -261,11 +267,13 @@ interface RowProps {
   /** Already masked. */
   value?: string
   isList?: boolean
+  /** Whether a link leads here. */
+  isTarget?: boolean
   actions: ReactNode
 }
 
 /** The row of a node: name, value, marker and buttons. */
-function Row({ path, status, within, expanded, onToggle, value, isList, actions }: RowProps) {
+function Row({ path, status, within, expanded, onToggle, value, isList, isTarget, actions }: RowProps) {
   const user = useSessionStore((s) => s.user)
   const target = path.join(' ')
   const name = path[path.length - 1]
@@ -295,6 +303,7 @@ function Row({ path, status, within, expanded, onToggle, value, isList, actions 
   return (
     <RowFrame
       deleted={deleted}
+      isTarget={isTarget}
       // Below a new or deleted node, everything is new or deleted.
       badge={status === 'changed' || status !== within ? status : undefined}
       actions={
@@ -332,20 +341,28 @@ function Row({ path, status, within, expanded, onToggle, value, isList, actions 
 
 interface RowFrameProps {
   deleted: boolean
+  isTarget?: boolean
   badge: QueuedStatus | undefined
   actions: ReactNode
   children: ReactNode
 }
 
-function RowFrame({ deleted, badge, actions, children }: RowFrameProps) {
+function RowFrame({ deleted, isTarget, badge, actions, children }: RowFrameProps) {
+  const row = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (isTarget) row.current?.scrollIntoView({ block: 'center' })
+  }, [isTarget])
+
   return (
     <Group
+      ref={row}
+      aria-current={isTarget || undefined}
       justify="space-between"
       wrap="nowrap"
       gap="xs"
       mih={30}
       px={4}
-      className="rounded hover:bg-surface-800"
+      className={`rounded ${isTarget ? 'bg-accent-600/15' : 'hover:bg-surface-800'}`}
       c={deleted ? 'dimmed' : undefined}
     >
       <Group gap="xs" ff="monospace" fz="xs" className="min-w-0" style={{ overflowWrap: 'anywhere' }}>

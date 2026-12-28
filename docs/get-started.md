@@ -104,6 +104,12 @@ password (the default `vyos-users` auth mode from step 2) — or with
 
 The menu has the Dashboard and four groups.
 
+**Search** — above the menu, the magnifier on a phone, or Ctrl+K (Cmd+K on a
+Mac). It finds pages, also by other words such as "port forwarding", and
+entries of the configuration by name, address or description. A result opens
+the page of the entry, or its place in the Config Tree if it has none.
+Queued changes, passwords and keys are not found.
+
 **Dashboard** — VyOS version, uptime, CPU, memory, storage and the number of
 connections, live charts, and the physical and VLAN interfaces. "Needs
 attention" lists what is wrong, such as a container that isn't running or a VPN

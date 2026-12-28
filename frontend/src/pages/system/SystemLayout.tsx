@@ -1,5 +1,6 @@
 import AreaLayout from '../../components/AreaLayout'
 import { useSystemInfo } from '../../hooks/useSystemInfo'
+import { AREA_TABS } from '../areaTabs'
 
 export default function SystemLayout() {
   const { data: systemInfo } = useSystemInfo()
@@ -9,16 +10,9 @@ export default function SystemLayout() {
   return (
     <AreaLayout
       title="System"
-      tabs={[
-        { to: '/system/general', label: 'General' },
-        { to: '/system/hardware', label: 'Hardware' },
-        { to: '/system/users', label: 'Users' },
-        { to: '/system/syslog', label: 'Syslog' },
-        { to: '/system/history', label: 'History' },
-        { to: '/system/power', label: 'Power' },
-        { to: '/system/images', label: 'Images' },
-        { to: '/system/upgrades', label: upgradesOff ? 'Upgrades (off)' : 'Upgrades' },
-      ]}
+      tabs={AREA_TABS.system.map((tab) =>
+        upgradesOff && tab.to === '/system/upgrades' ? { ...tab, label: 'Upgrades (off)' } : tab,
+      )}
     />
   )
 }

@@ -169,6 +169,11 @@ in `frontend/src/components/` and describe their props themselves.
   [ServiceLayout](../frontend/src/pages/service/ServiceLayout.tsx). A page
   with several lists has a `Section` for each, with its own button
   ([example](../frontend/src/pages/policy/LocalRoutePage.tsx)).
+- The tabs of an area and the list of services are in
+  [areaTabs.ts](../frontend/src/pages/areaTabs.ts), where the search finds
+  them too. If a page shows entries of the configuration, add their paths to
+  the table in [searchEntries.ts](../frontend/src/lib/searchEntries.ts):
+  otherwise the search opens them in the Config Tree.
 - `LoadState` shows the loader or the error until there is data. Don't
   return early on an error: that would throw away what is being typed.
 - `DataTable` shows the list. The first column is the name. Put a short

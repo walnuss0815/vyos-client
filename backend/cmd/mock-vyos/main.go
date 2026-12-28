@@ -207,6 +207,17 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 		"vti": map[string]any{
 			"vti0": map[string]any{"address": "10.255.0.1/30", "description": "Datacenter"},
 		},
+		"wireguard": map[string]any{
+			"wg0": map[string]any{
+				"address":     "10.30.255.1/30",
+				"description": "Branch office Cologne",
+				"port":        "51820",
+				"private-key": "mock-private-key",
+				"peer": map[string]any{
+					"cologne": map[string]any{"allowed-ips": []any{"10.30.0.0/16", "10.30.255.2/32"}, "public-key": "mock-public-key"},
+				},
+			},
+		},
 	}
 	fake.Config["vrf"] = map[string]any{
 		"name": map[string]any{"cameras": map[string]any{"table": "160"}},

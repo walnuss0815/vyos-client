@@ -1,0 +1,151 @@
+import { describe, expect, it } from 'vitest'
+import { treePath } from './configTreeLink'
+import { MASK_PLACEHOLDER } from './masking'
+import { search, searchIndex } from './search'
+import { searchEntries } from './searchEntries'
+
+const CONFIG = {
+  firewall: {
+    ipv4: {
+      name: {
+        'WAN-IN': {
+          description: 'From outside',
+          rule: { '40': { action: 'accept', description: 'Plex', destination: { address: '192.168.1.20' } } },
+        },
+      },
+      input: { filter: { rule: { '10': { description: 'Management' } } } },
+      prerouting: { raw: { rule: { '5': { description: 'Early drop' } } } },
+    },
+    group: { 'address-group': { SERVERS: { address: ['192.168.1.10', '192.168.1.11'] } } },
+    zone: { DMZ: {} },
+  },
+  interfaces: {
+    ethernet: {
+      eth1: { address: '192.168.1.1/24', description: 'LAN', vif: { '50': { description: 'Guests' } } },
+      eth2: { 'vif-s': { '7': { 'vif-c': { '8': {} } } } },
+    },
+    wireguard: { wg0: { description: 'Road warriors', mtu: '1420', peer: { phone: { 'allowed-ips': '10.9.0.2/32' } } } },
+  },
+  nat: { destination: { rule: { '10': { description: 'Web server', translation: { address: '192.168.1.10' } } } } },
+  service: {
+    'dhcp-server': {
+      'shared-network-name': {
+        'my LAN': {
+          subnet: { '192.168.1.0/24': { 'static-mapping': { nas: { mac: '02:00:00:12:34:57', 'ip-address': '192.168.1.10' } } } },
+        },
+      },
+    },
+    monitoring: { 'zabbix-agent': { server: '192.0.2.77' } },
+  },
+  vpn: { ipsec: { 'site-to-site': { peer: { BRANCH: { 'remote-address': 'vpn.example.org' } } } } },
+  protocols: {
+    static: { route: { '10.20.0.0/16': { 'next-hop': { '192.168.2.20': {} } } } },
+    bgp: { neighbor: { '203.0.113.1': { description: 'Provider' } } },
+    ospf: { area: { '0': { network: ['192.168.2.0/24'] } }, neighbor: { '192.0.2.9': { priority: '1' } } },
+  },
+  container: { name: { web: { image: 'nginx' } } },
+  pki: { certificate: { 'my cert': { certificate: 'MIIB' } } },
+  policy: { 'prefix-list': { OWN: { rule: { '10': { prefix: '198.51.100.0/24' } } } } },
+  system: {
+    'host-name': 'edge',
+    'name-server': ['192.0.2.53'],
+    login: { user: { anna: { 'full-name': 'Anna Example' } } },
+    option: { 'keyboard-layout': 'de' },
+  },
+}
+
+/** The first result for `query`, as "group: title -> address". */
+function first(query: string, config: unknown = CONFIG) {
+  const result = search(searchIndex(searchEntries(config)), query)[0]?.results[0]
+  return result && `${result.group}: ${result.title} -> ${result.to}`
+}
+
+describe('searchEntries', () => {
+  it.each([
+    ['plex', 'Firewall: IPv4 WAN-IN rule 40 -> /firewall/rulesets/ipv4/custom/WAN-IN'],
+    ['192.168.1.20', 'Firewall: IPv4 WAN-IN rule 40 -> /firewall/rulesets/ipv4/custom/WAN-IN'],
+    ['wan-in', 'Firewall: IPv4 ruleset WAN-IN -> /firewall/rulesets/ipv4/custom/WAN-IN'],
+    ['management', 'Firewall: IPv4 input rule 10 -> /firewall/rulesets/ipv4/base/input'],
+    ['servers', 'Firewall: Address group SERVERS -> /firewall/groups'],
+    ['192.168.1.11', 'Firewall: Address group SERVERS -> /firewall/groups'],
+    ['dmz', 'Firewall: Zone DMZ -> /firewall/zones'],
+    ['eth1', 'Interfaces: Ethernet port eth1 -> /interfaces/ethernet'],
+    ['192.168.1.1', 'Interfaces: Ethernet port eth1 -> /interfaces/ethernet'],
+    ['eth1.50', 'Interfaces: VLAN eth1.50 -> /interfaces/ethernet'],
+    ['guests', 'Interfaces: VLAN eth1.50 -> /interfaces/ethernet'],
+    ['web server', 'NAT: Destination rule 10 -> /nat/destination'],
+    ['nas', 'DHCP server: my LAN reservation nas -> /service/dhcp-server/networks/my%20LAN'],
+    ['02:00:00:12:34:57', 'DHCP server: my LAN reservation nas -> /service/dhcp-server/networks/my%20LAN'],
+    ['192.168.1.0/24', 'DHCP server: Network my LAN -> /service/dhcp-server/networks/my%20LAN'],
+    ['192.0.2.77', 'Monitoring: Zabbix agent -> /service/monitoring#zabbix-agent'],
+    ['branch', 'VPN: IPsec peer BRANCH -> /vpn/ipsec-site-to-site/BRANCH'],
+    ['vpn.example.org', 'VPN: IPsec peer BRANCH -> /vpn/ipsec-site-to-site/BRANCH'],
+    ['10.20.0.0', 'Protocols: Static route 10.20.0.0/16 -> /protocols/static'],
+    ['192.168.2.20', 'Protocols: Static route 10.20.0.0/16 -> /protocols/static'],
+    ['provider', 'Protocols: BGP neighbor 203.0.113.1 -> /protocols/bgp'],
+    ['192.168.2.0', 'Protocols: OSPF area 0 -> /protocols/ospf'],
+    ['web container', 'Container: Container web -> /container/containers/web'],
+    ['my cert', 'PKI: Certificate my cert -> /pki/certificates'],
+    ['198.51.100.0/24', 'Policy: Prefix list OWN rule 10 -> /policy/prefix-lists'],
+    ['anna', 'System: User anna -> /system/users'],
+    ['edge', 'System: Host name -> /system/general'],
+    ['192.0.2.53', 'System: DNS servers -> /system/general'],
+  ])('finds "%s" on its page', (query, expected) => {
+    expect(first(query)).toBe(expected)
+  })
+
+  it.each([
+    ['early drop', 'Config Tree: firewall ipv4 prerouting raw rule 5'],
+    ['eth2.7.8', 'Config Tree: VLAN eth2.7.8'],
+    ['wireguard', 'Config Tree: interfaces wireguard'],
+    ['wg0', 'Config Tree: interfaces wireguard wg0'],
+    ['road warriors', 'Config Tree: interfaces wireguard wg0'],
+    ['mtu wg0', 'Config Tree: interfaces wireguard wg0'],
+    ['10.9.0.2', 'Config Tree: interfaces wireguard wg0 peer phone'],
+    ['192.0.2.9', 'Config Tree: protocols ospf neighbor 192.0.2.9'],
+    ['keyboard-layout', 'Config Tree: system option'],
+  ])('finds "%s", which has no page, in the Config Tree', (query, expected) => {
+    expect(first(query)?.split(' -> ')[0]).toBe(expected)
+  })
+
+  it('opens the Config Tree at the path', () => {
+    const { to } = searchEntries({ interfaces: { wireguard: { 'a/b %': {} } } }).at(-1)!
+    expect(to).toMatch(/^\/config-tree\/tree#/)
+    expect(treePath(to.slice(to.indexOf('#')))).toEqual(['interfaces', 'wireguard', 'a/b %'])
+  })
+
+  it.each([undefined, null, {}, [], 'text'])('finds nothing in %j', (config) => {
+    expect(searchEntries(config)).toEqual([])
+  })
+
+  it('never has a secret, not even one that is not masked', () => {
+    const secrets = (value: string) => ({
+      service: {
+        https: { api: { keys: { id: { app: { key: value } } } } },
+        snmp: {
+          community: { 'secret-community': { client: '192.0.2.200' } },
+          'trap-target': { '192.0.2.9': { community: value } },
+          v3: { user: { zabbix: { auth: { 'plaintext-password': value } } } },
+        },
+        dns: { dynamic: { name: { home: { password: value } } } },
+      },
+      interfaces: { wireguard: { wg0: { 'private-key': value, peer: { a: { 'preshared-key': value } } } } },
+      vpn: { ipsec: { authentication: { psk: { office: { id: '192.0.2.8', secret: value } } } } },
+      protocols: { nhrp: { tunnel: { tun0: { authentication: value } } }, bgp: { neighbor: { '192.0.2.7': { password: value } } } },
+      container: { name: { db: { environment: { DB_PASSWORD: { value } } } } },
+      system: { 'config-management': { 'commit-archive': { location: [value] } } },
+    })
+    // As the backend sends them, and as if it had failed to mask them. An
+    // address is what would be found anywhere else.
+    for (const value of [MASK_PLACEHOLDER, 'fd00::5ec:4e7']) {
+      const config = secrets(value)
+      const text = JSON.stringify(searchEntries(config))
+      expect(text).toContain('Pre-shared key office')
+      expect(text).not.toContain(value)
+      expect(text).not.toContain('secret-community')
+      expect(text).not.toContain('192.0.2.200')
+      expect(first(value, config)).toBeUndefined()
+      expect(first('secret-community', config)).toBeUndefined()
+    }
+  })
+})

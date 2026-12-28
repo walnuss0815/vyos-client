@@ -1098,6 +1098,23 @@ ones behave:
 `FormDrawer` and `Modal` are open for as long as they are rendered, so
 every opening starts with fresh form state.
 
+## Search: in the browser, from one table
+
+The search (`frontend/src/components/search`) works on two lists:
+
+- **Pages** (`lib/searchPages.ts`) come from `components/menu.ts` and
+  `pages/areaTabs.ts`, which also draw the menu and the tabs. A short list has
+  other words for them.
+- **Entries** (`lib/searchEntries.ts`) come from one walk through the whole
+  configuration on the router. A table says which page shows what is at a
+  path. What is not in the table opens in the Config Tree.
+
+The configuration is loaded when the search opens, with the query that the
+Config Tree uses, and it is already masked. The walk also leaves out masked
+paths and everything below a node that is named like a secret, such as the
+names of SNMP communities. What is typed never leaves the browser. Links into
+the Config Tree have the path in the hash, which isn't sent to the server.
+
 ## Auth: stateless sessions
 
 `backend/internal/auth/session.go` issues HMAC-SHA256-signed session
