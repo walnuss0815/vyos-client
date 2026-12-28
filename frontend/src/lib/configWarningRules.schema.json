@@ -7,7 +7,7 @@
   "items": {
     "type": "object",
     "additionalProperties": false,
-    "required": ["id", "query", "message"],
+    "required": ["id", "query", "message", "page"],
     "properties": {
       "id": {
         "type": "string",
@@ -23,6 +23,11 @@
         "type": "string",
         "minLength": 1,
         "description": "User-facing warning text, shown in the banner's expanded list. May reference a matched element's own fields as {fieldName}, same as `id`."
+      },
+      "page": {
+        "type": "string",
+        "pattern": "^/",
+        "description": "Address of the page where this can be changed. May reference a matched element's own fields as {fieldName}, same as `id`."
       },
       "description": {
         "type": "string",

@@ -80,6 +80,11 @@ describe('ConfigWarningsBanner', () => {
     expect(screen.getByText(/https api has no client address restriction/i)).toBeInTheDocument()
     expect(screen.getByText(/well-known default string/i)).toBeInTheDocument()
     expect(screen.getByText(/user "alice" has no password/i)).toBeInTheDocument()
+
+    const link = screen.getByRole('link', { name: /IPv4 input|ipv4 input/ })
+    expect(link).toHaveAttribute('href', '/firewall/rulesets/ipv4/base/input')
+    await user.click(link)
+    expect(screen.queryByRole('list')).not.toBeInTheDocument()
   })
 
   it('collapses again on a second click', async () => {

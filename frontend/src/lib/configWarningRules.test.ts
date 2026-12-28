@@ -38,35 +38,35 @@ describe('configWarningRules', () => {
 describe('evaluateConfigWarningRules', () => {
   it('produces one warning per matched array element, interpolating {field} from that element', () => {
     const rules: ConfigWarningRule[] = [
-      { id: 'greeting-{name}', query: 'people[?age > `18`]', message: 'Hello {name}, age {age}.' },
+      { id: 'greeting-{name}', query: 'people[?age > `18`]', message: 'Hello {name}, age {age}.', page: '/people/{name}' },
     ]
     const facts = { people: [{ name: 'Alice', age: 30 }, { name: 'Bob', age: 12 }] }
     expect(evaluateConfigWarningRules(facts, rules)).toEqual([
-      { id: 'greeting-Alice', message: 'Hello Alice, age 30.' },
+      { id: 'greeting-Alice', message: 'Hello Alice, age 30.', to: '/people/Alice' },
     ])
   })
 
   it('leaves a placeholder untouched when the matched field is missing', () => {
-    const rules: ConfigWarningRule[] = [{ id: 'x', query: '[`{}`]', message: 'value is {missing}' }]
-    expect(evaluateConfigWarningRules({}, rules)).toEqual([{ id: 'x', message: 'value is {missing}' }])
+    const rules: ConfigWarningRule[] = [{ id: 'x', query: '[`{}`]', message: 'value is {missing}', page: '/x' }]
+    expect(evaluateConfigWarningRules({}, rules)).toEqual([{ id: 'x', message: 'value is {missing}', to: '/x' }])
   })
 
   it('treats a query that evaluates to a non-array as zero matches instead of throwing', () => {
-    const rules: ConfigWarningRule[] = [{ id: 'x', query: '`"not an array"`', message: 'unreachable' }]
+    const rules: ConfigWarningRule[] = [{ id: 'x', query: '`"not an array"`', message: 'unreachable', page: '/x' }]
     expect(evaluateConfigWarningRules({}, rules)).toEqual([])
   })
 
   it('treats a query that evaluates to null as zero matches instead of throwing', () => {
-    const rules: ConfigWarningRule[] = [{ id: 'x', query: 'nothing.here', message: 'unreachable' }]
+    const rules: ConfigWarningRule[] = [{ id: 'x', query: 'nothing.here', message: 'unreachable', page: '/x' }]
     expect(evaluateConfigWarningRules({}, rules)).toEqual([])
   })
 
   it('skips a rule whose query is malformed JMESPath rather than throwing', () => {
     const rules: ConfigWarningRule[] = [
-      { id: 'broken', query: '((( invalid jmespath', message: 'unreachable' },
-      { id: 'ok', query: '[`{}`]', message: 'fine' },
+      { id: 'broken', query: '((( invalid jmespath', message: 'unreachable', page: '/x' },
+      { id: 'ok', query: '[`{}`]', message: 'fine', page: '/x' },
     ]
-    expect(evaluateConfigWarningRules({}, rules)).toEqual([{ id: 'ok', message: 'fine' }])
+    expect(evaluateConfigWarningRules({}, rules)).toEqual([{ id: 'ok', message: 'fine', to: '/x' }])
   })
 
   it('returns nothing when there are no rules', () => {

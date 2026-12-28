@@ -42,12 +42,15 @@ export interface ConfigWarningRule {
   id: string
   query: string
   message: string
+  page: string
   description?: string
 }
 
 export interface ConfigWarning {
   id: string
   message: string
+  /** The page where this can be changed. */
+  to: string
 }
 
 // Schema-validated by configWarningRules.test.ts, not at runtime - see
@@ -102,6 +105,7 @@ export function evaluateConfigWarningRules(
       warnings.push({
         id: interpolate(rule.id, context),
         message: interpolate(rule.message, context),
+        to: interpolate(rule.page, context),
       })
     }
   }
