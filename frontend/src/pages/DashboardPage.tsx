@@ -87,7 +87,7 @@ export default function DashboardPage() {
       {connections.isError && <LoadError>Failed to load the number of connections.</LoadError>}
       <Paper withBorder px="md" py="sm" mb="md">
         {/* The host name is in the menu, memory and storage are in the charts. */}
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:flex sm:justify-between lg:grid lg:grid-cols-[repeat(4,auto)]">
+        <dl className="grid grid-cols-2 gap-x-2 gap-y-2 md:grid-cols-4">
           <Fact
             label="VyOS version"
             query={info}
