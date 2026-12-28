@@ -52,10 +52,10 @@ const entry = (name: string) => within(screen.getByRole('group', { name }))
 async function open(name = 'LAN') {
   renderWithProviders(
     <Routes>
-      <Route path="/service/dhcpv6-server" element="The list" />
-      <Route path="/service/dhcpv6-server/:name" element={<Dhcpv6NetworkPage />} />
+      <Route path="/service/dhcpv6-server/networks" element="The list" />
+      <Route path="/service/dhcpv6-server/networks/:name" element={<Dhcpv6NetworkPage />} />
     </Routes>,
-    { route: `/service/dhcpv6-server/${name}` },
+    { route: `/service/dhcpv6-server/networks/${name}` },
   )
   await screen.findByRole('link', { name: 'DHCPv6 server' })
 }

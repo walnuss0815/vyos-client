@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { computePoolUtilization, isAddressInDynamicRange } from './dhcpPoolUtilization'
+import { computeDhcpv6Utilization, computePoolUtilization, isAddressInDynamicRange } from './dhcpPoolUtilization'
 import { BLANK_DHCP_NETWORK, BLANK_DHCP_SUBNET, type DhcpNetwork, type DhcpRange } from './serviceDhcpServerForm'
-import type { DHCPLease } from './vyosApi'
+import { BLANK_DHCPV6_NETWORK, BLANK_DHCPV6_SUBNET, type Dhcpv6Network } from './serviceDhcpv6ServerForm'
+import type { DHCPLease, Dhcpv6Lease } from './vyosApi'
 
 const network = (...ranges: [start: string, stop: string][]): DhcpNetwork => ({
   ...BLANK_DHCP_NETWORK,
@@ -28,6 +29,33 @@ describe('computePoolUtilization', () => {
   it('is never above 100 %, also with leases from outside of the ranges', () => {
     const { leased, usagePercent } = computePoolUtilization(network(['192.0.0.1', '192.0.0.1']), leases('LAN', 'LAN'))
     expect([leased, usagePercent]).toEqual([2, 100])
+  })
+})
+
+describe('computeDhcpv6Utilization', () => {
+  const lan = (...ranges: [start: string, stop: string, prefix: string][]): Dhcpv6Network => ({
+    ...BLANK_DHCPV6_NETWORK,
+    name: 'LAN',
+    subnets: [
+      {
+        ...BLANK_DHCPV6_SUBNET,
+        name: '2001:db8::/64',
+        ranges: ranges.map(([start, stop, prefix], i) => ({ name: String(i), start, stop, prefix })),
+      },
+    ],
+  })
+  const lease = (pool: string, delegated = false) => ({ pool, delegated }) as Dhcpv6Lease
+
+  it('counts addresses and delegated prefixes separately', () => {
+    const network = lan(['2001:db8::100', '2001:db8::17f', ''], ['', '', '2001:db8::1000/121'])
+    expect(
+      computeDhcpv6Utilization(network, [lease('LAN'), lease('LAN', true), lease('LAN'), lease('LAN', true), lease('WIFI')]),
+    ).toEqual({ size: 256, leased: 2, usagePercent: 1, prefixes: 2 })
+  })
+
+  it('knows huge ranges, and ignores half of one', () => {
+    expect(computeDhcpv6Utilization(lan(['', '', '2001:db8::/64']), [lease('LAN')])).toMatchObject({ size: 2 ** 64, usagePercent: 0 })
+    expect(computeDhcpv6Utilization(lan(['2001:db8::1', '', ''], ['', '', '2001:db8::']), []).size).toBe(0)
   })
 })
 

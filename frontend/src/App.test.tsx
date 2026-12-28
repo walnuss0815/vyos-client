@@ -51,6 +51,8 @@ it.each([
   ['/dhcp', '/service/dhcp-server/networks', 'DHCP server'],
   ['/dhcp/networks', '/service/dhcp-server/networks', 'DHCP server'],
   ['/dhcp/leases?a=1#b', '/service/dhcp-server/leases?a=1#b', 'DHCP server'],
+  ['/service/dhcpv6-server', '/service/dhcpv6-server/networks', 'DHCPv6 server'],
+  ['/service/dhcpv6-server/my%20LAN', '/service/dhcpv6-server/networks/my%20LAN', 'DHCPv6 server'],
 ])('redirects the old address %s to %s', async (from, to, title) => {
   renderApp(from)
   expect(await screen.findByRole('heading', { name: title })).toBeVisible()

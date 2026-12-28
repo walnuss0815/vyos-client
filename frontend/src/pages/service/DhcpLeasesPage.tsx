@@ -1,21 +1,19 @@
 import { Badge, Button, Stack, Text, Tooltip } from '@mantine/core'
 import { useMemo, useState } from 'react'
 import { AreaAction } from '../../components/AreaLayout'
-import DataTable, { type Column } from '../../components/DataTable'
+import type { Column } from '../../components/DataTable'
 import FormDrawer from '../../components/FormDrawer'
 import LoadError from '../../components/LoadError'
 import LoadState from '../../components/LoadState'
 import QueuedBadge from '../../components/QueuedBadge'
 import RefreshControl from '../../components/RefreshControl'
 import RowAction from '../../components/RowAction'
-import Section from '../../components/Section'
 import { ReservationFields } from '../../components/service/DhcpFields'
-import TextField from '../../components/TextField'
-import { useDHCPLeases } from '../../hooks/useDHCPLeases'
+import LeaseList from '../../components/service/LeaseList'
+import { LEASES_REFRESH_SECONDS, useDHCPLeases } from '../../hooks/useDHCPLeases'
 import { useServiceConfig } from '../../hooks/useServiceConfig'
 import { child } from '../../lib/configTree'
 import {
-  groupLeasesByPool,
   placedReservations,
   reservationFinder,
   suggestReservationName,
@@ -34,10 +32,6 @@ import {
 import { compareNames, compareNumbers, compareStrings } from '../../lib/sortable'
 import type { DHCPLease } from '../../lib/vyosApi'
 import { queueChanges } from '../../store/pendingChanges'
-
-/** In all tables together, because there can be thousands of leases. */
-const MAX_ROWS = 200
-const MIN_ROWS_PER_TABLE = 10
 
 const STATE_COLORS: Record<string, string> = { active: 'green', rejected: 'red', abandoned: 'red' }
 
@@ -82,7 +76,6 @@ export default function DhcpLeasesPage() {
   const isRunning = enabled && !disabled
   // Without the configuration, it isn't known whether the server runs.
   const leases = useDHCPLeases(loaded ? isRunning : isError)
-  const [filter, setFilter] = useState('')
   const [form, setForm] = useState<{
     lease: DHCPLease
     subnet: PlacedSubnet
@@ -102,12 +95,7 @@ export default function DhcpLeasesPage() {
     return { subnets, reservations, findReservation: reservationFinder(reservations) }
   }, [rows])
 
-  const text = filter.trim().toLowerCase()
   const all = isRunning || !loaded ? (leases.data ?? []) : []
-  const shown = text ? all.filter((lease) => matches(lease, text)) : all
-  const groups = groupLeasesByPool(shown)
-  const limit =
-    shown.length > MAX_ROWS ? Math.max(MIN_ROWS_PER_TABLE, Math.floor(MAX_ROWS / groups.length)) : undefined
 
   function actions(lease: DHCPLease) {
     const reservation = findReservation(lease)
@@ -152,22 +140,10 @@ export default function DhcpLeasesPage() {
     )
   }
 
-  const table = (leases: DHCPLease[]) => (
-    <DataTable
-      rows={leases}
-      rowKey={(lease) => `${lease.ipAddress} ${lease.macAddress}`}
-      columns={columns}
-      badges={badges}
-      actions={actions}
-      limit={limit}
-      empty={text ? 'No lease matches the filter.' : isRunning ? 'No leases yet.' : 'The DHCP server is not running.'}
-    />
-  )
-
   return (
     <>
       <AreaAction>
-        <RefreshControl />
+        <RefreshControl fixedSeconds={LEASES_REFRESH_SECONDS} />
       </AreaAction>
 
       {isError && <LoadError>Failed to load service configuration.</LoadError>}
@@ -176,29 +152,16 @@ export default function DhcpLeasesPage() {
         isError={leases.isError}
         error="Failed to load the DHCP leases."
       >
-        <Stack gap="md">
-          {all.length > 0 && (
-            <TextField
-              label="Filter"
-              type="search"
-              placeholder="Part of an address, host name or MAC address"
-              value={filter}
-              onChange={setFilter}
-              maw={400}
-            />
-          )}
-          {groups.length === 0 && table([])}
-          {groups.map(({ pool, leases }) => (
-            <Section key={pool} title={`${pool} (${leases.length.toLocaleString('en')})`}>
-              {limit !== undefined && leases.length > limit && (
-                <Text size="xs" c="dimmed" mb="xs" role="status">
-                  Only the first {limit} are shown. Use the filter to find the others.
-                </Text>
-              )}
-              {table(leases)}
-            </Section>
-          ))}
-        </Stack>
+        <LeaseList
+          leases={all}
+          rowKey={(lease) => `${lease.ipAddress} ${lease.macAddress}`}
+          columns={columns}
+          badges={badges}
+          actions={actions}
+          filterBy={({ ipAddress, hostname, macAddress }) => [ipAddress, hostname, macAddress]}
+          filterPlaceholder="Part of an address, host name or MAC address"
+          empty={isRunning ? 'No leases yet.' : 'The DHCP server is not running.'}
+        />
       </LoadState>
 
       {form && (
@@ -213,10 +176,6 @@ export default function DhcpLeasesPage() {
       )}
     </>
   )
-}
-
-function matches({ ipAddress, hostname, macAddress }: DHCPLease, text: string): boolean {
-  return [ipAddress, hostname, macAddress].some((value) => value.toLowerCase().includes(text))
 }
 
 interface ReservationFormProps {

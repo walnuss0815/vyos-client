@@ -211,7 +211,8 @@ different VyOS REST endpoints and never conflated:
   `/retrieve` (`showConfig`) endpoint (`vyos.Client.ShowConfig`). This is
   what lists and forms read and write.
 - **Operational data** (`GET /api/system/info`, `/api/system/resources`,
-  `/api/interfaces`, `/api/routes`, `/api/dhcp/leases`,
+  `/api/interfaces`, `/api/neighbors/{family}`, `/api/routes`,
+  `/api/dhcp/leases`, `/api/dhcpv6/leases`,
   `/api/container/states`, `/api/vpn/ipsec/tunnels`,
   `/api/vpn/users/{server}` and others) — what's
   actually *running*, via VyOS's `/show` op-mode endpoint
@@ -266,7 +267,8 @@ interval
 deliberately not `sessionStorage`, since this is a UI preference the
 user would expect to survive across browser sessions, unlike the
 pending-changes cart above) rather than only refetching on a page
-reload.
+reload. DHCP and DHCPv6 leases refresh once a minute at most, because
+VyOS needs several seconds for them on some releases.
 
 ### Dashboard live charts: bytes/sec is derived client-side
 

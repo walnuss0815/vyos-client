@@ -230,6 +230,9 @@ in `frontend/src/components/` and describe their props themselves.
   of `useQuery`. It then refreshes with the interval that the user has chosen,
   and after each commit, rollback and import. Only what is on the screen is
   requested. A page whose main content is live also gets a `RefreshControl`.
+- What takes VyOS seconds refreshes less often: pass a minimum to
+  `useRefetchInterval` and a `staleTime`
+  ([example](../frontend/src/hooks/useDHCPLeases.ts)).
 - Heavy queries get `refetchInterval: false`. They still refresh after a
   commit, and otherwise with the button of the `StatusPanel`.
 - Counters that a commit resets, such as the hits of rules, are only loaded

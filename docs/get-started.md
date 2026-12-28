@@ -109,8 +109,9 @@ and the physical and VLAN interfaces.
 
 **Network**
 
-- **Interfaces** — live state, and the settings of Ethernet, bonding and
-  bridge interfaces with their VLANs, and VRFs.
+- **Interfaces** — live state, the devices in the networks (neighbors), and
+  the settings of Ethernet, bonding and bridge interfaces with their VLANs,
+  and VRFs.
 - **Protocols** — live routes, static routes, BGP, OSPF and OSPFv3.
 - **Load Balancing** — WAN spreads outgoing traffic over several uplinks,
   HAProxy spreads incoming requests over several servers.
@@ -135,9 +136,10 @@ and the physical and VLAN interfaces.
 **Services**
 
 - **Service** — a list of all services that shows which are on, off or
-  paused, with a page for each. The DHCP server also shows its leases, which
-  you can make static. Be careful with the HTTPS API: this app needs it, so
-  use Safe apply for changes to it.
+  paused, with a page for each. The DHCP and DHCPv6 servers also show their
+  leases and how full each network is. You can make DHCP leases static.
+  Be careful with the HTTPS API: this app needs it, so use Safe apply for
+  changes to it.
 - **Container** — containers, networks, registries and images. Images are
   pulled and deleted at once, without a commit.
 

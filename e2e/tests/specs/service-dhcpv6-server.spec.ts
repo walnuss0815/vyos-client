@@ -62,6 +62,10 @@ test('switches the DHCPv6 server on and changes a subnet through real VyOS commi
 
   await page.goto('/service/dhcpv6-server')
   await expect(serviceSwitch(page, NAME)).toHaveText(/On\s*PauseRemove/)
+  await expect(tableRow(page, SUBNET)).toHaveText(/0 of 256 leased \(0%\)/)
+  await page.getByRole('link', { name: 'Leases' }).click()
+  await expect(page.getByText('No leases yet.')).toBeVisible()
+  await page.getByRole('link', { name: 'Networks' }).click()
   await page.getByRole('link', { name: 'E2E' }).click()
   await expect(tableRow(page, SUBNET)).toHaveText(
     /64\s*1\s*2001:db8:66::100 - 2001:db8:66::1ff\s*printer\s*2001:db8:6600::\/48/,
@@ -83,7 +87,7 @@ test('switches the DHCPv6 server on and changes a subnet through real VyOS commi
   await queueSettings(form)
   await commitPendingChanges(page)
 
-  await page.goto('/service/dhcpv6-server/E2E')
+  await page.goto('/service/dhcpv6-server/networks/E2E')
   await expect(tableRow(page, SUBNET)).toHaveText(/1ff, 2001:db8:66::1000\/116\s*printer\s*$/)
   await expect(textField(form, 'Description')).toHaveValue('E2E network')
   await expect(form.getByRole('button', { name: 'Remove 2001:db8:66::1' })).toBeVisible()

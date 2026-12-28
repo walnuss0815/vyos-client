@@ -34,7 +34,7 @@ type DHCPLease struct {
 func (c *Client) ShowDHCPLeases(ctx context.Context) ([]DHCPLease, error) {
 	text, err := c.Show(ctx, []string{"dhcp", "server", "leases"})
 	if err != nil {
-		return nil, err
+		return nil, withoutOutput(err, "the DHCP leases")
 	}
 
 	rows := parseTabulateTable(text)

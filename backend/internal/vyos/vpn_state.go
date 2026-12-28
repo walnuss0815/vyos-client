@@ -119,7 +119,7 @@ func IsVPNServer(kind string) bool {
 func (c *Client) ShowVPNUsers(ctx context.Context, kind string) ([]VPNUser, error) {
 	out, err := c.showService(ctx, vpnUserPaths[kind])
 	if err != nil {
-		return nil, withoutOutput(err)
+		return nil, withoutOutput(err, "the connected users")
 	}
 	text := strings.TrimSpace(out)
 	if vpnNotRunningPattern.MatchString(text) {
@@ -138,7 +138,7 @@ func (c *Client) ShowVPNUsers(ctx context.Context, kind string) ([]VPNUser, erro
 		}
 		sas, err := c.Show(ctx, []string{"vpn", "ipsec", "sa"})
 		if err != nil {
-			return nil, withoutOutput(err)
+			return nil, withoutOutput(err, "the connected users")
 		}
 		return ipsecUsers(rows, parseTabulateTable(sas))
 	case "openconnect":
@@ -307,11 +307,11 @@ func splitTraffic(inOut string) (received, sent string) {
 }
 
 // withoutOutput drops what VyOS printed, because errors are logged and the
-// output can contain user names.
-func withoutOutput(err error) error {
+// output can contain personal data, such as user names.
+func withoutOutput(err error, what string) error {
 	var apiErr *APIError
 	if errors.As(err, &apiErr) {
-		return &APIError{StatusCode: apiErr.StatusCode, Message: "VyOS could not list the connected users"}
+		return &APIError{StatusCode: apiErr.StatusCode, Message: "VyOS could not list " + what}
 	}
 	return err
 }

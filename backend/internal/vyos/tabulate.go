@@ -1,6 +1,9 @@
 package vyos
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // parseTabulateTable parses text formatted by Python's `tabulate`
 // library in its default "simple" style - a header row, a row of
@@ -23,6 +26,24 @@ import "strings"
 // of a table) returns a nil, non-error result: from this app's
 // perspective that's indistinguishable from "no rows to show".
 func parseTabulateTable(text string) []map[string]string {
+	_, rows := splitTabulateTable(text)
+	return rows
+}
+
+// parseKnownTable is parseTabulateTable for answers that always have a table,
+// also without rows. It reports whether there is one with these columns, so
+// that unknown text isn't taken for an empty list.
+func parseKnownTable(text string, columns ...string) ([]map[string]string, bool) {
+	headers, rows := splitTabulateTable(text)
+	for _, column := range columns {
+		if !slices.Contains(headers, column) {
+			return nil, false
+		}
+	}
+	return rows, true
+}
+
+func splitTabulateTable(text string) (headers []string, rows []map[string]string) {
 	lines := strings.Split(text, "\n")
 
 	sepIdx := -1
@@ -33,16 +54,15 @@ func parseTabulateTable(text string) []map[string]string {
 		}
 	}
 	if sepIdx < 1 { // need at least one header line before it
-		return nil
+		return nil, nil
 	}
 
 	cols := tabulateColumnRanges(lines[sepIdx])
 	if len(cols) == 0 {
-		return nil
+		return nil, nil
 	}
-	headers := sliceTabulateColumns(lines[sepIdx-1], cols)
+	headers = sliceTabulateColumns(lines[sepIdx-1], cols)
 
-	var rows []map[string]string
 	for _, line := range lines[sepIdx+1:] {
 		if strings.TrimSpace(line) == "" {
 			continue
@@ -56,7 +76,7 @@ func parseTabulateTable(text string) []map[string]string {
 		}
 		rows = append(rows, row)
 	}
-	return rows
+	return headers, rows
 }
 
 // tabulateColRange is a half-open [start, end) character range for one

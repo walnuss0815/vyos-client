@@ -36,14 +36,9 @@ export function suggestReservationName({ hostname, macAddress }: DHCPLease): str
   return `device-${macAddress.replace(/[^0-9a-f]/gi, '').toLowerCase()}`
 }
 
-export interface LeaseGroup {
-  pool: string
-  leases: DHCPLease[]
-}
-
 /** The leases of each pool, which is the name of a network. */
-export function groupLeasesByPool(leases: DHCPLease[]): LeaseGroup[] {
-  const groups = new Map<string, DHCPLease[]>()
+export function groupLeasesByPool<L extends { pool: string }>(leases: L[]): { pool: string; leases: L[] }[] {
+  const groups = new Map<string, L[]>()
   for (const lease of leases) {
     // VyOS writes a "-" if it doesn't know the network.
     const pool = lease.pool.trim().replace(/^-$/, '') || 'Unknown network'

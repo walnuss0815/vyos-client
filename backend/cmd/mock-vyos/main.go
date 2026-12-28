@@ -263,6 +263,14 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 						},
 					},
 				},
+				"GUESTS": map[string]any{
+					"subnet": map[string]any{
+						"fd00:1234:5678:50::/64": map[string]any{
+							"subnet-id": "3",
+							"range":     map[string]any{"1": map[string]any{"prefix": "fd00:1234:5678:50::/64"}},
+						},
+					},
+				},
 				"ROUTERS": map[string]any{
 					"description": "Prefixes for the branch offices",
 					"subnet": map[string]any{
@@ -1120,6 +1128,8 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 	seedVPNStatus(fake)
 	seedRuleHits(fake)
 	seedRoutingNeighbors(fake)
+	seedNeighbors(fake)
+	seedDHCPv6Leases(fake, elapsed)
 }
 
 // seedShowOutputs populates the operational-mode ("show ...") data the

@@ -93,6 +93,14 @@ export const handlers = [
     return HttpResponse.json({ leases: [] })
   }),
 
+  http.get('/api/dhcpv6/leases', () => {
+    return HttpResponse.json({ leases: [] })
+  }),
+
+  http.get('/api/neighbors/:family', () => {
+    return HttpResponse.json({ neighbors: [] })
+  }),
+
   http.get('/api/logs', () => {
     return HttpResponse.json({ lines: [], truncated: false })
   }),
