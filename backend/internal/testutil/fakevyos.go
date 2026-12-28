@@ -76,6 +76,13 @@ type FakeVyOS struct {
 	// yet been confirmed.
 	PendingConfirm bool
 
+	// LoadError, if set, makes a "load" or "merge" fail.
+	LoadError string
+
+	// revisions and undo are only used after KeepRevisions.
+	revisions []Revision
+	undo      *time.Timer
+
 	// Info is returned verbatim by GET /info.
 	Info map[string]any
 
@@ -370,6 +377,10 @@ func (f *FakeVyOS) handleShow(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 422, errMsg)
 		return
 	}
+	if text, ok := f.showRevisions(key); ok {
+		writeSuccess(w, text)
+		return
+	}
 	if show, ok := f.ShowFuncs[key]; ok {
 		writeSuccess(w, show())
 		return
@@ -583,6 +594,10 @@ func (f *FakeVyOS) handleConfigure(w http.ResponseWriter, r *http.Request) {
 		ops = []configOpPayload{{Op: p.Op, Path: p.Path, Value: p.Value}}
 	}
 
+	if !f.checkConfirm(w, p.ConfirmTime) {
+		return
+	}
+
 	for _, op := range ops {
 		if len(op.Path) == 0 {
 			writeError(w, 400, fmt.Sprintf("Malformed command '%v': 'path' list must be non-empty", op))
@@ -601,9 +616,7 @@ func (f *FakeVyOS) handleConfigure(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if p.ConfirmTime > 0 {
-		f.PendingConfirm = true
-	}
+	f.committed(p.ConfirmTime)
 	writeSuccess(w, nil)
 }
 
@@ -633,21 +646,35 @@ func (f *FakeVyOS) handleConfigFile(w http.ResponseWriter, r *http.Request) {
 		f.SavedConfig = deepCopyMap(f.Config)
 		writeSuccess(w, "Saving configuration to '/config/config.boot'...\nDone\n")
 	case "confirm":
-		f.PendingConfirm = false
+		if !f.PendingConfirm {
+			writeSuccess(w, "No confirm pending\n")
+			return
+		}
+		f.confirmed()
 		writeSuccess(w, "Reload timer stopped\n")
 	case "load", "merge":
+		if f.LoadError != "" {
+			writeError(w, 400, f.LoadError)
+			return
+		}
 		// A file-based load (vyos.Client.ConfigFileLoadFile - the
 		// shape rollback sends) restores Config from whatever was
 		// last saved, simulating VyOS reading its own file back - see
 		// SavedConfig's own doc comment for why a String-based
 		// load/merge (arbitrary config text) can't be simulated the
 		// same way.
+		if !f.checkConfirm(w, p.ConfirmTime) {
+			return
+		}
 		if p.Op == "load" && p.File != "" {
-			f.Config = deepCopyMap(f.SavedConfig)
+			config := f.fileConfig(p.File)
+			if config == nil && p.File != "/config/config.boot" {
+				writeError(w, 400, "No such file "+p.File+"\n")
+				return
+			}
+			f.Config = deepCopyMap(config)
 		}
-		if p.ConfirmTime > 0 {
-			f.PendingConfirm = true
-		}
+		f.committed(p.ConfirmTime)
 		writeSuccess(w, nil)
 	default:
 		writeError(w, 400, fmt.Sprintf("'%s' is not a valid operation", p.Op))

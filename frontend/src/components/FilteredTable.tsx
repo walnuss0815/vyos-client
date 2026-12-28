@@ -1,5 +1,5 @@
 import { Stack, Text } from '@mantine/core'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Queued } from '../lib/queuedRows'
 import DataTable, { type Column } from './DataTable'
 import TextField from './TextField'
@@ -14,6 +14,9 @@ interface FilteredTableProps<T> {
   /** The values that the filter looks at, and their names. */
   filterBy: (row: T) => string[]
   filterPlaceholder: string
+  /** Like those of DataTable. */
+  badges?: (row: Queued<T>) => ReactNode
+  actions?: (row: Queued<T>) => ReactNode
   empty: string
 }
 

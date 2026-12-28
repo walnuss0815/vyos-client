@@ -273,7 +273,7 @@ describe('PendingChangesBar', () => {
       expect(invalidateSpy).not.toHaveBeenCalled()
 
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(30_000)
+        await vi.advanceTimersByTimeAsync(60_000)
       })
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['system-info'] })
     } finally {

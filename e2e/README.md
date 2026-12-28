@@ -176,6 +176,10 @@ pipeline itself:
 `safe-apply.spec.ts` commits a VRF with Safe apply, reloads the page
 during the countdown and keeps the change.
 
+`history.spec.ts` looks at two commits in the history, one of them with a
+secret, goes back to the state before the last one with Safe apply and keeps
+it. A second restore isn't confirmed, and VyOS undoes it.
+
 `logs-files.spec.ts` reads real logs, and browses the files of the router
 by link and by address. `run.sh` and `dev-vm.sh` turn the file browser on
 for it.

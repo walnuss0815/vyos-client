@@ -1,0 +1,145 @@
+package testutil
+
+import (
+	"fmt"
+	"maps"
+	"net/http"
+	"reflect"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Revision is a configuration in the archive of the fake server.
+type Revision struct {
+	Time   time.Time
+	User   string
+	Via    string
+	Config map[string]any
+}
+
+// KeepRevisions makes the fake server archive every commit from now on, on
+// top of the given revisions (newest first), and undo a commit-confirm that
+// isn't confirmed in time. The newest one must be the current configuration.
+func (f *FakeVyOS) KeepRevisions(revisions ...Revision) {
+	for i := range revisions {
+		revisions[i].Config = deepCopyMap(revisions[i].Config)
+	}
+	f.revisions = revisions
+}
+
+// checkConfirm answers like VyOS if a commit-confirm is already pending.
+// Callers of this and the functions below must hold f.mu.
+func (f *FakeVyOS) checkConfirm(w http.ResponseWriter, confirmTime int) bool {
+	if f.revisions != nil && f.PendingConfirm && confirmTime > 0 {
+		writeError(w, 400, "Another confirm is pending\n")
+		return false
+	}
+	return true
+}
+
+// committed archives the current configuration, or starts the timer of a
+// commit-confirm.
+func (f *FakeVyOS) committed(confirmTime int) {
+	if confirmTime > 0 {
+		f.PendingConfirm = true
+		if f.revisions != nil {
+			f.undo = time.AfterFunc(time.Duration(confirmTime)*time.Minute, f.undoCommit)
+		}
+		return
+	}
+	f.archive()
+}
+
+func (f *FakeVyOS) archive() {
+	if f.revisions == nil || reflect.DeepEqual(f.Config, f.revisions[0].Config) {
+		return
+	}
+	f.revisions = slices.Insert(f.revisions, 0, Revision{
+		Time: time.Now(), User: "root", Via: "vyos-http-api", Config: deepCopyMap(f.Config),
+	})
+}
+
+func (f *FakeVyOS) confirmed() {
+	if f.undo != nil {
+		f.undo.Stop()
+	}
+	if f.PendingConfirm {
+		f.archive()
+	}
+	f.PendingConfirm = false
+}
+
+func (f *FakeVyOS) undoCommit() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.PendingConfirm {
+		f.PendingConfirm = false
+		f.Config = deepCopyMap(f.revisions[0].Config)
+	}
+}
+
+var archiveFilePattern = regexp.MustCompile(`^/config/archive/config\.boot\.(\d+)\.gz$`)
+
+// fileConfig returns the configuration in a file, or nil if there is none.
+func (f *FakeVyOS) fileConfig(file string) map[string]any {
+	m := archiveFilePattern.FindStringSubmatch(file)
+	if m == nil {
+		return f.SavedConfig
+	}
+	if n, err := strconv.Atoi(m[1]); err == nil && n < len(f.revisions) {
+		return f.revisions[n].Config
+	}
+	return nil
+}
+
+// showRevisions answers "show system commit" and "show system commit file".
+func (f *FakeVyOS) showRevisions(key string) (string, bool) {
+	rest, ok := strings.CutPrefix(key, "system commit")
+	if !ok || f.revisions == nil {
+		return "", false
+	}
+	if rest == "" {
+		var out strings.Builder
+		for i, r := range f.revisions {
+			fmt.Fprintf(&out, "%2d  %s  by %s  via %s\n", i, r.Time.Format(time.DateTime), r.User, r.Via)
+		}
+		return out.String(), true
+	}
+	n, err := strconv.Atoi(strings.TrimPrefix(rest, " file "))
+	if err != nil || n < 0 || n >= len(f.revisions) {
+		return "Traceback (most recent call last):\nvyos.config_mgmt.ConfigMgmtError: revision not available\n", true
+	}
+	return ConfigText(f.revisions[n].Config), true
+}
+
+// ConfigText returns a configuration in the format of /config/config.boot,
+// but with the names of tag nodes as nodes of their own.
+func ConfigText(config map[string]any) string {
+	var out strings.Builder
+	writeConfig(&out, config, "")
+	return out.String() + "\n\n// Warning: Do not remove the following line.\n// vyos-config-version: \"system@33\"\n// Release version: 2026.11.28-0014-rolling\n"
+}
+
+func writeConfig(out *strings.Builder, node map[string]any, indent string) {
+	for _, name := range slices.Sorted(maps.Keys(node)) {
+		switch value := node[name].(type) {
+		case map[string]any:
+			fmt.Fprintf(out, "%s%s {\n", indent, name)
+			writeConfig(out, value, indent+"    ")
+			fmt.Fprintf(out, "%s}\n", indent)
+		case []any:
+			for _, v := range value {
+				fmt.Fprintf(out, "%s%s \"%v\"\n", indent, name, v)
+			}
+		case []string:
+			for _, v := range value {
+				fmt.Fprintf(out, "%s%s \"%s\"\n", indent, name, v)
+			}
+		default:
+			fmt.Fprintf(out, "%s%s \"%v\"\n", indent, name, value)
+		}
+	}
+}

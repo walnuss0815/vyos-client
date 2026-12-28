@@ -621,6 +621,56 @@ export function importConfig(
   })
 }
 
+/** A configuration that VyOS keeps in its archive. Number 0 is the running
+ * one, and each commit shifts all numbers. */
+export interface Revision {
+  number: number
+  /** By the clock of the router: "2026-12-28 13:20:29". */
+  time: string
+  user: string
+  /** VyOS's word for the way, such as "vyos-http-api", "cli" or "init". */
+  via: string
+}
+
+/** Fails with an error for isNotConfigured if VyOS doesn't keep any. */
+export function getRevisions(): Promise<{ revisions: Revision[] }> {
+  return apiRequest('/api/config/revisions')
+}
+
+/** A revision as it is in the list that the user has seen. `newest` is the
+ * time of the first one in it. The backend refuses with 409 if the numbers
+ * have shifted since. */
+export type ListedRevision = Pick<Revision, 'number' | 'time'> & { newest: string }
+
+/** A setting that is removed or added: the words of its path and its value.
+ * Secrets are masked. */
+export interface RevisionDiffLine {
+  added: boolean
+  words: string[]
+}
+
+/** What a commit has changed, or with `restore` what restoring the revision
+ * would change now. */
+export function getRevisionDiff(
+  { number, time, newest }: ListedRevision,
+  restore: boolean,
+): Promise<{ lines: RevisionDiffLine[] }> {
+  return apiRequest(`/api/config/revisions/${number}/diff`, {
+    query: { time, newest, restore: restore ? 'true' : undefined },
+  })
+}
+
+/** Replaces the running configuration with a revision, with the same
+ * commit-confirm mechanism as commit(). */
+export function restoreRevision(
+  { number, time, newest }: ListedRevision,
+  confirmSeconds?: number,
+): Promise<CommitResponse> {
+  return apiRequest<CommitResponse>(`/api/config/revisions/${number}/restore`, {
+    body: { time, newest, confirmSeconds: confirmSeconds || undefined },
+  })
+}
+
 /** A container on the router. The backend leaves out everything that could
  * contain a secret. */
 export interface ContainerState {

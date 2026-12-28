@@ -27,18 +27,20 @@ export function useSafeApplyInput(initialEnabled: boolean) {
   return { enabled, setEnabled, seconds, setSeconds, valid, defaultSeconds }
 }
 
-// VyOS can take this long after the window ended to undo the change.
-const UNDO_SECONDS = 30
+// VyOS can take this long after the window ended to undo the change. The
+// longest measured was 44 seconds, after a change of `service https`.
+const UNDO_SECONDS = 60
 
 /**
- * The commit-confirm window shared by commit, import and rollback
+ * The commit-confirm window shared by commit, import, rollback and restore
  * (store/confirmWindow.ts), its countdown and its confirmation.
  *
  * `blockedReason` is set from the start of a window until it is
  * confirmed or VyOS had time to undo the change; nothing that changes
  * or saves the configuration may run meanwhile. `active` is only true
  * where the "Keep" button belongs: in the component that started the
- * window, or in the commit bar (`inCommitBar`) once that is unmounted.
+ * window, or in the commit bar (`inCommitBar`) once that is unmounted. A
+ * component that leaves the button to the commit bar also uses `inCommitBar`.
  */
 export function useCommitConfirm(inCommitBar = false) {
   const queryClient = useQueryClient()

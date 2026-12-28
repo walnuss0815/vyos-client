@@ -113,8 +113,8 @@ mirrors this exactly rather than inventing its own semantics:
   setting, and what is queued for it, to say which one applies
   (`frontend/src/hooks/useUndoNotice.ts`).
   `frontend/src/store/confirmWindow.ts` holds the open window for the
-  whole tab: commit, save, import and rollback stay disabled until it is
-  confirmed, or until 30 seconds after it ran out, because VyOS can take
+  whole tab: commit, save, import, rollback and restore stay disabled until it is
+  confirmed, or until 60 seconds after it ran out, because VyOS can take
   that long to undo the change. It is kept in `sessionStorage`, so the
   countdown goes on after a page reload. Changes with secrets are not
   stored: after a reload, "Keep changes" still confirms them, but the
@@ -130,10 +130,8 @@ Committing without saving is a well-known VyOS gotcha: the change is
 live, but silently lost on the next reboot. VyOS's REST API has no
 endpoint to ask "does the running configuration differ from the saved
 one" — none of its endpoints is a
-config comparison, and building one ourselves would mean diffing `show
-configuration commands`'s flat set-command output against `show file
-/config/config.boot`'s completely different curly-brace format, which
-needs a real parser this app doesn't have.
+config comparison, and the file browser that could read the saved file is
+off by default.
 `frontend/src/store/unsavedCommit.ts` tracks this client-side instead — a
 `localStorage`-backed list of exactly which changes were committed
 *through this app* since the last save (`committedChanges`, not just a
@@ -157,9 +155,8 @@ Two actions are offered on that persistent message:
   whatever's saved on disk. Backed by a new
   `vyos.Client.ConfigFileLoadFile`, which sends VyOS's `/config-file`
   `{"op":"load", "file":"/config/config.boot"}` — a file-based `load`, so VyOS reads
-  and parses its own saved file rather than this app fetching or
-  reformatting it (which would hit the exact same "no parser" wall
-  described above). This always requests a commit-confirm window, even
+  and parses its own saved file and its secrets never pass through this
+  app. This always requests a commit-confirm window, even
   though a normal Commit's "Safe apply" is optional: the saved
   configuration being rolled back to isn't automatically risk-free just
   because it predates these commits (it may be exactly what they
@@ -178,6 +175,34 @@ app does or doesn't know about (e.g. a commit made via the CLI).
 Rollback there additionally asks for a
 confirmation before the request is even sent, since (unlike the bar's own
 version) there's no committed-changes list to review first.
+
+### History
+
+VyOS archives the configuration after each commit, numbered from 0, the
+running one. System > History (`HistoryPage.tsx`) lists these revisions
+from `show system commit`, and can restore one:
+
+- **Differences** (`GET /api/config/revisions/{number}/diff`) are computed by
+  `backend/internal/configdiff` from the text of two revisions (`show system
+  commit file N`), because VyOS's own comparison is empty on 2026.03. It
+  compares the real values and masks them afterwards, so a changed secret is
+  still listed. Text that it can't read is an error and is never passed on.
+- **Restore** (`POST /api/config/revisions/{number}/restore`) lets VyOS load
+  its own file `/config/archive/config.boot.N.gz`, with the same
+  commit-confirm timer as a commit. The configuration never reaches the
+  browser.
+- All numbers shift with each commit. Requests therefore contain the time of
+  the revision and of the newest one in the list that the user has seen, and
+  the backend answers 409 if they don't match the current list.
+- A change of `service https` is committed after VyOS has answered, and
+  restarts the API. The timer starts only then, about 40 seconds later on
+  2026.12, and confirming before that does nothing.
+- VyOS lists a commit with a timer only once it is confirmed. If it is undone,
+  the list stays as it was.
+- If VyOS rejects a `load` or `merge` of `/config-file`, some releases keep
+  the loaded configuration in the session that all API requests share, and the
+  next commit would apply it. `vyos.Client` discards it after such an error
+  (`loadConfig` in `configfile.go`).
 
 See `backend/internal/vyos/configure.go` and `configfile.go` for the exact
 request shapes, which were verified against vyos-1x's actual pydantic

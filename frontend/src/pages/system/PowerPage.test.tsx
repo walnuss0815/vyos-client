@@ -291,7 +291,7 @@ describe('PowerPage - rollback', () => {
       expect(screen.getByRole('button', { name: 'Rollback' })).toBeDisabled()
 
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(30_000)
+        await vi.advanceTimersByTimeAsync(60_000)
       })
       expect(screen.queryByText(/time is up/i)).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Rollback' })).toBeEnabled()
