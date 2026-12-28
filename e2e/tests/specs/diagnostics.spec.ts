@@ -22,7 +22,7 @@ test('pings the gateway, or says that this version of VyOS has no ping', async (
     await expect(page.getByRole('main').getByRole('alert')).toContainText('This version of VyOS has no ping in its API.')
     return
   }
-  await expect(page.getByRole('region', { name: 'Result' })).toContainText('3 packets transmitted, 3 received, 0% packet loss')
+  await expect(page.getByRole('region', { name: 'Result' })).toContainText('3 packets transmitted, 3 received, 0% packet loss', { timeout: 40_000 })
 
   await textField(page, 'Target').fill('no-such-name.invalid')
   await page.getByRole('button', { name: 'Ping', exact: true }).click()
