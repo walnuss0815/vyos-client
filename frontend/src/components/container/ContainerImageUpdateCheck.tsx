@@ -28,14 +28,17 @@ export default function ContainerImageUpdateCheck({ container, isOwn }: Containe
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState<string>()
 
-  const check = cached?.image === image ? cached : undefined
+  // One from a time when the checks were off says nothing.
+  const check = cached?.image === image && cached.result.enabled ? cached : undefined
   const result = check?.result
 
   async function lookUp() {
     setChecking(true)
     setError(undefined)
     try {
-      setCheck(name, image, await checkContainerImageUpdate(image))
+      const answer = await checkContainerImageUpdate(image)
+      if (!answer.enabled) throw new Error('Update checks are off.')
+      setCheck(name, image, answer)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to check for updates.')
     } finally {
@@ -53,13 +56,6 @@ export default function ContainerImageUpdateCheck({ container, isOwn }: Containe
 
   function describeResult() {
     if (!result) return 'Not checked for a newer version yet.'
-    if (!result.enabled) {
-      return (
-        <>
-          Update checks are off. To use them, start this app with <Code>CONTAINER_UPDATE_CHECKS_ENABLED=true</Code>.
-        </>
-      )
-    }
     if (!result.recognized) {
       return (
         <>
@@ -92,7 +88,7 @@ export default function ContainerImageUpdateCheck({ container, isOwn }: Containe
             <Button variant="default" loading={checking} onClick={() => void lookUp()}>
               {result ? 'Check again' : 'Check for update'}
             </Button>
-            {result?.enabled && result.recognized && result.updateAvailable && (
+            {result?.recognized && result.updateAvailable && (
               <InstantAction
                 title={`Upgrade ${name} to ${result.latestTag}?`}
                 confirmLabel="Pull and queue"

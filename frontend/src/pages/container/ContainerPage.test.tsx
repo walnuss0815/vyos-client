@@ -1,8 +1,8 @@
-import { cleanup, screen, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { Route, Routes } from 'react-router-dom'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
 import { fill, renderWithProviders } from '../../test/testUtils'
@@ -64,6 +64,24 @@ describe('ContainerPage', () => {
     expect(await screen.findByText('Failed to load the state of the container.')).toBeInTheDocument()
     expect(screen.queryByText('Not running')).not.toBeInTheDocument()
     expect(field('Check command')).toBeEnabled()
+  })
+
+  it('offers to check for updates only if that is switched on', async () => {
+    const info = (containerUpdateChecksEnabled: boolean) =>
+      server.use(http.get('/api/system/info', () => HttpResponse.json({ hostname: 'r1', version: '1.5', containerUpdateChecksEnabled })))
+    info(true)
+    await open()
+    expect(await screen.findByRole('button', { name: 'Check for update' })).toBeInTheDocument()
+
+    cleanup()
+    info(false)
+    const loaded = vi.fn()
+    server.events.on('response:mocked', ({ request }) => void (request.url.endsWith('/system/info') && loaded()))
+    await open()
+    expect(screen.queryByRole('button', { name: 'Check for update' })).not.toBeInTheDocument()
+    await waitFor(() => expect(loaded).toHaveBeenCalled())
+    expect(screen.queryByRole('button', { name: 'Check for update' })).not.toBeInTheDocument()
+    server.events.removeAllListeners()
   })
 
   // A health check that was typed in used to be lost without its own button.

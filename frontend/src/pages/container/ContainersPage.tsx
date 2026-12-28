@@ -20,6 +20,7 @@ import TextField from '../../components/TextField'
 import { useContainerStates } from '../../hooks/useContainerStates'
 import { useOwnContainer } from '../../hooks/useOwnContainer'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { useSystemInfo } from '../../hooks/useSystemInfo'
 import { containerFormToOps, containerToFormValues } from '../../lib/containerForm'
 import {
   containerNamePath,
@@ -68,6 +69,7 @@ export default function ContainersPage() {
   const { ownName, deleteWarning } = useOwnContainer()
   const states = useContainerStates()
   const checks = useContainerImageUpdateChecksStore((s) => s.checks)
+  const updateChecks = useSystemInfo().data?.containerUpdateChecksEnabled
   const [adding, setAdding] = useState(false)
 
   const addButton = <Button onClick={() => setAdding(true)}>Add container</Button>
@@ -82,7 +84,7 @@ export default function ContainersPage() {
 
   function hasUpdate({ name, image }: ContainerDefinition) {
     const check = checks[name]
-    return check?.image === image && check?.result.updateAvailable
+    return updateChecks && check?.image === image && check?.result.updateAvailable
   }
 
   return (

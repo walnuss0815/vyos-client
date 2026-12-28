@@ -3372,3 +3372,17 @@ func TestLogsAndLogFiles_MaskSecrets(t *testing.T) {
 		}
 	}
 }
+
+func TestSystemInfo_ReportsContainerUpdateChecks(t *testing.T) {
+	e := newTestEnv(t)
+	for _, enabled := range []bool{false, true} {
+		e.apiServer.ContainerUpdateChecksEnabled = enabled
+		resp := e.doJSON(t, http.MethodGet, "/api/system/info", nil)
+		var out map[string]any
+		err := json.NewDecoder(resp.Body).Decode(&out)
+		_ = resp.Body.Close()
+		if err != nil || out["containerUpdateChecksEnabled"] != enabled {
+			t.Errorf("containerUpdateChecksEnabled = %v (%v), want %v", out["containerUpdateChecksEnabled"], err, enabled)
+		}
+	}
+}

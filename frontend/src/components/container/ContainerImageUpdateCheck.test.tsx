@@ -51,14 +51,15 @@ beforeEach(() => {
 })
 
 describe('ContainerImageUpdateCheck', () => {
-  it('shows a disabled explanation after checking', async () => {
+  it('ignores an answer from a time when the checks were off, and says so if they still are', async () => {
+    useContainerImageUpdateChecksStore.getState().setCheck('web', 'nginx:1.25.3', DISABLED)
     server.use(http.post('/api/container/images/check-update', () => HttpResponse.json(DISABLED)))
     const user = userEvent.setup()
     renderWithProviders(<ContainerImageUpdateCheck container={{ name: 'web', image: 'nginx:1.25.3' }} isOwn={false} />)
 
     await user.click(screen.getByRole('button', { name: 'Check for update' }))
-    expect(await screen.findByText(/update checks are off/i)).toBeInTheDocument()
-    expect(screen.getByText('CONTAINER_UPDATE_CHECKS_ENABLED=true')).toBeInTheDocument()
+    expect(await screen.findByText('Update checks are off.')).toBeInTheDocument()
+    expect(screen.getByText('Not checked for a newer version yet.')).toBeInTheDocument()
   })
 
   it('shows an up-to-date message when there is no newer matching tag', async () => {

@@ -25,6 +25,7 @@ import TextField from '../../components/TextField'
 import { useContainerStates } from '../../hooks/useContainerStates'
 import { useOwnContainer } from '../../hooks/useOwnContainer'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { useSystemInfo } from '../../hooks/useSystemInfo'
 import { containerFormToOps, containerToFormValues } from '../../lib/containerForm'
 import {
   containerNamePath,
@@ -54,6 +55,7 @@ export default function ContainerPage() {
   const isOwn = name === ownName
   const { stateOf, isError: isStateError } = useContainerStates()
   const state = stateOf(name)
+  const updateChecks = useSystemInfo().data?.containerUpdateChecksEnabled
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load container configuration.">
@@ -82,7 +84,7 @@ export default function ContainerPage() {
                 the commit. With a wrong setting it stays unreachable, and you need the command line of VyOS to go back.
               </Alert>
             )}
-            {row.image && <ContainerImageUpdateCheck container={row} isOwn={isOwn} />}
+            {updateChecks && row.image && <ContainerImageUpdateCheck container={row} isOwn={isOwn} />}
             <SettingsForm
               target={`container ${name}`}
               long

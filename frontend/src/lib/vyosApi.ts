@@ -78,6 +78,8 @@ export interface SystemInfo {
    * /api/files* endpoints themselves (see FileBrowserRootsResponse/
    * FileBrowserResult) - this is purely a UI hint. */
   fileBrowserEnabled: boolean
+  /** Mirrors the backend's CONTAINER_UPDATE_CHECKS_ENABLED env var. */
+  containerUpdateChecksEnabled: boolean
   /** The backend's default for the "Safe apply" seconds input. */
   safeApplyDefaultSeconds?: number
 }

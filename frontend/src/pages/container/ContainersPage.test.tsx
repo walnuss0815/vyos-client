@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -168,6 +168,17 @@ describe('ContainersPage', () => {
     setCheck('db', 'postgres:15', result)
     renderWithProviders(<ContainersPage />)
     await screen.findByText('web')
+    // The checks are off.
+    expect(cells().map(([name]) => name)).toEqual(['dbDisabledPrivileged', 'web'])
+
+    cleanup()
+    server.use(
+      http.get('/api/system/info', () =>
+        HttpResponse.json({ hostname: 'r1', version: '1.5', containerUpdateChecksEnabled: true }),
+      ),
+    )
+    renderWithProviders(<ContainersPage />)
+    await screen.findByText('Update available')
     expect(cells().map(([name]) => name)).toEqual(['dbDisabledPrivileged', 'webUpdate available'])
   })
 
