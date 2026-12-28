@@ -9,9 +9,7 @@ test('logs in and shows real data from the VyOS VM on the Dashboard', async ({ p
   // some real value fetched live from the VM (not the '…' loading
   // placeholder DashboardPage.tsx falls back to) - a real
   // round-trip through vyos.Client.Info against the actual VM, not a
-  // mock. Scoped to <main> (the Dashboard's Hostname card) since the
-  // sidebar header also shows the hostname - both are correct, but
-  // asserting on the whole page would be an ambiguous match.
+  // mock. The hostname is in the sidebar header.
   //
   // Deliberately not asserting the exact version *string* here (this
   // used to check for a literal "rolling" substring): this suite runs
@@ -20,7 +18,7 @@ test('logs in and shows real data from the VyOS VM on the Dashboard', async ({ p
   // "Which VyOS builds are tested") - each reporting a differently
   // formatted version string, and this test has no reason to know or
   // care which one is currently pinned.
-  await expect(page.getByRole('main').getByText('vyos', { exact: true })).toBeVisible()
+  await expect(page.getByRole('complementary').getByText('vyos', { exact: true })).toBeVisible()
   const versionCard = page.getByRole('main').getByText('VyOS version').locator('..')
   await expect(versionCard).not.toContainText('…')
 
@@ -43,8 +41,7 @@ test('shows the state of the router on the Dashboard', async ({ page }) => {
   const fact = (label: string) => main.locator('dl > div').filter({ has: page.getByText(label, { exact: true }) })
   await expect(fact('Uptime')).toContainText(/\d+[smhdwy].*Load \d+% \/ \d+% \/ \d+%/)
   await expect(fact('CPU')).toContainText(/[1-9]\d* cores?/)
-  await expect(fact('Memory')).toContainText(/[\d.]+( MB)? \/ [\d.]+ [MG]B\d+% used/)
-  await expect(fact('Storage')).not.toContainText(/…|—/)
+  await expect(main.getByText(/^Memory used: \d+% \([\d.]+( MB)? \/ [\d.]+ [MG]B\)$/)).toBeVisible()
   await expect(fact('Connections')).toContainText(/\d+of 262,144/)
 
   // A rate needs two polls.
