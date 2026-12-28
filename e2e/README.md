@@ -206,6 +206,8 @@ an LACP partner and of a bridge, link changes, and the DHCP lease of eth0),
 `interfaces-wireguard.spec.ts` (an interface and a device, whose configuration
 is given to a second interface so that both really connect, then changed and
 deleted, and that the private key of the device never leaves the page),
+`interfaces-pppoe.spec.ts` (PPPoE and DHCP connections to servers on the same
+router, with a prefix that is only configured, then changed and deleted),
 `static-routes.spec.ts` (IPv4 and IPv6 routes, created, changed and
 deleted, and looked up in the live routes), `firewall.spec.ts` (an IPv4
 and an IPv6 ruleset with rules, a move, an IPv6 group and global options,
@@ -354,6 +356,8 @@ happened, not a real test failure; just retry once load settles.
 - **DHCP and DHCPv6 leases aren't covered**, because no device asks for one:
   the specs only see the empty lists. The parsers are tested with examples
   instead.
+- **IPv6 from a provider isn't covered**: the DHCPv6 client of VyOS doesn't start in
+  a VM without a hardware UUID.
 - **LLDP neighbors and successful dynamic DNS updates aren't covered**, because
   they need a second machine or a provider. The parsers are tested with
   examples instead.

@@ -7,6 +7,7 @@ export const AREA_TABS = {
     { to: '/interfaces/bonding', label: 'Bonding' },
     { to: '/interfaces/bridge', label: 'Bridge' },
     { to: '/interfaces/wireguard', label: 'WireGuard' },
+    { to: '/interfaces/pppoe', label: 'PPPoE' },
     { to: '/interfaces/vrfs', label: 'VRFs' },
   ],
   protocols: [

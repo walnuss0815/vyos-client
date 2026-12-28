@@ -26,6 +26,7 @@ describe('plainFormat', () => {
 
   it('reads the options', () => {
     expect(eth1).toEqual({
+      ...plainFormat.blank,
       description: 'LAN',
       disabled: true,
       addresses: ['192.0.2.1/24', 'dhcpv6'],

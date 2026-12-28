@@ -478,6 +478,27 @@ never at the live-chart cadence.
 - VyOS accepts the same allowed address for two peers, but WireGuard gives it only
   to the last one, so the form warns.
 
+### Internet access
+
+- The options of DHCP, DHCPv6 and prefix delegation are the same for all types of
+  interfaces and VLANs: `frontend/src/lib/interfaceOptions.ts` reads and queues
+  them, and `DhcpClientFields` shows them.
+- VyOS has no command for a delegated prefix. `frontend/src/lib/delegatedPrefix.ts`
+  finds the addresses that the networks got from it: those that the live data has
+  and the configuration doesn't.
+- The interface of a PPPoE connection only exists while it is connected. With
+  `connect-on-demand` it always exists, with a placeholder address until there is
+  traffic. VyOS makes it anew for each connection, so it is up since the
+  connection began. The routing service of 2025.11 often misses that the interface
+  was renamed from `ppp0`. Then the page shows no time. None of this needs the log of the
+  connection, which contains the user name.
+- DHCPv6 gives no default route, only router advertisements do, and VyOS ignores
+  them without `ipv6 address autoconf`. With PPPoE, 2025.11 also has no IPv6 at all
+  without a node below `ipv6`. The form warns about both.
+- VyOS accepts a part (`sla-id`) that is too large for the prefix. The client then
+  cuts it off, so that two networks can get the same one. The provider can also
+  give more than was asked for, so this is only a warning.
+
 ### Diagnostics
 
 Everything on these pages runs only on request (`diagnostics_handlers.go`,

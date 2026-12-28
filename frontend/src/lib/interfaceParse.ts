@@ -1,4 +1,4 @@
-import { asArray, asString, child, isRecord } from './configTree'
+import { asArray, asString, child, isFlagPresent, isRecord } from './configTree'
 import { newNameError } from './fieldChecks'
 import type { Queued } from './queuedRows'
 import { compareNames } from './sortable'
@@ -47,7 +47,8 @@ export function interfaceNameError(name: string, prefix: string, interfaces: Que
 }
 
 /** The interface `name` and all that it runs over: the parent of a VLAN, the
- * members of a bond or bridge, and what those run over. */
+ * members of a bond or bridge, the interface below PPPoE, and what those run
+ * over. */
 export function interfacesUnder(name: string, interfaces: unknown): string[] {
   const found = [name]
   // Also visits what is added on the way.
@@ -57,7 +58,8 @@ export function interfacesUnder(name: string, interfaces: unknown): string[] {
       const list = child(child(child(child(interfaces, node), current), 'member'), 'interface')
       return isRecord(list) ? Object.keys(list) : asArray(list)
     })
-    found.push(...[...parent, ...members].filter((other) => !found.includes(other)))
+    const source = asArray(child(child(child(interfaces, 'pppoe'), current), 'source-interface'))
+    found.push(...[...parent, ...members, ...source].filter((other) => !found.includes(other)))
   }
   return found
 }
@@ -91,6 +93,25 @@ export function parseVrfs(vrf: unknown): Vrf[] {
 export function parseInterfaceNames(interfaces: unknown): { name: string; path: string[] }[] {
   if (!isRecord(interfaces)) return []
   return Object.entries(interfaces).flatMap(([type, root]) => namesBelow(root, ['interfaces', type]))
+}
+
+/** The node of an interface or VLAN with the name that it has on the router. */
+export function interfaceNode(name: string, interfaces: unknown): unknown {
+  const path = parseInterfaceNames(interfaces).find((other) => other.name === name)?.path
+  return path?.slice(1).reduce(child, interfaces)
+}
+
+/** The interfaces that bring a default route with DHCP or PPPoE. */
+export function defaultRouteInterfaces(interfaces: unknown): string[] {
+  return parseInterfaceNames(interfaces)
+    .filter(({ path }) => {
+      const node = path.slice(1).reduce(child, interfaces)
+      const isPppoe = path[1] === 'pppoe'
+      const options = isPppoe ? node : child(node, 'dhcp-options')
+      const asks = isPppoe || asArray(child(node, 'address')).includes('dhcp')
+      return asks && !isFlagPresent(options, 'no-default-route') && !isFlagPresent(node, 'disable')
+    })
+    .map(({ name }) => name)
 }
 
 function namesBelow(root: unknown, path: string[], prefix = ''): { name: string; path: string[] }[] {

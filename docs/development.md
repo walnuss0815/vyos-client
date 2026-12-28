@@ -216,7 +216,8 @@ in `frontend/src/components/` and describe their props themselves.
   ([example](../frontend/src/pages/vpn/IpsecCryptoPage.tsx)).
 - `InterfaceForm` is the drawer of all types of interfaces, and
   `InterfaceOptionFields` the groups of options that most of them share, such as
-  MSS, IPv4 and IPv6. They are read and queued by
+  MSS, IPv4 and IPv6. `DhcpClientFields` are those for DHCP and prefixes from a
+  provider. They are read and queued by
   [interfaceOptions.ts](../frontend/src/lib/interfaceOptions.ts), see
   [wireguardForm.ts](../frontend/src/lib/wireguardForm.ts).
 - `CommitProblems` says why VyOS would reject the queued changes, when no single

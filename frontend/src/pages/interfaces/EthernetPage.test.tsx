@@ -202,6 +202,93 @@ describe('warning about the connection of the browser', () => {
   })
 })
 
+describe('the internet connection', () => {
+  const group = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+  const entry = (name: string) => within(screen.getByRole('group', { name }))
+  const PREFIX = 'IPv6 for your networks (prefix delegation)'
+
+  it('offers DHCP options only with DHCP, and warns about the default route', async () => {
+    await open('Edit Ethernet port eth0')
+    expect(screen.queryByRole('button', { name: 'DHCP options' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: PREFIX })).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    await fill(choice('Addresses'), 'dhcp')
+    await group('DHCP options')
+    expect(screen.getByRole('alert')).toHaveTextContent(/can change the default route.*safe apply/i)
+    await fill(field('Client ID'), 'customer 1')
+    await fill(field('Vendor class'), 'x|y')
+    await click('Queue changes')
+    expect(screen.getByText(/use only letters, digits, spaces/i)).toBeInTheDocument()
+    await fill(field('Vendor class'), 'aa:bb:cc')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'No default route' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await click('Queue changes')
+    const path = (...rest: string[]) => ['interfaces', 'ethernet', 'eth0', ...rest]
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: path('address'), value: 'dhcp', additive: true },
+      { op: 'set', path: path('dhcp-options', 'client-id'), value: 'customer 1' },
+      { op: 'set', path: path('dhcp-options', 'vendor-class-id'), value: 'aa:bb:cc' },
+      { op: 'set', path: path('dhcp-options', 'no-default-route') },
+    ])
+  })
+
+  it('gives parts of a prefix to networks', async () => {
+    await open('Edit VLAN 20 of eth1')
+    await group(PREFIX)
+    expect(screen.getByRole('link', { name: 'router advertisements' })).toHaveAttribute('href', '/service/router-advert')
+    await click('Add request')
+    expect(screen.getByText(/room for 256 networks, the parts 0 to 255/)).toBeInTheDocument()
+    // DHCPv6 alone gives no route.
+    expect(screen.getByRole('alert')).toHaveTextContent(/no route to the internet/)
+    await click('Queue changes')
+    expect(screen.getByText('Add at least one network.')).toBeInTheDocument()
+
+    await click('Add network')
+    await fill(entry('network 1').getByRole('combobox', { name: 'Interface' }), 'eth10')
+    await click('Add network')
+    const second = entry('network 2')
+    expect(second.getByRole('textbox', { name: 'Part' })).toHaveValue('1')
+    await fill(second.getByRole('combobox', { name: 'Interface' }), 'eth77')
+    await fill(second.getByRole('textbox', { name: 'Part' }), '0')
+    await click('Queue changes')
+    expect(screen.getByText('There is no interface eth77.')).toBeInTheDocument()
+    expect(screen.getAllByText(/already gets this part/)).toHaveLength(2)
+
+    await fill(second.getByRole('combobox', { name: 'Interface' }), 'bond0')
+    await fill(second.getByRole('textbox', { name: 'Part' }), '256')
+    expect(screen.getByText(/only has the parts 0 to 255/)).toBeInTheDocument()
+    await fill(second.getByRole('textbox', { name: 'Part' }), '9')
+    await group('IPv6 options')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Get an address by itself (SLAAC)' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await click('Queue changes')
+
+    const vlan = [...ETH1, 'vif', '20']
+    const pd = [...vlan, 'dhcpv6-options', 'pd', '0']
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...vlan, 'ipv6', 'address', 'autoconf'] },
+      { op: 'set', path: [...pd, 'length'], value: '56' },
+      { op: 'set', path: [...pd, 'interface', 'eth10', 'sla-id'], value: '0' },
+      { op: 'set', path: [...pd, 'interface', 'eth10', 'address'], value: '1' },
+      { op: 'set', path: [...pd, 'interface', 'bond0', 'sla-id'], value: '9' },
+      { op: 'set', path: [...pd, 'interface', 'bond0', 'address'], value: '1' },
+    ])
+  })
+
+  it('has the options of this page, but not those without a field', async () => {
+    await open('Edit Ethernet port eth1')
+    await group('Packet size of TCP (MSS)')
+    await fill(choice('IPv4 MSS'), 'clamp-mss-to-pmtu')
+    await group('IPv6 options')
+    expect(choice('Prefixes for automatic addresses')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'IPv4 options' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Copy or redirect traffic' })).not.toBeInTheDocument()
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([{ op: 'set', path: [...ETH1, 'ip', 'adjust-mss'], value: 'clamp-mss-to-pmtu' }])
+  })
+})
+
 describe('VLANs', () => {
   it('adds one with all options in one go', async () => {
     await open('Add VLAN to eth1')
@@ -242,6 +329,9 @@ describe('VLANs', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Disabled' }))
     await click('Queue changes')
     await click('Delete VLAN 20 of eth1')
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent('The router has a default route through eth1.20.')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
     expect(queuedOps()).toEqual([
       { op: 'delete', path: [...ETH1, 'vif', '100', 'disable'] },
       { op: 'delete', path: [...ETH1, 'vif', '20'] },

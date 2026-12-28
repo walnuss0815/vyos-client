@@ -192,5 +192,5 @@ func interfacesOutput(elapsed time.Duration) string {
 			iface["master"], iface["linkinfo"] = link.master, link.info
 		}
 	}
-	return mustJSON(interfaces)
+	return mustJSON(addInternetAccess(interfaces, elapsed))
 }
