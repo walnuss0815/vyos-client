@@ -1157,6 +1157,8 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 	seedServiceStatus(fake)
 	seedHardware(fake, elapsed)
 	seedDiagnostics(fake)
+	// Last, because it needs the whole configuration.
+	seedRevisions(fake)
 }
 
 // seedShowOutputs populates the operational-mode ("show ...") data the

@@ -203,3 +203,21 @@ func maskSlice(n int) []any {
 	}
 	return out
 }
+
+// Words returns a copy of the words of a setting, its path and value, with
+// its secrets masked. That is the last word if the ones before it are the
+// path of a secret, and the name of an SNMP community, which is a secret
+// itself.
+func Words(words []string) []string {
+	out := slices.Clone(words)
+	last := len(words) - 1
+	if last > 0 && IsMaskedPath(words[:last]) {
+		out[last] = MaskPlaceholder
+	}
+	for i := 2; i <= last; i++ {
+		if words[i-2] == "snmp" && words[i-1] == "community" {
+			out[i] = MaskPlaceholder
+		}
+	}
+	return out
+}

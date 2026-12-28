@@ -152,7 +152,8 @@ tunnel that is down, with links to it. It only appears if there is something.
 **System**
 
 - **System** — host name, DNS, time zone and what happens after Safe apply
-  isn't confirmed (General), the model, temperatures and disks (Hardware), Users, Syslog, Power with "Save now" and
+  isn't confirmed (General), the model, temperatures and disks (Hardware), Users, Syslog, what each commit has changed
+  and a way back to it (History), Power with "Save now" and
   "Rollback", Images of VyOS itself with a button to check for updates, and
   Upgrades of this app. Upgrades is
   off by default, see
@@ -187,13 +188,19 @@ router **reboots** for this and starts with the last saved configuration, so
 earlier unsaved commits are lost too. With `reload` as the setting under
 System > General > Safe apply, it restores the previous configuration without
 a reboot. The app shows which of the two applies. Until you confirm, or until
-30 seconds after the time is up, you can queue changes but not commit, save,
-import or roll back.
+60 seconds after the time is up, you can queue changes but not commit, save,
+import, restore or roll back.
 
 Until you save, the bar shows what is committed but not saved. **Rollback**
 goes back to the last saved configuration, always with Safe apply. The bar
 only knows commits from this app and browser. For others, use "Save now" and
 "Rollback" under System > Power.
+
+**System > History** lists the commits that VyOS still knows, also those from
+the command line. **Show changes** shows what a commit has changed, and
+**Restore** goes back to the configuration after it: it shows first what would
+change, and Safe apply is on. A restore is a new commit, so it isn't saved by
+itself and can be undone from the same list. Passwords and keys are hidden.
 
 ## Troubleshooting
 

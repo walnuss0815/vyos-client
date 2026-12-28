@@ -179,6 +179,14 @@ below `/var/log` mask the values of the same names there (`mask.RedactLog`).
 This covers only names and values in the form that VyOS's scripts print;
 other programs and containers can log secrets in any form.
 
+Old revisions of the configuration also contain every secret in plain text.
+The backend compares them itself and returns only the differences, masked
+with the same rules (`mask.Words`). A changed secret is still listed, without
+its value. Text that can't be read reliably is an error, which names the line
+but never quotes it. If VyOS rejects a revision, the secrets of both
+configurations are masked in its message. A restore names a revision, and
+VyOS loads its own file. Comments in the configuration are never shown.
+
 **Tag-node identifiers, not just fixed leaf names:** the exact-match
 rule above only ever catches a fixed, known-in-advance schema leaf name
 — it can't help with a container's or event-handler's `environment`
@@ -369,8 +377,8 @@ stay `'self'` with no exception at all.
   root/admin credentials on the router itself — because, functionally,
   it is one.
 - **Rate limiting exists on login (always) and on every route that
-  triggers a real VyOS commit — commit, commit/confirm, import, and
-  rollback (per authenticated user)**, but not on every authenticated
+  triggers a real VyOS commit — commit, commit/confirm, import,
+  rollback, and restoring a revision (per authenticated user)**, but not on every authenticated
   route.
   `POST /api/config/save` and the file browser
   (`GET /api/files`, when `FILE_BROWSER_ENABLED=true`) are bounded by

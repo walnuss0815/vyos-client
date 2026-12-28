@@ -27,7 +27,7 @@ const UNKNOWN = {
  *
  * VyOS goes by the setting as it is after the change that has to be
  * confirmed: a commit that switches it already follows the new value, and
- * for an import or a rollback it depends on the file. So it is read again
+ * for an import, a restore or a rollback it depends on the file. So it is read again
  * when a window opens. Before that, `kind` says what the window would be for.
  */
 export function useUndoNotice(kind: ConfirmWindow['kind'] = 'commit') {
@@ -43,7 +43,7 @@ export function useUndoNotice(kind: ConfirmWindow['kind'] = 'commit') {
   if (isError) return UNKNOWN
   if (!open) {
     const wasSwitched = unsaved.some(({ op }) => op.path.every((key, i) => key === ACTION_PATH[i]))
-    if (kind === 'import' || (kind === 'rollback' && wasSwitched)) return UNKNOWN
+    if (kind === 'import' || kind === 'restore' || (kind === 'rollback' && wasSwitched)) return UNKNOWN
   }
 
   const changes = open ? open.changes : kind === 'commit' ? queue : []

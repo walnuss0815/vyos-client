@@ -209,7 +209,7 @@ describe('one confirm window at a time', () => {
 })
 
 describe('after the countdown', () => {
-  it('stays blocked for 30 seconds, then reloads the configuration once', async () => {
+  it('stays blocked for 60 seconds, then reloads the configuration once', async () => {
     const queryClient = createTestQueryClient()
     const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
     usePendingChangesStore.getState().add(hostName)
@@ -227,7 +227,7 @@ describe('after the countdown', () => {
     expect(screen.getByRole('button', { name: 'Commit' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Rollback' })).toBeDisabled()
 
-    await advance(27_000)
+    await advance(57_000)
     expect(screen.getByRole('button', { name: 'Commit' })).toBeDisabled()
     expect(invalidateSpy).not.toHaveBeenCalled()
 
@@ -244,12 +244,12 @@ describe('after the countdown', () => {
     await advance(61_000)
     expect(screen.getByText(TIME_UP)).toBeInTheDocument()
 
-    await advance(30_000)
+    await advance(60_000)
     expect(screen.queryByText(TIME_UP)).not.toBeInTheDocument()
   })
 
   it('ends a window that ran out while nothing was mounted', () => {
-    openWindow({ endsAt: Date.now() - 31_000 })
+    openWindow({ endsAt: Date.now() - 61_000 })
     usePendingChangesStore.getState().add(hostName)
     renderWithProviders(<PendingChangesBar />)
     expect(screen.getByRole('button', { name: 'Commit' })).toBeEnabled()
@@ -311,7 +311,7 @@ describe('after a page reload', () => {
 
   it.each([
     ['ran out', 61_000, true],
-    ['ran out long ago', 91_000, false],
+    ['ran out long ago', 121_000, false],
   ])('ends if the time %s meanwhile', async (_, ms, undoing) => {
     queueAndOpen(hostName)
     await advance(ms)

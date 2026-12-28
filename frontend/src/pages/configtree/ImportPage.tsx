@@ -8,7 +8,8 @@ import { groupChanges } from '../../lib/describeChanges'
 import { invalidateConfigQueries } from '../../lib/invalidateConfigQueries'
 import { MASK_PLACEHOLDER } from '../../lib/masking'
 import { importConfig, type ImportMode } from '../../lib/vyosApi'
-import { usePendingChangesStore, type PendingChange } from '../../store/pendingChanges'
+import { wholeConfigChange } from '../../lib/wholeConfigChange'
+import { usePendingChangesStore } from '../../store/pendingChanges'
 import { useUnsavedCommitStore } from '../../store/unsavedCommit'
 
 /** Applies a configuration file at once. It doesn't use the queue, because
@@ -67,15 +68,7 @@ export default function ImportPage() {
   }
 
   async function runImport() {
-    // There are no queued ops to record. This entry still marks the
-    // configuration as committed but not saved.
-    const label = `import (${mode})`
-    const imported: PendingChange = {
-      id: crypto.randomUUID(),
-      op: { op: 'comment', path: [label] },
-      label,
-      summary: { kind: 'changed', text: `Imported configuration (${mode})` },
-    }
+    const imported = wholeConfigChange(`import (${mode})`, `Imported configuration (${mode})`)
     const result = await importConfig(content, mode, safeApply.enabled ? safeApply.seconds : undefined)
     // So that the same file isn't imported again by accident.
     setFileName('')

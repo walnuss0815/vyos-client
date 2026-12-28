@@ -122,8 +122,8 @@ func (s *Server) Routes() http.Handler {
 	}
 	// Same as authed, plus a per-user rate limit (s.CommitLimiter) -
 	// used only for the routes that trigger a real VyOS commit
-	// (commit, commit-confirm, import), which is a comparatively
-	// expensive operation VyOS itself has no rate limit of its own on.
+	// (commit, commit-confirm, import, rollback, restore), which is a
+	// comparatively expensive operation VyOS itself has no rate limit of its own on.
 	// Deliberately NOT applied to every authenticated route - e.g.
 	// handleSave and handleFiles are already bounded by request/
 	// response size caps (see decodeJSON/maxFileViewContentBytes)
@@ -143,6 +143,9 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("POST /api/config/save", authed(s.handleSave))
 	mux.Handle("POST /api/config/rollback", rateLimited(s.handleRollback))
 	mux.Handle("POST /api/config/import", rateLimited(s.handleImportConfig))
+	mux.Handle("GET /api/config/revisions", authed(s.handleRevisions))
+	mux.Handle("GET /api/config/revisions/{number}/diff", authed(s.handleRevisionDiff))
+	mux.Handle("POST /api/config/revisions/{number}/restore", rateLimited(s.handleRestoreRevision))
 
 	mux.Handle("GET /api/system/resources", authed(s.handleSystemResources))
 	mux.Handle("GET /api/system/hardware", authed(s.handleHardware))

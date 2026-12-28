@@ -46,8 +46,9 @@ no config file. This is the complete list, matching
   inactivity. See `backend/internal/auth/ratelimit.go`.
 - Config commit/import rate limiting: 50 requests per 5 minutes per
   authenticated user, applied to `POST /api/config/commit`,
-  `POST /api/config/commit/confirm`, `POST /api/config/import`, and
-  `POST /api/config/rollback` - the routes that trigger a real VyOS
+  `POST /api/config/commit/confirm`, `POST /api/config/import`,
+  `POST /api/config/rollback`, and
+  `POST /api/config/revisions/{number}/restore` - the routes that trigger a real VyOS
   commit, which VyOS itself has no rate limit of its own on. See
   `backend/internal/auth/requestlimiter.go`.
 - Session TTL: 30 minutes, sliding (renewed on every authenticated

@@ -56,8 +56,8 @@ it('ignores what is queued while the last commit waits for its confirmation', as
   await expectNotice(RELOAD)
 })
 
-it("doesn't promise anything for an import, whose file can change it", async () => {
-  show('reload', 'import')
+it.each(['import', 'restore'] as const)("doesn't promise anything for an %s, whose file can change it", async (kind) => {
+  show('reload', kind)
   await expectNotice(UNKNOWN)
 })
 

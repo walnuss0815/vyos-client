@@ -4,7 +4,7 @@ import { carriesSecret } from '../lib/masking'
 import type { PendingChange } from './pendingChanges'
 
 export interface ConfirmWindow {
-  kind: 'commit' | 'import' | 'rollback'
+  kind: 'commit' | 'import' | 'rollback' | 'restore'
   /** `Date.now()` timestamp of when VyOS undoes the change unless confirmed. */
   endsAt: number
   /** What to record as committed once confirmed (empty for a rollback). */
@@ -34,9 +34,9 @@ interface ConfirmWindowState {
 
 /**
  * The commit-confirm window this tab started and hasn't settled yet.
- * VyOS has a single timer for commit, import and rollback, and some
+ * VyOS has a single timer for commit, import, rollback and restore, and some
  * releases apply a second commit even though they reject it while the
- * timer runs, so all three check this before starting anything.
+ * timer runs, so all of them check this before starting anything.
  * Stays set for a while after `endsAt` - see useCommitConfirm.
  * Kept in sessionStorage without secrets, so it survives a reload.
  */

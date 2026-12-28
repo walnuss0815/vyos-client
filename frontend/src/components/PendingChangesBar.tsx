@@ -24,6 +24,7 @@ const KEEP_COPY = {
   commit: { question: 'Keep these changes?', button: 'Keep changes' },
   import: { question: 'Keep this imported configuration?', button: 'Keep changes' },
   rollback: { question: 'Keep this rollback?', button: 'Keep this rollback' },
+  restore: { question: 'Keep the restored configuration?', button: 'Keep changes' },
 }
 
 // VyOS's own config syntax has no escape mechanism for an embedded
