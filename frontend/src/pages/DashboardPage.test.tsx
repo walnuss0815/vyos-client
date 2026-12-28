@@ -68,21 +68,20 @@ describe('system summary', () => {
     server.use(http.get('/api/system/info', pending), http.get('/api/system/resources', pending))
     server.use(http.get('/api/system/connections', pending))
     renderDashboard()
-    expect(screen.getAllByText('…')).toHaveLength(7)
+    expect(screen.getAllByText('…')).toHaveLength(4)
   })
 
-  it('shows what the router is and how much of it is in use', async () => {
+  it('shows what the router is, without what the menu and the charts show', async () => {
     mockInfo({})
     mockResources()
     renderDashboard()
 
-    expect(await screen.findByText('test-router')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '2026.02-rolling' })).toHaveAttribute('href', '/system/images')
+    expect(await screen.findByRole('link', { name: '2026.02-rolling' })).toHaveAttribute('href', '/system/images')
     await screen.findByText('3w 2d 5h 12m 45s')
     expect(fact('Uptime')).toHaveTextContent('Load 12% / 9% / 5%')
     expect(fact('CPU')).toHaveTextContent('8 coresAMD Ryzen 7')
-    expect(fact('Memory')).toHaveTextContent('6.00 / 16.00 GB38% used')
-    expect(fact('Storage')).toHaveTextContent('25.00 / 100.00 GB25% used')
+    expect(screen.queryByText('test-router')).not.toBeInTheDocument()
+    expect(screen.queryByText('Host name')).not.toBeInTheDocument()
   })
 
   it('says if VyOS does not report the CPU cores or the storage', async () => {
@@ -90,7 +89,7 @@ describe('system summary', () => {
     renderDashboard()
     await screen.findByText('3w 2d 5h 12m 45s')
     expect(fact('CPU')).toHaveTextContent('Unavailable')
-    expect(fact('Storage')).toHaveTextContent('Unavailable')
+    expect(region('Storage').getByText('Unavailable')).toBeInTheDocument()
   })
 
   it('shows how many connections there are and can be', async () => {
@@ -121,14 +120,14 @@ describe('system summary', () => {
 })
 
 describe('failed requests', () => {
-  it('keeps the rest if the host name and version fail', async () => {
+  it('keeps the rest if the version fails', async () => {
     server.use(http.get('/api/system/info', failure))
     mockResources()
     mockInterfaces('eth0')
     renderDashboard()
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load the host name and version.')
-    expect(fact('Host name')).toHaveTextContent('—')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load the VyOS version.')
+    expect(fact('VyOS version')).toHaveTextContent('—')
     expect(await screen.findByText('3w 2d 5h 12m 45s')).toBeInTheDocument()
     expect(await screen.findByRole('cell', { name: 'eth0' })).toBeInTheDocument()
   })
@@ -142,7 +141,7 @@ describe('failed requests', () => {
     expect(region('CPU load').getByText('Unable to load')).toBeInTheDocument()
     expect(region('Memory').getByText('Unable to load')).toBeInTheDocument()
     expect(region('Storage').getByText('Unable to load')).toBeInTheDocument()
-    expect(await screen.findByText('test-router')).toBeInTheDocument()
+    expect(await screen.findByText('1.5-rolling')).toBeInTheDocument()
     expect(await region('Throughput').findByText('Collecting data…')).toBeInTheDocument()
   })
 
@@ -209,7 +208,7 @@ describe('interfaces', () => {
       }),
     )
     const { queryClient } = renderDashboard()
-    await screen.findByText('test-router')
+    await screen.findByText('1.5-rolling')
     await waitFor(() => expect(queryClient.isFetching()).toBe(0))
     expect(requested).not.toHaveBeenCalled()
   })
@@ -235,15 +234,16 @@ describe('charts', () => {
     expect(await region('CPU load').findByRole('img')).toHaveAccessibleName(
       'Last 5 minutes. CPU load: latest 12%, lowest 12%, highest 12%',
     )
-    expect(region('Memory').getByText('Memory used: 38% (6.00 GB)')).toBeInTheDocument()
+    expect(region('Memory').getByText('Memory used: 38% (6.00 / 16.00 GB)')).toBeInTheDocument()
     // The top of the scale is the total.
     expect(region('Memory').getByText('100% (16.00 GB)')).toBeInTheDocument()
-    expect(region('Storage').getByText('Storage used: 25% (25.00 GB)')).toBeInTheDocument()
+    expect(region('Storage').getByText('Storage used: 25% (25.00 / 100.00 GB)')).toBeInTheDocument()
     expect(region('Storage').getByRole('img', { name: /Storage used: latest \d+%/ })).toBeInTheDocument()
 
-    // The old line would look like a live one.
+    // The old line would look like a live one, but the value still refreshes.
     await userEvent.click(chartsToggle())
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    expect(region('Memory').getByText('Memory used: 38% (6.00 / 16.00 GB)')).toBeInTheDocument()
     await userEvent.click(chartsToggle())
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
@@ -266,7 +266,7 @@ describe('charts', () => {
   it('still refreshes the summary while the charts are off', async () => {
     useLiveChartsStore.setState({ enabled: false })
     const { queryClient } = renderDashboard()
-    await screen.findByText('test-router')
+    await screen.findByText('1.5-rolling')
     const query = queryClient.getQueryCache().find({ queryKey: ['system-resources'] })
     expect(query?.observers[0].options.refetchInterval).toBe(30_000)
   })

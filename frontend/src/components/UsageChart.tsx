@@ -22,6 +22,8 @@ interface ChartSeries {
   /** Formats one raw value with its unit, e.g. `(v) =>
    * `${Math.round(v)}%`` or an existing bytes/sec formatter. */
   formatValue: (v: number) => string
+  /** Shown below the chart instead of the latest point, also without points. */
+  current?: string
 }
 
 export interface UsageChartProps {
@@ -221,12 +223,12 @@ export default function UsageChart({
 function Legend({ series }: { series: ChartSeries[] }) {
   return (
     <ul className="mt-1 flex flex-wrap gap-x-4 text-xs text-slate-300">
-      {series.map(({ label, colorClassName, points, formatValue }) => {
+      {series.map(({ label, colorClassName, points, formatValue, current }) => {
         const latest = points.at(-1)
         return (
           <li key={label} className="flex items-center gap-1.5">
             <span aria-hidden="true" className={`h-2 w-2 rounded-full bg-current ${colorClassName}`} />
-            {label}: {latest ? formatValue(latest.v) : '—'}
+            {label}: {current ?? (latest ? formatValue(latest.v) : '—')}
           </li>
         )
       })}

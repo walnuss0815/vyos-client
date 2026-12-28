@@ -7,13 +7,12 @@ interface FactProps {
   query: { data: unknown; isError: boolean }
   value: ReactNode
   detail?: ReactNode
-  className?: string
 }
 
 /** A label with its value, inside a `dl`. */
-export default function Fact({ label, query, value, detail, className }: FactProps) {
+export default function Fact({ label, query, value, detail }: FactProps) {
   return (
-    <div className={className} style={{ overflowWrap: 'anywhere' }}>
+    <div style={{ overflowWrap: 'anywhere' }}>
       <Text component="dt" size="xs" c="dimmed">
         {label}
       </Text>

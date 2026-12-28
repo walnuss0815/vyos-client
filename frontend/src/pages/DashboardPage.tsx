@@ -29,6 +29,8 @@ const CHART_WINDOW_MS = DEFAULT_MAX_SAMPLES * LIVE_CHART_REFETCH_MS
 // A fresh [] in the store selector would re-render forever.
 const NO_SAMPLES: ThroughputSample[] = []
 
+const NO_BREAK_SPACE = '\u00a0'
+
 const formatPercent = (value: number) => `${Math.round(value)}%`
 
 const percentOf = (used: number, total: number) => (total > 0 ? (used / total) * 100 : undefined)
@@ -58,6 +60,7 @@ export default function DashboardPage() {
   const percentChart = {
     // Drops the history when live charts are turned off.
     key: String(liveCharts),
+    live: liveCharts,
     updatedAt: resources.dataUpdatedAt,
     emptyLabel: emptyLabel(resources),
   }
@@ -79,13 +82,12 @@ export default function DashboardPage() {
         </Paper>
       )}
 
-      {info.isError && <LoadError>Failed to load the host name and version.</LoadError>}
+      {info.isError && <LoadError>Failed to load the VyOS version.</LoadError>}
       {resources.isError && <LoadError>Failed to load uptime, CPU, memory and storage.</LoadError>}
       {connections.isError && <LoadError>Failed to load the number of connections.</LoadError>}
       <Paper withBorder px="md" py="sm" mb="md">
-        {/* As wide as the content, so that all fit into one row on a wide screen. */}
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:flex sm:flex-wrap sm:gap-x-7 xl:justify-between xl:gap-x-4">
-          <Fact className="sm:max-w-50 xl:max-w-28" label="Host name" query={info} value={info.data?.hostname} />
+        {/* The host name is in the menu, memory and storage are in the charts. */}
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:flex sm:justify-between lg:grid lg:grid-cols-[repeat(4,auto)]">
           <Fact
             label="VyOS version"
             query={info}
@@ -98,31 +100,16 @@ export default function DashboardPage() {
             }
           />
           <Fact
-            // The load doesn't move the others when it gets a second digit.
-            className="sm:min-w-36"
             label="Uptime"
             query={resources}
             value={uptime?.uptime}
             detail={uptime && `Load ${[uptime.load1, uptime.load5, uptime.load15].map(formatPercent).join(' / ')}`}
           />
           <Fact
-            className="sm:max-w-50 xl:max-w-28"
             label="CPU"
             query={resources}
             value={cpu?.cores ? `${cpu.cores} ${cpu.cores === 1 ? 'core' : 'cores'}` : 'Unavailable'}
             detail={cpu?.model}
-          />
-          <Fact
-            label="Memory"
-            query={resources}
-            value={memory && formatUsage(memory.usedBytes, memory.totalBytes)}
-            detail={memoryPercent !== undefined && `${formatPercent(memoryPercent)} used`}
-          />
-          <Fact
-            label="Storage"
-            query={resources}
-            value={storage ? formatUsage(storage.usedBytes, storage.sizeBytes) : 'Unavailable'}
-            detail={storagePercent !== undefined && `${formatPercent(storagePercent)} used`}
           />
           <Fact
             label="Connections"
@@ -137,14 +124,14 @@ export default function DashboardPage() {
 
       <div className="mb-4 grid gap-4 md:grid-cols-3">
         <ChartPanel title="CPU load">
-          <PercentChart {...percentChart} label="CPU load" value={liveCharts ? uptime?.load1 : undefined} />
+          <PercentChart {...percentChart} label="CPU load" value={uptime?.load1} />
         </ChartPanel>
         <ChartPanel title="Memory">
           <PercentChart
             {...percentChart}
             label="Memory used"
-            value={liveCharts ? memoryPercent : undefined}
-            totalBytes={memory?.totalBytes}
+            value={memoryPercent}
+            bytes={memory && { used: memory.usedBytes, total: memory.totalBytes }}
           />
         </ChartPanel>
         <ChartPanel title="Storage">
@@ -152,8 +139,8 @@ export default function DashboardPage() {
             {...percentChart}
             emptyLabel={percentChart.emptyLabel ?? (storage ? undefined : 'Unavailable')}
             label="Storage used"
-            value={liveCharts ? storagePercent : undefined}
-            totalBytes={storage?.sizeBytes}
+            value={storagePercent}
+            bytes={storage && { used: storage.usedBytes, total: storage.sizeBytes }}
           />
         </ChartPanel>
         <div className="md:col-span-3">
@@ -209,20 +196,24 @@ function ChartPanel({ title, action, children }: { title: string; action?: React
 
 interface PercentChartProps {
   label: string
+  /** Whether to draw the history. The value is shown in any case. */
+  live: boolean
   value: number | undefined
   updatedAt: number
-  /** What 100% is, to show the amount next to the percentage. */
-  totalBytes?: number
+  /** The amounts behind the percentage. */
+  bytes?: { used: number; total: number }
   emptyLabel?: string
 }
 
-function PercentChart({ label, value, updatedAt, totalBytes, emptyLabel }: PercentChartProps) {
-  const points = useSampleHistory(updatedAt, value)
+function PercentChart({ label, live, value, updatedAt, bytes, emptyLabel }: PercentChartProps) {
+  const points = useSampleHistory(updatedAt, live ? value : undefined)
   const formatValue = (percent: number) =>
-    totalBytes ? `${formatPercent(percent)} (${formatBytes((percent / 100) * totalBytes)})` : formatPercent(percent)
+    bytes ? `${formatPercent(percent)} (${formatBytes((percent / 100) * bytes.total)})` : formatPercent(percent)
+  const current =
+    value !== undefined && formatPercent(value) + (bytes ? ` (${formatUsage(bytes.used, bytes.total).replaceAll(' ', NO_BREAK_SPACE)})` : '')
   return (
     <UsageChart
-      series={[{ points, colorClassName: 'text-accent-500', label, formatValue }]}
+      series={[{ points, colorClassName: 'text-accent-500', label, formatValue, current: current || undefined }]}
       max={100}
       windowMs={CHART_WINDOW_MS}
       ariaLabel="Last 5 minutes"
