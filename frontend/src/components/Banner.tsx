@@ -20,10 +20,10 @@ interface BannerProps {
   children: ReactNode
 }
 
-/** A bar above every page. It opens to a list. */
+/** A bar below every page. It opens to a list. */
 export default function Banner({ color, title, expanded, onToggle, children }: BannerProps) {
   return (
-    <div className={`shrink-0 border-b ${COLORS[color]}`}>
+    <div className={`shrink-0 border-t ${COLORS[color]}`}>
       <div className="px-6 py-2">
         <UnstyledButton
           onClick={onToggle}

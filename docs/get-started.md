@@ -114,7 +114,7 @@ Queued changes, passwords and keys are not found.
 connections, live charts, and the physical and VLAN interfaces.
 
 If something is wrong, such as a container that isn't running or a VPN tunnel
-that is down, a red bar above every page says so. It opens to a list with links.
+that is down, a red bar below every page says so. It opens to a list with links.
 
 **Network**
 

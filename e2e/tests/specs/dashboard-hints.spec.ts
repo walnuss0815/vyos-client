@@ -30,7 +30,7 @@ test.afterEach(() =>
  * Safety: nobody answers at the address of the neighbor (RFC 5737), and the
  * container never starts, because its image doesn't exist.
  */
-test('shows above every page what needs attention, until it is solved', async ({ page }) => {
+test('shows below every page what needs attention, until it is solved', async ({ page }) => {
   const dashboard = page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Dashboard' })
   const hints = page.getByRole('button', { name: /need(s)? attention/ })
   const containerHint = page.getByRole('link', { name: `Container ${CONTAINER} is not running` })

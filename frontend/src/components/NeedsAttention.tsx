@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { useHints } from '../hooks/useHints'
 import Banner, { BannerItem } from './Banner'
 
-/** What is wrong on the router, above every page, with links to where it is
+/** What is wrong on the router, below every page, with links to where it is
  * shown. Without problems, it doesn't claim that everything is fine. */
 export default function NeedsAttention() {
   const { hints } = useHints()
