@@ -1,7 +1,9 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
+import { Link } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { treeAddress } from '../../lib/configTreeLink'
 import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
 import { useSessionStore } from '../../store/session'
 import { server } from '../../test/mocks/server'
@@ -26,9 +28,16 @@ const button = (name: string) => screen.getByRole('button', { name })
 const click = (name: string) => userEvent.click(button(name))
 const row = (name: string) => button(name).closest('li')!
 
-async function renderTree(data: unknown = TREE) {
+async function renderTree(data: unknown = TREE, route?: string) {
   server.use(http.get('/api/config/tree', () => HttpResponse.json({ data })))
-  renderWithProviders(<TreePage />)
+  renderWithProviders(
+    <>
+      <TreePage />
+      <Link to={treeAddress(['service', 'snmp'])}>SNMP</Link>
+      <Link to="#content">Skip to content</Link>
+    </>,
+    { route },
+  )
   await screen.findByRole('list', { name: 'Configuration' })
 }
 
@@ -96,6 +105,44 @@ describe('the tree', () => {
     await expand('big', 'list')
     expect(screen.getByText('a205')).toBeInTheDocument()
     expect(button('Show 9 more')).toBeInTheDocument()
+  })
+})
+
+describe('a link to a path', () => {
+  const current = () => document.querySelector('[aria-current]')
+
+  it('opens the path, marks it and scrolls to it', async () => {
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+    await renderTree(TREE, treeAddress(['system', 'login']))
+    expect(button('login')).toHaveAttribute('aria-expanded', 'true')
+    expect(button('user')).toHaveAttribute('aria-expanded', 'false')
+    expect(button('service')).toHaveAttribute('aria-expanded', 'false')
+    expect(current()).toContainElement(button('login'))
+    expect(scroll.mock.contexts).toEqual([current()])
+
+    await userEvent.click(screen.getByRole('link', { name: 'SNMP' }))
+    expect(current()).toContainElement(button('snmp'))
+    expect(scroll.mock.contexts.at(-1)).toBe(current())
+    // Also if it is already the address.
+    await click('service')
+    await userEvent.click(screen.getByRole('link', { name: 'SNMP' }))
+    expect(button('snmp')).toHaveAttribute('aria-expanded', 'true')
+
+    await userEvent.click(screen.getByRole('link', { name: 'Skip to content' }))
+    expect(button('snmp')).toHaveAttribute('aria-expanded', 'true')
+    scroll.mockRestore()
+  })
+
+  it('shows it in a long list too', async () => {
+    const rules = Object.fromEntries(Array.from({ length: 210 }, (_, i) => [`n${i}`, { a: 'b' }]))
+    await renderTree({ big: rules }, treeAddress(['big', 'n205']))
+    expect(button('n205')).toHaveAttribute('aria-expanded', 'true')
+    expect(button('Show 9 more')).toBeInTheDocument()
+  })
+
+  it.each(['#/nowhere/at/all', '#/%E0%A4%A', '#system'])('ignores %s', async (hash) => {
+    await renderTree(TREE, `/config-tree/tree${hash}`)
+    expect(button('system')).toHaveAttribute('aria-expanded', 'false')
   })
 })
 

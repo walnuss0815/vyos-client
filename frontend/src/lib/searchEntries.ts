@@ -1,0 +1,285 @@
+import { asArray, isRecord } from './configTree'
+import { treeAddress } from './configTreeLink'
+import { GROUP_TYPES, groupTypeTitle } from './firewallTypes'
+import { isMaskedPath, isSensitiveLeaf, MASK_PLACEHOLDER } from './masking'
+import { QOS_POLICY_TYPES } from './qosPolicyForm'
+import type { SearchFact, SearchItem } from './search'
+import { areaOf } from './searchPages'
+import { compareNames } from './sortable'
+
+/** Which page shows what is at a path. `*` stands for one name, and $1, $2...
+ * for these names. Everything below a path belongs to its entry, unless it has
+ * a row of its own. Without a page, the entry opens in the Config Tree. */
+type Row = [path: string, title: string, page?: string]
+
+const FAMILIES = [
+  ['ipv4', 'IPv4'],
+  ['ipv6', 'IPv6'],
+]
+
+const ROWS: Row[] = [
+  ...[
+    ['ethernet', 'Ethernet port'],
+    ['bonding', 'Bond'],
+    ['bridge', 'Bridge'],
+  ].flatMap(([type, kind]): Row[] => [
+    [`interfaces ${type} *`, `${kind} $1`, `/interfaces/${type}`],
+    [`interfaces ${type} * vif *`, 'VLAN $1.$2', `/interfaces/${type}`],
+    [`interfaces ${type} * vif-s *`, 'VLAN $1.$2'],
+    [`interfaces ${type} * vif-s * vif-c *`, 'VLAN $1.$2.$3'],
+  ]),
+  ['vrf name *', 'VRF $1', '/interfaces/vrfs'],
+
+  ['protocols static route *', 'Static route $1', '/protocols/static'],
+  ['protocols static route6 *', 'Static route $1', '/protocols/static'],
+  ['protocols bgp parameters', 'BGP settings', '/protocols/bgp'],
+  ['protocols bgp neighbor *', 'BGP neighbor $1', '/protocols/bgp'],
+  ['protocols bgp peer-group *', 'BGP peer group $1', '/protocols/bgp'],
+  ['protocols bgp address-family ipv4-unicast network *', 'BGP network $1', '/protocols/bgp'],
+  ['protocols bgp address-family ipv6-unicast network *', 'BGP network $1', '/protocols/bgp'],
+  ...[
+    ['ospf', 'OSPF'],
+    ['ospfv3', 'OSPFv3'],
+  ].flatMap(([node, label]): Row[] => [
+    [`protocols ${node} parameters`, `${label} settings`, `/protocols/${node}`],
+    [`protocols ${node} area *`, `${label} area $1`, `/protocols/${node}`],
+    [`protocols ${node} interface *`, `${label} interface $1`, `/protocols/${node}`],
+  ]),
+
+  ['load-balancing wan interface-health *', 'Interface $1', '/load-balancing/wan'],
+  ['load-balancing wan rule *', 'WAN rule $1', '/load-balancing/wan'],
+  ['load-balancing haproxy service *', 'HAProxy service $1', '/load-balancing/haproxy/services/$1'],
+  ['load-balancing haproxy backend *', 'HAProxy backend $1', '/load-balancing/haproxy/backends/$1'],
+
+  ...Object.entries(QOS_POLICY_TYPES).map(([type, { classes }]): Row => [
+    `qos policy ${type} *`,
+    'Policy $1',
+    // The others have no page of their own.
+    classes ? `/qos/policies/${type}/$1` : '/qos/policies',
+  ]),
+  ['qos interface *', 'Interface $1', '/qos/interfaces'],
+  ['qos traffic-match-group *', 'Match group $1', '/qos/match-groups'],
+
+  ['high-availability vrrp group *', 'VRRP group $1', '/high-availability/vrrp'],
+  ['high-availability vrrp sync-group *', 'Sync group $1', '/high-availability/vrrp'],
+  ['service conntrack-sync', 'Conntrack-sync', '/high-availability/conntrack-sync'],
+
+  ['firewall zone *', 'Zone $1', '/firewall/zones'],
+  ['firewall global-options', 'Global options', '/firewall/global-options'],
+  ...GROUP_TYPES.map((type): Row => [`firewall group ${type} *`, `${groupTypeTitle(type)} $1`, '/firewall/groups']),
+  ...FAMILIES.flatMap(([family, label]) => [
+    ...['forward', 'input', 'output'].flatMap((chain): Row[] => {
+      const page = `/firewall/rulesets/${family}/base/${chain}`
+      return [
+        [`firewall ${family} ${chain} filter`, `${label} ruleset ${chain}`, page],
+        [`firewall ${family} ${chain} filter rule *`, `${label} ${chain} rule $1`, page],
+      ]
+    }),
+    [`firewall ${family} name *`, `${label} ruleset $1`, `/firewall/rulesets/${family}/custom/$1`] satisfies Row,
+    [`firewall ${family} name * rule *`, `${label} $1 rule $2`, `/firewall/rulesets/${family}/custom/$1`] satisfies Row,
+  ]),
+
+  ['nat source rule *', 'Source rule $1', '/nat/source'],
+  ['nat destination rule *', 'Destination rule $1', '/nat/destination'],
+  ['nat static rule *', 'Static rule $1', '/nat/static'],
+
+  ['vpn ipsec ike-group *', 'IKE group $1', '/vpn/ipsec-crypto'],
+  ['vpn ipsec esp-group *', 'ESP group $1', '/vpn/ipsec-crypto'],
+  ['vpn ipsec authentication psk *', 'Pre-shared key $1', '/vpn/ipsec-crypto'],
+  ['vpn ipsec authentication ppk *', 'Post-quantum key $1', '/vpn/ipsec-crypto'],
+  ['vpn ipsec site-to-site peer *', 'IPsec peer $1', '/vpn/ipsec-site-to-site/$1'],
+  ['vpn ipsec remote-access connection *', 'Remote access $1', '/vpn/ipsec-remote-access'],
+  ['vpn ipsec remote-access pool *', 'Remote access pool $1', '/vpn/ipsec-remote-access'],
+  ['vpn ipsec remote-access radius server *', 'RADIUS server $1', '/vpn/ipsec-remote-access'],
+  [
+    'vpn ipsec remote-access connection * authentication local-users username *',
+    'Remote access user $2',
+    '/vpn/ipsec-remote-access',
+  ],
+  ...[
+    ['l2tp', 'L2TP', 'l2tp remote-access'],
+    ['pptp', 'PPTP', 'pptp remote-access'],
+    ['sstp', 'SSTP', 'sstp'],
+    ['openconnect', 'OpenConnect', 'openconnect'],
+  ].flatMap(([page, label, path]): Row[] => [
+    [`vpn ${path}`, `${label} settings`, `/vpn/${page}`],
+    [`vpn ${path} client-ip-pool *`, `${label} pool $1`, `/vpn/${page}`],
+    [`vpn ${path} client-ipv6-pool *`, `${label} pool $1`, `/vpn/${page}`],
+    [`vpn ${path} authentication local-users username *`, `${label} user $1`, `/vpn/${page}`],
+    [`vpn ${path} authentication radius server *`, `${label} RADIUS server $1`, `/vpn/${page}`],
+  ]),
+
+  ...[
+    ['prefix-list', 'Prefix list', 'prefix-lists'],
+    ['prefix-list6', 'IPv6 prefix list', 'prefix-lists'],
+    ['as-path-list', 'AS path list', 'lists'],
+    ['community-list', 'Community list', 'lists'],
+    ['extcommunity-list', 'Extended community list', 'lists'],
+    ['large-community-list', 'Large community list', 'lists'],
+    ['route-map', 'Route map', 'route-maps'],
+  ].flatMap(([node, kind, page]): Row[] => [
+    [`policy ${node} *`, `${kind} $1`, `/policy/${page}`],
+    [`policy ${node} * rule *`, `${kind} $1 rule $2`, `/policy/${page}`],
+  ]),
+  ['policy local-route rule *', 'IPv4 local route rule $1', '/policy/local-route'],
+  ['policy local-route6 rule *', 'IPv6 local route rule $1', '/policy/local-route'],
+
+  ['pki ca *', 'Certificate authority $1', '/pki/cas'],
+  ['pki certificate *', 'Certificate $1', '/pki/certificates'],
+  ['pki key-pair *', 'Key pair $1', '/pki/key-material'],
+  ['pki dh *', 'DH parameters $1', '/pki/key-material'],
+
+  ...['dhcp-server', 'dhcpv6-server'].flatMap((server): Row[] => {
+    const page = `/service/${server}/networks/$1`
+    return [
+      [`service ${server} shared-network-name *`, 'Network $1', page],
+      [`service ${server} shared-network-name * subnet * static-mapping *`, '$1 reservation $3', page],
+    ]
+  }),
+  ['service dhcp-relay', 'DHCP relay', '/service/dhcp-relay'],
+  ['service dhcpv6-relay', 'DHCPv6 relay', '/service/dhcp-relay#dhcpv6-relay'],
+  ['service dns forwarding', 'Settings', '/service/dns-forwarding'],
+  ['service dns forwarding domain *', 'Domain $1', '/service/dns-forwarding'],
+  ['service dns dynamic name *', 'Update $1', '/service/dns-dynamic'],
+  ['service router-advert interface *', 'Interface $1', '/service/router-advert/$1'],
+  ['service ndp-proxy interface *', 'Interface $1', '/service/ndp-proxy'],
+  ['service ntp', 'Settings', '/service/ntp'],
+  ['service ntp server *', 'Server $1', '/service/ntp'],
+  ['service ssh', 'Settings', '/service/ssh'],
+  ['service https', 'Settings', '/service/https'],
+  ['service https api keys id *', 'API key $1', '/service/https'],
+  // Not its communities: their names work like passwords.
+  ['service snmp', 'Settings', '/service/snmp'],
+  ['service snmp v3 user *', 'User $1', '/service/snmp'],
+  ['service snmp v3 group *', 'Group $1', '/service/snmp'],
+  ['service snmp v3 view *', 'View $1', '/service/snmp'],
+  ['service tftp-server', 'Settings', '/service/tftp'],
+  ['service lldp', 'Settings', '/service/lldp'],
+  ['service mdns repeater', 'Settings', '/service/mdns'],
+  ['service broadcast-relay id *', 'Relay $1', '/service/broadcast-relay'],
+  ['service event-handler event *', 'Event $1', '/service/event-handler'],
+  ['service console-server device *', 'Device $1', '/service/console-server'],
+  ['service monitoring prometheus node-exporter', 'Prometheus node exporter', '/service/monitoring#node-exporter'],
+  ['service monitoring prometheus frr-exporter', 'Prometheus FRR exporter', '/service/monitoring#frr-exporter'],
+  ['service monitoring zabbix-agent', 'Zabbix agent', '/service/monitoring#zabbix-agent'],
+
+  ['container name *', 'Container $1', '/container/containers/$1'],
+  ['container network *', 'Network $1', '/container/networks'],
+  ['container registry *', 'Registry $1', '/container/registries'],
+
+  ['system host-name', 'Host name', '/system/general'],
+  ['system domain-name', 'Domain name', '/system/general'],
+  ['system domain-search', 'Search domains', '/system/general'],
+  ['system name-server', 'DNS servers', '/system/general'],
+  ['system static-host-mapping host-name *', 'Static host name $1', '/system/general'],
+  ['system login user *', 'User $1', '/system/users'],
+  ['system syslog local', 'Local log', '/system/syslog'],
+  ['system syslog remote *', 'Log server $1', '/system/syslog'],
+]
+
+/** The pages that the search can open for an entry. */
+export const entryPages = ROWS.flatMap(([, , page]) => page ?? [])
+
+interface PathNode {
+  row?: Row
+  children: Map<string, PathNode>
+}
+
+const root: PathNode = { children: new Map() }
+for (const row of ROWS) {
+  let node = root
+  for (const key of row[0].split(' ')) {
+    const next = node.children.get(key) ?? { children: new Map() }
+    node.children.set(key, next)
+    node = next
+  }
+  node.row = row
+}
+
+/** The leaves with a name, a description or an address. */
+const NAMING_LEAVES = new Set([
+  'description',
+  'full-name',
+  'host-name',
+  'domain-name',
+  'domain-search',
+  'alias',
+  'address',
+  'remote-address',
+])
+
+/** IPv4, IPv6 and MAC addresses, also with a prefix length or as a range. */
+const isAddress = (text: string) =>
+  /^!?\d{1,3}(\.\d{1,3}){3}(?![\w.])/.test(text) || /^!?[\da-f]*:[\da-f]*:[\da-f:]*(?![\w:])/i.test(text)
+
+function rowEntry([, title, page]: Row, path: string[], names: string[]): SearchItem {
+  const fill = (text: string, format = (name: string) => name) =>
+    text.replace(/\$(\d)/g, (_, number: string) => format(names[Number(number) - 1]))
+  const to = page ? fill(page, encodeURIComponent) : treeAddress(path)
+  const own = title.split(' ').findLast((word) => word.includes(`$${names.length}`))
+  return { group: areaOf(to), title: fill(title), name: own ? fill(own) : '', facts: [], to }
+}
+
+function treeEntry(path: string[], name: string): SearchItem {
+  const to = treeAddress(path)
+  return { group: areaOf(to), title: path.join(' '), name, facts: [], to }
+}
+
+/** Everything in the configuration that has a name, an address or a
+ * description. It never contains secrets: masked values are left out, and so
+ * is everything below a node that is named like a secret. */
+export function searchEntries(config: unknown): SearchItem[] {
+  const entries: SearchItem[] = []
+
+  /** `owner` is the entry of a row that `path` belongs to, and `ownerDepth`
+   * the length of its path. */
+  function walk(value: unknown, path: string[], names: string[], node?: PathNode, owner?: SearchItem, ownerDepth = 0) {
+    const key = path[path.length - 1]
+    let entry = owner
+    if (node?.row) {
+      entry = rowEntry(node.row, path, names)
+      ownerDepth = path.length
+      entries.push(entry)
+    } else if (entry && isAddress(key)) {
+      entry.facts.push({ label: path.slice(ownerDepth, -1).join(' '), value: key })
+    }
+
+    if (!isRecord(value)) {
+      if (entry) addLeaf(entry, value, path, path.slice(ownerDepth).join(' '))
+      return
+    }
+
+    // A node without a page is an entry of its own, with the leaves in it. The
+    // nodes above the rows are only worth finding for their other leaves.
+    const place = entry ? undefined : treeEntry(path, node ? '' : key)
+    if (place && !node) entries.push(place)
+
+    const settings: SearchFact[] = []
+    for (const name of Object.keys(value).sort(compareNames)) {
+      const child = value[name]
+      const childPath = [...path, name]
+      const exact = node?.children.get(name)
+      const next = exact ?? node?.children.get('*')
+      if (!next && isSensitiveLeaf(name)) continue
+      if (place && !next && !isRecord(child)) {
+        addLeaf(place, child, childPath, name)
+        settings.push({ label: 'setting', value: name })
+      } else {
+        walk(child, childPath, exact ? names : [...names, name], next, entry, ownerDepth)
+      }
+    }
+    place?.facts.push(...settings)
+    if (place && node && place.facts.length > 0) entries.push(place)
+  }
+
+  if (isRecord(config)) walk(config, [], [], root)
+  return entries
+}
+
+function addLeaf(entry: SearchItem, value: unknown, path: string[], label: string) {
+  const isNaming = NAMING_LEAVES.has(path[path.length - 1])
+  for (const text of asArray(value)) {
+    if (!(isNaming || isAddress(text)) || text === MASK_PLACEHOLDER || isMaskedPath(path)) continue
+    entry.facts.push({ label: label === 'description' ? '' : label, value: text })
+  }
+}

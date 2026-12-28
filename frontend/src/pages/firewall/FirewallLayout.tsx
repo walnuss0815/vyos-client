@@ -1,12 +1,6 @@
 import AreaLayout from '../../components/AreaLayout'
-
-const tabs = [
-  { to: '/firewall/zones', label: 'Zones' },
-  { to: '/firewall/rulesets', label: 'Rulesets' },
-  { to: '/firewall/groups', label: 'Groups' },
-  { to: '/firewall/global-options', label: 'Global Options' },
-]
+import { AREA_TABS } from '../areaTabs'
 
 export default function FirewallLayout() {
-  return <AreaLayout title="Firewall" tabs={tabs} />
+  return <AreaLayout title="Firewall" tabs={AREA_TABS.firewall} />
 }

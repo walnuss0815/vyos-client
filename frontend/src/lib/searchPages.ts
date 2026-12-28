@@ -1,0 +1,68 @@
+import { menuItems } from '../components/menu'
+import { AREA_TABS, SERVICE_PAGES } from '../pages/areaTabs'
+import type { SearchItem } from './search'
+
+/** Other words that people look for, where the page has a different name. */
+export const OTHER_WORDS: Record<string, string> = {
+  '/interfaces/live': 'link speed traffic',
+  '/interfaces/neighbors': 'arp ndp devices mac',
+  '/interfaces/ethernet': 'vlan port',
+  '/interfaces/bonding': 'lag lacp link aggregation',
+  '/protocols/live': 'routing table',
+  '/firewall/groups': 'aliases',
+  '/nat/source': 'masquerade snat',
+  '/nat/destination': 'port forwarding dnat',
+  '/nat/static': 'one-to-one 1:1',
+  '/policy/local-route': 'policy based routing pbr',
+  '/qos/policies': 'traffic shaping bandwidth limit',
+  '/high-availability/vrrp': 'failover cluster',
+  '/load-balancing/wan': 'multi-wan failover',
+  '/load-balancing/haproxy': 'reverse proxy',
+  '/pki/certificates': 'ssl tls acme lets encrypt',
+  '/service/dhcp-server/networks': 'reservations static mappings',
+  '/service/dhcp-server/leases': 'devices',
+  '/service/dhcp-relay': 'dhcpv6 relay',
+  '/service/dns-forwarding': 'dns resolver',
+  '/service/https': 'api keys',
+  '/service/monitoring': 'prometheus zabbix exporter network events',
+  '/system/general': 'host name dns servers time zone',
+  '/system/hardware': 'temperature sensors fans disks',
+  '/system/users': 'passwords ssh keys accounts',
+  '/system/syslog': 'logging',
+  '/system/history': 'commits revisions undo restore changes',
+  '/system/power': 'reboot restart shutdown rollback',
+  '/system/images': 'update upgrade vyos version',
+  '/diagnostics/connections': 'conntrack sessions',
+}
+
+const page = (area: string | undefined, name: string, to: string): SearchItem => ({
+  group: 'Pages',
+  title: area ? `${area} › ${name}` : name,
+  name,
+  facts: [area, OTHER_WORDS[to]].filter((value) => value !== undefined).map((value) => ({ value })),
+  to,
+})
+
+const tabs = Object.values(AREA_TABS).flat()
+
+/** Every page of the menu and its tabs. */
+export const searchPages: SearchItem[] = menuItems.flatMap(({ to, label }) => {
+  const own = tabs.filter((tab) => tab.to.startsWith(`${to}/`))
+  // An area without tabs has a page at its own address.
+  if (own.length > 0) return own.map((tab) => page(label, tab.label, tab.to))
+  if (to !== '/service') return [page(undefined, label, to)]
+  return [
+    page(undefined, label, to),
+    ...SERVICE_PAGES.flatMap((service) =>
+      service.tabs
+        ? service.tabs.map((tab) => page(service.title, tab.label, tab.to))
+        : [page(label, service.title, service.to)],
+    ),
+  ]
+})
+
+const areas = [...SERVICE_PAGES.map(({ to, title }) => ({ to, label: title })), ...menuItems]
+
+/** The name of the area that an address belongs to. */
+export const areaOf = (address: string) =>
+  areas.find(({ to }) => address === to || (address.startsWith(to) && '/#'.includes(address[to.length])))?.label ?? ''

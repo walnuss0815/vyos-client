@@ -16,3 +16,6 @@ window.ResizeObserver ??= class {
   unobserve() {}
   disconnect() {}
 }
+
+// Used by the search and the Config Tree. jsdom doesn't scroll.
+Element.prototype.scrollIntoView ??= () => {}

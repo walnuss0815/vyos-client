@@ -30,6 +30,8 @@ risky changes.
   High Availability, Firewall, NAT, VPN, Policy, PKI, Service, Container and
   System, plus Diagnostics, Logs and an optional read-only Files browser. The
   [tour](docs/get-started.md#5-tour) says what is where.
+- **Search** — Ctrl+K finds pages, and rules, interfaces, reservations and
+  everything else in the configuration by name, address or description.
 - **Config Tree** — the entire running configuration, as an editable tree
   or as `set` commands, for everything without a page of its own.
 - **Queued changes** — lists and forms show what is queued as new, changed

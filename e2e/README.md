@@ -188,6 +188,9 @@ for it.
 ping, traces the route to it, finds a connection by its address after NAT and
 lists the processes.
 
+`search.spec.ts` finds a rule by its description, an interface by its name, a
+reservation by its address and an interface without a page, and opens them.
+
 The others cover most major configuration areas - one spec
 per area, each driving that area's own real page/form (not raw Config
 Tree edits), committing against the real VM, and reloading to confirm

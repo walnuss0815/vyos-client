@@ -1,25 +1,8 @@
-import { ActionIcon, Drawer, VisuallyHidden } from '@mantine/core'
+import { ActionIcon, Drawer, Kbd, UnstyledButton, VisuallyHidden } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
-import IconArrowsExchange from '@tabler/icons-react/icons/IconArrowsExchange'
-import IconBox from '@tabler/icons-react/icons/IconBox'
 import IconBrandGithub from '@tabler/icons-react/icons/IconBrandGithub'
-import IconCertificate from '@tabler/icons-react/icons/IconCertificate'
-import IconFileText from '@tabler/icons-react/icons/IconFileText'
-import IconFolder from '@tabler/icons-react/icons/IconFolder'
-import IconGauge from '@tabler/icons-react/icons/IconGauge'
-import IconHeartbeat from '@tabler/icons-react/icons/IconHeartbeat'
-import IconLayoutDashboard from '@tabler/icons-react/icons/IconLayoutDashboard'
-import IconListCheck from '@tabler/icons-react/icons/IconListCheck'
-import IconListTree from '@tabler/icons-react/icons/IconListTree'
 import IconMenu2 from '@tabler/icons-react/icons/IconMenu2'
-import IconNetwork from '@tabler/icons-react/icons/IconNetwork'
-import IconRoute from '@tabler/icons-react/icons/IconRoute'
-import IconScale from '@tabler/icons-react/icons/IconScale'
-import IconServerCog from '@tabler/icons-react/icons/IconServerCog'
-import IconSettings from '@tabler/icons-react/icons/IconSettings'
-import IconShieldLock from '@tabler/icons-react/icons/IconShieldLock'
-import IconStethoscope from '@tabler/icons-react/icons/IconStethoscope'
-import IconWall from '@tabler/icons-react/icons/IconWall'
+import IconSearch from '@tabler/icons-react/icons/IconSearch'
 import { useQueryClient } from '@tanstack/react-query'
 import { Suspense, useEffect, useId, useState } from 'react'
 import { matchPath, NavLink, Outlet, useLocation } from 'react-router-dom'
@@ -28,53 +11,12 @@ import { DEFAULT_DOCUMENT_TITLE } from '../lib/constants'
 import { useSessionStore } from '../store/session'
 import ConfigWarningsBanner from './ConfigWarningsBanner'
 import ErrorBoundary from './ErrorBoundary'
+import { dashboard, menuGroups, menuItems } from './menu'
 import PendingChangesBar from './PendingChangesBar'
+import SearchDialog from './search/SearchDialog'
+import { SEARCH_KEYS, useSearchShortcut } from './search/useSearchShortcut'
 import ThemeToggle from './ThemeToggle'
 import ThroughputRecorder from './ThroughputRecorder'
-
-const dashboard = { to: '/', label: 'Dashboard', icon: IconLayoutDashboard }
-
-const menuGroups = [
-  {
-    label: 'Network',
-    items: [
-      { to: '/interfaces', label: 'Interfaces', icon: IconNetwork },
-      { to: '/protocols', label: 'Protocols', icon: IconRoute },
-      { to: '/load-balancing', label: 'Load Balancing', icon: IconScale },
-      { to: '/qos', label: 'QoS', icon: IconGauge },
-      { to: '/high-availability', label: 'High Availability', icon: IconHeartbeat },
-    ],
-  },
-  {
-    label: 'Security',
-    items: [
-      { to: '/firewall', label: 'Firewall', icon: IconWall },
-      { to: '/nat', label: 'NAT', icon: IconArrowsExchange },
-      { to: '/vpn', label: 'VPN', icon: IconShieldLock },
-      { to: '/policy', label: 'Policy', icon: IconListCheck },
-      { to: '/pki', label: 'PKI', icon: IconCertificate },
-    ],
-  },
-  {
-    label: 'Services',
-    items: [
-      { to: '/service', label: 'Service', icon: IconServerCog },
-      { to: '/container', label: 'Container', icon: IconBox },
-    ],
-  },
-  {
-    label: 'System',
-    items: [
-      { to: '/system', label: 'System', icon: IconSettings },
-      { to: '/diagnostics', label: 'Diagnostics', icon: IconStethoscope },
-      { to: '/logs', label: 'Logs', icon: IconFileText },
-      { to: '/files', label: 'Files', icon: IconFolder },
-      { to: '/config-tree', label: 'Config Tree', icon: IconListTree },
-    ],
-  },
-]
-
-const menuItems = [dashboard, ...menuGroups.flatMap((group) => group.items)]
 
 function MenuLink({ to, label, icon: Icon }: typeof dashboard) {
   const { data } = useSystemInfo()
@@ -194,6 +136,8 @@ export default function Layout() {
   const hostname = systemInfoQuery.data?.hostname ?? DEFAULT_DOCUMENT_TITLE
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [searching, setSearching] = useState(false)
+  useSearchShortcut(() => setSearching(true))
   const hasSidebar = useMediaQuery('(min-width: 64rem)')
 
   // Every navigation closes the drawer. The key also changes when the
@@ -232,7 +176,9 @@ export default function Layout() {
           <img src="/logo.svg" alt="" className="h-6 w-6 shrink-0" />
           <span className="truncate font-semibold text-white">{hostname}</span>
         </div>
-        <div className="w-8.5" />
+        <ActionIcon size="lg" aria-label="Search" aria-haspopup="dialog" onClick={() => setSearching(true)}>
+          <IconSearch aria-hidden size={22} stroke={1.75} />
+        </ActionIcon>
       </div>
 
       <Drawer
@@ -263,6 +209,17 @@ export default function Layout() {
         <div className="shrink-0 border-b border-surface-border px-4 py-3">
           <MenuHeader />
         </div>
+        <UnstyledButton
+          aria-label="Search"
+          aria-haspopup="dialog"
+          aria-keyshortcuts={SEARCH_KEYS.aria}
+          onClick={() => setSearching(true)}
+          className="mx-2 mt-3 flex shrink-0 items-center gap-2 rounded-lg border border-surface-border bg-surface-800 px-3 py-1.5 text-sm text-slate-500 hover:border-surface-600"
+        >
+          <IconSearch aria-hidden size={16} stroke={1.75} />
+          <span className="grow">Search</span>
+          <Kbd size="xs">{SEARCH_KEYS.label}</Kbd>
+        </UnstyledButton>
         <Menu />
       </aside>
 
@@ -282,6 +239,7 @@ export default function Layout() {
         <PendingChangesBar />
       </div>
       <ThroughputRecorder />
+      {searching && <SearchDialog onClose={() => setSearching(false)} />}
     </div>
   )
 }
