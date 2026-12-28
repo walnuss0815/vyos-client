@@ -822,19 +822,34 @@ export interface NATTranslation extends AddressConnection {
   received?: Hits
   /** Until the router forgets the connection if it stays quiet. */
   expiresSeconds?: number
-  mark?: string
-  /** The table of the VRF, if any. */
-  zone?: string
+}
+
+/** What is missing doesn't filter. */
+export interface NATTranslationFilter {
+  /** Which end of the connection is translated. */
+  kind?: 'source' | 'destination'
+  /** Before or after NAT. */
+  address?: string
 }
 
 export interface NATTranslations {
+  /** How many IPv4 connections the router tracks, also without NAT. */
+  tracked: number
+  /** How many translations match the filter. */
+  total: number
+  /** The first of them. */
   translations: NATTranslation[]
   /** Whether this version of VyOS lists the traffic, if the router counts it. */
   listsTraffic: boolean
+  /** Whether the router counted it for any translation, also for those that the
+   * filter leaves out. */
+  countsTraffic: boolean
 }
 
-export function getNATTranslations(): Promise<NATTranslations> {
-  return apiRequest('/api/nat/translations')
+/** The filter goes into the body, because the addresses of requests can end up
+ * in the logs of other servers on the way. */
+export function getNATTranslations(body: NATTranslationFilter): Promise<NATTranslations> {
+  return apiRequest('/api/nat/translations', { body })
 }
 
 /** A BGP neighbor on the router, with the words of its routing daemon FRR. */

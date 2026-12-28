@@ -272,7 +272,6 @@ different VyOS REST endpoints and never conflated:
 - **Operational data** (`GET /api/system/info`, `/api/system/resources`,
   `/api/interfaces`, `/api/neighbors/{family}`, `/api/routes`,
   `/api/dhcp/leases`, `/api/dhcpv6/leases`, `/api/dhcp/client-leases`,
-  `/api/nat/translations`,
   `/api/container/states`, `/api/vpn/ipsec/tunnels`, `/api/interfaces/wireguard`,
   `/api/interfaces/openvpn`,
   `/api/vpn/users/{server}` and others) — what's
@@ -640,6 +639,9 @@ result stays in the memory of the tab until the user signs out.
 - **Connections** of an address (`show conntrack table`): VyOS can only list
   all of them. The backend compares the addresses before and after NAT and
   passes on up to 200 connections.
+- NAT > Translations reads the same table, also only on request
+  (`useOnRequest`) and with up to 200 connections. The backend filters by kind
+  and address (`POST /api/nat/translations`).
 - **Processes** (`show system processes extensive`): not `show system
   processes`, whose command lines can contain passwords. The CPU load is left
   out, because it is always 0 there.

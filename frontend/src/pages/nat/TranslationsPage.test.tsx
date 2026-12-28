@@ -1,8 +1,9 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { expect, it } from 'vitest'
-import type { NATTranslation } from '../../lib/vyosApi'
+import { invalidateConfigQueries } from '../../lib/invalidateConfigQueries'
+import type { NATTranslation, NATTranslations } from '../../lib/vyosApi'
 import { server } from '../../test/mocks/server'
 import { fill, renderWithProviders } from '../../test/testUtils'
 import TranslationsPage from './TranslationsPage'
@@ -31,8 +32,28 @@ const BOTH: NATTranslation = {
   translatedSource: '192.0.2.1:123',
   translatedDestination: '192.0.2.10:123',
 }
-const load = (...translations: NATTranslation[]) =>
-  server.use(http.get('/api/nat/translations', () => HttpResponse.json({ translations, listsTraffic: true })))
+
+/** Answers with these, and collects what was asked. */
+function answer(translations: NATTranslation[], rest: Partial<NATTranslations> = {}) {
+  const requests: unknown[] = []
+  server.use(
+    http.post('/api/nat/translations', async ({ request }) => {
+      expect(new URL(request.url).search).toBe('')
+      requests.push(await request.json())
+      return HttpResponse.json({
+        tracked: 1200,
+        total: translations.length,
+        translations,
+        listsTraffic: true,
+        countsTraffic: false,
+        ...rest,
+      })
+    }),
+  )
+  return requests
+}
+const show = () => userEvent.click(screen.getByRole('button', { name: 'Show translations' }))
+const address = () => screen.getByRole('textbox', { name: 'Address' })
 const headers = () => screen.getAllByRole('columnheader').map((header) => header.textContent?.replace(/[^\w ]/g, '').trim())
 const rows = () =>
   screen
@@ -42,9 +63,27 @@ const rows = () =>
 const sources = () => rows().map(([source]) => source?.split('→')[0])
 const choose = (kind: string) => userEvent.click(screen.getByRole('radio', { name: kind }))
 
+it('asks VyOS only on request', async () => {
+  const requests = answer([OUTGOING])
+  const { queryClient } = renderWithProviders(<TranslationsPage />)
+  await choose('Source')
+  await fill(address(), '192.0.2.100')
+  expect(requests).toEqual([])
+  await show()
+  await screen.findByText('1 active translation')
+  expect(requests).toHaveLength(1)
+
+  // A commit makes the list outdated, but doesn't load it again.
+  act(() => invalidateConfigQueries(queryClient))
+  expect(await screen.findByRole('button', { name: 'Show translations' })).toBeInTheDocument()
+  expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  expect(requests).toHaveLength(1)
+})
+
 it('lists both ends of each connection by source, with the addresses after NAT', async () => {
-  load(OUTGOING, INCOMING, BOTH)
+  answer([OUTGOING, INCOMING, BOTH])
   renderWithProviders(<TranslationsPage />)
+  await show()
   await screen.findByText('3 active translations')
   expect(headers()).toEqual(['Source', 'Destination', 'Protocol', 'State', 'Expires in'])
   expect(rows()).toEqual([
@@ -56,26 +95,54 @@ it('lists both ends of each connection by source, with the addresses after NAT',
   expect(sources()).toEqual(['192.0.2.100:51544', '192.0.2.20:123', '198.51.100.9:40000'])
 })
 
-it('can show only those with a source or a destination translation', async () => {
-  load(OUTGOING, INCOMING, BOTH)
+it('lets the backend filter by kind and address', async () => {
+  const requests = answer([OUTGOING])
   renderWithProviders(<TranslationsPage />)
-  await screen.findByText('3 active translations')
-  await choose('Source')
-  expect(sources()).toEqual(['192.0.2.20:123', '192.0.2.100:51544'])
-  expect(screen.getByText('2 active translations')).toBeInTheDocument()
+  await show()
+  await screen.findByRole('table')
+
+  // The table never shows something else than what the filter says.
   await choose('Destination')
-  expect(sources()).toEqual(['192.0.2.20:123', '198.51.100.9:40000'])
-  await choose('All')
-  expect(sources()).toHaveLength(3)
+  expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  await show()
+  await screen.findByRole('table')
+  await fill(address(), ' 192.0.2.20 ')
+  expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  await userEvent.type(address(), '{Enter}')
+  await screen.findByRole('table')
+  expect(requests).toEqual([{}, { kind: 'destination' }, { kind: 'destination', address: '192.0.2.20' }])
+})
+
+it.each(['example.com', '192.0.2.0/24', '2001:db8::1'])("doesn't ask for %s", async (text) => {
+  const requests = answer([])
+  renderWithProviders(<TranslationsPage />)
+  await fill(address(), text)
+  expect(address()).toBeInvalid()
+  expect(screen.getByRole('button', { name: 'Show translations' })).toBeDisabled()
+  await userEvent.type(address(), '{Enter}')
+  expect(requests).toEqual([])
+})
+
+it('says how many there are if it gets only some of them', async () => {
+  answer([OUTGOING, INCOMING], { total: 50_000 })
+  renderWithProviders(<TranslationsPage />)
+  await show()
+  expect(
+    await screen.findByText('50,000 active translations, only 2 of them are shown. Enter an address to find others.'),
+  ).toBeInTheDocument()
 })
 
 it('shows the traffic of those that are counted', async () => {
-  load(
-    { ...OUTGOING, sent: { packets: 12, bytes: 1840 }, received: { packets: 0, bytes: 0 } },
-    // Opened before the router started to count.
-    BOTH,
+  answer(
+    [
+      { ...OUTGOING, sent: { packets: 12, bytes: 1840 }, received: { packets: 0, bytes: 0 } },
+      // Opened before the router started to count.
+      BOTH,
+    ],
+    { countsTraffic: true },
   )
   renderWithProviders(<TranslationsPage />)
+  await show()
   await screen.findByText('2 active translations')
   expect(headers().slice(5)).toEqual(['Sent', 'Received'])
   expect(rows().map((row) => row.slice(5))).toEqual([
@@ -86,74 +153,44 @@ it('shows the traffic of those that are counted', async () => {
 })
 
 it('says how to count the traffic, instead of showing zeros', async () => {
-  load(OUTGOING)
+  answer([OUTGOING])
   renderWithProviders(<TranslationsPage />)
+  await show()
   expect(await screen.findByText(/set "system conntrack flow-accounting"/)).toBeInTheDocument()
   expect(headers()).not.toContain('Sent')
 })
 
 it("doesn't say so if this version of VyOS can't list it", async () => {
-  server.use(http.get('/api/nat/translations', () => HttpResponse.json({ translations: [OUTGOING], listsTraffic: false })))
+  answer([OUTGOING], { listsTraffic: false })
   renderWithProviders(<TranslationsPage />)
+  await show()
   await screen.findByText('1 active translation')
   expect(screen.queryByText(/flow-accounting/)).not.toBeInTheDocument()
   expect(headers()).not.toContain('Sent')
 })
 
-it('shows marks and zones only if there are any', async () => {
-  load({ ...OUTGOING, mark: '255' }, { ...INCOMING, zone: '100' })
+it('tells apart whether VyOS tracks no connections or translates none', async () => {
+  answer([])
   renderWithProviders(<TranslationsPage />)
-  await screen.findByText('2 active translations')
-  expect(headers().slice(5)).toEqual(['Mark', 'Zone'])
-  expect(rows().map((row) => row.slice(5))).toEqual([
-    ['255', ''],
-    ['', '100'],
-  ])
-})
+  await show()
+  expect(await screen.findByText('No active translations found.')).toBeInTheDocument()
+  expect(screen.queryByText(/flow-accounting|VyOS tracks no/)).not.toBeInTheDocument()
 
-it('shows the first 200, and finds the others by both ends, protocol or state', async () => {
-  load(
-    ...Array.from({ length: 300 }, (_, i) => ({ ...OUTGOING, source: `10.0.0.1:${1000 + i}` })),
-    {
-      protocol: 'udplite',
-      state: 'CLOSE',
-      source: '10.9.0.1:51820',
-      destination: '198.51.100.200:53',
-      translatedSource: '203.0.113.7:1024',
-      translatedDestination: '192.0.2.53:5353',
-    },
-  )
-  renderWithProviders(<TranslationsPage />)
-  await screen.findByText('301 active translations')
-  expect(rows()).toHaveLength(200)
-  for (const text of ['10.9.', '100.200', '113.7:', ':5353', 'UDPlite', 'close']) {
-    await fill(screen.getByRole('searchbox', { name: 'Filter' }), text)
-    expect(sources()).toEqual(['10.9.0.1:51820'])
-  }
-})
-
-it('says that there are none', async () => {
-  load(OUTGOING)
-  const { unmount } = renderWithProviders(<TranslationsPage />)
-  await screen.findByText('1 active translation')
-  await choose('Destination')
-  expect(screen.getByText('No active destination translations now.')).toBeInTheDocument()
-  unmount()
-
-  load()
-  renderWithProviders(<TranslationsPage />)
-  expect(await screen.findByText('No active translations now.')).toBeInTheDocument()
-  expect(screen.queryByText(/flow-accounting/)).not.toBeInTheDocument()
+  answer([], { tracked: 0, listsTraffic: false })
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+  expect(await screen.findByText(/^VyOS tracks no IPv4 connections at the moment\./)).toBeInTheDocument()
+  expect(screen.queryByText('No active translations found.')).not.toBeInTheDocument()
 })
 
 it('says that they could not be loaded, and tries again', async () => {
-  server.use(http.get('/api/nat/translations', () => HttpResponse.json({ error: 'x' }, { status: 502 })))
+  server.use(http.post('/api/nat/translations', () => HttpResponse.json({ error: 'x' }, { status: 502 })))
   renderWithProviders(<TranslationsPage />)
+  await show()
   expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load the NAT translations.')
   expect(screen.queryByRole('table')).not.toBeInTheDocument()
 
-  load(OUTGOING)
-  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+  answer([OUTGOING])
+  await show()
   expect(await screen.findByText('1 active translation')).toBeInTheDocument()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })

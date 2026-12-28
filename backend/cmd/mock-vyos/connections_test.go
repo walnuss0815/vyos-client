@@ -23,7 +23,7 @@ func TestConnections(t *testing.T) {
 	}
 
 	for _, elapsed = range []time.Duration{0, 200 * time.Second} {
-		got, err := c.ShowNATTranslations(context.Background())
+		got, err := c.ShowNATTranslations(context.Background(), vyos.NATFilter{}, 200)
 		if err != nil || len(got.Translations) != 14 || !got.ListsTraffic {
 			t.Fatalf("translations = %+v, %v, want 14", got, err)
 		}
