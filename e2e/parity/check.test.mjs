@@ -61,6 +61,13 @@ const writeCommitted = (key, options, end = 'complete\n') =>
 const writeTested = (tested) =>
   write('e2e/parity/tested.txt', Object.entries(tested).map(([option, on]) => `${option}: ${on.join(', ')}\n`).join(''))
 
+const pinTags = (tags) =>
+  write(
+    'e2e/vyos-versions.env',
+    Object.entries(tags).map(([key, name]) => `VYOS_${key.toUpperCase().replace('-', '_')}_TAG=${name}\n`).join(''),
+  )
+const pinnedTags = Object.fromEntries(Object.entries(versions).map(([key, [name]]) => [key, name]))
+
 const toWords = (option) => option.split(' ').map((word) => (word === '<v>' ? 'SecretName' : word))
 const writeFields = (options, end = '{"complete":true}\n') =>
   write('e2e/.cache/form-fields.jsonl', options.map((o) => `${JSON.stringify(toWords(o))}\n`).join('') + end)
@@ -88,7 +95,8 @@ beforeEach(() => {
   }
   writeFields(defaultCommitted)
   writeCovered(...defaultCommitted)
-  writeTested(Object.fromEntries(defaultCommitted.map((option) => [option, ['rolling', 'stream-0']])))
+  writeTested(Object.fromEntries(defaultCommitted.map((option) => [option, ['rolling', '2026.11']])))
+  pinTags(pinnedTags)
   write('e2e/parity/exceptions.json', [])
 })
 
@@ -140,7 +148,7 @@ test('version tells new missing options from those that the previous version lac
   write('previous.json', { tag: '2026.12.20-rolling', options: { ...base, 'system old-name': leaf } })
   const { status, stdout } = run('version', 'rolling', path('previous.json'))
   assert.equal(status, 1)
-  assert.match(stdout, /### New: 2026\.12\.20-rolling still has them\n\n- `system old-name`\n\n### Not new: 2026\.12\.20-rolling lacks them too\n\nKnown problems[^\n]+\n\n- `system older-name`\n/)
+  assert.match(stdout, /### New: 2026\.12\.20-rolling still has them\n\n- `system old-name`\n\n### Not new: 2026\.12\.20-rolling lacks them too\n\nNo reason recorded yet: possibly a known problem of the form[^\n]+\n\n- `system older-name`\n/)
 
   writeCovered(...defaultCommitted, 'system older-name')
   assert.match(run('version', 'rolling', path('previous.json')).stdout, /still has them\n\nNone\.\n/)
@@ -166,7 +174,7 @@ test('version says so if it cannot look for unused exceptions', () => {
 })
 
 test('version counts what was tested on it', () => {
-  writeTested({ 'interfaces ethernet <v>': ['rolling', 'stream-3'], 'interfaces ethernet <v> mtu': ['stream-3'] })
+  writeTested({ 'interfaces ethernet <v>': ['rolling', '2025.11'], 'interfaces ethernet <v> mtu': ['2025.11'] })
   assert.match(run('version', 'rolling').stdout, /\| \*\*Total\*\* \| 9 \| 2 \| 1 \|/)
 })
 
@@ -192,13 +200,13 @@ test('run passes and lists everything while no option was tested before', () => 
 })
 
 test('run does not ask for an option that was only tested on another version', () => {
-  writeTested({ 'interfaces ethernet <v>': ['rolling'], 'system host-name': ['stream-0', 'stream-1'] })
+  writeTested({ 'interfaces ethernet <v>': ['rolling'], 'system host-name': ['2026.11', '2026.03'] })
   assert.equal(run('run', 'rolling').status, 0)
   assert.equal(run('run', 'stream-0').status, 1)
 })
 
 test('run does not ask for an option that the version lacks or that is a missing exception', () => {
-  writeTested({ 'system host-name': ['rolling', 'stream-0'], 'system old-name': ['rolling'] })
+  writeTested({ 'system host-name': ['rolling', '2026.11'], 'system old-name': ['rolling'] })
   write('e2e/parity/exceptions.json', [
     { options: ['system host-name'], kind: 'missing', reason: 'test', versions: ['rolling'] },
   ])
@@ -236,7 +244,7 @@ test('fields lists what covered.txt lacks and has too much, and passes', () => {
 
 test('fields counts a tested option without a field as covered', () => {
   writeCovered(...defaultCommitted, 'system host-name')
-  writeTested({ 'system host-name': ['stream-3'] })
+  writeTested({ 'system host-name': ['2025.11'] })
   assert.match(run('fields').stdout, /up to date/)
 })
 
@@ -269,6 +277,20 @@ test('update refuses incomplete input and changes nothing', () => {
     assert.equal(read('e2e/parity/tested.txt'), tested)
     assert.equal(read('docs/vyos-parity.md'), 'old page\n')
   }
+})
+
+test('update refuses the command list of another build than the pinned one', () => {
+  write('docs/vyos-parity.md', 'old page\n')
+  const lists = () => read('e2e/parity/covered.txt') + read('e2e/parity/tested.txt')
+  const before = lists()
+  writeCommitted('rolling', [...defaultCommitted, 'system host-name'])
+  pinTags({ ...pinnedTags, 'stream-1': '2026.05' })
+  const { status, stdout, stderr } = run('update', path('e2e/tests/logs'))
+  assert.equal(status, 1)
+  assert.equal(stdout, '')
+  assert.match(stderr, /stream-1.*2026\.03.*2026\.05/)
+  assert.equal(lists(), before)
+  assert.equal(read('docs/vyos-parity.md'), 'old page\n')
 })
 
 test('update refuses an incomplete list of the fields and changes nothing', () => {
@@ -310,9 +332,33 @@ test('update remembers the versions that an option was tested on', () => {
   const { stdout } = run('update', path('e2e/tests/logs'))
   assert.equal(
     read('e2e/parity/tested.txt'),
-    'interfaces ethernet <v>: rolling, stream-0, stream-1, stream-2, stream-3\nsystem old-name: stream-3\n',
+    'interfaces ethernet <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11\nsystem old-name: 2025.11\n',
   )
-  assert.match(stdout, /No longer tested\n\n- `interfaces ethernet <v> mtu` \(rolling, stream-0\)/)
+  assert.match(stdout, /No longer tested\n\n- `interfaces ethernet <v> mtu` \(rolling, 2026\.11\)/)
+})
+
+test('the tested options move with their release when a new one shifts the others', () => {
+  const tags = { 'stream-0': '2027.02', 'stream-1': '2026.11', 'stream-2': '2026.03', 'stream-3': '2026.02' }
+  writeTested({
+    'interfaces ethernet <v>': ['rolling', '2026.11', '2026.03', '2026.02', '2025.11'],
+    'system host-name': ['2026.03'],
+    'system old-name': ['2025.11'],
+  })
+  for (const [key, name] of Object.entries(tags)) {
+    write(`e2e/.cache/${key}/options.json`, { tag: name, options: base })
+    writeCommitted(key, ['interfaces ethernet <v>', ...(name === '2026.03' ? ['system host-name'] : [])])
+  }
+  pinTags({ ...pinnedTags, ...tags })
+
+  for (const key of ['rolling', ...Object.keys(tags)]) assert.equal(run('run', key).status, 0, key)
+  assert.match(run('run', 'stream-0').stdout, /newly committed[^]*- `interfaces ethernet <v>`/i)
+  assert.match(run('version', 'stream-0').stdout, /\| \*\*Total\*\* \| 6 \| 2 \| 0 \|/)
+  assert.match(run('version', 'stream-2').stdout, /\| \*\*Total\*\* \| 6 \| 2 \| 2 \|/)
+
+  const { stdout } = run('update', path('e2e/tests/logs'))
+  assert.doesNotMatch(stdout, /No longer tested/)
+  assert.doesNotMatch(read('e2e/parity/tested.txt'), /2025\.11/)
+  assert.match(read('e2e/parity/tested.txt'), /^interfaces ethernet <v>: rolling, 2027\.02, 2026\.11, 2026\.03, 2026\.02$/m)
 })
 
 test('update lists an option that was tested but has no field, and counts it as covered', () => {
@@ -421,7 +467,7 @@ test('the page has the details below the tables, in order', () => {
 
 test('a missing option without a reason is on the page', () => {
   writeCommitted('stream-3', ['system old-name'])
-  assert.match(update(), /\*\*Missing in rolling, .*\*\*: Known problem: the form doesn't say that this version lacks the option\n\n- `system old-name`\n/)
+  assert.match(update(), /\*\*Missing in rolling, .*\*\*: No reason recorded yet: possibly a known problem of the form\n\n- `system old-name`\n/)
 })
 
 test('missing options start with those that the newest version lacks', () => {
@@ -429,8 +475,8 @@ test('missing options start with those that the newest version lacks', () => {
   writeCommitted('stream-3', ['system old-name'])
   const titles = update().match(/^\*\*Missing in .*$/gm)
   assert.deepEqual(titles, [
-    "**Missing in rolling, 2026.11, 2026.03, 2026.02**: Known problem: the form doesn't say that this version lacks the option",
-    "**Missing in 2026.11, 2026.03, 2026.02, 2025.11**: Known problem: the form doesn't say that this version lacks the option",
+    '**Missing in rolling, 2026.11, 2026.03, 2026.02**: No reason recorded yet: possibly a known problem of the form',
+    '**Missing in 2026.11, 2026.03, 2026.02, 2025.11**: No reason recorded yet: possibly a known problem of the form',
   ])
 })
 
@@ -529,9 +575,10 @@ test('an exception for rolling applies to the page after the tag changed', () =>
   ])
   for (const tag of ['2026.12.24-0014-rolling', '2026.12.28-0014-rolling']) {
     write('e2e/.cache/rolling/options.json', { tag, options: versions.rolling[1] })
+    pinTags({ ...pinnedTags, rolling: tag })
     const page = update()
     assert.match(page, /\*\*Missing in rolling\*\*: Gone\n\n- `system old-name`\n/)
-    assert.match(page, /\*\*Missing in 2026\.11, 2026\.03, 2026\.02\*\*: Known problem: the form doesn't say that this version lacks the option\n\n- `system old-name`\n/)
+    assert.match(page, /\*\*Missing in 2026\.11, 2026\.03, 2026\.02\*\*: No reason recorded yet: possibly a known problem of the form\n\n- `system old-name`\n/)
   }
 })
 
