@@ -1,5 +1,6 @@
-import { Group, SegmentedControl, Text } from '@mantine/core'
+import { Anchor, Group, SegmentedControl, Text } from '@mantine/core'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import DataTable, { type Column } from '../../components/DataTable'
 import LoadButton from '../../components/LoadButton'
 import Section from '../../components/Section'
@@ -175,8 +176,11 @@ function Translations({ tracked, total, translations, listsTraffic, countsTraffi
       />
       {total > 0 && listsTraffic && !countsTraffic && (
         <Text size="xs" c="dimmed" mt="xs">
-          The router doesn't count the traffic of connections. To see it, set "system conntrack flow-accounting" in the
-          Config Tree. It then counts for new connections.
+          The router doesn't count the traffic of connections. To see it, turn that on under{' '}
+          <Anchor component={Link} to="/system/more/conntrack" inherit>
+            Connection tracking
+          </Anchor>
+          . It then counts for new connections.
         </Text>
       )}
     </>
