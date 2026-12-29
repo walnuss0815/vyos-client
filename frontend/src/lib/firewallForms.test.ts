@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { blankGlobalOptions, globalOptionsToOps, parseGlobalOptions } from './firewallGlobalOptions'
-import { groupNameError, groupToOps, memberError } from './firewallGroupForm'
+import {
+  blankGroupValues,
+  groupNameError,
+  groupToOps,
+  includeError,
+  intervalError,
+  memberError,
+  urlError,
+} from './firewallGroupForm'
 import { parseRulesets, parseZones, type RulesetRef } from './firewallParse'
 import {
   conntrackProblems,
@@ -202,14 +210,61 @@ describe('rulesetUsers', () => {
 describe('groupToOps', () => {
   it('sets, changes and deletes only what differs', () => {
     const path = ['firewall', 'group', 'ipv6-network-group', 'NETS']
-    const before = { description: 'old', members: ['2001:db8:1::/48', '2001:db8:2::/48'] }
-    expect(groupToOps('ipv6-network-group', 'NETS', undefined, { description: '', members: ['2001:db8::/32'] })).toEqual([
+    const before = { ...blankGroupValues(), description: 'old', members: ['2001:db8:1::/48', '2001:db8:2::/48'] }
+    const members = ['2001:db8::/32']
+    expect(groupToOps('ipv6-network-group', 'NETS', undefined, { ...blankGroupValues(), members })).toEqual([
       { op: 'set', path: [...path, 'network'], value: '2001:db8::/32', additive: true },
     ])
-    expect(groupToOps('ipv6-network-group', 'NETS', before, { description: '', members: ['2001:db8:2::/48'] })).toEqual([
+    expect(groupToOps('ipv6-network-group', 'NETS', before, { ...before, description: '', members: ['2001:db8:2::/48'] })).toEqual([
       { op: 'delete', path: [...path, 'description'] },
       { op: 'delete', path: [...path, 'network'], value: '2001:db8:1::/48' },
     ])
+  })
+
+  it('leaves out what another type had in the form', () => {
+    const values = { ...blankGroupValues(), members: ['x'], includes: ['A'], url: 'https://example.com/a', interval: '4h' }
+    expect(groupToOps('dynamic-address-group', 'D', undefined, values)).toEqual([
+      { op: 'set', path: ['firewall', 'group', 'dynamic-group', 'address-group', 'D'] },
+    ])
+    expect(groupToOps('remote-group', 'R', undefined, values)).toEqual([
+      { op: 'set', path: ['firewall', 'group', 'remote-group', 'R', 'url'], value: 'https://example.com/a' },
+      { op: 'set', path: ['firewall', 'group', 'remote-group', 'R', 'interval'], value: '4h' },
+    ])
+    expect(groupToOps('domain-group', 'N', undefined, values)).toHaveLength(1)
+    expect(groupToOps('port-group', 'P', undefined, values)[1]).toEqual({
+      op: 'set',
+      path: ['firewall', 'group', 'port-group', 'P', 'include'],
+      value: 'A',
+      additive: true,
+    })
+  })
+})
+
+describe('what remote and nested groups need', () => {
+  it('finds groups that would include themselves', () => {
+    const groups = [
+      { name: 'A', includes: ['B'] },
+      { name: 'B', includes: ['C'] },
+      { name: 'C', includes: [] },
+      { name: 'D', includes: ['B', 'C'] },
+    ]
+    expect(includeError('C', 'C', groups)).toBe('It would include itself.')
+    expect(includeError('C', 'A', groups)).toBe('It would include itself.')
+    expect(includeError('A', 'NONE', groups)).toMatch(/no such group/)
+    // Twice is fine, and a circle of others must not hang.
+    expect(includeError('A', 'D', groups)).toBeUndefined()
+    expect(includeError('X', 'Y', [{ name: 'Y', includes: ['Z'] }, { name: 'Z', includes: ['Y'] }])).toBeUndefined()
+  })
+
+  it('checks the address and the interval of a list', () => {
+    for (const url of ['', 'https://example.com/a?b=c&d=e', 'http://bob:p%40ss@example.com/a', 'http://[2001:db8::1]/a']) {
+      expect(urlError(url)).toBeUndefined()
+    }
+    for (const url of ['ftp://example.com/a', 'example.com', "https://example.com/a'b", 'https://••••••••@example.com/a']) {
+      expect(urlError(url)).toBeTypeOf('string')
+    }
+    for (const interval of ['', '60', '4h', '1h30m', '4w']) expect(intervalError(interval)).toBeUndefined()
+    for (const interval of ['59', '30s', '5w', '4 h', '1x', 'h']) expect(intervalError(interval)).toBeTypeOf('string')
   })
 })
 
@@ -231,6 +286,9 @@ describe('memberError', () => {
   it('knows the names VyOS rejects', () => {
     expect(groupNameError('address-group', '_a.b')).toBeUndefined()
     expect(groupNameError('address-group', 'a b')).toBeTypeOf('string')
+    expect(groupNameError('remote-group', 'a+b')).toBeTypeOf('string')
+    expect(groupNameError('dynamic-address-group', '-a')).toBeUndefined()
+    expect(groupNameError('dynamic-ipv6-address-group', '-a')).toBeTypeOf('string')
     expect(groupNameError('domain-group', '1a')).toMatch(/not starting with a digit/)
   })
 })
@@ -240,7 +298,7 @@ describe('global options', () => {
     const saved = parseGlobalOptions({
       'global-options': { 'all-ping': 'enable', 'state-policy': { invalid: { action: 'drop', log: {} } }, timeout: {} },
     })
-    expect(saved).toEqual({ ...blankGlobalOptions, allPing: 'enable', invalidAction: 'drop', invalidLog: true })
+    expect(saved).toEqual({ ...blankGlobalOptions, hasMaxmindKey: false, allPing: 'enable', invalidAction: 'drop', invalidLog: true })
     expect(globalOptionsToOps(saved, { ...saved, allPing: '', synCookies: 'disable', establishedAction: 'accept' })).toEqual([
       { op: 'delete', path: ['firewall', 'global-options', 'all-ping'] },
       { op: 'set', path: ['firewall', 'global-options', 'syn-cookies'], value: 'disable' },

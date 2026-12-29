@@ -83,6 +83,11 @@ interface RuleOptions {
   setTable: string
   setVrf: string
 
+  addSourceTo: string
+  addSourceFor: string
+  addDestinationTo: string
+  addDestinationFor: string
+
   log: boolean
   logLevel: string
   logGroup: string
@@ -164,6 +169,10 @@ const BLANK_OPTIONS: RuleOptions = {
   setTtl: '',
   setTable: '',
   setVrf: '',
+  addSourceTo: '',
+  addSourceFor: '',
+  addDestinationTo: '',
+  addDestinationFor: '',
   log: false,
   logLevel: '',
   logGroup: '',
@@ -259,6 +268,10 @@ function optionPaths(family: FirewallFamily): FieldPaths<RuleOptions> {
     setTtl: ['set', ttl],
     setTable: ['set', 'table'],
     setVrf: ['set', 'vrf'],
+    addSourceTo: ['add-address-to-group', 'source-address', 'address-group'],
+    addSourceFor: ['add-address-to-group', 'source-address', 'timeout'],
+    addDestinationTo: ['add-address-to-group', 'destination-address', 'address-group'],
+    addDestinationFor: ['add-address-to-group', 'destination-address', 'timeout'],
     log: ['log'],
     logLevel: ['log-options', 'level'],
     logGroup: ['log-options', 'group'],
@@ -322,6 +335,9 @@ const NOT_IN_POLICY: RuleOption[] = [
   'fqdn',
   'addressMask',
   'macAddressMask',
+  'remoteGroup',
+  'dynamicGroup',
+  'addSourceTo',
 ]
 
 /** Of options that only exist together, the first stands for all of them. */
@@ -375,7 +391,6 @@ export function hasOtherRuleConditions({ family, raw }: Pick<FirewallRule, 'fami
     ['source'],
     ['destination'],
     // These change what happens to a packet, not which packets match.
-    ['add-address-to-group'],
     ['offload-target'],
   ])
 }
@@ -383,9 +398,14 @@ export function hasOtherRuleConditions({ family, raw }: Pick<FirewallRule, 'fami
 /** VyOS rejects a rule in which one of these is empty. Inner nodes first. */
 const NODES = [
   ['source', 'group'],
+  ['source', 'geoip'],
   ['source'],
   ['destination', 'group'],
+  ['destination', 'geoip'],
   ['destination'],
+  ['add-address-to-group', 'source-address'],
+  ['add-address-to-group', 'destination-address'],
+  ['add-address-to-group'],
   ['inbound-interface'],
   ['outbound-interface'],
   ['icmp'],

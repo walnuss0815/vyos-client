@@ -4,12 +4,15 @@ import CheckGroupField from '../../components/CheckGroupField'
 import LoadState from '../../components/LoadState'
 import OptionalFieldset from '../../components/OptionalFieldset'
 import SelectField from '../../components/SelectField'
+import SecretField from '../../components/SecretField'
 import SettingsForm from '../../components/SettingsForm'
 import SuggestField from '../../components/SuggestField'
 import TextField from '../../components/TextField'
+import VrfField from '../../components/VrfField'
+import GeoipDatabase from '../../components/firewall/GeoipDatabase'
 import { useFlowtableNames } from '../../hooks/useFlowtableNames'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
-import { numberError } from '../../lib/fieldChecks'
+import { ipAddressError, numberError, quotesError } from '../../lib/fieldChecks'
 import {
   blankGlobalOptions,
   GLOBAL_OPTIONS_PATH,
@@ -164,7 +167,7 @@ const BRIDGED = ['arp', 'dhcp', 'pppoe', 'pppoe-discovery', '802.1q', '802.1ad',
 export default function GlobalOptionsPage() {
   const { node, loaded, isError } = useQueuedConfig('firewall')
   const flowtables = useFlowtableNames()
-  const { committed, queued: _, ...saved } = node(parseGlobalOptions, GLOBAL_OPTIONS_PATH)
+  const { committed, queued: _, hasMaxmindKey, ...saved } = node(parseGlobalOptions, GLOBAL_OPTIONS_PATH)
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load firewall configuration.">
@@ -175,7 +178,7 @@ export default function GlobalOptionsPage() {
         toOps={globalOptionsToOps}
         long
       >
-        {({ values, update }) => {
+        {({ values, update, submitted }) => {
           const isUnset = (keys: (keyof FirewallGlobalOptions)[]) =>
             keys.every((key) => JSON.stringify(values[key]) === JSON.stringify(blankGlobalOptions[key]))
           const selects = (list: Option[]) => (
@@ -269,6 +272,103 @@ export default function GlobalOptionsPage() {
                 </SimpleGrid>
               </OptionalFieldset>
               <OptionalFieldset
+                legend="Domain names and remote groups"
+                empty={isUnset(['resolverInterval', 'resolverCache'])}
+              >
+                <Stack gap="xs">
+                  <TextField
+                    label="Look up every (seconds)"
+                    inputMode="numeric"
+                    placeholder="Default (300)"
+                    value={values.resolverInterval}
+                    onChange={(value) => update('resolverInterval', value)}
+                    error={numberError(values.resolverInterval, 10, 3600)}
+                    hint="How often VyOS looks up the domain names in rules and groups, and loads the remote groups without a time of their own."
+                  />
+                  <CheckField
+                    label="Keep the last addresses if a lookup fails"
+                    value={values.resolverCache}
+                    onChange={(value) => update('resolverCache', value)}
+                    hint="Otherwise, a domain name has no addresses until the DNS server answers again. Remote groups always keep their last list."
+                  />
+                </Stack>
+              </OptionalFieldset>
+              <OptionalFieldset
+                legend="Source of the country database (GeoIP)"
+                empty={
+                  isUnset(['geoipProvider', 'maxmindAccount', 'maxmindKey', 'maxmindLite', 'geoipSource', 'geoipVrf']) &&
+                  !hasMaxmindKey
+                }
+              >
+                <Stack gap="xs">
+                  <SelectField
+                    label="Provider"
+                    options={['db-ip', 'maxmind']}
+                    labels={{ 'db-ip': 'DB-IP (free)', maxmind: 'MaxMind' }}
+                    empty="Default (DB-IP)"
+                    value={values.geoipProvider}
+                    onChange={(value) => update('geoipProvider', value)}
+                    hint="A change applies with the next update of the database. VyOS 2025.11 only has DB-IP, and none of these options."
+                  />
+                  {(values.geoipProvider === 'maxmind' || values.maxmindAccount || hasMaxmindKey) && (
+                    <>
+                      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+                        <TextField
+                          label="MaxMind account ID"
+                          required={values.geoipProvider === 'maxmind'}
+                          value={values.maxmindAccount}
+                          onChange={(value) => update('maxmindAccount', value)}
+                          error={
+                            quotesError(values.maxmindAccount) ??
+                            (submitted &&
+                              values.geoipProvider === 'maxmind' &&
+                              !values.maxmindAccount.trim() &&
+                              'Enter the ID of your account.')
+                          }
+                        />
+                        <SecretField
+                          label="MaxMind license key"
+                          required={values.geoipProvider === 'maxmind'}
+                          value={values.maxmindKey}
+                          onChange={(value) => update('maxmindKey', value)}
+                          isSet={hasMaxmindKey}
+                          path={[...GLOBAL_OPTIONS_PATH, 'geoip', 'maxmind-license-key']}
+                          error={
+                            (values.maxmindKey && quotesError(values.maxmindKey)) ||
+                            (submitted &&
+                              values.geoipProvider === 'maxmind' &&
+                              !values.maxmindKey &&
+                              (values.maxmindKey === null || !hasMaxmindKey) &&
+                              'Enter a license key.')
+                          }
+                        />
+                      </SimpleGrid>
+                      <CheckField
+                        label="Use the free database (GeoLite)"
+                        value={values.maxmindLite}
+                        onChange={(value) => update('maxmindLite', value)}
+                        hint="Without this, your account needs a subscription for GeoIP2."
+                      />
+                    </>
+                  )}
+                  <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+                    <TextField
+                      label="Download from address"
+                      placeholder="any"
+                      value={values.geoipSource}
+                      onChange={(value) => update('geoipSource', value)}
+                      error={ipAddressError(values.geoipSource)}
+                      hint="The address of the router that the download uses."
+                    />
+                    <VrfField
+                      label="Download through VRF"
+                      value={values.geoipVrf}
+                      onChange={(value) => update('geoipVrf', value)}
+                    />
+                  </SimpleGrid>
+                </Stack>
+              </OptionalFieldset>
+              <OptionalFieldset
                 legend="Bridges and flowtables"
                 empty={isUnset(['bridgedIpv4', 'bridgedIpv6', 'bridgedAcceptInvalid', 'offloadTarget'])}
               >
@@ -305,6 +405,9 @@ export default function GlobalOptionsPage() {
           )
         }}
       </SettingsForm>
+      <div className="mt-6">
+        <GeoipDatabase />
+      </div>
     </LoadState>
   )
 }

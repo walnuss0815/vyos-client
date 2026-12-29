@@ -100,7 +100,9 @@ export function catchesLocalNetworks(
 ): boolean {
   const target = values.setTable.trim() || values.setVrf.trim()
   if (!target || usesMainTable(values) || ['drop', 'reject'].includes(values.action)) return false
-  const { address, addressGroup, networkGroup, domainGroup } = values.destination
+  const { address, addressGroup, networkGroup, domainGroup, countries, asNumbers, geoipInverse } = values.destination
+  // Local networks are in no country.
+  if (countries.length + asNumbers.length > 0 && !geoipInverse) return false
   if ([address, addressGroup, networkGroup, domainGroup].some((value) => value.trim())) return false
   return !rules.some((rule) => {
     const { table, vrf } = ruleTarget(rule)

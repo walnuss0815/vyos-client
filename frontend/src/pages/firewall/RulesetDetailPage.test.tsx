@@ -28,7 +28,7 @@ const FIREWALL = {
             limit: { rate: '5/minute' },
           },
           '20': { action: 'jump', 'jump-target': 'CHAIN', 'inbound-interface': { name: 'eth1' } },
-          '30': { action: 'offload', 'offload-target': 'FT', source: { geoip: { 'country-code': 'de' } }, disable: {} },
+          '30': { action: 'offload', 'offload-target': 'FT', source: { geoip: { 'something-new': 'de' } }, disable: {} },
         },
       },
     },
@@ -532,6 +532,69 @@ describe('the rule form', () => {
     expect(within(choice('Action')).queryByRole('option', { name: 'synproxy' })).not.toBeInTheDocument()
     await click('Change matching packets')
     expect(field('Set hop limit')).toBeInTheDocument()
+  })
+
+  it('matches countries, and warns about private addresses', async () => {
+    server.use(http.get('/api/firewall/geoip-database', () => HttpResponse.json({ present: false })))
+    await open('ipv4/base/input')
+    await click('Add rule')
+    await userEvent.selectOptions(choice('Action'), 'drop')
+    await click('Source')
+    await click('Countries (GeoIP)')
+    expect(screen.queryByRole('checkbox', { name: 'Match everything except these' })).not.toBeInTheDocument()
+    await userEvent.type(choice('Countries'), 'DE{Enter}')
+    await userEvent.type(choice('Countries'), 'austria{Enter}')
+    expect(await screen.findByText(/no country database, so the rule matches nothing/)).toBeInTheDocument()
+    expect(screen.queryByText(/Private addresses/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Match everything except these' }))
+    expect(screen.getByText(/Private addresses.*Accept your own networks.*lose access.*Safe apply/)).toBeInTheDocument()
+    expect(screen.getByText(/no country database, so the rule matches all addresses/)).toBeInTheDocument()
+    await fill(choice('AS numbers'), '13335')
+    await userEvent.tab()
+    expect(choice('AS numbers')).toHaveAccessibleDescription("Can't be combined with countries.")
+    await click('Remove 13335')
+    await fill(choice('Remote group'), 'LIST')
+    expect(choice('Countries')).toHaveAccessibleDescription("Can't be combined with another address or group.")
+    await fill(choice('Remote group'), '')
+    await click('Queue changes')
+    const geoip = ['firewall', 'ipv4', 'input', 'filter', 'rule', '20', 'source', 'geoip']
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: ['firewall', 'ipv4', 'input', 'filter', 'rule', '20', 'action'], value: 'drop' },
+      { op: 'set', path: [...geoip, 'country-code'], value: 'de', additive: true },
+      { op: 'set', path: [...geoip, 'country-code'], value: 'at', additive: true },
+      { op: 'set', path: [...geoip, 'inverse-match'] },
+    ])
+
+    // An inversion alone would match everything.
+    await click('Edit IPv4 ruleset input rule 20')
+    await click('Remove Germany (DE)')
+    await click('Remove Austria (AT)')
+    await click('Queue changes')
+    expect(queuedOps().at(-1)).toEqual({ op: 'delete', path: geoip.slice(0, -1) })
+  })
+
+  it('adds addresses to a dynamic group, and says which groups are missing', async () => {
+    await open()
+    await click('Add rule')
+    await userEvent.selectOptions(choice('Action'), 'continue')
+    await click('Remember addresses in a dynamic group')
+    await fill(field('Remove source after'), '1h30m')
+    expect(field('Remove source after')).toHaveAccessibleDescription(/^Enter a time like/)
+    await fill(field('Remove source after'), '1h')
+    expect(choice('Add source to')).toHaveAccessibleDescription('Choose a group.')
+    await fill(choice('Add source to'), 'SEEN')
+    await click('Source')
+    await fill(choice('Dynamic group'), 'SEEN')
+    await fill(choice('Domain group'), 'NAMES')
+    expect(screen.getByText(/VyOS ignores the domain group/)).toBeInTheDocument()
+    await fill(choice('Domain group'), '')
+    await click('Queue changes')
+    expect(queuedOps().slice(1)).toEqual([
+      { op: 'set', path: rulePath('40', 'add-address-to-group', 'source-address', 'address-group'), value: 'SEEN' },
+      { op: 'set', path: rulePath('40', 'add-address-to-group', 'source-address', 'timeout'), value: '1h' },
+      { op: 'set', path: rulePath('40', 'source', 'group', 'dynamic-address-group'), value: 'SEEN' },
+    ])
+    expect(screen.getByText("IPv4 rule 40 of forward uses the dynamic group SEEN, which doesn't exist.")).toBeInTheDocument()
   })
 
   it('drops the jump target with another action', async () => {

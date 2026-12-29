@@ -26,8 +26,10 @@ import RouteTargetFields from '../policy/RouteTargetFields'
 import SelectField from '../SelectField'
 import SuggestField from '../SuggestField'
 import TextField from '../TextField'
+import GeoipFields from './GeoipFields'
 import {
   ActionFields,
+  AddToGroupFields,
   ChangeFields,
   ConnectionFields,
   GreFields,
@@ -76,6 +78,8 @@ export default function RuleForm({ rulesetRef, rule, rules, warning, onClose }: 
   const needsGre = usesGre(values, hasGreKey)
   const { source, destination } = values
   const usesPorts = [source.port, source.portGroup, destination.port, destination.portGroup].some((port) => port.trim())
+
+  const blocks = ['drop', 'reject'].includes(values.action)
 
   const change = (changes: Partial<RuleFormValues>) => setValues((v) => ({ ...v, ...changes }))
   const fields = { family, can, values, onChange: change }
@@ -188,6 +192,8 @@ export default function RuleForm({ rulesetRef, rule, rules, warning, onClose }: 
             can={can}
             values={source}
             onChange={(match) => update('source', match)}
+            blocks={blocks}
+            guardsRouter={!!warning}
           />
           <MatchFields
             legend="Destination"
@@ -195,7 +201,14 @@ export default function RuleForm({ rulesetRef, rule, rules, warning, onClose }: 
             can={can}
             values={destination}
             onChange={(match) => update('destination', match)}
+            blocks={blocks}
+            guardsRouter={!!warning}
           />
+          {source.countries.length > 0 && destination.countries.length > 0 && (
+            <Alert color="yellow" py="xs">
+              VyOS 2025.11 mixes up the countries of the source and the destination. Use two rules there.
+            </Alert>
+          )}
           {can.isPolicy && <ConnectionFields {...fields} />}
 
           <LimitFields {...fields} />
@@ -206,6 +219,7 @@ export default function RuleForm({ rulesetRef, rule, rules, warning, onClose }: 
           <PacketFields {...fields} />
           <OtherMatchFields {...fields} submitted={submitted} />
           {can.has('setMark') && <ChangeFields {...fields} />}
+          <AddToGroupFields {...fields} />
           <RuleStateFields {...fields} />
         </Stack>
       )}
@@ -227,11 +241,18 @@ interface MatchFieldsProps {
   can: RuleAbilities
   values: MatchFormValues
   onChange: (values: MatchFormValues) => void
+  /** Whether the rule drops or rejects what it matches. */
+  blocks: boolean
+  /** Whether the ruleset decides who reaches the router. */
+  guardsRouter: boolean
 }
 
-function MatchFields({ legend, family, can, values, onChange }: MatchFieldsProps) {
+type TextKey = { [K in keyof MatchFormValues]: MatchFormValues[K] extends string ? K : never }[keyof MatchFormValues]
+
+function MatchFields({ legend, family, can, values, onChange, blocks, guardsRouter }: MatchFieldsProps) {
   const isIpv6 = family === 'ipv6'
-  const field = (key: keyof MatchFormValues) => ({
+  const isSet = (key: keyof MatchFormValues) => values[key] !== false && String(values[key]).trim() !== ''
+  const field = (key: TextKey) => ({
     value: values[key],
     onChange: (value: string) => onChange({ ...values, [key]: value }),
   })
@@ -244,16 +265,18 @@ function MatchFields({ legend, family, can, values, onChange }: MatchFieldsProps
 
   // VyOS accepts only one of these for each side. In a policy route, an
   // address and a group can be combined.
-  const addresses = (['address', 'fqdn', 'addressGroup', 'networkGroup', 'domainGroup'] as const).filter(
-    (key) => !can.isPolicy || key.endsWith('Group'),
-  )
+  const addresses = (
+    ['address', 'fqdn', 'addressGroup', 'networkGroup', 'domainGroup', 'remoteGroup', 'countries', 'asNumbers'] as const
+  ).filter((key) => !can.isPolicy || key.endsWith('Group'))
   const groupError = (key: (typeof addresses)[number]) =>
-    values[key].trim() &&
-    addresses.slice(0, addresses.indexOf(key)).some((other) => values[other].trim()) &&
+    addresses.includes(key) &&
+    isSet(key) &&
+    addresses.slice(0, addresses.indexOf(key)).some(isSet) &&
     "Can't be combined with another address or group."
+  const ignored = (['domainGroup', 'remoteGroup'] as const).filter(isSet)
 
   return (
-    <OptionalFieldset legend={legend} empty={Object.values(values).every((value) => value === '')}>
+    <OptionalFieldset legend={legend} empty={!(Object.keys(values) as (keyof MatchFormValues)[]).some(isSet)}>
       <Stack gap="xs">
         <SimpleGrid cols={2} spacing="xs">
           <TextField
@@ -288,16 +311,46 @@ function MatchFields({ legend, family, can, values, onChange }: MatchFieldsProps
               placeholder="none"
               {...field('fqdn')}
               error={domainError(values.fqdn) ?? groupError('fqdn')}
-              hint="VyOS looks up its addresses after each firewall commit and then every 5 minutes. The rule matches nothing until it finds any."
+              hint="VyOS looks up its addresses after each firewall commit and then every 5 minutes, see Global Options. The rule matches nothing until it finds any."
             />
           )}
           <FirewallGroupField type="domain-group" {...field('domainGroup')} error={groupError('domainGroup')} />
+          {can.has('remoteGroup') && (
+            <FirewallGroupField
+              type="remote-group"
+              {...field('remoteGroup')}
+              error={groupError('remoteGroup')}
+              hint={`A list of addresses that VyOS loads from a web server, from Firewall > Groups.${
+                isIpv6 ? ' VyOS 2025.11 does not have this for IPv6 yet.' : ''
+              }`}
+            />
+          )}
+          {can.has('dynamicGroup') && (
+            <FirewallGroupField
+              type={isIpv6 ? 'dynamic-ipv6-address-group' : 'dynamic-address-group'}
+              {...field('dynamicGroup')}
+              hint="Addresses that other rules have added, from Firewall > Groups. Together with another condition, both have to match."
+            />
+          )}
           <FirewallGroupField
             type="port-group"
             {...field('portGroup')}
             error={!can.isPolicy && values.portGroup.trim() && values.port.trim() && "Can't be combined with a port."}
           />
         </SimpleGrid>
+        {isSet('dynamicGroup') && ignored.length > 0 && (
+          <Alert color="yellow" py="xs">
+            Next to a dynamic group, VyOS ignores the {ignored[0] === 'domainGroup' ? 'domain' : 'remote'} group. Use two
+            rules.
+          </Alert>
+        )}
+        <GeoipFields
+          values={values}
+          onChange={(changes) => onChange({ ...values, ...changes })}
+          error={groupError(values.countries.length > 0 ? 'countries' : 'asNumbers')}
+          blocks={blocks}
+          guardsRouter={guardsRouter}
+        />
         <OptionalFieldset
           legend={can.has('macAddressMask') ? 'MAC address and masks' : 'MAC address'}
           empty={!values.macAddress && !values.macAddressMask && !values.macGroup && !values.addressMask}

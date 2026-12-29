@@ -1013,6 +1013,29 @@ together with the node.
 Policy routes (`policy route` and `route6`) use the same form and list.
 `ruleAbilities` says which actions and options each kind of ruleset has.
 
+## Countries and groups that change by themselves
+
+Checked on the oldest supported release and on rolling:
+
+- The image of VyOS contains a country database from DB-IP. A cron job loads a new
+  one on Monday at 4:30. On rolling, it needs `system name-server`. A commit downloads
+  nothing, except on 2025.11 if the file is gone. Rolling then creates an empty
+  database: countries match nothing, and with `inverse-match` everything.
+- The API can't run `update geoip`, so there is no button. No command tells the
+  date either: `ShowGeoIPDatabase` lists the directory with `show file`.
+- Private addresses belong to no country, so `inverse-match` matches them. Without
+  a country, VyOS ignores it, and the rule matches everything. The form therefore
+  removes it with the last country.
+- 2025.11 has one set of countries for both sides of a rule, and
+  `add-address-to-group destination-address` adds the source.
+- VyOS loads remote groups at their interval and after each commit that changes the
+  firewall. If that fails, it uses the last file, which it keeps in
+  `/config/firewall`. It ignores lines that aren't addresses, but a range in the
+  wrong order makes it reject the whole list.
+- A commit that changes the firewall empties the dynamic groups.
+- Next to `dynamic-address-group`, VyOS ignores a domain or remote group on the same
+  side without an error. The form says so.
+
 ## Policy routes: what happens to the traffic
 
 Checked with real traffic on the oldest supported release and on rolling:

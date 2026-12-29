@@ -36,12 +36,12 @@ async function open(button?: string) {
 }
 
 describe('GroupsPage', () => {
-  it('has a table for each type in use', async () => {
+  it('lists the groups of all types', async () => {
     await open()
     expect(screen.getAllByRole('region').map((region) => within(region).getByRole('heading').textContent)).toEqual([
-      'Address groups',
-      'Port groups',
+      'Static groups',
     ])
+    expect(screen.getByRole('row', { name: /^WEB/ })).toHaveTextContent('WEBPort80, 443nothing')
     expect(screen.getByText('10.0.0.1, 10.0.0.2, all of MORE')).toBeInTheDocument()
     expect(screen.getByText('none')).toBeInTheDocument()
   })
@@ -58,7 +58,7 @@ describe('GroupsPage', () => {
       { op: 'set', path, value: '2001:db8:1::/48', additive: true },
       { op: 'set', path, value: '2001:db8:2::/48', additive: true },
     ])
-    expect(screen.getByRole('region', { name: 'IPv6 network groups' })).toHaveTextContent('SERVERSNew')
+    expect(screen.getByRole('row', { name: /IPv6 network/ })).toHaveTextContent(/^SERVERSNew/)
   })
 
   it('rejects what VyOS rejects', async () => {
@@ -114,20 +114,89 @@ describe('GroupsPage', () => {
     )
     const { queryClient } = renderWithProviders(<GroupsPage />)
     const section = within(await screen.findByRole('region', { name: 'Dynamic groups' }))
-    expect(section.getByText('Firewall rules add addresses to: SCANNERS, SCANNERS-6')).toBeInTheDocument()
-    expect(screen.queryByText('No groups yet.')).not.toBeInTheDocument()
-    expect(section.queryByRole('table')).not.toBeInTheDocument()
+    const memberRows = () => within(section.getAllByRole('table')[1]).getAllByRole('row').slice(1)
+    expect(section.getAllByRole('table')).toHaveLength(1)
 
     await click('Show members')
     await section.findByText('192.0.2.7')
-    expect(section.getAllByRole('row').slice(1).map((row) => row.textContent)).toEqual([
+    expect(memberRows().map((row) => row.textContent)).toEqual([
       '192.0.2.7SCANNERS59m 59s',
       '2001:db8::7SCANNERS-6stays',
     ])
 
     act(() => invalidateConfigQueries(queryClient))
-    await waitFor(() => expect(section.queryByRole('table')).not.toBeInTheDocument())
+    await waitFor(() => expect(section.getAllByRole('table')).toHaveLength(1))
     expect(section.getByRole('button', { name: 'Show members' })).toBeInTheDocument()
+  })
+
+  it('tells what fills a dynamic group and what uses it', async () => {
+    const rule = (raw: object) => ({ ipv4: { input: { filter: { rule: { '10': raw } } } } })
+    const firewall = {
+      group: { 'dynamic-group': { 'address-group': { SEEN: {} } } },
+      ...rule({ 'add-address-to-group': { 'source-address': { 'address-group': 'SEEN' } } }),
+    }
+    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: firewall })))
+    renderWithProviders(<GroupsPage />)
+    expect(await screen.findByRole('row', { name: /^SEEN/ })).toHaveTextContent('SEENIPv4IPv4 rule 10 of inputnothing')
+    await click('Delete dynamic group SEEN')
+    expect(screen.getByText(/^Still used by IPv4 rule 10 of input\./)).toBeInTheDocument()
+  })
+
+  it('creates a dynamic group that has no members in the configuration', async () => {
+    await open('Add group')
+    await userEvent.selectOptions(choice('Type'), 'Dynamic IPv6 group')
+    expect(screen.queryByRole('combobox', { name: 'Members' })).not.toBeInTheDocument()
+    await fill(field('Name'), 'SEEN')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([{ op: 'set', path: ['firewall', 'group', 'dynamic-group', 'ipv6-address-group', 'SEEN'] }])
+    // Nobody can be in it before the commit.
+    expect(screen.queryByRole('button', { name: 'Show members' })).not.toBeInTheDocument()
+  })
+
+  it('creates and edits a remote group without ever showing or resending its login', async () => {
+    const path = ['firewall', 'group', 'remote-group', 'LIST']
+    await open('Add group')
+    await userEvent.selectOptions(choice('Type'), 'Remote group')
+    await fill(field('Name'), 'LIST')
+    await click('Queue changes')
+    expect(field('Address of the list')).toHaveAccessibleDescription('Enter an address.')
+    await fill(field('Address of the list'), 'ftp://example.com/a')
+    expect(field('Address of the list')).toHaveAccessibleDescription(/^Enter an address like https/)
+    await fill(field('Address of the list'), 'https://bob:hunter2@example.com/a')
+    await click('Queue changes')
+    const url = { op: 'set', path: [...path, 'url'], value: 'https://bob:hunter2@example.com/a' }
+    expect(queuedOps()).toEqual([url])
+    expect(screen.getByRole('row', { name: /^LIST/ })).toHaveTextContent('https://••••••••@example.com/adefault')
+
+    await click('Edit remote group LIST')
+    expect(field('Address of the list')).toHaveValue('https://••••••••@example.com/a')
+    await fill(field('Load every'), '4h')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([url, { op: 'set', path: [...path, 'interval'], value: '4h' }])
+
+    await click('Edit remote group LIST')
+    await fill(field('Address of the list'), 'https://••••••••@example.com/b')
+    expect(field('Address of the list')).toHaveAccessibleDescription(/^Enter the user name and password again/)
+  })
+
+  it('includes other groups, but none that would include itself', async () => {
+    await open('Edit address group MORE')
+    // SERVERS includes MORE already.
+    await userEvent.click(choice('Members of other groups'))
+    expect(screen.queryByRole('option', { name: 'SERVERS' })).not.toBeInTheDocument()
+    await userEvent.type(choice('Members of other groups'), 'SERVERS{Enter}')
+    expect(choice('Members of other groups')).toHaveAccessibleDescription('SERVERS: It would include itself.')
+    await click('Remove SERVERS')
+    await click('Cancel')
+
+    await click('Add group')
+    await fill(field('Name'), 'ALL')
+    await userEvent.click(choice('Members of other groups'))
+    await userEvent.click(await screen.findByRole('option', { name: 'SERVERS' }))
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: ['firewall', 'group', 'address-group', 'ALL', 'include'], value: 'SERVERS', additive: true },
+    ])
   })
 
   it('has no dynamic groups if there are none', async () => {

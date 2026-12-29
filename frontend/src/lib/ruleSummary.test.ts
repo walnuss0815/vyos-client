@@ -15,8 +15,19 @@ describe('summarizeSource', () => {
   })
 
   it('never says any for something it does not know', () => {
-    expect(summarizeSource(parse({ source: { geoip: { 'country-code': 'de' } } }))).toBe('other conditions')
-    expect(summarizeSource(parse({ source: { group: { 'remote-group': 'R' } } }))).toBe('other conditions')
+    expect(summarizeSource(parse({ source: { geoip: { 'something-new': 'de' } } }))).toBe('other conditions')
+    expect(summarizeSource(parse({ source: { group: { 'something-new': 'R' } } }))).toBe('other conditions')
+  })
+
+  it('names countries, AS numbers and groups of all kinds', () => {
+    const source = (raw: object) => summarizeSource(parse({ source: raw }))
+    expect(source({ geoip: { 'country-code': ['de', 'at'] } })).toBe('Germany, Austria')
+    expect(source({ geoip: { 'country-code': 'de', 'inverse-match': {} }, port: '80' })).toBe('all but Germany :80')
+    expect(source({ geoip: { 'country-code': ['de', 'at', 'ch', 'fr', 'it', 'es'] } })).toBe('Germany, Austria, Switzerland, France and 2 more')
+    expect(source({ geoip: { asn: '13335' } })).toBe('AS13335')
+    expect(source({ group: { 'remote-group': 'R', 'dynamic-address-group': '!D' } })).toBe('grp:R grp:!D')
+    // VyOS ignores the inversion without countries.
+    expect(source({ geoip: { 'inverse-match': {} } })).toBe('any')
   })
 })
 
@@ -54,6 +65,10 @@ describe('summarizeEffects', () => {
     [{ action: 'accept', state: 'new' }, ''],
     [{ action: 'queue', queue: '0-3', 'queue-options': ['bypass', 'fanout'] }, 'to queue 0-3, bypass, fanout'],
     [{ set: { mark: '5', ttl: '64' }, log: {}, 'log-options': { level: 'info' } }, 'sets mark 5, TTL 64, logged as info'],
+    [
+      { 'add-address-to-group': { 'source-address': { 'address-group': 'A', timeout: '1h' }, 'destination-address': { 'address-group': 'B' } } },
+      'adds source to A for 1h, adds destination to B',
+    ],
     [{ action: 'synproxy', synproxy: { tcp: { mss: '1460', 'window-scale': '7' } } }, 'MSS 1460, window scale 7'],
   ])('describes %j', (raw, text) => {
     expect(summarizeEffects({ family: 'ipv4', raw })).toBe(text)
@@ -66,8 +81,8 @@ describe('hasOtherConditions', () => {
     for (const raw of [
       { 'something-new': '1' },
       { limit: { 'something-new': '1' } },
-      { source: { geoip: { 'country-code': 'de' } } },
-      { destination: { group: { 'remote-group': 'R' } } },
+      { source: { geoip: { 'something-new': 'de' } } },
+      { destination: { group: { 'something-new': 'R' } } },
     ]) {
       expect(hasOtherConditions(parse(raw))).toBe(true)
     }

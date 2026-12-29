@@ -143,7 +143,11 @@ that is down, a red bar below every page says so. It opens to a list with links.
   whose rules you can move, groups with what uses them, and global options.
   A rule can match the connection state, interfaces, addresses, limits, times
   and much more: the list shows everything it matches.
-  A button shows the addresses in dynamic groups.
+  Rules can also match countries. A database on the router knows their addresses:
+  Global Options shows from when it is and where VyOS gets it from.
+  Besides fixed groups, there are remote groups, which VyOS loads from a web
+  server, such as a block list, and dynamic groups, which rules fill, for example to
+  block whoever tries a closed port. A button shows who is in them.
 - **NAT** — source, destination and static rules. A button shows the hits of
   source and destination rules, and of those in rulesets.
 - **VPN** — IPsec (crypto groups, site-to-site, remote access, settings),

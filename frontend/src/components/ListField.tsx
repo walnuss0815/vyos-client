@@ -1,7 +1,8 @@
-import { Pill, TagsInput, type TagsInputProps } from '@mantine/core'
+import { TagsInput, type TagsInputProps } from '@mantine/core'
 import { useRef, useState } from 'react'
 import { noExtensionInputProps } from '../lib/inputProtection'
 import InfoTooltip from './InfoTooltip'
+import RemovablePill from './RemovablePill'
 
 export interface ListFieldProps
   extends Pick<TagsInputProps, 'label' | 'placeholder' | 'required' | 'disabled' | 'error' | 'className'> {
@@ -56,23 +57,14 @@ export default function ListField({
         // TagsInput leaves Enter to the form when there is nothing to add.
         if (e.key === 'Enter' && !e.currentTarget.value.trim()) e.preventDefault()
       }}
-      renderPill={({ value, onRemove, disabled }) => (
-        <Pill
-          withRemoveButton={!disabled}
+      renderPill={({ value = '', onRemove, disabled }) => (
+        <RemovablePill
+          text={value}
+          input={input}
           onRemove={onRemove}
-          fz="xs"
-          bg="var(--mantine-color-gray-light)"
+          disabled={disabled}
           c={value && check?.(value) ? 'var(--mantine-color-error)' : undefined}
-          removeButtonProps={{
-            tabIndex: 0,
-            'aria-hidden': false,
-            'aria-label': `Remove ${value}`,
-            // With the keyboard, the focus would be lost with the button.
-            onClick: (e) => e.detail === 0 && input.current?.focus(),
-          }}
-        >
-          {value}
-        </Pill>
+        />
       )}
       error={invalid ? `${invalid}: ${check?.(invalid)}` : error}
       placeholder={values.length === 0 ? placeholder : undefined}

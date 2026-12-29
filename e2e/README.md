@@ -217,7 +217,9 @@ and an IPv6 ruleset with rules, a move, an IPv6 group and global options,
 created, changed and deleted, and the hits of an input rule),
 `firewall-rule-options.spec.ts` (rules with nearly every condition and action,
 defaults of rulesets and global options, likewise, and what is left of a rule
-when all of them are removed), `firewall-zones.spec.ts` (zones with
+when all of them are removed), `firewall-groups.spec.ts` (nested, remote and dynamic groups, rules and a policy route with
+countries, and where their database comes from, created, changed and deleted, with a
+list from a small server of the test), `firewall-zones.spec.ts` (zones with
 members and rulesets of both families, likewise),
 `nat.spec.ts` (source, destination and static rules, created, changed
 and deleted, and the hits of a destination rule), `dhcp.spec.ts` (the server switched on

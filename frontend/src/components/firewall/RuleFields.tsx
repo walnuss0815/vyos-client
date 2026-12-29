@@ -211,6 +211,64 @@ export function ConnectionFields(props: RuleFieldsProps) {
   )
 }
 
+const TIMEOUT_HINT =
+  'Like 30s, 10m, 12h or 7d, counted from the last match. Without a time, it stays. Every commit that changes the firewall empties the group.'
+
+/** For temporary blocking and port knocking. */
+export function AddToGroupFields(props: RuleFieldsProps) {
+  const { family, can, values } = props
+  const field = fieldsOf(props)
+  if (!can.has('addSourceTo')) return
+
+  const type = family === 'ipv6' ? 'dynamic-ipv6-address-group' : 'dynamic-address-group'
+  const groupError = (group: string, timeout: string) =>
+    group.startsWith('!') ? 'Enter a group without !.' : !group.trim() && timeout.trim() && 'Choose a group.'
+  const timeoutError = (timeout: string) =>
+    timeout.trim() && !/^\d+[smhd]$/.test(timeout.trim()) && 'Enter a time like 30s, 10m, 12h or 7d.'
+
+  return (
+    <OptionalFieldset
+      legend="Remember addresses in a dynamic group"
+      empty={isBlank(values, ['addSourceTo', 'addSourceFor', 'addDestinationTo', 'addDestinationFor'])}
+    >
+      <Stack gap="xs">
+        <Text size="xs" c="dimmed">
+          Each match adds the address to the group, for other rules to use. This happens in addition to the action.
+        </Text>
+        <SimpleGrid {...columns(2)}>
+          <FirewallGroupField
+            type={type}
+            label="Add source to"
+            {...field('addSourceTo')}
+            error={groupError(values.addSourceTo, values.addSourceFor)}
+          />
+          <TextField
+            label="Remove source after"
+            placeholder="never"
+            {...field('addSourceFor')}
+            error={timeoutError(values.addSourceFor)}
+            hint={TIMEOUT_HINT}
+          />
+          <FirewallGroupField
+            type={type}
+            label="Add destination to"
+            {...field('addDestinationTo')}
+            error={groupError(values.addDestinationTo, values.addDestinationFor)}
+            hint="VyOS 2025.11 adds the source here too, by mistake."
+          />
+          <TextField
+            label="Remove destination after"
+            placeholder="never"
+            {...field('addDestinationFor')}
+            error={timeoutError(values.addDestinationFor)}
+            hint={TIMEOUT_HINT}
+          />
+        </SimpleGrid>
+      </Stack>
+    </OptionalFieldset>
+  )
+}
+
 export function LimitFields(props: RuleFieldsProps) {
   const { can, values, onChange } = props
   const field = fieldsOf(props)

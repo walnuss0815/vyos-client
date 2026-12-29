@@ -8,6 +8,7 @@ import LoadState from '../../components/LoadState'
 import Section from '../../components/Section'
 import SettingsForm from '../../components/SettingsForm'
 import { parseRulesetRows, useFirewallConfig } from '../../hooks/useFirewallConfig'
+import { missingGroupProblems } from '../../lib/firewallGroupUses'
 import { rulesetPath, type RulesetRef } from '../../lib/firewallParse'
 import {
   conntrackProblems,
@@ -61,7 +62,9 @@ function RulesetPage({ rulesetRef }: { rulesetRef: RulesetRef }) {
       >
         {(row) => (
           <>
-            <CommitProblems problems={conntrackProblems(after, rulesetRef)} />
+            <CommitProblems
+              problems={[...conntrackProblems(after, rulesetRef), ...missingGroupProblems(after, rulesetRef)]}
+            />
             {guards && (
               <Alert color="yellow" mb="md" py="xs">
                 {kind === 'custom'

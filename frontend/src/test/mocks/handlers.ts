@@ -77,6 +77,8 @@ export const handlers = [
     })
   }),
 
+  http.get('/api/firewall/geoip-database', () => HttpResponse.json({ present: true, modified: 'Dec 24 00:15' })),
+
   http.get('/api/interfaces', () => {
     return HttpResponse.json({ interfaces: [] })
   }),

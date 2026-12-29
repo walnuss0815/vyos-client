@@ -6,9 +6,8 @@
  * shapes, and back into ConfigOp path arrays for the pending-changes
  * cart.
  *
- * Anything not modeled here (geoip matching, dynamic groups, remote
- * groups, output/prerouting raw chains, flowtables, ...) is still fully
- * editable via the Config Tree page.
+ * Anything not modeled here (output/prerouting raw chains, flowtables, ...)
+ * is still fully editable via the Config Tree page.
  */
 
 /** Confirmed against VyOS's own docs (docs.vyos.io/.../firewall/ipv6.html):
@@ -34,11 +33,19 @@ export const GROUP_TYPES = [
   'interface-group',
   'mac-group',
   'domain-group',
+  'remote-group',
+  // Not the names of VyOS, see groupPath.
+  'dynamic-address-group',
+  'dynamic-ipv6-address-group',
 ] as const
 export type GroupType = (typeof GROUP_TYPES)[number]
 
-/** The VyOS leaf name each group type stores its members under. */
-export const GROUP_MEMBER_LEAF: Record<GroupType, string> = {
+/** Groups that rules fill while the router runs. */
+export const isDynamicType = (type: GroupType) => type.startsWith('dynamic-')
+
+/** The VyOS leaf name each group type stores its members under. Remote and
+ * dynamic groups have none in the configuration. */
+export const GROUP_MEMBER_LEAF: Partial<Record<GroupType, string>> = {
   'address-group': 'address',
   'ipv6-address-group': 'address',
   'network-group': 'network',
@@ -58,6 +65,9 @@ export const GROUP_TYPE_LABELS: Record<GroupType, string> = {
   'interface-group': 'interface group',
   'mac-group': 'MAC group',
   'domain-group': 'domain group',
+  'remote-group': 'remote group',
+  'dynamic-address-group': 'dynamic group',
+  'dynamic-ipv6-address-group': 'dynamic IPv6 group',
 }
 
 /** The label at the start of a title. */
@@ -70,6 +80,10 @@ export interface FirewallGroup {
   members: string[]
   /** Other groups of the same type whose members count too. */
   includes: string[]
+  /** Where the members of a remote group come from. A login in it is masked. */
+  url: string
+  /** How often they are loaded, '' for the default. */
+  interval: string
 }
 
 /** The custom rulesets for each family, or '' for none. */
@@ -118,6 +132,13 @@ export interface MatchFormValues {
   domainGroup: string
   portGroup: string
   macGroup: string
+  remoteGroup: string
+  dynamicGroup: string
+  /** In lower case, such as "de". */
+  countries: string[]
+  asNumbers: string[]
+  /** Whether it matches all but these countries or AS numbers. */
+  geoipInverse: boolean
 }
 
 export interface FirewallMatch extends MatchFormValues {

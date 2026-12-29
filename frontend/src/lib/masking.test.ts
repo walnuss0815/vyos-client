@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MASK_PLACEHOLDER, isMaskedPath, isSensitiveIdentifier, isSensitiveLeaf, isSensitivePath, maskValue } from './masking'
+import { carriesSecret, MASK_PLACEHOLDER, isMaskedPath, isSensitiveIdentifier, isSensitiveLeaf, isSensitivePath, maskValue } from './masking'
 
 describe('isSensitiveLeaf', () => {
   it('matches known sensitive leaf names, case-insensitively', () => {
@@ -123,6 +123,14 @@ describe('maskValue', () => {
     ['bob:hunter2@192.0.2.1', MASK_PLACEHOLDER],
   ])('masks only the user name and password of %s', (url, masked) => {
     expect(maskValue(['system', 'config-management', 'commit-archive', 'location'], url)).toBe(masked)
+  })
+
+  it('masks the login in the address of a remote firewall group', () => {
+    const path = ['firewall', 'group', 'remote-group', 'LIST', 'url']
+    expect(maskValue(path, 'https://bob:hunter2@example.com/a')).toBe('https://••••••••@example.com/a')
+    expect(carriesSecret({ path, value: 'https://bob:hunter2@example.com/a' })).toBe(true)
+    expect(carriesSecret({ path, value: 'https://example.com/a' })).toBe(false)
+    expect(carriesSecret({ path: ['firewall', 'global-options', 'geoip', 'maxmind-license-key'], value: 'x' })).toBe(true)
   })
 
   it('leaves a non-sensitive-looking environment variable value unchanged', () => {

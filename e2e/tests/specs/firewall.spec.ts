@@ -164,7 +164,7 @@ test('creates, changes, moves and deletes rulesets, rules, a group and options t
   await expect(choice(options, 'Related connections')).toHaveValue('')
   await page.goto('/firewall/groups')
   await expect(tableRow(page, GROUPS)).toHaveText(
-    /E2E-HOSTS\s*2001:db8::10-2001:db8::20\s*IPv6 rule 10 of E2ECHAIN\s*E2E group/,
+    /E2E-HOSTS\s*IPv6 address\s*2001:db8::10-2001:db8::20\s*IPv6 rule 10 of E2ECHAIN\s*E2E group/,
   )
   await openRuleset(page, 'ipv4/base/forward')
   await expect(tableRow(page, 'E2E other jump')).toHaveText(/20\s*accept\s*E2E other jump/)
