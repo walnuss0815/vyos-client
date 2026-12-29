@@ -174,8 +174,14 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 				"description": "Old LTE modem",
 				"mtu":         "1400",
 			},
+			"eth4": map[string]any{
+				"speed":   "1000",
+				"duplex":  "full",
+				"offload": map[string]any{"gro": map[string]any{}, "gso": map[string]any{}, "sg": map[string]any{}, "tso": map[string]any{}},
+			},
 			"eth7": map[string]any{"description": "Lab, second cable"},
 			"eth8": map[string]any{"description": "Switch, port 3"},
+			"eth9": map[string]any{"description": "Lab, test bench"},
 		},
 		"bonding": map[string]any{
 			"bond0": map[string]any{
@@ -197,10 +203,12 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 				"address":     "192.168.3.1/24",
 				"enable-vlan": map[string]any{},
 				"stp":         map[string]any{},
+				"igmp":        map[string]any{"snooping": map[string]any{}},
 				"member": map[string]any{
 					"interface": map[string]any{
-						"eth4": map[string]any{"priority": "10", "cost": "50"},
-						"eth7": map[string]any{},
+						"eth4": map[string]any{"priority": "10", "cost": "50", "native-vlan": "1", "allowed-vlan": []any{"70", "100-120"}},
+						"eth7": map[string]any{"native-vlan": "1", "allowed-vlan": []any{"70", "100-120"}},
+						"eth9": map[string]any{"native-vlan": "70", "isolated": map[string]any{}, "bpdu-guard": map[string]any{}},
 					},
 				},
 				"vif": map[string]any{
@@ -1166,6 +1174,7 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 	seedRoutingNeighbors(fake)
 	seedNeighbors(fake)
 	seedInterfaceDetails(fake, elapsed)
+	seedEthernetCards(fake)
 	seedWireGuard(fake, elapsed)
 	seedInternetAccess(fake)
 	seedTunnels(fake)
@@ -1334,14 +1343,6 @@ func seedShowOutputs(fake *testutil.FakeVyOS, elapsed func() time.Duration) {
 		"Cores per socket:  4\n" +
 		"Threads per core:  1\n"
 	fake.ShowOutputs["system storage"] = "Filesystem: /dev/nvme0n1p3\nSize:       117G\nUsed:       14G (13%)\nAvailable:  98G (87%)"
-	for name, speed := range map[string]string{"eth0": "1000Mb/s", "eth1": "2500Mb/s", "eth2": "2500Mb/s", "eth4": "1000Mb/s", "eth7": "1000Mb/s", "eth8": "2500Mb/s"} {
-		fake.ShowOutputs["interfaces ethernet "+name+" physical"] = "Settings for " + name + ":\n" +
-			"\tSpeed: " + speed + "\n\tDuplex: Full\n\tLink detected: yes"
-	}
-	for _, name := range []string{"eth3", "eth5"} {
-		fake.ShowOutputs["interfaces ethernet "+name+" physical"] = "Settings for " + name + ":\n" +
-			"\tSpeed: Unknown!\n\tDuplex: Unknown! (255)\n\tLink detected: no"
-	}
 }
 
 // dhcpLeases has some devices in the LAN, two of them with a static mapping,

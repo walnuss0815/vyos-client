@@ -13,7 +13,7 @@ func TestInterfaceDetails(t *testing.T) {
 	e := newTestEnv(t)
 	var log bytes.Buffer
 	e.apiServer.Logger = slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	paths := []string{"/api/interfaces/eth0/link-changes", "/api/dhcp/client-leases", "/api/bridges/macs"}
+	paths := []string{"/api/interfaces/eth0/link-changes", "/api/dhcp/client-leases", "/api/bridges/macs", "/api/interfaces/eth0/card"}
 	for _, path := range paths {
 		resp := e.doJSON(t, http.MethodGet, path, nil)
 		_ = resp.Body.Close()
@@ -46,6 +46,12 @@ func TestInterfaceDetails(t *testing.T) {
 	get("/api/interfaces/$(id)/link-changes", 404, `{"error":"unknown interface"}`)
 	get(paths[1], 200, `{"leases":[{"interface":"eth0","address":"198.51.100.20","active":true,"routers":["198.51.100.1"],"nameServers":[],"server":"","expiry":"Tue Dec 29 00:29:00 CET 2026"}]}`)
 	get(paths[2], 200, `{"macs":[{"macAddress":"52:54:00:00:02:01","port":"eth1","bridge":"br0"}]}`)
+
+	show["interfaces ethernet eth0 physical"] = "\tSpeed: 1000Mb/s\ndriver: igb\n"
+	show["interfaces ethernet eth0 physical offload"] = "generic-receive-offload  on\nlarge-receive-offload  off\n"
+	get(paths[3], 200, `{"speedMbps":1000,"driver":"igb","autoNegotiation":false,"modes":[],"ringRxMax":0,"ringTxMax":0,"offloads":["gro","lro"]}`)
+	get("/api/interfaces/eth0.10/card", 404, `{"error":"unknown interface"}`)
+	get("/api/interfaces/$(id)/card", 404, `{"error":"unknown interface"}`)
 
 	show["dhcp client leases"] = "new format: home.example.net 198.51.100.20\n"
 	get(paths[1], 502, `{"error":"failed fetching the leases of the DHCP client"}`)

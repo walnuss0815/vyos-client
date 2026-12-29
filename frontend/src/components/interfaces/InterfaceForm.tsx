@@ -31,6 +31,8 @@ export interface InterfaceFormProps<V extends InterfaceOptions> {
   /** undefined = adding a new one. */
   iface?: V
   nameLabel?: string
+  /** What the router calls the interface, if the name is only a part of it. */
+  interfaceName?: (name: string) => string
   /** The name of `iface`, or one to suggest. */
   initialName: string
   /** What is wrong with the name of a new one, if anything. */
@@ -66,6 +68,7 @@ export default function InterfaceForm<V extends InterfaceOptions>({
   format,
   iface,
   nameLabel = 'Name',
+  interfaceName = (name) => name,
   initialName,
   checkName,
   path,
@@ -93,7 +96,7 @@ export default function InterfaceForm<V extends InterfaceOptions>({
   }
 
   const has = (field: (typeof without)[number]) => !without.includes(field)
-  const typeProps = { name, isNew: !iface, values, update }
+  const typeProps = { name: interfaceName(name), isNew: !iface, values, update }
 
   function queue() {
     const description = values.description.trim()

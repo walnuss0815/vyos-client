@@ -14,7 +14,7 @@ an entry.
 
 | Area | Pages | Only in the Config Tree |
 |---|---|---|
-| Interfaces | Live State, Neighbors, Ethernet, Bonding, Bridge, WireGuard, OpenVPN, PPPoE, VRFs, with VLANs; under More: tunnels, VTI, dummy, loopback | VXLAN, GENEVE, wireless and WWAN; 802.1X, ethtool settings, ARP and other IP options of Ethernet, bonds and bridges, routes and routing protocols of a VRF |
+| Interfaces | Live State, Neighbors, Ethernet, Bonding, Bridge, WireGuard, OpenVPN, PPPoE, VRFs, with VLANs; under More: tunnels, VTI, dummy, loopback | VXLAN, GENEVE, wireless and WWAN; 802.1X and VLANs in VLANs (QinQ), routes and routing protocols of a VRF |
 | Protocols | Live Routes, Static Routes, BGP, OSPF, OSPFv3 | RIP, IS-IS, BFD profiles, multicast, MPLS, RPKI and other protocols; BGP: route maps and prefix lists of a neighbor, address families besides IPv4 and IPv6 unicast, most global parameters; OSPF: virtual links, route maps, summaries, timers |
 | Load Balancing | WAN, HAProxy | - |
 | QoS | Policies, Interfaces, Match Groups | shaping of incoming traffic |

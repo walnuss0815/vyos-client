@@ -127,6 +127,9 @@ that is down, a red bar below every page says so. It opens to a list with links.
   certificates under PKI first. A server has a table of its clients: who is
   connected, fixed addresses and the networks behind them. VyOS creates the file for
   a new client only on the command line.
+  A bridge works like a managed switch if you switch on "VLAN-aware": each member gets
+  its untagged and tagged VLANs. The addresses of the bridge itself are in VLAN 1, so
+  at least one member has to carry it. Otherwise you can't reach them anymore.
   For the internet connection, choose `dhcp` as the address of a port or VLAN, or
   add a PPPoE connection. Both can ask the provider for IPv6 addresses and give
   each of your networks a part of them.

@@ -464,6 +464,11 @@ never at the live-chart cadence.
   interface. VyOS also puts the name into a shell command, so the backend only
   accepts what can be the name of an interface (`vyos.IsInterfaceName`). It is
   one request per interface, sent only while its drawer is open.
+- `GET /api/interfaces/{name}/card` says which speeds, offloads and ring buffers the
+  network card of a port has, from `show interfaces ethernet <name> physical` and
+  `... physical offload`. The drawer of the port offers only those. VyOS refuses to
+  fix the speed with some drivers whatever the card says, so `ethernet_card.go` has
+  the same list. What the card can do with interrupts isn't known.
 - `GET /api/dhcp/client-leases` has what the router itself got from DHCP
   servers. It reads the text of `show dhcp client leases`, once a minute at
   most and only while the drawer of an interface with DHCP is open.
@@ -513,6 +518,26 @@ never at the live-chart cadence.
   the commit crash. The form doesn't offer them there.
 - 2025.11 has no `mtu`, `ip-version` and `data-ciphers-fallback`. Later versions need the
   last one for a site-to-site tunnel with certificates.
+
+### Bridges, bonds and network cards
+
+- On a VLAN-aware bridge, VyOS takes VLAN 1 away from every member that has no
+  `native-vlan` or `allowed-vlan`, so it carries nothing. The bridge itself always is in
+  VLAN 1. The form therefore puts members into VLAN 1 when the bridge becomes
+  VLAN-aware, and warns about addresses that no member leads to.
+- VyOS rejects VLANs of members and `vif` without `enable-vlan`. Switching it off
+  removes the VLANs of the members with it.
+- The kernel accepts less than VyOS: `max-age` from 6, and with STP a
+  `forwarding-delay` from 2 to 30. Other values make the commit crash.
+- A bond checks its members either by their link or with ARP. VyOS sets
+  `mii-mon-interval` at every commit that changes the bond, which stops ARP, but starts
+  ARP only when the bond is created or its mode changes.
+- VyOS accepts offloads and interrupt options that the card doesn't have, with a
+  warning that the API only returns as text. It rejects speeds, flow control and ring
+  buffers. An empty `ring-buffer` or `interrupt-coalescing` is checked too, so they are
+  deleted with their last value.
+- 2025.11 has no `interrupt-coalescing`, `switchdev`, `offload rx` and
+  `disable-learning`.
 
 ### Internet access
 

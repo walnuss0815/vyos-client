@@ -202,6 +202,9 @@ the change genuinely persisted: `interfaces.spec.ts` (eth0 description,
 VLANs, a bond and a bridge, created, changed and deleted, and the gateway in
 the list of neighbors), `interfaces-live.spec.ts` (the state of a bond without
 an LACP partner and of a bridge, link changes, and the DHCP lease of eth0),
+`interfaces-ports.spec.ts` (a VLAN-aware bridge whose VLANs do or don't let a device
+behind it answer, and the rare options of a port, a VLAN and a bond, created, changed
+and deleted),
 `interfaces-vrf.spec.ts` (VRF, created, changed and deleted),
 `interfaces-wireguard.spec.ts` (an interface and a device, whose configuration
 is given to a second interface so that both really connect, then changed and
@@ -389,6 +392,9 @@ happened, not a real test failure; just retry once load settles.
 - **Bonds with a partner, blocked bridge ports and devices behind a bridge
   aren't covered**, because they need a second machine or a loop. The parsers
   are tested with examples instead.
+- **A fixed speed, flow control and most offloads aren't covered**, because VyOS
+  rejects or ignores them with the virtual cards of the VM. The spec checks that the
+  form says so.
 - **Sensors, failing disks and addresses that SSH blocks aren't covered**,
   because the VM has none. The parsers are tested with examples instead.
 - **A traceroute with several hops isn't covered**, because QEMU's gateway

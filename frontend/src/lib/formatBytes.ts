@@ -31,3 +31,8 @@ export function formatUsage(used: number, total: number): string {
 export function formatThroughput(bytesPerSecond: number): string {
   return `${formatBytes(bytesPerSecond)}/s`
 }
+
+/** Link speed as network gear reports it: 1000 -> "1 Gbit/s". */
+export function formatLinkSpeed(mbps: number): string {
+  return mbps < 1000 ? `${mbps} Mbit/s` : `${mbps / 1000} Gbit/s`
+}

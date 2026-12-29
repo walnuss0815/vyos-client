@@ -91,6 +91,13 @@ export const handlers = [
     return HttpResponse.json({ ups: 1, downs: 0 })
   }),
 
+  http.get('/api/interfaces/:name/card', () => {
+    return HttpResponse.json({
+      speedMbps: 1000, duplex: 'full', driver: 'igb', autoNegotiation: true,
+      modes: ['100/half', '100/full', '1000/full'], ringRxMax: 4096, ringTxMax: 4096, offloads: ['gro', 'gso', 'tso', 'sg'],
+    })
+  }),
+
   http.get('/api/interfaces/wireguard', () => {
     return HttpResponse.json({ interfaces: [] })
   }),
