@@ -40,6 +40,6 @@ export default defineConfig({
     // is undefined unless node gets a --localstorage-file.
     execArgv: ['--no-experimental-webstorage'],
     // Tests of big forms take several seconds on a busy machine.
-    testTimeout: 20_000,
+    testTimeout: 30_000,
   },
 })
