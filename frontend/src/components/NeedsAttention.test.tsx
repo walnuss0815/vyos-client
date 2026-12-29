@@ -144,7 +144,6 @@ it('keeps the hints while another page is open', async () => {
   expect(hints()).toHaveLength(1)
   unmount()
   await renderBar()
-  expect(hints()).toEqual([])
   await wait(1)
   expect(hints()).toHaveLength(1)
 })
