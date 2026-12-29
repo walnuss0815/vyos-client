@@ -57,6 +57,8 @@ test('sets options, client classes and DNS updates, and makes a real lease stati
     [...LAB, 'subnet', '198.51.100.0/24', 'range', '0', 'stop', '198.51.100.19'],
   ])
   const hasClasses = await vyosHas(...DHCP, 'client-class', 'E2E', 'disable')
+  // The first versions with classes only know them by what a relay adds.
+  const hasClassOptions = await vyosHas(...DHCP, 'client-class', 'E2E', 'vendor-class-id')
 
   await login(page)
   await page.goto('/service/dhcp-server/networks')
@@ -71,8 +73,12 @@ test('sets options, client classes and DNS updates, and makes a real lease stati
     await page.goto('/service/dhcp-server/classes')
     drawer = await openDrawer(page, 'Add client class')
     await textField(drawer, 'Name').fill('E2E')
-    await textField(drawer, 'Vendor class contains').fill('e2e-phone')
-    await addToList(drawer, 'Time servers', '100.64.9.3')
+    if (hasClassOptions) {
+      await textField(drawer, 'Vendor class contains').fill('e2e-phone')
+      await addToList(drawer, 'Time servers', '100.64.9.3')
+    } else {
+      await textField(drawer, 'Circuit ID of the relay').fill('e2e-port')
+    }
     await queueDrawer(drawer)
   }
 
@@ -189,8 +195,13 @@ test('sets options, client classes and DNS updates, and makes a real lease stati
     await queueDrawer(drawer)
     await page.goto('/service/dhcp-server/classes')
     drawer = await openDrawer(page, 'Edit client class E2E')
-    await textField(drawer, 'Vendor class contains').fill('')
-    await textField(drawer, 'Host name is exactly').fill('e2e-client')
+    if (hasClassOptions) {
+      await textField(drawer, 'Vendor class contains').fill('')
+      await textField(drawer, 'Host name is exactly').fill('e2e-client')
+    } else {
+      await textField(drawer, 'Circuit ID of the relay').fill('')
+      await textField(drawer, 'Remote ID of the relay').fill('e2e-switch')
+    }
     await queueDrawer(drawer)
   }
   await page.goto('/service/dhcp-server/dns-updates')
