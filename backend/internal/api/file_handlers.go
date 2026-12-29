@@ -54,6 +54,10 @@ func (s *Server) handleFileBrowserRoots(w http.ResponseWriter, _ *http.Request) 
 
 var filePathPattern = regexp.MustCompile(`^/[A-Za-z0-9._/@+~-]*$`)
 
+// unfinishedSavePattern matches what VyOS writes before it renames the file
+// to config.boot. A power cut in between leaves it behind.
+var unfinishedSavePattern = regexp.MustCompile(`^/config/tmp[a-z0-9_]{8}$`)
+
 // validateFileBrowserPath reports whether p is one of fileBrowserRoots
 // or lexically nested under one of them. Uses path.Clean (not
 // filepath.Clean - this is a router filesystem path, always "/"-
@@ -68,15 +72,18 @@ var filePathPattern = regexp.MustCompile(`^/[A-Za-z0-9._/@+~-]*$`)
 // Only characters matching filePathPattern are accepted because the
 // path is handed to a VyOS op-mode command whose wrapper builds a shell
 // line: anything outside the allow-list (whitespace, globs, quotes,
-// shell metacharacters, newlines) is refused. config.boot and
-// /config/archive hold unmasked secrets, and /config/auth holds private
-// keys, so they are refused too.
+// shell metacharacters, newlines) is refused. config.boot, the copies
+// that VyOS leaves next to it (config.boot.<time>.pre-migration,
+// config.boot.before_pwrecovery) and /config/archive hold unmasked
+// secrets, and /config/auth holds private keys, so they are refused too.
+// isConfigFile in frontend/src/lib/filePaths.ts has the same rule for names.
 func validateFileBrowserPath(p string) bool {
 	if !filePathPattern.MatchString(p) {
 		return false
 	}
 	clean := path.Clean(p)
-	if strings.HasSuffix(clean, ".boot") ||
+	name := path.Base(clean)
+	if strings.HasPrefix(strings.TrimPrefix(name, "."), "config.boot") || unfinishedSavePattern.MatchString(clean) || strings.HasSuffix(name, ".boot") || strings.HasSuffix(name, ".pre-migration") ||
 		clean == "/config/archive" || strings.HasPrefix(clean, "/config/archive/") ||
 		clean == "/config/auth" || strings.HasPrefix(clean, "/config/auth/") {
 		return false

@@ -9,7 +9,7 @@ import TextView from '../components/TextView'
 import { useFileBrowserEntry, useFileBrowserRoots } from '../hooks/useFileBrowser'
 import { ApiError } from '../lib/api'
 import { downloadTextFile } from '../lib/downloadFile'
-import { breadcrumbs, fileAddress, filePath } from '../lib/filePaths'
+import { breadcrumbs, fileAddress, filePath, isConfigFile } from '../lib/filePaths'
 import type { FileBrowserEntry, FileBrowserResult } from '../lib/vyosApi'
 
 /** Shows directories and files of the router. The backend decides which of
@@ -101,7 +101,7 @@ function PathView({ path, roots }: { path: string; roots: string[] }) {
 
       {refused ? (
         <Alert color="yellow">
-          {path.endsWith('.boot') ? (
+          {isConfigFile(path) ? (
             <>
               This app doesn't show {path}, because it contains passwords and keys in plain text. See{' '}
               <Anchor component={Link} to="/config-tree/set-commands" inherit>

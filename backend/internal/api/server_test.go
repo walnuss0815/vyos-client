@@ -115,6 +115,7 @@ func newVyOSUserTestEnv(t *testing.T, username, encryptedPasswordHash string) *t
 	// uses), rather than a real Configure HTTP round-trip - simpler,
 	// and this is fixture setup, not part of what the test itself is
 	// exercising.
+	env.fakeVyOS.Config["service"] = map[string]any{"https": map[string]any{}}
 	env.fakeVyOS.Config["system"] = map[string]any{
 		"login": map[string]any{
 			"user": map[string]any{
@@ -316,6 +317,32 @@ func TestLogin_VyOSUserMode_BackendUnavailable(t *testing.T) {
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusServiceUnavailable {
 		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusServiceUnavailable)
+	}
+}
+
+// While VyOS starts, its API answers before the configuration is loaded.
+func TestLogin_VyOSUserMode_ConfigNotLoaded(t *testing.T) {
+	e := newVyOSUserTestEnv(t, "alice", vyosUserRealSHA512CryptHash)
+	login := func() int {
+		body, _ := json.Marshal(map[string]string{"username": "alice", "password": "s3cret-password"})
+		resp, err := e.client.Post(e.server.URL+"/api/auth/login", "application/json", bytes.NewReader(body))
+		if err != nil {
+			t.Fatalf("login request: %v", err)
+		}
+		defer func() { _ = resp.Body.Close() }()
+		return resp.StatusCode
+	}
+
+	loaded := e.fakeVyOS.Config
+	e.fakeVyOS.Config = map[string]any{}
+	for i := range 6 {
+		if status := login(); status != http.StatusServiceUnavailable {
+			t.Errorf("attempt %d: status = %d, want %d", i, status, http.StatusServiceUnavailable)
+		}
+	}
+	e.fakeVyOS.Config = loaded
+	if status := login(); status != http.StatusOK {
+		t.Errorf("status once the configuration is loaded = %d, want 200", status)
 	}
 }
 
@@ -2403,7 +2430,8 @@ func TestFiles_DirectoryListing(t *testing.T) {
 		"Path:\t /config\n" +
 		"total 8\n" +
 		"drwxr-xr-x  2 root  4.0K Jan  1 00:00 scripts/\n" +
-		"-rw-r--r--  1 root   123 Jan  1 00:00 config.boot\n"
+		"-rw-r--r--  1 root   123 Jan  1 00:00 config.boot\n" +
+		"-rw-r--r--  1 root   123 Jan  1 00:00 config.boot.20261229-101500.pre-migration\n"
 
 	resp := e.doJSON(t, http.MethodGet, "/api/files?path=/config", nil)
 	defer func() { _ = resp.Body.Close() }()
@@ -2426,11 +2454,11 @@ func TestFiles_DirectoryListing(t *testing.T) {
 	if !out.IsDirectory || out.Path != "/config" {
 		t.Fatalf("out = %+v", out)
 	}
-	if len(out.Entries) != 2 || out.Entries[0].Name != "scripts" || !out.Entries[0].IsDir {
+	if len(out.Entries) != 3 || out.Entries[0].Name != "scripts" || !out.Entries[0].IsDir {
 		t.Fatalf("Entries = %+v", out.Entries)
 	}
-	if out.Entries[0].Blocked || !out.Entries[1].Blocked {
-		t.Errorf("only config.boot must be blocked: %+v", out.Entries)
+	if out.Entries[0].Blocked || !out.Entries[1].Blocked || !out.Entries[2].Blocked {
+		t.Errorf("only config.boot and its copy must be blocked: %+v", out.Entries)
 	}
 }
 
@@ -2481,6 +2509,9 @@ func TestFiles_RejectsPathsOutsideBrowsableRoots(t *testing.T) {
 		"/etc/shadow", "/config/../etc/shadow", "relative", "",
 		"/config/a b", "/config/a\tb", "/config/*", "/config/a?", "/config/[a]", "/config/scp:x",
 		"/config/config.boot", "/config/archive", "/config/archive/config.boot.1.gz", "/config/x/../archive/y",
+		"/config/config.boot.example", "/config/config.boot.20261229-101500.pre-migration",
+		"/config/config.boot.before_pwrecovery", "/config/x/config.boot.1", "/config/config.boot.1/",
+		"/config/.config.boot.k3j2h1ab", "/config/tmpk3_2h1ab", "/config/tmpk3_2h1ab/", "/config/test.boot", "/config/test.boot.20261229-101500.pre-migration",
 		"/var/log/x\ny", "/var/log/$(reboot)", "/var/log/a;b", "/var/log/`id`", "/var/log/a|b", "/var/log/a&b",
 		"/config/auth", "/config/auth/server.key", "/config/x/../auth/server.key",
 	} {
@@ -2517,7 +2548,7 @@ func TestFiles_SendsCleanedPathToVyOS(t *testing.T) {
 }
 
 func TestFiles_AllowsOrdinaryPaths(t *testing.T) {
-	for _, p := range []string{"/var/log/messages", "/config/scripts/post-config.d/x.sh", "/var/log/journal/x/system@a-b.journal~"} {
+	for _, p := range []string{"/var/log/messages", "/config/scripts/post-config.d/x.sh", "/config/vyos-migrate.log", "/config/my-config.boot.txt", "/config/tmp", "/config/tmp-notes.txt", "/config/scripts/tmpk3j2h1ab", "/var/log/journal/x/system@a-b.journal~"} {
 		t.Run(p, func(t *testing.T) {
 			e := newTestEnv(t)
 			e.apiServer.FileBrowserEnabled = true

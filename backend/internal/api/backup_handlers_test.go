@@ -22,7 +22,7 @@ func newBackupEnv(t *testing.T) (*testEnv, *bytes.Buffer) {
 	var logs bytes.Buffer
 	e.apiServer.Logger = slog.New(slog.NewTextHandler(&logs, nil))
 	e.fakeVyOS.Config["system"].(map[string]any)["host-name"] = "r1/x"
-	e.fakeVyOS.Config["service"] = map[string]any{"api": map[string]any{"key": "hunter2"}}
+	e.fakeVyOS.Config["service"] = map[string]any{"https": map[string]any{"api": map[string]any{"key": "hunter2"}}}
 	e.fakeVyOS.KeepRevisions(testutil.Revision{Time: time.Now(), User: "root", Via: "cli", Config: e.fakeVyOS.Config})
 	e.login(t)
 	return e, &logs
