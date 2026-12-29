@@ -656,6 +656,25 @@ never at the live-chart cadence.
 - PPPoE and IPoE servers run on the same daemon as L2TP, PPTP and SSTP and have mostly the
   same options, so `vpnAccelPppForm.ts` and `AccelPppSettingsForm.tsx` fit them too.
 
+### Connection tracking, traffic export and IP options
+
+- A rule below `system conntrack timeout custom` replaces **all** timeouts of its connections:
+  those it doesn't set get the defaults of VyOS, not `firewall global-options timeout`. The first
+  matching rule counts. 2025.11 applies the rules before the connection is tracked, so they do
+  nothing there.
+- A rule below `system conntrack ignore` without a condition matches everything. In the IPv6
+  ones, VyOS accepts a MAC group but ignores it. It rejects `!` for the protocol and the
+  interface, and `tcp_udp`.
+- An event below `system conntrack log event` without protocols logs all of them. Without any
+  event, the logger doesn't start. The form therefore removes the node with its last protocol, and
+  `log` with the last event.
+- `system frr` only writes a file that FRR reads when it starts. VyOS 2025.11 can't use
+  NetFlow version 5, and no version can use an engine ID together with it.
+- On rolling, each commit that changes `system ipv6` switches off duplicate address detection on
+  all interfaces if `strict-dad` isn't set, until an interface changes or the router restarts.
+- There is no live state of NetFlow and sFlow: `show flow-accounting` prints every connection in
+  memory, `show sflow` takes 2 to 4 seconds, and neither knows whether the collector gets anything.
+
 ### Diagnostics
 
 Everything on these pages runs only on request (`diagnostics_handlers.go`,

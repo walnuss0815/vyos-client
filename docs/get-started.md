@@ -213,7 +213,9 @@ that is down, a red bar below every page says so. It opens to a list with links.
   [configuration-reference.md](configuration-reference.md). **More** lists what
   is needed less often: scheduled tasks, a copy of the configuration on a
   server after each commit, login banners and operators, RADIUS and TACACS+,
-  and system options such as a proxy and kernel parameters. One-time codes are
+  system options such as a proxy and kernel parameters, the table of
+  connections with its helpers and timeouts, traffic data for a NetFlow or
+  sFlow collector, and IP options. One-time codes are
   set up for each user under Users. SSH and the console ask for them, this app
   doesn't.
 - **Diagnostics** — ping, traceroute, the connections of an address, also

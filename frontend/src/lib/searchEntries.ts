@@ -235,6 +235,19 @@ const ROWS: Row[] = [
   ['system sysctl parameter *', 'Kernel parameter $1', '/system/more/options'],
   ['system console device *', 'Serial console $1', '/system/more/options'],
   ['system watchdog', 'Watchdog', '/system/more/options'],
+  ['system conntrack', 'Connection tracking', '/system/more/conntrack'],
+  ...FAMILIES.flatMap(([family, label]): Row[] => [
+    [`system conntrack timeout custom ${family} rule *`, `${label} timeout rule $1`, '/system/more/conntrack'],
+    [`system conntrack ignore ${family} rule *`, `${label} tracking exception $1`, '/system/more/conntrack'],
+  ]),
+  ['system flow-accounting', 'NetFlow', '/system/more/traffic-export'],
+  ['system flow-accounting netflow server *', 'NetFlow collector $1', '/system/more/traffic-export'],
+  ['system sflow', 'sFlow', '/system/more/traffic-export'],
+  ['system sflow server *', 'sFlow collector $1', '/system/more/traffic-export'],
+  ['system ip', 'IPv4 options', '/system/more/ip'],
+  ['system ip import-table *', 'Imported routing table $1', '/system/more/ip'],
+  ['system ipv6', 'IPv6 options', '/system/more/ip'],
+  ['system frr', 'Routing service (FRR)', '/system/more/ip'],
 ]
 
 /** The pages that the search can open for an entry. */

@@ -13,6 +13,10 @@ const SYSTEM = {
   'task-scheduler': { task: { a: {}, b: {} } },
   // VyOS keeps this node, and has this group from the start.
   'config-management': { 'commit-revisions': '100', 'commit-archive': {} },
+  // Empty nodes that VyOS keeps.
+  conntrack: { ignore: { ipv4: {} } },
+  ip: { arp: {} },
+  sflow: { interface: 'eth0', server: { '192.0.2.10': {} } },
   login: { 'operator-group': { default: { 'command-policy': { allow: '*' } } }, tacacs: { server: { '192.0.2.8': {} } } },
 }
 
@@ -35,6 +39,9 @@ it('shows which pages are used', async () => {
   expect(row('Login options')).toHaveTextContent('Not used')
   expect(row('RADIUS and TACACS+')).toHaveTextContent('In use')
   expect(row('System options')).toHaveTextContent('Not used')
+  expect(row('Connection tracking')).toHaveTextContent('Not used')
+  expect(row('Traffic export (NetFlow and sFlow)')).toHaveTextContent(/In use.*sFlow/)
+  expect(row('IP options')).toHaveTextContent('Not used')
 })
 
 it('marks what is queued', async () => {

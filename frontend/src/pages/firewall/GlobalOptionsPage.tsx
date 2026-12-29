@@ -1,4 +1,5 @@
-import { Alert, Fieldset, SimpleGrid, Stack } from '@mantine/core'
+import { Alert, Anchor, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Link } from 'react-router-dom'
 import CheckField from '../../components/CheckField'
 import CheckGroupField from '../../components/CheckGroupField'
 import LoadState from '../../components/LoadState'
@@ -256,6 +257,13 @@ export default function GlobalOptionsPage() {
                 legend="Timeouts of idle connections (seconds)"
                 empty={isUnset(TIMEOUTS.map(({ key }) => key))}
               >
+                <Text size="xs" c="dimmed" mb="xs">
+                  For only some of the connections, see{' '}
+                  <Anchor component={Link} to="/system/more/conntrack" inherit>
+                    Connection tracking
+                  </Anchor>
+                  .
+                </Text>
                 <SimpleGrid cols={{ base: 1, xs: 2, md: 3 }} spacing="xs">
                   {TIMEOUTS.map(({ key, label, standard, hint }) => (
                     <TextField

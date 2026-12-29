@@ -5,6 +5,8 @@ interface CheckGroupFieldProps {
   label: string
   /** The only values VyOS accepts. If there are many, use ListField. */
   options: readonly string[]
+  /** What to show instead of the values themselves. */
+  labels?: Record<string, string>
   value: string[]
   onChange: (value: string[]) => void
   error?: string | false
@@ -13,7 +15,7 @@ interface CheckGroupFieldProps {
 }
 
 /** A form field for any number of a few fixed values. */
-export default function CheckGroupField({ label, options, value, onChange, error, hint }: CheckGroupFieldProps) {
+export default function CheckGroupField({ label, options, labels = {}, value, onChange, error, hint }: CheckGroupFieldProps) {
   // Otherwise a value that is set would not show, and be lost with the next click.
   const all = [...options, ...value.filter((other) => !options.includes(other))]
 
@@ -24,7 +26,7 @@ export default function CheckGroupField({ label, options, value, onChange, error
           <Checkbox
             key={option}
             value={option}
-            label={option}
+            label={labels[option] ?? option}
             // The first one gets the focus after a failed submit.
             aria-invalid={error && index === 0 ? true : undefined}
           />

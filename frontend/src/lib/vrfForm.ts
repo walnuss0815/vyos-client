@@ -3,17 +3,18 @@ import { child, childEntries } from './configTree'
 import { vrfPath } from './interfaceParse'
 import type { ConfigOp } from './vyosApi'
 
-/** The route map for the routes that the VRF takes over from a protocol. */
-export interface VrfProtocol {
+/** The route map for the routes that a VRF, or the router itself, takes over
+ * from a protocol. */
+export interface RouteMapOfProtocol {
   protocol: string
   routeMap: string
 }
 
-/** The options that a VRF has once for each family. */
-export interface VrfFamily {
+/** The options that a VRF, and the router itself, have once for each family. */
+export interface IpFamilyOptions {
   noForwarding: boolean
   noDefaultNextHop: boolean
-  protocols: VrfProtocol[]
+  protocols: RouteMapOfProtocol[]
 }
 
 export interface VrfSettings {
@@ -22,8 +23,8 @@ export interface VrfSettings {
   description: string
   disabled: boolean
   vni: string
-  ipv4: VrfFamily
-  ipv6: VrfFamily
+  ipv4: IpFamilyOptions
+  ipv6: IpFamilyOptions
 }
 
 export const VRF_PROTOCOLS = {
@@ -31,7 +32,7 @@ export const VRF_PROTOCOLS = {
   ipv6: ['any', 'babel', 'bgp', 'isis', 'ospfv3', 'ripng', 'static'],
 }
 
-const BLANK_FAMILY: VrfFamily = { noForwarding: false, noDefaultNextHop: false, protocols: [] }
+export const BLANK_FAMILY: IpFamilyOptions = { noForwarding: false, noDefaultNextHop: false, protocols: [] }
 export const BLANK_VRF: VrfSettings = {
   name: '',
   table: '',
@@ -48,7 +49,7 @@ const PATHS: FieldPaths<Omit<VrfSettings, 'name'>> = {
   disabled: ['disable'],
   vni: ['vni'],
 }
-const FAMILY_PATHS: FieldPaths<VrfFamily> = {
+const FAMILY_PATHS: FieldPaths<IpFamilyOptions> = {
   noForwarding: ['disable-forwarding'],
   noDefaultNextHop: ['nht', 'no-resolve-via-default'],
 }
@@ -58,17 +59,27 @@ const FAMILIES = [
   { key: 'ipv6', node: 'ipv6' },
 ] as const
 
-const parseFamily = (node: unknown): VrfFamily => ({
+export const parseIpFamily = (node: unknown): IpFamilyOptions => ({
   ...readFields(node, BLANK_FAMILY, FAMILY_PATHS),
-  protocols: readEntries<VrfProtocol, 'protocol'>(child(node, 'protocol'), PROTOCOL),
+  protocols: readEntries<RouteMapOfProtocol, 'protocol'>(child(node, 'protocol'), PROTOCOL),
 })
+
+export const ipFamilyToOps = (path: string[], before: IpFamilyOptions, after: IpFamilyOptions): ConfigOp[] => [
+  ...fieldOps(path, before, after, FAMILY_PATHS),
+  ...entryOps<RouteMapOfProtocol, 'protocol'>({
+    path: [...path, 'protocol'],
+    before: before.protocols,
+    after: after.protocols,
+    ...PROTOCOL,
+  }),
+]
 
 export const parseVrfSettings = (vrf: unknown): VrfSettings[] =>
   childEntries(vrf, 'name').map(([name, node]) => ({
     ...readFields(node, BLANK_VRF, PATHS),
     name,
-    ipv4: parseFamily(child(node, 'ip')),
-    ipv6: parseFamily(child(node, 'ipv6')),
+    ipv4: parseIpFamily(child(node, 'ip')),
+    ipv6: parseIpFamily(child(node, 'ipv6')),
   }))
 
 /** `before` is undefined for a new VRF. */
@@ -77,15 +88,7 @@ export function vrfToOps(before: VrfSettings | undefined, after: VrfSettings): C
   const path = vrfPath(after.name.trim())
   return [
     ...fieldOps(path, old, after, PATHS),
-    ...FAMILIES.flatMap(({ key, node }) => [
-      ...fieldOps([...path, node], old[key], after[key], FAMILY_PATHS),
-      ...entryOps<VrfProtocol, 'protocol'>({
-        path: [...path, node, 'protocol'],
-        before: old[key].protocols,
-        after: after[key].protocols,
-        ...PROTOCOL,
-      }),
-    ]),
+    ...FAMILIES.flatMap(({ key, node }) => ipFamilyToOps([...path, node], old[key], after[key])),
   ]
 }
 

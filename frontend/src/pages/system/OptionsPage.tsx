@@ -1,5 +1,4 @@
-import { Alert, Anchor, SimpleGrid, Stack, Text } from '@mantine/core'
-import type { ReactNode } from 'react'
+import { Anchor, SimpleGrid, Stack, Text } from '@mantine/core'
 import { Link } from 'react-router-dom'
 import CheckField from '../../components/CheckField'
 import EntriesField from '../../components/EntriesField'
@@ -8,11 +7,11 @@ import InterfaceField from '../../components/InterfaceField'
 import ListField from '../../components/ListField'
 import LoadState from '../../components/LoadState'
 import NameValuesField from '../../components/NameValuesField'
-import OptionalFieldset from '../../components/OptionalFieldset'
 import SecretField from '../../components/SecretField'
 import SelectField from '../../components/SelectField'
 import SettingsForm from '../../components/SettingsForm'
 import SuggestField from '../../components/SuggestField'
+import { Columns, OptionGroup, Risk } from '../../components/system/OptionGroup'
 import TextField from '../../components/TextField'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { ipAddressError, numberError, quotesError } from '../../lib/fieldChecks'
@@ -79,39 +78,11 @@ function Options({ options }: { options: QueuedNode<SystemOptions> }) {
 
 type Form = FormState<SystemOptions>
 
-interface GroupProps {
-  legend: string
-  /** The values of its fields. */
-  values: (string | boolean | object[] | string[])[]
-  children: ReactNode
-}
-
-function Group({ legend, values, children }: GroupProps) {
-  const isEmpty = values.every((value) => (Array.isArray(value) ? value.length === 0 : !value))
-  return (
-    <OptionalFieldset legend={legend} empty={isEmpty}>
-      <Stack gap="xs">{children}</Stack>
-    </OptionalFieldset>
-  )
-}
-
-const Columns = ({ children }: { children: ReactNode }) => (
-  <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs">
-    {children}
-  </SimpleGrid>
-)
-
-const Risk = ({ children }: { children: ReactNode }) => (
-  <Alert color="yellow" py="xs">
-    {children}
-  </Alert>
-)
-
 function GeneralFields({ values, update }: Form) {
   const field = fieldOf({ values, update })
   const { keyboardLayout, timeFormat, ctrlAltDelete, startupBeep, noUsbSuspend, resizeRoot } = values
   return (
-    <Group
+    <OptionGroup
       legend="Keyboard, time and start"
       values={[keyboardLayout, timeFormat, ctrlAltDelete, startupBeep, noUsbSuspend, resizeRoot]}
     >
@@ -154,7 +125,7 @@ function GeneralFields({ values, update }: Form) {
           any more. Have a backup of the configuration.
         </Risk>
       )}
-    </Group>
+    </OptionGroup>
   )
 }
 
@@ -162,7 +133,7 @@ function FailureFields({ values, update }: Form) {
   const field = fieldOf({ values, update })
   const { rebootOnPanic, rebootOnUpgradeFailure, watchdog, kdump, kdumpMemory, kdumpPath } = values
   return (
-    <Group legend="After a failure" values={[rebootOnPanic, rebootOnUpgradeFailure, watchdog, kdump]}>
+    <OptionGroup legend="After a failure" values={[rebootOnPanic, rebootOnUpgradeFailure, watchdog, kdump]}>
       <CheckField
         label="Restart after a kernel panic"
         {...field('rebootOnPanic')}
@@ -246,7 +217,7 @@ function FailureFields({ values, update }: Form) {
           />
         </SimpleGrid>
       )}
-    </Group>
+    </OptionGroup>
   )
 }
 
@@ -256,7 +227,7 @@ function ConnectionFields({ values, update }: Form) {
     values
   const errors = proxyErrors(values)
   return (
-    <Group
+    <OptionGroup
       legend="Connections of the router itself"
       values={[
         proxyUrl,
@@ -319,7 +290,7 @@ function ConnectionFields({ values, update }: Form) {
         />
         <InterfaceField label="Interface for SSH" placeholder="automatic" {...field('sshInterface')} />
       </SimpleGrid>
-    </Group>
+    </OptionGroup>
   )
 }
 
@@ -328,7 +299,7 @@ function ConsoleFields({ values, update, submitted }: Form) {
   const { consoleDevices, consolePowersave, lcdModel, lcdDevice } = values
   const kernelDevices = consoleDevices.filter((device) => device.kernel).length
   return (
-    <Group legend="Console and display" values={[consoleDevices, consolePowersave, lcdModel, lcdDevice]}>
+    <OptionGroup legend="Console and display" values={[consoleDevices, consolePowersave, lcdModel, lcdDevice]}>
       <EntriesField
         legend="Serial consoles"
         entryName="serial console"
@@ -396,7 +367,7 @@ function ConsoleFields({ values, update, submitted }: Form) {
           }
         />
       </SimpleGrid>
-    </Group>
+    </OptionGroup>
   )
 }
 
@@ -424,14 +395,14 @@ function LogFields({ values, update }: Form) {
     />
   )
   return (
-    <Group legend="Size of the log files" values={[messagesSize, messagesCount, atopSize, atopCount]}>
+    <OptionGroup legend="Size of the log files" values={[messagesSize, messagesCount, atopSize, atopCount]}>
       <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         {size('System log (MB)', 'messagesSize', '1')}
         {count('Old system logs', 'messagesCount')}
         {size('Process log atop (MB)', 'atopSize', '10')}
         {count('Old process logs', 'atopCount')}
       </SimpleGrid>
-    </Group>
+    </OptionGroup>
   )
 }
 
@@ -439,7 +410,7 @@ function PerformanceFields({ values, update }: Form) {
   const field = fieldOf({ values, update })
   const { performance, noPowerSaving, amdPstate, qat, shmmax, maxMapCount } = values
   return (
-    <Group legend="Performance" values={[performance, noPowerSaving, amdPstate, qat, shmmax, maxMapCount]}>
+    <OptionGroup legend="Performance" values={[performance, noPowerSaving, amdPstate, qat, shmmax, maxMapCount]}>
       <ListField
         label="Tune for"
         placeholder="nothing special"
@@ -481,7 +452,7 @@ function PerformanceFields({ values, update }: Form) {
           hint="How many a program can have."
         />
       </Columns>
-    </Group>
+    </OptionGroup>
   )
 }
 
@@ -489,7 +460,7 @@ function KernelFields({ values, update }: Form) {
   const field = fieldOf({ values, update })
   const { noMitigations, fips, noMce, noSoftlockup, noNmiWatchdog, noHpet, quiet, debugWireguard } = values
   return (
-    <Group
+    <OptionGroup
       legend="Kernel"
       values={[noMitigations, fips, noMce, noSoftlockup, noNmiWatchdog, noHpet, quiet, debugWireguard]}
     >
@@ -538,7 +509,7 @@ function KernelFields({ values, update }: Form) {
         {...field('debugWireguard')}
         hint="Writes a lot into the log of the kernel. Only for the search for errors."
       />
-    </Group>
+    </OptionGroup>
   )
 }
 
@@ -559,7 +530,7 @@ function CpuFields({ values, update }: Form) {
     />
   )
   return (
-    <Group
+    <OptionGroup
       legend="Reserved CPUs and memory"
       values={[isolateCpus, nohzFull, rcuNoCbs, noNumaBalancing, pageSize, pages2M, pages1G]}
     >
@@ -584,13 +555,13 @@ function CpuFields({ values, update }: Form) {
         {...field('noNumaBalancing')}
         hint="For routers with several CPUs whose programs have a fixed place."
       />
-    </Group>
+    </OptionGroup>
   )
 }
 
 function SysctlFields({ values, update, submitted }: Form) {
   return (
-    <Group legend="Kernel parameters (sysctl)" values={[values.sysctl]}>
+    <OptionGroup legend="Kernel parameters (sysctl)" values={[values.sysctl]}>
       <Risk>
         These have priority over the settings of VyOS, and a wrong value can cut the network. A removed parameter keeps
         its value until the next restart.
@@ -605,6 +576,6 @@ function SysctlFields({ values, update, submitted }: Form) {
         example={{ name: 'net.ipv4.tcp_mtu_probing', value: '1' }}
         checkName={(name) => /\s/.test(name) && "Can't contain spaces."}
       />
-    </Group>
+    </OptionGroup>
   )
 }
