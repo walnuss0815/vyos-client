@@ -70,7 +70,9 @@ beforeEach(() => {
 
 async function open(button: string) {
   renderWithProviders(<BondingPage />)
-  await userEvent.click(await screen.findByRole('button', { name: button }))
+  const target = await screen.findByRole('button', { name: button })
+  await waitFor(() => expect(target).not.toHaveAttribute('aria-disabled', 'true'))
+  await userEvent.click(target)
 }
 
 describe('BondingPage', () => {
@@ -154,6 +156,27 @@ describe('BondingPage', () => {
   it('deletes a bond', async () => {
     await open('Delete bond bond0')
     expect(queuedOps()).toEqual([{ op: 'delete', path: path('bond0') }])
+  })
+
+  it('waits with the deletion until it knows what uses the bond', async () => {
+    let answer = () => {}
+    const waits = new Promise<void>((resolve) => (answer = resolve))
+    server.use(
+      http.get('/api/config/tree', async ({ request }) => {
+        if (new URL(request.url).searchParams.has('path')) return HttpResponse.json({ data: INTERFACES })
+        await waits
+        return HttpResponse.json({ error: 'unreachable' }, { status: 502 })
+      }),
+    )
+    renderWithProviders(<BondingPage />)
+    const buttons = [
+      await screen.findByRole('button', { name: 'Delete bond bond0' }),
+      screen.getByRole('button', { name: 'Delete VLAN 20 of bond0' }),
+    ]
+    for (const button of buttons) expect(button).toHaveAttribute('aria-disabled', 'true')
+    // It must not stay blocked if that fails.
+    answer()
+    for (const button of buttons) await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled', 'true'))
   })
 
   // jsdom's address is localhost.

@@ -91,8 +91,9 @@ export const macsecFormat: InterfaceFormat<MacsecValues> = {
       [...path, 'security', 'static'],
     ]
     const other = after.keys === 'mka' ? 'static' : 'mka'
-    // VyOS rejects both together, also if one of them is empty.
-    const drop: ConfigOp[] = old.isSet[other] ? [{ op: 'delete', path: other === 'mka' ? mka : fixed }] : []
+    // VyOS only rejects both together with encryption. Without, it accepts them.
+    const isDropped = old.isSet[other] && (after.encrypt || after.keys !== old.keys)
+    const drop: ConfigOp[] = isDropped ? [{ op: 'delete', path: other === 'mka' ? mka : fixed }] : []
     const keys =
       after.keys === 'mka'
         ? fieldOps<MkaFields>(mka, old, after, MKA_PATHS)

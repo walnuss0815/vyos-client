@@ -45,6 +45,19 @@ describe('macsecFormat', () => {
       path: [...SECURITY, 'static'],
     })
   })
+
+  it('keeps both kinds of keys without encryption, as long as the user does', () => {
+    const both = macsecFormat.parse({ security: { mka: { cak: MASK, ckn: '01' }, static: { key: MASK } } })
+    expect(both.keys).toBe('static')
+    expect(macsecFormat.toOps(PATH, both, { ...both, description: 'Lab' })).toEqual([
+      { op: 'set', path: [...PATH, 'description'], value: 'Lab' },
+    ])
+    expect(macsecFormat.toOps(PATH, both, { ...both, keys: 'mka' })).toEqual([{ op: 'delete', path: [...SECURITY, 'static'] }])
+    expect(macsecFormat.toOps(PATH, both, { ...both, encrypt: true })).toEqual([
+      { op: 'set', path: [...SECURITY, 'encrypt'] },
+      { op: 'delete', path: [...SECURITY, 'mka'] },
+    ])
+  })
 })
 
 it('checks keys for the cipher', () => {

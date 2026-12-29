@@ -154,6 +154,11 @@ describe('wirelessFormat', () => {
     expect(opsOf(undefined, wpa3)).toContain('set mgmt-frame-protection required')
     const committed = parse({ type: 'access-point', security: { wpa: { password: MASK } }, capabilities: { ht: {} } })
     expect(opsOf(committed, { ...committed, protection: 'wpa3' })).toEqual(['set security wpa mode wpa3'])
+    const security = { wpa: { mode: 'wpa3', password: MASK } }
+    for (const capabilities of [{ he: { 'channel-set-width': '131' } }, { 'require-he': {} }]) {
+      const six = parse({ type: 'access-point', mode: 'ax', security, capabilities })
+      expect(opsOf(six, six)).toEqual([])
+    }
   })
 
   it('removes the protection with everything below it', () => {
@@ -259,14 +264,30 @@ it('finds what no single form can know', () => {
   expect(wirelessProblems([one], '')).toHaveLength(1)
   expect(wirelessProblems([one, two], 'de')).toEqual([])
   const stations = [one, two].map((network) => ({ ...network, type: 'station' }))
-  expect(wirelessProblems(stations, '')).toEqual(['wlan0 and wlan1 are both clients on the card phy0. A card can only be one.'])
-  expect(wirelessProblems([stations[0], { ...stations[1], card: 'phy1' }], '')).toEqual([])
+  expect(wirelessWarning(stations[0], stations, {})).toMatch('wlan1 is a client on the same card')
+  expect(wirelessWarning(stations[0], [stations[0], { ...stations[1], card: 'phy1' }], {})).toBeUndefined()
+  expect(wirelessWarning(stations[0], [stations[0], { ...stations[1], disabled: true }], {})).toBeUndefined()
 
   expect(wirelessWarning(one, [one, two], {})).toMatch('another channel')
   expect(wirelessWarning(one, [one, { ...two, card: 'phy1' }], {})).toBeUndefined()
   expect(wirelessWarning(stations[0], stations, { bridge: { br0: { member: { interface: { wlan0: {} } } } } })).toMatch('br0')
   const radius = { ...one, password: undefined, radiusSource: '192.0.2.1' }
   expect(wirelessWarning(radius, [radius], {})).toMatch('RADIUS')
+})
+
+// VyOS checks the changed ones, and only finds others that name their card.
+it.each([
+  ['no card', { queued: 'new' }, { queued: 'new' }, false],
+  ['the same card', { card: 'phy1' }, { card: 'phy1', queued: 'new' }, true],
+  ['different cards', { card: 'phy0' }, { card: 'phy1', queued: 'new' }, false],
+  ['no card for the new one', { card: 'phy0' }, { queued: 'new' }, true],
+  ['a card only for the new one', {}, { card: 'phy0', queued: 'new' }, false],
+  ['a card for one of two new ones', { queued: 'new' }, { card: 'phy0', queued: 'new' }, true],
+] as const)('knows when VyOS rejects two clients with %s', (_, first, second, isRejected) => {
+  const client = wifi({ type: 'station' })
+  expect(wirelessProblems([{ ...client, ...first, name: 'wlan0' }, { ...client, ...second, name: 'wlan1' }], '')).toEqual(
+    isRejected ? [expect.stringMatching(/^wlan0 and wlan1 are both clients on the card phy/)] : [],
+  )
 })
 
 it('knows the name of the password from the router, or from its version', () => {

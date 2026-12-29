@@ -1,7 +1,8 @@
 import { entryOps, readEntries, type FieldPaths } from './configOps'
-import { child, childEntries } from './configTree'
+import { asString, child, childEntries } from './configTree'
 import { formatWith, type InterfaceFormat } from './interfaceConfigForm'
 import type { InterfaceOptions } from './interfaceOptions'
+import { interfaceNode } from './interfaceParse'
 import {
   blankOverlay,
   familyError,
@@ -91,6 +92,7 @@ type Errors = Partial<Record<keyof VxlanValues, string>>
 
 const endsOf = ({ remotes, source, group }: VxlanValues) => [...remotes, source, group].map((end) => end.trim()).filter(Boolean)
 const portOf = ({ port }: VxlanValues) => Number(port.trim() || '4789')
+const isIpv6 = (vxlan: VxlanValues) => endsOf(vxlan).some((end) => end.includes(':'))
 
 /** What a VXLAN interface still needs before VyOS accepts it. */
 export function vxlanMissing(values: VxlanValues): Errors {
@@ -107,7 +109,6 @@ export function vxlanMissing(values: VxlanValues): Errors {
 export function vxlanErrors(values: VxlanValues, others: (VxlanValues & { name: string })[]): Errors {
   const { vni, remotes, source, sourceInterface, group, external } = values
   const errors = overlayErrors(values, endsOf(values))
-  const isIpv6 = (other: VxlanValues) => endsOf(other).some((end) => end.includes(':'))
   const same = others.find(
     (other) =>
       vni.trim() !== '' &&
@@ -199,6 +200,19 @@ export function mappingErrors(mappings: VlanMapping[], index: number): { vlan?: 
 
 // --- all interfaces ----------------------------------------------------------------
 
+/** Whether Linux receives the packets of both at the same place. With
+ * `external`, that is for IPv4 and IPv6. */
+function sharesSocket(a: VxlanValues, b: VxlanValues, interfaces: unknown): boolean {
+  const vrfOf = ({ sourceInterface }: VxlanValues) => asString(child(interfaceNode(sourceInterface.trim(), interfaces), 'vrf'))
+  const [vrf, other] = [vrfOf(a), vrfOf(b)]
+  return (
+    portOf(a) === portOf(b) &&
+    (a.external || b.external || isIpv6(a) === isIpv6(b)) &&
+    // Without a VRF, it is for all of them.
+    (!vrf || !other || vrf === other)
+  )
+}
+
 /** What keeps VyOS from accepting the VXLAN interfaces, beyond the form of
  * each. `interfaces` is the configuration after the commit. */
 export function vxlanProblems(vxlans: (VxlanValues & { name: string })[], interfaces: unknown): string[] {
@@ -208,7 +222,7 @@ export function vxlanProblems(vxlans: (VxlanValues & { name: string })[], interf
   return vxlans.flatMap((vxlan) => {
     const { name, mappings, neighborSuppress, external, vniFilter, gbp } = vxlan
     const others = vxlans.filter((other) => other.name !== name)
-    const otherGbp = others.find((other) => other.gbp !== gbp && portOf(other) === portOf(vxlan))
+    const otherGbp = others.find((other) => other.gbp !== gbp && sharesSocket(vxlan, other, interfaces))
     return [
       ...((mappings.length > 0 || neighborSuppress) && !bridged.includes(name)
         ? [`${name} has VLANs or answers ARP itself. Add it to a bridge for that.`]

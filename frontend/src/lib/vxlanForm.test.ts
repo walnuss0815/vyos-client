@@ -98,3 +98,18 @@ it('finds what VyOS rejects about all of them together', () => {
   expect(vxlanProblems([vxlan({ gbp: true }), other], {})).toEqual(["vxlan0 uses groups, but vxlan1 doesn't. Give one of them another port."])
   expect(vxlanProblems([vxlan({ gbp: true, port: '4790' }), other], {})).toEqual([])
 })
+
+const [v4, v6] = [{ remotes: ['192.0.2.1'] }, { remotes: ['2001:db8::1'] }]
+it.each<[string, Partial<VxlanValues>, Partial<VxlanValues>, boolean]>([
+  ['the same family', v4, v4, true],
+  ['different families', v4, v6, false],
+  ['both families', { source: '192.0.2.1', external: true, vniFilter: true }, v6, true],
+  ['interfaces in different VRFs', { ...v4, sourceInterface: 'eth1' }, { ...v4, sourceInterface: 'eth2.5' }, false],
+  ['interfaces in one VRF', { ...v4, sourceInterface: 'eth1' }, { ...v4, sourceInterface: 'eth3' }, true],
+  ['one interface in no VRF', { ...v4, sourceInterface: 'eth1' }, { ...v4, sourceInterface: 'eth2' }, true],
+  ['one without an interface', { ...v4, sourceInterface: 'eth1' }, v4, true],
+])('knows whether groups on the same port are a problem with %s', (_, first, second, isProblem) => {
+  const ethernet = { eth1: { vrf: 'red' }, eth2: { vif: { '5': { vrf: 'blue' } } }, eth3: { vrf: 'red' } }
+  const problems = vxlanProblems([vxlan({ ...first, gbp: true }), vxlan({ ...second, name: 'vxlan1' })], { ethernet })
+  expect(problems.some((problem) => problem.includes('uses groups'))).toBe(isProblem)
+})

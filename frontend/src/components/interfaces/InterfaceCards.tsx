@@ -194,6 +194,8 @@ export default function InterfaceCards<V extends InterfaceOptions>({ type }: { t
                   target={target(iface.name)}
                   warning={deleteWarning(iface.name, vlansOf(iface.name))}
                   warnNew
+                  // Or it would delete without the warning.
+                  disabled={uses.loading}
                 />
               )}
             </>
@@ -226,6 +228,7 @@ export default function InterfaceCards<V extends InterfaceOptions>({ type }: { t
                         target={vlanTarget(vlan)}
                         warning={vlanDeleteWarning(vlan)}
                         warnNew
+                        disabled={uses.loading}
                       />
                     </>
                   )}

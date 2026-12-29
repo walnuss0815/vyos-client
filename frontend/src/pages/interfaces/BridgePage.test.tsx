@@ -59,7 +59,9 @@ beforeEach(() => {
 
 async function open(button: string) {
   renderWithProviders(<BridgePage />)
-  await userEvent.click(await screen.findByRole('button', { name: button }))
+  const target = await screen.findByRole('button', { name: button })
+  await waitFor(() => expect(target).not.toHaveAttribute('aria-disabled', 'true'))
+  await userEvent.click(target)
 }
 
 describe('BridgePage', () => {
