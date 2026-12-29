@@ -14,6 +14,12 @@ const INTERFACES = {
       stp: {},
     },
     br1: { 'enable-vlan': {}, protocol: '802.1ad' },
+    br5: {
+      'enable-vlan': {},
+      address: '192.0.2.1/24',
+      member: { interface: { eth6: { 'native-vlan': '10' }, eth5: { 'native-vlan': '1', 'allowed-vlan': ['10', '20-29'], isolated: {} }, eth7: {} } },
+      vif: { '10': {}, '40': {} },
+    },
   },
 }
 const path = (name: string, ...rest: string[]) => ['interfaces', 'bridge', name, ...rest]
@@ -68,18 +74,82 @@ describe('BridgePage', () => {
     await open('Add bridge')
     await waitFor(() => expect(field('Name')).toHaveFocus())
     expect(field('Name')).toHaveValue('br2')
-    expect(choice('VLAN protocol')).toBeDisabled()
+    expect(screen.queryByRole('textbox', { name: 'Untagged VLAN' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'STP cost' })).not.toBeInTheDocument()
+    await check('Spanning tree (STP)')
     await click('Add member')
     await fill(member(1).getByRole('combobox', { name: 'Interface' }), 'eth3')
     await fill(member(1).getByRole('textbox', { name: 'STP cost' }), '7')
     await check('VLAN-aware')
+    expect(member(1).getByRole('textbox', { name: 'Untagged VLAN' })).toHaveValue('1')
+    expect(member(1).getByText(/^Access port:/)).toBeInTheDocument()
+    await fill(member(1).getByRole('combobox', { name: 'Tagged VLANs' }), '10-19')
+    expect(member(1).getByText(/^Trunk:/)).toBeInTheDocument()
+    await click('Other bridge options')
     await userEvent.selectOptions(choice('VLAN protocol'), '802.1ad')
     await click('Queue changes')
 
     expect(queuedOps()).toEqual([
+      { op: 'set', path: path('br2', 'stp') },
       { op: 'set', path: path('br2', 'enable-vlan') },
       { op: 'set', path: path('br2', 'protocol'), value: '802.1ad' },
       { op: 'set', path: path('br2', 'member', 'interface', 'eth3', 'cost'), value: '7' },
+      { op: 'set', path: path('br2', 'member', 'interface', 'eth3', 'native-vlan'), value: '1' },
+      { op: 'set', path: path('br2', 'member', 'interface', 'eth3', 'allowed-vlan'), value: '10-19', additive: true },
+    ])
+  })
+
+  it('shows the VLANs of the ports like a switch', async () => {
+    renderWithProviders(<BridgePage />)
+    const br5 = within(await screen.findByRole('group', { name: 'bridge br5' }))
+    expect(br5.getAllByRole('table')).toHaveLength(2)
+    const rows = within(br5.getAllByRole('table')[0]).getAllByRole('row').slice(1)
+    expect(rows.map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))).toEqual([
+      ['eth5', 'Trunk', '1', '10, 20-29', 'isolated'],
+      ['eth6', 'Access port', '10', '', ''],
+      ['eth7', 'No VLANs', '', '', ''],
+    ])
+    expect(br5.getByText('192.0.2.1/24 · VLAN-aware')).toBeInTheDocument()
+    expect(br5.getByText(/no member carries VLAN 40/i)).toBeInTheDocument()
+  })
+
+  it('warns if nobody reaches the addresses of the bridge', async () => {
+    await open('Edit bridge br5')
+    expect(screen.getByRole('alert')).toHaveTextContent(/^No member carries VLAN 40/)
+    await fill(member(2).getByRole('textbox', { name: 'Untagged VLAN' }), '')
+    expect(member(2).getByText(/this port carries nothing/)).toBeInTheDocument()
+    await click('Remove member 1')
+    expect(screen.getByRole('alert')).toHaveTextContent(/addresses of the bridge itself are in VLAN 1.*No member carries VLAN 10 and 40/)
+  })
+
+  it("doesn't switch VLAN-aware off while the bridge has VLANs", async () => {
+    await open('Edit bridge br5')
+    await check('VLAN-aware')
+    expect(screen.getByText('Delete the VLANs of the bridge first: 10 and 40.')).toBeInTheDocument()
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([])
+  })
+
+  it('has the options of STP and multicast', async () => {
+    await open('Edit bridge br1')
+    expect(screen.queryByRole('button', { name: 'Spanning tree options' })).not.toBeInTheDocument()
+    await check('Spanning tree (STP)')
+    await click('Spanning tree options')
+    await fill(field('Forwarding delay (seconds)'), '31')
+    expect(screen.getByText('Enter a number from 2 to 30.')).toBeInTheDocument()
+    await fill(field('Forwarding delay (seconds)'), '4')
+    await click('Multicast (IGMP and MLD)')
+    await check('Only to members that asked for it (snooping)')
+    await click('Add member')
+    await fill(member(1).getByRole('combobox', { name: 'Interface' }), 'eth9')
+    await userEvent.selectOptions(member(1).getByRole('combobox', { name: 'STP guard' }), 'BPDU')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: path('br1', 'stp') },
+      { op: 'set', path: path('br1', 'forwarding-delay'), value: '4' },
+      { op: 'set', path: path('br1', 'igmp', 'snooping') },
+      { op: 'set', path: path('br1', 'member', 'interface', 'eth9', 'native-vlan'), value: '1' },
+      { op: 'set', path: path('br1', 'member', 'interface', 'eth9', 'bpdu-guard') },
     ])
   })
 

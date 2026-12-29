@@ -166,4 +166,35 @@ describe('BondingPage', () => {
       expect(screen.getByRole('dialog')).toHaveTextContent(`through ${name}`)
     })
   })
+
+  it('checks the members with ARP, and says what stops that', async () => {
+    await open('Edit bond bond0')
+    expect(screen.queryByRole('button', { name: 'Other LACP options' })).not.toBeInTheDocument()
+    await click('Check of the members')
+    await fill(field('Ask with ARP every (ms)'), '500')
+    await fill(choice('Addresses to ask'), '192.0.2.7')
+    expect(screen.getByRole('alert')).toHaveTextContent(/set the check of the link to 0/i)
+    await fill(field('Check the link every (ms)'), '20')
+    expect(screen.getByText('Enter 0, or a number from 50 to 1000.')).toBeInTheDocument()
+    await fill(field('Check the link every (ms)'), '0')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: path('bond0', 'mii-mon-interval'), value: '0' },
+      { op: 'set', path: path('bond0', 'arp-monitor', 'interval'), value: '500' },
+      { op: 'set', path: path('bond0', 'arp-monitor', 'target'), value: '192.0.2.7', additive: true },
+    ])
+  })
+
+  it('rejects ARP and a system MAC address in modes without them', async () => {
+    await open('Edit bond bond0')
+    await click('Check of the members')
+    await fill(field('Ask with ARP every (ms)'), '500')
+    await userEvent.selectOptions(choice('Mode'), '')
+    expect(screen.getByText(/not possible with 802.3ad/i)).toBeInTheDocument()
+    await click('Other LACP options')
+    await fill(field('System MAC'), '02:00:00:00:00:01')
+    await userEvent.selectOptions(choice('Mode'), 'xor-hash')
+    expect(screen.getByText('Only possible with the mode 802.3ad.')).toBeInTheDocument()
+  })
 })

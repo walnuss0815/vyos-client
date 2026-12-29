@@ -73,7 +73,7 @@ it.each([
 })
 
 it('finds other words only by their start', () => {
-  expect(titles('vlan')).toEqual(['Interfaces › Ethernet'])
+  expect(titles('vlan')).toEqual(['Interfaces › Ethernet', 'Interfaces › Bridge'])
   expect(titles('lan')).toBeUndefined()
 })
 

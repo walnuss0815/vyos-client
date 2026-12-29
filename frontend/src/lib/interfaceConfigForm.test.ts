@@ -1,12 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import {
+  arpStops,
   bondFormat,
   bridgeFormat,
+  bridgeVlanProblem,
+  evpnSegmentError,
+  forwardingDelayError,
   interfaceAddressError,
   macError,
+  newBridgeMember,
   plainFormat,
+  portType,
   primaryError,
+  qosMapError,
+  systemMacError,
+  taggedVlanError,
+  vlanFormat,
+  withVlanAware,
   type BondValues,
+  type BridgeValues,
 } from './interfaceConfigForm'
 
 const ETH1 = ['interfaces', 'ethernet', 'eth1']
@@ -109,7 +121,7 @@ describe('primaryError', () => {
 
 describe('bridgeFormat', () => {
   const br0 = bridgeFormat.parse({
-    member: { interface: { eth1: { priority: '10', cost: '5', 'native-vlan': '7' }, eth2: {} } },
+    member: { interface: { eth1: { priority: '10', cost: '5', 'native-vlan': '7', 'allowed-vlan': ['8', '10-20'], isolated: {} }, eth2: {} } },
     stp: {},
     'enable-vlan': {},
     protocol: '802.1ad',
@@ -118,8 +130,8 @@ describe('bridgeFormat', () => {
   it('reads the options', () => {
     expect(br0).toMatchObject({
       members: [
-        { name: 'eth1', priority: '10', cost: '5' },
-        { name: 'eth2', priority: '', cost: '' },
+        { name: 'eth1', priority: '10', cost: '5', untagged: '7', tagged: ['8', '10-20'], isolated: true },
+        { name: 'eth2', priority: '', cost: '', untagged: '', tagged: [] },
       ],
       stp: true,
       vlanAware: true,
@@ -135,8 +147,8 @@ describe('bridgeFormat', () => {
         ...br0,
         stp: false,
         members: [
-          { name: 'eth1', priority: '10', cost: '' },
-          { name: 'eth3', priority: '', cost: '' },
+          { ...br0.members[0], cost: '' },
+          { ...newBridgeMember(false), name: 'eth3' },
         ],
       }),
     ).toEqual([
@@ -147,8 +159,128 @@ describe('bridgeFormat', () => {
     ])
   })
 
+  it('changes the VLANs of members', () => {
+    const eth1 = [...BR0, 'member', 'interface', 'eth1']
+    const members = [{ ...br0.members[0], untagged: '', tagged: ['8', '30'], bpduGuard: true }, br0.members[1]]
+    expect(bridgeFormat.toOps(BR0, br0, { ...br0, members })).toEqual([
+      { op: 'delete', path: [...eth1, 'native-vlan'] },
+      { op: 'set', path: [...eth1, 'allowed-vlan'], value: '30', additive: true },
+      { op: 'delete', path: [...eth1, 'allowed-vlan'], value: '10-20' },
+      { op: 'set', path: [...eth1, 'bpdu-guard'] },
+    ])
+  })
+
+  it('removes the VLANs of the members with VLAN-aware, because VyOS rejects them then', () => {
+    const eth1 = [...BR0, 'member', 'interface', 'eth1']
+    expect(bridgeFormat.toOps(BR0, br0, { ...br0, ...withVlanAware(br0, false) })).toEqual([
+      { op: 'delete', path: [...BR0, 'enable-vlan'] },
+      { op: 'delete', path: [...eth1, 'native-vlan'] },
+      { op: 'delete', path: [...eth1, 'allowed-vlan'], value: '8' },
+      { op: 'delete', path: [...eth1, 'allowed-vlan'], value: '10-20' },
+    ])
+  })
+
+  it('puts members without a VLAN into VLAN 1 when the bridge becomes VLAN-aware', () => {
+    const { members } = withVlanAware({ ...br0, vlanAware: false }, true)
+    expect(members?.map(({ untagged }) => untagged)).toEqual(['7', '1'])
+    expect(newBridgeMember(true).untagged).toBe('1')
+    expect(newBridgeMember(false).untagged).toBe('')
+  })
+
   it('creates a bridge without any options', () => {
     expect(bridgeFormat.toOps(BR0, undefined, bridgeFormat.blank)).toEqual([{ op: 'set', path: BR0 }])
+  })
+})
+
+describe('VLANs of bridge ports', () => {
+  const port = (untagged: string, ...tagged: string[]) => ({ ...newBridgeMember(false), untagged, tagged })
+
+  it('calls the ports what a switch calls them', () => {
+    expect(portType(port(''))).toBeUndefined()
+    expect(portType(port('10'))).toBe('Access port')
+    expect(portType(port('10', '10'))).toBe('Access port')
+    expect(portType(port('', '10'))).toBe('Trunk')
+    expect(portType(port('1', '10-20'))).toBe('Trunk')
+  })
+
+  it('finds addresses that no port leads to', () => {
+    const bridge = (changed: Partial<BridgeValues>) => ({
+      ...bridgeFormat.blank,
+      vlanAware: true,
+      addresses: ['192.0.2.1/24'],
+      members: [port('10', '30-39')],
+      ...changed,
+    })
+    expect(bridgeVlanProblem(bridge({}), ['10', '35'])).toMatch(/^The addresses of the bridge itself are in VLAN 1\./)
+    expect(bridgeVlanProblem(bridge({ addresses: [] }), ['10', '35'])).toBeUndefined()
+    expect(bridgeVlanProblem(bridge({ members: [port('1')] }), [])).toBeUndefined()
+    expect(bridgeVlanProblem(bridge({ members: [port('', '1-5')] }), ['40'])).toMatch(/no member carries VLAN 40, so its/i)
+    expect(bridgeVlanProblem(bridge({ addresses: [] }), ['40', '50'])).toMatch(/VLAN 40 and 50, so their/)
+    // Members can be added later, and without VLANs everything passes.
+    expect(bridgeVlanProblem(bridge({ members: [] }), ['40'])).toBeUndefined()
+    expect(bridgeVlanProblem(bridge({ vlanAware: false }), [])).toBeUndefined()
+  })
+
+  it.each(['1', '4094', '10-20'])('accepts the VLAN %s', (value) => expect(taggedVlanError(value)).toBeUndefined())
+  it.each(['0', '4095', '20-10', '10-10', '10-', '1-2-3', 'x'])('rejects the VLAN %s', (value) => {
+    expect(taggedVlanError(value)).toMatch(/enter a number from 1 to 4094/i)
+  })
+
+  it('allows only the delays that work with STP', () => {
+    const bridge = (stp: boolean, forwardingDelay: string) => ({ ...bridgeFormat.blank, stp, forwardingDelay })
+    expect(forwardingDelayError(bridge(false, '200'))).toBeUndefined()
+    expect(forwardingDelayError(bridge(true, '31'))).toMatch(/from 2 to 30/)
+  })
+})
+
+describe('vlanFormat', () => {
+  it('reads and changes the priorities', () => {
+    const path = [...ETH1, 'vif', '20']
+    const vlan = vlanFormat.parse({ 'ingress-qos': '0:1 1:6', address: 'dhcp' })
+    expect(vlan).toMatchObject({ ingressQos: '0:1 1:6', egressQos: '', addresses: ['dhcp'] })
+    expect(vlanFormat.toOps(path, vlan, { ...vlan, ingressQos: '', egressQos: '1:2' })).toEqual([
+      { op: 'delete', path: [...path, 'ingress-qos'] },
+      { op: 'set', path: [...path, 'egress-qos'], value: '1:2' },
+    ])
+  })
+
+  it('checks the pairs', () => {
+    for (const value of ['', '0:1', ' 0:1  7:7 ']) expect(qosMapError(value)).toBeUndefined()
+    for (const value of ['1', '1:', ':', '1:2:3', '1:9', '0:1,1:2']) expect(qosMapError(value)).toMatch(/pairs like/)
+  })
+})
+
+describe('rare options of a bond', () => {
+  const bond = (values: Partial<BondValues>) => ({ ...bondFormat.blank, ...values })
+
+  it('reads and removes them', () => {
+    const before = bondFormat.parse({
+      'arp-monitor': { interval: '500', target: '192.0.2.1' },
+      'mii-mon-interval': '0',
+      evpn: { uplink: {}, 'es-id': '5' },
+    })
+    expect(before).toMatchObject({ arpInterval: '500', arpTargets: ['192.0.2.1'], linkInterval: '0', evpnUplink: true })
+    expect(
+      bondFormat.toOps(BOND0, before, { ...before, arpInterval: '', arpTargets: [], evpnUplink: false }),
+    ).toEqual([
+      { op: 'delete', path: [...BOND0, 'arp-monitor', 'interval'] },
+      { op: 'delete', path: [...BOND0, 'arp-monitor', 'target'], value: '192.0.2.1' },
+      { op: 'delete', path: [...BOND0, 'evpn', 'uplink'] },
+    ])
+  })
+
+  it('knows when the check with ARP stops', () => {
+    expect(arpStops(bond({ arpInterval: '500' }))).toBe(true)
+    expect(arpStops(bond({ arpInterval: '500', linkInterval: '0' }))).toBe(false)
+    expect(arpStops(bond({ arpInterval: '0' }))).toBe(false)
+  })
+
+  it('checks the MAC address of the system and the segment', () => {
+    expect(systemMacError(bond({ systemMac: '02:00:00:00:00:01' }))).toBeUndefined()
+    expect(systemMacError(bond({ systemMac: '01:00:00:00:00:01' }))).toMatch(/multicast/)
+    expect(systemMacError(bond({ systemMac: '02:00:00:00:00:01', mode: 'active-backup' }))).toMatch(/only possible/i)
+    for (const id of ['', '5', '00:11:22:33:44:55:AA:BB:CC:DD']) expect(evpnSegmentError(id)).toBeUndefined()
+    for (const id of ['0', '70000', '00:11']) expect(evpnSegmentError(id)).toMatch(/10 bytes/)
   })
 })
 

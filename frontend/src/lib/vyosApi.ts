@@ -353,6 +353,25 @@ export function getInterfaceLinks(): Promise<InterfaceLinksResponse> {
   return apiRequest<InterfaceLinksResponse>('/api/interfaces/link')
 }
 
+/** What the network card of a port can do. */
+export interface EthernetCard extends InterfaceLink {
+  driver: string
+  autoNegotiation: boolean
+  /** The speeds that can be fixed, such as "1000/full". */
+  modes: string[]
+  /** 0 if the card has no ring buffers to change. */
+  ringRxMax: number
+  ringTxMax: number
+  /** The offloads that can be switched, null if that isn't known. */
+  offloads: string[] | null
+}
+
+/** Costs two requests to the router, so ask only for a port that the user
+ * edits. */
+export function getEthernetCard(name: string): Promise<EthernetCard> {
+  return apiRequest(`/api/interfaces/${encodeURIComponent(name)}/card`)
+}
+
 export interface LinkChanges {
   ups: number
   downs: number

@@ -23,6 +23,7 @@ var linkInfo = map[string]struct {
 	}}},
 	"eth4": {"br0", bridgePort("forwarding")},
 	"eth7": {"br0", bridgePort("blocking")},
+	"eth9": {"br0", bridgePort("forwarding")},
 }
 
 func bondPort(state, link string, failures, partnerState int) map[string]any {
@@ -64,7 +65,7 @@ func seedInterfaceDetails(fake *testutil.FakeVyOS, elapsed func() time.Duration)
 
 	boot := start.Add(-uptimeAtStart)
 	for _, name := range []string{
-		"eth0", "eth1", "eth1.50", "eth1.90", "eth2", "eth5", "eth7", "eth8", "bond0", "bond0.20", "bond0.30", "br0", "br0.70", "wg0", "wg1",
+		"eth0", "eth1", "eth1.50", "eth1.90", "eth2", "eth5", "eth7", "eth8", "eth9", "bond0", "bond0.20", "bond0.30", "br0", "br0.70", "wg0", "wg1",
 	} {
 		fake.ShowOutputs["bridge "+name+" detail"] = linkChanges(name, 1, boot, 2, boot)
 	}

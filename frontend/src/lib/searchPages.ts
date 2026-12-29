@@ -6,8 +6,10 @@ import type { SearchItem } from './search'
 export const OTHER_WORDS: Record<string, string> = {
   '/interfaces/live': 'link speed traffic',
   '/interfaces/neighbors': 'arp ndp devices mac',
-  '/interfaces/ethernet': 'vlan port wan dhcp client prefix delegation',
-  '/interfaces/bonding': 'lag lacp link aggregation',
+  '/interfaces/ethernet':
+    'vlan port wan dhcp client prefix delegation speed duplex flow control offload gro tso ring buffer interrupt coalescing network card nic ethtool mirror redirect proxy arp source validation',
+  '/interfaces/bonding': 'lag lacp link aggregation arp monitor evpn multihoming',
+  '/interfaces/bridge': 'switch vlan trunk access port tagged untagged native isolated stp spanning tree bpdu guard igmp snooping',
   '/interfaces/wireguard': 'vpn tunnel peer wg qr code',
   '/interfaces/openvpn': 'vpn tunnel server client site-to-site vtun ovpn provider totp mfa push route',
   '/interfaces/pppoe': 'internet access dsl fiber provider dial-up wan',

@@ -26,7 +26,7 @@ export function useConnectionWarnings(interfaces: unknown) {
     edit: (name: string) =>
       connection(name) &&
       `${connection(name)} If you ${
-        own === name ? 'change its addresses or VRF, or disable it' : 'change or disable it'
+        own === name ? 'change more than its description' : 'change or disable it'
       }, you can lose access. Use Safe apply for such a change.`,
     delete(name: string) {
       if (connection(name)) return `${connection(name)} If you delete it, you can lose access.`

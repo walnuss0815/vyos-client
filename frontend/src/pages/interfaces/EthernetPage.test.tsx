@@ -276,16 +276,76 @@ describe('the internet connection', () => {
     ])
   })
 
-  it('has the options of this page, but not those without a field', async () => {
+  it('has the options that all interfaces share', async () => {
     await open('Edit Ethernet port eth1')
     await group('Packet size of TCP (MSS)')
     await fill(choice('IPv4 MSS'), 'clamp-mss-to-pmtu')
-    await group('IPv6 options')
-    expect(choice('Prefixes for automatic addresses')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'IPv4 options' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Copy or redirect traffic' })).not.toBeInTheDocument()
+    await group('IPv4 options')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Answer ARP for other networks' }))
+    await group('Copy or redirect traffic')
+    await fill(choice('Copy incoming traffic to'), 'eth1')
+    expect(screen.getByText('Choose another interface than this one.')).toBeInTheDocument()
+    await fill(choice('Copy incoming traffic to'), 'eth10')
     await click('Queue changes')
-    expect(queuedOps()).toEqual([{ op: 'set', path: [...ETH1, 'ip', 'adjust-mss'], value: 'clamp-mss-to-pmtu' }])
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...ETH1, 'ip', 'adjust-mss'], value: 'clamp-mss-to-pmtu' },
+      { op: 'set', path: [...ETH1, 'ip', 'enable-proxy-arp'] },
+      { op: 'set', path: [...ETH1, 'mirror', 'ingress'], value: 'eth10' },
+    ])
+    expect(within(card('eth1')).getByText(/copied to eth10/)).toBeInTheDocument()
+  })
+})
+
+describe('the network card', () => {
+  const group = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+
+  it('offers what the card can do', async () => {
+    await open('Edit Ethernet port eth1')
+    await group('Speed and flow control')
+    expect(await screen.findByText('Now 1 Gbit/s, chosen automatically.')).toBeInTheDocument()
+    expect(within(choice('Speed')).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Automatic',
+      '100 Mbit/s, half duplex',
+      '100 Mbit/s',
+      '1 Gbit/s',
+    ])
+    await userEvent.selectOptions(choice('Speed'), '1 Gbit/s')
+    await group('Offloading')
+    expect(screen.getByText(/this card can't change RX, LRO, and forwarding/i)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Join received packets (GRO)' }))
+    await group('Ring buffers')
+    await fill(field('Incoming packets'), '5000')
+    expect(screen.getByText('Enter a number from 80 to 4096.')).toBeInTheDocument()
+    await fill(field('Incoming packets'), '1024')
+    await group('Interrupts (coalescing)')
+    await fill(field('Incoming: wait (µs)'), '8')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...ETH1, 'speed'], value: '1000' },
+      { op: 'set', path: [...ETH1, 'duplex'], value: 'full' },
+      { op: 'set', path: [...ETH1, 'ring-buffer', 'rx'], value: '1024' },
+      { op: 'set', path: [...ETH1, 'offload', 'gro'] },
+      { op: 'set', path: [...ETH1, 'interrupt-coalescing', 'rx-usecs'], value: '8' },
+    ])
+    expect(within(card('eth1')).getByText(/VRF red · 1 Gbit\/s fixed · MTU 1400/)).toBeInTheDocument()
+  })
+
+  it('says if the speed of the card cannot be fixed, and works without an answer', async () => {
+    const answer = { driver: 'virtio_net', autoNegotiation: false, modes: [], ringRxMax: 0, ringTxMax: 0, offloads: null }
+    server.use(http.get('/api/interfaces/:name/card', () => HttpResponse.json(answer)))
+    await open('Edit Ethernet port eth1')
+    await group('Speed and flow control')
+    expect(await screen.findByText(/No link at the moment\. VyOS can't fix the speed of this card \(virtio_net\)/)).toBeInTheDocument()
+    await group('Ring buffers')
+    await fill(field('Outgoing packets'), '512')
+    expect(screen.getByText(/no ring buffers that can be changed/)).toBeInTheDocument()
+    await fill(field('Outgoing packets'), '')
+    await click('Cancel')
+
+    server.use(http.get('/api/interfaces/:name/card', () => HttpResponse.json({ error: 'failed' }, { status: 502 })))
+    await click('Edit Ethernet port eth10')
+    await group('Speed and flow control')
+    expect(within(choice('Speed')).getByRole('option', { name: '100 Gbit/s' })).toBeInTheDocument()
   })
 })
 
@@ -303,6 +363,20 @@ describe('VLANs', () => {
       { op: 'set', path: [...ETH1, 'vif', '30', 'address'], value: '198.51.100.1/24', additive: true },
     ])
     expect(within(card('eth1')).getByRole('cell', { name: '30 New' })).toBeInTheDocument()
+  })
+
+  it('has priorities, and cannot be copied to itself', async () => {
+    await open('Edit VLAN 20 of eth1')
+    await click('VLAN priorities (QoS)')
+    await fill(field('Incoming'), '1')
+    expect(screen.getByText(/enter pairs like 0:1 1:6/i)).toBeInTheDocument()
+    await fill(field('Incoming'), '0:1 1:6')
+    await click('Copy or redirect traffic')
+    await fill(choice('Copy outgoing traffic to'), 'eth1.20')
+    expect(screen.getByText('Choose another interface than this one.')).toBeInTheDocument()
+    await fill(choice('Copy outgoing traffic to'), '')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([{ op: 'set', path: [...ETH1, 'vif', '20', 'ingress-qos'], value: '0:1 1:6' }])
   })
 
   it('adds one with only an ID', async () => {

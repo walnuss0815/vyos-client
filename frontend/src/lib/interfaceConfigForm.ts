@@ -1,6 +1,6 @@
 import { entryOps, fieldOps, readFields, type FieldPaths } from './configOps'
-import { child, isRecord } from './configTree'
-import { hostAddressError } from './fieldChecks'
+import { child, entriesOf } from './configTree'
+import { hostAddressError, numberError } from './fieldChecks'
 import { blankInterfaceOptions, interfaceOptionOps, parseInterfaceOptions, type InterfaceOptions } from './interfaceOptions'
 import type { ConfigOp } from './vyosApi'
 
@@ -26,6 +26,36 @@ export function withNode(path: string[], before: unknown, ops: ConfigOp[]): Conf
   return !before && ops.length === 0 ? [{ op: 'set', path }] : ops
 }
 
+// --- VLANs -----------------------------------------------------------------
+
+export interface VlanValues extends InterfaceOptions {
+  /** Priorities as "from:to" pairs, such as "0:1 1:6". */
+  ingressQos: string
+  egressQos: string
+}
+
+type VlanFields = Omit<VlanValues, keyof InterfaceOptions>
+
+const blankVlan: VlanValues = { ...blankInterfaceOptions, ingressQos: '', egressQos: '' }
+const VLAN_PATHS: FieldPaths<VlanFields> = { ingressQos: ['ingress-qos'], egressQos: ['egress-qos'] }
+
+export const vlanFormat: InterfaceFormat<VlanValues> = {
+  blank: blankVlan,
+  parse: (node) => ({ ...readFields<VlanFields>(node, blankVlan, VLAN_PATHS), ...parseInterfaceOptions(node) }),
+  toOps: (path, before, after) =>
+    withNode(path, before, [
+      ...interfaceOptionOps(path, before ?? blankVlan, after),
+      ...fieldOps<VlanFields>(path, before ?? blankVlan, after, VLAN_PATHS),
+    ]),
+}
+
+/** VyOS accepts more, and then fails when it creates the VLAN. */
+export function qosMapError(input: string): string | undefined {
+  if (input.trim() && !/^[0-7]+:[0-7]+( +[0-7]+:[0-7]+)*$/.test(input.trim())) {
+    return 'Enter pairs like 0:1 1:6, with numbers from 0 to 7.'
+  }
+}
+
 // --- bonding ---------------------------------------------------------------
 
 export const BOND_MODES = [
@@ -47,6 +77,15 @@ export interface BondValues extends InterfaceOptions {
   hashPolicy: string
   lacpRate: string
   minLinks: string
+  systemMac: string
+  /** In milliseconds, 0 for never. */
+  linkInterval: string
+  arpInterval: string
+  arpTargets: string[]
+  evpnUplink: boolean
+  evpnSegment: string
+  evpnSystemMac: string
+  evpnPreference: string
 }
 
 const blankBond: BondValues = {
@@ -57,6 +96,14 @@ const blankBond: BondValues = {
   hashPolicy: '',
   lacpRate: '',
   minLinks: '',
+  systemMac: '',
+  linkInterval: '',
+  arpInterval: '',
+  arpTargets: [],
+  evpnUplink: false,
+  evpnSegment: '',
+  evpnSystemMac: '',
+  evpnPreference: '',
 }
 
 type BondFields = Omit<BondValues, keyof InterfaceOptions>
@@ -68,6 +115,14 @@ const BOND_PATHS: FieldPaths<BondFields> = {
   hashPolicy: ['hash-policy'],
   lacpRate: ['lacp-rate'],
   minLinks: ['min-links'],
+  systemMac: ['system-mac'],
+  linkInterval: ['mii-mon-interval'],
+  arpInterval: ['arp-monitor', 'interval'],
+  arpTargets: ['arp-monitor', 'target'],
+  evpnUplink: ['evpn', 'uplink'],
+  evpnSegment: ['evpn', 'es-id'],
+  evpnSystemMac: ['evpn', 'es-sys-mac'],
+  evpnPreference: ['evpn', 'es-df-pref'],
 }
 
 export const bondFormat: InterfaceFormat<BondValues> = {
@@ -78,6 +133,30 @@ export const bondFormat: InterfaceFormat<BondValues> = {
       ...interfaceOptionOps(path, before ?? blankBond, after),
       ...fieldOps<BondFields>(path, before ?? blankBond, after, BOND_PATHS),
     ]),
+}
+
+export const isLacp = ({ mode }: BondValues) => ['', '802.3ad'].includes(mode)
+
+/** Whether the bond can ask other devices with ARP if a member works. */
+export const canMonitorArp = ({ mode }: BondValues) =>
+  ['active-backup', 'broadcast', 'round-robin', 'xor-hash'].includes(mode)
+
+/** With both checks, the next commit that changes the bond stops the one with
+ * ARP. */
+export const arpStops = ({ arpInterval, linkInterval }: BondValues) =>
+  Number(arpInterval) > 0 && (linkInterval.trim() === '' || Number(linkInterval) > 0)
+
+export function systemMacError(bond: BondValues): string | undefined {
+  if (!bond.systemMac.trim()) return
+  if (!isLacp(bond)) return 'Only possible with the mode 802.3ad.'
+  if (macError(bond.systemMac)) return macError(bond.systemMac)
+  if (parseInt(bond.systemMac.trim().slice(0, 2), 16) % 2 === 1) return "Can't be a multicast address: make the first pair an even number."
+}
+
+export function evpnSegmentError(input: string): string | undefined {
+  if (numberError(input, 1, 65535) && !/^([\da-f]{2}:){9}[\da-f]{2}$/i.test(input.trim())) {
+    return 'Enter a number from 1 to 65535, or 10 bytes like 00:11:22:33:44:55:66:77:88:99.'
+  }
 }
 
 /** VyOS only accepts a primary member that is one, and only in some modes. */
@@ -95,6 +174,14 @@ export interface BridgeMember {
   name: string
   priority: string
   cost: string
+  /** The VLAN of packets without a VLAN number. */
+  untagged: string
+  /** Numbers and ranges. */
+  tagged: string[]
+  isolated: boolean
+  bpduGuard: boolean
+  rootGuard: boolean
+  noLearning: boolean
 }
 
 export interface BridgeValues extends InterfaceOptions {
@@ -102,6 +189,13 @@ export interface BridgeValues extends InterfaceOptions {
   stp: boolean
   vlanAware: boolean
   vlanProtocol: string
+  priority: string
+  helloTime: string
+  forwardingDelay: string
+  maxAge: string
+  aging: string
+  snooping: boolean
+  querier: boolean
 }
 
 const blankBridge: BridgeValues = {
@@ -110,6 +204,13 @@ const blankBridge: BridgeValues = {
   stp: false,
   vlanAware: false,
   vlanProtocol: '',
+  priority: '',
+  helloTime: '',
+  forwardingDelay: '',
+  maxAge: '',
+  aging: '',
+  snooping: false,
+  querier: false,
 }
 
 type BridgeFields = Omit<BridgeValues, keyof InterfaceOptions>
@@ -118,12 +219,114 @@ const BRIDGE_PATHS: FieldPaths<BridgeFields> = {
   stp: ['stp'],
   vlanAware: ['enable-vlan'],
   vlanProtocol: ['protocol'],
+  priority: ['priority'],
+  helloTime: ['hello-time'],
+  forwardingDelay: ['forwarding-delay'],
+  maxAge: ['max-age'],
+  aging: ['aging'],
+  snooping: ['igmp', 'snooping'],
+  querier: ['igmp', 'querier'],
 }
 
-const blankMember = { priority: '', cost: '' }
-const MEMBER_PATHS: FieldPaths<typeof blankMember> = { priority: ['priority'], cost: ['cost'] }
+const blankMember: Omit<BridgeMember, 'name'> = {
+  priority: '',
+  cost: '',
+  untagged: '',
+  tagged: [],
+  isolated: false,
+  bpduGuard: false,
+  rootGuard: false,
+  noLearning: false,
+}
+const MEMBER_PATHS: FieldPaths<typeof blankMember> = {
+  priority: ['priority'],
+  cost: ['cost'],
+  untagged: ['native-vlan'],
+  tagged: ['allowed-vlan'],
+  isolated: ['isolated'],
+  bpduGuard: ['bpdu-guard'],
+  rootGuard: ['root-guard'],
+  noLearning: ['disable-learning'],
+}
 
-export const newBridgeMember = (): BridgeMember => ({ name: '', ...blankMember })
+/** The VLAN that the bridge itself is in, with the addresses that it has. */
+export const BRIDGE_VLAN = '1'
+
+/** On a VLAN-aware bridge, a member without any VLAN carries nothing. So it
+ * starts in the VLAN of the bridge, as the ports of a switch do. */
+export const newBridgeMember = (vlanAware: boolean): BridgeMember => ({
+  name: '',
+  ...blankMember,
+  untagged: vlanAware ? BRIDGE_VLAN : '',
+})
+
+export function withVlanAware({ members }: BridgeValues, vlanAware: boolean): Partial<BridgeValues> {
+  return {
+    vlanAware,
+    members: members.map((member) =>
+      vlanAware && portType(member) === undefined ? { ...member, untagged: BRIDGE_VLAN } : member,
+    ),
+  }
+}
+
+/** What a switch calls such a port, or undefined for one without any VLAN. */
+export function portType({ untagged, tagged }: BridgeMember): 'Access port' | 'Trunk' | undefined {
+  if (tagged.some((vlan) => vlan !== untagged.trim())) return 'Trunk'
+  return untagged.trim() || tagged.length > 0 ? 'Access port' : undefined
+}
+
+/** The options of a member that aren't about VLANs. */
+export function memberOptions({ priority, cost, isolated, bpduGuard, rootGuard, noLearning }: BridgeMember): string {
+  return [
+    isolated && 'isolated',
+    priority && `priority ${priority}`,
+    cost && `cost ${cost}`,
+    bpduGuard && 'BPDU guard',
+    rootGuard && 'root guard',
+    noLearning && 'no learning',
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
+
+function carries({ untagged, tagged }: BridgeMember, vlan: string): boolean {
+  return [untagged.trim(), ...tagged].some((entry) => {
+    const [from, to = from] = entry.split('-').map(Number)
+    return entry !== '' && Number(vlan) >= from && Number(vlan) <= to
+  })
+}
+
+/** Why nobody can reach the bridge itself, or its VLANs with the numbers
+ * `vlans`. */
+export function bridgeVlanProblem({ vlanAware, members, addresses }: BridgeValues, vlans: string[]): string | undefined {
+  if (!vlanAware || members.length === 0) return
+  const isMissing = (vlan: string) => !members.some((member) => carries(member, vlan))
+  const missing = vlans.filter(isMissing)
+  return (
+    [
+      addresses.length > 0 &&
+        isMissing(BRIDGE_VLAN) &&
+        "The addresses of the bridge itself are in VLAN 1. No member carries it, so they can't be reached. Add VLAN 1 to a member, or give the addresses to a VLAN of the bridge.",
+      missing.length > 0 &&
+        `No member carries VLAN ${new Intl.ListFormat('en').format(missing)}, so ${missing.length > 1 ? "their addresses can't" : "its addresses can't"} be reached.`,
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined
+  )
+}
+
+export function taggedVlanError(input: string): string | undefined {
+  const [from, to, ...rest] = input.trim().split('-')
+  const isId = (id: string) => id !== '' && !numberError(id, 1, 4094)
+  if (rest.length > 0 || !isId(from) || (to !== undefined && (!isId(to) || Number(from) >= Number(to)))) {
+    return 'Enter a number from 1 to 4094, or a range like 10-20.'
+  }
+}
+
+/** Without STP, VyOS accepts delays that fail once it is switched on. */
+export function forwardingDelayError({ stp, forwardingDelay }: BridgeValues): string | undefined {
+  return stp ? numberError(forwardingDelay, 2, 30) : numberError(forwardingDelay, 0, 200)
+}
 
 export const bridgeFormat: InterfaceFormat<BridgeValues> = {
   blank: blankBridge,
@@ -132,7 +335,7 @@ export const bridgeFormat: InterfaceFormat<BridgeValues> = {
     return {
       ...readFields<BridgeFields>(node, blankBridge, BRIDGE_PATHS),
       ...parseInterfaceOptions(node),
-      members: Object.entries(isRecord(members) ? members : {}).map(([name, options]) => ({
+      members: entriesOf(members).map(([name, options]) => ({
         name,
         ...readFields(options, blankMember, MEMBER_PATHS),
       })),
@@ -146,7 +349,8 @@ export const bridgeFormat: InterfaceFormat<BridgeValues> = {
         path: [...path, 'member', 'interface'],
         id: 'name',
         before: before?.members ?? [],
-        after: after.members,
+        // VyOS rejects them without VLANs.
+        after: after.vlanAware ? after.members : after.members.map((member) => ({ ...member, untagged: '', tagged: [] })),
         blank: blankMember,
         fields: MEMBER_PATHS,
       }),

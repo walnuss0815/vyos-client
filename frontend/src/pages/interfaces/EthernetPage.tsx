@@ -1,12 +1,14 @@
+import EthernetOptions from '../../components/interfaces/EthernetOptions'
 import InterfaceCards, { type InterfaceType } from '../../components/interfaces/InterfaceCards'
-import { plainFormat } from '../../lib/interfaceConfigForm'
-import type { InterfaceOptions } from '../../lib/interfaceOptions'
+import { ethernetFormat, fixedSpeed, speedLabel, type EthernetValues } from '../../lib/ethernetForm'
 import { isEthernetInterface } from '../../lib/interfaceType'
 
-const ETHERNET: InterfaceType<InterfaceOptions> = {
+const ETHERNET: InterfaceType<EthernetValues> = {
   node: 'ethernet',
   kind: 'Ethernet port',
-  format: plainFormat,
+  format: ethernetFormat,
+  describe: (port) => [fixedSpeed(port) && `${speedLabel(fixedSpeed(port))} fixed`],
+  Options: EthernetOptions,
   isPort: isEthernetInterface,
 }
 

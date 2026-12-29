@@ -20,6 +20,20 @@ func (s *Server) handleLinkChanges(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, changes)
 }
 
+func (s *Server) handleEthernetCard(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	if !vyos.IsEthernetInterfaceName(name) {
+		writeError(w, http.StatusNotFound, "unknown interface")
+		return
+	}
+	card, err := s.VyOS.ShowEthernetCard(r.Context(), name)
+	if err != nil {
+		s.handleVyOSError(w, "fetching the abilities of the network card", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, card)
+}
+
 type dhcpClientLeasesResponse struct {
 	Leases []vyos.DHCPClientLease `json:"leases"`
 }
