@@ -13,6 +13,7 @@ const sensitiveLeafNames = new Set(
 
 const sensitivePaths = sensitiveFields.sensitivePaths.map((path) => normalize(path).split(' '))
 const sensitiveUrlPaths = sensitiveFields.sensitiveUrlPaths.map((path) => normalize(path).split(' '))
+const sensitiveOptionPaths = sensitiveFields.sensitiveOptionPaths.map((path) => normalize(path).split(' '))
 const publicValuePaths = sensitiveFields.publicValuePaths.map((path) => normalize(path).split(' '))
 
 const sensitiveKeyPatterns = sensitiveFields.sensitiveKeyPatterns.map((pattern) => normalize(pattern))
@@ -58,21 +59,23 @@ function endsLike(path: string[], ends: string[][]): boolean {
  * variables, labels, sysctl parameters, ...) whose own identifier -
  * the second-to-last path segment - looks sensitive. */
 export function isMaskedPath(path: string[]): boolean {
-  if (isSensitivePath(path) || endsLike(path, sensitivePaths) || endsLike(path, sensitiveUrlPaths)) return true
+  if (isSensitivePath(path) || [sensitivePaths, sensitiveUrlPaths, sensitiveOptionPaths].some((ends) => endsLike(path, ends)))
+    return true
   if (path.length < 2 || path[path.length - 1] !== 'value' || endsLike(path, publicValuePaths)) return false
   return isSensitiveIdentifier(path[path.length - 2])
 }
 
-/** Whether `op` contains a secret, so that it must not be stored. A URL only
- * does with a user name or password. */
+/** Whether `op` contains a secret, so that it must not be stored. A URL or a
+ * list of options only does with a login. */
 export function carriesSecret(op: { path: string[]; value?: string }): boolean {
-  return !!op.value && isMaskedPath(op.path) && !(endsLike(op.path, sensitiveUrlPaths) && !op.value.includes('@'))
+  return !!op.value && isMaskedPath(op.path) && maskValue(op.path, op.value) !== op.value
 }
 
 /** Returns value unchanged if path isn't masked, or the mask
  * placeholder if it is (see isMaskedPath). Of a URL, only the user name and
- * password are replaced. Mirrors mask.Value in the Go backend. */
+ * password are replaced, and of a list of options only the login. Mirrors mask.Value in the Go backend. */
 export function maskValue(path: string[], value: string): string {
+  if (endsLike(path, sensitiveOptionPaths)) return value.replace(/(^|\s)login=[^\s:]*:\S*/g, `$1login=${MASK_PLACEHOLDER}`)
   if (endsLike(path, sensitiveUrlPaths)) {
     if (!value.includes('@')) return value
     const [, scheme, address] = /^([a-z][a-z0-9+.-]*:\/\/).*@([^@]*)$/is.exec(value) ?? []

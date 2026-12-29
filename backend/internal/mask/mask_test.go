@@ -553,6 +553,23 @@ func TestMACsecKeysAreMasked(t *testing.T) {
 	}
 }
 
+func TestLoginInProxyOptionsIsMasked(t *testing.T) {
+	path := strings.Fields("service webproxy cache-peer hq options")
+	const value, want = "no-query login=bob:hunter2 default", "no-query login=" + mask.MaskPlaceholder + " default"
+	if got := mask.Value(path, value); got != want {
+		t.Errorf("Value = %q", got)
+	}
+	if got := mask.Value(path, "no-query login=PASS"); got != "no-query login=PASS" {
+		t.Errorf("without a password = %q", got)
+	}
+	if got := mask.RedactSetCommands("set " + strings.Join(path, " ") + " '" + value + "'"); strings.Contains(got, "hunter2") {
+		t.Errorf("the set commands show %s", got)
+	}
+	if got := mask.Words(append(path, value)); got[len(got)-1] != want {
+		t.Errorf("the history shows %v", got)
+	}
+}
+
 func TestOpenSSHKeysAreMasked(t *testing.T) {
 	config := map[string]any{"pki": map[string]any{"openssh": map[string]any{"user-ca": map[string]any{
 		"private": map[string]any{"key": "b3BlbnNzaC1rZXk", "password-protected": map[string]any{}},

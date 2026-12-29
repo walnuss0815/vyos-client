@@ -29,6 +29,7 @@ type fieldList struct {
 	SensitiveLeafNames   []string `json:"sensitiveLeafNames"`
 	SensitivePaths       []string `json:"sensitivePaths"`
 	SensitiveURLPaths    []string `json:"sensitiveUrlPaths"`
+	SensitiveOptionPaths []string `json:"sensitiveOptionPaths"`
 	PublicValuePaths     []string `json:"publicValuePaths"`
 	SensitiveKeyPatterns []string `json:"sensitiveKeyPatterns"`
 }
@@ -36,6 +37,7 @@ type fieldList struct {
 var sensitiveLeafNames map[string]struct{}
 var sensitivePaths [][]string
 var sensitiveURLPaths [][]string
+var sensitiveOptionPaths [][]string
 var publicValuePaths [][]string
 var sensitiveKeyPatterns []string
 
@@ -53,6 +55,9 @@ func init() {
 	}
 	for _, path := range fl.SensitiveURLPaths {
 		sensitiveURLPaths = append(sensitiveURLPaths, strings.Fields(normalize(path)))
+	}
+	for _, path := range fl.SensitiveOptionPaths {
+		sensitiveOptionPaths = append(sensitiveOptionPaths, strings.Fields(normalize(path)))
 	}
 	for _, path := range fl.PublicValuePaths {
 		publicValuePaths = append(publicValuePaths, strings.Fields(normalize(path)))
@@ -131,7 +136,7 @@ func endsLike(path []string, ends [][]string) bool {
 // IsMaskedPath reports whether the leaf at path should be masked -
 // either because its own leaf name is an exact sensitive match (see
 // IsSensitivePath), because the path ends like one of the
-// sensitivePaths or sensitiveUrlPaths, or because it's the generic "value" leaf of a
+// sensitivePaths, sensitiveUrlPaths or sensitiveOptionPaths, or because it's the generic "value" leaf of a
 // tag-node collection (container/event-handler environment variables,
 // labels, sysctl parameters, and any future config shaped the same
 // way: `<tag> <identifier> value <value>`) whose own identifier - the
@@ -145,7 +150,7 @@ func endsLike(path []string, ends [][]string) bool {
 // ancestry beyond that) is deliberate: it keeps this correct
 // regardless of how deep the tag-node collection itself is nested.
 func IsMaskedPath(path []string) bool {
-	if IsSensitivePath(path) || endsLike(path, sensitivePaths) || endsLike(path, sensitiveURLPaths) {
+	if IsSensitivePath(path) || endsLike(path, sensitivePaths) || endsLike(path, sensitiveURLPaths) || endsLike(path, sensitiveOptionPaths) {
 		return true
 	}
 	if len(path) < 2 || path[len(path)-1] != "value" || endsLike(path, publicValuePaths) {
@@ -158,10 +163,17 @@ func IsMaskedPath(path []string) bool {
 // an unescaped "@", so everything up to the last one is masked.
 var urlLogin = regexp.MustCompile(`(?s)^([A-Za-z][A-Za-z0-9+.-]*://).*@([^@]*)$`)
 
+// optionLogin matches an option with a password. A word without one, such as
+// login=PASS, is no secret.
+var optionLogin = regexp.MustCompile(`(^|\s)login=[^\s:]*:\S*`)
+
 // Value returns value unchanged if path is not masked, or
 // MaskPlaceholder if it is (see IsMaskedPath). Of a URL, only the user name
-// and password are replaced.
+// and password are replaced, and of a list of options only the login.
 func Value(path []string, value string) string {
+	if endsLike(path, sensitiveOptionPaths) {
+		return optionLogin.ReplaceAllString(value, "${1}login="+MaskPlaceholder)
+	}
 	if endsLike(path, sensitiveURLPaths) {
 		if !strings.Contains(value, "@") {
 			return value
