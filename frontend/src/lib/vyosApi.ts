@@ -24,8 +24,9 @@ export interface ConfigTreeResponse {
 
 /** Fetches the (masked) configuration subtree rooted at path. An empty
  * path fetches the entire configuration. */
-export function getConfigTree(path: string[] = []): Promise<ConfigTreeResponse> {
+export function getConfigTree(path: string[] = [], signal?: AbortSignal): Promise<ConfigTreeResponse> {
   return apiRequest<ConfigTreeResponse>('/api/config/tree', {
+    signal,
     query: { path: path.length ? path.join(',') : undefined },
   })
 }

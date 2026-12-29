@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { setSessionGenerationGetter, setUnauthorizedHandler } from '../lib/api'
 import * as api from '../lib/vyosApi'
+import { useAppUpdateStore } from './appUpdate'
 import { useConfirmWindowStore } from './confirmWindow'
 import { useHintsStore } from './hints'
 import { useLiveChartsStore } from './liveCharts'
@@ -21,6 +22,7 @@ function rememberUser(previous: string | null, user: string) {
   if (changed) {
     usePendingChangesStore.getState().clear()
     useConfirmWindowStore.getState().abandon()
+    useAppUpdateStore.getState().close()
   }
   sessionStorage.setItem(LAST_USER_KEY, user)
   return changed
@@ -130,6 +132,7 @@ export const useSessionStore = create<SessionState>((set, get) => {
         // in on the same tab afterward.
         usePendingChangesStore.getState().clear()
         useConfirmWindowStore.getState().abandon()
+        useAppUpdateStore.getState().close()
         // Committed-but-unsaved paths and values must not show to the
         // next user of a shared browser either.
         useUnsavedCommitStore.getState().markSaved()

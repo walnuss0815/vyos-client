@@ -24,6 +24,14 @@ export interface ConfirmWindow {
   failed?: { certain: boolean; error?: string }
 }
 
+/** What may be stored of committed changes: secrets only as paths. */
+export function withoutSecrets({ changes, secretPaths = [] }: Pick<ConfirmWindow, 'changes' | 'secretPaths'>) {
+  return {
+    changes: changes.filter((c) => !carriesSecret(c.op)),
+    secretPaths: [...secretPaths, ...changes.filter((c) => carriesSecret(c.op)).map((c) => c.op.path.join(' '))],
+  }
+}
+
 interface ConfirmWindowState {
   window: ConfirmWindow | null
   open: (window: ConfirmWindow) => void
@@ -63,11 +71,7 @@ export const useConfirmWindowStore = create<ConfirmWindowState>()(
             ? null
             : {
                 ...window,
-                changes: window.changes.filter((c) => !carriesSecret(c.op)),
-                secretPaths: [
-                  ...(window.secretPaths ?? []),
-                  ...window.changes.filter((c) => carriesSecret(c.op)).map((c) => c.op.path.join(' ')),
-                ],
+                ...withoutSecrets(window),
                 // The error can quote a secret.
                 failed: window.failed && { certain: window.failed.certain },
                 // After a reload, the component that offered "Keep" is gone.

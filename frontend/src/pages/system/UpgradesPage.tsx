@@ -107,8 +107,8 @@ function Releases({ status }: { status: SelfUpgradeStatus }) {
         <Alert color="yellow" title="The upgrade is queued">
           <Stack gap="xs">
             <span>
-              Commit it below. This app is not reachable while its container is replaced. If the new version doesn't
-              start, you need the command line of VyOS to go back.
+              Commit it below. This app is not reachable while its container is replaced, and this page then continues by
+              itself. If the new version doesn't start, you need the command line of VyOS to go back.
             </span>
             <span>
               Leave Safe apply off. It can't protect this commit, because only the new version can confirm it. If that

@@ -867,14 +867,23 @@ had, rather than any new privileged access:
    explains this trade-off rather than recommending Safe apply for this
    case.
 
-One assumption underlies step 4 that this project could not verify in
-CI (there is no container-lifecycle simulation in
-`internal/testutil`'s fake VyOS, only config-tree/op-mode response
-faking): that committing a changed `container name <NAME> image`
-value actually causes VyOS/Podman to recreate the container with the
-new image. This matches VyOS's documented declarative container
-management model, but should be confirmed against real hardware
-before relying on it operationally.
+5. The answer to that commit is always lost: VyOS answers only after the
+   old container has stopped, and the old container waits up to 10 seconds
+   for the answer before it stops. So after a commit with a container image
+   whose answer is lost, `AppUpdateBar.tsx` asks every 2 seconds for the
+   containers until one has the new image. Then it records the commit, saves
+   it if "Commit & Save" was clicked, and reloads the page to get the files
+   of the new version. If other changes of the same commit aren't active,
+   the whole commit stays queued and nothing is saved. A certificate the
+   browser doesn't trust can't be told from an app that isn't running, so the
+   page also reloads after 30 seconds without an answer, which brings up the
+   warning of the browser. `store/appUpdate.ts` survives that reload. After 2
+   minutes without the new image, it gives up and leaves the change queued.
+
+Measured with an update from 2.9.0 to 2.9.1 on VyOS 2026.12.24 (rolling): the
+connection was lost after 10 seconds, and the new version answered 1 second
+later. The e2e suite doesn't cover this, because it runs the app outside of
+VyOS.
 
 ## Container image update checks
 

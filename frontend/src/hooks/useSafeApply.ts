@@ -5,8 +5,7 @@ import { ApiError } from '../lib/api'
 import { MAX_CONFIRM_SECONDS, MIN_CONFIRM_SECONDS } from '../lib/safeApply'
 import { confirmCommit, type CommitResponse } from '../lib/vyosApi'
 import { useConfirmWindowStore, type ConfirmWindow } from '../store/confirmWindow'
-import { usePendingChangesStore } from '../store/pendingChanges'
-import { useUnsavedCommitStore } from '../store/unsavedCommit'
+import { recordCommitted, useUnsavedCommitStore } from '../store/unsavedCommit'
 import { useConfirmCountdown } from './useConfirmCountdown'
 import { useDefaultConfirmSeconds } from './useSystemInfo'
 
@@ -146,13 +145,7 @@ export function useCommitConfirm(inCommitBar = false) {
         // The running configuration now matches the saved one.
         useUnsavedCommitStore.getState().markSaved()
       } else {
-        // Only what was committed: edits queued during the window stay pending.
-        usePendingChangesStore.getState().removeMany(kept.changes.map((c) => c.id))
-        useUnsavedCommitStore.getState().markCommitted(kept.changes)
-        // After a reload, these are listed as lost, but they were committed.
-        usePendingChangesStore.setState((state) => ({
-          droppedSecretPaths: state.droppedSecretPaths.filter((path) => !kept.secretPaths?.includes(path)),
-        }))
+        recordCommitted(kept)
       }
       return kept.alsoSave
     },
