@@ -464,3 +464,26 @@ func TestOpenVPNSecretsAreMasked(t *testing.T) {
 		}
 	}
 }
+
+func TestOpenSSHKeysAreMasked(t *testing.T) {
+	config := map[string]any{"pki": map[string]any{"openssh": map[string]any{"user-ca": map[string]any{
+		"private": map[string]any{"key": "b3BlbnNzaC1rZXk", "password-protected": map[string]any{}},
+		"public":  map[string]any{"key": "AAAAB3NzaC1yc2E", "type": "ssh-rsa"},
+	}}}}
+	want := map[string]any{"pki": map[string]any{"openssh": map[string]any{"user-ca": map[string]any{
+		"private": map[string]any{"key": mask.MaskPlaceholder, "password-protected": map[string]any{}},
+		"public":  map[string]any{"key": mask.MaskPlaceholder, "type": "ssh-rsa"},
+	}}}}
+	if got := mask.Tree(config, nil); !reflect.DeepEqual(got, want) {
+		t.Errorf("Tree = %v", got)
+	}
+
+	const path = "pki openssh user-ca private key"
+	if got := mask.RedactSetCommands("set " + path + " 'b3BlbnNzaC1rZXk'"); strings.Contains(got, "b3Blb") {
+		t.Errorf("RedactSetCommands = %q", got)
+	}
+	// The history compares the words of the settings.
+	if got := mask.Words(append(strings.Fields(path), "b3BlbnNzaC1rZXk")); strings.Contains(got[len(got)-1], "b3Blb") {
+		t.Errorf("Words = %v", got)
+	}
+}

@@ -14,6 +14,7 @@ import {
 } from '../../lib/containerTypes'
 import { ipAddressError, listenAddressError, numberError, onePerFamilyError, portError } from '../../lib/fieldChecks'
 import type { Queued } from '../../lib/queuedRows'
+import CheckField from '../CheckField'
 import EntriesField from '../EntriesField'
 import EntryNameField from '../EntryNameField'
 import ListField from '../ListField'
@@ -232,35 +233,43 @@ export function TmpfsField({ values, update, submitted }: ContainerFieldsProps) 
       blank={blankTmpfs}
     >
       {(entry, updateEntry, isNew) => (
-        <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs">
-          <EntryNameField
-            names={values.tmpfs.map(({ id }) => id)}
-            value={entry.id}
-            onChange={(id) => updateEntry({ id })}
-            isNew={isNew}
-            submitted={submitted}
-            placeholder="cache"
+        <Stack gap="xs">
+          <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs">
+            <EntryNameField
+              names={values.tmpfs.map(({ id }) => id)}
+              value={entry.id}
+              onChange={(id) => updateEntry({ id })}
+              isNew={isNew}
+              submitted={submitted}
+              placeholder="cache"
+            />
+            <TextField
+              label="Path in the container"
+              required
+              placeholder="/var/cache"
+              value={entry.destination}
+              onChange={(destination) => updateEntry({ destination })}
+              error={submitted && !entry.destination.trim() && 'Enter a path.'}
+              hint="Fast, but empty again after every restart of the container."
+            />
+            <TextField
+              label="Size in MB"
+              required
+              inputMode="numeric"
+              placeholder="64"
+              value={entry.size}
+              onChange={(size) => updateEntry({ size })}
+              error={numberError(entry.size, 1, 65535) ?? (submitted && !entry.size.trim() && 'Enter a size.')}
+              hint="At most half of the router's memory."
+            />
+          </SimpleGrid>
+          <CheckField
+            label="Belongs to the user of the container"
+            value={entry.chown}
+            onChange={(chown) => updateEntry({ chown })}
+            hint="Otherwise it can belong to root, and a container that runs as another user can't write to it. Older versions of VyOS don't have this option."
           />
-          <TextField
-            label="Path in the container"
-            required
-            placeholder="/var/cache"
-            value={entry.destination}
-            onChange={(destination) => updateEntry({ destination })}
-            error={submitted && !entry.destination.trim() && 'Enter a path.'}
-            hint="Fast, but empty again after every restart of the container."
-          />
-          <TextField
-            label="Size in MB"
-            required
-            inputMode="numeric"
-            placeholder="64"
-            value={entry.size}
-            onChange={(size) => updateEntry({ size })}
-            error={numberError(entry.size, 1, 65535) ?? (submitted && !entry.size.trim() && 'Enter a size.')}
-            hint="At most half of the router's memory."
-          />
-        </SimpleGrid>
+        </Stack>
       )}
     </EntriesField>
   )

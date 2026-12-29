@@ -202,7 +202,7 @@ the change genuinely persisted: `interfaces.spec.ts` (eth0 description,
 VLANs, a bond and a bridge, created, changed and deleted, and the gateway in
 the list of neighbors), `interfaces-live.spec.ts` (the state of a bond without
 an LACP partner and of a bridge, link changes, and the DHCP lease of eth0),
-`interfaces-vrf.spec.ts` (VRF, created and deleted),
+`interfaces-vrf.spec.ts` (VRF, created, changed and deleted),
 `interfaces-wireguard.spec.ts` (an interface and a device, whose configuration
 is given to a second interface so that both really connect, then changed and
 deleted, and that the private key of the device never leaves the page),
@@ -231,8 +231,8 @@ and a NAT64 rule with pools, likewise, and DNS64), `dhcp.spec.ts` (the server sw
 from the list of services with two networks, ranges and reservations, then
 changed and paused), `dhcp-options.spec.ts` (network boot, routes, a client class,
 DNS updates with a key and high availability, and the lease of a real client in a VRF,
-made static), `qos.spec.ts` (policies with classes, matches and a
-match group, assigned to eth1, created, changed and deleted),
+made static), `qos.spec.ts` (policies of every type, some with classes, matches and a
+match group, assigned to eth1, created, changed and deleted, and the live status of CAKE),
 `policy.spec.ts` (prefix, AS path and community
 lists and a route map, created, changed and deleted),
 `policy-local-route.spec.ts` (IPv4 and IPv6 rules, created, changed and
@@ -245,11 +245,11 @@ is down and empty lists of connected users), `load-balancing.spec.ts` (HAProxy
 services, backends and rules, created, changed and removed),
 `load-balancing-wan.spec.ts` (an interface with failing checks and rules,
 likewise),
-`high-availability.spec.ts` (VRRP groups, a sync group and conntrack-sync,
+`high-availability.spec.ts` (VRRP groups, a sync group, a virtual server and conntrack-sync,
 set up in one commit, then changed and removed),
 `container.spec.ts` (networks and a container that never starts, so its
 state is "Not running", created, changed and deleted, and a pull that fails), `pki.spec.ts` (CA,
-certificate, key pair and DH parameters from real PEM files, and an ACME
+certificate, key pair, OpenSSH key and DH parameters from real key files, and an ACME
 request up to certbot), `system-users.spec.ts` (a
 password-protected user, confirming the password is never exposed
 anywhere including the Config Tree, then changed and deleted),
@@ -263,7 +263,8 @@ one commit, then changed), `service-dhcpv6-server.spec.ts` (a network with
 a range, a reservation and a delegated prefix, likewise, and its empty list
 of leases),
 `service-router-advert.spec.ts` (prefixes, name servers and a route,
-likewise), `service-status.spec.ts` (the live state of NTP, Dynamic DNS, DNS
+likewise), `service-ntp-https.spec.ts` (rare options of NTP and tokens
+for the HTTPS API, set and removed, while the API key keeps working), `service-status.spec.ts` (the live state of NTP, Dynamic DNS, DNS
 forwarding and LLDP without a partner, and checks for updates against a small
 server of the test), `service-dns-records.spec.ts` (own DNS records of every
 type and the rare options of DNS forwarding, created, changed and deleted), `live-states.spec.ts` (the hardware of the VM, SSH host
@@ -392,6 +393,8 @@ happened, not a real test failure; just retry once load settles.
   because the VM has none. The parsers are tested with examples instead.
 - **A traceroute with several hops isn't covered**, because QEMU's gateway
   answers for everything itself. The parser is tested with examples instead.
+- **Certificates of clients for the HTTPS API aren't covered**, because requiring them
+  would cut off the tests and the app.
 - **BGP/OSPF neighbor/peering behavior isn't exercised** - only
   config that doesn't need a peer that answers, and the live state without
   one. A real two-VM (or VM +

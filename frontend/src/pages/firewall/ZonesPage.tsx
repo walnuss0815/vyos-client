@@ -22,7 +22,13 @@ const columns: Column<FirewallZone>[] = [
       zone.localZone ? 'the router itself' : [...zone.interfaces, ...zone.vrfs.map((vrf) => `VRF ${vrf}`)].join(', '),
     mono: true,
   },
-  { label: 'Default action', render: (zone) => `${zone.defaultAction || 'drop'}${zone.defaultLog ? ', logged' : ''}` },
+  {
+    label: 'Default',
+    render: ({ defaultRulesets: { name, ipv6Name }, defaultAction, defaultLog }) => {
+      const action = `${defaultAction || 'drop'}${defaultLog ? ', logged' : ''}`
+      return name || ipv6Name ? `IPv4: ${name || action}, IPv6: ${ipv6Name || action}` : action
+    },
+  },
   { label: 'Description', render: (zone) => zone.description },
 ]
 
@@ -66,7 +72,7 @@ export default function ZonesPage() {
         {remaining.length > 0 && (
           <Section
             title="Traffic between zones"
-            help="Each row is where traffic comes from, each column where it goes. Without a ruleset, the default of the target zone applies. Traffic within a zone is allowed, unless the zone filters it itself."
+            help="Each row is where traffic comes from, each column where it goes. Without a ruleset of its own, the default of the target zone applies. A default ruleset in the zone saves you one for each pair of zones. Traffic within a zone is accepted, unless the zone filters it."
           >
             <ZoneMatrix zones={zones} rulesets={rulesets} />
           </Section>

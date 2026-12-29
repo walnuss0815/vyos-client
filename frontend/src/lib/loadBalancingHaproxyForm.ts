@@ -263,6 +263,8 @@ export interface HaproxyBackend extends CommonLists {
   closeServer: boolean
   caCertificate: string
   noVerify: boolean
+  /** Encrypts only the health checks. */
+  checksOnly: boolean
   checkTimeout: string
   connectTimeout: string
   serverTimeout: string
@@ -284,6 +286,7 @@ export const BLANK_HAPROXY_BACKEND: HaproxyBackend = {
   closeServer: false,
   caCertificate: '',
   noVerify: false,
+  checksOnly: false,
   checkTimeout: '',
   connectTimeout: '',
   serverTimeout: '',
@@ -306,6 +309,7 @@ const BACKEND_PATHS: FieldPaths<Omit<HaproxyBackend, 'name' | 'servers' | keyof 
   closeServer: ['http-server-close'],
   caCertificate: ['ssl', 'ca-certificate'],
   noVerify: ['ssl', 'no-verify'],
+  checksOnly: ['ssl', 'checks-only'],
   checkTimeout: ['timeout', 'check'],
   connectTimeout: ['timeout', 'connect'],
   serverTimeout: ['timeout', 'server'],
@@ -327,6 +331,7 @@ export function haproxyBackendToOps(before: HaproxyBackend | undefined, after: H
     ...after,
     // VyOS doesn't accept it in tcp mode.
     closeServer: after.closeServer && after.mode !== 'tcp',
+    checksOnly: after.checksOnly && (after.caCertificate.trim() !== '' || after.noVerify),
     ...(!after.httpCheck && { httpCheckMethod: '', httpCheckUri: '', httpCheckStatus: '', httpCheckString: '' }),
   }
   return [

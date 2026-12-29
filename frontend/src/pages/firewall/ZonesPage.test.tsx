@@ -135,6 +135,44 @@ describe('ZonesPage', () => {
     ])
   })
 
+  it('sets default rulesets, VRFs and a filter within the zone, and removes them again', async () => {
+    server.use(
+      http.get('/api/config/tree', ({ request }) => {
+        const path = new URL(request.url).searchParams.get('path')
+        return HttpResponse.json({ data: path === 'vrf' ? { name: { blue: { table: '100' } } } : FIREWALL })
+      }),
+    )
+    await open('Edit zone LAN')
+    await userEvent.type(choice('VRFs'), 'blue{Enter}')
+    await fill(choice('Default IPv4 ruleset'), 'LAN-WAN')
+    await click('Traffic within this zone')
+    await userEvent.selectOptions(choice('Between its members'), 'ruleset')
+    await click('Queue changes')
+    expect(choice('Within IPv4 ruleset')).toHaveAccessibleDescription('Enter at least one ruleset.')
+    await fill(choice('Within IPv6 ruleset'), 'WAN-LAN')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: zonePath('LAN', 'member', 'vrf'), value: 'blue', additive: true },
+      { op: 'set', path: zonePath('LAN', 'default-firewall', 'name'), value: 'LAN-WAN' },
+      { op: 'set', path: zonePath('LAN', 'intra-zone-filtering', 'firewall', 'ipv6-name'), value: 'WAN-LAN' },
+    ])
+
+    await click('Edit zone LAN')
+    await userEvent.selectOptions(choice('Between its members'), 'drop')
+    await fill(choice('Default IPv4 ruleset'), ' ')
+    await click('Queue changes')
+    expect(queuedOps().slice(3)).toEqual([
+      { op: 'delete', path: zonePath('LAN', 'default-firewall') },
+      { op: 'set', path: zonePath('LAN', 'intra-zone-filtering', 'action'), value: 'drop' },
+      { op: 'delete', path: zonePath('LAN', 'intra-zone-filtering', 'firewall') },
+    ])
+
+    await click('Edit zone LAN')
+    await userEvent.selectOptions(choice('Between its members'), '')
+    await click('Queue changes')
+    expect(queuedOps().at(-1)).toEqual({ op: 'delete', path: zonePath('LAN', 'intra-zone-filtering') })
+  })
+
   it('asks before it deletes a zone that others refer to', async () => {
     await open('Delete zone WAN')
     expect(within(screen.getByRole('dialog')).getByText(/commit fails while .* from WAN: LAN\./)).toBeInTheDocument()
@@ -171,6 +209,26 @@ describe('the matrix', () => {
     })
     await open()
     expect(matrix().getByRole('link', { name: 'LAN-WAN' }).closest('p')).toHaveTextContent('IPv4: LAN-WAN (default)')
+  })
+
+  it('knows that traffic from the router ends with the default action of the local zone', async () => {
+    const lan = { ...FIREWALL.zone.LAN, 'default-firewall': { name: 'LAN-WAN', 'ipv6-name': 'WAN-LAN' } }
+    const from = { LOCAL: { firewall: { name: 'WAN-LAN' } } }
+    load({
+      ...FIREWALL,
+      zone: { LAN: { ...lan, from }, LOCAL: { 'local-zone': {} }, WAN: { ...lan, description: '', member: { interface: 'eth0' }, from: {} } },
+    })
+    await open()
+    const row = matrix().getByRole('row', { name: /^LOCAL/ })
+    expect(row).toHaveTextContent('LOCAL IPv4: WAN-LAN IPv6: dropsame zoneIPv4: LAN-WAN (default) IPv6: WAN-LAN (default)')
+  })
+
+  it('shows what happens within a zone', async () => {
+    const lan = { ...FIREWALL.zone.LAN, 'intra-zone-filtering': { firewall: { 'ipv6-name': 'WAN-LAN' } } }
+    load({ ...FIREWALL, zone: { LAN: lan, WAN: { ...FIREWALL.zone.WAN, 'intra-zone-filtering': { action: 'drop' } } } })
+    await open()
+    expect(matrix().getByRole('row', { name: /^LAN/ })).toHaveTextContent('LAN same zoneIPv4: acceptIPv6: WAN-LAN')
+    expect(matrix().getByRole('row', { name: /^WAN/ })).toHaveTextContent(/same zoneIPv4: dropIPv6: drop$/)
   })
 
   it('sets rulesets and shows them before the commit', async () => {

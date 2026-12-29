@@ -1,4 +1,4 @@
-import { entryOps, fieldOps, readFields, type FieldPaths } from './configOps'
+import { entryOps, fieldOps, readEntries, readFields, type FieldPaths } from './configOps'
 import { child, childEntries, entriesOf } from './configTree'
 import { parseQosMatches, qosMatchOps, type QosMatch } from './qosMatchForm'
 import type { ConfigOp } from './vyosApi'
@@ -35,6 +35,12 @@ export interface QosOptions {
   ackFilter: boolean
   ackFilterAggressive: boolean
   rtt: string
+  hashInterval: string
+  delay: string
+  loss: string
+  duplicate: string
+  corruption: string
+  reordering: string
   linkshareM1: string
   linkshareD: string
   linkshareM2: string
@@ -76,6 +82,12 @@ export const BLANK_QOS_OPTIONS: QosOptions = {
   ackFilter: false,
   ackFilterAggressive: false,
   rtt: '',
+  hashInterval: '',
+  delay: '',
+  loss: '',
+  duplicate: '',
+  corruption: '',
+  reordering: '',
   linkshareM1: '',
   linkshareD: '',
   linkshareM2: '',
@@ -115,6 +127,12 @@ const PATHS: FieldPaths<QosOptions> = {
   ackFilter: ['ack-filter'],
   ackFilterAggressive: ['ack-filter', 'aggressive'],
   rtt: ['rtt'],
+  hashInterval: ['hash-interval'],
+  delay: ['delay'],
+  loss: ['loss'],
+  duplicate: ['duplicate'],
+  corruption: ['corruption'],
+  reordering: ['reordering'],
   linkshareM1: ['linkshare', 'm1'],
   linkshareD: ['linkshare', 'd'],
   linkshareM2: ['linkshare', 'm2'],
@@ -148,6 +166,8 @@ interface PolicyType {
   help: string
   /** Of the policy itself. */
   options: QosOption[]
+  /** Whether it has settings for each IP precedence. */
+  hasPrecedences?: boolean
   /** Only for types with classes. */
   classes?: {
     /** The lowest and the highest number of a class. */
@@ -159,7 +179,7 @@ interface PolicyType {
   }
 }
 
-/** The types with a form. Policies of the others can still be assigned. */
+/** The types with a form. Policies of others can still be assigned. */
 export const QOS_POLICY_TYPES: Record<string, PolicyType> = {
   shaper: {
     label: 'Shaper',
@@ -209,6 +229,30 @@ export const QOS_POLICY_TYPES: Record<string, PolicyType> = {
     help: 'One limit for all traffic.',
     options: ['description', 'bandwidth', 'burst', 'latency'],
   },
+  'fair-queue': {
+    label: 'Fair queue (SFQ)',
+    help: 'Lets all connections send in turns. FQ-CoDel does the same and also keeps delays short.',
+    options: ['description', 'queueLimit', 'hashInterval'],
+  },
+  'random-detect': {
+    label: 'Random detect (WRED)',
+    help: 'Drops some packets before the queue is full, less important ones first. For routers with very many connections.',
+    options: ['description', 'bandwidth'],
+    hasPrecedences: true,
+  },
+  'drop-tail': {
+    label: 'Drop tail',
+    help: 'One simple queue: first in, first out.',
+    options: ['description', 'queueLimit'],
+  },
+  'network-emulator': {
+    label: 'Network emulator',
+    help: 'Makes a connection worse on purpose, to test how programs behave on a bad line.',
+    options: [
+      ...(['description', 'bandwidth', 'delay', 'loss'] as const),
+      ...(['duplicate', 'corruption', 'reordering', 'queueLimit'] as const),
+    ],
+  },
 }
 
 // --- policies ------------------------------------------------------------------------
@@ -226,9 +270,37 @@ export interface QosClass extends QosOptions {
   matches: QosMatch[]
 }
 
+/** When a policy of the type random-detect drops packets of one IP precedence,
+ * the first digit of the DSCP. */
+export interface QosPrecedence
+  extends Pick<QosOptions, 'averagePacket' | 'minThreshold' | 'maxThreshold' | 'markProbability' | 'queueLimit'> {
+  number: string
+}
+
+const BLANK_PRECEDENCE = { averagePacket: '', minThreshold: '', maxThreshold: '', markProbability: '', queueLimit: '' }
+const PRECEDENCES = {
+  id: 'number' as const,
+  blank: BLANK_PRECEDENCE,
+  fields: {
+    averagePacket: PATHS.averagePacket,
+    minThreshold: PATHS.minThreshold,
+    maxThreshold: PATHS.maxThreshold,
+    markProbability: PATHS.markProbability,
+    queueLimit: PATHS.queueLimit,
+  },
+}
+const IP_PRECEDENCES = ['0', '1', '2', '3', '4', '5', '6', '7']
+
+/** An entry for the next precedence without one. */
+export const nextQosPrecedence = (entries: QosPrecedence[]): QosPrecedence => ({
+  number: IP_PRECEDENCES.find((number) => entries.every((entry) => entry.number !== number)) ?? '',
+  ...BLANK_PRECEDENCE,
+})
+
 export interface QosPolicyValues extends QosOptions {
   type: string
   name: string
+  precedences: QosPrecedence[]
   /** For traffic that is in no class. */
   default: QosOptions
 }
@@ -242,6 +314,7 @@ export const BLANK_QOS_POLICY: QosPolicy = {
   ...BLANK_QOS_OPTIONS,
   type: 'shaper',
   name: '',
+  precedences: [],
   default: BLANK_QOS_OPTIONS,
   classes: [],
 }
@@ -255,6 +328,7 @@ export const parseQosPolicies = (qos: unknown): QosPolicy[] =>
       ...readOptions(node),
       type,
       name,
+      precedences: readEntries<QosPrecedence, 'number'>(child(node, 'precedence'), PRECEDENCES),
       default: readOptions(child(node, 'default')),
       classes: childEntries(node, 'class').map(([number, cls]) => ({
         ...readOptions(cls),
@@ -269,11 +343,17 @@ export const parseQosPolicies = (qos: unknown): QosPolicy[] =>
 export function qosPolicyToOps(before: QosPolicyValues | undefined, after: QosPolicyValues): ConfigOp[] {
   const path = qosPolicyPath(after.type, after.name.trim())
   const old = before ?? BLANK_QOS_POLICY
-  const { options, classes } = QOS_POLICY_TYPES[after.type]
+  const { options, classes, hasPrecedences } = QOS_POLICY_TYPES[after.type]
   const values = after.ackFilter ? after : { ...after, ackFilterAggressive: false }
   const ops = [
     ...fieldOps<QosOptions>(path, old, values, pathsOf(options), [['ack-filter']]),
     ...fieldOps([...path, 'default'], old.default, after.default, pathsOf(classes?.defaultOptions ?? [])),
+    ...entryOps<QosPrecedence, 'number'>({
+      path: [...path, 'precedence'],
+      before: old.precedences,
+      after: hasPrecedences ? after.precedences : [],
+      ...PRECEDENCES,
+    }),
   ]
   return before || ops.length > 0 ? ops : [{ op: 'set', path }]
 }
@@ -303,6 +383,15 @@ export function qosClassToOps(
 export function rateError(input: string): string | undefined {
   const rate = input.trim()
   if (rate && !/^(0*[1-9]\d*([kmgt]?bit)?|0*(100|[1-9]\d?)%)$/.test(rate)) return 'Enter a rate like 10mbit or 50%.'
+}
+
+/** Compares the thresholds like VyOS, which has a default only for the upper one. */
+export function thresholdError({ minThreshold, maxThreshold, queueLimit }: QosPrecedence): string | undefined {
+  const max = Number(maxThreshold.trim() || 18)
+  if (minThreshold.trim() && Number(minThreshold) >= max) {
+    return `Has to be more than ${minThreshold.trim()}, where dropping starts.`
+  }
+  if (queueLimit.trim() && Number(queueLimit) < max) return "Can't be more than the length of the queue."
 }
 
 /** The HFSC options that are missing in a class, if any. */

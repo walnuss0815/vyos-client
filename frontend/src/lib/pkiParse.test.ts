@@ -16,6 +16,7 @@ describe('parsePKIConfig - empty', () => {
       certificates: [],
       dhParams: [],
       keyPairs: [],
+      opensshKeys: [],
       x509Defaults: {},
     })
   })

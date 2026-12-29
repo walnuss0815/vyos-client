@@ -557,6 +557,25 @@ never at the live-chart cadence.
 - 2025.11 has no client classes and no log level. It accepts the UniFi controller and
   the check for free addresses, but does nothing with them.
 
+### Rarer options of other pages
+
+- What applies between two zones without a ruleset is not always the default of
+  the target zone. For traffic that the router itself sends, VyOS skips the default
+  rulesets of a zone that has any ruleset for the local zone, and ends with the
+  default action of the local zone. `appliedBetween` in
+  `frontend/src/lib/firewallZoneForm.ts` knows this, so that the table is right.
+- A change to `service https` is committed by VyOS in the background: it answers
+  with success before it checks anything. The API then restarts, and is away for up
+  to a minute.
+- `certificates verify-client required` locks out this app for certain, because it has
+  no certificate to show. With `optional`, and with OpenID Connect, its API key keeps
+  working. But every certificate of the CA, or every token for the audience, then
+  gives full access too. The page says both.
+- VyOS accepts hardware timestamps for NTP on an interface that can't do them, and
+  the NTP service then doesn't start.
+- OpenSSH keys in the PKI can only be of the type `ssh-rsa`. Their public key is masked
+  like a private one, because both are called `key`.
+
 ### Tunnels and other virtual interfaces
 
 - `VirtualInterfaces` is the page of every type without VLANs. A new type needs
@@ -1272,26 +1291,28 @@ conntrack-sync` and the whole `high-availability` node, VyOS leaves
 keepalived running with the old configuration. The app never deletes the
 whole `high-availability` node, only the Config Tree page can.
 
-Deliberately out of scope: `high-availability virtual-server` (an
-unrelated IPVS/LVS load-balancer feature that happens to share the
-same XML parent node as `vrrp` in VyOS's schema, with a different
-backend than VRRP entirely).
+`high-availability virtual-server` is a load balancer of its own (IPVS),
+which keepalived sets up too. Its page points to HAProxy, which suits most
+better.
 
-## QoS: 8 of 12 policy types, one shared match-rule editor
+As soon as a VRRP group has one `garp` option of its own, VyOS fills the others
+with its defaults, and the global ones no longer count for this group.
+
+## QoS: 12 policy types, one shared match-rule editor
 
 VyOS's config-tree root for this area was renamed from `traffic-policy`
 to `qos` in 2022 (confirmed against vyos-1x's interface-definitions/
 qos.xml.in); this app uses the current name. `qos policy` has **12
-sibling policy types** of wildly different complexity and popularity;
-per an explicit product scoping decision this app covers 8 — `shaper`/`shaper-hfsc` (the two
-classful HTB/HFSC bandwidth-shaping workhorses), `limiter` (the only
-ingress-capable type — VyOS enforces this at commit time, and this
-app's own interface-binding picker pre-filters accordingly rather than
-waiting for that error), `cake`/`fq-codel` (modern non-classful "just
-works" AQM qdiscs), and `priority-queue`/`round-robin`/`rate-control`.
-Not modeled: `drop-tail`, `fair-queue`, `random-detect` (all rarely
-used directly), and `network-emulator` (a link-impairment *testing*
-tool — delay/loss/corruption injection — not a real QoS mechanism).
+sibling policy types** of wildly different complexity and popularity:
+`shaper`/`shaper-hfsc` (the two classful HTB/HFSC bandwidth-shaping
+workhorses), `limiter` (the only ingress-capable type — VyOS enforces
+this at commit time, and this app's own interface-binding picker
+pre-filters accordingly rather than waiting for that error),
+`cake`/`fq-codel` (modern non-classful "just works" AQM qdiscs),
+`priority-queue`/`round-robin`/`rate-control`, and the rarely used
+`drop-tail`, `fair-queue`, `random-detect` and `network-emulator`. The
+last one fails when it reorders packets without a delay, so the form asks
+for one.
 True ingress *shaping* (as opposed to `limiter`'s policing) requires
 orchestrating an IFB pseudo-interface across three separate config
 trees (`qos`, `interfaces ... redirect`, `interfaces input`) and is
@@ -1310,7 +1331,7 @@ The classes of five types and `qos traffic-match-group` share the same matches
 
 VyOS checks the policies only while an interface uses one, and then all of
 them. `qosProblems` does the same with what the queue would lead to: missing
-bandwidths, names that are used twice (also by the types without a form) and
+bandwidths, names that are used twice and
 policies that don't exist. A class that uses an empty match group, or one when
 there are no groups at all, makes VyOS fail even without an interface.
 
@@ -1321,14 +1342,13 @@ stats table via the same shared `parseTabulateTable` helper HAProxy's
 and VRRP's status already use — but confirmed directly against
 vyos-1x's `src/op_mode/qos.py` (`get_tc_info()`), this command is
 **hardcoded to only look up a `shaper`-type egress policy** — it
-silently returns empty data for every other policy type this app
-manages (shaper-hfsc, limiter, cake, fq-codel, priority-queue,
-round-robin, rate-control), and CAKE has its own separate, differently
--shaped `show qos cake interface <ifname>` command that isn't
-implemented here at all. The status panel's interface picker is fed by
-the same `qos interface` bindings list, so a user can at least see
-which interfaces exist to try, even though only `shaper`-bound ones
-will return anything.
+silently returns empty data for every other type. CAKE has a command of
+its own, `show qos cake interface <ifname>`, whose text is that of
+`tc -s qdisc` (`vyos.ParseQosCakeStatus`). It has a column for each of the
+classes that CAKE sorts packets into by their DSCP. Both take VyOS about a
+third of a second for each interface, and 2025.11 has both. The page asks
+only for interfaces with an outgoing policy of these two types, and shows
+them in one table.
 
 ## Frontend: pages load when opened
 

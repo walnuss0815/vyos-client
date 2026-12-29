@@ -22,6 +22,7 @@ import OptionalFieldset from '../OptionalFieldset'
 import SecretField from '../SecretField'
 import SelectField from '../SelectField'
 import TextField from '../TextField'
+import VrrpGarpFields from './VrrpGarpFields'
 import VrrpScriptFields from './VrrpScriptFields'
 
 interface VrrpGroupFormProps {
@@ -246,6 +247,23 @@ export default function VrrpGroupForm({ group, groups, syncGroups, unchecked, on
               />
               <CheckField label="Don't track the group's own interface" {...field('ignoreOwnInterface')} />
             </Stack>
+          </OptionalFieldset>
+
+          <OptionalFieldset
+            legend="Gratuitous ARP"
+            empty={
+              !values.garpInterval &&
+              !values.garpDelay &&
+              !values.garpRepeat &&
+              !values.garpRefresh &&
+              !values.garpRefreshRepeat
+            }
+          >
+            <VrrpGarpFields
+              values={values}
+              onChange={update}
+              hint="With at least one value here, this group doesn't use those of the settings at all, and the empty ones are the defaults of VyOS."
+            />
           </OptionalFieldset>
 
           <OptionalFieldset legend="Unicast" empty={!values.peers.length && !values.helloSource}>

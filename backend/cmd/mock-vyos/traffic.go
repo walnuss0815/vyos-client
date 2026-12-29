@@ -243,6 +243,7 @@ func seedTrafficStatus(fake *testutil.FakeVyOS) {
 			{"postgres", "db2", "no check", "", "0 ms", "23d5h"},
 		},
 	)
+	fake.ShowOutputs["qos cake interface eth1.50"] = cakeStatus
 	fake.ShowOutputs["qos shaper interface eth0"] = strings.Repeat("-", 80) + "\nInterface: eth0\nPolicy Name: WAN-OUT\n\n" +
 		formatTabulateTable(
 			[]string{"Class", "Type", "Bandwidth", "Max. BW", "Bytes", "Pkts", "Drops", "Queued"},
@@ -255,3 +256,35 @@ func seedTrafficStatus(fake *testutil.FakeVyOS) {
 			},
 		)
 }
+
+const cakeStatus = `qdisc cake 1: root refcnt 2 bandwidth 50Mbit diffserv3 dual-dsthost nat nowash no-ack-filter split-gso rtt 100ms raw overhead 0
+ Sent 84213377 bytes 96110 pkt (dropped 212, overlimits 140221 requeues 0)
+ backlog 3028b 2p requeues 0
+ memory used: 412Kb of 4Mb
+ capacity estimate: 50Mbit
+ min/max network layer size:           28 /    1500
+ min/max overhead-adjusted size:       28 /    1500
+ average network hdr offset:           14
+
+                   Bulk  Best Effort        Voice
+  thresh       3125Kbit       50Mbit    12500Kbit
+  target            5ms          5ms          5ms
+  interval        100ms        100ms        100ms
+  pk_delay          0us       1.31ms         72us
+  av_delay          0us        411us         18us
+  sp_delay          0us         11us          4us
+  backlog            0b        3028b           0b
+  pkts                0        93871         2451
+  bytes               0     83789006       745299
+  way_inds            0           12            0
+  way_miss            0          981           14
+  way_cols            0            0            0
+  drops               0          212            0
+  marks               0            3            0
+  ack_drop            0            0            0
+  sp_flows            0            4            1
+  bk_flows            0            1            0
+  un_flows            0            0            0
+  max_len             0         1514          590
+  quantum           300         1514          381
+`

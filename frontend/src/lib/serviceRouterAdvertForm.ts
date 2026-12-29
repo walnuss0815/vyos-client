@@ -1,6 +1,6 @@
 import { entryOps, fieldOps, readEntries, readFields, type FieldPaths } from './configOps'
 import { child, childEntries } from './configTree'
-import { numberError } from './fieldChecks'
+import { numberError, prefixError } from './fieldChecks'
 import type { ConfigOp } from './vyosApi'
 
 export const RA_PREFERENCES = ['low', 'medium', 'high']
@@ -24,6 +24,12 @@ export interface RouterAdvertRoute {
   noRemove: boolean
 }
 
+/** A prefix behind which devices find IPv4 addresses. */
+export interface RouterAdvertNat64Prefix {
+  prefix: string
+  validLifetime: string
+}
+
 export interface RouterAdvertValues {
   prefixes: RouterAdvertPrefix[]
   routes: RouterAdvertRoute[]
@@ -43,6 +49,12 @@ export interface RouterAdvertValues {
   retransTimer: string
   noSendAdvert: boolean
   noSendInterval: boolean
+  captivePortal: string
+  nat64Prefixes: RouterAdvertNat64Prefix[]
+  ignoredPrefixes: string[]
+  keepOnExit: boolean
+  keepNameServers: boolean
+  keepDnssl: boolean
 }
 
 export interface RouterAdvertInterface extends RouterAdvertValues {
@@ -68,6 +80,12 @@ export const BLANK_ROUTER_ADVERT: RouterAdvertValues = {
   retransTimer: '',
   noSendAdvert: false,
   noSendInterval: false,
+  captivePortal: '',
+  nat64Prefixes: [],
+  ignoredPrefixes: [],
+  keepOnExit: false,
+  keepNameServers: false,
+  keepDnssl: false,
 }
 
 const PATHS: FieldPaths<RouterAdvertValues> = {
@@ -87,6 +105,11 @@ const PATHS: FieldPaths<RouterAdvertValues> = {
   retransTimer: ['retrans-timer'],
   noSendAdvert: ['no-send-advert'],
   noSendInterval: ['no-send-interval'],
+  captivePortal: ['captive-portal'],
+  ignoredPrefixes: ['auto-ignore'],
+  keepOnExit: ['no-remove-on-exit'],
+  keepNameServers: ['no-flush-name-server'],
+  keepDnssl: ['no-flush-dnssl'],
 }
 
 const PREFIX = {
@@ -117,6 +140,13 @@ const ROUTE = {
   fields: { validLifetime: ['valid-lifetime'], preference: ['route-preference'], noRemove: ['no-remove-route'] },
 }
 
+const NAT64_PREFIX = {
+  id: 'prefix' as const,
+  blank: { validLifetime: '' },
+  fields: { validLifetime: ['valid-lifetime'] },
+}
+
+export const blankRouterAdvertNat64Prefix = (): RouterAdvertNat64Prefix => ({ prefix: '', ...NAT64_PREFIX.blank })
 export const blankRouterAdvertPrefix = (): RouterAdvertPrefix => ({ prefix: '', ...PREFIX.blank })
 export const blankRouterAdvertRoute = (): RouterAdvertRoute => ({ prefix: '', ...ROUTE.blank })
 
@@ -129,6 +159,7 @@ export function parseRouterAdverts(routerAdvert: unknown): RouterAdvertInterface
     name,
     prefixes: readEntries<RouterAdvertPrefix, 'prefix'>(child(node, 'prefix'), PREFIX),
     routes: readEntries<RouterAdvertRoute, 'prefix'>(child(node, 'route'), ROUTE),
+    nat64Prefixes: readEntries<RouterAdvertNat64Prefix, 'prefix'>(child(node, 'nat64prefix'), NAT64_PREFIX),
   }))
 }
 
@@ -155,8 +186,26 @@ export function routerAdvertToOps(
       after: after.routes,
       ...ROUTE,
     }),
+    ...entryOps<RouterAdvertNat64Prefix, 'prefix'>({
+      path: [...path, 'nat64prefix'],
+      before: old.nat64Prefixes,
+      after: after.nat64Prefixes,
+      ...NAT64_PREFIX,
+    }),
   ]
   return before ? ops : [{ op: 'set', path }, ...ops]
+}
+
+export function nat64PrefixError(input: string): string | undefined {
+  const error = prefixError(input, true)
+  const isAllowed = [32, 40, 48, 56, 64, 96].includes(Number(input.split('/')[1]))
+  return error ?? (isAllowed ? undefined : 'The length can be 32, 40, 48, 56, 64 or 96.')
+}
+
+/** VyOS compares it with the longest interval, also with its default. */
+export function nat64LifetimeError(validLifetime: string, intervalMax: string): string | undefined {
+  const interval = Number(intervalMax.trim() || 600)
+  return validLifetime.trim() ? numberError(validLifetime, Math.max(4, interval), 65528) : undefined
 }
 
 export function lifetimeError(input: string): string | undefined {

@@ -10,6 +10,7 @@ import { fill, renderWithProviders } from '../../test/testUtils'
 import StaticRoutesPage from './StaticRoutesPage'
 
 const PROTOCOLS = {
+  bfd: { profile: { fast: {} } },
   static: {
     route: {
       '0.0.0.0/0': { 'next-hop': { '203.0.113.1': {} } },
@@ -17,19 +18,23 @@ const PROTOCOLS = {
         'next-hop': { '192.0.2.1': { distance: '10' }, '192.0.2.2': { disable: {}, bfd: {} } },
         reject: { distance: '250', tag: '7' },
       },
-      '10.9.0.0/16': { 'dhcp-interface': 'eth0', interface: { wg0: {} } },
+      '10.9.0.0/16': { 'dhcp-interface': 'eth0', interface: { wg0: {} }, description: 'Branch office' },
     },
     route6: { '2001:db8::/32': { blackhole: {} } },
     table: { '100': { description: 'VPN', route: { '0.0.0.0/0': { interface: { wg0: {} } } } }, '20': {} },
   },
 }
-const POLICY = { route: { LAN: { rule: { '10': { set: { table: '100' } } } } } }
+const POLICY = { 'route-map': { SOURCE: {} }, route: { LAN: { rule: { '10': { set: { table: '100' } } } } } }
 const path = (destination: string, ...rest: string[]) => ['protocols', 'static', 'route', destination, ...rest]
 
 const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
 const field = (name: string) => screen.getByRole('textbox', { name })
 const choice = (name: string) => screen.getByRole('combobox', { name })
-const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+// The page has a form of its own below the drawer.
+const click = (name: string) => {
+  const dialog = name === 'Queue changes' && screen.queryByRole('dialog')
+  return userEvent.click(within(dialog || document.body).getByRole('button', { name }))
+}
 const entry = (name: string) => within(screen.getByRole('group', { name }))
 const section = (name: string) => within(screen.getByRole('region', { name }))
 const cells = (name: string) =>
@@ -69,11 +74,11 @@ describe('StaticRoutesPage', () => {
     renderWithProviders(<StaticRoutesPage />)
     await screen.findByText('0.0.0.0/0')
     expect(cells('IPv4 routes')).toEqual([
-      ['0.0.0.0/0Default route', '203.0.113.1'],
-      ['10.9.0.0/16', 'wg0DHCP gateway on eth0'],
-      ['10.10.0.0/16', '192.0.2.1 distance 10192.0.2.2 (disabled)reject distance 250 tag 7'],
+      ['0.0.0.0/0Default route', '203.0.113.1', ''],
+      ['10.9.0.0/16', 'wg0DHCP gateway on eth0', 'Branch office'],
+      ['10.10.0.0/16', '192.0.2.1 distance 10192.0.2.2 with BFD (disabled)reject distance 250 tag 7', ''],
     ])
-    expect(cells('IPv6 routes')).toEqual([['2001:db8::/32', 'blackhole']])
+    expect(cells('IPv6 routes')).toEqual([['2001:db8::/32', 'blackhole', '']])
   })
 
   it('adds a route with several paths in one go', async () => {
@@ -95,7 +100,7 @@ describe('StaticRoutesPage', () => {
       kind: 'new',
       text: 'static route 198.51.100.0/24',
     })
-    expect(cells('IPv4 routes')).toContainEqual(['198.51.100.0/24New', '192.0.2.1192.0.2.2 distance 10'])
+    expect(cells('IPv4 routes')).toContainEqual(['198.51.100.0/24New', '192.0.2.1192.0.2.2 distance 10', ''])
   })
 
   it('changes the distance and disables a path, which the list shows at once', async () => {
@@ -111,8 +116,40 @@ describe('StaticRoutesPage', () => {
     ])
     expect(cells('IPv4 routes')[2]).toEqual([
       '10.10.0.0/16Changed',
-      '192.0.2.1 distance 20 (disabled)192.0.2.2 (disabled)reject distance 250 tag 7',
+      '192.0.2.1 distance 20 (disabled)192.0.2.2 with BFD (disabled)reject distance 250 tag 7',
+      '',
     ])
+  })
+
+  it('sends a route into a VRF and watches its next hop', async () => {
+    await openForm('Edit static route 0.0.0.0/0')
+    const hop = entry('next hop 1')
+    await fill(hop.getByRole('combobox', { name: 'On interface' }), 'eth0')
+    await userEvent.click(hop.getByRole('button', { name: 'More options' }))
+    await fill(hop.getByRole('combobox', { name: 'Through VRF' }), 'blue')
+    expect(hop.getByText('There is no VRF blue.')).toBeInTheDocument()
+    await fill(hop.getByRole('combobox', { name: 'Through VRF' }), 'red')
+    await userEvent.click(hop.getByRole('checkbox', { name: 'Watch the next hop with BFD' }))
+    await fill(hop.getByRole('combobox', { name: 'BFD profile' }), 'fast')
+    await click('Queue changes')
+    const base = path('0.0.0.0/0', 'next-hop', '203.0.113.1')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...base, 'vrf'], value: 'red' },
+      { op: 'set', path: [...base, 'interface'], value: 'eth0' },
+      { op: 'set', path: [...base, 'bfd'] },
+      { op: 'set', path: [...base, 'bfd', 'profile'], value: 'fast' },
+    ])
+    expect(cells('IPv4 routes')[0][1]).toBe('203.0.113.1 on eth0 in VRF red with BFD')
+  })
+
+  it('sets a route map for all static routes', async () => {
+    renderWithProviders(<StaticRoutesPage />)
+    const map = await screen.findByRole('combobox', { name: 'Route map' })
+    await fill(map, 'NONE')
+    expect(await screen.findByText('There is no route map NONE.')).toBeInTheDocument()
+    await fill(map, 'SOURCE')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([{ op: 'set', path: ['protocols', 'static', 'route-map'], value: 'SOURCE' }])
   })
 
   it('switches from reject to blackhole and keeps the options', async () => {
@@ -195,7 +232,7 @@ describe('StaticRoutesPage', () => {
         '100 (VPN)',
       ])
       await userEvent.selectOptions(select, '100')
-      expect(cells('IPv4 routes')).toEqual([['0.0.0.0/0Default route', 'wg0']])
+      expect(cells('IPv4 routes')).toEqual([['0.0.0.0/0Default route', 'wg0', '']])
       expect(await screen.findByText(/traffic that these send here: IPv4 policy route LAN\./)).toBeInTheDocument()
     })
 

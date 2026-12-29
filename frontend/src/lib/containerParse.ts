@@ -83,6 +83,7 @@ function parseTmpfs(raw: unknown): ContainerTmpfs[] {
       id,
       destination: asString(child(v, 'destination')),
       size: asString(child(v, 'size')),
+      chown: isFlagPresent(v, 'chown'),
     }))
     .sort((a, b) => a.id.localeCompare(b.id))
 }
@@ -119,6 +120,7 @@ function parseContainerDefinition(name: string, raw: unknown): ContainerDefiniti
     disabled: isFlagPresent(raw, 'disable'),
     allowHostPid: isFlagPresent(raw, 'allow-host-pid'),
     allowHostNetworks: isFlagPresent(raw, 'allow-host-networks'),
+    allowHostCgroups: isFlagPresent(raw, 'allow-host-cgroups'),
     privileged: isFlagPresent(raw, 'privileged'),
     capabilities: asStringArray(child(raw, 'capability')),
     entrypoint: asString(child(raw, 'entrypoint')),
@@ -126,6 +128,7 @@ function parseContainerDefinition(name: string, raw: unknown): ContainerDefiniti
     arguments: asString(child(raw, 'arguments')),
     hostName: asString(child(raw, 'host-name')),
     restart: asString(child(raw, 'restart')),
+    stopTimeout: asString(child(raw, 'stop-timeout')),
     cpuQuota: asString(child(raw, 'cpu-quota')),
     memory: asString(child(raw, 'memory')),
     sharedMemory: asString(child(raw, 'shared-memory')),

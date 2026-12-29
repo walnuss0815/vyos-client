@@ -49,6 +49,12 @@ describe('settings and communities', () => {
     expect(parseSnmp(undefined).enabled).toBe(false)
     expect(parseSnmp(NODE)).toEqual({
       enabled: true,
+      vrf: '',
+      enabledOids: [],
+      interfaceTypes: [],
+      maxInterfaces: '',
+      smuxPeers: [],
+      scripts: [],
       contact: 'noc@example.com',
       location: '',
       description: '',

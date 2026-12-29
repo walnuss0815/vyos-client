@@ -3,6 +3,7 @@ package vyos_test
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -87,5 +88,67 @@ func TestShowQosShaperStatus_PropagatesVyOSError(t *testing.T) {
 	_, err := c.ShowQosShaperStatus(context.Background(), "eth0")
 	if err == nil {
 		t.Fatal("expected an error")
+	}
+}
+
+const cakeOutput = `qdisc cake 1: root refcnt 2 bandwidth 50Mbit diffserv3 dual-dsthost nat nowash no-ack-filter split-gso rtt 100ms raw overhead 0
+ Sent 84213377 bytes 96110 pkt (dropped 212, overlimits 140221 requeues 0)
+ backlog 3028b 2p requeues 0
+ memory used: 412Kb of 4Mb
+ capacity estimate: 50Mbit
+ min/max network layer size:           28 /    1500
+ min/max overhead-adjusted size:       28 /    1500
+ average network hdr offset:           14
+
+                   Bulk  Best Effort        Voice
+  thresh       3125Kbit       50Mbit    12500Kbit
+  target            5ms          5ms          5ms
+  interval        100ms        100ms        100ms
+  pk_delay          0us       1.31ms         72us
+  av_delay          0us        411us         18us
+  sp_delay          0us         11us          4us
+  backlog            0b        3028b           0b
+  pkts                0        93871         2451
+  bytes               0     83789006       745299
+  way_inds            0           12            0
+  way_miss            0          981           14
+  way_cols            0            0            0
+  drops               0          212            0
+  marks               0            3            0
+  ack_drop            0            0            0
+  sp_flows            0            4            1
+  bk_flows            0            1            0
+  un_flows            0            0            0
+  max_len             0         1514          590
+  quantum           300         1514          381
+`
+
+func TestShowQosCakeStatus(t *testing.T) {
+	fake := testutil.New("test-key")
+	defer fake.Close()
+	c := newTestClient(t, fake)
+	fake.ShowOutputs["qos cake interface eth0"] = cakeOutput
+	fake.ShowOutputs["qos cake interface eth1"] = "\n"
+
+	got, err := c.ShowQosCakeStatus(context.Background(), "eth0")
+	if err != nil {
+		t.Fatalf("ShowQosCakeStatus: %v", err)
+	}
+	want := []vyos.QosShaperClassStats{
+		{Class: "root", Type: "cake", Bytes: "84213377", Packets: "96110", Drops: "212", Queued: "3028"},
+		{Class: "Bulk", Type: "cake", Bandwidth: "3125Kbit", Bytes: "0", Packets: "0", Drops: "0", Queued: "0", Delay: "0us"},
+		{Class: "Best Effort", Type: "cake", Bandwidth: "50Mbit", Bytes: "83789006", Packets: "93871", Drops: "212", Queued: "3028", Delay: "411us"},
+		{Class: "Voice", Type: "cake", Bandwidth: "12500Kbit", Bytes: "745299", Packets: "2451", Drops: "0", Queued: "0", Delay: "18us"},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
+	}
+
+	// VyOS says nothing about an interface without a cake policy.
+	if got, err := c.ShowQosCakeStatus(context.Background(), "eth1"); err != nil || len(got) != 0 {
+		t.Errorf("without cake: %+v, %v", got, err)
+	}
+	if _, err := vyos.ParseQosCakeStatus("eth9 does not exist!\n"); err == nil {
+		t.Error("expected an error for unknown output")
 	}
 }

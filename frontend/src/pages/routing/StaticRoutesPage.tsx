@@ -9,11 +9,15 @@ import QueuedBadge from '../../components/QueuedBadge'
 import RowAction from '../../components/RowAction'
 import StaticRouteForm from '../../components/routing/StaticRouteForm'
 import Section from '../../components/Section'
+import SettingsForm from '../../components/SettingsForm'
+import SuggestField from '../../components/SuggestField'
 import TextField from '../../components/TextField'
+import { usePolicyNames } from '../../hooks/usePolicyNames'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useRoutingTables } from '../../hooks/useRoutingTables'
 import { descriptionError, numberError } from '../../lib/fieldChecks'
 import { usersOfTable } from '../../lib/policyRoutes'
+import { missingError } from '../../lib/formFields'
 import type { Queued } from '../../lib/queuedRows'
 import { tableLabel, tableToOps, type RoutingTable } from '../../lib/routingTables'
 import { compareNames } from '../../lib/sortable'
@@ -21,7 +25,9 @@ import {
   DEFAULT_ROUTES,
   describePaths,
   isDefaultRoute,
+  parseStaticSettings,
   staticRoutePath,
+  staticSettingsToOps,
   tablePath,
   type RouteFamily,
   type StaticRoute,
@@ -51,6 +57,7 @@ const columns: Column<StaticRoute>[] = [
       )),
     mono: true,
   },
+  { label: 'Description', render: (route) => route.description },
 ]
 
 export default function StaticRoutesPage() {
@@ -71,7 +78,33 @@ export default function StaticRoutesPage() {
           isDeleted={isDeleted}
         />
       ))}
+      {!table && <RouteMapSection />}
     </LoadState>
+  )
+}
+
+/** What the main table passes on to the kernel, for all static routes. */
+function RouteMapSection() {
+  const { node } = useQueuedConfig('protocols')
+  const routeMaps = usePolicyNames()('route-map')
+  const { committed, ...saved } = node(parseStaticSettings, ['protocols', 'static'])
+
+  return (
+    <Section title="Settings for all static routes">
+      <SettingsForm target="static routes" saved={saved} committed={committed} toOps={staticSettingsToOps}>
+        {({ values, update }) => (
+          <SuggestField
+            label="Route map"
+            placeholder="none"
+            suggestions={routeMaps}
+            value={values.routeMap}
+            onChange={(value) => update('routeMap', value)}
+            error={missingError(values.routeMap.trim(), routeMaps, 'route map')}
+            hint="Decides which static routes the router really uses, and can change them, for example their source address. A route map that denies the default route cuts the internet access."
+          />
+        )}
+      </SettingsForm>
+    </Section>
   )
 }
 

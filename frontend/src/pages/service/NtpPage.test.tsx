@@ -69,6 +69,42 @@ describe('NtpPage', () => {
     expect(row(/time\.example\.com New NTS/)).toBeInTheDocument()
   })
 
+  it('sets how often a server is asked', async () => {
+    renderWithProviders(<NtpPage />)
+    await screen.findByText('192.0.2.1')
+    await click('Edit NTP server 192.0.2.1')
+    await click('Time between requests')
+    await fill(field('Shortest'), '12')
+    expect(screen.getByText('4096 seconds')).toBeInTheDocument()
+    expect(screen.getByText('Has to be longer than the shortest.')).toBeInTheDocument()
+    await fill(field('Longest'), '14')
+    await check('Finer time values')
+    await queueDrawer()
+    const base = [...PATH, 'server', '192.0.2.1']
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...base, 'extfield-f323'] },
+      { op: 'set', path: [...base, 'minpoll'], value: '12' },
+      { op: 'set', path: [...base, 'maxpoll'], value: '14' },
+    ])
+  })
+
+  it('measures the time in the network card, and drops the PTP port with PTP', async () => {
+    load({ ntp: { ptp: { port: '320' } } })
+    renderWithProviders(<NtpPage />)
+    expect(await screen.findByRole('textbox', { name: 'PTP port' })).toHaveValue('320')
+    await check('Allow PTP packets')
+    await click('Time measured by the network card')
+    expect(screen.getByText(/the NTP service stops working/)).toBeInTheDocument()
+    await click('Add interface')
+    await fill(choice('Interface'), 'all')
+    await userEvent.selectOptions(choice('Received packets'), 'ntp')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'delete', path: [...PATH, 'ptp'] },
+      { op: 'set', path: [...PATH, 'timestamp', 'interface', 'all', 'receive-filter'], value: 'ntp' },
+    ])
+  })
+
   it('changes and deletes servers', async () => {
     renderWithProviders(<NtpPage />)
     await screen.findByText('192.0.2.1')

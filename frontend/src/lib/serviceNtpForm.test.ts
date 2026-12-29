@@ -14,6 +14,8 @@ it('reads the settings and servers', () => {
   expect(parseNtp(undefined).enabled).toBe(false)
   expect(parseNtp(NODE)).toEqual({
     enabled: true,
+    ptpPort: '320',
+    timestamping: [],
     allowClientAddresses: ['192.0.2.0/24'],
     listenAddresses: ['192.0.2.1', '2001:db8::1'],
     sourceAddresses: [],
@@ -25,7 +27,7 @@ it('reads the settings and servers', () => {
     ptp: true,
   })
   expect(parseNtpServers(NODE)).toEqual([
-    { ...BLANK_NTP_SERVER, name: '0.pool.ntp.org', pool: true, prefer: true },
+    { ...BLANK_NTP_SERVER, name: '0.pool.ntp.org', minPoll: '4', pool: true, prefer: true },
     { ...BLANK_NTP_SERVER, name: '192.0.2.1' },
   ])
 })

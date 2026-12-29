@@ -224,4 +224,19 @@ describe('HaproxyBackendPage', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Encrypt without checking the certificates' }))
     expect(screen.getByText(/could read and change the traffic/)).toBeInTheDocument()
   })
+
+  it('encrypts only the health checks, which needs one', async () => {
+    await open('/backends/app')
+    expect(screen.queryByRole('checkbox', { name: 'Only for the health checks' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Encrypt without checking the certificates' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Only for the health checks' }))
+    expect(screen.getByText(/Switch on “Check the server”/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Check the server' }))
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: path('backend', 'app', 'ssl', 'no-verify') },
+      { op: 'set', path: path('backend', 'app', 'ssl', 'checks-only') },
+      { op: 'set', path: path('backend', 'app', 'server', 'a', 'check') },
+    ])
+  })
 })

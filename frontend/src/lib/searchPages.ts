@@ -28,6 +28,7 @@ export const OTHER_WORDS: Record<string, string> = {
   '/policy/routes': 'policy based routing pbr vpn second line provider devices split tunnel table',
   '/qos/policies': 'traffic shaping bandwidth limit',
   '/high-availability/vrrp': 'failover cluster',
+  '/high-availability/virtual-servers': 'load balancer keepalived ipvs lvs',
   '/load-balancing/wan': 'multi-wan failover',
   '/load-balancing/haproxy': 'reverse proxy',
   '/pki/certificates': 'ssl tls acme lets encrypt',

@@ -4,6 +4,7 @@ import CheckField from '../../components/CheckField'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
 import FormDrawer from '../../components/FormDrawer'
+import OptionalFieldset from '../../components/OptionalFieldset'
 import ListField from '../../components/ListField'
 import LoadState from '../../components/LoadState'
 import RowAction from '../../components/RowAction'
@@ -19,7 +20,7 @@ import { usePkiNames } from '../../hooks/usePkiNames'
 import { useServiceConfig } from '../../hooks/useServiceConfig'
 import type { Secret } from '../../lib/configOps'
 import { child } from '../../lib/configTree'
-import { cidrError, listenAddressError, newNameError, numberError } from '../../lib/fieldChecks'
+import { cidrError, listenAddressError, newNameError, numberError, quotesError } from '../../lib/fieldChecks'
 import type { Queued, QueuedNode } from '../../lib/queuedRows'
 import {
   HTTPS_GRAPHQL_AUTH_TYPES,
@@ -62,7 +63,8 @@ export default function HttpsPage() {
       >
         <Alert color="red" py="xs">
           This app reaches the router through this API. A wrong address, port, VRF, client list or key cuts it off. Use
-          Safe apply for the commit, so that the router goes back on its own if you lose access.
+          Safe apply for the commit, so that the router goes back on its own if you lose access. Each change also restarts
+          the API: for up to a minute after the commit, the app can't reach the router.
         </Alert>
         <Section
           title="API keys"
@@ -168,7 +170,7 @@ function HttpsSettings({ config }: { config: QueuedNode<HttpsConfig> }) {
 
   return (
     <SettingsForm<HttpsValues> target={NAME} long saved={config} committed={config.committed} toOps={httpsToOps}>
-      {({ values, update }) => {
+      {({ values, update, submitted }) => {
         const field = <K extends keyof HttpsValues>(key: K) => ({
           value: values[key],
           onChange: (value: HttpsValues[K]) => update(key, value),
@@ -248,6 +250,102 @@ function HttpsSettings({ config }: { config: QueuedNode<HttpsConfig> }) {
                 </Checkbox.Group>
               </Stack>
             </Fieldset>
+            <Fieldset legend="Clients with a certificate">
+              <Stack gap="xs">
+                <SelectField
+                  label="Ask clients for a certificate"
+                  options={['optional', 'required']}
+                  labels={{ optional: 'optional: it replaces the API key', required: 'required: nobody gets in without one' }}
+                  empty="No"
+                  {...field('verifyClient')}
+                  error={values.verifyClient && !values.caCertificate.trim() && 'Enter the CA certificate above.'}
+                  hint="Older versions of VyOS don't have this option."
+                />
+                {values.verifyClient && (
+                  <Alert color="yellow" py="xs">
+                    Every certificate that this CA has signed then gives full access to the router, without an API key.
+                    Use a CA that signs nothing else.
+                  </Alert>
+                )}
+                {values.verifyClient === 'required' && (
+                  <Alert color="red" py="xs">
+                    This app has no certificate to show and loses access to the router with the commit, for certain. Only
+                    choose this if something in front of the router adds the certificate for the app. Otherwise only
+                    Safe apply or the command line of the router brings it back.
+                  </Alert>
+                )}
+              </Stack>
+            </Fieldset>
+            <OptionalFieldset
+              legend="Tokens instead of API keys"
+              empty={
+                !values.oidcIssuer &&
+                !values.oidcAudience &&
+                !values.oidcJwksUrl &&
+                !values.tokenExpiration &&
+                !values.tokenSecretLength
+              }
+            >
+              <Stack gap="xs">
+                <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+                  <TextField
+                    label="OpenID Connect issuer"
+                    placeholder="none"
+                    {...field('oidcIssuer')}
+                    error={
+                      quotesError(values.oidcIssuer) ??
+                      (submitted &&
+                        !values.oidcIssuer.trim() &&
+                        values.oidcJwksUrl.trim() !== '' &&
+                        'Enter the issuer of the keys.')
+                    }
+                    hint="The address of a login service, exactly as it is in its tokens, such as https://login.example.com/realms/vyos. Older versions of VyOS don't have this option."
+                  />
+                  <TextField
+                    label="Audience"
+                    required={values.oidcIssuer.trim() !== ''}
+                    placeholder="vyos-api"
+                    {...field('oidcAudience')}
+                    error={
+                      quotesError(values.oidcAudience) ??
+                      (submitted && values.oidcIssuer.trim() !== '' && !values.oidcAudience.trim() && 'Enter an audience.')
+                    }
+                    hint="Only tokens that were made for this name are accepted."
+                  />
+                  <TextField
+                    label="Address of its keys"
+                    placeholder="automatic"
+                    {...field('oidcJwksUrl')}
+                    error={quotesError(values.oidcJwksUrl)}
+                    hint="Only needed if the login service doesn't say itself where they are (JWKS)."
+                  />
+                </SimpleGrid>
+                {values.oidcIssuer.trim() !== '' && (
+                  <Alert color="yellow" py="xs">
+                    Everyone who gets a token for this audience has full access to the router. This app doesn't use
+                    tokens: it still needs its API key, so keep that.
+                  </Alert>
+                )}
+                <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+                  <TextField
+                    label="Own tokens valid for (seconds)"
+                    inputMode="numeric"
+                    placeholder="3600"
+                    {...field('tokenExpiration')}
+                    error={numberError(values.tokenExpiration, 60, 31536000)}
+                    hint="For tokens that a program gets from the router in exchange for an API key."
+                  />
+                  <TextField
+                    label="Secret of own tokens (bytes)"
+                    inputMode="numeric"
+                    placeholder="32"
+                    {...field('tokenSecretLength')}
+                    error={numberError(values.tokenSecretLength, 16, 65535)}
+                    hint="The length of the secret that the router signs them with."
+                  />
+                </SimpleGrid>
+              </Stack>
+            </OptionalFieldset>
             <Fieldset legend="Requests">
               <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                 <TextField
@@ -263,6 +361,11 @@ function HttpsSettings({ config }: { config: QueuedNode<HttpsConfig> }) {
                   label="Check paths strictly"
                   {...field('restStrict')}
                   hint="Requests with a path that VyOS doesn't know fail instead of being ignored."
+                />
+                <CheckField
+                  label="Log failed commits in detail"
+                  {...field('restDebug')}
+                  hint="For the developers of VyOS. Older versions of VyOS don't have this option."
                 />
               </Stack>
             </Fieldset>

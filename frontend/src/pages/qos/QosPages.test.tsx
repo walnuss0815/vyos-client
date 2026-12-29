@@ -91,6 +91,7 @@ describe('PoliciesPage', () => {
     await open('policies')
     expect(cells(region('Policies')).map((row) => row.slice(0, -1))).toEqual([
       ['LAB', 'Priority queue', '', '0', 'nothing', 'Old'],
+      ['SHORT', 'Drop tail', '', '', 'nothing', ''],
       ['SLOW', 'Rate control', '1mbit', '', 'nothing', ''],
       ['WAN-IN', 'Limiter', '50mbit', '0', 'nothing', ''],
       ['WAN-OUT', 'Shaper', '10mbit', '1', 'eth0', ''],
@@ -104,6 +105,65 @@ describe('PoliciesPage', () => {
         ['eth0', 'all', 'htb', '10.000 Mb', '10.000 Mb', '5  B', '7', '1', '2'],
       ]),
     )
+  })
+
+  it('shows the live status of CAKE with its delays', async () => {
+    load({ interface: { eth1: { egress: 'FAIR' } }, policy: { cake: { FAIR: {} } } })
+    server.use(
+      http.get('/api/qos/cake-status', () => {
+        const row = { type: 'cake', bandwidth: '', maxBw: '', packets: '7', drops: '1', queued: '0' }
+        const classes = [
+          { ...row, class: 'root', bytes: '2048' },
+          { ...row, class: 'Voice', bandwidth: '2500Kbit', bytes: '0', delay: '18us' },
+        ]
+        return HttpResponse.json({ interface: 'eth1', policyName: '', classes })
+      }),
+    )
+    await open('policies')
+    await waitFor(() =>
+      expect(cells(region('Live status'))).toEqual([
+        ['eth1', 'all', 'cake', '', '', '2.00 KB', '7', '1', '0', ''],
+        ['eth1', 'Voice', 'cake', '2500Kbit', '', '0 B', '7', '1', '0', '18us'],
+      ]),
+    )
+  })
+
+  it('adds an emulator, whose reordering needs a delay', async () => {
+    await open('policies', 'Add policy')
+    await userEvent.selectOptions(choice('Type'), 'network-emulator')
+    await fill(field('Name'), 'BAD')
+    await fill(field('Out of order (%)'), '5')
+    expect(field('Out of order (%)')).toHaveAccessibleDescription('Needs a delay.')
+    await fill(field('Delay (ms)'), '100')
+    await fill(field('Lost packets (%)'), '2')
+    await queue()
+    const base = path('policy', 'network-emulator', 'BAD')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...base, 'delay'], value: '100' },
+      { op: 'set', path: [...base, 'loss'], value: '2' },
+      { op: 'set', path: [...base, 'reordering'], value: '5' },
+    ])
+  })
+
+  it('sets when random-detect drops packets of each importance', async () => {
+    load({ policy: { 'random-detect': { RED: { precedence: { '0': { 'maximum-threshold': '30' } } } } } })
+    await open('policies', 'Edit QoS policy RED')
+    expect(field('IP precedence')).toBeDisabled()
+    await fill(field('Drop from (packets)'), '30')
+    expect(field('Drop most at (packets)')).toHaveAccessibleDescription(/^Has to be more than 30/)
+    await fill(field('Drop from (packets)'), '10')
+    await click('Add precedence')
+    const second = within(screen.getByRole('group', { name: 'precedence 2' }))
+    expect(second.getByRole('textbox', { name: 'IP precedence' })).toHaveValue('1')
+    await fill(second.getByRole('textbox', { name: 'Queue length (packets)' }), '17')
+    expect(second.getByText("Can't be more than the length of the queue.")).toBeInTheDocument()
+    await fill(second.getByRole('textbox', { name: 'Queue length (packets)' }), '60')
+    await queue()
+    const base = path('policy', 'random-detect', 'RED', 'precedence')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...base, '0', 'minimum-threshold'], value: '10' },
+      { op: 'set', path: [...base, '1', 'queue-limit'], value: '60' },
+    ])
   })
 
   it('adds a shaper with what VyOS needs', async () => {

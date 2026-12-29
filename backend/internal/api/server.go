@@ -213,6 +213,7 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /api/high-availability/conntrack-sync/status", authed(s.handleConntrackSyncStatus))
 
 	mux.Handle("GET /api/qos/shaper-status", authed(s.handleQosShaperStatus))
+	mux.Handle("GET /api/qos/cake-status", authed(s.handleQosCakeStatus))
 
 	mux.Handle("GET /api/pki/expiry", authed(s.handlePKIExpiry))
 

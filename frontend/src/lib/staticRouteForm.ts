@@ -1,5 +1,5 @@
 import { entryOps, fieldOps, readFields, type FieldPaths } from './configOps'
-import { asArray, child, isRecord } from './configTree'
+import { asArray, asString, child, isRecord } from './configTree'
 import { compareNames } from './sortable'
 import type { ConfigOp } from './vyosApi'
 
@@ -12,6 +12,14 @@ export interface RoutePath {
   via: string
   distance: string
   disabled: boolean
+  vrf: string
+  segments: string
+  /** From here on only for a next hop. */
+  interface: string
+  bfd: boolean
+  bfdProfile: string
+  bfdMultiHop: boolean
+  bfdSource: string
 }
 
 /** Drops the traffic: without a word as "blackhole", with an error to the
@@ -20,9 +28,11 @@ export interface Discard {
   active: boolean
   distance: string
   tag: string
+  disabled: boolean
 }
 
 export interface StaticRouteValues {
+  description: string
   nextHops: RoutePath[]
   interfaces: RoutePath[]
   /** IPv4 only. */
@@ -33,20 +43,45 @@ export interface StaticRouteValues {
 
 export interface StaticRoute extends StaticRouteValues {
   destination: string
-  /** Not in the form, because only newer versions of VyOS have it. */
-  disabledDiscards: DiscardKind[]
 }
 
 export const DISCARD_KINDS = ['blackhole', 'reject'] as const
 export type DiscardKind = (typeof DISCARD_KINDS)[number]
 
-const PATH_FIELDS: FieldPaths<Omit<RoutePath, 'via'>> = { distance: ['distance'], disabled: ['disable'] }
-const DISCARD_FIELDS: FieldPaths<Discard> = { active: [], distance: ['distance'], tag: ['tag'] }
+const PATH_FIELDS: FieldPaths<Omit<RoutePath, 'via'>> = {
+  distance: ['distance'],
+  disabled: ['disable'],
+  vrf: ['vrf'],
+  segments: ['segments'],
+  interface: ['interface'],
+  bfd: ['bfd'],
+  bfdProfile: ['bfd', 'profile'],
+  bfdMultiHop: ['bfd', 'multi-hop'],
+  bfdSource: ['bfd', 'multi-hop', 'source-address'],
+}
+const DISCARD_FIELDS: FieldPaths<Discard> = {
+  active: [],
+  distance: ['distance'],
+  tag: ['tag'],
+  disabled: ['disable'],
+}
 
-export const blankRoutePath = (): RoutePath => ({ via: '', distance: '', disabled: false })
-export const blankDiscard = (): Discard => ({ active: false, distance: '', tag: '' })
+export const blankRoutePath = (): RoutePath => ({
+  via: '',
+  distance: '',
+  disabled: false,
+  vrf: '',
+  segments: '',
+  interface: '',
+  bfd: false,
+  bfdProfile: '',
+  bfdMultiHop: false,
+  bfdSource: '',
+})
+export const blankDiscard = (): Discard => ({ active: false, distance: '', tag: '', disabled: false })
 
 export const blankStaticRoute = (): StaticRouteValues => ({
+  description: '',
   nextHops: [],
   interfaces: [],
   dhcpInterfaces: [],
@@ -68,15 +103,23 @@ export const isDefaultRoute = (destination: string) => destination.endsWith('/0'
 
 /** Each path of a route in short, such as "192.0.2.1 distance 10". */
 export function describePaths(route: StaticRoute): string[] {
-  const describe = (path: string, { distance, tag, disabled }: Partial<RoutePath & Discard>) =>
-    [path, distance && `distance ${distance}`, tag && `tag ${tag}`, disabled && '(disabled)'].filter(Boolean).join(' ')
+  const describe = (path: string, options: Partial<RoutePath & Discard>) =>
+    [
+      path,
+      options.interface && `on ${options.interface}`,
+      options.vrf && `in VRF ${options.vrf}`,
+      options.distance && `distance ${options.distance}`,
+      options.tag && `tag ${options.tag}`,
+      options.bfd && 'with BFD',
+      options.disabled && '(disabled)',
+    ]
+      .filter(Boolean)
+      .join(' ')
   const paths = [
     ...route.nextHops.map((path) => describe(path.via, path)),
     ...route.interfaces.map((path) => describe(path.via, path)),
     ...route.dhcpInterfaces.map((name) => `DHCP gateway on ${name}`),
-    ...DISCARD_KINDS.filter((kind) => route[kind].active).map((kind) =>
-      describe(kind, { ...route[kind], disabled: route.disabledDiscards.includes(kind) }),
-    ),
+    ...DISCARD_KINDS.filter((kind) => route[kind].active).map((kind) => describe(kind, route[kind])),
   ]
   return paths.length > 0 ? paths : ['none']
 }
@@ -89,12 +132,12 @@ export function parseStaticRoutes(protocols: unknown, family: RouteFamily, table
     .sort(([a], [b]) => compareNames(a, b))
     .map(([destination, route]) => ({
       destination,
+      description: asString(child(route, 'description')) ?? '',
       nextHops: parsePaths(child(route, 'next-hop')),
       interfaces: parsePaths(child(route, 'interface')),
       dhcpInterfaces: asArray(child(route, 'dhcp-interface')),
       blackhole: readFields(child(route, 'blackhole'), blankDiscard(), DISCARD_FIELDS),
       reject: readFields(child(route, 'reject'), blankDiscard(), DISCARD_FIELDS),
-      disabledDiscards: DISCARD_KINDS.filter((kind) => child(child(route, kind), 'disable') !== undefined),
     }))
 }
 
@@ -107,6 +150,17 @@ function parsePaths(node: unknown): RoutePath[] {
     }))
 }
 
+/** Drops what belongs to an option that is off. */
+function withoutUnused(path: RoutePath): RoutePath {
+  const bfdMultiHop = path.bfd && path.bfdMultiHop
+  return {
+    ...path,
+    bfdMultiHop,
+    bfdProfile: path.bfd ? path.bfdProfile : '',
+    bfdSource: bfdMultiHop ? path.bfdSource : '',
+  }
+}
+
 export function staticRouteToOps(
   family: RouteFamily,
   destination: string,
@@ -116,22 +170,39 @@ export function staticRouteToOps(
 ): ConfigOp[] {
   const base = staticRoutePath(family, destination, table)
   const old = before ?? blankStaticRoute()
+  const { via: _, ...blank } = blankRoutePath()
   const pathOps = (node: string, key: 'nextHops' | 'interfaces') =>
     entryOps({
       path: [...base, node],
       id: 'via',
       before: old[key],
-      after: after[key],
-      blank: { distance: '', disabled: false },
+      after: after[key].map(withoutUnused),
+      blank,
       fields: PATH_FIELDS,
+      nodes: [['bfd'], ['bfd', 'multi-hop']],
     })
 
   return [
     ...pathOps('next-hop', 'nextHops'),
     ...pathOps('interface', 'interfaces'),
-    ...fieldOps<StaticRouteValues>(base, old, after, { dhcpInterfaces: ['dhcp-interface'] }),
+    ...fieldOps<StaticRouteValues>(base, old, after, {
+      description: ['description'],
+      dhcpInterfaces: ['dhcp-interface'],
+    }),
     ...DISCARD_KINDS.flatMap((kind) =>
       fieldOps([...base, kind], old[kind], after[kind].active ? after[kind] : blankDiscard(), DISCARD_FIELDS, [[]]),
     ),
   ]
 }
+
+const SETTINGS_FIELDS = { routeMap: ['route-map'] }
+
+/** Reads what applies to all static routes from the configuration below
+ * `protocols`. */
+export const parseStaticSettings = (protocols: unknown) =>
+  readFields(child(protocols, 'static'), { routeMap: '' }, SETTINGS_FIELDS)
+
+type StaticSettings = ReturnType<typeof parseStaticSettings>
+
+export const staticSettingsToOps = (before: StaticSettings, after: StaticSettings): ConfigOp[] =>
+  fieldOps(['protocols', 'static'], before, after, SETTINGS_FIELDS)

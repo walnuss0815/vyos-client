@@ -3,6 +3,7 @@ package vyos
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
 )
 
@@ -20,9 +21,8 @@ import (
 // policy type (shaper-hfsc, limiter, cake, fq-codel, priority-queue,
 // round-robin, rate-control), this command silently returns an empty
 // class list rather than an error - VyOS's own op-mode script has no
-// equivalent stats view for those types at all (cake has a separate,
-// differently-shaped `show qos cake interface <ifname>` command, not
-// implemented here).
+// equivalent stats view for those types at all, except for cake: see
+// ParseQosCakeStatus.
 type QosShaperClassStats struct {
 	Class     string
 	Type      string
@@ -32,6 +32,8 @@ type QosShaperClassStats struct {
 	Packets   string
 	Drops     string
 	Queued    string
+	// Delay is how long packets wait on average. Only for cake.
+	Delay string
 }
 
 // QosShaperStatus is a parsed `show qos shaper interface <ifname>`.
@@ -96,4 +98,73 @@ func (c *Client) ShowQosShaperStatus(ctx context.Context, ifname string) (*QosSh
 		return nil, err
 	}
 	return ParseQosShaperStatus(raw)
+}
+
+var (
+	qosCakeSentPattern    = regexp.MustCompile(`^Sent (\d+) bytes (\d+) pkt \(dropped (\d+),`)
+	qosCakeBacklogPattern = regexp.MustCompile(`^backlog (\d+)b `)
+	qosCakeColumnGap      = regexp.MustCompile(`\s{2,}`)
+)
+
+// ParseQosCakeStatus parses `show qos cake interface <ifname>`: the text of
+// `tc -s qdisc`, with the totals first and then a table with a column for each
+// of the classes that CAKE sorts packets into by their DSCP. The first row of
+// the result, "root", are the totals. Bytes are plain numbers here.
+//
+// VyOS answers with nothing if the interface has no cake policy.
+func ParseQosCakeStatus(raw string) ([]QosShaperClassStats, error) {
+	if strings.TrimSpace(raw) == "" {
+		return []QosShaperClassStats{}, nil
+	}
+	if !strings.HasPrefix(strings.TrimSpace(raw), "qdisc cake") {
+		return nil, fmt.Errorf("vyos: unrecognized 'show qos cake' output")
+	}
+
+	classes := []QosShaperClassStats{{Class: "root", Type: "cake"}}
+	previous := ""
+	for _, line := range strings.Split(raw, "\n") {
+		trimmed := strings.TrimSpace(line)
+		fields := strings.Fields(trimmed)
+		if m := qosCakeSentPattern.FindStringSubmatch(trimmed); m != nil {
+			classes[0].Bytes, classes[0].Packets, classes[0].Drops = m[1], m[2], m[3]
+		} else if m := qosCakeBacklogPattern.FindStringSubmatch(trimmed); m != nil && len(classes) == 1 {
+			classes[0].Queued = m[1]
+		} else if len(fields) > 1 && fields[0] == "thresh" {
+			for _, name := range qosCakeColumnGap.Split(previous, -1) {
+				classes = append(classes, QosShaperClassStats{Class: name, Type: "cake"})
+			}
+		}
+		// The names contain spaces, but the values don't.
+		if len(classes) > 1 && len(fields) == len(classes) {
+			for i, value := range fields[1:] {
+				class := &classes[i+1]
+				switch fields[0] {
+				case "thresh":
+					class.Bandwidth = value
+				case "av_delay":
+					class.Delay = value
+				case "backlog":
+					class.Queued = strings.TrimSuffix(value, "b")
+				case "pkts":
+					class.Packets = value
+				case "bytes":
+					class.Bytes = value
+				case "drops":
+					class.Drops = value
+				}
+			}
+		}
+		previous = trimmed
+	}
+	return classes, nil
+}
+
+// ShowQosCakeStatus runs `show qos cake interface <ifname>`, see
+// ParseQosCakeStatus.
+func (c *Client) ShowQosCakeStatus(ctx context.Context, ifname string) ([]QosShaperClassStats, error) {
+	raw, err := c.Show(ctx, []string{"qos", "cake", "interface", ifname})
+	if err != nil {
+		return nil, err
+	}
+	return ParseQosCakeStatus(raw)
 }

@@ -3,6 +3,7 @@ import { BLANK_QOS_POLICY, QOS_POLICY_TYPES, qosPolicyToOps, type QosPolicy } fr
 import type { Queued } from '../../lib/queuedRows'
 import EntryDrawer from '../EntryDrawer'
 import QosOptionFields from './QosOptionFields'
+import QosPrecedenceFields from './QosPrecedenceFields'
 
 interface QosPolicyFormProps {
   /** undefined = adding a new policy. */
@@ -29,7 +30,7 @@ export default function QosPolicyForm({ policy, policies, isChecked, onClose }: 
       onClose={onClose}
     >
       {({ values, update, submitted }) => {
-        const { help, classes } = QOS_POLICY_TYPES[values.type]
+        const { help, classes, hasPrecedences } = QOS_POLICY_TYPES[values.type]
         const options = {
           type: values.type,
           submitted,
@@ -60,6 +61,12 @@ export default function QosPolicyForm({ policy, policies, isChecked, onClose }: 
                 Object.entries(changed).forEach(([key, value]) => update(key as keyof QosPolicy, value as never))
               }
             />
+            {hasPrecedences && (
+              <QosPrecedenceFields
+                value={values.precedences}
+                onChange={(precedences) => update('precedences', precedences)}
+              />
+            )}
             {hasRate && (
               <Fieldset legend="Traffic without a class">
                 <QosOptionFields

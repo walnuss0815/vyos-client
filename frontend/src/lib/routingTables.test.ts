@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseRoutingTables, tableLabel, tableState, tableToOps } from './routingTables'
-import { blankStaticRoute, parseStaticRoutes, staticRouteToOps } from './staticRouteForm'
+import { blankRoutePath, blankStaticRoute, parseStaticRoutes, staticRouteToOps } from './staticRouteForm'
 
 const PROTOCOLS = {
   static: {
@@ -31,7 +31,7 @@ describe('routing tables', () => {
     expect(tableToOps('100', undefined, '')).toEqual([{ op: 'set', path: PATH }])
     expect(tableToOps('100', undefined, 'VPN')).toEqual([{ op: 'set', path: [...PATH, 'description'], value: 'VPN' }])
     expect(tableToOps('100', 'VPN', '')).toEqual([{ op: 'delete', path: [...PATH, 'description'] }])
-    const route = { ...blankStaticRoute(), interfaces: [{ via: 'wg0', distance: '', disabled: false }] }
+    const route = { ...blankStaticRoute(), interfaces: [{ ...blankRoutePath(), via: 'wg0' }] }
     expect(staticRouteToOps('ipv6', '::/0', undefined, route, '100')).toEqual([
       { op: 'set', path: [...PATH, 'route6', '::/0', 'interface', 'wg0'] },
     ])

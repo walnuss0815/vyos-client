@@ -5,6 +5,13 @@ import type { ConfigOp } from './vyosApi'
 export const SNMP_ACCESS_MODES = ['ro', 'rw']
 export const SNMP_PROTOCOLS = ['udp', 'tcp']
 
+/** Parts of the tree that are off because they can be very large. */
+export const SNMP_OIDS = ['ip-forward', 'ip-route-table', 'ip-net-to-media-table', 'ip-net-to-physical-phys-address']
+export const SNMP_INTERFACE_TYPES = [
+  ...['br', 'bond', 'dum', 'eth', 'gnv', 'macsec', 'peth', 'sstpc'],
+  ...['tun', 'veth', 'vti', 'vtun', 'vxlan', 'wg', 'wlan', 'wwan'],
+]
+
 export const snmpPath = (...rest: string[]) => ['service', 'snmp', ...rest]
 
 // --- settings of all versions, and v1/v2c
@@ -21,6 +28,12 @@ interface SnmpTrapTarget {
   port: string
 }
 
+/** A program whose output SNMP offers as a value. */
+interface SnmpScript {
+  name: string
+  script: string
+}
+
 export interface SnmpValues {
   contact: string
   location: string
@@ -29,6 +42,12 @@ export interface SnmpValues {
   listenAddresses: SnmpListenAddress[]
   trapSource: string
   trapTargets: SnmpTrapTarget[]
+  vrf: string
+  enabledOids: string[]
+  interfaceTypes: string[]
+  maxInterfaces: string
+  smuxPeers: string[]
+  scripts: SnmpScript[]
 }
 
 export interface SnmpCommunityValues {
@@ -55,6 +74,12 @@ const BLANK: SnmpValues = {
   listenAddresses: [],
   trapSource: '',
   trapTargets: [],
+  vrf: '',
+  enabledOids: [],
+  interfaceTypes: [],
+  maxInterfaces: '',
+  smuxPeers: [],
+  scripts: [],
 }
 
 const PATHS: FieldPaths<SnmpValues> = {
@@ -63,7 +88,15 @@ const PATHS: FieldPaths<SnmpValues> = {
   description: ['description'],
   protocol: ['protocol'],
   trapSource: ['trap-source'],
+  vrf: ['vrf'],
+  enabledOids: ['oid-enable'],
+  interfaceTypes: ['mib', 'interface'],
+  maxInterfaces: ['mib', 'interface-max'],
+  smuxPeers: ['smux-peer'],
 }
+
+const SCRIPT = { id: 'name' as const, blank: { script: '' }, fields: { script: ['script'] } }
+const scriptsPath = ['script-extensions', 'extension-name']
 
 const LISTEN_ADDRESS = { id: 'address' as const, blank: { port: '' }, fields: { port: ['port'] } }
 
@@ -92,6 +125,7 @@ export function parseSnmp(node: unknown): SnmpConfig {
     enabled: node !== undefined,
     communities: parseSnmpCommunities(node),
     listenAddresses: readEntries<SnmpListenAddress, 'address'>(child(node, 'listen-address'), LISTEN_ADDRESS),
+    scripts: readEntries<SnmpScript, 'name'>(scriptsPath.reduce(child, node), SCRIPT),
     trapTargets: childEntries(node, 'trap-target').map(([address, target]) => ({
       ...readFields(target, { port: '' }, { port: ['port'] }),
       address,
@@ -118,6 +152,12 @@ export function snmpToOps(before: SnmpValues, after: SnmpValues): ConfigOp[] {
       after: after.trapTargets.map(target),
       blank: { community: undefined, port: '' },
       fields: { community: ['community'], port: ['port'] },
+    }),
+    ...entryOps<SnmpScript, 'name'>({
+      path: snmpPath(...scriptsPath),
+      before: before.scripts,
+      after: after.scripts,
+      ...SCRIPT,
     }),
   ]
 }

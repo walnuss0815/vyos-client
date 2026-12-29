@@ -224,6 +224,18 @@ export function HaproxyBackendMoreFields(form: HaproxyBackendFieldsProps) {
               Someone between the router and the servers could read and change the traffic without being noticed.
             </Alert>
           )}
+          {(values.caCertificate || values.noVerify) && (
+            <CheckField
+              label="Only for the health checks"
+              {...field('checksOnly')}
+              error={
+                values.checksOnly && !values.servers.some(({ check }) => check)
+                  ? 'Switch on “Check the server” for at least one server.'
+                  : undefined
+              }
+              hint="The requests go to the servers as they are. For clients that already encrypt them up to the server, in tcp mode. Older versions of VyOS don't have this option."
+            />
+          )}
         </Stack>
       </Fieldset>
       <RulesField

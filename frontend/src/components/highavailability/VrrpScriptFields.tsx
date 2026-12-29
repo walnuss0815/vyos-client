@@ -13,7 +13,7 @@ interface VrrpScriptFieldsProps {
 
 /** The health check and the scripts of a VRRP group or sync group. */
 export default function VrrpScriptFields({ values, onChange, healthCheckError }: VrrpScriptFieldsProps) {
-  const { healthPing, healthScript, healthFailureCount, healthInterval } = values
+  const { healthPing, healthScript, healthFailureCount, healthInterval, healthTimeout } = values
   const { scriptMaster, scriptBackup, scriptFault, scriptStop } = values
 
   function field(key: keyof VrrpScripts) {
@@ -24,7 +24,7 @@ export default function VrrpScriptFields({ values, onChange, healthCheckError }:
     <>
       <OptionalFieldset
         legend="Health check"
-        empty={!healthPing && !healthScript && !healthFailureCount && !healthInterval}
+        empty={!healthPing && !healthScript && !healthFailureCount && !healthInterval && !healthTimeout}
       >
         <SimpleGrid cols={2} spacing="xs">
           <TextField
@@ -53,6 +53,14 @@ export default function VrrpScriptFields({ values, onChange, healthCheckError }:
             placeholder="60"
             {...field('healthInterval')}
             error={numberError(healthInterval, 1, Infinity) && 'Enter a number from 1.'}
+          />
+          <TextField
+            label="Timeout (seconds)"
+            inputMode="numeric"
+            placeholder="the interval"
+            {...field('healthTimeout')}
+            error={numberError(healthTimeout, 1, Infinity) && 'Enter a number from 1.'}
+            hint="A check that takes longer is stopped and counts as failed. Older versions of VyOS don't have this option."
           />
         </SimpleGrid>
       </OptionalFieldset>

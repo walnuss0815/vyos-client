@@ -12,6 +12,7 @@ import {
   settingsForm,
   tableRow,
   textField,
+  vyosHas,
 } from './helpers'
 
 // Leave nothing behind on the shared VM (see resetConfig).
@@ -25,6 +26,7 @@ test.afterEach(() => resetConfig([['load-balancing', 'haproxy']]))
  * 5737) and never answer. Port 8443 is not used by anything else on the VM.
  */
 test('sets up HAProxy services and backends through real VyOS commits', async ({ page }) => {
+  const hasChecksOnly = await vyosHas('load-balancing', 'haproxy', 'backend', 'e2e-app', 'ssl', 'checks-only')
   await login(page)
   await page.goto('/load-balancing/haproxy')
   await expect(page.getByText('HAProxy is not set up on the router.')).toBeVisible()
@@ -84,6 +86,8 @@ test('sets up HAProxy services and backends through real VyOS commits', async ({
   await backend.getByRole('checkbox', { name: 'Check the server' }).check()
   await backend.getByRole('checkbox', { name: 'Send an HTTP request' }).check()
   await textField(backend, 'Path').fill('/health')
+  await backend.getByRole('checkbox', { name: 'Encrypt without checking the certificates' }).check()
+  if (hasChecksOnly) await backend.getByRole('checkbox', { name: 'Only for the health checks' }).check()
   await queueSettings(backend)
   await page.getByRole('link', { name: 'HAProxy' }).first().click()
   await page.getByRole('button', { name: 'Delete HAProxy backend e2e-images' }).click()
@@ -98,6 +102,7 @@ test('sets up HAProxy services and backends through real VyOS commits', async ({
   await expect(choiceField(settings, 'Lowest TLS version')).toHaveValue('1.2')
   await page.getByRole('link', { name: 'e2e-app' }).click()
   await expect(textField(backend, 'Path')).toHaveValue('/health')
+  if (hasChecksOnly) await expect(backend.getByRole('checkbox', { name: 'Only for the health checks' })).toBeChecked()
   await expect(backend.getByRole('checkbox', { name: 'Check the server' })).toBeChecked()
 
   // VyOS doesn't accept HAProxy without services and backends.

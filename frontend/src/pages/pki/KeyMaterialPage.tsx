@@ -14,12 +14,15 @@ import TextField from '../../components/TextField'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import type { Secret } from '../../lib/configOps'
 import { newNameError } from '../../lib/fieldChecks'
-import { pemError } from '../../lib/pem'
+import { pemError, privateKeyError, type PrivateKeyValues } from '../../lib/pem'
 import {
   blankKeyPairFormValues,
   dhFormToOps,
   keyPairFormToOps,
   keyPairToFormValues,
+  opensshFormToOps,
+  opensshPrivateKeyError,
+  opensshPublicKeyError,
   type PKIKeyPairFormValues,
 } from '../../lib/pkiKeyMaterialForm'
 import {
@@ -29,10 +32,11 @@ import {
   parseOpenvpnKeys,
   type OpenvpnKey,
 } from '../../lib/openvpnKeyForm'
-import { parsePKIConfig, pkiDHPath, pkiKeyPairPath, pkiNameError } from '../../lib/pkiParse'
-import type { PKIDHParams, PKIKeyPair } from '../../lib/pkiTypes'
+import { parsePKIConfig, pkiDHPath, pkiKeyPairPath, pkiNameError, pkiOpensshPath } from '../../lib/pkiParse'
+import type { PKIDHParams, PKIKeyPair, PKIOpensshKey } from '../../lib/pkiTypes'
 import type { Queued } from '../../lib/queuedRows'
 import { compareStrings } from '../../lib/sortable'
+import type { ConfigOp } from '../../lib/vyosApi'
 import { queueChanges } from '../../store/pendingChanges'
 
 const keyPairColumns: Column<PKIKeyPair>[] = [
@@ -51,9 +55,17 @@ export default function KeyMaterialPage() {
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load PKI configuration.">
       <KeyPairs
+        {...KEY_PAIRS}
         pairs={rows(
           (pki) => parsePKIConfig(pki).keyPairs,
           (pair) => pkiKeyPairPath(pair.name),
+        )}
+      />
+      <KeyPairs
+        {...OPENSSH_KEYS}
+        pairs={rows(
+          (pki) => parsePKIConfig(pki).opensshKeys,
+          (key) => pkiOpensshPath(key.name),
         )}
       />
       <DHParameters
@@ -67,56 +79,93 @@ export default function KeyMaterialPage() {
   )
 }
 
-function KeyPairs({ pairs }: { pairs: Queued<PKIKeyPair>[] }) {
-  const [form, setForm] = useState<{ pair?: PKIKeyPair }>()
+/** What differs between the two kinds of keys. */
+interface KeyKind<K extends PKIKeyPair> {
+  title: string
+  help: string
+  noun: string
+  path: (name: string, ...rest: string[]) => string[]
+  toOps: (name: string, before: K | undefined, values: PKIKeyPairFormValues) => ConfigOp[]
+  publicKeyHint: string
+  checkPublicKey: (text: Secret) => string | undefined
+  checkPrivateKey: (values: PrivateKeyValues) => string | undefined
+}
+
+const KEY_PAIRS: KeyKind<PKIKeyPair> = {
+  title: 'Key pairs',
+  help: 'Keys without a certificate, for example for IPsec.',
+  noun: 'key pair',
+  path: pkiKeyPairPath,
+  toOps: keyPairFormToOps,
+  publicKeyHint: 'Paste the whole text of the key file. The BEGIN and END lines can stay.',
+  checkPublicKey: (text) => pemError(text ?? '', 'publicKey'),
+  checkPrivateKey: privateKeyError,
+}
+
+const OPENSSH_KEYS: KeyKind<PKIOpensshKey> = {
+  title: 'OpenSSH keys',
+  help: 'Keys in the format of ssh-keygen. SSH can trust one as the CA that signs the keys of users: that only needs its public key.',
+  noun: 'OpenSSH key',
+  path: pkiOpensshPath,
+  toOps: opensshFormToOps,
+  publicKeyHint: 'Paste the line of the .pub file. VyOS only accepts RSA keys here.',
+  checkPublicKey: opensshPublicKeyError,
+  checkPrivateKey: opensshPrivateKeyError,
+}
+
+function KeyPairs<K extends PKIKeyPair>({ pairs, ...kind }: KeyKind<K> & { pairs: Queued<K>[] }) {
+  const { title, help, noun, path } = kind
+  const [form, setForm] = useState<{ pair?: K }>()
 
   return (
     <Section
-      title="Key pairs"
-      help="Keys without a certificate, for example for IPsec."
-      action={<Button onClick={() => setForm({})}>Add key pair</Button>}
+      title={title}
+      help={help}
+      action={<Button onClick={() => setForm({})}>Add {noun}</Button>}
     >
       <DataTable
         rows={pairs}
         rowKey={(pair) => pair.name}
         columns={keyPairColumns}
         actions={(pair) => {
-          const target = `key pair ${pair.name}`
+          const target = `${noun} ${pair.name}`
           return (
             <>
               {pair.queued !== 'deleted' && <RowAction kind="edit" target={target} onClick={() => setForm({ pair })} />}
-              <DeleteAction row={pair} path={pkiKeyPairPath(pair.name)} target={target} />
+              <DeleteAction row={pair} path={path(pair.name)} target={target} />
             </>
           )
         }}
-        empty="No key pairs yet."
+        empty={`No ${noun}s yet.`}
       />
-      {form && <KeyPairForm pair={form.pair} pairs={pairs} onClose={() => setForm(undefined)} />}
+      {form && <KeyPairForm kind={kind} pair={form.pair} pairs={pairs} onClose={() => setForm(undefined)} />}
     </Section>
   )
 }
 
-interface KeyPairFormProps {
-  /** undefined = adding a new key pair. */
-  pair?: PKIKeyPair
-  pairs: Queued<PKIKeyPair>[]
+interface KeyPairFormProps<K extends PKIKeyPair> {
+  kind: KeyKind<K>
+  /** undefined = adding a new key. */
+  pair?: K
+  pairs: Queued<K>[]
   onClose: () => void
 }
 
-function KeyPairForm({ pair, pairs, onClose }: KeyPairFormProps) {
+function KeyPairForm<K extends PKIKeyPair>({ kind, pair, pairs, onClose }: KeyPairFormProps<K>) {
+  const { noun, path } = kind
   const [nameInput, setNameInput] = useState(pair?.name ?? '')
   const [values, setValues] = useState(pair ? keyPairToFormValues(pair) : blankKeyPairFormValues())
 
   const name = nameInput.trim()
-  const ops = keyPairFormToOps(name, pair, values)
+  const ops = kind.toOps(name, pair, values)
 
   const update = (changed: Partial<PKIKeyPairFormValues>) => setValues((v) => ({ ...v, ...changed }))
 
   return (
     <FormDrawer
-      title={pair ? `Edit key pair ${name}` : 'Add key pair'}
+      title={pair ? `Edit ${noun} ${name}` : `Add ${noun}`}
       dirty={pair ? ops.length > 0 : name !== '' || ops[0].path.length > 3}
-      onSubmit={() => queueChanges(ops, { kind: pair ? 'changed' : 'new', text: `key pair ${name}` })}
+      onSubmit={() => queueChanges(ops, { kind: pair ? 'changed' : 'new', text: `${noun} ${name}` })}
       onClose={onClose}
     >
       {(submitted) => (
@@ -141,15 +190,16 @@ function KeyPairForm({ pair, pairs, onClose }: KeyPairFormProps) {
             value={values.publicKey}
             onChange={(publicKey) => update({ publicKey })}
             isSet={!!pair?.hasPublicKey}
-            path={pkiKeyPairPath(name, 'public', 'key')}
-            error={pemError(values.publicKey ?? '', 'publicKey')}
-            hint="Paste the whole text of the key file. The BEGIN and END lines can stay."
+            path={path(name, 'public', 'key')}
+            error={kind.checkPublicKey(values.publicKey)}
+            hint={kind.publicKeyHint}
           />
           <PrivateKeyFields
             values={values}
             onChange={update}
             isSet={!!pair?.hasPrivateKey}
-            path={pkiKeyPairPath(name, 'private', 'key')}
+            path={path(name, 'private', 'key')}
+            check={kind.checkPrivateKey}
           />
         </Stack>
       )}

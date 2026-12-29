@@ -1,15 +1,20 @@
 import { entryOps, fieldOps } from './configOps'
 import { zonePath } from './firewallParse'
-import type { FirewallZone, ZoneSettings } from './firewallTypes'
+import type { FirewallFamily, FirewallZone, RulesetNames, ZoneSettings, ZoneWithin } from './firewallTypes'
 import type { ConfigOp } from './vyosApi'
+
+const NO_RULESETS: RulesetNames = { name: '', ipv6Name: '' }
 
 /** The settings of a new zone. */
 export const blankZone: ZoneSettings = {
   description: '',
   localZone: false,
   interfaces: [],
+  vrfs: [],
+  defaultRulesets: NO_RULESETS,
   defaultAction: 'drop',
   defaultLog: false,
+  within: { filter: '', ...NO_RULESETS },
   from: [],
 }
 
@@ -27,9 +32,19 @@ export function zoneToOps(
       description: ['description'],
       localZone: ['local-zone'],
       interfaces: oldMemberPath ? ['interface'] : ['member', 'interface'],
+      vrfs: ['member', 'vrf'],
       defaultAction: ['default-action'],
       defaultLog: ['default-log'],
     }),
+    // VyOS rejects both nodes when they are empty.
+    ...fieldOps<RulesetNames>(
+      zonePath(name, 'default-firewall'),
+      old.defaultRulesets,
+      after.defaultRulesets,
+      { name: ['name'], ipv6Name: ['ipv6-name'] },
+      [[]],
+    ),
+    ...withinOps(zonePath(name, 'intra-zone-filtering'), old.within, after.within),
     ...entryOps({
       path: zonePath(name, 'from'),
       id: 'zone',
@@ -40,6 +55,41 @@ export function zoneToOps(
       nodes: [[]],
     }),
   ]
+}
+
+function withinOps(path: string[], before: ZoneWithin, after: ZoneWithin): ConfigOp[] {
+  const fields = ({ filter, name, ipv6Name }: ZoneWithin) => ({
+    action: filter === 'ruleset' ? '' : filter,
+    ...(filter === 'ruleset' ? { name, ipv6Name } : NO_RULESETS),
+  })
+  return fieldOps(
+    path,
+    fields(before),
+    fields(after),
+    { action: ['action'], name: ['firewall', 'name'], ipv6Name: ['firewall', 'ipv6-name'] },
+    [[], ['firewall']],
+  )
+}
+
+/** What applies to traffic of one family from one zone to another: a ruleset,
+ * or the default action without one. */
+export function appliedBetween(
+  from: string,
+  to: FirewallZone,
+  family: FirewallFamily,
+  zones: FirewallZone[],
+): { ruleset: string; isDefault: boolean; action: string } {
+  const key = family === 'ipv6' ? 'ipv6Name' : 'name'
+  const own = to.from.find((source) => source.zone === from)
+  const local = zones.find((zone) => zone.localZone && zone.name === from)
+  // What the router sends: VyOS then skips the defaults of the target zone if it
+  // has any ruleset for the router, and ends with the action of the local zone.
+  const fallback = local && own ? '' : to.defaultRulesets[key]
+  return {
+    ruleset: own?.[key] || fallback,
+    isDefault: !own?.[key],
+    action: (local ?? to).defaultAction || 'drop',
+  }
 }
 
 /** What the commit or the router does if the zone is deleted, if it isn't

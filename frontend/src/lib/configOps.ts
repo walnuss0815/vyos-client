@@ -61,10 +61,12 @@ export function fieldOps<V extends object>(
     before: trimmed((before as Record<string, FieldValue>)[key]),
     after: trimmed((after as Record<string, FieldValue>)[key]),
   }))
-  const emptied = nodes.filter((node) => {
-    const inside = fields.filter(({ path }) => isBelow(path, node))
-    return inside.some((field) => !isEmpty(field.before)) && inside.every((field) => isEmpty(field.after))
-  })
+  const emptied = nodes
+    .filter((node) => {
+      const inside = fields.filter(({ path }) => isBelow(path, node))
+      return inside.some((field) => !isEmpty(field.before)) && inside.every((field) => isEmpty(field.after))
+    })
+    .filter((node, _, all) => !all.some((other) => other !== node && isBelow(node, other)))
 
   return [
     ...fields

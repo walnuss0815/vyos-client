@@ -43,6 +43,7 @@ describe('parseZones', () => {
         { zone: 'WAN', name: 'WAN-LAN-v4', ipv6Name: '' },
       ],
       vrfs: [],
+      within: { filter: '', name: '', ipv6Name: '' },
       defaultRulesets: { name: '', ipv6Name: '' },
       oldMemberPath: false,
     })

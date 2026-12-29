@@ -6,6 +6,7 @@ import {
   type PKIConfig,
   type PKIDHParams,
   type PKIKeyPair,
+  type PKIOpensshKey,
   type PKIX509Defaults,
 } from './pkiTypes'
 import { isRecord, asString, asStringArray, child, isFlagPresent } from './configTree'
@@ -90,6 +91,13 @@ function parseKeyPairs(root: unknown): PKIKeyPair[] {
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 
+function parseOpensshKeys(root: unknown): PKIOpensshKey[] {
+  return parseKeyPairs(root).map((pair) => ({
+    ...pair,
+    type: asString(child(child(child(root, pair.name), 'public'), 'type')) ?? '',
+  }))
+}
+
 // --- x509 defaults -----------------------------------------------------
 
 function parseX509Defaults(pki: unknown): PKIX509Defaults {
@@ -111,6 +119,7 @@ export function parsePKIConfig(pki: unknown): PKIConfig {
     certificates: parseCertificates(child(pki, 'certificate')),
     dhParams: parseDHParams(child(pki, 'dh')),
     keyPairs: parseKeyPairs(child(pki, 'key-pair')),
+    opensshKeys: parseOpensshKeys(child(pki, 'openssh')),
     x509Defaults: parseX509Defaults(pki),
   }
 }
@@ -136,6 +145,10 @@ export function pkiDHPath(name: string, ...rest: string[]): string[] {
 
 export function pkiKeyPairPath(name: string, ...rest: string[]): string[] {
   return ['pki', 'key-pair', name, ...rest]
+}
+
+export function pkiOpensshPath(name: string, ...rest: string[]): string[] {
+  return ['pki', 'openssh', name, ...rest]
 }
 
 export function pkiX509DefaultsPath(...rest: string[]): string[] {
