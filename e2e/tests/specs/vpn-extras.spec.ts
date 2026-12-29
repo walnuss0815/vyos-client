@@ -162,9 +162,11 @@ test('sets and clears the rare options of the VPN servers', async ({ page }) => 
     ]),
     [...IPSEC, 'ike-group', 'E2E-IKE', 'proposal', '10', 'dh-group', '14'],
   ])
-  // 2025.11 doesn't have these.
+  // Older versions don't have these.
   const hasFloodOptions = await vyosHas(...IPSEC, 'options', 'threads')
   const hasPpk = await vyosHas(...IPSEC, 'authentication', 'ppk', 'e2e')
+  const hasAlwaysSend = await vyosHas(...IPSEC, 'remote-access', 'connection', 'e2e-staff', 'authentication', 'always-send-cert')
+  const hasUnique = await vyosHas(...IPSEC, 'site-to-site', 'peer', 'e2e-dhcp', 'unique')
   const hasSignatures = await vyosHas(...L2TP, 'authentication', 'radius', 'message-authenticator', 'include-access-request')
   const tab = (name: string) =>
     page.getByRole('navigation', { name: 'VPN', exact: true }).getByRole('link', { name, exact: true }).click()
@@ -301,11 +303,11 @@ test('sets and clears the rare options of the VPN servers', async ({ page }) => 
   await addToList(drawer, 'Networks for the clients', '192.0.2.0/24')
   await open('Other options', drawer)
   await choiceField(drawer, 'VTI interface').fill('vti97')
-  // 2025.11 crashes with it.
+  // 2025.11 and 2026.02 crash with it.
   if (hasPpk) await textField(drawer, 'Only to port').fill('443')
   await textField(drawer, 'Replay window (packets)').fill('64')
+  if (hasAlwaysSend) await drawer.getByRole('checkbox', { name: 'Always send the certificate' }).check()
   if (hasPpk) {
-    await drawer.getByRole('checkbox', { name: 'Always send the certificate' }).check()
     await choiceField(drawer, 'Childless IKE').selectOption('allow')
     await open('Post-quantum key', drawer)
     await choiceField(drawer, 'Key ID').fill('e2e-id')
@@ -360,7 +362,7 @@ test('sets and clears the rare options of the VPN servers', async ({ page }) => 
   const peer = settingsForm(page, 'IPsec peer e2e-dhcp')
   await choiceField(peer, 'Local address').fill('192.0.2.1')
   await choiceField(peer, 'Or the address from DHCP on').fill('')
-  if (hasPpk) await choiceField(peer, 'Second session').selectOption('replace')
+  if (hasUnique) await choiceField(peer, 'Second session').selectOption('replace')
   await queueSettings(peer)
   await tab('IPsec Remote Access')
   drawer = await openDrawer(page, 'Edit IPsec connection e2e-staff')
