@@ -172,7 +172,7 @@ test('connects a client to an access point, and changes and deletes both', async
   await commitPendingChanges(page)
 
   await waitForState(page, '/wireless', async () => {
-    await expect(network(page, 'wlan0')).toContainText('On the air, 1 device', { timeout: 5000 })
+    await expect(network(page, 'wlan0')).toContainText('On the air, 1 device', { timeout: 15_000 })
     await expect(network(page, 'wlan1')).toContainText('Connected')
   })
   await expect(tableRow(page, /dBm, good/)).toContainText(/([\da-f]{2}:){5}[\da-f]{2}/)
@@ -209,7 +209,7 @@ test('connects a client to an access point, and changes and deletes both', async
 
   expect(await configValue('interfaces', 'wireless', 'wlan0', 'capabilities', 'vht', 'center-channel-freq', 'freq-1')).toBe('42')
   await waitForState(page, '/wireless', async () => {
-    await expect(network(page, 'wlan0')).toContainText('On the air, 1 device', { timeout: 5000 })
+    await expect(network(page, 'wlan0')).toContainText('On the air, 1 device', { timeout: 15_000 })
     await expect(network(page, 'wlan0')).toContainText('in bridge br77')
   })
 

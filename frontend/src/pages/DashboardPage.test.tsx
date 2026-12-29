@@ -5,7 +5,7 @@ import { Link, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import AreaLayout from '../components/AreaLayout'
 import LiveChartsRecorder from '../components/LiveChartsRecorder'
-import { useLiveChartsStore } from '../store/liveCharts'
+import { LIVE_CHART_REFETCH_MS, SLOW_REFETCH_MS, useLiveChartsStore } from '../store/liveCharts'
 import { useRefreshSettingsStore } from '../store/refreshSettings'
 import { server } from '../test/mocks/server'
 import { createTestQueryClient, renderWithProviders } from '../test/testUtils'
@@ -260,22 +260,29 @@ describe('charts', () => {
   })
 
   it('still has the charts after a visit to another page, with what happened meanwhile', async () => {
-    mockResources()
-    const { queryClient } = renderDashboard()
-    const poll = () => act(() => queryClient.refetchQueries({ queryKey: ['system-resources'] }))
-    await screen.findByText('3w 2d 5h 12m 45s')
-    await poll()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+      mockResources()
+      renderDashboard()
+      await screen.findByText('3w 2d 5h 12m 45s')
+      await pass(LIVE_CHART_REFETCH_MS + 100)
 
-    await userEvent.click(screen.getByRole('link', { name: 'Leave' }))
-    expect(screen.getByText('Another page')).toBeInTheDocument()
-    mockResources({ ...RESOURCES, uptime: { ...RESOURCES.uptime, load1: 90 } })
-    await poll()
-    mockResources()
-    await userEvent.click(screen.getByRole('link', { name: 'Return' }))
+      await user.click(screen.getByRole('link', { name: 'Leave' }))
+      expect(screen.getByText('Another page')).toBeInTheDocument()
+      mockResources({ ...RESOURCES, uptime: { ...RESOURCES.uptime, load1: 90 } })
+      await pass(SLOW_REFETCH_MS + 100)
+      await waitFor(() => expect(useLiveChartsStore.getState().usage.cpu.at(-1)?.v).toBe(90))
+      mockResources()
+      await user.click(screen.getByRole('link', { name: 'Return' }))
 
-    expect(region('CPU load').getByRole('img')).toHaveAccessibleName(/lowest 12%, highest 90%/)
-    expect(region('Memory').getByRole('img')).toBeInTheDocument()
-    expect(region('Storage').getByRole('img')).toBeInTheDocument()
+      expect(region('CPU load').getByRole('img')).toHaveAccessibleName(/lowest 12%, highest 90%/)
+      expect(region('Memory').getByRole('img')).toBeInTheDocument()
+      expect(region('Storage').getByRole('img')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('says that the charts are off, also when the Dashboard is opened again', async () => {

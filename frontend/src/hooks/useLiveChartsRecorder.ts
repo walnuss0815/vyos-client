@@ -88,11 +88,18 @@ export function useLiveChartsRecorder(idleMs: number = IDLE_PAUSE_MS): void {
     refetchIntervalInBackground: true,
   })
 
-  // The Dashboard makes this faster while it is open.
+  // Not at once: a page that has just been opened needs its own data first.
+  const [settled, setSettled] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(true), SLOW_REFETCH_MS)
+    return () => clearTimeout(timer)
+  }, [])
+  // The Dashboard loads this itself, and more often.
   const { data: resources } = useQuery({
     queryKey: ['system-resources'],
     queryFn: () => getSystemResources(SLOW_REFETCH_MS),
-    refetchInterval: active && SLOW_REFETCH_MS,
+    enabled: active && settled,
+    refetchInterval: SLOW_REFETCH_MS,
     refetchIntervalInBackground: true,
   })
 
