@@ -9,7 +9,8 @@ const TRANSLATED = '10.0.2.77'
 const NAT_RULE = ['nat', 'source', 'rule', '10']
 
 // Leave nothing behind on the shared VM (see resetConfig).
-test.afterEach(() => resetConfig([['nat', 'source']]))
+// An empty "nat" would still count as NAT, and stop tunnels in a VRF.
+test.afterEach(() => resetConfig([['nat']]))
 
 test('pings the gateway, or says that this version of VyOS has no ping', async ({ page }) => {
   await login(page)

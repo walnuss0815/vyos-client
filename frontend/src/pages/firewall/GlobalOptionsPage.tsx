@@ -358,12 +358,13 @@ export default function GlobalOptionsPage() {
                       value={values.geoipSource}
                       onChange={(value) => update('geoipSource', value)}
                       error={ipAddressError(values.geoipSource)}
-                      hint="The address of the router that the download uses."
+                      hint="The address of the router that the download uses. VyOS 2026.11 and older don't have this option."
                     />
                     <VrfField
                       label="Download through VRF"
                       value={values.geoipVrf}
                       onChange={(value) => update('geoipVrf', value)}
+                      hint="VyOS 2026.11 and older don't have this option."
                     />
                   </SimpleGrid>
                 </Stack>
