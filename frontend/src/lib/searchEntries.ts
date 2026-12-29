@@ -226,6 +226,14 @@ const ROWS: Row[] = [
   ['service sla twamp-server', 'TWAMP server', '/service/monitoring#twamp-server'],
   ['service suricata', 'Settings', '/service/suricata'],
   ['service config-sync', 'Settings', '/service/config-sync'],
+  ['service webproxy', 'Settings', '/service/webproxy/settings'],
+  ['service webproxy cache-peer *', 'Other proxy $1', '/service/webproxy/settings'],
+  ['service webproxy url-filtering', 'URL filter', '/service/webproxy/url-filter'],
+  ['service webproxy url-filtering squidguard rule *', 'Filter rule $1', '/service/webproxy/url-filter'],
+  ['service webproxy url-filtering squidguard source-group *', 'Filter group $1', '/service/webproxy/url-filter'],
+  ['service webproxy url-filtering squidguard time-period *', 'Filter time $1', '/service/webproxy/url-filter'],
+  ['service stunnel server *', 'Server $1', '/service/stunnel'],
+  ['service stunnel client *', 'Client $1', '/service/stunnel'],
 
   ['service monitoring prometheus vpp-exporter', 'Prometheus VPP exporter', '/service/monitoring#vpp-exporter'],
 

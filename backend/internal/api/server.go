@@ -196,6 +196,7 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /api/firewall/hits", authed(s.handleFirewallHits))
 	mux.Handle("GET /api/firewall/dynamic-groups/members", authed(s.handleDynamicGroupMembers))
 	mux.Handle("GET /api/service/suricata/rules", authed(s.handleSuricataRules))
+	mux.Handle("GET /api/service/webproxy/lists", authed(s.handleWebproxyLists))
 	mux.Handle("GET /api/firewall/geoip-database", authed(s.handleGeoIPDatabase))
 	mux.Handle("GET /api/nat/source/hits", authed(s.handleNATHits("nat", "source")))
 	mux.Handle("GET /api/nat/destination/hits", authed(s.handleNATHits("nat", "destination")))

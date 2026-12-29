@@ -1059,6 +1059,17 @@ export function getSuricataRules(): Promise<DownloadedFile> {
   return apiRequest('/api/service/suricata/rules')
 }
 
+/** The categories of websites that the router has downloaded for the URL filter. */
+export interface WebproxyLists {
+  categories: string[]
+  /** See DownloadedFile. */
+  modified?: string
+}
+
+export function getWebproxyLists(): Promise<WebproxyLists> {
+  return apiRequest('/api/service/webproxy/lists')
+}
+
 /** An address that a firewall rule has added to a dynamic group. */
 export interface DynamicGroupMember {
   group: string

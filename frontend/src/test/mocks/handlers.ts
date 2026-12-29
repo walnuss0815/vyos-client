@@ -78,6 +78,9 @@ export const handlers = [
   }),
 
   http.get('/api/service/suricata/rules', () => HttpResponse.json({ present: true, modified: 'Dec 29 04:30' })),
+  http.get('/api/service/webproxy/lists', () =>
+    HttpResponse.json({ categories: ['adult', 'malware'], modified: 'Dec 27 04:30' }),
+  ),
   http.get('/api/firewall/geoip-database', () => HttpResponse.json({ present: true, modified: 'Dec 24 00:15' })),
 
   http.get('/api/interfaces', () => {

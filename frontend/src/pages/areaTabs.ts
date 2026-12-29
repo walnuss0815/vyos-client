@@ -197,4 +197,13 @@ export const SERVICE_PAGES = [
   { to: '/service/monitoring', title: 'Monitoring' },
   { to: '/service/suricata', title: 'Suricata' },
   { to: '/service/config-sync', title: 'Config sync' },
+  {
+    to: '/service/webproxy',
+    title: 'Web proxy',
+    tabs: [
+      { to: '/service/webproxy/settings', label: 'Settings' },
+      { to: '/service/webproxy/url-filter', label: 'URL filter' },
+    ],
+  },
+  { to: '/service/stunnel', title: 'Stunnel' },
 ]
