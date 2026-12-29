@@ -32,6 +32,13 @@ set container name vyos-client memory '256'
 set container name vyos-client environment LISTEN_ADDR value '192.168.1.1:8443'
 set container name vyos-client environment VYOS_API_URL value 'https://127.0.0.1'
 set container name vyos-client environment VYOS_API_KEY value '<SAME-KEY-AS-ABOVE>'
+# VyOS's API has a self-signed certificate by default, which this app
+# doesn't trust, so without this line every login fails. Skipping the check
+# is fine here: the connection doesn't leave the router (loopback).
+# Remove it once `service https certificates certificate <name>` has a
+# certificate that this container trusts and that matches the host in
+# VYOS_API_URL - see docs/security.md.
+set container name vyos-client environment VYOS_API_INSECURE_SKIP_VERIFY value 'true'
 # Nothing else needed for login: AUTH_MODE defaults to vyos-users, so
 # you log in with any existing `system login user` account's own
 # password (see docs/get-started.md step 4). Uncomment the three lines

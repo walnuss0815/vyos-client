@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -100,8 +101,8 @@ type Config struct {
 	// `set service https api keys id ... key ...`.
 	VyOSAPIKey string
 	// VyOSAPIInsecureSkipVerify disables TLS verification when calling
-	// the VyOS API. Only for lab/dev use against VyOS's auto-generated
-	// self-signed certificate.
+	// the VyOS API, for its auto-generated self-signed certificate.
+	// Only safe if VyOSAPIURL points at the router this runs on.
 	VyOSAPIInsecureSkipVerify bool
 
 	// AuthMode selects how login is verified: AuthModeStatic or
@@ -132,13 +133,18 @@ type Config struct {
 	SessionSecret []byte
 
 	// SessionSecretIsEphemeral reports whether SESSION_SECRET was not
-	// explicitly configured, meaning SessionSecret was randomly
+	// explicitly configured (or not used, see SessionSecretIsPublished),
+	// meaning SessionSecret was randomly
 	// generated for this run and all sessions will be invalidated on
 	// the next restart. Computed once here (rather than re-reading the
 	// environment on demand) so a *Config value is self-describing
 	// without callers needing to re-supply the same getenv used to
 	// build it. Used to emit a startup warning.
 	SessionSecretIsEphemeral bool
+	// SessionSecretIsPublished reports whether SESSION_SECRET was one of
+	// publishedSessionSecrets, in which case it's ignored. Used to emit
+	// a startup warning.
+	SessionSecretIsPublished bool
 
 	// SafeApplyDefaultSeconds is the default commit-confirm countdown
 	// (in seconds) offered by the UI's "safe apply" toggle. 0 disables
@@ -330,16 +336,18 @@ func Load(getenv func(string) string) (*Config, error) {
 		cfg.VyOSAPIInsecureSkipVerify = b
 	}
 
-	if v := getenv("SESSION_SECRET"); v != "" {
-		if len(v) < minSessionSecretLength {
+	sessionSecret := getenv("SESSION_SECRET")
+	cfg.SessionSecretIsPublished = slices.Contains(publishedSessionSecrets, sessionSecret)
+	if sessionSecret != "" && !cfg.SessionSecretIsPublished {
+		if len(sessionSecret) < minSessionSecretLength {
 			return nil, fmt.Errorf(
 				"config: SESSION_SECRET must be at least %d bytes (got %d); "+
 					"this signs every session and CSRF token, so a short value is "+
 					"weaker than the randomly-generated default used when it's left unset",
-				minSessionSecretLength, len(v),
+				minSessionSecretLength, len(sessionSecret),
 			)
 		}
-		cfg.SessionSecret = []byte(v)
+		cfg.SessionSecret = []byte(sessionSecret)
 	} else {
 		cfg.SessionSecretIsEphemeral = true
 		secret, err := randomSecret(minSessionSecretLength)
@@ -434,6 +442,17 @@ func Load(getenv func(string) string) (*Config, error) {
 // default (32 random bytes), so an explicitly-configured SESSION_SECRET
 // can never be weaker than doing nothing at all.
 const minSessionSecretLength = 32
+
+// publishedSessionSecrets are the example values that this repo contains
+// or has contained, so anyone could sign a session with them.
+var publishedSessionSecrets = []string{
+	"local-dev-session-secret-change-me",
+	"dev-secret-at-least-32-bytes-long",
+	"e2e-test-session-secret-not-for-production-0123456789",
+	"e2e-dev-vm-session-secret-not-for-production-0123456789",
+	"<GENERATE-A-LONG-RANDOM-STRING>",
+	"CHANGE-ME-TO-A-LONG-RANDOM-VALUE", // the API key in docs/get-started.md
+}
 
 // validateVyOSAPIURL checks that raw is a structurally valid absolute
 // URL with an http or https scheme and a non-empty host, returning the

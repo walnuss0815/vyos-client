@@ -26,8 +26,10 @@ specific operations or paths). A password manager's "generate password"
 feature, or `openssl rand -hex 32`, both work fine.
 
 If you don't already have a TLS certificate bound to `service https`,
-VyOS will auto-generate a self-signed one; that's fine for this guide, but
-see [security.md](security.md#tls) for production guidance.
+VyOS will auto-generate a self-signed one. That's fine here: the examples in
+step 3 set `VYOS_API_INSECURE_SKIP_VERIFY`, so that VyOS Client accepts it on
+the connection inside the router. Over a network, that isn't safe, see
+[security.md](security.md#the-connection-to-the-vyos-api).
 
 ## 2. (Optional) Choose how you'll log in
 
@@ -71,10 +73,11 @@ the container to be:
   must be reachable by `service https`).
 
 Copy the relevant file's commands into VyOS configure mode, filling in the
-placeholder (`<GENERATE-A-LONG-RANDOM-KEY>` must match what you set in
-step 1). If you opted into `AUTH_MODE=static` in step 2, also uncomment
-and fill in the `UI_ADMIN_USER`/`UI_ADMIN_PASSWORD_HASH` lines (the
-latter is the output of step 2). Then:
+placeholders (`<GENERATE-A-LONG-RANDOM-KEY>` must match what you set in
+step 1; use a different value for `SESSION_SECRET`). If you opted into
+`AUTH_MODE=static` in step 2, also uncomment and fill in the
+`UI_ADMIN_USER`/`UI_ADMIN_PASSWORD_HASH` lines (the latter is the output
+of step 2). Then:
 
 ```
 commit
@@ -276,10 +279,15 @@ the history afterwards. VyOS accepts files of up to 1 MB by default.
   `service https api keys`. Check `show configuration commands | match "api keys"`.
 - **"unable to verify credentials right now, try again shortly" at
   login** (only in the default `AUTH_MODE=vyos-users` mode) — the
-  backend reached its own HTTP listener but couldn't reach VyOS's API
-  to check your password, distinct from actually getting the password
-  wrong. Check the same things as "Container can't reach the API at
-  all" below.
+  backend couldn't ask VyOS's API to check your password, distinct from
+  actually getting the password wrong. If the log of the container says
+  `failed to verify certificate`, VyOS has its self-signed certificate and
+  `VYOS_API_INSECURE_SKIP_VERIFY` isn't set. If `VYOS_API_URL` points at
+  the router the container runs on, set it, then `commit` and `save`:
+  `set container name vyos-client environment VYOS_API_INSECURE_SKIP_VERIFY value 'true'`.
+  Otherwise see [security.md](security.md#the-connection-to-the-vyos-api).
+  For other errors, check the same things as "Container can't reach the API
+  at all" below.
 - **Login works with `AUTH_MODE=static` but not with a real VyOS user's
   password** — confirm the account isn't disabled (`system login user
   <name> disable`) and has a password set at all (`encrypted-password`

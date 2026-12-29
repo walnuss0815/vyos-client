@@ -31,10 +31,7 @@ func runServer() error {
 	if err != nil {
 		return err
 	}
-	if cfg.SessionSecretIsEphemeral {
-		logger.Warn("SESSION_SECRET not set; a random one was generated for this run. " +
-			"All sessions will be invalidated on the next restart. Set SESSION_SECRET explicitly for session persistence across restarts.")
-	}
+	warnSessionSecret(cfg, logger)
 	if cfg.VyOSAPIURLUsesPlainHTTP {
 		logger.Warn("VYOS_API_URL uses plain http://, not https://. This is expected for local "+
 			"dev against the mock-vyos fixture, but a real VyOS API only serves HTTPS - if this "+
@@ -236,6 +233,18 @@ func runServer() error {
 		}
 	}
 	return nil
+}
+
+func warnSessionSecret(cfg *config.Config, logger *slog.Logger) {
+	if cfg.SessionSecretIsPublished {
+		logger.Warn("SESSION_SECRET is an example value from this project's documentation or scripts, " +
+			"so anyone could forge a login with it. It is ignored, and a random one was generated for " +
+			"this run. All sessions will be invalidated on the next restart. Set SESSION_SECRET to the " +
+			"output of `openssl rand -hex 32`.")
+	} else if cfg.SessionSecretIsEphemeral {
+		logger.Warn("SESSION_SECRET not set; a random one was generated for this run. " +
+			"All sessions will be invalidated on the next restart. Set SESSION_SECRET explicitly for session persistence across restarts.")
+	}
 }
 
 // warnInvalidAdminHash only warns, never fails startup, so an existing
