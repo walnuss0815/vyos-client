@@ -129,6 +129,8 @@ test('sets up connection tracking, traffic export and IP options through real Vy
   const routeMap = await addEntry(options, 'IPv4 route map')
   await choiceField(routeMap, 'Routes from').selectOption('bgp')
   await choiceField(routeMap, 'Route map').fill(ROUTE_MAP)
+  // Shown until the route maps are loaded. The form can't be submitted before.
+  await expect(routeMap.getByText(/^There is no route map/)).toHaveCount(0)
   const table = await addEntry(options, 'routing table')
   await textField(table, 'Table').fill('99')
   await textField(table, 'Distance').fill('200')
