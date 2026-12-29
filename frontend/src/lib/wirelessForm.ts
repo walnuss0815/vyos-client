@@ -5,6 +5,7 @@ import { numberError } from './fieldChecks'
 import { withNode, type InterfaceFormat } from './interfaceConfigForm'
 import { blankInterfaceOptions, interfaceOptionOps, parseInterfaceOptions, type InterfaceOptions } from './interfaceOptions'
 import { interfacePath } from './interfaceParse'
+import type { Queued } from './queuedRows'
 import type { ConfigOp } from './vyosApi'
 import { isSince } from './vyosVersion'
 
@@ -384,7 +385,9 @@ export const wirelessFormat = (leaf: PasswordLeaf): InterfaceFormat<WirelessValu
     const mode = ({ radio }: WirelessValues) => ({ mode: radio && RADIOS[radio].mode })
     // VyOS rejects the options for Wi-Fi 5 without this node, and crashes with
     // WPA3 if there are no capabilities at all.
-    const needsHt = hasCapability(capabilities, 'vht') || (isAccessPoint(after) && after.protection === 'wpa3')
+    const needsHt =
+      hasCapability(capabilities, 'vht') ||
+      (isAccessPoint(after) && after.protection === 'wpa3' && isSame(capabilities, noCapabilities))
     return withNode(path, before, [
       ...fieldOps<WirelessFields>(path, old, after, PATHS),
       ...fieldOps(path, mode(old), mode(after), { mode: ['mode'] }),
@@ -523,7 +526,7 @@ export function capabilityError(key: CapabilityText, capabilities: Capabilities)
   return limits[key] && numberError(value, ...limits[key])
 }
 
-type Named = WirelessValues & { name: string }
+type Named = Queued<WirelessValues & { name: string }>
 
 /** VyOS uses the first card without one. */
 export const cardOf = ({ card }: Pick<WirelessValues, 'card'>) => card.trim() || 'phy0'
@@ -531,10 +534,13 @@ export const cardOf = ({ card }: Pick<WirelessValues, 'card'>) => card.trim() ||
 /** What keeps VyOS from accepting the networks, if no single form can know it. */
 export function wirelessProblems(networks: Named[], country: string): string[] {
   const stations = networks.filter(({ type }) => type === 'station')
+  // VyOS only checks what changes, and only finds others that name their card.
+  const isRejected = (station: Named, other: Named) =>
+    station.queued && other.card.trim() && cardOf(other) === cardOf(station)
   return [
     ...(!country && networks.some(isAccessPoint) ? ['Choose the country below. VyOS needs it for an access point.'] : []),
     ...stations.flatMap((station, i) => {
-      const other = stations.slice(0, i).find((other) => cardOf(other) === cardOf(station))
+      const other = stations.slice(0, i).find((other) => isRejected(station, other) || isRejected(other, station))
       return other
         ? [`${other.name} and ${station.name} are both clients on the card ${cardOf(station)}. A card can only be one.`]
         : []
@@ -563,6 +569,12 @@ export function wirelessWarning(network: Named, networks: Named[], interfaces: u
         `${other.name} uses the same card with another channel. Most cards only have one at a time, so only one of the two starts.`,
       )
     }
+  }
+  if (type === 'station') {
+    const other = networks.find(
+      (other) => other.name !== name && !other.disabled && other.type === 'station' && cardOf(other) === cardOf(network),
+    )
+    if (other) warnings.push(`${other.name} is a client on the same card. A card can only be one.`)
   }
   const bridge = bridgeOf(name, interfaces)
   if (type === 'station' && bridge) {

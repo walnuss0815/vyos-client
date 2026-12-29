@@ -2,9 +2,10 @@ package mask
 
 import "regexp"
 
-// A name and its text value in the way Python prints a dictionary. The end
-// of a value can be missing, because long log lines are cut.
-var dictEntryPattern = regexp.MustCompile(`(['"])([\w-]+)['"]: ?(?:'((?:[^'\\\n]|\\.)*)(?:'|$|\n)|"((?:[^"\\\n]|\\.)*)(?:"|$|\n))`)
+// A name and its text value, or list of them, in the way Python prints a
+// dictionary. The end of a value can be missing, because long log lines are cut.
+var dictEntryPattern = regexp.MustCompile(`(['"])([\w-]+)['"]: ?(?:'((?:[^'\\\n]|\\.)*)(?:'|$|\n)|"((?:[^"\\\n]|\\.)*)(?:"|$|\n)|` +
+	`\[((?:[^\]'"\n]|'(?:[^'\\\n]|\\.?)*'?|"(?:[^"\\\n]|\\.?)*"?)*))`)
 
 // A URL with a user name or password. A user name alone can be a token.
 var urlLoginPattern = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.-]*://)[^\s/'"]+@`)
@@ -24,6 +25,9 @@ func RedactLog(text string) string {
 		start, stop := m[6], m[7]
 		if start < 0 {
 			start, stop = m[8], m[9]
+		}
+		if start < 0 {
+			start, stop = m[10], m[11]
 		}
 		if start == stop {
 			continue

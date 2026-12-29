@@ -17,6 +17,13 @@ func TestRedactLog(t *testing.T) {
 		"sshd[2]: Failed password for root from ::1":                                                              "sshd[2]: Failed password for root from ::1",
 		"config-mgmt[1]: location \"scp://bob:hunter2@192.0.2.1/dir\" requires a":                                 "config-mgmt[1]: location \"scp://••••••••@192.0.2.1/dir\" requires a",
 		"curl https://192.0.2.1:8443/a@b, scp://bob@192.0.2.1/x":                                                  "curl https://192.0.2.1:8443/a@b, scp://••••••••@192.0.2.1/x",
+		"{'wep': {'key': ['0123456789', 'abcdef0123']}, 'ssid': 'Home'}":                                          "{'wep': {'key': [••••••••]}, 'ssid': 'Home'}",
+		`{'password': ["it's", 'a\'b', 'c]d', "e\"f"], 'name': ['x', 'y']}`:                                       `{'password': [••••••••], 'name': ['x', 'y']}`,
+		`{"key":["x1","x2"],"password":"x3"}`:                                                                     `{"key":[••••••••],"password":"••••••••"}`,
+		"{'key': [], 'password': 'pw1'}":                                                                          "{'key': [], 'password': '••••••••'}",
+		"{'key': ['x1', 'cut off":                                                                                 "{'key': [••••••••",
+		`{'key': ['x1', 'cut off\`:                                                                                "{'key': [••••••••",
+		"{'key': ['x1', 'cut\nnext line ['password']":                                                             "{'key': [••••••••\nnext line ['password']",
 		"": "",
 	} {
 		if got := mask.RedactLog(in); got != want {
