@@ -85,6 +85,8 @@ func TestIsMaskedPath(t *testing.T) {
 	}{
 		{"exact leaf-name match still works", []string{"system", "login", "user", "x", "authentication", "plaintext-password"}, true},
 		{"non-sensitive leaf", []string{"system", "host-name"}, false},
+		{"password of a BGP peer group in a VRF", []string{"vrf", "name", "blue", "protocols", "bgp", "peer-group", "UP", "password"}, true},
+		{"communities of a BGP neighbor", []string{"protocols", "bgp", "neighbor", "192.0.2.1", "address-family", "ipv4-unicast", "disable-send-community", "standard"}, false},
 		{"empty path", nil, false},
 		{"sensitive identifier + generic value leaf", []string{"container", "name", "web", "environment", "DB_PASSWORD", "value"}, true},
 		{"non-sensitive identifier + generic value leaf", []string{"container", "name", "web", "environment", "TZ", "value"}, false},

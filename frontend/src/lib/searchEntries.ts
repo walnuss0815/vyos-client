@@ -61,11 +61,23 @@ const ROWS: Row[] = [
   ['vrf name * protocols static route *', 'VRF $1 static route $2', '/protocols/static?vrf=$1'],
   ['vrf name * protocols static route6 *', 'VRF $1 static route $2', '/protocols/static?vrf=$1'],
   ['vrf name * protocols failover route *', 'VRF $1 failover route $2', '/protocols/failover?vrf=$1'],
-  ['protocols bgp parameters', 'BGP settings', '/protocols/bgp'],
-  ['protocols bgp neighbor *', 'BGP neighbor $1', '/protocols/bgp'],
-  ['protocols bgp peer-group *', 'BGP peer group $1', '/protocols/bgp'],
-  ['protocols bgp address-family ipv4-unicast network *', 'BGP network $1', '/protocols/bgp'],
-  ['protocols bgp address-family ipv6-unicast network *', 'BGP network $1', '/protocols/bgp'],
+  ['protocols bgp', 'BGP settings', '/protocols/bgp/settings'],
+  ['protocols bgp neighbor *', 'Neighbor $1', '/protocols/bgp/neighbors'],
+  ['protocols bgp peer-group *', 'Peer group $1', '/protocols/bgp/peer-groups'],
+  ['protocols bgp listen range *', 'Listen range $1', '/protocols/bgp/settings'],
+  ['protocols bgp bmp target *', 'Monitoring station $1', '/protocols/bgp/settings'],
+  ...FAMILIES.flatMap(([family, label]): Row[] => {
+    const node = `protocols bgp address-family ${family}-unicast`
+    return [
+      [node, `${label} routes`, '/protocols/bgp/networks'],
+      [`${node} network *`, 'Network $1', '/protocols/bgp/networks'],
+      [`${node} aggregate-address *`, 'Summary $1', '/protocols/bgp/networks'],
+      [`${node} redistribute *`, `${label} redistribution of $1`, '/protocols/bgp/networks'],
+      [`${node} redistribute table *`, `${label} redistribution of table $1`, '/protocols/bgp/networks'],
+      [`${node} distance`, `${label} distances`, '/protocols/bgp/settings'],
+      [`${node} maximum-paths`, `${label} paths`, '/protocols/bgp/settings'],
+    ]
+  }),
   ...[
     ['ospf', 'OSPF'],
     ['ospfv3', 'OSPFv3'],

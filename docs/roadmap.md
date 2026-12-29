@@ -17,7 +17,7 @@ in [covered.txt](../e2e/parity/covered.txt).
 | Area | Pages | Only in the Config Tree |
 |---|---|---|
 | Interfaces | Live State, Neighbors, Ethernet, Bonding, Bridge, WireGuard, OpenVPN, PPPoE, VRFs, with VLANs, also in VLANs (QinQ); under More: tunnels, VTI, dummy, loopback, VXLAN, GENEVE, L2TPv3, MACsec, pseudo-Ethernet, virtual Ethernet, input, Wi-Fi, mobile connections, SSTP client | routing protocols of a VRF |
-| Protocols | Live Routes, Static Routes and Failover, each also for a VRF, BGP, OSPF, OSPFv3 | RIP, IS-IS, BFD profiles, multicast, MPLS, RPKI and other protocols; BGP: route maps and prefix lists of a neighbor, address families besides IPv4 and IPv6 unicast, most global parameters; OSPF: virtual links, route maps, summaries, timers |
+| Protocols | Live Routes, Static Routes and Failover, each also for a VRF, BGP (Neighbors, Peer Groups, Networks, Settings), OSPF, OSPFv3 | RIP, IS-IS, BFD profiles, multicast, MPLS, RPKI and other protocols; BGP: address families besides IPv4 and IPv6 unicast, the SRv6 locator and MPLS on interfaces; OSPF: virtual links, route maps, summaries, timers |
 | Load Balancing | WAN, HAProxy | - |
 | QoS | Policies, Interfaces, Match Groups | - |
 | High Availability | VRRP, Virtual Servers, Conntrack-sync | - |
@@ -34,7 +34,8 @@ in [covered.txt](../e2e/parity/covered.txt).
 
 ## Next
 
-Not decided. Candidates are route maps and prefix lists for BGP neighbors.
+Not decided. Candidates are the services in the table above and PPPoE
+interfaces.
 
 ## Out of scope for now
 

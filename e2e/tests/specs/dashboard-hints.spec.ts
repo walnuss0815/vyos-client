@@ -77,7 +77,7 @@ test('shows below every page what needs attention, until it is solved', async ({
   await hints.click()
   await expect(containerHint).toBeVisible()
   await neighborHint.click()
-  await expect(page).toHaveURL('/protocols/bgp')
+  await expect(page).toHaveURL('/protocols/bgp/neighbors')
   await expect(tableRow(page, NEIGHBOR)).toContainText('Connecting')
   await removeService(page, 'BGP')
 

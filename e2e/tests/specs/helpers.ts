@@ -167,6 +167,11 @@ export async function vyosHas(...path: string[]): Promise<boolean> {
   })
 }
 
+/** The output of a show command. */
+export async function show(...path: string[]): Promise<string> {
+  return withVyosApi(async (call) => String((await call('/show', { op: 'show', path })).data))
+}
+
 /** Stops the timer of a commit-confirm and returns whether one was running. */
 export async function stopTimer(): Promise<boolean> {
   return withVyosApi(async (call) => {

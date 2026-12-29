@@ -389,9 +389,10 @@ forwarding and LLDP without a partner, and checks for updates against a small
 server of the test), `service-dns-records.spec.ts` (own DNS records of every
 type and the rare options of DNS forwarding, created, changed and deleted), `live-states.spec.ts` (the hardware of the VM, SSH host
 keys and blocked addresses, the members of a dynamic firewall group and the
-routes of a VRF), `routing-bgp.spec.ts` (neighbors, a peer group,
-networks and redistribution, created, changed and removed, and the state of
-neighbors that are shut down or don't answer),
+routes of a VRF), `routing-bgp.spec.ts` (a neighbor in a VRF
+that really exchanges routes through filters, a summary and redistribution with a
+route map, changed and removed, neighbors that are shut down or don't answer, and the
+rare options),
 `routing-ospf.spec.ts` (OSPF and OSPFv3 with areas, interfaces and keys,
 likewise), `vpp.spec.ts` (VyOS says why the VM is too small for VPP, see below),
 `service-telegraf.spec.ts` (all targets of Telegraf, of which a stand-in for Loki
@@ -566,9 +567,9 @@ for the options that it changes.
   answers for everything itself. The parser is tested with examples instead.
 - **Certificates of clients for the HTTPS API aren't covered**, because requiring them
   would cut off the tests and the app.
-- **BGP/OSPF neighbor/peering behavior isn't exercised** - only
+- **OSPF neighbor/peering behavior isn't exercised** - only
   config that doesn't need a peer that answers, and the live state without
-  one. A real two-VM (or VM +
+  one. BGP has a second router in a VRF, but none in the same AS. A real two-VM (or VM +
   FRR container) setup would be needed to
   test actual route exchange, a larger undertaking than this suite
   currently attempts.

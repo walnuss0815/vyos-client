@@ -24,6 +24,7 @@ import HighAvailabilityLayout from './pages/highavailability/HighAvailabilityLay
 import QosLayout from './pages/qos/QosLayout'
 import PolicyLayout from './pages/policy/PolicyLayout'
 import PKILayout from './pages/pki/PKILayout'
+import BgpLayout, { BgpPages } from './pages/routing/BgpLayout'
 import RoutingLayout from './pages/routing/RoutingLayout'
 import ServiceLayout from './pages/service/ServiceLayout'
 import SystemLayout from './pages/system/SystemLayout'
@@ -102,7 +103,10 @@ const CAsPage = lazyPage(() => import('./pages/pki/CAsPage'))
 const CertificatesPage = lazyPage(() => import('./pages/pki/CertificatesPage'))
 const DefaultsPage = lazyPage(() => import('./pages/pki/DefaultsPage'))
 const KeyMaterialPage = lazyPage(() => import('./pages/pki/KeyMaterialPage'))
-const BGPPage = lazyPage(() => import('./pages/routing/BGPPage'))
+const BgpNeighborsPage = lazyPage(() => import('./pages/routing/BgpNeighborsPage'))
+const BgpNetworksPage = lazyPage(() => import('./pages/routing/BgpNetworksPage'))
+const BgpPeerGroupsPage = lazyPage(() => import('./pages/routing/BgpPeerGroupsPage'))
+const BgpSettingsPage = lazyPage(() => import('./pages/routing/BgpSettingsPage'))
 const FailoverPage = lazyPage(() => import('./pages/routing/FailoverPage'))
 const LiveRoutesPage = lazyPage(() => import('./pages/routing/LiveRoutesPage'))
 const OSPFPage = lazyPage(() => import('./pages/routing/OSPFPage'))
@@ -262,9 +266,17 @@ export default function App() {
             <Route path="static" element={<StaticRoutesPage />} />
             <Route path="static/:table" element={<StaticRoutesPage />} />
             <Route path="failover" element={<FailoverPage />} />
-            <Route path="bgp" element={<BGPPage />} />
             <Route path="ospf" element={<OSPFPage />} />
             <Route path="ospfv3" element={<OSPFv3Page />} />
+          </Route>
+          <Route path="/protocols/bgp" element={<BgpLayout />}>
+            <Route index element={<AreaIndex to="neighbors" page={BgpPages} />} />
+            <Route element={<BgpPages />}>
+              <Route path="neighbors" element={<BgpNeighborsPage />} />
+              <Route path="peer-groups" element={<BgpPeerGroupsPage />} />
+              <Route path="networks" element={<BgpNetworksPage />} />
+              <Route path="settings" element={<BgpSettingsPage />} />
+            </Route>
           </Route>
 
           <Route path="/nat" element={<NATLayout />}>
