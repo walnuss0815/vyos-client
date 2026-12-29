@@ -92,6 +92,14 @@ export const AREA_TABS = {
     { to: '/system/upgrades', label: 'Upgrades' },
     { to: '/system/more', label: 'More' },
   ],
+  vpp: [
+    { to: '/system/vpp/overview', label: 'Overview' },
+    { to: '/system/vpp/interfaces', label: 'Interfaces' },
+    { to: '/system/vpp/nat44', label: 'NAT44' },
+    { to: '/system/vpp/cgnat', label: 'CGNAT' },
+    { to: '/system/vpp/acls', label: 'ACLs' },
+    { to: '/system/vpp/traffic-export', label: 'Traffic export' },
+  ],
   diagnostics: [
     { to: '/diagnostics/ping', label: 'Ping' },
     { to: '/diagnostics/traceroute', label: 'Traceroute' },
@@ -129,8 +137,20 @@ export const MORE_PAGES = {
     { to: '/system/more/conntrack', title: 'Connection tracking' },
     { to: '/system/more/traffic-export', title: 'Traffic export (NetFlow and sFlow)' },
     { to: '/system/more/ip', title: 'IP options' },
+    { to: '/system/vpp', title: 'VPP dataplane' },
   ],
 }
+
+/** The types of interfaces inside VPP, also for the search. */
+export const VPP_INTERFACE_PAGES = [
+  { to: '/system/vpp/interfaces/bonding', title: 'Bonding' },
+  { to: '/system/vpp/interfaces/bridge', title: 'Bridge' },
+  { to: '/system/vpp/interfaces/gre', title: 'GRE' },
+  { to: '/system/vpp/interfaces/ipip', title: 'IPIP' },
+  { to: '/system/vpp/interfaces/vxlan', title: 'VXLAN' },
+  { to: '/system/vpp/interfaces/loopback', title: 'Loopback' },
+  { to: '/system/vpp/interfaces/xconnect', title: 'Cross-connect' },
+]
 
 /** The pages of the services, also for the search. */
 export const SERVICE_PAGES = [

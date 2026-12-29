@@ -1,5 +1,5 @@
 import { menuItems } from '../components/menu'
-import { AREA_TABS, MORE_PAGES, SERVICE_PAGES } from '../pages/areaTabs'
+import { AREA_TABS, MORE_PAGES, SERVICE_PAGES, VPP_INTERFACE_PAGES } from '../pages/areaTabs'
 import type { SearchItem } from './search'
 
 /** Other words that people look for, where the page has a different name. */
@@ -81,6 +81,12 @@ export const OTHER_WORDS: Record<string, string> = {
   '/system/more/traffic-export': 'ipfix flow accounting collector who uses the bandwidth ntopng',
   '/system/more/ip':
     'frr ecmp multipath hashing load sharing arp neighbor table size dad forwarding mss probing path mtu route map import table snmp bmp irdp',
+  '/system/vpp/overview': 'dpdk userspace fast path hugepages network card nic kernel bypass acceleration',
+  '/system/vpp/nat44': 'masquerade port forwarding twice-nat hairpin',
+  '/system/vpp/cgnat': 'carrier-grade nat provider deterministic',
+  '/system/vpp/acls': 'access control list filter permit deny macip',
+  '/system/vpp/traffic-export': 'ipfix sflow flowprobe collector',
+  '/system/vpp/interfaces/xconnect': 'l2 patch',
   '/diagnostics/connections': 'conntrack sessions',
 }
 
@@ -92,18 +98,27 @@ const page = (area: string | undefined, name: string, to: string): SearchItem =>
   to,
 })
 
+const VPP_AREA = { to: '/system/vpp', label: 'VPP dataplane' }
+const isInVpp = ({ to }: { to: string }) => to.startsWith(VPP_AREA.to)
+
+const vppPages = [...AREA_TABS.vpp, ...VPP_INTERFACE_PAGES.map(({ to, title }) => ({ to, label: title }))].map((tab) =>
+  page(VPP_AREA.label, tab.label, tab.to),
+)
+
 const tabs = [
   ...Object.values(AREA_TABS).flat(),
   ...Object.values(MORE_PAGES)
     .flat()
     .map(({ to, title }) => ({ to, label: title })),
-]
+].filter((tab) => !isInVpp(tab))
 
 /** Every page of the menu and its tabs. */
 export const searchPages: SearchItem[] = menuItems.flatMap(({ to, label }) => {
   const own = tabs.filter((tab) => tab.to.startsWith(`${to}/`))
   // An area without tabs has a page at its own address.
-  if (own.length > 0) return own.map((tab) => page(label, tab.label, tab.to))
+  if (own.length > 0) {
+    return [...own.map((tab) => page(label, tab.label, tab.to)), ...(to === '/system' ? vppPages : [])]
+  }
   if (to !== '/service') return [page(undefined, label, to)]
   return [
     page(undefined, label, to),
@@ -115,7 +130,7 @@ export const searchPages: SearchItem[] = menuItems.flatMap(({ to, label }) => {
   ]
 })
 
-const areas = [...SERVICE_PAGES.map(({ to, title }) => ({ to, label: title })), ...menuItems]
+const areas = [VPP_AREA, ...SERVICE_PAGES.map(({ to, title }) => ({ to, label: title })), ...menuItems]
 
 /** The name of the area that an address belongs to. */
 export const areaOf = (address: string) =>

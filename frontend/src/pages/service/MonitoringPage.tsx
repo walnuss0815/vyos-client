@@ -13,6 +13,7 @@ import BlackboxForm from '../../components/service/BlackboxForm'
 import ListenFields from '../../components/service/ListenFields'
 import SlaServerForm from '../../components/service/SlaServerForm'
 import TelegrafForm from '../../components/service/TelegrafForm'
+import VppExporter from '../../components/service/VppExporter'
 import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
 import { useServiceConfig } from '../../hooks/useServiceConfig'
@@ -70,6 +71,7 @@ export default function MonitoringPage() {
         <ServiceSwitch name={BLACKBOX} path={blackboxPath()} service={blackbox}>
           <BlackboxForm name={BLACKBOX} config={blackbox} />
         </ServiceSwitch>
+        <VppExporter />
         <ServiceSwitch
           name={TELEGRAF}
           path={telegrafPath()}

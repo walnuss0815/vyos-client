@@ -970,6 +970,16 @@ export function getLldpNeighbors(): Promise<{ neighbors: LldpNeighbor[] }> {
   return apiRequest('/api/service/lldp/neighbors')
 }
 
+export interface VppStatus {
+  /** Why VPP doesn't run, or not completely, in VyOS's words. */
+  problem?: string
+  interfaces: { name: string; up: boolean }[]
+}
+
+export function getVppStatus(): Promise<VppStatus> {
+  return apiRequest('/api/vpp/status')
+}
+
 /** What the router runs on, in VyOS's words. Empty if VyOS doesn't know it. */
 export interface Hardware {
   /** "bare metal", "container" or such as "KVM guest". */

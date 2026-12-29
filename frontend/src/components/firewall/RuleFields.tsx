@@ -484,7 +484,12 @@ export function LimitFields(props: RuleFieldsProps) {
   )
 }
 
-export function TcpFlagFields(props: Pick<RuleFieldsProps, 'values' | 'onChange'>) {
+interface TcpFlags {
+  tcpFlags: string[]
+  tcpFlagsUnset: string[]
+}
+
+export function TcpFlagFields(props: { values: TcpFlags; onChange: (changed: Partial<TcpFlags>) => void }) {
   const { tcpFlags, tcpFlagsUnset } = props.values
   const both = tcpFlags.filter((flag) => tcpFlagsUnset.includes(flag))
   return (

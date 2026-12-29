@@ -227,6 +227,42 @@ const ROWS: Row[] = [
   ['service suricata', 'Settings', '/service/suricata'],
   ['service config-sync', 'Settings', '/service/config-sync'],
 
+  ['service monitoring prometheus vpp-exporter', 'Prometheus VPP exporter', '/service/monitoring#vpp-exporter'],
+
+  ['vpp settings', 'Settings', '/system/vpp/overview'],
+  ['vpp settings interface *', 'Network card $1', '/system/vpp/overview'],
+  ...[
+    ['bonding', 'Bond'],
+    ['bridge', 'Bridge'],
+    ['gre', 'GRE tunnel'],
+    ['ipip', 'IPIP tunnel'],
+    ['vxlan', 'VXLAN'],
+    ['loopback', 'Loopback interface'],
+    ['xconnect', 'Cross-connect'],
+  ].flatMap(([type, kind]): Row[] => [
+    [`interfaces vpp ${type} *`, `${kind} $1`, `/system/vpp/interfaces/${type}`],
+    ...(['bonding', 'loopback'].includes(type)
+      ? [[`interfaces vpp ${type} * vif *`, 'VLAN $1.$2', `/system/vpp/interfaces/${type}`] satisfies Row]
+      : []),
+  ]),
+  ['vpp nat nat44', 'NAT44 settings', '/system/vpp/nat44'],
+  ['vpp nat nat44 static rule *', 'NAT44 static rule $1', '/system/vpp/nat44'],
+  ['vpp nat nat44 exclude rule *', 'NAT44 exclusion $1', '/system/vpp/nat44'],
+  ['vpp nat cgnat', 'CGNAT settings', '/system/vpp/cgnat'],
+  ['vpp nat cgnat rule *', 'CGNAT rule $1', '/system/vpp/cgnat'],
+  ['vpp nat cgnat exclude rule *', 'CGNAT exclusion $1', '/system/vpp/cgnat'],
+  ...[
+    ['ip', 'IP'],
+    ['mac', 'MAC'],
+  ].flatMap(([type, label]): Row[] => [
+    [`vpp acl ${type} tag-name *`, `${label} ACL $1`, '/system/vpp/acls'],
+    [`vpp acl ${type} tag-name * rule *`, `${label} ACL $1 rule $2`, '/system/vpp/acls'],
+    [`vpp acl ${type} interface *`, `${label} ACLs of $1`, '/system/vpp/acls'],
+  ]),
+  ['vpp ipfix', 'IPFIX', '/system/vpp/traffic-export'],
+  ['vpp ipfix collector *', 'IPFIX collector $1', '/system/vpp/traffic-export'],
+  ['vpp sflow', 'sFlow', '/system/vpp/traffic-export'],
+
   ['container name *', 'Container $1', '/container/containers/$1'],
   ['container network *', 'Network $1', '/container/networks'],
   ['container registry *', 'Registry $1', '/container/registries'],

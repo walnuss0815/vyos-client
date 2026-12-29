@@ -221,7 +221,11 @@ that is down, a red bar below every page says so. It opens to a list with links.
   server after each commit, login banners and operators, RADIUS and TACACS+,
   system options such as a proxy and kernel parameters, the table of
   connections with its helpers and timeouts, traffic data for a NetFlow or
-  sFlow collector, and IP options. One-time codes are
+  sFlow collector, IP options, and VPP. That is a much faster way to forward
+  packets, for lines of 10 Gbit/s and more. The firewall, NAT and QoS don't see
+  what it forwards between its network cards: it has ACLs and NAT of its own.
+  First reserve CPUs and memory for it under System options, and restart the router.
+  One-time codes are
   set up for each user under Users. SSH and the console ask for them, this app
   doesn't.
 - **Diagnostics** — ping, traceroute, the connections of an address, also

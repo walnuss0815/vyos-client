@@ -20,9 +20,9 @@ it('sets up NetFlow and changes a collector', () => {
   expect(saved).toMatchObject({ enabled: true, interfaces: ['eth0'], servers: [server] })
 })
 
-it('keeps the setting for VPP of sFlow, which has no field', () => {
+it('keeps the setting for VPP of sFlow', () => {
   const before = parseSflow({ sflow: { vpp: {}, polling: '10', server: { '192.0.2.10': { port: '7000' } } } })
-  expect(before.usesVpp).toBe(true)
+  expect(before.vpp).toBe(true)
   expect(sflowToOps(before, { ...before, polling: '', servers: [{ address: '192.0.2.11', port: '' }] })).toEqual([
     { op: 'delete', path: ['system', 'sflow', 'polling'] },
     { op: 'delete', path: ['system', 'sflow', 'server', '192.0.2.10'] },

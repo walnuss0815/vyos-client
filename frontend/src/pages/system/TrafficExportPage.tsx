@@ -1,4 +1,4 @@
-import { Alert, SimpleGrid, Stack, Text } from '@mantine/core'
+import { SimpleGrid, Stack, Text } from '@mantine/core'
 import CheckField from '../../components/CheckField'
 import EntriesField from '../../components/EntriesField'
 import EntryNameField from '../../components/EntryNameField'
@@ -30,6 +30,8 @@ import {
   type Sflow,
   type SflowValues,
 } from '../../lib/trafficExportForm'
+import { parseVppSflow, vppSflowPath } from '../../lib/vppExportForm'
+import { parseVpp, vppPath } from '../../lib/vppForm'
 
 export default function TrafficExportPage() {
   const { node, loaded, isError } = useQueuedConfig('system')
@@ -234,6 +236,9 @@ function sourceError({ address, sourceAddress, sourceInterface }: NetflowServer)
 
 function SflowForm({ config, onClose }: FormProps<Sflow>) {
   const interfaceNames = useInterfaceNames()
+  const vpp = useQueuedConfig('vpp')
+  const usesVpp = vpp.node(parseVpp, vppPath()).enabled
+  const vppSamples = vpp.node(parseVppSflow, vppSflowPath()).enabled
 
   return (
     <SettingsForm<SflowValues>
@@ -248,11 +253,6 @@ function SflowForm({ config, onClose }: FormProps<Sflow>) {
         const { servers, interfaces, agentAddress, agentInterface, dropLimit, vrf } = values
         return (
           <Stack gap="sm">
-            {config.usesVpp && (
-              <Alert color="blue" py="xs">
-                Also samples the traffic of the VPP dataplane. That setting is in the Config Tree.
-              </Alert>
-            )}
             <EntriesField
               legend="Collectors"
               entryName="sFlow collector"
@@ -286,13 +286,21 @@ function SflowForm({ config, onClose }: FormProps<Sflow>) {
             </EntriesField>
             <ListField
               label="Interfaces"
-              required={!config.usesVpp}
+              required={!values.vpp}
               suggestions={interfaceNames}
               {...field('interfaces')}
-              error={submitted && interfaces.length === 0 && !config.usesVpp && 'Add at least one interface.'}
+              error={submitted && interfaces.length === 0 && !values.vpp && 'Add at least one interface.'}
               hint="Whose packets are sampled."
             />
             <CheckField label="Sample outgoing packets too" {...field('egress')} hint={EGRESS_HINT} />
+            {(usesVpp || config.vpp) && (
+              <CheckField
+                label="Also take the samples of the VPP dataplane"
+                {...field('vpp')}
+                error={vppSamples && !values.vpp ? 'Switch off sFlow on the pages of VPP first.' : undefined}
+                hint="Which of its cards are sampled is on the pages of VPP, under Traffic export."
+              />
+            )}
             <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <TextField
                 label="Sample one of (packets)"

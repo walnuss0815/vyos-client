@@ -19,7 +19,7 @@ export function interfaceUses(config: unknown, name: string): string[] {
       return
     }
     for (const [key, value] of Object.entries(node)) {
-      const isOwn = path.length === 2 && path[0] === 'interfaces' && key === name
+      const isOwn = path.length === (path[1] === 'vpp' ? 3 : 2) && path[0] === 'interfaces' && key === name
       if (isOwn) continue
       if (isName(key)) add([...path, key])
       else walk(value, [...path, key])

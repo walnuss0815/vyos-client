@@ -11,6 +11,7 @@ interface FlagSelectFieldProps<K extends string> {
   /** What no choice means. */
   empty: string
   hint?: string
+  error?: string
 }
 
 /** A form field for flags that exclude each other. */
