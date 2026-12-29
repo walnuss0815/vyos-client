@@ -115,6 +115,28 @@ test('compare gives each tag and leaf a status, covered first', () => {
   })
 })
 
+test('an exception without a page for some versions wins over covered there', () => {
+  const status = (tag, versions) =>
+    compare({
+      tag,
+      options,
+      covered: new Set(['system host-name']),
+      exceptions: [exception('no-page', 'system **', versions)],
+    }).status.get('system host-name')
+  assert.equal(status('2025.11', ['2025.11']), 'no-page')
+  assert.equal(status('2026.02', ['2025.11']), 'covered')
+  assert.equal(status('2025.11'), 'covered')
+
+  const unused = (versions) =>
+    unusedExceptions(
+      [exception('no-page', 'system **', versions)],
+      [{ tag: '2025.11', options }],
+      new Set(['system host-name']),
+    ).length
+  assert.equal(unused(['2025.11']), 0)
+  assert.equal(unused(), 1)
+})
+
 test('compare reports a renamed option as missing and undecided', () => {
   const run = (exceptions) =>
     compare({ tag: '2026.02', options: renamed, covered: new Set(['system host-name']), exceptions })
@@ -204,14 +226,14 @@ test('unusedExceptions ignores covered options, except for missing ones', () => 
   ]
   const exceptions = [
     exception('left-out', 'system host-name'),
-    exception('no-page', 'system **', ['2025.11']),
+    exception('no-page', 'interfaces ethernet <v>'),
     exception('no-page', 'interfaces ethernet <v> **'),
     exception('missing', 'system host-name', ['2026.02']),
   ]
   const covered = new Set(['system host-name', 'interfaces ethernet <v>'])
   assert.deepEqual(
     unusedExceptions(exceptions, versions, covered).map(({ pattern }) => pattern),
-    ['system host-name', 'system **'],
+    ['system host-name', 'interfaces ethernet <v>'],
   )
 })
 
