@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -60,23 +61,54 @@ type claims struct {
 }
 
 // SessionManager issues and verifies stateless, HMAC-signed session
-// tokens. Deliberately stateless: the backend keeps no session store of
-// any kind (in memory or otherwise) beyond the rate limiter, consistent
-// with "no separate server-side state management" — every session is
-// fully described by, and only trusted because of, its own signature.
-// The trade-off is that tokens cannot be individually revoked before
-// they expire; SessionTTL is kept short to bound that exposure, and
-// rotating SESSION_SECRET invalidates all outstanding sessions at once
-// if immediate revocation is ever needed.
+// tokens: every session is fully described by, and only trusted because
+// of, its own signature. The only thing it remembers, in memory, is which
+// sessions were signed out. After a restart, a copy of the cookie of such
+// a session works again until it expires; SessionTTL is kept short to
+// bound that, and rotating SESSION_SECRET ends all sessions at once.
 type SessionManager struct {
 	secret []byte
+
+	mu sync.Mutex
+	// signedOut has the end of the absolute lifetime for each session.
+	signedOut map[session]time.Time
+}
+
+// session identifies a login. It stays the same when the token is renewed.
+type session struct {
+	subject  string
+	issuedAt int64
 }
 
 // NewSessionManager constructs a SessionManager. secret must be
 // non-empty; callers should treat it as a high-value secret (anyone who
 // has it can mint valid sessions).
 func NewSessionManager(secret []byte) *SessionManager {
-	return &SessionManager{secret: secret}
+	return &SessionManager{secret: secret, signedOut: map[session]time.Time{}}
+}
+
+// SignOut ends the session of token, also for tokens that were renewed before
+// or are being renewed right now, such as by a request that is still running.
+func (m *SessionManager) SignOut(token string) {
+	c, err := m.decodeAndVerify(token)
+	if err != nil {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for s, end := range m.signedOut {
+		if time.Now().After(end) {
+			delete(m.signedOut, s)
+		}
+	}
+	m.signedOut[session{c.Subject, c.IssuedAt}] = time.UnixMilli(c.IssuedAt).Add(MaxAbsoluteSessionTTL)
+}
+
+func (m *SessionManager) isSignedOut(c claims) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	_, ok := m.signedOut[session{c.Subject, c.IssuedAt}]
+	return ok
 }
 
 // Issue mints a new session token for the given subject (the UI admin
@@ -151,7 +183,7 @@ func (m *SessionManager) Renew(token string) (string, time.Time, string, error) 
 }
 
 // decodeAndVerify checks a token's signature and structure (but not
-// its expiry) and returns its claims. Shared by Verify and Renew,
+// its expiry), and that its session wasn't signed out, and returns its claims. Shared by Verify and Renew,
 // which each apply their own expiry semantics on top.
 func (m *SessionManager) decodeAndVerify(token string) (claims, error) {
 	if len(token) > maxTokenLength {
@@ -179,6 +211,9 @@ func (m *SessionManager) decodeAndVerify(token string) (claims, error) {
 	var c claims
 	if err := json.Unmarshal(payload, &c); err != nil {
 		return claims{}, ErrInvalidToken
+	}
+	if m.isSignedOut(c) {
+		return claims{}, ErrExpiredToken
 	}
 	return c, nil
 }

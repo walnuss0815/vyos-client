@@ -373,8 +373,7 @@ throughput charts needed it — `Interface.RxBytes`/`TxBytes`
 "no stats reported" and "genuinely zero traffic" stay distinguishable.
 These are still just a snapshot, though: VyOS/the kernel only ever
 reports a running total, never a rate, and the backend itself is
-stateless (no history kept between requests, same as everywhere else in
-this section) — so turning two cumulative snapshots into a bytes/sec
+stateless (it only keeps the last reading for a few seconds, see below) — so turning two cumulative snapshots into a bytes/sec
 figure is entirely a frontend calculation
 (`frontend/src/store/liveCharts.ts`), which also accumulates the history
 of CPU load, memory and storage.
@@ -393,7 +392,7 @@ While the browser tab is in the background, everything is polled every
 10 seconds. Browsers slow this down further after some minutes, and
 nothing is recorded while the computer sleeps.
 
-More open tabs don't mean more requests to the router: the requests say
+For this, more open tabs don't mean more requests to the router: they say
 with `maxAge` how old a reading may be, and the backend answers with the
 last one if it is new enough (`shared_reading.go`). Every request that
 can change something makes the last reading too old, so a commit shows
@@ -1771,10 +1770,13 @@ statelessness over persistence-without-configuration).
 fresh token on every successfully-authenticated request via
 `SessionManager.Renew` — the original `issued_at` is preserved and a
 new `expires_at` computed (capped at `issued_at + MaxAbsoluteSessionTTL`),
-so this is still entirely stateless (no lookup, just a
-verify-then-reissue of the same self-contained token shape) while
-giving an actively-used session a sliding expiry instead of a hard
-30-minute cutoff regardless of activity.
+so this needs no stored sessions, while giving an actively-used session
+a sliding expiry instead of a hard 30-minute cutoff regardless of
+activity.
+
+The one thing the backend remembers, in memory, is which sessions were
+signed out. A poll that began before the sign-out answers with a renewed
+cookie after it, which would sign the browser in again.
 
 CSRF protection is the standard double-submit pattern: a second,
 non-HttpOnly cookie whose value the frontend echoes back as

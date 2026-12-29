@@ -184,6 +184,19 @@ describe('useLiveChartsRecorder', () => {
     expect(samples()).toHaveLength(1)
   })
 
+  it('starts again when the clock of the backend goes back', async () => {
+    const { poll } = setup()
+    await firstPollSeen()
+    await poll()
+    const { t } = useLiveChartsStore.getState().baselines.eth0
+    const now = vi.spyOn(Date, 'now').mockReturnValue(t - 3_600_000)
+    await poll()
+    expect(samples()).toEqual([])
+    now.mockReturnValue(t - 3_598_000)
+    await poll()
+    expect(samples()).toHaveLength(1)
+  })
+
   it('keeps recording on the Dashboard while idle', async () => {
     const { poll } = setup({ route: '/', idleMs: 50 })
     await firstPollSeen()
