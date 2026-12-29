@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import type { Sample } from '../hooks/useSampleHistory'
+import type { Sample } from '../store/liveCharts'
 
 /** Fixed SVG coordinate system the chart is drawn in, then scaled to
  * fit its container via `width="100%"` + `preserveAspectRatio="none"` -
@@ -67,7 +67,7 @@ interface PlottedSeries extends Omit<ChartSeries, 'points'> {
 /**
  * A minimal hand-rolled SVG line/area sparkline, with a Grafana-style
  * hover tooltip, for live numeric history (CPU load, memory usage,
- * interface throughput) - see useSampleHistory/useLiveChartsStore
+ * interface throughput) - see useLiveChartsStore
  * for how the point arrays this renders are accumulated. Deliberately
  * not a charting library: this app has none as a dependency, and this
  * is well within what a few dozen lines of SVG plus a bit of pointer

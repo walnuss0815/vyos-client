@@ -1,9 +1,10 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { Route, Routes } from 'react-router-dom'
+import { Link, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import AreaLayout from '../components/AreaLayout'
+import LiveChartsRecorder from '../components/LiveChartsRecorder'
 import { useLiveChartsStore } from '../store/liveCharts'
 import { useRefreshSettingsStore } from '../store/refreshSettings'
 import { server } from '../test/mocks/server'
@@ -48,17 +49,25 @@ const fact = (label: string) => screen.getByText(label, { selector: 'dt' }).pare
 
 function renderDashboard(queryClient = createTestQueryClient()) {
   return renderWithProviders(
-    <Routes>
-      <Route element={<AreaLayout title="Dashboard" />}>
-        <Route index element={<DashboardPage />} />
-      </Route>
-    </Routes>,
+    <>
+      <Routes>
+        <Route element={<AreaLayout title="Dashboard" />}>
+          <Route index element={<DashboardPage />} />
+        </Route>
+        <Route path="/other" element="Another page" />
+      </Routes>
+      <Link to="/other">Leave</Link>
+      <Link to="/">Return</Link>
+      {/* Part of the layout around every page. */}
+      <LiveChartsRecorder />
+    </>,
     { queryClient },
   )
 }
 
 beforeEach(() => {
-  useLiveChartsStore.setState({ enabled: true, throughput: {}, baselines: {} })
+  useLiveChartsStore.setState({ enabled: true })
+  useLiveChartsStore.getState().clear()
   useRefreshSettingsStore.setState({ enabled: true, intervalSeconds: 30 })
 })
 
@@ -246,6 +255,25 @@ describe('charts', () => {
     expect(region('Memory').getByText('Memory used: 38% (6.00 / 16.00 GB)')).toBeInTheDocument()
     await userEvent.click(chartsToggle())
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
+  })
+
+  it('still has the charts after a visit to another page, with what happened meanwhile', async () => {
+    mockResources()
+    const { queryClient } = renderDashboard()
+    const poll = () => act(() => queryClient.refetchQueries({ queryKey: ['system-resources'] }))
+    await screen.findByText('3w 2d 5h 12m 45s')
+    await poll()
+
+    await userEvent.click(screen.getByRole('link', { name: 'Leave' }))
+    expect(screen.getByText('Another page')).toBeInTheDocument()
+    mockResources({ ...RESOURCES, uptime: { ...RESOURCES.uptime, load1: 90 } })
+    await poll()
+    mockResources()
+    await userEvent.click(screen.getByRole('link', { name: 'Return' }))
+
+    expect(region('CPU load').getByRole('img')).toHaveAccessibleName(/lowest 12%, highest 90%/)
+    expect(region('Memory').getByRole('img')).toBeInTheDocument()
+    expect(region('Storage').getByRole('img')).toBeInTheDocument()
   })
 
   it('says that the charts are off, also when the Dashboard is opened again', async () => {

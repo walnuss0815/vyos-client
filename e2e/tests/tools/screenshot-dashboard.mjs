@@ -32,9 +32,7 @@ const outFile = path.resolve(
   '../../../docs/images/dashboard.png',
 )
 
-// Mirrors DEFAULT_MAX_SAMPLES (150) * LIVE_CHART_REFETCH_MS (2000) from
-// frontend/src/hooks/useSampleHistory.ts and frontend/src/store/
-// liveCharts.ts: the fixed 5-minute span the CPU/Memory/Throughput
+// Mirrors CHART_WINDOW_MS in frontend/src/store/liveCharts.ts: the fixed 5-minute span the CPU/Memory/Throughput
 // sparkline charts' x-axis always represents (newest sample pinned to
 // the right edge, regardless of how many samples actually exist yet -
 // see UsageChart.tsx). Waited out below, so the charts are fully

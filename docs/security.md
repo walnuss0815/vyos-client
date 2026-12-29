@@ -102,8 +102,7 @@ in; an idle one expires 30 minutes after its last request. Renewal is
 capped at 12 hours from the original login (`MaxAbsoluteSessionTTL`)
 regardless of activity, so an always-open browser tab can't stay
 signed in indefinitely. Automatic polling counts as a request too: the
-app-wide throughput recording (every 2 seconds while "Live charts" is
-on) therefore pauses after 5 minutes without mouse or keyboard input,
+app-wide recording for the live charts (while "Live charts" is on) therefore pauses after 5 minutes without mouse or keyboard input,
 so an unattended tab is signed out about 35 minutes after the last
 input (5 minutes until the pause, then the 30-minute window). The
 Dashboard is the exception: like the other auto-refreshing views, it

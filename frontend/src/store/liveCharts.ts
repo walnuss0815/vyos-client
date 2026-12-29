@@ -1,11 +1,40 @@
 import { create } from 'zustand'
-import { DEFAULT_MAX_SAMPLES } from '../hooks/useSampleHistory'
-import type { NetworkInterface } from '../lib/vyosApi'
+import type { NetworkInterface, SystemResources } from '../lib/vyosApi'
 
 /** Poll cadence for the live charts and the throughput recording -
  * every poll is a real op-mode round trip to the router, so the
  * "Live charts" toggle can turn it off entirely. */
 export const LIVE_CHART_REFETCH_MS = 2000
+
+/** How often CPU, memory and storage are polled while the Dashboard isn't
+ * open. They need four op-mode commands, about a second on VyOS 2025.11, and
+ * change slowly. */
+export const USAGE_BACKGROUND_REFETCH_MS = 10_000
+
+/** 5 minutes at the live cadence. */
+const MAX_SAMPLES = 150
+
+/** What the charts show. */
+export const CHART_WINDOW_MS = MAX_SAMPLES * LIVE_CHART_REFETCH_MS
+
+export interface Sample {
+  /** `Date.now()`-style epoch milliseconds, only compared with each other. */
+  t: number
+  v: number
+}
+
+/** In percent. Without a value if VyOS doesn't report it. */
+export type Usage<T> = Record<'cpu' | 'memory' | 'storage', T>
+
+const percentOf = (used: number, total: number) => (total > 0 ? (used / total) * 100 : undefined)
+
+export const usageOf = ({ uptime, memory, storage }: SystemResources): Usage<number | undefined> => ({
+  cpu: uptime.load1,
+  memory: percentOf(memory.usedBytes, memory.totalBytes),
+  storage: storage && percentOf(storage.usedBytes, storage.sizeBytes),
+})
+
+const NO_USAGE: Usage<Sample[]> = { cpu: [], memory: [], storage: [] }
 
 export interface ThroughputSample {
   t: number
@@ -26,16 +55,20 @@ interface LiveChartsState {
   throughput: Record<string, ThroughputSample[]>
   /** Each interface's previous counter reading, to diff the next one against. */
   baselines: Record<string, Baseline>
+  /** The last 5 minutes of CPU load, memory and storage. */
+  usage: Usage<Sample[]>
   setEnabled: (enabled: boolean) => void
   /** Adds one poll of cumulative counters for every interface. */
   record: (interfaces: NetworkInterface[], t: number) => void
+  /** Adds one poll of CPU load, memory and storage. */
+  recordUsage: (resources: SystemResources, t: number) => void
   clear: () => void
 }
 
 /**
- * Throughput history for every interface, recorded app-wide (see
- * useThroughputRecorder, mounted in Layout) so the Dashboard chart
- * opens with whatever was recorded while the app was open on any page.
+ * Throughput of every interface, CPU load, memory and storage,
+ * recorded app-wide (see useLiveChartsRecorder, mounted in Layout) so
+ * the Dashboard charts open with whatever was recorded while the app was open on any page.
  * Deliberately in memory only: a reload or a new tab starts empty, and
  * nothing is kept server-side.
  *
@@ -48,9 +81,10 @@ export const useLiveChartsStore = create<LiveChartsState>((set) => ({
   enabled: true,
   throughput: {},
   baselines: {},
+  usage: NO_USAGE,
   // Turning off drops the recording: kept, it would later be drawn (and
   // its last value shown as the current rate) as if it were live.
-  setEnabled: (enabled) => set(enabled ? { enabled } : { enabled, throughput: {}, baselines: {} }),
+  setEnabled: (enabled) => set(enabled ? { enabled } : { enabled, throughput: {}, baselines: {}, usage: NO_USAGE }),
   record: (interfaces, t) =>
     set((state) => {
       const throughput = { ...state.throughput }
@@ -68,9 +102,22 @@ export const useLiveChartsStore = create<LiveChartsState>((set) => ({
           rxBps: Math.max(0, (iface.rxBytes - prev.rx) / dtSeconds),
           txBps: Math.max(0, (iface.txBytes - prev.tx) / dtSeconds),
         }
-        throughput[iface.name] = [...(throughput[iface.name] ?? []), sample].slice(-DEFAULT_MAX_SAMPLES)
+        throughput[iface.name] = [...(throughput[iface.name] ?? []), sample].slice(-MAX_SAMPLES)
       }
       return { throughput, baselines }
     }),
-  clear: () => set({ throughput: {}, baselines: {} }),
+  recordUsage: (resources, t) =>
+    set(({ usage }) => {
+      const now = usageOf(resources)
+      const add = (samples: Sample[], v: number | undefined) =>
+        v === undefined ? samples : [...samples.filter((sample) => t - sample.t <= CHART_WINDOW_MS), { t, v }]
+      return {
+        usage: {
+          cpu: add(usage.cpu, now.cpu),
+          memory: add(usage.memory, now.memory),
+          storage: add(usage.storage, now.storage),
+        },
+      }
+    }),
+  clear: () => set({ throughput: {}, baselines: {}, usage: NO_USAGE }),
 }))

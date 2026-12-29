@@ -18,7 +18,7 @@ import PendingChangesBar from './PendingChangesBar'
 import SearchDialog from './search/SearchDialog'
 import { SEARCH_KEYS, useSearchShortcut } from './search/useSearchShortcut'
 import ThemeToggle from './ThemeToggle'
-import ThroughputRecorder from './ThroughputRecorder'
+import LiveChartsRecorder from './LiveChartsRecorder'
 
 function MenuLink({ to, label, icon: Icon }: typeof dashboard) {
   return (
@@ -238,7 +238,7 @@ export default function Layout() {
         <ConfigWarningsBanner />
         <PendingChangesBar />
       </div>
-      <ThroughputRecorder />
+      <LiveChartsRecorder />
       {searching && <SearchDialog onClose={() => setSearching(false)} />}
     </div>
   )

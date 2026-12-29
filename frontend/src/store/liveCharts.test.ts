@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { NetworkInterface } from '../lib/vyosApi'
-import { useLiveChartsStore } from './liveCharts'
+import type { NetworkInterface, SystemResources } from '../lib/vyosApi'
+import { CHART_WINDOW_MS, useLiveChartsStore } from './liveCharts'
 
 function iface(name: string, rxBytes?: number, txBytes?: number): NetworkInterface {
   return { name, mtu: 1500, operState: 'up', adminState: 'up', addresses: [], rxBytes, txBytes }
@@ -10,7 +10,8 @@ const record = (interfaces: NetworkInterface[], t: number) => useLiveChartsStore
 const samples = (name: string) => useLiveChartsStore.getState().throughput[name] ?? []
 
 beforeEach(() => {
-  useLiveChartsStore.setState({ enabled: true, throughput: {}, baselines: {} })
+  useLiveChartsStore.setState({ enabled: true })
+  useLiveChartsStore.getState().clear()
 })
 
 describe('useLiveChartsStore', () => {
@@ -56,6 +57,30 @@ describe('useLiveChartsStore', () => {
     for (let i = 0; i < 152; i++) record([iface('eth0', i * 1000, i * 1000)], 1000 + i * 2000)
     expect(samples('eth0')).toHaveLength(150)
     expect(samples('eth0').at(-1)?.t).toBe(1000 + 151 * 2000)
+  })
+
+  it('records CPU, memory and storage of the last 5 minutes, and skips what VyOS leaves out', () => {
+    const resources: SystemResources = {
+      uptime: { uptime: '1d', load1: 5, load5: 3, load15: 1 },
+      cpu: { cores: 4, model: '' },
+      memory: { totalBytes: 200, freeBytes: 150, usedBytes: 50 },
+    }
+    const { recordUsage, clear } = useLiveChartsStore.getState()
+    const usage = () => useLiveChartsStore.getState().usage
+    recordUsage(resources, 1000)
+    recordUsage(resources, 2000)
+    recordUsage({ ...resources, uptime: { ...resources.uptime, load1: 7 } }, 2000 + CHART_WINDOW_MS)
+    expect(usage()).toEqual({
+      cpu: [{ t: 2000, v: 5 }, { t: 2000 + CHART_WINDOW_MS, v: 7 }],
+      memory: [{ t: 2000, v: 25 }, { t: 2000 + CHART_WINDOW_MS, v: 25 }],
+      storage: [],
+    })
+
+    clear()
+    expect(usage().cpu).toEqual([])
+    recordUsage(resources, 1000)
+    useLiveChartsStore.getState().setEnabled(false)
+    expect(usage().cpu).toEqual([])
   })
 
   it('turning live charts off drops the recording, so a later visit never shows stale rates as current', () => {

@@ -14,17 +14,20 @@ import { UncheckedStates } from '../components/NeedsAttention'
 import { useConnections } from '../hooks/useConnections'
 import { useInterfaceLinks } from '../hooks/useInterfaceLinks'
 import { useInterfaces } from '../hooks/useInterfaces'
-import { DEFAULT_MAX_SAMPLES, useSampleHistory } from '../hooks/useSampleHistory'
 import { useSystemInfo } from '../hooks/useSystemInfo'
 import { useSystemResources } from '../hooks/useSystemResources'
 import { formatBytes, formatThroughput, formatUsage } from '../lib/formatBytes'
 import { isPhysicalInterface, isVlanInterface } from '../lib/interfaceType'
-import { LIVE_CHART_REFETCH_MS, type ThroughputSample, useLiveChartsStore } from '../store/liveCharts'
+import {
+  CHART_WINDOW_MS,
+  LIVE_CHART_REFETCH_MS,
+  type Sample,
+  type ThroughputSample,
+  usageOf,
+  useLiveChartsStore,
+} from '../store/liveCharts'
 
 const MAX_INTERFACES = 10
-
-/** 5 minutes, as long as the samples are kept. */
-const CHART_WINDOW_MS = DEFAULT_MAX_SAMPLES * LIVE_CHART_REFETCH_MS
 
 // A fresh [] in the store selector would re-render forever.
 const NO_SAMPLES: ThroughputSample[] = []
@@ -33,16 +36,15 @@ const NO_BREAK_SPACE = '\u00a0'
 
 const formatPercent = (value: number) => `${Math.round(value)}%`
 
-const percentOf = (used: number, total: number) => (total > 0 ? (used / total) * 100 : undefined)
-
 export default function DashboardPage() {
   const liveCharts = useLiveChartsStore((s) => s.enabled)
   const setLiveCharts = useLiveChartsStore((s) => s.setEnabled)
+  const history = useLiveChartsStore((s) => s.usage)
 
   const info = useSystemInfo()
   const resources = useSystemResources(liveCharts ? LIVE_CHART_REFETCH_MS : undefined)
   const connections = useConnections()
-  // While live charts are on, useThroughputRecorder makes this faster.
+  // While live charts are on, useLiveChartsRecorder makes this faster.
   const interfaces = useInterfaces()
   const links = useInterfaceLinks()
 
@@ -50,20 +52,13 @@ export default function DashboardPage() {
   const shownInterfaces = interfaces.data?.filter(({ name }) => isPhysicalInterface(name) || isVlanInterface(name))
 
   const { uptime, cpu, memory, storage } = resources.data ?? {}
-  const memoryPercent = memory && percentOf(memory.usedBytes, memory.totalBytes)
-  const storagePercent = storage && percentOf(storage.usedBytes, storage.sizeBytes)
+  const usage = resources.data && usageOf(resources.data)
 
   const emptyLabel = ({ data, isError }: { data: unknown; isError: boolean }) => {
     if (!liveCharts) return 'Live charts are off'
     if (data === undefined) return isError ? 'Unable to load' : 'Loading…'
   }
-  const percentChart = {
-    // Drops the history when live charts are turned off.
-    key: String(liveCharts),
-    live: liveCharts,
-    updatedAt: resources.dataUpdatedAt,
-    emptyLabel: emptyLabel(resources),
-  }
+  const usageEmptyLabel = emptyLabel(resources)
 
   return (
     <>
@@ -130,22 +125,23 @@ export default function DashboardPage() {
 
       <div className="mb-4 grid gap-4 md:grid-cols-3">
         <ChartPanel title="CPU load">
-          <PercentChart {...percentChart} label="CPU load" value={uptime?.load1} />
+          <PercentChart label="CPU load" points={history.cpu} value={usage?.cpu} emptyLabel={usageEmptyLabel} />
         </ChartPanel>
         <ChartPanel title="Memory">
           <PercentChart
-            {...percentChart}
             label="Memory used"
-            value={memoryPercent}
+            points={history.memory}
+            value={usage?.memory}
+            emptyLabel={usageEmptyLabel}
             bytes={memory && { used: memory.usedBytes, total: memory.totalBytes }}
           />
         </ChartPanel>
         <ChartPanel title="Storage">
           <PercentChart
-            {...percentChart}
-            emptyLabel={percentChart.emptyLabel ?? (storage ? undefined : 'Unavailable')}
             label="Storage used"
-            value={storagePercent}
+            points={history.storage}
+            value={usage?.storage}
+            emptyLabel={usageEmptyLabel ?? (storage ? undefined : 'Unavailable')}
             bytes={storage && { used: storage.usedBytes, total: storage.sizeBytes }}
           />
         </ChartPanel>
@@ -202,17 +198,15 @@ function ChartPanel({ title, action, children }: { title: string; action?: React
 
 interface PercentChartProps {
   label: string
-  /** Whether to draw the history. The value is shown in any case. */
-  live: boolean
+  points: Sample[]
+  /** Shown in any case, also while nothing is recorded. */
   value: number | undefined
-  updatedAt: number
   /** The amounts behind the percentage. */
   bytes?: { used: number; total: number }
   emptyLabel?: string
 }
 
-function PercentChart({ label, live, value, updatedAt, bytes, emptyLabel }: PercentChartProps) {
-  const points = useSampleHistory(updatedAt, live ? value : undefined)
+function PercentChart({ label, points, value, bytes, emptyLabel }: PercentChartProps) {
   const formatValue = (percent: number) =>
     bytes ? `${formatPercent(percent)} (${formatBytes((percent / 100) * bytes.total)})` : formatPercent(percent)
   const current =
