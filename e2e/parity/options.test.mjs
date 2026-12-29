@@ -129,6 +129,19 @@ test('compare reports a renamed option as missing and undecided', () => {
   assert.deepEqual(run([exception('left-out', 'system host-name')]).missing, ['system host-name'])
 })
 
+test('an exception for rolling applies to each rolling build and not to Stream', () => {
+  const exceptions = [exception('left-out', 'system name', ['rolling'])]
+  const status = (tag) =>
+    compare({ tag, options: renamed, covered: new Set(), exceptions }).status.get('system name')
+  assert.equal(status('2026.12.24-0014-rolling'), 'left-out')
+  assert.equal(status('2026.12.28-0014-rolling'), 'left-out')
+  assert.equal(status('2026.11'), 'undecided')
+
+  const unused = (tag) => unusedExceptions(exceptions, [{ tag, options: renamed }]).length
+  assert.equal(unused('2026.12.28-0014-rolling'), 0)
+  assert.equal(unused('2026.11'), 1)
+})
+
 test('compare lists the differences to what was committed', () => {
   const args = {
     tag: '2025.11',

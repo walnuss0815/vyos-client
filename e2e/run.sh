@@ -6,11 +6,11 @@
 #
 # Requires (all in flake.nix's dev shell / the e2e CI job): curl,
 # minisign, 7z, unsquashfs, python3 (the last three for
-# list-options.sh), expect, qemu, go, node, make, openssl (used both for the
-# API key/password/session secret randomness below and, more heavily, by
-# tests/specs/pki.spec.ts's own self-signed test certificate
-# generation). Needs KVM (/dev/kvm) for a reasonable boot time -
-# GitHub-hosted Actions runners support it.
+# list-options.sh), expect, qemu, go, node, make, openssl (used both
+# for the API key/password/session secret randomness below and, more
+# heavily, by tests/specs/pki.spec.ts's own self-signed test
+# certificate generation). Needs KVM (/dev/kvm) for a reasonable boot
+# time - GitHub-hosted Actions runners support it.
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
