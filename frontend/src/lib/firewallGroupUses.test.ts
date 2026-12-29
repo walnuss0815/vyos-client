@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseFirewallGroupUses } from './firewallGroupUses'
+import { missingGroupProblems, parseFirewallGroupUses } from './firewallGroupUses'
 
 const usersOf = (config: unknown, type: string, group: string) =>
   parseFirewallGroupUses(config)
@@ -48,6 +48,40 @@ describe('parseFirewallGroupUses', () => {
     expect(usersOf(config, 'ipv6-address-group', 'A')).toEqual(users)
     expect(usersOf(config, 'port-group', 'P')).toEqual(users)
     expect(usersOf(config, 'address-group', 'A')).toEqual([])
+  })
+
+  it('finds remote and dynamic groups, and what fills them', () => {
+    const rules = {
+      ...rule('10', {
+        ...from({ 'dynamic-address-group': 'D' }),
+        destination: { group: { 'remote-group': '!R' } },
+        'add-address-to-group': { 'source-address': { 'address-group': 'D' }, 'destination-address': { 'address-group': 'E' } },
+      }),
+    }
+    const uses = parseFirewallGroupUses({ firewall: { ipv4: { name: { X: rules } }, ipv6: { name: { Y: rules } } } })
+    expect(uses.filter(({ user }) => user === 'IPv6 rule 10 of Y')).toEqual([
+      { type: 'dynamic-ipv6-address-group', group: 'D', user: 'IPv6 rule 10 of Y' },
+      { type: 'dynamic-ipv6-address-group', group: 'D', user: 'IPv6 rule 10 of Y', fills: true },
+      { type: 'remote-group', group: 'R', user: 'IPv6 rule 10 of Y' },
+      { type: 'dynamic-ipv6-address-group', group: 'E', user: 'IPv6 rule 10 of Y', fills: true },
+    ])
+    expect(uses.filter(({ type }) => type === 'dynamic-address-group')).toHaveLength(3)
+  })
+
+  it('names the groups that a ruleset uses but that do not exist', () => {
+    const firewall = {
+      group: { 'address-group': { A: {} }, 'dynamic-group': { 'address-group': { D: {} } } },
+      ipv4: {
+        name: {
+          X: rule('10', { ...from({ 'address-group': 'A', 'dynamic-address-group': 'D' }), destination: { group: { 'remote-group': 'R' } } }),
+          Y: rule('10', from({ 'address-group': 'OTHER' })),
+        },
+      },
+    }
+    expect(missingGroupProblems(firewall, { family: 'ipv4', kind: 'custom', id: 'X' })).toEqual([
+      "IPv4 rule 10 of X uses the remote group R, which doesn't exist.",
+    ])
+    expect(missingGroupProblems(firewall, { family: 'ipv6', kind: 'base', id: 'input' })).toEqual([])
   })
 
   it('finds excluded and interface groups, and lists a rule once', () => {

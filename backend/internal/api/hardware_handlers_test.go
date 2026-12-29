@@ -19,6 +19,7 @@ func TestHardwareAndSmallStates_RequireAuth(t *testing.T) {
 		"/api/service/ssh/host-keys",
 		"/api/service/ssh/blocked",
 		"/api/firewall/dynamic-groups/members",
+		"/api/firewall/geoip-database",
 	} {
 		resp := e.doJSON(t, http.MethodGet, path, nil)
 		_ = resp.Body.Close()
@@ -68,6 +69,9 @@ func TestHardwareAndSmallStates_PassOnOnlyWhatIsShown(t *testing.T) {
 	get("/api/system/connections", 200, `{"count":56}`)
 	get("/api/service/ssh/host-keys", 200, `{"keys":[{"type":"ED25519","bits":"256","fingerprint":"SHA256:abc"}]}`)
 	get("/api/service/ssh/blocked", 200, `{"addresses":["192.0.2.7"]}`)
+	show["file /var/cache/vyos"] = "########## DIRECTORY LISTING ##########\nPath:\t /var/cache/vyos\ntotal 90M\n" +
+		"-rw-r--r-- 1 root 90M Dec 24 00:15 geoip-lookup.db\n"
+	get("/api/firewall/geoip-database", 200, `{"present":true,"modified":"Dec 24 00:15"}`)
 	get("/api/firewall/dynamic-groups/members", 200, `{"members":[{"group":"BLOCK","address":"192.0.2.7","expiresSeconds":3599}]}`)
 
 	const private = "Traceback: SERIAL-1 192.0.2.7"

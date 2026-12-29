@@ -270,7 +270,7 @@ describe('ruleFormToOps - with the raw configuration of the rule', () => {
   })
 
   it('keeps a node with settings the form does not know', () => {
-    const raw = { action: 'accept', source: { address: '192.0.2.1', geoip: { 'country-code': 'de' } }, icmp: { 'type-name': 'redirect', 'something-new': '1' } }
+    const raw = { action: 'accept', source: { address: '192.0.2.1', geoip: { 'something-new': '1' } }, icmp: { 'type-name': 'redirect', 'something-new': '1' } }
     const ops = edit(raw, (values) => {
       values.source.address = ''
       values.icmpTypeName = ''
@@ -503,6 +503,11 @@ describe('ruleToFormValues', () => {
       portGroup: '',
       macGroup: '',
       domainGroup: '',
+      remoteGroup: '',
+      dynamicGroup: '',
+      countries: [],
+      asNumbers: [],
+      geoipInverse: false,
     })
   })
 })
@@ -524,8 +529,17 @@ const COMMON = {
     'mac-address': '00:11:22:00:00:00',
     'mac-address-mask': 'ff:ff:ff:00:00:00',
     group: { 'address-group': 'A', 'network-group': 'N', 'domain-group': 'D', 'port-group': 'P', 'mac-group': 'M' },
+    geoip: { asn: ['13335', '64496'] },
   },
-  destination: { fqdn: 'example.com', group: { 'mac-group': 'M' } },
+  destination: {
+    fqdn: 'example.com',
+    group: { 'mac-group': 'M', 'remote-group': 'R', 'dynamic-address-group': '!Y' },
+    geoip: { 'country-code': ['de', 'at'], 'inverse-match': {} },
+  },
+  'add-address-to-group': {
+    'source-address': { 'address-group': 'Y', timeout: '1h' },
+    'destination-address': { 'address-group': 'Z' },
+  },
   limit: { rate: '5/minute', burst: '9' },
   recent: { count: '5', time: 'minute' },
   time: { startdate: '2026-12-24', starttime: '08:00', stopdate: '2026-12-26', stoptime: '18:00', weekdays: 'Monday' },
@@ -588,6 +602,17 @@ describe('options that depend on others', () => {
     ])
   })
 
+  it('does not leave a timeout without its group', () => {
+    const add = { 'source-address': { 'address-group': 'Y' }, 'destination-address': { 'address-group': 'Z', timeout: '1h' } }
+    const raw = { action: 'drop', 'add-address-to-group': add }
+    expect(edit(raw, { addDestinationTo: '', addDestinationFor: '' })).toEqual([
+      { op: 'delete', path: path('add-address-to-group', 'destination-address') },
+    ])
+    expect(edit(raw, { addSourceTo: '', addDestinationTo: '', addDestinationFor: '' })).toEqual([
+      { op: 'delete', path: path('add-address-to-group') },
+    ])
+  })
+
   it('drops synproxy with its action', () => {
     expect(edit({ action: 'synproxy', synproxy: { tcp: { mss: '1460' } } }, { action: 'drop' })).toEqual([
       { op: 'set', path: path('action'), value: 'drop' },
@@ -609,16 +634,16 @@ describe('options that depend on others', () => {
   })
 
   it('knows what each ruleset can do', () => {
-    const options = ['inboundInterface', 'ipsecIn', 'outboundInterface', 'ipsecOut', 'setMark', 'setTable', 'fqdn'] as const
+    const options = ['inboundInterface', 'ipsecIn', 'outboundInterface', 'ipsecOut', 'setMark', 'setTable', 'fqdn', 'remoteGroup', 'addSourceTo'] as const
     const can = (id: string, kind: RulesetRef['kind'] = 'base') => {
       const { actions, has } = ruleAbilities({ id, kind, family: 'ipv4' })
       return [actions.includes('synproxy'), options.filter(has)]
     }
-    expect(can('input')).toEqual([true, ['inboundInterface', 'ipsecIn', 'fqdn']])
-    expect(can('output')).toEqual([false, ['outboundInterface', 'ipsecOut', 'setMark', 'fqdn']])
+    expect(can('input')).toEqual([true, ['inboundInterface', 'ipsecIn', 'fqdn', 'remoteGroup', 'addSourceTo']])
+    expect(can('output')).toEqual([false, ['outboundInterface', 'ipsecOut', 'setMark', 'fqdn', 'remoteGroup', 'addSourceTo']])
     expect(can('input', 'custom')).toEqual([
       true,
-      ['inboundInterface', 'ipsecIn', 'outboundInterface', 'ipsecOut', 'setMark', 'fqdn'],
+      ['inboundInterface', 'ipsecIn', 'outboundInterface', 'ipsecOut', 'setMark', 'fqdn', 'remoteGroup', 'addSourceTo'],
     ])
     expect(can('input', 'policy')).toEqual([false, ['ipsecIn', 'ipsecOut', 'setMark', 'setTable']])
   })

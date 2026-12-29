@@ -32,9 +32,10 @@
   "sensitivePaths": [
     "nhrp tunnel * authentication"
   ],
-  "sensitiveUrlPathsComment": "Like sensitivePaths, but for URLs: only the user name and password in them are masked, so that they can be told apart. VyOS has named locations with a password of their own in newer versions, and a URL for each location in older ones.",
+  "sensitiveUrlPathsComment": "Like sensitivePaths, but for URLs: only the user name and password in them are masked, so that they can be told apart. VyOS has named locations for the commit archive with a password of their own in newer versions, and a URL for each location in older ones.",
   "sensitiveUrlPaths": [
-    "commit-archive location"
+    "commit-archive location",
+    "remote-group * url"
   ],
   "publicValuePathsComment": "Exceptions from sensitiveKeyPatterns: 'value' leaves that are public although the identifier above them looks like a secret, such as the DNS record default._domainkey. Every device can ask for them. Written like sensitivePaths.",
   "publicValuePaths": [

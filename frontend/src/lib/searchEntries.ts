@@ -1,6 +1,7 @@
 import { asArray, isRecord } from './configTree'
 import { treeAddress } from './configTreeLink'
 import { DNS_RECORD_TYPES } from './dnsRecordForm'
+import { groupPath } from './firewallParse'
 import { GROUP_TYPES, groupTypeTitle } from './firewallTypes'
 import { isMaskedPath, isSensitiveLeaf, MASK_PLACEHOLDER } from './masking'
 import { QOS_POLICY_TYPES } from './qosPolicyForm'
@@ -77,7 +78,7 @@ const ROWS: Row[] = [
 
   ['firewall zone *', 'Zone $1', '/firewall/zones'],
   ['firewall global-options', 'Global options', '/firewall/global-options'],
-  ...GROUP_TYPES.map((type): Row => [`firewall group ${type} *`, `${groupTypeTitle(type)} $1`, '/firewall/groups']),
+  ...GROUP_TYPES.map((type): Row => [groupPath(type, '*').join(' '), `${groupTypeTitle(type)} $1`, '/firewall/groups']),
   ...FAMILIES.flatMap(([family, label]) => [
     ...['forward', 'input', 'output'].flatMap((chain): Row[] => {
       const page = `/firewall/rulesets/${family}/base/${chain}`

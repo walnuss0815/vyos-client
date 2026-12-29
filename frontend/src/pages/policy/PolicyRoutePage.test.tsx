@@ -110,7 +110,7 @@ describe('PolicyRoutePage', () => {
       ['40', 'drop'],
       ['50', 'continuesets DSCP 46'],
     ])
-    expect(cells('Rules')[2]).toContain('other conditions')
+    expect(cells('Rules')[2]).toContain('Germany')
     expect(cells('Routing tables')).toEqual([
       ['50No routes', '30', '', 'No routes: the traffic takes the normal route'],
       ['100 (VPN)', '20', '0.0.0.0/0: wg0', 'If the path of the default route is down, the traffic takes the normal route'],
@@ -173,6 +173,15 @@ describe('PolicyRoutePage', () => {
     await click('Destination')
     await fill(field('Address'), '!192.168.0.0/16')
     expect(scope().queryByText(/other local networks/)).not.toBeInTheDocument()
+    await fill(field('Address'), '')
+    await click('Countries (GeoIP)')
+    await userEvent.type(choice('Countries'), 'gb{Enter}')
+    expect(scope().queryByText(/other local networks/)).not.toBeInTheDocument()
+    await userEvent.click(scope().getByRole('checkbox', { name: 'Match everything except these' }))
+    expect(scope().getByText(/other local networks/)).toBeInTheDocument()
+    // Neither exists for policy routes.
+    expect(scope().queryByRole('combobox', { name: 'Remote group' })).not.toBeInTheDocument()
+    expect(scope().queryByRole('button', { name: /^Remember addresses/ })).not.toBeInTheDocument()
   })
 
   it('checks what VyOS is strict about here', async () => {

@@ -4,6 +4,7 @@ import {
   FIREWALL_FAMILIES,
   GROUP_MEMBER_LEAF,
   GROUP_TYPES,
+  isDynamicType,
   type BaseChain,
   type FirewallFamily,
   type FirewallGroup,
@@ -60,25 +61,23 @@ export function zonePath(name: string, ...rest: string[]): string[] {
 
 export function parseGroups(firewall: unknown): FirewallGroup[] {
   return GROUP_TYPES.flatMap((type) =>
-    entriesOf(child(child(firewall, 'group'), type)).map(([name, raw]) => ({
+    entriesOf(groupNodes(type).reduce(child, child(firewall, 'group'))).map(([name, raw]) => ({
       type,
       name,
       description: asString(child(raw, 'description')) ?? '',
-      members: asArray(child(raw, GROUP_MEMBER_LEAF[type])),
+      members: asArray(child(raw, GROUP_MEMBER_LEAF[type] ?? '')),
       includes: asArray(child(raw, 'include')),
+      url: asString(child(raw, 'url')) ?? '',
+      interval: asString(child(raw, 'interval')) ?? '',
     })),
   )
 }
 
-/** The groups that rules fill. They have no members in the configuration. */
-export function dynamicGroupNames(firewall: unknown): string[] {
-  return entriesOf(child(child(firewall, 'group'), 'dynamic-group')).flatMap(([, groups]) =>
-    entriesOf(groups).map(([name]) => name),
-  )
-}
+const groupNodes = (type: GroupType) =>
+  isDynamicType(type) ? ['dynamic-group', type.replace('dynamic-', '')] : [type]
 
 export function groupPath(type: GroupType, name: string, ...rest: string[]): string[] {
-  return ['firewall', 'group', type, name, ...rest]
+  return ['firewall', 'group', ...groupNodes(type), name, ...rest]
 }
 
 // --- rulesets / rules ------------------------------------------------------
@@ -122,6 +121,11 @@ export const BLANK_MATCH: MatchFormValues = {
   domainGroup: '',
   portGroup: '',
   macGroup: '',
+  remoteGroup: '',
+  dynamicGroup: '',
+  countries: [],
+  asNumbers: [],
+  geoipInverse: false,
 }
 
 export const MATCH_PATHS: FieldPaths<MatchFormValues> = {
@@ -136,6 +140,11 @@ export const MATCH_PATHS: FieldPaths<MatchFormValues> = {
   domainGroup: ['group', 'domain-group'],
   portGroup: ['group', 'port-group'],
   macGroup: ['group', 'mac-group'],
+  remoteGroup: ['group', 'remote-group'],
+  dynamicGroup: ['group', 'dynamic-address-group'],
+  countries: ['geoip', 'country-code'],
+  asNumbers: ['geoip', 'asn'],
+  geoipInverse: ['geoip', 'inverse-match'],
 }
 
 /** Whether `node` has options besides those at `paths`. */

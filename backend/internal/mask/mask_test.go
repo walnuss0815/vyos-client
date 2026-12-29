@@ -287,6 +287,8 @@ func TestIsMaskedPath_SensitivePaths(t *testing.T) {
 		"protocols nhrp tunnel tun0 authentication":                true,
 		"nhrp tunnel tun0 authentication":                          true,
 		"system config-management commit-archive location":         true,
+		"firewall group remote-group BLOCK url":                    true,
+		"system update-check url":                                  false,
 		"protocols ospf area 0 authentication":                     false,
 		"interfaces tunnel tun0 authentication":                    false,
 		"tunnel tun0 authentication":                               false,
@@ -357,6 +359,38 @@ func TestValue_URL(t *testing.T) {
 		prefix := "set " + strings.Join(path, " ")
 		if got := mask.RedactSetCommands(prefix + " '" + in + "'"); got != prefix+" '"+want+"'" {
 			t.Errorf("RedactSetCommands with %s = %s, want %s", in, got, want)
+		}
+	}
+}
+
+func TestFirewallSecretsAreMasked(t *testing.T) {
+	tree := mask.Tree(map[string]any{
+		"group": map[string]any{"remote-group": map[string]any{
+			"LOGIN": map[string]any{"url": "https://bob:hunter2@example.com/list?a=b"},
+			"OPEN":  map[string]any{"url": "https://example.com/list"},
+		}},
+		"global-options": map[string]any{"geoip": map[string]any{"maxmind-account-id": "123", "maxmind-license-key": "hunter2"}},
+	}, []string{"firewall"})
+	want := map[string]any{
+		"group": map[string]any{"remote-group": map[string]any{
+			"LOGIN": map[string]any{"url": "https://••••••••@example.com/list?a=b"},
+			"OPEN":  map[string]any{"url": "https://example.com/list"},
+		}},
+		"global-options": map[string]any{"geoip": map[string]any{"maxmind-account-id": "123", "maxmind-license-key": "••••••••"}},
+	}
+	if !reflect.DeepEqual(tree, want) {
+		t.Errorf("Tree = %v, want %v", tree, want)
+	}
+	for path, value := range map[string]string{
+		"firewall group remote-group LOGIN url":             "https://bob:hunter2@example.com/list",
+		"firewall global-options geoip maxmind-license-key": "hunter2",
+	} {
+		if got := mask.RedactSetCommands("set " + path + " '" + value + "'"); strings.Contains(got, "hunter2") {
+			t.Errorf("RedactSetCommands = %s", got)
+		}
+		// The history compares the words of the settings.
+		if got := mask.Words(append(strings.Fields(path), value)); strings.Contains(got[len(got)-1], "hunter2") {
+			t.Errorf("Words = %v", got)
 		}
 	}
 }

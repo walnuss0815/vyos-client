@@ -11,6 +11,9 @@ const TYPES: Record<GroupType, { label: string; members: string }> = {
   'interface-group': { label: 'Interface group', members: 'interfaces' },
   'mac-group': { label: 'MAC group', members: 'MAC addresses' },
   'domain-group': { label: 'Domain group', members: 'domain names' },
+  'remote-group': { label: 'Remote group', members: 'addresses from a web server' },
+  'dynamic-address-group': { label: 'Dynamic group', members: 'addresses that rules add' },
+  'dynamic-ipv6-address-group': { label: 'Dynamic group', members: 'IPv6 addresses that rules add' },
 }
 
 interface FirewallGroupFieldProps extends Omit<SuggestFieldProps, 'suggestions' | 'type'> {

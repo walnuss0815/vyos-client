@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -71,6 +71,34 @@ describe('GlobalOptionsPage', () => {
       { op: 'set', path: path('timeout', 'tcp', 'established'), value: '7200' },
       { op: 'set', path: path('apply-to-bridged-traffic', 'accept-invalid', 'ethernet-type'), value: 'arp', additive: true },
     ])
+  })
+
+  it('says where the country database is from and what else it can use', async () => {
+    const database = screen.getByRole('region', { name: 'Country database' })
+    expect(await within(database).findByText(/Last changed: Dec 24 00:15\..*needs a DNS server/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Domain names and remote groups' }))
+    await fill(screen.getByRole('textbox', { name: 'Look up every (seconds)' }), '60')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Keep the last addresses if a lookup fails' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Source of the country database (GeoIP)' }))
+    await userEvent.selectOptions(choice('Provider'), 'maxmind')
+    await queue()
+    expect(screen.getByRole('textbox', { name: 'MaxMind account ID' })).toHaveAccessibleDescription(/^Enter the ID/)
+    expect(screen.getByLabelText(/MaxMind license key/)).toHaveAccessibleDescription('Enter a license key.')
+    await fill(screen.getByRole('textbox', { name: 'MaxMind account ID' }), '123')
+    await fill(screen.getByLabelText(/MaxMind license key/), 'abc')
+    await queue()
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: path('resolver-interval'), value: '60' },
+      { op: 'set', path: path('resolver-cache') },
+      { op: 'set', path: path('geoip', 'provider'), value: 'maxmind' },
+      { op: 'set', path: path('geoip', 'maxmind-account-id'), value: '123' },
+      { op: 'set', path: path('geoip', 'maxmind-license-key'), value: 'abc' },
+    ])
+    // The key is set now, but not in the form.
+    expect(screen.getByLabelText(/MaxMind license key/)).toHaveValue('')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Use the free database (GeoLite)' }))
+    await queue()
+    expect(queuedOps().at(-1)).toEqual({ op: 'set', path: path('geoip', 'maxmind-lite') })
   })
 
   it('warns before replies are blocked', async () => {

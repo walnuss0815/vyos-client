@@ -932,6 +932,17 @@ export function getSshBlocked(): Promise<{ addresses: string[] }> {
   return apiRequest('/api/service/ssh/blocked')
 }
 
+export interface GeoipDatabase {
+  present: boolean
+  /** The date as VyOS lists it, such as "Dec 24 00:15" or "Nov 11 2025". */
+  modified?: string
+}
+
+/** The database with the addresses of all countries. */
+export function getGeoipDatabase(): Promise<GeoipDatabase> {
+  return apiRequest('/api/firewall/geoip-database')
+}
+
 /** An address that a firewall rule has added to a dynamic group. */
 export interface DynamicGroupMember {
   group: string

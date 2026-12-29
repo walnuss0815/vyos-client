@@ -63,9 +63,10 @@ export function isMaskedPath(path: string[]): boolean {
   return isSensitiveIdentifier(path[path.length - 2])
 }
 
-/** Whether `op` contains a secret, so that it must not be stored. */
+/** Whether `op` contains a secret, so that it must not be stored. A URL only
+ * does with a user name or password. */
 export function carriesSecret(op: { path: string[]; value?: string }): boolean {
-  return !!op.value && isMaskedPath(op.path)
+  return !!op.value && isMaskedPath(op.path) && !(endsLike(op.path, sensitiveUrlPaths) && !op.value.includes('@'))
 }
 
 /** Returns value unchanged if path isn't masked, or the mask

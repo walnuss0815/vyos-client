@@ -1,4 +1,5 @@
 import { child, isRecord } from './configTree'
+import { countryName } from './countries'
 import { parseMatch } from './firewallParse'
 import { GRE_KEY_PATH, hasOtherRuleConditions, readRule, WEEKDAYS, weekdaysOf, type RuleFormValues } from './firewallRuleForm'
 import type { FirewallRule } from './firewallTypes'
@@ -20,16 +21,31 @@ interface Match {
   macAddressMask?: string
   macGroup?: string
   domainGroup?: string
+  remoteGroup?: string
+  dynamicGroup?: string
+  countries?: string[]
+  asNumbers?: string[]
+  geoipInverse?: boolean
   /** Whether it has conditions besides these. */
   other: boolean
 }
 
 /** The source or destination of a firewall or NAT rule, in short. */
 export function summarizeMatch(match: Match): string {
-  const groups = [match.addressGroup, match.networkGroup, match.portGroup, match.macGroup, match.domainGroup]
+  const groups = [
+    match.addressGroup,
+    match.networkGroup,
+    match.portGroup,
+    match.macGroup,
+    match.domainGroup,
+    match.remoteGroup,
+    match.dynamicGroup,
+  ]
+  const places = [...(match.countries ?? []).map(countryName), ...(match.asNumbers ?? []).map((number) => `AS${number}`)]
   const parts = [
     match.address,
     match.fqdn,
+    places.length > 0 && `${match.geoipInverse ? 'all but ' : ''}${shorten(places)}`,
     match.port && `:${match.port}`,
     match.macAddress && withMask(match.macAddress, match.macAddressMask),
     ...groups.map(group),
@@ -38,6 +54,12 @@ export function summarizeMatch(match: Match): string {
   ]
   return parts.filter(Boolean).join(' ') || 'any'
 }
+
+const MAX_PLACES = 5
+const shorten = (places: string[]) =>
+  places.length > MAX_PLACES
+    ? `${places.slice(0, MAX_PLACES - 1).join(', ')} and ${places.length - MAX_PLACES + 1} more`
+    : places.join(', ')
 
 const withMask = (address: string, mask?: string) => (mask ? `${address}/${mask}` : address)
 
@@ -130,12 +152,17 @@ export const summarizeEffects = remembered(({ family, raw }) => {
     labelled('to queue', values.queue),
     values.queueOptions.join(', '),
     labelled('sets', changes),
+    summarizeAdding('source', values.addSourceTo, values.addSourceFor),
+    summarizeAdding('destination', values.addDestinationTo, values.addDestinationFor),
     labelled('MSS', values.synproxyMss),
     labelled('window scale', values.synproxyWindowScale),
     values.log && words('logged', labelled('as', values.logLevel), labelled('to group', values.logGroup)),
     values.lastUsed && 'last use recorded',
   )
 })
+
+const summarizeAdding = (side: string, group: string, timeout: string) =>
+  group && words(`adds ${side} to`, group, labelled('for', timeout))
 
 function summarizeIcmp({ icmpTypeName, icmpType, icmpCode }: RuleFormValues) {
   // VyOS ignores the numbers next to a name.

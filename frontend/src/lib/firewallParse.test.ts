@@ -99,11 +99,13 @@ describe('parseGroups', () => {
         'domain-group': { ADS: { address: 'ads.example.com' } },
         'ipv6-address-group': { HOSTS6: { address: '2001:db8::1' } },
         'ipv6-network-group': { NETS6: { network: '2001:db8::/32', include: 'MORE6' } },
+        'remote-group': { LIST: { url: 'https://example.com/a', interval: '4h' } },
+        'dynamic-group': { 'address-group': { SEEN: { description: 'x' } }, 'ipv6-address-group': { SEEN6: {} } },
       },
     }
 
     const groups = parseGroups(firewall)
-    expect(groups).toHaveLength(8)
+    expect(groups).toHaveLength(11)
 
     const byName = Object.fromEntries(groups.map((g) => [g.name, g]))
     expect(byName.SERVERS).toEqual({
@@ -112,7 +114,13 @@ describe('parseGroups', () => {
       description: 'srv',
       members: ['10.0.0.1', '10.0.0.2'],
       includes: [],
+      url: '',
+      interval: '',
     })
+    expect(byName.LIST).toMatchObject({ type: 'remote-group', url: 'https://example.com/a', interval: '4h', members: [] })
+    expect(byName.SEEN).toMatchObject({ type: 'dynamic-address-group', description: 'x', members: [] })
+    expect(byName.SEEN6.type).toBe('dynamic-ipv6-address-group')
+    expect(groupPath('dynamic-ipv6-address-group', 'SEEN6')).toEqual(['firewall', 'group', 'dynamic-group', 'ipv6-address-group', 'SEEN6'])
     expect(byName.HOSTS6.members).toEqual(['2001:db8::1'])
     expect(byName.NETS6).toMatchObject({ members: ['2001:db8::/32'], includes: ['MORE6'] })
     expect(byName.TRUSTED.members).toEqual(['192.168.1.0/24'])
@@ -238,8 +246,8 @@ describe('parseRulesets', () => {
   })
 
   it('marks a source or destination with conditions it does not know', () => {
-    expect(parseMatch({ geoip: { 'country-code': 'de' } }).other).toBe(true)
-    expect(parseMatch({ group: { 'remote-group': 'X' } }).other).toBe(true)
+    expect(parseMatch({ geoip: { 'something-new': 'de' } }).other).toBe(true)
+    expect(parseMatch({ group: { 'something-new': 'X' } }).other).toBe(true)
     expect(parseMatch({ group: { 'address-group': 'X' } }).other).toBe(false)
   })
 
