@@ -137,7 +137,7 @@ test('an exception for rolling applies to each rolling build and not to Stream',
   assert.equal(status('2026.12.28-0014-rolling'), 'left-out')
   assert.equal(status('2026.11'), 'undecided')
 
-  const unused = (tag) => unusedExceptions(exceptions, [{ tag, options: renamed }]).length
+  const unused = (tag) => unusedExceptions(exceptions, [{ tag, options: renamed }], new Set()).length
   assert.equal(unused('2026.12.28-0014-rolling'), 0)
   assert.equal(unused('2026.11'), 1)
 })
@@ -176,7 +176,7 @@ test('unusedExceptions returns patterns without a match or a pinned version', ()
     exception('no-page', 'system name', ['2024.01']),
     exception('left-out', 'system name', ['2025.11']),
   ]
-  assert.deepEqual(unusedExceptions(exceptions, versions), [
+  assert.deepEqual(unusedExceptions(exceptions, versions, new Set()), [
     { pattern: 'service **', kind: 'left-out', versions: undefined, isGone: true },
     { pattern: 'system name', kind: 'no-page', versions: ['2024.01'], isGone: false },
     { pattern: 'system name', kind: 'left-out', versions: ['2025.11'], isGone: false },
@@ -189,12 +189,30 @@ test('unusedExceptions keeps a missing exception only while a version lacks the 
     { tag: '2026.02', options: renamed },
   ]
   const unused = (pattern, tags) =>
-    unusedExceptions([exception('missing', pattern, tags)], versions).map(({ isGone }) => ({ isGone }))
+    unusedExceptions([exception('missing', pattern, tags)], versions, new Set()).map(({ isGone }) => ({ isGone }))
   assert.deepEqual(unused('system host-name', ['2026.02']), [])
   assert.deepEqual(unused('system host-name'), [])
   assert.deepEqual(unused('system host-name', ['2025.11']), [{ isGone: false }])
   assert.deepEqual(unused('system host-name', ['2024.01']), [{ isGone: false }])
   assert.deepEqual(unused('service ssh', ['2026.02']), [{ isGone: true }])
+})
+
+test('unusedExceptions ignores covered options, except for missing ones', () => {
+  const versions = [
+    { tag: '2025.11', options },
+    { tag: '2026.02', options: renamed },
+  ]
+  const exceptions = [
+    exception('left-out', 'system host-name'),
+    exception('no-page', 'system **', ['2025.11']),
+    exception('no-page', 'interfaces ethernet <v> **'),
+    exception('missing', 'system host-name', ['2026.02']),
+  ]
+  const covered = new Set(['system host-name', 'interfaces ethernet <v>'])
+  assert.deepEqual(
+    unusedExceptions(exceptions, versions, covered).map(({ pattern }) => pattern),
+    ['system host-name', 'system **'],
+  )
 })
 
 test('placeless removes interface type and VLAN, firewall chain and VRF', () => {

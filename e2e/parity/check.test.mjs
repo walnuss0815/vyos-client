@@ -307,7 +307,7 @@ test('the page starts with where it comes from and has a table for each version'
   const start = page.split('\n').slice(0, 12).join('\n')
   assert.match(start, /generated/)
   assert.match(start, /check\.mjs update/)
-  assert.match(start, /\*\*Covered\*\*.* field/)
+  assert.match(start, /\*\*Covered\*\*.* field.* tested/)
   assert.match(start, /\*\*Tested\*\*.* a real router .*accepted/)
 
   const header = '| Area | Options | Covered | Tested | Left out | No page yet | Undecided |'
@@ -341,6 +341,7 @@ test('the page lists covered options that were not tested on any version', () =>
   ])
   writeCommitted('stream-3', ['system old-name'])
   const part = neverTested(update())
+  assert.match(part, /"7 of 27 places".* covered/)
   assert.match(part, /<summary>Interfaces: 4 never tested \(5 places\)<\/summary>/)
   assert.match(part, /- `interfaces ethernet <v> vif <v> mtu`\n/)
   assert.match(part, /- `interfaces <v> speed` \(2 places\)\n/)
@@ -368,6 +369,7 @@ test('the page has the details below the tables, in order', () => {
   assert.match(differences, /\| `interfaces ethernet <v> mtu` \| `1500` \| `a\\\|b` \| covered \|/)
   assert.match(differences, /Removed:\n\n- `system old-name`: covered/)
 
+  assert.match(notCovered, /"7 of 27 places".* all places/)
   assert.match(notCovered, /<summary>System: 1 undecided<\/summary>[^]*- `system host-name`/)
   assert.match(notCovered, /<summary>Other: 0 undecided<\/summary>[^]*- Left out: `newthing \*\*` \(1 place\)\. Not for this app/)
 })
@@ -375,6 +377,23 @@ test('the page has the details below the tables, in order', () => {
 test('a missing option without a reason is on the page', () => {
   writeCommitted('stream-3', ['system old-name'])
   assert.match(update(), /\*\*Missing in rolling, .*\*\*: No reason given yet\n\n- `system old-name`\n/)
+})
+
+test('missing options start with those that the newest version lacks', () => {
+  writeCommitted('rolling', ['interfaces ethernet <v> speed'])
+  writeCommitted('stream-3', ['system old-name'])
+  const titles = update().match(/^\*\*Missing in .*$/gm)
+  assert.deepEqual(titles, [
+    '**Missing in rolling, 2026.11, 2026.03, 2026.02**: No reason given yet',
+    '**Missing in 2026.11, 2026.03, 2026.02, 2025.11**: No reason given yet',
+  ])
+})
+
+test('the exceptions of covered options are listed as unused', () => {
+  write('e2e/parity/exceptions.json', [{ options: ['interfaces ethernet <v>'], kind: 'no-page', reason: 'test' }])
+  const unused = /- `interfaces ethernet <v>` \(no-page, all versions\)/
+  assert.match(run('version', 'rolling').stdout, unused)
+  assert.match(run('update', path('e2e/tests/logs')).stdout, unused)
 })
 
 test('missing options are one entry only if the version lacks the option in all places', () => {

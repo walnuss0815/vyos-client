@@ -16,10 +16,11 @@
 //
 // Needs the command lists of list-options.sh.
 //
-// covered.txt has the options with a field. tested.txt has the options that
-// the e2e tests committed, each with the keys of the versions, because some
-// tests skip steps on older ones. A new Stream release shifts the keys: they
-// are wrong until the next `update`.
+// covered.txt has the options with a field, and those that were tested although
+// no field was found. tested.txt has the options that the e2e tests committed,
+// each with the keys of the versions, because some tests skip steps on older
+// ones. A new Stream release shifts the keys: they are wrong until the next
+// `update`.
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -315,7 +316,12 @@ function missingOptions(versions, covered, exceptions) {
   })
   if (!entries.length) return ['None.']
 
-  return [...Map.groupBy(entries, ({ title }) => title)].flatMap(([title, group]) => {
+  // Those that the newest version lacks come first.
+  const order = ({ names }) => versions.flatMap(({ name }, i) => (names.includes(name) ? [i] : [])).join()
+  const groups = [...Map.groupBy(entries, ({ title }) => title)].sort(([, [a]], [, [b]]) =>
+    order(a) < order(b) ? -1 : order(a) > order(b) ? 1 : 0,
+  )
+  return groups.flatMap(([title, group]) => {
     const existing = versions
       .filter(({ name }) => group[0].names.includes(name))
       .flatMap(({ status }) => [...status.keys()])
@@ -380,12 +386,12 @@ function notCovered(versions, exceptions) {
   })
 }
 
-function unusedPart(exceptions) {
+function unusedPart(exceptions, covered) {
   const absent = keys.filter((key) => !existsSync(optionsPath(key)))
   if (absent.length) {
     return ['## Unused exceptions', `Not checked: the command lists of ${absent.join(', ')} are absent.`]
   }
-  const unused = unusedExceptions(exceptions, keys.map(readVersion))
+  const unused = unusedExceptions(exceptions, keys.map(readVersion), covered)
   if (!unused.length) return []
   return [
     '## Unused exceptions',
@@ -431,7 +437,7 @@ function version(key, previousPath) {
 
   const undecided = notCovered([result], []) // without exceptions, only the undecided options are left
   if (undecided.length) blocks.push('## Undecided options', ...undecided)
-  blocks.push(...unusedPart(exceptions))
+  blocks.push(...unusedPart(exceptions, covered))
   return { report: page(blocks), failed: result.missing.length > 0 }
 }
 
@@ -470,7 +476,7 @@ function parityPage(versions, covered, exceptions) {
     'This page is generated. Don\'t edit it. Run `npm run fields` in `frontend/` and the e2e tests on all versions, then `node e2e/parity/check.mjs update <directory>` with the directory of their results.',
     'It compares the options of each VyOS version that the e2e tests use with what the pages of the app can set.',
     list([
-      '**Covered**: a form of the app has a field for the option.',
+      '**Covered**: a form of the app has a field for the option. An option that was tested also counts, even if its field wasn\'t found.',
       '**Tested**: an e2e test has set the option from a page, and a real router of this version accepted it. That doesn\'t mean that every value works.',
       '**Left out**: the app doesn\'t offer it on purpose.',
       '**No page yet**: only in the Config Tree.',
@@ -490,9 +496,10 @@ function parityPage(versions, covered, exceptions) {
       return folded(`${older.name} to ${newer.name}: ${summary}`, blocks)
     }),
     '## Covered, but never tested',
-    'These options have a field, but no e2e test has set them on any version.',
+    'These options have a field, but no e2e test has set them on any version. "7 of 27 places" means that 27 places are covered, and 7 of them were never tested.',
     ...neverTested(versions, covered),
     '## Not covered',
+    '"7 of 27 places" means that 7 of all places where VyOS has the option are undecided.',
     ...notCovered(versions, exceptions),
   ])
 }
@@ -537,7 +544,7 @@ function update(directory) {
     ...part('## No longer covered', [...coveredBefore].filter((option) => !covered.has(option))),
     ...(lost.length ? ['## No longer tested', list(lost)] : []),
     ...versions.flatMap((found) => part(`## Missing in ${heading(found)} without a reason`, found.missing)),
-    ...unusedPart(exceptions),
+    ...unusedPart(exceptions, covered),
   ]
   return { report: page(blocks), failed: false }
 }
