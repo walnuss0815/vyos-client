@@ -64,8 +64,8 @@ See **[docs/get-started.md](docs/get-started.md)** for the full walkthrough
 VyOS **rolling** and **Stream**. The LTS versions 1.4 and 1.5 are **not
 supported**. The exact builds that are tested are in
 [e2e/vyos-versions.env](e2e/vyos-versions.env).
-[docs/vyos-parity.md](docs/vyos-parity.md) lists which options of each build
-have a page, and which fields only work on newer ones.
+[docs/vyos-parity.md](docs/vyos-parity.md) shows how many options of each build
+have a page, and names those that don't.
 
 ### Try it locally without a router
 

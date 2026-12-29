@@ -10,8 +10,9 @@ what is new in VyOS.
 
 The areas are named as in the menu. "Only in the Config Tree" lists what
 VyOS can do but the pages can't. A page keeps such options when it changes
-an entry. [vyos-parity.md](vyos-parity.md) has every option of each tested
-version.
+an entry. [vyos-parity.md](vyos-parity.md) shows how many options of each
+tested version have a page, and names those that don't. All that have one are
+in [covered.txt](../e2e/parity/covered.txt).
 
 | Area | Pages | Only in the Config Tree |
 |---|---|---|
