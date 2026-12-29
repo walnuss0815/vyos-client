@@ -98,10 +98,12 @@ interface ExclusionListProps {
   path: string[]
   /** Whether a whole interface can be excluded too. */
   withInterface?: boolean
+  /** What stops working without the exclusion. */
+  warning?: (row: NatExclusion) => string | undefined
 }
 
 /** What a NAT leaves alone. */
-export function ExclusionList({ area, rows, path, withInterface }: ExclusionListProps) {
+export function ExclusionList({ area, rows, path, withInterface, warning }: ExclusionListProps) {
   const { cards, names } = useVpp()
   const columns: Column<NatExclusion>[] = [
     numberColumn(),
@@ -127,6 +129,7 @@ export function ExclusionList({ area, rows, path, withInterface }: ExclusionList
       rows={rows}
       path={(name) => [...path, name]}
       columns={columns}
+      warning={warning}
       form={(entry, onClose) => (
         <EntryDrawer
           noun="exclusion"

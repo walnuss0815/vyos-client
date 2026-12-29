@@ -59,6 +59,9 @@ function balanceWarning(values: NATRuleFormValues) {
   }
 }
 
+/** The port of this app in the browser. */
+export const appPort = ({ port }: Pick<Location, 'port'>) => Number(port || 443)
+
 /** Whether a destination rule can match the connection to this app. Groups
  * and names of hosts can stand for any address, so they count. */
 function canCatchApp(
@@ -67,7 +70,7 @@ function canCatchApp(
   location: Pick<Location, 'hostname' | 'port'>,
 ) {
   if (!['', 'all', 'tcp', 'tcp_udp', '6'].includes(protocol.trim())) return false
-  if (destination.port.trim() && !matchesPort(destination.port.trim(), Number(location.port || 443))) return false
+  if (destination.port.trim() && !matchesPort(destination.port.trim(), appPort(location))) return false
 
   const host = location.hostname.replace(/^\[|\]$/g, '')
   const address = destination.address.trim()

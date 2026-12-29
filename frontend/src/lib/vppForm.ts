@@ -140,6 +140,9 @@ function sizeInBytes(text: string): number | undefined {
   return number === undefined ? undefined : Number(number) * UNITS[unit]
 }
 
+/** The bytes of the main memory, also if its size isn't set. */
+export const heapBytes = (heapSize: string) => sizeInBytes(heapSize) ?? 3 * GIGA
+
 const numberOr = (text: string, other: number) => (/^\d+$/.test(text.trim()) ? Number(text) : other)
 
 /** What VyOS calculates before it starts VPP, for a single NUMA node. */
@@ -162,7 +165,7 @@ export function vppNeeds(settings: VppSettings) {
     add(page, Math.ceil(size / one) * one)
   }
   add(bufferPage, numberOr(buffers, minBuffers) * numberOr(bufferSize, 2048))
-  wholePages(heapPage, sizeInBytes(heapSize) ?? 3 * GIGA)
+  wholePages(heapPage, heapBytes(heapSize))
   wholePages(statsPage, sizeInBytes(statsSize) ?? 128 * MEGA)
 
   return {

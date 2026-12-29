@@ -37,6 +37,8 @@ const VPP = {
   },
 }
 
+const APP_PORT = window.location.port || '443'
+
 let config: Record<string, unknown>
 let version: string
 let requests: string[]
@@ -227,14 +229,64 @@ it('warns that NAT44 cuts off the router, until there is an exclusion', async ()
   await userEvent.selectOptions(choice('Protocol'), 'tcp')
   await queueFromDrawer()
   expect(screen.getByText('Enter a port, or choose all protocols.')).toBeInTheDocument()
-  await fill(within(screen.getByRole('dialog')).getByRole('textbox', { name: 'Port' }), '443')
+  await fill(within(screen.getByRole('dialog')).getByRole('textbox', { name: 'Port' }), APP_PORT)
   await queueFromDrawer()
   expect(queuedOps().slice(3)).toEqual([
-    { op: 'set', path: [...path, 'exclude', 'rule', '10', 'local-port'], value: '443' },
+    { op: 'set', path: [...path, 'exclude', 'rule', '10', 'local-port'], value: APP_PORT },
     { op: 'set', path: [...path, 'exclude', 'rule', '10', 'protocol'], value: 'tcp' },
     { op: 'set', path: [...path, 'exclude', 'rule', '10', 'external-interface'], value: 'eth1' },
   ])
   await waitFor(() => expect(screen.queryByText('You will lose access')).not.toBeInTheDocument())
+})
+
+const NAT44 = { interface: { inside: 'eth2', outside: 'eth1' }, 'address-pool': { translation: { interface: 'eth1' } } }
+const nat44With = (rules: object) => ({ ...VPP, nat: { nat44: { ...NAT44, exclude: { rule: rules } } } })
+
+it.each([
+  ['for another service', { 'external-interface': 'eth1', protocol: 'tcp', 'local-port': '22' }, false],
+  ['of another interface', { 'external-interface': 'eth2' }, false],
+  ['for everything', { 'external-interface': 'eth1' }, true],
+  ['for the address of the router', { 'local-address': 'localhost', protocol: 'tcp', 'local-port': APP_PORT }, true],
+])('knows whether an exclusion %s keeps this app reachable', async (_, exclusion, isOpen) => {
+  config.vpp = nat44With({ '10': exclusion })
+  open('nat44')
+  const remove = await screen.findByRole('button', { name: 'Delete NAT44 exclusion 10' })
+  if (!isOpen) {
+    expect(await screen.findByText('You will lose access')).toBeInTheDocument()
+    await userEvent.click(remove)
+    expect(queuedOps()).toHaveLength(1)
+    return
+  }
+  await waitFor(() => expect(screen.queryByText('You will lose access')).not.toBeInTheDocument())
+  await userEvent.click(remove)
+  expect(screen.getByText(/through eth1\. Without this exclusion, NAT44 cuts you off/)).toBeInTheDocument()
+  expect(queuedOps()).toEqual([])
+})
+
+it('deletes an exclusion without asking if another one keeps this app reachable', async () => {
+  config.vpp = nat44With({ '10': { 'external-interface': 'eth1' }, '20': { 'local-address': 'localhost' } })
+  open('nat44')
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete NAT44 exclusion 10' }))
+  expect(queuedOps()).toHaveLength(1)
+  await click('Delete NAT44 exclusion 20')
+  expect(screen.getByText(/Without this exclusion/)).toBeInTheDocument()
+})
+
+it('checks whether the addresses of CGNAT rules fit', async () => {
+  config.vpp = { ...VPP, nat: { cgnat: { rule: { '10': { 'inside-prefix': '100.64.0.0/16', 'outside-prefix': '198.51.100.0/28' } } } } }
+  open('cgnat')
+  await userEvent.click(await screen.findByRole('button', { name: 'Add rule' }))
+  await fill(field('Inside addresses'), '100.65.0.0/28')
+  await fill(field('Outside addresses'), '203.0.113.0/24')
+  expect(screen.getByText(/at least as many inside as outside addresses/)).toBeInTheDocument()
+  expect(screen.queryByText('Little main memory is left')).not.toBeInTheDocument()
+  await fill(field('Inside addresses'), '100.65.0.0/16')
+  expect(screen.getByText(/reserves 1.46 GB/)).toBeInTheDocument()
+  expect(screen.getByText(/All rules together need 2.93 GB of 3.00 GB/)).toBeInTheDocument()
+  await fill(field('Inside addresses'), '100.66.0.0/15')
+  expect(screen.getByText(/^Needs 2.93 GB, and the other rules 1.46 GB, but VPP only has 3.00 GB/)).toBeInTheDocument()
+  await queueFromDrawer()
+  expect(queuedOps()).toEqual([])
 })
 
 it('says that CGNAT still needs a rule', async () => {
@@ -282,6 +334,29 @@ it('adds an ACL with a rule and puts it on an interface', async () => {
     { op: 'set', path: [...acl, 'interface', 'eth1', 'input', 'acl-tag', '10', 'tag-name'], value: 'web' },
     { op: 'set', path: [...acl, 'interface', 'eth1', 'input', 'acl-tag', '20', 'tag-name'], value: 'lan' },
   ])
+})
+
+it('warns before an ACL stops permitting the own connection', async () => {
+  open('acls')
+  const warning = /through eth1\. If no other rule permits your connection, you lose access/
+  await userEvent.click(await screen.findByRole('button', { name: 'Edit IP ACL web rule 10' }))
+  await fill(field('Description'), 'web')
+  expect(screen.queryByText(warning)).not.toBeInTheDocument()
+  await userEvent.selectOptions(choice('Action'), 'deny')
+  expect(screen.getByText(warning)).toBeInTheDocument()
+  await userEvent.selectOptions(choice('Action'), 'permit')
+  await queueFromDrawer()
+
+  await click('Delete IP ACL web rule 10')
+  expect(screen.getByText(warning)).toBeInTheDocument()
+  expect(queuedOps()).toHaveLength(1)
+})
+
+it('does not warn about an ACL of another interface', async () => {
+  config.vpp = { ...VPP, acl: { ip: { ...VPP.acl.ip, interface: { eth2: VPP.acl.ip.interface.eth1 } } } }
+  open('acls')
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete IP ACL web rule 10' }))
+  expect(queuedOps()).toHaveLength(1)
 })
 
 it('deletes the type together with its last ACL', async () => {

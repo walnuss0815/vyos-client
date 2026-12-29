@@ -29,6 +29,8 @@ export interface AclRuleFormProps<R> {
   rule?: R & RuleId
   /** All rules of the ACL. */
   rules: Queued<RuleId>[]
+  /** What to say if the rule can cut off the user. */
+  lockout?: string
   onClose: () => void
 }
 
@@ -50,6 +52,7 @@ function RuleDrawer<R extends { action: string; description: string }>({
   acl,
   rule,
   rules,
+  lockout,
   onClose,
   children,
 }: RuleDrawerProps<R>) {
@@ -61,11 +64,14 @@ function RuleDrawer<R extends { action: string; description: string }>({
   const target = `${type === 'ip' ? 'IP' : 'MAC'} ACL ${acl} rule ${number}`
   const change = (changed: Partial<R>) => setValues((v) => ({ ...v, ...changed }))
   const description = values.description.trim()
+  const permitsLess =
+    ops.some(({ path }) => path.at(-1) !== 'description') && (values.action === 'deny' || (rule && rule.action !== 'deny'))
 
   return (
     <FormDrawer
       title={rule ? `Edit ${target}` : `Add rule to ${acl}`}
       dirty={ops.length > 0 || numberInput !== initialNumber}
+      warning={permitsLess && lockout}
       onSubmit={() =>
         queueChanges(ops, { kind: rule ? 'changed' : 'new', text: target + (description && `: ${description}`) })
       }

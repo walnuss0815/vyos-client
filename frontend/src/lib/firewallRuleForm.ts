@@ -629,7 +629,24 @@ export function bridgeConflict(values: RuleFormValues): string | undefined {
       ? 'VyOS only knows the DSCP and length of IPv4 packets here, but the rule also asks for IPv6.'
       : 'A packet is either IPv4 or IPv6, but the rule asks for both. Use two rules.'
   }
-  if (type === 'arp' && (needs4 || needs6 || icmp || icmpv6)) return 'ARP has no IP addresses or other IP options.'
+  // An ICMP type and the type inside a VLAN only conflict with what VyOS writes after them.
+  const isV4 = type === 'ipv4' || matches4 || (icmp && !matches6 && type !== 'ipv6')
+  const isV6 = !isV4 && (type === 'ipv6' || matches6 || icmpv6)
+  const inVlan = values.vlanEthernetType.trim()
+  const changesV4 = isSet(values.setTtl) || (isSet(values.setDscp) && !only6Groups)
+  if ((isV6 && header && !only6Groups) || ((inVlan === 'ipv6' || (isV6 && inVlan !== 'ipv4')) && changesV4)) {
+    return 'VyOS only knows the DSCP, length and TTL of IPv4 packets here, but the rule also asks for IPv6.'
+  }
+  if ((inVlan === 'ipv4' || (isV4 && inVlan !== 'ipv6')) && isSet(values.setHopLimit)) {
+    return 'Only IPv6 packets have a hop limit, but the rule also asks for IPv4.'
+  }
+  if (inVlan === 'ipv4' && only6Groups && isSet(values.setDscp)) {
+    return 'A packet is either IPv4 or IPv6, but the rule asks for both. Use two rules.'
+  }
+  const changesIp = isSet(values.setTtl, values.setDscp, values.setHopLimit)
+  if ((type === 'arp' && (needs4 || needs6 || icmp || icmpv6)) || (inVlan === 'arp' && changesIp)) {
+    return 'ARP has no IP addresses or other IP options.'
+  }
 
   const hasVlan = isSet(values.vlanId, values.vlanPriority, values.vlanEthernetType)
   const matchesIp = matches4 || matches6 || header || icmp || icmpv6

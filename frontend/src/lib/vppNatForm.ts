@@ -1,6 +1,7 @@
 import { fieldOps, readEntries, readFields, type FieldPaths } from './configOps'
 import { child } from './configTree'
-import { ipv4Error, numberError } from './fieldChecks'
+import { ipv4Error, numberError, prefixError } from './fieldChecks'
+import { formatBytes } from './formatBytes'
 import type { ConfigOp } from './vyosApi'
 import { vppPath } from './vppForm'
 
@@ -78,6 +79,10 @@ export const parseExclusions = (vpp: unknown, kind: 'nat44' | 'cgnat'): NatExclu
   readEntries<NatExclusion, 'name'>(['nat', kind, 'exclude', 'rule'].reduce(child, vpp), EXCLUSIONS)
 
 const isAllProtocols = (protocol: string) => ['', 'all'].includes(protocol)
+
+/** Whether an exclusion keeps this app reachable at the addresses that it is for. */
+export const coversPort = ({ protocol, localPort }: NatExclusion, port: number) =>
+  isAllProtocols(protocol) || (protocol === 'tcp' && Number(localPort) === port)
 
 /** For VyOS, a protocol and a port belong together. */
 export function portWithProtocolError(port: string, protocol: string): string | undefined {
@@ -245,3 +250,34 @@ export const parseCgnatRules = (vpp: unknown): CgnatRule[] =>
 
 export const cgnatRuleToOps = (before: CgnatRule | undefined, after: CgnatRule): ConfigOp[] =>
   entryToOps<CgnatRule>(cgnatPath('rule'), CGNAT_RULES, before, after)
+
+const prefixLength = (prefix: string) =>
+  prefix.trim() && !prefixError(prefix, false) ? Number(prefix.split('/')[1]) : undefined
+
+/** The bytes that VPP reserves for the inside addresses of a rule: 1000
+ * connections of 24 bytes for each. */
+export function cgnatMemory(insidePrefix: string): number {
+  const length = prefixLength(insidePrefix)
+  return length === undefined ? 0 : 24_000 * 2 ** (32 - length)
+}
+
+/** Why the inside addresses don't fit into the main memory of VPP, which then
+ * stops. VyOS doesn't check it. `others` is what the other rules need. */
+export function cgnatMemoryError(insidePrefix: string, others: number, heap: number): string | undefined {
+  // VPP can't count more connections than those of a /11.
+  if ((prefixLength(insidePrefix) ?? 32) < 11) return 'Too many for one rule: at most a /11.'
+  const needed = cgnatMemory(insidePrefix)
+  if (needed && needed + others > heap) {
+    return `Needs ${formatBytes(needed)}${others ? `, and the other rules ${formatBytes(others)}` : ''}, but VPP only has ${formatBytes(heap)} of main memory.`
+  }
+}
+
+/** Why VPP can't share the outside addresses. It would divide by zero and stop,
+ * and VyOS doesn't check it. */
+export function cgnatSharingError({ insidePrefix, outsidePrefix }: CgnatRule): string | undefined {
+  const [inside, outside] = [prefixLength(insidePrefix), prefixLength(outsidePrefix)]
+  if (inside === undefined || outside === undefined) return
+  if (outside < inside) return `There must be at least as many inside as outside addresses: here, at most a /${inside}.`
+  // An address has 64512 ports to share.
+  if (outside - inside > 15) return `Too few for so many inside addresses: here, at least a /${inside + 15}.`
+}

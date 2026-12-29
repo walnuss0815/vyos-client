@@ -19,7 +19,13 @@ import {
 } from './vppForm'
 import { memberError, tunnelEndErrors, vppBondFormat, vppBridgeFormat, vppGreFormat, vppLoopbackFormat } from './vppInterfaceForm'
 import {
+  blankCgnatRule,
+  blankExclusion,
   blankNat44Rule,
+  cgnatMemory,
+  cgnatMemoryError,
+  cgnatSharingError,
+  coversPort,
   nat44RuleToOps,
   nat44ToOps,
   parseNat44,
@@ -272,4 +278,39 @@ it('says which parts miss others', () => {
   const left = { interfaces: { vpp: { loopback: { vpplo1: {} } } }, service: { monitoring: { prometheus: { 'vpp-exporter': {} } } } }
   expect(vppProblems({ ...trees, ...left, vpp: undefined })).toHaveLength(2)
   expect(vppProblems({ ...trees, ...left, vpp: cards })).toEqual([])
+})
+
+describe('CGNAT', () => {
+  const GB = 2 ** 30
+
+  it('knows how much memory the inside addresses need', () => {
+    expect(cgnatMemory('100.64.0.0/22')).toBe(1024 * 24_000)
+    expect([cgnatMemory(''), cgnatMemory('100.64.0.1/22')]).toEqual([0, 0])
+    expect(cgnatMemoryError('100.64.0.0/15', 0, 3 * GB)).toBeUndefined()
+    expect(cgnatMemoryError('100.64.0.0/14', 0, 3 * GB)).toBe('Needs 5.86 GB, but VPP only has 3.00 GB of main memory.')
+    expect(cgnatMemoryError('100.64.0.0/16', cgnatMemory('100.66.0.0/15'), 3 * GB)).toMatch(/and the other rules 2.93 GB/)
+    expect(cgnatMemoryError('100.64.0.0/10', 0, 500 * GB)).toMatch(/at most a \/11/)
+  })
+
+  it.each([
+    ['100.64.0.0/28', '198.51.100.0/24', /at least as many inside as outside.*at most a \/28/],
+    ['100.64.0.0/24', '198.51.100.0/24', undefined],
+    ['100.64.0.0/16', '198.51.100.0/31', undefined],
+    ['100.64.0.0/16', '198.51.100.0/32', /at least a \/31/],
+    ['100.64.0.0/28', '', undefined],
+  ])('checks that %s can share %s', (insidePrefix, outsidePrefix, error) => {
+    const found = cgnatSharingError({ ...blankCgnatRule('10'), insidePrefix, outsidePrefix })
+    if (error) expect(found).toMatch(error)
+    else expect(found).toBeUndefined()
+  })
+})
+
+it.each([
+  [{}, true],
+  [{ protocol: 'all' }, true],
+  [{ protocol: 'tcp', localPort: '443' }, true],
+  [{ protocol: 'tcp', localPort: '22' }, false],
+  [{ protocol: 'udp', localPort: '443' }, false],
+])('knows whether the exclusion %j keeps the app reachable', (values, covers) => {
+  expect(coversPort({ ...blankExclusion('10'), ...values }, 443)).toBe(covers)
 })
