@@ -723,8 +723,30 @@ never at the live-chart cadence.
 - Every change to L2TP or PPTP restarts the server and disconnects its users.
 - 2025.11 crashes at the commit with `local port` of a remote access connection. The hint says so.
 - An interface that a tunnel takes its address from has to use DHCP at that time.
-- PPPoE and IPoE servers run on the same daemon as L2TP, PPTP and SSTP and have mostly the
-  same options, so `vpnAccelPppForm.ts` and `AccelPppSettingsForm.tsx` fit them too.
+- PPPoE and IPoE servers run on the same daemon as L2TP, PPTP and SSTP, see the next section.
+- What VyOS calls the maximum of concurrent sessions only limits how many are signing in
+  at the same moment (`max-starting` of accel-ppp).
+
+### PPPoE and IPoE servers
+
+`AccelPppServer` is the page of all five servers on accel-ppp, and `vpnAccelPppForm.ts`
+has their options. `accelInterfaceForm.ts` has what only these two have: interfaces, and
+the devices of IPoE. Checked with real clients on 2025.11 and rolling:
+
+- VyOS restarts IPoE for every change. The devices only come back when they renew
+  their lease. PPPoE is only restarted for interfaces, pools and authentication, and
+  reloaded otherwise. A reload keeps the sessions, but loads no modules, so IPv6
+  and scripts have to wait for a restart.
+- After a reload without `any-login`, PPPoE still accepts every password. Only a restart
+  ends that. With `any-login`, the address and limits of a user don't count.
+- IPoE signs a device in with its interface as the name and its MAC address as the
+  password. Of several devices with the same interface and VLAN, only the first in
+  the configuration gets in.
+- The kernel module that reports missing VLANs has one listener. If the PPPoE and the IPoE
+  server both run, `vlan-mon` only works for the one that started last, also if the
+  other one doesn't use it.
+- 2025.11 has no `any-login` and no times for the leases of IPoE.
+- `show pppoe-server sessions` and `show ipoe-server sessions` take 0.1 to 0.5 seconds.
 
 ### Connection tracking, traffic export and IP options
 
@@ -1435,6 +1457,24 @@ oldest supported release and on rolling:
   from the router itself, so rules for IPv6 or for the device don't match them.
   Source NAT doesn't change translated packets either. The page warns about it.
 - VyOS has no command that shows what NAT64 does, so there are no hits.
+
+## CGNAT: fixed ports for each customer
+
+`nat cgnat` is unrelated to the CGNAT of VPP. `natCgnatForm.ts` calculates like VyOS how
+many customers fit, and finds what the commit would reject. Checked with real traffic on
+2025.11 and rolling:
+
+- VyOS hands out the ports in the order of the addresses, also for the first and last
+  address of a network. It translates everything that customers send through the
+  router, whatever the interface.
+- CGNAT and source NAT are two tables with the same priority. The one that was created last
+  comes first, and that changes with each commit of source NAT. A source rule that
+  excludes the customers makes it certain, so the page warns until there is one.
+- A changed pool ends all connections of the customers. Connections that are older than
+  CGNAT itself stay untranslated until they end.
+- It needs the `nat` node, which stays behind empty when CGNAT is removed, like for other
+  NAT rules. See "Tunnels and other virtual interfaces" for what that does to tunnels
+  through a VRF.
 
 ## Load Balancing: two unrelated features, one config-tree prefix
 

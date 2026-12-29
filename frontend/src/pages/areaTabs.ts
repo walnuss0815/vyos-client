@@ -46,6 +46,7 @@ export const AREA_TABS = {
     { to: '/nat/static', label: 'Static' },
     { to: '/nat/nat66', label: 'NAT66' },
     { to: '/nat/nat64', label: 'NAT64' },
+    { to: '/nat/cgnat', label: 'CGNAT' },
     { to: '/nat/translations', label: 'Translations' },
   ],
   vpn: [
@@ -209,4 +210,6 @@ export const SERVICE_PAGES = [
     ],
   },
   { to: '/service/stunnel', title: 'Stunnel' },
+  { to: '/service/pppoe-server', title: 'PPPoE server' },
+  { to: '/service/ipoe-server', title: 'IPoE server' },
 ]

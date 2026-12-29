@@ -117,6 +117,10 @@ const ROWS: Row[] = [
   ['nat66 source rule *', 'NAT66 source rule $1', '/nat/nat66'],
   ['nat66 destination rule *', 'NAT66 destination rule $1', '/nat/nat66'],
   ['nat64 source rule *', 'NAT64 rule $1', '/nat/nat64'],
+  ['nat cgnat', 'CGNAT', '/nat/cgnat'],
+  ['nat cgnat rule *', 'CGNAT rule $1', '/nat/cgnat'],
+  ['nat cgnat pool external *', 'CGNAT public pool $1', '/nat/cgnat'],
+  ['nat cgnat pool internal *', 'CGNAT customer pool $1', '/nat/cgnat'],
 
   ['vpn ipsec ike-group *', 'IKE group $1', '/vpn/ipsec-crypto'],
   ['vpn ipsec esp-group *', 'ESP group $1', '/vpn/ipsec-crypto'],
@@ -237,6 +241,18 @@ const ROWS: Row[] = [
   ['service webproxy url-filtering squidguard time-period *', 'Filter time $1', '/service/webproxy/url-filter'],
   ['service stunnel server *', 'Server $1', '/service/stunnel'],
   ['service stunnel client *', 'Client $1', '/service/stunnel'],
+  ...['pppoe-server', 'ipoe-server'].flatMap((server): Row[] => {
+    const page = `/service/${server}`
+    return [
+      [`service ${server}`, 'Settings', page],
+      [`service ${server} interface *`, 'Interface $1', page],
+      [`service ${server} client-ip-pool *`, 'Pool $1', page],
+      [`service ${server} client-ipv6-pool *`, 'Pool $1', page],
+      [`service ${server} authentication radius server *`, 'RADIUS server $1', page],
+    ]
+  }),
+  ['service pppoe-server authentication local-users username *', 'User $1', '/service/pppoe-server'],
+  ['service ipoe-server authentication interface * mac *', 'Device $2 on $1', '/service/ipoe-server'],
 
   ['service monitoring prometheus vpp-exporter', 'Prometheus VPP exporter', '/service/monitoring#vpp-exporter'],
 

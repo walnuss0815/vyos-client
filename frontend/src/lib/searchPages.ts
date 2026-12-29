@@ -38,6 +38,7 @@ export const OTHER_WORDS: Record<string, string> = {
   '/nat/static': 'one-to-one 1:1',
   '/nat/nat66': 'ipv6 nptv6 npt prefix translation masquerade',
   '/nat/nat64': 'ipv6 only dns64 jool ipv4 translation',
+  '/nat/cgnat': 'carrier-grade nat provider customers shared address port block deterministic 100.64.0.0/10',
   '/nat/translations': 'conntrack sessions connections',
   '/vpn/ipsec-crypto': 'psk pre-shared key ppk post-quantum proposal encryption phase 1 phase 2',
   '/vpn/ipsec-remote-access': 'ikev2 road warrior phones clients',
@@ -70,6 +71,9 @@ export const OTHER_WORDS: Record<string, string> = {
   '/service/webproxy/url-filter':
     'squidguard block websites domains categories blacklist parental control children adult content safe search',
   '/service/stunnel': 'tls ssl encryption wrapper tunnel psk starttls socks',
+  '/service/pppoe-server': 'provider isp bras bng access concentrator customers subscribers dormitory radius accel-ppp',
+  '/service/ipoe-server':
+    'provider isp bras bng ip over ethernet customers subscribers dormitory mac address radius accel-ppp',
   '/system/general': 'host name dns servers time zone',
   '/system/hardware': 'temperature sensors fans disks',
   '/system/users': 'passwords ssh keys accounts one-time codes otp totp mfa two-factor 2fa',

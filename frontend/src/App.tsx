@@ -79,6 +79,7 @@ const SourceRulesPage = lazyPage(() => import('./pages/nat/SourceRulesPage'))
 const StaticRulesPage = lazyPage(() => import('./pages/nat/StaticRulesPage'))
 const Nat66Page = lazyPage(() => import('./pages/nat/Nat66Page'))
 const Nat64Page = lazyPage(() => import('./pages/nat/Nat64Page'))
+const CgnatPage = lazyPage(() => import('./pages/nat/CgnatPage'))
 const TranslationsPage = lazyPage(() => import('./pages/nat/TranslationsPage'))
 const WanPage = lazyPage(() => import('./pages/loadbalancing/WanPage'))
 const HaproxyPage = lazyPage(() => import('./pages/loadbalancing/HaproxyPage'))
@@ -108,6 +109,8 @@ const OSPFv3Page = lazyPage(() => import('./pages/routing/OSPFv3Page'))
 const StaticRoutesPage = lazyPage(() => import('./pages/routing/StaticRoutesPage'))
 const BroadcastRelayPage = lazyPage(() => import('./pages/service/BroadcastRelayPage'))
 const ConfigSyncPage = lazyPage(() => import('./pages/service/ConfigSyncPage'))
+const PppoeServerPage = lazyPage(() => import('./pages/service/PppoeServerPage'))
+const IpoeServerPage = lazyPage(() => import('./pages/service/IpoeServerPage'))
 const ConsoleServerPage = lazyPage(() => import('./pages/service/ConsoleServerPage'))
 const DhcpClassesPage = lazyPage(() => import('./pages/service/DhcpClassesPage'))
 const DhcpDnsUpdatesPage = lazyPage(() => import('./pages/service/DhcpDnsUpdatesPage'))
@@ -269,6 +272,7 @@ export default function App() {
             <Route path="static" element={<StaticRulesPage />} />
             <Route path="nat66" element={<Nat66Page />} />
             <Route path="nat64" element={<Nat64Page />} />
+            <Route path="cgnat" element={<CgnatPage />} />
             <Route path="translations" element={<TranslationsPage />} />
           </Route>
 
@@ -364,6 +368,8 @@ export default function App() {
               <Route path="url-filter" element={<UrlFilterPage />} />
             </Route>
             <Route path="stunnel" element={<StunnelPage />} />
+            <Route path="pppoe-server" element={<PppoeServerPage />} />
+            <Route path="ipoe-server" element={<IpoeServerPage />} />
           </Route>
           <Route path="/system" element={<SystemLayout />}>
             <Route index element={<AreaIndex to="general" page={GeneralPage} />} />

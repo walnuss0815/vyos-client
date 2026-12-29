@@ -33,6 +33,7 @@ import { sshPath, parseSsh } from '../lib/serviceSshForm'
 import { parseSuricata, suricataPath } from '../lib/serviceSuricataForm'
 import { parseTelegraf, telegrafPath } from '../lib/serviceTelegrafForm'
 import { parseStunnelEntries, parseStunnelSettings, stunnelPath } from '../lib/serviceStunnelForm'
+import { accelPppPath } from '../lib/vpnAccelPppForm'
 import { tftpServerPath, parseTFTPServerConfig } from '../lib/serviceTftpParse'
 import { parseUrlFilter, urlFilterPath } from '../lib/serviceWebproxyFilterForm'
 import { parseWebproxy, webproxyPath } from '../lib/serviceWebproxyForm'
@@ -87,6 +88,8 @@ export function useServiceConfig() {
         ...parseStunnelSettings(node),
         enabled: [...parseStunnelEntries(node, 'server'), ...parseStunnelEntries(node, 'client')].length > 0,
       })),
+      pppoeServer: read(accelPppPath('pppoe'), (node) => ({ enabled: node !== undefined })),
+      ipoeServer: read(accelPppPath('ipoe'), (node) => ({ enabled: node !== undefined })),
       monitoring: {
         nodeExporter: read(nodeExporterPath(), parseNodeExporter),
         frrExporter: read(frrExporterPath(), parseFrrExporter),

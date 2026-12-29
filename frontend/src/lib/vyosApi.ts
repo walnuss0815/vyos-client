@@ -1,5 +1,6 @@
 import { apiRequest } from './api'
 import type { AddressConnection } from './diagnosticsApi'
+import type { AccelPppKind } from './vpnAccelPppForm'
 
 export interface LoginResponse {
   user: string
@@ -829,7 +830,7 @@ export function getOpenvpnServers(): Promise<{ servers: { name: string; clients:
   return apiRequest('/api/interfaces/openvpn')
 }
 
-export type VpnServerKind = 'ipsec' | 'openconnect' | 'l2tp' | 'pptp' | 'sstp'
+export type VpnServerKind = 'ipsec' | 'openconnect' | AccelPppKind
 
 /** Someone who is connected, with the texts that VyOS prints. This is
  * personal data: don't store it in the browser. */

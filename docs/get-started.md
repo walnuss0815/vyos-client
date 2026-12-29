@@ -174,7 +174,8 @@ that is down, a red bar below every page says so. It opens to a list with links.
   connections over several servers or addresses, and match domain names and groups
   of interfaces and devices. NAT66 has the same
   rules for IPv6, which normally needs none. NAT64 lets devices that only have
-  IPv6 reach IPv4 servers, together with DNS64 of DNS forwarding.
+  IPv6 reach IPv4 servers, together with DNS64 of DNS forwarding. CGNAT is for
+  providers: many customers share a few addresses, each with ports of its own.
   Translations lists on request the connections that the router translates now, by
   kind, address, port and protocol, with their traffic if
   `system conntrack flow-accounting` is set.
@@ -209,6 +210,9 @@ that is down, a red bar below every page says so. It opens to a list with links.
   The web proxy blocks and logs websites for devices that are set to use it. To
   block domains for all devices, DNS forwarding is the simpler way. Stunnel adds
   encryption to programs that have none, but never checks who is on the other side.
+  The PPPoE and IPoE servers are for providers and dormitories: customers sign in with a
+  password, or their devices are known by the MAC address. To connect the
+  router itself to a provider, use Interfaces > PPPoE.
   Be careful with the HTTPS API: this app needs it, so use Safe apply for
   changes to it.
 - **Container** — containers, networks, registries and images. Images are

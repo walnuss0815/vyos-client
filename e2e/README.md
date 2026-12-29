@@ -239,7 +239,8 @@ members and rulesets of both families, likewise),
 and deleted, the hits of a destination rule, and the state and traffic of an active
 translation), `nat-options.spec.ts` (load balancing,
 mappings, domain names, interface and MAC groups of NAT rules, likewise), `nat-ipv6.spec.ts` (NAT66 rules
-and a NAT64 rule with pools, likewise, and DNS64), `dhcp.spec.ts` (the server switched on
+and a NAT64 rule with pools, likewise, and DNS64), `nat-cgnat.spec.ts` (pools and rules,
+likewise, with the address and port that a server behind a virtual cable sees), `dhcp.spec.ts` (the server switched on
 from the list of services with two networks, ranges and reservations, then
 changed and paused), `dhcp-options.spec.ts` (network boot, routes, a client class,
 DNS updates with a key and high availability, and the lease of a real client in a VRF,
@@ -292,7 +293,9 @@ likewise), `vpp.spec.ts` (VyOS says why the VM is too small for VPP, see below),
 `service-telegraf.spec.ts` (all targets of Telegraf, of which a stand-in for Loki
 really gets values, the Blackbox exporter and a TWAMP server, created, changed and
 partly removed), `service-suricata.spec.ts` (an interface, groups and the log, likewise, without
-downloading rules), `service-config-sync.spec.ts` (what VyOS sends to a stand-in for the
+downloading rules), `service-pppoe-ipoe-server.spec.ts` (both servers with a customer who
+really connects, also in a VLAN, over IPv6 and with a fixed address, changed and removed),
+`service-config-sync.spec.ts` (what VyOS sends to a stand-in for the
 second router), `service-webproxy.spec.ts` (the web proxy with a login and a URL filter,
 created, changed and removed, and requests of the router that really pass through stunnel
 and the proxy until the filter blocks them) and `dashboard-hints.spec.ts` (a neighbor without an answer and a
