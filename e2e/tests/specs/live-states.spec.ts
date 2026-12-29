@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { choiceField, login, resetConfig, setConfig, tableRow } from './helpers'
 
 const VRF = 'E2ELIVE'

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { login, resetConfig, setConfig, tableRow } from './helpers'
 
 const SUBNET = ['service', 'dhcp-server', 'shared-network-name', 'E2E-SEARCH', 'subnet', '192.0.2.0/24']

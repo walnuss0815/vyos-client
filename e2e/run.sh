@@ -70,6 +70,15 @@ echo "--- downloading/verifying the pinned VyOS ISO ($VERSION_KEY) ---"
 "$script_dir/download-vyos-iso.sh" "$VERSION_KEY"
 iso_path="$script_dir/.cache/$VERSION_KEY/vyos.iso"
 
+echo "--- listing the options of this version ---"
+"$script_dir/list-options.sh" "$VERSION_KEY"
+export E2E_OPTIONS_FILE="$script_dir/.cache/$VERSION_KEY/options.json"
+export E2E_COMMITTED_FILE="$script_dir/.cache/$VERSION_KEY/committed.txt"
+committed_log="$script_dir/tests/logs/committed-$VERSION_KEY.txt"
+: > "$E2E_COMMITTED_FILE"
+# A run that stops early must not leave the list of an earlier one.
+rm -f "$committed_log"
+
 echo "--- booting + bootstrapping VyOS under QEMU (this takes a minute or two) ---"
 VYOS_E2E_ISO_PATH="$iso_path" \
   VYOS_E2E_API_KEY="$API_KEY" \
@@ -155,6 +164,13 @@ else
 fi
 suite_status=0
 npx playwright test || suite_status=$?
+# The options that the app committed. Without `complete` as its last line, the
+# list can lack some.
+mkdir -p "$script_dir/tests/logs"
+LC_ALL=C sort -u "$E2E_COMMITTED_FILE" > "$committed_log"
+if [ "$suite_status" -eq 0 ]; then
+  echo complete >> "$committed_log"
+fi
 # A VM that died mid-run looks like a pile of unrelated test failures
 # (connection refused / login 503), so say so explicitly.
 if ! kill -0 "$(cat "$qemu_pid_file")" 2>/dev/null; then

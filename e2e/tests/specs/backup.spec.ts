@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { configValue, login, resetConfig, setConfig } from './helpers'
 
 const PSK = ['vpn', 'ipsec', 'authentication', 'psk', 'E2EBACKUP']

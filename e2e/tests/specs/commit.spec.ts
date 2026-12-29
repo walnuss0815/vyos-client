@@ -1,5 +1,8 @@
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { commitPendingChanges, login, openDrawer, queueDrawer, resetConfig, textField } from './helpers'
+
+test.use({ recordOptions: false })
 
 const HOST = ['system', 'static-host-mapping', 'host-name', 'e2e-tree']
 const IMPORTED = ['system', 'static-host-mapping', 'host-name', 'e2e-import']
