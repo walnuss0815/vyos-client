@@ -70,7 +70,17 @@ const readLines = (path) => readFileSync(path, 'utf8').split('\n').filter(Boolea
 
 const readCovered = () => new Set(readLines(coveredFile))
 
-const readExceptions = () => JSON.parse(readFileSync(join(root, 'e2e/parity/exceptions.json'), 'utf8'))
+const kinds = ['left-out', 'no-page', 'untested', 'missing']
+
+function readExceptions() {
+  const exceptions = JSON.parse(readFileSync(join(root, 'e2e/parity/exceptions.json'), 'utf8'))
+  for (const { options, kind, reason } of exceptions) {
+    const subject = `The exception for ${options.join(', ')} has`
+    if (!kinds.includes(kind)) throw new Refusal(`${subject} the unknown kind "${kind}". Use one of: ${kinds.join(', ')}.`)
+    if (!reason?.trim()) throw new Refusal(`${subject} no reason.`)
+  }
+  return exceptions
+}
 
 function readCommitted(directory, { key, tag, options }) {
   const file = `committed-${key}.txt`
@@ -88,7 +98,8 @@ function readCommitted(directory, { key, tag, options }) {
 
 function readPrevious(path) {
   try {
-    return JSON.parse(readFileSync(path, 'utf8'))
+    const previous = JSON.parse(readFileSync(path, 'utf8'))
+    return previous.options ? previous : null
   } catch {
     return null
   }
@@ -122,14 +133,23 @@ function areaOf(option) {
   return areas.find(([, words]) => words.includes(first))?.[0] ?? 'Other'
 }
 
-function byArea(items, optionOf = (item) => item.option) {
-  const found = Map.groupBy(items, (item) => areaOf(optionOf(item)))
+// An option of a VRF belongs to the area of the same option outside of one.
+const listArea = ({ option }) => areaOf(placeless(option))
+
+function byArea(items, areaOfItem = listArea) {
+  const found = Map.groupBy(items, areaOfItem)
   return areas.filter(([area]) => found.has(area)).map(([area]) => [area, found.get(area)])
 }
 
 const byName = (a, b) => (a.option < b.option ? -1 : a.option > b.option ? 1 : 0)
 
 const label = ({ option, places }) => code(option) + (places.length > 1 ? ` (${places.length} places)` : '')
+
+/** The number of entries, and of their places if there are more. */
+function counted(entries, word) {
+  const places = entries.reduce((sum, entry) => sum + entry.places.length, 0)
+  return `${entries.length} ${word}${places > entries.length ? ` (${places} places)` : ''}`
+}
 
 /** Changed options with their coverage. The places of an option are one entry,
  * unless it also exists in a place that didn't change: the short path would
@@ -158,7 +178,7 @@ function summaryTable({ status }) {
     statuses.length,
     ...columns.map(([kind]) => statuses.filter((found) => found === kind).length),
   ]
-  const rows = byArea([...status], ([option]) => option).map(([area, entries]) => [
+  const rows = byArea([...status], ([option]) => areaOf(option)).map(([area, entries]) => [
     area,
     ...counts(entries.map(([, found]) => found)),
   ])
@@ -207,9 +227,12 @@ function changes(older, newer, covered, onlyCoveredDefaults = false) {
       ...(rows.length ? ['Changed defaults:', table(['Option', 'Before', 'After', 'App'], rows)] : []),
     ]
   })
-  const count = (kind) => entries[kind].length
   return {
-    summary: `${count('added')} new, ${count('removed')} removed, ${count('defaults')} changed defaults`,
+    summary: [
+      counted(entries.added, 'new'),
+      counted(entries.removed, 'removed'),
+      counted(entries.defaults, 'changed defaults'),
+    ].join(', '),
     blocks: blocks.length ? blocks : ['No changes.'],
   }
 }
@@ -260,7 +283,7 @@ function notCovered(versions, exceptions) {
         ...(names.length < versions.length ? [`in ${names.join(', ')}`] : []),
       ]
       const shown = open.length === 1 ? open[0] : option
-      return [{ option: shown, line: code(shown) + (notes.length ? ` (${notes.join('; ')})` : '') }]
+      return [{ option: shown, places: open, line: code(shown) + (notes.length ? ` (${notes.join('; ')})` : '') }]
     })
     .sort(byName)
 
@@ -275,7 +298,7 @@ function notCovered(versions, exceptions) {
       return byArea(matching).map(([area, found]) => {
         const patterns = [...new Set(found.flatMap((entry) => entry.patterns))].sort().map(code).join(', ')
         const title = columns.find(([kind]) => kind === exception.kind)[1]
-        const count = `${found.length} ${found.length === 1 ? 'option' : 'options'}`
+        const count = `${found.length} ${found.length === 1 ? 'place' : 'places'}`
         return { area, line: `${title}: ${patterns} (${count}). ${prose(exception.reason)}` }
       })
     })
@@ -285,7 +308,7 @@ function notCovered(versions, exceptions) {
     const names = undecidedByArea.get(area) ?? []
     const reasons = explained.filter((entry) => entry.area === area)
     if (!names.length && !reasons.length) return []
-    return folded(`${area}: ${names.length} undecided`, [
+    return folded(`${area}: ${counted(names, 'undecided')}`, [
       ...(reasons.length ? ['With a reason:', list(reasons.map(({ line }) => line).sort())] : []),
       ...(names.length ? ['Undecided:', list(names.map(({ line }) => line))] : []),
     ])
@@ -386,7 +409,7 @@ function parityPage(versions, covered, exceptions) {
       '**Not tested**: it has a page, but the e2e tests can\'t set it.',
       '**Undecided**: nobody has looked at it yet, or it has a page but no test.',
     ]),
-    'Many options repeat in several places: for each type of interface and its VLANs, for each firewall chain, and in each VRF. "Total without places" counts them once, as covered if one of the places is. The folded lists also have one line for them, with a shortened path: `interfaces <v> mtu` stands for the MTU of several types of interfaces. The protocols and services of a VRF are part of Interfaces in the tables, but the lists have them under Protocols and Service.',
+    'Many options repeat in several places: for each type of interface and its VLANs, for each firewall chain, and in each VRF. "Total without places" counts them once, as covered if one of the places is. The folded lists also have one line for them, with a shortened path: `interfaces <v> mtu` stands for the MTU of several types of interfaces. The protocols and services of a VRF are part of Interfaces in the tables, but the folded lists have them under Protocols and Service. The titles of these lists count lines, with the number of places in brackets if it is higher. The tables count each place.',
     '`<v>` stands for a name. In patterns, `*` stands for one word and `**` for everything below.',
     '## Versions',
     ...versions.flatMap((found) => [`### ${heading(found)}`, summaryTable(found)]),

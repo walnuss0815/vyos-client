@@ -40,7 +40,10 @@ export function matchesPattern(pattern, option) {
   )
 }
 
-export const appliesTo = (exception, tag) => !exception.versions || exception.versions.includes(tag)
+// `rolling` stands for the pinned rolling build, because its tag changes with
+// each update.
+export const appliesTo = ({ versions }, tag) =>
+  !versions || versions.includes(tag) || (versions.includes('rolling') && tag.endsWith('-rolling'))
 
 export function compare({ tag, options, covered, exceptions, committed }) {
   const applying = exceptions.filter((exception) => appliesTo(exception, tag))

@@ -116,7 +116,8 @@ test('version compares with the previous options', () => {
 
 test('version runs without the previous options', () => {
   write('broken.json', '')
-  for (const args of [[], [path('absent.json')], [path('broken.json')]]) {
+  write('empty.json', {})
+  for (const args of [[], [path('absent.json')], [path('broken.json')], [path('empty.json')]]) {
     const { status, stdout } = run('version', 'rolling', ...args)
     assert.equal(status, 0)
     assert.match(stdout, /Not compared with the previous version/)
@@ -258,7 +259,7 @@ test('the page has the details below the tables, in order', () => {
   assert.match(differences, /Removed:\n\n- `system old-name`: covered/)
 
   assert.match(notCovered, /<summary>System: 1 undecided<\/summary>[^]*- `system host-name`/)
-  assert.match(notCovered, /<summary>Other: 0 undecided<\/summary>[^]*- Left out: `newthing \*\*` \(1 option\)\. Not for this app/)
+  assert.match(notCovered, /<summary>Other: 0 undecided<\/summary>[^]*- Left out: `newthing \*\*` \(1 place\)\. Not for this app/)
 })
 
 test('a missing option without a reason is on the page', () => {
@@ -279,6 +280,66 @@ test('an option that is new in one place only is listed with its full path', () 
   assert.match(differences, /- `interfaces bonding <v> mtu`: not covered\n/)
   assert.match(differences, /- `interfaces dummy <v> mtu`: not covered\n/)
   assert.doesNotMatch(differences, /`interfaces <v> mtu`/)
+})
+
+test('the folded lists have the options of a VRF where those outside of one are', () => {
+  const top = 'protocols bgp system-as'
+  const inVrf = `vrf name <v> ${top}`
+  const older = { ...base, [top]: leaf, [inVrf]: leaf, 'protocols bgp port': withDefault('1') }
+  const newer = { ...older, 'vrf name <v> protocols bgp port': leaf, 'vrf name <v> service ssh port': leaf }
+  for (const [key, [name]] of Object.entries(versions)) {
+    write(`e2e/.cache/${key}/options.json`, { tag: name, options: key === 'rolling' ? newer : older })
+    writeCommitted(key, [top, 'protocols bgp port'])
+  }
+  write('e2e/parity/exceptions.json', [
+    { options: ['vrf name <v> protocols bgp port'], kind: 'no-page', reason: 'test' },
+  ])
+  const page = update()
+
+  const differences = page.split('## Differences between versions')[1].split('## Not covered')[0]
+  assert.match(differences, /\*\*Protocols\*\*\n\nNew:\n\n- `vrf name <v> protocols bgp port`: not covered/)
+  assert.match(differences, /\*\*Service\*\*\n\nNew:\n\n- `vrf name <v> service ssh port`: not covered/)
+  assert.doesNotMatch(differences, /\*\*Interfaces\*\*/)
+
+  const areas = page.split('## Not covered')[1].split('<summary>')
+  const protocols = areas.find((text) => text.startsWith('Protocols:'))
+  assert.ok(protocols.includes(`- \`${inVrf}\``))
+  assert.ok(protocols.includes('- No page yet: `vrf name <v> protocols bgp port`'))
+  assert.doesNotMatch(areas.find((text) => text.startsWith('Interfaces:')), /vrf name/)
+
+  // The tables count them under Interfaces.
+  assert.match(page, /\| Protocols \| 2 \| 2 \|/)
+})
+
+test('the summaries give the number of options and of their places', () => {
+  const page = update()
+  assert.match(page, /<summary>2026\.11 to rolling: 2 new \(3 places\), 0 removed, 1 changed defaults<\/summary>/)
+  assert.match(page, /<summary>Interfaces: 3 undecided \(4 places\)<\/summary>/)
+})
+
+test('an exception for rolling applies to the page after the tag changed', () => {
+  writeCommitted('stream-3', ['system old-name'])
+  write('e2e/parity/exceptions.json', [
+    { options: ['system old-name'], kind: 'missing', reason: 'Gone', versions: ['rolling'] },
+  ])
+  for (const tag of ['2026.12.24-0014-rolling', '2026.12.28-0014-rolling']) {
+    write('e2e/.cache/rolling/options.json', { tag, options: versions.rolling[1] })
+    const page = update()
+    assert.match(page, /\| `system old-name` \| rolling \| Gone \|/)
+    assert.match(page, /\| `system old-name` \| 2026\.11, 2026\.03, 2026\.02 \| No reason given yet \|/)
+  }
+})
+
+test('an exception with an unknown kind or without a reason is refused', () => {
+  for (const wrong of [{ kind: 'leftout', reason: 'test' }, { kind: 'left-out' }, { kind: 'left-out', reason: ' ' }]) {
+    write('e2e/parity/exceptions.json', [{ options: ['system host-name'], ...wrong }])
+    for (const args of [['version', 'rolling'], ['run', 'rolling'], ['update', path('e2e/tests/logs')]]) {
+      const { status, stdout, stderr } = run(...args)
+      assert.equal(status, 1)
+      assert.equal(stdout, '')
+      assert.match(stderr, /^The exception for system host-name has /)
+    }
+  }
 })
 
 test('<v> is always inside backticks', () => {
