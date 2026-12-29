@@ -40,7 +40,7 @@ export function matchesPattern(pattern, option) {
   )
 }
 
-const appliesTo = (exception, tag) => !exception.versions || exception.versions.includes(tag)
+export const appliesTo = (exception, tag) => !exception.versions || exception.versions.includes(tag)
 
 export function compare({ tag, options, covered, exceptions, committed }) {
   const applying = exceptions.filter((exception) => appliesTo(exception, tag))
@@ -82,14 +82,14 @@ export function difference(older, newer) {
   }
 }
 
+// One entry for an option that repeats, with its full paths as `places`.
 export function groupPlaces(options) {
-  const places = new Map()
-  for (const option of options.map(placeless)) places.set(option, (places.get(option) ?? 0) + 1)
-  return [...places].map(([option, count]) => ({ option, places: count }))
+  return [...Map.groupBy(options, placeless)].map(([option, places]) => ({ option, places }))
 }
 
 // A `missing` exception is used while a pinned version it applies to
-// lacks an option that another pinned version still has.
+// lacks an option that another pinned version still has. `isGone` tells
+// that no pinned version has a matching option.
 export function unusedExceptions(exceptions, versions) {
   const lists = versions.map(({ tag, options }) => ({ tag, options, names: listOptions(options) }))
   return exceptions.flatMap((exception) => {
@@ -103,7 +103,14 @@ export function unusedExceptions(exceptions, versions) {
             ),
           )
         : applying.some(({ names }) => names.some((option) => matchesPattern(pattern, option)))
-    return exception.options.filter((pattern) => !isUsed(pattern))
+    return exception.options
+      .filter((pattern) => !isUsed(pattern))
+      .map((pattern) => ({
+        pattern,
+        kind: exception.kind,
+        versions: exception.versions,
+        isGone: !lists.some(({ names }) => names.some((option) => matchesPattern(pattern, option))),
+      }))
   })
 }
 
@@ -111,10 +118,12 @@ export function unusedExceptions(exceptions, versions) {
 // of a bond, of an OpenVPN tunnel and of a wireless card, for example).
 const typeSpecific = /^interfaces (openvpn <v> protocol|(vpp )?\S+ <v> (mode|encapsulation|port))$/
 
+// The tag of a VLAN stays: adding one isn't the same as adding an interface.
 export function placeless(option) {
   if (typeSpecific.test(option)) return option
   return option
     .replace(/^vrf name <v> (?=(protocols|service) )/, '')
-    .replace(/^interfaces (vpp )?\S+ <v>( vif(-[sc])? <v>)*(?= |$)/, 'interfaces <v>')
+    .replace(/^interfaces (vpp )?\S+ <v>(?= |$)/, 'interfaces <v>')
+    .replace(/^interfaces <v>( vif(-[sc])? <v>)+ (?!vif)/, 'interfaces <v> ')
     .replace(/^firewall (ipv4|ipv6|bridge) (name <v>|\S+ (filter|raw))(?= |$)/, 'firewall <v>')
 }
