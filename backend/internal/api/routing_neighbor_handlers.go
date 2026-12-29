@@ -40,3 +40,25 @@ func (s *Server) handleOSPFv3Neighbors(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, ospfNeighborsResponse{Neighbors: neighbors})
 }
+
+type bfdSessionsResponse struct {
+	Sessions []vyos.BFDSession `json:"sessions"`
+}
+
+func (s *Server) handleBFDSessions(w http.ResponseWriter, r *http.Request) {
+	sessions, err := s.VyOS.ShowBFDSessions(r.Context())
+	if err != nil {
+		s.handleVyOSError(w, "fetching the BFD sessions", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, bfdSessionsResponse{Sessions: sessions})
+}
+
+func (s *Server) handleIGMPProxyStatus(w http.ResponseWriter, r *http.Request) {
+	status, err := s.VyOS.ShowIGMPProxy(r.Context())
+	if err != nil {
+		s.handleVyOSError(w, "fetching the IGMP proxy status", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, status)
+}

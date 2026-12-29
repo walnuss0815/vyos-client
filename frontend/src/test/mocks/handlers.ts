@@ -186,6 +186,18 @@ export const handlers = [
     return HttpResponse.json({ running: true, users: [] })
   }),
 
+  http.get('/api/protocols/bfd/sessions', () => {
+    return HttpResponse.json({ sessions: [] })
+  }),
+
+  http.get('/api/protocols/igmp-proxy/status', () => {
+    return HttpResponse.json({ running: true, interfaces: [], groups: [] })
+  }),
+
+  http.get('/api/access-addresses', () => {
+    return HttpResponse.json({ client: '', gateways: [] })
+  }),
+
   http.get('/api/protocols/:protocol/neighbors', () => {
     return HttpResponse.json({ neighbors: [] })
   }),

@@ -19,6 +19,7 @@ export const AREA_TABS = {
     { to: '/protocols/bgp', label: 'BGP' },
     { to: '/protocols/ospf', label: 'OSPF' },
     { to: '/protocols/ospfv3', label: 'OSPFv3' },
+    { to: '/protocols/more', label: 'More' },
   ],
   bgp: [
     { to: '/protocols/bgp/neighbors', label: 'Neighbors' },
@@ -138,6 +139,10 @@ export const MORE_PAGES = {
     { to: '/interfaces/more/wireless', title: 'Wi-Fi' },
     { to: '/interfaces/more/wwan', title: 'Mobile (LTE and 5G)' },
     { to: '/interfaces/more/sstpc', title: 'SSTP client' },
+  ],
+  protocols: [
+    { to: '/protocols/more/bfd', title: 'BFD' },
+    { to: '/protocols/more/igmp-proxy', title: 'IGMP proxy' },
   ],
   system: [
     { to: '/system/more/tasks', title: 'Scheduled tasks' },

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 )
 
@@ -195,4 +196,23 @@ func (c *Client) ShowKernelRoutes(ctx context.Context, vrf string) ([]KernelRout
 		out = append(out, KernelRoute{Prefix: m[2], Gateway: m[4], Interface: m[5], Metric: metric, Selected: m[1] != ""})
 	}
 	return out, nil
+}
+
+// Such as "  * 192.0.2.1, via eth0, weight 1".
+var gatewayPattern = regexp.MustCompile(`(?m)^\s+(?:\* )?([\d.]+)(?: \(recursive\))?, via `)
+
+// ShowDefaultGateways returns the IPv4 gateways of the default route outside
+// of any VRF, wherever it comes from.
+func (c *Client) ShowDefaultGateways(ctx context.Context) ([]string, error) {
+	text, err := c.Show(ctx, []string{"ip", "route", "0.0.0.0/0"})
+	if err != nil {
+		return nil, err
+	}
+	gateways := []string{}
+	for _, m := range gatewayPattern.FindAllStringSubmatch(text, -1) {
+		if !slices.Contains(gateways, m[1]) {
+			gateways = append(gateways, m[1])
+		}
+	}
+	return gateways, nil
 }

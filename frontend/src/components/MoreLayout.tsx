@@ -11,14 +11,14 @@ interface MoreLayoutProps {
 /** The frame of an area's tab "More": the list of its pages, and each of them
  * with a title and the way back. */
 export default function MoreLayout({ to, pages }: MoreLayoutProps) {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const page = pages.find((page) => matchPath({ path: page.to, end: false }, pathname))
 
   return (
     <>
       {page && (
         <>
-          <BackLink to={to} label="More" />
+          <BackLink to={to + search} label="More" />
           <Title order={2} size="h4" mt={4} mb="md">
             {page.title}
           </Title>

@@ -1,4 +1,4 @@
-import { asArray, isRecord } from './configTree'
+import { asArray, childEntries, isRecord } from './configTree'
 import { entryAt } from './searchEntries'
 
 /** How messages call the part of the configuration at `path`, such as
@@ -27,6 +27,9 @@ export function interfaceUses(config: unknown, name: string): string[] {
     for (const [key, value] of Object.entries(node)) {
       const isOwn = path.length === (path[1] === 'vpp' ? 3 : 2) && path[0] === 'interfaces' && key === name
       if (isOwn) continue
+      // VyOS keeps this node when the last fixed ARP entry in it is deleted.
+      const isLeftover = path.join(' ') === 'protocols static arp interface' && !childEntries(value, 'address').length
+      if (isLeftover) continue
       if (isName(key)) add([...path, key])
       else walk(value, [...path, key])
     }

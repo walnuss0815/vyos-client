@@ -1,5 +1,4 @@
 import { SimpleGrid, Text } from '@mantine/core'
-import { useBfdProfiles } from '../../hooks/useBfdProfiles'
 import {
   asNumberError,
   holdTimeError,
@@ -12,8 +11,8 @@ import { numberError } from '../../lib/fieldChecks'
 import CheckField from '../CheckField'
 import InterfaceField from '../InterfaceField'
 import ListField from '../ListField'
+import BfdProfileField from '../routing/BfdProfileField'
 import SelectField from '../SelectField'
-import SuggestField from '../SuggestField'
 import TextField from '../TextField'
 import { inheritingFields } from './inheritingFields'
 import OptionGroup from './OptionGroup'
@@ -39,7 +38,6 @@ interface BgpPeerOptionsProps {
 
 /** The rare options of a session, in folded groups. */
 export default function BgpPeerOptions({ kind, name, values, update, group, systemAs }: BgpPeerOptionsProps) {
-  const bfdProfiles = useBfdProfiles()
   const { text, choice, check } = inheritingFields(values, update, group)
   const groupOf = { values, group }
   const isNeighbor = kind === 'neighbor'
@@ -180,12 +178,7 @@ export default function BgpPeerOptions({ kind, name, values, update, group, syst
         />
         {values.bfd && (
           <>
-            <SuggestField
-              label="BFD profile"
-              suggestions={bfdProfiles}
-              {...text('bfdProfile', 'none')}
-              hint="Its timers apply instead of the default ones."
-            />
+            <BfdProfileField {...text('bfdProfile', 'default settings')} />
             <CheckField
               {...check('bfdControlPlane', 'Keep the routes while only the control plane is down')}
               hint="For neighbors that keep forwarding packets while their routing service restarts."

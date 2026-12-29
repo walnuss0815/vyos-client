@@ -1,0 +1,42 @@
+package api_test
+
+import (
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+)
+
+func TestBFDAndIGMPProxyAndAccessAddresses(t *testing.T) {
+	e := newTestEnv(t)
+	get := func(path string) (int, string) {
+		resp := e.doJSON(t, http.MethodGet, path, nil)
+		defer func() { _ = resp.Body.Close() }()
+		b, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, strings.TrimSpace(string(b))
+	}
+	const bfd, igmp, access = "/api/protocols/bfd/sessions", "/api/protocols/igmp-proxy/status", "/api/access-addresses"
+	for _, path := range []string{bfd, igmp, access} {
+		if status, _ := get(path); status != http.StatusUnauthorized {
+			t.Errorf("%s without a session: status = %d, want 401", path, status)
+		}
+	}
+	e.login(t)
+
+	e.fakeVyOS.ShowOutputs["ip multicast interface"] = "IGMP proxy is not configured.\n"
+	if status, body := get(igmp); status != http.StatusNotFound {
+		t.Errorf("%s if it isn't configured = %d %s", igmp, status, body)
+	}
+	e.fakeVyOS.ShowOutputs["ip multicast interface"] = "IGMP proxy is not running.\n"
+	e.fakeVyOS.ShowOutputs["bfd peers"] = "BFD Peers:\n\tpeer 192.0.2.2 vrf default\n\t\tID: 1\n\t\tStatus: up\n\t\tPeer Type: dynamic\n"
+	e.fakeVyOS.ShowOutputs["ip route 0.0.0.0/0"] = "Routing entry for 0.0.0.0/0\n  * 192.0.2.1, via eth0, weight 1\n"
+	for path, want := range map[string]string{
+		bfd:    `{"sessions":[{"peer":"192.0.2.2","state":"up","configured":false}]}`,
+		igmp:   `{"running":false,"interfaces":[],"groups":[]}`,
+		access: `{"client":"127.0.0.1","gateways":["192.0.2.1"]}`,
+	} {
+		if status, body := get(path); status != http.StatusOK || body != want {
+			t.Errorf("%s = %d %s, want exactly %s", path, status, body, want)
+		}
+	}
+}

@@ -1,15 +1,23 @@
-import { Badge, Loader, Stack, Text } from '@mantine/core'
-import { useMemo, useState } from 'react'
+import { Badge, Button, Loader, Stack, Text } from '@mantine/core'
+import { useQueryClient } from '@tanstack/react-query'
+import { useMemo, useState, type ReactNode } from 'react'
 import { AreaAction } from '../../components/AreaLayout'
 import DataTable, { type Column } from '../../components/DataTable'
+import FixedArpEntries, { FixedArpForm, type ArpForm } from '../../components/interfaces/FixedArpEntries'
+import NeighborProxies from '../../components/interfaces/NeighborProxies'
 import LoadError from '../../components/LoadError'
 import LoadState from '../../components/LoadState'
 import RefreshControl from '../../components/RefreshControl'
+import QueuedBadge from '../../components/QueuedBadge'
+import RowAction from '../../components/RowAction'
 import Section from '../../components/Section'
 import TextField from '../../components/TextField'
 import { useInterfaces } from '../../hooks/useInterfaces'
 import { useLiveState } from '../../hooks/useLiveState'
+import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { sortByAddress } from '../../lib/addressOrder'
+import { ipv6ToInt } from '../../lib/ipv6'
+import { fixedArpPath, neighborProxyPath, parseFixedArp, parseNeighborProxies, type FixedArpEntry } from '../../lib/fixedArpForm'
 import { isBridgeInterface } from '../../lib/interfaceType'
 import { neighborState, type NeighborState } from '../../lib/neighborState'
 import type { Queued } from '../../lib/queuedRows'
@@ -77,6 +85,9 @@ const useNeighbors = (family: 'ipv4' | 'ipv6') =>
 export default function NeighborsPage() {
   const ipv4 = useNeighbors('ipv4')
   const ipv6 = useNeighbors('ipv6')
+  const config = useQueuedConfig('protocols')
+  const queryClient = useQueryClient()
+  const [form, setForm] = useState<ArpForm>()
   const hasBridge = !!useInterfaces().data?.some(({ name }) => isBridgeInterface(name))
 
   const rows = useMemo(() => {
@@ -84,6 +95,67 @@ export default function NeighborsPage() {
     // Link-local addresses can be the same on several interfaces.
     return sortByAddress(all.sort((a, b) => compareNames(a.interface, b.interface)))
   }, [ipv4.data, ipv6.data])
+
+  const fixed = config.rows<FixedArpEntry>(parseFixedArp, fixedArpPath)
+  const proxies = config.rows(parseNeighborProxies, ({ address }) => neighborProxyPath(address))
+  const fixedOf = (neighbor: Pick<Neighbor, 'address' | 'interface'>) =>
+    fixed.find(({ address, interface: iface }) => address === neighbor.address && iface === neighbor.interface)
+
+  // After a commit, the last answer is from before it.
+  const isOutdated = ipv4.isFetching && queryClient.getQueryState(['neighbors', 'ipv4'])?.isInvalidated
+  const isMissing = (entry: Queued<FixedArpEntry>) =>
+    !entry.queued &&
+    !ipv4.isError &&
+    !isOutdated &&
+    ipv4.data !== undefined &&
+    !ipv4.data.neighbors.some(
+      (neighbor) =>
+        neighbor.address === entry.address &&
+        neighbor.interface === entry.interface &&
+        neighborState(neighbor.state) === 'fixed',
+    )
+
+  const isNeighbor = (address: string, iface: string) =>
+    rows.some(
+      (neighbor) =>
+        neighbor.interface === iface &&
+        neighbor.macAddress !== '' &&
+        (ipv6ToInt(neighbor.address) ?? neighbor.address) === (ipv6ToInt(address) ?? address),
+    )
+
+  function actions(neighbor: Neighbor) {
+    const entry = fixedOf(neighbor)
+    if (entry?.queued === 'deleted') return
+    if (entry) {
+      return (
+        <RowAction
+          kind="edit"
+          target={`${neighbor.address} on ${neighbor.interface}`}
+          onClick={() => setForm({ entry })}
+        />
+      )
+    }
+    if (!config.loaded || neighbor.address.includes(':') || !neighbor.macAddress) return
+    return (
+      <Button
+        variant="subtle"
+        size="compact-xs"
+        aria-label={`Make fixed ${neighbor.address} on ${neighbor.interface}`}
+        onClick={() =>
+          setForm({
+            suggested: {
+              address: neighbor.address,
+              interface: neighbor.interface,
+              mac: neighbor.macAddress,
+              description: '',
+            },
+          })
+        }
+      >
+        Make fixed
+      </Button>
+    )
+  }
 
   return (
     <>
@@ -105,12 +177,22 @@ export default function NeighborsPage() {
             texts={(neighbor) => [neighbor.address, neighbor.macAddress, neighbor.interface]}
             kind={['neighbor', 'neighbors']}
             placeholder="Part of an address, MAC address or interface"
+            badges={(neighbor) => {
+              const queued = fixedOf(neighbor)?.queued
+              return queued && <QueuedBadge kind={queued} />
+            }}
+            actions={actions}
           />
         </Section>
       ) : (
         !(ipv4.isError && ipv6.isError) && <Loader size="sm" role="status" aria-label="Loading" />
       )}
+      <LoadState loaded={config.loaded} isError={config.isError} error="Failed to load the fixed ARP entries.">
+        <FixedArpEntries entries={fixed} isMissing={isMissing} onOpen={setForm} />
+        <NeighborProxies proxies={proxies} isNeighbor={isNeighbor} />
+      </LoadState>
       {hasBridge && <BridgeDevices />}
+      {form && <FixedArpForm {...form} entries={fixed} onClose={() => setForm(undefined)} />}
     </>
   )
 }
@@ -146,9 +228,17 @@ interface FilteredTableProps<T> {
   /** What a row is, for one and for several. */
   kind: [string, string]
   placeholder: string
+  badges?: (row: T) => ReactNode
+  actions?: (row: T) => ReactNode
 }
 
-function FilteredTable<T>({ rows, rowKey, columns, texts, kind: [one, many], placeholder }: FilteredTableProps<T>) {
+function FilteredTable<T>({
+  rows,
+  texts,
+  kind: [one, many],
+  placeholder,
+  ...tableProps
+}: FilteredTableProps<T>) {
   const [filter, setFilter] = useState('')
   const text = filter.trim().toLowerCase()
   const shown = text ? rows.filter((row) => texts(row).some((value) => value.toLowerCase().includes(text))) : rows
@@ -163,8 +253,7 @@ function FilteredTable<T>({ rows, rowKey, columns, texts, kind: [one, many], pla
       </Text>
       <DataTable
         rows={shown}
-        rowKey={rowKey}
-        columns={columns}
+        {...tableProps}
         limit={MAX_ROWS}
         empty={text ? `No ${one} matches the filter.` : `No ${many} found.`}
       />

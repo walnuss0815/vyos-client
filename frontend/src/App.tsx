@@ -156,6 +156,9 @@ const HistoryPage = lazyPage(() => import('./pages/system/HistoryPage'))
 const SystemImagesPage = lazyPage(() => import('./pages/system/ImagesPage'))
 const SystemIpOptionsPage = lazyPage(() => import('./pages/system/IpOptionsPage'))
 const LoginOptionsPage = lazyPage(() => import('./pages/system/LoginOptionsPage'))
+const ProtocolsMorePage = lazyPage(() => import('./pages/routing/MorePage'))
+const BfdPage = lazyPage(() => import('./pages/routing/BfdPage'))
+const IgmpProxyPage = lazyPage(() => import('./pages/routing/IgmpProxyPage'))
 const SystemMorePage = lazyPage(() => import('./pages/system/MorePage'))
 const SystemOptionsPage = lazyPage(() => import('./pages/system/OptionsPage'))
 const PowerPage = lazyPage(() => import('./pages/system/PowerPage'))
@@ -268,6 +271,11 @@ export default function App() {
             <Route path="failover" element={<FailoverPage />} />
             <Route path="ospf" element={<OSPFPage />} />
             <Route path="ospfv3" element={<OSPFv3Page />} />
+            <Route path="more" element={<MoreLayout to="/protocols/more" pages={MORE_PAGES.protocols} />}>
+              <Route index element={<ProtocolsMorePage />} />
+              <Route path="bfd" element={<BfdPage />} />
+              <Route path="igmp-proxy" element={<IgmpProxyPage />} />
+            </Route>
           </Route>
           <Route path="/protocols/bgp" element={<BgpLayout />}>
             <Route index element={<AreaIndex to="neighbors" page={BgpPages} />} />
