@@ -2,6 +2,7 @@ import { Button, Stack } from '@mantine/core'
 import { useState } from 'react'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
+import EntryDrawer from '../../components/EntryDrawer'
 import FormDrawer from '../../components/FormDrawer'
 import LoadState from '../../components/LoadState'
 import PemField from '../../components/pki/PemField'
@@ -11,6 +12,7 @@ import SecretField from '../../components/SecretField'
 import Section from '../../components/Section'
 import TextField from '../../components/TextField'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import type { Secret } from '../../lib/configOps'
 import { newNameError } from '../../lib/fieldChecks'
 import { pemError } from '../../lib/pem'
 import {
@@ -20,6 +22,13 @@ import {
   keyPairToFormValues,
   type PKIKeyPairFormValues,
 } from '../../lib/pkiKeyMaterialForm'
+import {
+  openvpnKeyError,
+  openvpnKeyOps,
+  openvpnKeyPath,
+  parseOpenvpnKeys,
+  type OpenvpnKey,
+} from '../../lib/openvpnKeyForm'
 import { parsePKIConfig, pkiDHPath, pkiKeyPairPath, pkiNameError } from '../../lib/pkiParse'
 import type { PKIDHParams, PKIKeyPair } from '../../lib/pkiTypes'
 import type { Queued } from '../../lib/queuedRows'
@@ -53,6 +62,7 @@ export default function KeyMaterialPage() {
           (dh) => pkiDHPath(dh.name),
         )}
       />
+      <OpenvpnKeys keys={rows(parseOpenvpnKeys, ({ name }) => openvpnKeyPath(name))} />
     </LoadState>
   )
 }
@@ -219,5 +229,71 @@ function DHForm({ dh, entries, onClose }: DHFormProps) {
         </Stack>
       )}
     </FormDrawer>
+  )
+}
+
+const openvpnKeyColumns: Column<OpenvpnKey>[] = [
+  { label: 'Name', render: ({ name }) => name, compare: (a, b) => compareStrings(a.name, b.name), mono: true },
+  { label: 'Key', render: ({ hasKey }) => (hasKey ? 'set' : 'none') },
+]
+
+function OpenvpnKeys({ keys }: { keys: Queued<OpenvpnKey>[] }) {
+  const [form, setForm] = useState<{ entry?: OpenvpnKey }>()
+
+  return (
+    <Section
+      title="OpenVPN keys"
+      help="Keys that both sides of an OpenVPN tunnel have. They hide and protect the start of a connection, in addition to certificates. VyOS calls them shared secrets."
+      action={<Button onClick={() => setForm({})}>Add OpenVPN key</Button>}
+    >
+      <DataTable
+        rows={keys}
+        rowKey={({ name }) => name}
+        columns={openvpnKeyColumns}
+        actions={(entry) => {
+          const target = `OpenVPN key ${entry.name}`
+          return (
+            <>
+              {entry.queued !== 'deleted' && <RowAction kind="edit" target={target} onClick={() => setForm({ entry })} />}
+              <DeleteAction row={entry} path={openvpnKeyPath(entry.name)} target={target} />
+            </>
+          )
+        }}
+        empty="No OpenVPN keys yet."
+      />
+      {form && (
+        <EntryDrawer<OpenvpnKey & { key?: Secret }>
+          noun="OpenVPN key"
+          entry={form.entry}
+          blank={{ name: '', hasKey: false, version: '' }}
+          rows={keys}
+          toOps={(before, { name, key, version }) => openvpnKeyOps(name.trim(), before, { key, version })}
+          onClose={() => setForm(undefined)}
+        >
+          {({ values, update, submitted }) => (
+            <>
+              <SecretField
+                label="Key"
+                required
+                value={values.key}
+                onChange={(key) => update('key', key)}
+                isSet={values.hasKey}
+                path={openvpnKeyPath(values.name.trim(), 'key')}
+                error={openvpnKeyError(values.key ?? '') ?? (submitted && !values.key && !values.hasKey && 'Paste the key.')}
+                hint='Paste the whole file. "openvpn --genkey secret office.key" creates one on a computer, and "generate pki openvpn shared-secret" on the router.'
+              />
+              <TextField
+                label="Version"
+                inputMode="numeric"
+                placeholder="1"
+                value={values.version}
+                onChange={(version) => update('version', version)}
+                hint="Of the key format. VyOS stores this value, but the current versions always use 1."
+              />
+            </>
+          )}
+        </EntryDrawer>
+      )}
+    </Section>
   )
 }

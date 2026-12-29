@@ -10,6 +10,7 @@ import KeyMaterialPage from './KeyMaterialPage'
 const PKI = {
   'key-pair': { office: { public: { key: '••••••••' } } },
   dh: { dh2048: { parameters: 'MIIBdh' } },
+  openvpn: { 'shared-secret': { start: { key: '••••••••' } } },
 }
 
 const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
@@ -52,6 +53,24 @@ describe('KeyMaterialPage', () => {
     expect(queuedOps()).toEqual([
       { op: 'set', path: ['pki', 'key-pair', 'branch', 'public', 'key'], value: 'MIIB' },
       { op: 'set', path: ['pki', 'key-pair', 'branch', 'private', 'key'], value: 'MIIE' },
+    ])
+  })
+
+  it('adds and changes an OpenVPN key, without sending the masked one', async () => {
+    const hex = '0123456789abcdef'.repeat(32)
+    await open('Add OpenVPN key')
+    await fill(field('Name'), 'office')
+    await click('Queue changes')
+    expect(screen.getByText('Paste the key.')).toBeInTheDocument()
+    await fill(screen.getByLabelText(/^Key( \*)?$/), `-----BEGIN OpenVPN Static key V1-----${hex}-----END OpenVPN Static key V1-----`)
+    await click('Queue changes')
+    await click('Edit OpenVPN key start')
+    expect(screen.getByLabelText(/^Key( \*)?$/)).toHaveValue('')
+    await fill(field('Version'), '1')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: ['pki', 'openvpn', 'shared-secret', 'office', 'key'], value: hex },
+      { op: 'set', path: ['pki', 'openvpn', 'shared-secret', 'start', 'version'], value: '1' },
     ])
   })
 

@@ -66,6 +66,10 @@ func virtualInterfacesOutput(elapsed time.Duration) []map[string]any {
 		{"dum0", "Address for monitoring", "UNKNOWN", 1500, up, []address{{"inet", "10.255.255.1", 32}, {"inet6", "fd00:1234:5678:ff::1", 128}}, 0, 48e3},
 		{"vti0", "Datacenter", "DOWN", 1500, []string{"NOARP"}, []address{{"inet", "10.255.0.1", 30}}, 0, 0},
 		{"vti1", "For a new branch", "DOWN", 1500, []string{"NOARP"}, []address{{"inet", "10.255.0.5", 30}}, 0, 0},
+		{"vtun0", "Employees", "UNKNOWN", 1500, up, []address{{"inet", "10.70.0.1", 24}}, 774e6 + 92e3*t, 422e6 + 55e3*t},
+		{"vtun1", "Customer Miller", "UNKNOWN", 1500, up, []address{{"inet", "172.31.4.18", 24}}, 58e6 + 400*t, 9.1e6 + 300*t},
+		{"vtun2", "Customer Schulz", "DOWN", 1500, []string{"NOARP", "UP"}, nil, 0, 0},
+		{"vtun3", "Branch office Essen", "UNKNOWN", 1500, up, []address{{"inet", "10.70.255.1", 32}}, 1.4e9 + 900*t, 2.2e9 + 1100*t},
 	} {
 		addresses := []map[string]any{}
 		for _, a := range i.addresses {

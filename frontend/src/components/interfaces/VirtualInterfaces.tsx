@@ -27,7 +27,7 @@ type Named<V> = V & { name: string }
 export interface VirtualInterfaceType<V extends InterfaceOptions>
   extends Pick<
     InterfaceFormProps<V>,
-    'Fields' | 'Options' | 'without' | 'addressHint' | 'mtuHint' | 'defaultMtu'
+    'Fields' | 'Options' | 'without' | 'addressHint' | 'mtuHint' | 'defaultMtu' | 'isDialUp' | 'defaultRoute'
   > {
   /** The node below `interfaces`, such as "tunnel". */
   node: string
@@ -38,6 +38,8 @@ export interface VirtualInterfaceType<V extends InterfaceOptions>
   prefix: string
   /** For a type with a single interface that always exists: its name. */
   only?: string
+  /** The configured addresses, if they aren't in `addresses`. */
+  addressesOf?: (values: V) => string[]
 }
 
 interface VirtualInterfacesProps<V extends InterfaceOptions> {
@@ -46,6 +48,9 @@ interface VirtualInterfacesProps<V extends InterfaceOptions> {
   columns?: Column<Named<V>>[]
   /** The colors of "Up" and "Down", if they aren't green and red. */
   stateColor?: (name: string, up: boolean) => string
+  /** What the state means for this type, if "Up" and "Down" don't say it.
+   * Gets the interface as it is on the router. */
+  describeState?: (iface: Named<V>, up: boolean) => { label: string; color: string }
 }
 
 /** The page for one type of interfaces that has no VLANs. */
@@ -53,8 +58,9 @@ export default function VirtualInterfaces<V extends InterfaceOptions>({
   type,
   columns = [],
   stateColor = (_, up) => (up ? 'green' : 'red'),
+  describeState = ({ name }, up) => ({ label: up ? 'Up' : 'Down', color: stateColor(name, up) }),
 }: VirtualInterfacesProps<V>) {
-  const { node, kind, format, prefix, only, ...formProps } = type
+  const { node, kind, format, prefix, only, addressesOf = ({ addresses }) => addresses, ...formProps } = type
   const { rows, data, loaded, isError } = useQueuedConfig('interfaces')
   const live = useInterfaces()
   const warnings = useConnectionWarnings(data?.data)
@@ -81,17 +87,17 @@ export default function VirtualInterfaces<V extends InterfaceOptions>({
       label: 'State',
       render: ({ name }) => {
         const iface = liveOf(name)
+        if (!iface) return
+        const state = describeState(onRouter.find((other) => other.name === name) ?? { ...format.blank, name }, isUp(iface))
         return (
-          iface && (
-            <Badge component="span" color={stateColor(name, isUp(iface))} miw="max-content">
-              {isUp(iface) ? 'Up' : 'Down'}
-            </Badge>
-          )
+          <Badge component="span" color={state.color} miw="max-content">
+            {state.label}
+          </Badge>
         )
       },
     },
     ...columns,
-    { label: 'Addresses', render: (iface) => describeAddresses(iface.addresses, liveOf(iface.name)), mono: true },
+    { label: 'Addresses', render: (iface) => describeAddresses(addressesOf(iface), liveOf(iface.name)), mono: true },
     {
       label: 'Traffic',
       render: ({ name }) => {

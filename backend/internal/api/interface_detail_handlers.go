@@ -88,3 +88,16 @@ func (s *Server) handleWireGuard(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, wireGuardResponse{Interfaces: states})
 }
+
+type openVPNResponse struct {
+	Servers []vyos.OpenVPNServer `json:"servers"`
+}
+
+func (s *Server) handleOpenVPN(w http.ResponseWriter, r *http.Request) {
+	servers, err := s.VyOS.ShowOpenVPNServers(r.Context())
+	if err != nil {
+		s.handleVyOSError(w, "fetching the OpenVPN clients", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, openVPNResponse{Servers: servers})
+}

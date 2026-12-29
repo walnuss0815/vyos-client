@@ -174,7 +174,7 @@ secrets, IPsec pre-shared secrets, WireGuard private keys — **are**
 returned verbatim by `/retrieve`.
 
 A few names are only a secret in one place, such as `authentication` of an
-NHRP tunnel. The same file lists those as `sensitivePaths`.
+NHRP tunnel and the user name of an OpenVPN client. The same file lists those as `sensitivePaths`.
 
 Before 2026.11, a destination of the commit archive is a URL with the login in
 it, such as `scp://user:password@host/dir`. Of these (`sensitiveUrlPaths`),

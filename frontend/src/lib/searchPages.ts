@@ -9,6 +9,7 @@ export const OTHER_WORDS: Record<string, string> = {
   '/interfaces/ethernet': 'vlan port wan dhcp client prefix delegation',
   '/interfaces/bonding': 'lag lacp link aggregation',
   '/interfaces/wireguard': 'vpn tunnel peer wg qr code',
+  '/interfaces/openvpn': 'vpn tunnel server client site-to-site vtun ovpn provider totp mfa push route',
   '/interfaces/pppoe': 'internet access dsl fiber provider dial-up wan',
   '/interfaces/more/tunnels': 'gre gretap ipip sit 6in4 ip6gre erspan ipv6 tunnel broker hurricane electric',
   '/interfaces/more/vti': 'virtual tunnel interface ipsec route-based vpn',

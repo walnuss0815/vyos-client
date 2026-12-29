@@ -95,6 +95,10 @@ export const handlers = [
     return HttpResponse.json({ interfaces: [] })
   }),
 
+  http.get('/api/interfaces/openvpn', () => {
+    return HttpResponse.json({ servers: [] })
+  }),
+
   http.get('/api/dhcp/client-leases', () => {
     return HttpResponse.json({ leases: [] })
   }),

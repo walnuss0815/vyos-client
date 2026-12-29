@@ -58,6 +58,7 @@ const PppoePage = lazyPage(() => import('./pages/interfaces/PppoePage'))
 const TunnelsPage = lazyPage(() => import('./pages/interfaces/TunnelsPage'))
 const VrfPage = lazyPage(() => import('./pages/interfaces/VrfPage'))
 const VtiPage = lazyPage(() => import('./pages/interfaces/VtiPage'))
+const OpenvpnPage = lazyPage(() => import('./pages/interfaces/OpenvpnPage'))
 const WireguardPage = lazyPage(() => import('./pages/interfaces/WireguardPage'))
 const LogsPage = lazyPage(() => import('./pages/LogsPage'))
 const FilesPage = lazyPage(() => import('./pages/FilesPage'))
@@ -143,6 +144,7 @@ const L2tpPage = lazyPage(() => import('./pages/vpn/L2tpPage'))
 const OpenconnectPage = lazyPage(() => import('./pages/vpn/OpenconnectPage'))
 const PptpPage = lazyPage(() => import('./pages/vpn/PptpPage'))
 const SstpPage = lazyPage(() => import('./pages/vpn/SstpPage'))
+const OpenvpnStatusPage = lazyPage(() => import('./pages/vpn/OpenvpnStatusPage'))
 const WireguardStatusPage = lazyPage(() => import('./pages/vpn/WireguardStatusPage'))
 
 /** An area's bare URL. Rendering the page next to the redirect holds the
@@ -196,6 +198,7 @@ export default function App() {
             <Route path="bonding" element={<BondingPage />} />
             <Route path="bridge" element={<BridgePage />} />
             <Route path="wireguard" element={<WireguardPage />} />
+            <Route path="openvpn" element={<OpenvpnPage />} />
             <Route path="pppoe" element={<PppoePage />} />
             <Route path="vrfs" element={<VrfPage />} />
             <Route path="more" element={<MoreLayout to="/interfaces/more" pages={MORE_PAGES.interfaces} />}>
@@ -351,6 +354,7 @@ export default function App() {
             <Route path="sstp" element={<SstpPage />} />
             <Route path="openconnect" element={<OpenconnectPage />} />
             <Route path="wireguard" element={<WireguardStatusPage />} />
+            <Route path="openvpn" element={<OpenvpnStatusPage />} />
           </Route>
           <Route path="/config-tree" element={<ConfigTreeLayout />}>
             <Route index element={<AreaIndex to="tree" page={ConfigTreePage} />} />

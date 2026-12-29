@@ -424,3 +424,43 @@ func TestDNSUpdateKeysAreMasked(t *testing.T) {
 		t.Errorf("Words = %v", got)
 	}
 }
+
+func TestOpenVPNSecretsAreMasked(t *testing.T) {
+	tree := mask.Tree(map[string]any{
+		"interfaces": map[string]any{"openvpn": map[string]any{"vtun0": map[string]any{
+			"authentication": map[string]any{"username": "alice", "password": "hunter2"},
+			"tls":            map[string]any{"auth-key": "office", "certificate": "router"},
+		}}},
+		"pki": map[string]any{"openvpn": map[string]any{"shared-secret": map[string]any{
+			"office": map[string]any{"key": "0123abcd", "version": "1"},
+		}}},
+	}, nil)
+	want := map[string]any{
+		"interfaces": map[string]any{"openvpn": map[string]any{"vtun0": map[string]any{
+			"authentication": map[string]any{"username": mask.MaskPlaceholder, "password": mask.MaskPlaceholder},
+			"tls":            map[string]any{"auth-key": "office", "certificate": "router"},
+		}}},
+		"pki": map[string]any{"openvpn": map[string]any{"shared-secret": map[string]any{
+			"office": map[string]any{"key": mask.MaskPlaceholder, "version": "1"},
+		}}},
+	}
+	if !reflect.DeepEqual(tree, want) {
+		t.Errorf("Tree = %v, want %v", tree, want)
+	}
+	for _, command := range []string{
+		"interfaces openvpn vtun0 authentication username alice",
+		"interfaces openvpn vtun0 authentication password hunter2",
+		"pki openvpn shared-secret office key 0123abcd",
+	} {
+		words := strings.Fields(command)
+		secret := words[len(words)-1]
+		commands := "set " + strings.Join(words[:len(words)-1], " ") + " '" + secret + "'\n"
+		if got := mask.RedactSetCommands(commands); strings.Contains(got, secret) {
+			t.Errorf("the set commands show %s", got)
+		}
+		// The history shows the words of what a commit has changed.
+		if got := mask.Words(words); got[len(got)-1] != mask.MaskPlaceholder {
+			t.Errorf("the history shows %v", got)
+		}
+	}
+}
