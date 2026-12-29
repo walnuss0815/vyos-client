@@ -2940,6 +2940,32 @@ func TestLogout_ClearsSession(t *testing.T) {
 	}
 }
 
+// A poll that began before the logout answers with a renewed cookie after it.
+func TestLogout_EndsTheSessionForRunningRequests(t *testing.T) {
+	e := newTestEnv(t)
+	e.login(t)
+	u, err := url.Parse(e.server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	renewed := e.jar.Cookies(u)
+	_ = e.doJSON(t, http.MethodPost, "/api/auth/logout", nil).Body.Close()
+
+	e.jar.SetCookies(u, renewed)
+	resp := e.doJSON(t, http.MethodGet, "/api/auth/session", nil)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("the cookie of a session that was signed out: status=%d, want 401", resp.StatusCode)
+	}
+
+	e.login(t)
+	resp = e.doJSON(t, http.MethodGet, "/api/auth/session", nil)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("signing in again: status=%d", resp.StatusCode)
+	}
+}
+
 // makeTestCertBase64 generates a real, self-signed X.509 certificate
 // with the given validity window and returns it exactly as VyOS
 // itself stores one: bare base64 DER, no PEM armor - see

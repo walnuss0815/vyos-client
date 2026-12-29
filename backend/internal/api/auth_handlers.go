@@ -127,7 +127,10 @@ func (s *Server) verifyPassword(w http.ResponseWriter, r *http.Request, username
 	return true
 }
 
-func (s *Server) handleLogout(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
+	if cookie, err := r.Cookie(auth.SessionCookieName); err == nil {
+		s.Sessions.SignOut(cookie.Value)
+	}
 	auth.ClearSessionCookies(w, s.CookiesSecure)
 	w.WriteHeader(http.StatusNoContent)
 }

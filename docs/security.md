@@ -103,21 +103,21 @@ capped at 12 hours from the original login (`MaxAbsoluteSessionTTL`)
 regardless of activity, so an always-open browser tab can't stay
 signed in indefinitely. Automatic polling counts as a request too: the
 app-wide recording for the live charts (while "Live charts" is on)
-therefore pauses after 5 minutes without mouse or keyboard input, so an unattended tab is signed out about 35 minutes after the last
-input (5 minutes until the pause, then the 30-minute window). There are
+therefore pauses after 5 minutes without mouse or keyboard input, so an
+unattended tab is signed out about 35 minutes after the last input (5 minutes until the pause, then the 30-minute window). There are
 two exceptions that stay signed in until the 12-hour cap: an open
 Dashboard, which like the other auto-refreshing views keeps polling
 while "Live charts" or auto-refresh is on, and a tab in the background,
 which goes on recording. Turning off "Live charts" or signing out ends
-that.
+that. Signing out ends the session in all tabs of the browser: the backend
+remembers it, in memory only, until its 12 hours are over.
 `SESSION_SECRET` should be set explicitly and
 treated as a high-value secret: anyone who has it can mint a valid
 session without knowing the actual password. Example values that this
 project has published are therefore ignored: the backend logs a warning and
 uses a random secret, as if none were set. Rotating it invalidates
-every outstanding session at once, which is the only revocation
-mechanism available (individual sessions can't be revoked before they
-expire, by design — see
+every outstanding session at once. Apart from signing out, individual
+sessions can't be revoked before they expire, by design (see
 [architecture.md](architecture.md#auth-stateless-sessions) for the
 trade-off rationale).
 

@@ -114,17 +114,20 @@ export function useLiveChartsRecorder(idleMs: number = IDLE_PAUSE_MS): void {
   // over the whole pause.
   const lastRecordedAt = useRef(0)
   useEffect(() => {
-    if (!active || !data || data.measuredAt <= lastRecordedAt.current) return
+    if (!active || !data || data.measuredAt === lastRecordedAt.current) return
+    // The clock of the backend went back: old samples would be in the future.
+    if (data.measuredAt < lastRecordedAt.current) clear()
     lastRecordedAt.current = data.measuredAt
     record(data.interfaces, data.measuredAt)
-  }, [active, data, record])
+  }, [active, data, record, clear])
 
   const lastUsageAt = useRef(0)
   useEffect(() => {
-    if (!active || !resources || resources.measuredAt <= lastUsageAt.current) return
+    if (!active || !resources || resources.measuredAt === lastUsageAt.current) return
+    if (resources.measuredAt < lastUsageAt.current) clear()
     lastUsageAt.current = resources.measuredAt
     recordUsage(resources, resources.measuredAt)
-  }, [active, resources, recordUsage])
+  }, [active, resources, recordUsage, clear])
 
   // A paused recording would otherwise keep its last rate on screen
   // (e.g. the Rate column on Live State) as if it were current.
