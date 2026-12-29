@@ -9,7 +9,7 @@ import Section from '../../components/Section'
 import SettingsForm from '../../components/SettingsForm'
 import { parseRulesetRows, useFirewallConfig } from '../../hooks/useFirewallConfig'
 import { missingGroupProblems } from '../../lib/firewallGroupUses'
-import { rulesetPath, type RulesetRef } from '../../lib/firewallParse'
+import { RULESET_KINDS, rulesetPath, rulesetTitle, type RulesetRef } from '../../lib/firewallParse'
 import {
   conntrackProblems,
   guardsRouter,
@@ -17,6 +17,8 @@ import {
   rulesetSettings,
   rulesetToOps,
   rulesetUsers,
+  targetProblems,
+  untrackedStates,
 } from '../../lib/firewallRulesetForm'
 import { FAMILY_LABELS, type FirewallRuleset } from '../../lib/firewallTypes'
 
@@ -26,9 +28,28 @@ const LOCKOUT = {
     'You can lose access to the router, including this app, if this rule lets you in. Use Safe apply for the commit.',
 }
 
+/** What the ruleset has to do with the user's access to the router. */
+function describeAccess({ kind, id, family }: RulesetRef) {
+  if (family === 'bridge') {
+    return 'If you reach the router through a bridge, this ruleset also decides about that, whatever the input ruleset accepts.'
+  }
+  if (kind === 'custom') return 'Traffic of the router itself passes this ruleset, maybe also that of this app.'
+  if (id === 'prerouting') {
+    return 'This ruleset sees everything that reaches the router, also what is for this app, before the input ruleset does. notrack can lock you out too, if the input ruleset only accepts known connections.'
+  }
+  if (id === 'input') return 'This ruleset decides who reaches the router itself, including this app.'
+  return 'This ruleset decides what the router itself may send, including the answers of this app.'
+}
+
+const FAMILIES = ['ipv4', 'ipv6', 'bridge'] as const
+const KINDS = ['base', 'raw', 'custom'] as const
+
 export default function RulesetDetailPage() {
-  const { family, kind, id = '' } = useParams()
-  if ((family !== 'ipv4' && family !== 'ipv6') || (kind !== 'base' && kind !== 'custom')) {
+  const params = useParams()
+  const { id = '' } = params
+  const family = FAMILIES.find((family) => family === params.family)
+  const kind = KINDS.find((kind) => kind === params.kind)
+  if (!family || !kind) {
     return <Navigate to="/firewall/rulesets" replace />
   }
   // Another ruleset is another page: nothing typed must carry over.
@@ -45,6 +66,7 @@ function RulesetPage({ rulesetRef }: { rulesetRef: RulesetRef }) {
   const { committed } = node((firewall) => ({ ruleset: parseRulesetRows(firewall).find(isThis) }), rulesetPath(rulesetRef))
   const users = kind === 'custom' ? rulesetUsers(after, rulesetRef) : []
   const guards = guardsRouter(after, rulesetRef)
+  const untracked = untrackedStates(after, rulesetRef)
   // VyOS always has the base chains, so there is only something to restore.
   const hasOwnNode = kind === 'custom' || ruleset?.queued === 'deleted'
 
@@ -52,33 +74,43 @@ function RulesetPage({ rulesetRef }: { rulesetRef: RulesetRef }) {
     <LoadState loaded={loaded} isError={isError} error="Failed to load firewall configuration.">
       <EntryPage
         back={{ to: '/firewall/rulesets', label: 'Rulesets' }}
-        kind={`${FAMILY_LABELS[family]} ruleset`}
+        kind={`${FAMILY_LABELS[family]} ${RULESET_KINDS[kind]}`}
         name={id}
         row={ruleset}
         path={hasOwnNode ? rulesetPath(rulesetRef) : undefined}
         warning={ruleset && rulesetDeleteWarning(ruleset, users)}
         warnNew={users.length > 0}
-        badges={<Badge>{FAMILY_LABELS[family]}</Badge>}
+        badges={
+          <>
+            <Badge>{FAMILY_LABELS[family]}</Badge>
+            {kind === 'raw' && <Badge color="gray">Raw</Badge>}
+          </>
+        }
       >
         {(row) => (
           <>
             <CommitProblems
-              problems={[...conntrackProblems(after, rulesetRef), ...missingGroupProblems(after, rulesetRef)]}
+              problems={[
+                ...conntrackProblems(after, rulesetRef),
+                ...targetProblems(after, rulesetRef),
+                ...missingGroupProblems(after, rulesetRef),
+              ]}
             />
             {guards && (
               <Alert color="yellow" mb="md" py="xs">
-                {kind === 'custom'
-                  ? 'Traffic of the router itself passes this ruleset, maybe also that of this app.'
-                  : id === 'input'
-                    ? 'This ruleset decides who reaches the router itself, including this app.'
-                    : 'This ruleset decides what the router itself may send, including the answers of this app.'}{' '}
-                If you drop by default, or delete, disable, change or move a rule, you can lose access. Use Safe apply for
-                the commit.
+                {describeAccess(rulesetRef)} If you drop by default, or delete, disable, change or move a rule, you can
+                lose access. Use Safe apply for the commit.
+              </Alert>
+            )}
+            {untracked.length > 0 && (
+              <Alert color="yellow" mb="md" py="xs">
+                Rules here lead to {untracked.join(', ')}, where rules match a connection state. It is not known yet at
+                this point: invalid matches all traffic, and the other states none.
               </Alert>
             )}
             <Section title="Settings">
               <SettingsForm
-                target={`${FAMILY_LABELS[family]} ruleset ${id}`}
+                target={rulesetTitle(rulesetRef)}
                 saved={rulesetSettings(row)}
                 committed={rulesetSettings(committed.ruleset)}
                 toOps={(before, after) => rulesetToOps(rulesetRef, before, after)}

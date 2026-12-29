@@ -223,7 +223,9 @@ and an IPv6 ruleset with rules, a move, an IPv6 group and global options,
 created, changed and deleted, and the hits of an input rule),
 `firewall-rule-options.spec.ts` (rules with nearly every condition and action,
 defaults of rulesets and global options, likewise, and what is left of a rule
-when all of them are removed), `firewall-groups.spec.ts` (nested, remote and dynamic groups, rules and a policy route with
+when all of them are removed), `firewall-chains.spec.ts` (raw and bridge rulesets and a
+flowtable, created, changed and deleted, with a device behind a bridge that is blocked,
+untracked and reached again), `firewall-groups.spec.ts` (nested, remote and dynamic groups, rules and a policy route with
 countries, and where their database comes from, created, changed and deleted, with a
 list from a small server of the test), `firewall-zones.spec.ts` (zones with
 members and rulesets of both families, likewise),
@@ -376,6 +378,8 @@ happened, not a real test failure; just retry once load settles.
   chosen table isn't tested.
 - **Load balancing of NAT rules** is only committed. That connections really reach
   all servers isn't tested.
+- **Offloading to a flowtable** is only committed, because the VM has no traffic with
+  many packets to forward. Hardware offload needs a network card that can do it.
 - **WAN load balancing** is only tested on eth1, which nothing is connected
   to. That a rule really spreads traffic isn't tested.
 - **VPN tunnels that are up and connected users aren't covered**, because

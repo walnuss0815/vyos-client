@@ -6,7 +6,7 @@ import { useQueuedConfig } from './useQueuedConfig'
 export const parseRulesetRows = (firewall: unknown): FirewallRuleset[] => parseRulesets(firewall, true)
 
 /** Shared data source for the Firewall pages, with the queued changes. The
- * base chains are always among the rulesets. */
+ * base and raw chains are always among the rulesets. */
 export function useFirewallConfig() {
   const config = useQueuedConfig('firewall')
   const { rows, node } = config

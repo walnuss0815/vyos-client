@@ -6,12 +6,14 @@ interface OptionalFieldsetProps {
   legend: string
   /** Whether none of the fields has a value. */
   empty: boolean
+  /** Shown instead of "Not set" while it is folded. */
+  folded?: ReactNode
   children: ReactNode
 }
 
 /** A group of fields that starts folded if it is empty. It can only be
  * folded while it is empty, so it never hides a value or an error. */
-export default function OptionalFieldset({ legend, empty, children }: OptionalFieldsetProps) {
+export default function OptionalFieldset({ legend, empty, folded = 'Not set', children }: OptionalFieldsetProps) {
   const [open, setOpen] = useState(!empty)
 
   return (
@@ -37,7 +39,7 @@ export default function OptionalFieldset({ legend, empty, children }: OptionalFi
         children
       ) : (
         <Text size="xs" c="dimmed">
-          Not set
+          {folded}
         </Text>
       )}
     </Fieldset>

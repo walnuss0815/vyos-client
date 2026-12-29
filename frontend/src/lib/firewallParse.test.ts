@@ -247,22 +247,31 @@ describe('parseRulesets', () => {
   })
 
   it('marks a source or destination with conditions it does not know', () => {
-    expect(parseMatch({ geoip: { 'something-new': 'de' } }).other).toBe(true)
-    expect(parseMatch({ group: { 'something-new': 'X' } }).other).toBe(true)
-    expect(parseMatch({ group: { 'address-group': 'X' } }).other).toBe(false)
+    expect(parseMatch('ipv4', { geoip: { 'something-new': 'de' } }).other).toBe(true)
+    expect(parseMatch('ipv4', { group: { 'something-new': 'X' } }).other).toBe(true)
+    expect(parseMatch('ipv4', { group: { 'address-group': 'X' } }).other).toBe(false)
   })
 
-  it('adds base chains without configuration only if asked to', () => {
+  it('adds chains without configuration only if asked to', () => {
     const firewall = { ipv4: { input: { filter: { 'default-action': 'drop' } } } }
     expect(parseRulesets(firewall).map((rs) => rs.id)).toEqual(['input'])
-    expect(parseRulesets(firewall, true).map((rs) => `${rs.family} ${rs.id} ${rs.defaultAction}`)).toEqual([
-      'ipv4 forward undefined',
-      'ipv4 input drop',
-      'ipv4 output undefined',
-      'ipv6 forward undefined',
-      'ipv6 input undefined',
-      'ipv6 output undefined',
+    expect(parseRulesets(firewall, true).map((rs) => `${rs.family} ${rs.kind} ${rs.id}`)).toEqual([
+      'ipv4 base forward',
+      'ipv4 base input',
+      'ipv4 base output',
+      'ipv4 raw prerouting',
+      'ipv4 raw output',
+      'ipv6 base forward',
+      'ipv6 base input',
+      'ipv6 base output',
+      'ipv6 raw prerouting',
+      'ipv6 raw output',
+      'bridge base forward',
+      'bridge base input',
+      'bridge base output',
+      'bridge base prerouting',
     ])
+    expect(parseRulesets(firewall, true)[1].defaultAction).toBe('drop')
   })
 
   it('returns [] when firewall.ipv4 and firewall.ipv6 are both absent', () => {

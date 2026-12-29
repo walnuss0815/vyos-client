@@ -27,7 +27,12 @@ func seedRuleHits(fake *testutil.FakeVyOS) {
 		[]string{"30", "accept", "icmp", "812", "68208", "icmp type echo-request limit rate 5/second  accept"},
 		[]string{"40", "drop", "tcp", "96", "5760", "tcp dport 23 iifname \"eth0\" add @DA_SCANNERS { ip saddr timeout 1h }"},
 		[]string{"default", "drop", "all", "183422", "12951004", ""})
+	section(`ipv4 Firewall "prerouting raw"`, rules,
+		[]string{"10", "drop", "all", "38", "2280", "ip saddr @N_BRANCH-OFFICES iifname \"eth0\""},
+		[]string{"20", "notrack", "udp", "90311", "6321770", "udp dport 53  notrack"},
+		[]string{"default", "accept", "all", "1491187209", "1904321077310", ""})
 	section(`ipv4 Firewall "forward filter"`, rules,
+		[]string{"5", "offload", "all", "412093", "49451160", "ct state { established, related }  flow add @VYOS_FLOWTABLE_FAST"},
 		[]string{"10", "continue", "tcp", "88412", "5304720", "oifname \"eth0\" tcp flags & (syn | ack) == syn  tcp option maxseg size set 1360  continue"},
 		[]string{"20", "drop", "all", "1204", "91504", "ether saddr @M_KIDS meta day { \"Monday\", \"Tuesday\" }  drop"},
 		[]string{"30", "drop", "tcp", "731", "43860", "ct state new tcp dport 22 add @RECENT_FWD_filter_30"},
@@ -53,6 +58,18 @@ func seedRuleHits(fake *testutil.FakeVyOS) {
 		[]string{"default", "drop", "all", "2", "160", ""})
 	section(`ipv6 Firewall "name ALLOW-ALL-v6"`, rules,
 		[]string{"default", "accept", "all", "4410", "352800", ""})
+	section(`ipv6 Firewall "prerouting raw"`, rules,
+		[]string{"10", "drop", "all", "0", "0", "ip6 daddr 64:ff9b::c0a8:0/112"},
+		[]string{"default", "accept", "all", "84710", "68541010", ""})
+	section(`bridge Firewall "forward filter"`, rules,
+		[]string{"10", "drop", "all", "310", "24800", "ether type 8021q vlan id 30 vlan type ip6"},
+		[]string{"20", "jump", "all", "48201", "60251250", "iifname \"eth3\"  jump NAME_CAMERAS"},
+		[]string{"30", "drop", "all", "7", "588", "ip daddr @A_MOCK-SERVERS ether saddr != @M_KIDS"},
+		[]string{"default", "accept", "all", "920114", "805099750", ""})
+	section(`bridge Firewall "name CAMERAS"`, rules,
+		[]string{"10", "accept", "all", "120", "3360", "ether type arp  accept"},
+		[]string{"20", "accept", "tcp", "48012", "60246912", "ip daddr 192.168.1.20 tcp dport 554  accept"},
+		[]string{"default", "drop", "all", "69", "978", ""})
 	fake.ShowOutputs["firewall"] = firewall.String()
 
 	nat := []string{"Rule", "Packets", "Bytes", "Interface"}

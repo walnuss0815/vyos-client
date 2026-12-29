@@ -6,6 +6,7 @@ import { applyOp } from './queuedRows'
 import { parseRulesets, rulePath, type RulesetRef } from './firewallParse'
 import {
   blankRuleFormValues,
+  bridgeConflict,
   hasOtherRuleConditions,
   isMoveQueued,
   readRule,
@@ -500,6 +501,8 @@ describe('ruleToFormValues', () => {
       macAddressMask: '',
       addressGroup: '',
       networkGroup: '',
+      ipv6AddressGroup: '',
+      ipv6NetworkGroup: '',
       portGroup: '',
       macGroup: '',
       domainGroup: '',
@@ -646,6 +649,124 @@ describe('options that depend on others', () => {
       ['inboundInterface', 'ipsecIn', 'outboundInterface', 'ipsecOut', 'setMark', 'fqdn', 'remoteGroup', 'addSourceTo'],
     ])
     expect(can('input', 'policy')).toEqual([false, ['ipsecIn', 'ipsecOut', 'setMark', 'setTable']])
+  })
+
+  it('offloads only forwarded traffic', () => {
+    const offloads = (ref: RulesetRef) => ruleAbilities(ref).actions.includes('offload')
+    expect(offloads({ id: 'forward', kind: 'base', family: 'ipv6' })).toBe(true)
+    expect(offloads({ id: 'X', kind: 'custom', family: 'ipv4' })).toBe(true)
+    expect(offloads({ id: 'input', kind: 'base', family: 'ipv4' })).toBe(false)
+    expect(offloads({ id: 'forward', kind: 'base', family: 'bridge' })).toBe(false)
+    expect(offloads({ id: 'X', kind: 'custom', family: 'bridge' })).toBe(false)
+  })
+
+  it('knows what raw and bridge rules can do', () => {
+    const special = ['notrack', 'reject', 'jump']
+    const options = ['state', 'mark', 'inboundInterface', 'outboundInterface', 'setMark', 'setConnectionMark', 'fqdn', 'dynamicGroup', 'ipsecIn', 'macAddress'] as const
+    const can = (family: RulesetRef['family'], kind: RulesetRef['kind'], id: string) => {
+      const { actions, has } = ruleAbilities({ id, kind, family })
+      return [special.filter((action) => actions.includes(action)), options.filter(has)]
+    }
+    expect(can('ipv4', 'raw', 'prerouting')).toEqual([special, ['inboundInterface', 'setMark', 'fqdn', 'ipsecIn', 'macAddress']])
+    expect(can('ipv6', 'raw', 'prerouting')[1]).toContain('dynamicGroup')
+    // VyOS has no place for the target of a jump there.
+    expect(can('ipv4', 'raw', 'output')).toEqual([['notrack', 'reject'], ['outboundInterface', 'setMark', 'fqdn']])
+    expect(can('bridge', 'base', 'forward')).toEqual([
+      ['jump'],
+      ['state', 'mark', 'inboundInterface', 'outboundInterface', 'setMark', 'setConnectionMark', 'macAddress'],
+    ])
+    expect(can('bridge', 'base', 'input')[1]).toEqual(['state', 'mark', 'inboundInterface', 'macAddress'])
+    expect(can('bridge', 'base', 'prerouting')).toEqual([special, ['mark', 'inboundInterface', 'setMark', 'macAddress']])
+    // A custom ruleset can have the name of a chain.
+    expect(can('bridge', 'custom', 'input')).toEqual([
+      ['jump'],
+      ['state', 'mark', 'inboundInterface', 'outboundInterface', 'macAddress'],
+    ])
+  })
+})
+
+describe('bridge rules', () => {
+  const raw = {
+    action: 'drop',
+    'ethernet-type': '802.1q',
+    vlan: { id: '10' },
+    icmp: { type: '3' },
+    icmpv6: { 'type-name': 'echo-request' },
+    'hop-limit': { lt: '5' },
+    set: { ttl: '1', 'hop-limit': '2' },
+    source: { group: { 'ipv4-address-group': 'A', 'ipv6-network-group': 'N' } },
+  }
+  const path = ['firewall', 'bridge', 'forward', 'filter', 'rule', '10']
+
+  it('have fields for both versions of IP', () => {
+    const values = readRule('bridge', raw)
+    expect(values).toMatchObject({
+      vlanId: '10',
+      icmpType: '3',
+      icmpv6TypeName: 'echo-request',
+      hopLimitBelow: '5',
+      setTtl: '1',
+      setHopLimit: '2',
+      source: { addressGroup: 'A', ipv6NetworkGroup: 'N' },
+    })
+    expect(hasOtherRuleConditions({ family: 'bridge', raw })).toBe(false)
+    expect(ruleFormToOps(path, 'bridge', raw, values)).toEqual([])
+    expect(ruleFormToOps(path, 'bridge', undefined, values)).toHaveLength(10)
+  })
+
+  it('lose nodes that would be left empty', () => {
+    const values = readRule('bridge', raw)
+    const source = { ...values.source, addressGroup: '', ipv6NetworkGroup: '' }
+    expect(ruleFormToOps(path, 'bridge', raw, { ...values, vlanId: '', source })).toEqual([
+      { op: 'delete', path: [...path, 'source'] },
+      { op: 'delete', path: [...path, 'vlan'] },
+    ])
+  })
+
+  it.each([
+    [{}, undefined],
+    [{ source: { address: '192.0.2.1' }, ttlEqual: '1', dscp: ['4'], icmpType: '8' }, undefined],
+    [{ source: { address: '!2001:db8::/32' }, hopLimitEqual: '1', icmpv6Type: '1' }, undefined],
+    [{ source: { ipv6AddressGroup: 'A' }, dscp: ['4'] }, undefined],
+    [{ source: { address: '2001:db8::1' }, dscp: ['4'] }, /^VyOS only knows the DSCP/],
+    [{ source: { address: '2001:db8::1' }, destination: { address: '192.0.2.1' } }, /either IPv4 or IPv6/],
+    [{ source: { ipv6AddressGroup: 'A' }, destination: { networkGroup: 'N' } }, /either IPv4 or IPv6/],
+    [{ ethernetType: 'ipv6', ttlEqual: '1' }, /either IPv4 or IPv6/],
+    [{ icmpType: '8', icmpv6Type: '1' }, /either IPv4 or IPv6/],
+    [{ ethernetType: 'arp', source: { address: '192.0.2.1' } }, /^ARP has no/],
+    [{ vlanId: '5' }, undefined],
+    [{ vlanId: '5', source: { macAddress: '00:11:22:33:44:55' } }, undefined],
+    [{ vlanId: '5', source: { address: '192.0.2.1' } }, /^Choose 802.1q/],
+    [{ vlanId: '5', ethernetType: 'ipv4' }, /^Choose 802.1q/],
+    [{ vlanId: '5', ethernetType: '802.1q', source: { address: '192.0.2.1' } }, undefined],
+  ])('that VyOS cannot load are recognized: %j', (values, problem) => {
+    const blank = blankRuleFormValues()
+    const found = bridgeConflict({
+      ...blank,
+      ...values,
+      source: { ...blank.source, ...('source' in values && values.source) },
+      destination: { ...blank.destination, ...('destination' in values && values.destination) },
+    })
+    if (problem) expect(found).toMatch(problem)
+    else expect(found).toBeUndefined()
+  })
+})
+
+describe('the target of an offload rule', () => {
+  const path = ['rule']
+  const edit = (raw: object, action: string) =>
+    ruleFormToOps(path, 'ipv4', raw, { ...readRule('ipv4', raw), action, offloadTarget: 'F' })
+
+  it('goes with the action', () => {
+    expect(edit({ action: 'offload', 'offload-target': 'F' }, 'accept')).toEqual([
+      { op: 'set', path: ['rule', 'action'], value: 'accept' },
+      { op: 'delete', path: ['rule', 'offload-target'] },
+    ])
+    expect(edit({ action: 'accept' }, 'accept')).toEqual([])
+  })
+
+  it('stays where VyOS ignores it', () => {
+    expect(edit({ action: 'accept', 'offload-target': 'F' }, 'accept')).toEqual([])
   })
 })
 

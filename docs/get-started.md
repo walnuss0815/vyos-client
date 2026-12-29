@@ -161,6 +161,9 @@ that is down, a red bar below every page says so. It opens to a list with links.
   Besides fixed groups, there are remote groups, which VyOS loads from a web
   server, such as a block list, and dynamic groups, which rules fill, for example to
   block whoever tries a closed port. A button shows who is in them.
+  Under Rulesets, there are also raw rulesets, which drop traffic early or leave it
+  untracked, and bridge rulesets, which filter between the ports of a bridge.
+  Flowtables make known connections faster, if a rule offloads them there.
 - **NAT** — source, destination and static rules. A button shows the hits of
   source and destination rules, and of those in rulesets. A rule can spread
   connections over several servers or addresses, and match domain names and groups

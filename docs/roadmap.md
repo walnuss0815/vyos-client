@@ -19,7 +19,7 @@ an entry.
 | Load Balancing | WAN, HAProxy | - |
 | QoS | Policies, Interfaces, Match Groups | shaping of incoming traffic |
 | High Availability | VRRP, Virtual Servers, Conntrack-sync | - |
-| Firewall | Zones, Rulesets, Groups, Global Options | bridge rulesets, the `raw` chains, flowtables |
+| Firewall | Zones, Rulesets, also for bridges and before connection tracking (`raw`), Groups, Global Options, Flowtables | |
 | NAT | Source, Destination, Static, NAT66, NAT64, Translations | CGNAT, a redirect to the same port of the router |
 | VPN | IPsec Crypto Groups, IPsec Site-to-Site, IPsec Remote Access, IPsec Settings, DMVPN, L2TP, PPTP, SSTP, OpenConnect, state of WireGuard and OpenVPN | files for OpenVPN clients |
 | Policy | Prefix Lists, Lists, Route Maps, Local Route, Policy Routes | access lists, less common matches and changes of route maps |

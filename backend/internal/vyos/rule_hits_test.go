@@ -86,6 +86,27 @@ func newRuleHitsClient(t *testing.T) (*testutil.FakeVyOS, *vyos.Client) {
 	return fake, c
 }
 
+const firewallHitsChains = `Rulesets Information
+
+---------------------------------
+ipv4 Firewall "prerouting raw"
+
+Rule     Action    Protocol      Packets    Bytes  Conditions
+-------  --------  ----------  ---------  -------  ----------------------------------------------
+10       notrack   all                 2      120  ip saddr 10.1.0.2  notrack
+default  accept    all                26     1896  accept comment "PRE-raw default-action accept"
+
+
+---------------------------------
+bridge Firewall "forward filter"
+
+Rule     Action    Protocol      Packets    Bytes  Conditions
+-------  --------  ----------  ---------  -------  -------------------------------------------------
+10       drop      icmp                1       84  meta l4proto icmp
+default  accept    all                 2      208  accept comment "FWD-filter default-action accept"
+
+`
+
 func TestShowFirewallHits(t *testing.T) {
 	fake, c := newRuleHitsClient(t)
 	none := map[string]vyos.RuleHits{}
@@ -97,10 +118,15 @@ func TestShowFirewallHits(t *testing.T) {
 			"ipv4 input filter":      {"7": {Packets: 31, Bytes: 4380}, "default": {Packets: 3409, Bytes: 2679862}},
 			"ipv4 name GUESTS-LOCAL": {"10": {Packets: 4182, Bytes: 3000125}, "20": {Packets: 2, Bytes: 120}, "default": {}},
 			"ipv6 name GUESTS-LOCAL": {"10": {Packets: 24, Bytes: 1944}},
+			"bridge forward filter":  {"default": {Packets: 5, Bytes: 420}},
 		}},
 		"oldest Stream": {firewallHitsStream3, map[string]vyos.RuleHits{
 			"ipv4 forward filter":  {"5": {Packets: 3, Bytes: 252}, "default": {Packets: 1, Bytes: 84}},
 			"ipv4 name LAN-GUESTS": {"default": {Packets: 4, Bytes: 336}},
+		}},
+		"raw and bridge": {firewallHitsChains, map[string]vyos.RuleHits{
+			"ipv4 prerouting raw":   {"10": {Packets: 2, Bytes: 120}, "default": {Packets: 26, Bytes: 1896}},
+			"bridge forward filter": {"10": {Packets: 1, Bytes: 84}, "default": {Packets: 2, Bytes: 208}},
 		}},
 		"not configured": {"Rulesets Information\n", none},
 		"empty":          {"", none},

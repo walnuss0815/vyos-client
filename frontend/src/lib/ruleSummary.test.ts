@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseRulesets } from './firewallParse'
 import { hasOtherConditions, summarizeConditions, summarizeEffects, summarizeSource } from './ruleSummary'
 
-const describeRule = (raw: object, family: 'ipv4' | 'ipv6' = 'ipv4') => summarizeConditions({ family, raw })
+const describeRule = (raw: object, family: 'ipv4' | 'ipv6' | 'bridge' = 'ipv4') => summarizeConditions({ family, raw })
 const parse = (raw: object) => parseRulesets({ ipv4: { name: { X: { rule: { '10': raw } } } } })[0].rules[0]
 
 describe('summarizeSource', () => {
@@ -28,6 +28,23 @@ describe('summarizeSource', () => {
     expect(source({ group: { 'remote-group': 'R', 'dynamic-address-group': '!D' } })).toBe('grp:R grp:!D')
     // VyOS ignores the inversion without countries.
     expect(source({ geoip: { 'inverse-match': {} } })).toBe('any')
+  })
+})
+
+describe('a bridge rule', () => {
+  it('is described with its VLAN and both versions of IP', () => {
+    const raw = {
+      'ethernet-type': '802.1q',
+      vlan: { id: '10-20', priority: '3', 'ethernet-type': 'ipv6' },
+      icmpv6: { type: '128' },
+      ttl: { eq: '1' },
+      'hop-limit': { gt: '5' },
+      source: { group: { 'ipv4-network-group': 'A', 'ipv6-network-group': 'B' } },
+    }
+    expect(describeRule(raw, 'bridge')).toBe(
+      'Ethernet type 802.1q, VLAN 10-20, VLAN priority 3, in the VLAN ipv6, ICMPv6 type 128, TTL 1, hop limit above 5',
+    )
+    expect(summarizeSource({ family: 'bridge', raw })).toBe('grp:A grp:B')
   })
 })
 

@@ -16,6 +16,8 @@ interface Match {
   port?: string
   addressGroup?: string
   networkGroup?: string
+  ipv6AddressGroup?: string
+  ipv6NetworkGroup?: string
   portGroup?: string
   macAddress?: string
   macAddressMask?: string
@@ -35,6 +37,8 @@ export function summarizeMatch(match: Match): string {
   const groups = [
     match.addressGroup,
     match.networkGroup,
+    match.ipv6AddressGroup,
+    match.ipv6NetworkGroup,
     match.portGroup,
     match.macGroup,
     match.domainGroup,
@@ -71,11 +75,11 @@ const labelled = (label: string, value: string) => value && `${label} ${value}`
 
 /** Whether a firewall rule has conditions that its form doesn't show. */
 export function hasOtherConditions(rule: RawRule): boolean {
-  const { raw } = rule
+  const { family, raw } = rule
   return (
     hasOtherRuleConditions(rule) ||
-    parseMatch(child(raw, 'source')).other ||
-    parseMatch(child(raw, 'destination')).other
+    parseMatch(family, child(raw, 'source')).other ||
+    parseMatch(family, child(raw, 'destination')).other
   )
 }
 
@@ -91,8 +95,12 @@ function remembered(summarize: (rule: RawRule) => string) {
   }
 }
 
-export const summarizeSource = remembered(({ raw }) => summarizeMatch(parseMatch(child(raw, 'source'))))
-export const summarizeDestination = remembered(({ raw }) => summarizeMatch(parseMatch(child(raw, 'destination'))))
+export const summarizeSource = remembered(({ family, raw }) =>
+  summarizeMatch(parseMatch(family, child(raw, 'source'))),
+)
+export const summarizeDestination = remembered(({ family, raw }) =>
+  summarizeMatch(parseMatch(family, child(raw, 'destination'))),
+)
 
 /** What a firewall rule matches besides protocol, source and destination.
  * Whatever this app doesn't know counts as a condition, so that a rule never
@@ -107,6 +115,10 @@ export const summarizeConditions = remembered((rule) => {
     either('state', values.state),
     labelled('from', inbound),
     labelled('to', outbound),
+    labelled('Ethernet type', values.ethernetType),
+    labelled('VLAN', values.vlanId),
+    labelled('VLAN priority', values.vlanPriority),
+    labelled('in the VLAN', values.vlanEthernetType),
     summarizeIcmp(values),
     summarizeTcp(values),
     summarizeGre(values, rule.raw),
@@ -118,6 +130,9 @@ export const summarizeConditions = remembered((rule) => {
     labelled(ttl, values.ttlEqual),
     labelled(`${ttl} above`, values.ttlAbove),
     labelled(`${ttl} below`, values.ttlBelow),
+    labelled('hop limit', values.hopLimitEqual),
+    labelled('hop limit above', values.hopLimitAbove),
+    labelled('hop limit below', values.hopLimitBelow),
     either('length', values.packetLength),
     either('length not', values.packetLengthExclude),
     either('DSCP', values.dscp),
@@ -147,8 +162,10 @@ export const summarizeEffects = remembered(({ family, raw }) => {
     labelled('DSCP', values.setDscp),
     labelled('MSS', values.setTcpMss),
     labelled(family === 'ipv6' ? 'hop limit' : 'TTL', values.setTtl),
+    labelled('hop limit', values.setHopLimit),
   )
   return list(
+    labelled('to flowtable', values.offloadTarget),
     labelled('to queue', values.queue),
     values.queueOptions.join(', '),
     labelled('sets', changes),
@@ -164,10 +181,14 @@ export const summarizeEffects = remembered(({ family, raw }) => {
 const summarizeAdding = (side: string, group: string, timeout: string) =>
   group && words(`adds ${side} to`, group, labelled('for', timeout))
 
-function summarizeIcmp({ icmpTypeName, icmpType, icmpCode }: RuleFormValues) {
-  // VyOS ignores the numbers next to a name.
-  if (icmpTypeName) return `ICMP ${icmpTypeName}`
-  return labelled('ICMP', words(labelled('type', icmpType), labelled('code', icmpCode)))
+function summarizeIcmp(values: RuleFormValues) {
+  const summarize = (label: string, name: string, type: string, code: string) =>
+    // VyOS ignores the numbers next to a name.
+    labelled(label, name || words(labelled('type', type), labelled('code', code)))
+  return list(
+    summarize('ICMP', values.icmpTypeName, values.icmpType, values.icmpCode),
+    summarize('ICMPv6', values.icmpv6TypeName, values.icmpv6Type, values.icmpv6Code),
+  )
 }
 
 function summarizeTcp({ tcpFlags, tcpFlagsUnset, tcpMss }: RuleFormValues) {

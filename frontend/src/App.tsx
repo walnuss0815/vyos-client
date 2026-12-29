@@ -41,6 +41,7 @@ const ConnectionsPage = lazyPage(() => import('./pages/diagnostics/ConnectionsPa
 const PingPage = lazyPage(() => import('./pages/diagnostics/PingPage'))
 const ProcessesPage = lazyPage(() => import('./pages/diagnostics/ProcessesPage'))
 const TraceroutePage = lazyPage(() => import('./pages/diagnostics/TraceroutePage'))
+const FlowtablesPage = lazyPage(() => import('./pages/firewall/FlowtablesPage'))
 const GlobalOptionsPage = lazyPage(() => import('./pages/firewall/GlobalOptionsPage'))
 const GroupsPage = lazyPage(() => import('./pages/firewall/GroupsPage'))
 const RulesetDetailPage = lazyPage(() => import('./pages/firewall/RulesetDetailPage'))
@@ -191,6 +192,7 @@ export default function App() {
             <Route path="rulesets/:family/:kind/:id" element={<RulesetDetailPage />} />
             <Route path="groups" element={<GroupsPage />} />
             <Route path="global-options" element={<GlobalOptionsPage />} />
+            <Route path="flowtables" element={<FlowtablesPage />} />
           </Route>
 
           <Route path="/interfaces" element={<InterfacesLayout />}>
