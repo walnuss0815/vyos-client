@@ -15,7 +15,15 @@ interface CheckGroupFieldProps {
 }
 
 /** A form field for any number of a few fixed values. */
-export default function CheckGroupField({ label, options, labels = {}, value, onChange, error, hint }: CheckGroupFieldProps) {
+export default function CheckGroupField({
+  label,
+  options,
+  labels = {},
+  value,
+  onChange,
+  error,
+  hint,
+}: CheckGroupFieldProps) {
   // Otherwise a value that is set would not show, and be lost with the next click.
   const all = [...options, ...value.filter((other) => !options.includes(other))]
 

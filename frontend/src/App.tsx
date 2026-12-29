@@ -103,6 +103,7 @@ const OSPFPage = lazyPage(() => import('./pages/routing/OSPFPage'))
 const OSPFv3Page = lazyPage(() => import('./pages/routing/OSPFv3Page'))
 const StaticRoutesPage = lazyPage(() => import('./pages/routing/StaticRoutesPage'))
 const BroadcastRelayPage = lazyPage(() => import('./pages/service/BroadcastRelayPage'))
+const ConfigSyncPage = lazyPage(() => import('./pages/service/ConfigSyncPage'))
 const ConsoleServerPage = lazyPage(() => import('./pages/service/ConsoleServerPage'))
 const DhcpClassesPage = lazyPage(() => import('./pages/service/DhcpClassesPage'))
 const DhcpDnsUpdatesPage = lazyPage(() => import('./pages/service/DhcpDnsUpdatesPage'))
@@ -129,6 +130,7 @@ const RouterAdvertPage = lazyPage(() => import('./pages/service/RouterAdvertPage
 const ServicesPage = lazyPage(() => import('./pages/service/ServicesPage'))
 const SnmpPage = lazyPage(() => import('./pages/service/SnmpPage'))
 const SshPage = lazyPage(() => import('./pages/service/SshPage'))
+const SuricataPage = lazyPage(() => import('./pages/service/SuricataPage'))
 const TftpPage = lazyPage(() => import('./pages/service/TftpPage'))
 const BackupPage = lazyPage(() => import('./pages/system/BackupPage'))
 const CommitArchivePage = lazyPage(() => import('./pages/system/CommitArchivePage'))
@@ -337,6 +339,8 @@ export default function App() {
             <Route path="event-handler" element={<EventHandlerPage />} />
             <Route path="console-server" element={<ConsoleServerPage />} />
             <Route path="monitoring" element={<MonitoringPage />} />
+            <Route path="suricata" element={<SuricataPage />} />
+            <Route path="config-sync" element={<ConfigSyncPage />} />
           </Route>
           <Route path="/system" element={<SystemLayout />}>
             <Route index element={<AreaIndex to="general" page={GeneralPage} />} />

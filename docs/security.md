@@ -184,7 +184,7 @@ only the login is masked, so that they can be told apart. To delete one, the
 browser sends the masked URL, and the backend looks up the real one on the
 router. VyOS repeats the URLs in its answer to a commit, so logins in URLs are
 also masked in its error messages and in the logs. The same applies to the
-address of a remote firewall group. A key in another part of an address, such as
+addresses of a remote firewall group and of Telegraf. A key in another part of an address, such as
 `?token=`, is not masked.
 
 VyOS also writes secrets into its own log, for example the VRRP password

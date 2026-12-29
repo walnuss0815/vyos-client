@@ -2,6 +2,8 @@ import { useMemo } from 'react'
 import { child } from '../lib/configTree'
 import { conntrackSyncPath, parseConntrackSync } from '../lib/haConntrackSyncForm'
 import { broadcastRelayServicePath, parseBroadcastRelayService } from '../lib/serviceBroadcastRelayForm'
+import { blackboxPath, parseBlackbox } from '../lib/serviceBlackboxForm'
+import { configSyncPath, parseConfigSync } from '../lib/serviceConfigSyncForm'
 import { consoleServerPath, parseConsoleServerConfig } from '../lib/serviceConsoleServerParse'
 import { dhcpRelayPath, dhcpv6RelayPath, parseDhcpRelay, parseDhcpv6Relay } from '../lib/serviceDhcpRelayForm'
 import { dhcpServerPath, parseDhcpServer } from '../lib/serviceDhcpServerForm'
@@ -25,8 +27,11 @@ import {
 import { ndpProxyPath, parseNdpProxy } from '../lib/serviceNdpProxyForm'
 import { ntpPath, parseNtp } from '../lib/serviceNtpForm'
 import { parseRouterAdverts, routerAdvertPath } from '../lib/serviceRouterAdvertForm'
+import { parseSlaServer, slaServerPath } from '../lib/serviceSlaForm'
 import { parseSnmp, parseSnmpEngineId, snmpEngineIdPath, snmpPath } from '../lib/serviceSnmpForm'
 import { sshPath, parseSsh } from '../lib/serviceSshForm'
+import { parseSuricata, suricataPath } from '../lib/serviceSuricataForm'
+import { parseTelegraf, telegrafPath } from '../lib/serviceTelegrafForm'
 import { tftpServerPath, parseTFTPServerConfig } from '../lib/serviceTftpParse'
 import { useQueuedConfig } from './useQueuedConfig'
 
@@ -70,9 +75,15 @@ export function useServiceConfig() {
       eventHandler: readList(eventHandlerPath(), parseEvents),
       conntrackSync: read(conntrackSyncPath(), parseConntrackSync),
       consoleServer: readList(consoleServerPath(), (node) => parseConsoleServerConfig(node).devices),
+      suricata: read(suricataPath(), parseSuricata),
+      configSync: read(configSyncPath(), parseConfigSync),
       monitoring: {
         nodeExporter: read(nodeExporterPath(), parseNodeExporter),
         frrExporter: read(frrExporterPath(), parseFrrExporter),
+        blackbox: read(blackboxPath(), parseBlackbox),
+        telegraf: read(telegrafPath(), parseTelegraf),
+        owampServer: read(slaServerPath('owamp-server'), parseSlaServer),
+        twampServer: read(slaServerPath('twamp-server'), parseSlaServer),
         zabbixAgent: read(zabbixAgentPath(), parseZabbixAgent),
         networkEvent: read(networkEventPath(), parseNetworkEvent),
       },

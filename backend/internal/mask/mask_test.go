@@ -1,6 +1,7 @@
 package mask_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -537,5 +538,41 @@ func TestOpenSSHKeysAreMasked(t *testing.T) {
 	// The history compares the words of the settings.
 	if got := mask.Words(append(strings.Fields(path), "b3BlbnNzaC1rZXk")); strings.Contains(got[len(got)-1], "b3Blb") {
 		t.Errorf("Words = %v", got)
+	}
+}
+
+func TestMonitoringAndSyncSecretsAreMasked(t *testing.T) {
+	telegraf := "service monitoring telegraf "
+	for path, value := range map[string]string{
+		telegraf + "influxdb authentication token":                    "hunter2",
+		telegraf + "splunk authentication token":                      "hunter2",
+		telegraf + "loki authentication password":                     "hunter2",
+		telegraf + "prometheus-client authentication password":        "hunter2",
+		telegraf + "azure-data-explorer authentication client-secret": "hunter2",
+		telegraf + "prometheus input switch password":                 "hunter2",
+		telegraf + "prometheus input switch url":                      "http://bob:hunter2@192.0.2.1/metrics",
+		telegraf + "loki url":                                         "http://bob:hunter2@192.0.2.1",
+		telegraf + "influxdb url":                                     "http://bob:hunter2@192.0.2.1",
+		"service config-sync secondary key":                           "hunter2",
+	} {
+		words := strings.Fields(path)
+		var tree any = value
+		for i := len(words) - 1; i >= 0; i-- {
+			tree = map[string]any{words[i]: tree}
+		}
+		if got := fmt.Sprint(mask.Tree(tree, nil)); strings.Contains(got, "hunter2") || !strings.Contains(got, mask.MaskPlaceholder) {
+			t.Errorf("Tree = %s", got)
+		}
+		if got := mask.RedactSetCommands("set " + path + " '" + value + "'"); strings.Contains(got, "hunter2") {
+			t.Errorf("RedactSetCommands = %s", got)
+		}
+		// The history compares the words of the settings.
+		if got := mask.Words(append(words, value)); strings.Contains(got[len(got)-1], "hunter2") {
+			t.Errorf("Words = %v", got)
+		}
+	}
+	path := strings.Fields(telegraf + "loki url")
+	if got := mask.Value(path, "http://192.0.2.1"); got != "http://192.0.2.1" {
+		t.Errorf("a URL without a login = %s", got)
 	}
 }

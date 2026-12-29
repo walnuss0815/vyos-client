@@ -1190,6 +1190,7 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 	seedDiagnostics(fake)
 	seedSystemExtras(fake)
 	seedSystemNetwork(fake)
+	seedMonitoringServices(fake)
 	// A commit with Safe apply that fails: the router undoes it nevertheless.
 	fake.TimerSurvivesFailure = true
 	fake.Verify = map[string]func(any) string{"container": missingImage}
@@ -1472,6 +1473,7 @@ func seedFiles(fake *testutil.FakeVyOS) {
 			"00000010  c1 5d 08 9e 34 af 72 e6  1b 80 d7 4c 25 f9 6a 03  |.]..4.r....L%.j.|\n")
 	directory("/var/log",
 		"drwxr-xr-x 2 root 4.0K Dec 27 00:00 nginx/",
+		"drwxr-xr-x 2 root 4.0K Dec 29 04:30 suricata/",
 		"-rw-r----- 1 root 1.2M Dec 27 16:02 messages",
 		"-rw-r----- 1 root 3.1M Dec 27 00:00 vyos-router.log")
 	directory("/var/log/nginx", "-rw-r----- 1 www-data 48K Dec 27 16:01 access.log")

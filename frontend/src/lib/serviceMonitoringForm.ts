@@ -9,14 +9,14 @@ export interface ListenValues {
   vrf: string
 }
 
-const LISTEN_BLANK: ListenValues = { listenAddresses: [], port: '', vrf: '' }
-const LISTEN_PATHS: FieldPaths<ListenValues> = {
+export const LISTEN_BLANK: ListenValues = { listenAddresses: [], port: '', vrf: '' }
+export const LISTEN_PATHS: FieldPaths<ListenValues> = {
   listenAddresses: ['listen-address'],
   port: ['port'],
   vrf: ['vrf'],
 }
 
-const monitoringPath = (...rest: string[]) => ['service', 'monitoring', ...rest]
+export const monitoringPath = (...rest: string[]) => ['service', 'monitoring', ...rest]
 
 // --- Prometheus node exporter
 

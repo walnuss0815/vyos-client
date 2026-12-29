@@ -10,3 +10,12 @@ func (s *Server) handleGeoIPDatabase(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, database)
 }
+
+func (s *Server) handleSuricataRules(w http.ResponseWriter, r *http.Request) {
+	rules, err := s.VyOS.ShowSuricataRules(r.Context())
+	if err != nil {
+		s.handleVyOSError(w, "looking for the rules of Suricata", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, rules)
+}

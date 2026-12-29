@@ -148,6 +148,18 @@ describe('maskValue', () => {
     expect(carriesSecret({ path: ['firewall', 'global-options', 'geoip', 'maxmind-license-key'], value: 'x' })).toBe(true)
   })
 
+  it('masks the login in the addresses of Telegraf, and the key of the second router', () => {
+    const telegraf = ['service', 'monitoring', 'telegraf']
+    for (const path of [
+      [...telegraf, 'loki', 'url'],
+      [...telegraf, 'prometheus', 'input', 'switch', 'url'],
+    ]) {
+      expect(maskValue(path, 'http://bob:hunter2@192.0.2.1/a')).toBe('http://••••••••@192.0.2.1/a')
+      expect(maskValue(path, 'http://192.0.2.1/a')).toBe('http://192.0.2.1/a')
+    }
+    expect(maskValue(['service', 'config-sync', 'secondary', 'key'], 'hunter2')).toBe(MASK_PLACEHOLDER)
+  })
+
   it('leaves a non-sensitive-looking environment variable value unchanged', () => {
     expect(maskValue(['container', 'name', 'web', 'environment', 'TZ', 'value'], 'UTC')).toBe('UTC')
   })
