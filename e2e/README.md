@@ -472,6 +472,18 @@ mid-suite - if a run dies with `connection refused` errors partway
 through with no VyOS-side error message, that's almost certainly what
 happened, not a real test failure; just retry once load settles.
 
+### Crashes of VyOS's API
+
+On 2026.02 and 2026.03, the API of VyOS crashes at times, and nginx answers
+with `502 Bad Gateway` until it is back. `helpers.ts` repeats its own calls
+for up to a minute, but a commit from the app fails, and with it the test.
+Playwright therefore tries each test up to three times. If one still fails, look
+for the text `502 Bad Gateway` in `tests/logs/vyos-client.log` at that time, and
+repeat the failed jobs. The status 502 alone says nothing: the app also logs it
+for requests that the browser has cancelled. On all versions,
+`service-ntp-https.spec.ts` causes the same text, because VyOS restarts its API
+for the options that it changes.
+
 ### Known gaps
 
 - **`AUTH_MODE=static` is deliberately not exercised here** - that mode

@@ -161,7 +161,7 @@ test('lists the active translations, with their traffic if it is counted', async
   await choice(form, 'Inbound interface').fill('eth0')
   await choice(form, 'Protocol').fill('tcp')
   await form.getByRole('button', { name: 'Source', exact: true }).click()
-  await text(form.getByRole('group', { name: 'Source' }), 'Port').fill('20100-20103')
+  await text(form.getByRole('group', { name: 'Source' }), 'Port').fill('20100-20105')
   await choice(form, 'Translation address').fill('198.51.100.10')
   await queue(form)
   form = await openForm(page, 'source', 'Add rule')
@@ -172,7 +172,8 @@ test('lists the active translations, with their traffic if it is counted', async
   await queue(form)
   await commitPendingChanges(page)
 
-  // Not the same ports for a retry: the router can still know the last ones.
+  // Not the same ports for a retry: the router can still know the last ones. The
+  // rule has two ports for each of the three tries.
   const port = 20100 + 2 * test.info().retry
   await page.goto('/nat/translations')
   await text(page, 'Address').fill('203.0.113.10')
