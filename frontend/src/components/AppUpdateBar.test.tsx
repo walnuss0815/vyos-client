@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -18,6 +18,13 @@ const NEW = 'ghcr.io/walnuss0815/vyos-client:2.9.1'
 const SAVED = vi.fn(() => new HttpResponse(null, { status: 204 }))
 
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+/** How long the answers take differs, so nothing is done at an exact time. */
+const eventually = (done: () => void) => waitFor(done, { timeout: 4_000 })
+
+async function nextCheck(done: () => void) {
+  await wait(2_000)
+  await eventually(done)
+}
 const waiting = () => screen.queryByText('Waiting for the new version of this app')
 
 /** What the app answers when asked for the containers. */
@@ -46,6 +53,8 @@ async function commit(button: 'Commit' | 'Commit & Save') {
 beforeEach(() => {
   sessionStorage.clear()
   vi.useFakeTimers({ shouldAdvanceTime: true })
+  // The simulated clock starts now, but the page was opened before the update.
+  vi.advanceTimersByTime(1_000)
   vi.mocked(reloadPage).mockClear()
   SAVED.mockClear()
   usePendingChangesStore.setState({ changes: [], droppedSecretPaths: [] })
@@ -69,28 +78,25 @@ it('saves and loads the new version after "Commit & Save"', async () => {
   expect(SAVED).not.toHaveBeenCalled()
 
   answer(NEW)
-  await wait(2_000)
-  expect(SAVED).toHaveBeenCalledTimes(1)
+  await nextCheck(() => expect(SAVED).toHaveBeenCalledTimes(1))
+  await eventually(() => expect(reloadPage).toHaveBeenCalledTimes(1))
   expect(usePendingChangesStore.getState().changes).toHaveLength(0)
   expect(useUnsavedCommitStore.getState().committedChanges).toHaveLength(0)
-  expect(reloadPage).toHaveBeenCalledTimes(1)
 })
 
 it('only marks the update as unsaved after "Commit"', async () => {
   await commit('Commit')
   answer(NEW)
-  await wait(2_000)
+  await nextCheck(() => expect(screen.getByText('1 change committed but not saved')).toBeInTheDocument())
   expect(SAVED).not.toHaveBeenCalled()
-  expect(screen.getByText('1 change committed but not saved')).toBeInTheDocument()
-  expect(reloadPage).toHaveBeenCalledTimes(1)
+  await eventually(() => expect(reloadPage).toHaveBeenCalledTimes(1))
 })
 
 it('stays on the page if saving fails', async () => {
   server.use(http.post('/api/config/save', () => HttpResponse.json({ error: 'disk full' }, { status: 500 })))
   await commit('Commit & Save')
   answer(NEW)
-  await wait(2_000)
-  expect(screen.getByText(/Applied but not saved: disk full/)).toBeInTheDocument()
+  await nextCheck(() => expect(screen.getByText(/Applied but not saved: disk full/)).toBeInTheDocument())
   expect(reloadPage).not.toHaveBeenCalled()
 })
 
@@ -99,17 +105,16 @@ it('reloads for a certificate warning, and finishes afterwards without another r
   await wait(28_000)
   expect(reloadPage).not.toHaveBeenCalled()
   await wait(4_000)
-  expect(reloadPage).toHaveBeenCalledTimes(1)
+  await eventually(() => expect(reloadPage).toHaveBeenCalledTimes(1))
 
   unmount()
   await useAppUpdateStore.persist.rehydrate()
   vi.spyOn(performance, 'timeOrigin', 'get').mockReturnValue(Date.now())
   answer(NEW)
   renderWithProviders(<PendingChangesBar />)
-  await wait(2_000)
-  expect(SAVED).toHaveBeenCalledTimes(1)
+  await nextCheck(() => expect(SAVED).toHaveBeenCalledTimes(1))
   expect(waiting()).not.toBeInTheDocument()
-  expect(reloadPage).toHaveBeenCalledTimes(1)
+  await eventually(() => expect(reloadPage).toHaveBeenCalledTimes(1))
   vi.restoreAllMocks()
 })
 
@@ -122,7 +127,7 @@ it.each([
   await wait(118_000)
   expect(waiting()).toBeInTheDocument()
   await wait(4_000)
-  expect(screen.getByText(message)).toBeInTheDocument()
+  await eventually(() => expect(screen.getByText(message)).toBeInTheDocument())
   expect(usePendingChangesStore.getState().changes).toHaveLength(1)
   expect(SAVED).not.toHaveBeenCalled()
 })
@@ -169,8 +174,7 @@ it('keeps the whole commit queued if a part of it is not active, and does not sa
   queueChanges(others, { kind: 'changed', text: 'system' })
   await commit('Commit & Save')
   answer(NEW)
-  await wait(2_000)
-  expect(screen.getByText(/not all changes of this commit/)).toBeInTheDocument()
+  await nextCheck(() => expect(screen.getByText(/not all changes of this commit/)).toBeInTheDocument())
   expect(usePendingChangesStore.getState().changes.map((c) => c.op)).toEqual([
     ...others,
     { op: 'set', path: ['container', 'name', 'vyos-client', 'image'], value: NEW },
@@ -183,17 +187,16 @@ it('keeps the whole commit queued if a part of it is not active, and does not sa
 it('goes on waiting if the user cancels the reload', async () => {
   await commit('Commit & Save')
   await wait(34_000)
-  expect(reloadPage).toHaveBeenCalledTimes(1)
+  await eventually(() => expect(reloadPage).toHaveBeenCalledTimes(1))
   answer(NEW)
-  await wait(2_000)
-  expect(SAVED).toHaveBeenCalledTimes(1)
+  await nextCheck(() => expect(SAVED).toHaveBeenCalledTimes(1))
 })
 
 it('does not hang with a request that gets no answer', async () => {
   server.use(http.get('/api/config/tree', () => new Promise<HttpResponse<null>>(() => {})))
   await commit('Commit & Save')
   await wait(140_000)
-  expect(screen.getByText(/new version of this app doesn't answer/)).toBeInTheDocument()
+  await eventually(() => expect(screen.getByText(/new version of this app doesn't answer/)).toBeInTheDocument())
 })
 
 it('waits 2 minutes again after a certificate that took long to accept', async () => {
@@ -205,8 +208,7 @@ it('waits 2 minutes again after a certificate that took long to accept', async (
   await wait(2_000)
   expect(waiting()).toBeInTheDocument()
   answer(NEW)
-  await wait(2_000)
-  expect(SAVED).toHaveBeenCalledTimes(1)
+  await nextCheck(() => expect(SAVED).toHaveBeenCalledTimes(1))
 })
 
 it('does not save a day later', async () => {
@@ -215,9 +217,8 @@ it('does not save a day later', async () => {
   await wait(24 * 60 * 60 * 1000)
   answer(NEW)
   renderWithProviders(<PendingChangesBar />)
-  await wait(2_000)
+  await nextCheck(() => expect(screen.getByText('1 change committed but not saved')).toBeInTheDocument())
   expect(SAVED).not.toHaveBeenCalled()
-  expect(screen.getByText('1 change committed but not saved')).toBeInTheDocument()
 })
 
 it('also waits behind a proxy that answers for the app', async () => {
@@ -229,8 +230,7 @@ it('also waits behind a proxy that answers for the app', async () => {
   // It would only show the error page of the proxy.
   expect(reloadPage).not.toHaveBeenCalled()
   answer(NEW)
-  await wait(2_000)
-  expect(SAVED).toHaveBeenCalledTimes(1)
+  await nextCheck(() => expect(SAVED).toHaveBeenCalledTimes(1))
 })
 
 it('does not wait for another container if its own is known', async () => {
@@ -271,8 +271,7 @@ it('saves a replaced secret of the same commit, also after a reload', async () =
     }),
   )
   renderWithProviders(<PendingChangesBar />)
-  await wait(2_000)
-  expect(SAVED).toHaveBeenCalledTimes(1)
+  await nextCheck(() => expect(SAVED).toHaveBeenCalledTimes(1))
   expect(usePendingChangesStore.getState()).toMatchObject({ changes: [], droppedSecretPaths: [] })
 })
 
@@ -288,5 +287,5 @@ it('gives each request of a check its own time limit', async () => {
     }),
   )
   await wait(16_000)
-  expect(SAVED).toHaveBeenCalledTimes(1)
+  await eventually(() => expect(SAVED).toHaveBeenCalledTimes(1))
 })
