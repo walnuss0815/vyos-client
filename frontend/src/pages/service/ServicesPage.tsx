@@ -80,12 +80,39 @@ export default function ServicesPage() {
     },
     {
       area: 'Monitoring',
+      name: 'OWAMP server',
+      to: '/service/monitoring#owamp-server',
+      state: monitoring.owampServer,
+    },
+    {
+      area: 'Monitoring',
+      name: 'Prometheus Blackbox exporter',
+      to: '/service/monitoring#blackbox-exporter',
+      state: monitoring.blackbox,
+      entries: countOf(monitoring.blackbox.pings.length + monitoring.blackbox.dns.length, 'check'),
+    },
+    {
+      area: 'Monitoring',
       name: 'Prometheus FRR exporter',
       to: '/service/monitoring#frr-exporter',
       state: monitoring.frrExporter,
     },
     { area: 'Monitoring', name: 'Prometheus node exporter', to: '/service/monitoring', state: monitoring.nodeExporter },
     { area: 'Monitoring', name: 'SNMP', to: '/service/snmp', state: config.snmp },
+    {
+      area: 'Monitoring',
+      name: 'Suricata',
+      to: '/service/suricata',
+      state: config.suricata,
+      entries: countOf(config.suricata.interfaces.length, 'interface'),
+    },
+    { area: 'Monitoring', name: 'Telegraf', to: '/service/monitoring#telegraf', state: monitoring.telegraf },
+    {
+      area: 'Monitoring',
+      name: 'TWAMP server',
+      to: '/service/monitoring#twamp-server',
+      state: monitoring.twampServer,
+    },
     { area: 'Monitoring', name: 'Zabbix agent', to: '/service/monitoring#zabbix-agent', state: monitoring.zabbixAgent },
     {
       area: 'Other',
@@ -93,6 +120,12 @@ export default function ServicesPage() {
       to: '/service/broadcast-relay',
       state: config.broadcastRelay,
       entries: count('relay', 'broadcast-relay', 'id'),
+    },
+    {
+      area: 'Other',
+      name: 'Config sync',
+      to: '/service/config-sync',
+      state: config.configSync,
     },
     {
       area: 'Other',

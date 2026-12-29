@@ -285,7 +285,11 @@ routes of a VRF), `routing-bgp.spec.ts` (neighbors, a peer group,
 networks and redistribution, created, changed and removed, and the state of
 neighbors that are shut down or don't answer),
 `routing-ospf.spec.ts` (OSPF and OSPFv3 with areas, interfaces and keys,
-likewise) and `dashboard-hints.spec.ts` (a neighbor without an answer and a
+likewise) , `service-telegraf.spec.ts` (all targets of Telegraf, of which a stand-in for Loki
+really gets values, the Blackbox exporter and a TWAMP server, created, changed and
+partly removed), `service-suricata.spec.ts` (an interface, groups and the log, likewise, without
+downloading rules), `service-config-sync.spec.ts` (what VyOS sends to a stand-in for the
+second router) and `dashboard-hints.spec.ts` (a neighbor without an answer and a
 container without an image, listed on the Dashboard until they are deleted).
 
 Each of these areas needed real, this-suite-discovered VyOS behavior to
@@ -395,6 +399,9 @@ happened, not a real test failure; just retry once load settles.
   the router before the commit.
 - **One-time codes, bridges and logins of OpenVPN** are only configured. That a client
   can sign in with them isn't tested.
+- **A second router that takes over a config sync isn't covered**, because the suite has
+  one VM. The spec checks what VyOS sends.
+- **What Suricata finds isn't covered**, because its rules come from the internet.
 - **DHCPv6 leases aren't covered**, because no device asks for one: the spec
   only sees the empty list. The parser is tested with examples instead.
 - **DHCP high availability with a second router isn't covered**, only that VyOS

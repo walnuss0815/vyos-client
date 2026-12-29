@@ -6,9 +6,8 @@ import (
 	"strings"
 )
 
-// GeoIPDatabase tells whether the router has the database with the addresses
-// of all countries.
-type GeoIPDatabase struct {
+// DownloadedFile tells whether the router has a file that VyOS downloads.
+type DownloadedFile struct {
 	Present bool `json:"present"`
 	// Modified is when it was last changed, as VyOS lists it, such as
 	// "Dec 24 00:15" or "Nov 11 2025".
@@ -25,12 +24,25 @@ var geoIPDatabaseFiles = [][2]string{
 // several MB.
 const minGeoIPDatabaseBytes = 1024 * 1024
 
-var errUnknownGeoIPDatabase = errors.New("vyos: unexpected answer for the directory of the GeoIP database")
+var errUnknownListing = errors.New("vyos: unexpected answer for the directory of a downloaded file")
 
 // ShowGeoIPDatabase looks for the GeoIP database. No command of VyOS tells
 // anything about it, so this lists the directories that it can be in.
-func (c *Client) ShowGeoIPDatabase(ctx context.Context) (*GeoIPDatabase, error) {
-	for _, file := range geoIPDatabaseFiles {
+func (c *Client) ShowGeoIPDatabase(ctx context.Context) (*DownloadedFile, error) {
+	return c.findDownloadedFile(ctx, geoIPDatabaseFiles, minGeoIPDatabaseBytes)
+}
+
+// ShowSuricataRules looks for the rules that Suricata has downloaded. Without
+// internet, VyOS replaces them with a few hundred that come with Suricata: 72 kB
+// instead of 45 MB. Those don't count.
+func (c *Client) ShowSuricataRules(ctx context.Context) (*DownloadedFile, error) {
+	return c.findDownloadedFile(ctx, [][2]string{{"/var/lib/suricata/rules", "suricata.rules"}}, 1024*1024)
+}
+
+// findDownloadedFile returns the first of files that exists and isn't smaller
+// than minBytes.
+func (c *Client) findDownloadedFile(ctx context.Context, files [][2]string, minBytes int64) (*DownloadedFile, error) {
+	for _, file := range files {
 		out, err := c.Show(ctx, []string{"file", file[0]})
 		if err != nil {
 			return nil, err
@@ -40,14 +52,14 @@ func (c *Client) ShowGeoIPDatabase(ctx context.Context) (*GeoIPDatabase, error) 
 		}
 		listing, _, err := ParseShowFile(file[0], out)
 		if err != nil || listing == nil {
-			return nil, errUnknownGeoIPDatabase
+			return nil, errUnknownListing
 		}
 		for _, entry := range listing.Entries {
 			size, ok := parseHumanBytes(entry.Size)
-			if entry.Name == file[1] && ok && size >= minGeoIPDatabaseBytes {
-				return &GeoIPDatabase{Present: true, Modified: entry.Modified}, nil
+			if entry.Name == file[1] && ok && size >= minBytes {
+				return &DownloadedFile{Present: true, Modified: entry.Modified}, nil
 			}
 		}
 	}
-	return &GeoIPDatabase{}, nil
+	return &DownloadedFile{}, nil
 }

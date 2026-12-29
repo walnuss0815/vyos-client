@@ -58,7 +58,10 @@ export const OTHER_WORDS: Record<string, string> = {
   '/service/dns-forwarding/settings': 'dns resolver name servers cache dns64',
   '/service/dns-forwarding/records': 'local dns names a aaaa cname mx txt srv ptr wildcard authoritative zone',
   '/service/https': 'api keys',
-  '/service/monitoring': 'prometheus zabbix exporter network events',
+  '/service/monitoring':
+    'prometheus zabbix exporter network events telegraf influxdb loki splunk azure data explorer blackbox probe grafana sla owamp twamp latency packet loss',
+  '/service/suricata': 'ids ips intrusion detection snort attacks alerts emerging threats',
+  '/service/config-sync': 'synchronization second router secondary cluster vrrp backup copy configuration',
   '/system/general': 'host name dns servers time zone',
   '/system/hardware': 'temperature sensors fans disks',
   '/system/users': 'passwords ssh keys accounts one-time codes otp totp mfa two-factor 2fa',

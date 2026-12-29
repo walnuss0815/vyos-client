@@ -1032,15 +1032,21 @@ export function getSshBlocked(): Promise<{ addresses: string[] }> {
   return apiRequest('/api/service/ssh/blocked')
 }
 
-export interface GeoipDatabase {
+/** Something that the router downloads. */
+export interface DownloadedFile {
   present: boolean
   /** The date as VyOS lists it, such as "Dec 24 00:15" or "Nov 11 2025". */
   modified?: string
 }
 
 /** The database with the addresses of all countries. */
-export function getGeoipDatabase(): Promise<GeoipDatabase> {
+export function getGeoipDatabase(): Promise<DownloadedFile> {
   return apiRequest('/api/firewall/geoip-database')
+}
+
+/** The rules that Suricata has downloaded. */
+export function getSuricataRules(): Promise<DownloadedFile> {
+  return apiRequest('/api/service/suricata/rules')
 }
 
 /** An address that a firewall rule has added to a dynamic group. */

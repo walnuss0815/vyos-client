@@ -2,18 +2,23 @@ import { Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
 import CheckField from '../../components/CheckField'
 import EntriesField from '../../components/EntriesField'
 import EntryNameField from '../../components/EntryNameField'
+import CommitProblems from '../../components/CommitProblems'
 import ListField from '../../components/ListField'
 import LoadState from '../../components/LoadState'
 import OptionalFieldset from '../../components/OptionalFieldset'
 import SecretField from '../../components/SecretField'
 import SelectField from '../../components/SelectField'
 import ServiceSwitch from '../../components/ServiceSwitch'
+import BlackboxForm from '../../components/service/BlackboxForm'
+import ListenFields from '../../components/service/ListenFields'
+import SlaServerForm from '../../components/service/SlaServerForm'
+import TelegrafForm from '../../components/service/TelegrafForm'
 import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
-import VrfField from '../../components/VrfField'
 import { useServiceConfig } from '../../hooks/useServiceConfig'
-import { listenAddressError, numberError } from '../../lib/fieldChecks'
+import { numberError } from '../../lib/fieldChecks'
 import type { QueuedNode } from '../../lib/queuedRows'
+import { blackboxPath } from '../../lib/serviceBlackboxForm'
 import {
   frrExporterPath,
   frrExporterToOps,
@@ -28,31 +33,50 @@ import {
   zabbixAgentPath,
   zabbixAgentToOps,
   type FrrExporterValues,
-  type ListenValues,
   type NetworkEventValues,
   type NodeExporterValues,
   type ZabbixAgentValues,
 } from '../../lib/serviceMonitoringForm'
+import { slaServerPath } from '../../lib/serviceSlaForm'
+import { frrMetricsProblem, telegrafPath } from '../../lib/serviceTelegrafForm'
 
 const NODE_EXPORTER = 'Prometheus node exporter'
 const FRR_EXPORTER = 'Prometheus FRR exporter'
+const BLACKBOX = 'Prometheus Blackbox exporter'
+const TELEGRAF = 'Telegraf'
 const ZABBIX = 'Zabbix agent'
 const NETWORK_EVENTS = 'Network events'
+const OWAMP = 'OWAMP server'
+const TWAMP = 'TWAMP server'
 
 const NO_LOGIN = 'Addresses of the router. There is no login: whoever reaches the port can read the values.'
 
 export default function MonitoringPage() {
   const { monitoring, loaded, isError } = useServiceConfig()
-  const { nodeExporter, frrExporter, zabbixAgent, networkEvent } = monitoring
+  const { nodeExporter, frrExporter, blackbox, telegraf, zabbixAgent, networkEvent, owampServer, twampServer } =
+    monitoring
+  const frrProblem = frrMetricsProblem(telegraf, frrExporter)
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
+      <CommitProblems problems={frrProblem ? [frrProblem] : []} />
       <Stack gap="xl">
         <ServiceSwitch name={NODE_EXPORTER} path={nodeExporterPath()} service={nodeExporter}>
           <NodeExporterForm config={nodeExporter} />
         </ServiceSwitch>
         <ServiceSwitch name={FRR_EXPORTER} path={frrExporterPath()} service={frrExporter}>
           <FrrExporterForm config={frrExporter} />
+        </ServiceSwitch>
+        <ServiceSwitch name={BLACKBOX} path={blackboxPath()} service={blackbox}>
+          <BlackboxForm name={BLACKBOX} config={blackbox} />
+        </ServiceSwitch>
+        <ServiceSwitch
+          name={TELEGRAF}
+          path={telegrafPath()}
+          service={telegraf}
+          start={(onClose) => <TelegrafForm name={TELEGRAF} config={telegraf} onClose={onClose} />}
+        >
+          <TelegrafForm name={TELEGRAF} config={telegraf} />
         </ServiceSwitch>
         <ServiceSwitch
           name={ZABBIX}
@@ -65,40 +89,14 @@ export default function MonitoringPage() {
         <ServiceSwitch name={NETWORK_EVENTS} path={networkEventPath()} service={networkEvent}>
           <NetworkEventForm config={networkEvent} />
         </ServiceSwitch>
+        <ServiceSwitch name={OWAMP} path={slaServerPath('owamp-server')} service={owampServer}>
+          <SlaServerForm name={OWAMP} server="owamp-server" config={owampServer} />
+        </ServiceSwitch>
+        <ServiceSwitch name={TWAMP} path={slaServerPath('twamp-server')} service={twampServer}>
+          <SlaServerForm name={TWAMP} server="twamp-server" config={twampServer} />
+        </ServiceSwitch>
       </Stack>
     </LoadState>
-  )
-}
-
-interface ListenFieldsProps {
-  values: ListenValues
-  // A method, so that the `update` of a form with more fields fits.
-  update<K extends keyof ListenValues>(key: K, value: ListenValues[K]): void
-  defaultPort: string
-  hint: string
-}
-
-function ListenFields({ values, update, defaultPort, hint }: ListenFieldsProps) {
-  return (
-    <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs">
-      <ListField
-        label="Listen addresses"
-        placeholder="all"
-        value={values.listenAddresses}
-        onChange={(value) => update('listenAddresses', value)}
-        check={listenAddressError}
-        hint={hint}
-      />
-      <TextField
-        label="Port"
-        inputMode="numeric"
-        placeholder={defaultPort}
-        value={values.port}
-        onChange={(value) => update('port', value)}
-        error={numberError(values.port, 1, 65535)}
-      />
-      <VrfField value={values.vrf} onChange={(value) => update('vrf', value)} />
-    </SimpleGrid>
   )
 }
 

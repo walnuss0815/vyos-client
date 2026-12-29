@@ -175,4 +175,6 @@ export const SERVICE_PAGES = [
   { to: '/service/event-handler', title: 'Event handler' },
   { to: '/service/console-server', title: 'Console server' },
   { to: '/service/monitoring', title: 'Monitoring' },
+  { to: '/service/suricata', title: 'Suricata' },
+  { to: '/service/config-sync', title: 'Config sync' },
 ]

@@ -59,11 +59,17 @@ describe('ServicesPage', () => {
       SSH: 'On',
       LLDP: 'On',
       'Network events': 'Off',
+      'OWAMP server': 'Off',
+      'Prometheus Blackbox exporter': 'Off',
       'Prometheus FRR exporter': 'On',
       'Prometheus node exporter': 'Off',
       SNMP: 'Off',
+      Suricata: 'Off',
+      Telegraf: 'Off',
+      'TWAMP server': 'Off',
       'Zabbix agent': 'On',
       'Broadcast relay': 'Off',
+      'Config sync': 'Off',
       'Event handler': 'Off',
       NTP: 'On',
       'TFTP server': 'Off',
@@ -77,7 +83,7 @@ describe('ServicesPage', () => {
     await open()
     expect(names().slice(0, 3)).toEqual(['DHCP relay', 'DHCP server', 'DHCPv6 relay'])
     await userEvent.click(screen.getByRole('button', { name: 'Service' }))
-    expect(names().slice(0, 3)).toEqual(['Broadcast relay', 'Console server', 'DHCP relay'])
+    expect(names().slice(0, 3)).toEqual(['Broadcast relay', 'Config sync', 'Console server'])
     await userEvent.click(screen.getByRole('button', { name: 'State' }))
     expect(names().slice(0, 7)).toEqual([
       'DHCP server',

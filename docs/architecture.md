@@ -1246,6 +1246,33 @@ Checked on the oldest supported release and on rolling:
 - Next to `dynamic-address-group`, VyOS ignores a domain or remote group on the same
   side without an error. The form says so.
 
+## Telegraf, Suricata and config sync
+
+Checked on the oldest supported release and on rolling. VyOS accepts all of these
+without an error, so the pages have to say them:
+
+- **Telegraf** without a target restarts all the time. VyOS ignores `source`, puts the
+  port behind the address of InfluxDB and Loki, and only uses the login of
+  `prometheus-client` if it has both parts. If a target can't be reached, stopping
+  Telegraf takes up to 90 seconds, longer than the app waits for a commit.
+- **Blackbox exporter:** the same name for a ping and a DNS check, or an unknown type of
+  record, keeps it from starting. On 2025.11, pings always fail, because the exporter
+  isn't allowed to send them.
+- **OWAMP and TWAMP servers** always listen on 861 and 862, whatever `port` says.
+- **Suricata** only logs. Its rules come with `update suricata`, which the API can't run:
+  the page offers a scheduled task that runs the same script. If the rules refer to a
+  group that isn't configured, or without internet, the script fails without an error.
+  `ShowSuricataRules` therefore looks at the size of the file. With all rules of
+  Emerging Threats Open, Suricata took 1.2 GB of memory.
+- **Config sync** runs after a commit that changes one of its sections, and doesn't check
+  the certificate of the second router. An empty area, such as `section interfaces`,
+  copies all of it, so the app deletes it with its last part. The commit succeeds
+  whatever happens. Only if the second router can't be reached, VyOS says so in its answer
+  to the commit, which the app doesn't show. What the second router refuses is only
+  recorded there. It doesn't save what it gets.
+- A config sync to the router itself would block the API of 2025.11, so the end-to-end
+  test uses a server of its own.
+
 ## Policy routes: what happens to the traffic
 
 Checked with real traffic on the oldest supported release and on rolling:

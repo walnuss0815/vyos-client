@@ -199,6 +199,10 @@ that is down, a red bar below every page says so. It opens to a list with links.
   `nas.home.example.com`. The router then answers for the whole domain: names
   without a record don't exist for your devices, even if they do on the internet.
   SSH shows the fingerprints of the router and the addresses it blocks.
+  Monitoring sends values of the router to Prometheus, InfluxDB, Loki, Splunk and
+  others. Suricata logs what looks like an attack, but blocks nothing. Config sync
+  copies parts of the configuration to a second router. It can overwrite settings
+  there, so read the warnings on its page.
   Be careful with the HTTPS API: this app needs it, so use Safe apply for
   changes to it.
 - **Container** — containers, networks, registries and images. Images are
