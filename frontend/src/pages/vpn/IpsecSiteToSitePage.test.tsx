@@ -74,7 +74,7 @@ describe('the list of peers', () => {
     const rows = screen.getAllByRole('row').slice(1).map((row) => row.textContent)
     expect(rows).toEqual([
       'branchUnknown203.0.113.1192.0.2.1x509192.168.1.0/24 ↔ 10.0.0.0/24Branch office',
-      'routedDisabledanyfrom DHCPrsavti0',
+      'routedDisabledanyfrom DHCP on eth0rsavti0',
     ])
   })
 
@@ -196,8 +196,16 @@ describe('the page of a peer', () => {
     await userEvent.selectOptions(choice('ESP group'), 'ESP')
     await userEvent.selectOptions(choice('Local key'), 'own')
     await userEvent.selectOptions(choice('Remote key'), 'theirs')
+    await fill(choice('Or the address from DHCP on'), 'eth1')
+    expect(screen.getByText("eth1 doesn't get its address with DHCP.")).toBeInTheDocument()
+    await fill(choice('Or the address from DHCP on'), 'eth0')
+    await fill(choice('Local address'), '192.0.2.1')
+    expect(screen.getByText(/with a vti interface, enter an address or an interface/i)).toBeInTheDocument()
+    await userEvent.clear(choice('Local address'))
+    await userEvent.selectOptions(choice('Second session'), 'replace')
     await click('Queue changes')
-    expect(queuedOps()).toHaveLength(4)
+    expect(queuedOps()).toHaveLength(5)
+    expect(queuedOps()).toContainEqual({ op: 'set', path: path('routed', 'unique'), value: 'replace' })
   })
 
   it('says when there is no such peer', async () => {

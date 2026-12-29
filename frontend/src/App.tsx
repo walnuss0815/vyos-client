@@ -138,6 +138,7 @@ const TasksPage = lazyPage(() => import('./pages/system/TasksPage'))
 const UpgradesPage = lazyPage(() => import('./pages/system/UpgradesPage'))
 const UsersPage = lazyPage(() => import('./pages/system/UsersPage'))
 const IpsecCryptoPage = lazyPage(() => import('./pages/vpn/IpsecCryptoPage'))
+const DmvpnPage = lazyPage(() => import('./pages/vpn/DmvpnPage'))
 const IpsecPeerPage = lazyPage(() => import('./pages/vpn/IpsecPeerPage'))
 const IpsecRemoteAccessPage = lazyPage(() => import('./pages/vpn/IpsecRemoteAccessPage'))
 const IpsecSettingsPage = lazyPage(() => import('./pages/vpn/IpsecSettingsPage'))
@@ -353,6 +354,7 @@ export default function App() {
             <Route path="ipsec-site-to-site/:name" element={<IpsecPeerPage />} />
             <Route path="ipsec-remote-access" element={<IpsecRemoteAccessPage />} />
             <Route path="ipsec-settings" element={<IpsecSettingsPage />} />
+            <Route path="dmvpn" element={<DmvpnPage />} />
             <Route path="l2tp" element={<L2tpPage />} />
             <Route path="pptp" element={<PptpPage />} />
             <Route path="sstp" element={<SstpPage />} />

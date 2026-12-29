@@ -167,6 +167,8 @@ export const handlers = [
     return HttpResponse.json({ containers: [] })
   }),
 
+  http.get('/api/vpn/dmvpn/peers', () => HttpResponse.json({ peers: [] })),
+
   http.get('/api/vpn/ipsec/tunnels', () => {
     return HttpResponse.json({ tunnels: [] })
   }),

@@ -2,8 +2,10 @@ import { Alert, Fieldset, SimpleGrid, Stack } from '@mantine/core'
 import { descriptionError, newNameError, numberError } from '../../lib/fieldChecks'
 import type { Queued } from '../../lib/queuedRows'
 import { blankVpnUser, USERS_NODE, type RadiusServer } from '../../lib/vpnAuthForm'
-import type { EspGroup, IkeGroup } from '../../lib/vpnCryptoForm'
-import { fieldOf, type FormState } from '../../lib/formFields'
+import type { EspGroup, IkeGroup, SharedKey } from '../../lib/vpnCryptoForm'
+import { useInterfaceNames } from '../../hooks/useInterfaceNames'
+import { fieldOf, missingError, type FormState } from '../../lib/formFields'
+import { anyPrefixError } from '../../lib/vpnFields'
 import {
   blankConnection,
   connectionPath,
@@ -16,11 +18,14 @@ import {
 import CheckField from '../CheckField'
 import EntriesField from '../EntriesField'
 import ListField from '../ListField'
+import OptionalFieldset from '../OptionalFieldset'
 import SecretField from '../SecretField'
 import SelectField from '../SelectField'
+import SuggestField from '../SuggestField'
 import TextField from '../TextField'
 import { EspGroupField, IkeGroupField } from './CryptoGroupFields'
 import LocalAddressField from './LocalAddressField'
+import PostQuantumFields, { ChildlessField, SecondSessionField } from './PostQuantumFields'
 import EntryDrawer from '../EntryDrawer'
 import { UserPasswordField } from './VpnUserList'
 import X509Fields from './X509Fields'
@@ -34,6 +39,7 @@ interface ConnectionFormProps {
   espGroups: EspGroup[]
   pools: RemoteAccessPool[]
   radiusServers: RadiusServer[]
+  ppks: SharedKey[]
   hasDhcpServer: boolean
   onClose: () => void
 }
@@ -75,12 +81,8 @@ export default function ConnectionForm(props: ConnectionFormProps) {
               error={descriptionError(values.description)}
             />
             <CheckField label="Disabled" {...field('disabled')} />
-            <LocalAddressField
-              {...field('localAddress')}
-              submitted={submitted}
-              hasDhcpInterface={values.isSet.dhcpInterface}
-            />
             <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+              <LocalAddressField form={form} />
               <IkeGroupField groups={ikeGroups} {...field('ikeGroup')} error={ikeGroupError(form)} />
               <EspGroupField
                 required
@@ -92,6 +94,9 @@ export default function ConnectionForm(props: ConnectionFormProps) {
             <RouterFields {...form} />
             <ClientFields {...form} radiusServers={props.radiusServers} />
             <SessionFields {...form} {...props} />
+            {/* VyOS has the same limit for the group, which has an error then. */}
+            <PostQuantumFields form={form} ppks={props.ppks} />
+            <RareFields {...form} />
           </>
         )
       }}
@@ -115,6 +120,12 @@ function RouterFields(form: FormState<Connection>) {
           {...field('serverMode')}
           hint="x509 is a certificate that the clients check. A pre-shared secret is known to all clients."
         />
+        <TextField
+          label="Name of this router"
+          placeholder="its address"
+          {...field('localId')}
+          hint="The ID that the clients expect. It has to be a name in the certificate, usually the address that they connect to, like vpn.example.com."
+        />
         {usesSecret(values) && (
           <SecretField
             label="Pre-shared secret"
@@ -136,8 +147,55 @@ function RouterFields(form: FormState<Connection>) {
             caHint="The CA of this certificate, and those that signed the certificates of the clients. Add them under PKI."
           />
         )}
+        {(usesX509(values) || values.alwaysSendCertificate) && (
+          <CheckField
+            label="Always send the certificate"
+            {...field('alwaysSendCertificate')}
+            hint="Also to clients that don't ask for it, such as some older ones. Older versions of VyOS don't have this option."
+          />
+        )}
       </Stack>
     </Fieldset>
+  )
+}
+
+function RareFields(form: FormState<Connection>) {
+  const { values } = form
+  const field = fieldOf(form)
+  const { localPort, vtiInterface, replayWindow, childless } = values
+  const vtis = useInterfaceNames().filter((name) => name.startsWith('vti'))
+
+  return (
+    <OptionalFieldset legend="Other options" empty={!localPort && !vtiInterface && !replayWindow && !childless}>
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+        <SuggestField
+          label="VTI interface"
+          placeholder="none"
+          suggestions={vtis}
+          {...field('vtiInterface')}
+          // Empty if the interfaces can't be loaded.
+          error={vtis.length > 0 && missingError(vtiInterface.trim(), vtis, 'VTI interface')}
+          hint="The clients then come in through an interface of their own, for firewall rules and routes. Add it under Interfaces › More › VTI first."
+        />
+        <TextField
+          label="Only to port"
+          inputMode="numeric"
+          placeholder="all"
+          {...field('localPort')}
+          error={numberError(localPort, 1, 65535)}
+          hint="Clients only reach this port through the VPN. Older versions of VyOS have a bug and reject the commit with it."
+        />
+        <TextField
+          label="Replay window (packets)"
+          inputMode="numeric"
+          placeholder="32"
+          {...field('replayWindow')}
+          error={numberError(replayWindow, 0, 2040)}
+          hint="How far packets can arrive out of order. 0 switches the protection against repeated packets off."
+        />
+        <ChildlessField {...field('childless')} />
+      </SimpleGrid>
+    </OptionalFieldset>
   )
 }
 
@@ -222,7 +280,7 @@ function SessionFields({
 
   function poolError(pool: string) {
     if (['dhcp', 'radius'].includes(pool) && values.pools.length > 1) return "Can't be combined with others."
-    if (pool === 'dhcp') return hasDhcpServer ? undefined : 'Set the DHCP server in the Config Tree first.'
+    if (pool === 'dhcp') return hasDhcpServer ? undefined : 'Enter the DHCP server below the connections first.'
     if (pool === 'radius') {
       return values.clientMode === 'eap-radius' && radiusServers.length > 0
         ? undefined
@@ -255,12 +313,13 @@ function SessionFields({
             error={numberError(values.timeout, 0, 86400)}
             hint="Without any traffic. 0 never disconnects."
           />
-          <SelectField
-            label="Second session of a client"
-            options={['never', 'keep', 'replace']}
-            empty="Not set"
-            {...field('unique')}
-            hint="never allows any number of sessions, keep rejects the new one, and replace ends the old one."
+          <SecondSessionField {...field('unique')} />
+          <ListField
+            label="Networks for the clients"
+            placeholder="everything"
+            {...field('localPrefixes')}
+            check={anyPrefixError}
+            hint="What clients can reach through the VPN. Without one, all their traffic goes through it."
           />
         </SimpleGrid>
       </Stack>

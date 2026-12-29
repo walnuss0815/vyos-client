@@ -115,6 +115,11 @@ export interface RadiusServer {
   key: Secret
   port: string
   noAccounting: boolean
+  /** Only L2TP, PPTP and SSTP. */
+  accountingPort: string
+  priority: string
+  failTime: string
+  backup: boolean
   isSet: { key: boolean }
 }
 
@@ -124,6 +129,10 @@ export const blankRadiusServer = (): RadiusServer => ({
   key: undefined,
   port: '',
   noAccounting: false,
+  accountingPort: '',
+  priority: '',
+  failTime: '',
+  backup: false,
   isSet: { key: false },
 })
 
@@ -134,6 +143,10 @@ const RADIUS_PATHS: FieldPaths<RadiusFields> = {
   key: ['key'],
   port: ['port'],
   noAccounting: ['disable-accounting'],
+  accountingPort: ['acct-port'],
+  priority: ['priority'],
+  failTime: ['fail-time'],
+  backup: ['backup'],
 }
 
 /** `radius` is the node with the servers. */

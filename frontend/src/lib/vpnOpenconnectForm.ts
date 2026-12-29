@@ -26,9 +26,15 @@ export interface OpenconnectSettings {
   certificateLogin: boolean
   certificateField: string
   radiusTimeout: string
+  radiusSourceAddress: string
   radiusGroupconfig: boolean
   radiusAccounting: boolean
   groups: string[]
+  /** Files on the router with settings for single users or groups. */
+  filesFor: string
+  filesDirectory: string
+  filesDefault: string
+  filesDisabled: boolean
   listenAddress: string
   tcpPort: string
   udpPort: string
@@ -58,9 +64,14 @@ export const blankOpenconnectSettings = (): OpenconnectSettings => ({
   certificateLogin: false,
   certificateField: '',
   radiusTimeout: '',
+  radiusSourceAddress: '',
   radiusGroupconfig: false,
   radiusAccounting: false,
   groups: [],
+  filesFor: '',
+  filesDirectory: '',
+  filesDefault: '',
+  filesDisabled: false,
   listenAddress: '',
   tcpPort: '',
   udpPort: '',
@@ -84,9 +95,14 @@ const PATHS: FieldPaths<SettingsFields> = {
   certificateLogin: ['authentication', 'mode', 'certificate'],
   certificateField: ['authentication', 'mode', 'certificate', 'user-identifier-field'],
   radiusTimeout: ['authentication', 'radius', 'timeout'],
+  radiusSourceAddress: ['authentication', 'radius', 'source-address'],
   radiusGroupconfig: ['authentication', 'radius', 'groupconfig'],
   radiusAccounting: ['accounting', 'mode', 'radius'],
   groups: ['authentication', 'group'],
+  filesFor: ['authentication', 'identity-based-config', 'mode'],
+  filesDirectory: ['authentication', 'identity-based-config', 'directory'],
+  filesDefault: ['authentication', 'identity-based-config', 'default-config'],
+  filesDisabled: ['authentication', 'identity-based-config', 'disable'],
   listenAddress: ['listen-address'],
   tcpPort: ['listen-ports', 'tcp'],
   udpPort: ['listen-ports', 'udp'],
@@ -116,6 +132,7 @@ export function openconnectSettingsToOps(before: OpenconnectSettings, after: Ope
   const ops = fieldOps<SettingsFields>(openconnectPath(), before, after, PATHS, [
     ['authentication', 'mode', 'certificate'],
     ['accounting', 'mode'],
+    ['authentication', 'identity-based-config'],
   ])
   // VyOS wants a value for this switch, and takes any.
   const groupconfig = ops.find(({ op, path }) => op === 'set' && path.at(-1) === 'groupconfig')

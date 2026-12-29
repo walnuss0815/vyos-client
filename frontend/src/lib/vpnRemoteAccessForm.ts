@@ -25,10 +25,14 @@ export interface Connection {
   description: string
   disabled: boolean
   localAddress: string
+  /** Its address takes the place of the local address. */
+  dhcpInterface: string
   ikeGroup: string
   espGroup: string
   /** x509 if empty. */
   serverMode: string
+  localId: string
+  alwaysSendCertificate: boolean
   preSharedSecret: Secret
   x509: X509Values
   /** eap-mschapv2 if empty. */
@@ -38,9 +42,14 @@ export interface Connection {
   pools: string[]
   timeout: string
   unique: string
-  /** The DHCP interface takes the place of the local address, and is only in
-   * the Config Tree. */
-  isSet: { preSharedSecret: boolean; dhcpInterface: boolean }
+  localPrefixes: string[]
+  localPort: string
+  vtiInterface: string
+  replayWindow: string
+  childless: string
+  ppkId: string
+  ppkRequired: boolean
+  isSet: { preSharedSecret: boolean }
 }
 
 type ConnectionFields = Omit<Connection, 'name' | 'x509' | 'users'>
@@ -50,9 +59,12 @@ export const blankConnection = (): Connection => ({
   description: '',
   disabled: false,
   localAddress: '',
+  dhcpInterface: '',
   ikeGroup: '',
   espGroup: '',
   serverMode: '',
+  localId: '',
+  alwaysSendCertificate: false,
   preSharedSecret: undefined,
   x509: blankX509(),
   clientMode: '',
@@ -61,22 +73,39 @@ export const blankConnection = (): Connection => ({
   pools: [],
   timeout: '',
   unique: '',
-  isSet: { preSharedSecret: false, dhcpInterface: false },
+  localPrefixes: [],
+  localPort: '',
+  vtiInterface: '',
+  replayWindow: '',
+  childless: '',
+  ppkId: '',
+  ppkRequired: false,
+  isSet: { preSharedSecret: false },
 })
 
 const CONNECTION_PATHS: FieldPaths<ConnectionFields> = {
   description: ['description'],
   disabled: ['disable'],
   localAddress: ['local-address'],
+  dhcpInterface: ['dhcp-interface'],
   ikeGroup: ['ike-group'],
   espGroup: ['esp-group'],
   serverMode: ['authentication', 'server-mode'],
+  localId: ['authentication', 'local-id'],
+  alwaysSendCertificate: ['authentication', 'always-send-cert'],
   preSharedSecret: ['authentication', 'pre-shared-secret'],
   clientMode: ['authentication', 'client-mode'],
   eapId: ['authentication', 'eap-id'],
   pools: ['pool'],
   timeout: ['timeout'],
   unique: ['unique'],
+  localPrefixes: ['local', 'prefix'],
+  localPort: ['local', 'port'],
+  vtiInterface: ['bind'],
+  replayWindow: ['replay-window'],
+  childless: ['childless'],
+  ppkId: ['authentication', 'ppk', 'id'],
+  ppkRequired: ['authentication', 'ppk', 'required'],
 }
 
 export function parseConnections(vpn: unknown): Connection[] {
@@ -87,10 +116,7 @@ export function parseConnections(vpn: unknown): Connection[] {
       name,
       x509: parseX509(child(authentication, 'x509')),
       users: parseVpnUsers(authentication),
-      isSet: {
-        preSharedSecret: child(authentication, 'pre-shared-secret') !== undefined,
-        dhcpInterface: child(node, 'dhcp-interface') !== undefined,
-      },
+      isSet: { preSharedSecret: child(authentication, 'pre-shared-secret') !== undefined },
     }
   })
 }
@@ -125,6 +151,8 @@ export function connectionToOps(before: Connection | undefined, after: Connectio
       after: [{ ...after, preSharedSecret: secretChange() }],
       blank: blankConnection(),
       fields: CONNECTION_PATHS,
+      // VyOS treats an empty one as if it was in use.
+      nodes: [['authentication', 'ppk']],
     }),
     ...x509Ops(),
     ...vpnUsersToOps([...authentication, ...USERS_NODE], old.users, after.users),
@@ -139,6 +167,7 @@ export interface RemoteAccessPool {
   rangeStart: string
   rangeStop: string
   nameServers: string[]
+  excluded: string[]
 }
 
 type PoolFields = Omit<RemoteAccessPool, 'name'>
@@ -149,6 +178,7 @@ export const blankRemoteAccessPool = (): RemoteAccessPool => ({
   rangeStart: '',
   rangeStop: '',
   nameServers: [],
+  excluded: [],
 })
 
 const POOL_PATHS: FieldPaths<PoolFields> = {
@@ -156,6 +186,7 @@ const POOL_PATHS: FieldPaths<PoolFields> = {
   rangeStart: ['range', 'start'],
   rangeStop: ['range', 'stop'],
   nameServers: ['name-server'],
+  excluded: ['exclude'],
 }
 
 export function parseRemoteAccessPools(vpn: unknown): RemoteAccessPool[] {
@@ -198,8 +229,16 @@ export function remoteAccessRadiusToOps(before: RemoteAccessRadius, after: Remot
   return fieldOps(remoteAccessPath('radius'), before, after, RADIUS_PATHS)
 }
 
-/** The DHCP server for the addresses of clients, which is only in the Config
- * Tree. */
-export const parseHasDhcpServer = (vpn: unknown) => ({
-  hasDhcpServer: child(child(remoteAccessNode(vpn), 'dhcp'), 'server') !== undefined,
-})
+/** The DHCP server that gives clients their addresses. */
+export interface RemoteAccessDhcp {
+  server: string
+  interface: string
+}
+
+const DHCP_PATHS: FieldPaths<RemoteAccessDhcp> = { server: ['server'], interface: ['interface'] }
+
+export const parseRemoteAccessDhcp = (vpn: unknown): RemoteAccessDhcp =>
+  readFields(child(remoteAccessNode(vpn), 'dhcp'), { server: '', interface: '' }, DHCP_PATHS)
+
+export const remoteAccessDhcpToOps = (before: RemoteAccessDhcp, after: RemoteAccessDhcp): ConfigOp[] =>
+  fieldOps(remoteAccessPath('dhcp'), before, after, DHCP_PATHS)

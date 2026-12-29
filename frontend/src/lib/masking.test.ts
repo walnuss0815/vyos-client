@@ -44,6 +44,19 @@ it('masks leaves that are only secret below certain nodes', () => {
   expect(isMasked('tunnel tun0 authentication')).toBe(false)
 })
 
+it('masks every secret of the VPN servers', () => {
+  for (const path of [
+    'vpn l2tp remote-access authentication radius dynamic-author key',
+    'vpn sstp authentication radius server 192.0.2.9 key',
+    'vpn pptp remote-access ppp-options ipv6-peer-interface-id-secret',
+    'vpn l2tp remote-access ipsec-settings authentication x509 passphrase',
+    'vpn ipsec profile offices authentication pre-shared-secret',
+    'vpn ipsec authentication ppk offices secret',
+  ]) {
+    expect(isMaskedPath(path.split(' ')), path).toBe(true)
+  }
+})
+
 describe('isSensitivePath', () => {
   it('checks only the last path segment', () => {
     expect(isSensitivePath(['service', 'https', 'api', 'keys', 'id', 'ui', 'key'])).toBe(true)

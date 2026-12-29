@@ -1,13 +1,17 @@
-import { entryOps, fieldOps, readFields, type FieldPaths, type Secret } from './configOps'
+import { entryOps, fieldOps, readEntries, readFields, type FieldPaths, type Secret } from './configOps'
 import { child, entriesOf } from './configTree'
 import {
   blankRadiusServer,
   blankVpnUser,
+  blankX509,
+  parseX509,
   radiusServersToOps,
   USERS_NODE,
   vpnUsersToOps,
+  x509ToOps,
   type RadiusServer,
   type VpnUser,
+  type X509Values,
 } from './vpnAuthForm'
 import type { ConfigOp } from './vyosApi'
 
@@ -42,6 +46,23 @@ export interface AccelPppSettings {
   radiusInterval: string
   radiusTimeout: string
   radiusNasIdentifier: string
+  radiusNasAddress: string
+  radiusSourceAddress: string
+  radiusTries: string
+  radiusReportTimeout: string
+  radiusReportJitter: string
+  radiusPortId: boolean
+  radiusSigns: boolean
+  radiusNeedsSignature: boolean
+  /** Speed limits that the RADIUS server sends. */
+  radiusLimits: boolean
+  radiusLimitAttribute: string
+  radiusLimitVendor: string
+  radiusLimitFactor: string
+  /** Where this router listens for changes from the RADIUS server. */
+  changeAddress: string
+  changePort: string
+  changeKey: Secret
   mtu: string
   maxSessions: string
   threadCount: string
@@ -57,6 +78,11 @@ export interface AccelPppSettings {
   ipv4: string
   ipv6: string
   noCcp: boolean
+  interfaceCache: string
+  ipv6Id: string
+  ipv6PeerId: string
+  ipv6PeerSecret: Secret
+  ipv6AcceptPeerId: boolean
   connectionLimit: string
   limitBurst: string
   limitTimeout: string
@@ -76,12 +102,16 @@ export interface AccelPppSettings {
   caCertificate: string
   port: string
   hostName: string
-  isSet: { lnsSecret: boolean }
+  isSet: { lnsSecret: boolean; changeKey: boolean; ipv6PeerSecret: boolean }
 }
 
 export interface L2tpIpsec {
   mode: string
   secret: Secret
+  x509: X509Values
+  ikeGroup: string
+  espGroup: string
+  /** Without a group. */
   ikeLifetime: string
   espLifetime: string
   isSet: { secret: boolean }
@@ -92,6 +122,7 @@ export interface AccelPpp extends AccelPppSettings {
 }
 
 type SettingsFields = Omit<AccelPppSettings, 'ipsec'>
+type IpsecFields = Omit<L2tpIpsec, 'x509'>
 
 export const blankAccelPppSettings = (): AccelPppSettings => ({
   description: '',
@@ -105,6 +136,21 @@ export const blankAccelPppSettings = (): AccelPppSettings => ({
   radiusInterval: '',
   radiusTimeout: '',
   radiusNasIdentifier: '',
+  radiusNasAddress: '',
+  radiusSourceAddress: '',
+  radiusTries: '',
+  radiusReportTimeout: '',
+  radiusReportJitter: '',
+  radiusPortId: false,
+  radiusSigns: false,
+  radiusNeedsSignature: false,
+  radiusLimits: false,
+  radiusLimitAttribute: '',
+  radiusLimitVendor: '',
+  radiusLimitFactor: '',
+  changeAddress: '',
+  changePort: '',
+  changeKey: undefined,
   mtu: '',
   maxSessions: '',
   threadCount: '',
@@ -120,6 +166,11 @@ export const blankAccelPppSettings = (): AccelPppSettings => ({
   ipv4: '',
   ipv6: '',
   noCcp: false,
+  interfaceCache: '',
+  ipv6Id: '',
+  ipv6PeerId: '',
+  ipv6PeerSecret: undefined,
+  ipv6AcceptPeerId: false,
   connectionLimit: '',
   limitBurst: '',
   limitTimeout: '',
@@ -130,12 +181,21 @@ export const blankAccelPppSettings = (): AccelPppSettings => ({
   outsideAddress: '',
   lnsHostName: '',
   lnsSecret: undefined,
-  ipsec: { mode: '', secret: undefined, ikeLifetime: '', espLifetime: '', isSet: { secret: false } },
+  ipsec: {
+    mode: '',
+    secret: undefined,
+    x509: blankX509(),
+    ikeGroup: '',
+    espGroup: '',
+    ikeLifetime: '',
+    espLifetime: '',
+    isSet: { secret: false },
+  },
   certificate: '',
   caCertificate: '',
   port: '',
   hostName: '',
-  isSet: { lnsSecret: false },
+  isSet: { lnsSecret: false, changeKey: false, ipv6PeerSecret: false },
 })
 
 const SETTINGS_PATHS: FieldPaths<SettingsFields> = {
@@ -150,6 +210,21 @@ const SETTINGS_PATHS: FieldPaths<SettingsFields> = {
   radiusInterval: ['authentication', 'radius', 'accounting-interim-interval'],
   radiusTimeout: ['authentication', 'radius', 'timeout'],
   radiusNasIdentifier: ['authentication', 'radius', 'nas-identifier'],
+  radiusNasAddress: ['authentication', 'radius', 'nas-ip-address'],
+  radiusSourceAddress: ['authentication', 'radius', 'source-address'],
+  radiusTries: ['authentication', 'radius', 'max-try'],
+  radiusReportTimeout: ['authentication', 'radius', 'acct-timeout'],
+  radiusReportJitter: ['authentication', 'radius', 'acct-interim-jitter'],
+  radiusPortId: ['authentication', 'radius', 'preallocate-vif'],
+  radiusSigns: ['authentication', 'radius', 'message-authenticator', 'include-access-request'],
+  radiusNeedsSignature: ['authentication', 'radius', 'message-authenticator', 'require-access-response'],
+  radiusLimits: ['authentication', 'radius', 'rate-limit', 'enable'],
+  radiusLimitAttribute: ['authentication', 'radius', 'rate-limit', 'attribute'],
+  radiusLimitVendor: ['authentication', 'radius', 'rate-limit', 'vendor'],
+  radiusLimitFactor: ['authentication', 'radius', 'rate-limit', 'multiplier'],
+  changeAddress: ['authentication', 'radius', 'dynamic-author', 'server'],
+  changePort: ['authentication', 'radius', 'dynamic-author', 'port'],
+  changeKey: ['authentication', 'radius', 'dynamic-author', 'key'],
   mtu: ['mtu'],
   maxSessions: ['max-concurrent-sessions'],
   threadCount: ['thread-count'],
@@ -165,6 +240,11 @@ const SETTINGS_PATHS: FieldPaths<SettingsFields> = {
   ipv4: ['ppp-options', 'ipv4'],
   ipv6: ['ppp-options', 'ipv6'],
   noCcp: ['ppp-options', 'disable-ccp'],
+  interfaceCache: ['ppp-options', 'interface-cache'],
+  ipv6Id: ['ppp-options', 'ipv6-interface-id'],
+  ipv6PeerId: ['ppp-options', 'ipv6-peer-interface-id'],
+  ipv6PeerSecret: ['ppp-options', 'ipv6-peer-interface-id-secret'],
+  ipv6AcceptPeerId: ['ppp-options', 'ipv6-accept-peer-interface-id'],
   connectionLimit: ['limits', 'connection-limit'],
   limitBurst: ['limits', 'burst'],
   limitTimeout: ['limits', 'timeout'],
@@ -181,9 +261,11 @@ const SETTINGS_PATHS: FieldPaths<SettingsFields> = {
   hostName: ['host-name'],
 }
 
-const IPSEC_PATHS: FieldPaths<L2tpIpsec> = {
+const IPSEC_PATHS: FieldPaths<IpsecFields> = {
   mode: ['authentication', 'mode'],
   secret: ['authentication', 'pre-shared-secret'],
+  ikeGroup: ['ike-group'],
+  espGroup: ['esp-group'],
   ikeLifetime: ['ike-lifetime'],
   espLifetime: ['lifetime'],
 }
@@ -192,13 +274,20 @@ export function parseAccelPpp(vpn: unknown, kind: AccelPppKind): AccelPpp {
   const node = accelPppNode(vpn, kind)
   const ipsec = child(node, 'ipsec-settings')
   const blank = blankAccelPppSettings()
+  const isSet = (key: 'lnsSecret' | 'changeKey' | 'ipv6PeerSecret') =>
+    SETTINGS_PATHS[key].reduce(child, node) !== undefined
   return {
     ...readFields<SettingsFields>(node, blank, SETTINGS_PATHS),
     ipsec: {
-      ...readFields(ipsec, blank.ipsec, IPSEC_PATHS),
+      ...readFields<IpsecFields>(ipsec, blank.ipsec, IPSEC_PATHS),
+      x509: parseX509(child(child(ipsec, 'authentication'), 'x509')),
       isSet: { secret: child(child(ipsec, 'authentication'), 'pre-shared-secret') !== undefined },
     },
-    isSet: { lnsSecret: child(child(node, 'lns'), 'shared-secret') !== undefined },
+    isSet: {
+      lnsSecret: isSet('lnsSecret'),
+      changeKey: isSet('changeKey'),
+      ipv6PeerSecret: isSet('ipv6PeerSecret'),
+    },
     enabled: node !== undefined,
   }
 }
@@ -207,8 +296,14 @@ function l2tpIpsecOps(before: L2tpIpsec, after: L2tpIpsec): ConfigOp[] {
   const path = accelPppPath('l2tp', 'ipsec-settings')
   // VyOS rejects what is left without a mode.
   if (!after.mode) return before.mode ? [{ op: 'delete', path }] : []
+  // Keys go with their mode, or they would stay behind unseen.
   const dropsSecret = after.mode !== before.mode && after.mode !== 'pre-shared-secret' && before.isSet.secret
-  return fieldOps(path, before, dropsSecret ? { ...after, secret: null } : after, IPSEC_PATHS)
+  const x509 = [...path, 'authentication', 'x509']
+  return [
+    ...fieldOps<IpsecFields>(path, before, dropsSecret ? { ...after, secret: null } : after, IPSEC_PATHS),
+    ...(after.mode === 'x509' ? x509ToOps(x509, before.x509, after.x509) : []),
+    ...(after.mode !== 'x509' && before.mode === 'x509' ? [{ op: 'delete', path: x509 } satisfies ConfigOp] : []),
+  ]
 }
 
 export function accelPppSettingsToOps(
@@ -268,10 +363,19 @@ interface Ipv6PoolPrefix {
   mask: string
 }
 
+interface Ipv6PoolDelegate {
+  prefix: string
+  /** The length of the network that each client gets for its own devices. */
+  length: string
+}
+
 export interface Ipv6ClientPool {
   name: string
   prefixes: Ipv6PoolPrefix[]
+  delegates: Ipv6PoolDelegate[]
 }
+
+const DELEGATE = { id: 'prefix' as const, blank: { length: '' }, fields: { length: ['delegation-prefix'] } }
 
 export const ipv6ClientPoolPath = (kind: AccelPppKind, name: string) => accelPppPath(kind, 'client-ipv6-pool', name)
 
@@ -282,6 +386,7 @@ export function parseIpv6ClientPools(vpn: unknown, kind: AccelPppKind): Ipv6Clie
       ...readFields(options, { mask: '' }, { mask: ['mask'] }),
       prefix,
     })),
+    delegates: readEntries<Ipv6PoolDelegate, 'prefix'>(child(node, 'delegate'), DELEGATE),
   }))
 }
 
@@ -300,6 +405,12 @@ export function ipv6ClientPoolToOps(
       after: after.prefixes,
       blank: { mask: '' },
       fields: { mask: ['mask'] },
+    }),
+    ...entryOps<Ipv6PoolDelegate, 'prefix'>({
+      ...DELEGATE,
+      path: [...path, 'delegate'],
+      before: before?.delegates ?? [],
+      after: after.delegates,
     }),
   ]
 }
@@ -353,7 +464,7 @@ interface AccelPppParts {
 
 /** Why VyOS will reject the server as it will be after the commit. */
 export function accelPppProblems({ settings, users, radiusServers, pools, ipv6Pools }: AccelPppParts): string[] {
-  const { authMode, defaultPool } = settings
+  const { authMode, defaultPool, ipsec } = settings
   const isMissing = (pool: string) => pool !== '' && !pools.some(({ name }) => name === pool)
   const problems: string[] = []
 
@@ -365,6 +476,9 @@ export function accelPppProblems({ settings, users, radiusServers, pools, ipv6Po
   }
   if (authMode !== 'radius' && pools.length + ipv6Pools.length === 0) {
     problems.push('Add a pool with addresses for the clients.')
+  }
+  if (ipsec.mode === 'x509' && !(ipsec.x509.certificate && ipsec.x509.caCertificates.length > 0)) {
+    problems.push('Choose a certificate and a CA for IPsec.')
   }
   if (isMissing(defaultPool)) problems.push(`The default pool ${defaultPool} doesn't exist.`)
   for (const { name, nextPool } of pools) {

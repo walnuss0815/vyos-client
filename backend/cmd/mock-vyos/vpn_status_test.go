@@ -37,6 +37,9 @@ func TestVPNStatus(t *testing.T) {
 			t.Errorf("%s = %q, want %q", name, states[name], want)
 		}
 	}
+	if peers, err := c.ShowDMVPNPeers(context.Background()); err != nil || len(peers) != 3 {
+		t.Errorf("ShowDMVPNPeers = %+v, %v, want 3 peers", peers, err)
+	}
 	for kind, want := range map[string]int{"ipsec": 1, "openconnect": 0, "l2tp": 2, "pptp": 0, "sstp": 1} {
 		users, err := c.ShowVPNUsers(context.Background(), kind)
 		if err != nil || len(users) != want {

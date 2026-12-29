@@ -8,6 +8,7 @@ import {
   type AccelPppSettings,
 } from '../../lib/vpnAccelPppForm'
 import { USERS_NODE } from '../../lib/vpnAuthForm'
+import type { EspGroup, IkeGroup } from '../../lib/vpnCryptoForm'
 import { fieldOf } from '../../lib/formFields'
 import { clientRangeError } from '../../lib/vpnFields'
 import { queueChanges } from '../../store/pendingChanges'
@@ -27,11 +28,13 @@ interface AccelPppStartFormProps {
   kind: AccelPppKind
   name: string
   ipsecIsOn: boolean
+  ikeGroups: IkeGroup[]
+  espGroups: EspGroup[]
   onClose: () => void
 }
 
 /** What an L2TP, PPTP or SSTP server needs to be switched on. */
-export default function AccelPppStartForm({ kind, name, ipsecIsOn, onClose }: AccelPppStartFormProps) {
+export default function AccelPppStartForm({ kind, name, ipsecIsOn, onClose, ...groups }: AccelPppStartFormProps) {
   const [initial] = useState(() => blankAccelPppStart(kind))
   const [values, setValues] = useState(initial)
   const { settings, user, radiusServer, pool } = values
@@ -82,7 +85,7 @@ export default function AccelPppStartForm({ kind, name, ipsecIsOn, onClose }: Ac
               </Stack>
             </Fieldset>
             {kind === 'l2tp' && (
-              <L2tpIpsecFields {...field('ipsec')} submitted={submitted} ipsecIsOn={ipsecIsOn} />
+              <L2tpIpsecFields {...field('ipsec')} submitted={submitted} ipsecIsOn={ipsecIsOn} {...groups} />
             )}
             {kind === 'sstp' && (
               <Fieldset legend="TLS">

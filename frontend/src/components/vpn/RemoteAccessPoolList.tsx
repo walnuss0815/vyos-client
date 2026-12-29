@@ -1,5 +1,5 @@
 import { SimpleGrid } from '@mantine/core'
-import { ipAddressError } from '../../lib/fieldChecks'
+import { ipAddressError, prefixError } from '../../lib/fieldChecks'
 import { ipv4ToInt } from '../../lib/ipv4'
 import type { Queued } from '../../lib/queuedRows'
 import { compareStrings } from '../../lib/sortable'
@@ -14,6 +14,7 @@ import {
 } from '../../lib/vpnRemoteAccessForm'
 import type { Column } from '../DataTable'
 import ListField from '../ListField'
+import OptionalFieldset from '../OptionalFieldset'
 import TextField from '../TextField'
 import EntryDrawer from '../EntryDrawer'
 import EntryList from '../EntryList'
@@ -78,7 +79,7 @@ function PoolFields(form: FormState<RemoteAccessPool>) {
   const [prefix, start, stop] = [values.prefix.trim(), values.rangeStart.trim(), values.rangeStop.trim()]
   const isIpv6 = (prefix || start).includes(':')
 
-  function prefixError() {
+  function networkError() {
     if (prefix && (start || stop)) return 'Enter a network or a range, not both.'
     if (submitted && !prefix && !start && !stop) return 'Enter a network, or a range below.'
     return anyPrefixError(prefix)
@@ -97,7 +98,7 @@ function PoolFields(form: FormState<RemoteAccessPool>) {
 
   return (
     <>
-      <TextField label="Network" placeholder="10.10.0.0/24" {...field('prefix')} error={prefixError()} />
+      <TextField label="Network" placeholder="10.10.0.0/24" {...field('prefix')} error={networkError()} />
       <SimpleGrid cols={2} spacing="xs">
         <TextField
           label="Or from"
@@ -115,6 +116,15 @@ function PoolFields(form: FormState<RemoteAccessPool>) {
         error={values.nameServers.length > 2 && 'VyOS accepts at most two.'}
         hint="At most two, of the same IP version as the addresses."
       />
+      <OptionalFieldset legend="Other options" empty={values.excluded.length === 0}>
+        <ListField
+          label="Not through the VPN"
+          placeholder="none"
+          {...field('excluded')}
+          check={(network) => prefixError(network, isIpv6)}
+          hint="Networks that clients keep reaching without the VPN. Not all clients follow this."
+        />
+      </OptionalFieldset>
     </>
   )
 }

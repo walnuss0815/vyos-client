@@ -52,6 +52,7 @@ export const AREA_TABS = {
     { to: '/vpn/ipsec-site-to-site', label: 'IPsec Site-to-Site' },
     { to: '/vpn/ipsec-remote-access', label: 'IPsec Remote Access' },
     { to: '/vpn/ipsec-settings', label: 'IPsec Settings' },
+    { to: '/vpn/dmvpn', label: 'DMVPN' },
     { to: '/vpn/l2tp', label: 'L2TP' },
     { to: '/vpn/pptp', label: 'PPTP' },
     { to: '/vpn/sstp', label: 'SSTP' },

@@ -36,7 +36,7 @@ const configColumns: Column<Peer>[] = [
   { label: 'Remote address', render: (peer) => peer.remoteAddresses.join(', ') || 'any', mono: true },
   {
     label: 'Local address',
-    render: (peer) => peer.localAddress || (peer.isSet.dhcpInterface ? 'from DHCP' : 'none'),
+    render: (peer) => peer.localAddress || (peer.dhcpInterface ? `from DHCP on ${peer.dhcpInterface}` : 'none'),
     mono: true,
   },
   { label: 'Authentication', render: (peer) => peer.authMode },

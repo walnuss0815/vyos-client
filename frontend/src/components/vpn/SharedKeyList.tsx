@@ -1,3 +1,4 @@
+import { useDhcpInterfaces } from '../../hooks/useDhcpInterfaces'
 import type { Queued } from '../../lib/queuedRows'
 import { compareStrings } from '../../lib/sortable'
 import {
@@ -40,6 +41,7 @@ const columns: Column<SharedKey>[] = [
 
 export default function SharedKeyList({ kind, keys }: { kind: SharedKeyKind; keys: Queued<SharedKey>[] }) {
   const { title, noun, help, idHint, idPlaceholder } = KINDS[kind]
+  const dhcpInterfaces = useDhcpInterfaces()
 
   function idError(id: string, own: string) {
     if (kind === 'psk') return
@@ -90,6 +92,15 @@ export default function SharedKeyList({ kind, keys }: { kind: SharedKeyKind; key
                   error={submitted && !values.isSet.secret && !values.secret?.trim() && 'Enter the key.'}
                   hint="The same on both sides."
                 />
+                {kind === 'psk' && (
+                  <ListField
+                    label="Addresses from DHCP on"
+                    placeholder="none"
+                    suggestions={dhcpInterfaces}
+                    {...field('dhcpInterfaces')}
+                    hint="Interfaces of this router whose address can change. It counts as another ID."
+                  />
+                )}
                 <SelectField
                   label="Format of the key"
                   options={['plaintext', 'base64', 'hex']}

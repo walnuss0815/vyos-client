@@ -10,6 +10,7 @@ import {
   type AccelPppSettings,
   type L2tpIpsec,
 } from '../../lib/vpnAccelPppForm'
+import type { EspGroup, IkeGroup } from '../../lib/vpnCryptoForm'
 import { fieldOf, missingError, type FormState } from '../../lib/formFields'
 import { hostNameError } from '../../lib/vpnFields'
 import CheckField from '../CheckField'
@@ -20,7 +21,7 @@ import SelectField from '../SelectField'
 import SettingsForm from '../SettingsForm'
 import SuggestField from '../SuggestField'
 import TextField from '../TextField'
-import { CertificateField } from './X509Fields'
+import X509Fields, { CertificateField } from './X509Fields'
 
 const NEGOTIATION = ['deny', 'allow', 'prefer', 'require']
 
@@ -32,10 +33,12 @@ interface AccelPppSettingsFormProps {
   pools: string[]
   ipv6Pools: string[]
   ipsecIsOn: boolean
+  ikeGroups: IkeGroup[]
+  espGroups: EspGroup[]
 }
 
 export default function AccelPppSettingsForm(props: AccelPppSettingsFormProps) {
-  const { kind, name, server, pools, ipv6Pools, ipsecIsOn } = props
+  const { kind, name, server, pools, ipv6Pools, ...ipsec } = props
 
   return (
     <SettingsForm<AccelPppSettings>
@@ -51,8 +54,8 @@ export default function AccelPppSettingsForm(props: AccelPppSettingsFormProps) {
         return (
           <Stack gap="sm">
             <TextField label="Description" {...field('description')} error={descriptionError(values.description)} />
-            <AuthenticationFields {...form} />
-            {kind === 'l2tp' && <L2tpFields {...form} ipsecIsOn={ipsecIsOn} />}
+            <AuthenticationFields {...form} kind={kind} />
+            {kind === 'l2tp' && <L2tpFields {...form} {...ipsec} />}
             {kind === 'sstp' && <SstpFields {...form} />}
             <Fieldset legend="Addresses">
               <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
@@ -91,6 +94,7 @@ export default function AccelPppSettingsForm(props: AccelPppSettingsFormProps) {
             </Fieldset>
             <LimitFields {...form} kind={kind} />
             <PppFields {...form} />
+            <Ipv6IdFields {...form} kind={kind} />
             <ScriptFields {...form} />
           </Stack>
         )
@@ -145,7 +149,7 @@ export function NoAuthWarning({ authMode }: { authMode: string }) {
   )
 }
 
-function AuthenticationFields(form: FormProps) {
+function AuthenticationFields({ kind, ...form }: FormProps & { kind: AccelPppKind }) {
   const { values } = form
   const field = fieldOf(form)
 
@@ -199,18 +203,185 @@ function AuthenticationFields(form: FormProps) {
             />
           </SimpleGrid>
         </OptionalFieldset>
+        <RadiusFields {...form} />
+        <RadiusLimitFields {...form} />
+        <RadiusChangeFields {...form} kind={kind} />
       </Stack>
     </Fieldset>
   )
 }
 
-function L2tpFields({ ipsecIsOn, ...form }: FormProps & { ipsecIsOn: boolean }) {
+function RadiusFields(form: FormProps) {
+  const { values } = form
+  const field = fieldOf(form)
+  const { radiusTries, radiusReportTimeout, radiusReportJitter, radiusSourceAddress, radiusNasAddress } = values
+  const { radiusPortId, radiusSigns, radiusNeedsSignature } = values
+  const texts = [radiusTries, radiusReportTimeout, radiusReportJitter, radiusSourceAddress, radiusNasAddress]
+
+  return (
+    <OptionalFieldset
+      legend="RADIUS: other options"
+      empty={texts.every((text) => text === '') && !radiusPortId && !radiusSigns && !radiusNeedsSignature}
+    >
+      <Stack gap="xs">
+        <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs">
+          <TextField
+            label="Tries"
+            inputMode="numeric"
+            placeholder="3"
+            {...field('radiusTries')}
+            error={numberError(radiusTries, 1, 20)}
+            hint="How often a server is asked before it counts as failed."
+          />
+          <TextField
+            label="End without reports (seconds)"
+            inputMode="numeric"
+            placeholder="3"
+            {...field('radiusReportTimeout')}
+            error={numberError(radiusReportTimeout, 0, 60)}
+            hint="A session ends if no server takes its reports for this long. 0 keeps it."
+          />
+          <TextField
+            label="Spread reports (seconds)"
+            inputMode="numeric"
+            placeholder="none"
+            {...field('radiusReportJitter')}
+            error={numberError(radiusReportJitter, 1, 60)}
+            hint="Moves each report by a random time up to this, so that they don't all come at once."
+          />
+          <TextField
+            label="Send from address"
+            placeholder="automatic"
+            {...field('radiusSourceAddress')}
+            error={ipAddressError(radiusSourceAddress, 'IPv4')}
+            hint="The address of this router that the RADIUS server knows."
+          />
+          <TextField
+            label="NAS address"
+            placeholder="none"
+            {...field('radiusNasAddress')}
+            error={ipAddressError(radiusNasAddress, 'IPv4')}
+            hint="The address that this router tells the RADIUS server as its own."
+          />
+        </SimpleGrid>
+        <CheckField
+          label="Sign the requests"
+          {...field('radiusSigns')}
+          hint="Protects against forged answers (Message-Authenticator). Older versions of VyOS don't have this option."
+        />
+        <CheckField
+          label="Only accept signed answers"
+          {...field('radiusNeedsSignature')}
+          hint="Sign the requests too, or the server may leave the signature out, and nobody can connect. Older versions of VyOS don't have this option."
+        />
+        <CheckField
+          label="Tell the server the interface of a client"
+          {...field('radiusPortId')}
+          hint="Sends its name with the sign-in (NAS-Port-Id)."
+        />
+      </Stack>
+    </OptionalFieldset>
+  )
+}
+
+function RadiusLimitFields(form: FormProps) {
+  const { values } = form
+  const field = fieldOf(form)
+  const { radiusLimits, radiusLimitAttribute, radiusLimitVendor, radiusLimitFactor } = values
+  const factor = radiusLimitFactor.trim()
+
+  return (
+    <OptionalFieldset
+      legend="RADIUS: speed limits"
+      empty={!radiusLimits && !radiusLimitAttribute && !radiusLimitVendor && !radiusLimitFactor}
+    >
+      <Stack gap="xs">
+        <CheckField label="Take the speed limit of each user from RADIUS" {...field('radiusLimits')} />
+        <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs">
+          <TextField
+            label="Attribute"
+            placeholder="Filter-Id"
+            {...field('radiusLimitAttribute')}
+            hint="The part of the answer that has the limit."
+          />
+          <TextField
+            label="Vendor"
+            placeholder="none"
+            {...field('radiusLimitVendor')}
+            hint="If the attribute belongs to one, such as Cisco."
+          />
+          <TextField
+            label="Factor"
+            inputMode="decimal"
+            placeholder="1"
+            {...field('radiusLimitFactor')}
+            error={
+              factor !== '' &&
+              !(/^\d+(\.\d+)?$/.test(factor) && Number(factor) >= 0.001 && Number(factor) <= 1000) &&
+              'Enter a number from 0.001 to 1000.'
+            }
+            hint="Limits are multiplied by it, such as 0.001 for a server that counts in bit/s."
+          />
+        </SimpleGrid>
+      </Stack>
+    </OptionalFieldset>
+  )
+}
+
+function RadiusChangeFields({ kind, ...form }: FormProps & { kind: AccelPppKind }) {
+  const { values } = form
+  const field = fieldOf(form)
+  const { changeAddress, changePort, changeKey, isSet } = values
+  const hasKey = changeKey === undefined ? isSet.changeKey : !!changeKey?.trim()
+
+  return (
+    <OptionalFieldset
+      legend="RADIUS: changes during a session"
+      empty={!changeAddress && !changePort && !changeKey && !isSet.changeKey}
+    >
+      <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs">
+        <TextField
+          label="Listen on address"
+          placeholder="none"
+          {...field('changeAddress')}
+          error={ipAddressError(changeAddress, 'IPv4')}
+          hint="An address of this router. The RADIUS server can then change or end sessions (CoA). Let only that server reach it."
+        />
+        <TextField
+          label="Port"
+          inputMode="numeric"
+          placeholder="1700"
+          {...field('changePort')}
+          error={numberError(changePort, 1, 65535)}
+        />
+        <SecretField
+          label="Key for changes"
+          placeholder="none"
+          {...field('changeKey')}
+          isSet={isSet.changeKey}
+          path={accelPppPath(kind, 'authentication', 'radius', 'dynamic-author', 'key')}
+          error={changeAddress.trim() !== '' && !hasKey && 'Enter the key that the RADIUS server uses for it.'}
+        />
+      </SimpleGrid>
+    </OptionalFieldset>
+  )
+}
+
+interface IpsecChoices {
+  /** Whether IPsec itself will be on after the commit. */
+  ipsecIsOn: boolean
+  /** What will exist after the commit. */
+  ikeGroups: IkeGroup[]
+  espGroups: EspGroup[]
+}
+
+function L2tpFields({ ipsecIsOn, ikeGroups, espGroups, ...form }: FormProps & IpsecChoices) {
   const { values, submitted } = form
   const field = fieldOf(form)
 
   return (
     <>
-      <L2tpIpsecFields {...field('ipsec')} submitted={submitted} ipsecIsOn={ipsecIsOn} />
+      <L2tpIpsecFields {...field('ipsec')} {...{ submitted, ipsecIsOn, ikeGroups, espGroups }} />
       <OptionalFieldset
         legend="L2TP server name"
         empty={!values.lnsHostName && !values.lnsSecret && !values.isSet.lnsSecret}
@@ -237,16 +408,16 @@ function L2tpFields({ ipsecIsOn, ...form }: FormProps & { ipsecIsOn: boolean }) 
   )
 }
 
-interface L2tpIpsecFieldsProps {
+interface L2tpIpsecFieldsProps extends IpsecChoices {
   value: L2tpIpsec
   onChange: (value: L2tpIpsec) => void
   submitted: boolean
-  /** Whether IPsec itself will be on after the commit. */
-  ipsecIsOn: boolean
 }
 
-export function L2tpIpsecFields({ value, onChange, submitted, ipsecIsOn }: L2tpIpsecFieldsProps) {
-  const { mode, secret, isSet } = value
+export function L2tpIpsecFields(props: L2tpIpsecFieldsProps) {
+  const { value, onChange, submitted, ipsecIsOn, ikeGroups, espGroups } = props
+  const { mode, secret, isSet, ikeGroup, espGroup } = value
+  const path = accelPppPath('l2tp', 'ipsec-settings', 'authentication')
 
   return (
     <Fieldset legend="IPsec">
@@ -270,10 +441,14 @@ export function L2tpIpsecFields({ value, onChange, submitted, ipsecIsOn }: L2tpI
           </Alert>
         )}
         {mode === 'x509' && (
-          <Alert color="yellow" py="xs">
-            Set the certificate in the Config Tree, under vpn l2tp remote-access ipsec-settings authentication x509.
-            VyOS rejects the commit without it.
-          </Alert>
+          <X509Fields
+            value={value.x509}
+            onChange={(x509) => onChange({ ...value, x509 })}
+            path={[...path, 'x509']}
+            submitted={submitted}
+            caRequired
+            caHint="The CA of this certificate, and those that signed the certificates of the clients. Every client needs one. Add them under PKI."
+          />
         )}
         {mode === 'pre-shared-secret' && (
           <SecretField
@@ -282,13 +457,31 @@ export function L2tpIpsecFields({ value, onChange, submitted, ipsecIsOn }: L2tpI
             value={secret}
             onChange={(secret) => onChange({ ...value, secret })}
             isSet={isSet.secret}
-            path={accelPppPath('l2tp', 'ipsec-settings', 'authentication', 'pre-shared-secret')}
+            path={[...path, 'pre-shared-secret']}
             error={submitted && !isSet.secret && !secret?.trim() && 'Enter the secret.'}
             hint="All clients need it, in addition to their password."
           />
         )}
         {mode && (
           <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+            <SelectField
+              label="IKE group"
+              options={ikeGroups.map((group) => group.name)}
+              empty="Built-in"
+              value={ikeGroup}
+              onChange={(ikeGroup) => onChange({ ...value, ikeGroup })}
+              error={missingError(ikeGroup, ikeGroups.map((group) => group.name), 'IKE group')}
+              hint="The built-in proposals are old and weak, but every client knows them. Add groups under IPsec Crypto Groups."
+            />
+            <SelectField
+              label="ESP group"
+              options={espGroups.map((group) => group.name)}
+              empty="Built-in"
+              value={espGroup}
+              onChange={(espGroup) => onChange({ ...value, espGroup })}
+              error={missingError(espGroup, espGroups.map((group) => group.name), 'ESP group')}
+              hint="How the traffic is encrypted, by default with the same weak choice as for IKE."
+            />
             <TextField
               label="IKE lifetime (seconds)"
               inputMode="numeric"
@@ -296,6 +489,7 @@ export function L2tpIpsecFields({ value, onChange, submitted, ipsecIsOn }: L2tpI
               value={value.ikeLifetime}
               onChange={(ikeLifetime) => onChange({ ...value, ikeLifetime })}
               error={numberError(value.ikeLifetime, 30, 86400)}
+              hint="Only without a group, which has its own."
             />
             <TextField
               label="ESP lifetime (seconds)"
@@ -304,6 +498,7 @@ export function L2tpIpsecFields({ value, onChange, submitted, ipsecIsOn }: L2tpI
               value={value.espLifetime}
               onChange={(espLifetime) => onChange({ ...value, espLifetime })}
               error={numberError(value.espLifetime, 30, 86400)}
+              hint="Only without a group, which has its own."
             />
           </SimpleGrid>
         )}
@@ -433,6 +628,7 @@ function PppFields(form: FormProps) {
     values.ipv6,
     values.fwmark,
     values.logLevel,
+    values.interfaceCache,
   ]
   const positiveError = (value: string) => numberError(value, 0, Number.MAX_SAFE_INTEGER) && 'Enter a number.'
 
@@ -511,6 +707,14 @@ function PppFields(form: FormProps) {
             {...field('logLevel')}
             hint="0 logs nothing, 5 everything."
           />
+          <TextField
+            label="Interfaces kept ready"
+            inputMode="numeric"
+            placeholder="none"
+            {...field('interfaceCache')}
+            error={numberError(values.interfaceCache, 1, 256000)}
+            hint="Reuses the interfaces of ended sessions, which helps if many clients come and go."
+          />
         </SimpleGrid>
         <CheckField
           label="No PPP compression (CCP)"
@@ -518,6 +722,60 @@ function PppFields(form: FormProps) {
           hint="Some clients have problems with it."
         />
         <CheckField label="SNMP master agent" {...field('snmp')} hint="The server answers SNMP requests itself." />
+      </Stack>
+    </OptionalFieldset>
+  )
+}
+
+const interfaceIdError = (input: string, words: string[]) =>
+  input.trim() !== '' &&
+  !words.includes(input.trim()) &&
+  // VyOS only accepts decimal digits here.
+  !/^\d+(:\d+){3}$/.test(input.trim()) &&
+  `Enter ${words.join(', ')} or four numbers like 0:0:0:1.`
+
+function Ipv6IdFields({ kind, ...form }: FormProps & { kind: AccelPppKind }) {
+  const { values } = form
+  const field = fieldOf(form)
+  const { ipv6Id, ipv6PeerId, ipv6PeerSecret, ipv6AcceptPeerId, isSet } = values
+  const secret = ipv6PeerSecret?.trim()
+
+  return (
+    <OptionalFieldset
+      legend="IPv6 interface IDs"
+      empty={!ipv6Id && !ipv6PeerId && !ipv6PeerSecret && !ipv6AcceptPeerId && !isSet.ipv6PeerSecret}
+    >
+      <Stack gap="xs">
+        <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs">
+          <SuggestField
+            label="Of this router"
+            placeholder="automatic"
+            suggestions={['random']}
+            {...field('ipv6Id')}
+            error={interfaceIdError(ipv6Id, ['random'])}
+            hint="The second half of its IPv6 address."
+          />
+          <SuggestField
+            label="Of a client"
+            placeholder="automatic"
+            suggestions={['random', 'ipv4-addr', 'calling-sid']}
+            {...field('ipv6PeerId')}
+            error={interfaceIdError(ipv6PeerId, ['random', 'ipv4-addr', 'calling-sid'])}
+            hint="ipv4-addr takes it from the IPv4 address of the client, and calling-sid from where it calls."
+          />
+          <SecretField
+            label="Secret for calling-sid"
+            placeholder="none"
+            {...field('ipv6PeerSecret')}
+            isSet={isSet.ipv6PeerSecret}
+            path={accelPppPath(kind, 'ppp-options', 'ipv6-peer-interface-id-secret')}
+            error={
+              secret && !/^[!-~]{16,128}$/.test(secret) && 'Enter 16 to 128 letters, digits or signs without spaces.'
+            }
+            hint="Current versions of VyOS need it for calling-sid, so that nobody can guess the addresses. Older ones don't have this option."
+          />
+        </SimpleGrid>
+        <CheckField label="Let clients choose their own" {...field('ipv6AcceptPeerId')} />
       </Stack>
     </OptionalFieldset>
   )

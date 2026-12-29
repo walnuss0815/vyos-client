@@ -63,6 +63,8 @@ func virtualInterfacesOutput(elapsed time.Duration) []map[string]any {
 		{"tun0", "IPv6 from a tunnel broker", "UNKNOWN", 1480, up, []address{{"inet6", "2001:db8:66::2", 64}}, 7.4e9 + 5200*t, 1.1e9 + 900*t},
 		{"tun1", "Branch office Bonn", "UNKNOWN", 1476, up, []address{{"inet", "10.40.255.1", 30}}, 2.3e9 + 800*t, 3.8e9 + 2100*t},
 		{"tun2", "Old lab", "DOWN", 1476, []string{"BROADCAST"}, nil, 0, 0},
+		{"tun10", "Field sites (DMVPN)", "UNKNOWN", 1472, up, []address{{"inet", "10.99.0.1", 32}}, 412e6 + 300*t, 655e6 + 700*t},
+		{"tun11", "Partner network (DMVPN)", "UNKNOWN", 1472, up, []address{{"inet", "10.98.4.12", 32}}, 0, 48e3 + 9*t},
 		{"dum0", "Address for monitoring", "UNKNOWN", 1500, up, []address{{"inet", "10.255.255.1", 32}, {"inet6", "fd00:1234:5678:ff::1", 128}}, 0, 48e3},
 		{"vti0", "Datacenter", "DOWN", 1500, []string{"NOARP"}, []address{{"inet", "10.255.0.1", 30}}, 0, 0},
 		{"vti1", "For a new branch", "DOWN", 1500, []string{"NOARP"}, []address{{"inet", "10.255.0.5", 30}}, 0, 0},

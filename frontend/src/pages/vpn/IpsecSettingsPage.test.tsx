@@ -51,6 +51,31 @@ describe('IpsecSettingsPage', () => {
     ])
   })
 
+  it('warns only if a change cuts the tunnels', async () => {
+    renderWithProviders(<IpsecSettingsPage />)
+    await screen.findByRole('group', { name: 'IPsec' })
+    await userEvent.clear(field('Retries'))
+    await click('Log')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Level' }), '2')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await click('Protection against floods')
+    await fill(field('Threads'), '3')
+    expect(screen.getByText('Enter a number from 4 to 1024.')).toBeInTheDocument()
+    expect(screen.getByText(/vyos restarts ipsec for the changed limits/i)).toBeInTheDocument()
+    await fill(field('Threads'), '32')
+    await fill(field('Block one address from'), '20')
+    await userEvent.type(screen.getByRole('combobox', { name: 'Only on interfaces' }), 'eth0{Enter}')
+    expect(screen.getByText(/only counts after its next start/i)).toBeInTheDocument()
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'delete', path: path('options', 'retransmission', 'attempts') },
+      { op: 'set', path: path('interface'), value: 'eth0', additive: true },
+      { op: 'set', path: path('options', 'threads'), value: '32' },
+      { op: 'set', path: path('options', 'dos-protection', 'block-threshold'), value: '20' },
+      { op: 'set', path: path('log', 'level'), value: '2' },
+    ])
+  })
+
   it('removes IPsec only after it said what is cut', async () => {
     renderWithProviders(<IpsecSettingsPage />)
     const dialog = await openDrawer('Remove IPsec')

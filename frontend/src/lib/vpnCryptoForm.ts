@@ -259,6 +259,8 @@ export interface SharedKey {
   ids: string[]
   secret: Secret
   secretType: string
+  /** Only pre-shared keys: whose address is another ID. */
+  dhcpInterfaces: string[]
   isSet: { secret: boolean }
 }
 
@@ -269,6 +271,7 @@ export const blankSharedKey = (): SharedKey => ({
   ids: [],
   secret: undefined,
   secretType: '',
+  dhcpInterfaces: [],
   isSet: { secret: false },
 })
 
@@ -276,6 +279,7 @@ const SHARED_KEY_PATHS: FieldPaths<SharedKeyFields> = {
   ids: ['id'],
   secret: ['secret'],
   secretType: ['secret-type'],
+  dhcpInterfaces: ['dhcp-interface'],
 }
 
 export const sharedKeyPath = (kind: SharedKeyKind, name: string) => ipsecPath('authentication', kind, name)

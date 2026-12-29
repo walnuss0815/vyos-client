@@ -42,7 +42,7 @@ export default function AccelPppPools({ kind, name, pools, ipv6Pools, settings }
     if (uses.length > 0) return `${uses.join(' ')} VyOS rejects the commit until nothing uses it.`
   }
 
-  function prefixesError(prefix: string, all: Ipv6ClientPool['prefixes'], submitted: boolean) {
+  function prefixesError(prefix: string, all: { prefix: string }[], submitted: boolean) {
     if (!prefix) return submitted && 'Enter a prefix.'
     if (all.filter((other) => other.prefix.trim() === prefix).length > 1) return 'Already in the list.'
     return prefixError(prefix, true)
@@ -118,6 +118,11 @@ export default function AccelPppPools({ kind, name, pools, ipv6Pools, settings }
               pool.prefixes.map(({ prefix, mask }) => `${prefix} (/${mask || '64'} each)`).join(', ') || 'none',
             mono: true,
           },
+          {
+            label: 'For devices behind clients',
+            render: (pool) => pool.delegates.map(({ prefix, length }) => `${prefix} (/${length || '?'} each)`).join(', '),
+            mono: true,
+          },
         ]}
         form={(pool, onClose) => (
           <EntryDrawer<Ipv6ClientPool>
@@ -126,41 +131,77 @@ export default function AccelPppPools({ kind, name, pools, ipv6Pools, settings }
             namePlaceholder="clients6"
             checkName={poolNameError}
             entry={pool}
-            blank={{ name: '', prefixes: [] }}
+            blank={{ name: '', prefixes: [], delegates: [] }}
             rows={ipv6Pools}
             toOps={(before, after) => ipv6ClientPoolToOps(kind, before, after)}
             onClose={onClose}
           >
             {({ values, update, submitted }) => (
-              <EntriesField
-                legend="Prefixes"
-                entryName="prefix"
-                entries={values.prefixes}
-                onChange={(prefixes) => update('prefixes', prefixes)}
-                blank={() => ({ prefix: '', mask: '' })}
-              >
-                {(entry, change, isNew) => (
-                  <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
-                    <TextField
-                      label="Prefix"
-                      required={isNew}
-                      disabled={!isNew}
-                      placeholder="2001:db8:50::/48"
-                      value={entry.prefix}
-                      onChange={(prefix) => change({ prefix })}
-                      error={isNew && prefixesError(entry.prefix.trim(), values.prefixes, submitted)}
-                    />
-                    <TextField
-                      label="Length for each client"
-                      inputMode="numeric"
-                      placeholder="64"
-                      value={entry.mask}
-                      onChange={(mask) => change({ mask })}
-                      error={numberError(entry.mask, 48, 128)}
-                    />
-                  </SimpleGrid>
-                )}
-              </EntriesField>
+              <>
+                <EntriesField
+                  legend="Prefixes"
+                  entryName="prefix"
+                  entries={values.prefixes}
+                  onChange={(prefixes) => update('prefixes', prefixes)}
+                  blank={() => ({ prefix: '', mask: '' })}
+                >
+                  {(entry, change, isNew) => (
+                    <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+                      <TextField
+                        label="Prefix"
+                        required={isNew}
+                        disabled={!isNew}
+                        placeholder="2001:db8:50::/48"
+                        value={entry.prefix}
+                        onChange={(prefix) => change({ prefix })}
+                        error={isNew && prefixesError(entry.prefix.trim(), values.prefixes, submitted)}
+                      />
+                      <TextField
+                        label="Length for each client"
+                        inputMode="numeric"
+                        placeholder="64"
+                        value={entry.mask}
+                        onChange={(mask) => change({ mask })}
+                        error={numberError(entry.mask, 48, 128)}
+                      />
+                    </SimpleGrid>
+                  )}
+                </EntriesField>
+                <EntriesField
+                  legend="Networks for the devices behind a client"
+                  entryName="network"
+                  entries={values.delegates}
+                  onChange={(delegates) => update('delegates', delegates)}
+                  blank={() => ({ prefix: '', length: '' })}
+                  error={values.delegates.length > 0 && values.prefixes.length === 0 && 'VyOS also needs a prefix above.'}
+                >
+                  {(entry, change, isNew) => (
+                    <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+                      <TextField
+                        label="Hand out from"
+                        required={isNew}
+                        disabled={!isNew}
+                        placeholder="2001:db8:100::/40"
+                        value={entry.prefix}
+                        onChange={(prefix) => change({ prefix })}
+                        error={isNew && prefixesError(entry.prefix.trim(), values.delegates, submitted)}
+                        hint="Clients that are routers themselves can ask for a network of their own (DHCPv6 prefix delegation)."
+                      />
+                      <TextField
+                        label="Length for each client"
+                        required
+                        inputMode="numeric"
+                        placeholder="56"
+                        value={entry.length}
+                        onChange={(length) => change({ length })}
+                        error={
+                          (submitted && !entry.length.trim() && 'Enter a length.') || numberError(entry.length, 32, 64)
+                        }
+                      />
+                    </SimpleGrid>
+                  )}
+                </EntriesField>
+              </>
             )}
           </EntryDrawer>
         )}

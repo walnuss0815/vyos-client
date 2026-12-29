@@ -13,12 +13,14 @@ const PKI = {
   'key-pair': { own: { private: { key: '••••' }, public: { key: '••••' } }, theirs: { public: { key: '••••' } } },
 }
 
+const INTERFACES = { ethernet: { eth0: { address: 'dhcp' }, eth1: { address: '192.168.1.1/24' } }, vti: { vti0: {}, vti1: {} } }
+
 /** Answers with this configuration, and with some certificates and keys. */
-export function loadVpn(vpn: unknown) {
+export function loadVpn(vpn: unknown, { interfaces = INTERFACES, protocols = {} }: Record<string, unknown> = {}) {
   server.use(
     http.get('/api/config/tree', ({ request }) => {
       const path = new URL(request.url).searchParams.get('path')
-      return HttpResponse.json({ data: { vpn, pki: PKI }[path ?? ''] ?? {} })
+      return HttpResponse.json({ data: { vpn, interfaces, protocols, pki: PKI }[path ?? ''] ?? {} })
     }),
   )
 }

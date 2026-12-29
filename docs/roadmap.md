@@ -21,7 +21,7 @@ an entry.
 | High Availability | VRRP, Virtual Servers, Conntrack-sync | - |
 | Firewall | Zones, Rulesets, Groups, Global Options | bridge rulesets, the `raw` chains, flowtables |
 | NAT | Source, Destination, Static, NAT66, NAT64, Translations | CGNAT, a redirect to the same port of the router |
-| VPN | IPsec Crypto Groups, IPsec Site-to-Site, IPsec Remote Access, IPsec Settings, L2TP, PPTP, SSTP, OpenConnect, state of WireGuard and OpenVPN | DMVPN profiles, files for OpenVPN clients, certificates and groups for IPsec with L2TP, identity-based configuration of OpenConnect |
+| VPN | IPsec Crypto Groups, IPsec Site-to-Site, IPsec Remote Access, IPsec Settings, DMVPN, L2TP, PPTP, SSTP, OpenConnect, state of WireGuard and OpenVPN | files for OpenVPN clients |
 | Policy | Prefix Lists, Lists, Route Maps, Local Route, Policy Routes | access lists, less common matches and changes of route maps |
 | PKI | Certificate Authorities, Certificates (also with ACME), Key Material (also for OpenSSH and OpenVPN), Defaults | - |
 | Service | DHCP server (also with client classes, updates of a DNS server and high availability), relay and leases, DHCPv6 server, relay and leases, router advertisements, NDP proxy, DNS forwarding with own records, Dynamic DNS, mDNS repeater, HTTPS API, SSH, console server, LLDP, SNMP, monitoring (Prometheus, Zabbix, network events), NTP, TFTP server, broadcast relay, event handler | webproxy, config-sync, IPoE and PPPoE server, Suricata, Telegraf, the blackbox exporter, SLA, stunnel, AWS gateway load balancer |

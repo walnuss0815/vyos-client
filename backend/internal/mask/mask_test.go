@@ -316,6 +316,32 @@ func TestRedactSetCommands_SensitivePaths(t *testing.T) {
 	}
 }
 
+// The tree, the set commands and the history each have a function of their own.
+func TestVPNSecretsAreMasked(t *testing.T) {
+	for _, path := range []string{
+		"vpn l2tp remote-access authentication radius dynamic-author key",
+		"vpn sstp authentication radius server 192.0.2.9 key",
+		"vpn pptp remote-access ppp-options ipv6-peer-interface-id-secret",
+		"vpn l2tp remote-access ipsec-settings authentication x509 passphrase",
+		"vpn ipsec profile offices authentication pre-shared-secret",
+		"vpn ipsec authentication ppk offices secret",
+		"protocols nhrp tunnel tun0 authentication",
+	} {
+		words := strings.Fields(path)
+		last := len(words) - 1
+		tree := mask.Tree(map[string]any{words[last]: "hunter2"}, words[:last])
+		if want := map[string]any{words[last]: mask.MaskPlaceholder}; !reflect.DeepEqual(tree, want) {
+			t.Errorf("Tree(%s) = %v", path, tree)
+		}
+		if got := mask.RedactSetCommands("set " + path + " 'hunter2'"); strings.Contains(got, "hunter2") {
+			t.Errorf("RedactSetCommands = %s", got)
+		}
+		if got := mask.Words(append(words, "hunter2")); got[len(words)] != mask.MaskPlaceholder {
+			t.Errorf("Words = %v", got)
+		}
+	}
+}
+
 func TestWireGuardKeysAreMasked(t *testing.T) {
 	path := []string{"interfaces", "wireguard", "wg0"}
 	tree := mask.Tree(map[string]any{

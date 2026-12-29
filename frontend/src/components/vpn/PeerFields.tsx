@@ -18,6 +18,7 @@ import SuggestField from '../SuggestField'
 import TextField from '../TextField'
 import { EspGroupField, IkeGroupField } from './CryptoGroupFields'
 import LocalAddressField from './LocalAddressField'
+import PostQuantumFields, { ChildlessField, SecondSessionField } from './PostQuantumFields'
 import X509Fields from './X509Fields'
 
 type PeerFieldsProps = FormState<Peer> & PeerChoices
@@ -51,11 +52,7 @@ export function PeerConnectionFields({ ikeGroups, espGroups, ...form }: PeerFiel
           check={peerAddressError}
           hint="Addresses or host names of the other side. Without one, it can connect from anywhere."
         />
-        <LocalAddressField
-          {...field('localAddress')}
-          submitted={submitted}
-          hasDhcpInterface={values.isSet.dhcpInterface}
-        />
+        <LocalAddressField form={form} onlyOne={usesVti(values)} />
         <IkeGroupField
           groups={ikeGroups}
           {...field('ikeGroup')}
@@ -320,28 +317,12 @@ export function PeerVtiFields({ espGroups, ...form }: PeerFieldsProps) {
 export function PeerOptionFields({ ikeGroups, ppks, ...form }: PeerFieldsProps) {
   const { values } = form
   const field = fieldOf(form)
-  const { ppkId, ppkRequired, childless, reauth } = values
+  const { childless, reauth } = values
   const needsIkev2 = ikev2Error(values, ikeGroups)
 
   return (
     <>
-      <OptionalFieldset legend="Post-quantum key" empty={!ppkId && !ppkRequired}>
-        <Stack gap="xs">
-          <SuggestField
-            label="Key ID"
-            placeholder="none"
-            suggestions={[...new Set(ppks.flatMap((key) => key.ids))]}
-            {...field('ppkId')}
-            error={(ppkId || ppkRequired) && needsIkev2}
-            hint="One of the IDs of a post-quantum key from IPsec Crypto Groups. Older versions of VyOS don't have this option."
-          />
-          <CheckField
-            label="Required"
-            {...field('ppkRequired')}
-            hint="Without the key on the other side, there is no connection."
-          />
-        </Stack>
-      </OptionalFieldset>
+      <PostQuantumFields form={form} ppks={ppks} error={needsIkev2} />
       <Fieldset legend="Options">
         <Stack gap="xs">
           <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
@@ -368,14 +349,8 @@ export function PeerOptionFields({ ikeGroups, ppks, ...form }: PeerFieldsProps) 
               error={reauth === 'yes' && needsIkev2}
               hint="With each new key, which interrupts the tunnel for a moment. inherit takes the setting of the IKE group."
             />
-            <SelectField
-              label="Childless IKE"
-              options={['allow', 'prefer', 'force', 'never']}
-              empty="Not set"
-              {...field('childless')}
-              error={childless && needsIkev2}
-              hint="Connects first and sets up the tunnels afterwards. Recommended with a post-quantum key. Older versions of VyOS don't have this option."
-            />
+            <ChildlessField {...field('childless')} error={childless && needsIkev2} />
+            <SecondSessionField {...field('unique')} hint="Older versions of VyOS don't have this option." />
           </SimpleGrid>
           <ListField
             label="Virtual addresses"
