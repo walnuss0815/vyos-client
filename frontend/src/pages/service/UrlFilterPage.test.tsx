@@ -12,10 +12,10 @@ const LISTEN = { 'listen-address': { '192.168.1.1': { 'disable-transparent': {} 
 const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
 const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
 
-async function open(webproxy: unknown) {
+async function open(webproxy: unknown, system: unknown = {}) {
   server.use(
     http.get('/api/config/tree', ({ request }) =>
-      HttpResponse.json({ data: new URL(request.url).searchParams.get('path') === 'service' ? { webproxy } : {} }),
+      HttpResponse.json({ data: new URL(request.url).searchParams.get('path') === 'service' ? { webproxy } : system }),
     ),
   )
   renderWithProviders(<UrlFilterPage />)
@@ -57,6 +57,18 @@ describe('UrlFilterPage', () => {
     expect(queuedOps()).toHaveLength(6)
     expect(await screen.findByRole('link', { name: 'scheduled task webproxy-lists' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Download every week' })).not.toBeInTheDocument()
+  })
+
+  it('leaves tasks of the user with the same names alone', async () => {
+    server.use(http.get('/api/service/webproxy/lists', () => HttpResponse.json({ categories: [] })))
+    const task = { interval: '1h', executable: { path: '/bin/a', arguments: '-x' } }
+    await open(
+      { ...LISTEN, 'url-filtering': { squidguard: {} } },
+      { 'task-scheduler': { task: { 'webproxy-lists': task, 'webproxy-lists-use': task } } },
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Download every week' }))
+    expect(new Set(queuedOps().map(({ path }) => path[3]))).toEqual(new Set(['webproxy-lists-2', 'webproxy-lists-use-2']))
+    expect(await screen.findByRole('link', { name: 'scheduled task webproxy-lists-2' })).toBeInTheDocument()
   })
 
   it('warns when a rule switches the whole filter off', async () => {

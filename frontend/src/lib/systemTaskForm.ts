@@ -39,6 +39,14 @@ export const blankTask = (): SystemTask => ({
   arguments: '',
 })
 
+/** `name`, or with a number if there is such a task already. */
+export function freeTaskName(name: string, tasks: SystemTask[]): string {
+  const isTaken = (candidate: string) => tasks.some((task) => task.name === candidate)
+  let free = name
+  for (let i = 2; isTaken(free); i++) free = `${name}-${i}`
+  return free
+}
+
 export function parseTasks(system: unknown): SystemTask[] {
   return childEntries(child(system, 'task-scheduler'), 'task').map(([name, node]) => {
     const fields = readFields<TaskFields>(node, blankTask(), PATHS)

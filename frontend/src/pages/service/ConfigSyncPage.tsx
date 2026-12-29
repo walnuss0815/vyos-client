@@ -162,7 +162,9 @@ function ConfigSyncForm({ config, onClose }: { config: QueuedNode<ConfigSyncValu
                   Choose what is safe for most VRRP pairs
                 </Button>
                 <Text size="xs" c="dimmed">
-                  Rules name interfaces, so both routers need interfaces with the same names.
+                  Rules name interfaces, so both routers need interfaces with the same names. Rules with an address of
+                  only one router don&apos;t fit the other one: use groups with the addresses of both, or the shared
+                  address.
                 </Text>
                 {submitted && sections.length === 0 && <Input.Error size="xs">Choose at least one part.</Input.Error>}
                 {warnings.length > 0 && (
@@ -218,9 +220,10 @@ function ConfigSyncForm({ config, onClose }: { config: QueuedNode<ConfigSyncValu
             </Fieldset>
 
             <Alert color="yellow" py="xs" title="Look at the second router after the first commit">
-              VyOS copies a part when a commit changes something in it, not right away. The commit here succeeds even if
-              the second router can&apos;t be reached or refuses the changes, and this app can&apos;t show it. The
-              second router doesn&apos;t save what it gets: save its configuration there, or it is gone after a reboot.
+              VyOS copies all chosen parts when a commit changes something in one of them, not right away. The commit
+              here succeeds even if the second router can&apos;t be reached or refuses the changes, and this app
+              can&apos;t show it. The second router doesn&apos;t save what it gets: save its configuration there, or it
+              is gone after a reboot.
             </Alert>
           </Stack>
         )

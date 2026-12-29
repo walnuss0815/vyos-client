@@ -17,7 +17,8 @@ import {
   startUrlFilterOps,
   urlFilterToOps,
 } from './serviceWebproxyFilterForm'
-import { blankTask } from './systemTaskForm'
+import { applyOp, type Queued } from './queuedRows'
+import { blankTask, parseTasks, type SystemTask } from './systemTaskForm'
 
 const PATH = ['service', 'webproxy', 'url-filtering', 'squidguard']
 const FILTER = {
@@ -95,8 +96,17 @@ it('checks names and pages', () => {
 })
 
 it('adds a task for the lists and one that has the proxy use them', () => {
-  const ops = listsTaskOps()
-  expect(new Set(ops.map(({ path }) => path[3]))).toEqual(new Set(['webproxy-lists', 'webproxy-lists-use']))
+  const names = (tasks: Queued<SystemTask>[]) => [...new Set(listsTaskOps(tasks).map(({ path }) => path[3]))]
+  expect(names([])).toEqual(['webproxy-lists', 'webproxy-lists-use'])
+  const others = ['webproxy-lists', 'webproxy-lists-use'].map((name) => ({ ...blankTask(), name, program: '/bin/a' }))
+  expect(names(others)).toEqual(['webproxy-lists-2', 'webproxy-lists-use-2'])
   expect(listsTaskOf([{ ...blankTask(), program: '/bin/webproxy_update_blacklist.sh' }])).toBeDefined()
   expect(listsTaskOf([blankTask()])).toBeUndefined()
+})
+
+it('uses the second task again if only the first one is gone', () => {
+  const { system } = listsTaskOps([]).reduce(applyOp, {} as unknown) as { system: unknown }
+  const use = parseTasks(system).find(({ name }) => name === 'webproxy-lists-use')!
+  expect(new Set(listsTaskOps([use]).map(({ path }) => path[3]))).toEqual(new Set(['webproxy-lists']))
+  expect(listsTaskOps([{ ...use, queued: 'deleted' }]).map(({ path }) => path[3])).toContain('webproxy-lists-use-2')
 })

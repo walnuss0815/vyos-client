@@ -92,6 +92,25 @@ describe('SuricataPage', () => {
     )
   })
 
+  it('leaves tasks of the user with the same name alone, also queued ones', async () => {
+    server.use(http.get('/api/service/suricata/rules', () => HttpResponse.json({ present: false })))
+    const task = ['system', 'task-scheduler', 'task']
+    load(SURICATA, {
+      'task-scheduler': { task: { 'suricata-rules': { interval: '1h', executable: { path: '/bin/a', arguments: '-x' } } } },
+    })
+    usePendingChangesStore
+      .getState()
+      .add({ op: { op: 'set', path: [...task, 'suricata-rules-2', 'interval'], value: '2h' }, label: '' })
+    await open()
+    await userEvent.click(await screen.findByRole('button', { name: 'Download every night' }))
+    expect(
+      queuedOps()
+        .slice(1)
+        .map(({ path }) => path.slice(0, 4)),
+    ).toEqual(Array(2).fill([...task, 'suricata-rules-3']))
+    expect(screen.getByRole('link', { name: 'scheduled task suricata-rules-3' })).toBeInTheDocument()
+  })
+
   it('says where the results are', async () => {
     load(SURICATA)
     await open()

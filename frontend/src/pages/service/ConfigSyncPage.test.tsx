@@ -39,6 +39,8 @@ describe('ConfigSyncPage', () => {
     expect(screen.getByText('Choose one.')).toBeInTheDocument()
     expect(screen.getByText('Choose at least one part.')).toBeInTheDocument()
     expect(queuedOps()).toEqual([])
+    expect(screen.getByText(/use groups with the addresses of both/)).toBeInTheDocument()
+    expect(screen.getByText(/copies all chosen parts/)).toBeInTheDocument()
 
     await fill(screen.getByRole('textbox', { name: 'Address' }), '192.0.2.2')
     await fill(screen.getByLabelText(/^API key/), 'hunter2')

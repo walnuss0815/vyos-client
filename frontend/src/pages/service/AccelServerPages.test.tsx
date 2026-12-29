@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
 import { fill, renderWithProviders } from '../../test/testUtils'
 import {
@@ -243,6 +244,63 @@ describe('IPoE server', () => {
     ])
     await userEvent.click(screen.getByRole('button', { name: `Restore ${target}` }))
     expect(queuedOps()).toHaveLength(2)
+  })
+
+  describe('with several devices on an interface', () => {
+    const THIRD = '02:00:00:00:00:03'
+    const button = (action: string, mac: string) => click(`${action} IPoE server device ${mac} on eth2`)
+    const deleted = () =>
+      [MAC, OTHER, THIRD].filter((mac) =>
+        screen.queryByRole('button', { name: `Restore IPoE server device ${mac} on eth2` }),
+      )
+
+    async function open(...addresses: string[]) {
+      const eth2 = { mac: Object.fromEntries(addresses.map((mac) => [mac, {}])) }
+      loadService({ 'ipoe-server': { interface: { eth2: {} }, authentication: { interface: { eth2 } } } })
+      renderWithProviders(<IpoeServerPage />)
+      await screen.findByRole('region', { name: 'Devices' })
+    }
+
+    it.each([
+      [MAC, OTHER, THIRD],
+      [MAC, THIRD, OTHER],
+      [OTHER, MAC, THIRD],
+      [OTHER, THIRD, MAC],
+      [THIRD, MAC, OTHER],
+      [THIRD, OTHER, MAC],
+    ])('restores only the chosen one: %s, %s, %s', async (first, second, third) => {
+      await open(MAC, OTHER, THIRD)
+      for (const mac of [MAC, OTHER, THIRD]) await button('Delete', mac)
+      expect(queuedOps().at(-1)).toEqual({ op: 'delete', path: macs('eth2') })
+      await button('Restore', first)
+      expect(deleted()).toEqual([MAC, OTHER, THIRD].filter((mac) => mac !== first))
+      expect(queuedOps()).not.toContainEqual({ op: 'delete', path: macs('eth2') })
+      await button('Restore', second)
+      expect(deleted()).toEqual([third])
+      await button('Restore', third)
+      expect(queuedOps()).toEqual([])
+    })
+
+    it('restores only one of an interface that was deleted as a whole', async () => {
+      usePendingChangesStore.getState().add({ op: { op: 'delete', path: macs('eth2') }, label: '' })
+      await open(MAC, OTHER)
+      expect(deleted()).toEqual([MAC, OTHER])
+      await button('Restore', MAC)
+      expect(queuedOps()).toEqual([{ op: 'delete', path: macs('eth2', 'mac', OTHER) }])
+    })
+
+    it('keeps the others deleted when a new one is dropped', async () => {
+      await open(OTHER)
+      await openDrawer('Add device')
+      await fill(field('MAC address'), MAC)
+      await queueDrawer()
+      await button('Delete', OTHER)
+      await button('Delete', MAC)
+      expect(deleted()).toEqual([OTHER])
+      expect(queuedOps().at(-1)).toEqual({ op: 'delete', path: macs('eth2') })
+      await button('Restore', OTHER)
+      expect(queuedOps()).toEqual([])
+    })
   })
 
   it('keeps a network and VLANs apart, and needs an own address for another DHCP server', async () => {
