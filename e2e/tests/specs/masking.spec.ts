@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { login } from './helpers'
 
 test('masks the real VyOS API key in the Config Tree page', async ({ page }) => {

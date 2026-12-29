@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { commitPendingChanges, login, queueSettings, resetConfig, setConfig, settingsForm, textField } from './helpers'
 
 const COMMUNITY = 'e2e-hidden-community'

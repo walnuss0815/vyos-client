@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { choiceField, login, tableRow, textField } from './helpers'
 
 test('shows, searches and switches the logs of the router', async ({ page }) => {

@@ -1,5 +1,7 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { configValue, login, openDrawer, queueDrawer, resetConfig, stopTimer, textField } from './helpers'
+
+test.use({ recordOptions: false })
 
 const VRF_NAME = 'E2EKEEP'
 const DOMAIN = ['system', 'domain-name']

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { login } from './helpers'
 
 test('logs in and shows real data from the VyOS VM on the Dashboard', async ({ page }) => {
