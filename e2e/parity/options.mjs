@@ -94,8 +94,9 @@ export function groupPlaces(options) {
 
 // A `missing` exception is used while a pinned version it applies to
 // lacks an option that another pinned version still has. `isGone` tells
-// that no pinned version has a matching option.
-export function unusedExceptions(exceptions, versions) {
+// that no pinned version has a matching option. The other kinds only matter for
+// options that aren't covered.
+export function unusedExceptions(exceptions, versions, covered) {
   const lists = versions.map(({ tag, options }) => ({ tag, options, names: listOptions(options) }))
   return exceptions.flatMap((exception) => {
     const applying = lists.filter(({ tag }) => appliesTo(exception, tag))
@@ -107,7 +108,7 @@ export function unusedExceptions(exceptions, versions) {
                 matchesPattern(pattern, option) && applying.some(({ options }) => !isOption(options, option)),
             ),
           )
-        : applying.some(({ names }) => names.some((option) => matchesPattern(pattern, option)))
+        : applying.some(({ names }) => names.some((option) => !covered.has(option) && matchesPattern(pattern, option)))
     return exception.options
       .filter((pattern) => !isUsed(pattern))
       .map((pattern) => ({
