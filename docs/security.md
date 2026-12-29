@@ -102,12 +102,14 @@ in; an idle one expires 30 minutes after its last request. Renewal is
 capped at 12 hours from the original login (`MaxAbsoluteSessionTTL`)
 regardless of activity, so an always-open browser tab can't stay
 signed in indefinitely. Automatic polling counts as a request too: the
-app-wide recording for the live charts (while "Live charts" is on) therefore pauses after 5 minutes without mouse or keyboard input,
-so an unattended tab is signed out about 35 minutes after the last
-input (5 minutes until the pause, then the 30-minute window). The
-Dashboard is the exception: like the other auto-refreshing views, it
-keeps polling while "Live charts" or auto-refresh is on, so an open
-Dashboard stays signed in until the 12-hour cap.
+app-wide recording for the live charts (while "Live charts" is on)
+therefore pauses after 5 minutes without mouse or keyboard input, so an unattended tab is signed out about 35 minutes after the last
+input (5 minutes until the pause, then the 30-minute window). There are
+two exceptions that stay signed in until the 12-hour cap: an open
+Dashboard, which like the other auto-refreshing views keeps polling
+while "Live charts" or auto-refresh is on, and a tab in the background,
+which goes on recording. Turning off "Live charts" or signing out ends
+that.
 `SESSION_SECRET` should be set explicitly and
 treated as a high-value secret: anyone who has it can mint a valid
 session without knowing the actual password. Example values that this

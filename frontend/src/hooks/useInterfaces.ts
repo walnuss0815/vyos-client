@@ -1,4 +1,5 @@
 import { getInterfaces } from '../lib/vyosApi'
+import { LIVE_CHART_REFETCH_MS } from '../store/liveCharts'
 import { useLiveState } from './useLiveState'
 
 /** Live interface state (MAC, addresses, link state), shared by the
@@ -7,21 +8,13 @@ import { useLiveState } from './useLiveState'
  * this reflects state that changes on its own (link flaps, DHCP
  * renewals), unlike system info (hostname/version).
  *
- * `refetchIntervalOverride` lets a caller opt into a different (e.g.
- * faster, for a live throughput chart) cadence than the shared
- * preference, without affecting other call sites - useLiveChartsRecorder
- * (mounted in Layout) uses this; every page leaves it unset. Since this is
- * the same `['interfaces']` query key everywhere, whichever mounted
- * observer currently has the shortest interval effectively governs
- * how often the underlying request fires - deliberate, not a bug:
- * while live charts are on, every interfaces table refreshes every 2s
- * too, rather than issuing a second redundant request for the same
- * data. */
-export function useInterfaces(refetchIntervalOverride?: number | false) {
+ * While live charts are on, useLiveChartsRecorder loads the same query more
+ * often, so every interfaces table refreshes every 2s too, rather than
+ * issuing a second redundant request for the same data. */
+export function useInterfaces() {
   return useLiveState({
     queryKey: ['interfaces'],
-    queryFn: getInterfaces,
+    queryFn: () => getInterfaces(LIVE_CHART_REFETCH_MS),
     select: (res) => res.interfaces,
-    refetchInterval: refetchIntervalOverride,
   })
 }

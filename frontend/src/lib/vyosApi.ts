@@ -270,14 +270,22 @@ export interface SystemResources {
    * (e.g. running from a bare live CD before install) - not a request
    * failure, just nothing to show. */
   storage?: SystemStorage
+  /** When VyOS was asked, in milliseconds since 1970 by the clock of the
+   * backend. The same reading can come more than once. */
+  measuredAt: number
 }
 
 /** Live uptime, CPU, memory, and disk usage - distinct from
  * getSystemInfo (hostname/version, which can't change without a
  * commit+reboot). */
-export function getSystemResources(): Promise<SystemResources> {
-  return apiRequest<SystemResources>('/api/system/resources')
+export function getSystemResources(pollMs: number): Promise<SystemResources> {
+  return apiRequest<SystemResources>(`/api/system/resources?maxAge=${maxAge(pollMs)}`)
 }
+
+/** Lets the backend answer with what another tab has just loaded, so that more
+ * open tabs don't mean more work for the router. A bit less than the time
+ * between two polls: a single tab always gets a new reading. */
+const maxAge = (pollMs: number) => pollMs - 500
 
 export interface InterfaceAddress {
   family: string
@@ -332,13 +340,15 @@ export interface BondPort {
 
 export interface InterfacesResponse {
   interfaces: NetworkInterface[]
+  /** Like that of SystemResources. */
+  measuredAt: number
 }
 
 /** Live interface state (MAC, assigned IPv4/IPv6 addresses, link
  * status) - distinct from interface configuration, which the Config
  * Tree/Firewall zone UI cover separately. */
-export function getInterfaces(): Promise<InterfacesResponse> {
-  return apiRequest<InterfacesResponse>('/api/interfaces')
+export function getInterfaces(pollMs: number): Promise<InterfacesResponse> {
+  return apiRequest<InterfacesResponse>(`/api/interfaces?maxAge=${maxAge(pollMs)}`)
 }
 
 /** Negotiated link of one Ethernet port. Either field is absent when

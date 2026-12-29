@@ -376,29 +376,41 @@ reports a running total, never a rate, and the backend itself is
 stateless (no history kept between requests, same as everywhere else in
 this section) — so turning two cumulative snapshots into a bytes/sec
 figure is entirely a frontend calculation
-(`frontend/src/store/liveCharts.ts`), the same way
-it accumulates the history of CPU load, memory and storage.
+(`frontend/src/store/liveCharts.ts`), which also accumulates the history
+of CPU load, memory and storage.
 
 All of it is recorded app-wide, not just on the Dashboard:
-`useLiveChartsRecorder` (mounted once in `Layout`) polls
-`useInterfaces` every 2 seconds on every page and records the last 5
+`useLiveChartsRecorder` (mounted once in `Layout`) polls the
+interfaces every 2 seconds on every page and records the last 5
 minutes for every interface, so the Dashboard charts open pre-filled
 with whatever was recorded while the app was open. CPU, memory and
 storage need four op-mode commands, about a second on VyOS 2025.11, so
-they are polled every 10 seconds on pages other than the Dashboard. This was chosen
-over having the backend collect in the background, which would keep the
+they are polled every 10 seconds on pages other than the Dashboard.
+
+While the browser tab is in the background, everything is polled every
+10 seconds. Browsers slow this down further after some minutes, and
+nothing is recorded while the computer sleeps.
+
+More open tabs don't mean more requests to the router: the requests say
+with `maxAge` how old a reading may be, and the backend answers with the
+last one if it is new enough (`shared_reading.go`). Every request that
+can change something makes the last reading too old, so a commit shows
+at once. Rates are calculated with the time of the reading
+(`measuredAt`), not with that of the answer.
+
+This was chosen over having the backend collect in the background, which would keep the
 router busy when nobody is looking and end the backend's statelessness.
 The trade-off: a page reload, a new tab, or the first visit starts
 empty. Logout clears the recording. Since every poll renews the login,
 recording pauses after 5 minutes without mouse or keyboard input on
 any page but the Dashboard, so an unattended tab is still signed out,
-about 35 minutes after the last input (see
+about 35 minutes after the last input. The time doesn't run in a
+background tab, which stays signed in (see
 [security.md](security.md#session-model)). Pausing drops the recording,
 so a paused Rate column shows "—" rather than an old rate.
 
-While the Dashboard is open, all of these poll every 2 seconds (`LIVE_CHART_REFETCH_MS`, via
-`useSystemResources`/`useInterfaces`'s `refetchIntervalOverride`
-parameter) rather than at the shared 15/30/60s preference above. Even
+While the Dashboard is open, all of these poll every 2 seconds
+(`LIVE_CHART_REFETCH_MS`) rather than at the shared 15/30/60s preference above. Even
 though it's the same synchronous op-mode round-trip described above,
 firing it every 2 seconds is a meaningfully higher rate than anything
 else in this app asks of the router, so the "Live charts" toggle (kept

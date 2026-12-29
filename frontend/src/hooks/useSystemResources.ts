@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { getSystemResources } from '../lib/vyosApi'
+import { LIVE_CHART_REFETCH_MS } from '../store/liveCharts'
 import { useRefetchInterval } from '../store/refreshSettings'
 
 /**
@@ -11,14 +12,13 @@ import { useRefetchInterval } from '../store/refreshSettings'
  *
  * `refetchIntervalOverride` lets the Dashboard's live CPU/memory
  * charts opt into a faster cadence than the shared preference,
- * without a second/duplicate request - see useInterfaces's doc
- * comment for the same pattern and its rationale.
+ * without a second/duplicate request.
  */
-export function useSystemResources(refetchIntervalOverride?: number | false) {
+export function useSystemResources(refetchIntervalOverride?: number) {
   const sharedRefetchInterval = useRefetchInterval()
   return useQuery({
     queryKey: ['system-resources'],
-    queryFn: getSystemResources,
+    queryFn: () => getSystemResources(LIVE_CHART_REFETCH_MS),
     refetchInterval: refetchIntervalOverride ?? sharedRefetchInterval,
   })
 }
