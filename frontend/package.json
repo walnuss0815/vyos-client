@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "fields": "vitest run -c vitest.fields.config.ts"
+    "fields": "rm -f ../e2e/.cache/form-fields.jsonl && vitest run -c vitest.fields.config.ts"
   },
   "dependencies": {
     "@mantine/core": "^9.9.2",

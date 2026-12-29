@@ -73,6 +73,7 @@ import {
 } from '../../lib/qosPolicyForm'
 import { blankRedistribution, redistributionToOps } from '../../lib/redistributionForm'
 import { configSyncToOps, parseConfigSync, SECTION_GROUPS } from '../../lib/serviceConfigSyncForm'
+import { BLANK_DHCP_SUBNET, blankDhcpRange, dhcpSubnetToOps } from '../../lib/serviceDhcpServerForm'
 import { slaServerToOps } from '../../lib/serviceSlaForm'
 import { blankStunnelEntry, newStunnelKey, stunnelEntryToOps } from '../../lib/serviceStunnelForm'
 import { blankTarget, parseTelegraf, telegrafToOps } from '../../lib/serviceTelegrafForm'
@@ -113,6 +114,7 @@ import DhcpRelayPage from '../../pages/service/DhcpRelayPage'
 import UrlFilterPage from '../../pages/service/UrlFilterPage'
 import { server } from '../mocks/server'
 import { renderWithProviders } from '../testUtils'
+import { HIDDEN } from './hook'
 
 // Forms that serve several kinds of entries, of which the other tests only use
 // some, and forms without a table. For a table, blank values are enough.
@@ -421,6 +423,10 @@ it('ACLs and exclusions from NAT of VPP', () => {
   exclusionToOps(cgnatPath('exclude', 'rule'))(undefined, blankExclusion('1'))
 })
 
+it('ranges of the DHCP server', () => {
+  dhcpSubnetToOps('x', 'x', undefined, { ...BLANK_DHCP_SUBNET, ranges: [blankDhcpRange([])] })
+})
+
 it('DNS records', () => {
   for (const type of DNS_RECORD_TYPES) {
     dnsRecordToOps({ domain: 'x', type, name: 'x' }, undefined, { ...BLANK_DNS_RECORD, value: 'x', values: ['x'] })
@@ -469,4 +475,9 @@ it.each([
   )
   renderWithProviders(<Page />)
   for (const pause of await screen.findAllByRole('button', { name: /^Pause / })) await userEvent.click(pause)
+})
+
+// Has to be the last one: it needs the tables of the calls above.
+it('has no hidden options that are in no table anymore', () => {
+  expect(HIDDEN.filter((entry) => !globalThis.__formFields.hiddenFound.has(entry))).toEqual([])
 })
