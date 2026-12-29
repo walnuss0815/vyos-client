@@ -5,7 +5,8 @@
 # Playwright suite, then tear everything down. See e2e/README.md.
 #
 # Requires (all in flake.nix's dev shell / the e2e CI job): curl,
-# minisign, expect, qemu, go, node, make, openssl (used both for the
+# minisign, 7z, unsquashfs, python3 (the last three for
+# list-options.sh), expect, qemu, go, node, make, openssl (used both for the
 # API key/password/session secret randomness below and, more heavily, by
 # tests/specs/pki.spec.ts's own self-signed test certificate
 # generation). Needs KVM (/dev/kvm) for a reasonable boot time -
@@ -66,6 +67,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# A run that stops early must not leave the list of an earlier one.
+committed_log="$script_dir/tests/logs/committed-$VERSION_KEY.txt"
+rm -f "$committed_log"
+
 echo "--- downloading/verifying the pinned VyOS ISO ($VERSION_KEY) ---"
 "$script_dir/download-vyos-iso.sh" "$VERSION_KEY"
 iso_path="$script_dir/.cache/$VERSION_KEY/vyos.iso"
@@ -74,10 +79,7 @@ echo "--- listing the options of this version ---"
 "$script_dir/list-options.sh" "$VERSION_KEY"
 export E2E_OPTIONS_FILE="$script_dir/.cache/$VERSION_KEY/options.json"
 export E2E_COMMITTED_FILE="$script_dir/.cache/$VERSION_KEY/committed.txt"
-committed_log="$script_dir/tests/logs/committed-$VERSION_KEY.txt"
 : > "$E2E_COMMITTED_FILE"
-# A run that stops early must not leave the list of an earlier one.
-rm -f "$committed_log"
 
 echo "--- booting + bootstrapping VyOS under QEMU (this takes a minute or two) ---"
 VYOS_E2E_ISO_PATH="$iso_path" \
