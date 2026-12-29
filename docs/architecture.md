@@ -1299,6 +1299,32 @@ without an error, so the pages have to say them:
 - A config sync to the router itself would block the API of 2025.11, so the end-to-end
   test uses a server of its own.
 
+## Web proxy and stunnel
+
+Checked with real requests on rolling, and the web proxy also on the oldest supported
+release, which has no stunnel. VyOS accepts all of these without an error:
+
+- **Web proxy:** Squid lets in every address, and gets to everything that the router
+  reaches, also to its own services on 127.0.0.1. A transparent address gets no
+  traffic without a NAT rule of the user. Two `cache-peer` with the same address keep
+  Squid from starting, and with `cache-peer` it only asks parents. With a login, the
+  limits for ports don't apply. Removing the web proxy always takes half a minute.
+- **URL filter:** a rule without a group, or with one that has no addresses, makes
+  squidGuard give up on its configuration, and everything is allowed. On 2025.11, a rule
+  whose first list is `local-block-url` does the same. VyOS ignores `time-period`,
+  `auto-update` and everything in a group but its addresses, and in rules also
+  `redirect-url`, `log`, `enable-safe-search` and `allow-ipaddr-url`.
+- A blocked encrypted website gets the redirect as an answer to `CONNECT`, which browsers
+  show as a failed connection. The default page `block.vyos.net` doesn't exist.
+- **Categories** come with `update webproxy blacklists`, which the API can't run: the page
+  offers a scheduled task that runs the same script, and a second one that reloads Squid,
+  because it goes on with the old lists otherwise. They take 450 MB, and VyOS keeps the
+  previous ones too. A category that wasn't there at the commit only works after the next
+  one that changes the web proxy. `ShowWebproxyLists` looks at the directory for the date.
+- **Stunnel** checks no certificate, also with `ssl ca-certificate`, because VyOS doesn't
+  set `verifyChain`. A server with keys and a certificate lets in clients without a key,
+  and a client with a key accepts servers without one.
+
 ## Policy routes: what happens to the traffic
 
 Checked with real traffic on the oldest supported release and on rolling:

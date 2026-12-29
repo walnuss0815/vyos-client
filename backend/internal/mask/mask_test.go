@@ -422,6 +422,35 @@ func TestFirewallSecretsAreMasked(t *testing.T) {
 	}
 }
 
+func TestProxySecretsAreMasked(t *testing.T) {
+	for path, secret := range map[string]bool{
+		"service webproxy authentication ldap password":   true,
+		"service webproxy authentication ldap bind-dn":    false,
+		"service webproxy authentication credentials-ttl": false,
+		"service stunnel client mail options username":    true,
+		"service stunnel client mail options password":    true,
+		"service stunnel client mail psk office secret":   true,
+		"service stunnel server web psk office secret":    true,
+		"service stunnel server web psk office id":        false,
+	} {
+		words := strings.Fields(path)
+		var node any = "hunter2"
+		for i := len(words) - 1; i > 0; i-- {
+			node = map[string]any{words[i]: node}
+		}
+		// The history compares the words of the settings.
+		for view, text := range map[string]string{
+			"Tree":              fmt.Sprint(mask.Tree(node, words[:1])),
+			"RedactSetCommands": mask.RedactSetCommands("set " + path + " 'hunter2'"),
+			"Words":             fmt.Sprint(mask.Words(append(words, "hunter2"))),
+		} {
+			if strings.Contains(text, "hunter2") == secret {
+				t.Errorf("%s of %s = %s", view, path, text)
+			}
+		}
+	}
+}
+
 // In newer versions, a location of the commit archive has a name and settings.
 func TestTree_CommitArchiveLocation(t *testing.T) {
 	got := mask.Tree(map[string]any{"commit-archive": map[string]any{"location": map[string]any{"nas": map[string]any{

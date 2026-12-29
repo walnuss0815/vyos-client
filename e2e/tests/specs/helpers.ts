@@ -41,10 +41,10 @@ export async function login(page: Page, username = specUser()): Promise<void> {
  * `safeApplyCommit`/`commitPendingChanges` function (or inlined
  * outright) in essentially every spec in this suite.
  */
-export async function commitPendingChanges(page: Page): Promise<void> {
+export async function commitPendingChanges(page: Page, timeout = 30_000): Promise<void> {
   await page.getByLabel('Safe apply').uncheck()
   await page.getByRole('button', { name: 'Commit', exact: true }).click()
-  await expect(page.getByText(/changes? queued/)).toHaveCount(0, { timeout: 30_000 })
+  await expect(page.getByText(/changes? queued/)).toHaveCount(0, { timeout })
 }
 
 /** A text field of a drawer, a settings form or an entry of a list. */
@@ -173,7 +173,8 @@ async function withVyosApi<T>(run: (call: VyosCall) => Promise<T>): Promise<T> {
     throw new Error('VYOS_API_URL and E2E_VYOS_API_KEY must be set (run.sh exports both)')
   }
 
-  const api = await request.newContext({ baseURL: baseUrl, ignoreHTTPSErrors: true })
+  // VyOS takes half a minute to stop the web proxy.
+  const api = await request.newContext({ baseURL: baseUrl, ignoreHTTPSErrors: true, timeout: 60_000 })
   try {
     return await run(async (endpoint, payload, canFail) => {
       const response = await api.post(endpoint, { multipart: { data: JSON.stringify(payload), key } })

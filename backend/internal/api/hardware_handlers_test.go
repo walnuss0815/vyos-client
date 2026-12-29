@@ -21,6 +21,7 @@ func TestHardwareAndSmallStates_RequireAuth(t *testing.T) {
 		"/api/firewall/dynamic-groups/members",
 		"/api/firewall/geoip-database",
 		"/api/service/suricata/rules",
+		"/api/service/webproxy/lists",
 	} {
 		resp := e.doJSON(t, http.MethodGet, path, nil)
 		_ = resp.Body.Close()
@@ -76,6 +77,9 @@ func TestHardwareAndSmallStates_PassOnOnlyWhatIsShown(t *testing.T) {
 	show["file /var/lib/suricata/rules"] = "########## DIRECTORY LISTING ##########\nPath:\t /var/lib/suricata/rules\ntotal 76K\n" +
 		"-rw-r--r-- 1 root  72K Dec 29 06:36 suricata.rules\n"
 	get("/api/service/suricata/rules", 200, `{"present":false}`)
+	show["file /config/url-filtering/squidguard/db"] = "########## DIRECTORY LISTING ##########\nPath:\t /config/url-filtering/squidguard/db\ntotal 4K\n" +
+		"drwxr-xr-x 2 proxy  180 Dec 26 08:15 adult/\n"
+	get("/api/service/webproxy/lists", 200, `{"categories":["adult"],"modified":"Dec 26 08:15"}`)
 	get("/api/firewall/dynamic-groups/members", 200, `{"members":[{"group":"BLOCK","address":"192.0.2.7","expiresSeconds":3599}]}`)
 
 	const private = "Traceback: SERIAL-1 192.0.2.7"

@@ -32,7 +32,10 @@ import { parseSnmp, parseSnmpEngineId, snmpEngineIdPath, snmpPath } from '../lib
 import { sshPath, parseSsh } from '../lib/serviceSshForm'
 import { parseSuricata, suricataPath } from '../lib/serviceSuricataForm'
 import { parseTelegraf, telegrafPath } from '../lib/serviceTelegrafForm'
+import { parseStunnelEntries, parseStunnelSettings, stunnelPath } from '../lib/serviceStunnelForm'
 import { tftpServerPath, parseTFTPServerConfig } from '../lib/serviceTftpParse'
+import { parseUrlFilter, urlFilterPath } from '../lib/serviceWebproxyFilterForm'
+import { parseWebproxy, webproxyPath } from '../lib/serviceWebproxyForm'
 import { useQueuedConfig } from './useQueuedConfig'
 
 /**
@@ -77,6 +80,13 @@ export function useServiceConfig() {
       consoleServer: readList(consoleServerPath(), (node) => parseConsoleServerConfig(node).devices),
       suricata: read(suricataPath(), parseSuricata),
       configSync: read(configSyncPath(), parseConfigSync),
+      webproxy: read(webproxyPath(), parseWebproxy),
+      urlFilter: read(urlFilterPath(), parseUrlFilter),
+      // Its log level alone starts nothing.
+      stunnel: read(stunnelPath(), (node) => ({
+        ...parseStunnelSettings(node),
+        enabled: [...parseStunnelEntries(node, 'server'), ...parseStunnelEntries(node, 'client')].length > 0,
+      })),
       monitoring: {
         nodeExporter: read(nodeExporterPath(), parseNodeExporter),
         frrExporter: read(frrExporterPath(), parseFrrExporter),

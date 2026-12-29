@@ -135,7 +135,24 @@ export default function ServicesPage() {
       entries: count('event', 'event-handler', 'event'),
     },
     { area: 'Other', name: 'NTP', to: '/service/ntp', state: config.ntp, entries: count('server', 'ntp', 'server') },
+    {
+      area: 'Other',
+      name: 'Stunnel',
+      to: '/service/stunnel',
+      state: config.stunnel,
+      entries: countOf(
+        childEntries(child(tree, 'stunnel'), 'server').length + childEntries(child(tree, 'stunnel'), 'client').length,
+        'connection',
+      ),
+    },
     { area: 'Other', name: 'TFTP server', to: '/service/tftp', state: config.tftp },
+    {
+      area: 'Other',
+      name: 'Web proxy',
+      to: '/service/webproxy',
+      state: config.webproxy,
+      entries: config.urlFilter.enabled && !config.urlFilter.disabled ? 'with URL filter' : undefined,
+    },
   ]
 
   return (

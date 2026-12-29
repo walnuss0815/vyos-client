@@ -20,6 +20,8 @@ const SERVICE = {
   'console-server': {},
   'router-advert': {},
   'event-handler': {},
+  stunnel: { log: { level: 'info' } },
+  webproxy: { 'listen-address': { '192.0.2.1': {} }, 'url-filtering': { squidguard: {} } },
   'ndp-proxy': { 'route-refresh': '20000' },
   monitoring: { 'zabbix-agent': { server: '192.0.2.10' }, prometheus: { 'frr-exporter': {} } },
 }
@@ -72,10 +74,13 @@ describe('ServicesPage', () => {
       'Config sync': 'Off',
       'Event handler': 'Off',
       NTP: 'On',
+      Stunnel: 'Off',
       'TFTP server': 'Off',
+      'Web proxy': 'On',
     })
     expect(row('DHCP server')).toHaveTextContent('2 networks')
     expect(row('NTP')).toHaveTextContent('1 server')
+    expect(row('Web proxy')).toHaveTextContent('with URL filter')
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
   })
 
@@ -92,7 +97,7 @@ describe('ServicesPage', () => {
       'Prometheus FRR exporter',
       'Zabbix agent',
       'NTP',
-      'DHCPv6 relay',
+      'Web proxy',
     ])
   })
 

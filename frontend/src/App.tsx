@@ -131,8 +131,11 @@ const RouterAdvertPage = lazyPage(() => import('./pages/service/RouterAdvertPage
 const ServicesPage = lazyPage(() => import('./pages/service/ServicesPage'))
 const SnmpPage = lazyPage(() => import('./pages/service/SnmpPage'))
 const SshPage = lazyPage(() => import('./pages/service/SshPage'))
+const StunnelPage = lazyPage(() => import('./pages/service/StunnelPage'))
 const SuricataPage = lazyPage(() => import('./pages/service/SuricataPage'))
 const TftpPage = lazyPage(() => import('./pages/service/TftpPage'))
+const UrlFilterPage = lazyPage(() => import('./pages/service/UrlFilterPage'))
+const WebproxyPage = lazyPage(() => import('./pages/service/WebproxyPage'))
 const BackupPage = lazyPage(() => import('./pages/system/BackupPage'))
 const CommitArchivePage = lazyPage(() => import('./pages/system/CommitArchivePage'))
 const ConntrackPage = lazyPage(() => import('./pages/system/ConntrackPage'))
@@ -349,6 +352,12 @@ export default function App() {
             <Route path="monitoring" element={<MonitoringPage />} />
             <Route path="suricata" element={<SuricataPage />} />
             <Route path="config-sync" element={<ConfigSyncPage />} />
+            <Route path="webproxy">
+              <Route index element={<AreaIndex to="settings" page={WebproxyPage} />} />
+              <Route path="settings" element={<WebproxyPage />} />
+              <Route path="url-filter" element={<UrlFilterPage />} />
+            </Route>
+            <Route path="stunnel" element={<StunnelPage />} />
           </Route>
           <Route path="/system" element={<SystemLayout />}>
             <Route index element={<AreaIndex to="general" page={GeneralPage} />} />

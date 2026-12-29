@@ -290,7 +290,9 @@ likewise), `vpp.spec.ts` (VyOS says why the VM is too small for VPP, see below),
 really gets values, the Blackbox exporter and a TWAMP server, created, changed and
 partly removed), `service-suricata.spec.ts` (an interface, groups and the log, likewise, without
 downloading rules), `service-config-sync.spec.ts` (what VyOS sends to a stand-in for the
-second router) and `dashboard-hints.spec.ts` (a neighbor without an answer and a
+second router), `service-webproxy.spec.ts` (the web proxy with a login and a URL filter,
+created, changed and removed, and requests of the router that really pass through stunnel
+and the proxy until the filter blocks them) and `dashboard-hints.spec.ts` (a neighbor without an answer and a
 container without an image, listed on the Dashboard until they are deleted).
 
 `vpp.spec.ts` has a second test that creates, changes and removes everything in the VPP
@@ -415,6 +417,8 @@ happened, not a real test failure; just retry once load settles.
 - **A second router that takes over a config sync isn't covered**, because the suite has
   one VM. The spec checks what VyOS sends.
 - **What Suricata finds isn't covered**, because its rules come from the internet.
+- **The categories of the URL filter and logins at the web proxy aren't covered**, because
+  they need the internet and an LDAP server. They are only configured.
 - **DHCPv6 leases aren't covered**, because no device asks for one: the spec
   only sees the empty list. The parser is tested with examples instead.
 - **DHCP high availability with a second router isn't covered**, only that VyOS

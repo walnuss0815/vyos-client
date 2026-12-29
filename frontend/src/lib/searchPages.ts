@@ -62,6 +62,10 @@ export const OTHER_WORDS: Record<string, string> = {
     'prometheus zabbix exporter network events telegraf influxdb loki splunk azure data explorer blackbox probe grafana sla owamp twamp latency packet loss',
   '/service/suricata': 'ids ips intrusion detection snort attacks alerts emerging threats',
   '/service/config-sync': 'synchronization second router secondary cluster vrrp backup copy configuration',
+  '/service/webproxy/settings': 'squid http cache transparent intercept ldap login cache peer parent',
+  '/service/webproxy/url-filter':
+    'squidguard block websites domains categories blacklist parental control children adult content safe search',
+  '/service/stunnel': 'tls ssl encryption wrapper tunnel psk starttls socks',
   '/system/general': 'host name dns servers time zone',
   '/system/hardware': 'temperature sensors fans disks',
   '/system/users': 'passwords ssh keys accounts one-time codes otp totp mfa two-factor 2fa',

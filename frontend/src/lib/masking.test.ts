@@ -160,6 +160,17 @@ describe('maskValue', () => {
     expect(maskValue(['service', 'config-sync', 'secondary', 'key'], 'hunter2')).toBe(MASK_PLACEHOLDER)
   })
 
+  it.each([
+    ['webproxy authentication ldap password', true],
+    ['webproxy authentication ldap bind-dn', false],
+    ['stunnel client mail options username', true],
+    ['stunnel client mail options password', true],
+    ['stunnel server web psk office secret', true],
+    ['stunnel server web psk office id', false],
+  ])('knows whether %s is a secret', (path, isSecret) => {
+    expect(maskValue(['service', ...path.split(' ')], 'hunter2')).toBe(isSecret ? MASK_PLACEHOLDER : 'hunter2')
+  })
+
   it('leaves a non-sensitive-looking environment variable value unchanged', () => {
     expect(maskValue(['container', 'name', 'web', 'environment', 'TZ', 'value'], 'UTC')).toBe('UTC')
   })

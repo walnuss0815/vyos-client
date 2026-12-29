@@ -203,6 +203,9 @@ that is down, a red bar below every page says so. It opens to a list with links.
   others. Suricata logs what looks like an attack, but blocks nothing. Config sync
   copies parts of the configuration to a second router. It can overwrite settings
   there, so read the warnings on its page.
+  The web proxy blocks and logs websites for devices that are set to use it. To
+  block domains for all devices, DNS forwarding is the simpler way. Stunnel adds
+  encryption to programs that have none, but never checks who is on the other side.
   Be careful with the HTTPS API: this app needs it, so use Safe apply for
   changes to it.
 - **Container** — containers, networks, registries and images. Images are
