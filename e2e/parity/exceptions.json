@@ -1,1 +1,603 @@
-[]
+[
+  {
+    "options": [
+      "vrf name <v> protocols **"
+    ],
+    "kind": "no-page",
+    "reason": "The routes and routing protocols of a VRF are only in the Config Tree."
+  },
+  {
+    "options": [
+      "vrf name <v> service **"
+    ],
+    "kind": "no-page",
+    "reason": "The services in a VRF are only in the Config Tree."
+  },
+  {
+    "options": [
+      "protocols babel **",
+      "protocols bfd **",
+      "protocols failover **",
+      "protocols igmp-proxy **",
+      "protocols isis **",
+      "protocols mpls **",
+      "protocols openfabric **",
+      "protocols pim **",
+      "protocols pim6 **",
+      "protocols rip **",
+      "protocols ripng **",
+      "protocols rpki **",
+      "protocols segment-routing **",
+      "protocols traffic-engineering **"
+    ],
+    "kind": "no-page",
+    "reason": "RIP, IS-IS, BFD profiles, multicast, MPLS, RPKI and other protocols have no page."
+  },
+  {
+    "options": [
+      "protocols static arp **",
+      "protocols static mroute <v> **",
+      "protocols static neighbor-proxy **"
+    ],
+    "kind": "no-page",
+    "reason": "Static ARP entries, multicast routes and neighbor proxies are only in the Config Tree."
+  },
+  {
+    "options": [
+      "protocols bgp address-family ipv4-flowspec **",
+      "protocols bgp address-family ipv4-labeled-unicast **",
+      "protocols bgp address-family ipv4-multicast **",
+      "protocols bgp address-family ipv4-vpn **",
+      "protocols bgp address-family ipv6-flowspec **",
+      "protocols bgp address-family ipv6-labeled-unicast **",
+      "protocols bgp address-family ipv6-multicast **",
+      "protocols bgp address-family ipv6-vpn **",
+      "protocols bgp address-family l2vpn-evpn **",
+      "protocols bgp neighbor <v> address-family ipv4-flowspec **",
+      "protocols bgp * <v> address-family ipv4-labeled-unicast **",
+      "protocols bgp neighbor <v> address-family ipv4-multicast **",
+      "protocols bgp * <v> address-family ipv4-vpn **",
+      "protocols bgp neighbor <v> address-family ipv6-flowspec **",
+      "protocols bgp * <v> address-family ipv6-labeled-unicast **",
+      "protocols bgp neighbor <v> address-family ipv6-multicast **",
+      "protocols bgp * <v> address-family ipv6-vpn **",
+      "protocols bgp * <v> address-family l2vpn-evpn **",
+      "protocols bgp * <v> address-family link-state"
+    ],
+    "kind": "no-page",
+    "reason": "The BGP pages only have the address families IPv4 and IPv6 unicast."
+  },
+  {
+    "options": [
+      "protocols bgp * <v> address-family * addpath-tx-all",
+      "protocols bgp * <v> address-family * addpath-tx-per-as",
+      "protocols bgp * <v> address-family * allowas-in **",
+      "protocols bgp * <v> address-family * as-override",
+      "protocols bgp * <v> address-family * attribute-unchanged **",
+      "protocols bgp * <v> address-family * capability **",
+      "protocols bgp * <v> address-family * conditionally-advertise **",
+      "protocols bgp * <v> address-family * default-originate **",
+      "protocols bgp * <v> address-family * disable-send-community **",
+      "protocols bgp * <v> address-family * distribute-list **",
+      "protocols bgp * <v> address-family * filter-list **",
+      "protocols bgp * <v> address-family * maximum-prefix-out",
+      "protocols bgp * <v> address-family * nexthop-self **",
+      "protocols bgp * <v> address-family * prefix-list **",
+      "protocols bgp * <v> address-family * remove-private-as **",
+      "protocols bgp * <v> address-family * route-map **",
+      "protocols bgp * <v> address-family * route-reflector-client",
+      "protocols bgp * <v> address-family * route-server-client",
+      "protocols bgp * <v> address-family * unsuppress-map",
+      "protocols bgp * <v> address-family * weight",
+      "protocols bgp * <v> address-family ipv6-unicast nexthop-local **",
+      "protocols bgp neighbor <v> advertisement-interval",
+      "protocols bgp * <v> bfd **",
+      "protocols bgp * <v> capability **",
+      "protocols bgp * <v> disable-capability-negotiation",
+      "protocols bgp * <v> disable-connected-check",
+      "protocols bgp neighbor <v> enforce-first-as",
+      "protocols bgp * <v> graceful-restart",
+      "protocols bgp neighbor <v> interface source-interface",
+      "protocols bgp * <v> local-as <v> **",
+      "protocols bgp * <v> local-role <v> **",
+      "protocols bgp * <v> override-capability",
+      "protocols bgp * <v> path-attribute **",
+      "protocols bgp * <v> port",
+      "protocols bgp * <v> solo",
+      "protocols bgp neighbor <v> strict-capability-match",
+      "protocols bgp neighbor <v> timers **",
+      "protocols bgp * <v> ttl-security **"
+    ],
+    "kind": "no-page",
+    "reason": "Route maps, prefix lists and less common options of a BGP neighbor or peer group are only in the Config Tree."
+  },
+  {
+    "options": [
+      "protocols bgp address-family * aggregate-address <v> **",
+      "protocols bgp address-family * distance **",
+      "protocols bgp address-family * export **",
+      "protocols bgp address-family * import **",
+      "protocols bgp address-family * label **",
+      "protocols bgp address-family * maximum-paths **",
+      "protocols bgp address-family ipv4-unicast network <v> backdoor",
+      "protocols bgp address-family * network <v> route-map",
+      "protocols bgp address-family * nexthop **",
+      "protocols bgp address-family * rd **",
+      "protocols bgp address-family * redistribute * route-map",
+      "protocols bgp address-family * redistribute table <v> **",
+      "protocols bgp address-family * route-map **",
+      "protocols bgp address-family * route-target **",
+      "protocols bgp address-family * sid **",
+      "protocols bgp address-family ipv6-unicast network <v> path-limit"
+    ],
+    "kind": "no-page",
+    "reason": "Route maps, summaries, distances and the VPN options of BGP are only in the Config Tree."
+  },
+  {
+    "options": [
+      "protocols bgp bmp **",
+      "protocols bgp interface <v> **",
+      "protocols bgp listen **",
+      "protocols bgp parameters allow-martian-nexthop",
+      "protocols bgp parameters always-compare-med",
+      "protocols bgp parameters as-notation",
+      "protocols bgp parameters bestpath **",
+      "protocols bgp parameters cluster-id",
+      "protocols bgp parameters conditional-advertisement **",
+      "protocols bgp parameters confederation **",
+      "protocols bgp parameters dampening **",
+      "protocols bgp parameters default **",
+      "protocols bgp parameters deterministic-med",
+      "protocols bgp parameters disable-ebgp-connected-route-check",
+      "protocols bgp parameters distance **",
+      "protocols bgp parameters ebgp-requires-policy",
+      "protocols bgp parameters fast-convergence",
+      "protocols bgp parameters graceful-restart **",
+      "protocols bgp parameters graceful-shutdown",
+      "protocols bgp parameters input-queue-limit",
+      "protocols bgp parameters labeled-unicast",
+      "protocols bgp parameters log-neighbor-changes",
+      "protocols bgp parameters minimum-holdtime",
+      "protocols bgp parameters network-import-check",
+      "protocols bgp parameters no-client-to-client-reflection",
+      "protocols bgp parameters no-fast-external-failover",
+      "protocols bgp parameters no-hard-administrative-reset",
+      "protocols bgp parameters no-ipv6-auto-ra",
+      "protocols bgp parameters no-suppress-duplicates",
+      "protocols bgp parameters output-queue-limit",
+      "protocols bgp parameters reject-as-sets",
+      "protocols bgp parameters route-reflector-allow-outbound-policy",
+      "protocols bgp parameters shutdown",
+      "protocols bgp parameters suppress-fib-pending",
+      "protocols bgp parameters tcp-keepalive **",
+      "protocols bgp parameters update-delay **",
+      "protocols bgp sid **",
+      "protocols bgp srv6 **",
+      "protocols bgp timers **"
+    ],
+    "kind": "no-page",
+    "reason": "Most global parameters of BGP are only in the Config Tree."
+  },
+  {
+    "options": [
+      "protocols ospf access-list <v> **",
+      "protocols ospf aggregation **",
+      "protocols ospf area <v> export-list",
+      "protocols ospf area <v> import-list",
+      "protocols ospf area <v> shortcut",
+      "protocols ospf area <v> virtual-link <v> **",
+      "protocols ospf capability **",
+      "protocols ospf compatible **",
+      "protocols ospf default-information originate route-map",
+      "protocols ospf graceful-restart **",
+      "protocols ospf interface <v> bandwidth",
+      "protocols ospf interface <v> bfd **",
+      "protocols ospf interface <v> hello-multiplier",
+      "protocols ospf interface <v> ldp-sync **",
+      "protocols ospf interface <v> passive **",
+      "protocols ospf interface <v> retransmit-interval",
+      "protocols ospf interface <v> retransmit-window",
+      "protocols ospf interface <v> transmit-delay",
+      "protocols ospf ldp-sync **",
+      "protocols ospf log-adjacency-changes **",
+      "protocols ospf max-metric **",
+      "protocols ospf maximum-paths",
+      "protocols ospf mpls-te **",
+      "protocols ospf neighbor <v> **",
+      "protocols ospf parameters abr-type",
+      "protocols ospf parameters opaque-lsa",
+      "protocols ospf parameters rfc1583-compatibility",
+      "protocols ospf passive-interface",
+      "protocols ospf redistribute * route-map",
+      "protocols ospf redistribute table <v> **",
+      "protocols ospf refresh **",
+      "protocols ospf segment-routing **",
+      "protocols ospf summary-address <v> **",
+      "protocols ospf timers **",
+      "protocols ospfv3 area <v> export-list",
+      "protocols ospfv3 area <v> import-list",
+      "protocols ospfv3 area <v> range <v> advertise",
+      "protocols ospfv3 default-information originate route-map",
+      "protocols ospfv3 graceful-restart **",
+      "protocols ospfv3 interface <v> bfd **",
+      "protocols ospfv3 interface <v> ifmtu",
+      "protocols ospfv3 interface <v> instance-id",
+      "protocols ospfv3 interface <v> retransmit-interval",
+      "protocols ospfv3 interface <v> transmit-delay",
+      "protocols ospfv3 log-adjacency-changes **",
+      "protocols ospfv3 redistribute * route-map"
+    ],
+    "kind": "no-page",
+    "reason": "Virtual links, route maps, summaries, timers and less common options of OSPF are only in the Config Tree."
+  },
+  {
+    "options": [
+      "policy access-list <v> **",
+      "policy access-list6 <v> **"
+    ],
+    "kind": "no-page",
+    "reason": "Access lists are only in the Config Tree."
+  },
+  {
+    "options": [
+      "policy route-map <v> rule <v> continue",
+      "policy route-map <v> rule <v> match evpn **",
+      "policy route-map <v> rule <v> match extcommunity",
+      "policy route-map <v> rule <v> match interface",
+      "policy route-map <v> rule <v> match ip address access-list",
+      "policy route-map <v> rule <v> match ip address prefix-len",
+      "policy route-map <v> rule <v> match ip nexthop **",
+      "policy route-map <v> rule <v> match ip route-source **",
+      "policy route-map <v> rule <v> match ipv6 address access-list",
+      "policy route-map <v> rule <v> match ipv6 address prefix-len",
+      "policy route-map <v> rule <v> match ipv6 nexthop **",
+      "policy route-map <v> rule <v> match large-community **",
+      "policy route-map <v> rule <v> match origin",
+      "policy route-map <v> rule <v> match peer",
+      "policy route-map <v> rule <v> match rpki",
+      "policy route-map <v> rule <v> match rpki-extcommunity",
+      "policy route-map <v> rule <v> match source-peer",
+      "policy route-map <v> rule <v> match source-vrf",
+      "policy route-map <v> rule <v> set aggregator **",
+      "policy route-map <v> rule <v> set as-path prepend-last-as",
+      "policy route-map <v> rule <v> set atomic-aggregate",
+      "policy route-map <v> rule <v> set distance",
+      "policy route-map <v> rule <v> set evpn **",
+      "policy route-map <v> rule <v> set extcommunity **",
+      "policy route-map <v> rule <v> set ip-next-hop",
+      "policy route-map <v> rule <v> set ipv6-next-hop **",
+      "policy route-map <v> rule <v> set l3vpn-nexthop **",
+      "policy route-map <v> rule <v> set large-community **",
+      "policy route-map <v> rule <v> set metric-type",
+      "policy route-map <v> rule <v> set originator-id",
+      "policy route-map <v> rule <v> set src",
+      "policy route-map <v> rule <v> set table"
+    ],
+    "kind": "no-page",
+    "reason": "Less common matches and changes of route maps are only in the Config Tree."
+  },
+  {
+    "options": [
+      "policy route <v> rule <v> time monthdays",
+      "policy route <v> rule <v> time utc",
+      "policy route6 <v> rule <v> time monthdays",
+      "policy route6 <v> rule <v> time utc"
+    ],
+    "kind": "no-page",
+    "reason": "The days of a month and UTC times are only in the Config Tree."
+  },
+  {
+    "options": [
+      "firewall ipv4 prerouting raw default-jump-target",
+      "firewall ipv6 prerouting raw default-jump-target"
+    ],
+    "kind": "no-page",
+    "reason": "The form only offers the default action jump for custom rulesets."
+  },
+  {
+    "options": [
+      "service salt-minion **"
+    ],
+    "kind": "no-page",
+    "reason": "The Salt minion has no page. VyOS 2026.11 has removed it."
+  },
+  {
+    "options": [
+      "service pppoe-server interface <v> vpp-cp"
+    ],
+    "kind": "no-page",
+    "reason": "VyOS 2025.11 has this option of the PPPoE server, newer versions do not."
+  },
+  {
+    "options": [
+      "service ssh ciphers"
+    ],
+    "kind": "no-page",
+    "reason": "VyOS 2025.11 has the ciphers under this name. The page only knows the newer name."
+  },
+  {
+    "options": [
+      "qos policy cake <v> flow-isolation nat"
+    ],
+    "kind": "no-page",
+    "reason": "Older versions have the option to look behind NAT under this name. The page only knows the newer name."
+  },
+  {
+    "options": [
+      "vpp **"
+    ],
+    "kind": "no-page",
+    "reason": "The pages need the VPP of VyOS 2026.03 or newer.",
+    "versions": [
+      "2026.02",
+      "2025.11"
+    ]
+  },
+  {
+    "options": [
+      "firewall global-options geoip source-address",
+      "firewall global-options geoip vrf",
+      "interfaces openvpn <v> ip-version",
+      "qos policy cake <v> ack-filter aggressive",
+      "qos policy cake <v> no-split-gso",
+      "service dns forwarding minimum-ttl-override",
+      "service dns forwarding nothing-below-nxdomain",
+      "service dns forwarding ttl-percent",
+      "service https api rest authentication oidc **",
+      "service https certificates verify-client",
+      "service monitoring telegraf prometheus input <v> **",
+      "system login operator-group <v> **",
+      "system login user <v> operator group",
+      "system option fips",
+      "vpn ipsec options dos-protection **",
+      "vpn ipsec options threads"
+    ],
+    "kind": "missing",
+    "reason": "New in rolling after VyOS 2026.11. The form says that older versions do not have it.",
+    "versions": [
+      "2026.11",
+      "2026.03",
+      "2026.02",
+      "2025.11"
+    ]
+  },
+  {
+    "options": [
+      "container name <v> allow-host-cgroups",
+      "container name <v> stop-timeout",
+      "container name <v> tmpfs <v> chown",
+      "firewall zone <v> default-firewall **",
+      "high-availability vrrp group <v> health-check timeout",
+      "high-availability vrrp sync-group <v> health-check timeout",
+      "high-availability vrrp snmp trap",
+      "interfaces openvpn <v> mtu",
+      "load-balancing haproxy backend <v> http-server-close",
+      "load-balancing haproxy backend <v> ssl checks-only",
+      "load-balancing haproxy backend <v> timeout tunnel",
+      "load-balancing haproxy timeout tunnel",
+      "load-balancing wan only-default-route",
+      "protocols static route <v> blackhole disable",
+      "protocols static route <v> reject disable",
+      "protocols static route6 <v> blackhole disable",
+      "protocols static route6 <v> reject disable",
+      "protocols static table <v> * <v> blackhole disable",
+      "protocols static table <v> * <v> reject disable",
+      "qos policy cake <v> flow-isolation-nat",
+      "service conntrack-sync purge-timeout",
+      "service dhcp-server log-level",
+      "service dhcpv6-server log-level",
+      "service dhcpv6-server shared-network-name <v> option time-zone",
+      "service dhcpv6-server shared-network-name <v> subnet <v> option time-zone",
+      "service dhcpv6-server shared-network-name <v> subnet <v> * <v> option time-zone",
+      "service dns forwarding options security-status-poll-domain",
+      "service dns forwarding recursion-exclude-address",
+      "service * authentication radius message-authenticator **",
+      "service pppoe-server authentication any-login",
+      "service pppoe-server ppp-options ipv6-peer-interface-id-secret",
+      "service monitoring prometheus frr-exporter collector **",
+      "service monitoring prometheus vpp-exporter **",
+      "service ntp local-stratum",
+      "service ntp ptp port",
+      "service ntp server <v> extfield-f323",
+      "service ntp server <v> interleave",
+      "service ntp server <v> maxpoll",
+      "service ntp server <v> minpoll",
+      "service ntp server <v> ptp",
+      "service ntp source-address",
+      "service ntp source-interface",
+      "service ntp timestamp interface <v> **",
+      "service router-advert interface <v> no-flush-dnssl",
+      "service router-advert interface <v> no-flush-name-server",
+      "service router-advert interface <v> no-remove-on-exit",
+      "system config-management commit-archive vrf",
+      "system console device <v> kernel",
+      "system frr watchfrr-timeout",
+      "system option kdump **",
+      "system watchdog **",
+      "vpn ipsec esp-group <v> proposal <v> esn",
+      "vpn ipsec ike-group <v> proposal <v> esn",
+      "vpn ipsec site-to-site peer <v> unique",
+      "vpn * remote-access authentication radius message-authenticator **",
+      "vpn * remote-access ppp-options ipv6-peer-interface-id-secret",
+      "vpn openconnect script **",
+      "vpn sstp authentication radius message-authenticator **",
+      "vpn sstp ppp-options ipv6-peer-interface-id-secret",
+      "vpp settings resource-allocation memory stats per-node-counters"
+    ],
+    "kind": "missing",
+    "reason": "New in VyOS 2026.11. The form says that older versions do not have it.",
+    "versions": [
+      "2026.03",
+      "2026.02",
+      "2025.11"
+    ]
+  },
+  {
+    "options": [
+      "protocols ospf interface <v> authentication null",
+      "protocols static route <v> * <v> segments",
+      "protocols static table <v> route <v> * <v> segments",
+      "service dns forwarding zone-cache <v> **",
+      "service router-advert interface <v> prefix <v> base-interface",
+      "vpn ipsec authentication ppk <v> **",
+      "vpn ipsec remote-access connection <v> authentication ppk **",
+      "vpn ipsec remote-access connection <v> childless",
+      "vpn ipsec site-to-site peer <v> authentication ppk **",
+      "vpn ipsec site-to-site peer <v> childless"
+    ],
+    "kind": "missing",
+    "reason": "New in VyOS 2026.03. The form says that older versions do not have it.",
+    "versions": [
+      "2026.02",
+      "2025.11"
+    ]
+  },
+  {
+    "options": [
+      "container name <v> health-check **",
+      "firewall global-options geoip maxmind-account-id",
+      "firewall global-options geoip maxmind-license-key",
+      "firewall global-options geoip maxmind-lite",
+      "firewall global-options geoip provider",
+      "interfaces ethernet <v> interrupt-coalescing **",
+      "interfaces openvpn <v> encryption data-ciphers-fallback",
+      "nat66 * rule <v> source group **",
+      "service router-advert interface <v> captive-portal",
+      "service ssh cipher",
+      "service ssh fido **",
+      "system syslog remote <v> tls **",
+      "vpn ipsec remote-access connection <v> authentication always-send-cert",
+      "vpn openconnect authentication mode certificate user-identifier-field"
+    ],
+    "kind": "missing",
+    "reason": "New in VyOS 2026.02. The form says that older versions do not have it.",
+    "versions": [
+      "2025.11"
+    ]
+  },
+  {
+    "options": [
+      "firewall * * * disable-conntrack",
+      "firewall * * * rule <v> * geoip asn",
+      "firewall * * * rule <v> * mac-address-mask",
+      "firewall * * * rule <v> fib **",
+      "firewall * * * rule <v> last-used",
+      "firewall ipv6 * * rule <v> * group remote-group",
+      "firewall global-options state-policy offload offload-target",
+      "firewall group remote-group <v> interval",
+      "policy * <v> rule <v> * geoip asn",
+      "interfaces bridge <v> member interface <v> disable-learning",
+      "interfaces ethernet <v> offload rx",
+      "interfaces ethernet <v> switchdev",
+      "interfaces pseudo-ethernet <v> anycast-gateway",
+      "interfaces vxlan <v> gbp",
+      "service config-sync exclude-path",
+      "service ipoe-server idle-timeout",
+      "service ipoe-server lease-time",
+      "service ipoe-server max-lease-time",
+      "service ipoe-server rebind-time",
+      "service ipoe-server renew-time",
+      "service monitoring telegraf agent **",
+      "service monitoring telegraf frr-metrics",
+      "service monitoring telegraf global-tag <v> **",
+      "service monitoring telegraf influxdb tls **",
+      "service stunnel **",
+      "service suricata **"
+    ],
+    "kind": "missing",
+    "reason": "The form says that VyOS 2025.11 does not have it.",
+    "versions": [
+      "2025.11"
+    ]
+  },
+  {
+    "options": [
+      "service dhcp-server client-class <v> **"
+    ],
+    "kind": "missing",
+    "reason": "The page says that older versions have no client classes.",
+    "versions": [
+      "2025.11"
+    ]
+  },
+  {
+    "options": [
+      "service dhcp-server shared-network-name <v> subnet <v> client-class",
+      "service dhcp-server shared-network-name <v> subnet <v> range <v> client-class"
+    ],
+    "kind": "missing",
+    "reason": "The form only shows the field if the router has client classes.",
+    "versions": [
+      "2025.11"
+    ]
+  },
+  {
+    "options": [
+      "interfaces vpp **",
+      "vpp **"
+    ],
+    "kind": "missing",
+    "reason": "The pages of VPP need VyOS 2026.03 or newer. On older versions they only say so.",
+    "versions": [
+      "2026.02",
+      "2025.11"
+    ]
+  },
+  {
+    "options": [
+      "interfaces wireless <v> security wpa password"
+    ],
+    "kind": "missing",
+    "reason": "Older versions call it `passphrase`. The page takes the name that the version has.",
+    "versions": [
+      "2026.03",
+      "2026.02",
+      "2025.11"
+    ]
+  },
+  {
+    "options": [
+      "interfaces wireless <v> security wpa passphrase"
+    ],
+    "kind": "missing",
+    "reason": "Older versions call it so, newer ones `password`. The page takes the name that the version has.",
+    "versions": [
+      "rolling",
+      "2026.11"
+    ]
+  },
+  {
+    "options": [
+      "system config-management commit-archive location <v> **"
+    ],
+    "kind": "missing",
+    "reason": "Older versions only have an address for each destination. The page then shows a form for that.",
+    "versions": [
+      "2026.03",
+      "2026.02",
+      "2025.11"
+    ]
+  },
+  {
+    "options": [
+      "system config-management commit-archive location"
+    ],
+    "kind": "missing",
+    "reason": "Newer versions have a name and settings for each destination. The page has a form for both.",
+    "versions": [
+      "rolling",
+      "2026.11"
+    ]
+  },
+  {
+    "options": [
+      "high-availability vrrp snmp"
+    ],
+    "kind": "missing",
+    "reason": "Newer versions call it `snmp trap`, and the page sets that.",
+    "versions": [
+      "rolling",
+      "2026.11"
+    ]
+  }
+]
