@@ -7,12 +7,14 @@
 # Usage: download-vyos-iso.sh <version-key> [output-dir]
 #   <version-key> is one of: rolling, stream-0, stream-1, stream-2,
 #   stream-3 (see vyos-versions.env for what each currently points at).
+# VYOS_E2E_VERSIONS_FILE can name another file to read the tags from, for
+# example that of an older commit.
 # Requires: curl, minisign (both in flake.nix's dev shell / CI image).
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=vyos-versions.env
-source "$script_dir/vyos-versions.env"
+source "${VYOS_E2E_VERSIONS_FILE:-$script_dir/vyos-versions.env}"
 
 version_key="${1:-}"
 if [ -z "$version_key" ]; then

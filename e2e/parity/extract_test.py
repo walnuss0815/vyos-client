@@ -15,7 +15,12 @@ CACHE = "reference = " + repr(
         "component_version": {"fruit": 1},
         "fruit": node(
             "other",
-            apple=node("tag", color=node("leaf", "red"), hidden=node("leaf")),
+            apple=node(
+                "tag",
+                color=node("leaf", "red"),
+                hidden=node("leaf"),
+                seed=node("tag", size=node("leaf")),
+            ),
             ghost=node("other"),
         ),
     }
@@ -29,6 +34,8 @@ LISTING = "\n".join(
         f"{TEMPLATES}/fruit/node.def",
         f"{TEMPLATES}/fruit/apple/node.def",
         f"{TEMPLATES}/fruit/apple/node.tag/color/node.def",
+        f"{TEMPLATES}/fruit/apple/node.tag/seed/node.def",
+        f"{TEMPLATES}/fruit/apple/node.tag/seed/node.tag/size/node.def",
         f"{TEMPLATES}/fruit/ghost",
     ]
 )
@@ -42,6 +49,8 @@ class OptionsTest(unittest.TestCase):
                 "fruit": {"type": "other", "default": None},
                 "fruit apple <v>": {"type": "tag", "default": None},
                 "fruit apple <v> color": {"type": "leaf", "default": "red"},
+                "fruit apple <v> seed <v>": {"type": "tag", "default": None},
+                "fruit apple <v> seed <v> size": {"type": "leaf", "default": None},
             },
         )
 
