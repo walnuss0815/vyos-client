@@ -10,21 +10,22 @@ what is new in VyOS.
 
 The areas are named as in the menu. "Only in the Config Tree" lists what
 VyOS can do but the pages can't. A page keeps such options when it changes
-an entry.
+an entry. [vyos-parity.md](vyos-parity.md) has every option of each tested
+version.
 
 | Area | Pages | Only in the Config Tree |
 |---|---|---|
-| Interfaces | Live State, Neighbors, Ethernet, Bonding, Bridge, WireGuard, OpenVPN, PPPoE, VRFs, with VLANs, also in VLANs (QinQ); under More: tunnels, VTI, dummy, loopback, VXLAN, GENEVE, L2TPv3, MACsec, pseudo-Ethernet, virtual Ethernet, input, Wi-Fi, mobile connections, SSTP client | routes and routing protocols of a VRF |
-| Protocols | Live Routes, Static Routes, BGP, OSPF, OSPFv3 | RIP, IS-IS, BFD profiles, multicast, MPLS, RPKI and other protocols; BGP: route maps and prefix lists of a neighbor, address families besides IPv4 and IPv6 unicast, most global parameters; OSPF: virtual links, route maps, summaries, timers |
+| Interfaces | Live State, Neighbors, Ethernet, Bonding, Bridge, WireGuard, OpenVPN, PPPoE, VRFs, with VLANs, also in VLANs (QinQ); under More: tunnels, VTI, dummy, loopback, VXLAN, GENEVE, L2TPv3, MACsec, pseudo-Ethernet, virtual Ethernet, input, Wi-Fi, mobile connections, SSTP client | routes, routing protocols and services of a VRF |
+| Protocols | Live Routes, Static Routes, BGP, OSPF, OSPFv3 | RIP, IS-IS, BFD profiles, multicast, MPLS, RPKI and other protocols; static ARP entries, multicast routes and neighbor proxies; BGP: route maps and prefix lists of a neighbor, address families besides IPv4 and IPv6 unicast, most global parameters; OSPF: virtual links, route maps, summaries, timers |
 | Load Balancing | WAN, HAProxy | - |
 | QoS | Policies, Interfaces, Match Groups | - |
 | High Availability | VRRP, Virtual Servers, Conntrack-sync | - |
-| Firewall | Zones, Rulesets, also for bridges and before connection tracking (`raw`), Groups, Global Options, Flowtables | |
+| Firewall | Zones, Rulesets, also for bridges and before connection tracking (`raw`), Groups, Global Options, Flowtables | a jump as the default action of the `raw` rulesets |
 | NAT | Source, Destination, Static, NAT66, NAT64, CGNAT, Translations | a redirect to the same port of the router |
 | VPN | IPsec Crypto Groups, IPsec Site-to-Site, IPsec Remote Access, IPsec Settings, DMVPN, L2TP, PPTP, SSTP, OpenConnect, state of WireGuard and OpenVPN | files for OpenVPN clients |
-| Policy | Prefix Lists, Lists, Route Maps, Local Route, Policy Routes | access lists, less common matches and changes of route maps |
+| Policy | Prefix Lists, Lists, Route Maps, Local Route, Policy Routes | access lists, less common matches and changes of route maps, days of the month and UTC times of policy routes |
 | PKI | Certificate Authorities, Certificates (also with ACME), Key Material (also for OpenSSH and OpenVPN), Defaults | - |
-| Service | DHCP server (also with client classes, updates of a DNS server and high availability), relay and leases, DHCPv6 server, relay and leases, router advertisements, NDP proxy, DNS forwarding with own records, Dynamic DNS, mDNS repeater, HTTPS API, SSH, console server, LLDP, SNMP, monitoring (Prometheus with the Blackbox exporter and VPP, Telegraf, Zabbix, network events, OWAMP and TWAMP servers), Suricata, config sync, web proxy with URL filter, stunnel, NTP, TFTP server, broadcast relay, event handler, PPPoE server, IPoE server | AWS gateway load balancer |
+| Service | DHCP server (also with client classes, updates of a DNS server and high availability), relay and leases, DHCPv6 server, relay and leases, router advertisements, NDP proxy, DNS forwarding with own records, Dynamic DNS, mDNS repeater, HTTPS API, SSH, console server, LLDP, SNMP, monitoring (Prometheus with the Blackbox exporter and VPP, Telegraf, Zabbix, network events, OWAMP and TWAMP servers), Suricata, config sync, web proxy with URL filter, stunnel, NTP, TFTP server, broadcast relay, event handler, PPPoE server, IPoE server | Salt minion (VyOS 2026.11 has removed it) |
 | Container | Containers, Networks, Registries, Images | - |
 | System | General, Hardware, Users (also with one-time codes), Syslog, History, Backup, Power, Images, Upgrades; under More: scheduled tasks, commit archive, login options, RADIUS and TACACS+, system options, connection tracking, traffic export (NetFlow and sFlow), IP options with those of the routing service, the VPP dataplane with its interfaces, NAT44, CGNAT, ACLs, IPFIX and sFlow (needs VyOS 2026.03 or newer) | VPP of older versions of VyOS |
 | Diagnostics | Ping, Traceroute, Connections, Processes | - |
@@ -32,8 +33,7 @@ an entry.
 
 ## Next
 
-Not decided. Candidates are the services in the table above, PPPoE
-interfaces, and route maps and prefix lists for BGP neighbors.
+Not decided. Candidates are route maps and prefix lists for BGP neighbors.
 
 ## Out of scope for now
 

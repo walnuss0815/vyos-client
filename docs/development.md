@@ -376,6 +376,8 @@ in `frontend/src/components/` and describe their props themselves.
   in [helpers.ts](../e2e/tests/specs/helpers.ts) for tables, drawers and
   settings forms. Put several changes into one commit: the app allows 50
   commits in 5 minutes, and all specs share them.
+- Update the lists of covered and tested options, see
+  [Parity with VyOS versions](../e2e/README.md#parity-with-vyos-versions).
 - Look at the page with the demo router in light, dark and at phone width.
   Add example data in `backend/cmd/mock-vyos/main.go`.
 

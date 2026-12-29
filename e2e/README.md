@@ -73,7 +73,8 @@ older Stream release doesn't get hidden by rolling passing fine.
      feed/API at all - that page is the only source of truth). Neither
      auto-merges (see `renovate.json`'s own comment on why): run
      `e2e.yml` manually (or wait for the next scheduled Monday run)
-     against a pending bump before merging it.
+     against a pending bump before merging it. `parity.yml` checks its
+     options without a VM, see "Parity with VyOS versions" below.
    - **`VYOS_STREAM_1_TAG` through `VYOS_STREAM_3_TAG`** are manually
      curated - not something Renovate can discover automatically, for
      the same "no API" reason. See "Re-pinning VyOS Stream" below for
@@ -129,6 +130,79 @@ older Stream release doesn't get hidden by rolling passing fine.
    falls back to `npx playwright install --with-deps chromium`. Bump
    both together if you update one.
 
+### Parity with VyOS versions
+
+[docs/vyos-parity.md](../docs/vyos-parity.md) shows for each pinned version
+which options the app covers. It is generated from:
+
+| File | Content |
+|---|---|
+| `.cache/<version-key>/options.json` | all options of a version. `list-options.sh` reads them from the ISO, without a VM. Delete these files after a change of `parity/extract.py`: otherwise the old ones are used |
+| `.cache/form-fields.jsonl` | the fields of all forms. `npm run fields` in `frontend/` collects them while the unit tests run |
+| `tests/logs/committed-<version-key>.txt` | what the specs have set from a page. `run.sh` writes it, and ends it with `complete` if all specs passed. Specs that use the Config Tree don't count |
+| `parity/exceptions.json` | written by hand: options that the app leaves out, that have no page, or that a version lacks, with a reason |
+
+`parity/check.mjs` compares them. It keeps two lists in the repository, which
+are never edited by hand: `parity/covered.txt` has the options with a field, and
+`parity/tested.txt` those that a spec has set, with the versions.
+
+| When | Check | Fails if |
+|---|---|---|
+| a pull request changes a tag in `vyos-versions.env` (`parity.yml`) | `check.mjs version` | the version lacks an option that the app has a field for, without an exception |
+| after a complete run of the specs (`e2e.yml`) | `check.mjs run` | an option that was tested on this version before wasn't set now |
+| in the same run | `check.mjs fields` | never: it lists where `covered.txt` is out of date |
+
+The results are in the summary of each job. A pull request that changes
+something else in `e2e/` only runs the tests of the check itself.
+
+**Known problems on Stream:** some forms don't say that an older version lacks
+an option. The check of a Stream version fails as long as there are such
+fields. The summary lists the missing options in two groups: "New" are those
+that the version before still had, which is what the update has broken. "Not
+new" are those that it lacked too.
+
+#### Updating the lists
+
+After adding a page or a field, or when a summary says that a list is out of
+date:
+
+1. Remove the exceptions of the options that now have a field. If a version
+   lacks an option, let the form say so, and add an exception of the kind
+   `missing`.
+2. Check that the fields are found. Tables passed to `fieldOps` and changes with
+   `op` and `path` are found if a unit test runs that code. Add what no test
+   reaches to
+   [calls.tsx](../frontend/src/test/formFields/calls.tsx), such as further kinds
+   of an entry.
+   - `SHOWN_WITH` in that file follows the layout of
+     [RuleFields.tsx](../frontend/src/components/firewall/RuleFields.tsx). Change
+     it too if a field of a firewall rule depends on another option.
+   - If a form hides a field for one kind of entry, add it to `HIDDEN` in
+     [hook.ts](../frontend/src/test/formFields/hook.ts). Otherwise it counts as
+     covered.
+3. Push the branch and run `e2e.yml` on it. All five versions have to pass
+   the specs. The comparison after them may fail.
+
+   ```sh
+   gh workflow run e2e.yml --ref <branch>
+   gh run list --workflow e2e.yml --branch <branch>   # shows the ID of the run
+   ```
+4. With the same commit checked out, download the results, put them in place
+   and update the lists and the page. GitHub keeps them for 14 days.
+
+   ```sh
+   results="$(mktemp -d)"
+   gh run download <run-id> -D "$results" -p 'parity-*' -p form-fields
+   cp -r "$results"/parity-*/. e2e/
+   cp "$results/form-fields/form-fields.jsonl" e2e/.cache/
+   node e2e/parity/check.mjs update e2e/tests/logs
+   ```
+5. Read what it prints, above all "No longer covered", "No longer tested" and
+   "Missing … without a reason", and commit the three files.
+
+Without GitHub, run `e2e/run.sh` for each version key and `npm run fields` in
+`frontend/`, then the last command.
+
 ### Re-pinning VyOS Stream
 
 `VYOS_STREAM_1_TAG` through `VYOS_STREAM_3_TAG` (`vyos-versions.env`)
@@ -141,6 +215,13 @@ for the exact tags. Since Stream itself only ships ~quarterly, this
 needs a human touch a few times a year at most - re-run the suite (at
 least against the newly-shifted-in `stream-3`) to confirm it still
 passes before merging.
+
+`parity/tested.txt` names the versions by their keys, so after a shift each
+key stands for another release than the one that was tested. The comparison
+after the specs can then fail although nothing is broken. Update the lists as
+described above, in the same pull request. Also remove the tag of the dropped
+release from `parity/exceptions.json`. The new command lists are made by
+themselves, because the tags have changed.
 
 ### What's actually tested
 
