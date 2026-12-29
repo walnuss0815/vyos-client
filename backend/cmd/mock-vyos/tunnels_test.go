@@ -11,11 +11,11 @@ func TestTunnelsHaveAState(t *testing.T) {
 	fake, _ := testutil.NewHandler("test-key")
 	seed(fake, "test-key", func() time.Duration { return 0 })
 	live := map[string]bool{}
-	for _, iface := range virtualInterfacesOutput(time.Minute) {
+	for _, iface := range append(virtualInterfacesOutput(time.Minute), rareInterfacesOutput()...) {
 		live[iface["ifname"].(string)] = true
 	}
 	interfaces := fake.Config["interfaces"].(map[string]any)
-	for _, kind := range []string{"tunnel", "dummy", "vti", "openvpn"} {
+	for _, kind := range []string{"tunnel", "dummy", "vti", "openvpn", "vxlan", "geneve", "l2tpv3", "macsec", "pseudo-ethernet", "virtual-ethernet", "input"} {
 		for name := range interfaces[kind].(map[string]any) {
 			if !live[name] {
 				t.Errorf("%s has no live state", name)

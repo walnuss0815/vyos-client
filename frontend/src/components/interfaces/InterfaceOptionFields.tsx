@@ -297,7 +297,11 @@ export default function InterfaceOptionFields({ name, values, update, without = 
               placeholder="none"
               {...field('redirect')}
               error={values.redirect.trim() && mirrors && 'Not possible together with a copy.'}
-              hint="All of it leaves through the other interface, and the router doesn't handle it. Mostly used to shape incoming traffic."
+              hint={
+                name.startsWith('veth')
+                  ? "VyOS then can't change QoS any more: with a redirect or a copy on a virtual Ethernet interface, every commit with QoS fails."
+                  : "All of it takes the way through the other interface. With an input interface, which you add under More, QoS can shape it. With any other one, it leaves there and the router doesn't handle it."
+              }
             />
           )}
         </SimpleGrid>,

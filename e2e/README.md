@@ -217,6 +217,9 @@ router, with a prefix that is only configured, then changed and deleted),
 `interfaces-virtual.spec.ts` (two tunnels that connect the router with a VRF of
 its own, traced through, a VTI with a peer, a dummy interface and an address of the
 loopback interface, created, changed and deleted),
+`interfaces-rare.spec.ts` (VLANs in VLANs and MACsec over a virtual cable to a VRF,
+both traced through, VXLAN, GENEVE, L2TPv3 and pseudo-Ethernet, and an input interface
+with a QoS policy, created, changed and deleted),
 `static-routes.spec.ts` (IPv4 and IPv6 routes, created, changed and
 deleted, and looked up in the live routes), `firewall.spec.ts` (an IPv4
 and an IPv6 ruleset with rules, a move, an IPv6 group and global options,

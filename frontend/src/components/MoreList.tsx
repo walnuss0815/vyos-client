@@ -10,6 +10,8 @@ export interface PageUse {
   isUsed: (tree: unknown) => boolean
   /** Such as "2 tasks". */
   entries?: (tree: unknown) => string | undefined
+  /** What it is for, if the name doesn't say it. */
+  about?: string
 }
 
 interface MoreListProps {
@@ -33,7 +35,7 @@ export default function MoreList({ area, uses, kind, error }: MoreListProps) {
       <UsageList
         kind={kind}
         rows={MORE_PAGES[area].map(({ to, title }) => {
-          const { paths, isUsed, entries } = uses[to]
+          const { paths, isUsed, entries, about } = uses[to]
           return {
             name: title,
             to,
@@ -42,6 +44,7 @@ export default function MoreList({ area, uses, kind, error }: MoreListProps) {
               queued: paths.some((path) => node(() => ({}), path).queued) ? 'changed' : undefined,
             },
             entries: entries?.(tree),
+            about,
           }
         })}
         words={{ on: 'In use', off: 'Not used' }}

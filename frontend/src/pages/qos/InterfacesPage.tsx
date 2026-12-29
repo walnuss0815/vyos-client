@@ -1,5 +1,6 @@
-import { Badge, Button } from '@mantine/core'
+import { Anchor, Badge, Button, Text } from '@mantine/core'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { AreaAction } from '../../components/AreaLayout'
 import CommitProblems from '../../components/CommitProblems'
 import DataTable, { type Column } from '../../components/DataTable'
@@ -70,6 +71,14 @@ export default function InterfacesPage() {
           empty="No interface has a QoS policy yet."
           emptyAction={addButton}
         />
+        <Text size="xs" c="dimmed" mt="xs">
+          For incoming traffic, there are only limiters, which drop what is too much. To shape it with the other types,
+          redirect it to an{' '}
+          <Anchor component={Link} to="/interfaces/more/input" inherit>
+            input interface
+          </Anchor>{' '}
+          and give that one a policy for outgoing traffic.
+        </Text>
       </LoadState>
 
       {form && (

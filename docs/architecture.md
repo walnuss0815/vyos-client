@@ -606,9 +606,9 @@ never at the live-chart cadence.
 
 ### Tunnels and other virtual interfaces
 
-- `VirtualInterfaces` is the page of every type without VLANs. A new type needs
-  its format and fields, a page, a route, and a row in `MORE_PAGES`,
-  `MorePage.tsx` and `searchEntries.ts`.
+- `VirtualInterfaces` is the page of every type without VLANs, and `InterfaceCards` of
+  those with VLANs. A new type needs its format and fields, a page, a route, and a row
+  in `MORE_PAGES`, `MorePage.tsx` and `searchEntries.ts`.
 - `frontend/src/lib/tunnelForm.ts` says which options each kind of tunnel uses.
   VyOS rejects some of the others and ignores the rest. A field that doesn't fit
   the kind stays visible while it has a value, so that nothing is lost unseen.
@@ -622,6 +622,33 @@ never at the live-chart cadence.
   `frontend/src/lib/interfaceUses.ts` looks for the name in the whole configuration
   to warn about it.
 - 127.0.0.1 and ::1 always stay on `lo`, whatever the configuration says.
+- VXLAN, GENEVE and L2TPv3 need 50 bytes for each packet, and VXLAN and GENEVE 70 over
+  IPv6. If VXLAN has a `source-interface`, Linux refuses a larger MTU than what fits,
+  and the commit crashes, also with the default of 1500. So the form asks for a smaller
+  one. MACsec always needs 40 bytes less than the interface below.
+- VXLAN accepts VLANs and `neighbor-suppress` only in a bridge, and `external` next to
+  other VXLAN interfaces only with `vni-filter`. `vxlanProblems` finds that in the queue.
+- VyOS accepts some options that Linux doesn't, and then crashes: a flow label for
+  IPv4 or `inherit`, a VNI filter without `external`, and the same VNI, port and other
+  side twice. The forms treat them as errors.
+- The other end of a VXLAN, GENEVE or L2TPv3 tunnel can't be a VRF of the same router.
+  To test them, it takes a network namespace.
+- MACsec with MKA is only up while another device has the same keys. The name of the
+  key (`ckn`) is no secret, the devices send it unencrypted. With MKA but without
+  `encrypt`, VyOS doesn't use the keys and nothing gets through. A name with an odd
+  number of digits is accepted, but the service doesn't start.
+- VyOS accepts another `source-interface` for a pseudo-Ethernet interface, but doesn't
+  move it before the next start.
+- The two ends of a virtual cable have to name each other, so the form of one end also
+  adds the other. VyOS can't take an end out of a network namespace, and can't add
+  VLANs to it there. It deletes a cable to a namespace only if the end in the
+  namespace has the lower number, or together with the namespace.
+- As long as a VLAN of a virtual Ethernet interface redirects or copies traffic, every
+  commit with QoS crashes.
+- A disabled input interface drops everything that is redirected to it.
+- VLANs in VLANs are `vif-s` and `vif-c`. `parseVlans` returns all three kinds, with
+  100.200 as the number of an inner one. Linux allows 15 characters for the name of an
+  interface, which long numbers can exceed.
 - With NAT, a tunnel whose own packets go through a VRF receives nothing (measured
   with SIT and GRE between two ends on one router). An empty `nat` node is enough for
   that. The end outside of the VRF still receives.
@@ -1454,10 +1481,10 @@ pre-filters accordingly rather than waiting for that error),
 `drop-tail`, `fair-queue`, `random-detect` and `network-emulator`. The
 last one fails when it reorders packets without a delay, so the form asks
 for one.
-True ingress *shaping* (as opposed to `limiter`'s policing) requires
-orchestrating an IFB pseudo-interface across three separate config
-trees (`qos`, `interfaces ... redirect`, `interfaces input`) and is
-also out of scope for now.
+Shaping of incoming traffic needs an input interface (IFB): the interface where the
+traffic arrives redirects it there, and that one has a policy for outgoing traffic.
+Measured on 2025.11 and rolling, a shaper of 2 Mbit/s lets 1.9 through. The page of
+the input interfaces and that of QoS lead to each other.
 
 Configuration needed zero backend changes, same as Load-balancing/High
 Availability — all typed modeling is frontend-only

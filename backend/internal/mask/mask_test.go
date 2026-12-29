@@ -491,6 +491,32 @@ func TestOpenVPNSecretsAreMasked(t *testing.T) {
 	}
 }
 
+func TestMACsecKeysAreMasked(t *testing.T) {
+	path := []string{"interfaces", "macsec", "macsec0", "security"}
+	tree := mask.Tree(map[string]any{
+		// The devices send the name of the key unencrypted.
+		"mka":    map[string]any{"cak": "0123abcd", "ckn": "01", "priority": "9"},
+		"static": map[string]any{"key": "0123abcd", "peer": map[string]any{"switch": map[string]any{"key": "0123abcd", "mac": "02:00:00:00:00:01"}}},
+	}, path)
+	want := map[string]any{
+		"mka":    map[string]any{"cak": mask.MaskPlaceholder, "ckn": "01", "priority": "9"},
+		"static": map[string]any{"key": mask.MaskPlaceholder, "peer": map[string]any{"switch": map[string]any{"key": mask.MaskPlaceholder, "mac": "02:00:00:00:00:01"}}},
+	}
+	if !reflect.DeepEqual(tree, want) {
+		t.Errorf("Tree = %v, want %v", tree, want)
+	}
+	for _, leaf := range []string{"mka cak", "static key", "static peer switch key"} {
+		command := strings.Join(path, " ") + " " + leaf + " "
+		if got := mask.RedactSetCommands("set " + command + "'0123abcd'"); strings.Contains(got, "0123abcd") {
+			t.Errorf("the set commands show %s", got)
+		}
+		// The history shows the words of what a commit has changed.
+		if got := mask.Words(strings.Fields(command + "0123abcd")); got[len(got)-1] != mask.MaskPlaceholder {
+			t.Errorf("the history shows %v", got)
+		}
+	}
+}
+
 func TestOpenSSHKeysAreMasked(t *testing.T) {
 	config := map[string]any{"pki": map[string]any{"openssh": map[string]any{"user-ca": map[string]any{
 		"private": map[string]any{"key": "b3BlbnNzaC1rZXk", "password-protected": map[string]any{}},

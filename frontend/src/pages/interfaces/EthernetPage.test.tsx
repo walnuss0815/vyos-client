@@ -398,6 +398,54 @@ describe('VLANs', () => {
     expect(queuedOps()).toEqual([])
   })
 
+  it('adds a VLAN in a VLAN, and warns before the outer one is deleted', async () => {
+    await open('Add VLAN to eth1')
+    await fill(field('VLAN ID'), '200')
+    await click('VLAN in a VLAN (QinQ)')
+    await userEvent.selectOptions(choice('Kind'), 'Inner VLAN')
+    expect(screen.queryByText('VLAN priorities (QoS)')).not.toBeInTheDocument()
+    await click('Queue changes')
+    expect(screen.getByText(/Enter the number of the outer VLAN/)).toBeInTheDocument()
+    await fill(choice('Outer VLAN'), '20')
+    expect(screen.getByText('VLAN 20 is a normal one, without others inside.')).toBeInTheDocument()
+    await fill(choice('Outer VLAN'), '300')
+    await fill(choice('Addresses'), '198.51.100.1/24')
+    await click('Queue changes')
+
+    const outer = [...ETH1, 'vif-s', '300']
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...outer, 'vif-c', '200', 'address'], value: '198.51.100.1/24', additive: true },
+    ])
+    expect(within(card('eth1')).getByRole('cell', { name: '300 Outer VLAN New' })).toBeInTheDocument()
+    expect(within(card('eth1')).getByRole('cell', { name: '300.200 New' })).toBeInTheDocument()
+
+    await click('Edit VLAN 300 of eth1')
+    await userEvent.selectOptions(choice('Tag of the outer VLAN'), '802.1q')
+    await click('Queue changes')
+    expect(queuedOps().at(-1)).toEqual({ op: 'set', path: [...outer, 'protocol'], value: '802.1q' })
+
+    await click('Delete VLAN 300 of eth1')
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent('Also deletes what is inside: VLAN 300.200.')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+    expect(queuedOps()).toEqual([])
+  })
+
+  it('edits an inner VLAN, and knows its number', async () => {
+    const vlans = { '300': { 'vif-c': { '200': { description: 'Site B' } } } }
+    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { ethernet: { eth1: { 'vif-s': vlans } } } })))
+    await open('Edit VLAN 300.200 of eth1')
+    expect(field('VLAN ID')).toHaveValue('300.200')
+    expect(screen.queryByText('VLAN in a VLAN (QinQ)')).not.toBeInTheDocument()
+    await fill(field('MTU'), '1400')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([{ op: 'set', path: [...ETH1, 'vif-s', '300', 'vif-c', '200', 'mtu'], value: '1400' }])
+
+    await click('Add VLAN to eth1')
+    await fill(field('VLAN ID'), '300')
+    expect(screen.getByText('VLAN 300 already exists.')).toBeInTheDocument()
+  })
+
   it('changes and deletes one', async () => {
     await open('Edit VLAN 100 of eth1')
     await userEvent.click(screen.getByRole('checkbox', { name: 'Disabled' }))

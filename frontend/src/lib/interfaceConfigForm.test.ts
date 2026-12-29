@@ -16,6 +16,7 @@ import {
   systemMacError,
   taggedVlanError,
   vlanFormat,
+  vlanIdError,
   withVlanAware,
   type BondValues,
   type BridgeValues,
@@ -24,6 +25,23 @@ import {
 const ETH1 = ['interfaces', 'ethernet', 'eth1']
 const BOND0 = ['interfaces', 'bonding', 'bond0']
 const BR0 = ['interfaces', 'bridge', 'br0']
+
+describe('VLANs in VLANs', () => {
+  const inner = { ...vlanFormat.blank, type: 'vif-c' as const, outer: '4000' }
+
+  it('leaves out what the chosen kind does not have', () => {
+    const values = { ...inner, ingressQos: '0:1', protocol: '802.1q' }
+    const path = [...ETH1, 'vif-s', '4000', 'vif-c', '5']
+    expect(vlanFormat.toOps(path, undefined, values)).toEqual([{ op: 'set', path }])
+  })
+
+  it('checks the whole number', () => {
+    const vlans = [{ parent: 'eth1', id: '4000.5', type: 'vif-c' as const }]
+    expect(vlanIdError('5', inner, 'eth1', vlans)).toBe('VLAN 4000.5 already exists.')
+    expect(vlanIdError('5', vlanFormat.blank, 'eth1', vlans)).toBeUndefined()
+    expect(vlanIdError('4000', inner, 'bond10', [])).toMatch(/bond10\.4000\.4000 is longer/)
+  })
+})
 
 describe('plainFormat', () => {
   const eth1 = plainFormat.parse({

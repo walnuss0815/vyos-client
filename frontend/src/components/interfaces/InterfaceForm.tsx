@@ -32,14 +32,14 @@ export interface InterfaceFormProps<V extends InterfaceOptions> {
   iface?: V
   nameLabel?: string
   /** What the router calls the interface, if the name is only a part of it. */
-  interfaceName?: (name: string) => string
+  interfaceName?: (name: string, values: V) => string
   /** The name of `iface`, or one to suggest. */
   initialName: string
   /** What is wrong with the name of a new one, if anything. */
-  checkName: (name: string) => string | undefined
-  path: (name: string) => string[]
+  checkName: (name: string, values: V) => string | undefined
+  path: (name: string, values: V) => string[]
   /** What the commit bar calls it, such as "bond bond0". */
-  target: (name: string) => string
+  target: (name: string, values: V) => string
   /** Shown above the fields, such as a warning or the live state. */
   notice?: ReactNode
   /** The fields that only this type of interface has. */
@@ -47,7 +47,7 @@ export interface InterfaceFormProps<V extends InterfaceOptions> {
   /** The less common fields, below the others. */
   Options?: ComponentType<TypeFieldsProps<V>>
   /** The common fields that this type doesn't have. */
-  without?: ('dhcp' | 'vrf' | 'mtu' | 'mac' | 'disabled')[]
+  without?: ('addresses' | 'dhcp' | 'vrf' | 'mtu' | 'mac' | 'disabled')[]
   addressHint?: string
   mtuHint?: (values: V) => string
   /** For types that get their address when they connect. Their VRF and MTU
@@ -89,26 +89,26 @@ export default function InterfaceForm<V extends InterfaceOptions>({
   const [values, setValues] = useState<V>(iface ?? format.blank)
 
   const name = nameInput.trim()
-  const ops = format.toOps(path(name), iface, values)
+  const ops = format.toOps(path(name, values), iface, values)
 
   function update(changed: Partial<InterfaceOptions> | Partial<V>) {
     setValues((v) => ({ ...v, ...changed }))
   }
 
   const has = (field: (typeof without)[number]) => !without.includes(field)
-  const typeProps = { name: interfaceName(name), isNew: !iface, values, update }
+  const typeProps = { name: interfaceName(name, values), isNew: !iface, values, update }
 
   function queue() {
     const description = values.description.trim()
     queueChanges(ops, {
       kind: iface ? 'changed' : 'new',
-      text: target(name) + (description && `: ${description}`),
+      text: target(name, values) + (description && `: ${description}`),
     })
   }
 
   return (
     <FormDrawer
-      title={iface ? `Edit ${target(name)}` : `Add ${kind}`}
+      title={iface ? `Edit ${target(name, values)}` : `Add ${kind}`}
       dirty={iface ? ops.length > 0 : name !== initialName || values !== format.blank}
       warning={
         defaultRoute?.(values) !== (iface && defaultRoute?.(iface)) &&
@@ -128,7 +128,7 @@ export default function InterfaceForm<V extends InterfaceOptions>({
               disabled={!!iface}
               value={nameInput}
               onChange={setNameInput}
-              error={!iface && (submitted || name) && checkName(name)}
+              error={!iface && (submitted || name) && checkName(name, values)}
             />
             <TextField
               label="Description"
@@ -141,15 +141,17 @@ export default function InterfaceForm<V extends InterfaceOptions>({
           {Fields && <Fields {...typeProps} submitted={submitted} />}
           {!isDialUp && (
             <>
-              <ListField
-                label="Addresses"
-                placeholder="192.0.2.1/24"
-                suggestions={has('dhcp') ? ['dhcp', 'dhcpv6'] : []}
-                value={values.addresses}
-                onChange={(addresses) => update({ addresses })}
-                check={has('dhcp') ? interfaceAddressError : staticAddressError}
-                hint={addressHint}
-              />
+              {has('addresses') && (
+                <ListField
+                  label="Addresses"
+                  placeholder="192.0.2.1/24"
+                  suggestions={has('dhcp') ? ['dhcp', 'dhcpv6'] : []}
+                  value={values.addresses}
+                  onChange={(addresses) => update({ addresses })}
+                  check={has('dhcp') ? interfaceAddressError : staticAddressError}
+                  hint={addressHint}
+                />
+              )}
               <SimpleGrid cols={2} spacing="xs">
                 {has('vrf') && <VrfField value={values.vrf} onChange={(vrf) => update({ vrf })} />}
                 {has('mtu') && (

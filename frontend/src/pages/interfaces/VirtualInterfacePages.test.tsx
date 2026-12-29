@@ -187,8 +187,8 @@ it('adds a dummy interface, with a namespace that exists', async () => {
   await fill(choice('Namespace'), 'lab')
   await click('Queue changes')
   expect(queuedOps()).toEqual([
-    { op: 'set', path: ['interfaces', 'dummy', 'dum0', 'mac'], value: '02:00:00:00:00:01' },
     { op: 'set', path: ['interfaces', 'dummy', 'dum0', 'netns'], value: 'lab' },
+    { op: 'set', path: ['interfaces', 'dummy', 'dum0', 'mac'], value: '02:00:00:00:00:01' },
   ])
 })
 

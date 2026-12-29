@@ -37,11 +37,23 @@ describe('parseInterfaces', () => {
 describe('parseVlans', () => {
   it('reads the VLANs of all interfaces of one type, sorted by ID', () => {
     expect(parseVlans(INTERFACES, 'ethernet', parse)).toEqual([
-      { parent: 'eth3', id: '5', description: undefined },
-      { parent: 'eth2', id: '20', description: undefined },
-      { parent: 'eth2', id: '100', description: 'Guests' },
+      { parent: 'eth3', id: '5', type: 'vif', description: undefined },
+      { parent: 'eth2', id: '20', type: 'vif', description: undefined },
+      { parent: 'eth2', id: '100', type: 'vif', description: 'Guests' },
     ])
     expect(parseVlans(INTERFACES, 'bonding', parse)).toEqual([])
+  })
+
+  it('reads VLANs in VLANs after their outer one', () => {
+    const interfaces = { ethernet: { eth0: { vif: { '101': {} }, 'vif-s': { '100': { 'vif-c': { '20': {}, '3': {} } } } } } }
+    const vlans = parseVlans(interfaces, 'ethernet', () => ({}))
+    expect(vlans.map(({ id, type }) => [id, type])).toEqual([
+      ['100', 'vif-s'],
+      ['100.3', 'vif-c'],
+      ['100.20', 'vif-c'],
+      ['101', 'vif'],
+    ])
+    expect(vlanPath('ethernet', vlans[1])).toEqual(['interfaces', 'ethernet', 'eth0', 'vif-s', '100', 'vif-c', '3'])
   })
 })
 
@@ -61,6 +73,18 @@ describe('interfacesUnder', () => {
     ['br0.70', ['br0.70', 'br0', 'bond0.20', 'eth1', 'bond0', 'eth2', 'eth3']],
   ])('finds what %s runs over', (name, expected) => {
     expect(interfacesUnder(name, interfaces)).toEqual(expected)
+  })
+
+  it('follows tunnels, MACsec, pseudo-Ethernet and virtual cables', () => {
+    const interfaces = {
+      macsec: { macsec0: { 'source-interface': 'eth1.100.200' } },
+      vxlan: { vxlan0: { 'source-interface': 'macsec0' } },
+      'pseudo-ethernet': { peth0: { 'source-interface': 'eth2' } },
+      'virtual-ethernet': { veth0: { 'peer-name': 'veth1' }, veth1: { 'peer-name': 'veth0' } },
+    }
+    expect(interfacesUnder('vxlan0', interfaces)).toEqual(['vxlan0', 'macsec0', 'eth1.100.200', 'eth1.100', 'eth1'])
+    expect(interfacesUnder('peth0.5', interfaces)).toEqual(['peth0.5', 'peth0', 'eth2'])
+    expect(interfacesUnder('veth0', interfaces)).toEqual(['veth0', 'veth1'])
   })
 
   it('ends when interfaces contain each other', () => {
@@ -121,7 +145,7 @@ describe('defaultRouteInterfaces', () => {
 describe('path builders', () => {
   it('interfacePath and vlanPath', () => {
     expect(interfacePath('bonding', 'bond0')).toEqual(['interfaces', 'bonding', 'bond0'])
-    expect(vlanPath('ethernet', { parent: 'eth1', id: '20' })).toEqual(['interfaces', 'ethernet', 'eth1', 'vif', '20'])
+    expect(vlanPath('ethernet', { parent: 'eth1', id: '20', type: 'vif' })).toEqual(['interfaces', 'ethernet', 'eth1', 'vif', '20'])
   })
 
   it('vrfPath', () => {
