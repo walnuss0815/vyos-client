@@ -177,6 +177,15 @@ describe('maskValue', () => {
     expect(maskValue(['service', ...path.split(' ')], 'hunter2')).toBe(isSecret ? MASK_PLACEHOLDER : 'hunter2')
   })
 
+  it('masks only the login in the options of another proxy', () => {
+    const path = ['service', 'webproxy', 'cache-peer', 'hq', 'options']
+    const value = 'no-query login=bob:hunter2 default'
+    expect(maskValue(path, value)).toBe('no-query login=•••••••• default')
+    expect(carriesSecret({ path, value })).toBe(true)
+    expect(maskValue(path, 'no-query login=PASS')).toBe('no-query login=PASS')
+    expect(carriesSecret({ path, value: 'no-query login=PASS' })).toBe(false)
+  })
+
   it('leaves a non-sensitive-looking environment variable value unchanged', () => {
     expect(maskValue(['container', 'name', 'web', 'environment', 'TZ', 'value'], 'UTC')).toBe('UTC')
   })

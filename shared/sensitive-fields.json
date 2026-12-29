@@ -41,6 +41,10 @@
     "telegraf * url",
     "telegraf prometheus input * url"
   ],
+  "sensitiveOptionPathsComment": "Like sensitivePaths, but for lists of options in one value: only the login in login=user:password is masked.",
+  "sensitiveOptionPaths": [
+    "webproxy cache-peer * options"
+  ],
   "publicValuePathsComment": "Exceptions from sensitiveKeyPatterns: 'value' leaves that are public although the identifier above them looks like a secret, such as the DNS record default._domainkey. Every device can ask for them. Written like sensitivePaths.",
   "publicValuePaths": [
     "authoritative-domain * records txt * value",

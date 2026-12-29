@@ -34,8 +34,10 @@ import {
   WEBPROXY_MIME_TYPES,
   webproxyPath,
   webproxyToOps,
+  type CachePeer,
   type WebproxyValues,
 } from '../../lib/serviceWebproxyForm'
+import { MASK_PLACEHOLDER } from '../../lib/masking'
 
 const NAME = 'Web proxy'
 const ACCESS_LOG = '/var/log/squid/access.log'
@@ -102,7 +104,7 @@ function ProxyForm({ config, onClose }: { config: QueuedNode<WebproxyValues>; on
           <LoginFields {...form} />
           <BlockFields {...form} />
           <CacheFields {...form} />
-          <PeerFields {...form} />
+          <PeerFields {...form} saved={config.peers} />
           <OtherFields {...form} />
         </Stack>
       )}
@@ -437,7 +439,7 @@ function CacheFields({ values, update }: Form) {
   )
 }
 
-function PeerFields({ values, update, submitted }: Form) {
+function PeerFields({ values, update, submitted, saved }: Form & { saved: CachePeer[] }) {
   const { peers } = values
   return (
     <OptionalFieldset legend="Other proxies" empty={peers.length === 0} folded="The proxy asks the websites itself">
@@ -512,8 +514,13 @@ function PeerFields({ values, update, submitted }: Form) {
                 placeholder="no-query default"
                 value={peer.options}
                 onChange={(options) => change({ options })}
-                error={quotesError(peer.options)}
-                hint="Options of cache_peer in Squid, separated by spaces. They replace the usual ones."
+                error={
+                  quotesError(peer.options) ??
+                  (peer.options.includes(MASK_PLACEHOLDER) &&
+                    peer.options !== saved.find(({ name }) => name === peer.name)?.options &&
+                    'Enter the login again, or remove it.')
+                }
+                hint="Options of cache_peer in Squid, separated by spaces. They replace the usual ones. The password in login=user:password is hidden afterwards."
               />
             </SimpleGrid>
           )}
