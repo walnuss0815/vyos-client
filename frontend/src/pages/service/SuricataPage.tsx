@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import EntriesField from '../../components/EntriesField'
 import EntryNameField from '../../components/EntryNameField'
 import ListField from '../../components/ListField'
+import LoadError from '../../components/LoadError'
 import LoadState from '../../components/LoadState'
 import OptionalFieldset from '../../components/OptionalFieldset'
 import Section from '../../components/Section'
@@ -83,7 +84,7 @@ export default function SuricataPage() {
 /** Whether there are rules, and how the router gets new ones. */
 function Rules({ running }: { running: boolean }) {
   const rules = useSuricataRules(running)
-  const { rows, data: system, loaded } = useQueuedConfig('system')
+  const { rows, data: system, loaded, isError: systemFailed } = useQueuedConfig('system')
   const tasks = rows(parseTasks, ({ name }) => taskPath(name))
   const task = updateTaskOf(keptEntries(tasks))
   const newName = freeTaskName('suricata-rules', tasks)
@@ -131,6 +132,7 @@ function Rules({ running }: { running: boolean }) {
               </Button>
             )}
           </Group>
+          {systemFailed && <LoadError>Failed to load the scheduled tasks.</LoadError>}
         </Paper>
       )}
     </StatusPanel>

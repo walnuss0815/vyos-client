@@ -237,13 +237,14 @@ function FilterForm({ config, onClose }: { config: QueuedNode<FilterValues>; onC
 /** Whether the categories are there, and how the router gets new ones. */
 function DownloadedLists() {
   const { data: lists, isError } = useWebproxyLists()
-  const { rows, data: system, loaded } = useQueuedConfig('system')
+  const { rows, data: system, loaded, isError: systemFailed } = useQueuedConfig('system')
   const tasks = rows(parseTasks, ({ name }) => taskPath(name))
   const task = listsTaskOf(keptEntries(tasks))
   const hasNoNameServer = system !== undefined && child(system.data, 'name-server') === undefined
 
   if (isError) return <LoadError>Failed to look for the downloaded lists.</LoadError>
   if (!lists) return null
+  if (systemFailed) return <LoadError>Failed to load the scheduled tasks.</LoadError>
   const present = lists.categories.length > 0
   return (
     <Group gap="xs" justify="space-between">

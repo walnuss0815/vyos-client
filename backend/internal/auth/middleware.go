@@ -101,40 +101,75 @@ func RequireSession(sessions *SessionManager, secure bool) func(http.Handler) ht
 				writeJSONError(w, http.StatusUnauthorized, `{"error":"not authenticated"}`)
 				return
 			}
-			http.SetCookie(w, &http.Cookie{
-				Name:     SessionCookieName,
-				Value:    newToken,
-				Path:     "/",
-				Expires:  newExp,
-				HttpOnly: true,
-				Secure:   secure,
-				SameSite: http.SameSiteStrictMode,
-			})
-			// The CSRF cookie was originally set with the same Expires
-			// as the session cookie at login time (SetSessionCookies).
-			// Without also sliding it forward here, it would lapse on
-			// its own fixed 30-minute schedule even though the session
-			// itself just got renewed - silently breaking every
-			// mutating request ("missing csrf token") on an otherwise
-			// still-valid, actively-used session. Its value doesn't
-			// need to rotate (double-submit only requires it match what
-			// the frontend echoes back), only its expiry.
-			if csrfCookie, err := r.Cookie(CSRFCookieName); err == nil {
+			// Only with the answer: until then, the user can have signed out, and in
+			// again. The cookies of the old session would replace the new ones.
+			cw := &cookieWriter{ResponseWriter: w, setCookies: func() {
+				if _, err := sessions.Verify(newToken); err != nil {
+					return
+				}
 				http.SetCookie(w, &http.Cookie{
-					Name:     CSRFCookieName,
-					Value:    csrfCookie.Value,
+					Name:     SessionCookieName,
+					Value:    newToken,
 					Path:     "/",
 					Expires:  newExp,
-					HttpOnly: false,
+					HttpOnly: true,
 					Secure:   secure,
 					SameSite: http.SameSiteStrictMode,
 				})
-			}
+				// The CSRF cookie was originally set with the same Expires
+				// as the session cookie at login time (SetSessionCookies).
+				// Without also sliding it forward here, it would lapse on
+				// its own fixed 30-minute schedule even though the session
+				// itself just got renewed - silently breaking every
+				// mutating request ("missing csrf token") on an otherwise
+				// still-valid, actively-used session. Its value doesn't
+				// need to rotate (double-submit only requires it match what
+				// the frontend echoes back), only its expiry.
+				if csrfCookie, err := r.Cookie(CSRFCookieName); err == nil {
+					http.SetCookie(w, &http.Cookie{
+						Name:     CSRFCookieName,
+						Value:    csrfCookie.Value,
+						Path:     "/",
+						Expires:  newExp,
+						HttpOnly: false,
+						Secure:   secure,
+						SameSite: http.SameSiteStrictMode,
+					})
+				}
+			}}
 			ctx := context.WithValue(r.Context(), userContextKey, user)
-			next.ServeHTTP(w, r.WithContext(ctx))
+			next.ServeHTTP(cw, r.WithContext(ctx))
+			cw.finish()
 		})
 	}
 }
+
+// cookieWriter adds cookies right before the header is sent.
+type cookieWriter struct {
+	http.ResponseWriter
+	setCookies func()
+	sent       bool
+}
+
+func (w *cookieWriter) finish() {
+	if !w.sent {
+		w.sent = true
+		w.setCookies()
+	}
+}
+
+func (w *cookieWriter) WriteHeader(code int) {
+	w.finish()
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *cookieWriter) Write(b []byte) (int, error) {
+	w.finish()
+	return w.ResponseWriter.Write(b)
+}
+
+// Unwrap lets http.NewResponseController reach the underlying writer.
+func (w *cookieWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 // RequireCSRF is HTTP middleware enforcing the double-submit CSRF
 // pattern on state-changing methods (everything but GET/HEAD/OPTIONS).
