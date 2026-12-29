@@ -4,7 +4,7 @@ import { quotesError } from './fieldChecks'
 import { keptEntries } from './formFields'
 import type { Queued } from './queuedRows'
 import { webproxyPath } from './serviceWebproxyForm'
-import { blankTask, taskToOps, type SystemTask } from './systemTaskForm'
+import { blankTask, freeTaskName, taskToOps, type SystemTask } from './systemTaskForm'
 import type { ConfigOp } from './vyosApi'
 
 /** What is blocked and allowed, for everyone or in a rule. */
@@ -243,16 +243,25 @@ export function blockedUrlError(input: string): string | undefined {
 /** Loads the lists on Sunday, and has the proxy use them half an hour later. */
 export const LISTS_CRON = '30 4 * * 0'
 const LISTS_SCRIPT = '/usr/libexec/vyos/op_mode/webproxy_update_blacklist.sh'
+const USE_CRON = '0 5 * * 0'
+const USE_PROGRAM = '/usr/bin/systemctl'
+const USE_ARGUMENTS = 'reload squid.service'
 
 export const listsTaskOf = (tasks: SystemTask[]) =>
   tasks.find(({ program, arguments: args }) => `${program} ${args}`.includes('webproxy_update_blacklist'))
 
-export function listsTaskOps(): ConfigOp[] {
+export const listsTaskName = (tasks: SystemTask[]) => freeTaskName('webproxy-lists', tasks)
+
+/** `tasks` are all that there are, also those queued for deletion. */
+export function listsTaskOps(tasks: Queued<SystemTask>[]): ConfigOp[] {
   const task = (name: string, cron: string, program: string, args: string) =>
     taskToOps(undefined, { ...blankTask(), name, schedule: 'cron', cron, program, arguments: args })
+  const isThere = keptEntries(tasks).some(
+    (other) => other.cron === USE_CRON && other.program === USE_PROGRAM && other.arguments === USE_ARGUMENTS,
+  )
   return [
-    ...task('webproxy-lists', LISTS_CRON, LISTS_SCRIPT, '--update-blacklist'),
+    ...task(listsTaskName(tasks), LISTS_CRON, LISTS_SCRIPT, '--update-blacklist'),
     // Until then, the proxy goes on with the old lists.
-    ...task('webproxy-lists-use', '0 5 * * 0', '/usr/bin/systemctl', 'reload squid.service'),
+    ...(isThere ? [] : task(freeTaskName('webproxy-lists-use', tasks), USE_CRON, USE_PROGRAM, USE_ARGUMENTS)),
   ]
 }

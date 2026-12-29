@@ -48,6 +48,11 @@ describe('config sync', () => {
     expect(sectionWarnings(VRRP_PAIR_SECTIONS)).toEqual([])
     expect(sectionWarnings(['interfaces bridge', 'system login', 'vpn'])).toHaveLength(3)
     expect(sectionWarnings(['service']).join()).toMatch(/config sync.*DHCP/s)
+    for (const section of ['protocols static', 'protocols failover', 'vrf', 'protocols']) {
+      expect(sectionWarnings([section]).join()).toMatch(/default route/)
+    }
+    expect(sectionWarnings(['pki']).join()).toMatch(/HTTPS API or a VPN/)
+    expect(sectionWarnings(['protocols mpls']).join()).toMatch(/router IDs/)
   })
 
   it('offers all parts once', () => {

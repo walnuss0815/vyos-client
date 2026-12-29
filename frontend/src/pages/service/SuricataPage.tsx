@@ -41,7 +41,7 @@ import {
   type SuricataGroup,
   type SuricataValues,
 } from '../../lib/serviceSuricataForm'
-import { describeSchedule, parseTasks, taskPath } from '../../lib/systemTaskForm'
+import { describeSchedule, freeTaskName, parseTasks, taskPath } from '../../lib/systemTaskForm'
 import { queueChanges } from '../../store/pendingChanges'
 
 const NAME = 'Suricata'
@@ -83,8 +83,10 @@ export default function SuricataPage() {
 /** Whether there are rules, and how the router gets new ones. */
 function Rules({ running }: { running: boolean }) {
   const rules = useSuricataRules(running)
-  const { rows, data: system } = useQueuedConfig('system')
-  const task = updateTaskOf(keptEntries(rows(parseTasks, ({ name }) => taskPath(name))))
+  const { rows, data: system, loaded } = useQueuedConfig('system')
+  const tasks = rows(parseTasks, ({ name }) => taskPath(name))
+  const task = updateTaskOf(keptEntries(tasks))
+  const newName = freeTaskName('suricata-rules', tasks)
   const hasNoNameServer = system !== undefined && child(system.data, 'name-server') === undefined
 
   return (
@@ -122,7 +124,8 @@ function Rules({ running }: { running: boolean }) {
             {!task && (
               <Button
                 variant="default"
-                onClick={() => queueChanges(updateTaskOps(), { kind: 'new', text: 'scheduled task suricata-rules' })}
+                disabled={!loaded}
+                onClick={() => queueChanges(updateTaskOps(newName), { kind: 'new', text: `scheduled task ${newName}` })}
               >
                 Download every night
               </Button>

@@ -75,8 +75,8 @@ describe('Suricata', () => {
   })
 
   it('finds the task that it queued', () => {
-    const { system } = apply(updateTaskOps())
-    expect(updateTaskOf(parseTasks(system))).toMatchObject({ name: 'suricata-rules', cron: '30 4 * * *' })
+    const { system } = apply(updateTaskOps('suricata-rules-2'))
+    expect(updateTaskOf(parseTasks(system))).toMatchObject({ name: 'suricata-rules-2', cron: '30 4 * * *' })
     expect(updateTaskOf([])).toBeUndefined()
   })
 })

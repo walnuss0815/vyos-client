@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   blankTask,
   describeSchedule,
+  freeTaskName,
   intervalError,
   isCronSpec,
   parseTasks,
@@ -25,6 +26,11 @@ it('reads tasks with their schedule', () => {
   expect(a).toEqual({ name: 'a', schedule: 'interval', interval: '5', cron: '', program: '/bin/a', arguments: '-x' })
   expect(b).toMatchObject({ schedule: 'cron', cron: '0 3 * * *' })
   expect(parseTasks(undefined)).toEqual([])
+})
+
+it('finds a free name', () => {
+  expect(freeTaskName('c', [a, b])).toBe('c')
+  expect(freeTaskName('a', [a, b, { ...a, name: 'a-2' }])).toBe('a-3')
 })
 
 describe('taskToOps', () => {

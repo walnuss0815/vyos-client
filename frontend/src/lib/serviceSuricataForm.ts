@@ -187,10 +187,10 @@ const UPDATE_SCRIPT = '/usr/libexec/vyos/op_mode/update_suricata.sh'
 export const updateTaskOf = (tasks: SystemTask[]) =>
   tasks.find(({ program, arguments: args }) => `${program} ${args}`.includes('update_suricata'))
 
-export function updateTaskOps(): ConfigOp[] {
+export function updateTaskOps(name: string): ConfigOp[] {
   const task = {
     ...blankTask(),
-    name: 'suricata-rules',
+    name,
     schedule: 'cron',
     cron: UPDATE_CRON,
     program: UPDATE_SCRIPT,

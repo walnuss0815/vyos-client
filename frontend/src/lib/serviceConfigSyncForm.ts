@@ -160,10 +160,20 @@ export function sectionWarnings(sections: string[]): string[] {
     ...(has('service dhcp-server', 'service dhcpv6-server')
       ? ['DHCP server: both routers would give out the same addresses at the same time.']
       : []),
-    ...(has('protocols bgp', 'protocols ospf', 'protocols ospfv3', 'protocols isis', 'vrf')
+    ...(has('protocols static', 'protocols failover', 'vrf')
+      ? [
+          'Static routes: with load, they replace those of the second router, also its default route. If it has another gateway, you can lose the connection to it.',
+        ]
+      : []),
+    ...(has('protocols bgp', 'protocols ospf', 'protocols ospfv3', 'protocols isis', 'protocols mpls', 'vrf')
       ? ['Routing: router IDs and own addresses must not exist twice. Other routers can lose their routes.']
       : []),
     ...(has('vpn') ? ['VPN: both routers would connect to the same places with the same keys.'] : []),
+    ...(has('pki')
+      ? [
+          "Certificates (pki): with load, those that only exist on the second router are deleted there. If its HTTPS API or a VPN uses one of them, it refuses everything that is copied, and this app can't show that.",
+        ]
+      : []),
   ]
 }
 

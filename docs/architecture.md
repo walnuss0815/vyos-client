@@ -1356,8 +1356,8 @@ without an error, so the pages have to say them:
   group that isn't configured, or without internet, the script fails without an error.
   `ShowSuricataRules` therefore looks at the size of the file. With all rules of
   Emerging Threats Open, Suricata took 1.2 GB of memory.
-- **Config sync** runs after a commit that changes one of its sections, and doesn't check
-  the certificate of the second router. An empty area, such as `section interfaces`,
+- **Config sync** runs after a commit that changes one of its sections, then copies all of
+  them, and doesn't check the certificate of the second router. An empty area, such as `section interfaces`,
   copies all of it, so the app deletes it with its last part. The commit succeeds
   whatever happens. Only if the second router can't be reached, VyOS says so in its answer
   to the commit, which the app doesn't show. What the second router refuses is only

@@ -27,6 +27,7 @@ import {
   filterProblems,
   filterRulePath,
   LISTS_CRON,
+  listsTaskName,
   listsTaskOf,
   listsTaskOps,
   parseFilterGroups,
@@ -236,8 +237,9 @@ function FilterForm({ config, onClose }: { config: QueuedNode<FilterValues>; onC
 /** Whether the categories are there, and how the router gets new ones. */
 function DownloadedLists() {
   const { data: lists, isError } = useWebproxyLists()
-  const { rows, data: system } = useQueuedConfig('system')
-  const task = listsTaskOf(keptEntries(rows(parseTasks, ({ name }) => taskPath(name))))
+  const { rows, data: system, loaded } = useQueuedConfig('system')
+  const tasks = rows(parseTasks, ({ name }) => taskPath(name))
+  const task = listsTaskOf(keptEntries(tasks))
   const hasNoNameServer = system !== undefined && child(system.data, 'name-server') === undefined
 
   if (isError) return <LoadError>Failed to look for the downloaded lists.</LoadError>
@@ -273,7 +275,10 @@ function DownloadedLists() {
       {!task && (
         <Button
           variant="default"
-          onClick={() => queueChanges(listsTaskOps(), { kind: 'new', text: 'scheduled task webproxy-lists' })}
+          disabled={!loaded}
+          onClick={() =>
+            queueChanges(listsTaskOps(tasks), { kind: 'new', text: `scheduled task ${listsTaskName(tasks)}` })
+          }
         >
           Download every week
         </Button>
