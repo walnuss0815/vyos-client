@@ -18,11 +18,14 @@ import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { child } from '../../lib/configTree'
-import { ipAddressError, numberError, prefixError } from '../../lib/fieldChecks'
+import { ipAddressError, numberError, prefixError, quotesError } from '../../lib/fieldChecks'
 import {
   BLANK_ROUTER_ADVERT,
+  blankRouterAdvertNat64Prefix,
   blankRouterAdvertRoute,
   lifetimeError,
+  nat64LifetimeError,
+  nat64PrefixError,
   nameServerLifetimeError,
   parseRouterAdverts,
   RA_PREFERENCES,
@@ -61,6 +64,17 @@ export default function RouterAdvertInterfacePage() {
             {(form) => (
               <Stack gap="sm">
                 <PrefixesField {...form} />
+                {(form.values.ignoredPrefixes.length > 0 ||
+                  form.values.prefixes.some(({ prefix }) => prefix.trim() === '::/64')) && (
+                  <ListField
+                    label="Leave out for ::/64"
+                    placeholder="none"
+                    value={form.values.ignoredPrefixes}
+                    onChange={(value) => form.update('ignoredPrefixes', value)}
+                    check={(value) => prefixError(value, true)}
+                    hint="Prefixes of the interface that are not announced, although ::/64 stands for all of them. Older versions of VyOS don't have this option."
+                  />
+                )}
                 <RoutesField {...form} />
                 <DnsFields {...form} />
                 <Fieldset legend="DHCPv6">
@@ -69,7 +83,9 @@ export default function RouterAdvertInterfacePage() {
                   </Stack>
                 </Fieldset>
                 <RouterFields {...form} />
+                <Nat64Field {...form} />
                 <TimingFields {...form} />
+                <ExitFields {...form} />
               </Stack>
             )}
           </SettingsForm>
@@ -207,6 +223,14 @@ function RouterFields({ values, update }: RouterAdvertFieldsProps) {
             error={numberError(values.hopLimit, 0, 255)}
             hint="How many routers the packets of the devices may pass. 0 leaves it to the devices."
           />
+          <TextField
+            label="Captive portal"
+            placeholder="none"
+            value={values.captivePortal}
+            onChange={(value) => update('captivePortal', value)}
+            error={quotesError(values.captivePortal)}
+            hint="The address of the API of a login page, such as https://portal.example.com/api. Devices then open the page on their own. Older versions of VyOS don't have this option."
+          />
         </SimpleGrid>
         <CheckField
           label="Don't send advertisements"
@@ -216,6 +240,73 @@ function RouterFields({ values, update }: RouterAdvertFieldsProps) {
         />
       </Stack>
     </Fieldset>
+  )
+}
+
+function Nat64Field({ values, update, submitted }: RouterAdvertFieldsProps) {
+  return (
+    <OptionalFieldset legend="IPv4 through NAT64" empty={values.nat64Prefixes.length === 0}>
+      <EntriesField
+        legend="NAT64 prefixes"
+        entryName="NAT64 prefix"
+        entries={values.nat64Prefixes}
+        onChange={(nat64Prefixes) => update('nat64Prefixes', nat64Prefixes)}
+        blank={blankRouterAdvertNat64Prefix}
+      >
+        {(entry, change, isNew) => (
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+            <EntryNameField
+              label="Prefix"
+              names={values.nat64Prefixes.map(({ prefix }) => prefix)}
+              value={entry.prefix}
+              onChange={(prefix) => change({ prefix })}
+              isNew={isNew}
+              submitted={submitted}
+              placeholder="64:ff9b::/96"
+              check={nat64PrefixError}
+              hint="The prefix that a NAT64 gateway translates to IPv4. Devices without an IPv4 address then reach IPv4 servers through it."
+            />
+            <TextField
+              label="Valid for (seconds)"
+              inputMode="numeric"
+              placeholder="65528"
+              value={entry.validLifetime}
+              onChange={(validLifetime) => change({ validLifetime })}
+              error={nat64LifetimeError(entry.validLifetime, values.intervalMax)}
+            />
+          </SimpleGrid>
+        )}
+      </EntriesField>
+    </OptionalFieldset>
+  )
+}
+
+/** What devices hear from the router when the service ends. */
+function ExitFields({ values, update }: RouterAdvertFieldsProps) {
+  const { keepOnExit, keepNameServers, keepDnssl } = values
+  return (
+    <OptionalFieldset legend="When the router stops" empty={!keepOnExit && !keepNameServers && !keepDnssl}>
+      <Stack gap="xs">
+        <CheckField
+          label="Stay the default router"
+          value={keepOnExit}
+          onChange={(value) => update('keepOnExit', value)}
+          hint="Otherwise devices are told to stop using this router. With VRRP, keep it: the other router takes over its address. Older versions of VyOS don't have this option."
+        />
+        <CheckField
+          label="Keep the name servers"
+          value={keepNameServers}
+          onChange={(value) => update('keepNameServers', value)}
+          hint="Otherwise devices are told to forget them. Older versions of VyOS don't have this option."
+        />
+        <CheckField
+          label="Keep the search domains"
+          value={keepDnssl}
+          onChange={(value) => update('keepDnssl', value)}
+          hint="Otherwise devices are told to forget them. Older versions of VyOS don't have this option."
+        />
+      </Stack>
+    </OptionalFieldset>
   )
 }
 

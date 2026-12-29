@@ -113,6 +113,8 @@ export interface ContainerTmpfs {
   id: string
   destination?: string
   size?: string
+  /** Whether it belongs to the user of the container instead of root. */
+  chown: boolean
 }
 
 export interface ContainerVolume {
@@ -145,6 +147,7 @@ export interface ContainerDefinition {
   disabled: boolean
   allowHostPid: boolean
   allowHostNetworks: boolean
+  allowHostCgroups: boolean
   privileged: boolean
   capabilities: string[]
   entrypoint?: string
@@ -153,6 +156,8 @@ export interface ContainerDefinition {
   hostName?: string
   /** Defaults to 'on-failure' in VyOS if unset. */
   restart?: string
+  /** Seconds, defaults to '10' in VyOS if unset. */
+  stopTimeout?: string
   /** Defaults to '0' (unlimited) in VyOS if unset. */
   cpuQuota?: string
   /** Defaults to '512' MB in VyOS if unset. */
@@ -180,6 +185,7 @@ export function blankContainerDefinition(): Omit<ContainerDefinition, 'name'> {
     disabled: false,
     allowHostPid: false,
     allowHostNetworks: false,
+    allowHostCgroups: false,
     privileged: false,
     capabilities: [],
     nameServers: [],

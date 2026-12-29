@@ -23,6 +23,14 @@ export interface HttpsValues {
   tlsVersions: string[]
   requestBodySizeLimit: string
   restStrict: boolean
+  restDebug: boolean
+  /** Whether clients have to show a certificate: '', optional or required. */
+  verifyClient: string
+  tokenExpiration: string
+  tokenSecretLength: string
+  oidcIssuer: string
+  oidcAudience: string
+  oidcJwksUrl: string
   graphql: boolean
   graphqlAuthType: string
   graphqlExpiration: string
@@ -47,6 +55,13 @@ const BLANK: HttpsValues = {
   tlsVersions: [],
   requestBodySizeLimit: '',
   restStrict: false,
+  restDebug: false,
+  verifyClient: '',
+  tokenExpiration: '',
+  tokenSecretLength: '',
+  oidcIssuer: '',
+  oidcAudience: '',
+  oidcJwksUrl: '',
   graphql: false,
   graphqlAuthType: '',
   graphqlExpiration: '',
@@ -67,6 +82,13 @@ const PATHS: FieldPaths<HttpsValues> = {
   tlsVersions: ['tls-version'],
   requestBodySizeLimit: ['request-body-size-limit'],
   restStrict: ['api', 'rest', 'strict'],
+  restDebug: ['api', 'rest', 'debug'],
+  verifyClient: ['certificates', 'verify-client'],
+  tokenExpiration: ['api', 'rest', 'authentication', 'expiration'],
+  tokenSecretLength: ['api', 'rest', 'authentication', 'secret-length'],
+  oidcIssuer: ['api', 'rest', 'authentication', 'oidc', 'issuer'],
+  oidcAudience: ['api', 'rest', 'authentication', 'oidc', 'audience'],
+  oidcJwksUrl: ['api', 'rest', 'authentication', 'oidc', 'jwks-url'],
   graphql: ['api', 'graphql'],
   graphqlAuthType: ['api', 'graphql', 'authentication', 'type'],
   graphqlExpiration: ['api', 'graphql', 'authentication', 'expiration'],
@@ -104,7 +126,8 @@ export function httpsToOps(before: HttpsValues, after: HttpsValues): ConfigOp[] 
         graphqlCorsAllowOrigins,
         graphqlIntrospection,
       }
-  return fieldOps(httpsPath(), before, values, PATHS)
+  const rest = ['api', 'rest', 'authentication']
+  return fieldOps(httpsPath(), before, values, PATHS, [rest, [...rest, 'oidc']])
 }
 
 export function httpsApiKeyToOps(name: string, key: Secret): ConfigOp[] {

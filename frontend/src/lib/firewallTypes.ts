@@ -102,18 +102,25 @@ export interface ZoneSettings {
   description: string
   localZone: boolean
   interfaces: string[]
-  /** '' = not set: VyOS drops then. */
-  defaultAction: string
-  defaultLog: boolean
-  from: ZoneSource[]
-}
-
-export interface FirewallZone extends ZoneSettings {
-  name: string
   vrfs: string[]
   /** What applies to sources without an entry in `from`, before the default
    * action. */
   defaultRulesets: RulesetNames
+  /** '' = not set: VyOS drops then. */
+  defaultAction: string
+  defaultLog: boolean
+  within: ZoneWithin
+  from: ZoneSource[]
+}
+
+/** What happens to traffic between the members of a zone. */
+export interface ZoneWithin extends RulesetNames {
+  /** '' = not set: VyOS accepts it then. */
+  filter: '' | 'accept' | 'drop' | 'ruleset'
+}
+
+export interface FirewallZone extends ZoneSettings {
+  name: string
   /** Whether the interfaces are at `interface`, as in older VyOS versions,
    * instead of `member interface`. */
   oldMemberPath: boolean

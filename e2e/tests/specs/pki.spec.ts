@@ -22,6 +22,7 @@ const CA = 'e2e-ca'
 const CERTIFICATE = 'e2e-cert'
 const KEY_PAIR = 'e2e-pair'
 const DH = 'e2e-dh'
+const OPENSSH = 'e2e-ssh'
 
 // Leave nothing behind on the shared VM (see resetConfig).
 test.afterEach(() =>
@@ -30,17 +31,24 @@ test.afterEach(() =>
     ['pki', 'certificate', CERTIFICATE],
     ['pki', 'key-pair', KEY_PAIR],
     ['pki', 'dh', DH],
+    ['service', 'ssh'],
+    ['pki', 'openssh', OPENSSH],
     ['pki', 'x509'],
   ]),
 )
 
-const pem: Record<'certificate' | 'key' | 'encryptedKey' | 'publicKey' | 'crl' | 'dh', string> = {
+const pem: Record<
+  'certificate' | 'key' | 'encryptedKey' | 'publicKey' | 'crl' | 'dh' | 'sshKey' | 'sshKey.pub',
+  string
+> = {
   certificate: '',
   key: '',
   encryptedKey: '',
   publicKey: '',
   crl: '',
   dh: '',
+  sshKey: '',
+  'sshKey.pub': '',
 }
 
 /** Creates the keys for each run, so that none is in the repository. */
@@ -62,6 +70,7 @@ test.beforeAll(() => {
     openssl('ca', '-gencrl', '-keyfile', 'key', '-cert', 'certificate', '-out', 'crl', '-crldays', '30', '-md', 'sha256',
       '-config', 'ca.cnf')
     openssl('genpkey', '-genparam', '-algorithm', 'DH', '-pkeyopt', 'group:ffdhe2048', '-out', 'dh')
+    execFileSync('ssh-keygen', ['-q', '-t', 'rsa', '-b', '2048', '-N', '', '-C', 'e2e', '-f', file('sshKey')])
     for (const name of Object.keys(pem) as (keyof typeof pem)[]) pem[name] = readFileSync(file(name), 'utf8')
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -77,6 +86,11 @@ const body = (text: string) => text.replace(/-----[^-]+-----/g, '').replace(/\s/
  */
 test('stores, changes and deletes certificates and keys through real VyOS commits', async ({ page }) => {
   await login(page)
+  // First, because queued secrets are gone after the page is loaded again.
+  await page.goto('/service/ssh')
+  await page.getByRole('button', { name: 'Switch on SSH' }).click()
+  await choiceField(page, 'Trusted user CA').fill(OPENSSH)
+  await queueSettings(settingsForm(page, 'SSH'))
   await page.goto('/pki/cas')
   let drawer = await openDrawer(page, 'Add CA')
   await textField(drawer, 'Name').fill(CA)
@@ -110,6 +124,11 @@ test('stores, changes and deletes certificates and keys through real VyOS commit
   await textField(drawer, 'Name').fill(DH)
   await textField(drawer, 'Parameters').fill(pem.dh)
   await queueDrawer(drawer)
+  drawer = await openDrawer(page, 'Add OpenSSH key')
+  await textField(drawer, 'Name').fill(OPENSSH)
+  await drawer.getByLabel('Public key', { exact: true }).fill(pem['sshKey.pub'])
+  await drawer.getByLabel('Private key', { exact: true }).fill(pem.sshKey)
+  await queueDrawer(drawer)
 
   await page.getByRole('link', { name: 'Defaults' }).click()
   let defaults = settingsForm(page, 'certificate defaults')
@@ -130,6 +149,8 @@ test('stores, changes and deletes certificates and keys through real VyOS commit
   const commands = page.locator('pre')
   await expect(commands).toContainText(`pki certificate ${CERTIFICATE} private key '••••••••'`)
   await expect(commands).not.toContainText(body(pem.key).slice(0, 60))
+  await expect(commands).toContainText(`pki openssh ${OPENSSH} private key '••••••••'`)
+  await expect(commands).not.toContainText(body(pem.sshKey).slice(-60))
 
   await page.goto('/pki/cas')
   drawer = await openDrawer(page, `Edit CA ${CA}`)
@@ -145,6 +166,11 @@ test('stores, changes and deletes certificates and keys through real VyOS commit
   await page.goto('/pki/key-material')
   await page.getByRole('button', { name: `Delete key pair ${KEY_PAIR}` }).click()
   await page.getByRole('button', { name: `Delete DH parameters ${DH}` }).click()
+  await page.goto('/service/ssh')
+  await choiceField(page, 'Trusted user CA').fill('')
+  await queueSettings(settingsForm(page, 'SSH'))
+  await page.goto('/pki/key-material')
+  await page.getByRole('button', { name: `Delete OpenSSH key ${OPENSSH}` }).click()
   await page.goto('/pki/defaults')
   defaults = settingsForm(page, 'certificate defaults')
   await textField(defaults, 'Country').fill('')
@@ -158,6 +184,7 @@ test('stores, changes and deletes certificates and keys through real VyOS commit
   await expect(tableRow(page, CERTIFICATE)).toHaveText(/^e2e-certRevokedPrivate key\s*e2e/)
   await page.goto('/pki/key-material')
   await expect(page.getByText('No key pairs yet.')).toBeVisible()
+  await expect(page.getByText('No OpenSSH keys yet.')).toBeVisible()
   await expect(page.getByText('No Diffie-Hellman parameters yet.')).toBeVisible()
 })
 

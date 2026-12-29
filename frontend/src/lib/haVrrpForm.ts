@@ -10,12 +10,8 @@ export const vrrpSyncGroupPath = (name: string) => [HA, 'vrrp', 'sync-group', na
 
 // --- settings for all groups ---------------------------------------------
 
-export interface VrrpSettings {
-  /** Also switches off `high-availability virtual-server`. */
-  disabled: boolean
-  snmpTraps: boolean
-  startupDelay: string
-  version: string
+/** When a master tells the network that it has the virtual addresses. */
+export interface VrrpGarp {
   garpInterval: string
   garpDelay: string
   garpRepeat: string
@@ -23,32 +19,42 @@ export interface VrrpSettings {
   garpRefreshRepeat: string
 }
 
+const BLANK_GARP: VrrpGarp = {
+  garpInterval: '',
+  garpDelay: '',
+  garpRepeat: '',
+  garpRefresh: '',
+  garpRefreshRepeat: '',
+}
+
+const garpPaths = (...node: string[]): FieldPaths<VrrpGarp> => ({
+  garpInterval: [...node, 'garp', 'interval'],
+  garpDelay: [...node, 'garp', 'master-delay'],
+  garpRepeat: [...node, 'garp', 'master-repeat'],
+  garpRefresh: [...node, 'garp', 'master-refresh'],
+  garpRefreshRepeat: [...node, 'garp', 'master-refresh-repeat'],
+})
+
+export interface VrrpSettings extends VrrpGarp {
+  /** Also switches off `high-availability virtual-server`. */
+  disabled: boolean
+  snmpTraps: boolean
+  startupDelay: string
+  version: string
+}
+
 const SETTINGS_PATHS: FieldPaths<VrrpSettings> = {
   disabled: ['disable'],
   snmpTraps: ['vrrp', 'snmp', 'trap'],
   startupDelay: ['vrrp', 'global-parameters', 'startup-delay'],
   version: ['vrrp', 'global-parameters', 'version'],
-  garpInterval: ['vrrp', 'global-parameters', 'garp', 'interval'],
-  garpDelay: ['vrrp', 'global-parameters', 'garp', 'master-delay'],
-  garpRepeat: ['vrrp', 'global-parameters', 'garp', 'master-repeat'],
-  garpRefresh: ['vrrp', 'global-parameters', 'garp', 'master-refresh'],
-  garpRefreshRepeat: ['vrrp', 'global-parameters', 'garp', 'master-refresh-repeat'],
+  ...garpPaths('vrrp', 'global-parameters'),
 }
 
 export function parseVrrpSettings(tree: unknown): VrrpSettings {
   return readFields(
     tree,
-    {
-      disabled: false,
-      snmpTraps: false,
-      startupDelay: '',
-      version: '',
-      garpInterval: '',
-      garpDelay: '',
-      garpRepeat: '',
-      garpRefresh: '',
-      garpRefreshRepeat: '',
-    },
+    { ...BLANK_GARP, disabled: false, snmpTraps: false, startupDelay: '', version: '' },
     SETTINGS_PATHS,
   )
 }
@@ -64,6 +70,7 @@ export interface VrrpScripts {
   healthScript: string
   healthFailureCount: string
   healthInterval: string
+  healthTimeout: string
   scriptMaster: string
   scriptBackup: string
   scriptFault: string
@@ -75,6 +82,7 @@ const BLANK_SCRIPTS: VrrpScripts = {
   healthScript: '',
   healthFailureCount: '',
   healthInterval: '',
+  healthTimeout: '',
   scriptMaster: '',
   scriptBackup: '',
   scriptFault: '',
@@ -86,21 +94,15 @@ const SCRIPT_PATHS: FieldPaths<VrrpScripts> = {
   healthScript: ['health-check', 'script'],
   healthFailureCount: ['health-check', 'failure-count'],
   healthInterval: ['health-check', 'interval'],
+  healthTimeout: ['health-check', 'timeout'],
   scriptMaster: ['transition-script', 'master'],
   scriptBackup: ['transition-script', 'backup'],
   scriptFault: ['transition-script', 'fault'],
   scriptStop: ['transition-script', 'stop'],
 }
 
-/** Not in the forms, because only newer versions of VyOS have it. */
-interface HealthTimeout {
-  hasHealthTimeout: boolean
-}
-
-const hasHealthTimeout = (node: unknown) => child(child(node, 'health-check'), 'timeout') !== undefined
-
 /** VyOS warns about an empty health check at every commit. */
-const ownNodes = (before?: HealthTimeout) => (before?.hasHealthTimeout ? [] : [['health-check']])
+const OWN_NODES = [['health-check']]
 
 function parseNamed<T>(tree: unknown, node: string, parse: (name: string, node: unknown) => T): T[] {
   const entries = child(child(tree, 'vrrp'), node)
@@ -122,7 +124,7 @@ export interface VrrpAddress {
   interface: string
 }
 
-export interface VrrpGroupValues extends VrrpScripts {
+export interface VrrpGroupValues extends VrrpScripts, VrrpGarp {
   interface: string
   vrid: string
   priority: string
@@ -142,13 +144,14 @@ export interface VrrpGroupValues extends VrrpScripts {
   excludedAddresses: VrrpAddress[]
 }
 
-export interface VrrpGroup extends VrrpGroupValues, HealthTimeout {
+export interface VrrpGroup extends VrrpGroupValues {
   name: string
   hasPassword: boolean
 }
 
 export const blankVrrpGroup = (): VrrpGroupValues => ({
   ...BLANK_SCRIPTS,
+  ...BLANK_GARP,
   interface: '',
   vrid: '',
   priority: '',
@@ -170,6 +173,7 @@ export const blankVrrpGroup = (): VrrpGroupValues => ({
 
 const GROUP_PATHS: FieldPaths<VrrpGroupValues> = {
   ...SCRIPT_PATHS,
+  ...garpPaths(),
   interface: ['interface'],
   vrid: ['vrid'],
   priority: ['priority'],
@@ -194,7 +198,6 @@ export function parseVrrpGroups(tree: unknown): VrrpGroup[] {
     addresses: parseAddresses(child(node, 'address')),
     excludedAddresses: parseAddresses(child(node, 'excluded-address')),
     hasPassword: child(child(node, 'authentication'), 'password') !== undefined,
-    hasHealthTimeout: hasHealthTimeout(node),
   }))
 }
 
@@ -219,7 +222,7 @@ export function vrrpGroupToOps(name: string, before: VrrpGroup | undefined, afte
     })
 
   const ops = [
-    ...fieldOps<VrrpGroupValues>(path, old, after, GROUP_PATHS, [['authentication'], ...ownNodes(before)]),
+    ...fieldOps<VrrpGroupValues>(path, old, after, GROUP_PATHS, [['authentication'], ['garp'], ...OWN_NODES]),
     ...addressOps('address', 'addresses'),
     ...addressOps('excluded-address', 'excludedAddresses'),
   ]
@@ -232,7 +235,7 @@ export interface VrrpSyncGroupValues extends VrrpScripts {
   members: string[]
 }
 
-export interface VrrpSyncGroup extends VrrpSyncGroupValues, HealthTimeout {
+export interface VrrpSyncGroup extends VrrpSyncGroupValues {
   name: string
 }
 
@@ -244,7 +247,6 @@ export function parseVrrpSyncGroups(tree: unknown): VrrpSyncGroup[] {
   return parseNamed(tree, 'sync-group', (name, node) => ({
     ...readFields(node, blankVrrpSyncGroup(), SYNC_GROUP_PATHS),
     name,
-    hasHealthTimeout: hasHealthTimeout(node),
   }))
 }
 
@@ -255,6 +257,6 @@ export function vrrpSyncGroupToOps(
 ): ConfigOp[] {
   const path = vrrpSyncGroupPath(name)
   const old = before ?? blankVrrpSyncGroup()
-  const ops = fieldOps<VrrpSyncGroupValues>(path, old, after, SYNC_GROUP_PATHS, ownNodes(before))
+  const ops = fieldOps<VrrpSyncGroupValues>(path, old, after, SYNC_GROUP_PATHS, OWN_NODES)
   return orBareNode(ops, !before, path)
 }

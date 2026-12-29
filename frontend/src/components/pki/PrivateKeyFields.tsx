@@ -8,10 +8,18 @@ interface PrivateKeyFieldsProps {
   isSet: boolean
   /** The full config path of the key. */
   path: string[]
+  /** What is wrong with the key. */
+  check?: (values: PrivateKeyValues) => string | undefined
 }
 
 /** The private key of a CA, a certificate or a key pair. */
-export default function PrivateKeyFields({ values, onChange, isSet, path }: PrivateKeyFieldsProps) {
+export default function PrivateKeyFields({
+  values,
+  onChange,
+  isSet,
+  path,
+  check = privateKeyError,
+}: PrivateKeyFieldsProps) {
   return (
     <Stack gap="xs">
       <SecretField
@@ -21,7 +29,7 @@ export default function PrivateKeyFields({ values, onChange, isSet, path }: Priv
         onChange={(privateKey) => onChange({ privateKey })}
         isSet={isSet}
         path={path}
-        error={privateKeyError(values)}
+        error={check(values)}
         hint="Paste the whole text of the key file. The BEGIN and END lines can stay."
       />
       <Checkbox

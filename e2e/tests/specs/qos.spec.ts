@@ -19,6 +19,71 @@ import {
 test.afterEach(() => resetConfig([['qos']]))
 
 /**
+ * Gives eth1 a policy of each of the types without classes in turn,
+ * and looks at the live status of CAKE.
+ */
+test('delays, queues and drops packets with the simple types of policies', async ({ page }) => {
+  await login(page)
+  await page.goto('/qos/policies')
+  const add = async (type: string, name: string) => {
+    const drawer = await openDrawer(page, 'Add policy')
+    await choiceField(drawer, 'Type').selectOption(type)
+    await textField(drawer, 'Name').fill(name)
+    return drawer
+  }
+  let drawer = await add('network-emulator', 'E2E-BAD')
+  await textField(drawer, 'Bandwidth').fill('5mbit')
+  await textField(drawer, 'Delay (ms)').fill('20')
+  await textField(drawer, 'Lost packets (%)').fill('1')
+  await textField(drawer, 'Packets sent twice (%)').fill('1')
+  await textField(drawer, 'Damaged packets (%)').fill('1')
+  await textField(drawer, 'Out of order (%)').fill('5')
+  await queueDrawer(drawer)
+  drawer = await add('random-detect', 'E2E-RED')
+  await textField(drawer, 'Bandwidth').fill('100mbit')
+  const precedence = await addEntry(drawer, 'precedence')
+  await textField(precedence, 'Drop from (packets)').fill('10')
+  await textField(precedence, 'Drop most at (packets)').fill('40')
+  await textField(precedence, 'Queue length (packets)').fill('80')
+  await queueDrawer(drawer)
+  drawer = await add('fair-queue', 'E2E-SFQ')
+  await textField(drawer, 'Mix again after (seconds)').fill('10')
+  await textField(drawer, 'Queue length (packets)').fill('100')
+  await queueDrawer(drawer)
+  drawer = await add('drop-tail', 'E2E-FIFO')
+  await textField(drawer, 'Queue length (packets)').fill('50')
+  await queueDrawer(drawer)
+  await queueDrawer(await add('cake', 'E2E-CAKE'))
+
+  await page.goto('/qos/interfaces')
+  drawer = await openDrawer(page, 'Add QoS interface')
+  await choiceField(drawer, 'Interface').fill('eth1')
+  await choiceField(drawer, 'Outgoing traffic').selectOption('E2E-RED')
+  await queueDrawer(drawer)
+  await commitPendingChanges(page)
+
+  for (const [name, status] of [['E2E-BAD'], ['E2E-SFQ'], ['E2E-FIFO'], ['E2E-CAKE', 'Best Effort']]) {
+    await page.goto('/qos/interfaces')
+    drawer = await openDrawer(page, 'Edit QoS interface eth1')
+    await choiceField(drawer, 'Outgoing traffic').selectOption(name)
+    await queueDrawer(drawer)
+    await commitPendingChanges(page)
+    if (status) {
+      await page.goto('/qos/policies')
+      await expect(tableRow(page, status)).toHaveText(/eth1\s*Best Effort\s*cake/)
+    }
+  }
+
+  await page.goto('/qos/policies')
+  drawer = await openDrawer(page, 'Edit QoS policy E2E-RED')
+  await expect(textField(drawer, 'Drop most at (packets)')).toHaveValue('40')
+  await drawer.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('button', { name: 'Delete QoS policy E2E-BAD' }).click()
+  await commitPendingChanges(page)
+  await expect(tableRow(page, 'E2E-BAD')).toHaveCount(0)
+})
+
+/**
  * Sets up policies with classes, matches and a match group, and assigns them
  * to an interface, all in one commit. Then changes them with a second one.
  *

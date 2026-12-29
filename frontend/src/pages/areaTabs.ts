@@ -30,6 +30,7 @@ export const AREA_TABS = {
   ],
   highAvailability: [
     { to: '/high-availability/vrrp', label: 'VRRP' },
+    { to: '/high-availability/virtual-servers', label: 'Virtual Servers' },
     { to: '/high-availability/conntrack-sync', label: 'Conntrack-sync' },
   ],
   firewall: [

@@ -138,13 +138,15 @@ that is down, a red bar below every page says so. It opens to a list with links.
   routing tables, BGP, OSPF and OSPFv3.
 - **Load Balancing** — WAN spreads outgoing traffic over several uplinks,
   HAProxy spreads incoming requests over several servers.
-- **QoS** — policies, the interfaces that use them, and match groups.
-- **High Availability** — VRRP and conntrack-sync.
+- **QoS** — policies, the interfaces that use them, and match groups. Shows how
+  much each class of a Shaper or CAKE policy sends and drops.
+- **High Availability** — VRRP, virtual servers and conntrack-sync.
 
 **Security**
 
 - **Firewall** — zones with a table of the traffic between them, rulesets
   whose rules you can move, groups with what uses them, and global options.
+  A default ruleset in a zone saves you one for each pair of zones.
   A rule can match the connection state, interfaces, addresses, limits, times
   and much more: the list shows everything it matches.
   Rules can also match countries. A database on the router knows their addresses:

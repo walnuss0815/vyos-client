@@ -40,6 +40,7 @@ test.afterEach(() =>
  */
 test('creates, changes and deletes a container and its network through real VyOS commits', async ({ page }) => {
   const hasHealthCheck = await vyosHas('container', 'name', CONTAINER, 'health-check')
+  const hasNewOptions = await vyosHas('container', 'name', CONTAINER, 'stop-timeout')
   await login(page)
   await page.goto('/container/networks')
   let drawer = await openDrawer(page, 'Add network')
@@ -93,6 +94,12 @@ test('creates, changes and deletes a container and its network through real VyOS
   await textField(directory, 'Name').fill('run')
   await textField(directory, 'Path in the container').fill('/run')
   await textField(directory, 'Size in MB').fill('16')
+  if (hasNewOptions) {
+    await directory.getByRole('checkbox', { name: 'Belongs to the user of the container' }).check()
+    await form.getByRole('button', { name: 'Limits and log' }).click()
+    await textField(form, 'Time to stop in seconds').fill('20')
+    await form.getByRole('checkbox', { name: "Share the router's control groups" }).check()
+  }
   const label = await addEntry(form, 'label')
   await textField(label, 'Name').fill('com.example.team')
   await textField(label, 'Value').fill('network')
@@ -123,6 +130,12 @@ test('creates, changes and deletes a container and its network through real VyOS
   if (hasHealthCheck) await expect(textField(form, 'Check command')).toHaveValue('curl -f http://localhost')
   await expect(textField(form, 'Command')).toHaveValue('sleep 60')
   await expect(textField(form.getByRole('group', { name: 'parameter 1' }), 'Value')).toHaveValue('1024')
+  if (hasNewOptions) {
+    await expect(form.getByRole('checkbox', { name: 'Belongs to the user of the container' })).toBeChecked()
+    await expect(textField(form, 'Time to stop in seconds')).toHaveValue('20')
+    await textField(form, 'Time to stop in seconds').fill('')
+    await form.getByRole('checkbox', { name: "Share the router's control groups" }).uncheck()
+  }
   const secret = form.getByRole('group', { name: 'variable 1' })
   await expect(secret.locator('input[type=password]')).toHaveValue('')
   await secret.getByRole('button', { name: 'Reveal Value' }).click()

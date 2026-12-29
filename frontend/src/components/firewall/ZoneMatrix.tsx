@@ -10,7 +10,7 @@ import {
   type FirewallZone,
   type RulesetNames,
 } from '../../lib/firewallTypes'
-import { zoneToOps } from '../../lib/firewallZoneForm'
+import { appliedBetween, zoneToOps } from '../../lib/firewallZoneForm'
 import type { Queued } from '../../lib/queuedRows'
 import { compareStrings } from '../../lib/sortable'
 import { queueChanges } from '../../store/pendingChanges'
@@ -62,14 +62,31 @@ export default function ZoneMatrix({ zones, rulesets }: ZoneMatrixProps) {
                 return (
                   <Table.Td key={to.name}>
                     {from === to.name && !names ? (
-                      <Text size="xs" c="dimmed">
-                        same zone
-                      </Text>
+                      <Stack gap={2}>
+                        <Text size="xs" c="dimmed">
+                          same zone
+                        </Text>
+                        {to.within.filter !== '' &&
+                          FIREWALL_FAMILIES.map((family) => (
+                            <CellRuleset
+                              key={family}
+                              family={family}
+                              ruleset={family === 'ipv6' ? to.within.ipv6Name : to.within.name}
+                              action={to.within.filter === 'drop' ? 'drop' : 'accept'}
+                              rulesets={rulesets}
+                            />
+                          ))}
+                      </Stack>
                     ) : (
                       <Group justify="space-between" gap="xs" wrap="nowrap">
                         <Stack gap={2}>
                           {FIREWALL_FAMILIES.map((family) => (
-                            <CellRuleset key={family} family={family} names={names} zone={to} rulesets={rulesets} />
+                            <CellRuleset
+                              key={family}
+                              family={family}
+                              {...appliedBetween(from, to, family, targets)}
+                              rulesets={rulesets}
+                            />
                           ))}
                         </Stack>
                         <Tooltip label="Edit">
@@ -92,7 +109,7 @@ export default function ZoneMatrix({ zones, rulesets }: ZoneMatrixProps) {
       {cell && (
         <CellForm
           {...cell}
-          isLocal={zones.some((zone) => zone.localZone && [cell.from, cell.to.name].includes(zone.name))}
+          localZone={targets.find((zone) => zone.localZone)?.name}
           onClose={() => setCell(undefined)}
         />
       )}
@@ -102,15 +119,15 @@ export default function ZoneMatrix({ zones, rulesets }: ZoneMatrixProps) {
 
 interface CellRulesetProps {
   family: FirewallFamily
-  names?: RulesetNames
-  zone: FirewallZone
+  ruleset: string
+  isDefault?: boolean
+  /** What happens without a ruleset. */
+  action: string
   rulesets: Queued<FirewallRuleset>[]
 }
 
 /** The ruleset of one family, or what applies without one. */
-function CellRuleset({ family, names = NO_RULESETS, zone, rulesets }: CellRulesetProps) {
-  const key = family === 'ipv6' ? 'ipv6Name' : 'name'
-  const name = names[key] || zone.defaultRulesets[key]
+function CellRuleset({ family, ruleset: name, isDefault, action, rulesets }: CellRulesetProps) {
   const exists = rulesets.some(
     (ruleset) =>
       ruleset.kind === 'custom' && ruleset.family === family && ruleset.id === name && ruleset.queued !== 'deleted',
@@ -124,10 +141,10 @@ function CellRuleset({ family, names = NO_RULESETS, zone, rulesets }: CellRulese
           <Anchor component={Link} to={`/firewall/rulesets/${family}/custom/${encodeURIComponent(name)}`} inherit ff="monospace">
             {name}
           </Anchor>
-          {!names[key] && ' (default)'} {!exists && <Badge color="red" miw="max-content">Missing</Badge>}
+          {isDefault && ' (default)'} {!exists && <Badge color="red" miw="max-content">Missing</Badge>}
         </>
       ) : (
-        zone.defaultAction || 'drop'
+        action
       )}
     </Text>
   )
@@ -136,12 +153,11 @@ function CellRuleset({ family, names = NO_RULESETS, zone, rulesets }: CellRulese
 interface CellFormProps {
   from: string
   to: FirewallZone
-  /** Whether one of the two is the local zone. */
-  isLocal: boolean
+  localZone?: string
   onClose: () => void
 }
 
-function CellForm({ from, to, isLocal, onClose }: CellFormProps) {
+function CellForm({ from, to, localZone, onClose }: CellFormProps) {
   const before = to.from.find((source) => source.zone === from)
   const [values, setValues] = useState<RulesetNames>(before ?? NO_RULESETS)
 
@@ -159,10 +175,12 @@ function CellForm({ from, to, isLocal, onClose }: CellFormProps) {
     >
       {() => (
         <Stack gap="sm">
-          {isLocal && <LocalZoneWarning />}
+          {localZone && [from, to.name].includes(localZone) && <LocalZoneWarning />}
           <RulesetNameFields values={values} onChange={(names) => setValues((v) => ({ ...v, ...names }))} />
           <Text size="xs" c="dimmed">
-            Without a ruleset, the default of {to.name} applies.
+            {from === localZone
+              ? `Without any ruleset, the default ruleset of ${to.name} applies, or the default action of ${from}.`
+              : `Without a ruleset, the default of ${to.name} applies.`}
           </Text>
         </Stack>
       )}

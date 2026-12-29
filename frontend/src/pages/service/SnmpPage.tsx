@@ -1,5 +1,6 @@
 import { Alert, Button, Fieldset, Group, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
+import CheckGroupField from '../../components/CheckGroupField'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
 import EntriesField from '../../components/EntriesField'
@@ -7,6 +8,7 @@ import EntryNameField from '../../components/EntryNameField'
 import FormDrawer from '../../components/FormDrawer'
 import ListField from '../../components/ListField'
 import LoadState from '../../components/LoadState'
+import OptionalFieldset from '../../components/OptionalFieldset'
 import RowAction from '../../components/RowAction'
 import SecretField from '../../components/SecretField'
 import Section from '../../components/Section'
@@ -15,6 +17,7 @@ import SnmpV3 from '../../components/service/SnmpV3'
 import ServiceSwitch from '../../components/ServiceSwitch'
 import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
+import VrfField from '../../components/VrfField'
 import { useServiceConfig } from '../../hooks/useServiceConfig'
 import { child } from '../../lib/configTree'
 import { descriptionError, ipAddressError, newNameError, numberError, prefixError } from '../../lib/fieldChecks'
@@ -24,6 +27,8 @@ import {
   BLANK_SNMP_COMMUNITY,
   parseSnmpCommunities,
   SNMP_ACCESS_MODES,
+  SNMP_INTERFACE_TYPES,
+  SNMP_OIDS,
   SNMP_PROTOCOLS,
   snmpCommunityPath,
   snmpCommunityToOps,
@@ -67,7 +72,7 @@ function SnmpSettings({ config }: { config: QueuedNode<SnmpConfig> }) {
           value: values[key],
           onChange: (value: SnmpValues[K]) => update(key, value),
         })
-        const { listenAddresses, trapTargets } = values
+        const { listenAddresses, trapTargets, enabledOids, interfaceTypes } = values
         return (
           <Stack gap="sm">
             <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
@@ -91,6 +96,10 @@ function SnmpSettings({ config }: { config: QueuedNode<SnmpConfig> }) {
                 error={descriptionError(values.description)}
               />
               <SelectField label="Protocol" options={SNMP_PROTOCOLS} empty="Default (udp)" {...field('protocol')} />
+              <VrfField
+                {...field('vrf')}
+                hint="SNMP is then only reachable in this VRF, and the listen addresses have to be in it."
+              />
             </SimpleGrid>
             <EntriesField
               legend="Listen addresses"
@@ -178,6 +187,80 @@ function SnmpSettings({ config }: { config: QueuedNode<SnmpConfig> }) {
                 </EntriesField>
               </Stack>
             </Fieldset>
+            <OptionalFieldset
+              legend="What can be read"
+              empty={!enabledOids.length && !interfaceTypes.length && !values.maxInterfaces && !values.smuxPeers.length}
+            >
+              <Stack gap="xs">
+                <CheckGroupField
+                  label="Also offer"
+                  options={SNMP_OIDS}
+                  {...field('enabledOids')}
+                  hint="Routes (ip-forward, ip-route-table) and neighbors. They are off because a large table slows the router down when it is read."
+                />
+                <CheckGroupField
+                  label="Only interfaces of these types"
+                  options={SNMP_INTERFACE_TYPES}
+                  {...field('interfaceTypes')}
+                  hint="Without a choice, all interfaces are offered."
+                />
+                <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+                  <TextField
+                    label="At most this many interfaces"
+                    inputMode="numeric"
+                    placeholder="no limit"
+                    {...field('maxInterfaces')}
+                    error={numberError(values.maxInterfaces, 1, 4294967295)}
+                    hint="For routers with thousands of interfaces, such as those of dial-in users."
+                  />
+                  <ListField
+                    label="SMUX peers"
+                    placeholder="none"
+                    {...field('smuxPeers')}
+                    hint="Object IDs of other programs on the router that add values of their own. Hardly any program still uses this."
+                  />
+                </SimpleGrid>
+              </Stack>
+            </OptionalFieldset>
+            <OptionalFieldset legend="Own values from programs" empty={values.scripts.length === 0}>
+              <EntriesField
+                legend="Programs"
+                entryName="program"
+                entries={values.scripts}
+                onChange={field('scripts').onChange}
+                blank={() => ({ name: '', script: '' })}
+              >
+                {({ name, script }, change, isNew) => (
+                  <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+                    <EntryNameField
+                      names={values.scripts.map((entry) => entry.name)}
+                      value={name}
+                      onChange={(name) => change({ name })}
+                      isNew={isNew}
+                      submitted={submitted}
+                      placeholder="temperature"
+                      check={(name) =>
+                        !/^[a-z0-9._-]+$/.test(name) && 'Use only small letters, digits, dots, - and _.'
+                      }
+                    />
+                    <TextField
+                      label="Program"
+                      required
+                      placeholder="/config/user-data/temperature.sh"
+                      value={script}
+                      onChange={(script) => change({ script })}
+                      error={
+                        (submitted && !script.trim() && 'Enter a program.') ||
+                        (script.trim() !== '' &&
+                          !/^[a-z0-9._/-]+$/.test(script.trim()) &&
+                          'Use only small letters, digits, dots, /, - and _.')
+                      }
+                      hint="Runs on the router each time someone asks for the value, which is what it prints. VyOS makes the file executable, but doesn't create it."
+                    />
+                  </SimpleGrid>
+                )}
+              </EntriesField>
+            </OptionalFieldset>
           </Stack>
         )
       }}

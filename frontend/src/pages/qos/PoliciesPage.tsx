@@ -10,14 +10,14 @@ import Section from '../../components/Section'
 import StatusPanel from '../../components/StatusPanel'
 import QosPolicyForm from '../../components/qos/QosPolicyForm'
 import { useQosConfig } from '../../hooks/useQosConfig'
-import { useQosShaperStatus, type ShaperClassStatus } from '../../hooks/useQosShaperStatus'
+import { useQosStatus, type QosClassStatus } from '../../hooks/useQosStatus'
 import { parseQosInterfaces } from '../../lib/qosInterfaceForm'
 import { parseQosPolicies, QOS_POLICY_TYPES, qosPolicyPath, type QosPolicy } from '../../lib/qosPolicyForm'
 import { compareNames, compareStrings } from '../../lib/sortable'
 
 const labelOf = ({ type }: QosPolicy) => QOS_POLICY_TYPES[type].label
 
-const statusColumns: Column<ShaperClassStatus>[] = [
+const statusColumns: Column<QosClassStatus>[] = [
   { label: 'Interface', render: (row) => row.interface, mono: true },
   { label: 'Class', render: (row) => (row.class === 'root' ? 'all' : row.class), mono: true },
   { label: 'Queue', render: (row) => row.type, mono: true },
@@ -28,18 +28,21 @@ const statusColumns: Column<ShaperClassStatus>[] = [
   { label: 'Dropped', render: (row) => row.drops },
   { label: 'Waiting', render: (row) => row.waiting },
 ]
+const delayColumn: Column<QosClassStatus> = { label: 'Delay', render: (row) => row.delay }
 
 /** The interfaces that VyOS has a live state for. */
-function shapedInterfaces(qos: unknown): string[] {
-  const shapers = parseQosPolicies(qos).filter(({ type }) => type === 'shaper')
-  return parseQosInterfaces(qos)
-    .filter(({ egress }) => shapers.some(({ name }) => name === egress))
-    .map(({ name }) => name)
+function watchedInterfaces(qos: unknown) {
+  const policies = parseQosPolicies(qos)
+  const using = (type: string) =>
+    parseQosInterfaces(qos)
+      .filter(({ egress }) => policies.some((policy) => policy.type === type && policy.name === egress))
+      .map(({ name }) => name)
+  return { shaper: using('shaper'), cake: using('cake') }
 }
 
 export default function PoliciesPage() {
   const { policies, committed, problems, isChecked, usersOfPolicy, policyWarning, loaded, isError } = useQosConfig()
-  const status = useQosShaperStatus(shapedInterfaces(committed))
+  const status = useQosStatus(watchedInterfaces(committed))
   const [form, setForm] = useState<{ policy?: QosPolicy }>()
 
   const columns: Column<QosPolicy>[] = [
@@ -72,13 +75,13 @@ export default function PoliciesPage() {
       <StatusPanel
         query={status}
         error="Failed to load the QoS status."
-        notRunning={!status.isEnabled && 'VyOS only has a status for interfaces with a policy of the type Shaper.'}
+        notRunning={!status.isEnabled && 'VyOS only has a status for interfaces with an outgoing policy of the type Shaper or CAKE.'}
       >
         {(rows) => (
           <DataTable
             rows={rows}
             rowKey={(row) => `${row.interface} ${row.class}`}
-            columns={statusColumns}
+            columns={rows.some(({ delay }) => delay) ? [...statusColumns, delayColumn] : statusColumns}
             empty="No status yet."
           />
         )}
@@ -126,6 +129,6 @@ export default function PoliciesPage() {
 
 function describeBandwidth({ type, bandwidth, ...policy }: QosPolicy) {
   if (type === 'limiter') return policy.default.bandwidth
-  if (type.startsWith('shaper')) return bandwidth || 'auto'
+  if (type.startsWith('shaper') || type === 'random-detect') return bandwidth || 'auto'
   return bandwidth
 }

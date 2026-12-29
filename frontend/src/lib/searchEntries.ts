@@ -76,6 +76,7 @@ const ROWS: Row[] = [
 
   ['high-availability vrrp group *', 'VRRP group $1', '/high-availability/vrrp'],
   ['high-availability vrrp sync-group *', 'Sync group $1', '/high-availability/vrrp'],
+  ['high-availability virtual-server *', 'Virtual server $1', '/high-availability/virtual-servers'],
   ['service conntrack-sync', 'Conntrack-sync', '/high-availability/conntrack-sync'],
 
   ['firewall zone *', 'Zone $1', '/firewall/zones'],
@@ -153,6 +154,7 @@ const ROWS: Row[] = [
   ['pki certificate *', 'Certificate $1', '/pki/certificates'],
   ['pki key-pair *', 'Key pair $1', '/pki/key-material'],
   ['pki openvpn shared-secret *', 'OpenVPN key $1', '/pki/key-material'],
+  ['pki openssh *', 'OpenSSH key $1', '/pki/key-material'],
   ['pki dh *', 'DH parameters $1', '/pki/key-material'],
 
   ...['dhcp-server', 'dhcpv6-server'].flatMap((server): Row[] => {

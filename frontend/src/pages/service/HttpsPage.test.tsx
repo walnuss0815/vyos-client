@@ -91,6 +91,41 @@ describe('HttpsPage', () => {
     ])
   })
 
+  it('says that the app is locked out if everyone needs a certificate', async () => {
+    await open()
+    const mode = choice('Ask clients for a certificate')
+    await userEvent.selectOptions(mode, 'optional')
+    expect(mode).toHaveAccessibleDescription('Enter the CA certificate above.')
+    expect(screen.getByText(/Every certificate that this CA has signed/)).toBeInTheDocument()
+    expect(screen.queryByText(/loses access to the router with the commit/)).not.toBeInTheDocument()
+    await userEvent.selectOptions(mode, 'required')
+    expect(screen.getByText(/loses access to the router with the commit, for certain/)).toBeInTheDocument()
+    await fill(choice('CA certificate'), 'clients')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...PATH, 'certificates', 'ca-certificate'], value: 'clients' },
+      { op: 'set', path: [...PATH, 'certificates', 'verify-client'], value: 'required' },
+    ])
+  })
+
+  it('accepts tokens of a login service only for an audience', async () => {
+    await open()
+    await click('Tokens instead of API keys')
+    await fill(field('OpenID Connect issuer'), 'https://login.example.com')
+    expect(screen.getByText(/still needs its API key, so keep that/)).toBeInTheDocument()
+    await click('Queue changes')
+    expect(field('Audience')).toHaveAccessibleDescription('Enter an audience.')
+    await fill(field('Audience'), 'vyos-api')
+    await fill(field('Own tokens valid for (seconds)'), '600')
+    await click('Queue changes')
+    const auth = [...PATH, 'api', 'rest', 'authentication']
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...auth, 'expiration'], value: '600' },
+      { op: 'set', path: [...auth, 'oidc', 'issuer'], value: 'https://login.example.com' },
+      { op: 'set', path: [...auth, 'oidc', 'audience'], value: 'vyos-api' },
+    ])
+  })
+
   it('names the consequence before it is removed', async () => {
     await open()
     await click('Remove HTTPS API')

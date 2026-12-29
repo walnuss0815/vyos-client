@@ -6,6 +6,7 @@ const KINDS = {
   privateKey: { name: 'a private key', label: /PRIVATE KEY$/ },
   publicKey: { name: 'a public key', label: /PUBLIC KEY$/ },
   crl: { name: 'a revocation list', label: /^X509 CRL$/ },
+  opensshKey: { name: 'a private key in the format of OpenSSH', label: /^OPENSSH PRIVATE KEY$/ },
   dh: { name: 'DH parameters', label: /^DH PARAMETERS$/ },
 }
 export type PemKind = keyof typeof KINDS
@@ -33,7 +34,8 @@ export function pemError(text: string, kind: PemKind): string | undefined {
   const matching = blocks.filter((block) => label.test(block.label))
   if (blocks.length > 0 && matching.length === 0) return `This is not ${name}: it starts with BEGIN ${blocks[0].label}.`
   if (matching.length > 1) return `Paste only one of them, this has ${matching.length}.`
-  if (matching.length === 1 && kind.endsWith('Key') && !READABLE_KEYS.includes(matching[0].label)) {
+  const isPemKey = kind === 'privateKey' || kind === 'publicKey'
+  if (matching.length === 1 && isPemKey && !READABLE_KEYS.includes(matching[0].label)) {
     const how = kind === 'privateKey' ? 'to PKCS#8, for example with "openssl pkcs8 -topk8 -nocrypt"' : 'to BEGIN PUBLIC KEY'
     return `VyOS can't read a key that starts with BEGIN ${matching[0].label}. Convert it ${how}.`
   }
@@ -55,9 +57,12 @@ export function privateKeyError({ privateKey, passwordProtected }: PrivateKeyVal
 }
 
 /** The values as VyOS stores them. */
-export function storedPrivateKey({ privateKey, passwordProtected }: PrivateKeyValues): PrivateKeyValues {
+export function storedPrivateKey(
+  { privateKey, passwordProtected }: PrivateKeyValues,
+  kind: PemKind = 'privateKey',
+): PrivateKeyValues {
   return {
-    privateKey: privateKey && pemBody(privateKey, 'privateKey'),
+    privateKey: privateKey && pemBody(privateKey, kind),
     passwordProtected: passwordProtected && privateKey !== null,
   }
 }

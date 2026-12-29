@@ -73,6 +73,29 @@ describe('SnmpPage', () => {
     expect(queuedOps()).toEqual([{ op: 'set', path: PATH }])
   })
 
+  it('sets a VRF, what can be read, and programs', async () => {
+    await open()
+    await fill(choice('VRF'), 'mgmt')
+    await click('What can be read')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'ip-forward' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'eth' }))
+    await fill(field('At most this many interfaces'), '50')
+    await click('Own values from programs')
+    await click('Add program')
+    await fill(field('Name'), 'temp')
+    await fill(field('Program'), 'Temp.sh')
+    expect(field('Program')).toHaveAccessibleDescription(/^Use only small letters/)
+    await fill(field('Program'), 'temp.sh')
+    await queueForm('SNMP')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...PATH, 'vrf'], value: 'mgmt' },
+      { op: 'set', path: [...PATH, 'oid-enable'], value: 'ip-forward', additive: true },
+      { op: 'set', path: [...PATH, 'mib', 'interface'], value: 'eth', additive: true },
+      { op: 'set', path: [...PATH, 'mib', 'interface-max'], value: '50' },
+      { op: 'set', path: [...PATH, 'script-extensions', 'extension-name', 'temp', 'script'], value: 'temp.sh' },
+    ])
+  })
+
   it('hides the names of communities until they are asked for', async () => {
     await open()
     expect(screen.queryByText('s3cret-name')).not.toBeInTheDocument()

@@ -108,6 +108,12 @@ export interface PKIKeyPair {
   passwordProtected: boolean
 }
 
+/** A key in the format of OpenSSH, for example to sign the keys of users. */
+export interface PKIOpensshKey extends PKIKeyPair {
+  /** VyOS only knows ssh-rsa. */
+  type: string
+}
+
 export interface PKIX509Defaults {
   country?: string
   state?: string
@@ -124,5 +130,6 @@ export interface PKIConfig {
   certificates: PKICertificate[]
   dhParams: PKIDHParams[]
   keyPairs: PKIKeyPair[]
+  opensshKeys: PKIOpensshKey[]
   x509Defaults: PKIX509Defaults
 }

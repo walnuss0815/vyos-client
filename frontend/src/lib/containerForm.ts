@@ -31,6 +31,7 @@ export interface TmpfsFormValues {
   id: string
   destination: string
   size: string
+  chown: boolean
 }
 
 export interface DeviceFormValues {
@@ -48,6 +49,7 @@ export interface ContainerFormValues {
   arguments: string
   hostName: string
   restart: string
+  stopTimeout: string
   uid: string
   gid: string
   cpuQuota: string
@@ -55,6 +57,7 @@ export interface ContainerFormValues {
   sharedMemory: string
   logDriver: string
   allowHostPid: boolean
+  allowHostCgroups: boolean
   privileged: boolean
   capabilities: string[]
   nameServers: string[]
@@ -84,7 +87,7 @@ export const blankPort = (): PortFormValues => ({
   listenAddresses: [],
 })
 export const blankVolume = (): VolumeFormValues => ({ id: '', source: '', destination: '', mode: '', propagation: '' })
-export const blankTmpfs = (): TmpfsFormValues => ({ id: '', destination: '', size: '' })
+export const blankTmpfs = (): TmpfsFormValues => ({ id: '', destination: '', size: '', chown: false })
 export const blankDevice = (): DeviceFormValues => ({ id: '', source: '', destination: '' })
 export const blankNameValue = (): NameValueFormValues => ({ name: '', value: undefined })
 
@@ -108,6 +111,7 @@ export function containerToFormValues(container: Omit<ContainerDefinition, 'name
     arguments: container.arguments ?? '',
     hostName: container.hostName ?? '',
     restart: container.restart ?? '',
+    stopTimeout: container.stopTimeout ?? '',
     uid: container.uid ?? '',
     gid: container.gid ?? '',
     cpuQuota: container.cpuQuota ?? '',
@@ -115,6 +119,7 @@ export function containerToFormValues(container: Omit<ContainerDefinition, 'name
     sharedMemory: container.sharedMemory ?? '',
     logDriver: container.logDriver ?? '',
     allowHostPid: container.allowHostPid,
+    allowHostCgroups: container.allowHostCgroups,
     privileged: container.privileged,
     capabilities: container.capabilities,
     nameServers: container.nameServers,
@@ -140,7 +145,7 @@ export function containerToFormValues(container: Omit<ContainerDefinition, 'name
       mode: volume.mode ?? '',
       propagation: volume.propagation ?? '',
     })),
-    tmpfs: container.tmpfs.map(({ id, destination = '', size = '' }) => ({ id, destination, size })),
+    tmpfs: container.tmpfs.map(({ id, destination = '', size = '', chown }) => ({ id, destination, size, chown })),
     devices: container.devices.map(({ id, source = '', destination = '' }) => ({ id, source, destination })),
     environment: container.environment.map(nameValue),
     labels: container.labels.map(nameValue),
@@ -175,6 +180,7 @@ export function containerFormToOps(name: string, before: ContainerFormValues, af
         arguments: ['arguments'],
         hostName: ['host-name'],
         restart: ['restart'],
+        stopTimeout: ['stop-timeout'],
         uid: ['uid'],
         gid: ['gid'],
         cpuQuota: ['cpu-quota'],
@@ -182,6 +188,7 @@ export function containerFormToOps(name: string, before: ContainerFormValues, af
         sharedMemory: ['shared-memory'],
         logDriver: ['log-driver'],
         allowHostPid: ['allow-host-pid'],
+        allowHostCgroups: ['allow-host-cgroups'],
         privileged: ['privileged'],
         capabilities: ['capability'],
         nameServers: ['name-server'],
@@ -226,7 +233,7 @@ export function containerFormToOps(name: string, before: ContainerFormValues, af
       before: before.tmpfs,
       after: after.tmpfs,
       blank: blankTmpfs(),
-      fields: { destination: ['destination'], size: ['size'] },
+      fields: { destination: ['destination'], size: ['size'], chown: ['chown'] },
     }),
     ...entryOps({
       path: containerNamePath(name, 'device'),

@@ -36,7 +36,7 @@ export type TableState = 'empty' | 'partial' | 'fallback' | 'complete'
 /** `routes` are those of one family in the table. */
 export function tableState(routes: StaticRoute[]): TableState {
   const discards = (route: StaticRoute) =>
-    DISCARD_KINDS.some((kind) => route[kind].active && !route.disabledDiscards.includes(kind))
+    DISCARD_KINDS.some((kind) => route[kind].active && !route[kind].disabled)
   const works = (route: StaticRoute) =>
     discards(route) ||
     route.dhcpInterfaces.length > 0 ||

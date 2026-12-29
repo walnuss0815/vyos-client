@@ -1,6 +1,5 @@
 import { useMemo } from 'react'
-import { childEntries } from '../lib/configTree'
-import { parsePKIConfig, pkiCAPath, pkiCertificatePath, pkiDHPath, pkiKeyPairPath } from '../lib/pkiParse'
+import { parsePKIConfig, pkiCAPath, pkiCertificatePath, pkiDHPath, pkiKeyPairPath, pkiOpensshPath } from '../lib/pkiParse'
 import { openvpnKeyPath, parseOpenvpnKeys } from '../lib/openvpnKeyForm'
 import { useQueuedConfig } from './useQueuedConfig'
 
@@ -58,10 +57,10 @@ export function usePkiNames(): PkiNames {
       ),
       opensshKeys: names(
         rows(
-          (pki) => childEntries(pki, 'openssh').map(([name]) => ({ name })),
-          ({ name }) => ['pki', 'openssh', name],
+          (pki) => parsePKIConfig(pki).opensshKeys,
+          ({ name }) => pkiOpensshPath(name),
         ),
-        () => true,
+        ({ hasPublicKey }) => hasPublicKey,
       ),
       openvpnKeys: names(
         rows(parseOpenvpnKeys, ({ name }) => openvpnKeyPath(name)),

@@ -72,6 +72,7 @@ const HaproxyPage = lazyPage(() => import('./pages/loadbalancing/HaproxyPage'))
 const HaproxyBackendPage = lazyPage(() => import('./pages/loadbalancing/HaproxyBackendPage'))
 const HaproxyServicePage = lazyPage(() => import('./pages/loadbalancing/HaproxyServicePage'))
 const VrrpPage = lazyPage(() => import('./pages/highavailability/VrrpPage'))
+const VirtualServersPage = lazyPage(() => import('./pages/highavailability/VirtualServersPage'))
 const ConntrackSyncPage = lazyPage(() => import('./pages/highavailability/ConntrackSyncPage'))
 const PoliciesPage = lazyPage(() => import('./pages/qos/PoliciesPage'))
 const PolicyPage = lazyPage(() => import('./pages/qos/PolicyPage'))
@@ -241,6 +242,7 @@ export default function App() {
           <Route path="/high-availability" element={<HighAvailabilityLayout />}>
             <Route index element={<AreaIndex to="vrrp" page={VrrpPage} />} />
             <Route path="vrrp" element={<VrrpPage />} />
+            <Route path="virtual-servers" element={<VirtualServersPage />} />
             <Route path="conntrack-sync" element={<ConntrackSyncPage />} />
           </Route>
 

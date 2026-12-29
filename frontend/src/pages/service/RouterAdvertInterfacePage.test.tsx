@@ -85,6 +85,38 @@ describe('RouterAdvertInterfacePage', () => {
     expect(queuedOps()).toEqual([{ op: 'set', path: [...PATH, 'prefix', '::/64', 'base-interface'], value: 'eth2' }])
   })
 
+  it('announces a NAT64 prefix and a login page, and what stays after the end', async () => {
+    await open()
+    expect(field('Captive portal')).toHaveValue('x')
+    await fill(field('Captive portal'), 'https://portal.example.com/api')
+    await click('IPv4 through NAT64')
+    await click('Add NAT64 prefix')
+    await fill(screen.getAllByRole('textbox', { name: 'Prefix' })[1], '64:ff9b::/95')
+    expect(screen.getByText('The length can be 32, 40, 48, 56, 64 or 96.')).toBeInTheDocument()
+    await fill(screen.getAllByRole('textbox', { name: 'Prefix' })[1], '64:ff9b::/96')
+    await fill(screen.getAllByRole('textbox', { name: 'Valid for (seconds)' })[1], '200')
+    expect(screen.getByText('Enter a number from 300 to 65528.')).toBeInTheDocument()
+    await fill(screen.getAllByRole('textbox', { name: 'Valid for (seconds)' })[1], '3600')
+    await click('When the router stops')
+    await check('Stay the default router')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...PATH, 'captive-portal'], value: 'https://portal.example.com/api' },
+      { op: 'set', path: [...PATH, 'no-remove-on-exit'] },
+      { op: 'set', path: [...PATH, 'nat64prefix', '64:ff9b::/96', 'valid-lifetime'], value: '3600' },
+    ])
+  })
+
+  it('leaves prefixes out only for ::/64', async () => {
+    load({ 'router-advert': { interface: { eth1: { prefix: { '::/64': {} } } } } })
+    await open()
+    await userEvent.type(choice('Leave out for ::/64'), '2001:db8:9::/64,')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...PATH, 'auto-ignore'], value: '2001:db8:9::/64', additive: true },
+    ])
+  })
+
   it('deletes the interface and goes back to the list', async () => {
     await open()
     await click('Delete interface eth1')

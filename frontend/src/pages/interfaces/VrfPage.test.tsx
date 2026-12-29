@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { server } from '../../test/mocks/server'
-import { renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import VrfPage from './VrfPage'
 
@@ -13,6 +13,7 @@ const VRF_CONFIG = {
     blue: { table: '200' },
   },
 }
+const POLICY = { 'route-map': { SOURCE: {} } }
 
 const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
 
@@ -25,7 +26,12 @@ const names = () =>
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
-  server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: VRF_CONFIG })))
+  server.use(
+    http.get('/api/config/tree', ({ request }) => {
+      const isPolicy = new URL(request.url).searchParams.get('path') === 'policy'
+      return HttpResponse.json({ data: isPolicy ? POLICY : VRF_CONFIG })
+    }),
+  )
 })
 
 async function openForm() {
@@ -126,9 +132,44 @@ describe('VrfPage', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  it('changes the options of a VRF, but not its table', async () => {
+    renderWithProviders(<VrfPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit VRF blue' }))
+    expect(screen.getByRole('textbox', { name: 'Routing table ID' })).toBeDisabled()
+    await fill(screen.getByRole('textbox', { name: 'Description' }), 'Guests')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Disabled' }))
+    expect(screen.getByText(/you lose access to this app/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'IPv6' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: "Don't forward IPv6" }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add IPv6 route map' }))
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Routes from' }), 'ospfv3')
+    await fill(screen.getByRole('combobox', { name: 'Route map' }), 'NONE')
+    expect(screen.getByText('There is no route map NONE.')).toBeInTheDocument()
+    await fill(screen.getByRole('combobox', { name: 'Route map' }), 'SOURCE')
+    await userEvent.click(screen.getByRole('button', { name: 'Overlay network' }))
+    await fill(screen.getByRole('textbox', { name: 'VNI' }), '5000')
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Queue changes' }))
+    const base = ['vrf', 'name', 'blue']
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...base, 'description'], value: 'Guests' },
+      { op: 'set', path: [...base, 'disable'] },
+      { op: 'set', path: [...base, 'vni'], value: '5000' },
+      { op: 'set', path: [...base, 'ipv6', 'disable-forwarding'] },
+      { op: 'set', path: [...base, 'ipv6', 'protocol', 'ospfv3', 'route-map'], value: 'SOURCE' },
+    ])
+    expect(names()).toEqual(['blueDisabledChanged', 'red'])
+  })
+
+  it('opens the services of the router to all VRFs', async () => {
+    renderWithProviders(<VrfPage />)
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Reachable from every VRF' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Queue changes' }))
+    expect(queuedOps()).toEqual([{ op: 'set', path: ['vrf', 'bind-to-all'] }])
+  })
+
   it('asks for the missing fields', async () => {
     const user = await openForm()
-    await user.click(screen.getByRole('button', { name: 'Queue changes' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Queue changes' }))
 
     expect(screen.getByText('Enter a name.')).toBeInTheDocument()
     expect(screen.getByText('Enter a routing table ID.')).toBeInTheDocument()
@@ -145,7 +186,7 @@ describe('VrfPage', () => {
     await user.type(screen.getByRole('textbox', { name: 'Routing table ID' }), table)
     expect(screen.getByText(error)).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Queue changes' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Queue changes' }))
     expect(queuedOps()).toEqual([])
   })
 })

@@ -10,6 +10,7 @@ import {
   queueSettings,
   removeService,
   resetConfig,
+  setConfig,
   serviceSwitch,
   settingsForm,
   tableRow,
@@ -17,7 +18,7 @@ import {
 } from './helpers'
 
 // Leave nothing behind on the shared VM (see resetConfig).
-test.afterEach(() => resetConfig([['service', 'snmp']]))
+test.afterEach(() => resetConfig([['service', 'snmp'], ['vrf', 'name', 'e2esnmp']]))
 
 /**
  * Switches SNMP on with communities and everything that version 3 needs, in
@@ -27,6 +28,7 @@ test.afterEach(() => resetConfig([['service', 'snmp']]))
  * second commit replaces these with new passwords, for another type.
  */
 test('sets up SNMP versions 2c and 3 through real VyOS commits', async ({ page }) => {
+  await setConfig([['vrf', 'name', 'e2esnmp', 'table', '179']])
   await login(page)
   await page.goto('/service/snmp')
   const state = serviceSwitch(page, 'SNMP')
@@ -38,6 +40,16 @@ test('sets up SNMP versions 2c and 3 through real VyOS commits', async ({ page }
   const target = await addEntry(settings, 'trap target')
   await textField(target, 'Address').fill('192.0.2.10')
   await target.getByLabel('Community').fill('e2e-traps')
+  await choiceField(settings, 'VRF').fill('e2esnmp')
+  await settings.getByRole('button', { name: 'What can be read' }).click()
+  await settings.getByRole('checkbox', { name: 'ip-forward' }).check()
+  await settings.getByRole('checkbox', { name: 'eth', exact: true }).check()
+  await textField(settings, 'At most this many interfaces').fill('50')
+  await addToList(settings, 'SMUX peers', '.1.3.6.1.4.1.44641.99')
+  await settings.getByRole('button', { name: 'Own values from programs' }).click()
+  const program = await addEntry(settings, 'program')
+  await textField(program, 'Name').fill('release')
+  await textField(program, 'Program').fill('/config/user-data/release.sh')
   await queueSettings(settings)
 
   let drawer = await openDrawer(page, 'Add community')
@@ -87,6 +99,13 @@ test('sets up SNMP versions 2c and 3 through real VyOS commits', async ({ page }
   await queueDrawer(drawer)
   await page.getByRole('button', { name: 'Delete SNMPv3 trap target 192.0.2.11' }).click()
   await textField(settings, 'Contact').fill('')
+  await expect(textField(program, 'Program')).toHaveValue('/config/user-data/release.sh')
+  await settings.getByRole('button', { name: 'Remove program 1' }).click()
+  await choiceField(settings, 'VRF').fill('')
+  await settings.getByRole('checkbox', { name: 'ip-forward' }).uncheck()
+  await settings.getByRole('checkbox', { name: 'eth', exact: true }).uncheck()
+  await textField(settings, 'At most this many interfaces').fill('')
+  await settings.getByRole('button', { name: 'Remove .1.3.6.1.4.1.44641.99' }).click()
   await queueSettings(settings)
   await commitPendingChanges(page)
 
@@ -95,6 +114,7 @@ test('sets up SNMP versions 2c and 3 through real VyOS commits', async ({ page }
   await expect(tableRow(page, '192.0.2.0/24')).toBeVisible()
   await expect(tableRow(page, '192.0.2.11')).toHaveCount(0)
   await expect(textField(settings, 'Contact')).toHaveValue('')
+  await expect(choiceField(settings, 'VRF')).toHaveValue('')
 
   // Not committed: that would be the same as what resetConfig does.
   await removeService(page, 'SNMP')

@@ -244,12 +244,12 @@ function ProgramFields({ values, update, submitted }: ContainerFieldsProps) {
 }
 
 function LimitFields({ values, update }: ContainerFieldsProps) {
-  const { cpuQuota, memory, sharedMemory, logDriver } = values
+  const { cpuQuota, memory, sharedMemory, logDriver, stopTimeout } = values
 
   return (
     <OptionalFieldset
       legend="Limits and log"
-      empty={[cpuQuota, memory, sharedMemory, logDriver].every((text) => text === '')}
+      empty={[cpuQuota, memory, sharedMemory, logDriver, stopTimeout].every((text) => text === '')}
     >
       <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <TextField
@@ -287,6 +287,15 @@ function LimitFields({ values, update }: ContainerFieldsProps) {
           value={logDriver}
           onChange={(value) => update('logDriver', value)}
           hint="journald writes to the log of the router, k8s-file to a file, and none discards everything."
+        />
+        <TextField
+          label="Time to stop in seconds"
+          inputMode="numeric"
+          placeholder="10"
+          value={stopTimeout}
+          onChange={(value) => update('stopTimeout', value)}
+          error={numberError(stopTimeout, 1, 60)}
+          hint="Then it is killed. A database can need longer to save its data. Older versions of VyOS don't have this option."
         />
       </SimpleGrid>
     </OptionalFieldset>
@@ -359,6 +368,12 @@ function AccessFields({ values, update }: ContainerFieldsProps) {
           description="The container can see and stop the programs of the router."
           checked={values.allowHostPid}
           onChange={(e) => update('allowHostPid', e.target.checked)}
+        />
+        <Checkbox
+          label="Share the router's control groups"
+          description="The container sees how the router divides its resources between programs. Some monitoring tools and containers that run systemd need it. Older versions of VyOS don't have this option."
+          checked={values.allowHostCgroups}
+          onChange={(e) => update('allowHostCgroups', e.target.checked)}
         />
         <Checkbox.Group
           label="Capabilities"

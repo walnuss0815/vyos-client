@@ -8,13 +8,16 @@ import {
   openDrawer,
   queueDrawer as queue,
   resetConfig,
+  setConfig,
   tableRow,
   textField as text,
+  vyosHas,
 } from './helpers'
 
 const IN = 'E2EIN'
 const OUT = 'E2EOUT'
 const RULESET = 'E2EZONES'
+const VRF = 'e2ezone'
 
 // Leave nothing behind on the shared VM (see resetConfig).
 test.afterEach(() =>
@@ -23,6 +26,8 @@ test.afterEach(() =>
     ['firewall', 'zone', OUT],
     ['firewall', 'ipv4', 'name', RULESET],
     ['firewall', 'ipv6', 'name', RULESET],
+    ['vrf', 'name', VRF],
+    ['interfaces', 'dummy', 'dum7'],
   ]),
 )
 
@@ -43,6 +48,12 @@ const matrix = (page: Page) => page.getByRole('region', { name: 'Traffic between
 test('creates zones with rulesets between them, changes and deletes them through real VyOS commits', async ({
   page,
 }) => {
+  const hasDefaults = await vyosHas('firewall', 'zone', IN, 'default-firewall')
+  const hasVrfs = await vyosHas('firewall', 'zone', IN, 'member', 'vrf')
+  await setConfig([
+    ['vrf', 'name', VRF, 'table', '177'],
+    ['interfaces', 'dummy', 'dum7', 'vrf', VRF],
+  ])
   await login(page)
 
   await page.goto('/firewall/rulesets')
@@ -66,12 +77,21 @@ test('creates zones with rulesets between them, changes and deletes them through
   await choice(source, 'From zone').fill(OUT)
   await choice(source, 'IPv4 ruleset').fill(RULESET)
   await choice(source, 'IPv6 ruleset').fill(RULESET)
+  if (hasDefaults) await choice(form, 'Default IPv6 ruleset').fill(RULESET)
+  if (hasVrfs) await addToList(form, 'VRFs', VRF)
+  await form.getByRole('button', { name: 'Traffic within this zone' }).click()
+  await choice(form, 'Between its members').selectOption('ruleset')
+  await choice(form, 'Within IPv4 ruleset').fill(RULESET)
   await queue(form)
   await commitPendingChanges(page)
 
   await page.goto('/firewall/zones')
-  await expect(tableRow(zones(page), 'E2E zone')).toHaveText(/E2EIN\s*eth1, eth2\s*drop\s*E2E zone/)
-  await expect(matrix(page).getByRole('link', { name: RULESET })).toHaveCount(2)
+  await expect(tableRow(zones(page), 'E2E zone')).toHaveText(
+    new RegExp(
+      `E2EIN\\s*eth1, eth2${hasVrfs ? `, VRF ${VRF}` : ''}\\s*${hasDefaults ? `IPv4: drop, IPv6: ${RULESET}` : 'drop'}\\s*E2E zone`,
+    ),
+  )
+  await expect(matrix(page).getByRole('link', { name: RULESET })).toHaveCount(3)
 
   form = await openDrawer(page, `Edit zone ${IN}`)
   await text(form, 'Description').fill('')
@@ -79,6 +99,9 @@ test('creates zones with rulesets between them, changes and deletes them through
   await choice(form, 'Default action').selectOption('reject')
   await form.getByRole('checkbox', { name: 'Log this traffic' }).check()
   await choice(form, 'IPv4 ruleset').fill('')
+  await choice(form, 'Default IPv6 ruleset').fill('')
+  if (hasVrfs) await form.getByRole('button', { name: `Remove ${VRF}`, exact: true }).click()
+  await choice(form, 'Between its members').selectOption('drop')
   await queue(form)
   form = await openDrawer(page, `Edit traffic from ${IN} to ${OUT}`)
   await choice(form, 'IPv6 ruleset').fill(RULESET)
@@ -88,6 +111,7 @@ test('creates zones with rulesets between them, changes and deletes them through
   // The IPv6 ruleset stays without the IPv4 one.
   await page.goto('/firewall/zones')
   await expect(tableRow(zones(page), IN)).toHaveText(/E2EIN\s*eth2\s*reject, logged/)
+  await expect(tableRow(matrix(page), new RegExp(`^${IN}`))).toContainText('same zoneIPv4: dropIPv6: drop')
   const links = matrix(page).getByRole('link', { name: RULESET })
   await expect(links).toHaveCount(2)
   for (const link of await links.all()) {

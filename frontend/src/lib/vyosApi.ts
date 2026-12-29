@@ -1163,6 +1163,8 @@ export interface QosShaperClassStats {
   packets: string
   drops: string
   queued: string
+  /** How long packets wait on average. Only for CAKE. */
+  delay?: string
 }
 
 export interface QosShaperStatus {
@@ -1173,6 +1175,12 @@ export interface QosShaperStatus {
 
 export function getQosShaperStatus(ifname: string): Promise<QosShaperStatus> {
   return apiRequest<QosShaperStatus>('/api/qos/shaper-status', { query: { interface: ifname } })
+}
+
+/** The totals and the classes of `show qos cake interface <ifname>`, with
+ * plain numbers of bytes. */
+export function getQosCakeStatus(ifname: string): Promise<QosShaperStatus> {
+  return apiRequest<QosShaperStatus>('/api/qos/cake-status', { query: { interface: ifname } })
 }
 
 /** GET /api/files/roots's response. When `enabled` is false (the

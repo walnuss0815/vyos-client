@@ -3401,3 +3401,25 @@ func TestSession_TellsWhetherTheAppHasItsOwnLogin(t *testing.T) {
 		}
 	}
 }
+
+func TestQosCakeStatus(t *testing.T) {
+	e := newTestEnv(t)
+	e.login(t)
+	e.fakeVyOS.ShowOutputs = map[string]string{
+		"qos cake interface eth1.50": "qdisc cake 1: root\n Sent 10 bytes 2 pkt (dropped 1, overlimits 0 requeues 0)\n backlog 0b 0p requeues 0\n",
+	}
+
+	resp := e.doJSON(t, http.MethodGet, "/api/qos/cake-status?interface=eth1.50", nil)
+	defer func() { _ = resp.Body.Close() }()
+	body, _ := io.ReadAll(resp.Body)
+	want := `{"interface":"eth1.50","policyName":"","classes":[{"class":"root","type":"cake","bandwidth":"","maxBw":"","bytes":"10","packets":"2","drops":"1","queued":"0"}]}`
+	if resp.StatusCode != http.StatusOK || strings.TrimSpace(string(body)) != want {
+		t.Errorf("status %d, body %s", resp.StatusCode, body)
+	}
+
+	bad := e.doJSON(t, http.MethodGet, "/api/qos/cake-status?interface="+url.QueryEscape("eth0; reboot"), nil)
+	defer func() { _ = bad.Body.Close() }()
+	if bad.StatusCode != http.StatusBadRequest {
+		t.Errorf("status = %d, want 400", bad.StatusCode)
+	}
+}

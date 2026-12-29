@@ -172,7 +172,7 @@ describe('parseContainers', () => {
   it('parses tmpfs mounts', () => {
     const container = { name: { web: { tmpfs: { t0: { destination: '/tmp', size: '64' } } } } }
     const [c] = parseContainers(container)
-    expect(c.tmpfs).toEqual([{ id: 't0', destination: '/tmp', size: '64' }])
+    expect(c.tmpfs).toEqual([{ id: 't0', destination: '/tmp', size: '64', chown: false }])
   })
 
   it('parses volume mounts', () => {

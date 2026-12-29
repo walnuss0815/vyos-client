@@ -82,6 +82,40 @@ describe('KeyMaterialPage', () => {
     expect(queuedOps()).toEqual([{ op: 'set', path: ['pki', 'key-pair', 'office', 'private', 'key'], value: 'MIIE' }])
   })
 
+  it('takes an OpenSSH key apart and only accepts RSA', async () => {
+    await open('Add OpenSSH key')
+    await fill(field('Name'), 'user-ca')
+    await fill(screen.getByLabelText('Public key'), 'ssh-ed25519 AAAAC3Nza me@pc')
+    expect(screen.getByText('VyOS only accepts keys of the type ssh-rsa here, not ssh-ed25519.')).toBeInTheDocument()
+    await fill(screen.getByLabelText('Public key'), 'ssh-rsa AAAAB3NzaC1yc2EAAA== me@pc')
+    await fill(screen.getByLabelText('Private key'), '-----BEGIN PRIVATE KEY----- MIIE -----END PRIVATE KEY-----')
+    expect(screen.getByText(/^This is not a private key in the format of OpenSSH/)).toBeInTheDocument()
+    await fill(
+      screen.getByLabelText('Private key'),
+      '-----BEGIN OPENSSH PRIVATE KEY----- b3Bl bnNz -----END OPENSSH PRIVATE KEY-----',
+    )
+    await click('Queue changes')
+    const path = ['pki', 'openssh', 'user-ca']
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...path, 'public', 'type'], value: 'ssh-rsa' },
+      { op: 'set', path: [...path, 'public', 'key'], value: 'AAAAB3NzaC1yc2EAAA==' },
+      { op: 'set', path: [...path, 'private', 'key'], value: 'b3BlbnNz' },
+    ])
+  })
+
+  it('keeps and removes the parts of an OpenSSH key', async () => {
+    const key = { public: { key: '••••••••', type: 'ssh-rsa' }, private: { key: '••••••••' } }
+    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { openssh: { ca: key } } })))
+    await open('Edit OpenSSH key ca')
+    await click('Remove Private key')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([{ op: 'delete', path: ['pki', 'openssh', 'ca', 'private'] }])
+    await click('Edit OpenSSH key ca')
+    await click('Remove Public key')
+    await click('Queue changes')
+    expect(queuedOps()[1]).toEqual({ op: 'delete', path: ['pki', 'openssh', 'ca', 'public'] })
+  })
+
   it('adds and changes DH parameters', async () => {
     await open('Add parameters')
     await fill(field('Name'), 'dh4096')

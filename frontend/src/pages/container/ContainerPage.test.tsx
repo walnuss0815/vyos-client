@@ -93,10 +93,12 @@ describe('ContainerPage', () => {
     await fill(field('Host name'), 'web1')
     await click('Limits and log')
     await fill(field('Memory in MB'), '1024')
+    await fill(field('Time to stop in seconds'), '45')
     await click('Add directory')
     await fill(entry('directory 1').getByRole('textbox', { name: 'Name' }), 'run')
     await fill(entry('directory 1').getByRole('textbox', { name: 'Path in the container' }), '/run')
     await fill(field('Size in MB'), '64')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Belongs to the user of the container' }))
     await click('Add label')
     await fill(entry('label 1').getByRole('textbox', { name: 'Name' }), 'team')
     await fill(entry('label 1').getByRole('textbox', { name: 'Value' }), 'net')
@@ -109,17 +111,21 @@ describe('ContainerPage', () => {
     await fill(field('Device in the container'), '/dev/net/tun')
     await userEvent.click(screen.getByRole('checkbox', { name: 'net-admin' }))
     await userEvent.click(screen.getByRole('checkbox', { name: "Share the router's processes" }))
+    await userEvent.click(screen.getByRole('checkbox', { name: "Share the router's control groups" }))
     await click('Queue changes')
 
     expect(queuedOps()).toEqual([
       { op: 'set', path: path('host-name'), value: 'web1' },
+      { op: 'set', path: path('stop-timeout'), value: '45' },
       { op: 'set', path: path('memory'), value: '1024' },
       { op: 'set', path: path('allow-host-pid') },
+      { op: 'set', path: path('allow-host-cgroups') },
       { op: 'set', path: path('capability'), value: 'net-admin', additive: true },
       { op: 'set', path: path('health-check', 'command'), value: 'curl localhost' },
       { op: 'set', path: path('health-check', 'retry'), value: '3' },
       { op: 'set', path: path('tmpfs', 'run', 'destination'), value: '/run' },
       { op: 'set', path: path('tmpfs', 'run', 'size'), value: '64' },
+      { op: 'set', path: path('tmpfs', 'run', 'chown') },
       { op: 'set', path: path('device', 'tun', 'source'), value: '/dev/net/tun' },
       { op: 'set', path: path('device', 'tun', 'destination'), value: '/dev/net/tun' },
       { op: 'set', path: path('label', 'team', 'value'), value: 'net' },

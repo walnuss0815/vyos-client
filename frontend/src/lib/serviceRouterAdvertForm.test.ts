@@ -29,6 +29,7 @@ it('reads the interfaces', () => {
   expect(parseRouterAdverts(NODE)).toEqual([
     {
       ...BLANK_ROUTER_ADVERT,
+      ignoredPrefixes: ['2001:db8:9::/64'],
       name: 'eth1',
       managed: true,
       nameServers: ['2001:db8::53'],

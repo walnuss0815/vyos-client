@@ -60,7 +60,6 @@ describe('parsing', () => {
       ...blankVrrpGroup(),
       name: 'INSIDE',
       hasPassword: false,
-      hasHealthTimeout: false,
     })
     expect(outside).toEqual({
       ...blankVrrpGroup(),
@@ -73,7 +72,6 @@ describe('parsing', () => {
       peers: ['192.0.2.2'],
       authType: 'plaintext-password',
       hasPassword: true,
-      hasHealthTimeout: false,
       healthPing: '192.0.2.9',
       healthFailureCount: '5',
       ignoreOwnInterface: true,
@@ -160,10 +158,19 @@ describe('vrrpGroupToOps', () => {
   it('deletes an emptied health check, but not one with a timeout', () => {
     const emptied = { ...outside, healthPing: '', healthFailureCount: '' }
     expect(vrrpGroupToOps('OUTSIDE', outside, emptied)).toEqual([{ op: 'delete', path: [...GROUP, 'health-check'] }])
-    expect(vrrpGroupToOps('OUTSIDE', { ...outside, hasHealthTimeout: true }, emptied)).toEqual([
+    expect(vrrpGroupToOps('OUTSIDE', { ...outside, healthTimeout: '5' }, { ...emptied, healthTimeout: '5' })).toEqual([
       { op: 'delete', path: [...GROUP, 'health-check', 'ping'] },
       { op: 'delete', path: [...GROUP, 'health-check', 'failure-count'] },
     ])
+  })
+
+  it('sets the ARP messages of a group, and removes them as a whole', () => {
+    const own = { ...outside, garpInterval: '0.5', garpRefresh: '60' }
+    expect(vrrpGroupToOps('OUTSIDE', outside, own)).toEqual([
+      { op: 'set', path: [...GROUP, 'garp', 'interval'], value: '0.5' },
+      { op: 'set', path: [...GROUP, 'garp', 'master-refresh'], value: '60' },
+    ])
+    expect(vrrpGroupToOps('OUTSIDE', own, outside)).toEqual([{ op: 'delete', path: [...GROUP, 'garp'] }])
   })
 
   it('changes the addresses', () => {

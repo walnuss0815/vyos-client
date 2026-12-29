@@ -68,9 +68,10 @@ export default function QosOptionFields({
     )
 
   // A shaper and its classes use the speed of the interface.
-  const isAuto = type.startsWith('shaper') && of !== 'default'
-  const needsBandwidth = !isAuto && type !== 'cake'
-  const defaultQueue = type === 'shaper' ? 'fq-codel' : type === 'round-robin' && of === 'default' ? 'fair-queue' : 'drop-tail'
+  const isAuto = (type.startsWith('shaper') || type === 'random-detect') && of !== 'default'
+  const needsBandwidth = !isAuto && type !== 'cake' && type !== 'network-emulator'
+  const isFair = type === 'fair-queue' || (type === 'round-robin' && of === 'default')
+  const defaultQueue = type === 'shaper' ? 'fq-codel' : isFair ? 'fair-queue' : 'drop-tail'
   const queue = values.queueType || defaultQueue
   const isCodel = type === 'fq-codel' || (has('queueType') && queue === 'fq-codel')
   const isRed = has('averagePacket') && queue === 'random-detect'
@@ -173,7 +174,7 @@ export default function QosOptionFields({
           <TextField
             label="Queue length (packets)"
             inputMode="numeric"
-            placeholder={type === 'fq-codel' ? '10240' : 'automatic'}
+            placeholder={{ 'fq-codel': '10240', 'fair-queue': '127' }[type] ?? 'automatic'}
             {...field('queueLimit')}
             error={queueLimitError()}
           />
@@ -192,6 +193,32 @@ export default function QosOptionFields({
           number('maxThreshold', 'Drop most at (packets)', '18', 0, 4096, 'Above this queue length, everything is dropped.')}
         {(isRed || values.markProbability) &&
           number('markProbability', 'One packet of', '10', 1, 4294967295, 'How many packets are dropped at most: one of this many.')}
+        {number(
+          'hashInterval',
+          'Mix again after (seconds)',
+          'never',
+          0,
+          2147483647,
+          'Connections that share a queue by chance then get another one.',
+        )}
+        {number('delay', 'Delay (ms)', 'none', 0, 65535, 'Every packet waits this long.')}
+        {number('loss', 'Lost packets (%)', '0', 0, 100)}
+        {number('duplicate', 'Packets sent twice (%)', '0', 0, 100)}
+        {number('corruption', 'Damaged packets (%)', '0', 0, 100, 'With one wrong bit.')}
+        {has('reordering') && (
+          <TextField
+            label="Out of order (%)"
+            inputMode="numeric"
+            placeholder="0"
+            {...field('reordering')}
+            error={
+              numberError(values.reordering, 0, 100) ??
+              // tc doesn't accept it then.
+              (Number(values.reordering) > 0 && !(Number(values.delay) > 0) && 'Needs a delay.')
+            }
+            hint="These packets are sent at once and overtake the ones that wait."
+          />
+        )}
         {number('rtt', 'Round trip (ms)', '100', 1, 1000000000, 'The usual time to the other side and back.')}
         {has('flowIsolation') && (
           <SelectField
@@ -239,6 +266,8 @@ const BANDWIDTH_HINTS: Record<string, Partial<Record<QosOptionFieldsProps['of'],
   'shaper-hfsc': { policy: 'Slightly less than the uplink has. auto takes the speed of the interface.' },
   limiter: { class: 'The limit for this class.', default: 'The limit for traffic without a class.' },
   cake: { policy: 'Slightly less than the uplink has.' },
+  'random-detect': { policy: 'Of the uplink. auto takes the speed of the interface.' },
+  'network-emulator': { policy: 'The speed of the bad line.' },
 }
 
 const CURVES = [

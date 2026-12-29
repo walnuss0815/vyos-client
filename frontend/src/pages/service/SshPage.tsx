@@ -109,7 +109,7 @@ function SshSettings({ config }: { config: QueuedNode<SshConfig> }) {
                   placeholder="none"
                   suggestions={opensshKeys}
                   {...field('trustedUserCA')}
-                  hint="The name of an OpenSSH key in the PKI. Users can log in with certificates that are signed with it."
+                  hint="The name of an OpenSSH key at PKI > Key Material. Users can log in with certificates that are signed with it."
                 />
                 <CheckField
                   label="Security keys need their PIN"

@@ -12,6 +12,7 @@ import {
   type FirewallRule,
   type FirewallRuleset,
   type FirewallZone,
+  type ZoneWithin,
   type GroupType,
   type MatchFormValues,
   type RulesetNames,
@@ -25,6 +26,15 @@ const parseRulesetNames = (raw: unknown): RulesetNames => ({
   name: asString(child(raw, 'name')) ?? '',
   ipv6Name: asString(child(raw, 'ipv6-name')) ?? '',
 })
+
+function parseWithin(raw: unknown): ZoneWithin {
+  const rulesets = child(raw, 'firewall')
+  const action = child(raw, 'action')
+  return {
+    filter: action === 'accept' || action === 'drop' ? action : rulesets ? 'ruleset' : '',
+    ...parseRulesetNames(rulesets),
+  }
+}
 
 export function parseZones(firewall: unknown): FirewallZone[] {
   return entriesOf(child(firewall, 'zone')).map(([name, raw]) => {
@@ -40,6 +50,7 @@ export function parseZones(firewall: unknown): FirewallZone[] {
       defaultAction: asString(child(raw, 'default-action')) ?? '',
       defaultLog: isFlagPresent(raw, 'default-log'),
       defaultRulesets: parseRulesetNames(child(raw, 'default-firewall')),
+      within: parseWithin(child(raw, 'intra-zone-filtering')),
       from: entriesOf(child(raw, 'from')).map(([zone, source]) => ({
         zone,
         ...parseRulesetNames(child(source, 'firewall')),

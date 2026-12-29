@@ -1,7 +1,11 @@
 import { Alert, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
-import { ipAddressError, newNameError, numberError, prefixError } from '../../lib/fieldChecks'
+import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { useVrfNames } from '../../hooks/useVrfNames'
+import { child, childEntries } from '../../lib/configTree'
+import { descriptionError, ipAddressError, newNameError, numberError, prefixError } from '../../lib/fieldChecks'
+import { keptEntries, missingError } from '../../lib/formFields'
 import type { Queued } from '../../lib/queuedRows'
 import {
   blankDiscard,
@@ -24,7 +28,9 @@ import EntriesField from '../EntriesField'
 import FormDrawer from '../FormDrawer'
 import InterfaceField from '../InterfaceField'
 import ListField from '../ListField'
+import OptionalFieldset from '../OptionalFieldset'
 import SelectField from '../SelectField'
+import SuggestField from '../SuggestField'
 import TextField from '../TextField'
 
 const FAMILIES = [
@@ -59,6 +65,14 @@ export default function StaticRouteForm({
   const [destinationInput, setDestination] = useState(route?.destination ?? suggested)
   const [values, setValues] = useState<StaticRouteValues>(route ?? blankStaticRoute())
   const interfaceNames = useInterfaceNames()
+  const vrfNames = useVrfNames()
+  const { rows } = useQueuedConfig('protocols')
+  const bfdProfiles = keptEntries(
+    rows(
+      (protocols) => childEntries(child(protocols, 'bfd'), 'profile').map(([name]) => ({ name })),
+      ({ name }) => ['protocols', 'bfd', 'profile', name],
+    ),
+  ).map(({ name }) => name)
 
   const destination = destinationInput.trim()
   const name = `static route ${destination}${table ? ` in table ${table}` : ''}`
@@ -74,7 +88,7 @@ export default function StaticRouteForm({
   const discard = discardKind ? values[discardKind] : blankDiscard()
 
   function isDisabled(kind: DiscardKind) {
-    return route?.disabledDiscards.includes(kind) ?? false
+    return route?.[kind].disabled ?? false
   }
 
   function updateDiscard(changed: Partial<Discard>) {
@@ -115,6 +129,71 @@ export default function StaticRouteForm({
     />
   )
 
+  const moreFields = (path: RoutePath, updatePath: (path: Partial<RoutePath>) => void, isNextHop: boolean) => (
+    <OptionalFieldset legend="More options" empty={!path.vrf && !path.segments && !path.bfd}>
+      <Stack gap="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+          <SuggestField
+            label="Through VRF"
+            placeholder="the same"
+            suggestions={['default', ...vrfNames]}
+            value={path.vrf}
+            onChange={(vrf) => updatePath({ vrf })}
+            error={path.vrf.trim() !== 'default' && missingError(path.vrf.trim(), vrfNames, 'VRF')}
+            hint={`The VRF that ${isNextHop ? 'the address is reachable in' : 'the interface belongs to'}, if it is not the one of this route. default is the router itself.`}
+          />
+          <TextField
+            label="SRv6 segments"
+            placeholder="none"
+            value={path.segments}
+            onChange={(segments) => updatePath({ segments })}
+            error={
+              path.segments.split('/').some((segment) => segment.trim() && ipAddressError(segment.trim(), 'IPv6')) &&
+              'Enter IPv6 addresses with / between them.'
+            }
+            hint={`For segment routing: IPv6 addresses that the packets visit first, such as 2001:db8::1/2001:db8::2.${ipv6 ? '' : " Older versions of VyOS don't have this option for IPv4."}`}
+          />
+        </SimpleGrid>
+        {isNextHop && (
+          <CheckField
+            label="Watch the next hop with BFD"
+            value={path.bfd}
+            onChange={(bfd) => updatePath({ bfd })}
+            hint="Notices within a second when the next hop is gone, and stops using it. The next hop has to have BFD set up for this router too."
+          />
+        )}
+        {path.bfd && (
+          <>
+            <SuggestField
+              label="BFD profile"
+              placeholder="default settings"
+              suggestions={bfdProfiles}
+              value={path.bfdProfile}
+              onChange={(bfdProfile) => updatePath({ bfdProfile })}
+              hint="Timers of BFD. There is no page for profiles yet: add them in the Config Tree at protocols bfd profile."
+            />
+            <CheckField
+              label="Other routers are in between"
+              value={path.bfdMultiHop}
+              onChange={(bfdMultiHop) => updatePath({ bfdMultiHop })}
+              hint="For a next hop that is not in a network of this router (multi-hop)."
+            />
+            {path.bfdMultiHop && (
+              <TextField
+                label="BFD source address"
+                placeholder="automatic"
+                value={path.bfdSource}
+                onChange={(bfdSource) => updatePath({ bfdSource })}
+                error={ipAddressError(path.bfdSource, label)}
+                hint="An address of this router that the next hop expects BFD from. Older versions of VyOS don't have this option."
+              />
+            )}
+          </>
+        )}
+      </Stack>
+    </OptionalFieldset>
+  )
+
   const pathFields = (path: RoutePath, updatePath: (path: Partial<RoutePath>) => void) => (
     <>
       {distanceField(path.distance, (distance) => updatePath({ distance }))}
@@ -148,6 +227,12 @@ export default function StaticRouteForm({
             error={destinationError(submitted)}
             hint={route ? undefined : `The network to reach, or ${DEFAULT_ROUTES[family]} for ${table ? 'all traffic' : 'the default route'}.`}
           />
+          <TextField
+            label="Description"
+            value={values.description}
+            onChange={(description) => update({ description })}
+            error={descriptionError(values.description)}
+          />
 
           <EntriesField
             legend="Next hops"
@@ -158,17 +243,30 @@ export default function StaticRouteForm({
             error={submitted && !hasPath && 'Add at least one path, here or below.'}
           >
             {(path, updatePath, isNew) => (
-              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
-                <TextField
-                  label="Address"
-                  disabled={!isNew}
-                  placeholder={nextHop}
-                  value={path.via}
-                  onChange={(via) => updatePath({ via })}
-                  error={viaError(values.nextHops, values.nextHops.indexOf(path), submitted) || ipAddressError(path.via, label)}
-                />
-                {pathFields(path, updatePath)}
-              </SimpleGrid>
+              <Stack gap="xs">
+                <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+                  <TextField
+                    label="Address"
+                    disabled={!isNew}
+                    placeholder={nextHop}
+                    value={path.via}
+                    onChange={(via) => updatePath({ via })}
+                    error={
+                      viaError(values.nextHops, values.nextHops.indexOf(path), submitted) ||
+                      ipAddressError(path.via, label)
+                    }
+                  />
+                  <InterfaceField
+                    label="On interface"
+                    placeholder="automatic"
+                    value={path.interface}
+                    onChange={(value) => updatePath({ interface: value })}
+                    hint={`Only needed if the address is not in a network of the router${ipv6 ? ', like all addresses that start with fe80' : ''}.`}
+                  />
+                  {pathFields(path, updatePath)}
+                </SimpleGrid>
+                {moreFields(path, updatePath, true)}
+              </Stack>
             )}
           </EntriesField>
 
@@ -180,17 +278,20 @@ export default function StaticRouteForm({
             blank={blankRoutePath}
           >
             {(path, updatePath, isNew) => (
-              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
-                <InterfaceField
-                  label="Interface"
-                  disabled={!isNew}
-                  placeholder="wg0"
-                  value={path.via}
-                  onChange={(via) => updatePath({ via })}
-                  error={viaError(values.interfaces, values.interfaces.indexOf(path), submitted)}
-                />
-                {pathFields(path, updatePath)}
-              </SimpleGrid>
+              <Stack gap="xs">
+                <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+                  <InterfaceField
+                    label="Interface"
+                    disabled={!isNew}
+                    placeholder="wg0"
+                    value={path.via}
+                    onChange={(via) => updatePath({ via })}
+                    error={viaError(values.interfaces, values.interfaces.indexOf(path), submitted)}
+                  />
+                  {pathFields(path, updatePath)}
+                </SimpleGrid>
+                {moreFields(path, updatePath, false)}
+              </Stack>
             )}
           </EntriesField>
 
@@ -237,6 +338,12 @@ export default function StaticRouteForm({
                     onChange={(tag) => updateDiscard({ tag })}
                     error={numberError(discard.tag, 1, 4294967295)}
                     hint="A number that route maps can match."
+                  />
+                  <CheckField
+                    label="Disabled"
+                    value={discard.disabled}
+                    onChange={(disabled) => updateDiscard({ disabled })}
+                    hint="Older versions of VyOS don't have this option."
                   />
                 </SimpleGrid>
               )}

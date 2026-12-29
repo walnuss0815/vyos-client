@@ -126,9 +126,10 @@ describe('backends', () => {
     ])
   })
 
-  it('keeps ssl options that the form does not know', () => {
+  it('removes the option for health checks with the encryption that it belongs to', () => {
     expect(haproxyBackendToOps(app, { ...app, noVerify: false })).toEqual([
       { op: 'delete', path: path('backend', 'app', 'ssl', 'no-verify') },
+      { op: 'delete', path: path('backend', 'app', 'ssl', 'checks-only') },
     ])
   })
 
