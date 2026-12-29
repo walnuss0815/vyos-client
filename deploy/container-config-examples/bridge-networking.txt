@@ -2,25 +2,30 @@
 #
 # The container gets its own network namespace and a published port,
 # rather than sharing the host's. This is more isolated than host
-# networking, but has one prerequisite: `service https` must be
-# reachable from the container-network gateway address. By default (no
+# networking, but has two prerequisites. VyOS must track connections, see
+# the published port below. And `service https` must be reachable from
+# the container-network gateway address. By default (no
 # `listen-address` configured), VyOS's HTTPS API listens on all local
 # addresses, so this works out of the box; if you've restricted
 # `service https listen-address`, add the container network's gateway
 # address to that list too.
 
-set container network vyos-client-net prefix '172.20.0.0/24'
-set container network vyos-client-net description 'vyos-client management network'
+# VyOS allows at most 11 characters for the name of a network.
+set container network ui-net prefix '172.20.0.0/24'
+set container network ui-net description 'vyos-client management network'
 
 set service https api rest
 set service https api keys id vyos-client key '<GENERATE-A-LONG-RANDOM-KEY>'
 
 set container name vyos-client image 'ghcr.io/<org>/vyos-client:latest'
-set container name vyos-client network vyos-client-net
+set container name vyos-client network ui-net
 set container name vyos-client restart 'always'
 set container name vyos-client memory '256'
 
 # Publish the UI's HTTPS port to the host.
+# VyOS only forwards this port while it tracks connections: with any NAT
+# rule, a firewall state-policy, or an IPv4 firewall rule that matches a
+# state. Otherwise, the page never loads.
 set container name vyos-client port https source '8443'
 set container name vyos-client port https destination '8443'
 set container name vyos-client port https protocol 'tcp'
