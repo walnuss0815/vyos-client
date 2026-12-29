@@ -1410,6 +1410,41 @@ Checked with real traffic on the oldest supported release and on rolling:
 - `show policy route` has columns for hits, but VyOS looks for the counters in a
   chain that doesn't exist. So there is no button for them.
 
+## Failover routes: what VyOS really does
+
+A service of VyOS pings (or finds with ARP or TCP) the targets of each gateway and adds
+a kernel route for each one that answers. Checked with real traffic on the oldest
+supported release and on rolling:
+
+- The routing service (FRR) prefers a kernel route to all of its own, whatever their
+  distance: static and DHCP routes to the same destination are gone from the kernel
+  while any gateway answers, and come back after the last one. So they are what comes
+  after the failover. Only a gateway with the metric 20, that of FRR's routes, is never
+  added next to one.
+- A ping goes out of the gateway's interface, but as long as that gateway has no route
+  yet, the kernel takes the target for a neighbor there and gets no answer. Behind
+  another gateway, a line that has failed never comes back that way. A target beyond the
+  gateway therefore needs a static route of its own, which the form offers to add.
+  PPPoE needs none.
+- A check with TCP isn't bound to an interface. Without a route of its own, it succeeds
+  over any other line.
+- The gateways of all routes are checked one after the other, with a pause after each.
+  Changing one gateway removes the route with all its gateways until their next check.
+- Two gateways with the same metric can't be active together: the first one stays until
+  it fails.
+- For PPPoE, any address works as the gateway together with `onlink`.
+- The service only stops at the end of a pause. With more than 90 seconds, systemd kills
+  it before, and the route of the last deleted entry stays in the kernel.
+- Open connections break when the line changes, and each line needs its own source NAT
+  rule.
+
+VyOS 2025.11 can't delete a VRF while there is a `static` node or a routing protocol in
+it, not even an empty one, so the page deletes that node with the last static route.
+
+There is no operational command for failover routes. `GET /api/routes/kernel` reads
+`show ip route kernel`, a text, because VyOS only has JSON for all routes together, which
+can be the whole internet.
+
 ## Route maps and access lists: what FRR does with them
 
 VyOS checks little here and hands the rules to FRR. Checked with real routes on

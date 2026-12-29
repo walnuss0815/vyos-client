@@ -15,6 +15,7 @@ export const AREA_TABS = {
   protocols: [
     { to: '/protocols/live', label: 'Live Routes' },
     { to: '/protocols/static', label: 'Static Routes' },
+    { to: '/protocols/failover', label: 'Failover' },
     { to: '/protocols/bgp', label: 'BGP' },
     { to: '/protocols/ospf', label: 'OSPF' },
     { to: '/protocols/ospfv3', label: 'OSPFv3' },

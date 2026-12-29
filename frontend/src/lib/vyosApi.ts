@@ -463,6 +463,20 @@ export function getRoutes(vrf: string): Promise<RoutesResponse> {
   return apiRequest<RoutesResponse>('/api/routes', { query: { vrf: vrf || undefined } })
 }
 
+/** An IPv4 route from elsewhere than the routing service. */
+export interface KernelRoute {
+  prefix: string
+  gateway: string
+  interface: string
+  metric: number
+  /** Whether it is the one in use for its prefix. */
+  selected: boolean
+}
+
+export function getKernelRoutes(vrf: string): Promise<{ routes: KernelRoute[] }> {
+  return apiRequest('/api/routes/kernel', { query: { vrf: vrf || undefined } })
+}
+
 export interface DHCPLease {
   ipAddress: string
   macAddress: string

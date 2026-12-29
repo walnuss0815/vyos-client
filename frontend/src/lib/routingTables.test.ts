@@ -32,7 +32,7 @@ describe('routing tables', () => {
     expect(tableToOps('100', undefined, 'VPN')).toEqual([{ op: 'set', path: [...PATH, 'description'], value: 'VPN' }])
     expect(tableToOps('100', 'VPN', '')).toEqual([{ op: 'delete', path: [...PATH, 'description'] }])
     const route = { ...blankStaticRoute(), interfaces: [{ ...blankRoutePath(), via: 'wg0' }] }
-    expect(staticRouteToOps('ipv6', '::/0', undefined, route, '100')).toEqual([
+    expect(staticRouteToOps(['protocols'], 'ipv6', '::/0', undefined, route, '100')).toEqual([
       { op: 'set', path: [...PATH, 'route6', '::/0', 'interface', 'wg0'] },
     ])
   })

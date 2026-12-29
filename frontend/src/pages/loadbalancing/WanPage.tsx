@@ -1,5 +1,6 @@
-import { Badge, Button } from '@mantine/core'
+import { Anchor, Badge, Button, Text } from '@mantine/core'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import CommitProblems from '../../components/CommitProblems'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
@@ -106,6 +107,14 @@ export default function WanPage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load load balancing configuration.">
+      <Text size="sm" mb="md">
+        Spreads connections over several lines, and leaves out those that fail. To use a second line only when the first
+        one fails, a{' '}
+        <Anchor component={Link} to="/protocols/failover" inherit>
+          failover route
+        </Anchor>{' '}
+        is simpler.
+      </Text>
       <CommitProblems problems={problems}>
         <Button
           variant="default"

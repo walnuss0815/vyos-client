@@ -2,6 +2,7 @@ package vyos_test
 
 import (
 	"context"
+	"reflect"
 	"testing"
 
 	"github.com/walnuss0815/vyos-client/backend/internal/testutil"
@@ -172,5 +173,39 @@ func TestShowRoutes_VRF(t *testing.T) {
 		if got, err := c.ShowRoutes(ctx, vyos.RouteFamilyIPv4, vrf); err == nil {
 			t.Errorf("%q = %+v, want an error", vrf, got)
 		}
+	}
+}
+
+func TestShowKernelRoutes(t *testing.T) {
+	fake, c := newNeighborClient(t)
+	legend := `Codes: K - kernel route, C - connected, L - local, S - static,
+       > - selected route, * - FIB route, q - queued, r - rejected, b - backup
+
+`
+	fake.ShowOutputs["ip route kernel"] = legend + `IPv4 unicast VRF default:
+K * 0.0.0.0/0 [0/2] via 198.51.100.1, veth72 onlink, weight 1, 00:00:11
+K>* 0.0.0.0/0 [0/1] via 192.0.2.1, veth71, weight 1, 00:00:14
+K   203.0.113.0/24 [0/1] via 192.0.2.1, veth73 inactive, weight 1, 00:00:18
+K * 10.0.2.0/24 [0/0] is directly connected, eth0, weight 1, 00:00:27
+`
+	fake.ShowOutputs["ip route vrf red kernel"] = legend + `VRF red:
+K>* 0.0.0.0/0 [0/5] via 192.0.2.2, veth81, weight 1, 00:00:08
+`
+
+	for vrf, want := range map[string][]vyos.KernelRoute{
+		"": {
+			{Prefix: "0.0.0.0/0", Gateway: "198.51.100.1", Interface: "veth72", Metric: 2},
+			{Prefix: "0.0.0.0/0", Gateway: "192.0.2.1", Interface: "veth71", Metric: 1, Selected: true},
+		},
+		"red":  {{Prefix: "0.0.0.0/0", Gateway: "192.0.2.2", Interface: "veth81", Metric: 5, Selected: true}},
+		"blue": {},
+	} {
+		got, err := c.ShowKernelRoutes(context.Background(), vrf)
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("VRF %q: got %+v, %v, want %+v", vrf, got, err, want)
+		}
+	}
+	if _, err := c.ShowKernelRoutes(context.Background(), "a b"); err == nil {
+		t.Error("accepts an invalid name of a VRF")
 	}
 }

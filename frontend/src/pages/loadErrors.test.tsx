@@ -19,6 +19,7 @@ import QosInterfacesPage from './qos/InterfacesPage'
 import QosMatchGroupsPage from './qos/MatchGroupsPage'
 import QosPoliciesPage from './qos/PoliciesPage'
 import BGPPage from './routing/BGPPage'
+import FailoverPage from './routing/FailoverPage'
 import OSPFPage from './routing/OSPFPage'
 import OSPFv3Page from './routing/OSPFv3Page'
 import StaticRoutesPage from './routing/StaticRoutesPage'
@@ -42,6 +43,7 @@ const PAGES: { name: string; Page: ComponentType; empty: RegExp }[] = [
   { name: 'Groups', Page: GroupsPage, empty: /no groups yet/i },
   { name: 'Rulesets', Page: RulesetsPage, empty: /no custom rulesets yet/i },
   { name: 'Static Routes', Page: StaticRoutesPage, empty: /no ipv[46] static routes yet/i },
+  { name: 'Failover', Page: FailoverPage, empty: /no failover routes yet/i },
   { name: 'BGP', Page: BGPPage, empty: /^switch on$/i },
   { name: 'OSPF', Page: OSPFPage, empty: /^switch on$/i },
   { name: 'OSPFv3', Page: OSPFv3Page, empty: /^switch on$/i },

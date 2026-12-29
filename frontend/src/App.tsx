@@ -103,6 +103,7 @@ const CertificatesPage = lazyPage(() => import('./pages/pki/CertificatesPage'))
 const DefaultsPage = lazyPage(() => import('./pages/pki/DefaultsPage'))
 const KeyMaterialPage = lazyPage(() => import('./pages/pki/KeyMaterialPage'))
 const BGPPage = lazyPage(() => import('./pages/routing/BGPPage'))
+const FailoverPage = lazyPage(() => import('./pages/routing/FailoverPage'))
 const LiveRoutesPage = lazyPage(() => import('./pages/routing/LiveRoutesPage'))
 const OSPFPage = lazyPage(() => import('./pages/routing/OSPFPage'))
 const OSPFv3Page = lazyPage(() => import('./pages/routing/OSPFv3Page'))
@@ -260,6 +261,7 @@ export default function App() {
             <Route path="live" element={<LiveRoutesPage />} />
             <Route path="static" element={<StaticRoutesPage />} />
             <Route path="static/:table" element={<StaticRoutesPage />} />
+            <Route path="failover" element={<FailoverPage />} />
             <Route path="bgp" element={<BGPPage />} />
             <Route path="ospf" element={<OSPFPage />} />
             <Route path="ospfv3" element={<OSPFv3Page />} />

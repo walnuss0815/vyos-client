@@ -209,6 +209,68 @@ describe('StaticRoutesPage', () => {
     expect(queuedOps()[1]).toEqual({ op: 'delete', path: path('0.0.0.0/0') })
   })
 
+  describe('in a VRF', () => {
+    const inVrf = (...rest: string[]) => ['vrf', 'name', 'red', 'protocols', 'static', ...rest]
+    const RED = { static: { route: { '0.0.0.0/0': { 'next-hop': { '192.0.2.9': {} } } } }, failover: { route: { '0.0.0.0/0': {} } } }
+
+    beforeEach(() =>
+      server.use(
+        http.get('/api/config/tree', ({ request }) => {
+          const path = new URL(request.url).searchParams.get('path')
+          const data = { protocols: PROTOCOLS, vrf: { name: { red: { table: '160', protocols: RED } } }, 'vrf,name,red,protocols': RED }
+          return HttpResponse.json({ data: data[path as keyof typeof data] ?? null })
+        }),
+      ),
+    )
+
+    it('shows and changes the routes of the VRF, which has no other tables', async () => {
+      renderWithProviders(<StaticRoutesPage />, { route: '/protocols/static?vrf=red' })
+      expect(await screen.findByRole('region', { name: 'IPv4 routes' })).toBeInTheDocument()
+      expect(choice('VRF')).toHaveValue('red')
+      expect(cells('IPv4 routes')).toEqual([['0.0.0.0/0Default routeAfter failover', '192.0.2.9', '']])
+      expect(screen.queryByRole('combobox', { name: 'Routing table' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('combobox', { name: 'Route map' })).not.toBeInTheDocument()
+
+      await click('Add IPv6 route')
+      await fill(field('Destination'), '2001:db8::/32')
+      await click('Add next hop')
+      await fill(field('Address'), '2001:db8::1')
+      await click('Queue changes')
+      expect(queuedOps()).toEqual([{ op: 'set', path: inVrf('route6', '2001:db8::/32', 'next-hop', '2001:db8::1') }])
+      expect(cells('IPv6 routes')).toEqual([['2001:db8::/32New', '2001:db8::1', '']])
+
+      await click('Delete static route 0.0.0.0/0 in VRF red')
+      expect(await screen.findByText(/default route in VRF red/)).toBeInTheDocument()
+      await click('Delete')
+      expect(queuedOps()[1]).toEqual({ op: 'delete', path: inVrf('route', '0.0.0.0/0') })
+    })
+
+    it('deletes the empty node with the last route, and restores both', async () => {
+      renderWithProviders(<StaticRoutesPage />, { route: '/protocols/static?vrf=red' })
+      await userEvent.click(await screen.findByRole('button', { name: 'Delete static route 0.0.0.0/0 in VRF red' }))
+      await click('Delete')
+      expect(queuedOps()).toEqual([{ op: 'delete', path: inVrf() }])
+      expect(cells('IPv4 routes')[0][0]).toContain('To be deleted')
+      await click('Restore static route 0.0.0.0/0 in VRF red')
+      expect(queuedOps()).toEqual([])
+    })
+
+    it('also offers a VRF that is only queued, and none that is deleted or unknown', async () => {
+      usePendingChangesStore.setState({
+        changes: [
+          { id: '1', label: '', op: { op: 'set', path: ['vrf', 'name', 'new', 'table'], value: '170' } },
+          { id: '2', label: '', op: { op: 'delete', path: ['vrf', 'name', 'red'] } },
+        ],
+      })
+      renderWithProviders(<StaticRoutesPage />, { route: '/protocols/static?vrf=red' })
+      expect(await screen.findByText(/no VRF red, or it is queued for deletion/)).toBeInTheDocument()
+      expect(screen.queryByRole('region')).not.toBeInTheDocument()
+      await userEvent.selectOptions(choice('VRF'), 'new')
+      await screen.findByRole('region', { name: 'IPv4 routes' })
+      expect(cells('IPv4 routes')).toEqual([[]])
+    })
+  })
+
   describe('other tables', () => {
     const table = (...rest: string[]) => ['protocols', 'static', 'table', ...rest]
 

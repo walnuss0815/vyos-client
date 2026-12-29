@@ -91,6 +91,19 @@ describe('VrfPage', () => {
     expect(queuedOps()).toEqual([{ op: 'delete', path: ['vrf', 'name', 'blue'] }])
   })
 
+  it('says what to delete first, because older versions reject it together', async () => {
+    const vrf = (protocols: object) => ({ table: '100', protocols })
+    const data = { name: { a: vrf({ static: {} }), b: vrf({ failover: {} }) } }
+    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data })))
+    const user = userEvent.setup()
+    renderWithProviders(<VrfPage />)
+    await user.click(await screen.findByRole('button', { name: 'Delete VRF b' }))
+    expect(queuedOps()).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: 'Delete VRF a' }))
+    expect(await screen.findByText(/delete those first, commit/)).toBeInTheDocument()
+    expect(queuedOps()).toHaveLength(1)
+  })
+
   it('shows what is queued and lets a deletion be undone', async () => {
     const user = userEvent.setup()
     renderWithProviders(<VrfPage />)

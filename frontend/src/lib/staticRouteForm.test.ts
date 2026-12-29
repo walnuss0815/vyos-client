@@ -42,7 +42,7 @@ describe('staticRouteToOps', () => {
       ],
       dhcpInterfaces: ['eth0'],
     }
-    expect(staticRouteToOps('ipv4', '192.0.2.0/24', undefined, after)).toEqual([
+    expect(staticRouteToOps(['protocols'], 'ipv4', '192.0.2.0/24', undefined, after)).toEqual([
       { op: 'set', path: [...PATH, 'next-hop', '10.0.0.1'] },
       { op: 'set', path: [...PATH, 'next-hop', '10.0.0.2', 'distance'], value: '5' },
       { op: 'set', path: [...PATH, 'next-hop', '10.0.0.2', 'disable'] },
@@ -52,13 +52,13 @@ describe('staticRouteToOps', () => {
 
   it('changes only what is different', () => {
     const before = parse(ROUTE)
-    expect(staticRouteToOps('ipv4', '192.0.2.0/24', before, before)).toEqual([])
+    expect(staticRouteToOps(['protocols'], 'ipv4', '192.0.2.0/24', before, before)).toEqual([])
     const after = {
       ...before,
       nextHops: [path('10.0.0.9', { distance: '30', bfd: true })],
       blackhole: { ...before.blackhole, tag: '' },
     }
-    expect(staticRouteToOps('ipv4', '192.0.2.0/24', before, after)).toEqual([
+    expect(staticRouteToOps(['protocols'], 'ipv4', '192.0.2.0/24', before, after)).toEqual([
       { op: 'delete', path: [...PATH, 'next-hop', '10.0.0.10'] },
       { op: 'set', path: [...PATH, 'next-hop', '10.0.0.9', 'distance'], value: '30' },
       { op: 'delete', path: [...PATH, 'next-hop', '10.0.0.9', 'disable'] },
@@ -79,7 +79,7 @@ describe('staticRouteToOps', () => {
     })
     const base = [...PATH, 'next-hop', '10.0.0.9']
     const after = { ...before, description: 'Office', nextHops: [watched] }
-    expect(staticRouteToOps('ipv4', '192.0.2.0/24', before, after)).toEqual([
+    expect(staticRouteToOps(['protocols'], 'ipv4', '192.0.2.0/24', before, after)).toEqual([
       { op: 'set', path: [...base, 'vrf'], value: 'blue' },
       { op: 'set', path: [...base, 'segments'], value: '2001:db8::1' },
       { op: 'set', path: [...base, 'interface'], value: 'eth1' },
@@ -90,7 +90,7 @@ describe('staticRouteToOps', () => {
       { op: 'set', path: [...PATH, 'description'], value: 'Office' },
     ])
     const only = (changed: object) =>
-      staticRouteToOps('ipv4', '192.0.2.0/24', after, { ...after, nextHops: [{ ...watched, ...changed }] })
+      staticRouteToOps(['protocols'], 'ipv4', '192.0.2.0/24', after, { ...after, nextHops: [{ ...watched, ...changed }] })
     expect(only({ bfd: false })).toEqual([{ op: 'delete', path: [...base, 'bfd'] }])
     expect(only({ bfdMultiHop: false })).toEqual([{ op: 'delete', path: [...base, 'bfd', 'multi-hop'] }])
   })
@@ -98,7 +98,7 @@ describe('staticRouteToOps', () => {
   it('switches between blackhole and reject', () => {
     const before = parse(ROUTE)
     const after = { ...before, blackhole: { ...before.reject }, reject: { ...blankDiscard(), active: true, tag: '7' } }
-    expect(staticRouteToOps('ipv4', '192.0.2.0/24', before, after)).toEqual([
+    expect(staticRouteToOps(['protocols'], 'ipv4', '192.0.2.0/24', before, after)).toEqual([
       { op: 'delete', path: [...PATH, 'blackhole'] },
       { op: 'set', path: [...PATH, 'reject'] },
       { op: 'set', path: [...PATH, 'reject', 'tag'], value: '7' },

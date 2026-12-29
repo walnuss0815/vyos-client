@@ -13,6 +13,7 @@ import Section from '../../components/Section'
 import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { child, hasOtherKeys } from '../../lib/configTree'
 import { descriptionError, numberError } from '../../lib/fieldChecks'
 import { keptEntries } from '../../lib/formFields'
 import { vrfPath } from '../../lib/interfaceParse'
@@ -43,11 +44,18 @@ const columns: Column<VrfSettings>[] = [
 ]
 
 export default function VrfPage() {
-  const { rows, node, loaded, isError } = useQueuedConfig('vrf')
+  const { data, rows, node, loaded, isError } = useQueuedConfig('vrf')
   const [form, setForm] = useState<{ vrf?: VrfSettings }>()
 
   const vrfs = rows(parseVrfSettings, (vrf) => vrfPath(vrf.name))
   const { committed, bindToAll } = node(parseVrfServices, ['vrf'])
+
+  function deleteWarning(name: string) {
+    const protocols = child(child(child(data?.data, 'name'), name), 'protocols')
+    if (hasOtherKeys(protocols, ['failover'])) {
+      return 'Its routes and routing protocols are deleted too. Older versions of VyOS reject the commit then: delete those first, commit, and then delete the VRF.'
+    }
+  }
 
   const addButton = <Button onClick={() => setForm({})}>Add VRF</Button>
 
@@ -66,7 +74,7 @@ export default function VrfPage() {
             return (
               <>
                 {vrf.queued !== 'deleted' && <RowAction kind="edit" target={target} onClick={() => setForm({ vrf })} />}
-                <DeleteAction row={vrf} path={vrfPath(vrf.name)} target={target} />
+                <DeleteAction row={vrf} path={vrfPath(vrf.name)} target={target} warning={deleteWarning(vrf.name)} />
               </>
             )
           }}
