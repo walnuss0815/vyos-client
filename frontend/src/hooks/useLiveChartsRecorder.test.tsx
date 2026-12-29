@@ -1,10 +1,10 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, renderHook, waitFor } from '@testing-library/react'
+import { act, fireEvent, renderHook, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it } from 'vitest'
-import { LIVE_CHART_REFETCH_MS, USAGE_BACKGROUND_REFETCH_MS, useLiveChartsStore } from '../store/liveCharts'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LIVE_CHART_REFETCH_MS, SLOW_REFETCH_MS, useLiveChartsStore } from '../store/liveCharts'
 import { server } from '../test/mocks/server'
 import { createTestQueryClient } from '../test/testUtils'
 import { useInterfaces } from './useInterfaces'
@@ -18,6 +18,7 @@ function setup({ route = '/firewall', idleMs }: { route?: string; idleMs?: numbe
       const bytes = calls * 2048
       return HttpResponse.json({
         interfaces: [{ name: 'eth0', mtu: 1500, operState: 'up', adminState: 'up', addresses: [], rxBytes: bytes, txBytes: bytes }],
+        measuredAt: Date.now(),
       })
     }),
   )
@@ -51,8 +52,9 @@ function setup({ route = '/firewall', idleMs }: { route?: string; idleMs?: numbe
     }).length
   }
   const fastPollers = () => pollers('interfaces', LIVE_CHART_REFETCH_MS)
-  const usagePollers = () => pollers('system-resources', USAGE_BACKGROUND_REFETCH_MS)
-  return { poll, fastPollers, usagePollers, calls: () => calls }
+  const usagePollers = () => pollers('system-resources', SLOW_REFETCH_MS)
+  const slowPollers = () => pollers('interfaces', SLOW_REFETCH_MS)
+  return { poll, fastPollers, slowPollers, usagePollers, calls: () => calls }
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -63,6 +65,12 @@ beforeEach(() => {
   useLiveChartsStore.setState({ enabled: true })
   useLiveChartsStore.getState().clear()
 })
+
+function setVisibility(state: DocumentVisibilityState) {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
+  act(() => void document.dispatchEvent(new Event('visibilitychange')))
+}
+afterEach(() => vi.restoreAllMocks())
 
 describe('useLiveChartsRecorder', () => {
   it('records a sample once a second poll arrives', async () => {
@@ -125,6 +133,44 @@ describe('useLiveChartsRecorder', () => {
     await sleep(100)
 
     await waitFor(() => expect(useLiveChartsStore.getState().throughput).toEqual({}))
+  })
+
+  it('goes on more slowly in the background, longer than the idle time', async () => {
+    const { poll, fastPollers, slowPollers, usagePollers } = setup({ idleMs: 300 })
+    await firstPollSeen()
+    setVisibility('hidden')
+    expect([fastPollers(), slowPollers(), usagePollers()]).toEqual([0, 1, 1])
+    await sleep(400)
+
+    await poll()
+    expect(samples()).toHaveLength(1)
+
+    // Coming back must not drop the recording either.
+    setVisibility('visible')
+    expect([fastPollers(), slowPollers()]).toEqual([1, 0])
+    expect(samples()).toHaveLength(1)
+  })
+
+  it('polls in the background', async () => {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const { calls } = setup()
+      await waitFor(() => expect(calls()).toBe(1))
+      await act(() => vi.advanceTimersByTimeAsync(SLOW_REFETCH_MS + 100))
+      await waitFor(() => expect(calls()).toBe(2))
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('records a reading that another tab has loaded only once', async () => {
+    const { poll } = setup()
+    await firstPollSeen()
+    await poll()
+    vi.spyOn(Date, 'now').mockReturnValue(useLiveChartsStore.getState().baselines.eth0.t)
+    await poll()
+    expect(samples()).toHaveLength(1)
   })
 
   it('keeps recording on the Dashboard while idle', async () => {

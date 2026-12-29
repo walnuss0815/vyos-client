@@ -74,6 +74,7 @@ export const handlers = [
         usedBytes: 5 * 1024 ** 3,
         availBytes: 5 * 1024 ** 3,
       },
+      measuredAt: Date.now(),
     })
   }),
 
@@ -84,7 +85,7 @@ export const handlers = [
   http.get('/api/firewall/geoip-database', () => HttpResponse.json({ present: true, modified: 'Dec 24 00:15' })),
 
   http.get('/api/interfaces', () => {
-    return HttpResponse.json({ interfaces: [] })
+    return HttpResponse.json({ interfaces: [], measuredAt: Date.now() })
   }),
 
   http.get('/api/interfaces/link', () => {

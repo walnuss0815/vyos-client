@@ -1,18 +1,28 @@
-import { useEffect, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useLocation } from 'react-router-dom'
-import { LIVE_CHART_REFETCH_MS, USAGE_BACKGROUND_REFETCH_MS, useLiveChartsStore } from '../store/liveCharts'
+import { getInterfaces, getSystemResources } from '../lib/vyosApi'
+import { LIVE_CHART_REFETCH_MS, SLOW_REFETCH_MS, useLiveChartsStore } from '../store/liveCharts'
 import { useHintsStore } from '../store/hints'
-import { useInterfaces } from './useInterfaces'
-import { useSystemResources } from './useSystemResources'
+import { useLiveState } from './useLiveState'
 
-/** Every poll renews the login, so an idle tab is signed out this long
+/** Every poll renews the login, so an idle tab in front is signed out this long
  * plus the backend's 30-minute SessionTTL after the last input (see
  * docs/security.md). Kept short; 5 minutes is also the chart window. */
 export const IDLE_PAUSE_MS = 5 * 60 * 1000
 
 const ACTIVITY_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const
 
-/** True once there has been no mouse or keyboard input for `timeoutMs`. */
+const isHidden = () => document.visibilityState === 'hidden'
+
+function onVisibilityChange(listener: () => void) {
+  document.addEventListener('visibilitychange', listener)
+  return () => document.removeEventListener('visibilitychange', listener)
+}
+
+/** True once there has been no mouse or keyboard input for `timeoutMs`. The
+ * time doesn't run while the tab is in the background, where there can be
+ * none, and coming back counts as input. */
 function useUserIdle(timeoutMs: number): boolean {
   const [idle, setIdle] = useState(false)
 
@@ -37,10 +47,17 @@ function useUserIdle(timeoutMs: number): boolean {
         timer = setTimeout(check, timeoutMs)
       }
     }
-    timer = setTimeout(check, timeoutMs)
+    const onVisibility = () => {
+      if (!isHidden()) return onActivity()
+      clearTimeout(timer)
+      timer = undefined
+    }
+    if (!isHidden()) timer = setTimeout(check, timeoutMs)
+    const stopVisibility = onVisibilityChange(onVisibility)
     for (const event of ACTIVITY_EVENTS) window.addEventListener(event, onActivity, { passive: true })
     return () => {
       clearTimeout(timer)
+      stopVisibility()
       for (const event of ACTIVITY_EVENTS) window.removeEventListener(event, onActivity)
     }
   }, [timeoutMs])
@@ -50,7 +67,8 @@ function useUserIdle(timeoutMs: number): boolean {
 
 /** Polls interface counters at the live-chart cadence on every page, and
  * CPU, memory and storage less often, and feeds them into
- * useLiveChartsStore, so the Dashboard's charts open pre-filled. Mounted once, in Layout. With "Live charts"
+ * useLiveChartsStore, so the Dashboard's charts open pre-filled. It goes
+ * on more slowly while the tab is in the background. Mounted once, in Layout. With "Live charts"
  * off it neither polls nor records; after `idleMs` without input it
  * pauses too, except on the Dashboard, which keeps working as a
  * wall display the way it always has. Stopping drops the recording. */
@@ -62,15 +80,26 @@ export function useLiveChartsRecorder(idleMs: number = IDLE_PAUSE_MS): void {
   const idle = useUserIdle(idleMs)
   const onDashboard = useLocation().pathname === '/'
   const active = enabled && (!idle || onDashboard)
-  const { data, dataUpdatedAt } = useInterfaces(active ? LIVE_CHART_REFETCH_MS : false)
+  const pollMs = useSyncExternalStore(onVisibilityChange, isHidden) ? SLOW_REFETCH_MS : LIVE_CHART_REFETCH_MS
+  const { data } = useLiveState({
+    queryKey: ['interfaces'],
+    queryFn: () => getInterfaces(pollMs),
+    refetchInterval: active && pollMs,
+    refetchIntervalInBackground: true,
+  })
 
   // The Dashboard makes this faster while it is open.
-  const resources = useSystemResources(active ? USAGE_BACKGROUND_REFETCH_MS : false)
+  const { data: resources } = useQuery({
+    queryKey: ['system-resources'],
+    queryFn: () => getSystemResources(SLOW_REFETCH_MS),
+    refetchInterval: active && SLOW_REFETCH_MS,
+    refetchIntervalInBackground: true,
+  })
 
   // Also without live charts, from whatever loads the interfaces.
   const recordErrors = useHintsStore((s) => s.recordErrors)
   useEffect(() => {
-    if (data) recordErrors(data)
+    if (data) recordErrors(data.interfaces)
   }, [data, recordErrors])
 
   // Each poll is recorded at most once: on resuming, the last poll from
@@ -78,17 +107,17 @@ export function useLiveChartsRecorder(idleMs: number = IDLE_PAUSE_MS): void {
   // over the whole pause.
   const lastRecordedAt = useRef(0)
   useEffect(() => {
-    if (!active || !data || dataUpdatedAt <= lastRecordedAt.current) return
-    lastRecordedAt.current = dataUpdatedAt
-    record(data, dataUpdatedAt)
-  }, [active, data, dataUpdatedAt, record])
+    if (!active || !data || data.measuredAt <= lastRecordedAt.current) return
+    lastRecordedAt.current = data.measuredAt
+    record(data.interfaces, data.measuredAt)
+  }, [active, data, record])
 
   const lastUsageAt = useRef(0)
   useEffect(() => {
-    if (!active || !resources.data || resources.dataUpdatedAt <= lastUsageAt.current) return
-    lastUsageAt.current = resources.dataUpdatedAt
-    recordUsage(resources.data, resources.dataUpdatedAt)
-  }, [active, resources.data, resources.dataUpdatedAt, recordUsage])
+    if (!active || !resources || resources.measuredAt <= lastUsageAt.current) return
+    lastUsageAt.current = resources.measuredAt
+    recordUsage(resources, resources.measuredAt)
+  }, [active, resources, recordUsage])
 
   // A paused recording would otherwise keep its last rate on screen
   // (e.g. the Rate column on Live State) as if it were current.

@@ -6,6 +6,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -79,15 +80,18 @@ func (s *Server) handleSystemInfo(w http.ResponseWriter, r *http.Request) {
 
 type interfacesResponse struct {
 	Interfaces []vyos.Interface `json:"interfaces"`
+	// MeasuredAt is in milliseconds since 1970. Rates need it, because the
+	// reading can be older than the answer.
+	MeasuredAt int64 `json:"measuredAt"`
 }
 
 func (s *Server) handleInterfaces(w http.ResponseWriter, r *http.Request) {
-	interfaces, err := s.VyOS.ShowInterfaces(r.Context())
+	interfaces, at, err := s.interfaces.get(r.Context(), maxAge(r), s.changes.Load(), s.VyOS.ShowInterfaces)
 	if err != nil {
 		s.handleVyOSError(w, "fetching interfaces", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, interfacesResponse{Interfaces: interfaces})
+	writeJSON(w, http.StatusOK, interfacesResponse{Interfaces: interfaces, MeasuredAt: at.UnixMilli()})
 }
 
 // interfaceLinkTimeout bounds handleInterfaceLinks' VyOS calls as a
@@ -164,11 +168,17 @@ func (s *Server) handleRoutes(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, routesResponse{IPv4: ipv4, IPv6: ipv6})
 }
 
-type systemResourcesResponse struct {
+type systemResources struct {
 	Uptime  *vyos.SystemUptime  `json:"uptime"`
 	CPU     *vyos.SystemCPU     `json:"cpu"`
 	Memory  *vyos.SystemMemory  `json:"memory"`
 	Storage *vyos.SystemStorage `json:"storage,omitempty"`
+}
+
+type systemResourcesResponse struct {
+	systemResources
+	// MeasuredAt is like that of interfacesResponse.
+	MeasuredAt int64 `json:"measuredAt"`
 }
 
 // handleSystemResources returns live uptime/CPU/memory/disk-usage
@@ -181,30 +191,26 @@ type systemResourcesResponse struct {
 // all-or-nothing handling handleRoutes uses for its two ShowRoutes
 // calls.
 func (s *Server) handleSystemResources(w http.ResponseWriter, r *http.Request) {
-	uptime, err := s.VyOS.ShowUptime(r.Context())
+	resources, at, err := s.resources.get(r.Context(), maxAge(r), s.changes.Load(), s.readResources)
 	if err != nil {
-		s.handleVyOSError(w, "fetching system uptime", err)
+		s.handleVyOSError(w, "fetching system resources", err)
 		return
 	}
-	cpu, err := s.VyOS.ShowCPU(r.Context())
-	if err != nil {
-		s.handleVyOSError(w, "fetching system CPU info", err)
-		return
+	writeJSON(w, http.StatusOK, systemResourcesResponse{systemResources: resources, MeasuredAt: at.UnixMilli()})
+}
+
+func (s *Server) readResources(ctx context.Context) (res systemResources, err error) {
+	if res.Uptime, err = s.VyOS.ShowUptime(ctx); err != nil {
+		return res, fmt.Errorf("uptime: %w", err)
 	}
-	memory, err := s.VyOS.ShowMemory(r.Context())
-	if err != nil {
-		s.handleVyOSError(w, "fetching system memory", err)
-		return
+	if res.CPU, err = s.VyOS.ShowCPU(ctx); err != nil {
+		return res, fmt.Errorf("CPU: %w", err)
 	}
-	storage, err := s.VyOS.ShowStorage(r.Context())
-	if err != nil {
-		s.handleVyOSError(w, "fetching system storage", err)
-		return
+	if res.Memory, err = s.VyOS.ShowMemory(ctx); err != nil {
+		return res, fmt.Errorf("memory: %w", err)
 	}
-	writeJSON(w, http.StatusOK, systemResourcesResponse{
-		Uptime:  uptime,
-		CPU:     cpu,
-		Memory:  memory,
-		Storage: storage,
-	})
+	if res.Storage, err = s.VyOS.ShowStorage(ctx); err != nil {
+		return res, fmt.Errorf("storage: %w", err)
+	}
+	return res, nil
 }

@@ -6,10 +6,10 @@ import type { NetworkInterface, SystemResources } from '../lib/vyosApi'
  * "Live charts" toggle can turn it off entirely. */
 export const LIVE_CHART_REFETCH_MS = 2000
 
-/** How often CPU, memory and storage are polled while the Dashboard isn't
- * open. They need four op-mode commands, about a second on VyOS 2025.11, and
- * change slowly. */
-export const USAGE_BACKGROUND_REFETCH_MS = 10_000
+/** The cadence while the browser tab is in the background, and for CPU, memory
+ * and storage also on pages other than the Dashboard: they need four op-mode
+ * commands, about a second on VyOS 2025.11, and change slowly. */
+export const SLOW_REFETCH_MS = 10_000
 
 /** 5 minutes at the live cadence. */
 const MAX_SAMPLES = 150
@@ -18,7 +18,7 @@ const MAX_SAMPLES = 150
 export const CHART_WINDOW_MS = MAX_SAMPLES * LIVE_CHART_REFETCH_MS
 
 export interface Sample {
-  /** `Date.now()`-style epoch milliseconds, only compared with each other. */
+  /** In milliseconds since 1970, by the clock of the backend. */
   t: number
   v: number
 }

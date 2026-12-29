@@ -64,6 +64,7 @@ describe('useLiveChartsStore', () => {
       uptime: { uptime: '1d', load1: 5, load5: 3, load15: 1 },
       cpu: { cores: 4, model: '' },
       memory: { totalBytes: 200, freeBytes: 150, usedBytes: 50 },
+      measuredAt: 0,
     }
     const { recordUsage, clear } = useLiveChartsStore.getState()
     const usage = () => useLiveChartsStore.getState().usage

@@ -40,9 +40,11 @@ const mockInfo = (info: object) =>
     ),
   )
 const mockResources = (resources: object = RESOURCES) =>
-  server.use(http.get('/api/system/resources', () => HttpResponse.json(resources)))
+  server.use(
+    http.get('/api/system/resources', () => HttpResponse.json({ ...resources, measuredAt: Date.now() })),
+  )
 const mockInterfaces = (...names: string[]) =>
-  server.use(http.get('/api/interfaces', () => HttpResponse.json({ interfaces: names.map(iface) })))
+  server.use(http.get('/api/interfaces', () => HttpResponse.json({ interfaces: names.map(iface), measuredAt: Date.now() })))
 
 const region = (name: string) => within(screen.getByRole('region', { name }))
 const fact = (label: string) => screen.getByText(label, { selector: 'dt' }).parentElement

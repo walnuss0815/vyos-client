@@ -7,6 +7,7 @@ package api
 import (
 	"log/slog"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"github.com/walnuss0815/vyos-client/backend/internal/auth"
@@ -103,6 +104,12 @@ type Server struct {
 	// directly, each returning their own {"enabled": false} shape when
 	// off) and via handleSystemInfo (so the UI can leave out the page).
 	FileBrowserEnabled bool
+
+	// The live data that every open tab polls, see sharedReading.
+	interfaces sharedReading[[]vyos.Interface]
+	resources  sharedReading[systemResources]
+	// changes counts the requests that can have changed something.
+	changes atomic.Uint64
 }
 
 // Routes returns the fully-wired HTTP handler for the backend, with all
@@ -232,7 +239,7 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /api/vpn/dmvpn/peers", authed(s.handleDMVPNPeers))
 	mux.Handle("GET /api/vpn/users/{server}", authed(s.handleVPNUsers))
 
-	return requestLogger(s.Logger)(mux)
+	return requestLogger(s.Logger)(s.countChanges(mux))
 }
 
 // commitRateLimited wraps h with s.CommitLimiter, keyed by the
