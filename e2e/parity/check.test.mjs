@@ -376,7 +376,7 @@ test('the page has the details below the tables, in order', () => {
 
 test('a missing option without a reason is on the page', () => {
   writeCommitted('stream-3', ['system old-name'])
-  assert.match(update(), /\*\*Missing in rolling, .*\*\*: No reason given yet\n\n- `system old-name`\n/)
+  assert.match(update(), /\*\*Missing in rolling, .*\*\*: Known problem: the form doesn't say that this version lacks the option\n\n- `system old-name`\n/)
 })
 
 test('missing options start with those that the newest version lacks', () => {
@@ -384,8 +384,8 @@ test('missing options start with those that the newest version lacks', () => {
   writeCommitted('stream-3', ['system old-name'])
   const titles = update().match(/^\*\*Missing in .*$/gm)
   assert.deepEqual(titles, [
-    '**Missing in rolling, 2026.11, 2026.03, 2026.02**: No reason given yet',
-    '**Missing in 2026.11, 2026.03, 2026.02, 2025.11**: No reason given yet',
+    "**Missing in rolling, 2026.11, 2026.03, 2026.02**: Known problem: the form doesn't say that this version lacks the option",
+    "**Missing in 2026.11, 2026.03, 2026.02, 2025.11**: Known problem: the form doesn't say that this version lacks the option",
   ])
 })
 
@@ -408,6 +408,23 @@ test('missing options are one entry only if the version lacks the option in all 
   assert.match(missing, /- `interfaces <v> speed` \(2 places\)\n/)
   assert.match(missing, /- `interfaces bonding <v> mtu`\n- `interfaces dummy <v> mtu`\n/)
   assert.doesNotMatch(missing, /`interfaces <v> mtu`/)
+})
+
+test('the page does not call an option covered on a version without the page', () => {
+  const [name, options] = versions['stream-3']
+  write('e2e/.cache/stream-3/options.json', { tag: name, options: { ...options, 'vpp old': leaf, 'vpp cores': leaf } })
+  const [nameAfter] = versions['stream-2']
+  write('e2e/.cache/stream-2/options.json', { tag: nameAfter, options: { ...base, 'vpp cores': withDefault('2') } })
+  writeCommitted('stream-3', [...defaultCommitted, 'vpp old', 'vpp cores'])
+  write('e2e/parity/exceptions.json', [
+    { options: ['vpp **'], kind: 'no-page', reason: 'Needs 2026.02', versions: ['2025.11'] },
+  ])
+  const page = update()
+  assert.match(page, /\| VPP \| 2 \| 0 \| 2 \| 0 \| 2 \| 0 \|/)
+  assert.match(page, /Removed:\n\n- `vpp old`: not covered/)
+  assert.match(page, /\| `vpp cores` \| none \| `2` \| covered \|/)
+  assert.match(page, /- No page yet: `vpp \*\*` \(2 places\)\. Needs 2026\.02/)
+  assert.match(read('e2e/parity/covered.txt'), /^vpp cores$/m)
 })
 
 test('an option that is covered in some places says so', () => {
@@ -469,7 +486,7 @@ test('an exception for rolling applies to the page after the tag changed', () =>
     write('e2e/.cache/rolling/options.json', { tag, options: versions.rolling[1] })
     const page = update()
     assert.match(page, /\*\*Missing in rolling\*\*: Gone\n\n- `system old-name`\n/)
-    assert.match(page, /\*\*Missing in 2026\.11, 2026\.03, 2026\.02\*\*: No reason given yet\n\n- `system old-name`\n/)
+    assert.match(page, /\*\*Missing in 2026\.11, 2026\.03, 2026\.02\*\*: Known problem: the form doesn't say that this version lacks the option\n\n- `system old-name`\n/)
   }
 })
 

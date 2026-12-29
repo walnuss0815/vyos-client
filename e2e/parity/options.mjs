@@ -45,6 +45,9 @@ export function matchesPattern(pattern, option) {
 export const appliesTo = ({ versions }, tag) =>
   !versions || versions.includes(tag) || (versions.includes('rolling') && tag.endsWith('-rolling'))
 
+// Its versions lack the page, although newer ones have it.
+const winsOverCovered = ({ kind, versions }) => kind === 'no-page' && versions !== undefined
+
 // `tested` is what earlier runs committed on this version, `committed` what
 // this run did.
 export function compare({ tag, options, covered, tested = new Set(), exceptions, committed }) {
@@ -52,9 +55,11 @@ export function compare({ tag, options, covered, tested = new Set(), exceptions,
   const isExcused = (option, kind) =>
     applying.some((e) => e.kind === kind && e.options.some((pattern) => matchesPattern(pattern, option)))
 
+  const withoutPage = applying.filter(winsOverCovered).flatMap((e) => e.options)
   const status = new Map()
   for (const option of listOptions(options)) {
-    const kind = covered.has(option)
+    const isCovered = covered.has(option) && !withoutPage.some((pattern) => matchesPattern(pattern, option))
+    const kind = isCovered
       ? 'covered'
       : ['left-out', 'no-page'].find((k) => isExcused(option, k))
     status.set(option, kind ?? 'undecided')
@@ -108,7 +113,11 @@ export function unusedExceptions(exceptions, versions, covered) {
                 matchesPattern(pattern, option) && applying.some(({ options }) => !isOption(options, option)),
             ),
           )
-        : applying.some(({ names }) => names.some((option) => !covered.has(option) && matchesPattern(pattern, option)))
+        : applying.some(({ names }) =>
+            names.some(
+              (option) => (winsOverCovered(exception) || !covered.has(option)) && matchesPattern(pattern, option),
+            ),
+          )
     return exception.options
       .filter((pattern) => !isUsed(pattern))
       .map((pattern) => ({

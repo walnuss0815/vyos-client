@@ -198,6 +198,10 @@ function mergePlaces(options, others) {
     .sort(byName)
 }
 
+/** What a version covers. One without a status is only known by its options. */
+const coveredOn = ({ status }, covered) =>
+  status ? new Set([...covered].filter((option) => status.get(option) === 'covered')) : covered
+
 /** Changed options with their coverage. */
 function changedOptions(changed, options, covered) {
   const isChanged = new Set(changed)
@@ -256,16 +260,17 @@ function summaryTable({ status, tested }) {
 /** The changes between two versions by area, and how many there are. */
 function changes(older, newer, covered, onlyCoveredDefaults = false) {
   const { added, removed, defaults } = difference(older.options, newer.options)
-  const shown = defaults.filter(({ option }) => !onlyCoveredDefaults || covered.has(option))
+  const coveredNow = coveredOn(newer, covered)
+  const shown = defaults.filter(({ option }) => !onlyCoveredDefaults || coveredNow.has(option))
   const sameChange = Map.groupBy(shown, ({ before, after }) => JSON.stringify([before, after]))
   const entries = {
-    added: changedOptions(added, newer.options, covered),
-    removed: changedOptions(removed, older.options, covered),
+    added: changedOptions(added, newer.options, coveredNow),
+    removed: changedOptions(removed, older.options, coveredOn(older, covered)),
     defaults: [...sameChange.values()].flatMap((group) =>
       changedOptions(
         group.map(({ option }) => option),
         newer.options,
-        covered,
+        coveredNow,
       ).map((entry) => ({ ...group[0], ...entry })),
     ),
   }
@@ -307,7 +312,7 @@ function missingOptions(versions, covered, exceptions) {
           exceptions.find(
             (e) =>
               e.kind === 'missing' && appliesTo(e, version.tag) && e.options.some((p) => matchesPattern(p, option)),
-          )?.reason ?? 'No reason given yet',
+          )?.reason ?? "Known problem: the form doesn't say that this version lacks the option",
       }))
     return [...Map.groupBy(without, ({ reason }) => reason)].map(([reason, found]) => {
       const names = found.map(({ version }) => version.name)
@@ -429,7 +434,7 @@ function version(key, previousPath) {
   const previous = previousPath && readPrevious(previousPath)
   blocks.push('## Changes')
   if (previous) {
-    const { summary, blocks: found } = changes(previous, current, covered, true)
+    const { summary, blocks: found } = changes(previous, result, covered, true)
     blocks.push(`Compared with ${previous.tag}: ${summary}. Only defaults of covered options are listed.`, ...found)
   } else {
     blocks.push('Not compared with the previous version: its command list is not available.')
