@@ -30,6 +30,13 @@ export const OTHER_WORDS: Record<string, string> = {
   '/protocols/live': 'routing table',
   '/protocols/static': 'default route gateway routing tables',
   '/protocols/failover': 'second internet line backup wan gateway check ping dual multi-wan default route',
+  '/protocols/bgp/neighbors':
+    'peers sessions autonomous system asn provider ebgp ibgp route map prefix list filter md5 password bfd communities local as next hop',
+  '/protocols/bgp/peer-groups': 'templates neighbors',
+  '/protocols/bgp/networks':
+    'announce advertise redistribute aggregate address summary route leaking vrf import vpn route distinguisher target',
+  '/protocols/bgp/settings':
+    'router id system as timers best path multipath ecmp med local preference distance dampening confederation graceful restart route reflector listen range dynamic neighbors bmp monitoring',
   '/firewall/rulesets': 'rules connection state rate limit log countries geoip asn raw prerouting notrack untracked bridge firewall layer 2 mac vlan ethernet',
   '/firewall/groups': 'aliases block list url remote dynamic nested port knocking',
   '/firewall/global-options': 'state policy redirects reverse path rp_filter timeouts conntrack geoip country database maxmind resolver',
@@ -113,26 +120,34 @@ const page = (area: string | undefined, name: string, to: string): SearchItem =>
   to,
 })
 
-const VPP_AREA = { to: '/system/vpp', label: 'VPP dataplane' }
-const isInVpp = ({ to }: { to: string }) => to.startsWith(VPP_AREA.to)
-
-const vppPages = [...AREA_TABS.vpp, ...VPP_INTERFACE_PAGES.map(({ to, title }) => ({ to, label: title }))].map((tab) =>
-  page(VPP_AREA.label, tab.label, tab.to),
-)
+/** Areas with tabs of their own below one of the menu. */
+const SUB_AREAS = [
+  { to: '/protocols/bgp', label: 'BGP', tabs: AREA_TABS.bgp },
+  {
+    to: '/system/vpp',
+    label: 'VPP dataplane',
+    tabs: [...AREA_TABS.vpp, ...VPP_INTERFACE_PAGES.map(({ to, title }) => ({ to, label: title }))],
+  },
+]
 
 const tabs = [
   ...Object.values(AREA_TABS).flat(),
   ...Object.values(MORE_PAGES)
     .flat()
     .map(({ to, title }) => ({ to, label: title })),
-].filter((tab) => !isInVpp(tab))
+].filter((tab) => !SUB_AREAS.some((area) => tab.to.startsWith(area.to)))
 
 /** Every page of the menu and its tabs. */
 export const searchPages: SearchItem[] = menuItems.flatMap(({ to, label }) => {
   const own = tabs.filter((tab) => tab.to.startsWith(`${to}/`))
   // An area without tabs has a page at its own address.
   if (own.length > 0) {
-    return [...own.map((tab) => page(label, tab.label, tab.to)), ...(to === '/system' ? vppPages : [])]
+    return [
+      ...own.map((tab) => page(label, tab.label, tab.to)),
+      ...SUB_AREAS.filter((area) => area.to.startsWith(`${to}/`)).flatMap((area) =>
+        area.tabs.map((tab) => page(area.label, tab.label, tab.to)),
+      ),
+    ]
   }
   if (to !== '/service') return [page(undefined, label, to)]
   return [
@@ -145,7 +160,7 @@ export const searchPages: SearchItem[] = menuItems.flatMap(({ to, label }) => {
   ]
 })
 
-const areas = [VPP_AREA, ...SERVICE_PAGES.map(({ to, title }) => ({ to, label: title })), ...menuItems]
+const areas = [...SUB_AREAS, ...SERVICE_PAGES.map(({ to, title }) => ({ to, label: title })), ...menuItems]
 
 /** The name of the area that an address belongs to. */
 export const areaOf = (address: string) =>

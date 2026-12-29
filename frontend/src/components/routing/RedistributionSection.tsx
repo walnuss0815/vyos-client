@@ -16,6 +16,7 @@ import { queueChanges } from '../../store/pendingChanges'
 import DataTable, { type Column } from '../DataTable'
 import DeleteAction from '../DeleteAction'
 import FormDrawer from '../FormDrawer'
+import PolicyNameField from '../PolicyNameField'
 import RowAction from '../RowAction'
 import Section from '../Section'
 import SelectField from '../SelectField'
@@ -24,16 +25,25 @@ import TextField from '../TextField'
 interface RedistributionSectionProps {
   /** Such as "BGP, IPv4". */
   protocol: string
-  /** The path of the protocol's `redistribute` node, below `protocols`. */
+  /** The path of the protocol's `redistribute` node, below `root`. */
   path: string[]
-  /** From useQueuedConfig('protocols'). */
+  /** Where the routing protocols are that `rows` reads. */
+  root?: string[]
+  /** From useQueuedConfig with the path `root`. */
   rows: ReturnType<typeof useQueuedConfig>['rows']
   title?: string
   /** What VyOS can take routes over from. */
   sources: string[]
+  /** What to know about some of them. */
+  sourceHints?: Record<string, string>
   maxMetric: number
   /** Whether each source has a metric type, like in OSPF. */
   metricTypes?: boolean
+  /** Whether the form has route maps. */
+  routeMaps?: boolean
+  /** Offers other routing tables as a source: which versions of VyOS can't do
+   * that. */
+  tables?: string
 }
 
 const columns: Column<Redistribution>[] = [
@@ -41,14 +51,22 @@ const columns: Column<Redistribution>[] = [
   { label: 'Metric', render: (entry) => entry.metric || 'default' },
 ]
 const metricTypeColumn: Column<Redistribution> = { label: 'Metric type', render: (entry) => entry.metricType || '2' }
+const routeMapColumn: Column<Redistribution> = { label: 'Route map', render: (entry) => entry.routeMap, mono: true }
+
+const TABLE = 'table '
 
 /** The routes that a routing protocol takes over from other sources. */
-export default function RedistributionSection({ title = 'Redistribution', rows, ...props }: RedistributionSectionProps) {
-  const { protocol, path, metricTypes } = props
+export default function RedistributionSection({
+  title = 'Redistribution',
+  root = ['protocols'],
+  rows,
+  ...props
+}: RedistributionSectionProps) {
+  const { protocol, path, metricTypes, routeMaps } = props
   const [form, setForm] = useState<{ entry?: Redistribution }>()
 
   const entries = rows(
-    (protocols) => parseRedistributions(path.slice(1).reduce(child, protocols)),
+    (protocols) => parseRedistributions(path.slice(root.length).reduce(child, protocols)),
     ({ source }) => redistributionPath(path, source),
   )
 
@@ -65,7 +83,7 @@ export default function RedistributionSection({ title = 'Redistribution', rows, 
       <DataTable
         rows={entries}
         rowKey={(entry) => entry.source}
-        columns={metricTypes ? [...columns, metricTypeColumn] : columns}
+        columns={[...columns, ...(metricTypes ? [metricTypeColumn] : []), ...(routeMaps ? [routeMapColumn] : [])]}
         actions={(entry) => {
           const target = `${protocol} redistribution of ${entry.source}`
           return (
@@ -84,18 +102,32 @@ export default function RedistributionSection({ title = 'Redistribution', rows, 
   )
 }
 
-interface SourceFormProps extends Omit<RedistributionSectionProps, 'rows' | 'title'> {
+interface SourceFormProps extends Omit<RedistributionSectionProps, 'root' | 'rows' | 'title'> {
   /** undefined = adding a new one. */
   entry?: Redistribution
   entries: Queued<Redistribution>[]
   onClose: () => void
 }
 
-function SourceForm({ protocol, path, sources, maxMetric, metricTypes, entry, entries, onClose }: SourceFormProps) {
+function SourceForm({
+  protocol,
+  path,
+  sources,
+  sourceHints = {},
+  maxMetric,
+  metricTypes,
+  routeMaps,
+  tables,
+  entry,
+  entries,
+  onClose,
+}: SourceFormProps) {
   const [values, setValues] = useState(entry ?? blankRedistribution())
-  const { source } = values
+  const source = values.source.trim()
+  const isTable = values.source.startsWith(TABLE)
+  const table = source.slice(TABLE.length)
   const existing = entry ? undefined : entries.find((other) => other.source === source)
-  const ops = source ? redistributionToOps(path, entry, values) : []
+  const ops = source && !(isTable && !table) ? redistributionToOps(path, entry, { ...values, source }) : []
 
   function field<K extends keyof Redistribution>(key: K) {
     return { value: values[key], onChange: (value: string) => setValues((v) => ({ ...v, [key]: value })) }
@@ -110,7 +142,7 @@ function SourceForm({ protocol, path, sources, maxMetric, metricTypes, entry, en
   return (
     <FormDrawer
       title={entry ? `Edit redistribution of ${source}` : `Add source to ${protocol}`}
-      dirty={ops.length > 0 || values.metric !== (entry?.metric ?? '')}
+      dirty={ops.length > 0 || values.metric !== (entry?.metric ?? '') || (!entry && values.routeMap !== '')}
       onSubmit={() =>
         queueChanges(ops, { kind: entry ? 'changed' : 'new', text: `${protocol} redistribution of ${source}` })
       }
@@ -122,11 +154,26 @@ function SourceForm({ protocol, path, sources, maxMetric, metricTypes, entry, en
             label="Source"
             data-autofocus={entry ? undefined : true}
             disabled={!!entry}
-            options={sources}
+            options={tables ? [...sources, TABLE] : sources}
+            labels={{ [TABLE]: 'another routing table' }}
             empty="Choose a source"
-            {...field('source')}
-            error={sourceError(submitted)}
+            value={isTable && !entry ? TABLE : values.source}
+            onChange={(source) => setValues((v) => ({ ...v, source }))}
+            error={!isTable && sourceError(submitted)}
+            hint={sourceHints[source]}
           />
+          {isTable && !entry && (
+            <TextField
+              label="Table"
+              required
+              inputMode="numeric"
+              placeholder="100"
+              value={values.source.slice(TABLE.length)}
+              onChange={(number) => setValues((v) => ({ ...v, source: TABLE + number }))}
+              error={(submitted && !table && 'Enter the number of the table.') || numberError(table, 1, 200) || sourceError(false)}
+              hint={tables}
+            />
+          )}
           <SimpleGrid cols={2} spacing="xs">
             <TextField
               label="Metric"
@@ -146,6 +193,15 @@ function SourceForm({ protocol, path, sources, maxMetric, metricTypes, entry, en
               />
             )}
           </SimpleGrid>
+          {routeMaps && (
+            <PolicyNameField
+              label="Route map"
+              node="route-map"
+              ifMissing="Until there is one, no routes are taken over."
+              {...field('routeMap')}
+              hint="Decides which routes are taken over, and can change them. Without one, all of them are."
+            />
+          )}
         </Stack>
       )}
     </FormDrawer>

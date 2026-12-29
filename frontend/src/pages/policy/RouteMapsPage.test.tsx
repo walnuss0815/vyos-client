@@ -218,7 +218,7 @@ describe('RouteMapsPage', () => {
       expect(screen.getByRole('button', { name: 'Delete route map EXPORT' })).not.toHaveAttribute('aria-disabled'),
     )
     await click('Delete route map EXPORT')
-    expect(screen.getByRole('dialog')).toHaveTextContent(/still used by protocols: bgp neighbor 192\.0\.2\.1/i)
+    expect(screen.getByRole('dialog')).toHaveTextContent(/still used by bgp: neighbor 192\.0\.2\.1/i)
     expect(queuedOps()).toEqual([])
     await click('Delete')
     expect(queuedOps()).toEqual([{ op: 'delete', path: ['policy', 'route-map', 'EXPORT'] }])

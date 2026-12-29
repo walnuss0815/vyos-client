@@ -20,6 +20,12 @@ export const AREA_TABS = {
     { to: '/protocols/ospf', label: 'OSPF' },
     { to: '/protocols/ospfv3', label: 'OSPFv3' },
   ],
+  bgp: [
+    { to: '/protocols/bgp/neighbors', label: 'Neighbors' },
+    { to: '/protocols/bgp/peer-groups', label: 'Peer Groups' },
+    { to: '/protocols/bgp/networks', label: 'Networks' },
+    { to: '/protocols/bgp/settings', label: 'Settings' },
+  ],
   loadBalancing: [
     { to: '/load-balancing/wan', label: 'WAN' },
     { to: '/load-balancing/haproxy', label: 'HAProxy' },

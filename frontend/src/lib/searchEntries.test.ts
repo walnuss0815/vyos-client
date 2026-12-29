@@ -62,7 +62,10 @@ const CONFIG = {
       table: { '100': { description: 'Second line', route: { '10.99.0.0/16': { 'next-hop': { '192.0.2.88': {} } } } } },
     },
     failover: { route: { '10.30.0.0/16': { 'next-hop': { '192.0.2.31': { check: { target: { '192.0.2.32': {} } } } } } } },
-    bgp: { neighbor: { '203.0.113.1': { description: 'Provider' } } },
+    bgp: {
+      neighbor: { '203.0.113.1': { description: 'Provider' } },
+      'address-family': { 'ipv4-unicast': { network: { '100.64.9.0/24': {} }, redistribute: { table: { '77': {} } } } },
+    },
     ospf: { area: { '0': { network: ['192.168.2.0/24'] } }, neighbor: { '192.0.2.9': { priority: '1' } } },
   },
   vrf: {
@@ -135,7 +138,9 @@ describe('searchEntries', () => {
     ['vpn.example.org', 'VPN: IPsec peer BRANCH -> /vpn/ipsec-site-to-site/BRANCH'],
     ['10.20.0.0', 'Protocols: Static route 10.20.0.0/16 -> /protocols/static'],
     ['192.168.2.20', 'Protocols: Static route 10.20.0.0/16 -> /protocols/static'],
-    ['provider', 'Protocols: BGP neighbor 203.0.113.1 -> /protocols/bgp'],
+    ['provider', 'BGP: Neighbor 203.0.113.1 -> /protocols/bgp/neighbors'],
+    ['100.64.9.0', 'BGP: Network 100.64.9.0/24 -> /protocols/bgp/networks'],
+    ['table 77', 'BGP: IPv4 redistribution of table 77 -> /protocols/bgp/networks'],
     ['192.168.2.0', 'Protocols: OSPF area 0 -> /protocols/ospf'],
     ['web container', 'Container: Container web -> /container/containers/web'],
     ['my cert', 'PKI: Certificate my cert -> /pki/certificates'],

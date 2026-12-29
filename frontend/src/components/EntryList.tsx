@@ -11,6 +11,8 @@ interface EntryListProps<T> {
   help?: string
   /** What one row is, such as "IPv4 pool". */
   noun: string
+  /** Such as "summaries", if it isn't the noun with an "s". */
+  plural?: string
   /** What the rows belong to, such as "L2TP". */
   area?: string
   rows: Queued<T>[]
@@ -28,6 +30,7 @@ export default function EntryList<T extends { name: string }>({
   title,
   help,
   noun,
+  plural = `${noun}s`,
   area,
   rows,
   path,
@@ -56,7 +59,7 @@ export default function EntryList<T extends { name: string }>({
             </>
           )
         }}
-        empty={`No ${noun}s yet.`}
+        empty={`No ${plural} yet.`}
       />
       {open && form(open.entry, () => setOpen(undefined))}
     </Section>

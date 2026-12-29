@@ -1,74 +1,289 @@
 import { fieldOps, readFields, type FieldPaths, type Secret } from './configOps'
-import { child, isRecord } from './configTree'
+import { child, childEntries, isRecord } from './configTree'
 import { ipAddressError, numberError } from './fieldChecks'
-import { compareNames } from './sortable'
 import type { BgpNeighborState, ConfigOp } from './vyosApi'
 
-export const bgpPath = (...rest: string[]) => ['protocols', 'bgp', ...rest]
+/** Where the routing protocols of the router itself are. Those of a VRF are at
+ * `vrf name <name> protocols`, with the same options. */
+export const ROUTER_PROTOCOLS = ['protocols']
+
+/** A path below BGP. `root` is where its routing protocols are. */
+export const bgpPath = (root: string[], ...rest: string[]) => [...root, 'bgp', ...rest]
 
 const MAX_AS = 4294967294
 
-// --- settings ---------------------------------------------------------------
-
-export interface BgpSettings {
-  systemAs: string
-  routerId: string
-}
-
-export interface Bgp extends BgpSettings {
-  enabled: boolean
-}
-
-const SETTINGS_PATHS: FieldPaths<BgpSettings> = { systemAs: ['system-as'], routerId: ['parameters', 'router-id'] }
-
-export function parseBgp(protocols: unknown): Bgp {
-  const bgp = child(protocols, 'bgp')
-  return { ...readFields(bgp, { systemAs: '', routerId: '' }, SETTINGS_PATHS), enabled: bgp !== undefined }
-}
-
-export function bgpSettingsToOps(before: BgpSettings, after: BgpSettings): ConfigOp[] {
-  return fieldOps(bgpPath(), before, after, SETTINGS_PATHS)
-}
-
-export const systemAsError = (input: string) => numberError(input, 1, MAX_AS)
+export const asNumberError = (input: string) => numberError(input, 1, MAX_AS)
 
 export function remoteAsError(input: string): string | undefined {
   const value = input.trim()
-  if (['', 'external', 'internal', 'auto'].includes(value) || !numberError(value, 1, MAX_AS)) return
+  if (['', 'external', 'internal', 'auto'].includes(value) || !asNumberError(value)) return
   return `Enter a number from 1 to ${MAX_AS}, external, internal or auto.`
 }
+
+/** VyOS accepts 1 and 2, but its routing service doesn't. */
+export function holdTimeError(input: string): string | undefined {
+  return ['1', '2'].includes(input.trim()) ? 'Enter 0, or at least 3.' : numberError(input, 0, 65535)
+}
+
+/** The routing service only gets both times together. */
+export function timesHint(keepalive: string, holdtime: string): string | undefined {
+  if (!keepalive.trim() === !holdtime.trim()) return
+  return 'The keepalive interval and the hold time have no effect without each other.'
+}
+
+export interface Bgp {
+  enabled: boolean
+  systemAs: string
+  requiresPolicy: boolean
+  deterministicMed: boolean
+}
+
+/** What the forms of BGP need to know about its settings. */
+export function parseBgp(protocols: unknown): Bgp {
+  const bgp = child(protocols, 'bgp')
+  const blank = { systemAs: '', requiresPolicy: false, deterministicMed: false }
+  return {
+    ...readFields(bgp, blank, {
+      systemAs: ['system-as'],
+      requiresPolicy: ['parameters', 'ebgp-requires-policy'],
+      deterministicMed: ['parameters', 'deterministic-med'],
+    }),
+    enabled: bgp !== undefined,
+  }
+}
+
+// --- address families -------------------------------------------------------
+
+export const BGP_FAMILIES = [
+  { key: 'ipv4', label: 'IPv4', node: 'ipv4-unicast', isIpv6: false },
+  { key: 'ipv6', label: 'IPv6', node: 'ipv6-unicast', isIpv6: true },
+] as const
+
+export type BgpFamilyInfo = (typeof BGP_FAMILIES)[number]
+export type BgpFamily = BgpFamilyInfo['key']
+
+export const familyOf = (prefix: string): BgpFamilyInfo => BGP_FAMILIES[prefix.includes(':') ? 1 : 0]
 
 // --- neighbors and peer groups ----------------------------------------------
 
 export type BgpPeerKind = 'neighbor' | 'peer-group'
 
-export const BGP_FAMILIES = [
-  { key: 'ipv4', label: 'IPv4', node: 'ipv4-unicast' },
-  { key: 'ipv6', label: 'IPv6', node: 'ipv6-unicast' },
-] as const
-
-export type BgpFamily = (typeof BGP_FAMILIES)[number]['key']
-
 /** The routes of one address family. Without its node, none are exchanged,
  * and with an empty one they are. */
 export interface BgpPeerFamily {
   active: boolean
-  nexthopSelf: boolean
-  removePrivateAs: boolean
+  routeMapIn: string
+  routeMapOut: string
+  prefixListIn: string
+  prefixListOut: string
+  asPathListIn: string
+  asPathListOut: string
+  accessListIn: string
+  accessListOut: string
+  unsuppressMap: string
+  orfSend: boolean
+  orfReceive: boolean
   softReconfiguration: boolean
+  nexthopSelf: boolean
+  nexthopSelfForce: boolean
+  /** Only for IPv6. */
+  nexthopLocalUnchanged: boolean
+  /** All three attributes if none of the next ones is chosen. */
+  unchanged: boolean
+  unchangedAsPath: boolean
+  unchangedMed: boolean
+  unchangedNextHop: boolean
+  asOverride: boolean
+  allowOwnAs: boolean
+  allowOwnAsNumber: string
+  removePrivateAs: boolean
+  removePrivateAsAll: boolean
   maximumPrefix: string
+  maximumPrefixOut: string
+  weight: string
+  defaultOriginate: boolean
+  defaultOriginateRouteMap: string
+  advertiseMap: string
+  existMap: string
+  nonExistMap: string
+  noStandardCommunities: boolean
+  noExtendedCommunities: boolean
+  routeReflectorClient: boolean
+  routeServerClient: boolean
+  addpathAll: boolean
+  addpathPerAs: boolean
 }
 
-export interface BgpPeerValues {
-  remoteAs: string
-  /** Only neighbors can have one. */
-  peerGroup: string
+const FAMILY_PATHS: FieldPaths<BgpPeerFamily> = {
+  active: [],
+  routeMapIn: ['route-map', 'import'],
+  routeMapOut: ['route-map', 'export'],
+  prefixListIn: ['prefix-list', 'import'],
+  prefixListOut: ['prefix-list', 'export'],
+  asPathListIn: ['filter-list', 'import'],
+  asPathListOut: ['filter-list', 'export'],
+  accessListIn: ['distribute-list', 'import'],
+  accessListOut: ['distribute-list', 'export'],
+  unsuppressMap: ['unsuppress-map'],
+  orfSend: ['capability', 'orf', 'prefix-list', 'send'],
+  orfReceive: ['capability', 'orf', 'prefix-list', 'receive'],
+  softReconfiguration: ['soft-reconfiguration', 'inbound'],
+  nexthopSelf: ['nexthop-self'],
+  nexthopSelfForce: ['nexthop-self', 'force'],
+  nexthopLocalUnchanged: ['nexthop-local', 'unchanged'],
+  unchanged: ['attribute-unchanged'],
+  unchangedAsPath: ['attribute-unchanged', 'as-path'],
+  unchangedMed: ['attribute-unchanged', 'med'],
+  unchangedNextHop: ['attribute-unchanged', 'next-hop'],
+  asOverride: ['as-override'],
+  allowOwnAs: ['allowas-in'],
+  allowOwnAsNumber: ['allowas-in', 'number'],
+  removePrivateAs: ['remove-private-as'],
+  removePrivateAsAll: ['remove-private-as', 'all'],
+  maximumPrefix: ['maximum-prefix'],
+  maximumPrefixOut: ['maximum-prefix-out'],
+  weight: ['weight'],
+  defaultOriginate: ['default-originate'],
+  defaultOriginateRouteMap: ['default-originate', 'route-map'],
+  advertiseMap: ['conditionally-advertise', 'advertise-map'],
+  existMap: ['conditionally-advertise', 'exist-map'],
+  nonExistMap: ['conditionally-advertise', 'non-exist-map'],
+  noStandardCommunities: ['disable-send-community', 'standard'],
+  noExtendedCommunities: ['disable-send-community', 'extended'],
+  routeReflectorClient: ['route-reflector-client'],
+  routeServerClient: ['route-server-client'],
+  addpathAll: ['addpath-tx-all'],
+  addpathPerAs: ['addpath-tx-per-as'],
+}
+
+export const blankBgpPeerFamily = (): BgpPeerFamily => ({
+  active: false,
+  routeMapIn: '',
+  routeMapOut: '',
+  prefixListIn: '',
+  prefixListOut: '',
+  asPathListIn: '',
+  asPathListOut: '',
+  accessListIn: '',
+  accessListOut: '',
+  unsuppressMap: '',
+  orfSend: false,
+  orfReceive: false,
+  softReconfiguration: false,
+  nexthopSelf: false,
+  nexthopSelfForce: false,
+  nexthopLocalUnchanged: false,
+  unchanged: false,
+  unchangedAsPath: false,
+  unchangedMed: false,
+  unchangedNextHop: false,
+  asOverride: false,
+  allowOwnAs: false,
+  allowOwnAsNumber: '',
+  removePrivateAs: false,
+  removePrivateAsAll: false,
+  maximumPrefix: '',
+  maximumPrefixOut: '',
+  weight: '',
+  defaultOriginate: false,
+  defaultOriginateRouteMap: '',
+  advertiseMap: '',
+  existMap: '',
+  nonExistMap: '',
+  noStandardCommunities: false,
+  noExtendedCommunities: false,
+  routeReflectorClient: false,
+  routeServerClient: false,
+  addpathAll: false,
+  addpathPerAs: false,
+})
+
+/** Options with a node of their own that has further options. */
+const FAMILY_NODES = [
+  [],
+  ...[
+    'route-map',
+    'prefix-list',
+    'filter-list',
+    'distribute-list',
+    'capability',
+    'soft-reconfiguration',
+    'nexthop-self',
+    'nexthop-local',
+    'attribute-unchanged',
+    'allowas-in',
+    'remove-private-as',
+    'default-originate',
+    'conditionally-advertise',
+    'disable-send-community',
+  ].map((name) => [name]),
+]
+
+/** Without the options of what is switched off. */
+function cleanFamily(family: BgpPeerFamily): BgpPeerFamily {
+  if (!family.active) return blankBgpPeerFamily()
+  return {
+    ...family,
+    ...(!family.nexthopSelf && { nexthopSelfForce: false }),
+    ...(!family.unchanged && { unchangedAsPath: false, unchangedMed: false, unchangedNextHop: false }),
+    ...(!family.allowOwnAs && { allowOwnAsNumber: '' }),
+    ...(!family.removePrivateAs && { removePrivateAsAll: false }),
+    ...(!family.defaultOriginate && { defaultOriginateRouteMap: '' }),
+  }
+}
+
+/** The options that have a path of their own below the neighbor. */
+interface PeerFields {
   description: string
   password: Secret
   shutdown: boolean
   passive: boolean
-  ebgpMultihop: string
   updateSource: string
+  /** Only for neighbors with an address. */
+  sourceInterface: string
+  port: string
+  ebgpMultihop: string
+  ttlSecurity: string
+  disableConnectedCheck: boolean
+  /** Only neighbors have timers. */
+  keepalive: string
+  holdtime: string
+  connectTimer: string
+  advertisementInterval: string
+  bfd: boolean
+  bfdProfile: string
+  bfdControlPlane: boolean
+  bfdStrict: boolean
+  bfdStrictHoldTime: string
+  gracefulRestart: string
+  /** Only for neighbors. */
+  enforceFirstAs: boolean
+  solo: boolean
+  capabilityDynamic: boolean
+  capabilityExtendedNexthop: boolean
+  capabilitySoftwareVersion: boolean
+  overrideCapability: boolean
+  /** Only for neighbors. */
+  strictCapabilityMatch: boolean
+  disableCapabilityNegotiation: boolean
+  discardAttributes: string[]
+  withdrawAttribute: string
+}
+
+interface LinkFields {
+  remoteAs: string
+  /** Only neighbors can have one. */
+  peerGroup: string
+}
+
+export interface BgpPeerValues extends PeerFields, LinkFields {
+  /** Only for neighbors on an interface. */
+  v6only: boolean
+  localAs: string
+  /** The options below `local-as`, such as "no-prepend replace-as". */
+  localAsMode: string
+  localRole: string
+  localRoleStrict: boolean
   ipv4: BgpPeerFamily
   ipv6: BgpPeerFamily
 }
@@ -81,51 +296,86 @@ export interface BgpPeer extends BgpPeerValues {
   link: string[]
 }
 
-type PeerFields = Omit<BgpPeerValues, 'remoteAs' | 'peerGroup' | BgpFamily>
-
 const PEER_PATHS: FieldPaths<PeerFields> = {
   description: ['description'],
   password: ['password'],
   shutdown: ['shutdown'],
   passive: ['passive'],
-  ebgpMultihop: ['ebgp-multihop'],
   updateSource: ['update-source'],
+  sourceInterface: ['interface', 'source-interface'],
+  port: ['port'],
+  ebgpMultihop: ['ebgp-multihop'],
+  ttlSecurity: ['ttl-security', 'hops'],
+  disableConnectedCheck: ['disable-connected-check'],
+  keepalive: ['timers', 'keepalive'],
+  holdtime: ['timers', 'holdtime'],
+  connectTimer: ['timers', 'connect'],
+  advertisementInterval: ['advertisement-interval'],
+  bfd: ['bfd'],
+  bfdProfile: ['bfd', 'profile'],
+  bfdControlPlane: ['bfd', 'check-control-plane-failure'],
+  bfdStrict: ['bfd', 'strict'],
+  bfdStrictHoldTime: ['bfd', 'strict', 'hold-time'],
+  gracefulRestart: ['graceful-restart'],
+  enforceFirstAs: ['enforce-first-as'],
+  solo: ['solo'],
+  capabilityDynamic: ['capability', 'dynamic'],
+  capabilityExtendedNexthop: ['capability', 'extended-nexthop'],
+  capabilitySoftwareVersion: ['capability', 'software-version'],
+  overrideCapability: ['override-capability'],
+  strictCapabilityMatch: ['strict-capability-match'],
+  disableCapabilityNegotiation: ['disable-capability-negotiation'],
+  discardAttributes: ['path-attribute', 'discard'],
+  withdrawAttribute: ['path-attribute', 'treat-as-withdraw'],
 }
 
-type LinkFields = Pick<BgpPeerValues, 'remoteAs' | 'peerGroup'>
+const PEER_NODES = [['bfd'], ['bfd', 'strict'], ['ttl-security'], ['timers'], ['capability'], ['path-attribute']]
 
 const LINK_PATHS: FieldPaths<LinkFields> = { remoteAs: ['remote-as'], peerGroup: ['peer-group'] }
-
-const FAMILY_PATHS: FieldPaths<BgpPeerFamily> = {
-  active: [],
-  nexthopSelf: ['nexthop-self'],
-  removePrivateAs: ['remove-private-as'],
-  softReconfiguration: ['soft-reconfiguration', 'inbound'],
-  maximumPrefix: ['maximum-prefix'],
-}
-
-export const blankBgpPeerFamily = (): BgpPeerFamily => ({
-  active: false,
-  nexthopSelf: false,
-  removePrivateAs: false,
-  softReconfiguration: false,
-  maximumPrefix: '',
-})
 
 export const blankBgpPeer = (): BgpPeerValues => ({
   remoteAs: '',
   peerGroup: '',
+  v6only: false,
   description: '',
   password: undefined,
   shutdown: false,
   passive: false,
-  ebgpMultihop: '',
   updateSource: '',
+  sourceInterface: '',
+  port: '',
+  ebgpMultihop: '',
+  ttlSecurity: '',
+  disableConnectedCheck: false,
+  keepalive: '',
+  holdtime: '',
+  connectTimer: '',
+  advertisementInterval: '',
+  bfd: false,
+  bfdProfile: '',
+  bfdControlPlane: false,
+  bfdStrict: false,
+  bfdStrictHoldTime: '',
+  gracefulRestart: '',
+  enforceFirstAs: false,
+  solo: false,
+  capabilityDynamic: false,
+  capabilityExtendedNexthop: false,
+  capabilitySoftwareVersion: false,
+  overrideCapability: false,
+  strictCapabilityMatch: false,
+  disableCapabilityNegotiation: false,
+  discardAttributes: [],
+  withdrawAttribute: '',
+  localAs: '',
+  localAsMode: '',
+  localRole: '',
+  localRoleStrict: false,
   ipv4: blankBgpPeerFamily(),
   ipv6: blankBgpPeerFamily(),
 })
 
-export const bgpPeerPath = (kind: BgpPeerKind, name: string) => bgpPath(kind, name)
+export const bgpPeerPath = (root: string[], kind: BgpPeerKind, name: string) => bgpPath(root, kind, name)
 
 /** Whether the neighbor is given by the interface it is connected to. */
 export const isInterfaceNeighbor = (kind: BgpPeerKind, name: string) =>
@@ -133,55 +383,180 @@ export const isInterfaceNeighbor = (kind: BgpPeerKind, name: string) =>
 
 /** VyOS only accepts the remote AS and the group of a neighbor on an
  * interface below `interface`. */
-function linkPath(kind: BgpPeerKind, name: string, node?: unknown): string[] {
+function linkPath(kind: BgpPeerKind, name: string, v6only: boolean): string[] {
   if (!isInterfaceNeighbor(kind, name)) return []
-  const v6only = child(child(node, 'interface'), 'v6only')
-  return Object.keys(isRecord(v6only) ? v6only : {}).length > 0 ? ['interface', 'v6only'] : ['interface']
+  return v6only ? ['interface', 'v6only'] : ['interface']
+}
+
+const isUsed = (node: unknown) => isRecord(node) && Object.keys(node).length > 0
+
+const firstName = (node: unknown) => (isRecord(node) ? (Object.keys(node)[0] ?? '') : '')
+
+function parseLocalAsMode(options: unknown): string {
+  const noPrepend = child(options, 'no-prepend')
+  if (noPrepend === undefined) return ''
+  return child(noPrepend, 'replace-as') === undefined ? 'no-prepend' : 'no-prepend replace-as'
 }
 
 export function parseBgpPeers(protocols: unknown, kind: BgpPeerKind): BgpPeer[] {
-  const peers = child(child(protocols, 'bgp'), kind)
-  return Object.entries(isRecord(peers) ? peers : {})
-    .sort(([a], [b]) => compareNames(a, b))
-    .map(([name, node]) => {
-      const link = linkPath(kind, name, node)
-      const family = (afi: string) =>
-        readFields(child(child(node, 'address-family'), afi), blankBgpPeerFamily(), FAMILY_PATHS)
-      return {
-        ...blankBgpPeer(),
-        ...readFields<PeerFields>(node, blankBgpPeer(), PEER_PATHS),
-        ...readFields<LinkFields>(link.reduce(child, node), { remoteAs: '', peerGroup: '' }, LINK_PATHS),
-        ipv4: family('ipv4-unicast'),
-        ipv6: family('ipv6-unicast'),
-        name,
-        hasPassword: child(node, 'password') !== undefined,
-        link,
-      }
-    })
+  return childEntries(child(protocols, 'bgp'), kind).map(([name, node]) => {
+    const v6only = isUsed(child(child(node, 'interface'), 'v6only'))
+    const link = linkPath(kind, name, v6only)
+    const localAs = firstName(child(node, 'local-as'))
+    const localRole = firstName(child(node, 'local-role'))
+    const family = (afi: string) =>
+      readFields(child(child(node, 'address-family'), afi), blankBgpPeerFamily(), FAMILY_PATHS)
+    return {
+      ...blankBgpPeer(),
+      ...readFields<PeerFields>(node, blankBgpPeer(), PEER_PATHS),
+      ...readFields<LinkFields>(link.reduce(child, node), { remoteAs: '', peerGroup: '' }, LINK_PATHS),
+      v6only,
+      localAs,
+      localAsMode: parseLocalAsMode(['local-as', localAs].reduce(child, node)),
+      localRole,
+      localRoleStrict: ['local-role', localRole, 'strict'].reduce(child, node) !== undefined,
+      ipv4: family('ipv4-unicast'),
+      ipv6: family('ipv6-unicast'),
+      name,
+      hasPassword: child(node, 'password') !== undefined,
+      link,
+    }
+  })
+}
+
+/** For a list that VyOS allows only one name in, with options below it such as
+ * "no-prepend replace-as". */
+function nameOps(path: string[], before: [name: string, options: string], after: [name: string, options: string]): ConfigOp[] {
+  const [oldName, oldOptions] = before
+  const [name, options] = after
+  if (name === oldName && (!name || options === oldOptions)) return []
+  const ops: ConfigOp[] = []
+  if (oldName && name !== oldName) ops.push({ op: 'delete', path })
+  if (name === oldName && oldOptions) ops.push({ op: 'delete', path: [...path, name, oldOptions.split(' ')[0]] })
+  if (name && (options || name !== oldName)) {
+    ops.push({ op: 'set', path: [...path, name, ...options.split(' ').filter(Boolean)] })
+  }
+  return ops
 }
 
 export function bgpPeerToOps(
+  root: string[],
   kind: BgpPeerKind,
   name: string,
   before: BgpPeer | undefined,
   after: BgpPeerValues,
 ): ConfigOp[] {
-  const base = bgpPeerPath(kind, name)
+  const base = bgpPeerPath(root, kind, name)
   const old = before ?? blankBgpPeer()
+  const link = linkPath(kind, name, after.v6only)
+  const hasMoved = before !== undefined && before.link.length !== link.length
+  const linkOps = hasMoved
+    ? [
+        { op: 'delete', path: [...base, ...(before.v6only ? before.link : link.slice(0, 1))] } satisfies ConfigOp,
+        ...fieldOps<LinkFields>([...base, ...link], blankBgpPeer(), after, LINK_PATHS),
+      ]
+    : fieldOps<LinkFields>([...base, ...link], old, after, LINK_PATHS)
+  const values = {
+    ...after,
+    ...(!after.bfd && { bfdProfile: '', bfdControlPlane: false }),
+    ...(!(after.bfd && after.bfdStrict) && { bfdStrict: false, bfdStrictHoldTime: '' }),
+  }
+
   const ops = [
-    ...fieldOps<LinkFields>([...base, ...(before?.link ?? linkPath(kind, name))], old, after, LINK_PATHS),
-    ...fieldOps<PeerFields>(base, old, after, PEER_PATHS),
+    ...linkOps,
+    ...fieldOps<PeerFields>(base, old, values, PEER_PATHS, [
+      ...PEER_NODES,
+      // An empty one still excludes the multihop TTL.
+      ...(link.length === 0 ? [['interface']] : []),
+    ]),
+    ...nameOps([...base, 'local-as'], [old.localAs, old.localAsMode], [after.localAs.trim(), after.localAsMode]),
+    ...nameOps(
+      [...base, 'local-role'],
+      [old.localRole, old.localRoleStrict ? 'strict' : ''],
+      [after.localRole, after.localRoleStrict ? 'strict' : ''],
+    ),
     ...BGP_FAMILIES.flatMap(({ key, node }) =>
-      fieldOps(
-        [...base, 'address-family', node],
-        old[key],
-        after[key].active ? after[key] : blankBgpPeerFamily(),
-        FAMILY_PATHS,
-        [[]],
-      ),
+      fieldOps([...base, 'address-family', node], old[key], cleanFamily(after[key]), FAMILY_PATHS, FAMILY_NODES),
     ),
   ]
   return !before && ops.length === 0 ? [{ op: 'set', path: base }] : ops
+}
+
+// --- what the settings of a neighbor mean -------------------------------------
+
+/** Whether a neighbor is in the own AS. Undefined if only the neighbor knows. */
+export function isInternalAs(remoteAs: string, systemAs: string): boolean | undefined {
+  const value = remoteAs.trim()
+  if (value === '' || value === 'auto') return
+  return value === 'internal' || value === systemAs.trim()
+}
+
+type FamilyFilters = Pick<
+  BgpPeerFamily,
+  'active' | 'routeMapIn' | 'routeMapOut' | 'prefixListIn' | 'prefixListOut' | 'asPathListIn' | 'asPathListOut' | 'accessListIn' | 'accessListOut' | 'unsuppressMap'
+>
+
+const FILTERS_IN = ['routeMapIn', 'prefixListIn', 'asPathListIn', 'accessListIn'] as const
+const FILTERS_OUT = ['routeMapOut', 'prefixListOut', 'asPathListOut', 'accessListOut', 'unsuppressMap'] as const
+
+/** The names of the filters of a family, of the neighbor itself or else of
+ * its group, as FRR uses them. */
+export function filtersOf(own: FamilyFilters, group?: FamilyFilters) {
+  const names = (keys: readonly (keyof Omit<FamilyFilters, 'active'>)[]) =>
+    keys.map((key) => own[key].trim() || group?.[key] || '').filter(Boolean)
+  return { in: names(FILTERS_IN), out: names(FILTERS_OUT) }
+}
+
+/** The families whose routes are exchanged without a filter in one direction
+ * or both. */
+export function unfilteredFamilies(peer: Pick<BgpPeerValues, BgpFamily>, group?: Pick<BgpPeerValues, BgpFamily>) {
+  return BGP_FAMILIES.flatMap(({ key, label }) => {
+    if (!peer[key].active && !group?.[key].active) return []
+    const filters = filtersOf(peer[key], group?.[key])
+    const missingIn = filters.in.length === 0
+    const missingOut = filters.out.length === 0
+    return missingIn || missingOut ? [{ label, in: missingIn, out: missingOut }] : []
+  })
+}
+
+/** A change of these ends the session, which then starts anew. */
+const RESTARTING: (keyof BgpPeerValues)[] = [
+  'remoteAs',
+  'peerGroup',
+  'v6only',
+  'password',
+  'passive',
+  'updateSource',
+  'sourceInterface',
+  'port',
+  'ebgpMultihop',
+  'ttlSecurity',
+  'disableConnectedCheck',
+  'gracefulRestart',
+  'capabilityExtendedNexthop',
+  'localAs',
+  'localAsMode',
+]
+const RESTARTING_IN_FAMILY: (keyof BgpPeerFamily)[] = [
+  'active',
+  'orfSend',
+  'orfReceive',
+  'routeReflectorClient',
+  'routeServerClient',
+  'addpathAll',
+  'addpathPerAs',
+]
+
+/** `group` is the peer group, whose routes the neighbor exchanges anyway. */
+export function restartsSession(before: BgpPeerValues, after: BgpPeerValues, group?: BgpPeerValues): boolean {
+  return (
+    RESTARTING.some((key) => (before[key] ?? '') !== (after[key] ?? '')) ||
+    BGP_FAMILIES.some(({ key: family }) =>
+      RESTARTING_IN_FAMILY.some(
+        (key) => before[family][key] !== after[family][key] && !(key === 'active' && group?.[family].active),
+      ),
+    )
+  )
 }
 
 /** The live prefixes of a neighbor: "IPv4: 3 received, 14 sent". */
@@ -193,33 +568,4 @@ export function describePrefixes({ families }: BgpNeighborState): string {
       return `${label}: ${count(received, 'received')}${sent === undefined ? '' : `, ${count(sent, 'sent')}`}`
     })
     .join('; ')
-}
-
-// --- networks and redistribution ----------------------------------------------
-
-export interface BgpNetwork {
-  prefix: string
-}
-
-const familyOf = (prefix: string): BgpFamily => (prefix.includes(':') ? 'ipv6' : 'ipv4')
-
-const familyNode = (family: BgpFamily) => BGP_FAMILIES.find(({ key }) => key === family)!.node
-
-export const bgpNetworkPath = (prefix: string) =>
-  bgpPath('address-family', familyNode(familyOf(prefix)), 'network', prefix)
-
-export const bgpRedistributePath = (family: BgpFamily) => bgpPath('address-family', familyNode(family), 'redistribute')
-
-export function parseBgpNetworks(protocols: unknown): BgpNetwork[] {
-  return BGP_FAMILIES.flatMap(({ node }) => {
-    const networks = ['bgp', 'address-family', node, 'network'].reduce(child, protocols)
-    return Object.keys(isRecord(networks) ? networks : {})
-      .sort(compareNames)
-      .map((prefix) => ({ prefix }))
-  })
-}
-
-export const BGP_REDISTRIBUTE_SOURCES: Record<BgpFamily, string[]> = {
-  ipv4: ['babel', 'connected', 'isis', 'kernel', 'nhrp', 'ospf', 'rip', 'static'],
-  ipv6: ['babel', 'connected', 'isis', 'kernel', 'nhrp', 'ospfv3', 'ripng', 'static'],
 }

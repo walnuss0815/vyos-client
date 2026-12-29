@@ -212,11 +212,11 @@ describe('queuedRows', () => {
       root: ['protocols'],
       tree: { bgp: { neighbor: { '2001:db8::1': { 'remote-as': '65001' } } } },
       changes: action(
-        set([...bgpPeerPath('neighbor', '192.0.2.1'), 'remote-as'], '65002'),
-        set([...bgpPeerPath('neighbor', '2001:db8::1'), 'remote-as'], '65003'),
+        set([...bgpPeerPath(['protocols'], 'neighbor', '192.0.2.1'), 'remote-as'], '65002'),
+        set([...bgpPeerPath(['protocols'], 'neighbor', '2001:db8::1'), 'remote-as'], '65003'),
       ),
       parse: (protocols) => parseBgpPeers(protocols, 'neighbor'),
-      path: (peer) => bgpPeerPath('neighbor', peer.name),
+      path: (peer) => bgpPeerPath(['protocols'], 'neighbor', peer.name),
     })
     expect(Object.fromEntries(rows.map((r) => [r.name, r.queued]))).toEqual({
       '192.0.2.1': 'new',

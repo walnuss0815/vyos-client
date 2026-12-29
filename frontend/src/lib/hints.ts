@@ -50,7 +50,7 @@ export function bgpHints(names: string[], stateOf: (name: string) => BgpNeighbor
   return names.flatMap((name): Hint[] => {
     const neighbor = stateOf(name)
     if (!neighbor || bgpStatus(neighbor) !== 'connecting') return []
-    return [{ text: `BGP neighbor ${name} is not connected`, to: '/protocols/bgp', severity: 'yellow' }]
+    return [{ text: `BGP neighbor ${name} is not connected`, to: '/protocols/bgp/neighbors', severity: 'yellow' }]
   })
 }
 

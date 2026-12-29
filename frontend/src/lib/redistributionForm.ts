@@ -9,11 +9,14 @@ export interface Redistribution {
   metric: string
   /** Only OSPF has it. */
   metricType: string
+  routeMap: string
 }
 
-const PATHS: FieldPaths<Omit<Redistribution, 'source'>> = { metric: ['metric'], metricType: ['metric-type'] }
+type Options = Omit<Redistribution, 'source'>
 
-export const blankRedistribution = (): Redistribution => ({ source: '', metric: '', metricType: '' })
+const PATHS: FieldPaths<Options> = { metric: ['metric'], metricType: ['metric-type'], routeMap: ['route-map'] }
+
+export const blankRedistribution = (): Redistribution => ({ source: '', metric: '', metricType: '', routeMap: '' })
 
 /** The path below the protocol's `redistribute` node. */
 export const redistributionPath = (path: string[], source: string) => [...path, ...source.split(' ')]
@@ -26,7 +29,7 @@ export function parseRedistributions(node: unknown): Redistribution[] {
         : [[source, options] as const],
     )
     .map(([source, options]) => ({
-      ...readFields<Omit<Redistribution, 'source'>>(options, { metric: '', metricType: '' }, PATHS),
+      ...readFields<Options>(options, blankRedistribution(), PATHS),
       source,
     }))
 }
@@ -37,6 +40,6 @@ export function redistributionToOps(
   after: Redistribution,
 ): ConfigOp[] {
   const base = redistributionPath(path, after.source)
-  const ops = fieldOps<Omit<Redistribution, 'source'>>(base, before ?? blankRedistribution(), after, PATHS)
+  const ops = fieldOps<Options>(base, before ?? blankRedistribution(), after, PATHS)
   return before ? ops : [{ op: 'set', path: base }, ...ops]
 }

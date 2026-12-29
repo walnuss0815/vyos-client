@@ -44,7 +44,9 @@ it("opens an area's first tab from its bare URL", async () => {
 
 it.each([
   ['/routes', '/protocols/live', 'Protocols'],
-  ['/routes/bgp?a=1#b', '/protocols/bgp?a=1#b', 'Protocols'],
+  ['/routes/ospf?a=1#b', '/protocols/ospf?a=1#b', 'Protocols'],
+  ['/routes/bgp', '/protocols/bgp/neighbors', 'BGP'],
+  ['/protocols/bgp', '/protocols/bgp/neighbors', 'BGP'],
   ['/dhcp', '/service/dhcp-server/networks', 'DHCP server'],
   ['/dhcp/networks', '/service/dhcp-server/networks', 'DHCP server'],
   ['/dhcp/leases?a=1#b', '/service/dhcp-server/leases?a=1#b', 'DHCP server'],

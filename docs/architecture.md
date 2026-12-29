@@ -1536,6 +1536,36 @@ many customers fit, and finds what the commit would reject. Checked with real tr
   NAT rules. See "Tunnels and other virtual interfaces" for what that does to tunnels
   through a VRF.
 
+## BGP: what VyOS and its routing service do with the settings
+
+The pages below Protocols > BGP get the place of the routing protocols from
+`BgpPages`: `protocols` for the router itself. A VRF has the same options at
+`vrf name <name> protocols`, except for the two queue limits, which exist only once.
+
+- **Filters:** VyOS switches off FRR's `ebgp-requires-policy`. A neighbor in
+  another AS without a filter then exchanges everything. With the parameter, it
+  exchanges nothing in that direction. Prefix list, route map, AS path list, access
+  list and the `unsuppress-map` count as a filter.
+- **Missing lists:** VyOS rejects a missing route map or prefix list of a neighbor.
+  It accepts one in `filter-list`, `distribute-list`, `default-originate`,
+  `network` and `redistribute`, and then nothing passes.
+- **Restarts:** changes of the system AS, router ID, graceful restart,
+  `suppress-fib-pending`, `reject-as-sets`, `as-notation` and the confederation
+  identifier end all sessions. For a neighbor, these are its addresses, password,
+  TTL options, port, own AS, some capabilities and address families.
+  `restartsAllSessions` and `restartsSession` have the lists. Filters and timers
+  don't restart anything, and new timers and roles wait for the next start.
+- **Empty nodes:** VyOS rejects an empty `ttl-security` next to `ebgp-multihop`,
+  `conditionally-advertise`, `tcp-keepalive`, `distance` and `bmp`. An empty
+  `attribute-unchanged` means all three attributes.
+- **Rejected by FRR:** a hold time of 1 or 2, and only some of the four values of
+  dampening. The message of VyOS then doesn't say why.
+- **No effect:** `path-limit` of an IPv6 network never reaches FRR, and the keepalive
+  interval does nothing without the hold time. `parameters distance` is the same as
+  the distance of IPv4.
+- The BGP of the router can't be removed as long as a VRF has BGP. VyOS 2025.11
+  can't delete a VRF together with its BGP.
+
 ## Load Balancing: two unrelated features, one config-tree prefix
 
 `load-balancing wan` (multi-uplink failover/distribution) and

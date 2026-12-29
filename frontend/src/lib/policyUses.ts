@@ -24,7 +24,7 @@ const ACCESS_LIST_LEAVES = [
 ]
 
 /** Everything in the configuration that uses a list or route map, such as
- * "Protocols: BGP neighbor 192.0.2.1". */
+ * "BGP: Neighbor 192.0.2.1". */
 export function policyUses(config: unknown, node: PolicyNode, name: string): string[] {
   const uses = new Set<string>()
 
