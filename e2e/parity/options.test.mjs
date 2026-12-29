@@ -162,7 +162,11 @@ test('unusedExceptions returns patterns without a match or a pinned version', ()
     exception('no-page', 'system name', ['2024.01']),
     exception('untested', 'system name', ['2025.11']),
   ]
-  assert.deepEqual(unusedExceptions(exceptions, versions), ['service **', 'system name', 'system name'])
+  assert.deepEqual(unusedExceptions(exceptions, versions), [
+    { pattern: 'service **', kind: 'left-out', versions: undefined, isGone: true },
+    { pattern: 'system name', kind: 'no-page', versions: ['2024.01'], isGone: false },
+    { pattern: 'system name', kind: 'untested', versions: ['2025.11'], isGone: false },
+  ])
 })
 
 test('unusedExceptions keeps a missing exception only while a version lacks the option', () => {
@@ -170,12 +174,13 @@ test('unusedExceptions keeps a missing exception only while a version lacks the 
     { tag: '2025.11', options },
     { tag: '2026.02', options: renamed },
   ]
-  const unused = (pattern, tags) => unusedExceptions([exception('missing', pattern, tags)], versions)
+  const unused = (pattern, tags) =>
+    unusedExceptions([exception('missing', pattern, tags)], versions).map(({ isGone }) => ({ isGone }))
   assert.deepEqual(unused('system host-name', ['2026.02']), [])
   assert.deepEqual(unused('system host-name'), [])
-  assert.deepEqual(unused('system host-name', ['2025.11']), ['system host-name'])
-  assert.deepEqual(unused('system host-name', ['2024.01']), ['system host-name'])
-  assert.deepEqual(unused('service ssh', ['2026.02']), ['service ssh'])
+  assert.deepEqual(unused('system host-name', ['2025.11']), [{ isGone: false }])
+  assert.deepEqual(unused('system host-name', ['2024.01']), [{ isGone: false }])
+  assert.deepEqual(unused('service ssh', ['2026.02']), [{ isGone: true }])
 })
 
 test('placeless removes interface type and VLAN, firewall chain and VRF', () => {
@@ -187,6 +192,14 @@ test('placeless removes interface type and VLAN, firewall chain and VRF', () => 
     placeless('firewall ipv6 input filter rule <v> log'),
   )
   assert.equal(placeless('vrf name <v> protocols bgp system-as'), placeless('protocols bgp system-as'))
+})
+
+test('placeless keeps the tag of a VLAN itself', () => {
+  assert.equal(placeless('interfaces ethernet <v> vif <v>'), 'interfaces <v> vif <v>')
+  assert.equal(placeless('interfaces vpp bonding <v> vif <v>'), 'interfaces <v> vif <v>')
+  assert.equal(placeless('interfaces bonding <v> vif-s <v>'), 'interfaces <v> vif-s <v>')
+  assert.equal(placeless('interfaces bonding <v> vif-s <v> vif-c <v>'), 'interfaces <v> vif-s <v> vif-c <v>')
+  assert.equal(placeless('interfaces ethernet <v>'), 'interfaces <v>')
 })
 
 test('placeless keeps options apart that only share a name', () => {
@@ -207,10 +220,10 @@ test('difference finds added and removed options and changed defaults', () => {
   })
 })
 
-test('groupPlaces counts the places of an option', () => {
+test('groupPlaces collects the places of an option', () => {
   const groups = groupPlaces(['interfaces ethernet <v> mtu', 'system host-name', 'interfaces bonding <v> mtu'])
   assert.deepEqual(groups, [
-    { option: placeless('interfaces ethernet <v> mtu'), places: 2 },
-    { option: 'system host-name', places: 1 },
+    { option: 'interfaces <v> mtu', places: ['interfaces ethernet <v> mtu', 'interfaces bonding <v> mtu'] },
+    { option: 'system host-name', places: ['system host-name'] },
   ])
 })
