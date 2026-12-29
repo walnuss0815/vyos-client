@@ -1410,6 +1410,30 @@ Checked with real traffic on the oldest supported release and on rolling:
 - `show policy route` has columns for hits, but VyOS looks for the counters in a
   chain that doesn't exist. So there is no button for them.
 
+## Route maps and access lists: what FRR does with them
+
+VyOS checks little here and hands the rules to FRR. Checked with real routes on
+rolling:
+
+- An access list only filters routes. Its source is compared with the address of the
+  route, and the destination of an extended list (100 to 199, 2000 to 2699) with its
+  **netmask**, not with an address that traffic goes to. A network without an inverse
+  mask stands for one address, and one with bits that the mask ignores, such as
+  192.0.2.7 with 0.0.0.255, never matches.
+- IPv4 access lists need a number: VyOS ends with a Python error for names.
+- If a rule goes on with another one (`on-match` or `continue`), a later rule has to
+  match too, or the route is denied. It is accepted if there is no later rule. A jump
+  to a missing number ends at the next higher one, and FRR rejects a jump backwards.
+- A route matches either the IPv4 or the IPv6 conditions of a rule, never both.
+- A condition that a protocol doesn't know, such as the length of a prefix in BGP, is
+  missing there without an error, and the rule matches more than it seems to.
+- Lists that VyOS doesn't look for, such as access lists and AS path lists, can be
+  missing: the rule then never matches. A missing route map in `call` is ignored.
+- `as-path prepend` together with `prepend-last-as` passes the commit, but BGP drops
+  the whole rule.
+- VyOS refuses to delete some lists that are in use, and not others. `policyUses.ts`
+  finds all uses, and the page asks before it deletes one.
+
 ## NAT rules: load balancing, mappings and names
 
 Checked with real traffic on the oldest supported release and on rolling:

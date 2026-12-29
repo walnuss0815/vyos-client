@@ -1,15 +1,16 @@
-import { Fieldset, SimpleGrid, Stack } from '@mantine/core'
+import { Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import { usePolicyNames } from '../../hooks/usePolicyNames'
 import { descriptionError, numberError } from '../../lib/fieldChecks'
+import { fieldOf, missingError } from '../../lib/formFields'
 import {
   asPathError,
   blankRouteMapRule,
-  communityError,
+  isBlank,
   metricError,
   ROUTE_MAP_PROTOCOLS,
   routeMapRuleToOps,
-  WELL_KNOWN_COMMUNITIES,
+  routeMapRuleWarnings,
   type RouteMapRule,
   type RouteMapRuleValues,
 } from '../../lib/routeMapForm'
@@ -17,12 +18,13 @@ import { nextRuleNumber, ruleNumberError } from '../../lib/ruleNumbers'
 import { queueChanges } from '../../store/pendingChanges'
 import CheckField from '../CheckField'
 import FormDrawer from '../FormDrawer'
-import ListField from '../ListField'
 import OptionalFieldset from '../OptionalFieldset'
 import SelectField from '../SelectField'
 import SuggestField from '../SuggestField'
 import TextField from '../TextField'
 import type { PolicyRuleFormProps } from './PolicySection'
+import RouteMapChangeGroups from './RouteMapChangeGroups'
+import RouteMapMatchGroups from './RouteMapMatchGroups'
 
 const MAX_32_BIT = 4294967295
 
@@ -35,31 +37,34 @@ export default function RouteMapRuleForm({ kind, list, rule, rules, onClose }: P
   const number = numberInput.trim()
   const target = `${kind} ${list} rule ${number}`
   const ops = routeMapRuleToOps({ list, number }, rule, values)
-  const { action, call, goto, next, addCommunities, replaceCommunities, removeCommunities, removeCommunityList } = values
+  const { action, call, goto, next, continueWith } = values
+  // `continue` is an older way to write the same. Once it is emptied, the field
+  // is for the usual one.
+  const jump = continueWith && !goto ? 'continueWith' : 'goto'
+  const warnings = routeMapRuleWarnings(values, names)
 
-  function field<K extends keyof RouteMapRuleValues>(key: K) {
-    return {
-      value: values[key],
-      onChange: (value: RouteMapRuleValues[K]) => setValues((v) => ({ ...v, [key]: value })),
-    }
-  }
+  const update = <K extends keyof RouteMapRuleValues>(key: K, value: RouteMapRuleValues[K]) =>
+    setValues((v) => ({ ...v, [key]: value }))
+  const field = fieldOf({ values, update })
+  const form = { values, update, submitted: false }
 
   function actionError(submitted: boolean) {
     if (submitted && !action) return 'Choose an action.'
-    if (action === 'deny' && (goto.trim() || next)) return "Can't continue with another rule after deny."
+    if (action === 'deny' && (goto.trim() || next || continueWith.trim())) return "Can't continue with another rule after deny."
   }
 
-  function gotoError() {
-    if (goto.trim() && Number(goto) <= Number(number)) return 'Enter the number of a later rule.'
-    return numberError(goto, 1, 65535)
+  function jumpError(key: 'goto' | 'continueWith') {
+    const value = values[key].trim()
+    if (value && Number(value) <= Number(number)) return 'Enter the number of a later rule.'
+    if (key === 'continueWith' && value && next) return "Can't be combined with the next rule."
+    return numberError(value, 1, 65535)
   }
-
-  const removesAll = removeCommunities && "Can't be combined with removing all communities."
 
   return (
     <FormDrawer
       title={rule ? `Edit ${target}` : `Add rule to ${kind} ${list}`}
       dirty={ops.length > 0}
+      warning={warnings.length > 0 && warnings.map((warning) => <div key={warning}>{warning}</div>)}
       onSubmit={() => queueChanges(ops, { kind: rule ? 'changed' : 'new', text: target })}
       onClose={onClose}
     >
@@ -96,6 +101,7 @@ export default function RouteMapRuleForm({ kind, list, rule, rules, onClose }: P
                   placeholder="any"
                   suggestions={names('prefix-list')}
                   {...field('matchPrefixList')}
+                  error={missingError(values.matchPrefixList.trim(), names('prefix-list'), 'IPv4 prefix list')}
                   hint="A route has to match everything that is set here. Without any condition, the rule matches all routes."
                 />
                 <SuggestField
@@ -103,6 +109,7 @@ export default function RouteMapRuleForm({ kind, list, rule, rules, onClose }: P
                   placeholder="any"
                   suggestions={names('prefix-list6')}
                   {...field('matchPrefixList6')}
+                  error={missingError(values.matchPrefixList6.trim(), names('prefix-list6'), 'IPv6 prefix list')}
                 />
                 <SuggestField
                   label="AS path list"
@@ -121,6 +128,7 @@ export default function RouteMapRuleForm({ kind, list, rule, rules, onClose }: P
                   placeholder="any"
                   suggestions={names('community-list')}
                   {...field('matchCommunity')}
+                  error={missingError(values.matchCommunity.trim(), names('community-list'), 'community list')}
                 />
                 <TextField
                   label="Metric"
@@ -135,6 +143,13 @@ export default function RouteMapRuleForm({ kind, list, rule, rules, onClose }: P
                   placeholder="any"
                   {...field('matchLocalPreference')}
                   error={numberError(values.matchLocalPreference, 0, MAX_32_BIT)}
+                />
+                <SelectField
+                  label="Origin"
+                  options={['igp', 'egp', 'incomplete']}
+                  empty="any"
+                  {...field('matchOrigin')}
+                  hint="How the route came into BGP. incomplete stands for routes that were redistributed."
                 />
                 <TextField
                   label="Tag"
@@ -153,6 +168,8 @@ export default function RouteMapRuleForm({ kind, list, rule, rules, onClose }: P
             </Stack>
           </Fieldset>
 
+          <RouteMapMatchGroups {...form} names={names} />
+
           <Fieldset legend="Change the route">
             <SimpleGrid cols={2} spacing="xs">
               <TextField
@@ -161,6 +178,14 @@ export default function RouteMapRuleForm({ kind, list, rule, rules, onClose }: P
                 {...field('setMetric')}
                 error={metricError(values.setMetric)}
                 hint="A new value, a change like +10 or -10, or rtt for the round trip time to the next hop."
+              />
+              <SelectField
+                label="Set OSPF metric type"
+                options={['type-1', 'type-2']}
+                labels={{ 'type-1': 'type 1', 'type-2': 'type 2' }}
+                empty="unchanged"
+                {...field('setMetricType')}
+                hint="Only for routes that OSPF takes over from other protocols. With type 1, the metric grows with the way to this router. With type 2, it is the same everywhere."
               />
               <TextField
                 label="Set local preference"
@@ -196,7 +221,12 @@ export default function RouteMapRuleForm({ kind, list, rule, rules, onClose }: P
                 label="Prepend to AS path"
                 placeholder="64512 64512"
                 {...field('setAsPathPrepend')}
-                error={asPathError(values.setAsPathPrepend)}
+                error={
+                  asPathError(values.setAsPathPrepend) ??
+                  (!isBlank(values.setAsPathPrepend) &&
+                    !isBlank(values.setAsPathPrependLast) &&
+                    "Can't be combined with repeating the last AS.")
+                }
                 hint="A longer path makes the route less attractive to others. Usually your own AS number, several times."
               />
               <TextField
@@ -209,45 +239,9 @@ export default function RouteMapRuleForm({ kind, list, rule, rules, onClose }: P
             </SimpleGrid>
           </Fieldset>
 
-          <OptionalFieldset
-            legend="Change communities"
-            empty={!addCommunities.length && !replaceCommunities.length && !removeCommunities && !removeCommunityList}
-          >
-            <Stack gap="xs">
-              <ListField
-                label="Add communities"
-                placeholder="none"
-                suggestions={WELL_KNOWN_COMMUNITIES}
-                {...field('addCommunities')}
-                check={communityError}
-                error={addCommunities.length > 0 && removesAll}
-              />
-              <ListField
-                label="Replace all communities with"
-                placeholder="unchanged"
-                suggestions={WELL_KNOWN_COMMUNITIES}
-                {...field('replaceCommunities')}
-                check={communityError}
-                error={
-                  replaceCommunities.length > 0 &&
-                  (addCommunities.length > 0 ? "Can't be combined with adding communities." : removesAll)
-                }
-              />
-              <SuggestField
-                label="Remove those in community list"
-                placeholder="none"
-                suggestions={names('community-list')}
-                {...field('removeCommunityList')}
-                error={
-                  removeCommunityList.trim() &&
-                  (replaceCommunities.length > 0 ? "Can't be combined with replacing all communities." : removesAll)
-                }
-              />
-              <CheckField label="Remove all communities" {...field('removeCommunities')} />
-            </Stack>
-          </OptionalFieldset>
+          <RouteMapChangeGroups {...form} names={names} />
 
-          <OptionalFieldset legend="After a match" empty={!call && !goto && !next}>
+          <OptionalFieldset legend="After a match" empty={!call && !goto && !next && !continueWith}>
             <Stack gap="xs">
               <SimpleGrid cols={2} spacing="xs">
                 <SuggestField
@@ -256,18 +250,30 @@ export default function RouteMapRuleForm({ kind, list, rule, rules, onClose }: P
                   suggestions={names('route-map').filter((name) => name !== list)}
                   {...field('call')}
                   error={call.trim() === list && "A route map can't check itself."}
-                  hint="If the other route map denies the route, this rule denies it too."
+                  hint="If the other route map denies the route, this rule denies it too. The changes of both apply."
                 />
                 <TextField
                   label="Continue with rule"
                   inputMode="numeric"
                   placeholder="none"
-                  {...field('goto')}
-                  error={gotoError()}
-                  hint="Skips the rules in between. Normally the first match ends the route map."
+                  {...field(jump)}
+                  error={jumpError(jump)}
+                  hint="Skips the rules in between. If the rule doesn't exist, the next higher one follows."
                 />
               </SimpleGrid>
               <CheckField label="Continue with the next rule" {...field('next')} />
+              {goto && continueWith && (
+                <TextField
+                  label="Continue with rule (older option)"
+                  inputMode="numeric"
+                  {...field('continueWith')}
+                  error={jumpError('continueWith')}
+                />
+              )}
+              <Text size="xs" c="dimmed">
+                Normally, the first match ends the route map. If the route goes on, it also has to match one of the later
+                rules: otherwise it is denied, unless there is no later rule.
+              </Text>
             </Stack>
           </OptionalFieldset>
         </Stack>

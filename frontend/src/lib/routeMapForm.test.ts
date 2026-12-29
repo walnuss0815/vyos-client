@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest'
+import { child } from './configTree'
+import { applyOp } from './queuedRows'
 import {
   asPathError,
+  bandwidthError,
   blankRouteMapRule,
   communityError,
+  distinguisherError,
+  extendedCommunityError,
+  jumpOf,
+  largeCommunityValueError,
   metricError,
   parseRouteMapRule,
   routeMapRuleToOps,
+  routeMapRuleWarnings,
 } from './routeMapForm'
 
 const PLACE = { list: 'M', number: '10' }
@@ -39,6 +47,7 @@ const RULE = {
 describe('parseRouteMapRule', () => {
   it('reads all options', () => {
     expect(parseRouteMapRule(RULE)).toEqual({
+      ...blankRouteMapRule(),
       action: 'permit',
       description: 'all',
       call: 'OTHER',
@@ -64,24 +73,77 @@ describe('parseRouteMapRule', () => {
       replaceCommunities: ['64512:2'],
       removeCommunities: true,
       removeCommunityList: 'CL',
-      otherMatch: false,
-      otherSet: false,
+      otherMatch: [],
+      otherSet: [],
     })
   })
 
-  it('notices options that the form does not know', () => {
+  it('names options that the form does not know', () => {
     const others = (rule: unknown) => {
       const { otherMatch, otherSet } = parseRouteMapRule(rule)
       return [otherMatch, otherSet]
     }
-    expect(others({ match: { peer: '192.0.2.1' } })).toEqual([true, false])
-    expect(others({ match: { ip: { nexthop: { address: '192.0.2.1' } } }, set: { 'atomic-aggregate': {} } })).toEqual([
-      true,
-      true,
+    expect(others({ match: { probability: '5', ip: { future: { address: '192.0.2.1' } } } })).toEqual([
+      ['probability', 'ip future address'],
+      [],
     ])
+    expect(others({ match: { peer: '192.0.2.1' }, set: { 'sr-te': { color: '1' } } })).toEqual([[], ['sr-te color']])
     // What is left after the last value in them was deleted.
-    expect(others({ match: { community: {} }, set: {} })).toEqual([false, false])
+    expect(others({ match: { community: {} }, set: {} })).toEqual([[], []])
   })
+})
+
+/** The rare options, all at once. */
+const RARE = {
+  action: 'permit',
+  continue: '50',
+  match: {
+    origin: 'igp',
+    ip: {
+      address: { 'access-list': '10', 'prefix-len': '24' },
+      nexthop: { address: '192.0.2.1', 'access-list': '10', 'prefix-list': 'PL4', 'prefix-len': '24', type: 'blackhole' },
+      'route-source': { 'access-list': '10', 'prefix-list': 'PL4' },
+    },
+    ipv6: {
+      address: { 'access-list': 'A6', 'prefix-len': '64' },
+      nexthop: { address: '2001:db8::1', 'access-list': 'A6', 'prefix-list': 'PL6', type: 'blackhole' },
+    },
+    peer: '192.0.2.1',
+    'source-peer': 'PEERS',
+    interface: 'eth0',
+    'source-vrf': 'red',
+    'large-community': { 'large-community-list': 'LC' },
+    extcommunity: 'EC',
+    rpki: 'valid',
+    'rpki-extcommunity': 'invalid',
+    evpn: { 'route-type': '5', vni: '100', rd: '64512:100', 'default-route': {} },
+  },
+  set: {
+    'metric-type': 'type-1',
+    'ip-next-hop': 'peer-address',
+    'ipv6-next-hop': { global: '2001:db8::2', local: 'fe80::2', 'peer-address': {}, 'prefer-global': {} },
+    src: '192.0.2.2',
+    distance: '20',
+    table: '100',
+    'as-path': { 'prepend-last-as': '3' },
+    'originator-id': '192.0.2.3',
+    aggregator: { as: '64512', ip: '192.0.2.4' },
+    'atomic-aggregate': {},
+    'large-community': { add: ['1:1:1', '1:1:2'], replace: ['1:1:3'], none: {}, delete: 'LC' },
+    extcommunity: { rt: ['1:1'], soo: ['1:2'], bandwidth: '100', 'bandwidth-non-transitive': {}, none: {} },
+    evpn: { gateway: { ipv4: '192.0.2.5', ipv6: '2001:db8::5' } },
+    'l3vpn-nexthop': { encapsulation: { gre: {} } },
+  },
+}
+
+it('reads and writes the rare options without a loss', () => {
+  const values = parseRouteMapRule(RARE)
+  expect([values.otherMatch, values.otherSet]).toEqual([[], []])
+  expect(routeMapRuleToOps(PLACE, values, values)).toEqual([])
+  const written = routeMapRuleToOps(PLACE, undefined, values).reduce(applyOp, undefined)
+  const rule = PATH.reduce(child, written)
+  expect(parseRouteMapRule(rule)).toEqual(values)
+  expect(rule).toMatchObject({ match: RARE.match, continue: '50' })
 })
 
 describe('routeMapRuleToOps', () => {
@@ -138,5 +200,55 @@ describe('checks', () => {
     expect(asPathError('')).toBeUndefined()
     expect(asPathError('64512,64513')).toMatch(/spaces/)
     expect(asPathError('0')).toMatch(/AS numbers/)
+  })
+
+  it('rejects a change of the metric by 0 like VyOS', () => {
+    expect(metricError('+0')).toMatch(/other than 0/)
+    expect(metricError('0')).toBeUndefined()
+  })
+
+  it.each([
+    [largeCommunityValueError, ['64512:1:100', '4294967295:0:0'], ['64512:1', '4294967296:1:1', 'a:b:c', '1::1']],
+    [
+      extendedCommunityError,
+      ['64512:100', '64512:4294967295', '192.0.2.1:65535', '1:1 1:2'],
+      ['65536:1', '192.0.2.1:65536', '64512', '1:2:3', 'rt:1', '192.0.2:1'],
+    ],
+    [bandwidthError, ['1', '25600', 'cumulative', 'num-multipaths'], ['0', '25601', 'fast']],
+    [distinguisherError, ['', '64512:100', '192.0.2.1:100'], ['64512', 'a:1', '1:b', '1:2:3']],
+  ])('checks other values', (check, valid, invalid) => {
+    expect(valid.map((value) => check(value))).toEqual(valid.map(() => undefined))
+    expect(invalid.filter((value) => check(value) === undefined)).toEqual([])
+  })
+})
+
+describe('jumpOf', () => {
+  const jump = (rule: object) => jumpOf(parseRouteMapRule(rule))
+  it('knows which way to continue wins', () => {
+    expect(jump({})).toBeUndefined()
+    expect(jump({ continue: '30' })).toEqual({ rule: '30' })
+    expect(jump({ 'on-match': { next: {} } })).toEqual({ next: true })
+    expect(jump({ continue: '30', 'on-match': { next: {}, goto: '40' } })).toEqual({ rule: '40' })
+  })
+})
+
+describe('routeMapRuleWarnings', () => {
+  const warnings = (rule: object) =>
+    routeMapRuleWarnings(parseRouteMapRule({ action: 'permit', ...rule }), (node) => (node === 'access-list' ? ['10'] : []))
+
+  it('has none for a normal rule', () => {
+    expect(warnings({ match: { ip: { address: { 'access-list': '10' } } }, set: { metric: '5' } })).toEqual([])
+  })
+
+  it.each([
+    [{ match: { ip: { address: { 'prefix-len': '24' } }, ipv6: { nexthop: { type: 'blackhole' } } } }, /never matches\. Use two/],
+    [{ match: { ip: { address: { 'access-list': '11' } } } }, /no access list 11, so the rule never matches/],
+    [{ match: { 'as-path': 'X' } }, /no AS path list X/],
+    [{ call: 'X' }, /no route map X, so it is ignored/],
+    [{ action: 'deny', set: { metric: '5' } }, /no effect/],
+    [{ set: { aggregator: { as: '64512' } } }, /both an AS number and an address/],
+    [{ 'on-match': { next: {}, goto: '30' } }, /only one way/i],
+  ])('explains %j', (rule, expected) => {
+    expect(warnings(rule)).toEqual([expect.stringMatching(expected)])
   })
 })

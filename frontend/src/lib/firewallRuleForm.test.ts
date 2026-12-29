@@ -14,9 +14,9 @@ import {
   ruleAbilities,
   ruleFormToOps,
   ruleToFormValues,
-  subtreeToSetOps,
   weekdaysOf,
 } from './firewallRuleForm'
+import { subtreeToSetOps } from './ruleOrder'
 
 const ref = { id: 'forward', kind: 'base' as const, family: 'ipv4' as const }
 

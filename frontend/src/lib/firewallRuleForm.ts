@@ -1,8 +1,9 @@
 import { fieldOps, multiValueDiffOps, readFields, type FieldPaths, type Secret } from './configOps'
 import { child, isRecord } from './configTree'
-import { BLANK_MATCH, hasOtherOptions, matchPaths, rulePath, rulesetPath, type RulesetRef } from './firewallParse'
+import { BLANK_MATCH, hasOtherOptions, matchPaths, rulesetPath, type RulesetRef } from './firewallParse'
 import type { FirewallRule, MatchFormValues, RuleFamily } from './firewallTypes'
-import { applyOp, get, groupOf, startsWith } from './queuedRows'
+import { applyOp, get, startsWith } from './queuedRows'
+import { isRuleMoveQueued, moveRuleOps } from './ruleOrder'
 import type { ConfigOp } from './vyosApi'
 import type { PendingChange } from '../store/pendingChanges'
 
@@ -675,116 +676,12 @@ export function weekdaysOf(value: string): string[] {
   return value.startsWith('!') ? WEEKDAYS.filter((day) => !days.includes(day)) : days
 }
 
-// --- drag-and-drop rule reordering -----------------------------------
+// --- moving rules -----------------------------------------------------
 
-const MAX_RULE_NUMBER = 999999
+/** See moveRuleOps. */
+export const reorderRuleOps = (ref: RulesetRef, rules: readonly FirewallRule[], from: number, to: number) =>
+  moveRuleOps(rulesetPath(ref, 'rule'), rules, from, to)
 
-/** VyOS orders rule evaluation strictly by ascending numeric value of
- * the `rule <N>` tag - there is no "move" primitive in its REST API,
- * so reordering is always a delete-and-recreate of every rule whose
- * number needs to change. To keep that blast radius as small as
- * possible (both for the pending-changes review and for what a human
- * expects "drag rule A above rule B" to actually touch), this first
- * tries to find a free integer strictly between the moved rule's new
- * neighbors and only renumbers that one rule; only when no such gap
- * exists (e.g. neighbors are consecutive integers like 10 and 11) does
- * it fall back to renumbering every rule in the ruleset to a clean,
- * evenly-spaced sequence matching the new order. */
-function idealNumberBetween(prev: number | undefined, next: number | undefined): number | undefined {
-  if (prev === undefined && next === undefined) return undefined
-  if (prev === undefined) {
-    // Moving to the very front: needs an integer in [1, next).
-    if (next === undefined || next <= 1) return undefined
-    return Math.floor(next / 2)
-  }
-  if (next === undefined) {
-    // Moving to the very back.
-    return prev + 10 <= MAX_RULE_NUMBER ? prev + 10 : idealNumberBetween(prev, MAX_RULE_NUMBER + 1)
-  }
-  if (next - prev <= 1) return undefined
-  return prev + Math.floor((next - prev) / 2)
-}
-
-/** Removes the element at fromIndex and reinserts it at toIndex
- * (evaluated against the array with that element already removed -
- * the conventional "array move" semantics), without mutating arr. */
-function moveItem<T>(arr: readonly T[], fromIndex: number, toIndex: number): T[] {
-  const copy = arr.slice()
-  const [item] = copy.splice(fromIndex, 1)
-  copy.splice(toIndex, 0, item)
-  return copy
-}
-
-/** Computes the ConfigOps to move the rule at `fromIndex` (in
- * `rules`, expected to already be in ascending-number display order)
- * to `toIndex`. Returns [] for a no-op move (same index, or an
- * out-of-bounds index). Deletes for every renumbered rule are always
- * emitted before any of the corresponding sets, regardless of how
- * many rules are affected - a full-renumber fallback could otherwise
- * have rule A's new number collide with rule B's not-yet-deleted old
- * content if sets and deletes were interleaved per-rule instead. */
-export function reorderRuleOps(
-  ref: RulesetRef,
-  rules: readonly FirewallRule[],
-  fromIndex: number,
-  toIndex: number,
-): ConfigOp[] {
-  if (
-    fromIndex === toIndex ||
-    fromIndex < 0 ||
-    fromIndex >= rules.length ||
-    toIndex < 0 ||
-    toIndex >= rules.length
-  ) {
-    return []
-  }
-
-  const reordered = moveItem(rules, fromIndex, toIndex)
-  const prevNumber = reordered[toIndex - 1] ? Number(reordered[toIndex - 1].number) : undefined
-  const nextNumber = reordered[toIndex + 1] ? Number(reordered[toIndex + 1].number) : undefined
-  const idealNumber = idealNumberBetween(prevNumber, nextNumber)
-
-  const changes: { rule: FirewallRule; newNumber: string }[] =
-    idealNumber !== undefined
-      ? [{ rule: reordered[toIndex], newNumber: String(idealNumber) }]
-      : reordered
-          .map((rule, i) => ({ rule, newNumber: String((i + 1) * 10) }))
-          .filter(({ rule, newNumber }) => rule.number !== newNumber)
-
-  const ops: ConfigOp[] = []
-  for (const { rule } of changes) {
-    ops.push({ op: 'delete', path: rulePath(ref, rule.number) })
-  }
-  for (const { rule, newNumber } of changes) {
-    ops.push(...subtreeToSetOps(rulePath(ref, newNumber), rule.raw))
-  }
-  return ops
-}
-
-/** Whether a move is queued. VyOS has none, so it is the only thing a user
- * does that deletes a rule and sets another one at once. */
-export function isMoveQueued(ref: RulesetRef, changes: PendingChange[]): boolean {
-  const rules = rulesetPath(ref, 'rule')
-  const numberOf = ({ op }: PendingChange) => op.path[rules.length] ?? op.value
-  const ofRules = changes.filter((change) => startsWith(change.op.path, rules))
-  return ofRules.some(
-    (deletion) =>
-      deletion.op.op === 'delete' &&
-      deletion.op.path.length === rules.length + 1 &&
-      ofRules.some(
-        (change) =>
-          change.op.op === 'set' && groupOf(change) === groupOf(deletion) && numberOf(change) !== numberOf(deletion),
-      ),
-  )
-}
-
-/** Replays a VyOS JSON subtree as one `set` op per leaf: a string is a
- * leaf value, an array is a multi-value leaf, and `{}` is a flag node
- * (set with no value). Tag nodes are just nested objects. */
-export function subtreeToSetOps(path: string[], raw: unknown): ConfigOp[] {
-  if (Array.isArray(raw)) return raw.map((v): ConfigOp => ({ op: 'set', path, value: String(v), additive: true }))
-  if (typeof raw !== 'object' || raw === null) return [{ op: 'set', path, value: String(raw) }]
-  const entries = Object.entries(raw)
-  if (entries.length === 0) return [{ op: 'set', path }]
-  return entries.flatMap(([key, value]) => subtreeToSetOps([...path, key], value))
-}
+/** Whether a move is queued. */
+export const isMoveQueued = (ref: RulesetRef, changes: PendingChange[]) =>
+  isRuleMoveQueued(rulesetPath(ref, 'rule'), changes)

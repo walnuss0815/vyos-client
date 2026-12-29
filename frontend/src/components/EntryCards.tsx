@@ -23,6 +23,8 @@ interface EntryCardsProps<T> {
   rowCount: (entry: T) => number
   /** Opens the form for a new row. */
   onAddRow: (entry: T) => void
+  /** Whether no row can be added now. Tell the user why. */
+  isLocked?: (entry: T) => boolean
   /** RowActions for the entry itself. */
   actions?: (entry: Queued<T>) => ReactNode
   /** Leaves out an empty table, if many entries never have any rows. */
@@ -74,6 +76,7 @@ function EntryCard<T>({
   rowName,
   rowCount,
   onAddRow,
+  isLocked,
   actions,
   hideEmpty,
   table,
@@ -127,6 +130,7 @@ function EntryCard<T>({
               variant="subtle"
               size="compact-xs"
               aria-label={`Add ${rowName} to ${title}`}
+              disabled={isLocked?.(entry)}
               onClick={() => {
                 setOpen(true)
                 onAddRow(entry)

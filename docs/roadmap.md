@@ -24,7 +24,7 @@ in [covered.txt](../e2e/parity/covered.txt).
 | Firewall | Zones, Rulesets, also for bridges and before connection tracking (`raw`), Groups, Global Options, Flowtables | a jump as the default action of the `raw` rulesets |
 | NAT | Source, Destination, Static, NAT66, NAT64, CGNAT, Translations | a redirect to the same port of the router |
 | VPN | IPsec Crypto Groups, IPsec Site-to-Site, IPsec Remote Access, IPsec Settings, DMVPN, L2TP, PPTP, SSTP, OpenConnect, state of WireGuard and OpenVPN | files for OpenVPN clients |
-| Policy | Prefix Lists, Lists, Route Maps, Local Route, Policy Routes | access lists, less common matches and changes of route maps, days of the month and UTC times of policy routes |
+| Policy | Prefix Lists, Lists (AS paths, communities and access lists), Route Maps, Local Route, Policy Routes | days of the month and UTC times of policy routes |
 | PKI | Certificate Authorities, Certificates (also with ACME), Key Material (also for OpenSSH and OpenVPN), Defaults | - |
 | Service | DHCP server (also with client classes, updates of a DNS server and high availability), relay and leases, DHCPv6 server, relay and leases, router advertisements, NDP proxy, DNS forwarding with own records, Dynamic DNS, mDNS repeater, HTTPS API, SSH, console server, LLDP, SNMP, monitoring (Prometheus with the Blackbox exporter and VPP, Telegraf, Zabbix, network events, OWAMP and TWAMP servers), Suricata, config sync, web proxy with URL filter, stunnel, NTP, TFTP server, broadcast relay, event handler, PPPoE server, IPoE server | Salt minion (VyOS 2026.11 has removed it) |
 | Container | Containers, Networks, Registries, Images | - |
