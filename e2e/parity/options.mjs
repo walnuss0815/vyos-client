@@ -1,0 +1,120 @@
+// Matches and compares the options of VyOS versions, as listed by
+// extract.py. An option is a tag or a leaf; `other` nodes are only
+// needed to walk down to them.
+
+const isOption = (options, path) => Object.hasOwn(options, path) && options[path].type !== 'other'
+
+const listOptions = (options) => Object.keys(options).filter((path) => isOption(options, path))
+
+export function matchPath(options, words) {
+  const found = []
+  let path = ''
+  let nameNext = false
+  for (const word of words) {
+    if (nameNext) {
+      path += ' <v>'
+      found.push(path)
+      nameNext = false
+      continue
+    }
+    path = path ? `${path} ${word}` : word
+    if (Object.hasOwn(options, `${path} <v>`)) {
+      nameNext = true
+    } else if (!Object.hasOwn(options, path)) {
+      return null
+    } else if (options[path].type === 'leaf') {
+      return [...found, path]
+    }
+  }
+  return found
+}
+
+export function matchesPattern(pattern, option) {
+  const wanted = pattern.split(' ')
+  const words = option.split(' ')
+  const below = wanted.at(-1) === '**'
+  if (below) wanted.pop()
+  return (
+    (below ? words.length >= wanted.length : words.length === wanted.length) &&
+    wanted.every((word, i) => word === '*' || word === words[i])
+  )
+}
+
+const appliesTo = (exception, tag) => !exception.versions || exception.versions.includes(tag)
+
+export function compare({ tag, options, covered, exceptions, committed }) {
+  const applying = exceptions.filter((exception) => appliesTo(exception, tag))
+  const isExcused = (option, kind) =>
+    applying.some((e) => e.kind === kind && e.options.some((pattern) => matchesPattern(pattern, option)))
+
+  const status = new Map()
+  for (const option of listOptions(options)) {
+    const kind = covered.has(option)
+      ? 'covered'
+      : ['left-out', 'no-page', 'untested'].find((k) => isExcused(option, k))
+    status.set(option, kind ?? 'undecided')
+  }
+
+  const missing = [...covered].filter((option) => !status.has(option) && !isExcused(option, 'missing'))
+  const notCommitted = committed
+    ? [...covered].filter((o) => status.has(o) && !committed.has(o) && !isExcused(o, 'untested'))
+    : []
+  const newlyCommitted = committed ? [...committed].filter((option) => !covered.has(option)) : []
+
+  return {
+    status,
+    missing: missing.sort(),
+    notCommitted: notCommitted.sort(),
+    newlyCommitted: newlyCommitted.sort(),
+  }
+}
+
+export function difference(older, newer) {
+  const before = listOptions(older)
+  const after = listOptions(newer)
+  return {
+    added: after.filter((option) => !isOption(older, option)).sort(),
+    removed: before.filter((option) => !isOption(newer, option)).sort(),
+    defaults: before
+      .filter((option) => isOption(newer, option) && older[option].default !== newer[option].default)
+      .sort()
+      .map((option) => ({ option, before: older[option].default, after: newer[option].default })),
+  }
+}
+
+export function groupPlaces(options) {
+  const places = new Map()
+  for (const option of options.map(placeless)) places.set(option, (places.get(option) ?? 0) + 1)
+  return [...places].map(([option, count]) => ({ option, places: count }))
+}
+
+// A `missing` exception is used while a pinned version it applies to
+// lacks an option that another pinned version still has.
+export function unusedExceptions(exceptions, versions) {
+  const lists = versions.map(({ tag, options }) => ({ tag, options, names: listOptions(options) }))
+  return exceptions.flatMap((exception) => {
+    const applying = lists.filter(({ tag }) => appliesTo(exception, tag))
+    const isUsed = (pattern) =>
+      exception.kind === 'missing'
+        ? lists.some(({ names }) =>
+            names.some(
+              (option) =>
+                matchesPattern(pattern, option) && applying.some(({ options }) => !isOption(options, option)),
+            ),
+          )
+        : applying.some(({ names }) => names.some((option) => matchesPattern(pattern, option)))
+    return exception.options.filter((pattern) => !isUsed(pattern))
+  })
+}
+
+// Same name, but a different option for each interface type (the mode
+// of a bond, of an OpenVPN tunnel and of a wireless card, for example).
+const typeSpecific = /^interfaces (openvpn <v> protocol|(vpp )?\S+ <v> (mode|encapsulation|port))$/
+
+export function placeless(option) {
+  if (typeSpecific.test(option)) return option
+  return option
+    .replace(/^vrf name <v> (?=(protocols|service) )/, '')
+    .replace(/^interfaces (vpp )?\S+ <v>( vif(-[sc])? <v>)*(?= |$)/, 'interfaces <v>')
+    .replace(/^firewall (ipv4|ipv6|bridge) (name <v>|\S+ (filter|raw))(?= |$)/, 'firewall <v>')
+}
