@@ -177,7 +177,7 @@ test('lists the active translations, with their traffic if it is counted', async
   const listsTraffic = await loadTranslations(page)
   await withConnection(port, async () => {
     await expectTranslation(page, port, String.raw`tcp\s*SYN_SENT2?\s*(\d+m )?\d+[ms]`)
-    await expect(page.getByText(/set "system conntrack flow-accounting"/)).toBeVisible({ visible: listsTraffic })
+    await expect(page.getByText(/doesn't count the traffic/)).toBeVisible({ visible: listsTraffic })
   })
   if (!listsTraffic) return
 

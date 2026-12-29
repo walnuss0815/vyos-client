@@ -163,14 +163,15 @@ it('shows the traffic of those that are counted', async () => {
     ['', ''],
     ['12 (1.80\u00a0KB)', '0 (0\u00a0B)'],
   ])
-  expect(screen.queryByText(/flow-accounting/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/doesn't count the traffic/)).not.toBeInTheDocument()
 })
 
 it('says how to count the traffic, instead of showing zeros', async () => {
   answer([OUTGOING])
   renderWithProviders(<TranslationsPage />)
   await show()
-  expect(await screen.findByText(/set "system conntrack flow-accounting"/)).toBeInTheDocument()
+  expect(await screen.findByText(/doesn't count the traffic/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Connection tracking' })).toHaveAttribute('href', '/system/more/conntrack')
   expect(headers()).not.toContain('Sent')
 })
 
@@ -179,7 +180,7 @@ it("doesn't say so if this version of VyOS can't list it", async () => {
   renderWithProviders(<TranslationsPage />)
   await show()
   await screen.findByText('1 active translation')
-  expect(screen.queryByText(/flow-accounting/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/doesn't count the traffic/)).not.toBeInTheDocument()
   expect(headers()).not.toContain('Sent')
 })
 
@@ -188,7 +189,7 @@ it('tells apart whether VyOS tracks no connections or translates none', async ()
   renderWithProviders(<TranslationsPage />)
   await show()
   expect(await screen.findByText('No active translations found.')).toBeInTheDocument()
-  expect(screen.queryByText(/flow-accounting|VyOS tracks no/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/doesn't count the traffic|VyOS tracks no/)).not.toBeInTheDocument()
 
   answer([], { tracked: 0, listsTraffic: false })
   await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
