@@ -702,6 +702,32 @@ never at the live-chart cadence.
 - There is no live state of NetFlow and sFlow: `show flow-accounting` prints every connection in
   memory, `show sflow` takes 2 to 4 seconds, and neither knows whether the collector gets anything.
 
+### VPP dataplane
+
+- The pages are an area of their own at `/system/vpp`, but not in the menu, because few routers use
+  VPP. The way there is a row under System > More, and the search.
+- Until 2026.02, VyOS had an early VPP with its options in other places (`vpp interfaces`,
+  `vpp nat44`, `driver` for each card). `hasOldVpp` in `frontend/src/lib/vppForm.ts` goes by the version,
+  and the pages then only say so.
+- VyOS wants 8 GB of memory, 4 cores, isolated CPUs and huge pages. The last two are `system option
+  kernel` and only count after a restart. `vppNeeds` calculates the memory like
+  `config_resource_checks/memory.py` of vyos-1x, for one NUMA node.
+- A card that moves to VPP disappears from the kernel, and a tap interface with the same name, address
+  and MAC takes its place. Measured on a VM: connections through the card stop for 13 to 15 seconds when
+  it moves and at each change below `vpp settings`, and for 2 when it returns. While VPP is stopped,
+  the interface doesn't exist at all.
+- The tap only gets what is for the router itself or for a card outside of VPP. So the firewall
+  still protects the router, but not the networks behind it, and the counters in `show interfaces` are too low.
+- An outside interface of NAT44 drops connections to the router itself, unless an exclusion with
+  `external-interface` allows them. CGNAT drops them on both sides, and an exclusion of the address didn't help.
+  An ACL drops what no rule permits, also for the router.
+- The pools and exclusions of NAT44 only accept whole interfaces, although the sides can be VLANs.
+- VyOS rejects an empty `acl ip`, `acl mac`, `address-pool translation` and direction of an ACL, so
+  they go with their last entry. It rejects the removal of `vpp` while `interfaces vpp` or the
+  `vpp-exporter` exist. `frontend/src/lib/vppProblems.ts` says so before the commit.
+- `GET /api/vpp/status` is `show interfaces vpp`, which takes 0.3 to 0.9 seconds and also says why VPP
+  doesn't run. `show vpp status` says more, but 2026.11 doesn't have it yet.
+
 ### Diagnostics
 
 Everything on these pages runs only on request (`diagnostics_handlers.go`,

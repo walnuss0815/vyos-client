@@ -28,6 +28,7 @@ import RoutingLayout from './pages/routing/RoutingLayout'
 import ServiceLayout from './pages/service/ServiceLayout'
 import SystemLayout from './pages/system/SystemLayout'
 import VpnLayout from './pages/vpn/VpnLayout'
+import VppLayout, { VppPages } from './pages/vpp/VppLayout'
 
 const ConfigImportPage = lazyPage(() => import('./pages/configtree/ImportPage'))
 const ConfigTreePage = lazyPage(() => import('./pages/configtree/TreePage'))
@@ -150,6 +151,13 @@ const TasksPage = lazyPage(() => import('./pages/system/TasksPage'))
 const TrafficExportPage = lazyPage(() => import('./pages/system/TrafficExportPage'))
 const UpgradesPage = lazyPage(() => import('./pages/system/UpgradesPage'))
 const UsersPage = lazyPage(() => import('./pages/system/UsersPage'))
+const VppAclsPage = lazyPage(() => import('./pages/vpp/VppAclsPage'))
+const VppCgnatPage = lazyPage(() => import('./pages/vpp/VppCgnatPage'))
+const VppInterfacePage = lazyPage(() => import('./pages/vpp/VppInterfacePage'))
+const VppInterfacesPage = lazyPage(() => import('./pages/vpp/VppInterfacesPage'))
+const VppNat44Page = lazyPage(() => import('./pages/vpp/VppNat44Page'))
+const VppOverviewPage = lazyPage(() => import('./pages/vpp/VppOverviewPage'))
+const VppTrafficExportPage = lazyPage(() => import('./pages/vpp/VppTrafficExportPage'))
 const IpsecCryptoPage = lazyPage(() => import('./pages/vpn/IpsecCryptoPage'))
 const DmvpnPage = lazyPage(() => import('./pages/vpn/DmvpnPage'))
 const IpsecPeerPage = lazyPage(() => import('./pages/vpn/IpsecPeerPage'))
@@ -363,6 +371,18 @@ export default function App() {
               <Route path="conntrack" element={<ConntrackPage />} />
               <Route path="traffic-export" element={<TrafficExportPage />} />
               <Route path="ip" element={<SystemIpOptionsPage />} />
+            </Route>
+          </Route>
+          <Route path="/system/vpp" element={<VppLayout />}>
+            <Route index element={<AreaIndex to="overview" page={VppOverviewPage} />} />
+            <Route element={<VppPages />}>
+              <Route path="overview" element={<VppOverviewPage />} />
+              <Route path="interfaces" element={<VppInterfacesPage />} />
+              <Route path="interfaces/:type" element={<VppInterfacePage />} />
+              <Route path="nat44" element={<VppNat44Page />} />
+              <Route path="cgnat" element={<VppCgnatPage />} />
+              <Route path="acls" element={<VppAclsPage />} />
+              <Route path="traffic-export" element={<VppTrafficExportPage />} />
             </Route>
           </Route>
           <Route path="/container" element={<ContainerLayout />}>

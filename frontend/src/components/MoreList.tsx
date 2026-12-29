@@ -1,5 +1,6 @@
 import { useQueuedConfig } from '../hooks/useQueuedConfig'
 import { MORE_PAGES } from '../pages/areaTabs'
+import type { QueuedStatus } from '../lib/queuedRows'
 import LoadState from './LoadState'
 import UsageList from './UsageList'
 
@@ -15,6 +16,8 @@ export interface PageUse {
 }
 
 interface MoreListProps {
+  /** The state of pages whose settings aren't in the area. */
+  states?: Record<string, { enabled: boolean; queued?: QueuedStatus }>
   /** Also the name of its node in the configuration. */
   area: keyof typeof MORE_PAGES
   /** By the address of the page. */
@@ -26,7 +29,7 @@ interface MoreListProps {
 }
 
 /** The pages below the tab "More" of an area, and which of them are used. */
-export default function MoreList({ area, uses, kind, error }: MoreListProps) {
+export default function MoreList({ area, uses, states = {}, kind, error }: MoreListProps) {
   const { node, loaded, isError } = useQueuedConfig(area)
   const { tree } = node((tree) => ({ tree }), [area])
 
@@ -35,6 +38,7 @@ export default function MoreList({ area, uses, kind, error }: MoreListProps) {
       <UsageList
         kind={kind}
         rows={MORE_PAGES[area].map(({ to, title }) => {
+          if (states[to]) return { name: title, to, state: states[to] }
           const { paths, isUsed, entries, about } = uses[to]
           return {
             name: title,

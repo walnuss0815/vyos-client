@@ -285,12 +285,25 @@ routes of a VRF), `routing-bgp.spec.ts` (neighbors, a peer group,
 networks and redistribution, created, changed and removed, and the state of
 neighbors that are shut down or don't answer),
 `routing-ospf.spec.ts` (OSPF and OSPFv3 with areas, interfaces and keys,
-likewise) , `service-telegraf.spec.ts` (all targets of Telegraf, of which a stand-in for Loki
+likewise), `vpp.spec.ts` (VyOS says why the VM is too small for VPP, see below),
+`service-telegraf.spec.ts` (all targets of Telegraf, of which a stand-in for Loki
 really gets values, the Blackbox exporter and a TWAMP server, created, changed and
 partly removed), `service-suricata.spec.ts` (an interface, groups and the log, likewise, without
 downloading rules), `service-config-sync.spec.ts` (what VyOS sends to a stand-in for the
 second router) and `dashboard-hints.spec.ts` (a neighbor without an answer and a
 container without an image, listed on the Dashboard until they are deleted).
+
+`vpp.spec.ts` has a second test that creates, changes and removes everything in the VPP
+dataplane. It is skipped unless `E2E_VPP` is set, because it needs a VM with
+`VYOS_E2E_QEMU_MEM=9216`, and because the reserved memory and processor cores would change
+the VM for all other specs. VyOS drops both from the kernel's command line at each start of
+the live ISO, so they are set in the running VM, as root:
+
+```sh
+sysctl vm.nr_hugepages=1800
+echo 2-3 > /tmp/isolated
+mount --bind /tmp/isolated /sys/devices/system/cpu/isolated
+```
 
 Each of these areas needed real, this-suite-discovered VyOS behavior to
 actually pass - not just "does the request get accepted syntactically."

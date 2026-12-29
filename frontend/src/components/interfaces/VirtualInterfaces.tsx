@@ -39,8 +39,12 @@ export interface VirtualInterfaceType<V extends InterfaceOptions>
   format: InterfaceFormat<V>
   /** What the names of new interfaces start with, such as "tun". */
   prefix: string
+  /** The lowest number in these names, if it isn't 0. */
+  firstNumber?: number
   /** For a type with a single interface that always exists: its name. */
   only?: string
+  /** For types whose traffic VyOS doesn't count completely. */
+  noTraffic?: boolean
   /** The configured addresses, if they aren't in `addresses`. */
   addressesOf?: (values: V) => string[]
   /** What is wrong with the MTU, beyond the usual. `mtuOf` returns that of
@@ -74,12 +78,15 @@ export default function VirtualInterfaces<V extends InterfaceOptions>({
     kind,
     format,
     prefix,
+    firstNumber,
     only,
+    noTraffic,
     addressesOf = ({ addresses }) => addresses,
     checkMtu,
     problems,
     ...formProps
   } = type
+  const has = (field: 'addresses' | 'vrf') => !type.without?.includes(field)
   const { rows, node: queuedNode, data, loaded, isError } = useQueuedConfig('interfaces')
   const live = useInterfaces()
   const warnings = useConnectionWarnings(data?.data)
@@ -109,10 +116,16 @@ export default function VirtualInterfaces<V extends InterfaceOptions>({
   }
 
   const allColumns: Column<Named<V>>[] = [
-    { label: 'Name', render: ({ name }) => name, compare: (a, b) => compareNames(a.name, b.name), mono: true },
     {
+      label: 'Name',
+      render: ({ name }: Named<V>) => name,
+      compare: (a: Named<V>, b: Named<V>) => compareNames(a.name, b.name),
+      mono: true,
+    },
+    // Those that only connect others inside VPP aren't in the live state.
+    (has('addresses') || !noTraffic) && {
       label: 'State',
-      render: ({ name }) => {
+      render: ({ name }: Named<V>) => {
         const iface = liveOf(name)
         if (!iface) return
         const state = describeState(onRouter.find((other) => other.name === name) ?? { ...format.blank, name }, isUp(iface))
@@ -124,18 +137,14 @@ export default function VirtualInterfaces<V extends InterfaceOptions>({
       },
     },
     ...columns,
-    ...(type.without?.includes('addresses')
-      ? []
-      : [
-          {
-            label: 'Addresses',
-            render: (iface: Named<V>) => describeAddresses(addressesOf(iface), liveOf(iface.name)),
-            mono: true,
-          },
-        ]),
-    {
+    has('addresses') && {
+      label: 'Addresses',
+      render: (iface: Named<V>) => describeAddresses(addressesOf(iface), liveOf(iface.name)),
+      mono: true,
+    },
+    !noTraffic && {
       label: 'Traffic',
-      render: ({ name }) => {
+      render: ({ name }: Named<V>) => {
         const { rxBytes, txBytes } = liveOf(name) ?? {}
         return (
           rxBytes !== undefined &&
@@ -146,9 +155,9 @@ export default function VirtualInterfaces<V extends InterfaceOptions>({
       },
       mono: true,
     },
-    ...(type.without?.includes('vrf') ? [] : [{ label: 'VRF', render: ({ vrf }: Named<V>) => vrf, mono: true }]),
-    { label: 'Description', render: ({ description }) => description },
-  ]
+    !only && has('vrf') && { label: 'VRF', render: ({ vrf }: Named<V>) => vrf, mono: true },
+    { label: 'Description', render: ({ description }: Named<V>) => description },
+  ].filter((column) => column !== false)
 
   const addButton = only ? undefined : <Button onClick={() => setForm({})}>Add {kind}</Button>
   const editWarning = form?.iface && warnings.edit(form.iface.name)
@@ -194,8 +203,8 @@ export default function VirtualInterfaces<V extends InterfaceOptions>({
           kind={kind}
           format={format}
           iface={form.iface}
-          initialName={form.iface?.name ?? nextInterfaceName(prefix, interfaces)}
-          checkName={(name) => interfaceNameError(name, prefix, interfaces)}
+          initialName={form.iface?.name ?? nextInterfaceName(prefix, interfaces, firstNumber)}
+          checkName={(name) => interfaceNameError(name, prefix, interfaces, firstNumber)}
           path={(name) => interfacePath(node, name)}
           target={target}
           notice={

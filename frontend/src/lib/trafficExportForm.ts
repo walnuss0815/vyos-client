@@ -1,5 +1,5 @@
 import { entryOps, fieldOps, readEntries, readFields, type FieldPaths } from './configOps'
-import { child, isFlagPresent } from './configTree'
+import { child } from './configTree'
 import type { ConfigOp } from './vyosApi'
 
 // --- NetFlow -------------------------------------------------------------------
@@ -93,6 +93,9 @@ export interface SflowServer {
 
 interface SflowFields {
   interfaces: string[]
+  /** Also takes the samples of the VPP dataplane. VyOS then doesn't need an
+   * interface here. */
+  vpp: boolean
   egress: boolean
   samplingRate: string
   polling: string
@@ -106,14 +109,11 @@ export interface SflowValues extends SflowFields {
   servers: SflowServer[]
 }
 
-export type Sflow = SflowValues & {
-  enabled: boolean
-  /** With the VPP dataplane, VyOS doesn't need an interface here. */
-  usesVpp: boolean
-}
+export type Sflow = SflowValues & { enabled: boolean }
 
 const BLANK_SFLOW: SflowFields = {
   interfaces: [],
+  vpp: false,
   egress: false,
   samplingRate: '',
   polling: '',
@@ -125,6 +125,7 @@ const BLANK_SFLOW: SflowFields = {
 
 const SFLOW_PATHS: FieldPaths<SflowFields> = {
   interfaces: ['interface'],
+  vpp: ['vpp'],
   egress: ['enable-egress'],
   samplingRate: ['sampling-rate'],
   polling: ['polling'],
@@ -141,7 +142,6 @@ export function parseSflow(system: unknown): Sflow {
   return {
     ...readFields(node, BLANK_SFLOW, SFLOW_PATHS),
     enabled: node !== undefined,
-    usesVpp: isFlagPresent(node, 'vpp'),
     servers: readEntries<SflowServer, 'address'>(child(node, 'server'), SFLOW_SERVERS),
   }
 }

@@ -15,8 +15,9 @@ export interface VlanId {
   type: VlanType
 }
 
-/** Where an interface, or a VLAN of one, is in the configuration. */
-export const interfacePath = (node: string, name: string) => ['interfaces', node, name]
+/** Where an interface, or a VLAN of one, is in the configuration. `node` can
+ * have several parts, such as "vpp gre". */
+export const interfacePath = (node: string, name: string) => ['interfaces', ...node.split(' '), name]
 export function vlanPath(node: string, { parent, id, type }: VlanId): string[] {
   const [outer, inner] = id.split('.')
   return [...interfacePath(node, parent), ...(type === 'vif-c' ? ['vif-s', outer, type, inner] : [type, id])]
@@ -28,7 +29,7 @@ export function parseInterfaces<V>(
   node: string,
   parse: (raw: unknown) => V,
 ): (V & { name: string })[] {
-  return entriesOf(child(interfaces, node))
+  return entriesOf(node.split(' ').reduce(child, interfaces))
     .map(([name, raw]) => ({ ...parse(raw), name }))
     .sort((a, b) => compareNames(a.name, b.name))
 }
@@ -50,16 +51,23 @@ export function parseVlans<V>(
     .sort((a, b) => compareNames(a.id, b.id))
 }
 
-/** The first free name for a type whose names start with `prefix`. */
-export function nextInterfaceName(prefix: string | undefined, interfaces: { name: string }[]): string {
-  let number = 0
+/** The first free name for a type whose names start with `prefix`, with numbers
+ * from `first` on. */
+export function nextInterfaceName(prefix: string | undefined, interfaces: { name: string }[], first = 0): string {
+  let number = first
   while (interfaces.some(({ name }) => name === `${prefix}${number}`)) number++
   return `${prefix}${number}`
 }
 
 /** What is wrong with the name of a new interface. */
-export function interfaceNameError(name: string, prefix: string, interfaces: Queued<{ name: string }>[]): string | undefined {
-  if (name && !new RegExp(`^${prefix}\\d+$`).test(name)) return `Use "${prefix}" and a number, like ${prefix}0.`
+export function interfaceNameError(
+  name: string,
+  prefix: string,
+  interfaces: Queued<{ name: string }>[],
+  first = 0,
+): string | undefined {
+  const [, number] = new RegExp(`^${prefix}(\\d+)$`).exec(name) ?? []
+  if (name && !(Number(number) >= first)) return `Use "${prefix}" and a number, like ${prefix}${first}.`
   return newNameError(name, interfaces)
 }
 
@@ -71,8 +79,8 @@ export function interfacesUnder(name: string, interfaces: unknown): string[] {
   // Also visits what is added on the way.
   for (const current of found) {
     const parent = current.includes('.') ? [current.slice(0, current.lastIndexOf('.'))] : []
-    const members = ['bonding', 'bridge'].flatMap((node) => {
-      const list = child(child(child(child(interfaces, node), current), 'member'), 'interface')
+    const members = ['bonding', 'bridge', 'vpp bonding', 'vpp bridge'].flatMap((node) => {
+      const list = [...node.split(' '), current, 'member', 'interface'].reduce(child, interfaces)
       return isRecord(list) ? Object.keys(list) : asArray(list)
     })
     const source = ['pppoe', 'tunnel', 'vxlan', 'macsec', 'pseudo-ethernet'].flatMap((node) =>
@@ -112,7 +120,14 @@ export function parseVrfs(vrf: unknown): Vrf[] {
  * the router: eth0.10, or eth0.100.200 for a VLAN in a VLAN. */
 export function parseInterfaceNames(interfaces: unknown): { name: string; path: string[] }[] {
   if (!isRecord(interfaces)) return []
-  return Object.entries(interfaces).flatMap(([type, root]) => namesBelow(root, ['interfaces', type]))
+  return Object.entries(interfaces).flatMap(([type, root]) =>
+    type === 'vpp'
+      ? entriesOf(root)
+          // These two only connect others, and have no interface of their own.
+          .filter(([kind]) => kind !== 'bridge' && kind !== 'xconnect')
+          .flatMap(([kind, below]) => namesBelow(below, ['interfaces', type, kind]))
+      : namesBelow(root, ['interfaces', type]),
+  )
 }
 
 /** The node of an interface or VLAN with the name that it has on the router. */

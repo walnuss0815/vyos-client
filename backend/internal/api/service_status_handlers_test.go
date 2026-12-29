@@ -16,6 +16,7 @@ func TestServiceStatus_RequiresAuth(t *testing.T) {
 		"/api/service/dns/dynamic/status":    http.MethodGet,
 		"/api/service/dns/forwarding/status": http.MethodGet,
 		"/api/service/lldp/neighbors":        http.MethodGet,
+		"/api/vpp/status":                    http.MethodGet,
 		"/api/system/images/check-update":    http.MethodPost,
 	} {
 		resp := e.doJSON(t, method, path, nil)
@@ -62,6 +63,11 @@ func TestServiceStatus_PassesOnOnlyWhatIsShown(t *testing.T) {
 	call("GET", "/api/service/dns/forwarding/status", 200, `{"entries":28,"maxEntries":10000,"size":"8.14 kbytes"}`)
 	call("GET", "/api/service/lldp/neighbors", 200, `{"neighbors":[{"device":"router-b","localPort":"eth1","remotePort":"eth2","platform":"VyOS 2025.11"}]}`)
 	call("POST", "/api/system/images/check-update", 200, `{"installed":"2025.11","offered":"2026.11","url":"https://example.com/vyos.iso"}`)
+
+	show["interfaces vpp"] = "Kernel    Dataplane    Type    IP Address    MAC                  MTU  State\n" +
+		"--------  -----------  ------  ------------  -----------------  -----  -------\n" +
+		"          eth1         dpdk    192.0.2.1/24  52:54:00:12:34:57   1500  up\n"
+	call("GET", "/api/vpp/status", 200, `{"interfaces":[{"name":"eth1","up":true}]}`)
 
 	show["lldp neighbors"] = "LLDP is not configured\n"
 	call("GET", "/api/service/lldp/neighbors", 404, `{"error":"not configured"}`)
