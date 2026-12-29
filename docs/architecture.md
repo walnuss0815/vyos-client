@@ -722,7 +722,7 @@ never at the live-chart cadence.
 - `vpn ipsec log subsystem` does nothing. Neither does `disable` below the
   `identity-based-config` of OpenConnect: VyOS still uses the files. The hints say so.
 - Every change to L2TP or PPTP restarts the server and disconnects its users.
-- 2025.11 crashes at the commit with `local port` of a remote access connection. The hint says so.
+- 2025.11 and 2026.02 crash at the commit with `local port` of a remote access connection. The hint says so.
 - An interface that a tunnel takes its address from has to use DHCP at that time.
 - PPPoE and IPoE servers run on the same daemon as L2TP, PPTP and SSTP, see the next section.
 - What VyOS calls the maximum of concurrent sessions only limits how many are signing in
