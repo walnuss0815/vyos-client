@@ -16,7 +16,7 @@ import (
 // unwrapped base64 shape) - so this decodes straight to DER and calls
 // x509.ParseCertificate directly; no encoding/pem step is needed.
 // crypto/x509 is already a dependency of this binary (see
-// cmd/vyos-client/selfsigned.go's self-signed listener certificate),
+// internal/servercert),
 // so this adds no new one.
 //
 // Returns an error for anything that isn't valid base64 or doesn't

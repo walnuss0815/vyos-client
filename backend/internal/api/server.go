@@ -12,6 +12,7 @@ import (
 	"github.com/walnuss0815/vyos-client/backend/internal/auth"
 	"github.com/walnuss0815/vyos-client/backend/internal/imageupdate"
 	"github.com/walnuss0815/vyos-client/backend/internal/selfupgrade"
+	"github.com/walnuss0815/vyos-client/backend/internal/servercert"
 	"github.com/walnuss0815/vyos-client/backend/internal/vyos"
 )
 
@@ -64,6 +65,8 @@ type Server struct {
 	// selfupgrade.Client.ListReleases) is actually shared across
 	// requests.
 	SelfUpgradeGitHub *selfupgrade.Client
+	// Certificate is the one of the app's own listener, nil without TLS.
+	Certificate *servercert.Source
 	// SelfUpgradeGHCRHost overrides the registry host
 	// selfUpgradeImageExists checks for a release's image (normally
 	// always the real "ghcr.io") - empty (the always-true production

@@ -35,6 +35,8 @@ set container name vyos-client environment VYOS_API_KEY value '<SAME-KEY-AS-ABOV
 # you log in with any existing `system login user` account's own
 # password. See host-networking.txt's comments for the AUTH_MODE=static
 # alternative (a single shared UI account) if you want that instead.
+# With the output of `openssl rand -hex 32`, sessions and the self-signed
+# certificate survive restarts.
 set container name vyos-client environment SESSION_SECRET value '<GENERATE-A-LONG-RANDOM-STRING>'
 #
 # Optional: see host-networking.txt's comments - lets System >

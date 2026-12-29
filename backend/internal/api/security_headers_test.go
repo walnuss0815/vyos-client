@@ -10,7 +10,7 @@ import (
 )
 
 func TestSecurityHeaders_SetsBaselineHeaders(t *testing.T) {
-	handler := api.SecurityHeaders(true)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := api.SecurityHeaders(always)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
 
@@ -52,22 +52,25 @@ func TestSecurityHeaders_SetsBaselineHeaders(t *testing.T) {
 	}
 }
 
-func TestSecurityHeaders_SetsHSTSOnlyWhenTLSEnabled(t *testing.T) {
-	t.Run("TLS enabled", func(t *testing.T) {
-		handler := api.SecurityHeaders(true)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+func always() bool { return true }
+func never() bool  { return false }
+
+func TestSecurityHeaders_SetsHSTSOnlyWhenAllowed(t *testing.T) {
+	t.Run("allowed", func(t *testing.T) {
+		handler := api.SecurityHeaders(always)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusOK)
 		}))
 		req := httptest.NewRequest(http.MethodGet, "/", nil)
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)
 
-		if got := rec.Header().Get("Strict-Transport-Security"); got == "" {
-			t.Error("expected Strict-Transport-Security to be set when TLS is enabled")
+		if got := rec.Header().Get("Strict-Transport-Security"); got != "max-age=31536000" {
+			t.Errorf("Strict-Transport-Security = %q", got)
 		}
 	})
 
-	t.Run("TLS disabled", func(t *testing.T) {
-		handler := api.SecurityHeaders(false)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	t.Run("not allowed", func(t *testing.T) {
+		handler := api.SecurityHeaders(never)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusOK)
 		}))
 		req := httptest.NewRequest(http.MethodGet, "/", nil)
@@ -100,7 +103,7 @@ func TestSecurityHeaders_AppliesToUnauthenticatedRoutes(t *testing.T) {
 	// reach. This test instead directly wraps Routes() with
 	// SecurityHeaders the same way serve.go does, confirming the
 	// combination behaves correctly end to end.
-	wrapped := api.SecurityHeaders(true)(e.apiServer.Routes())
+	wrapped := api.SecurityHeaders(always)(e.apiServer.Routes())
 	ts := httptest.NewServer(wrapped)
 	defer ts.Close()
 

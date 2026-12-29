@@ -850,6 +850,12 @@ had, rather than any new privileged access:
    into the normal pending-changes cart — exactly what editing a
    container's own `image` field already produces
    (`containerForm.ts`).
+   If the certificate of the app would be another one after the restart, it
+   also queues `set pki certificate <name>` without a value.
+   `expandCertificateToKeep` (`config_handlers.go`) adds the certificate and
+   key on commit, so the key never gets to the browser. The new version finds
+   the entry when it starts, and the browser gets the certificate it already
+   accepted.
 4. Applying that change still goes through the ordinary
    `PendingChangesBar` review/commit flow, same as any other change -
    self-upgrade does not auto-commit. Safe apply (commit-confirm) is
