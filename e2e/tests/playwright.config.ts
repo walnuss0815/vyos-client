@@ -10,7 +10,9 @@ import { defineConfig, devices } from '@playwright/test'
 export default defineConfig({
   testDir: './specs',
   fullyParallel: false, // shares one live VyOS instance - avoid racing commits
-  retries: 1,
+  // The API of VyOS 2026.02 and 2026.03 crashes at times. A commit from the app
+  // then fails, which the app rightly shows as an error.
+  retries: 2,
   // Real commits against a nested-virtualization VM routinely take
   // several seconds each, and most specs commit twice.
   timeout: 180_000,
