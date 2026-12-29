@@ -114,6 +114,11 @@ sslvpn1      bob         (none)      192.0.2.8    0 bytes  0 bytes  connected  2
  sstp1  | b|ob     | 10.97.0.1 |     |        | 192.0.2.4   |            | active | 00:02:01 | 1.2 KiB  | 5 B
  sstp2  |          |           |     |        | 192.0.2.5   |            | start  | 00:00:01 | 0 B      | 0 B
 `
+	// The answer has other columns, and no traffic.
+	ipoeTable = ` ifname | username |    calling-sid    |     ip      | ip6 | ip6-dp | rate-limit | type | comp | state  |  uptime  
+--------+----------+-------------------+-------------+-----+--------+------------+------+------+--------+----------
+ ipoe0  | veth73   | a2:cd:e0:14:4d:1e | 100.64.20.2 |     |        | 2000/1000  | ipoe |      | active | 00:00:14
+`
 	accelEmpty = ` ifname | username | ip | ip6 | ip6-dp | calling-sid | rate-limit | state | uptime | rx-bytes | tx-bytes 
 --------+----------+----+-----+--------+-------------+------------+-------+--------+----------+----------
 `
@@ -145,6 +150,10 @@ func TestShowVPNUsers(t *testing.T) {
 		{"sstp", "sstp-server sessions", accelTable, accelUsers},
 		{"l2tp", "l2tp-server sessions", strings.ReplaceAll(accelTable, "sstp", "l2tp"), accelUsers},
 		{"pptp", "pptp-server sessions", accelEmpty, []vyos.VPNUser{}},
+		{"pppoe", "pppoe-server sessions", accelTable, accelUsers},
+		{"ipoe", "ipoe-server sessions", ipoeTable, []vyos.VPNUser{
+			{Name: "veth73", Address: "100.64.20.2", RemoteAddress: "a2:cd:e0:14:4d:1e", ConnectedFor: "00:00:14"},
+		}},
 	} {
 		fake.ShowOutputs[tt.command] = tt.output
 		got, err := c.ShowVPNUsers(context.Background(), tt.kind)
@@ -166,6 +175,10 @@ func TestShowVPNUsers_WithoutTable(t *testing.T) {
 		{"openconnect", "openconnect-server sessions", "alice is here\n", unknown},
 		{"l2tp", "l2tp-server sessions", "Service l2tp is not configured\n", "not configured"},
 		{"pptp", "pptp-server sessions", "pptp server is not running\n", "not running"},
+		{"pppoe", "pppoe-server sessions", "Service pppoe is not configured\n", "not configured"},
+		{"ipoe", "ipoe-server sessions", "Service IPoE is not configured\n", "not configured"},
+		{"ipoe", "ipoe-server sessions", "IPoE server is not running\n", "not running"},
+		{"ipoe", "ipoe-server sessions", "a2:cd:e0:14:4d:1e of alice\n", unknown},
 		{"sstp", "sstp-server sessions", "", unknown},
 		{"sstp", "sstp-server sessions", " who | where \n-----+-------\n alice | here\n", unknown},
 		{"sstp", "sstp-server sessions", accelEmpty + " alice | 10.0.0.1\n", unknown},

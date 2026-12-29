@@ -1,0 +1,279 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
+import {
+  cells,
+  check,
+  choice,
+  click,
+  entry,
+  field,
+  loadVpn,
+  openDrawer,
+  queuedOps,
+  queueDrawer,
+  resetQueue,
+  storedQueue,
+} from '../vpn/vpnTestUtils'
+import IpoeServerPage from './IpoeServerPage'
+import PppoeServerPage from './PppoeServerPage'
+
+const MAC = '02:00:00:00:00:01'
+const OTHER = '02:00:00:00:00:02'
+const pppoe = (...rest: string[]) => ['service', 'pppoe-server', ...rest]
+const ipoe = (...rest: string[]) => ['service', 'ipoe-server', ...rest]
+
+const SERVICE = {
+  'pppoe-server': {
+    'gateway-address': '100.64.0.1',
+    'default-pool': 'customers',
+    'client-ip-pool': { customers: { range: '100.64.0.0/24' } },
+    interface: { eth1: { vlan: '100-199' } },
+    authentication: { 'local-users': { username: { alice: { password: '••••' } } } },
+  },
+  'ipoe-server': {
+    interface: { eth1: { 'client-subnet': '100.64.1.0/24' }, eth2: { vlan: ['10', '11'] } },
+    authentication: { interface: { eth1: { mac: { [MAC]: {} } }, eth2: { mac: { [OTHER]: { vlan: '10' } } } } },
+  },
+}
+
+const loadService = (service: unknown) => loadVpn({}, { service })
+
+beforeEach(() => {
+  resetQueue()
+  loadService(SERVICE)
+  server.use(
+    http.get('/api/vpn/users/:server', ({ params }) =>
+      HttpResponse.json({
+        running: true,
+        users: [
+          {
+            name: params.server === 'ipoe' ? 'eth1' : 'alice',
+            address: '100.64.0.9',
+            remoteAddress: MAC,
+            connectedFor: '00:01:01',
+            received: params.server === 'ipoe' ? '' : '1 B',
+            sent: params.server === 'ipoe' ? '' : '2 B',
+          },
+        ],
+      }),
+    ),
+  )
+})
+
+describe('PPPoE server', () => {
+  it('is switched on with an interface, a user and addresses', async () => {
+    loadService({})
+    renderWithProviders(<PppoeServerPage />)
+    expect(screen.getByRole('link', { name: 'Interfaces > PPPoE' })).toHaveAttribute('href', '/interfaces/pppoe')
+    await openDrawer('Switch on PPPoE server')
+    await queueDrawer()
+    for (const error of ['Enter an interface.', 'Enter a name.', 'Enter a password.', 'Enter at least one network or range.']) {
+      expect(screen.getByText(error)).toBeInTheDocument()
+    }
+    await fill(choice('Interface'), 'eth1')
+    await fill(field('First user'), 'alice')
+    await fill(screen.getByLabelText(/^Password/), 'user-secret')
+    await fill(field('Gateway address'), '100.64.0.1')
+    await userEvent.type(choice('Addresses for clients'), '100.64.0.0/24{Enter}')
+    await queueDrawer()
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: pppoe('interface', 'eth1') },
+      { op: 'set', path: pppoe('gateway-address'), value: '100.64.0.1' },
+      { op: 'set', path: pppoe('default-pool'), value: 'clients' },
+      { op: 'set', path: pppoe('authentication', 'local-users', 'username', 'alice', 'password'), value: 'user-secret' },
+      { op: 'set', path: pppoe('client-ip-pool', 'clients', 'range'), value: '100.64.0.0/24', additive: true },
+    ])
+    expect(storedQueue()).not.toContain('user-secret')
+    expect(cells('Interfaces')).toEqual([['eth1New', '']])
+    expect(screen.queryByText(/vyos will reject/i)).not.toBeInTheDocument()
+  })
+
+  it('shows and changes interfaces', async () => {
+    renderWithProviders(<PppoeServerPage />)
+    await openDrawer('Edit PPPoE server interface eth1')
+    expect(screen.queryByRole('textbox', { name: 'Network for the devices' })).not.toBeInTheDocument()
+    await check('Create missing VLAN interfaces')
+    await check('Also listen without a VLAN')
+    await userEvent.type(choice('VLANs'), '4095{Enter}')
+    expect(screen.getByText(/^4095: Enter a number from 1 to 4094/)).toBeInTheDocument()
+    await click('Remove 4095')
+    await queueDrawer()
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: pppoe('interface', 'eth1', 'vlan-mon') },
+      { op: 'set', path: pppoe('interface', 'eth1', 'combined') },
+    ])
+    expect(cells('Interfaces')).toEqual([['eth1Changed', '100-199 and without a VLAN']])
+    await click('Delete PPPoE server interface eth1')
+    expect(screen.getByText('Add an interface.')).toBeInTheDocument()
+  })
+
+  it('warns that VyOS creates VLANs only for one of both servers', async () => {
+    const warning = /only creates missing vlan interfaces for the one that started last/i
+    const creating = { ...SERVICE['pppoe-server'], interface: { eth1: { vlan: '1-9', 'vlan-mon': {} } } }
+    loadService({ 'pppoe-server': creating })
+    const { unmount } = renderWithProviders(<PppoeServerPage />)
+    await screen.findByRole('region', { name: 'Interfaces' })
+    expect(screen.queryByText(warning)).not.toBeInTheDocument()
+    unmount()
+
+    loadService({ ...SERVICE, 'pppoe-server': creating })
+    renderWithProviders(<IpoeServerPage />)
+    expect(await screen.findByText(warning)).toBeInTheDocument()
+  })
+
+  it('changes how clients find the server', async () => {
+    renderWithProviders(<PppoeServerPage />)
+    await screen.findByRole('group', { name: 'How clients find the server' })
+    await userEvent.type(choice('Service names'), 'home{Enter}')
+    await userEvent.selectOptions(choice('Same user twice'), 'deny')
+    await click('Add delay')
+    await fill(entry('delay 1').getByRole('combobox', { name: 'Wait (milliseconds)' }), 'disable')
+    await click('Queue changes')
+    expect(screen.getByText('disable needs a number of sessions.')).toBeInTheDocument()
+    await fill(entry('delay 1').getByRole('textbox', { name: 'From this many sessions' }), '90')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: pppoe('service-name'), value: 'home', additive: true },
+      { op: 'set', path: pppoe('session-control'), value: 'deny' },
+      { op: 'set', path: pppoe('pado-delay', 'disable', 'sessions'), value: '90' },
+    ])
+  })
+
+  it('warns when nobody is checked, and that this lasts until a restart', async () => {
+    loadService({ 'pppoe-server': { ...SERVICE['pppoe-server'], authentication: { 'any-login': {} } } })
+    renderWithProviders(<PppoeServerPage />)
+    expect(await screen.findByText(/nobody is checked/i)).toBeInTheDocument()
+    expect(screen.queryByText(/vyos will reject/i)).not.toBeInTheDocument()
+    await check('Accept every user name and password')
+    await click('Queue changes')
+    expect(screen.getByText(/still accepts every password after this commit/i)).toBeInTheDocument()
+    expect(screen.getByText('Add a user, or choose another authentication.')).toBeInTheDocument()
+  })
+
+  it('shows who is connected and says what a change does to them', async () => {
+    renderWithProviders(<PppoeServerPage />)
+    expect(await screen.findByText(/restarts the pppoe server if you change/i)).toBeInTheDocument()
+    const panel = within(await screen.findByRole('region', { name: 'Connected users' }))
+    await panel.findByText(MAC)
+    expect(panel.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+      'Name▲',
+      'Address',
+      'MAC address',
+      'Connected for',
+      'Traffic',
+    ])
+  })
+})
+
+describe('IPoE server', () => {
+  const macs = (name: string, ...rest: string[]) => ipoe('authentication', 'interface', name, ...rest)
+
+  it('is switched on with an interface, a device and a network', async () => {
+    loadService({})
+    renderWithProviders(<IpoeServerPage />)
+    await openDrawer('Switch on IPoE server')
+    await queueDrawer()
+    for (const error of ['Enter an interface.', 'Enter a MAC address.', 'Enter a network.']) {
+      expect(screen.getByText(error)).toBeInTheDocument()
+    }
+    await fill(choice('Interface'), 'eth1')
+    await fill(field('MAC address of the first device'), MAC)
+    await fill(field('Network for the devices'), '100.64.1.0/24')
+    await queueDrawer()
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: ipoe('interface', 'eth1', 'client-subnet'), value: '100.64.1.0/24' },
+      { op: 'set', path: macs('eth1', 'mac', MAC) },
+    ])
+    expect(cells('Devices')).toEqual([[`${MAC}New`, 'eth1', 'any free one', '']])
+    expect(screen.queryByText(/vyos will reject/i)).not.toBeInTheDocument()
+  })
+
+  it('needs no device without authentication', async () => {
+    loadService({})
+    renderWithProviders(<IpoeServerPage />)
+    await openDrawer('Switch on IPoE server')
+    await userEvent.selectOptions(choice('Method'), 'noauth')
+    expect(screen.getByText(/every device that is plugged in/i)).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: /first device/ })).not.toBeInTheDocument()
+  })
+
+  it('has no users and no PPP options', async () => {
+    renderWithProviders(<IpoeServerPage />)
+    await screen.findByRole('region', { name: 'Devices' })
+    expect(cells('Interfaces')).toEqual([
+      ['eth1', '', '100.64.1.0/24'],
+      ['eth2', '10, 11', 'the pools'],
+    ])
+    expect(screen.queryByRole('region', { name: 'Users' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Allowed protocols')).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'MTU' })).not.toBeInTheDocument()
+    await click('Other options')
+    expect(screen.queryByRole('combobox', { name: 'MPPE encryption' })).not.toBeInTheDocument()
+    expect(choice('Log level')).toBeInTheDocument()
+  })
+
+  it('adds, changes and deletes devices', async () => {
+    renderWithProviders(<IpoeServerPage />)
+    await openDrawer('Add device')
+    await fill(field('MAC address'), MAC)
+    await userEvent.selectOptions(choice('Interface'), 'eth1')
+    expect(screen.getByText(`eth1 ${MAC} already exists.`)).toBeInTheDocument()
+    await userEvent.selectOptions(choice('Interface'), 'eth2')
+    await fill(field('VLAN'), '10')
+    await queueDrawer()
+    expect(screen.getByText(/^eth2\.10 has several devices/)).toBeInTheDocument()
+
+    await openDrawer(`Edit IPoE server device ${OTHER} on eth2`)
+    expect(field('MAC address')).toBeDisabled()
+    await fill(field('VLAN'), '11')
+    await queueDrawer()
+    expect(screen.queryByText(/several devices/)).not.toBeInTheDocument()
+
+    // The interface goes with its last device, and comes back with it.
+    const target = `IPoE server device ${MAC} on eth1`
+    await userEvent.click(screen.getByRole('button', { name: `Delete ${target}` }))
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: macs('eth2', 'mac', MAC, 'vlan'), value: '10' },
+      { op: 'set', path: macs('eth2', 'mac', OTHER, 'vlan'), value: '11' },
+      { op: 'delete', path: macs('eth1') },
+    ])
+    await userEvent.click(screen.getByRole('button', { name: `Restore ${target}` }))
+    expect(queuedOps()).toHaveLength(2)
+  })
+
+  it('keeps a network and VLANs apart, and needs an own address for another DHCP server', async () => {
+    renderWithProviders(<IpoeServerPage />)
+    await openDrawer('Edit IPoE server interface eth1')
+    await userEvent.type(choice('VLANs'), '100{Enter}')
+    expect(screen.getByText(/^Not together with VLANs/)).toBeInTheDocument()
+    await fill(field('Network for the devices'), '')
+    await click('Another DHCP server and RADIUS')
+    await fill(field('Ask DHCP server'), '192.0.2.4')
+    expect(screen.getByText('Enter an address of this router.')).toBeInTheDocument()
+    await fill(field('Own address for it'), '100.64.1.1')
+    await queueDrawer()
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: ipoe('interface', 'eth1', 'vlan'), value: '100', additive: true },
+      { op: 'delete', path: ipoe('interface', 'eth1', 'client-subnet') },
+      { op: 'set', path: ipoe('interface', 'eth1', 'external-dhcp', 'dhcp-relay'), value: '192.0.2.4' },
+      { op: 'set', path: ipoe('interface', 'eth1', 'external-dhcp', 'giaddr'), value: '100.64.1.1' },
+    ])
+  })
+
+  it('takes gateway addresses with their prefix length', async () => {
+    renderWithProviders(<IpoeServerPage />)
+    await screen.findByRole('region', { name: 'Settings' })
+    await userEvent.type(choice('Gateway addresses'), '100.64.1.1{Enter}')
+    expect(screen.getByText(/^100\.64\.1\.1: Enter an address with its prefix length/)).toBeInTheDocument()
+    await click('Remove 100.64.1.1')
+    await userEvent.type(choice('Gateway addresses'), '100.64.1.1/24{Enter}')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: ipoe('gateway-address'), value: '100.64.1.1/24', additive: true },
+    ])
+  })
+})

@@ -106,6 +106,8 @@ var (
 		"l2tp":        {"l2tp-server", "sessions"},
 		"pptp":        {"pptp-server", "sessions"},
 		"sstp":        {"sstp-server", "sessions"},
+		"pppoe":       {"pppoe-server", "sessions"},
+		"ipoe":        {"ipoe-server", "sessions"},
 	}
 )
 

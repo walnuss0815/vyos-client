@@ -55,10 +55,17 @@ func seedVPNStatus(fake *testutil.FakeVyOS) {
 	)
 }
 
-// accelSessions prints sessions like accel-ppp, which runs the L2TP, PPTP
-// and SSTP servers.
+// accelSessions prints sessions as VyOS does for the PPPoE, L2TP, PPTP and SSTP
+// servers.
 func accelSessions(sessions ...[]string) string {
-	headers := []string{"ifname", "username", "ip", "ip6", "ip6-dp", "calling-sid", "rate-limit", "state", "uptime", "rx-bytes", "tx-bytes"}
+	return accelTable(
+		[]string{"ifname", "username", "ip", "ip6", "ip6-dp", "calling-sid", "rate-limit", "state", "uptime", "rx-bytes", "tx-bytes"},
+		sessions...,
+	)
+}
+
+// accelTable prints a table like accel-ppp, which runs these servers.
+func accelTable(headers []string, sessions ...[]string) string {
 	widths := make([]int, len(headers))
 	for _, row := range append([][]string{headers}, sessions...) {
 		for i, value := range row {

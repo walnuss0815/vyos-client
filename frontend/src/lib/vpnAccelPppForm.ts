@@ -1,5 +1,13 @@
 import { entryOps, fieldOps, readEntries, readFields, type FieldPaths, type Secret } from './configOps'
-import { child, entriesOf } from './configTree'
+import { asArray, child, entriesOf } from './configTree'
+import {
+  accelInterfacesToOps,
+  blankAccelInterface,
+  blankIpoeDevice,
+  ipoeDevicePath,
+  type AccelInterface,
+  type IpoeDevice,
+} from './accelInterfaceForm'
 import {
   blankRadiusServer,
   blankVpnUser,
@@ -15,27 +23,33 @@ import {
 } from './vpnAuthForm'
 import type { ConfigOp } from './vyosApi'
 
-// L2TP, PPTP and SSTP run on the same daemon, accel-ppp, and have nearly the
-// same options. The few that only one of them has stay empty for the others.
+// L2TP, PPTP, SSTP, PPPoE and IPoE servers run on the same daemon, accel-ppp, and
+// have nearly the same options. The few that only one of them has stay empty for the
+// others.
 
-export type AccelPppKind = 'l2tp' | 'pptp' | 'sstp'
+export type AccelPppKind = 'l2tp' | 'pptp' | 'sstp' | 'pppoe' | 'ipoe'
 
-/** Only SSTP has no `remote-access` node. For VyOS, the others are on with it. */
-export const accelPppPath = (kind: AccelPppKind, ...rest: string[]) => [
-  'vpn',
-  kind,
-  ...(kind === 'sstp' ? [] : ['remote-access']),
-  ...rest,
-]
+/** For VyOS, L2TP and PPTP are only on with their `remote-access` node. */
+const BASE_PATHS: Record<AccelPppKind, string[]> = {
+  l2tp: ['vpn', 'l2tp', 'remote-access'],
+  pptp: ['vpn', 'pptp', 'remote-access'],
+  sstp: ['vpn', 'sstp'],
+  pppoe: ['service', 'pppoe-server'],
+  ipoe: ['service', 'ipoe-server'],
+}
 
-/** The node at accelPppPath. */
-export const accelPppNode = (vpn: unknown, kind: AccelPppKind) => accelPppPath(kind).slice(1).reduce(child, vpn)
+export const accelPppPath = (kind: AccelPppKind, ...rest: string[]) => [...BASE_PATHS[kind], ...rest]
+
+/** The node at accelPppPath. `tree` is `vpn` or `service`. */
+export const accelPppNode = (tree: unknown, kind: AccelPppKind) => accelPppPath(kind).slice(1).reduce(child, tree)
 
 // --- settings -------------------------------------------------------------------
 
 export interface AccelPppSettings {
   description: string
   gatewayAddress: string
+  /** Instead of the one address, IPoE has several with their prefix lengths. */
+  gatewayAddresses: string[]
   defaultPool: string
   defaultIpv6Pool: string
   nameServers: string[]
@@ -102,7 +116,31 @@ export interface AccelPppSettings {
   caCertificate: string
   port: string
   hostName: string
+  /** PPPoE. */
+  anyLogin: boolean
+  calledId: string
+  concentrator: string
+  serviceNames: string[]
+  anyService: boolean
+  blankService: boolean
+  sameUser: string
+  offerDelays: OfferDelay[]
+  /** IPoE. */
+  leaseTime: string
+  maxLeaseTime: string
+  renewTime: string
+  rebindTime: string
+  idleTimeout: string
+  luaFile: string
   isSet: { lnsSecret: boolean; changeKey: boolean; ipv6PeerSecret: boolean }
+}
+
+/** How long PPPoE waits before it offers itself to a new client. */
+export interface OfferDelay {
+  /** In milliseconds, or "disable" for no offers. */
+  delay: string
+  /** From how many sessions on. */
+  sessions: string
 }
 
 export interface L2tpIpsec {
@@ -121,12 +159,13 @@ export interface AccelPpp extends AccelPppSettings {
   enabled: boolean
 }
 
-type SettingsFields = Omit<AccelPppSettings, 'ipsec'>
+type SettingsFields = Omit<AccelPppSettings, 'ipsec' | 'offerDelays'>
 type IpsecFields = Omit<L2tpIpsec, 'x509'>
 
 export const blankAccelPppSettings = (): AccelPppSettings => ({
   description: '',
   gatewayAddress: '',
+  gatewayAddresses: [],
   defaultPool: '',
   defaultIpv6Pool: '',
   nameServers: [],
@@ -195,12 +234,27 @@ export const blankAccelPppSettings = (): AccelPppSettings => ({
   caCertificate: '',
   port: '',
   hostName: '',
+  anyLogin: false,
+  calledId: '',
+  concentrator: '',
+  serviceNames: [],
+  anyService: false,
+  blankService: false,
+  sameUser: '',
+  offerDelays: [],
+  leaseTime: '',
+  maxLeaseTime: '',
+  renewTime: '',
+  rebindTime: '',
+  idleTimeout: '',
+  luaFile: '',
   isSet: { lnsSecret: false, changeKey: false, ipv6PeerSecret: false },
 })
 
 const SETTINGS_PATHS: FieldPaths<SettingsFields> = {
   description: ['description'],
   gatewayAddress: ['gateway-address'],
+  gatewayAddresses: ['gateway-address'],
   defaultPool: ['default-pool'],
   defaultIpv6Pool: ['default-ipv6-pool'],
   nameServers: ['name-server'],
@@ -259,7 +313,22 @@ const SETTINGS_PATHS: FieldPaths<SettingsFields> = {
   caCertificate: ['ssl', 'ca-certificate'],
   port: ['port'],
   hostName: ['host-name'],
+  anyLogin: ['authentication', 'any-login'],
+  calledId: ['authentication', 'radius', 'called-sid-format'],
+  concentrator: ['access-concentrator'],
+  serviceNames: ['service-name'],
+  anyService: ['accept-any-service'],
+  blankService: ['accept-blank-service'],
+  sameUser: ['session-control'],
+  leaseTime: ['lease-time'],
+  maxLeaseTime: ['max-lease-time'],
+  renewTime: ['renew-time'],
+  rebindTime: ['rebind-time'],
+  idleTimeout: ['idle-timeout'],
+  luaFile: ['lua-file'],
 }
+
+const OFFER_DELAYS = { id: 'delay' as const, blank: { sessions: '' }, fields: { sessions: ['sessions'] } }
 
 const IPSEC_PATHS: FieldPaths<IpsecFields> = {
   mode: ['authentication', 'mode'],
@@ -270,14 +339,18 @@ const IPSEC_PATHS: FieldPaths<IpsecFields> = {
   espLifetime: ['lifetime'],
 }
 
-export function parseAccelPpp(vpn: unknown, kind: AccelPppKind): AccelPpp {
-  const node = accelPppNode(vpn, kind)
+export function parseAccelPpp(tree: unknown, kind: AccelPppKind): AccelPpp {
+  const node = accelPppNode(tree, kind)
+  const gateways = asArray(child(node, 'gateway-address'))
   const ipsec = child(node, 'ipsec-settings')
   const blank = blankAccelPppSettings()
   const isSet = (key: 'lnsSecret' | 'changeKey' | 'ipv6PeerSecret') =>
     SETTINGS_PATHS[key].reduce(child, node) !== undefined
   return {
     ...readFields<SettingsFields>(node, blank, SETTINGS_PATHS),
+    gatewayAddress: kind === 'ipoe' ? '' : (gateways[0] ?? ''),
+    gatewayAddresses: kind === 'ipoe' ? gateways : [],
+    offerDelays: readEntries<OfferDelay, 'delay'>(child(node, 'pado-delay'), OFFER_DELAYS),
     ipsec: {
       ...readFields<IpsecFields>(ipsec, blank.ipsec, IPSEC_PATHS),
       x509: parseX509(child(child(ipsec, 'authentication'), 'x509')),
@@ -316,8 +389,25 @@ export function accelPppSettingsToOps(
       ['limits'],
       ['extended-scripts'],
     ]),
+    ...entryOps<OfferDelay, 'delay'>({
+      ...OFFER_DELAYS,
+      path: accelPppPath(kind, 'pado-delay'),
+      before: before.offerDelays,
+      after: after.offerDelays,
+    }),
     ...l2tpIpsecOps(before.ipsec, after.ipsec),
   ]
+}
+
+/** What is wrong with the delays as a whole. */
+export function offerDelaysError(delays: OfferDelay[]): string | undefined {
+  const entries = delays.map(({ delay, sessions }) => ({ delay: delay.trim(), sessions: sessions.trim() }))
+  const last = entries.filter(({ sessions }) => sessions).sort((a, b) => Number(a.sessions) - Number(b.sessions)).at(-1)
+  if (entries.some(({ delay, sessions }) => delay === 'disable' && !sessions)) return 'disable needs a number of sessions.'
+  if (entries.filter(({ sessions }) => !sessions).length > 1) return 'Only one delay can go without a number of sessions.'
+  if (entries.some(({ delay }) => delay === 'disable') && last?.delay !== 'disable') {
+    return 'disable needs the highest number of sessions.'
+  }
 }
 
 // --- IPv4 pools -------------------------------------------------------------------
@@ -419,6 +509,10 @@ export function ipv6ClientPoolToOps(
 
 export interface AccelPppStart {
   settings: AccelPppSettings
+  /** PPPoE and IPoE. */
+  iface: AccelInterface
+  /** IPoE, instead of a user. */
+  device: IpoeDevice
   user: VpnUser
   radiusServer: RadiusServer
   pool: ClientPool
@@ -430,6 +524,8 @@ export function blankAccelPppStart(kind: AccelPppKind): AccelPppStart {
   if (kind === 'l2tp') settings.ipsec.mode = 'pre-shared-secret'
   return {
     settings,
+    iface: blankAccelInterface(),
+    device: blankIpoeDevice(),
     user: blankVpnUser(),
     radiusServer: blankRadiusServer(),
     pool: { ...blankClientPool(), name: 'clients' },
@@ -438,15 +534,21 @@ export function blankAccelPppStart(kind: AccelPppKind): AccelPppStart {
 
 /** VyOS doesn't accept a server without the first user or RADIUS server, and
  * mostly not without a pool. */
-export function accelPppStartToOps(kind: AccelPppKind, { settings, user, radiusServer, pool }: AccelPppStart) {
+export function accelPppStartToOps(kind: AccelPppKind, start: AccelPppStart) {
+  const { settings, iface, device, user, radiusServer, pool } = start
   const hasPool = pool.ranges.length > 0
   const authentication = accelPppPath(kind, 'authentication')
+  const hasUser = settings.authMode === '' && !settings.anyLogin
   return [
+    ...(kind === 'pppoe' || kind === 'ipoe' ? accelInterfacesToOps(kind, undefined, iface) : []),
     ...accelPppSettingsToOps(kind, blankAccelPppSettings(), {
       ...settings,
       defaultPool: hasPool ? pool.name.trim() : '',
     }),
-    ...(settings.authMode === '' ? vpnUsersToOps([...authentication, ...USERS_NODE], [], [user]) : []),
+    ...(hasUser && kind === 'ipoe'
+      ? [{ op: 'set', path: ipoeDevicePath(iface.name.trim(), device.mac.trim()) } satisfies ConfigOp]
+      : []),
+    ...(hasUser && kind !== 'ipoe' ? vpnUsersToOps([...authentication, ...USERS_NODE], [], [user]) : []),
     ...(settings.authMode === 'radius'
       ? radiusServersToOps([...authentication, 'radius', 'server'], [], [radiusServer])
       : []),
@@ -460,22 +562,37 @@ interface AccelPppParts {
   radiusServers: RadiusServer[]
   pools: ClientPool[]
   ipv6Pools: Ipv6ClientPool[]
+  /** Only for PPPoE and IPoE. */
+  interfaces?: AccelInterface[]
+  /** Only for IPoE, which has them instead of users. */
+  devices?: IpoeDevice[]
 }
 
 /** Why VyOS will reject the server as it will be after the commit. */
-export function accelPppProblems({ settings, users, radiusServers, pools, ipv6Pools }: AccelPppParts): string[] {
+export function accelPppProblems(parts: AccelPppParts): string[] {
+  const { settings, users, radiusServers, pools, ipv6Pools, interfaces, devices } = parts
   const { authMode, defaultPool, ipsec } = settings
   const isMissing = (pool: string) => pool !== '' && !pools.some(({ name }) => name === pool)
+  const hasOwnAddresses = !!devices && !!interfaces?.some(({ network, dhcpServer }) => network || dhcpServer)
   const problems: string[] = []
 
-  if (['', 'local'].includes(authMode) && users.length === 0) {
-    problems.push('Add a user, or choose another authentication.')
+  if (interfaces?.length === 0) problems.push('Add an interface.')
+  if (['', 'local'].includes(authMode)) {
+    if (devices?.length === 0) problems.push('Add a device, or choose another authentication.')
+    if (!devices && users.length === 0 && !settings.anyLogin) {
+      problems.push('Add a user, or choose another authentication.')
+    }
   }
   if (authMode === 'radius' && radiusServers.length === 0) {
     problems.push('Add a RADIUS server, or choose another authentication.')
   }
-  if (authMode !== 'radius' && pools.length + ipv6Pools.length === 0) {
-    problems.push('Add a pool with addresses for the clients.')
+  if (authMode !== 'radius' && pools.length + ipv6Pools.length === 0 && !hasOwnAddresses) {
+    problems.push(`Add a pool with addresses for the clients${devices ? ', or a network to an interface' : ''}.`)
+  }
+  for (const { name, luaFunction } of interfaces ?? []) {
+    if (luaFunction && !(settings.luaFile && authMode === 'radius')) {
+      problems.push(`The Lua function of ${name} needs a Lua file and RADIUS.`)
+    }
   }
   if (ipsec.mode === 'x509' && !(ipsec.x509.certificate && ipsec.x509.caCertificates.length > 0)) {
     problems.push('Choose a certificate and a CA for IPsec.')

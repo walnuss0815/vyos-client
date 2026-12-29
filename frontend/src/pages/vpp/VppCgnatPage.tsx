@@ -1,4 +1,5 @@
-import { Alert, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, Anchor, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Link } from 'react-router-dom'
 import type { Column } from '../../components/DataTable'
 import EntryDrawer from '../../components/EntryDrawer'
 import EntryList from '../../components/EntryList'
@@ -74,7 +75,11 @@ export default function VppCgnatPage() {
     <Stack gap="lg">
       <Text size="sm">
         For providers with many customers behind few IPv4 addresses. Each inside address always gets the same outside
-        address and range of ports, so nothing has to be logged to tell later who used it. For your own network, use NAT44.
+        address and range of ports, so nothing has to be logged to tell later who used it. For your own network, use NAT44. Without VPP, use{' '}
+        <Anchor component={Link} to="/nat/cgnat" inherit>
+          NAT &gt; CGNAT
+        </Anchor>
+        .
       </Text>
       <ServiceSwitch name="CGNAT" path={cgnatPath()} service={cgnat} start={form}>
         {form()}

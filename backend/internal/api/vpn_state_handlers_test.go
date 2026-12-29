@@ -40,6 +40,10 @@ func TestVPNState_PassesOnOnlyWhatIsShownAndLogsNoUsers(t *testing.T) {
 	show["ip nhrp cache"] = "Iface    Type     Protocol    NBMA         Claimed NBMA    Flags  Identity\n" +
 		"tun0     dynamic  10.9.0.2    192.0.2.9    10.1.1.1         T     alice\n"
 	show["pptp-server sessions"] = "pptp server is not running\n"
+	show["ipoe-server sessions"] = " ifname | username | calling-sid       | ip         | state  | uptime\n" +
+		"--------+----------+-------------------+------------+--------+----------\n" +
+		" ipoe0  | alice    | 02:00:00:00:00:01 | 100.64.0.2 | active | 00:00:14\n"
+	show["pppoe-server sessions"] = "alice 02:00:00:00:00:01 in a new format\n"
 	show["l2tp-server sessions"] = "Service l2tp is not configured\n"
 	show["vpn ipsec remote-access summary"] = "alice 192.0.2.9 in a new format\n"
 	e.fakeVyOS.ShowErrors["sstp-server sessions"] = "Traceback (most recent call last):\nValueError: alice 192.0.2.9"
@@ -52,6 +56,8 @@ func TestVPNState_PassesOnOnlyWhatIsShownAndLogsNoUsers(t *testing.T) {
 		{"/api/vpn/ipsec/tunnels", 200, `{"tunnels":[{"name":"home-tunnel-1","state":"up","upFor":"5m","received":"1K","sent":"2K"}]}`},
 		{"/api/vpn/dmvpn/peers", 200, `{"peers":[{"interface":"tun0","kind":"dynamic","address":"10.9.0.2","publicAddress":"192.0.2.9"}]}`},
 		{"/api/vpn/users/openconnect", 200, `{"running":true,"users":[{"name":"alice","address":"10.98.0.50","remoteAddress":"192.0.2.9","connectedFor":"31s","received":"0 bytes","sent":"5 bytes"}]}`},
+		{"/api/vpn/users/ipoe", 200, `{"running":true,"users":[{"name":"alice","address":"100.64.0.2","remoteAddress":"02:00:00:00:00:01","connectedFor":"00:00:14","received":"","sent":""}]}`},
+		{"/api/vpn/users/pppoe", 502, `{"error":"failed fetching the connected VPN users"}`},
 		{"/api/vpn/users/pptp", 200, `{"running":false,"users":[]}`},
 		{"/api/vpn/users/l2tp", 404, `{"error":"not configured"}`},
 		{"/api/vpn/users/ipsec", 502, `{"error":"failed fetching the connected VPN users"}`},
@@ -65,7 +71,7 @@ func TestVPNState_PassesOnOnlyWhatIsShownAndLogsNoUsers(t *testing.T) {
 			t.Errorf("%s = %d %s, want %d and exactly %s", tt.path, resp.StatusCode, got, tt.status, tt.want)
 		}
 	}
-	for _, private := range []string{"alice", "192.0.2.9"} {
+	for _, private := range []string{"alice", "192.0.2.9", "02:00:00"} {
 		if strings.Contains(log.String(), private) {
 			t.Errorf("the log contains %q: %s", private, log.String())
 		}

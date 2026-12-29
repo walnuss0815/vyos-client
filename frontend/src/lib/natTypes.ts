@@ -25,7 +25,7 @@
  * address maps to a single translation address, no port/protocol/
  * group matching at all) and gets its own type, NATStaticRule.
  *
- * CGNAT has no page yet. The load balancing here is one of nftables, and
+ * CGNAT is in natCgnatForm.ts. The load balancing here is one of nftables, and
  * unrelated to HAProxy, see loadBalancingHaproxyForm.ts.
  *
  * NAT66 rules are the same again, for IPv6 and below `nat66`, but have no

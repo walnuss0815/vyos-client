@@ -1194,6 +1194,7 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 	seedMonitoringServices(fake)
 	seedVPP(fake)
 	seedProxyServices(fake)
+	seedProviderServices(fake)
 	// A commit with Safe apply that fails: the router undoes it nevertheless.
 	fake.TimerSurvivesFailure = true
 	fake.Verify = map[string]func(any) string{"container": missingImage}

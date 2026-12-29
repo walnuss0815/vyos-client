@@ -70,6 +70,20 @@ export default function ServicesPage() {
       entries: count('device', 'console-server', 'device'),
     },
     { area: 'Access', name: 'HTTPS API', to: '/service/https', state: config.https },
+    {
+      area: 'Access',
+      name: 'IPoE server',
+      to: '/service/ipoe-server',
+      state: config.ipoeServer,
+      entries: count('interface', 'ipoe-server', 'interface'),
+    },
+    {
+      area: 'Access',
+      name: 'PPPoE server',
+      to: '/service/pppoe-server',
+      state: config.pppoeServer,
+      entries: count('interface', 'pppoe-server', 'interface'),
+    },
     { area: 'Access', name: 'SSH', to: '/service/ssh', state: config.ssh },
     { area: 'Monitoring', name: 'LLDP', to: '/service/lldp', state: config.lldp },
     {

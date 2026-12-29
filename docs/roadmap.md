@@ -20,11 +20,11 @@ an entry.
 | QoS | Policies, Interfaces, Match Groups | - |
 | High Availability | VRRP, Virtual Servers, Conntrack-sync | - |
 | Firewall | Zones, Rulesets, also for bridges and before connection tracking (`raw`), Groups, Global Options, Flowtables | |
-| NAT | Source, Destination, Static, NAT66, NAT64, Translations | CGNAT, a redirect to the same port of the router |
+| NAT | Source, Destination, Static, NAT66, NAT64, CGNAT, Translations | a redirect to the same port of the router |
 | VPN | IPsec Crypto Groups, IPsec Site-to-Site, IPsec Remote Access, IPsec Settings, DMVPN, L2TP, PPTP, SSTP, OpenConnect, state of WireGuard and OpenVPN | files for OpenVPN clients |
 | Policy | Prefix Lists, Lists, Route Maps, Local Route, Policy Routes | access lists, less common matches and changes of route maps |
 | PKI | Certificate Authorities, Certificates (also with ACME), Key Material (also for OpenSSH and OpenVPN), Defaults | - |
-| Service | DHCP server (also with client classes, updates of a DNS server and high availability), relay and leases, DHCPv6 server, relay and leases, router advertisements, NDP proxy, DNS forwarding with own records, Dynamic DNS, mDNS repeater, HTTPS API, SSH, console server, LLDP, SNMP, monitoring (Prometheus with the Blackbox exporter and VPP, Telegraf, Zabbix, network events, OWAMP and TWAMP servers), Suricata, config sync, web proxy with URL filter, stunnel, NTP, TFTP server, broadcast relay, event handler | IPoE and PPPoE server, AWS gateway load balancer |
+| Service | DHCP server (also with client classes, updates of a DNS server and high availability), relay and leases, DHCPv6 server, relay and leases, router advertisements, NDP proxy, DNS forwarding with own records, Dynamic DNS, mDNS repeater, HTTPS API, SSH, console server, LLDP, SNMP, monitoring (Prometheus with the Blackbox exporter and VPP, Telegraf, Zabbix, network events, OWAMP and TWAMP servers), Suricata, config sync, web proxy with URL filter, stunnel, NTP, TFTP server, broadcast relay, event handler, PPPoE server, IPoE server | AWS gateway load balancer |
 | Container | Containers, Networks, Registries, Images | - |
 | System | General, Hardware, Users (also with one-time codes), Syslog, History, Backup, Power, Images, Upgrades; under More: scheduled tasks, commit archive, login options, RADIUS and TACACS+, system options, connection tracking, traffic export (NetFlow and sFlow), IP options with those of the routing service, the VPP dataplane with its interfaces, NAT44, CGNAT, ACLs, IPFIX and sFlow (needs VyOS 2026.03 or newer) | VPP of older versions of VyOS |
 | Diagnostics | Ping, Traceroute, Connections, Processes | - |
