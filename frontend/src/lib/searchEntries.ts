@@ -32,6 +32,8 @@ const ROWS: Row[] = [
   ]),
   ['interfaces wireguard *', 'WireGuard $1', '/interfaces/wireguard'],
   ['interfaces wireguard * peer *', 'WireGuard peer $2 of $1', '/interfaces/wireguard'],
+  ['interfaces openvpn *', 'OpenVPN $1', '/interfaces/openvpn'],
+  ['interfaces openvpn * server client *', 'OpenVPN client $2 of $1', '/interfaces/openvpn'],
   ['interfaces pppoe *', 'PPPoE $1', '/interfaces/pppoe'],
   ['interfaces tunnel *', 'Tunnel $1', '/interfaces/more/tunnels'],
   ['interfaces vti *', 'VTI interface $1', '/interfaces/more/vti'],
@@ -150,6 +152,7 @@ const ROWS: Row[] = [
   ['pki ca *', 'Certificate authority $1', '/pki/cas'],
   ['pki certificate *', 'Certificate $1', '/pki/certificates'],
   ['pki key-pair *', 'Key pair $1', '/pki/key-material'],
+  ['pki openvpn shared-secret *', 'OpenVPN key $1', '/pki/key-material'],
   ['pki dh *', 'DH parameters $1', '/pki/key-material'],
 
   ...['dhcp-server', 'dhcpv6-server'].flatMap((server): Row[] => {

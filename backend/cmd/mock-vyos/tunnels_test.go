@@ -15,7 +15,7 @@ func TestTunnelsHaveAState(t *testing.T) {
 		live[iface["ifname"].(string)] = true
 	}
 	interfaces := fake.Config["interfaces"].(map[string]any)
-	for _, kind := range []string{"tunnel", "dummy", "vti"} {
+	for _, kind := range []string{"tunnel", "dummy", "vti", "openvpn"} {
 		for name := range interfaces[kind].(map[string]any) {
 			if !live[name] {
 				t.Errorf("%s has no live state", name)

@@ -733,6 +733,23 @@ export function getWireguardStatus(): Promise<{ interfaces: WireguardStatus[] }>
   return apiRequest('/api/interfaces/wireguard')
 }
 
+/** A client that is connected to an OpenVPN server of this router. This is
+ * personal data: don't store it in the browser. */
+export interface OpenvpnConnection {
+  /** The common name of the certificate. Several clients can have the same. */
+  name: string
+  address: string
+  remoteAddress: string
+  received: string
+  sent: string
+  /** By the clock of the router: "2026-12-28 23:57:04". */
+  connectedSince: string
+}
+
+export function getOpenvpnServers(): Promise<{ servers: { name: string; clients: OpenvpnConnection[] }[] }> {
+  return apiRequest('/api/interfaces/openvpn')
+}
+
 export type VpnServerKind = 'ipsec' | 'openconnect' | 'l2tp' | 'pptp' | 'sstp'
 
 /** Someone who is connected, with the texts that VyOS prints. This is

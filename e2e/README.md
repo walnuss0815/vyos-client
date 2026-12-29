@@ -206,6 +206,9 @@ an LACP partner and of a bridge, link changes, and the DHCP lease of eth0),
 `interfaces-wireguard.spec.ts` (an interface and a device, whose configuration
 is given to a second interface so that both really connect, then changed and
 deleted, and that the private key of the device never leaves the page),
+`interfaces-openvpn.spec.ts` (a server and a client that connect over the loopback
+with certificates and a key, and a site-to-site tunnel without another side, then
+changed, switched to another mode and deleted),
 `interfaces-pppoe.spec.ts` (PPPoE and DHCP connections to servers on the same
 router, with a prefix that is only configured, then changed and deleted),
 `interfaces-virtual.spec.ts` (two tunnels that connect the router with a VRF of
@@ -368,6 +371,8 @@ happened, not a real test failure; just retry once load settles.
 - **VPN tunnels that are up and connected users aren't covered**, because
   there is no second machine to connect. The parsers are tested with
   examples instead.
+- **One-time codes, bridges and logins of OpenVPN** are only configured. That a client
+  can sign in with them isn't tested.
 - **DHCPv6 leases aren't covered**, because no device asks for one: the spec
   only sees the empty list. The parser is tested with examples instead.
 - **DHCP high availability with a second router isn't covered**, only that VyOS

@@ -120,9 +120,13 @@ that is down, a red bar below every page says so. It opens to a list with links.
 
 - **Interfaces** — live state, the devices in the networks (neighbors), and
   the settings of Ethernet, bonding and bridge interfaces with their VLANs,
-  WireGuard, PPPoE, and VRFs. For a new WireGuard device such as a phone, the app
+  WireGuard, OpenVPN, PPPoE, and VRFs. For a new WireGuard device such as a phone, the app
   creates the keys and shows the configuration once, as a QR code and a file.
   It works after the commit, if the firewall lets the port in.
+  OpenVPN can be a server, a client or one side of a site-to-site tunnel. Add the
+  certificates under PKI first. A server has a table of its clients: who is
+  connected, fixed addresses and the networks behind them. VyOS creates the file for
+  a new client only on the command line.
   For the internet connection, choose `dhcp` as the address of a port or VLAN, or
   add a PPPoE connection. Both can ask the provider for IPv6 addresses and give
   each of your networks a part of them.
@@ -155,7 +159,7 @@ that is down, a red bar below every page says so. It opens to a list with links.
 - **VPN** — IPsec (crypto groups, site-to-site, remote access, settings),
   L2TP, PPTP, SSTP and OpenConnect. Certificates and keys come from PKI,
   also those that are only queued yet. Shows which tunnels are up and who is
-  connected, also for WireGuard.
+  connected, also for WireGuard and OpenVPN.
 - **Policy** — prefix lists, other lists, route maps, local routes and policy
   routes, which send some devices through a VPN or a second line.
 - **PKI** — certificate authorities, certificates (also requested with

@@ -30,7 +30,8 @@
   ],
   "sensitivePathsComment": "Leaves whose name is only a secret below certain nodes. Each entry is the end of a path, '*' stands for one name.",
   "sensitivePaths": [
-    "nhrp tunnel * authentication"
+    "nhrp tunnel * authentication",
+    "openvpn * authentication username"
   ],
   "sensitiveUrlPathsComment": "Like sensitivePaths, but for URLs: only the user name and password in them are masked, so that they can be told apart. VyOS has named locations for the commit archive with a password of their own in newer versions, and a URL for each location in older ones.",
   "sensitiveUrlPaths": [

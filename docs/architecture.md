@@ -270,6 +270,7 @@ different VyOS REST endpoints and never conflated:
   `/api/interfaces`, `/api/neighbors/{family}`, `/api/routes`,
   `/api/dhcp/leases`, `/api/dhcpv6/leases`, `/api/dhcp/client-leases`,
   `/api/container/states`, `/api/vpn/ipsec/tunnels`, `/api/interfaces/wireguard`,
+  `/api/interfaces/openvpn`,
   `/api/vpn/users/{server}` and others) — what's
   actually *running*, via VyOS's `/show` op-mode endpoint
   (`vyos.Client.Show`) and its
@@ -490,6 +491,28 @@ never at the live-chart cadence.
   "Down", because the router then keeps trying.
 - VyOS accepts the same allowed address for two peers, but WireGuard gives it only
   to the last one, so the form warns.
+
+### OpenVPN
+
+- `frontend/src/lib/openvpnForm.ts` says which options each mode has. Another mode
+  drops those that only the old one has, and with a server also its clients.
+- `GET /api/interfaces/openvpn` lists the clients of the servers, from `show
+  interfaces openvpn server`. 2025.11 calls it `show openvpn server` and answers the
+  other one with nothing. OpenVPN writes the list every 30 seconds. Names and
+  addresses are personal data and never in the log.
+- VyOS has no state for the other modes. The interface of a client is only up while it
+  is connected, but OpenVPN notices a lost server only after the keepalive time. With
+  `persistent-tunnel` it stays up, and that of a site-to-site tunnel always is. The
+  pages then say "Unknown".
+- VyOS accepts some settings that OpenVPN doesn't start with, such as a login outside
+  of the client mode or a `server bridge` without a gateway. The form treats them as
+  errors. An empty `authentication` still asks for a login, so it is removed as a whole.
+- For a single client, VyOS writes IPv6 addresses and networks into the options for
+  IPv4. The form warns.
+- Without a MAC address, so with `device-type tun`, some options of IPv6 addresses make
+  the commit crash. The form doesn't offer them there.
+- 2025.11 has no `mtu`, `ip-version` and `data-ciphers-fallback`. Later versions need the
+  last one for a site-to-site tunnel with certificates.
 
 ### Internet access
 

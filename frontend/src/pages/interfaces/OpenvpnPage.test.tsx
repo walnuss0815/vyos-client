@@ -1,0 +1,276 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { beforeEach, expect, it } from 'vitest'
+import { get } from '../../lib/queuedRows'
+import { usePendingChangesStore } from '../../store/pendingChanges'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
+import OpenvpnPage from './OpenvpnPage'
+
+const CONFIG = {
+  interfaces: {
+    openvpn: {
+      vtun0: {
+        mode: 'server',
+        description: 'Road warriors',
+        'local-port': '1194',
+        tls: { certificate: 'router', 'ca-certificate': 'office' },
+        server: {
+          subnet: '10.8.0.0/24',
+          client: { alice: { ip: '10.8.0.9', subnet: '192.168.50.0/24' }, bob: { disable: {} } },
+        },
+      },
+      vtun1: {
+        mode: 'client',
+        'remote-host': 'vpn.example.com',
+        tls: { 'ca-certificate': 'office' },
+        authentication: { username: '••••••••', password: '••••••••' },
+      },
+      vtun2: { mode: 'client', 'remote-host': '192.0.2.9', tls: { 'ca-certificate': 'office' } },
+      vtun3: {
+        mode: 'site-to-site',
+        'local-port': '1200',
+        'local-address': { '10.9.0.1': {} },
+        'remote-address': '10.9.0.2',
+        'shared-secret-key': 'old',
+        encryption: { cipher: 'aes256' },
+      },
+      vtun4: { mode: 'server', disable: {}, server: { subnet: '10.7.0.0/24' }, tls: { certificate: 'router', 'ca-certificate': 'office' } },
+    },
+  },
+  pki: {
+    ca: { office: { certificate: 'x' } },
+    certificate: {
+      router: { certificate: 'x', private: { key: '••••••••' } },
+      locked: { certificate: 'x', private: { key: '••••••••', 'password-protected': {} } },
+    },
+    openvpn: { 'shared-secret': { old: { key: '••••••••' } } },
+  },
+}
+
+const live = (name: string, operState: string) => ({
+  name,
+  mtu: 1500,
+  operState,
+  adminState: 'up',
+  addresses: name === 'vtun3' ? [{ family: 'inet', address: '10.9.0.1', prefixLen: 32, scope: 'global' }] : [],
+  rxBytes: 2048,
+  txBytes: 1024,
+})
+const connection = (name: string, remoteAddress: string) => ({
+  name,
+  remoteAddress,
+  address: '10.8.0.9',
+  received: '2.2 KB',
+  sent: '2.1 KB',
+  connectedSince: '2026-12-28 23:57:04',
+})
+
+const VTUN = (name: string, ...rest: string[]) => ['interfaces', 'openvpn', name, ...rest]
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+const click = (name: string | RegExp) => userEvent.click(screen.getByRole('button', { name }))
+const field = (name: string) => screen.getByRole('textbox', { name })
+const choice = (name: string) => screen.getByRole('combobox', { name })
+const radio = (name: RegExp) => userEvent.click(screen.getByRole('radio', { name }))
+const cell = (name: string) => screen.findByRole('cell', { name: new RegExp(`^${name}`) })
+const row = async (name: string) => (await cell(name)).closest('tr')!
+
+beforeEach(() => {
+  usePendingChangesStore.setState({ changes: [], droppedSecretPaths: [] })
+  sessionStorage.clear()
+  server.use(
+    http.get('/api/config/tree', ({ request }) => {
+      const path = new URL(request.url).searchParams.get('path')
+      return HttpResponse.json({ data: path ? (get(CONFIG, path.split('/')) ?? {}) : CONFIG })
+    }),
+    http.get('/api/interfaces', () =>
+      HttpResponse.json({
+        interfaces: [live('vtun0', 'unknown'), live('vtun1', 'up'), live('vtun2', 'down'), live('vtun3', 'unknown')],
+      }),
+    ),
+    http.get('/api/interfaces/openvpn', () =>
+      HttpResponse.json({
+        servers: [{ name: 'vtun0', clients: [connection('alice', '192.0.2.7:1'), connection('carol', '192.0.2.8:2')] }],
+      }),
+    ),
+  )
+})
+
+it('shows each interface with the state that VyOS knows', async () => {
+  renderWithProviders(<OpenvpnPage />)
+  await screen.findByText('Running')
+  expect(await row('vtun0')).toHaveTextContent(/Running.*Server.*10\.8\.0\.0\/24 on UDP port 1194/)
+  expect(await row('vtun1')).toHaveTextContent(/Connected.*Client.*to vpn\.example\.com/)
+  expect(await row('vtun2')).toHaveTextContent('Not connected')
+  expect(await row('vtun3')).toHaveTextContent(/Unknown.*Site-to-site.*on UDP port 120010\.9\.0\.1/)
+  expect(await row('vtun4')).toHaveTextContent('Disabled')
+  expect(await row('vtun4')).not.toHaveTextContent('running')
+  expect(screen.getByRole('link', { name: 'firewall' })).toHaveAttribute('href', '/firewall/rulesets')
+  expect(screen.getByText(/lets UDP port 1194 and UDP port 1200 in/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'ping' })).toHaveAttribute('href', '/diagnostics/ping')
+})
+
+it('shows the clients of a server, also those without settings', async () => {
+  renderWithProviders(<OpenvpnPage />)
+  const clients = await screen.findByRole('region', { name: 'Clients of vtun0' })
+  await within(clients).findByText('carol')
+  const rows = within(clients).getAllByRole('row').slice(1).map((row) => row.textContent)
+  expect(rows).toEqual([
+    'aliceConnected10.8.0.9192.0.2.7:1since 2026-12-28 23:57:04↓ Received 2.2 KB ↑ Sent 2.1 KB192.168.50.0/24',
+    'bobDisabledNot connected',
+    'carolConnected10.8.0.9192.0.2.8:2since 2026-12-28 23:57:04↓ Received 2.2 KB ↑ Sent 2.1 KB',
+  ])
+  expect(within(clients).queryByRole('button', { name: /Delete .*carol/ })).not.toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Clients of vtun4' })).toHaveTextContent('No clients yet.')
+})
+
+it('says if the clients can not be loaded, and nothing about their state', async () => {
+  server.use(http.get('/api/interfaces/openvpn', () => HttpResponse.json({ error: 'x' }, { status: 502 })))
+  renderWithProviders(<OpenvpnPage />)
+  expect(await screen.findByText('Failed to load the connected clients.')).toBeInTheDocument()
+  expect(await row('alice')).not.toHaveTextContent(/onnected/)
+})
+
+it('adds a server and says what it needs', async () => {
+  renderWithProviders(<OpenvpnPage />)
+  await cell('vtun0')
+  await click('Add OpenVPN interface')
+  expect(field('Name')).toHaveValue('vtun5')
+  await click('Queue changes')
+  expect(screen.getByText('Choose a mode.')).toBeInTheDocument()
+  await radio(/^Server/)
+  expect(screen.getByText(/A server needs its own certificate/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'PKI' })).toHaveAttribute('href', '/pki/certificates')
+  expect(screen.getByText('vtun0 already uses this port.')).toBeInTheDocument()
+  expect(screen.getByText('Enter a network.')).toBeInTheDocument()
+  await fill(field('Port'), '1195')
+  await userEvent.type(choice('Network for the clients'), '10.20.0.0/24{Enter}')
+  await userEvent.selectOptions(choice('Certificate'), 'locked')
+  expect(screen.getByText(/has a passphrase/)).toBeInTheDocument()
+  await userEvent.selectOptions(choice('Certificate'), 'router')
+  await userEvent.type(choice('CA certificates'), 'office{Enter}')
+  await click('Add network')
+  await fill(field('Network'), '192.168.1.0/24')
+  await userEvent.selectOptions(choice('Traffic through the tunnel'), 'all')
+  await click('Queue changes')
+  expect(queuedOps()).toEqual([
+    { op: 'set', path: VTUN('vtun5', 'mode'), value: 'server' },
+    { op: 'set', path: VTUN('vtun5', 'local-port'), value: '1195' },
+    { op: 'set', path: VTUN('vtun5', 'tls', 'certificate'), value: 'router' },
+    { op: 'set', path: VTUN('vtun5', 'tls', 'ca-certificate'), value: 'office', additive: true },
+    { op: 'set', path: VTUN('vtun5', 'server', 'subnet'), value: '10.20.0.0/24', additive: true },
+    { op: 'set', path: VTUN('vtun5', 'replace-default-route') },
+    { op: 'set', path: VTUN('vtun5', 'server', 'push-route', '192.168.1.0/24') },
+  ])
+  expect(await screen.findByRole('region', { name: 'Clients of vtun5' })).toBeInTheDocument()
+})
+
+it('warns that a server can change the default route, and never sends the masked login', async () => {
+  renderWithProviders(<OpenvpnPage />)
+  await cell('vtun1')
+  await click('Edit OpenVPN interface vtun1')
+  expect(screen.queryByText(/can change the default route/)).not.toBeInTheDocument()
+  for (const label of ['User name', 'Password']) {
+    expect(screen.getByLabelText(label)).toHaveValue('')
+    expect(screen.getByLabelText(label)).toHaveAttribute('placeholder', 'Set, leave blank to keep')
+  }
+  await userEvent.type(choice('Server'), 'vpn2.example.com{Enter}')
+  expect(screen.getByText(/can change the default route/)).toBeInTheDocument()
+  await click('Queue changes')
+  expect(queuedOps()).toEqual([
+    { op: 'set', path: VTUN('vtun1', 'remote-host'), value: 'vpn2.example.com', additive: true },
+  ])
+})
+
+it('replaces an old shared secret with certificates', async () => {
+  renderWithProviders(<OpenvpnPage />)
+  await cell('vtun3')
+  await click('Edit OpenVPN interface vtun3')
+  expect(screen.getByText(/no forward secrecy/)).toBeInTheDocument()
+  await radio(/^Certificates/)
+  await userEvent.selectOptions(choice('Certificate'), 'router')
+  await userEvent.selectOptions(choice('Role'), 'active')
+  await userEvent.type(choice('CA certificates'), 'office{Enter}')
+  await click('Queue changes')
+  expect(queuedOps()).toEqual([
+    { op: 'set', path: VTUN('vtun3', 'tls', 'certificate'), value: 'router' },
+    { op: 'set', path: VTUN('vtun3', 'tls', 'ca-certificate'), value: 'office', additive: true },
+    { op: 'set', path: VTUN('vtun3', 'tls', 'role'), value: 'active' },
+    { op: 'delete', path: VTUN('vtun3', 'shared-secret-key') },
+    { op: 'set', path: VTUN('vtun3', 'encryption', 'data-ciphers-fallback'), value: 'aes256gcm' },
+    { op: 'delete', path: VTUN('vtun3', 'encryption', 'cipher') },
+  ])
+})
+
+it('only offers what VyOS can do without a MAC address', async () => {
+  renderWithProviders(<OpenvpnPage />)
+  await cell('vtun0')
+  await click('Edit OpenVPN interface vtun0')
+  await click('IPv6 options')
+  expect(screen.queryByRole('checkbox', { name: 'No link-local address' })).not.toBeInTheDocument()
+  await click('Bridge')
+  await userEvent.selectOptions(choice('Device type'), 'tap')
+  expect(screen.getByRole('checkbox', { name: 'No link-local address' })).toBeInTheDocument()
+})
+
+it('can still be changed if the certificates can not be loaded', async () => {
+  server.use(
+    http.get('/api/config/tree', ({ request }) => {
+      const path = new URL(request.url).searchParams.get('path')
+      if (path === 'pki') return HttpResponse.json({ error: 'x' }, { status: 502 })
+      return HttpResponse.json({ data: path ? (get(CONFIG, path.split('/')) ?? {}) : CONFIG })
+    }),
+  )
+  renderWithProviders(<OpenvpnPage />)
+  await cell('vtun0')
+  await click('Edit OpenVPN interface vtun0')
+  await fill(field('Port'), '443')
+  await click('Queue changes')
+  expect(queuedOps()).toEqual([{ op: 'set', path: VTUN('vtun0', 'local-port'), value: '443' }])
+})
+
+it('says what another mode removes', async () => {
+  renderWithProviders(<OpenvpnPage />)
+  await cell('vtun0')
+  await click('Edit OpenVPN interface vtun0')
+  await radio(/^Client/)
+  expect(screen.getByText(/the settings of each client/)).toBeInTheDocument()
+  expect(screen.queryByRole('textbox', { name: 'Port' })).not.toBeInTheDocument()
+})
+
+it('warns about raw options in a closed group', async () => {
+  renderWithProviders(<OpenvpnPage />)
+  await cell('vtun2')
+  await click('Edit OpenVPN interface vtun2')
+  expect(screen.queryByText(/some run programs/)).not.toBeInTheDocument()
+  await click('Raw OpenVPN options')
+  expect(screen.getByText(/some run programs/)).toBeInTheDocument()
+  await userEvent.type(choice('Options'), 'pull-filter ignore "a, b"{Enter}')
+  await click('Queue changes')
+  expect(queuedOps()).toEqual([
+    { op: 'set', path: VTUN('vtun2', 'openvpn-option'), value: 'pull-filter ignore "a, b"', additive: true },
+  ])
+})
+
+it('adds settings for a connected client, changes and deletes others', async () => {
+  renderWithProviders(<OpenvpnPage />)
+  await screen.findByText('carol')
+  await click('Edit OpenVPN client carol of vtun0')
+  expect(field('Name')).toHaveValue('carol')
+  await fill(field('Fixed address'), '10.8.0.20')
+  await userEvent.type(choice('Networks behind the client'), '192.168.60.0/24{Enter}')
+  expect(screen.getByRole('link', { name: 'static route' })).toHaveAttribute('href', '/protocols/static')
+  await click('Queue changes')
+  await click('Edit OpenVPN client alice of vtun0')
+  await fill(field('Fixed address'), '')
+  await click('Queue changes')
+  await click('Delete OpenVPN client bob of vtun0')
+  const path = VTUN('vtun0', 'server', 'client')
+  expect(queuedOps()).toEqual([
+    { op: 'set', path: [...path, 'carol', 'ip'], value: '10.8.0.20', additive: true },
+    { op: 'set', path: [...path, 'carol', 'subnet'], value: '192.168.60.0/24', additive: true },
+    { op: 'delete', path: [...path, 'alice', 'ip'], value: '10.8.0.9' },
+    { op: 'delete', path: [...path, 'bob'] },
+  ])
+})

@@ -106,3 +106,43 @@ func TestWireGuard_PassesOnNoSecrets(t *testing.T) {
 		t.Errorf("the log contains a secret: %s", log.String())
 	}
 }
+
+// Names and addresses of users are for the page, but not for the log.
+func TestOpenVPN_LogsNoUsers(t *testing.T) {
+	const path = "/api/interfaces/openvpn"
+	e := newTestEnv(t)
+	var log bytes.Buffer
+	e.apiServer.Logger = slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	get := func() (int, string) {
+		resp := e.doJSON(t, http.MethodGet, path, nil)
+		b, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		return resp.StatusCode, strings.TrimSpace(string(b))
+	}
+	if status, _ := get(); status != http.StatusUnauthorized {
+		t.Errorf("without a login: status = %d, want 401", status)
+	}
+	e.login(t)
+	show := e.fakeVyOS.ShowOutputs
+	show["interfaces openvpn server"] = "\nOpenVPN status on vtun0\n\n" +
+		"Client CN    Remote Host           Tunnel IP    Local Host    TX bytes    RX bytes    Connected Since      Extra\n" +
+		"-----------  --------------------  -----------  ------------  ----------  ----------  -------------------  ------\n" +
+		"alice        udp4:192.0.2.7:56302  10.8.0.2     N/A           2.1 KB      2.2 KB      2026-12-28 23:57:04  secret\n"
+	want := `{"servers":[{"name":"vtun0","clients":[{"name":"alice","address":"10.8.0.2","remoteAddress":"192.0.2.7:56302",` +
+		`"received":"2.2 KB","sent":"2.1 KB","connectedSince":"2026-12-28 23:57:04"}]}]}`
+	if status, got := get(); status != http.StatusOK || got != want {
+		t.Errorf("%s = %d %s, want exactly %s", path, status, got, want)
+	}
+
+	show["interfaces openvpn server"] = "alice in a new format\n"
+	if status, got := get(); status != http.StatusBadGateway || got != `{"error":"failed fetching the OpenVPN clients"}` {
+		t.Errorf("unknown output = %d %s", status, got)
+	}
+	e.fakeVyOS.ShowErrors["interfaces openvpn server"] = "Traceback: alice"
+	if status, got := get(); status != http.StatusUnprocessableEntity || got != `{"error":"VyOS could not list the OpenVPN clients"}` {
+		t.Errorf("failed command = %d %s", status, got)
+	}
+	if strings.Contains(log.String(), "alice") || strings.Contains(log.String(), "192.0.2.7") {
+		t.Errorf("the log contains a user: %s", log.String())
+	}
+}
