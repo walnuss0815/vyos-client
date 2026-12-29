@@ -1,5 +1,100 @@
 # Changelog
 
+## [2.10.0](https://github.com/walnuss0815/vyos-client/compare/v2.9.1...v2.10.0) (2026-12-29)
+
+
+### Features
+
+* add a Diagnostics page ([dcb8d12](https://github.com/walnuss0815/vyos-client/commit/dcb8d12fe85dfe0faf54bb04336590a3294ffbd3))
+* add a full backup and its restore ([0a102f0](https://github.com/walnuss0815/vyos-client/commit/0a102f005c7379084dec8818293d0af37b77bb9c))
+* add PPPoE and IPoE server and CGNAT ([a54461a](https://github.com/walnuss0815/vyos-client/commit/a54461a22a3183f3fc87096b6805bb1f21e54c2e))
+* add the history of the configuration ([70eda23](https://github.com/walnuss0815/vyos-client/commit/70eda23b14a1b19a0fb56d3db906a28d7da5f864))
+* add the missing options of existing pages ([0676569](https://github.com/walnuss0815/vyos-client/commit/06765694a98d446265cd22c43529692ffc01cf7f))
+* add WireGuard ([62be119](https://github.com/walnuss0815/vyos-client/commit/62be119b9e03759a4cd864c6a20fc883760a8936))
+* **dashboard:** keep charts on other pages ([317a201](https://github.com/walnuss0815/vyos-client/commit/317a201b7b4acb9176b9fc32ac091534b087e6e7))
+* **dashboard:** record in background tabs ([3702c38](https://github.com/walnuss0815/vyos-client/commit/3702c380cf68766ecc89faa409cc8bb1877ee5b4))
+* **firewall:** add bridge and raw rulesets ([a8515b5](https://github.com/walnuss0815/vyos-client/commit/a8515b5b08ff6bb05bd5c2094b55198e0c6fa598))
+* **firewall:** add countries and more groups ([6d8adad](https://github.com/walnuss0815/vyos-client/commit/6d8adad3ab2c0ff46e2db04cb2ca64dc1371363a))
+* **firewall:** add the missing options of rules ([1cee865](https://github.com/walnuss0815/vyos-client/commit/1cee8657f6e67e6cc24048a520df208d7215ed86))
+* **firewall:** show hits of firewall and NAT rules ([dfc2020](https://github.com/walnuss0815/vyos-client/commit/dfc20209c10c241402b41e23a721f706f688d1eb))
+* **interfaces:** add OpenVPN ([97b5939](https://github.com/walnuss0815/vyos-client/commit/97b59394b8eeaeeb782855629443ebc732b2601b))
+* **interfaces:** add PPPoE, DHCP options and IPv6 ([69b4b14](https://github.com/walnuss0815/vyos-client/commit/69b4b14becc96ec9e83a49210d2256198f7f8109))
+* **interfaces:** add tunnels, VTI, dummy and loopback ([dcf47c8](https://github.com/walnuss0815/vyos-client/commit/dcf47c88747fecbd15ce0d1326a83e48fb015899))
+* **interfaces:** add VLANs of bridge ports ([8b83808](https://github.com/walnuss0815/vyos-client/commit/8b8380853807153f59b72255aee291d9a9200fa0))
+* **interfaces:** add VXLAN, MACsec, QinQ and more ([9308727](https://github.com/walnuss0815/vyos-client/commit/9308727cab992b357cd9ee98825b140f7d140152))
+* **interfaces:** add Wi-Fi, mobile and SSTP ([c2dfbdb](https://github.com/walnuss0815/vyos-client/commit/c2dfbdbddca3687b1775cb51d120b3773843d6d6))
+* **nat:** add NAT66 and NAT64 ([fedbd5c](https://github.com/walnuss0815/vyos-client/commit/fedbd5ce1c9aee739e9ecabc15ce686cb84cb8cc))
+* **nat:** add the missing options of rules ([712be91](https://github.com/walnuss0815/vyos-client/commit/712be91d0c148865b72bbb707471eba549af4130))
+* **nat:** filter the active translations by port and protocol ([23de0fc](https://github.com/walnuss0815/vyos-client/commit/23de0fce2a4fd4ed03d5deba7757d8ef343d6ea4))
+* **nat:** show the active NAT translations ([2cee84f](https://github.com/walnuss0815/vyos-client/commit/2cee84fae3bc7358a12c0a11fb0b750cfdd8ca5a))
+* **policy:** add policy routes and routing tables ([e4bcbf8](https://github.com/walnuss0815/vyos-client/commit/e4bcbf858ad50ee1ec870385ce479d47a09d8f3c))
+* **routing:** show the state of BGP and OSPF neighbors ([ef2695a](https://github.com/walnuss0815/vyos-client/commit/ef2695a4b3f4ceedc517d76844d13c906c8947c1))
+* **service:** add own DNS records ([241bef7](https://github.com/walnuss0815/vyos-client/commit/241bef772930f345cf5d16395dc71b3b7a83fa92))
+* **service:** add Telegraf, Suricata, config sync ([78462e7](https://github.com/walnuss0815/vyos-client/commit/78462e77a3dbbca166ed2dfdf21527d520ea6c03))
+* **service:** add the missing DHCP options ([348eeb0](https://github.com/walnuss0815/vyos-client/commit/348eeb00327c5b1fa4ea95a8cc9ae96e6c08fdf2))
+* **service:** add web proxy and stunnel ([978a97b](https://github.com/walnuss0815/vyos-client/commit/978a97bab6377a0c45a4a12da04c1092c59ee144))
+* **service:** show the texts of own DNS records ([fc2efc0](https://github.com/walnuss0815/vyos-client/commit/fc2efc056a04116fe7c6708c3ded8c0c595631c9))
+* **system:** add connection tracking and NetFlow ([e166efd](https://github.com/walnuss0815/vyos-client/commit/e166efd4d4936a9a22cac1e7cfd7ef22ec009ae6))
+* **system:** add tasks, commit archive and login options ([7fe8acb](https://github.com/walnuss0815/vyos-client/commit/7fe8acb7a866c480664eef9ef00c620191f809a9))
+* **system:** add the VPP dataplane ([5dba7e4](https://github.com/walnuss0815/vyos-client/commit/5dba7e4a9c43534db4c66dc7fb5a85d12dac9570))
+* **system:** offer security keys for SSH users ([6fd8c7e](https://github.com/walnuss0815/vyos-client/commit/6fd8c7ec94e0fd00482ebd6e310b34c950f51db8))
+* **tls:** keep the certificate across restarts ([4182a0f](https://github.com/walnuss0815/vyos-client/commit/4182a0f4c208bbbe0d516fe78e795eb3d7797cee))
+* **ui:** add a QR code component ([65605e8](https://github.com/walnuss0815/vyos-client/commit/65605e85771be706881e0130c3cd02b93bd48e5c))
+* **ui:** add a search for pages and entries ([3250a17](https://github.com/walnuss0815/vyos-client/commit/3250a172f4d62d08c0a48fd51a61dee88d3ef87f))
+* **ui:** give both bars the same list ([f501afd](https://github.com/walnuss0815/vyos-client/commit/f501afdec20802fcb59d4d04c986066484e8d104))
+* **ui:** give the Dashboard facts equal widths ([37ecc8a](https://github.com/walnuss0815/vyos-client/commit/37ecc8a14c57b68fab1116f79217337f2d97517b))
+* **ui:** hide the image update check if it is off ([90c99f6](https://github.com/walnuss0815/vyos-client/commit/90c99f6bca5275d5a4fcf2336cc0d4926467d55b))
+* **ui:** leave out what is switched off ([a2511f8](https://github.com/walnuss0815/vyos-client/commit/a2511f8d2456af4893aff608fd7311aaaa29669d))
+* **ui:** link configuration warnings to their page ([0582e20](https://github.com/walnuss0815/vyos-client/commit/0582e20a2f6df46adaf3fdeb88a59572e17e2490))
+* **ui:** link images to their containers ([98dd56c](https://github.com/walnuss0815/vyos-client/commit/98dd56c253342711e1027367ea1ee135997686d5))
+* **ui:** move the bars below the page ([1104957](https://github.com/walnuss0815/vyos-client/commit/1104957cfaf7611bce1f0d2202d987739084652d))
+* **ui:** remove duplicates from the Dashboard ([45532fd](https://github.com/walnuss0815/vyos-client/commit/45532fd4f16a846c8013cf48f72f502e59dd8c40))
+* **ui:** show hardware and more live states ([c0dfcd7](https://github.com/walnuss0815/vyos-client/commit/c0dfcd7c4720cc49267a072e8b39ac8438c58a32))
+* **ui:** show interface errors and container state ([7671c2c](https://github.com/walnuss0815/vyos-client/commit/7671c2cb63ea4a8458bda9d4cf6357bdc9fe0db7))
+* **ui:** show more about interfaces ([3781d72](https://github.com/walnuss0815/vyos-client/commit/3781d724223732721578bf0b8202c6ca83d8efda))
+* **ui:** show neighbors and DHCPv6 leases ([809a7d5](https://github.com/walnuss0815/vyos-client/commit/809a7d50f952d376de04ebd0bf22762aa131eea3))
+* **ui:** show problems in a bar above every page ([eb90ad5](https://github.com/walnuss0815/vyos-client/commit/eb90ad58c1878aaacbc9ef77c55398a71e014d0f))
+* **ui:** show the status of services and VyOS updates ([1953432](https://github.com/walnuss0815/vyos-client/commit/1953432b9fe58431bc8fc7178aca10ed33df2f8c))
+* **ui:** show what needs attention on the Dashboard ([77341cc](https://github.com/walnuss0815/vyos-client/commit/77341cc46275b3ace8527e219396b1dafc4540e9))
+* **ui:** sort the connections and processes ([0b8a553](https://github.com/walnuss0815/vyos-client/commit/0b8a5531756edacbe7dace7928a3b2a6b78921b5))
+* **ui:** sort the processes by share too ([dfa9cb3](https://github.com/walnuss0815/vyos-client/commit/dfa9cb3783738738bc3da7634bb078ab727ff024))
+* **vpn:** add DMVPN and the missing options ([ff6aa7b](https://github.com/walnuss0815/vyos-client/commit/ff6aa7b9e3bcc1438502a5fd362eb0e110787c9a))
+* **vpn:** show tunnels and connected users ([f5eab6f](https://github.com/walnuss0815/vyos-client/commit/f5eab6fc9c14f3e770ac7506cdb64b0aeebbcc33))
+
+
+### Bug Fixes
+
+* **auth:** end a session in all tabs on sign-out ([fc17e33](https://github.com/walnuss0815/vyos-client/commit/fc17e33738714f90a9734615c7e8b2ecae2c3d85))
+* **auth:** keep a new login after a sign-out ([5a3ad9a](https://github.com/walnuss0815/vyos-client/commit/5a3ad9a1522ee6bcf241a76ed3f37e6def97493e))
+* **config:** let the documented setup sign in safely ([4932614](https://github.com/walnuss0815/vyos-client/commit/4932614df6fd34722cb2fa82c32feb801f52ffa8))
+* **dashboard:** load the page before the charts ([9a70e40](https://github.com/walnuss0815/vyos-client/commit/9a70e409d34b91a393b84d979f3306adacdb1b6e))
+* **docs:** make the bridge example work ([2a45b74](https://github.com/walnuss0815/vyos-client/commit/2a45b74379854273a59380115165d08f73d260f4))
+* **firewall:** name options missing in 2026.11 ([518e231](https://github.com/walnuss0815/vyos-client/commit/518e231e065282f7b45df3fbe5c5ddf250d8944b))
+* hide config copies and don't count early logins ([387d7e4](https://github.com/walnuss0815/vyos-client/commit/387d7e44661ff3c30f7619851f12dc3911d9995c))
+* **interfaces:** keep keys and correct warnings ([44e224c](https://github.com/walnuss0815/vyos-client/commit/44e224c57378b4152249fd00c818e4ffbcdf84dd))
+* **nat:** don't offer to count traffic where VyOS can't list it ([768c635](https://github.com/walnuss0815/vyos-client/commit/768c635607d06aae80982997b2829085a8a1be8e))
+* **nat:** link to the counting of traffic ([5ea8554](https://github.com/walnuss0815/vyos-client/commit/5ea855423134603dc834eae06c812897ec98726e))
+* **nat:** load the active translations only on request ([168f054](https://github.com/walnuss0815/vyos-client/commit/168f05423031a14f741d72b3600ae518e411be53))
+* notice when VyOS has confirmed nothing ([4dcb130](https://github.com/walnuss0815/vyos-client/commit/4dcb130ca2c5dd0b1d76e1995ed90bcbf041998b))
+* **service:** keep other scheduled tasks ([1055493](https://github.com/walnuss0815/vyos-client/commit/10554939ec0c9edd35b8ddb63dda6dd8a72dcfe0))
+* **service:** mask the login of a parent proxy ([5d3c7f4](https://github.com/walnuss0815/vyos-client/commit/5d3c7f44a60adc6bd7efcaaf0685ada1821a4005))
+* **system:** catch settings that stop VPP ([2c6ffbd](https://github.com/walnuss0815/vyos-client/commit/2c6ffbd2475ea26bc742ccf428658d99f21b29ce))
+* **ui:** keep the clearer reason for a missing status ([8f33378](https://github.com/walnuss0815/vyos-client/commit/8f33378847f742f0f303473b94613c65a789eaed))
+* **upgrades:** finish and save app updates ([2752fae](https://github.com/walnuss0815/vyos-client/commit/2752faed752bd486982f2849b6b7e55fdbe46797))
+* warn when VyOS undoes a failed change ([018c4e6](https://github.com/walnuss0815/vyos-client/commit/018c4e6db8a82dc81e11af6d72e9dea330e5d1d7))
+
+
+### Performance Improvements
+
+* **ui:** look for problems after the page has loaded ([ccb33f8](https://github.com/walnuss0815/vyos-client/commit/ccb33f8bb12fb8ecc96c883cbd18ce0e84d7b2a1))
+
+
+### Documentation
+
+* update the Dashboard screenshot ([41a8138](https://github.com/walnuss0815/vyos-client/commit/41a8138274719a0300d39c27ab5c6ee24dea32aa))
+* update the Dashboard screenshot ([1a05d73](https://github.com/walnuss0815/vyos-client/commit/1a05d735f92e2e67f2a867b05312d4b6fd3a35ea))
+* update the Dashboard screenshot ([0dfb926](https://github.com/walnuss0815/vyos-client/commit/0dfb926ae0fc1fe17cf4a870e2f5008a6af4e0d7))
+
 ## [2.9.1](https://github.com/walnuss0815/vyos-client/compare/v2.9.0...v2.9.1) (2026-12-28)
 
 
