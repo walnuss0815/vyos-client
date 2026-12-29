@@ -766,8 +766,8 @@ export function getFirewallHits(): Promise<{ rulesets: Partial<Record<string, Ru
   return apiRequest('/api/firewall/hits')
 }
 
-export function getNATHits(kind: 'source' | 'destination'): Promise<{ rules: RuleHits }> {
-  return apiRequest(`/api/nat/${kind}/hits`)
+export function getNATHits(root: 'nat' | 'nat66', side: 'source' | 'destination'): Promise<{ rules: RuleHits }> {
+  return apiRequest(`/api/${root}/${side}/hits`)
 }
 
 /** A BGP neighbor on the router, with the words of its routing daemon FRR. */

@@ -1,6 +1,9 @@
-import { SimpleGrid, Stack } from '@mantine/core'
+import { Anchor, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Link } from 'react-router-dom'
+import { useNat64Rules } from '../../hooks/useNat64Rules'
 import { cidrError, domainError, networkError, numberError, prefixError } from '../../lib/fieldChecks'
-import { fieldOf, type FormState } from '../../lib/formFields'
+import { fieldOf, keptEntries, type FormState } from '../../lib/formFields'
+import { isSamePrefix } from '../../lib/nat64Form'
 import {
   blankCachedZone,
   NXDOMAIN_MODES,
@@ -125,6 +128,8 @@ function ServerFields(form: FormState<DnsForwardingValues>) {
 function Dns64Field(form: FormState<DnsForwardingValues>) {
   const { dns64Prefix } = form.values
   const prefix = dns64Prefix.trim()
+  const { rules, loaded } = useNat64Rules()
+  const isTranslated = keptEntries(rules).some((rule) => !rule.disabled && isSamePrefix(rule.prefix, prefix))
 
   return (
     <OptionalFieldset legend="Devices with only IPv6 (DNS64)" empty={dns64Prefix === ''}>
@@ -135,6 +140,15 @@ function Dns64Field(form: FormState<DnsForwardingValues>) {
         error={prefix && (prefixError(prefix, true) ?? (!prefix.endsWith('/96') && 'Enter a prefix with the length /96.'))}
         hint="Names that only have an IPv4 address get an IPv6 address from this prefix. It needs NAT64 with the same prefix."
       />
+      <Text size="xs" mt={4} c={prefix && loaded && !isTranslated ? 'yellow' : 'dimmed'}>
+        {prefix && loaded && !isTranslated
+          ? 'No active NAT64 rule has this prefix, so the addresses lead nowhere unless another router translates them. Add it under '
+          : 'The rule for the same prefix is under '}
+        <Anchor component={Link} to="/nat/nat64" inherit>
+          NAT &gt; NAT64
+        </Anchor>
+        .
+      </Text>
     </OptionalFieldset>
   )
 }

@@ -21,6 +21,8 @@ export const OTHER_WORDS: Record<string, string> = {
   '/nat/source': 'masquerade snat',
   '/nat/destination': 'port forwarding dnat',
   '/nat/static': 'one-to-one 1:1',
+  '/nat/nat66': 'ipv6 nptv6 npt prefix translation masquerade',
+  '/nat/nat64': 'ipv6 only dns64 jool ipv4 translation',
   '/policy/local-route': 'policy based routing pbr',
   '/policy/routes': 'policy based routing pbr vpn second line provider devices split tunnel table',
   '/qos/policies': 'traffic shaping bandwidth limit',

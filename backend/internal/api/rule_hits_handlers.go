@@ -23,10 +23,10 @@ type natHitsResponse struct {
 	Rules vyos.RuleHits `json:"rules"`
 }
 
-// handleNATHits is for the "source" or "destination" rules.
-func (s *Server) handleNATHits(kind string) http.HandlerFunc {
+// handleNATHits is for the "source" or "destination" rules of "nat" or "nat66".
+func (s *Server) handleNATHits(nat, kind string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		rules, err := s.VyOS.ShowNATHits(r.Context(), kind)
+		rules, err := s.VyOS.ShowNATHits(r.Context(), nat, kind)
 		if err != nil {
 			s.handleVyOSError(w, "fetching the hits of the NAT rules", err)
 			return

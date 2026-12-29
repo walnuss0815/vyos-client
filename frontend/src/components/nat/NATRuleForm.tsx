@@ -1,6 +1,8 @@
 import { Checkbox, Fieldset, Group, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
-import { descriptionError, ipv4Error, portError, portListError } from '../../lib/fieldChecks'
+import { descriptionError, ipv4Error, ipv6Error, portError, portListError, prefixError } from '../../lib/fieldChecks'
+import { nat66Warnings } from '../../lib/nat66Warnings'
+import { natAddressLeaf, natKind } from '../../lib/natParse'
 import {
   blankRuleFormValues,
   ruleFormToOps,
@@ -22,6 +24,10 @@ import TextField from '../TextField'
 
 const PROTOCOLS = ['all', 'tcp', 'udp', 'tcp_udp', 'icmp', 'gre', 'esp', 'ah']
 const PROTOCOLS_WITH_PORTS = ['tcp', 'udp', 'tcp_udp']
+const IPV6_PROTOCOLS = ['all', 'tcp', 'udp', 'tcp_udp', 'ipv6-icmp', 'sctp', 'gre', 'esp', 'ah']
+const IPV6_PROTOCOLS_WITH_PORTS = [...PROTOCOLS_WITH_PORTS, 'sctp', 'dccp', 'udplite']
+
+
 
 interface NATRuleFormProps {
   kind: NATRuleKind
@@ -38,9 +44,10 @@ export default function NATRuleForm({ kind, rule, rules, onClose }: NATRuleFormP
   const [values, setValues] = useState(rule ? ruleToFormValues(rule) : blankRuleFormValues())
 
   const number = ruleNumber.trim()
-  const name = `${kind} NAT rule`
-  const isSource = kind === 'source'
+  const { isIpv6, side, name } = natKind(kind)
+  const isSource = side === 'source'
   const ops = ruleFormToOps(kind, number, rule, values)
+  const warnings = isIpv6 ? nat66Warnings(kind, values, window.location) : []
 
   const { source, destination, translationAddress, translationPort, redirectPort } = values
   const usesPorts = [
@@ -59,10 +66,18 @@ export default function NATRuleForm({ kind, rule, rules, onClose }: NATRuleFormP
   }
 
   function protocolError() {
-    if (usesPorts && !PROTOCOLS_WITH_PORTS.includes(values.protocol.trim())) return 'Ports need tcp, udp or tcp_udp.'
+    const withPorts = isIpv6 ? IPV6_PROTOCOLS_WITH_PORTS : PROTOCOLS_WITH_PORTS
+    if (usesPorts && !withPorts.includes(values.protocol.trim())) return 'Ports need tcp, udp or tcp_udp.'
   }
 
   function translationError(submitted: boolean) {
+    if (isIpv6) {
+      if (submitted && isSource && !translationAddress.trim() && !values.exclude) {
+        return 'Enter an address, a prefix or masquerade.'
+      }
+      if (submitted && !isSource && !rule && !isTranslated && !values.exclude) return 'Enter an address or a port.'
+      return isSource && translationAddress.trim() === 'masquerade' ? undefined : ipv6Error(translationAddress)
+    }
     if (submitted && !isTranslated && !values.exclude) return 'Enter an address or a port.'
     if (isSource && translationAddress.trim() === 'masquerade') return
     return ipv4Error(translationAddress, { range: true })
@@ -80,6 +95,7 @@ export default function NATRuleForm({ kind, rule, rules, onClose }: NATRuleFormP
     <FormDrawer
       title={rule ? `Edit ${name} ${number}` : `Add ${name}`}
       dirty={ops.length > 0}
+      warning={warnings.length > 0 && warnings.map((warning) => <div key={warning}>{warning}</div>)}
       onSubmit={queue}
       onClose={onClose}
     >
@@ -114,7 +130,7 @@ export default function NATRuleForm({ kind, rule, rules, onClose }: NATRuleFormP
                 <SuggestField
                   label="Protocol"
                   placeholder="all"
-                  suggestions={PROTOCOLS}
+                  suggestions={isIpv6 ? IPV6_PROTOCOLS : PROTOCOLS}
                   value={values.protocol}
                   onChange={(value) => update('protocol', value)}
                   error={protocolError()}
@@ -123,8 +139,18 @@ export default function NATRuleForm({ kind, rule, rules, onClose }: NATRuleFormP
             </Stack>
           </Fieldset>
 
-          <MatchFields legend="Source" values={source} onChange={(match) => update('source', match)} />
-          <MatchFields legend="Destination" values={destination} onChange={(match) => update('destination', match)} />
+          <MatchFields
+            legend="Source"
+            kind={kind}
+            values={source}
+            onChange={(match) => update('source', match)}
+          />
+          <MatchFields
+            legend="Destination"
+            kind={kind}
+            values={destination}
+            onChange={(match) => update('destination', match)}
+          />
 
           <Fieldset legend="Translation">
             <Stack gap="xs">
@@ -137,9 +163,11 @@ export default function NATRuleForm({ kind, rule, rules, onClose }: NATRuleFormP
                   onChange={(value) => update('translationAddress', value)}
                   error={translationError(submitted)}
                   hint={
-                    isSource
-                      ? 'The new sender of matching traffic. Use masquerade for the current address of the outbound interface, for example with DHCP.'
-                      : 'The internal address that matching traffic is forwarded to.'
+                    isIpv6
+                      ? NAT66_HINTS[side]
+                      : isSource
+                        ? 'The new sender of matching traffic. Use masquerade for the current address of the outbound interface, for example with DHCP.'
+                        : 'The internal address that matching traffic is forwarded to.'
                   }
                 />
                 <TextField
@@ -150,7 +178,7 @@ export default function NATRuleForm({ kind, rule, rules, onClose }: NATRuleFormP
                   error={portError(translationPort)}
                 />
               </SimpleGrid>
-              {!isSource && (
+              {!isSource && !isIpv6 && (
                 <TextField
                   label="Redirect to router port"
                   placeholder="no redirect"
@@ -187,13 +215,21 @@ export default function NATRuleForm({ kind, rule, rules, onClose }: NATRuleFormP
   )
 }
 
+const NAT66_HINTS = {
+  source:
+    'The new sender. With masquerade, all devices share the current address of the outbound interface. With a prefix like 2001:db8:1::/64, only the start of the address changes, so each device keeps one of its own.',
+  destination:
+    'The internal address that matching traffic is forwarded to. With a prefix like fd00:1::/64, only the start of the address changes, so one rule covers a whole network.',
+}
+
 interface MatchFieldsProps {
-  legend: string
+  legend: 'Source' | 'Destination'
+  kind: NATRuleKind
   values: NATMatchFormValues
   onChange: (values: NATMatchFormValues) => void
 }
 
-function MatchFields({ legend, values, onChange }: MatchFieldsProps) {
+function MatchFields({ legend, kind, values, onChange }: MatchFieldsProps) {
   const field = (key: keyof NATMatchFormValues) => ({
     value: values[key],
     onChange: (value: string) => onChange({ ...values, [key]: value }),
@@ -203,13 +239,17 @@ function MatchFields({ legend, values, onChange }: MatchFieldsProps) {
     <OptionalFieldset legend={legend} empty={Object.values(values).every((value) => value === '')}>
       <Stack gap="xs">
         <SimpleGrid cols={2} spacing="xs">
-          <TextField
-            label="Address"
-            placeholder="any"
-            {...field('address')}
-            error={ipv4Error(values.address, { range: true, negate: true })}
-            hint="An address, a range like 192.0.2.1-192.0.2.9 or a prefix like 192.0.2.0/24. With ! in front, everything but that."
-          />
+          {natKind(kind).isIpv6 ? (
+            <Ipv6MatchField legend={legend} kind={kind} {...field('address')} />
+          ) : (
+            <TextField
+              label="Address"
+              placeholder="any"
+              {...field('address')}
+              error={ipv4Error(values.address, { range: true, negate: true })}
+              hint="An address, a range like 192.0.2.1-192.0.2.9 or a prefix like 192.0.2.0/24. With ! in front, everything but that."
+            />
+          )}
           <TextField
             label="Port"
             placeholder="any"
@@ -218,24 +258,87 @@ function MatchFields({ legend, values, onChange }: MatchFieldsProps) {
             hint="For example 443, http or 80,8000-8010. With ! in front, everything but those."
           />
         </SimpleGrid>
-        <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs" verticalSpacing="xs">
-          <FirewallGroupField
-            type="address-group"
-            {...field('addressGroup')}
-            error={values.addressGroup && values.address && "Can't be combined with an address."}
-          />
-          <FirewallGroupField
-            type="network-group"
-            {...field('networkGroup')}
-            error={
-              values.networkGroup &&
-              (values.address || values.addressGroup) &&
-              "Can't be combined with an address or address group."
-            }
-          />
-          <FirewallGroupField type="port-group" {...field('portGroup')} />
-        </SimpleGrid>
+        {natKind(kind).isIpv6 ? (
+          <Ipv6GroupFields legend={legend} values={values} field={field} />
+        ) : (
+          <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs" verticalSpacing="xs">
+            <FirewallGroupField
+              type="address-group"
+              {...field('addressGroup')}
+              error={values.addressGroup && values.address && "Can't be combined with an address."}
+            />
+            <FirewallGroupField
+              type="network-group"
+              {...field('networkGroup')}
+              error={
+                values.networkGroup &&
+                (values.address || values.addressGroup) &&
+                "Can't be combined with an address or address group."
+              }
+            />
+            <FirewallGroupField type="port-group" {...field('portGroup')} />
+          </SimpleGrid>
+        )}
       </Stack>
     </OptionalFieldset>
+  )
+}
+
+interface Ipv6MatchFieldProps {
+  legend: 'Source' | 'Destination'
+  kind: NATRuleKind
+  value: string
+  onChange: (value: string) => void
+}
+
+function Ipv6MatchField({ legend, kind, ...field }: Ipv6MatchFieldProps) {
+  const onlyPrefix = natAddressLeaf(kind) === 'prefix'
+  // VyOS offers it here too, but rejects it at the commit.
+  const canNegate = !onlyPrefix || legend === 'Destination'
+  const value = canNegate ? field.value.trim().replace(/^!/, '') : field.value
+  const examples = onlyPrefix ? 'A prefix like 2001:db8::/64' : 'An address or a prefix like 2001:db8::/64'
+
+  return (
+    <TextField
+      label={onlyPrefix ? 'Prefix' : 'Address'}
+      placeholder="any"
+      {...field}
+      error={onlyPrefix ? prefixError(value, true) : ipv6Error(value)}
+      hint={`${examples}.${canNegate ? ' With ! in front, everything but that.' : ''}`}
+    />
+  )
+}
+
+interface Ipv6GroupFieldsProps {
+  legend: 'Source' | 'Destination'
+  values: NATMatchFormValues
+  field: (key: keyof NATMatchFormValues) => { value: string; onChange: (value: string) => void }
+}
+
+function Ipv6GroupFields({ legend, values, field }: Ipv6GroupFieldsProps) {
+  const { addressGroup, networkGroup, domainGroup } = values
+  const older = legend === 'Source' && {
+    hint: "A group from Firewall > Groups. Older versions of VyOS don't have this option for the source.",
+  }
+  const only = 'Only one of address, network and domain group is possible.'
+
+  return (
+    <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs" verticalSpacing="xs">
+      <FirewallGroupField type="ipv6-address-group" {...field('addressGroup')} {...older} />
+      <FirewallGroupField
+        type="ipv6-network-group"
+        {...field('networkGroup')}
+        {...older}
+        error={networkGroup && addressGroup && only}
+      />
+      <FirewallGroupField
+        type="domain-group"
+        {...field('domainGroup')}
+        {...older}
+        error={domainGroup && (addressGroup || networkGroup) && only}
+      />
+      <FirewallGroupField type="port-group" {...field('portGroup')} {...older} />
+      <FirewallGroupField type="mac-group" {...field('macGroup')} {...older} />
+    </SimpleGrid>
   )
 }

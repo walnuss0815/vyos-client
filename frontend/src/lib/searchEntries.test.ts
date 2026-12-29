@@ -35,6 +35,11 @@ const CONFIG = {
     wireguard: { wg0: { peer: { tablet: { 'allowed-ips': '10.9.0.7/32' } } } },
   },
   nat: { destination: { rule: { '10': { description: 'Web server', translation: { address: '192.168.1.10' } } } } },
+  nat66: {
+    source: { rule: { '20': { description: 'Guests v6', translation: { address: '2001:db8:90::/64' } } } },
+    destination: { rule: { '30': { description: 'Mail v6' } } },
+  },
+  nat64: { source: { rule: { '40': { description: 'Phones', translation: { pool: { '1': { address: '203.0.113.64' } } } } } } },
   service: {
     'dhcp-server': {
       'listen-address': '192.0.2.78',
@@ -96,6 +101,9 @@ describe('searchEntries', () => {
     ['eth1.50', 'Interfaces: VLAN eth1.50 -> /interfaces/ethernet'],
     ['guests', 'Interfaces: VLAN eth1.50 -> /interfaces/ethernet'],
     ['web server', 'NAT: Destination rule 10 -> /nat/destination'],
+    ['2001:db8:90::', 'NAT: NAT66 source rule 20 -> /nat/nat66'],
+    ['mail v6', 'NAT: NAT66 destination rule 30 -> /nat/nat66'],
+    ['203.0.113.64', 'NAT: NAT64 rule 40 -> /nat/nat64'],
     ['nas', 'DHCP server: my LAN reservation nas -> /service/dhcp-server/networks/my%20LAN'],
     ['02:00:00:12:34:57', 'DHCP server: my LAN reservation nas -> /service/dhcp-server/networks/my%20LAN'],
     ['192.168.1.0/24', 'DHCP server: Network my LAN -> /service/dhcp-server/networks/my%20LAN'],

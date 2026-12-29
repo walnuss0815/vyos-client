@@ -4,22 +4,30 @@ import { isRecord, asString, child, hasOtherKeys, isFlagPresent } from './config
 // --- rule matching (shared by source/destination NAT and, within a
 // rule, by the rule's own source/destination match blocks) -------------
 
-function parseMatch(raw: unknown): NATMatch {
+const GROUPS = ['address-group', 'network-group', 'port-group']
+
+function parseMatch(kind: NATRuleKind, raw: unknown): NATMatch {
+  const { isIpv6 } = natKind(kind)
+  const address = natAddressLeaf(kind)
   const groupRoot = child(raw, 'group')
   return {
-    address: asString(child(raw, 'address')),
+    address: asString(child(raw, address)),
     port: asString(child(raw, 'port')),
     addressGroup: asString(child(groupRoot, 'address-group')),
     networkGroup: asString(child(groupRoot, 'network-group')),
     portGroup: asString(child(groupRoot, 'port-group')),
+    ...(isIpv6 && {
+      macGroup: asString(child(groupRoot, 'mac-group')),
+      domainGroup: asString(child(groupRoot, 'domain-group')),
+    }),
     other:
-      hasOtherKeys(raw, ['address', 'port', 'group']) ||
-      hasOtherKeys(groupRoot, ['address-group', 'network-group', 'port-group']),
+      hasOtherKeys(raw, [address, 'port', 'group']) ||
+      hasOtherKeys(groupRoot, isIpv6 ? [...GROUPS, 'mac-group', 'domain-group'] : GROUPS),
   }
 }
 
 function interfaceSegment(kind: NATRuleKind): 'outbound-interface' | 'inbound-interface' {
-  return kind === 'source' ? 'outbound-interface' : 'inbound-interface'
+  return natKind(kind).side === 'source' ? 'outbound-interface' : 'inbound-interface'
 }
 
 function parseOtherTranslation(raw: unknown): NATRule['otherTranslation'] {
@@ -52,8 +60,8 @@ function parseRule(kind: NATRuleKind, number: string, raw: unknown): NATRule {
     interfaceGroup: asString(child(child(raw, interfaceSegment(kind)), 'group')),
     otherConditions: hasOtherKeys(raw, KNOWN_RULE_KEYS),
     protocol: asString(child(raw, 'protocol')),
-    source: parseMatch(child(raw, 'source')),
-    destination: parseMatch(child(raw, 'destination')),
+    source: parseMatch(kind, child(raw, 'source')),
+    destination: parseMatch(kind, child(raw, 'destination')),
     translationAddress: asString(child(translationRoot, 'address')),
     translationPort: asString(child(translationRoot, 'port')),
     redirectPort:
@@ -65,8 +73,9 @@ function parseRule(kind: NATRuleKind, number: string, raw: unknown): NATRule {
   }
 }
 
-function parseRules(kind: NATRuleKind, root: unknown): NATRule[] {
-  const ruleRoot = child(root, 'rule')
+/** The rules of one kind. `tree` is `nat` or `nat66`, see natKind. */
+export function parseNATRules(kind: NATRuleKind, tree: unknown): NATRule[] {
+  const ruleRoot = child(child(tree, natKind(kind).side), 'rule')
   if (!isRecord(ruleRoot)) return []
   return Object.entries(ruleRoot)
     .map(([number, raw]) => parseRule(kind, number, raw))
@@ -98,16 +107,27 @@ function parseStaticRules(nat: unknown): NATStaticRule[] {
 
 export function parseNATConfig(nat: unknown): NATConfig {
   return {
-    sourceRules: parseRules('source', child(nat, 'source')),
-    destinationRules: parseRules('destination', child(nat, 'destination')),
+    sourceRules: parseNATRules('source', nat),
+    destinationRules: parseNATRules('destination', nat),
     staticRules: parseStaticRules(nat),
   }
 }
 
-// --- path builders -----------------------------------------------------
+// --- kinds and paths ---------------------------------------------------
+
+/** Where the rules of a kind are, and what messages call one of them. */
+export function natKind(kind: NATRuleKind) {
+  const isIpv6 = kind.endsWith('66')
+  const side = kind.startsWith('source') ? 'source' : 'destination'
+  return { isIpv6, root: isIpv6 ? 'nat66' : 'nat', side, name: `${side} NAT${isIpv6 ? '66' : ''} rule` } as const
+}
+
+/** Source rules of NAT66 only match whole prefixes. */
+export const natAddressLeaf = (kind: NATRuleKind) => (kind === 'source66' ? 'prefix' : 'address')
 
 export function natRulePath(kind: NATRuleKind, number: string, ...rest: string[]): string[] {
-  return ['nat', kind, 'rule', number, ...rest]
+  const { root, side } = natKind(kind)
+  return [root, side, 'rule', number, ...rest]
 }
 
 export function natRuleInterfacePath(kind: NATRuleKind, number: string, ...rest: string[]): string[] {

@@ -38,10 +38,10 @@ func (c *Client) ShowFirewallHits(ctx context.Context) (map[string]RuleHits, err
 	return rulesets, nil
 }
 
-// ShowNATHits returns the hits of the "source" or "destination" NAT rules.
-// Without NAT, there are none.
-func (c *Client) ShowNATHits(ctx context.Context, kind string) (RuleHits, error) {
-	text, err := c.Show(ctx, []string{"nat", kind, "statistics"})
+// ShowNATHits returns the hits of the "source" or "destination" rules of "nat"
+// or "nat66". Without any, there are none.
+func (c *Client) ShowNATHits(ctx context.Context, nat, kind string) (RuleHits, error) {
+	text, err := c.Show(ctx, []string{nat, kind, "statistics"})
 	if err != nil {
 		return nil, err
 	}

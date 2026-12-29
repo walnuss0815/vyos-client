@@ -135,6 +135,25 @@ describe('DnsForwardingPage', () => {
     ])
   })
 
+  it('says whether NAT64 translates the addresses of DNS64', async () => {
+    const forwarding = { ...SERVICE.dns.forwarding, 'dns64-prefix': '64:ff9b::/96' }
+    let nat64 = {}
+    server.use(
+      http.get('/api/config/tree', ({ request }) => {
+        const path = new URL(request.url).searchParams.get('path')
+        return HttpResponse.json({ data: path === 'service' ? { dns: { forwarding } } : path === 'nat64' ? nat64 : {} })
+      }),
+    )
+    const { unmount } = renderWithProviders(<DnsForwardingPage />)
+    expect(await screen.findByText(/^No active NAT64 rule has this prefix/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'NAT > NAT64' })).toHaveAttribute('href', '/nat/nat64')
+    unmount()
+
+    nat64 = { source: { rule: { '10': { source: { prefix: '64:ff9b:0::/96' } } } } }
+    renderWithProviders(<DnsForwardingPage />)
+    expect(await screen.findByText(/^The rule for the same prefix/)).toBeInTheDocument()
+  })
+
   it('loads a zone from one source', async () => {
     renderWithProviders(<DnsForwardingPage />)
     await screen.findByText('corp.example.com')

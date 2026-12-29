@@ -130,7 +130,7 @@ func TestShowNATHits(t *testing.T) {
 		"other columns":  {"Rule    Hits\n------  ------\n100     5\n", vyos.RuleHits{}},
 	} {
 		fake.ShowOutputs["nat destination statistics"] = tt.output
-		got, err := c.ShowNATHits(context.Background(), "destination")
+		got, err := c.ShowNATHits(context.Background(), "nat", "destination")
 		if err != nil || !reflect.DeepEqual(got, tt.want) {
 			t.Errorf("%s = %v, %v, want %v", name, got, err, tt.want)
 		}

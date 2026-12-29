@@ -1,4 +1,4 @@
-import { natRuleInterfacePath, natRulePath } from './natParse'
+import { natAddressLeaf, natKind, natRuleInterfacePath, natRulePath } from './natParse'
 import type { NATMatch, NATRule, NATRuleKind } from './natTypes'
 import type { ConfigOp } from './vyosApi'
 
@@ -8,6 +8,9 @@ export interface NATMatchFormValues {
   addressGroup: string
   networkGroup: string
   portGroup: string
+  /** Only for NAT66. */
+  macGroup: string
+  domainGroup: string
 }
 
 export interface NATRuleFormValues {
@@ -29,7 +32,7 @@ export interface NATRuleFormValues {
 }
 
 function blankMatch(): NATMatchFormValues {
-  return { address: '', port: '', addressGroup: '', networkGroup: '', portGroup: '' }
+  return { address: '', port: '', addressGroup: '', networkGroup: '', portGroup: '', macGroup: '', domainGroup: '' }
 }
 
 export function blankRuleFormValues(): NATRuleFormValues {
@@ -55,6 +58,8 @@ function matchToFormValues(match: NATMatch): NATMatchFormValues {
     addressGroup: match.addressGroup ?? '',
     networkGroup: match.networkGroup ?? '',
     portGroup: match.portGroup ?? '',
+    macGroup: match.macGroup ?? '',
+    domainGroup: match.domainGroup ?? '',
   }
 }
 
@@ -74,6 +79,9 @@ export function ruleToFormValues(rule: NATRule): NATRuleFormValues {
   }
 }
 
+/** Stands for the name that natAddressLeaf returns. */
+const ADDRESS = '<address>'
+
 interface ScalarField {
   get: (v: NATRuleFormValues) => string
   segments: string[]
@@ -84,16 +92,20 @@ interface ScalarField {
 const SCALAR_FIELDS: ScalarField[] = [
   { get: (v) => v.description, segments: ['description'] },
   { get: (v) => v.protocol, segments: ['protocol'] },
-  { get: (v) => v.source.address, segments: ['source', 'address'] },
+  { get: (v) => v.source.address, segments: ['source', ADDRESS] },
   { get: (v) => v.source.port, segments: ['source', 'port'] },
   { get: (v) => v.source.addressGroup, segments: ['source', 'group', 'address-group'] },
   { get: (v) => v.source.networkGroup, segments: ['source', 'group', 'network-group'] },
   { get: (v) => v.source.portGroup, segments: ['source', 'group', 'port-group'] },
-  { get: (v) => v.destination.address, segments: ['destination', 'address'] },
+  { get: (v) => v.source.macGroup, segments: ['source', 'group', 'mac-group'] },
+  { get: (v) => v.source.domainGroup, segments: ['source', 'group', 'domain-group'] },
+  { get: (v) => v.destination.address, segments: ['destination', ADDRESS] },
   { get: (v) => v.destination.port, segments: ['destination', 'port'] },
   { get: (v) => v.destination.addressGroup, segments: ['destination', 'group', 'address-group'] },
   { get: (v) => v.destination.networkGroup, segments: ['destination', 'group', 'network-group'] },
   { get: (v) => v.destination.portGroup, segments: ['destination', 'group', 'port-group'] },
+  { get: (v) => v.destination.macGroup, segments: ['destination', 'group', 'mac-group'] },
+  { get: (v) => v.destination.domainGroup, segments: ['destination', 'group', 'domain-group'] },
   { get: (v) => v.translationAddress, segments: ['translation', 'address'] },
   { get: (v) => v.translationPort, segments: ['translation', 'port'] },
   { get: (v) => v.redirectPort, segments: ['translation', 'redirect', 'port'], clears: ['translation', 'redirect'] },
@@ -120,7 +132,7 @@ const FLAG_FIELDS: FlagField[] = [
  *
  * Clearing the interface or the redirect port deletes the node around it:
  * VyOS can't commit an empty interface node, and an empty redirect node
- * still redirects.
+ * still redirects. A NAT66 rule is also rejected with an empty translation.
  */
 export function ruleFormToOps(
   kind: NATRuleKind,
@@ -130,14 +142,18 @@ export function ruleFormToOps(
 ): ConfigOp[] {
   const beforeValues = before ? ruleToFormValues(before) : blankRuleFormValues()
   const ops: ConfigOp[] = []
+  const isTranslated = (v: NATRuleFormValues) => !!(v.translationAddress.trim() || v.translationPort.trim())
+  const endsTranslation = natKind(kind).isIpv6 && isTranslated(beforeValues) && !isTranslated(values)
 
   for (const field of SCALAR_FIELDS) {
     const oldValue = field.get(beforeValues)
     const newValue = field.get(values).trim()
-    if (oldValue === newValue) continue
-    if (newValue === '') ops.push({ op: 'delete', path: natRulePath(kind, ruleNumber, ...(field.clears ?? field.segments)) })
-    else ops.push({ op: 'set', path: natRulePath(kind, ruleNumber, ...field.segments), value: newValue })
+    if (oldValue === newValue || (endsTranslation && field.segments[0] === 'translation')) continue
+    const segments = field.segments.map((segment) => (segment === ADDRESS ? natAddressLeaf(kind) : segment))
+    if (newValue === '') ops.push({ op: 'delete', path: natRulePath(kind, ruleNumber, ...(field.clears ?? segments)) })
+    else ops.push({ op: 'set', path: natRulePath(kind, ruleNumber, ...segments), value: newValue })
   }
+  if (endsTranslation) ops.push({ op: 'delete', path: natRulePath(kind, ruleNumber, 'translation') })
 
   const interfaceName = values.interfaceName.trim()
   if (beforeValues.interfaceName !== interfaceName) {

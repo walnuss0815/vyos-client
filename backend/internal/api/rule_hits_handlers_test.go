@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-var ruleHitsRoutes = []string{"/api/firewall/hits", "/api/nat/source/hits", "/api/nat/destination/hits"}
+var ruleHitsRoutes = []string{"/api/firewall/hits", "/api/nat/source/hits", "/api/nat/destination/hits", "/api/nat66/source/hits", "/api/nat66/destination/hits"}
 
 func TestRuleHits_RequireAuth(t *testing.T) {
 	e := newTestEnv(t)
@@ -35,10 +35,14 @@ Rule     Action    Protocol      Packets    Bytes  Conditions
 	const nat = "Rule    Packets    Bytes    Interface\n------  ---------  -------  -----------\n"
 	e.fakeVyOS.ShowOutputs["nat source statistics"] = nat + "100     1          84       eth0\n"
 	e.fakeVyOS.ShowOutputs["nat destination statistics"] = "NAT is not configured\n"
+	e.fakeVyOS.ShowOutputs["nat66 source statistics"] = nat + "10      2          184      eth0\n"
+	e.fakeVyOS.ShowOutputs["nat66 destination statistics"] = "NAT66 is not configured\n"
 
 	for i, want := range []string{
 		`{"rulesets":{"ipv4 name GUESTS":{"10":{"packets":2,"bytes":120}}}}`,
 		`{"rules":{"100":{"packets":1,"bytes":84}}}`,
+		`{"rules":{}}`,
+		`{"rules":{"10":{"packets":2,"bytes":184}}}`,
 		`{"rules":{}}`,
 	} {
 		resp := e.doJSON(t, http.MethodGet, ruleHitsRoutes[i], nil)

@@ -1,0 +1,110 @@
+import { Alert, Anchor, Badge, Button } from '@mantine/core'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { AreaAction } from '../../components/AreaLayout'
+import DataTable, { type Column } from '../../components/DataTable'
+import DeleteAction from '../../components/DeleteAction'
+import DisableAction from '../../components/DisableAction'
+import LoadState from '../../components/LoadState'
+import Nat64RuleForm from '../../components/nat/Nat64RuleForm'
+import RowAction from '../../components/RowAction'
+import { useNat64Rules } from '../../hooks/useNat64Rules'
+import { useServiceConfig } from '../../hooks/useServiceConfig'
+import { keptEntries } from '../../lib/formFields'
+import { isSamePrefix, nat64RulePath, type Nat64Pool, type Nat64Rule } from '../../lib/nat64Form'
+
+const columns: Column<Nat64Rule>[] = [
+  { label: '#', render: (rule) => rule.number, mono: true, fixed: true },
+  { label: 'Description', render: (rule) => rule.description },
+  { label: 'Prefix', render: (rule) => rule.prefix, mono: true },
+  { label: 'Translated to', render: (rule) => rule.pools.map(summarizePool).join(', ') || 'address of the router' },
+  { label: 'Mark', render: (rule) => rule.mark || 'any', mono: true },
+]
+
+function summarizePool({ address, port, tcp, udp, icmp, disabled }: Nat64Pool) {
+  const protocols = [tcp && 'tcp', udp && 'udp', icmp && 'icmp'].filter(Boolean).join(' and ')
+  return `${address} :${port}${protocols && ` for ${protocols}`}${disabled ? ' (disabled)' : ''}`
+}
+
+export default function Nat64Page() {
+  const { rules, loaded, isError } = useNat64Rules()
+  // See NATRuleList.
+  const [form, setForm] = useState<{ rule?: Nat64Rule }>()
+
+  const kept = keptEntries(rules)
+  // There can only be one.
+  const addButton = kept.length === 0 && <Button onClick={() => setForm({})}>Add rule</Button>
+  const active = kept.find((rule) => !rule.disabled)
+
+  return (
+    <>
+      <AreaAction>{addButton}</AreaAction>
+
+      <LoadState loaded={loaded} isError={isError} error="Failed to load NAT64 configuration.">
+        {kept.length > 1 && (
+          <Alert color="yellow" py="xs" mb="md">
+            The router can only run one NAT64 rule, even if the others are disabled. Newer versions of VyOS reject a second
+            one, in older ones it does nothing. Delete all but one.
+          </Alert>
+        )}
+        {active && (
+          <Alert color="yellow" py="xs" mb="md">
+            The firewall doesn't filter what NAT64 translates: devices that send IPv6 traffic to the router can reach all
+            IPv4 addresses that the router reaches, also in your other networks, and the router itself. Only rules below{' '}
+            <code>firewall ipv6 prerouting raw</code> in the Config Tree can limit that.
+          </Alert>
+        )}
+        {active && <Dns64Note prefix={active.prefix} />}
+        <DataTable
+          rows={rules}
+          rowKey={(rule) => rule.number}
+          columns={columns}
+          badges={(rule) => rule.disabled && <Badge color="gray">Disabled</Badge>}
+          actions={(rule) => {
+            const target = `NAT64 rule ${rule.number}`
+            const path = nat64RulePath(rule.number)
+            return (
+              <>
+                {rule.queued !== 'deleted' && <RowAction kind="edit" target={target} onClick={() => setForm({ rule })} />}
+                <DisableAction row={rule} path={path} target={target} />
+                <DeleteAction row={rule} path={path} target={target} />
+              </>
+            )
+          }}
+          empty="No NAT64 rule yet. It lets devices that only have IPv6 reach IPv4 servers. You don't need it if your devices also have IPv4."
+          emptyAction={addButton}
+        />
+      </LoadState>
+
+      {form && <Nat64RuleForm rule={form.rule} rules={rules} onClose={() => setForm(undefined)} />}
+    </>
+  )
+}
+
+/** Says what is missing for devices to find the addresses of NAT64. */
+function Dns64Note({ prefix }: { prefix: string }) {
+  const { dnsForwarding, loaded } = useServiceConfig()
+  const { enabled, dns64Prefix } = dnsForwarding
+  if (!loaded || (enabled && isSamePrefix(dns64Prefix, prefix))) return null
+
+  const link = (
+    <Anchor component={Link} to="/service/dns-forwarding/settings" inherit>
+      DNS forwarding
+    </Anchor>
+  )
+  return (
+    <Alert color="yellow" py="xs" mb="md">
+      {enabled && dns64Prefix ? (
+        <>
+          The prefixes don't match: names lead to addresses in {dns64Prefix}, but this rule translates {prefix}. Use the
+          same prefix here and for DNS64 in {link}.
+        </>
+      ) : (
+        <>
+          DNS64 is off, so devices with only IPv6 don't find IPv4 servers by their names. Set the prefix {prefix} for
+          DNS64 in {link}, unless another DNS server does this.
+        </>
+      )}
+    </Alert>
+  )
+}
