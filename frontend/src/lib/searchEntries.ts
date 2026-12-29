@@ -152,6 +152,8 @@ const ROWS: Row[] = [
   ...[
     ['prefix-list', 'Prefix list', 'prefix-lists'],
     ['prefix-list6', 'IPv6 prefix list', 'prefix-lists'],
+    ['access-list', 'IPv4 access list', 'lists'],
+    ['access-list6', 'IPv6 access list', 'lists'],
     ['as-path-list', 'AS path list', 'lists'],
     ['community-list', 'Community list', 'lists'],
     ['extcommunity-list', 'Extended community list', 'lists'],

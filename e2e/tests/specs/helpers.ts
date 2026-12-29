@@ -149,6 +149,11 @@ export async function configValue(...path: string[]): Promise<unknown> {
   return withVyosApi(async (call) => (await call('/retrieve', { op: 'returnValue', path }, true)).data ?? undefined)
 }
 
+/** The output of an operational command, such as `show ip access-list 10`. */
+export async function showOutput(...path: string[]): Promise<string> {
+  return withVyosApi(async (call) => String((await call('/show', { op: 'show', path })).data ?? ''))
+}
+
 /**
  * Whether this VyOS release has a config path, for the options that older
  * ones reject. The path must not be set: this deletes it, which only fails if

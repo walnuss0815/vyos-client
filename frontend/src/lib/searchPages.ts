@@ -45,6 +45,8 @@ export const OTHER_WORDS: Record<string, string> = {
   '/vpn/ipsec-settings': 'dos flood protection cookies threads log level interfaces',
   '/vpn/dmvpn': 'nhrp hub spoke mgre multipoint gre ipsec profile next hop',
   '/vpn/openconnect': 'anyconnect ocserv',
+  '/policy/lists': 'acl access lists wildcard inverse mask as path communities extcommunity',
+  '/policy/route-maps': 'bgp ospf filter routes next hop community med prepend rpki evpn continue',
   '/policy/local-route': 'policy based routing pbr',
   '/policy/routes': 'policy based routing pbr vpn second line provider devices split tunnel table',
   '/qos/policies': 'traffic shaping bandwidth limit',

@@ -348,6 +348,8 @@ made static), `qos.spec.ts` (policies of every type, some with classes, matches 
 match group, assigned to eth1, created, changed and deleted, and the live status of CAKE),
 `policy.spec.ts` (prefix, AS path and community
 lists and a route map, created, changed and deleted),
+`policy-route-maps.spec.ts` (access lists and a route map with the rarer conditions and
+changes, created, changed, moved and deleted, and that they arrive in the routing service),
 `policy-local-route.spec.ts` (IPv4 and IPv6 rules, created, changed and
 deleted), `policy-routes.spec.ts` (a policy, its rules and routing tables with
 their routes, created, changed, moved and deleted), `service-console-server.spec.ts` (devices, likewise),

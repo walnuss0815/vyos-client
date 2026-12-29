@@ -183,8 +183,9 @@ that is down, a red bar below every page says so. It opens to a list with links.
   with its hubs and spokes, L2TP, PPTP, SSTP and OpenConnect. Certificates and
   keys come from PKI, also those that are only queued yet. Shows which tunnels are up and who is
   connected, also for WireGuard and OpenVPN.
-- **Policy** — prefix lists, other lists, route maps, local routes and policy
-  routes, which send some devices through a VPN or a second line.
+- **Policy** — prefix lists, other lists, also access lists, route maps with all
+  conditions and changes, local routes and policy routes, which send some devices
+  through a VPN or a second line. The rules of a list can be moved.
 - **PKI** — certificate authorities, certificates (also requested with
   ACME), key material and defaults. It stores certificates and keys that you
   already have, and doesn't generate any.

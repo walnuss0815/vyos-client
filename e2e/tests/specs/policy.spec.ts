@@ -78,7 +78,7 @@ test('creates, changes and deletes lists and a route map through real VyOS commi
 
   await page.goto('/policy/route-maps')
   await expect(tableRow(routeMap, 'E2E-PREFIXES')).toHaveText(
-    /10\s*permit\s*prefix list E2E-PREFIXES, community list E2E-COMMUNITIES\s*metric \+10, add community .*next rule/,
+    /10\s*permit\s*prefix list E2E-PREFIXES, community list E2E-COMMUNITIES\s*metric \+10, add community .*go on with rule 20/,
   )
   await expect(tableRow(routeMap, 'the rest')).toHaveText(/20\s*deny\s*all routes/)
 

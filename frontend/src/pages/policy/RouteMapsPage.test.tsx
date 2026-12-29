@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -17,7 +17,7 @@ const POLICY = {
           action: 'permit',
           description: 'own networks',
           match: { ip: { address: { 'prefix-list': 'OWN' } }, protocol: 'static', peer: '192.0.2.1' },
-          set: { community: { add: ['64512:1', '64512:2'] }, 'atomic-aggregate': {} },
+          set: { community: { add: ['64512:1', '64512:2'] }, 'atomic-aggregate': {}, future: '1' },
           'on-match': { next: {} },
         },
         '20': { action: 'deny' },
@@ -62,12 +62,12 @@ describe('RouteMapsPage', () => {
       [
         '10',
         'permit',
-        'prefix list OWN, from static, other conditions',
-        'add community 64512:1 64512:2, other changes',
-        'next rule',
+        'prefix list OWN, from static, neighbor 192.0.2.1',
+        'add community 64512:1 64512:2, mark as summarized, other changes: future',
+        'go on with rule 20',
         'own networks',
       ],
-      ['20', 'deny', 'all routes', 'none', '', ''],
+      ['20', 'deny', 'all routes', 'none', 'route is dropped', ''],
     ])
   })
 
@@ -128,5 +128,99 @@ describe('RouteMapsPage', () => {
   it('deletes a rule', async () => {
     await open('Delete route map EXPORT rule 20')
     expect(queuedOps()).toEqual([{ op: 'delete', path: [...PATH, '20'] }])
+  })
+
+  it('offers the rare options in groups that start folded', async () => {
+    await open('Add rule to EXPORT')
+    await userEvent.selectOptions(choice('Action'), 'permit')
+    expect(screen.queryByRole('textbox', { name: 'IPv4 next hop' })).not.toBeInTheDocument()
+    await click('Match by next hop')
+    await fill(field('IPv4 next hop'), '192.0.2.300')
+    expect(field('IPv4 next hop')).toHaveAccessibleDescription(/enter an address/i)
+    await fill(field('IPv4 next hop'), '192.0.2.1')
+    await click('Change the next hop')
+    await fill(choice('Set IPv4 next hop'), 'unchanged')
+    await click('Change large communities')
+    await userEvent.type(choice('Add large communities'), '64512:1:1{Enter}')
+    await click('Change extended communities')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Keep the bandwidth within the own AS' }))
+    expect(choice('Set bandwidth (Mbit/s)')).toHaveAccessibleDescription('Enter a bandwidth.')
+    await fill(choice('Set bandwidth (Mbit/s)'), '100')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...PATH, '30', 'action'], value: 'permit' },
+      { op: 'set', path: [...PATH, '30', 'match', 'ip', 'nexthop', 'address'], value: '192.0.2.1' },
+      { op: 'set', path: [...PATH, '30', 'set', 'ip-next-hop'], value: 'unchanged' },
+      { op: 'set', path: [...PATH, '30', 'set', 'large-community', 'add'], value: '64512:1:1', additive: true },
+      { op: 'set', path: [...PATH, '30', 'set', 'extcommunity', 'bandwidth'], value: '100' },
+      { op: 'set', path: [...PATH, '30', 'set', 'extcommunity', 'bandwidth-non-transitive'] },
+    ])
+  })
+
+  it('rejects lists that VyOS looks for, and warns about the others', async () => {
+    await open('Add rule to EXPORT')
+    await userEvent.selectOptions(choice('Action'), 'permit')
+    await fill(choice('Community list'), 'NOPE')
+    expect(choice('Community list')).toHaveAccessibleDescription('There is no community list NOPE.')
+    await fill(choice('Community list'), '')
+    await fill(choice('AS path list'), 'NOPE')
+    expect(screen.getByText('There is no AS path list NOPE, so the rule never matches.')).toBeInTheDocument()
+    await click('Queue changes')
+    expect(queuedOps()).toHaveLength(2)
+  })
+
+  it('shows the older way to continue with a rule in the same field', async () => {
+    const rules = { '10': { action: 'permit', continue: '30' }, '30': { action: 'deny' } }
+    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { 'route-map': { EXPORT: { rule: rules } } } })))
+    await open('Edit route map EXPORT rule 10')
+    expect(field('Continue with rule')).toHaveValue('30')
+    await fill(field('Continue with rule'), '20')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...PATH, '10', 'on-match', 'goto'], value: '20' },
+      { op: 'delete', path: [...PATH, '10', 'continue'] },
+    ])
+  })
+
+  it('does not move rules if one goes on with a certain number', async () => {
+    const rules = { '10': { action: 'permit', 'on-match': { goto: '30' } }, '30': { action: 'deny' } }
+    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { 'route-map': { EXPORT: { rule: rules } } } })))
+    await open('Move down route map EXPORT rule 10')
+    expect(screen.getByText(/rule 10 goes on with rule 30/i)).toBeInTheDocument()
+    expect(queuedOps()).toEqual([])
+  })
+
+  it('moves a rule to another number', async () => {
+    await open('Move up route map EXPORT rule 20')
+    expect(queuedOps()).toEqual([
+      { op: 'delete', path: [...PATH, '20'] },
+      { op: 'set', path: [...PATH, '5', 'action'], value: 'deny' },
+    ])
+    expect(cells('route map EXPORT').map(([number]) => number)).toEqual(['5Changed', '10'])
+    expect(screen.getByRole('alert')).toHaveFocus()
+    expect(screen.getByRole('alert')).toHaveTextContent(/the order of the rules has changed/i)
+    expect(screen.getByRole('button', { name: 'Add rule to EXPORT' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Edit route map EXPORT rule 10' })).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('asks before it deletes a route map that is used', async () => {
+    const config = {
+      policy: POLICY,
+      protocols: { bgp: { neighbor: { '192.0.2.1': { 'address-family': { 'ipv4-unicast': { 'route-map': { export: 'EXPORT' } } } } } } },
+    }
+    server.use(
+      http.get('/api/config/tree', ({ request }) =>
+        HttpResponse.json({ data: new URL(request.url).searchParams.get('path') ? POLICY : config }),
+      ),
+    )
+    await open()
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Delete route map EXPORT' })).not.toHaveAttribute('aria-disabled'),
+    )
+    await click('Delete route map EXPORT')
+    expect(screen.getByRole('dialog')).toHaveTextContent(/still used by protocols: bgp neighbor 192\.0\.2\.1/i)
+    expect(queuedOps()).toEqual([])
+    await click('Delete')
+    expect(queuedOps()).toEqual([{ op: 'delete', path: ['policy', 'route-map', 'EXPORT'] }])
   })
 })

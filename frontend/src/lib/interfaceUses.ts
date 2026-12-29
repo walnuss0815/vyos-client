@@ -1,6 +1,13 @@
 import { asArray, isRecord } from './configTree'
 import { entryAt } from './searchEntries'
 
+/** How messages call the part of the configuration at `path`, such as
+ * "Firewall: Zone wan". */
+export function titleOf(path: string[]): string {
+  const entry = entryAt(path)
+  return entry ? `${entry.group}: ${entry.title}` : path.join(' ')
+}
+
 /** Everything in the configuration that names the interface `name`, such as
  * "Firewall: Zone wan". */
 export function interfaceUses(config: unknown, name: string): string[] {
@@ -9,8 +16,7 @@ export function interfaceUses(config: unknown, name: string): string[] {
   const isName = (text: string) => text.replace(/^!/, '') === name
 
   function add(path: string[]) {
-    const entry = entryAt(path)
-    uses.add(entry ? `${entry.group}: ${entry.title}` : path.filter((key) => !isName(key)).join(' '))
+    uses.add(entryAt(path) ? titleOf(path) : path.filter((key) => !isName(key)).join(' '))
   }
 
   function walk(node: unknown, path: string[]) {

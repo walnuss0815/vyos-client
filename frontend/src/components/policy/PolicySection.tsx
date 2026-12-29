@@ -1,7 +1,10 @@
-import { Button, Stack } from '@mantine/core'
-import { useState, type ComponentType } from 'react'
-import type { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { Alert, Button, Stack, Text } from '@mantine/core'
+import { useRef, useState, type ComponentType } from 'react'
+import { flushSync } from 'react-dom'
+import { usePolicyUses } from '../../hooks/usePolicyUses'
+import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { descriptionError, newNameError } from '../../lib/fieldChecks'
+import { keptEntries } from '../../lib/formFields'
 import { policyEntryToOps } from '../../lib/policyListForm'
 import {
   parsePolicyEntries,
@@ -12,8 +15,9 @@ import {
   type PolicyNode,
   type PolicyRule,
 } from '../../lib/policyParse'
-import type { Queued } from '../../lib/queuedRows'
-import { queueChanges } from '../../store/pendingChanges'
+import { startsWith, type Queued } from '../../lib/queuedRows'
+import { isRuleMoveQueued, moveRuleOps } from '../../lib/ruleOrder'
+import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
 import { AreaAction } from '../AreaLayout'
 import DataTable, { type Column } from '../DataTable'
 import DeleteAction from '../DeleteAction'
@@ -23,6 +27,11 @@ import RowAction from '../RowAction'
 import Section from '../Section'
 import TextField from '../TextField'
 
+/** A rule with everything below its node. */
+type RawRule<R> = R & PolicyRule & { raw: unknown }
+
+const MAX_RULE_NUMBER = 65535
+
 export interface PolicyRuleFormProps<R> {
   node: PolicyNode
   /** What the list is, such as "route map". */
@@ -30,7 +39,7 @@ export interface PolicyRuleFormProps<R> {
   /** The name of the list. */
   list: string
   /** undefined = adding a new rule. */
-  rule?: R & PolicyRule
+  rule?: RawRule<R>
   /** All rules of the list. */
   rules: Queued<PolicyRule>[]
   onClose: () => void
@@ -43,13 +52,16 @@ interface PolicySectionProps<R> {
   /** Left out if it is the page's only section. */
   title?: string
   help?: string
-  /** From useQueuedConfig('policy'). */
-  rows: ReturnType<typeof useQueuedConfig>['rows']
   parseRule: (rule: unknown) => R
-  /** The columns between a rule's number and its description. */
-  columns: Column<R & PolicyRule>[]
+  /** The columns between a rule's number and its description. `rules` are
+   * those of the same list. */
+  columns: Column<R & PolicyRule>[] | ((rules: Queued<R & PolicyRule>[]) => Column<R & PolicyRule>[])
+  /** Why the rules of a list can't be moved, if so. */
+  checkMove?: (rules: (R & PolicyRule)[]) => string | undefined
   /** What is wrong with the name of a new list, if anything. */
   checkName: (name: string) => string | undefined
+  /** If the lists have numbers, what one with this number does. */
+  describeNumber?: (number: string) => string | undefined
   RuleForm: ComponentType<PolicyRuleFormProps<R>>
 }
 
@@ -59,24 +71,28 @@ export default function PolicySection<R extends { action: string; description: s
   kind,
   title,
   help,
-  rows,
   parseRule,
   columns,
+  checkMove,
   checkName,
+  describeNumber,
   RuleForm,
 }: PolicySectionProps<R>) {
+  const { rows } = useQueuedConfig('policy')
+  const uses = usePolicyUses(node)
   const [entryForm, setEntryForm] = useState<{ entry?: PolicyEntry }>()
-  const [ruleForm, setRuleForm] = useState<{ list: string; rule?: R & PolicyRule }>()
+  const [ruleForm, setRuleForm] = useState<{ list: string; rule?: RawRule<R> }>()
 
   const entries = rows(
     (policy) => parsePolicyEntries(policy, node),
     (entry) => policyPath(node, entry.name),
   )
   const rules = rows(
-    (policy) => parsePolicyRules(policy, node, parseRule),
+    (policy) => parsePolicyRules(policy, node, (rule) => ({ ...parseRule(rule), raw: rule })),
     (rule) => policyRulePath(node, rule),
   )
   const rulesOf = (list: string) => rules.filter((rule) => rule.list === list)
+  const changes = usePendingChangesStore((s) => s.changes)
 
   const addButton = <Button onClick={() => setEntryForm({})}>Add {kind}</Button>
   const cards = (
@@ -84,9 +100,10 @@ export default function PolicySection<R extends { action: string; description: s
       entries={entries}
       name={(entry) => entry.name}
       kind={kind}
-      details={(entry) => entry.description}
+      details={(entry) => [describeNumber?.(entry.name), entry.description].filter(Boolean).join(' · ')}
       rowName="rule"
-      rowCount={(entry) => rulesOf(entry.name).length}
+      rowCount={(entry) => keptEntries(rulesOf(entry.name)).length}
+      isLocked={(entry) => isRuleMoveQueued([...policyPath(node, entry.name), 'rule'], changes)}
       onAddRow={(entry) => setRuleForm({ list: entry.name })}
       actions={(entry) => {
         const target = `${kind} ${entry.name}`
@@ -95,33 +112,26 @@ export default function PolicySection<R extends { action: string; description: s
             {entry.queued !== 'deleted' && (
               <RowAction kind="edit" target={target} onClick={() => setEntryForm({ entry })} />
             )}
-            <DeleteAction row={entry} path={policyPath(node, entry.name)} target={target} />
+            <DeleteAction
+              row={entry}
+              path={policyPath(node, entry.name)}
+              target={target}
+              warning={uses.warning(entry.name)}
+              warnNew
+              disabled={uses.loading}
+            />
           </>
         )
       }}
       table={(entry) => (
-        <DataTable
-          embedded
-          rows={rulesOf(entry.name)}
-          rowKey={(rule) => rule.number}
-          columns={[
-            { label: '#', render: (rule) => <span className="whitespace-nowrap">{rule.number}</span>, mono: true },
-            { label: 'Action', render: (rule) => rule.action || '?' },
-            ...columns,
-            { label: 'Description', render: (rule) => rule.description },
-          ]}
-          actions={(rule) => {
-            const target = `${kind} ${entry.name} rule ${rule.number}`
-            return (
-              <>
-                {rule.queued !== 'deleted' && (
-                  <RowAction kind="edit" target={target} onClick={() => setRuleForm({ list: entry.name, rule })} />
-                )}
-                <DeleteAction row={rule} path={policyRulePath(node, rule)} target={target} />
-              </>
-            )
-          }}
-          empty="No rules yet."
+        <RuleTable
+          node={node}
+          target={`${kind} ${entry.name}`}
+          list={entry.name}
+          rules={rulesOf(entry.name)}
+          columns={columns}
+          checkMove={checkMove}
+          onEdit={(rule) => setRuleForm({ list: entry.name, rule })}
         />
       )}
       empty={`No ${kind}s yet.`}
@@ -147,6 +157,7 @@ export default function PolicySection<R extends { action: string; description: s
           entry={entryForm.entry}
           entries={entries}
           checkName={checkName}
+          describeNumber={describeNumber}
           onClose={() => setEntryForm(undefined)}
         />
       )}
@@ -163,7 +174,112 @@ export default function PolicySection<R extends { action: string; description: s
   )
 }
 
-interface EntryFormProps {
+interface RuleTableProps<R> extends Pick<PolicySectionProps<R>, 'node' | 'columns' | 'checkMove'> {
+  /** What the list is, such as "route map EXPORT". */
+  target: string
+  list: string
+  rules: Queued<RawRule<R>>[]
+  onEdit: (rule: RawRule<R>) => void
+}
+
+function RuleTable<R extends { action: string; description: string }>({
+  node,
+  target: listTarget,
+  list,
+  rules,
+  columns,
+  checkMove,
+  onEdit,
+}: RuleTableProps<R>) {
+  const { isFetching } = useQueuedConfig('policy')
+  const changes = usePendingChangesStore((s) => s.changes)
+  const notice = useRef<HTMLDivElement>(null)
+  const [moveError, setMoveError] = useState<string>()
+
+  const path = [...policyPath(node, list), 'rule']
+  // A moved rule gets a new number, which would look like a deleted and a new
+  // rule.
+  const moved = isRuleMoveQueued(path, changes)
+  const shown = moved
+    ? keptEntries(rules).map((rule): Queued<RawRule<R>> => (rule.queued ? { ...rule, queued: 'changed' } : rule))
+    : rules
+  // After a commit, the old numbers are shown until the new ones are loaded.
+  const canMove = !isFetching && !changes.some((change) => startsWith(change.op.path, path))
+
+  function move(from: number, to: number) {
+    const error = checkMove?.(shown)
+    setMoveError(error)
+    if (error) return
+    const ops = moveRuleOps(path, shown, from, to, MAX_RULE_NUMBER)
+    flushSync(() =>
+      queueChanges(ops, { kind: 'changed', text: `order of ${listTarget}: rule ${shown[from].number} moved` }),
+    )
+    // The button that had the focus is locked now.
+    notice.current?.focus()
+  }
+
+  return (
+    <>
+      {moved && (
+        <Alert ref={notice} tabIndex={-1} color="yellow" py="xs" radius={0}>
+          The order of the rules has changed. Commit or discard that before you add, edit, delete or move rules.
+        </Alert>
+      )}
+      {moveError && (
+        <Alert color="red" py="xs" radius={0}>
+          {moveError}
+        </Alert>
+      )}
+      <DataTable
+        embedded
+        rows={shown}
+        rowKey={(rule) => rule.number}
+        columns={[
+          { label: '#', render: (rule) => <span className="whitespace-nowrap">{rule.number}</span>, mono: true },
+          { label: 'Action', render: (rule) => rule.action || '?' },
+          ...(typeof columns === 'function' ? columns(shown) : columns),
+          { label: 'Description', render: (rule) => rule.description },
+        ]}
+        actions={(rule) => {
+          const target = `${listTarget} rule ${rule.number}`
+          const index = shown.indexOf(rule)
+          return (
+            <>
+              {shown.length > 1 && (
+                <>
+                  <RowAction
+                    kind="up"
+                    target={target}
+                    disabled={!canMove || index === 0}
+                    onClick={() => move(index, index - 1)}
+                  />
+                  <RowAction
+                    kind="down"
+                    target={target}
+                    disabled={!canMove || index === shown.length - 1}
+                    onClick={() => move(index, index + 1)}
+                  />
+                </>
+              )}
+              {rule.queued !== 'deleted' && (
+                <RowAction kind="edit" target={target} disabled={moved} onClick={() => onEdit(rule)} />
+              )}
+              <DeleteAction row={rule} path={policyRulePath(node, rule)} target={target} disabled={moved} />
+            </>
+          )
+        }}
+        empty="No rules yet."
+      />
+      {!canMove && !moved && !isFetching && shown.length > 1 && (
+        <Text size="xs" c="dimmed" px="xs" py={6}>
+          Commit or discard the queued rule changes before you move rules.
+        </Text>
+      )}
+    </>
+  )
+}
+
+interface EntryFormProps extends Pick<PolicySectionProps<unknown>, 'describeNumber'> {
   node: PolicyNode
   kind: string
   /** undefined = adding a new one. */
@@ -173,12 +289,21 @@ interface EntryFormProps {
   onClose: () => void
 }
 
-function EntryForm({ node, kind, entry, entries, checkName, onClose }: EntryFormProps) {
+/** VyOS only has these numbers for access lists. */
+const NUMBER_HINT =
+  'The number decides what the rules compare. 1 to 99 and 1300 to 1999: only the network. 100 to 199 and 2000 to 2699: also the length of the network.'
+
+function EntryForm({ node, kind, entry, entries, checkName, describeNumber, onClose }: EntryFormProps) {
   const [nameInput, setNameInput] = useState(entry?.name ?? '')
   const [description, setDescription] = useState(entry?.description ?? '')
 
   const name = nameInput.trim()
   const ops = policyEntryToOps(node, name, entry, description)
+
+  function nameError() {
+    if (describeNumber && !name) return 'Enter a number.'
+    return newNameError(name, entries) ?? checkName(name)
+  }
 
   return (
     <FormDrawer
@@ -190,14 +315,22 @@ function EntryForm({ node, kind, entry, entries, checkName, onClose }: EntryForm
       {(submitted) => (
         <Stack gap="sm">
           <TextField
-            label="Name"
+            label={describeNumber ? 'Number' : 'Name'}
+            inputMode={describeNumber ? 'numeric' : undefined}
+            placeholder={describeNumber && '10'}
             required={!entry}
             data-autofocus={entry ? undefined : true}
             disabled={!!entry}
             value={nameInput}
             onChange={setNameInput}
-            error={!entry && (submitted || name) && (newNameError(name, entries) ?? checkName(name))}
+            error={!entry && (submitted || name) && nameError()}
+            hint={describeNumber && NUMBER_HINT}
           />
+          {describeNumber && name && !checkName(name) && (
+            <Text size="xs" c="dimmed">
+              {describeNumber(name)}
+            </Text>
+          )}
           <TextField
             label="Description"
             data-autofocus={entry ? true : undefined}

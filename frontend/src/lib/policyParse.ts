@@ -1,11 +1,13 @@
 import { asString, asStringArray, child, isRecord } from './configTree'
 import type { LocalRouteFamily, LocalRouteRule } from './policyTypes'
-import { compareStrings } from './sortable'
+import { compareNames } from './sortable'
 
 // --- everything that is a named list of numbered rules --------------------
 
 /** The nodes below `policy` with a named list of numbered rules. */
 export type PolicyNode =
+  | 'access-list'
+  | 'access-list6'
   | 'prefix-list'
   | 'prefix-list6'
   | 'as-path-list'
@@ -36,7 +38,7 @@ export const policyRulePath = (node: PolicyNode, { list, number }: PolicyRule) =
 export function parsePolicyEntries(policy: unknown, node: PolicyNode): PolicyEntry[] {
   return entriesOf(child(policy, node))
     .map(([name, options]) => ({ name, description: asString(child(options, 'description')) ?? '' }))
-    .sort((a, b) => compareStrings(a.name, b.name))
+    .sort((a, b) => compareNames(a.name, b.name))
 }
 
 /** The rules of all lists of one kind, by number. */

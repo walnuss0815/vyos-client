@@ -9,6 +9,21 @@ import ListsPage from './ListsPage'
 
 const POLICY = {
   'as-path-list': { TRANSIT: { rule: { '10': { action: 'permit', regex: '^64512' } } } },
+  'access-list': {
+    '10': {
+      description: 'loopbacks',
+      rule: {
+        '10': { action: 'permit', source: { network: '192.0.2.0', 'inverse-mask': '0.0.0.255' } },
+        '20': { action: 'deny', source: { any: {} } },
+      },
+    },
+    '100': {
+      rule: { '10': { action: 'permit', source: { any: {} }, destination: { host: '255.255.255.0' } } },
+    },
+  },
+  'access-list6': {
+    LAN: { rule: { '10': { action: 'permit', source: { network: '2001:db8::/32', 'exact-match': {} } } } },
+  },
   'community-list': { BLACKHOLE: { rule: { '10': { action: 'deny', regex: 'blackhole' } } } },
 }
 
@@ -76,5 +91,77 @@ describe('ListsPage', () => {
     await click('Add rule to LARGE')
     await fill(field('Expression'), '64512:1')
     expect(field('Expression')).toHaveAccessibleDescription(/three parts/)
+  })
+
+  it('shows access lists as networks with lengths', async () => {
+    await open()
+    const cells = (name: string) =>
+      within(screen.getByRole('group', { name }))
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) =>
+          within(row)
+            .getAllByRole('cell')
+            .slice(0, 4)
+            .map((cell) => cell.textContent),
+        )
+    expect(cells('IPv4 access list 10')).toEqual([
+      ['10', 'permit', '192.0.2.0/24', 'any'],
+      ['20', 'deny', 'any', 'any'],
+    ])
+    expect(cells('IPv4 access list 100')).toEqual([['10', 'permit', 'any', '/24']])
+    expect(cells('IPv6 access list LAN')).toEqual([['10', 'permit', '2001:db8::/32', 'exact']])
+    expect(screen.getByText(/^Standard list.* · loopbacks$/)).toBeInTheDocument()
+  })
+
+  it('adds an access list and a rule with a network', async () => {
+    await open('Add IPv4 access list')
+    await fill(field('Number'), 'LAN')
+    expect(field('Number')).toHaveAccessibleDescription(/enter a number/i)
+    await fill(field('Number'), '20')
+    expect(screen.getByText('Standard list: only compares the network of a route.')).toBeInTheDocument()
+    await click('Queue changes')
+    await click('Add rule to 20')
+    await click('Queue changes')
+    expect(screen.getByRole('combobox', { name: 'Matches' })).toHaveAccessibleDescription('Choose what matches.')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Action' }), 'permit')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Matches' }), 'network')
+    await fill(field('Network'), '192.0.2.7')
+    await fill(field('Inverse mask'), '0.0.0.255')
+    expect(screen.getByText(/enter 192\.0\.2\.0 as the network/)).toBeInTheDocument()
+    await fill(field('Network'), '192.0.2.0')
+    expect(screen.getByText(/^This is 192\.0\.2\.0\/24\./)).toBeInTheDocument()
+    await click('Queue changes')
+    const path = ['policy', 'access-list', '20']
+    expect(queuedOps()).toEqual([
+      { op: 'set', path },
+      { op: 'set', path: [...path, 'rule', '10', 'action'], value: 'permit' },
+      { op: 'set', path: [...path, 'rule', '10', 'source', 'network'], value: '192.0.2.0' },
+      { op: 'set', path: [...path, 'rule', '10', 'source', 'inverse-mask'], value: '0.0.0.255' },
+    ])
+  })
+
+  it('explains the destination of an extended list as a netmask', async () => {
+    await open('Edit IPv4 access list 100 rule 10')
+    expect(screen.getByText('Matches routes with the length /24.')).toBeInTheDocument()
+    await fill(field('Netmask'), '192.0.2.1')
+    expect(screen.getByText(/this is no netmask/)).toBeInTheDocument()
+    await fill(field('Netmask'), '255.255.0.0')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: ['policy', 'access-list', '100', 'rule', '10', 'destination', 'host'], value: '255.255.0.0' },
+    ])
+  })
+
+  it('changes an IPv6 access list', async () => {
+    await open('Edit IPv6 access list LAN rule 10')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Matches' }), 'any')
+    await click('Queue changes')
+    const path = ['policy', 'access-list6', 'LAN', 'rule', '10', 'source']
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...path, 'any'] },
+      { op: 'delete', path: [...path, 'network'] },
+      { op: 'delete', path: [...path, 'exact-match'] },
+    ])
   })
 })

@@ -21,9 +21,8 @@ function nameError(name: string) {
 }
 
 export default function PrefixListsPage() {
-  const { rows, loaded, isError } = useQueuedConfig('policy')
+  const { loaded, isError } = useQueuedConfig('policy')
   const shared = {
-    rows,
     columns,
     parseRule: parsePolicyListRule,
     checkName: nameError,

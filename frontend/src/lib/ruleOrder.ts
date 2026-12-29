@@ -1,0 +1,87 @@
+import type { PendingChange } from '../store/pendingChanges'
+import { groupOf, startsWith } from './queuedRows'
+import type { ConfigOp } from './vyosApi'
+
+// Moving numbered rules. VyOS checks them by number and can't move them, so a
+// moved rule is deleted and set again with another number.
+
+interface NumberedRule {
+  number: string
+  /** Everything below the rule's node. */
+  raw: unknown
+}
+
+/** A number between those of the new neighbors, so that only the moved rule
+ * changes, or undefined if there is no room. */
+function numberBetween(prev: number | undefined, next: number | undefined, max: number): number | undefined {
+  if (prev === undefined && next === undefined) return undefined
+  if (prev === undefined) {
+    // Moving to the very front: needs an integer in [1, next).
+    if (next === undefined || next <= 1) return undefined
+    return Math.floor(next / 2)
+  }
+  if (next === undefined) {
+    // Moving to the very back.
+    return prev + 10 <= max ? prev + 10 : numberBetween(prev, max + 1, max)
+  }
+  if (next - prev <= 1) return undefined
+  return prev + Math.floor((next - prev) / 2)
+}
+
+/** What to queue to move the rule at index `from` of `rules`, which are in
+ * the order of their numbers, to index `to`. If there is no free number, all
+ * rules get new ones. `path` is that of the rules, without a number. */
+export function moveRuleOps(
+  path: string[],
+  rules: readonly NumberedRule[],
+  from: number,
+  to: number,
+  max = 999999,
+): ConfigOp[] {
+  if (from === to || !rules[from] || !rules[to]) return []
+
+  const reordered = rules.filter((_, index) => index !== from)
+  reordered.splice(to, 0, rules[from])
+  const numberAt = (index: number) => (reordered[index] ? Number(reordered[index].number) : undefined)
+  const free = numberBetween(numberAt(to - 1), numberAt(to + 1), max)
+
+  const changes =
+    free !== undefined
+      ? [{ rule: rules[from], number: String(free) }]
+      : reordered
+          .map((rule, i) => ({ rule, number: String((i + 1) * 10) }))
+          .filter(({ rule, number }) => rule.number !== number)
+
+  return [
+    // First, because a new number can be the old one of another rule.
+    ...changes.map(({ rule }): ConfigOp => ({ op: 'delete', path: [...path, rule.number] })),
+    ...changes.flatMap(({ rule, number }) => subtreeToSetOps([...path, number], rule.raw)),
+  ]
+}
+
+/** Whether a move is queued for the rules at `path`. VyOS has none, so it is
+ * the only thing a user does that deletes a rule and sets another one at once. */
+export function isRuleMoveQueued(path: string[], changes: PendingChange[]): boolean {
+  const numberOf = ({ op }: PendingChange) => op.path[path.length] ?? op.value
+  const ofRules = changes.filter((change) => startsWith(change.op.path, path))
+  return ofRules.some(
+    (deletion) =>
+      deletion.op.op === 'delete' &&
+      deletion.op.path.length === path.length + 1 &&
+      ofRules.some(
+        (change) =>
+          change.op.op === 'set' && groupOf(change) === groupOf(deletion) && numberOf(change) !== numberOf(deletion),
+      ),
+  )
+}
+
+/** Replays a VyOS JSON subtree as one `set` op per leaf: a string is a
+ * leaf value, an array is a multi-value leaf, and `{}` is a flag node
+ * (set with no value). Tag nodes are just nested objects. */
+export function subtreeToSetOps(path: string[], raw: unknown): ConfigOp[] {
+  if (Array.isArray(raw)) return raw.map((v): ConfigOp => ({ op: 'set', path, value: String(v), additive: true }))
+  if (typeof raw !== 'object' || raw === null) return [{ op: 'set', path, value: String(raw) }]
+  const entries = Object.entries(raw)
+  if (entries.length === 0) return [{ op: 'set', path }]
+  return entries.flatMap(([key, value]) => subtreeToSetOps([...path, key], value))
+}

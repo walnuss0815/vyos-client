@@ -3,63 +3,24 @@ import LoadState from '../../components/LoadState'
 import PolicySection from '../../components/policy/PolicySection'
 import RouteMapRuleForm from '../../components/policy/RouteMapRuleForm'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
-import { parseRouteMapRule, type RouteMapRule } from '../../lib/routeMapForm'
+import type { PolicyRule } from '../../lib/policyParse'
+import type { Queued } from '../../lib/queuedRows'
+import { jumpOf, parseRouteMapRule, type RouteMapRule } from '../../lib/routeMapForm'
+import { describeChanges, describeMatch, describeNext } from '../../lib/routeMapSummary'
 
-const columns: Column<RouteMapRule>[] = [
+const columns = (rules: Queued<RouteMapRule & PolicyRule>[]): Column<RouteMapRule & PolicyRule>[] => [
   { label: 'Matches', render: describeMatch },
   { label: 'Changes', render: describeChanges },
-  { label: 'Then', render: describeNext },
+  { label: 'Then', render: (rule) => describeNext(rule, rules) },
 ]
 
-function describeMatch(rule: RouteMapRule) {
-  return (
-    list([
-      ['prefix list', rule.matchPrefixList],
-      ['IPv6 prefix list', rule.matchPrefixList6],
-      ['AS path list', rule.matchAsPath],
-      ['community list', rule.matchCommunity && rule.matchCommunity + (rule.matchCommunityExactly ? ' exactly' : '')],
-      ['from', rule.matchProtocol],
-      ['metric', rule.matchMetric],
-      ['local preference', rule.matchLocalPreference],
-      ['tag', rule.matchTag],
-      ['other conditions', rule.otherMatch],
-    ]) || 'all routes'
-  )
-}
-
-function describeChanges(rule: RouteMapRule) {
-  return (
-    list([
-      ['metric', rule.setMetric],
-      ['local preference', rule.setLocalPreference],
-      ['weight', rule.setWeight],
-      ['origin', rule.setOrigin],
-      ['tag', rule.setTag],
-      ['prepend AS', rule.setAsPathPrepend],
-      ['remove AS', rule.setAsPathExclude],
-      ['add community', rule.addCommunities.join(' ')],
-      ['replace communities with', rule.replaceCommunities.join(' ')],
-      ['remove community list', rule.removeCommunityList],
-      ['remove all communities', rule.removeCommunities],
-      ['other changes', rule.otherSet],
-    ]) || 'none'
-  )
-}
-
-function describeNext(rule: RouteMapRule) {
-  return list([
-    ['check route map', rule.call],
-    ['go to rule', rule.goto],
-    ['next rule', rule.next],
-  ])
-}
-
-/** Those that are set, such as "metric 100, other conditions". */
-function list(parts: [label: string, value: string | boolean][]) {
-  return parts
-    .filter(([, value]) => value)
-    .map(([label, value]) => (value === true ? label : `${label} ${value}`))
-    .join(', ')
+/** A moved rule gets a new number, and nobody but the user knows where the
+ * others should go on then. */
+function moveError(rules: (RouteMapRule & PolicyRule)[]) {
+  const jumping = rules.find((rule) => jumpOf(rule)?.rule)
+  if (jumping) {
+    return `Rule ${jumping.number} goes on with rule ${jumpOf(jumping)?.rule}. Moving rules changes their numbers: remove that first, and set it again afterwards.`
+  }
 }
 
 function nameError(name: string) {
@@ -67,15 +28,15 @@ function nameError(name: string) {
 }
 
 export default function RouteMapsPage() {
-  const { rows, loaded, isError } = useQueuedConfig('policy')
+  const { loaded, isError } = useQueuedConfig('policy')
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load policy configuration.">
       <PolicySection
         node="route-map"
         kind="route map"
-        rows={rows}
         columns={columns}
+        checkMove={moveError}
         parseRule={parseRouteMapRule}
         checkName={nameError}
         RuleForm={RouteMapRuleForm}
