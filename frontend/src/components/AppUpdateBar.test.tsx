@@ -88,8 +88,9 @@ it('only marks the update as unsaved after "Commit"', async () => {
   await commit('Commit')
   answer(NEW)
   await nextCheck(() => expect(screen.getByText('1 change committed but not saved')).toBeInTheDocument())
-  expect(SAVED).not.toHaveBeenCalled()
+  // The last step, so nothing else follows.
   await eventually(() => expect(reloadPage).toHaveBeenCalledTimes(1))
+  expect(SAVED).not.toHaveBeenCalled()
 })
 
 it('stays on the page if saving fails', async () => {
@@ -114,7 +115,9 @@ it('reloads for a certificate warning, and finishes afterwards without another r
   renderWithProviders(<PendingChangesBar />)
   await nextCheck(() => expect(SAVED).toHaveBeenCalledTimes(1))
   expect(waiting()).not.toBeInTheDocument()
-  await eventually(() => expect(reloadPage).toHaveBeenCalledTimes(1))
+  await eventually(() => expect(useUnsavedCommitStore.getState().committedChanges).toHaveLength(0))
+  await wait(0)
+  expect(reloadPage).toHaveBeenCalledTimes(1)
   vi.restoreAllMocks()
 })
 
@@ -190,6 +193,7 @@ it('goes on waiting if the user cancels the reload', async () => {
   await eventually(() => expect(reloadPage).toHaveBeenCalledTimes(1))
   answer(NEW)
   await nextCheck(() => expect(SAVED).toHaveBeenCalledTimes(1))
+  await eventually(() => expect(useUnsavedCommitStore.getState().committedChanges).toHaveLength(0))
 })
 
 it('does not hang with a request that gets no answer', async () => {
@@ -209,6 +213,7 @@ it('waits 2 minutes again after a certificate that took long to accept', async (
   expect(waiting()).toBeInTheDocument()
   answer(NEW)
   await nextCheck(() => expect(SAVED).toHaveBeenCalledTimes(1))
+  await eventually(() => expect(useUnsavedCommitStore.getState().committedChanges).toHaveLength(0))
 })
 
 it('does not save a day later', async () => {
@@ -218,6 +223,7 @@ it('does not save a day later', async () => {
   answer(NEW)
   renderWithProviders(<PendingChangesBar />)
   await nextCheck(() => expect(screen.getByText('1 change committed but not saved')).toBeInTheDocument())
+  await eventually(() => expect(reloadPage).toHaveBeenCalledTimes(1))
   expect(SAVED).not.toHaveBeenCalled()
 })
 
@@ -231,6 +237,7 @@ it('also waits behind a proxy that answers for the app', async () => {
   expect(reloadPage).not.toHaveBeenCalled()
   answer(NEW)
   await nextCheck(() => expect(SAVED).toHaveBeenCalledTimes(1))
+  await eventually(() => expect(useUnsavedCommitStore.getState().committedChanges).toHaveLength(0))
 })
 
 it('does not wait for another container if its own is known', async () => {
