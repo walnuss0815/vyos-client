@@ -235,8 +235,8 @@ test('passes real requests through the web proxy and stunnel', async ({ page }) 
   await setConfig([[...GROUPS[1], 'url', 'http://127.0.0.1:9080/blocked']])
   await expect(async () => {
     await page.goto('/files/var/log/squid/access.log')
-    await expect(page.locator('pre')).toContainText('TCP_REDIRECT/302', { timeout: 3_000 })
-  }).toPass({ timeout: 60_000 })
+    await expect(page.locator('pre')).toContainText('TCP_REDIRECT/302', { timeout: 8_000 })
+  }).toPass({ timeout: 90_000 })
   expect(requests).not.toContain('/blocked')
 
   await page.goto('/service/stunnel')

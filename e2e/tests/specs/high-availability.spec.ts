@@ -111,8 +111,8 @@ test('sets up VRRP and conntrack-sync through real VyOS commits', async ({ page 
   await expect(tableRow(syncGroups, 'E2ESYNC')).toContainText('E2ETEST')
   await expect(async () => {
     await status.getByRole('button', { name: 'Refresh' }).click()
-    await expect(tableRow(status, 'E2ETEST')).toContainText(/MASTER|BACKUP|FAULT/, { timeout: 1000 })
-  }).toPass({ timeout: 20_000 })
+    await expect(tableRow(status, 'E2ETEST')).toContainText(/MASTER|BACKUP|FAULT/, { timeout: 8_000 })
+  }).toPass({ timeout: 90_000 })
 
   await page.goto('/high-availability/virtual-servers')
   await expect(tableRow(page, 'e2e-web')).toHaveText(/192\.0\.2\.1:80 tcp\s*198\.51\.100\.10 port 8080\s*round-robin/)

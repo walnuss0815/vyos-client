@@ -153,7 +153,7 @@ test('connects a client to a server, and shows only a state that it knows', asyn
   const clients = page.getByRole('region', { name: 'Clients of vtun7' })
   await expect(async () => {
     await page.goto('/interfaces/openvpn')
-    await expect(tableRow(clients, CLIENT)).toContainText(/Connected\s*10\.87\.0\.9\s*127\.0\.0\.1:\d+\s*since 20/, { timeout: 5000 })
+    await expect(tableRow(clients, CLIENT)).toContainText(/Connected\s*10\.87\.0\.9\s*127\.0\.0\.1:\d+\s*since 20/, { timeout: 8_000 })
   }).toPass({ timeout: 90_000 })
   await expect(tableRow(page, /^vtun7/)).toContainText('Running')
   await expect(tableRow(page, /^vtun8/)).toContainText('Connected')

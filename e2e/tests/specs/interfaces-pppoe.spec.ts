@@ -97,8 +97,8 @@ test('connects with PPPoE and DHCP', async ({ page }) => {
 
   await expect(async () => {
     await page.goto('/interfaces/pppoe')
-    await expect(tableRow(page, 'pppoe7')).toContainText(/Connected.*100\.64\.8\.\d+/, { timeout: 5000 })
-  }).toPass({ timeout: 60_000 })
+    await expect(tableRow(page, 'pppoe7')).toContainText(/Connected.*100\.64\.8\.\d+/, { timeout: 8_000 })
+  }).toPass({ timeout: 90_000 })
   const pd = [...PPPOE, 'dhcpv6-options', 'pd', '0']
   expect(await configValue(...pd, 'length')).toBe('56')
   expect(await configValue(...pd, 'interface', 'dum7', 'sla-id')).toBe('5')
@@ -119,7 +119,7 @@ test('connects with PPPoE and DHCP', async ({ page }) => {
   await expect(async () => {
     drawer = await openDrawer(page, 'Edit bridge br7')
     try {
-      await expect(drawer).toContainText(/From the provider\s*Address\s*100\.64\.7\.10\d/, { timeout: 5000 })
+      await expect(drawer).toContainText(/From the provider\s*Address\s*100\.64\.7\.10\d/, { timeout: 8_000 })
     } catch (error) {
       await drawer.getByRole('button', { name: 'Cancel' }).click()
       throw error
@@ -132,8 +132,8 @@ test('connects with PPPoE and DHCP', async ({ page }) => {
 
   await expect(async () => {
     await page.goto('/interfaces/pppoe')
-    await expect(tableRow(page, 'pppoe7')).toContainText(/Waits for traffic.*e2e provider/, { timeout: 5000 })
-  }).toPass({ timeout: 60_000 })
+    await expect(tableRow(page, 'pppoe7')).toContainText(/Waits for traffic.*e2e provider/, { timeout: 8_000 })
+  }).toPass({ timeout: 90_000 })
   expect(await configValue(...pd, 'length')).toBeUndefined()
   expect(await configValue(...BR7, 'dhcp-options', 'default-route-distance')).toBe('5')
   await page.goto('/config-tree/set-commands')

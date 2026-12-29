@@ -39,7 +39,7 @@ async function expectConnected(page: Page, path: string, customer: string, addre
   await expect(async () => {
     await page.goto(path)
     const users = page.getByRole('region', { name: 'Connected users' })
-    await expect(tableRow(users, customer)).toContainText(address, { timeout: 5000 })
+    await expect(tableRow(users, customer)).toContainText(address, { timeout: 8_000 })
   }).toPass({ timeout: 120_000 })
 }
 

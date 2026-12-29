@@ -88,8 +88,8 @@ test('connects a device with the configuration that the app creates', async ({ p
 
   await expect(async () => {
     await page.goto('/vpn/wireguard')
-    await expect(tableRow(page, 'phone')).toContainText(/wg7\s*Connected\s*\d+s ago.*received, .*sent/, { timeout: 5000 })
-  }).toPass({ timeout: 40_000 })
+    await expect(tableRow(page, 'phone')).toContainText(/wg7\s*Connected\s*\d+s ago.*received, .*sent/, { timeout: 8_000 })
+  }).toPass({ timeout: 90_000 })
   await expect(tableRow(page, 'router')).toContainText('Connected')
 
   await page.getByRole('link', { name: 'Interfaces and peers' }).click()

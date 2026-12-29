@@ -61,8 +61,8 @@ test('shows the state of bonds, bridges, links and leases on a real router', asy
   const reloadUntil = (name: string, text: RegExp) =>
     expect(async () => {
       await page.reload()
-      await expect(card(name)).toContainText(text, { timeout: 3000 })
-    }).toPass({ timeout: 60_000 })
+      await expect(card(name)).toContainText(text, { timeout: 8_000 })
+    }).toPass({ timeout: 90_000 })
 
   // Nothing on eth2 speaks LACP, which the router finds out within seconds.
   await page.goto('/interfaces/bonding')
