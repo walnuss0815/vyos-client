@@ -25,7 +25,11 @@ function recordCommit(response: Response, options: object, committedFile: string
 
 /** `test` of Playwright, which also records the options that the app commits
  * if run.sh asks for it. Turn `recordOptions` off in specs that use the Config
- * Tree: it can set every option, so that says nothing about the pages. */
+ * Tree: it can set every option, so that says nothing about the pages.
+ *
+ * Moving a firewall rule writes all its options again. A spec that moves a rule
+ * has to create it on the page and not with `setConfig`: otherwise options count
+ * that no field has set. */
 export const test = base.extend<{ recordOptions: boolean; optionRecorder: void }>({
   recordOptions: [true, { option: true }],
   optionRecorder: [
