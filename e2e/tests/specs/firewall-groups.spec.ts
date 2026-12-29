@@ -86,6 +86,7 @@ test('creates, changes and deletes groups of all kinds and rules with countries 
   const hasInterval = await vyosHas('firewall', 'group', 'remote-group', NAME, 'interval')
   const hasAsNumbers = await vyosHas('firewall', 'ipv4', 'name', NAME, 'rule', '10', 'source', 'geoip', 'asn')
   const hasProviders = await vyosHas('firewall', 'global-options', 'geoip')
+  const hasSource = await vyosHas('firewall', 'global-options', 'geoip', 'source-address')
 
   await login(page)
   await page.goto('/firewall/groups')
@@ -169,7 +170,7 @@ test('creates, changes and deletes groups of all kinds and rules with countries 
     await options.getByLabel('MaxMind account ID').fill('123')
     await options.getByLabel('MaxMind license key').fill(PASSWORD)
     await options.getByRole('checkbox', { name: 'Use the free database (GeoLite)' }).check()
-    await text(options, 'Download from address').fill('192.0.2.1')
+    if (hasSource) await text(options, 'Download from address').fill('192.0.2.1')
   }
   await queueSettings(options)
   await page.getByRole('link', { name: 'Groups', exact: true }).click()

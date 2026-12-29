@@ -619,6 +619,9 @@ never at the live-chart cadence.
   `frontend/src/lib/interfaceUses.ts` looks for the name in the whole configuration
   to warn about it.
 - 127.0.0.1 and ::1 always stay on `lo`, whatever the configuration says.
+- With NAT, a tunnel whose own packets go through a VRF receives nothing (measured
+  with SIT and GRE between two ends on one router). An empty `nat` node is enough for
+  that. The end outside of the VRF still receives.
 
 ### Diagnostics
 
