@@ -1,5 +1,5 @@
 /** Code that can set any path. It has no fields of its own. */
-const LEFT_OUT = [
+export const LEFT_OUT = [
   { file: 'src/components/configtree/', reason: 'the Config Tree edits any node' },
   { file: 'src/lib/queuedRows.ts', reason: 'applies queued changes to a configuration' },
   { file: 'src/lib/describeChanges.ts', reason: 'describes queued changes' },
@@ -8,8 +8,21 @@ const LEFT_OUT = [
   { file: 'src/test/', reason: 'only for tests' },
 ]
 /** The same for single functions, with the file they have to be in. */
-const LEFT_OUT_FUNCTIONS = [
+export const LEFT_OUT_FUNCTIONS = [
   { file: 'src/lib/firewallRuleForm.ts', name: 'subtreeToSetOps', reason: 'moves a rule with all it has' },
+]
+
+const RANGE = 'service dhcp-server shared-network-name * subnet * range *'
+const ONLY_CUSTOM = 'only custom rulesets offer the action jump'
+const NOT_FOR_RANGE = 'the fields are hidden for a range'
+
+/** What is in the table of a form that several kinds of entries share, but has no
+ * field for one of them. `*` stands for a name. */
+export const HIDDEN = [
+  { base: 'firewall ipv4 prerouting raw', path: 'default-jump-target', reason: ONLY_CUSTOM },
+  { base: 'firewall ipv6 prerouting raw', path: 'default-jump-target', reason: ONLY_CUSTOM },
+  { base: RANGE, path: 'option bootfile-server', reason: NOT_FOR_RANGE },
+  { base: RANGE, path: 'option bootfile-name', reason: NOT_FOR_RANGE },
 ]
 
 interface Node {
