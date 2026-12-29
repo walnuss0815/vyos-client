@@ -45,7 +45,9 @@ export function matchesPattern(pattern, option) {
 export const appliesTo = ({ versions }, tag) =>
   !versions || versions.includes(tag) || (versions.includes('rolling') && tag.endsWith('-rolling'))
 
-export function compare({ tag, options, covered, exceptions, committed }) {
+// `tested` is what earlier runs committed on this version, `committed` what
+// this run did.
+export function compare({ tag, options, covered, tested = new Set(), exceptions, committed }) {
   const applying = exceptions.filter((exception) => appliesTo(exception, tag))
   const isExcused = (option, kind) =>
     applying.some((e) => e.kind === kind && e.options.some((pattern) => matchesPattern(pattern, option)))
@@ -54,15 +56,15 @@ export function compare({ tag, options, covered, exceptions, committed }) {
   for (const option of listOptions(options)) {
     const kind = covered.has(option)
       ? 'covered'
-      : ['left-out', 'no-page', 'untested'].find((k) => isExcused(option, k))
+      : ['left-out', 'no-page'].find((k) => isExcused(option, k))
     status.set(option, kind ?? 'undecided')
   }
 
   const missing = [...covered].filter((option) => !status.has(option) && !isExcused(option, 'missing'))
   const notCommitted = committed
-    ? [...covered].filter((o) => status.has(o) && !committed.has(o) && !isExcused(o, 'untested'))
+    ? [...tested].filter((o) => status.has(o) && !committed.has(o) && !isExcused(o, 'missing'))
     : []
-  const newlyCommitted = committed ? [...committed].filter((option) => !covered.has(option)) : []
+  const newlyCommitted = committed ? [...committed].filter((option) => !tested.has(option)) : []
 
   return {
     status,

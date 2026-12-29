@@ -3,23 +3,42 @@
 //
 // Usage:
 //   check.mjs version <key> [previous-options.json]
-//     Fails if the version lacks an option that the app uses. With the
-//     options of the previous version, it also lists what changed.
+//     Fails if the version lacks an option that a form of the app has a
+//     field for. With the options of the previous version, it also lists
+//     what changed.
 //   check.mjs run <key>
-//     Fails if the e2e run didn't commit an option of the covered list.
+//     Fails if the e2e run didn't commit an option that was tested on this
+//     version before.
 //   check.mjs update <directory>
-//     Writes covered.txt and docs/vyos-parity.md from the
+//     Writes covered.txt, tested.txt and docs/vyos-parity.md from the
+//     fields of the forms (`npm run fields` in frontend/) and the
 //     committed-<key>.txt of complete e2e runs on all versions.
 //
 // Needs the command lists of list-options.sh.
+//
+// covered.txt has the options with a field. tested.txt has the options that
+// the e2e tests committed, each with the keys of the versions, because some
+// tests skip steps on older ones. A new Stream release shifts the keys: they
+// are wrong until the next `update`.
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { appliesTo, compare, difference, groupPlaces, matchesPattern, placeless, unusedExceptions } from './options.mjs'
+import {
+  appliesTo,
+  compare,
+  difference,
+  groupPlaces,
+  matchesPattern,
+  matchPath,
+  placeless,
+  unusedExceptions,
+} from './options.mjs'
 
 const root = process.env.PARITY_ROOT ?? fileURLToPath(new URL('../../', import.meta.url))
 const coveredFile = join(root, 'e2e/parity/covered.txt')
+const testedFile = join(root, 'e2e/parity/tested.txt')
+const fieldsFile = join(root, 'e2e/.cache/form-fields.jsonl')
 const pageFile = join(root, 'docs/vyos-parity.md')
 
 // Newest first.
@@ -44,13 +63,7 @@ const areas = [
   ['Other', []],
 ]
 
-const columns = [
-  ['covered', 'Covered'],
-  ['left-out', 'Left out'],
-  ['no-page', 'No page yet'],
-  ['untested', 'Not tested'],
-  ['undecided', 'Undecided'],
-]
+const titles = { 'left-out': 'Left out', 'no-page': 'No page yet' }
 
 class Refusal extends Error {}
 
@@ -70,7 +83,27 @@ const readLines = (path) => readFileSync(path, 'utf8').split('\n').filter(Boolea
 
 const readCovered = () => new Set(readLines(coveredFile))
 
-const kinds = ['left-out', 'no-page', 'untested', 'missing']
+/** The keys of the versions that each option was tested on. */
+function readTested() {
+  return new Map(
+    readLines(testedFile).map((line) => {
+      const [option, on] = line.split(': ')
+      return [option, on.split(', ')]
+    }),
+  )
+}
+
+const testedOn = (key) => new Set([...readTested()].filter(([, on]) => on.includes(key)).map(([option]) => option))
+
+function readFields() {
+  const hint = 'Run `npm run fields` in frontend/ first.'
+  if (!existsSync(fieldsFile)) throw new Refusal(`form-fields.jsonl is absent. ${hint}`)
+  const lines = readLines(fieldsFile)
+  if (lines.pop() !== '{"complete":true}') throw new Refusal(`form-fields.jsonl is not complete. ${hint}`)
+  return lines.map((line) => JSON.parse(line))
+}
+
+const kinds = [...Object.keys(titles), 'missing']
 
 function readExceptions() {
   const exceptions = JSON.parse(readFileSync(join(root, 'e2e/parity/exceptions.json'), 'utf8'))
@@ -151,46 +184,71 @@ function counted(entries, word) {
   return `${entries.length} ${word}${places > entries.length ? ` (${places} places)` : ''}`
 }
 
-/** Changed options with their coverage. The places of an option are one entry,
- * unless it also exists in a place that didn't change: the short path would
- * then say too much. */
-function changedOptions(changed, options, covered) {
-  const isChanged = new Set(changed)
-  const unchanged = new Set(Object.keys(options).filter((option) => !isChanged.has(option)).map(placeless))
-  return groupPlaces(changed)
+/** The places of an option as one entry, unless `others` has the option in
+ * another place: the short path would then say too much. */
+function mergePlaces(options, others) {
+  const elsewhere = new Set(others.map(placeless))
+  return groupPlaces(options)
     .flatMap(({ option, places }) =>
-      places.length === 1 || unchanged.has(option)
+      places.length === 1 || elsewhere.has(option)
         ? places.map((path) => ({ option: path, places: [path] }))
         : [{ option, places }],
     )
-    .map((entry) => {
-      const count = entry.places.filter((path) => covered.has(path)).length
-      const coverage = count === 0 ? 'not covered' : count === entry.places.length ? 'covered' : `covered in ${count}`
-      return { ...entry, coverage }
+    .sort(byName)
+}
+
+/** Changed options with their coverage. */
+function changedOptions(changed, options, covered) {
+  const isChanged = new Set(changed)
+  const unchanged = Object.keys(options).filter((option) => !isChanged.has(option))
+  return mergePlaces(changed, unchanged).map((entry) => {
+    const count = entry.places.filter((path) => covered.has(path)).length
+    const coverage = count === 0 ? 'not covered' : count === entry.places.length ? 'covered' : `covered in ${count}`
+    return { ...entry, coverage }
+  })
+}
+
+/** One entry for each option with an open place. `notesOf` adds to its line. */
+function openOptions(options, isOpen, notesOf = () => []) {
+  return groupPlaces(options)
+    .flatMap(({ option, places }) => {
+      const open = places.filter(isOpen)
+      if (!open.length) return []
+      const count = open.length === places.length ? open.length : `${open.length} of ${places.length}`
+      const notes = [...(open.length > 1 ? [`${count} places`] : []), ...notesOf(open)]
+      const shown = open.length === 1 ? open[0] : option
+      return [{ option: shown, places: open, line: code(shown) + (notes.length ? ` (${notes.join('; ')})` : '') }]
     })
     .sort(byName)
 }
 
 // Parts of the report
 
-function summaryTable({ status }) {
-  const counts = (statuses) => [
-    statuses.length,
-    ...columns.map(([kind]) => statuses.filter((found) => found === kind).length),
-  ]
-  const rows = byArea([...status], ([option]) => areaOf(option)).map(([area, entries]) => [
-    area,
-    ...counts(entries.map(([, found]) => found)),
-  ])
-
-  const order = ['covered', 'undecided', 'no-page', 'untested', 'left-out']
-  const once = groupPlaces([...status.keys()]).map(({ places }) =>
-    order.find((kind) => places.some((path) => status.get(path) === kind)),
-  )
+function summaryTable({ status, tested }) {
+  // Each entry has the options that count as one, so several places if they count once.
+  const counts = (entries) => {
+    const withKind = (kind) => (places) => places.some((option) => status.get(option) === kind)
+    const kindOf = (places) => ['covered', 'undecided', 'no-page', 'left-out'].find((kind) => withKind(kind)(places))
+    const count = (kind) => entries.filter((places) => kindOf(places) === kind).length
+    return [
+      entries.length,
+      count('covered'),
+      entries.filter((places) => places.some((option) => tested.has(option))).length,
+      count('left-out'),
+      count('no-page'),
+      count('undecided'),
+    ]
+  }
+  const each = (options) => options.map((option) => [option])
+  const all = [...status.keys()]
 
   return table(
-    ['Area', 'Options', ...columns.map(([, title]) => title)],
-    [...rows, ['**Total**', ...counts([...status.values()])], ['**Total without places**', ...counts(once)]],
+    ['Area', 'Options', 'Covered', 'Tested', titles['left-out'], titles['no-page'], 'Undecided'],
+    [
+      ...byArea(all, areaOf).map(([area, options]) => [area, ...counts(each(options))]),
+      ['**Total**', ...counts(each(all))],
+      ['**Total without places**', ...counts(groupPlaces(all).map(({ places }) => places))],
+    ],
   )
 }
 
@@ -237,24 +295,40 @@ function changes(older, newer, covered, onlyCoveredDefaults = false) {
   }
 }
 
-function missingTable(versions, covered, exceptions) {
-  const rows = [...covered].sort().flatMap((option) => {
+/** The covered options that versions lack, by versions and reason. */
+function missingOptions(versions, covered, exceptions) {
+  const entries = [...covered].sort().flatMap((option) => {
     const without = versions
       .filter(({ status }) => !status.has(option))
-      .map(({ tag, name }) => ({
-        name,
+      .map((version) => ({
+        version,
         reason:
           exceptions.find(
-            (e) => e.kind === 'missing' && appliesTo(e, tag) && e.options.some((p) => matchesPattern(p, option)),
+            (e) =>
+              e.kind === 'missing' && appliesTo(e, version.tag) && e.options.some((p) => matchesPattern(p, option)),
           )?.reason ?? 'No reason given yet',
       }))
-    return [...Map.groupBy(without, ({ reason }) => reason)].map(([reason, found]) => [
-      code(option),
-      found.map(({ name }) => name).join(', '),
-      cell(prose(reason)),
-    ])
+    return [...Map.groupBy(without, ({ reason }) => reason)].map(([reason, found]) => {
+      const names = found.map(({ version }) => version.name)
+      return { option, names, title: `**Missing in ${names.join(', ')}**: ${prose(reason)}` }
+    })
   })
-  return rows.length ? table(['Option', 'Missing in', 'Reason'], rows) : 'None.'
+  if (!entries.length) return ['None.']
+
+  return [...Map.groupBy(entries, ({ title }) => title)].flatMap(([title, group]) => {
+    const existing = versions
+      .filter(({ name }) => group[0].names.includes(name))
+      .flatMap(({ status }) => [...status.keys()])
+    return [title, list(mergePlaces(group.map(({ option }) => option), existing).map(label))]
+  })
+}
+
+function neverTested(versions, covered) {
+  const entries = openOptions([...covered], (option) => !versions.some(({ tested }) => tested.has(option)))
+  if (!entries.length) return ['None.']
+  return byArea(entries).flatMap(([area, found]) =>
+    folded(`${area}: ${counted(found, 'never tested')}`, [list(found.map(({ line }) => line))]),
+  )
 }
 
 /** What the versions don't cover, folded by area: exceptions with their
@@ -268,24 +342,16 @@ function notCovered(versions, exceptions) {
     }
   }
 
-  const undecided = groupPlaces([...statusOf.keys()])
-    .flatMap(({ option, places }) => {
-      const open = places.filter((path) => statusOf.get(path).some(({ kind }) => kind === 'undecided'))
-      if (!open.length) return []
-      const names = versions
-        .map(({ name }) => name)
-        .filter((name) =>
-          open.some((path) => statusOf.get(path).some((found) => found.name === name && found.kind === 'undecided')),
-        )
-      const count = open.length === places.length ? open.length : `${open.length} of ${places.length}`
-      const notes = [
-        ...(open.length > 1 ? [`${count} places`] : []),
-        ...(names.length < versions.length ? [`in ${names.join(', ')}`] : []),
-      ]
-      const shown = open.length === 1 ? open[0] : option
-      return [{ option: shown, places: open, line: code(shown) + (notes.length ? ` (${notes.join('; ')})` : '') }]
-    })
-    .sort(byName)
+  const isUndecided = ({ kind }) => kind === 'undecided'
+  const undecided = openOptions(
+    [...statusOf.keys()],
+    (option) => statusOf.get(option).some(isUndecided),
+    (open) => {
+      const found = new Set(open.flatMap((option) => statusOf.get(option).filter(isUndecided).map(({ name }) => name)))
+      const names = versions.map(({ name }) => name).filter((name) => found.has(name))
+      return names.length < versions.length ? [`in ${names.join(', ')}`] : []
+    },
+  )
 
   const explained = exceptions
     .filter(({ kind }) => kind !== 'missing')
@@ -297,9 +363,8 @@ function notCovered(versions, exceptions) {
       })
       return byArea(matching).map(([area, found]) => {
         const patterns = [...new Set(found.flatMap((entry) => entry.patterns))].sort().map(code).join(', ')
-        const title = columns.find(([kind]) => kind === exception.kind)[1]
         const count = `${found.length} ${found.length === 1 ? 'place' : 'places'}`
-        return { area, line: `${title}: ${patterns} (${count}). ${prose(exception.reason)}` }
+        return { area, line: `${titles[exception.kind]}: ${patterns} (${count}). ${prose(exception.reason)}` }
       })
     })
 
@@ -344,13 +409,13 @@ function version(key, previousPath) {
   const covered = readCovered()
   const exceptions = readExceptions()
   const current = readVersion(key)
-  const result = { ...current, ...compare({ ...current, covered, exceptions }) }
+  const result = { ...current, tested: testedOn(key), ...compare({ ...current, covered, exceptions }) }
   const blocks = [`# Options of VyOS ${heading(current)}`, summaryTable(result)]
 
   if (result.missing.length) {
     blocks.push(
       '## Missing options',
-      'The app uses these options, but this version lacks them. Change the app, or add a `missing` exception with a reason to `e2e/parity/exceptions.json`.',
+      'The app has a field for these options, but this version lacks them. Change the app, or add a `missing` exception with a reason to `e2e/parity/exceptions.json`.',
       optionList(result.missing),
     )
   }
@@ -376,6 +441,7 @@ function run(key) {
   const { notCommitted, newlyCommitted } = compare({
     ...current,
     covered: readCovered(),
+    tested: testedOn(key),
     exceptions: readExceptions(),
     committed,
   })
@@ -383,38 +449,39 @@ function run(key) {
   if (notCommitted.length) {
     blocks.push(
       '## Not committed',
-      'These options are in `e2e/parity/covered.txt`, but no test set them from a page. Repair the page or its test, or update the list if this is intended.',
+      'These options were tested on this version before (`e2e/parity/tested.txt`), but no test set them from a page now. Repair the page or its test, or update the list if this is intended.',
       optionList(notCommitted),
     )
   }
   if (newlyCommitted.length) {
     blocks.push(
       '## Newly committed',
-      'These options are not in `e2e/parity/covered.txt` yet. Add them with `check.mjs update`.',
+      '`e2e/parity/tested.txt` doesn\'t have these options for this version yet. Add them with `check.mjs update`.',
       optionList(newlyCommitted),
     )
   }
-  if (blocks.length === 1) blocks.push('The tests committed exactly the covered options.')
+  if (blocks.length === 1) blocks.push('The tests committed the same options as before.')
   return { report: page(blocks), failed: notCommitted.length > 0 }
 }
 
 function parityPage(versions, covered, exceptions) {
   return page([
     '# Parity with VyOS versions',
-    'This page is generated. Don\'t edit it, run `node e2e/parity/check.mjs update <directory>` with the results of the e2e tests on all versions.',
-    'It compares the options of each VyOS version that the e2e tests use with what the pages of the app can set. "Covered" means that a test set the option from a page and that it was accepted by a real router. It doesn\'t mean that every value works.',
+    'This page is generated. Don\'t edit it. Run `npm run fields` in `frontend/` and the e2e tests on all versions, then `node e2e/parity/check.mjs update <directory>` with the directory of their results.',
+    'It compares the options of each VyOS version that the e2e tests use with what the pages of the app can set.',
     list([
+      '**Covered**: a form of the app has a field for the option.',
+      '**Tested**: an e2e test has set the option from a page, and a real router of this version accepted it. That doesn\'t mean that every value works.',
       '**Left out**: the app doesn\'t offer it on purpose.',
       '**No page yet**: only in the Config Tree.',
-      '**Not tested**: it has a page, but the e2e tests can\'t set it.',
-      '**Undecided**: nobody has looked at it yet, or it has a page but no test.',
+      '**Undecided**: no form has a field for it, and nobody has decided what to do about it yet.',
     ]),
-    'Many options repeat in several places: for each type of interface and its VLANs, for each firewall chain, and in each VRF. "Total without places" counts them once, as covered if one of the places is. The folded lists also have one line for them, with a shortened path: `interfaces <v> mtu` stands for the MTU of several types of interfaces. The protocols and services of a VRF are part of Interfaces in the tables, but the folded lists have them under Protocols and Service. The titles of these lists count lines, with the number of places in brackets if it is higher. The tables count each place.',
+    'Many options repeat in several places: for each type of interface and its VLANs, for each firewall chain, and in each VRF. "Total without places" counts them once, as covered or tested if one of the places is. The folded lists also have one line for them, with a shortened path: `interfaces <v> mtu` stands for the MTU of several types of interfaces. The protocols and services of a VRF are part of Interfaces in the tables, but the folded lists have them under Protocols and Service. The titles of these lists count lines, with the number of places in brackets if it is higher. The tables count each place.',
     '`<v>` stands for a name. In patterns, `*` stands for one word and `**` for everything below.',
     '## Versions',
     ...versions.flatMap((found) => [`### ${heading(found)}`, summaryTable(found)]),
     '## Used by the app, but missing in a version',
-    missingTable(versions, covered, exceptions),
+    ...missingOptions(versions, covered, exceptions),
     '## Differences between versions',
     'Each version is compared with the next older one. A renamed option is listed as removed and new.',
     ...versions.slice(0, -1).flatMap((newer, i) => {
@@ -422,6 +489,9 @@ function parityPage(versions, covered, exceptions) {
       const { summary, blocks } = changes(older, newer, covered)
       return folded(`${older.name} to ${newer.name}: ${summary}`, blocks)
     }),
+    '## Covered, but never tested',
+    'These options have a field, but no e2e test has set them on any version.',
+    ...neverTested(versions, covered),
     '## Not covered',
     ...notCovered(versions, exceptions),
   ])
@@ -429,21 +499,43 @@ function parityPage(versions, covered, exceptions) {
 
 function update(directory) {
   const exceptions = readExceptions()
-  const before = readCovered()
-  const pinned = keys.map(readVersion)
-  const covered = new Set(pinned.flatMap((found) => [...readCommitted(directory, found)]).sort())
+  const coveredBefore = readCovered()
+  const testedBefore = readTested()
+  const pinned = keys.map(readVersion).map((found) => ({ ...found, tested: readCommitted(directory, found) }))
+
+  const fields = readFields().map((words) => pinned.flatMap(({ options }) => matchPath(options, words) ?? []))
+  const withField = new Set(fields.flat())
+  const unknown = fields.filter((found) => !found.length).length
+  const tested = [...new Set(pinned.flatMap((found) => [...found.tested]))].sort()
+  const covered = new Set([...withField, ...tested].sort())
   const versions = pinned.map((found) => ({ ...found, ...compare({ ...found, covered, exceptions }) }))
   const text = parityPage(versions, covered, exceptions)
 
+  const testedIn = (option) => pinned.filter((found) => found.tested.has(option)).map(({ key }) => key)
   writeFileSync(coveredFile, [...covered].map((option) => `${option}\n`).join(''))
+  writeFileSync(testedFile, tested.map((option) => `${option}: ${testedIn(option).join(', ')}\n`).join(''))
   writeFileSync(pageFile, text)
 
+  const lost = [...testedBefore].flatMap(([option, on]) => {
+    const gone = on.filter((key) => !testedIn(option).includes(key))
+    return gone.length ? [`${code(option)} (${gone.join(', ')})`] : []
+  })
+  const holes = tested.filter((option) => !withField.has(option))
   const part = (title, options) => (options.length ? [title, optionList(options)] : [])
   const blocks = [
-    '# Updated the covered options',
-    `${covered.size} options are covered. Wrote \`e2e/parity/covered.txt\` and \`docs/vyos-parity.md\`.`,
-    ...part('## Newly covered', [...covered].filter((option) => !before.has(option))),
-    ...part('## No longer covered', [...before].filter((option) => !covered.has(option))),
+    '# Updated the covered and tested options',
+    `${covered.size} options are covered, ${tested.length} are tested. Wrote \`e2e/parity/covered.txt\`, \`e2e/parity/tested.txt\` and \`docs/vyos-parity.md\`.`,
+    `${unknown} of the ${fields.length} collected paths of the forms match no option of a pinned version.`,
+    ...(holes.length
+      ? [
+          '## Tested, but without a field',
+          'A test set these options from a page, but `npm run fields` didn\'t find their field. They count as covered. Complete the collection of the fields.',
+          optionList(holes),
+        ]
+      : []),
+    ...part('## Newly covered', [...covered].filter((option) => !coveredBefore.has(option))),
+    ...part('## No longer covered', [...coveredBefore].filter((option) => !covered.has(option))),
+    ...(lost.length ? ['## No longer tested', list(lost)] : []),
     ...versions.flatMap((found) => part(`## Missing in ${heading(found)} without a reason`, found.missing)),
     ...unusedPart(exceptions),
   ]

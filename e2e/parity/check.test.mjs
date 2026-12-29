@@ -20,6 +20,7 @@ const base = {
   'interfaces ethernet <v> vif <v>': tag,
   'interfaces ethernet <v> vif <v> mtu': leaf,
   'service conntrack-sync listen-address': leaf,
+  system: other,
   'system host-name': leaf,
 }
 
@@ -56,6 +57,14 @@ const writeCovered = (...options) => write('e2e/parity/covered.txt', options.map
 const writeCommitted = (key, options, end = 'complete\n') =>
   write(`e2e/tests/logs/committed-${key}.txt`, options.map((o) => `${o}\n`).join('') + end)
 
+// Each option with the versions that it was tested on.
+const writeTested = (tested) =>
+  write('e2e/parity/tested.txt', Object.entries(tested).map(([option, on]) => `${option}: ${on.join(', ')}\n`).join(''))
+
+const toWords = (option) => option.split(' ').map((word) => (word === '<v>' ? 'SecretName' : word))
+const writeFields = (options, end = '{"complete":true}\n') =>
+  write('e2e/.cache/form-fields.jsonl', options.map((o) => `${JSON.stringify(toWords(o))}\n`).join('') + end)
+
 function run(...args) {
   const { status, stdout, stderr } = spawnSync(process.execPath, [tool, ...args], {
     encoding: 'utf8',
@@ -77,7 +86,9 @@ beforeEach(() => {
     write(`e2e/.cache/${key}/options.json`, { tag: name, options })
     writeCommitted(key, defaultCommitted)
   }
+  writeFields(defaultCommitted)
   writeCovered(...defaultCommitted)
+  writeTested(Object.fromEntries(defaultCommitted.map((option) => [option, ['rolling', 'stream-0']])))
   write('e2e/parity/exceptions.json', [])
 })
 
@@ -142,7 +153,12 @@ test('version says so if it cannot look for unused exceptions', () => {
   assert.match(stdout, /Unused exceptions[^]*stream-2/)
 })
 
-test('run fails if a covered option was not committed', () => {
+test('version counts what was tested on it', () => {
+  writeTested({ 'interfaces ethernet <v>': ['rolling', 'stream-3'], 'interfaces ethernet <v> mtu': ['stream-3'] })
+  assert.match(run('version', 'rolling').stdout, /\| \*\*Total\*\* \| 9 \| 2 \| 1 \|/)
+})
+
+test('run fails if an option that was tested before was not committed', () => {
   writeCommitted('rolling', ['interfaces ethernet <v>', 'system host-name'])
   const { status, stdout } = run('run', 'rolling')
   assert.equal(status, 1)
@@ -151,8 +167,24 @@ test('run fails if a covered option was not committed', () => {
   assert.doesNotMatch(stdout, /`complete`/)
 })
 
-test('run passes if all covered options were committed', () => {
+test('run passes if all options that were tested before were committed', () => {
+  writeCovered(...defaultCommitted, 'system host-name')
   assert.equal(run('run', 'rolling').status, 0)
+})
+
+test('run does not ask for an option that was only tested on another version', () => {
+  writeTested({ 'interfaces ethernet <v>': ['rolling'], 'system host-name': ['stream-0', 'stream-1'] })
+  assert.equal(run('run', 'rolling').status, 0)
+  assert.equal(run('run', 'stream-0').status, 1)
+})
+
+test('run does not ask for an option that the version lacks or that is a missing exception', () => {
+  writeTested({ 'system host-name': ['rolling', 'stream-0'], 'system old-name': ['rolling'] })
+  write('e2e/parity/exceptions.json', [
+    { options: ['system host-name'], kind: 'missing', reason: 'test', versions: ['rolling'] },
+  ])
+  assert.equal(run('run', 'rolling').status, 0)
+  assert.equal(run('run', 'stream-0').status, 1)
 })
 
 test('run refuses a list that is not complete', () => {
@@ -180,6 +212,7 @@ test('update refuses incomplete input and changes nothing', () => {
     () => rmSync(path('e2e/tests/logs/committed-stream-1.txt')),
     () => rmSync(path('e2e/.cache/stream-1/options.json')),
   ]
+  const tested = read('e2e/parity/tested.txt')
   for (const breakInput of breakings) {
     writeCommitted('stream-1', defaultCommitted)
     writeCommitted('rolling', [...defaultCommitted, 'system host-name'])
@@ -188,8 +221,61 @@ test('update refuses incomplete input and changes nothing', () => {
     assert.equal(status, 1)
     assert.match(stderr, /stream-1/)
     assert.equal(read('e2e/parity/covered.txt'), defaultCommitted.map((o) => `${o}\n`).join(''))
+    assert.equal(read('e2e/parity/tested.txt'), tested)
     assert.equal(read('docs/vyos-parity.md'), 'old page\n')
   }
+})
+
+test('update refuses an incomplete list of the fields and changes nothing', () => {
+  write('docs/vyos-parity.md', 'old page\n')
+  const covered = read('e2e/parity/covered.txt')
+  const tested = read('e2e/parity/tested.txt')
+  for (const breakInput of [
+    () => writeFields(['system host-name'], ''),
+    () => writeFields([], ''),
+    () => rmSync(path('e2e/.cache/form-fields.jsonl')),
+  ]) {
+    breakInput()
+    const { status, stderr } = run('update', path('e2e/tests/logs'))
+    assert.equal(status, 1)
+    assert.match(stderr, /form-fields\.jsonl is .*npm run fields/)
+    assert.equal(read('e2e/parity/covered.txt'), covered)
+    assert.equal(read('e2e/parity/tested.txt'), tested)
+    assert.equal(read('docs/vyos-parity.md'), 'old page\n')
+  }
+})
+
+test('update takes the covered options from the fields, matched with all versions', () => {
+  writeFields(['interfaces ethernet <v> vif <v> mtu', 'system old-name', 'action', 'system unknown <v>'])
+  for (const key of Object.keys(versions)) writeCommitted(key, [])
+  const { status, stdout, stderr } = run('update', path('e2e/tests/logs'))
+  assert.equal(status, 0)
+  assert.equal(
+    read('e2e/parity/covered.txt'),
+    'interfaces ethernet <v>\ninterfaces ethernet <v> vif <v>\ninterfaces ethernet <v> vif <v> mtu\nsystem old-name\n',
+  )
+  assert.equal(read('e2e/parity/tested.txt'), '')
+  assert.match(stdout, /2 of the 4 collected paths/)
+  assert.doesNotMatch(stdout + stderr + read('docs/vyos-parity.md'), /SecretName|unknown/)
+})
+
+test('update remembers the versions that an option was tested on', () => {
+  for (const key of Object.keys(versions)) writeCommitted(key, ['interfaces ethernet <v>'])
+  writeCommitted('stream-3', ['interfaces ethernet <v>', 'system old-name'])
+  const { stdout } = run('update', path('e2e/tests/logs'))
+  assert.equal(
+    read('e2e/parity/tested.txt'),
+    'interfaces ethernet <v>: rolling, stream-0, stream-1, stream-2, stream-3\nsystem old-name: stream-3\n',
+  )
+  assert.match(stdout, /No longer tested\n\n- `interfaces ethernet <v> mtu` \(rolling, stream-0\)/)
+})
+
+test('update lists an option that was tested but has no field, and counts it as covered', () => {
+  writeCommitted('rolling', [...defaultCommitted, 'system host-name'])
+  const { stdout } = run('update', path('e2e/tests/logs'))
+  assert.match(stdout, /## Tested, but without a field\n\n[^\n]+\n\n- `system host-name`\n/)
+  assert.match(read('e2e/parity/covered.txt'), /^system host-name$/m)
+  assert.match(read('docs/vyos-parity.md'), /\| System \| 1 \| 1 \| 1 \| 0 \| 0 \| 0 \|/)
 })
 
 test('update writes the union of all versions, sorted', () => {
@@ -214,28 +300,52 @@ test('update lists unused exceptions', () => {
 test('the page starts with where it comes from and has a table for each version', () => {
   write('e2e/parity/exceptions.json', [
     { options: ['service conntrack-sync **'], kind: 'left-out', reason: 'test' },
-    { options: ['interfaces ethernet <v> vif <v> mtu'], kind: 'untested', reason: 'test' },
     { options: ['newthing <v>'], kind: 'no-page', reason: 'test' },
   ])
+  writeFields([...defaultCommitted, 'interfaces ethernet <v> vif <v> mtu'])
   const page = update()
   const start = page.split('\n').slice(0, 12).join('\n')
   assert.match(start, /generated/)
   assert.match(start, /check\.mjs update/)
-  assert.match(start, /accepted by a real router/)
+  assert.match(start, /\*\*Covered\*\*.* field/)
+  assert.match(start, /\*\*Tested\*\*.* a real router .*accepted/)
 
-  const header = '| Area | Options | Covered | Left out | No page yet | Not tested | Undecided |'
+  const header = '| Area | Options | Covered | Tested | Left out | No page yet | Undecided |'
   assert.equal(page.split(header).length - 1, 5)
   for (const [name] of Object.values(versions)) assert.ok(page.includes(name))
 
   const rolling = page.slice(page.indexOf(header)).split('\n\n')[0]
   assert.deepEqual(rolling.split('\n').slice(2), [
-    '| Interfaces | 6 | 2 | 0 | 0 | 1 | 3 |',
-    '| High Availability | 1 | 0 | 1 | 0 | 0 | 0 |',
+    '| Interfaces | 6 | 4 | 2 | 0 | 0 | 2 |',
+    '| High Availability | 1 | 0 | 0 | 1 | 0 | 0 |',
     '| System | 1 | 0 | 0 | 0 | 0 | 1 |',
-    '| Other | 1 | 0 | 0 | 1 | 0 | 0 |',
-    '| **Total** | 9 | 2 | 1 | 1 | 1 | 4 |',
-    '| **Total without places** | 7 | 2 | 1 | 1 | 0 | 3 |',
+    '| Other | 1 | 0 | 0 | 0 | 1 | 0 |',
+    '| **Total** | 9 | 4 | 2 | 1 | 1 | 3 |',
+    '| **Total without places** | 7 | 3 | 2 | 1 | 1 | 2 |',
   ])
+})
+
+test('the page lists covered options that were not tested on any version', () => {
+  const neverTested = (page) => page.split('## Covered, but never tested')[1].split(/^## /m)[0]
+  assert.match(neverTested(update()), /None\./)
+
+  const [name, options] = versions.rolling
+  write('e2e/.cache/rolling/options.json', { tag: name, options: { ...options, 'interfaces bonding <v>': tag } })
+  writeFields([
+    ...defaultCommitted,
+    'interfaces ethernet <v> vif <v> mtu',
+    'interfaces ethernet <v> speed',
+    'interfaces bonding <v> speed',
+    'system host-name',
+    'system old-name',
+  ])
+  writeCommitted('stream-3', ['system old-name'])
+  const part = neverTested(update())
+  assert.match(part, /<summary>Interfaces: 4 never tested \(5 places\)<\/summary>/)
+  assert.match(part, /- `interfaces ethernet <v> vif <v> mtu`\n/)
+  assert.match(part, /- `interfaces <v> speed` \(2 places\)\n/)
+  assert.match(part, /<summary>System: 1 never tested<\/summary>\n\n- `system host-name`\n/)
+  assert.doesNotMatch(part, /old-name|`interfaces ethernet <v> mtu`/)
 })
 
 test('the page has the details below the tables, in order', () => {
@@ -245,13 +355,13 @@ test('the page has the details below the tables, in order', () => {
     { options: ['newthing **'], kind: 'left-out', reason: 'Not for this app' },
   ])
   const page = update()
-  const [tables, missing, differences, notCovered] = page.split(
-    /^## (?:Used by the app, but missing in a version|Differences between versions|Not covered)$/m,
+  const [tables, missing, differences, , notCovered] = page.split(
+    /^## (?:Used by the app, but missing in a version|Differences between versions|Covered, but never tested|Not covered)$/m,
   )
   assert.ok(tables.includes('| Area |'))
 
   assert.doesNotMatch(missing, /<details>/)
-  assert.match(missing, /\| `system old-name` \| rolling, 2026\.11, 2026\.03, 2026\.02 \| Renamed in 2026\.02 \|/)
+  assert.match(missing, /\*\*Missing in rolling, 2026\.11, 2026\.03, 2026\.02\*\*: Renamed in 2026\.02\n\n- `system old-name`\n/)
 
   assert.equal(differences.split('<details>').length - 1, 4)
   assert.match(differences, /\*\*Interfaces\*\*\n\nNew:\n\n- `interfaces <v> speed` \(2 places\): not covered/)
@@ -264,7 +374,21 @@ test('the page has the details below the tables, in order', () => {
 
 test('a missing option without a reason is on the page', () => {
   writeCommitted('stream-3', ['system old-name'])
-  assert.match(update(), /\| `system old-name` \| rolling, .* \| No reason given yet \|/)
+  assert.match(update(), /\*\*Missing in rolling, .*\*\*: No reason given yet\n\n- `system old-name`\n/)
+})
+
+test('missing options are one entry only if the version lacks the option in all places', () => {
+  const [name, options] = versions.rolling
+  const more = { ...options, 'interfaces bonding <v> mtu': leaf, 'interfaces dummy <v> mtu': leaf }
+  write('e2e/.cache/rolling/options.json', { tag: name, options: more })
+  writeCommitted(
+    'rolling',
+    Object.keys(more).filter((option) => /speed|mtu/.test(option)),
+  )
+  const missing = update().split('## Used by the app, but missing in a version')[1].split('## Differences')[0]
+  assert.match(missing, /- `interfaces <v> speed` \(2 places\)\n/)
+  assert.match(missing, /- `interfaces bonding <v> mtu`\n- `interfaces dummy <v> mtu`\n/)
+  assert.doesNotMatch(missing, /`interfaces <v> mtu`/)
 })
 
 test('an option that is covered in some places says so', () => {
@@ -325,13 +449,18 @@ test('an exception for rolling applies to the page after the tag changed', () =>
   for (const tag of ['2026.12.24-0014-rolling', '2026.12.28-0014-rolling']) {
     write('e2e/.cache/rolling/options.json', { tag, options: versions.rolling[1] })
     const page = update()
-    assert.match(page, /\| `system old-name` \| rolling \| Gone \|/)
-    assert.match(page, /\| `system old-name` \| 2026\.11, 2026\.03, 2026\.02 \| No reason given yet \|/)
+    assert.match(page, /\*\*Missing in rolling\*\*: Gone\n\n- `system old-name`\n/)
+    assert.match(page, /\*\*Missing in 2026\.11, 2026\.03, 2026\.02\*\*: No reason given yet\n\n- `system old-name`\n/)
   }
 })
 
 test('an exception with an unknown kind or without a reason is refused', () => {
-  for (const wrong of [{ kind: 'leftout', reason: 'test' }, { kind: 'left-out' }, { kind: 'left-out', reason: ' ' }]) {
+  for (const wrong of [
+    { kind: 'leftout', reason: 'test' },
+    { kind: 'untested', reason: 'test' },
+    { kind: 'left-out' },
+    { kind: 'left-out', reason: ' ' },
+  ]) {
     write('e2e/parity/exceptions.json', [{ options: ['system host-name'], ...wrong }])
     for (const args of [['version', 'rolling'], ['run', 'rolling'], ['update', path('e2e/tests/logs')]]) {
       const { status, stdout, stderr } = run(...args)
@@ -355,9 +484,10 @@ test('<v> is always inside backticks', () => {
 
 test('the same input gives the same bytes', () => {
   const page = update()
-  const covered = read('e2e/parity/covered.txt')
+  const lists = () => read('e2e/parity/covered.txt') + read('e2e/parity/tested.txt')
+  const before = lists()
   assert.equal(update(), page)
-  assert.equal(read('e2e/parity/covered.txt'), covered)
+  assert.equal(lists(), before)
   assert.ok(page.endsWith('\n') && !page.endsWith('\n\n'))
 })
 

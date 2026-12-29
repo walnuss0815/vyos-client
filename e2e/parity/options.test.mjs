@@ -100,7 +100,7 @@ test('compare gives each tag and leaf a status, covered first', () => {
       exception('left-out', 'interfaces ethernet <v> description'),
       exception('left-out', 'interfaces ethernet <v> disable'),
       exception('no-page', 'interfaces ethernet <v> vif <v> **'),
-      exception('untested', 'interfaces ethernet <v> ip **'),
+      exception('no-page', 'interfaces ethernet <v> ip **'),
       exception('left-out', 'system **', ['2026.02']),
     ],
   })
@@ -108,7 +108,7 @@ test('compare gives each tag and leaf a status, covered first', () => {
     'interfaces ethernet <v>': 'covered',
     'interfaces ethernet <v> description': 'covered',
     'interfaces ethernet <v> disable': 'left-out',
-    'interfaces ethernet <v> ip arp-timeout': 'untested',
+    'interfaces ethernet <v> ip arp-timeout': 'no-page',
     'interfaces ethernet <v> vif <v>': 'no-page',
     'interfaces ethernet <v> vif <v> description': 'no-page',
     'system host-name': 'undecided',
@@ -142,17 +142,18 @@ test('an exception for rolling applies to each rolling build and not to Stream',
   assert.equal(unused('2026.11'), 1)
 })
 
-test('compare lists the differences to what was committed', () => {
+test('compare lists the differences between what was tested before and committed now', () => {
   const args = {
     tag: '2025.11',
     options,
-    covered: new Set([
+    covered: new Set(['system host-name', 'interfaces ethernet <v> vif <v>']),
+    tested: new Set([
       'interfaces ethernet <v>',
       'interfaces ethernet <v> description',
       'interfaces ethernet <v> disable',
       'system name',
     ]),
-    exceptions: [exception('untested', 'interfaces ethernet <v> disable')],
+    exceptions: [exception('missing', 'interfaces ethernet <v> disable', ['2025.11'])],
   }
   const result = compare({ ...args, committed: new Set(['interfaces ethernet <v>', 'system host-name']) })
   assert.deepEqual(result.notCommitted, ['interfaces ethernet <v> description'])
@@ -173,12 +174,12 @@ test('unusedExceptions returns patterns without a match or a pinned version', ()
     exception('left-out', 'service **'),
     exception('no-page', 'system host-name', ['2025.11', '2024.01']),
     exception('no-page', 'system name', ['2024.01']),
-    exception('untested', 'system name', ['2025.11']),
+    exception('left-out', 'system name', ['2025.11']),
   ]
   assert.deepEqual(unusedExceptions(exceptions, versions), [
     { pattern: 'service **', kind: 'left-out', versions: undefined, isGone: true },
     { pattern: 'system name', kind: 'no-page', versions: ['2024.01'], isGone: false },
-    { pattern: 'system name', kind: 'untested', versions: ['2025.11'], isGone: false },
+    { pattern: 'system name', kind: 'left-out', versions: ['2025.11'], isGone: false },
   ])
 })
 
