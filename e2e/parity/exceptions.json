@@ -81,9 +81,9 @@
       "protocols bgp * <v> address-family * distribute-list **",
       "protocols bgp * <v> address-family * filter-list **",
       "protocols bgp * <v> address-family * maximum-prefix-out",
-      "protocols bgp * <v> address-family * nexthop-self **",
+      "protocols bgp * <v> address-family * nexthop-self force",
       "protocols bgp * <v> address-family * prefix-list **",
-      "protocols bgp * <v> address-family * remove-private-as **",
+      "protocols bgp * <v> address-family * remove-private-as all",
       "protocols bgp * <v> address-family * route-map **",
       "protocols bgp * <v> address-family * route-reflector-client",
       "protocols bgp * <v> address-family * route-server-client",
@@ -191,10 +191,10 @@
       "protocols ospf default-information originate route-map",
       "protocols ospf graceful-restart **",
       "protocols ospf interface <v> bandwidth",
-      "protocols ospf interface <v> bfd **",
+      "protocols ospf interface <v> bfd profile",
       "protocols ospf interface <v> hello-multiplier",
       "protocols ospf interface <v> ldp-sync **",
-      "protocols ospf interface <v> passive **",
+      "protocols ospf interface <v> passive disable",
       "protocols ospf interface <v> retransmit-interval",
       "protocols ospf interface <v> retransmit-window",
       "protocols ospf interface <v> transmit-delay",
@@ -219,7 +219,7 @@
       "protocols ospfv3 area <v> range <v> advertise",
       "protocols ospfv3 default-information originate route-map",
       "protocols ospfv3 graceful-restart **",
-      "protocols ospfv3 interface <v> bfd **",
+      "protocols ospfv3 interface <v> bfd profile",
       "protocols ospfv3 interface <v> ifmtu",
       "protocols ospfv3 interface <v> instance-id",
       "protocols ospfv3 interface <v> retransmit-interval",
@@ -327,11 +327,80 @@
       "vpp **"
     ],
     "kind": "no-page",
-    "reason": "The pages need the VPP of VyOS 2026.03 or newer.",
+    "reason": "On VyOS 2026.02 and 2025.11, the pages of VPP only say that they need VyOS 2026.03 or newer.",
     "versions": [
       "2026.02",
       "2025.11"
     ]
+  },
+  {
+    "options": [
+      "system login user <v> authentication encrypted-password",
+      "service snmp v3 * <v> * encrypted-password"
+    ],
+    "kind": "left-out",
+    "reason": "VyOS writes the hash itself. The form takes the password."
+  },
+  {
+    "options": [
+      "interfaces ethernet <v> hw-id",
+      "interfaces wireless <v> hw-id"
+    ],
+    "kind": "left-out",
+    "reason": "VyOS sets it itself, to recognize the network card."
+  },
+  {
+    "options": [
+      "firewall bridge * * rule <v> ipsec **",
+      "policy * <v> rule <v> recent **"
+    ],
+    "kind": "left-out",
+    "reason": "VyOS accepts it in the configuration, but then can't load the rules."
+  },
+  {
+    "options": [
+      "firewall * output raw rule <v> * mac-address",
+      "firewall * output raw rule <v> * mac-address-mask",
+      "firewall * output raw rule <v> * group mac-group"
+    ],
+    "kind": "left-out",
+    "reason": "What the router sends itself has no MAC address yet at this point."
+  },
+  {
+    "options": [
+      "firewall * output raw rule <v> fragment **"
+    ],
+    "kind": "left-out",
+    "reason": "What the router sends itself isn't split into fragments yet at this point."
+  },
+  {
+    "options": [
+      "firewall * output raw rule <v> set connection-mark"
+    ],
+    "kind": "left-out",
+    "reason": "Only a packet with a tracked connection keeps the mark, and connections aren't tracked yet at this point."
+  },
+  {
+    "options": [
+      "firewall * output filter rule <v> synproxy **"
+    ],
+    "kind": "left-out",
+    "reason": "It protects servers from floods of new connections, and has no use for packets that the router sends itself."
+  },
+  {
+    "options": [
+      "service dhcp-server shared-network-name <v> subnet <v> range <v> option bootfile-name",
+      "service dhcp-server shared-network-name <v> subnet <v> range <v> option bootfile-server"
+    ],
+    "kind": "left-out",
+    "reason": "VyOS rejects it for a range. The form has it for the subnet, the network and client classes."
+  },
+  {
+    "options": [
+      "protocols ospf area <v> area-type normal"
+    ],
+    "kind": "left-out",
+    "reason": "This is the default. The form sets nothing for a normal area."
   },
   {
     "options": [
@@ -369,7 +438,6 @@
       "firewall zone <v> default-firewall **",
       "high-availability vrrp group <v> health-check timeout",
       "high-availability vrrp sync-group <v> health-check timeout",
-      "high-availability vrrp snmp trap",
       "interfaces openvpn <v> mtu",
       "load-balancing haproxy backend <v> http-server-close",
       "load-balancing haproxy backend <v> ssl checks-only",
@@ -382,7 +450,6 @@
       "protocols static route6 <v> reject disable",
       "protocols static table <v> * <v> blackhole disable",
       "protocols static table <v> * <v> reject disable",
-      "qos policy cake <v> flow-isolation-nat",
       "service conntrack-sync purge-timeout",
       "service dhcp-server log-level",
       "service dhcpv6-server log-level",
@@ -463,7 +530,6 @@
       "interfaces openvpn <v> encryption data-ciphers-fallback",
       "nat66 * rule <v> source group **",
       "service router-advert interface <v> captive-portal",
-      "service ssh cipher",
       "service ssh fido **",
       "system syslog remote <v> tls **",
       "vpn ipsec remote-access connection <v> authentication always-send-cert",
@@ -587,6 +653,29 @@
     "versions": [
       "rolling",
       "2026.11"
+    ]
+  },
+  {
+    "options": [
+      "high-availability vrrp snmp trap",
+      "qos policy cake <v> flow-isolation-nat"
+    ],
+    "kind": "missing",
+    "reason": "Older versions have it under another name, which the page doesn't know. The form says that they don't have it.",
+    "versions": [
+      "2026.03",
+      "2026.02",
+      "2025.11"
+    ]
+  },
+  {
+    "options": [
+      "service ssh cipher"
+    ],
+    "kind": "missing",
+    "reason": "Older versions have it under another name, which the page doesn't know. The form says that they don't have it.",
+    "versions": [
+      "2025.11"
     ]
   },
   {
