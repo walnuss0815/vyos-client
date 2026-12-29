@@ -92,6 +92,7 @@ describe('searchEntries', () => {
     ['plex', 'Firewall: IPv4 WAN-IN rule 40 -> /firewall/rulesets/ipv4/custom/WAN-IN'],
     ['192.168.1.20', 'Firewall: IPv4 WAN-IN rule 40 -> /firewall/rulesets/ipv4/custom/WAN-IN'],
     ['wan-in', 'Firewall: IPv4 ruleset WAN-IN -> /firewall/rulesets/ipv4/custom/WAN-IN'],
+    ['early drop', 'Firewall: IPv4 raw prerouting rule 5 -> /firewall/rulesets/ipv4/raw/prerouting'],
     ['management', 'Firewall: IPv4 input rule 10 -> /firewall/rulesets/ipv4/base/input'],
     ['servers', 'Firewall: Address group SERVERS -> /firewall/groups'],
     ['192.168.1.11', 'Firewall: Address group SERVERS -> /firewall/groups'],
@@ -139,7 +140,6 @@ describe('searchEntries', () => {
   })
 
   it.each([
-    ['early drop', 'Config Tree: firewall ipv4 prerouting raw rule 5'],
     ['eth2.7.8', 'Config Tree: VLAN eth2.7.8'],
     ['macsec', 'Config Tree: interfaces macsec'],
     ['macsec0', 'Config Tree: interfaces macsec macsec0'],

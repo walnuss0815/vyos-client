@@ -17,6 +17,8 @@ import {
   rulesetSettings,
   rulesetToOps,
   rulesetUsers,
+  targetProblems,
+  untrackedStates,
 } from './firewallRulesetForm'
 import type { GroupType, ZoneSettings } from './firewallTypes'
 import { blankZone, zoneDeleteWarning, zoneToOps } from './firewallZoneForm'
@@ -156,6 +158,85 @@ describe('guardsRouter', () => {
     expect([guards('THROUGH'), guards('SIX'), guards('SIX', 'custom', 'ipv6')]).toEqual([false, false, true])
     expect(guardsRouter(undefined, { id: 'X', kind: 'custom', family: 'ipv4' })).toBe(false)
   })
+
+  it('knows that raw and bridge rulesets come before the input ruleset', () => {
+    expect([guards('prerouting', 'raw'), guards('output', 'raw')]).toEqual([true, true])
+    expect(['forward', 'input', 'output', 'prerouting'].map((id) => guards(id, 'base', 'bridge'))).toEqual([false, true, true, true])
+    const others = {
+      zone: firewall.zone,
+      ipv4: { prerouting: { raw: jump('EARLY') } },
+      bridge: { prerouting: { filter: jump('EARLY') }, forward: { filter: jump('PORTS') }, name: {} },
+    }
+    const guardsIn = (id: string, family: RulesetRef['family']) => guardsRouter(others, { id, kind: 'custom', family })
+    expect([guardsIn('EARLY', 'ipv4'), guardsIn('EARLY', 'bridge'), guardsIn('PORTS', 'bridge')]).toEqual([true, true, false])
+    // Zones have no bridge rulesets.
+    expect(guardsIn('REQUESTS', 'bridge')).toBe(false)
+  })
+})
+
+describe('targetProblems', () => {
+  const jump = (target: string, rest = {}) => ({ rule: { '10': { action: 'jump', 'jump-target': target, ...rest } } })
+  const custom = (family: RulesetRef['family'], id = 'X') => ({ id, kind: 'custom', family }) as const
+
+  it('names rulesets and flowtables that do not exist', () => {
+    const firewall = {
+      flowtable: { FAST: {} },
+      ipv4: {
+        name: { X: {}, Y: { 'default-action': 'jump', 'default-jump-target': 'GONE' } },
+        forward: {
+          filter: {
+            rule: {
+              '5': { action: 'offload', 'offload-target': 'FAST' },
+              '6': { action: 'offload', 'offload-target': 'SLOW' },
+              '10': { action: 'jump', 'jump-target': 'X' },
+              '20': { action: 'jump', 'jump-target': 'GONE' },
+            },
+          },
+        },
+      },
+    }
+    expect(targetProblems(firewall, { id: 'forward', kind: 'base', family: 'ipv4' })).toEqual([
+      "Rule 6 uses the flowtable SLOW, which doesn't exist.",
+      "Rule 20 jumps to the ruleset GONE, which doesn't exist.",
+    ])
+    expect(targetProblems(firewall, custom('ipv4', 'Y'))).toEqual([
+      "The default action jumps to the ruleset GONE, which doesn't exist.",
+    ])
+  })
+
+  it('allows reject as the default of a bridge ruleset only where bridges can', () => {
+    const problems = (chain: string, rest = {}) =>
+      targetProblems({ bridge: { [chain]: { filter: jump('X', rest) }, name: { X: { 'default-action': 'reject' } } } }, custom('bridge'))
+    expect(problems('input')).toEqual([])
+    expect(problems('prerouting')).toEqual([])
+    expect(problems('forward')).toEqual([expect.stringMatching(/reject isn't possible .* forward\. Use drop/)])
+    expect(problems('forward', { disable: {} })).toEqual([])
+  })
+
+  it('allows offloading only for forwarded traffic', () => {
+    const X = { rule: { '7': { action: 'offload', 'offload-target': 'F' } } }
+    const problems = (firewall: object, ipv4: object) =>
+      targetProblems({ flowtable: { F: {} }, ipv4: { name: { X }, ...ipv4 }, ...firewall }, custom('ipv4'))
+    expect(problems({}, { forward: { filter: jump('X') } })).toEqual([])
+    expect(problems({}, { input: { filter: jump('X') } })).toEqual([expect.stringMatching(/\(rule 7\).* from input\.$/)])
+    expect(problems({}, { input: { filter: jump('X', { disable: {} }) } })).toEqual([])
+    const zone = { LAN: { from: { LOCAL: { firewall: { name: 'X' } } } }, LOCAL: { 'local-zone': {} } }
+    expect(problems({ zone }, {})).toEqual([expect.stringMatching(/from the local zone\.$/)])
+  })
+})
+
+describe('untrackedStates', () => {
+  it('finds rulesets with states that raw rules lead to', () => {
+    const rule = (raw: object) => ({ rule: { '1': raw } })
+    const firewall = {
+      ipv4: {
+        prerouting: { raw: rule({ 'jump-target': 'A' }) },
+        name: { A: rule({ 'jump-target': 'B' }), B: rule({ state: 'invalid' }), C: rule({ state: 'new' }) },
+      },
+    }
+    expect(untrackedStates(firewall, { id: 'prerouting', kind: 'raw', family: 'ipv4' })).toEqual(['B'])
+    expect(untrackedStates(firewall, { id: 'input', kind: 'base', family: 'ipv4' })).toEqual([])
+  })
 })
 
 describe('conntrackProblems', () => {
@@ -204,6 +285,8 @@ describe('rulesetUsers', () => {
       'zone LAN for traffic from DMZ',
     ])
     expect(rulesetUsers(undefined, { id: 'X', kind: 'custom', family: 'ipv6' })).toEqual([])
+    const bridge = { forward: { filter: { rule: { '10': { 'jump-target': 'X' } } } } }
+    expect(rulesetUsers({ ...firewall, bridge }, { id: 'X', kind: 'custom', family: 'bridge' })).toEqual(['rule 10 of forward'])
   })
 })
 

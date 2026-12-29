@@ -41,6 +41,10 @@ it('shows the rule and that the firewall does not filter its traffic', async () 
     await screen.findByRole('row', { name: /10 Phones 64:ff9b::\/96 192\.0\.2\.10 :61001-65535 for tcp any/ }),
   ).toBeInTheDocument()
   expect(screen.getByText(/The firewall doesn't filter what NAT64 translates/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'IPv6 raw ruleset prerouting' })).toHaveAttribute(
+    'href',
+    '/firewall/rulesets/ipv6/raw/prerouting',
+  )
   expect(screen.queryByRole('button', { name: 'Add rule' })).not.toBeInTheDocument()
   expect(screen.queryByText(/DNS64/)).not.toBeInTheDocument()
 })

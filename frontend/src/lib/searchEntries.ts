@@ -82,14 +82,18 @@ const ROWS: Row[] = [
   ['service conntrack-sync', 'Conntrack-sync', '/high-availability/conntrack-sync'],
 
   ['firewall zone *', 'Zone $1', '/firewall/zones'],
+  ['firewall flowtable *', 'Flowtable $1', '/firewall/flowtables'],
   ['firewall global-options', 'Global options', '/firewall/global-options'],
   ...GROUP_TYPES.map((type): Row => [groupPath(type, '*').join(' '), `${groupTypeTitle(type)} $1`, '/firewall/groups']),
-  ...FAMILIES.flatMap(([family, label]) => [
-    ...['forward', 'input', 'output'].flatMap((chain): Row[] => {
+  ...[...FAMILIES, ['bridge', 'Bridge']].flatMap(([family, label]) => [
+    ...['forward', 'input', 'output', 'prerouting'].flatMap((chain): Row[] => {
       const page = `/firewall/rulesets/${family}/base/${chain}`
+      const raw = `/firewall/rulesets/${family}/raw/${chain}`
       return [
         [`firewall ${family} ${chain} filter`, `${label} ruleset ${chain}`, page],
         [`firewall ${family} ${chain} filter rule *`, `${label} ${chain} rule $1`, page],
+        [`firewall ${family} ${chain} raw`, `${label} raw ruleset ${chain}`, raw],
+        [`firewall ${family} ${chain} raw rule *`, `${label} raw ${chain} rule $1`, raw],
       ]
     }),
     [`firewall ${family} name *`, `${label} ruleset $1`, `/firewall/rulesets/${family}/custom/$1`] satisfies Row,

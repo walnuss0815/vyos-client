@@ -92,7 +92,7 @@ describe('RulesetDetailPage', () => {
     expect(rows()).toEqual([
       ['10', 'accept', 'allow web', 'tcp', 'any', ':443', 'state new, at most 5/minute'],
       ['20', 'jumpCHAIN', '', 'all', 'any', 'any', 'from eth1'],
-      ['30', 'offloadDisabled', '', 'all', 'other conditions', 'any', ''],
+      ['30', 'offloadto flowtable FTDisabled', '', 'all', 'other conditions', 'any', ''],
     ])
   })
 
@@ -659,7 +659,7 @@ describe('moving rules', () => {
     expect(rows().map(([number, action]) => [number, action])).toEqual([
       ['20', 'jumpCHAIN'],
       ['25', 'acceptChanged'],
-      ['30', 'offloadDisabled'],
+      ['30', 'offloadto flowtable FTDisabled'],
     ])
     expect(screen.getByText(/^The order of the rules has changed/).closest('[role="alert"]')).toHaveFocus()
 
@@ -708,5 +708,90 @@ describe('moving rules', () => {
     await click(`Move down ${FORWARD_RULE} 10`)
     expect(queuedOps()).toEqual([])
     expect(screen.getByText(/hidden value/)).toBeInTheDocument()
+  })
+})
+
+describe('raw and bridge rulesets', () => {
+  // Without any rules, there is a second button in the table.
+  const addRule = () => userEvent.click(screen.getAllByRole('button', { name: 'Add rule' })[0])
+
+  it('leave traffic untracked before it reaches the input ruleset', async () => {
+    await open('ipv4/raw/prerouting')
+    expect(screen.getByText(/^This ruleset sees everything that reaches the router.*Safe apply/)).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Log the default action' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: "Don't track connections" })).not.toBeInTheDocument()
+    await addRule()
+    expect(drawer().queryByRole('checkbox', { name: 'established' })).not.toBeInTheDocument()
+    expect(drawer().queryByRole('combobox', { name: 'Outbound interface' })).not.toBeInTheDocument()
+    await userEvent.selectOptions(choice('Action'), 'notrack')
+    expect(drawer().getByText(/^Also add a rule for the opposite direction/)).toBeInTheDocument()
+    await fill(choice('Inbound interface'), 'eth1')
+    await click('Queue changes')
+    const path = ['firewall', 'ipv4', 'prerouting', 'raw', 'rule', '10']
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...path, 'action'], value: 'notrack' },
+      { op: 'set', path: [...path, 'inbound-interface', 'name'], value: 'eth1' },
+    ])
+  })
+
+  it('warn about connection states that are not known yet', async () => {
+    load({
+      ipv4: {
+        prerouting: { raw: { rule: { '10': { action: 'jump', 'jump-target': 'CHAIN' } } } },
+        name: { CHAIN: { rule: { '10': { action: 'drop', state: 'invalid' } } } },
+      },
+    })
+    await open('ipv4/raw/prerouting')
+    expect(screen.getByText(/^Rules here lead to CHAIN.*invalid matches all traffic/)).toBeInTheDocument()
+  })
+
+  it('match frames of a bridge', async () => {
+    load({ bridge: { name: { PORTS: {} } }, group: FIREWALL.group })
+    await open('bridge/base/forward')
+    expect(screen.queryByText(/lose access/)).not.toBeInTheDocument()
+    await addRule()
+    await userEvent.selectOptions(choice('Action'), 'jump')
+    await userEvent.click(choice('Jump target'))
+    await userEvent.click(await screen.findByRole('option', { name: 'PORTS' }))
+    await fill(field('VLAN ID'), '10')
+    await click('Source')
+    await fill(field('Address'), '2001:db8::1')
+    expect(choice('Ethernet type')).toHaveAccessibleDescription(/^Choose 802\.1q/)
+    await fill(choice('Ethernet type'), '802.1q')
+    expect(choice('Ethernet type')).not.toHaveAccessibleDescription()
+    await fill(field('Address'), '')
+    await fill(choice('IPv6 address group'), 'V6HOSTS')
+    expect(choice('Jump target')).toHaveAccessibleDescription(/^VyOS can't jump in a rule with an IPv6 group/)
+    await userEvent.selectOptions(choice('Action'), 'drop')
+    await click('Queue changes')
+    const path = ['firewall', 'bridge', 'forward', 'filter', 'rule', '10']
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...path, 'action'], value: 'drop' },
+      { op: 'set', path: [...path, 'ethernet-type'], value: '802.1q' },
+      { op: 'set', path: [...path, 'vlan', 'id'], value: '10' },
+      { op: 'set', path: [...path, 'source', 'group', 'ipv6-address-group'], value: 'V6HOSTS' },
+    ])
+  })
+
+  it('warn if a bridge can cut off this app', async () => {
+    await open('bridge/base/input')
+    expect(screen.getByText(/^If you reach the router through a bridge.*Safe apply/)).toBeInTheDocument()
+    await addRule()
+    expect(drawer().getByText(/can decide whether you reach the router/)).toBeInTheDocument()
+  })
+
+  it('offloads connections to a flowtable that exists', async () => {
+    await open()
+    expect(screen.getByText("Rule 30 uses the flowtable FT, which doesn't exist.")).toBeInTheDocument()
+    await addRule()
+    await userEvent.selectOptions(choice('Action'), 'offload')
+    await click('Queue changes')
+    expect(choice('Flowtable')).toHaveAccessibleDescription('Enter a flowtable.')
+    await fill(choice('Flowtable'), 'FAST')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: rulePath('40', 'action'), value: 'offload' },
+      { op: 'set', path: rulePath('40', 'offload-target'), value: 'FAST' },
+    ])
   })
 })

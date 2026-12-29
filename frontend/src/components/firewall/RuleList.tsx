@@ -6,7 +6,7 @@ import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { hitsColumn, useRuleHits } from '../../hooks/useRuleHits'
 import { child } from '../../lib/configTree'
 import { parseRules, parseRulesets, rulePath, rulesetPath, rulesetTitle, type RulesetRef } from '../../lib/firewallParse'
-import { isMoveQueued, reorderRuleOps } from '../../lib/firewallRuleForm'
+import { isMoveQueued, reorderRuleOps, ruleAbilities } from '../../lib/firewallRuleForm'
 import { defaultActionOf } from '../../lib/firewallRulesetForm'
 import type { FirewallRule } from '../../lib/firewallTypes'
 import { MASK_PLACEHOLDER } from '../../lib/masking'
@@ -291,6 +291,7 @@ export default function RuleList({ rulesetRef, deleted, lockout, describeTarget 
         <HitsNote hits={rulesetHits}>
           Counted since the last firewall change.
           {committed.hasStatePolicy &&
+            !ruleAbilities(rulesetRef).isRaw &&
             ' Traffic that the connection states in Global Options already accept or drop is not included.'}
         </HitsNote>
       )}

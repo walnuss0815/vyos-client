@@ -5,9 +5,6 @@
  * (as returned by GET /api/config/tree?path=firewall) into these
  * shapes, and back into ConfigOp path arrays for the pending-changes
  * cart.
- *
- * Anything not modeled here (output/prerouting raw chains, flowtables, ...)
- * is still fully editable via the Config Tree page.
  */
 
 /** Confirmed against VyOS's own docs (docs.vyos.io/.../firewall/ipv6.html):
@@ -19,10 +16,15 @@
 export type FirewallFamily = 'ipv4' | 'ipv6'
 export const FIREWALL_FAMILIES: readonly FirewallFamily[] = ['ipv4', 'ipv6']
 
-export const BASE_CHAINS = ['forward', 'input', 'output'] as const
-export type BaseChain = (typeof BASE_CHAINS)[number]
+/** Rules for bridged traffic match IPv4, IPv6 and other packets at once. */
+export type RuleFamily = FirewallFamily | 'bridge'
 
-export const FAMILY_LABELS: Record<FirewallFamily, string> = { ipv4: 'IPv4', ipv6: 'IPv6' }
+export const BASE_CHAINS = ['forward', 'input', 'output'] as const
+/** Those that see the traffic before connections are tracked. */
+export const RAW_CHAINS = ['prerouting', 'output'] as const
+export const BRIDGE_CHAINS = ['forward', 'input', 'output', 'prerouting'] as const
+
+export const FAMILY_LABELS: Record<RuleFamily, string> = { ipv4: 'IPv4', ipv6: 'IPv6', bridge: 'Bridge' }
 
 export const GROUP_TYPES = [
   'address-group',
@@ -134,8 +136,12 @@ export interface MatchFormValues {
   port: string
   macAddress: string
   macAddressMask: string
+  /** In a bridge rule, the groups for IPv4. */
   addressGroup: string
   networkGroup: string
+  /** Only in a bridge rule. */
+  ipv6AddressGroup: string
+  ipv6NetworkGroup: string
   domainGroup: string
   portGroup: string
   macGroup: string
@@ -156,7 +162,7 @@ export interface FirewallMatch extends MatchFormValues {
 /** The form and the summaries of the list read everything else from `raw`,
  * only when they need it: there can be thousands of rules. */
 export interface FirewallRule {
-  family: FirewallFamily
+  family: RuleFamily
   number: string
   action?: string
   jumpTarget?: string
@@ -169,25 +175,26 @@ export interface FirewallRule {
 }
 
 export interface FirewallRuleset {
-  /** "forward" | "input" | "output" for a base chain, or the custom
-   * chain's own name (from `firewall <family> name <name>`). */
+  /** The chain, such as "forward", or the custom chain's own name (from
+   * `firewall <family> name <name>`). */
   id: string
-  kind: 'base' | 'custom'
+  kind: 'base' | 'raw' | 'custom'
   /** ipv4/ipv6 are genuinely separate rulesets in VyOS's config tree
    * (`firewall ipv4 forward filter` vs `firewall ipv6 forward
    * filter`, and likewise for custom `name <name>` chains) - a base
    * chain or custom name can exist under one family, the other, or
    * both simultaneously as unrelated rulesets that just happen to
    * share an id. */
-  family: FirewallFamily
-  /** undefined = not set: VyOS accepts then in a base chain, and drops in
-   * a custom one. */
+  family: RuleFamily
+  /** undefined = not set: VyOS drops then in a custom chain, and accepts in
+   * the others. */
   defaultAction?: string
   /** Where the default action `jump` leads to. */
   defaultJumpTarget?: string
   /** Whether traffic that no rule matches is logged. */
   defaultLog: boolean
-  /** Whether connections aren't tracked. Only base chains have this. */
+  /** Whether connections aren't tracked. Only IPv4 and IPv6 base
+   * chains have this. */
   disableConntrack: boolean
   description?: string
   rules: FirewallRule[]

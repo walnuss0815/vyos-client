@@ -59,6 +59,10 @@ describe('evaluateConfigWarnings: firewall default-accept rule', () => {
     expect(warnings).toHaveLength(1)
   })
 
+  it('does not flag chains for bridges, which accept by default on every router', () => {
+    expect(evaluateConfigWarnings(inputs({ rulesets: [ruleset({ id: 'forward', family: 'bridge' })] }))).toEqual([])
+  })
+
   it('does not flag a base chain explicitly set to drop', () => {
     expect(evaluateConfigWarnings(inputs({ rulesets: [ruleset({ id: 'input', defaultAction: 'drop' })] }))).toEqual(
       [],

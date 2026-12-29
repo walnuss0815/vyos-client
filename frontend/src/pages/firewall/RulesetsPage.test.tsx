@@ -60,6 +60,33 @@ describe('RulesetsPage', () => {
     )
   })
 
+  it('keeps raw and bridge rulesets folded until they are used', async () => {
+    const group = (name: string) => within(screen.getByRole('group', { name }))
+    expect(screen.queryByRole('link', { name: 'prerouting' })).not.toBeInTheDocument()
+    expect(screen.getByText(/^They apply before connection tracking and NAT/)).toBeInTheDocument()
+    await click('Raw rulesets')
+    expect(group('Raw rulesets').getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/firewall/rulesets/ipv4/raw/prerouting',
+      '/firewall/rulesets/ipv4/raw/output',
+      '/firewall/rulesets/ipv6/raw/prerouting',
+      '/firewall/rulesets/ipv6/raw/output',
+    ])
+    await click('Bridge rulesets')
+    await click('Add bridge ruleset')
+    expect(screen.queryByRole('combobox', { name: 'Family' })).not.toBeInTheDocument()
+    await fill(field('Name'), 'CAMERAS')
+    await click('Queue changes')
+    const path = ['firewall', 'bridge', 'name', 'CAMERAS']
+    expect(queuedOps()).toEqual([{ op: 'set', path: [...path, 'default-action'], value: 'drop' }])
+    expect(group('Bridge rulesets').getByRole('link', { name: 'CAMERAS' })).toHaveAttribute(
+      'href',
+      '/firewall/rulesets/bridge/custom/CAMERAS',
+    )
+    expect(rowsOf('Custom rulesets')).toHaveLength(2)
+    await click('Delete Bridge ruleset CAMERAS')
+    expect(queuedOps()).toEqual([])
+  })
+
   it('adds a ruleset that drops by default', async () => {
     await click('Add ruleset')
     await userEvent.selectOptions(choice('Family'), 'IPv6')

@@ -38,6 +38,7 @@ export const AREA_TABS = {
     { to: '/firewall/rulesets', label: 'Rulesets' },
     { to: '/firewall/groups', label: 'Groups' },
     { to: '/firewall/global-options', label: 'Global Options' },
+    { to: '/firewall/flowtables', label: 'Flowtables' },
   ],
   nat: [
     { to: '/nat/source', label: 'Source' },

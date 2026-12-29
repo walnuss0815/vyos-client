@@ -2,7 +2,7 @@ import { Alert, SimpleGrid, Stack } from '@mantine/core'
 import { useRulesetNames } from '../../hooks/useRulesetNames'
 import { descriptionError } from '../../lib/fieldChecks'
 import type { RulesetRef } from '../../lib/firewallParse'
-import type { RulesetSettings } from '../../lib/firewallRulesetForm'
+import { hasDefaultLog, hasDisableConntrack, type RulesetSettings } from '../../lib/firewallRulesetForm'
 import { fieldOf, type FormState } from '../../lib/formFields'
 import CheckField from '../CheckField'
 import SelectField from '../SelectField'
@@ -21,7 +21,7 @@ export default function RulesetFields({ rulesetRef, guardsRouter, ...form }: Rul
   const { kind, family, id } = rulesetRef
   const { values, submitted } = form
   const field = fieldOf(form)
-  const isBase = kind === 'base'
+  const isCustom = kind === 'custom'
   const target = values.defaultJumpTarget.trim()
   const targets = useRulesetNames(family).filter((name) => name !== id)
 
@@ -30,14 +30,21 @@ export default function RulesetFields({ rulesetRef, guardsRouter, ...form }: Rul
       <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <SelectField
           label="Default action"
-          options={isBase ? ['accept', 'drop'] : ['accept', 'drop', 'reject', 'return', 'continue', 'jump']}
-          empty={`Default (${isBase ? 'accept' : 'drop'})`}
+          options={isCustom ? ['accept', 'drop', 'reject', 'return', 'continue', 'jump'] : ['accept', 'drop']}
+          empty={`Default (${isCustom ? 'drop' : 'accept'})`}
           {...field('defaultAction')}
-          hint={
-            isBase
-              ? 'What happens to traffic that no rule matches.'
-              : 'What happens to traffic that no rule matches. return and continue go back to where the ruleset was used and go on there, jump goes on with another ruleset.'
-          }
+          hint={[
+            'What happens to traffic that no rule matches.',
+            isCustom &&
+              'return and continue go back to where the ruleset was used and go on there, jump goes on with another ruleset.',
+            kind === 'raw' && 'accept hands it to the other rulesets.',
+            family === 'bridge' && 'drop also discards ARP, without which devices can\'t find each other: accept that in a rule.',
+            family === 'bridge' &&
+              isCustom &&
+              'reject is only possible for traffic from input and prerouting.',
+          ]
+            .filter(Boolean)
+            .join(' ')}
         />
         {values.defaultAction === 'jump' && (
           <SuggestField
@@ -52,12 +59,14 @@ export default function RulesetFields({ rulesetRef, guardsRouter, ...form }: Rul
         )}
         <TextField label="Description" {...field('description')} error={descriptionError(values.description)} />
       </SimpleGrid>
-      <CheckField
-        label="Log the default action"
-        {...field('defaultLog')}
-        hint="Writes a line to the firewall log for each packet that no rule matches."
-      />
-      {isBase && (
+      {hasDefaultLog(rulesetRef) && (
+        <CheckField
+          label="Log the default action"
+          {...field('defaultLog')}
+          hint="Writes a line to the firewall log for each packet that no rule matches."
+        />
+      )}
+      {hasDisableConntrack(rulesetRef) && (
         <CheckField
           label="Don't track connections"
           {...field('disableConntrack')}

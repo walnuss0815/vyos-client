@@ -378,7 +378,7 @@ export default function GlobalOptionsPage() {
                     label="Apply IPv4 rules to bridged traffic"
                     value={values.bridgedIpv4}
                     onChange={(value) => update('bridgedIpv4', value)}
-                    hint="Otherwise, the rulesets don't see traffic between the ports of a bridge."
+                    hint="Otherwise, the IPv4 rulesets don't see traffic between the ports of a bridge. Use this if the same rules should apply there as between networks. For rules of their own, also by MAC address or VLAN, use the bridge rulesets."
                   />
                   <CheckField
                     label="Apply IPv6 rules to bridged traffic"
@@ -390,7 +390,7 @@ export default function GlobalOptionsPage() {
                     options={BRIDGED}
                     value={values.bridgedAcceptInvalid}
                     onChange={(value) => update('bridgedAcceptInvalid', value)}
-                    hint="Connection tracking doesn't know these protocols. Only used by the output ruleset of the bridge firewall."
+                    hint="Connection tracking doesn't know these protocols. Only used by the bridge ruleset output."
                   />
                   <SuggestField
                     label="Offload established connections to flowtable"

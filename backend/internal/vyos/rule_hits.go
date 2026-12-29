@@ -17,13 +17,12 @@ type Hits struct {
 // "default" for its default action. Disabled rules are missing.
 type RuleHits map[string]Hits
 
-// Such as `ipv4 Firewall "input filter"` or `ipv6 Firewall "name GUESTS"`.
-var firewallHitsTitle = regexp.MustCompile(`^(ipv[46]) Firewall "([^"]+)"\n`)
+// Such as `ipv4 Firewall "input filter"` or `bridge Firewall "name GUESTS"`.
+var firewallHitsTitle = regexp.MustCompile(`^(ipv[46]|bridge) Firewall "([^"]+)"\n`)
 
-// ShowFirewallHits returns the hits of all IPv4 and IPv6 rulesets by their
-// path below `firewall`, such as "ipv4 input filter" or "ipv6 name GUESTS".
-// Asking for a single one takes VyOS just as long. Without a firewall, there
-// are none.
+// ShowFirewallHits returns the hits of all rulesets by their path below
+// `firewall`, such as "ipv4 input filter" or "bridge name GUESTS". Asking for
+// a single one takes VyOS just as long. Without a firewall, there are none.
 func (c *Client) ShowFirewallHits(ctx context.Context) (map[string]RuleHits, error) {
 	text, err := c.Show(ctx, []string{"firewall"})
 	if err != nil {

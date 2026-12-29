@@ -1,12 +1,12 @@
 import {
   BASE_CHAINS,
+  BRIDGE_CHAINS,
   FAMILY_LABELS,
   FIREWALL_FAMILIES,
   GROUP_MEMBER_LEAF,
   GROUP_TYPES,
   isDynamicType,
-  type BaseChain,
-  type FirewallFamily,
+  RAW_CHAINS,
   type FirewallGroup,
   type FirewallMatch,
   type FirewallRule,
@@ -15,6 +15,7 @@ import {
   type ZoneWithin,
   type GroupType,
   type MatchFormValues,
+  type RuleFamily,
   type RulesetNames,
 } from './firewallTypes'
 import { readFields, type FieldPaths } from './configOps'
@@ -96,13 +97,20 @@ export function groupPath(type: GroupType, name: string, ...rest: string[]): str
 /** Where rules are: in a ruleset of the firewall, or in a policy route. */
 export interface RulesetRef {
   id: string
-  kind: 'base' | 'custom' | 'policy'
-  family: FirewallFamily
+  kind: FirewallRuleset['kind'] | 'policy'
+  family: RuleFamily
 }
 
 /** What to call it, such as "IPv4 ruleset input". */
 export const rulesetTitle = ({ id, kind, family }: RulesetRef) =>
-  `${FAMILY_LABELS[family]} ${kind === 'policy' ? 'policy route' : 'ruleset'} ${id}`
+  `${FAMILY_LABELS[family]} ${RULESET_KINDS[kind]} ${id}`
+
+export const RULESET_KINDS: Record<RulesetRef['kind'], string> = {
+  base: 'ruleset',
+  raw: 'raw ruleset',
+  custom: 'ruleset',
+  policy: 'policy route',
+}
 
 /** Builds the VyOS path prefix for a ruleset (everything up to, but
  * not including, its own fields like default-action or rule/<N>). */
@@ -112,6 +120,9 @@ export function rulesetPath(ref: RulesetRef, ...rest: string[]): string[] {
   }
   if (ref.kind === 'base') {
     return ['firewall', ref.family, ref.id, 'filter', ...rest]
+  }
+  if (ref.kind === 'raw') {
+    return ['firewall', ref.family, ref.id, 'raw', ...rest]
   }
   return ['firewall', ref.family, 'name', ref.id, ...rest]
 }
@@ -129,6 +140,8 @@ export const BLANK_MATCH: MatchFormValues = {
   macAddressMask: '',
   addressGroup: '',
   networkGroup: '',
+  ipv6AddressGroup: '',
+  ipv6NetworkGroup: '',
   domainGroup: '',
   portGroup: '',
   macGroup: '',
@@ -139,7 +152,7 @@ export const BLANK_MATCH: MatchFormValues = {
   geoipInverse: false,
 }
 
-export const MATCH_PATHS: FieldPaths<MatchFormValues> = {
+const MATCH_PATHS: FieldPaths<MatchFormValues> = {
   address: ['address'],
   addressMask: ['address-mask'],
   fqdn: ['fqdn'],
@@ -148,6 +161,8 @@ export const MATCH_PATHS: FieldPaths<MatchFormValues> = {
   macAddressMask: ['mac-address-mask'],
   addressGroup: ['group', 'address-group'],
   networkGroup: ['group', 'network-group'],
+  ipv6AddressGroup: ['group', 'ipv6-address-group'],
+  ipv6NetworkGroup: ['group', 'ipv6-network-group'],
   domainGroup: ['group', 'domain-group'],
   portGroup: ['group', 'port-group'],
   macGroup: ['group', 'mac-group'],
@@ -157,6 +172,12 @@ export const MATCH_PATHS: FieldPaths<MatchFormValues> = {
   asNumbers: ['geoip', 'asn'],
   geoipInverse: ['geoip', 'inverse-match'],
 }
+const BRIDGE_MATCH_PATHS: FieldPaths<MatchFormValues> = {
+  ...MATCH_PATHS,
+  addressGroup: ['group', 'ipv4-address-group'],
+  networkGroup: ['group', 'ipv4-network-group'],
+}
+export const matchPaths = (family: RuleFamily) => (family === 'bridge' ? BRIDGE_MATCH_PATHS : MATCH_PATHS)
 
 /** Whether `node` has options besides those at `paths`. */
 export function hasOtherOptions(node: unknown, paths: string[][]): boolean {
@@ -169,12 +190,12 @@ export function hasOtherOptions(node: unknown, paths: string[][]): boolean {
 }
 
 /** The source or destination of a rule. */
-export const parseMatch = (raw: unknown): FirewallMatch => ({
-  ...readFields(raw, BLANK_MATCH, MATCH_PATHS),
-  other: hasOtherOptions(raw, Object.values(MATCH_PATHS)),
+export const parseMatch = (family: RuleFamily, raw: unknown): FirewallMatch => ({
+  ...readFields(raw, BLANK_MATCH, matchPaths(family)),
+  other: hasOtherOptions(raw, Object.values(matchPaths(family))),
 })
 
-function parseRule(family: FirewallFamily, number: string, raw: unknown): FirewallRule {
+function parseRule(family: RuleFamily, number: string, raw: unknown): FirewallRule {
   return {
     family,
     number,
@@ -187,7 +208,7 @@ function parseRule(family: FirewallFamily, number: string, raw: unknown): Firewa
   }
 }
 
-export function parseRules(family: FirewallFamily, raw: unknown): FirewallRule[] {
+export function parseRules(family: RuleFamily, raw: unknown): FirewallRule[] {
   const ruleRoot = child(raw, 'rule')
   if (!isRecord(ruleRoot)) return []
   return Object.entries(ruleRoot)
@@ -195,52 +216,44 @@ export function parseRules(family: FirewallFamily, raw: unknown): FirewallRule[]
     .sort((a, b) => Number(a.number) - Number(b.number))
 }
 
-/** Parses the three base chains (forward/input/output filter) plus
- * every custom chain under `firewall <family> name <...>`, for both
- * ipv4 and ipv6 - genuinely separate rulesets in VyOS's config tree
- * that just happen to mirror each other's shape almost exactly (see
- * FirewallFamily's doc comment for the one exception). The raw
- * prerouting/output-raw chains aren't modeled - see the module doc
- * comment in firewallTypes.ts. `allBaseChains` includes those without any
- * configuration. */
-export function parseRulesets(firewall: unknown, allBaseChains = false): FirewallRuleset[] {
-  const rulesets: FirewallRuleset[] = []
+type Chains = [family: RuleFamily, kind: FirewallRuleset['kind'], ids: readonly string[]]
+const CHAINS: Chains[] = [
+  ...FIREWALL_FAMILIES.flatMap((family): Chains[] => [
+    [family, 'base', BASE_CHAINS],
+    [family, 'raw', RAW_CHAINS],
+  ]),
+  ['bridge', 'base', BRIDGE_CHAINS],
+]
 
-  for (const family of FIREWALL_FAMILIES) {
-    const familyRoot = child(firewall, family)
-
-    for (const chain of BASE_CHAINS as readonly BaseChain[]) {
-      const filterRoot = child(child(familyRoot, chain), 'filter')
-      if (!isRecord(filterRoot) && !allBaseChains) continue
-      rulesets.push({
-        id: chain,
-        kind: 'base',
-        family,
-        defaultAction: asString(child(filterRoot, 'default-action')),
-        defaultLog: isFlagPresent(filterRoot, 'default-log'),
-        disableConntrack: isFlagPresent(filterRoot, 'disable-conntrack'),
-        description: asString(child(filterRoot, 'description')),
-        rules: parseRules(family, filterRoot),
-      })
-    }
-
-    const nameRoot = child(familyRoot, 'name')
-    if (isRecord(nameRoot)) {
-      for (const [name, raw] of Object.entries(nameRoot)) {
-        rulesets.push({
-          id: name,
-          kind: 'custom',
-          family,
-          defaultAction: asString(child(raw, 'default-action')),
-          defaultJumpTarget: asString(child(raw, 'default-jump-target')),
-          defaultLog: isFlagPresent(raw, 'default-log'),
-          disableConntrack: false,
-          description: asString(child(raw, 'description')),
-          rules: parseRules(family, raw),
-        })
-      }
-    }
+function parseRuleset(ref: Omit<RulesetRef, 'kind'> & Pick<FirewallRuleset, 'kind'>, raw: unknown): FirewallRuleset {
+  return {
+    ...ref,
+    defaultAction: asString(child(raw, 'default-action')),
+    defaultJumpTarget: asString(child(raw, 'default-jump-target')),
+    defaultLog: isFlagPresent(raw, 'default-log'),
+    disableConntrack: isFlagPresent(raw, 'disable-conntrack'),
+    description: asString(child(raw, 'description')),
+    rules: parseRules(ref.family, raw),
   }
+}
 
-  return rulesets
+/** Parses the rulesets of IPv4, IPv6 and bridges, which are separate even if
+ * they have the same name: the chains for all traffic, those before
+ * connections are tracked ("raw"), and the custom ones. `allChains` includes
+ * chains without any configuration. */
+export function parseRulesets(firewall: unknown, allChains = false): FirewallRuleset[] {
+  const chains = CHAINS.flatMap(([family, kind, ids]) =>
+    ids.flatMap((id) => {
+      const ref = { id, kind, family }
+      const raw = rulesetPath(ref).slice(1).reduce(child, firewall)
+      return isRecord(raw) || allChains ? parseRuleset(ref, raw) : []
+    }),
+  )
+  const custom = [...FIREWALL_FAMILIES, 'bridge' as const].flatMap((family) => {
+    const names = child(child(firewall, family), 'name')
+    return Object.entries(isRecord(names) ? names : {}).map(([id, raw]) =>
+      parseRuleset({ id, kind: 'custom', family }, raw),
+    )
+  })
+  return [...chains, ...custom]
 }

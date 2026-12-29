@@ -50,8 +50,12 @@ export default function Nat64Page() {
         {active && (
           <Alert color="yellow" py="xs" mb="md">
             The firewall doesn't filter what NAT64 translates: devices that send IPv6 traffic to the router can reach all
-            IPv4 addresses that the router reaches, also in your other networks, and the router itself. Only rules below{' '}
-            <code>firewall ipv6 prerouting raw</code> in the Config Tree can limit that.
+            IPv4 addresses that the router reaches, also in your other networks, and the router itself. Only rules in
+            the{' '}
+            <Anchor component={Link} to="/firewall/rulesets/ipv6/raw/prerouting" inherit>
+              IPv6 raw ruleset prerouting
+            </Anchor>{' '}
+            can limit that, by a destination in the prefix {active.prefix}.
           </Alert>
         )}
         {active && <Dns64Note prefix={active.prefix} />}

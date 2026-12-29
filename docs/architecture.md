@@ -1137,8 +1137,45 @@ thousands of them.
 VyOS rejects rules with empty nodes, so the last option of a node is removed
 together with the node.
 
-Policy routes (`policy route` and `route6`) use the same form and list.
-`ruleAbilities` says which actions and options each kind of ruleset has.
+Policy routes (`policy route` and `route6`), the chains before connection
+tracking (`prerouting raw`, `output raw`) and those for bridges use the same form
+and list. `ruleAbilities` says which actions and options each kind of ruleset has.
+A bridge rule can match IPv4 and IPv6, so it has fields for both.
+
+## Raw chains, bridge firewall and flowtables
+
+Checked with real traffic on the oldest supported release and on rolling:
+
+- `accept` in a raw or bridge chain only ends that chain: `input` and `forward`
+  still check the packet. `drop` is final. `notrack` and `offload` go on with the
+  next rule.
+- Untracked traffic matches no connection state. Both directions need a rule with
+  `notrack`, those of the router itself in `output raw`. In a custom ruleset that a
+  raw chain jumps to, `state invalid` matches everything.
+- `notrack` does nothing for interfaces in a VRF, because VyOS gives their packets a
+  conntrack zone before it.
+- VyOS accepts the action `jump` in `output raw`, but has no node for its target. It
+  has `default-jump-target` in `prerouting raw`, but no default action `jump`. The
+  form offers neither, nor `set connection-mark` in `output raw`, which does nothing.
+- The bridge chain `input` sees everything that goes from a port to the router, also
+  to be routed, and `output` the way back. A `drop` there also cuts off this app, if
+  the user comes through a bridge. Interfaces are the ports, never the bridge.
+- `notrack` in the bridge chain `prerouting` works for traffic to the router. Between
+  ports, it does nothing if any bridge rule or the global state policy matches a
+  connection state.
+- nftables rejects bridge rules that mix IPv4 and IPv6, a VLAN with IP options
+  unless `ethernet-type` is `802.1q`, a jump next to an IPv6 group, any `ipsec`
+  option, and `reject` as the default of a ruleset for `forward` or `output`. The
+  form checks that, because VyOS 2025.11 can't recover if this happens to the first
+  commit with a firewall: all later ones fail too until a restart.
+- If a bridge rule has IPv4 and IPv6 groups, VyOS looks for the IPv6 one among
+  those for IPv4.
+- The rules only count the first packets of an offloaded connection, and their limits,
+  logs and changes don't apply to the rest. Queueing on the interface does. With one
+  interface missing in the flowtable, only one direction is offloaded. ICMP never is.
+- An interface can only be in one flowtable. `offload` in a ruleset that also gets
+  traffic from `input`, `output` or `prerouting` fails the commit.
+- `show firewall` has the hits of all these chains.
 
 ## Countries and groups that change by themselves
 
@@ -1226,7 +1263,7 @@ oldest supported release and on rolling:
   services on these ports can't be reached anymore.
 - Jool takes the packets before the firewall sees them. The chains `forward`,
   `input` and `output` don't filter them for other hosts, only `prerouting raw`
-  for IPv6 does. Connections to the router's IPv4 address arrive as if they came
+  for IPv6 does, by a destination in the prefix of NAT64. Connections to the router's IPv4 address arrive as if they came
   from the router itself, so rules for IPv6 or for the device don't match them.
   Source NAT doesn't change translated packets either. The page warns about it.
 - VyOS has no command that shows what NAT64 does, so there are no hits.

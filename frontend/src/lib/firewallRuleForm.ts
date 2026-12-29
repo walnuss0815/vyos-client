@@ -1,7 +1,7 @@
 import { fieldOps, multiValueDiffOps, readFields, type FieldPaths, type Secret } from './configOps'
 import { child, isRecord } from './configTree'
-import { BLANK_MATCH, hasOtherOptions, MATCH_PATHS, rulePath, rulesetPath, type RulesetRef } from './firewallParse'
-import type { FirewallFamily, FirewallRule, MatchFormValues } from './firewallTypes'
+import { BLANK_MATCH, hasOtherOptions, matchPaths, rulePath, rulesetPath, type RulesetRef } from './firewallParse'
+import type { FirewallRule, MatchFormValues, RuleFamily } from './firewallTypes'
 import { applyOp, get, groupOf, startsWith } from './queuedRows'
 import type { ConfigOp } from './vyosApi'
 import type { PendingChange } from '../store/pendingChanges'
@@ -12,6 +12,8 @@ import type { PendingChange } from '../store/pendingChanges'
 interface RuleOptions {
   action: string
   jumpTarget: string
+  /** The flowtable. */
+  offloadTarget: string
   queue: string
   queueOptions: string[]
   synproxyMss: string
@@ -26,6 +28,12 @@ interface RuleOptions {
   outboundInterface: string
   outboundInterfaceGroup: string
 
+  // Only in a bridge rule.
+  ethernetType: string
+  vlanId: string
+  vlanPriority: string
+  vlanEthernetType: string
+
   limitRate: string
   limitBurst: string
   recentCount: string
@@ -37,14 +45,22 @@ interface RuleOptions {
   /** As VyOS has it, see weekdaysOf. */
   weekdays: string
 
+  /** ICMPv6 in an IPv6 rule. A bridge rule has the fields for both. */
   icmpTypeName: string
   icmpType: string
   icmpCode: string
+  icmpv6TypeName: string
+  icmpv6Type: string
+  icmpv6Code: string
   tcpMss: string
 
+  /** The hop limit in an IPv6 rule. A bridge rule has the fields for both. */
   ttlEqual: string
   ttlAbove: string
   ttlBelow: string
+  hopLimitEqual: string
+  hopLimitAbove: string
+  hopLimitBelow: string
   packetLength: string[]
   packetLengthExclude: string[]
   dscp: string[]
@@ -80,6 +96,7 @@ interface RuleOptions {
   setDscp: string
   setTcpMss: string
   setTtl: string
+  setHopLimit: string
   setTable: string
   setVrf: string
 
@@ -108,6 +125,7 @@ export interface RuleFormValues extends RuleOptions {
 const BLANK_OPTIONS: RuleOptions = {
   action: '',
   jumpTarget: '',
+  offloadTarget: '',
   queue: '',
   queueOptions: [],
   synproxyMss: '',
@@ -120,6 +138,10 @@ const BLANK_OPTIONS: RuleOptions = {
   inboundInterfaceGroup: '',
   outboundInterface: '',
   outboundInterfaceGroup: '',
+  ethernetType: '',
+  vlanId: '',
+  vlanPriority: '',
+  vlanEthernetType: '',
   limitRate: '',
   limitBurst: '',
   recentCount: '',
@@ -132,10 +154,16 @@ const BLANK_OPTIONS: RuleOptions = {
   icmpTypeName: '',
   icmpType: '',
   icmpCode: '',
+  icmpv6TypeName: '',
+  icmpv6Type: '',
+  icmpv6Code: '',
   tcpMss: '',
   ttlEqual: '',
   ttlAbove: '',
   ttlBelow: '',
+  hopLimitEqual: '',
+  hopLimitAbove: '',
+  hopLimitBelow: '',
   packetLength: [],
   packetLengthExclude: [],
   dscp: [],
@@ -167,6 +195,7 @@ const BLANK_OPTIONS: RuleOptions = {
   setDscp: '',
   setTcpMss: '',
   setTtl: '',
+  setHopLimit: '',
   setTable: '',
   setVrf: '',
   addSourceTo: '',
@@ -201,12 +230,35 @@ export function usesGre(values: RuleFormValues, hasKey: boolean): boolean {
   return willHaveKey || !!greVersion || !!greInnerProtocol.trim() || greHasKey || greHasChecksum || greHasSequence
 }
 
-function optionPaths(family: FirewallFamily): FieldPaths<RuleOptions> {
+type OptionPaths = FieldPaths<RuleOptions>
+type BridgeOption =
+  | `vlan${string}`
+  | `icmpv6${string}`
+  | `hopLimit${string}`
+  | 'ethernetType'
+  | 'setHopLimit'
+
+const BRIDGE_PATHS: Pick<OptionPaths, Extract<keyof OptionPaths, BridgeOption>> = {
+  ethernetType: ['ethernet-type'],
+  vlanId: ['vlan', 'id'],
+  vlanPriority: ['vlan', 'priority'],
+  vlanEthernetType: ['vlan', 'ethernet-type'],
+  icmpv6TypeName: ['icmpv6', 'type-name'],
+  icmpv6Type: ['icmpv6', 'type'],
+  icmpv6Code: ['icmpv6', 'code'],
+  hopLimitEqual: ['hop-limit', 'eq'],
+  hopLimitAbove: ['hop-limit', 'gt'],
+  hopLimitBelow: ['hop-limit', 'lt'],
+  setHopLimit: ['set', 'hop-limit'],
+}
+
+function optionPaths(family: RuleFamily): Omit<OptionPaths, keyof typeof BRIDGE_PATHS> {
   const icmp = family === 'ipv6' ? 'icmpv6' : 'icmp'
   const ttl = family === 'ipv6' ? 'hop-limit' : 'ttl'
   return {
     action: ['action'],
     jumpTarget: ['jump-target'],
+    offloadTarget: ['offload-target'],
     queue: ['queue'],
     queueOptions: ['queue-options'],
     synproxyMss: ['synproxy', 'tcp', 'mss'],
@@ -281,27 +333,36 @@ function optionPaths(family: FirewallFamily): FieldPaths<RuleOptions> {
   }
 }
 
-type OptionPaths = FieldPaths<RuleOptions>
-const OPTION_PATHS = { ipv4: optionPaths('ipv4'), ipv6: optionPaths('ipv6') }
+// Without those that only a bridge rule has, their values are never set.
+const OPTION_PATHS = {
+  ipv4: optionPaths('ipv4') as OptionPaths,
+  ipv6: optionPaths('ipv6') as OptionPaths,
+  bridge: { ...optionPaths('bridge'), ...BRIDGE_PATHS },
+}
 
 function byNode(paths: OptionPaths) {
   const nodes = new Map<string, [string, string[]][]>()
   for (const [option, path] of Object.entries(paths)) nodes.set(path[0], [...(nodes.get(path[0]) ?? []), [option, path]])
   return nodes
 }
-const PATHS_BY_NODE = { ipv4: byNode(OPTION_PATHS.ipv4), ipv6: byNode(OPTION_PATHS.ipv6) }
+const PATHS_BY_NODE = {
+  ipv4: byNode(OPTION_PATHS.ipv4),
+  ipv6: byNode(OPTION_PATHS.ipv6),
+  bridge: byNode(OPTION_PATHS.bridge),
+}
 
 /** The paths of the options that a rule can have in the nodes that it has.
  * Looking at all of them is slow with thousands of rules. */
-const usedPaths = (family: FirewallFamily, raw: unknown) =>
+const usedPaths = (family: RuleFamily, raw: unknown) =>
   Object.keys(isRecord(raw) ? raw : {}).flatMap((node) => PATHS_BY_NODE[family].get(node) ?? [])
 
 const TCP_FLAGS_PATH = ['tcp', 'flags']
 const TCP_FLAGS_UNSET_PATH = ['tcp', 'flags', 'not']
 
-/** What only one action can have. VyOS rejects it with any other. */
+/** What only one action can have. VyOS rejects or ignores it with any other. */
 const ACTION_OPTIONS: Record<string, Partial<RuleOptions>> = {
   jump: { jumpTarget: '' },
+  offload: { offloadTarget: '' },
   queue: { queue: '', queueOptions: [] },
   synproxy: { synproxyMss: '', synproxyWindowScale: '' },
 }
@@ -312,13 +373,34 @@ type RuleOption = keyof RuleOptions | keyof MatchFormValues
 /** What the rules of a ruleset or policy can do. */
 export interface RuleAbilities {
   isPolicy: boolean
+  /** Whether the traffic isn't tracked yet. */
+  isRaw: boolean
   actions: string[]
   /** Whether VyOS has the option here. */
   has: (option: RuleOption) => boolean
 }
 
 const FIREWALL_ACTIONS = ['accept', 'drop', 'reject', 'continue', 'jump', 'queue', 'return']
+const BRIDGE_ACTIONS = FIREWALL_ACTIONS.filter((action) => action !== 'reject')
 const PACKET_CHANGES: RuleOption[] = ['setMark', 'setConnectionMark', 'setDscp', 'setTcpMss', 'setTtl']
+/** What needs to know the connection of a packet. */
+const TRACKED: RuleOption[] = ['state', 'connectionMark', 'natStatus', 'conntrackHelper']
+const NOT_IN_RAW: RuleOption[] = [...TRACKED, 'mark', 'packetLength', 'packetType', 'greVersion', 'remoteGroup']
+const NOT_IN_BRIDGE: RuleOption[] = [
+  'recentCount',
+  'conntrackHelper',
+  'routeLookup',
+  'greVersion',
+  // VyOS accepts them in the configuration, but then can't load the rules.
+  'ipsecIn',
+  'ipsecOut',
+  'fqdn',
+  'countries',
+  'domainGroup',
+  'remoteGroup',
+  'dynamicGroup',
+  'addSourceTo',
+]
 const ONLY_POLICY: RuleOption[] = ['setTable', 'setVrf']
 const NOT_IN_POLICY: RuleOption[] = [
   'inboundInterface',
@@ -346,35 +428,72 @@ export function ruleAbilities({ kind, id, family }: RulesetRef): RuleAbilities {
   if (kind === 'policy') {
     return {
       isPolicy: true,
+      isRaw: false,
       actions: ['accept', 'drop', 'reject', 'return'],
       // For ICMPv6, `type` takes the name or the number.
       has: without(family === 'ipv6' ? [...NOT_IN_POLICY, 'icmpTypeName', 'icmpCode'] : NOT_IN_POLICY),
     }
   }
-  const isInput = kind === 'base' && id === 'input'
-  const isOutput = kind === 'base' && id === 'output'
+  const isChain = (chain: string) => kind !== 'custom' && id === chain
+  const isIncoming = isChain('input') || isChain('prerouting')
+  const direction: RuleOption[] = [
+    ...(isIncoming ? (['outboundInterface', 'ipsecOut'] satisfies RuleOption[]) : []),
+    ...(isChain('input') ? PACKET_CHANGES : []),
+    ...(isChain('output') ? (['inboundInterface', 'ipsecIn'] satisfies RuleOption[]) : []),
+  ]
+  if (family === 'bridge') {
+    const isPrerouting = isChain('prerouting')
+    return {
+      isPolicy: false,
+      isRaw: isPrerouting,
+      actions: isPrerouting ? [...FIREWALL_ACTIONS, 'notrack'] : BRIDGE_ACTIONS,
+      has: without([
+        ...ONLY_POLICY,
+        ...NOT_IN_BRIDGE,
+        ...direction,
+        ...(kind === 'custom' ? PACKET_CHANGES : []),
+        ...(isPrerouting ? [...TRACKED, 'setConnectionMark' as const] : []),
+      ]),
+    }
+  }
+  if (kind === 'raw') {
+    return {
+      isPolicy: false,
+      isRaw: true,
+      // VyOS has the action jump for output too, but no place for its target.
+      actions: [...FIREWALL_ACTIONS, 'notrack'].filter((action) => action !== 'jump' || id === 'prerouting'),
+      has: without([
+        ...ONLY_POLICY,
+        ...NOT_IN_RAW,
+        ...direction,
+        // Only a packet with a connection keeps the mark.
+        'setConnectionMark',
+        ...(family === 'ipv4' ? (['dynamicGroup'] satisfies RuleOption[]) : []),
+        // What the router sends has no MAC address and isn't split up yet.
+        ...(id === 'output' ? (['macAddress', 'laterFragments'] satisfies RuleOption[]) : []),
+      ]),
+    }
+  }
+  const canOffload = kind === 'custom' || isChain('forward')
   return {
     isPolicy: false,
-    actions: isOutput ? FIREWALL_ACTIONS : [...FIREWALL_ACTIONS, 'synproxy'],
-    has: without([
-      ...ONLY_POLICY,
-      ...(isInput ? (['outboundInterface', 'ipsecOut', ...PACKET_CHANGES] satisfies RuleOption[]) : []),
-      ...(isOutput ? (['inboundInterface', 'ipsecIn'] satisfies RuleOption[]) : []),
-    ]),
+    isRaw: false,
+    actions: [...FIREWALL_ACTIONS, ...(canOffload ? ['offload'] : []), ...(isChain('output') ? [] : ['synproxy'])],
+    has: without([...ONLY_POLICY, ...direction]),
   }
 }
 
 // --- reading and writing ----------------------------------------------
 
-export function readRule(family: FirewallFamily, raw: unknown): RuleFormValues {
+export function readRule(family: RuleFamily, raw: unknown): RuleFormValues {
   const flagsAt = (path: string[]) => {
     const flags = get(raw, path)
     return isRecord(flags) ? Object.keys(flags).filter((flag) => flag !== 'not') : []
   }
   return {
     ...readFields(raw, BLANK_OPTIONS, Object.fromEntries(usedPaths(family, raw)) as OptionPaths),
-    source: readFields(child(raw, 'source'), BLANK_MATCH, MATCH_PATHS),
-    destination: readFields(child(raw, 'destination'), BLANK_MATCH, MATCH_PATHS),
+    source: readFields(child(raw, 'source'), BLANK_MATCH, matchPaths(family)),
+    destination: readFields(child(raw, 'destination'), BLANK_MATCH, matchPaths(family)),
     tcpFlags: flagsAt(TCP_FLAGS_PATH),
     tcpFlagsUnset: flagsAt(TCP_FLAGS_UNSET_PATH),
   }
@@ -390,8 +509,6 @@ export function hasOtherRuleConditions({ family, raw }: Pick<FirewallRule, 'fami
     TCP_FLAGS_PATH,
     ['source'],
     ['destination'],
-    // These change what happens to a packet, not which packets match.
-    ['offload-target'],
   ])
 }
 
@@ -418,6 +535,7 @@ const NODES = [
   ['time'],
   ['ttl'],
   ['hop-limit'],
+  ['vlan'],
   ['fragment'],
   ['ipsec'],
   ['connection-status'],
@@ -449,14 +567,17 @@ function withoutEmptyNodes(raw: unknown, ops: ConfigOp[]): ConfigOp[] {
  */
 export function ruleFormToOps(
   path: string[],
-  family: FirewallFamily,
+  family: RuleFamily,
   raw: unknown,
   values: RuleFormValues,
 ): ConfigOp[] {
   const before = readRule(family, raw)
   const after = { ...values, ...(values.log ? {} : LOG_OPTIONS) }
   for (const [action, options] of Object.entries(ACTION_OPTIONS)) {
-    if (values.action !== action) Object.assign(after, options)
+    if (values.action === action) continue
+    // VyOS ignores a flowtable with another action. That is no reason to delete it.
+    const keepsTarget = action === 'offload' && values.action === before.action
+    Object.assign(after, keepsTarget ? { offloadTarget: before.offloadTarget } : options)
   }
 
   const flagOps = (flagsPath: string[], old: string[], flags: string[]) =>
@@ -465,12 +586,56 @@ export function ruleFormToOps(
     )
   const ops = [
     ...fieldOps<RuleOptions>([], before, after, OPTION_PATHS[family]),
-    ...fieldOps(['source'], before.source, after.source, MATCH_PATHS),
-    ...fieldOps(['destination'], before.destination, after.destination, MATCH_PATHS),
+    ...fieldOps(['source'], before.source, after.source, matchPaths(family)),
+    ...fieldOps(['destination'], before.destination, after.destination, matchPaths(family)),
     ...flagOps(TCP_FLAGS_PATH, before.tcpFlags, after.tcpFlags),
     ...flagOps(TCP_FLAGS_UNSET_PATH, before.tcpFlagsUnset, after.tcpFlagsUnset),
   ]
   return withoutEmptyNodes(raw, ops).map((op) => ({ ...op, path: [...path, ...op.path] }))
+}
+
+// --- what VyOS can't load -------------------------------------------
+
+const VLAN_TYPES = ['802.1q', '802.1ad']
+
+/**
+ * Why VyOS can't load a bridge rule, if so. It compares the contents of a
+ * packet for each condition, and only for one version of IP. In VyOS 2025.11, no
+ * other change of the firewall works until the next start if that happens to
+ * the first one.
+ */
+export function bridgeConflict(values: RuleFormValues): string | undefined {
+  const sides = [values.source, values.destination]
+  const isSet = (...fields: (string | string[])[]) => fields.some((field) => (Array.isArray(field) ? field : field.trim()).length > 0)
+  const type = values.ethernetType.trim()
+  const addresses = sides.map(({ address }) => address.trim()).filter(Boolean)
+  const has4Group = sides.some(({ addressGroup, networkGroup }) => isSet(addressGroup, networkGroup))
+  const has6Group = sides.some(({ ipv6AddressGroup, ipv6NetworkGroup }) => isSet(ipv6AddressGroup, ipv6NetworkGroup))
+  // VyOS takes them for IPv4, except next to an IPv6 group.
+  const header = isSet(values.dscp, values.dscpExclude, values.packetLength, values.packetLengthExclude)
+  const versioned = header || isSet(values.setDscp)
+  const ttl = isSet(values.ttlEqual, values.ttlAbove, values.ttlBelow)
+  const hopLimit = isSet(values.hopLimitEqual, values.hopLimitAbove, values.hopLimitBelow)
+  const icmp = isSet(values.icmpTypeName, values.icmpType, values.icmpCode)
+  const icmpv6 = isSet(values.icmpv6TypeName, values.icmpv6Type, values.icmpv6Code)
+
+  const matches4 = addresses.some((address) => !address.includes(':')) || has4Group || ttl
+  const matches6 = addresses.some((address) => address.includes(':')) || has6Group || hopLimit
+  const only6Groups = has6Group && !has4Group
+  const needs4 = type === 'ipv4' || matches4 || isSet(values.setTtl) || (versioned && !only6Groups)
+  const needs6 = type === 'ipv6' || matches6 || isSet(values.setHopLimit) || (versioned && only6Groups)
+  if ((needs4 && needs6) || (icmp && icmpv6)) {
+    return versioned && !only6Groups && needs6
+      ? 'VyOS only knows the DSCP and length of IPv4 packets here, but the rule also asks for IPv6.'
+      : 'A packet is either IPv4 or IPv6, but the rule asks for both. Use two rules.'
+  }
+  if (type === 'arp' && (needs4 || needs6 || icmp || icmpv6)) return 'ARP has no IP addresses or other IP options.'
+
+  const hasVlan = isSet(values.vlanId, values.vlanPriority, values.vlanEthernetType)
+  const matchesIp = matches4 || matches6 || header || icmp || icmpv6
+  if (hasVlan && !VLAN_TYPES.includes(type) && (matchesIp || ['ipv4', 'ipv6', 'arp'].includes(type))) {
+    return 'Choose 802.1q: VyOS needs it to combine a VLAN with other conditions.'
+  }
 }
 
 // --- weekdays ---------------------------------------------------------

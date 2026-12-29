@@ -1,16 +1,17 @@
-import { Anchor, Button, Fieldset, NativeSelect, Stack, Text } from '@mantine/core'
-import { useState } from 'react'
+import { Anchor, Button, Fieldset, Group, NativeSelect, Stack, Text } from '@mantine/core'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
 import RulesetFields from '../../components/firewall/RulesetFields'
 import FormDrawer from '../../components/FormDrawer'
 import LoadState from '../../components/LoadState'
+import OptionalFieldset from '../../components/OptionalFieldset'
 import Section from '../../components/Section'
 import TextField from '../../components/TextField'
 import { useFirewallConfig } from '../../hooks/useFirewallConfig'
 import { newNameError } from '../../lib/fieldChecks'
-import { firewallNameError, rulesetPath } from '../../lib/firewallParse'
+import { firewallNameError, rulesetPath, rulesetTitle } from '../../lib/firewallParse'
 import {
   describeDefault,
   rulesetDeleteWarning,
@@ -19,7 +20,7 @@ import {
   rulesetUsers,
   type RulesetSettings,
 } from '../../lib/firewallRulesetForm'
-import { FAMILY_LABELS, FIREWALL_FAMILIES, type FirewallFamily, type FirewallRuleset } from '../../lib/firewallTypes'
+import { FAMILY_LABELS, FIREWALL_FAMILIES, type FirewallRuleset, type RuleFamily } from '../../lib/firewallTypes'
 import type { Queued } from '../../lib/queuedRows'
 import { compareStrings } from '../../lib/sortable'
 import { queueChanges } from '../../store/pendingChanges'
@@ -34,21 +35,51 @@ const nameColumn: Column<FirewallRuleset> = {
   mono: true,
 }
 
+const familyColumn: Column<FirewallRuleset> = { label: 'Family', render: ({ family }) => FAMILY_LABELS[family] }
+
 const columns: Column<FirewallRuleset>[] = [
-  { label: 'Family', render: ({ family }) => FAMILY_LABELS[family] },
   { label: 'Default action', render: describeDefault },
   { label: 'Rules', render: ({ rules }) => rules.length },
   { label: 'Description', render: ({ description }) => description },
 ]
 
-const rowKey = ({ family, id }: FirewallRuleset) => `${family} ${id}`
+const rowKey = ({ family, kind, id }: FirewallRuleset) => `${family} ${kind} ${id}`
+
+const RAW_TRAFFIC: Record<string, string> = {
+  prerouting: 'all that comes in',
+  output: 'what the router itself sends',
+}
+const BRIDGE_TRAFFIC: Record<string, string> = {
+  forward: 'between the ports',
+  input: 'to the router and other networks',
+  output: 'from the router and other networks',
+  prerouting: 'all that comes in',
+}
+
+const isUsed = ({ kind, rules, defaultAction, defaultLog, description, queued }: Queued<FirewallRuleset>) =>
+  kind === 'custom' || !!queued || rules.length > 0 || !!defaultAction || defaultLog || !!description
 
 export default function RulesetsPage() {
   const { rulesets, after, loaded, isError } = useFirewallConfig()
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState<'ruleset' | 'bridge ruleset'>()
 
-  const custom = rulesets.filter((ruleset) => ruleset.kind === 'custom')
-  const addButton = <Button onClick={() => setAdding(true)}>Add ruleset</Button>
+  const bridge = rulesets.filter(({ family }) => family === 'bridge')
+  const custom = rulesets.filter(({ family, kind }) => kind === 'custom' && family !== 'bridge')
+  const addButton = <Button onClick={() => setAdding('ruleset')}>Add ruleset</Button>
+
+  function deleteAction(ruleset: Queued<FirewallRuleset>) {
+    if (ruleset.kind !== 'custom') return
+    const users = rulesetUsers(after, ruleset)
+    return (
+      <DeleteAction
+        row={ruleset}
+        path={rulesetPath(ruleset)}
+        target={rulesetTitle(ruleset)}
+        warning={rulesetDeleteWarning(ruleset, users)}
+        warnNew={users.length > 0}
+      />
+    )
+  }
 
   return (
     <>
@@ -58,9 +89,9 @@ export default function RulesetsPage() {
           help="They see all traffic: forward what passes through the router, input what is for the router itself, and output what comes from it."
         >
           <DataTable
-            rows={rulesets.filter((ruleset) => ruleset.kind === 'base')}
+            rows={rulesets.filter(({ family, kind }) => kind === 'base' && family !== 'bridge')}
             rowKey={rowKey}
-            columns={[nameColumn, ...columns]}
+            columns={[nameColumn, familyColumn, ...columns]}
             empty=""
           />
         </Section>
@@ -72,32 +103,97 @@ export default function RulesetsPage() {
           <DataTable
             rows={custom}
             rowKey={rowKey}
-            columns={[{ ...nameColumn, compare: (a, b) => compareStrings(a.id, b.id) }, ...columns]}
-            actions={(ruleset) => {
-              const users = rulesetUsers(after, ruleset)
-              return (
-                <DeleteAction
-                  row={ruleset}
-                  path={rulesetPath(ruleset)}
-                  target={`${FAMILY_LABELS[ruleset.family]} ruleset ${ruleset.id}`}
-                  warning={rulesetDeleteWarning(ruleset, users)}
-                  warnNew={users.length > 0}
-                />
-              )
-            }}
+            columns={[{ ...nameColumn, compare: (a, b) => compareStrings(a.id, b.id) }, familyColumn, ...columns]}
+            actions={deleteAction}
             empty="No custom rulesets yet."
             emptyAction={addButton}
           />
         </Section>
+        <Section title="Special cases">
+          <Stack gap="md">
+            <RareRulesets
+              legend="Raw rulesets"
+              rulesets={rulesets.filter(({ kind }) => kind === 'raw')}
+              columns={[
+                nameColumn,
+                familyColumn,
+                { label: 'Traffic', render: ({ id }) => RAW_TRAFFIC[id] },
+                ...columns,
+              ]}
+            >
+              They apply before connection tracking and NAT: to drop unwanted traffic early, or to leave traffic
+              untracked (notrack).
+            </RareRulesets>
+            <RareRulesets
+              legend="Bridge rulesets"
+              rulesets={bridge}
+              columns={[
+                nameColumn,
+                { label: 'Traffic', render: ({ id, kind }) => (kind === 'custom' ? 'what a rule sends there' : BRIDGE_TRAFFIC[id]) },
+                ...columns,
+              ]}
+              actions={deleteAction}
+              action={<Button onClick={() => setAdding('bridge ruleset')}>Add bridge ruleset</Button>}
+            >
+              They filter between the ports of a bridge, also by MAC address and VLAN. If the IPv4 and IPv6 rulesets
+              above should apply there instead, turn that on in{' '}
+              <Anchor component={Link} to="/firewall/global-options" inherit>
+                Global Options
+              </Anchor>
+              .
+            </RareRulesets>
+          </Stack>
+        </Section>
       </LoadState>
 
-      {adding && <AddRuleset rulesets={custom} onClose={() => setAdding(false)} />}
+      {adding && (
+        <AddRuleset
+          noun={adding}
+          rulesets={adding === 'ruleset' ? custom : bridge.filter(({ kind }) => kind === 'custom')}
+          onClose={() => setAdding(undefined)}
+        />
+      )}
     </>
   )
 }
 
-function AddRuleset({ rulesets, onClose }: { rulesets: Queued<FirewallRuleset>[]; onClose: () => void }) {
-  const [family, setFamily] = useState<FirewallFamily>('ipv4')
+interface RareRulesetsProps {
+  legend: string
+  rulesets: Queued<FirewallRuleset>[]
+  columns: Column<FirewallRuleset>[]
+  actions?: (ruleset: Queued<FirewallRuleset>) => ReactNode
+  action?: ReactNode
+  /** What they are for. */
+  children: ReactNode
+}
+
+/** Rulesets that most routers don't need, folded while there are none. */
+function RareRulesets({ legend, rulesets, columns, actions, action, children }: RareRulesetsProps) {
+  const empty = !rulesets.some(isUsed)
+  return (
+    // The first of them unfolds the group.
+    <OptionalFieldset key={String(empty)} legend={legend} empty={empty} folded={children}>
+      <Group justify="space-between" align="flex-start" gap="xs" mb="xs">
+        <Text size="xs" c="dimmed" className="min-w-60 flex-1">
+          {children}
+        </Text>
+        {action}
+      </Group>
+      <DataTable embedded rows={rulesets} rowKey={rowKey} columns={columns} actions={actions} empty="" />
+    </OptionalFieldset>
+  )
+}
+
+interface AddRulesetProps {
+  noun: 'ruleset' | 'bridge ruleset'
+  /** All custom ones of this kind. */
+  rulesets: Queued<FirewallRuleset>[]
+  onClose: () => void
+}
+
+function AddRuleset({ noun, rulesets, onClose }: AddRulesetProps) {
+  const isBridge = noun === 'bridge ruleset'
+  const [family, setFamily] = useState<RuleFamily>(isBridge ? 'bridge' : 'ipv4')
   const [nameInput, setNameInput] = useState('')
   const [values, setValues] = useState<RulesetSettings>({ ...rulesetSettings(undefined), defaultAction: 'drop' })
 
@@ -112,13 +208,13 @@ function AddRuleset({ rulesets, onClose }: { rulesets: Queued<FirewallRuleset>[]
 
   return (
     <FormDrawer
-      title="Add ruleset"
+      title={`Add ${noun}`}
       dirty={id !== '' || values.description !== ''}
       onSubmit={() =>
         // Without any option, only the bare node creates the ruleset.
         queueChanges(ops.length > 0 ? ops : [{ op: 'set', path: rulesetPath(ref) }], {
           kind: 'new',
-          text: `${FAMILY_LABELS[family]} ruleset ${id}`,
+          text: rulesetTitle(ref),
         })
       }
       onClose={onClose}
@@ -131,17 +227,19 @@ function AddRuleset({ rulesets, onClose }: { rulesets: Queued<FirewallRuleset>[]
                 label="Name"
                 required
                 data-autofocus
-                placeholder={family === 'ipv6' ? 'WAN-LAN-v6' : 'WAN-LAN-v4'}
+                placeholder={isBridge ? 'CAMERAS' : family === 'ipv6' ? 'WAN-LAN-v6' : 'WAN-LAN-v4'}
                 value={nameInput}
                 onChange={setNameInput}
                 error={(submitted || id) && nameError()}
               />
-              <NativeSelect
-                label="Family"
-                value={family}
-                onChange={(e) => setFamily(e.target.value as FirewallFamily)}
-                data={FIREWALL_FAMILIES.map((value) => ({ value, label: FAMILY_LABELS[value] }))}
-              />
+              {!isBridge && (
+                <NativeSelect
+                  label="Family"
+                  value={family}
+                  onChange={(e) => setFamily(e.target.value as RuleFamily)}
+                  data={FIREWALL_FAMILIES.map((value) => ({ value, label: FAMILY_LABELS[value] }))}
+                />
+              )}
               <RulesetFields
                 rulesetRef={ref}
                 values={values}

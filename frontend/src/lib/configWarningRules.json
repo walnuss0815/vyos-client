@@ -1,10 +1,10 @@
 [
   {
     "id": "firewall-default-accept-{family}-{id}",
-    "query": "rulesets[?kind=='base' && (id=='input' || id=='forward') && (defaultAction=='accept' || defaultAction==null)]",
+    "query": "rulesets[?kind=='base' && family!='bridge' && (id=='input' || id=='forward') && (defaultAction=='accept' || defaultAction==null)]",
     "message": "Firewall {family} {id} chain's default action is \"accept\" - traffic not matched by any rule is allowed through.",
     "page": "/firewall/rulesets/{family}/base/{id}",
-    "description": "VyOS's own documented behavior: an unset default-action on a base chain defaults to accept, exactly as permissive as an explicit one, not a safer 'no policy yet' state (docs.vyos.io/.../firewall/ipv4.html). Custom chains and the output base chain (traffic the router itself originates, not traffic reaching it) are deliberately excluded - output defaulting to accept is the normal, expected case for nearly every router."
+    "description": "VyOS's own documented behavior: an unset default-action on a base chain defaults to accept, exactly as permissive as an explicit one, not a safer 'no policy yet' state (docs.vyos.io/.../firewall/ipv4.html). Custom chains, bridge chains (which are for special cases only) and the output base chain (traffic the router itself originates, not traffic reaching it) are deliberately excluded - output defaulting to accept is the normal, expected case for nearly every router."
   },
   {
     "id": "ssh-password-auth",
