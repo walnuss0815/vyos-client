@@ -164,7 +164,7 @@ export default function TelegrafForm({ name, config, onClose }: TelegrafFormProp
                             submitted={submitted}
                             placeholder="switch"
                             check={(name) => /[\s'"]/.test(name) && "Can't contain spaces or quotes."}
-                            hint="VyOS 2025.11 does not have this list yet."
+                            hint="VyOS 2026.11 and older don't have this list."
                           />
                           <TextField
                             label="Address"

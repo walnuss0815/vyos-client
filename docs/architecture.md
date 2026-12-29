@@ -385,7 +385,9 @@ interfaces every 2 seconds on every page and records the last 5
 minutes for every interface, so the Dashboard charts open pre-filled
 with whatever was recorded while the app was open. CPU, memory and
 storage need four op-mode commands, about a second on VyOS 2025.11, so
-they are polled every 10 seconds on pages other than the Dashboard.
+they are polled every 10 seconds on pages other than the Dashboard, and
+for the first time 10 seconds after the app was opened: the page itself
+comes first.
 
 While the browser tab is in the background, everything is polled every
 10 seconds. Browsers slow this down further after some minutes, and

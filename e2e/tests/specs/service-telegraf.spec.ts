@@ -55,6 +55,7 @@ test.afterEach(async () => {
 test('sends values with Telegraf through real VyOS commits', async ({ page }) => {
   test.setTimeout(180_000)
   const isNew = await vyosHas(...TELEGRAF, 'agent', 'debug')
+  const hasInputs = await vyosHas(...TELEGRAF, 'prometheus', 'input', 'e2e-switch')
   await setConfig([['vrf', 'name', 'e2etelegraf', 'table', '178']])
   await login(page)
   await page.goto('/service/monitoring')
@@ -97,11 +98,13 @@ test('sends values with Telegraf through real VyOS commits', async ({ page }) =>
   if (isNew) {
     await target('InfluxDB').getByRole('button', { name: 'Encryption' }).click()
     await target('InfluxDB').getByRole('checkbox', { name: "Don't check the certificate" }).check()
-    await telegraf.getByRole('button', { name: 'Also collect from other places' }).click()
-    const input = await addEntry(telegraf, 'address')
-    await textField(input, 'Name').fill('e2e-switch')
-    await textField(input, 'Address').fill('http://127.0.0.1:9342/metrics')
-    await input.getByLabel(/^Password/).fill('e2e-input-password')
+    if (hasInputs) {
+      await telegraf.getByRole('button', { name: 'Also collect from other places' }).click()
+      const input = await addEntry(telegraf, 'address')
+      await textField(input, 'Name').fill('e2e-switch')
+      await textField(input, 'Address').fill('http://127.0.0.1:9342/metrics')
+      await input.getByLabel(/^Password/).fill('e2e-input-password')
+    }
     await textField(telegraf, 'Collect values every').fill('5s')
     await textField(telegraf, 'Send values every').fill('5s')
     const tag = await addEntry(telegraf, 'tag')
@@ -136,7 +139,10 @@ test('sends values with Telegraf through real VyOS commits', async ({ page }) =>
     await telegraf.getByRole('checkbox', { name, exact: true }).uncheck()
   }
   await choiceField(telegraf, 'VRF').fill('')
-  if (isNew) await telegraf.getByRole('checkbox', { name: 'Also send the values of the FRR exporter' }).check()
+  if (isNew) {
+    if (!hasInputs) await telegraf.getByRole('button', { name: 'Also collect from other places' }).click()
+    await telegraf.getByRole('checkbox', { name: 'Also send the values of the FRR exporter' }).check()
+  }
   await queueSettings(telegraf)
   if (isNew) {
     await expect(page.getByText('VyOS will reject the next commit')).toBeVisible()
@@ -157,7 +163,7 @@ test('sends values with Telegraf through real VyOS commits', async ({ page }) =>
   await textField(target('Loki'), 'User name').fill('')
   await target('Loki').getByRole('button', { name: 'Remove Password' }).click()
   if (isNew) {
-    await telegraf.getByRole('button', { name: 'Remove address 1' }).click()
+    if (hasInputs) await telegraf.getByRole('button', { name: 'Remove address 1' }).click()
     await telegraf.getByRole('button', { name: 'Remove tag 1' }).click()
     await textField(telegraf, 'Collect values every').fill('')
   }

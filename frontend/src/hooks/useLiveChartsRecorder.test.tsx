@@ -46,7 +46,8 @@ function setup({ route = '/firewall', idleMs }: { route?: string; idleMs?: numbe
   /** How many observers ask for this polling - the router load the toggle exists to cut. */
   const pollers = (key: string, ms: number) => {
     const query = queryClient.getQueryCache().find({ queryKey: [key] })
-    return query?.observers.filter(({ options: { refetchInterval } }) => {
+    return query?.observers.filter(({ options: { refetchInterval, enabled } }) => {
+      if (enabled === false) return false
       const interval = typeof refetchInterval === 'function' ? refetchInterval(query) : refetchInterval
       return interval === ms
     }).length
@@ -83,10 +84,20 @@ describe('useLiveChartsRecorder', () => {
     expect(fastPollers()).toBe(1)
   })
 
-  it('records CPU, memory and storage on every page, but polls them less often', async () => {
-    const { usagePollers } = setup()
-    await waitFor(() => expect(useLiveChartsStore.getState().usage.cpu).toHaveLength(1))
-    expect(usagePollers()).toBe(1)
+  it('records CPU, memory and storage on every page, but later and less often', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const { usagePollers } = setup()
+      await firstPollSeen()
+      // The page that was opened comes first.
+      expect(useLiveChartsStore.getState().usage.cpu).toEqual([])
+      expect(usagePollers()).toBe(0)
+      await act(() => vi.advanceTimersByTimeAsync(SLOW_REFETCH_MS))
+      await waitFor(() => expect(useLiveChartsStore.getState().usage.cpu).toHaveLength(1))
+      expect(usagePollers()).toBe(1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('neither polls every 2s nor records while live charts are off', async () => {
@@ -136,10 +147,10 @@ describe('useLiveChartsRecorder', () => {
   })
 
   it('goes on more slowly in the background, longer than the idle time', async () => {
-    const { poll, fastPollers, slowPollers, usagePollers } = setup({ idleMs: 300 })
+    const { poll, fastPollers, slowPollers } = setup({ idleMs: 300 })
     await firstPollSeen()
     setVisibility('hidden')
-    expect([fastPollers(), slowPollers(), usagePollers()]).toEqual([0, 1, 1])
+    expect([fastPollers(), slowPollers()]).toEqual([0, 1])
     await sleep(400)
 
     await poll()
