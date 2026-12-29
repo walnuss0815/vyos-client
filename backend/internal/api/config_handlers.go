@@ -605,6 +605,10 @@ func (s *Server) undoAfterError(ctx context.Context, err error, confirmMinutes i
 var tracebackPattern = regexp.MustCompile(
 	`(?m)^Traceback \(most recent call last\):\n([ \t].*\n)*|\n?^(The above|During handling of the above) exception.*\n\n?`)
 
+// noWirelessCard is how VyOS fails for any Wi-Fi interface without a card.
+const noWirelessCard = "FileNotFoundError: [Errno 2] No such file or directory: '/sys/class/ieee80211'"
+
 func withoutTraceback(message string) string {
-	return tracebackPattern.ReplaceAllString(message, "")
+	message = tracebackPattern.ReplaceAllString(message, "")
+	return strings.ReplaceAll(message, noWirelessCard, "The router has no Wi-Fi card, or VyOS has no driver for it.")
 }

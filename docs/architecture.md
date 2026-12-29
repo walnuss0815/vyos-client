@@ -653,6 +653,37 @@ never at the live-chart cadence.
   with SIT and GRE between two ends on one router). An empty `nat` node is enough for
   that. The end outside of the VRF still receives.
 
+### Wi-Fi, mobile connections and 802.1X
+
+- VyOS checks little of a Wi-Fi network: hostapd refuses the rest, and the network just
+  doesn't start. `frontend/src/lib/wirelessForm.ts` therefore sets what has to fit
+  together: one choice for band and generation, and one for the width of the channel, which
+  is up to four options. Each combination was tried with virtual cards.
+- With WPA3 and no `capabilities`, the commit crashes. An empty `capabilities ht` is enough
+  to avoid that. The default of VyOS, WPA and WPA2 without a cipher, ends in TKIP, which
+  switches off everything newer than 802.11g.
+- As an access point, VyOS writes RADIUS servers without their address, so WPA Enterprise
+  doesn't work, on 2025.11 and on rolling. As a client, it only joins networks with WPA.
+- The Wi-Fi password is `passphrase` before 2026.11, and `password` since then.
+  `passwordLeaf` goes by what is configured, and otherwise by the version.
+- `security station-address mode accept` means everyone but those in `deny`, and `deny`
+  nobody but those in `accept`.
+- Without a Wi-Fi card, VyOS crashes before it checks anything. The backend replaces that
+  error with a sentence.
+- `GET /api/interfaces/wireless` asks for the connected devices of each network that is on
+  the air (0.3 seconds each). There is no list of nearby networks: a scan takes 5 to 13
+  seconds, interrupts the devices, and finds nothing from an access point.
+- `GET /api/interfaces/wwan` has the reception of the modems. 2025.11 prints it in the
+  format of the modem's own tool, so nothing is shown there.
+- Without a modem, each commit that changes a mobile connection waits for it for a minute,
+  longer than the app waits for VyOS. 2025.11 fails instead, also if it is disabled.
+- VyOS never sets a default route through an SSTP connection, although it has options for
+  it. It puts the interface into its VRF only with the next commit after it has connected.
+- 802.1X only works with a private key without a passphrase. VyOS rejects the others,
+  although it has an option for the passphrase. It also rejects an empty `eapol`.
+- Linux can simulate Wi-Fi cards that reach each other (`mac80211_hwsim`, part of the VyOS
+  image). The e2e test loads it, and connects a client to an access point.
+
 ### DMVPN
 
 - One page for two parts of the configuration: `protocols nhrp tunnel` and the

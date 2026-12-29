@@ -26,6 +26,7 @@ const ROWS: Row[] = [
     ['bridge', 'Bridge'],
     ['pseudo-ethernet', 'Pseudo-Ethernet interface', 'more/pseudo-ethernet'],
     ['virtual-ethernet', 'Virtual Ethernet interface', 'more/virtual-ethernet'],
+    ['wireless', 'Wi-Fi network', 'more/wireless'],
   ].flatMap(([type, kind, page = type]): Row[] => [
     [`interfaces ${type} *`, `${kind} $1`, `/interfaces/${page}`],
     [`interfaces ${type} * vif *`, 'VLAN $1.$2', `/interfaces/${page}`],
@@ -46,6 +47,8 @@ const ROWS: Row[] = [
   ['interfaces l2tpv3 *', 'L2TPv3 $1', '/interfaces/more/l2tpv3'],
   ['interfaces macsec *', 'MACsec $1', '/interfaces/more/macsec'],
   ['interfaces input *', 'Input interface $1', '/interfaces/more/input'],
+  ['interfaces wwan *', 'Mobile connection $1', '/interfaces/more/wwan'],
+  ['interfaces sstpc *', 'SSTP connection $1', '/interfaces/more/sstpc'],
   ['netns name *', 'Network namespace $1', '/interfaces/more/virtual-ethernet'],
   ['vrf name *', 'VRF $1', '/interfaces/vrfs'],
 

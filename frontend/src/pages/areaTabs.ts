@@ -127,6 +127,9 @@ export const MORE_PAGES = {
     { to: '/interfaces/more/pseudo-ethernet', title: 'Pseudo-Ethernet' },
     { to: '/interfaces/more/virtual-ethernet', title: 'Virtual Ethernet' },
     { to: '/interfaces/more/input', title: 'Input' },
+    { to: '/interfaces/more/wireless', title: 'Wi-Fi' },
+    { to: '/interfaces/more/wwan', title: 'Mobile (LTE and 5G)' },
+    { to: '/interfaces/more/sstpc', title: 'SSTP client' },
   ],
   system: [
     { to: '/system/more/tasks', title: 'Scheduled tasks' },

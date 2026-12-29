@@ -1,5 +1,6 @@
 import { entryOps, fieldOps, readFields, type FieldPaths } from './configOps'
 import { child, entriesOf } from './configTree'
+import { blankEapol, eapolOps, parseEapol, type EapolValues } from './eapol'
 import { hostAddressError, newNameError, numberError } from './fieldChecks'
 import { blankInterfaceOptions, interfaceOptionOps, parseInterfaceOptions, type InterfaceOptions } from './interfaceOptions'
 import type { VlanId, VlanType } from './interfaceParse'
@@ -157,6 +158,7 @@ export interface BondValues extends InterfaceOptions {
   evpnSegment: string
   evpnSystemMac: string
   evpnPreference: string
+  eapol: EapolValues
 }
 
 const blankBond: BondValues = {
@@ -175,9 +177,10 @@ const blankBond: BondValues = {
   evpnSegment: '',
   evpnSystemMac: '',
   evpnPreference: '',
+  eapol: blankEapol,
 }
 
-type BondFields = Omit<BondValues, keyof InterfaceOptions>
+type BondFields = Omit<BondValues, keyof InterfaceOptions | 'eapol'>
 
 const BOND_PATHS: FieldPaths<BondFields> = {
   members: ['member', 'interface'],
@@ -198,11 +201,16 @@ const BOND_PATHS: FieldPaths<BondFields> = {
 
 export const bondFormat: InterfaceFormat<BondValues> = {
   blank: blankBond,
-  parse: (node) => ({ ...readFields<BondFields>(node, blankBond, BOND_PATHS), ...parseInterfaceOptions(node) }),
+  parse: (node) => ({
+    ...readFields<BondFields>(node, blankBond, BOND_PATHS),
+    ...parseInterfaceOptions(node),
+    eapol: parseEapol(node),
+  }),
   toOps: (path, before, after) =>
     withNode(path, before, [
       ...interfaceOptionOps(path, before ?? blankBond, after),
       ...fieldOps<BondFields>(path, before ?? blankBond, after, BOND_PATHS),
+      ...eapolOps(path, before?.eapol ?? blankEapol, after.eapol),
     ]),
 }
 

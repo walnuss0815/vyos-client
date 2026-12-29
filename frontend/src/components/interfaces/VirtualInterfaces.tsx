@@ -1,4 +1,5 @@
 import { Alert, Badge, Button, Text } from '@mantine/core'
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useConnectionWarnings } from '../../hooks/useConnectionWarnings'
 import { useInterfaces } from '../../hooks/useInterfaces'
@@ -63,7 +64,10 @@ interface VirtualInterfacesProps<V extends InterfaceOptions> {
   stateColor?: (name: string, up: boolean) => string
   /** What the state means for this type, if "Up" and "Down" don't say it.
    * Gets the interface as it is on the router. */
-  describeState?: (iface: Named<V>, up: boolean) => { label: string; color: string }
+  describeState?: (iface: Named<V>, up: boolean, live: NetworkInterface) => { label: string; color: string }
+  /** What to say about an active interface that the router doesn't have, for
+   * types that only exist while they are connected. */
+  missingState?: { label: string; color: string }
 }
 
 /** The page for one type of interfaces that has no VLANs. */
@@ -72,6 +76,7 @@ export default function VirtualInterfaces<V extends InterfaceOptions>({
   columns = [],
   stateColor = (_, up) => (up ? 'green' : 'red'),
   describeState = ({ name }, up) => ({ label: up ? 'Up' : 'Down', color: stateColor(name, up) }),
+  missingState,
 }: VirtualInterfacesProps<V>) {
   const {
     node,
@@ -88,6 +93,7 @@ export default function VirtualInterfaces<V extends InterfaceOptions>({
   } = type
   const has = (field: 'addresses' | 'vrf') => !type.without?.includes(field)
   const { rows, node: queuedNode, data, loaded, isError } = useQueuedConfig('interfaces')
+  const queryClient = useQueryClient()
   const live = useInterfaces()
   const warnings = useConnectionWarnings(data?.data)
   const uses = useInterfaceUses()
@@ -109,10 +115,13 @@ export default function VirtualInterfaces<V extends InterfaceOptions>({
     return before === undefined ? live.data?.find((iface) => iface.name === name)?.mtu : undefined
   }
 
+  const isActive = (name: string) => name === only || onRouter.some((iface) => iface.name === name && !iface.disabled)
+  // After a commit, the last answer doesn't know a new interface yet.
+  const isOutdated = live.isError || (live.isFetching && queryClient.getQueryState(['interfaces'])?.isInvalidated)
+
   /** The state on the router. A new or disabled interface has none. */
   function liveOf(name: string): NetworkInterface | undefined {
-    const isActive = name === only || onRouter.some((iface) => iface.name === name && !iface.disabled)
-    return isActive ? live.data?.find((iface) => iface.name === name) : undefined
+    return isActive(name) ? live.data?.find((iface) => iface.name === name) : undefined
   }
 
   const allColumns: Column<Named<V>>[] = [
@@ -127,8 +136,11 @@ export default function VirtualInterfaces<V extends InterfaceOptions>({
       label: 'State',
       render: ({ name }: Named<V>) => {
         const iface = liveOf(name)
-        if (!iface) return
-        const state = describeState(onRouter.find((other) => other.name === name) ?? { ...format.blank, name }, isUp(iface))
+        const isMissing = !iface && live.data && !isOutdated && isActive(name)
+        const state = iface
+          ? describeState(onRouter.find((other) => other.name === name) ?? { ...format.blank, name }, isUp(iface), iface)
+          : isMissing && missingState
+        if (!state) return
         return (
           <Badge component="span" color={state.color} miw="max-content">
             {state.label}

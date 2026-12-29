@@ -220,6 +220,9 @@ loopback interface, created, changed and deleted),
 `interfaces-rare.spec.ts` (VLANs in VLANs and MACsec over a virtual cable to a VRF,
 both traced through, VXLAN, GENEVE, L2TPv3 and pseudo-Ethernet, and an input interface
 with a QoS policy, created, changed and deleted),
+`interfaces-wireless.spec.ts` (a Wi-Fi network with WPA3 and a client that connects to it,
+both on simulated cards, then on 5 GHz in a bridge, an SSTP client that connects to the
+server of the same router, and the settings of a mobile connection and 802.1X),
 `static-routes.spec.ts` (IPv4 and IPv6 routes, created, changed and
 deleted, and looked up in the live routes), `firewall.spec.ts` (an IPv4
 and an IPv6 ruleset with rules, a move, an IPv6 group and global options,
@@ -408,6 +411,10 @@ happened, not a real test failure; just retry once load settles.
 - **VPN tunnels that are up and connected users aren't covered**, because
   there is no second machine to connect. The parsers are tested with
   examples instead.
+- **Mobile connections and 802.1X** are only committed, because the VM has no modem and no
+  switch that asks for a certificate. On 2025.11, mobile connections aren't covered at all: it
+  fails to save them without a modem.
+- **Wi-Fi with a real card isn't covered**, only with simulated ones.
 - **DMVPN over IPsec and direct connections between spokes aren't covered**, because IPsec
   doesn't connect a router with itself. The spec only commits the IPsec profile.
 - **Files with settings for OpenConnect users aren't covered**, because VyOS wants them on

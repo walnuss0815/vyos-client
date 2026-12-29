@@ -204,5 +204,6 @@ func interfacesOutput(elapsed time.Duration) string {
 	}
 	interfaces = append(interfaces, virtualInterfacesOutput(elapsed)...)
 	interfaces = append(interfaces, rareInterfacesOutput()...)
+	interfaces = append(interfaces, wirelessOutput(elapsed)...)
 	return mustJSON(addInternetAccess(interfaces, elapsed))
 }

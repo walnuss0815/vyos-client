@@ -3,7 +3,6 @@ import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { ipAddressError, numberError } from '../../lib/fieldChecks'
 import {
   DEFAULT_PPPOE_MTU,
-  loginErrors,
   mruError,
   pppoePath,
   sourceError,
@@ -13,12 +12,12 @@ import {
 import CheckField from '../CheckField'
 import InterfaceField from '../InterfaceField'
 import OptionalFieldset from '../OptionalFieldset'
-import SecretField from '../SecretField'
 import TextField from '../TextField'
 import VrfField from '../VrfField'
 import DhcpClientFields from './DhcpClientFields'
 import type { TypeFieldsProps } from './InterfaceForm'
 import InterfaceOptionFields from './InterfaceOptionFields'
+import LoginFields from './LoginFields'
 
 type Props = TypeFieldsProps<PppoeValues>
 
@@ -36,30 +35,17 @@ export function PppoeFields(props: Props) {
   const { tree } = node((tree) => ({ tree }), ['interfaces'])
   const field = fieldOf(props)
   const source = values.source.trim()
-  const login = submitted ? loginErrors(values) : {}
   const warnings = source ? sourceWarnings(name, source, tree) : []
 
   return (
     <>
-      <SimpleGrid cols={2} spacing="xs">
-        <TextField
-          label="User name"
-          {...field('username')}
-          error={
-            /^\p{ASCII}{0,128}$/u.test(values.username) ? login.username : 'Use at most 128 characters without accents.'
-          }
-          hint="From your provider. Often has several parts, such as a customer number and an ending with @."
-        />
-        <SecretField
-          label="Password"
-          {...field('password')}
-          isSet={values.isSet.password}
-          path={pppoePath(name, 'authentication', 'password')}
-          error={
-            /^[ -~]{0,512}$/.test(values.password ?? '') ? login.password : 'Use at most 512 characters without accents.'
-          }
-        />
-      </SimpleGrid>
+      <LoginFields
+        values={values}
+        update={props.update}
+        submitted={submitted}
+        path={pppoePath(name)}
+        usernameHint="From your provider. Often has several parts, such as a customer number and an ending with @."
+      />
       <InterfaceField
         label="Connect through"
         required

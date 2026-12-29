@@ -7,8 +7,8 @@ export const OTHER_WORDS: Record<string, string> = {
   '/interfaces/live': 'link speed traffic',
   '/interfaces/neighbors': 'arp ndp devices mac',
   '/interfaces/ethernet':
-    'vlan qinq 802.1ad port wan dhcp client prefix delegation speed duplex flow control offload gro tso ring buffer interrupt coalescing network card nic ethtool mirror redirect proxy arp source validation',
-  '/interfaces/bonding': 'qinq lag lacp link aggregation arp monitor evpn multihoming',
+    'vlan qinq 802.1ad port wan dhcp client prefix delegation speed duplex flow control offload gro tso ring buffer interrupt coalescing network card nic ethtool mirror redirect proxy arp source validation 802.1x eapol certificate',
+  '/interfaces/bonding': 'qinq lag lacp link aggregation arp monitor evpn multihoming 802.1x eapol',
   '/interfaces/bridge': 'switch vlan trunk access port tagged untagged native isolated stp spanning tree bpdu guard igmp snooping',
   '/interfaces/wireguard': 'vpn tunnel peer wg qr code',
   '/interfaces/openvpn': 'vpn tunnel server client site-to-site vtun ovpn provider totp mfa push route',
@@ -23,6 +23,10 @@ export const OTHER_WORDS: Record<string, string> = {
   '/interfaces/more/pseudo-ethernet': 'peth macvlan second mac address anycast gateway',
   '/interfaces/more/virtual-ethernet': 'veth pair cable vrf netns network namespace',
   '/interfaces/more/input': 'ifb redirect shaping incoming download qos',
+  '/interfaces/more/wireless':
+    'wifi wlan wireless access point ssid hotspot wpa wpa2 wpa3 wep radius channel band 802.11 country station client guest hostapd',
+  '/interfaces/more/wwan': 'wwan lte 5g 4g umts cellular modem sim apn internet access backup',
+  '/interfaces/more/sstpc': 'vpn windows sstp client dial-up',
   '/protocols/live': 'routing table',
   '/protocols/static': 'default route gateway routing tables',
   '/firewall/rulesets': 'rules connection state rate limit log countries geoip asn raw prerouting notrack untracked bridge firewall layer 2 mac vlan ethernet',

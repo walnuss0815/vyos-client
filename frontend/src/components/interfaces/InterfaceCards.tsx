@@ -39,15 +39,17 @@ export interface InterfaceType<V extends InterfaceOptions> {
   kind: string
   format: InterfaceFormat<V>
   /** What the card says about the options that only this type has. */
-  describe?: (iface: V) => (string | false)[]
+  describe?: (iface: V & { name: string }) => (string | false | undefined)[]
+  /** Shown next to the name, such as its live state. */
+  badges?: (iface: V & { name: string }) => ReactNode
   Fields?: ComponentType<TypeFieldsProps<V>>
   /** The less common fields, if there are more than CommonOptions. */
   Options?: ComponentType<TypeFieldsProps<V>>
   /** Shown in the card above the VLANs, if there is something to show. */
-  table?: (iface: V) => ReactNode
+  table?: (iface: V & { name: string }) => ReactNode
   /** Why the interface doesn't work with VLANs of these numbers, if it
    * doesn't. */
-  problem?: (iface: V, vlans: string[]) => string | undefined
+  problem?: (iface: V & { name: string }, vlans: string[]) => string | undefined
   /** What the names of new interfaces start with, such as "bond". */
   prefix?: string
   /** For hardware: which of the router's interfaces are of this type. They
@@ -161,6 +163,7 @@ export default function InterfaceCards<V extends InterfaceOptions>({ type }: { t
               {iface.disabled && <Badge color="gray">Disabled</Badge>}
               {isMissing(iface.name) && <Badge color="red">Not present</Badge>}
               <BondBadge name={iface.name} interfaces={live.data} />
+              {type.badges?.(iface)}
             </>
           )}
           details={(iface) => (
@@ -337,7 +340,7 @@ function withPorts<V extends InterfaceOptions>(
   ].sort((a, b) => compareNames(a.name, b.name))
 }
 
-function describe(iface: InterfaceOptions, options: (string | false)[] = []) {
+function describe(iface: InterfaceOptions, options: (string | false | undefined)[] = []) {
   const { addresses, vrf, mtu, mac, redirect, mirrorIngress, mirrorEgress, noForwardingIpv4, noForwardingIpv6 } = iface
   const copies = [...new Set([mirrorIngress, mirrorEgress].filter(Boolean))]
   const unrouted = [noForwardingIpv4 && 'IPv4', noForwardingIpv6 && 'IPv6'].filter(Boolean)

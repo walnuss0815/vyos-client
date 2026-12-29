@@ -170,6 +170,8 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /api/interfaces/{name}/link-changes", authed(s.handleLinkChanges))
 	mux.Handle("GET /api/interfaces/{name}/card", authed(s.handleEthernetCard))
 	mux.Handle("GET /api/interfaces/wireguard", authed(s.handleWireGuard))
+	mux.Handle("GET /api/interfaces/wireless", authed(s.handleWireless))
+	mux.Handle("GET /api/interfaces/wwan", authed(s.handleModems))
 	mux.Handle("GET /api/interfaces/openvpn", authed(s.handleOpenVPN))
 	mux.Handle("GET /api/bridges/macs", authed(s.handleBridgeMACs))
 	mux.Handle("GET /api/routes", authed(s.handleRoutes))

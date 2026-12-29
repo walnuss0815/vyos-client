@@ -59,6 +59,9 @@ const PseudoEthernetPage = lazyPage(() => import('./pages/interfaces/PseudoEther
 const VirtualEthernetPage = lazyPage(() => import('./pages/interfaces/VirtualEthernetPage'))
 const VxlanPage = lazyPage(() => import('./pages/interfaces/VxlanPage'))
 const EthernetPage = lazyPage(() => import('./pages/interfaces/EthernetPage'))
+const SstpcPage = lazyPage(() => import('./pages/interfaces/SstpcPage'))
+const WirelessPage = lazyPage(() => import('./pages/interfaces/WirelessPage'))
+const WwanPage = lazyPage(() => import('./pages/interfaces/WwanPage'))
 const LiveStatePage = lazyPage(() => import('./pages/interfaces/LiveStatePage'))
 const LoopbackPage = lazyPage(() => import('./pages/interfaces/LoopbackPage'))
 const InterfacesMorePage = lazyPage(() => import('./pages/interfaces/MorePage'))
@@ -242,6 +245,9 @@ export default function App() {
               <Route path="pseudo-ethernet" element={<PseudoEthernetPage />} />
               <Route path="virtual-ethernet" element={<VirtualEthernetPage />} />
               <Route path="input" element={<InputPage />} />
+              <Route path="wireless" element={<WirelessPage />} />
+              <Route path="wwan" element={<WwanPage />} />
+              <Route path="sstpc" element={<SstpcPage />} />
             </Route>
           </Route>
 

@@ -152,3 +152,45 @@ func TestOpenVPN_LogsNoUsers(t *testing.T) {
 		t.Errorf("the log contains a user: %s", log.String())
 	}
 }
+
+// The addresses of devices are for the page, but not for the log.
+func TestWirelessAndModems(t *testing.T) {
+	e := newTestEnv(t)
+	var log bytes.Buffer
+	e.apiServer.Logger = slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	get := func(path string, status int, want string) {
+		t.Helper()
+		resp := e.doJSON(t, http.MethodGet, path, nil)
+		b, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if got := strings.TrimSpace(string(b)); resp.StatusCode != status || (want != "" && got != want) {
+			t.Errorf("%s = %d %s, want %d and exactly %s", path, resp.StatusCode, got, status, want)
+		}
+	}
+	const wireless, modems = "/api/interfaces/wireless", "/api/interfaces/wwan"
+	get(wireless, http.StatusUnauthorized, "")
+	get(modems, http.StatusUnauthorized, "")
+	e.login(t)
+
+	show := e.fakeVyOS.ShowOutputs
+	// Only what is on the air is asked for, and no VLANs.
+	show["interfaces kernel json"] = `[{"ifname":"eth1","operstate":"UP"},{"ifname":"wlan0","operstate":"DOWN"},` +
+		`{"ifname":"wlan1","operstate":"UP"},{"ifname":"wlan1.5","operstate":"UP"},{"ifname":"wwan0"},{"ifname":"wwan1"}]`
+	show["interfaces wireless wlan1 stations"] = "Station            Signal    RX bytes    RX packets    TX bytes    TX packets\n" +
+		"-----------------  --------  ----------  ------------  ----------  ------------\n" +
+		"02:00:00:00:02:02  -30       1875        19            866         9\n"
+	get(wireless, http.StatusOK, `{"interfaces":[{"name":"wlan1","devices":[{"mac":"02:00:00:00:02:02","signal":-30,"received":1875,"sent":866}]}]}`)
+	show["interfaces wwan wwan0 signal"] = "Access technology:  lte\nSignal quality:     67%\nOperator:           n/a\nIMEI: 490154203237518\n"
+	show["interfaces wwan wwan1 signal"] = "No modem found for interface \"wwan1\"\n"
+	get(modems, http.StatusOK, `{"modems":[{"interface":"wwan0","technology":"lte","signal":"67%"}]}`)
+
+	show["interfaces wireless wlan1 stations"] = "02:00:00:00:02:02 in a new format\n"
+	get(wireless, http.StatusBadGateway, `{"error":"failed fetching the Wi-Fi devices"}`)
+	e.fakeVyOS.ShowErrors["interfaces wireless wlan1 stations"] = "Traceback: 02:00:00:00:02:02"
+	get(wireless, http.StatusUnprocessableEntity, `{"error":"VyOS could not list the Wi-Fi devices"}`)
+	e.fakeVyOS.ShowErrors["interfaces wwan wwan0 signal"] = "Traceback: 490154203237518"
+	get(modems, http.StatusUnprocessableEntity, `{"error":"VyOS could not list the state of the modem"}`)
+	if strings.Contains(log.String(), "02:00:00") || strings.Contains(log.String(), "490154") {
+		t.Errorf("the log contains a device: %s", log.String())
+	}
+}
