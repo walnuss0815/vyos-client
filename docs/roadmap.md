@@ -26,7 +26,7 @@ an entry.
 | PKI | Certificate Authorities, Certificates (also with ACME), Key Material (also for OpenSSH and OpenVPN), Defaults | - |
 | Service | DHCP server (also with client classes, updates of a DNS server and high availability), relay and leases, DHCPv6 server, relay and leases, router advertisements, NDP proxy, DNS forwarding with own records, Dynamic DNS, mDNS repeater, HTTPS API, SSH, console server, LLDP, SNMP, monitoring (Prometheus, Zabbix, network events), NTP, TFTP server, broadcast relay, event handler | webproxy, config-sync, IPoE and PPPoE server, Suricata, Telegraf, the blackbox exporter, SLA, stunnel, AWS gateway load balancer |
 | Container | Containers, Networks, Registries, Images | - |
-| System | General, Hardware, Users (also with one-time codes), Syslog, History, Backup, Power, Images, Upgrades; under More: scheduled tasks, commit archive, login options, RADIUS and TACACS+, system options | conntrack, IP and IPv6 options, flow accounting, sFlow |
+| System | General, Hardware, Users (also with one-time codes), Syslog, History, Backup, Power, Images, Upgrades; under More: scheduled tasks, commit archive, login options, RADIUS and TACACS+, system options, connection tracking, traffic export (NetFlow and sFlow), IP options with those of the routing service | - |
 | Diagnostics | Ping, Traceroute, Connections, Processes | - |
 | Logs, Files | logs of the router and its containers, `/config` and `/var/log` (read-only) | - |
 

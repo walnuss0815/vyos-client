@@ -155,9 +155,10 @@ export function ActionFields(props: RuleFieldsProps) {
       <Stack gap="xs">
         <Text size="xs" c="dimmed">
           The router answers new TCP connections itself, and only passes on those that are real. That also needs a rule
-          with the action notrack for the SYN packets of this service in the raw ruleset prerouting and, in the Config
-          Tree, tcp loose disabled under system conntrack. Invalid packets must not have an action in Global Options.
-          Choose a destination port, otherwise this affects all TCP connections, also to the router.
+          with the action notrack for the SYN packets of this service in the raw ruleset prerouting and, in System &gt;
+          More &gt; Connection tracking, that connections already open aren't picked up. Invalid packets must not have an
+          action in Global Options. Choose a destination port, otherwise this affects all TCP connections, also to the
+          router.
         </Text>
         <SimpleGrid {...columns(2)}>
           <TextField
@@ -483,12 +484,34 @@ export function LimitFields(props: RuleFieldsProps) {
   )
 }
 
+export function TcpFlagFields(props: Pick<RuleFieldsProps, 'values' | 'onChange'>) {
+  const { tcpFlags, tcpFlagsUnset } = props.values
+  const both = tcpFlags.filter((flag) => tcpFlagsUnset.includes(flag))
+  return (
+    <>
+      <CheckGroupField
+        label="TCP flags that are set"
+        options={TCP_FLAGS}
+        value={tcpFlags}
+        onChange={(tcpFlags) => props.onChange({ tcpFlags })}
+        hint="Needs the protocol tcp. The first packet of a connection has syn, but not ack."
+      />
+      <CheckGroupField
+        label="TCP flags that are not set"
+        options={TCP_FLAGS}
+        value={tcpFlagsUnset}
+        onChange={(tcpFlagsUnset) => props.onChange({ tcpFlagsUnset })}
+        error={both.length > 0 && `Can't be set and not set: ${both.join(', ')}.`}
+      />
+    </>
+  )
+}
+
 export function IcmpTcpFields(props: RuleFieldsProps) {
   const { family, can, values } = props
   const field = fieldsOf(props)
   const icmpType = values.icmpType.trim()
   const hasName = values.icmpTypeName.trim() !== ''
-  const bothFlags = values.tcpFlags.filter((flag) => values.tcpFlagsUnset.includes(flag))
 
   return (
     <OptionalFieldset
@@ -545,18 +568,7 @@ export function IcmpTcpFields(props: RuleFieldsProps) {
             hint="Matches only this kind of message, by name or number, such as echo-request for a ping."
           />
         )}
-        <CheckGroupField
-          label="TCP flags that are set"
-          options={TCP_FLAGS}
-          {...field('tcpFlags')}
-          hint="Needs the protocol tcp. The first packet of a connection has syn, but not ack."
-        />
-        <CheckGroupField
-          label="TCP flags that are not set"
-          options={TCP_FLAGS}
-          {...field('tcpFlagsUnset')}
-          error={bothFlags.length > 0 && `Can't be set and not set: ${bothFlags.join(', ')}.`}
-        />
+        <TcpFlagFields {...props} />
         <TextField
           label="TCP segment size (MSS)"
           placeholder="any"

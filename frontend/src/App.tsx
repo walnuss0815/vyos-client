@@ -125,10 +125,12 @@ const SshPage = lazyPage(() => import('./pages/service/SshPage'))
 const TftpPage = lazyPage(() => import('./pages/service/TftpPage'))
 const BackupPage = lazyPage(() => import('./pages/system/BackupPage'))
 const CommitArchivePage = lazyPage(() => import('./pages/system/CommitArchivePage'))
+const ConntrackPage = lazyPage(() => import('./pages/system/ConntrackPage'))
 const GeneralPage = lazyPage(() => import('./pages/system/GeneralPage'))
 const HardwarePage = lazyPage(() => import('./pages/system/HardwarePage'))
 const HistoryPage = lazyPage(() => import('./pages/system/HistoryPage'))
 const SystemImagesPage = lazyPage(() => import('./pages/system/ImagesPage'))
+const SystemIpOptionsPage = lazyPage(() => import('./pages/system/IpOptionsPage'))
 const LoginOptionsPage = lazyPage(() => import('./pages/system/LoginOptionsPage'))
 const SystemMorePage = lazyPage(() => import('./pages/system/MorePage'))
 const SystemOptionsPage = lazyPage(() => import('./pages/system/OptionsPage'))
@@ -136,6 +138,7 @@ const PowerPage = lazyPage(() => import('./pages/system/PowerPage'))
 const RemoteLoginPage = lazyPage(() => import('./pages/system/RemoteLoginPage'))
 const SyslogPage = lazyPage(() => import('./pages/system/SyslogPage'))
 const TasksPage = lazyPage(() => import('./pages/system/TasksPage'))
+const TrafficExportPage = lazyPage(() => import('./pages/system/TrafficExportPage'))
 const UpgradesPage = lazyPage(() => import('./pages/system/UpgradesPage'))
 const UsersPage = lazyPage(() => import('./pages/system/UsersPage'))
 const IpsecCryptoPage = lazyPage(() => import('./pages/vpn/IpsecCryptoPage'))
@@ -339,6 +342,9 @@ export default function App() {
               <Route path="login" element={<LoginOptionsPage />} />
               <Route path="remote-login" element={<RemoteLoginPage />} />
               <Route path="options" element={<SystemOptionsPage />} />
+              <Route path="conntrack" element={<ConntrackPage />} />
+              <Route path="traffic-export" element={<TrafficExportPage />} />
+              <Route path="ip" element={<SystemIpOptionsPage />} />
             </Route>
           </Route>
           <Route path="/container" element={<ContainerLayout />}>

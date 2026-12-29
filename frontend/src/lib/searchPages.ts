@@ -65,6 +65,11 @@ export const OTHER_WORDS: Record<string, string> = {
   '/system/more/remote-login': 'aaa authentication central users',
   '/system/more/options':
     'sysctl kernel parameters proxy keyboard layout watchdog kdump performance tuned serial console lcd fips hugepages logrotate mitigations',
+  '/system/more/conntrack':
+    'conntrack sessions table size full limit helper alg ftp sip pptp timeouts flow accounting notrack log connections',
+  '/system/more/traffic-export': 'ipfix flow accounting collector who uses the bandwidth ntopng',
+  '/system/more/ip':
+    'frr ecmp multipath hashing load sharing arp neighbor table size dad forwarding mss probing path mtu route map import table snmp bmp irdp',
   '/diagnostics/connections': 'conntrack sessions',
 }
 

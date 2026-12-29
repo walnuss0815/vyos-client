@@ -114,7 +114,13 @@ export default function DashboardPage() {
           <Fact
             label="Connections"
             query={connections}
-            value={connections.data?.count.toLocaleString('en')}
+            value={
+              connections.data && (
+                <Anchor component={Link} to="/system/more/conntrack" inherit>
+                  {connections.data.count.toLocaleString('en')}
+                </Anchor>
+              )
+            }
             detail={connections.maximum && `of ${connections.maximum.toLocaleString('en')}`}
           />
         </dl>

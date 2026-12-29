@@ -128,6 +128,16 @@ export function readEntries<E extends object, K extends keyof E>(
   )
 }
 
+/** The names of the flags below a node, such as those of `modules`. */
+export const readFlags = (node: unknown): string[] => (isRecord(node) ? Object.keys(node) : [])
+
+/** What to queue to set only the flags `after` below the node at `path`, which
+ * goes with its last flag. */
+export function flagOps(path: string[], before: string[], after: string[]): ConfigOp[] {
+  if (after.length === 0 && before.length > 0) return [{ op: 'delete', path }]
+  return multiValueDiffOps(path, before, after).map(({ op, value = '' }) => ({ op, path: [...path, value] }))
+}
+
 function valueOps(path: string[], before: FieldValue, after: FieldValue): ConfigOp[] {
   if (Array.isArray(after)) return multiValueDiffOps(path, Array.isArray(before) ? before : [], after)
   if (after === before || after === undefined) return []

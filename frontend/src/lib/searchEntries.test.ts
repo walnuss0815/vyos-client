@@ -77,7 +77,9 @@ const CONFIG = {
     login: { user: { anna: { 'full-name': 'Anna Example' } }, radius: { server: { '192.0.2.99': {} } } },
     'task-scheduler': { task: { nightly: {} } },
     option: { 'keyboard-layout': 'de' },
-    conntrack: { 'table-size': '1000' },
+    wireless: { 'country-code': 'de' },
+    conntrack: { ignore: { ipv4: { rule: { 10: { description: 'busy resolver' } } } } },
+    'flow-accounting': { netflow: { server: { '192.0.2.66': {} } } },
   },
 }
 
@@ -135,6 +137,8 @@ describe('searchEntries', () => {
     ['anna', 'System: User anna -> /system/users'],
     ['edge', 'System: Host name -> /system/general'],
     ['192.0.2.53', 'System: DNS servers -> /system/general'],
+    ['busy resolver', 'System: IPv4 tracking exception 10 -> /system/more/conntrack'],
+    ['192.0.2.66', 'System: NetFlow collector 192.0.2.66 -> /system/more/traffic-export'],
   ])('finds "%s" on its page', (query, expected) => {
     expect(first(query)).toBe(expected)
   })
@@ -147,7 +151,7 @@ describe('searchEntries', () => {
     ['mtu macsec0', 'Config Tree: interfaces macsec macsec0'],
     ['02:00:00:00:00:42', 'Config Tree: interfaces macsec macsec0 security static peer phone'],
     ['192.0.2.9', 'Config Tree: protocols ospf neighbor 192.0.2.9'],
-    ['table-size', 'Config Tree: system conntrack'],
+    ['country-code', 'Config Tree: system wireless'],
   ])('finds "%s", which has no page, in the Config Tree', (query, expected) => {
     expect(first(query)?.split(' -> ')[0]).toBe(expected)
   })

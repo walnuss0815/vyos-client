@@ -119,6 +119,9 @@ export const MORE_PAGES = {
     { to: '/system/more/login', title: 'Login options' },
     { to: '/system/more/remote-login', title: 'RADIUS and TACACS+' },
     { to: '/system/more/options', title: 'System options' },
+    { to: '/system/more/conntrack', title: 'Connection tracking' },
+    { to: '/system/more/traffic-export', title: 'Traffic export (NetFlow and sFlow)' },
+    { to: '/system/more/ip', title: 'IP options' },
   ],
 }
 

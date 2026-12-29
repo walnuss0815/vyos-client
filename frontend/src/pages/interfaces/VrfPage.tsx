@@ -1,23 +1,20 @@
-import { Alert, Badge, Button, SimpleGrid, Stack } from '@mantine/core'
+import { Alert, Badge, Button, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { AreaAction } from '../../components/AreaLayout'
 import CheckField from '../../components/CheckField'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
-import EntriesField from '../../components/EntriesField'
 import FormDrawer from '../../components/FormDrawer'
 import LoadState from '../../components/LoadState'
 import OptionalFieldset from '../../components/OptionalFieldset'
+import RouteMapsField from '../../components/RouteMapsField'
 import RowAction from '../../components/RowAction'
 import Section from '../../components/Section'
-import SelectField from '../../components/SelectField'
 import SettingsForm from '../../components/SettingsForm'
-import SuggestField from '../../components/SuggestField'
 import TextField from '../../components/TextField'
-import { usePolicyNames } from '../../hooks/usePolicyNames'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { descriptionError, numberError } from '../../lib/fieldChecks'
-import { keptEntries, missingError } from '../../lib/formFields'
+import { keptEntries } from '../../lib/formFields'
 import { vrfPath } from '../../lib/interfaceParse'
 import type { Queued } from '../../lib/queuedRows'
 import { compareNumbers, compareStrings } from '../../lib/sortable'
@@ -28,7 +25,7 @@ import {
   VRF_PROTOCOLS,
   vrfServicesToOps,
   vrfToOps,
-  type VrfFamily,
+  type IpFamilyOptions,
   type VrfSettings,
 } from '../../lib/vrfForm'
 import { isValidVyOSIdentifier } from '../../lib/vyosIdentifier'
@@ -219,13 +216,12 @@ function VrfForm({ vrf, vrfs, onClose }: VrfFormProps) {
 
 interface VrfFamilyFieldsProps {
   family: 'ipv4' | 'ipv6'
-  values: VrfFamily
-  onChange: (values: VrfFamily) => void
+  values: IpFamilyOptions
+  onChange: (values: IpFamilyOptions) => void
   submitted: boolean
 }
 
 function VrfFamilyFields({ family, values, onChange, submitted }: VrfFamilyFieldsProps) {
-  const routeMaps = usePolicyNames()('route-map')
   const label = family === 'ipv4' ? 'IPv4' : 'IPv6'
   const { noForwarding, noDefaultNextHop, protocols } = values
 
@@ -244,45 +240,14 @@ function VrfFamilyFields({ family, values, onChange, submitted }: VrfFamilyField
           onChange={(noDefaultNextHop) => onChange({ ...values, noDefaultNextHop })}
           hint="A route whose next hop only the default route leads to is then not used. For routing protocols such as BGP."
         />
-        <EntriesField
-          legend="Route maps"
+        <RouteMapsField
           entryName={`${label} route map`}
+          options={VRF_PROTOCOLS[family]}
           entries={protocols}
           onChange={(protocols) => onChange({ ...values, protocols })}
-          blank={() => ({ protocol: '', routeMap: '' })}
-        >
-          {(entry, change, isNew) => (
-            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
-              <SelectField
-                label="Routes from"
-                disabled={!isNew}
-                options={VRF_PROTOCOLS[family]}
-                labels={{ any: 'all sources' }}
-                empty="Choose a source"
-                value={entry.protocol}
-                onChange={(protocol) => change({ protocol })}
-                error={
-                  (submitted && !entry.protocol && 'Choose a source.') ||
-                  (entry.protocol &&
-                    protocols.filter(({ protocol }) => protocol === entry.protocol).length > 1 &&
-                    'Already in the list.')
-                }
-              />
-              <SuggestField
-                label="Route map"
-                required
-                suggestions={routeMaps}
-                value={entry.routeMap}
-                onChange={(routeMap) => change({ routeMap })}
-                error={
-                  (submitted && !entry.routeMap.trim() && 'Choose a route map.') ||
-                  missingError(entry.routeMap.trim(), routeMaps, 'route map')
-                }
-                hint="Decides which of these routes the VRF really uses, and can change them."
-              />
-            </SimpleGrid>
-          )}
-        </EntriesField>
+          submitted={submitted}
+          hint="Decides which of these routes the VRF really uses, and can change them."
+        />
       </Stack>
     </OptionalFieldset>
   )

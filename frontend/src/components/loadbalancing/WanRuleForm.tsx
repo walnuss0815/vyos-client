@@ -1,20 +1,19 @@
 import { Fieldset, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
-import { descriptionError, ipv4Error, numberError, portListError } from '../../lib/fieldChecks'
+import { descriptionError, numberError } from '../../lib/fieldChecks'
 import { fieldOf, missingError, type FormState } from '../../lib/formFields'
-import { BLANK_WAN_RULE, wanRuleToOps, type WanMatch, type WanRule } from '../../lib/loadBalancingWanForm'
+import { BLANK_WAN_RULE, wanRuleToOps, type WanRule } from '../../lib/loadBalancingWanForm'
 import type { Queued } from '../../lib/queuedRows'
 import { nextRuleNumber, ruleNumberError } from '../../lib/ruleNumbers'
 import { queueChanges } from '../../store/pendingChanges'
 import CheckField from '../CheckField'
 import EntriesField from '../EntriesField'
-import FirewallGroupField from '../FirewallGroupField'
 import FormDrawer from '../FormDrawer'
-import OptionalFieldset from '../OptionalFieldset'
 import SelectField from '../SelectField'
 import SuggestField from '../SuggestField'
 import TextField from '../TextField'
+import TrafficMatchFields from '../TrafficMatchFields'
 
 const PROTOCOLS = ['all', 'tcp', 'udp', 'tcp_udp', 'icmp', 'gre', 'esp', 'ah']
 const PROTOCOLS_WITH_PORTS = ['tcp', 'udp', 'tcp_udp']
@@ -155,57 +154,16 @@ export default function WanRuleForm({ rule, rules, wanInterfaces, onClose }: Wan
             />
           </Stack>
 
-          <MatchFields legend="Source" values={source} onChange={(match) => update('source', match)} />
-          <MatchFields legend="Destination" values={destination} onChange={(match) => update('destination', match)} />
+          <TrafficMatchFields legend="Source" values={source} onChange={(match) => update('source', match)} />
+          <TrafficMatchFields
+            legend="Destination"
+            values={destination}
+            onChange={(match) => update('destination', match)}
+          />
           {!exclude && <LimitFields values={values} update={update} />}
         </Stack>
       )}
     </FormDrawer>
-  )
-}
-
-interface MatchFieldsProps {
-  legend: string
-  values: WanMatch
-  onChange: (values: WanMatch) => void
-}
-
-function MatchFields({ legend, values, onChange }: MatchFieldsProps) {
-  const field = (key: keyof WanMatch) => ({
-    value: values[key],
-    onChange: (value: string) => onChange({ ...values, [key]: value }),
-  })
-  const others = [values.address, values.addressGroup, values.networkGroup, values.domainGroup].filter(Boolean)
-  const groupError = (group: string) =>
-    group && others.length > 1 && "Can't be combined with an address or another group of addresses."
-
-  return (
-    <OptionalFieldset legend={legend} empty={Object.values(values).every((value) => value === '')}>
-      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
-        <TextField
-          label="Address"
-          placeholder="any"
-          {...field('address')}
-          error={ipv4Error(values.address, { range: true, negate: true })}
-          hint="An address, a range like 192.0.2.1-192.0.2.9 or a prefix like 192.0.2.0/24. With ! in front, everything but that."
-        />
-        <TextField
-          label="Port"
-          placeholder="any"
-          {...field('port')}
-          error={portListError(values.port)}
-          hint="For example 443, http or 80,8000-8010. With ! in front, everything but those."
-        />
-        <FirewallGroupField type="address-group" {...field('addressGroup')} error={groupError(values.addressGroup)} />
-        <FirewallGroupField type="network-group" {...field('networkGroup')} error={groupError(values.networkGroup)} />
-        <FirewallGroupField type="domain-group" {...field('domainGroup')} error={groupError(values.domainGroup)} />
-        <FirewallGroupField
-          type="port-group"
-          {...field('portGroup')}
-          error={values.portGroup && values.port && "Can't be combined with a port."}
-        />
-      </SimpleGrid>
-    </OptionalFieldset>
   )
 }
 
