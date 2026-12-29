@@ -24,9 +24,8 @@
 //
 // covered.txt has the options with a field, and those that were tested although
 // no field was found. tested.txt has the options that the e2e tests committed,
-// each with the keys of the versions, because some tests skip steps on older
-// ones. A new Stream release shifts the keys: they are wrong until the next
-// `update`.
+// each with the versions, because some tests skip steps on older ones: the tag
+// of a Stream release, or `rolling`, whose tag changes with each update.
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -91,7 +90,7 @@ const readLines = (path) => readFileSync(path, 'utf8').split('\n').filter(Boolea
 
 const readCovered = () => new Set(readLines(coveredFile))
 
-/** The keys of the versions that each option was tested on. */
+/** The names of the versions that each option was tested on. */
 function readTested() {
   return new Map(
     readLines(testedFile).map((line) => {
@@ -101,7 +100,7 @@ function readTested() {
   )
 }
 
-const testedOn = (key) => new Set([...readTested()].filter(([, on]) => on.includes(key)).map(([option]) => option))
+const testedOn = ({ name }) => new Set([...readTested()].filter(([, on]) => on.includes(name)).map(([option]) => option))
 
 function readFields() {
   const hint = 'Run `npm run fields` in frontend/ first.'
@@ -117,6 +116,23 @@ const matchFields = (versions) =>
 
 /** The tag of each version, by the name of its variable. */
 const readTags = (path) => new Map([...readFileSync(path, 'utf8').matchAll(/^(VYOS_\w+_TAG)=(.*)$/gm)].map((m) => [m[1], m[2]]))
+
+const tagVariable = (key) => `VYOS_${key.toUpperCase().replace('-', '_')}_TAG`
+
+/** All versions, only if their command lists are of the pinned builds. */
+function readPinned() {
+  const tags = readTags(versionsFile)
+  return keys.map((key) => {
+    const found = readVersion(key)
+    const pinned = tags.get(tagVariable(key))
+    if (found.tag !== pinned) {
+      throw new Refusal(
+        `The command list of ${key} is of VyOS ${found.tag}, but vyos-versions.env has ${pinned}. Run e2e/list-options.sh ${key} and the e2e tests again.`,
+      )
+    }
+    return found
+  })
+}
 
 const kinds = [...Object.keys(titles), 'missing']
 
@@ -154,6 +170,8 @@ function readPrevious(path) {
 }
 
 // Markdown
+
+const NO_REASON = 'No reason recorded yet: possibly a known problem of the form'
 
 const code = (text) => `\`${text}\``
 
@@ -326,7 +344,7 @@ function missingOptions(versions, covered, exceptions) {
           exceptions.find(
             (e) =>
               e.kind === 'missing' && appliesTo(e, version.tag) && e.options.some((p) => matchesPattern(p, option)),
-          )?.reason ?? "Known problem: the form doesn't say that this version lacks the option",
+          )?.reason ?? NO_REASON,
       }))
     return [...Map.groupBy(without, ({ reason }) => reason)].map(([reason, found]) => {
       const names = found.map(({ version }) => version.name)
@@ -448,7 +466,7 @@ function missingPart(missing, current, previous) {
     ...(known.length
       ? [
           `### Not new: ${previous.tag} lacks them too`,
-          'Known problems of the app, or options with an exception that doesn\'t name this version yet.',
+          `${NO_REASON}. An exception for other versions can also need this one.`,
           optionList(known),
         ]
       : []),
@@ -461,7 +479,7 @@ function version(key, previousPath) {
   const covered = readCovered()
   const exceptions = readExceptions()
   const current = readVersion(key)
-  const result = { ...current, tested: testedOn(key), ...compare({ ...current, covered, exceptions }) }
+  const result = { ...current, tested: testedOn(current), ...compare({ ...current, covered, exceptions }) }
   const blocks = [`# Options of VyOS ${heading(current)}`, summaryTable(result)]
 
   const previous = previousPath && readPrevious(previousPath)
@@ -487,7 +505,7 @@ function run(key) {
   const { notCommitted, newlyCommitted } = compare({
     ...current,
     covered: readCovered(),
-    tested: testedOn(key),
+    tested: testedOn(current),
     exceptions: readExceptions(),
     committed,
   })
@@ -526,8 +544,7 @@ function fields() {
 function changed(oldPath) {
   const before = readTags(oldPath)
   const now = readTags(versionsFile)
-  const name = (key) => `VYOS_${key.toUpperCase().replace('-', '_')}_TAG`
-  const found = keys.filter((key) => now.get(name(key)) !== before.get(name(key)))
+  const found = keys.filter((key) => now.get(tagVariable(key)) !== before.get(tagVariable(key)))
   return { report: `${JSON.stringify(found)}\n`, failed: false }
 }
 
@@ -569,7 +586,7 @@ function update(directory) {
   const exceptions = readExceptions()
   const coveredBefore = readCovered()
   const testedBefore = readTested()
-  const pinned = keys.map(readVersion).map((found) => ({ ...found, tested: readCommitted(directory, found) }))
+  const pinned = readPinned().map((found) => ({ ...found, tested: readCommitted(directory, found) }))
 
   const inForms = matchFields(pinned)
   const withField = new Set(inForms.flat())
@@ -579,13 +596,14 @@ function update(directory) {
   const versions = pinned.map((found) => ({ ...found, ...compare({ ...found, covered, exceptions }) }))
   const text = parityPage(versions, covered, exceptions)
 
-  const testedIn = (option) => pinned.filter((found) => found.tested.has(option)).map(({ key }) => key)
+  const testedIn = (option) => pinned.filter((found) => found.tested.has(option)).map(({ name }) => name)
   writeFileSync(coveredFile, [...covered].map((option) => `${option}\n`).join(''))
   writeFileSync(testedFile, tested.map((option) => `${option}: ${testedIn(option).join(', ')}\n`).join(''))
   writeFileSync(pageFile, text)
 
+  // Without the releases that are no longer pinned.
   const lost = [...testedBefore].flatMap(([option, on]) => {
-    const gone = on.filter((key) => !testedIn(option).includes(key))
+    const gone = on.filter((name) => pinned.some((found) => found.name === name) && !testedIn(option).includes(name))
     return gone.length ? [`${code(option)} (${gone.join(', ')})`] : []
   })
   const holes = tested.filter((option) => !withField.has(option))

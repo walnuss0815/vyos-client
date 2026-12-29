@@ -74,7 +74,9 @@ older Stream release doesn't get hidden by rolling passing fine.
      auto-merges (see `renovate.json`'s own comment on why): run
      `e2e.yml` manually (or wait for the next scheduled Monday run)
      against a pending bump before merging it. `parity.yml` checks its
-     options without a VM, see "Parity with VyOS versions" below.
+     options without a VM. The run also has all that the lists of options
+     need: update them in the same pull request, with steps 4 and 5 of
+     "Updating the lists" below.
    - **`VYOS_STREAM_1_TAG` through `VYOS_STREAM_3_TAG`** are manually
      curated - not something Renovate can discover automatically, for
      the same "no API" reason. See "Re-pinning VyOS Stream" below for
@@ -138,13 +140,14 @@ which options the app covers. It is generated from:
 | File | Content |
 |---|---|
 | `.cache/<version-key>/options.json` | all options of a version. `list-options.sh` reads them from the ISO, without a VM. Delete these files after a change of `parity/extract.py`: otherwise the old ones are used |
-| `.cache/form-fields.jsonl` | the fields of all forms. `npm run fields` in `frontend/` collects them while the unit tests run |
+| `.cache/form-fields.jsonl` | the fields of all forms. `npm run fields` in `frontend/` collects them while the unit tests run. The names, values and keys in it are invented by these tests |
 | `tests/logs/committed-<version-key>.txt` | what the specs have set from a page. `run.sh` writes it, and ends it with `complete` if all specs passed. Specs that use the Config Tree don't count |
 | `parity/exceptions.json` | written by hand: options that the app leaves out, that have no page, or that a version lacks, with a reason |
 
 `parity/check.mjs` compares them. It keeps two lists in the repository, which
 are never edited by hand: `parity/covered.txt` has the options with a field, and
-`parity/tested.txt` those that a spec has set, with the versions.
+`parity/tested.txt` those that a spec has set, with the tags of the Stream
+releases, or `rolling`.
 
 | When | Check | Fails if |
 |---|---|---|
@@ -164,7 +167,8 @@ new" are those that it lacked too.
 #### Updating the lists
 
 After adding a page or a field, or when a summary says that a list is out of
-date:
+date. After an update of a pinned version, start with step 3, or with step 4 if
+`e2e.yml` has already passed on its branch:
 
 1. Remove the exceptions of the options that now have a field. If a version
    lacks an option, let the form say so, and add an exception of the kind
@@ -187,8 +191,17 @@ date:
    gh workflow run e2e.yml --ref <branch>
    gh run list --workflow e2e.yml --branch <branch>   # shows the ID of the run
    ```
+
+   If only some versions fail, for example because of a slow router, repeat the
+   failed jobs. Their results replace the old ones, the others stay:
+
+   ```sh
+   gh run rerun <run-id> --failed
+   ```
 4. With the same commit checked out, download the results, put them in place
-   and update the lists and the page. GitHub keeps them for 14 days.
+   and update the lists and the page. GitHub keeps them for 14 days. `update`
+   refuses command lists of other builds than the pinned ones. It can't tell for
+   the fields and the committed options, so take all files from the same run.
 
    ```sh
    results="$(mktemp -d)"
@@ -216,12 +229,18 @@ needs a human touch a few times a year at most - re-run the suite (at
 least against the newly-shifted-in `stream-3`) to confirm it still
 passes before merging.
 
-`parity/tested.txt` names the versions by their keys, so after a shift each
-key stands for another release than the one that was tested. The comparison
-after the specs can then fail although nothing is broken. Update the lists as
-described above, in the same pull request. Also remove the tag of the dropped
-release from `parity/exceptions.json`. The new command lists are made by
-themselves, because the tags have changed.
+In the same pull request, go through `parity/exceptions.json`:
+
+1. Add the new tag to each `missing` exception that still applies to the new
+   release, and to the `no-page` ones that name versions. Otherwise
+   docs/vyos-parity.md says that no reason is recorded for these options.
+   The summary of `parity.yml` for `stream-0` lists them under "Not new".
+2. Remove the tag of the dropped release.
+
+Then update the lists as described above. `parity/tested.txt` names the
+releases by their tags, so what was tested on them stays valid. The new release
+starts empty, and `update` removes the dropped one. The new command lists are
+made by themselves, because the tags have changed.
 
 ### What's actually tested
 
