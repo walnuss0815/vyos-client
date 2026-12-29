@@ -1,5 +1,7 @@
 import { Button } from '@mantine/core'
 import { useState, type ComponentType } from 'react'
+import { useConnectionWarnings } from '../../hooks/useConnectionWarnings'
+import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useVpp } from '../../hooks/useVpp'
 import { descriptionError } from '../../lib/fieldChecks'
 import { fieldOf } from '../../lib/formFields'
@@ -37,6 +39,7 @@ export default function AclSection<R extends { action: string; description: stri
   usersOf,
 }: AclSectionProps<R>) {
   const { rows } = useVpp()
+  const { connection } = useConnectionWarnings(useQueuedConfig('interfaces').data?.data)
   const [aclForm, setAclForm] = useState<{ acl?: Acl }>()
   const [ruleForm, setRuleForm] = useState<{ acl: string; rule?: R & RuleId }>()
 
@@ -53,6 +56,12 @@ export default function AclSection<R extends { action: string; description: stri
     queued !== 'new' && acls.every((other) => other.name === name || other.queued === 'deleted')
 
   const users = (acl: string) => new Intl.ListFormat('en').format(usersOf(acl))
+
+  /** What a rule of the ACL can cut off. */
+  function lockout(acl: string) {
+    const own = usersOf(acl).map(connection).find(Boolean)
+    return own && `${own} If no other rule permits your connection, you lose access. Use Safe apply.`
+  }
 
   return (
     <Section title={title} help={help} action={<Button onClick={() => setAclForm({})}>Add {noun}</Button>}>
@@ -104,7 +113,12 @@ export default function AclSection<R extends { action: string; description: stri
                   {rule.queued !== 'deleted' && (
                     <RowAction kind="edit" target={target} onClick={() => setRuleForm({ acl: acl.name, rule })} />
                   )}
-                  <DeleteAction row={rule} path={aclRulePath(type, rule)} target={target} />
+                  <DeleteAction
+                    row={rule}
+                    path={aclRulePath(type, rule)}
+                    target={target}
+                    warning={rule.action === 'deny' ? undefined : lockout(acl.name)}
+                  />
                 </>
               )
             }}
@@ -134,7 +148,7 @@ export default function AclSection<R extends { action: string; description: stri
         </EntryDrawer>
       )}
       {ruleForm && (
-        <RuleForm {...ruleForm} rules={rulesOf(ruleForm.acl)} onClose={() => setRuleForm(undefined)} />
+        <RuleForm {...ruleForm} rules={rulesOf(ruleForm.acl)} lockout={lockout(ruleForm.acl)} onClose={() => setRuleForm(undefined)} />
       )}
     </Section>
   )

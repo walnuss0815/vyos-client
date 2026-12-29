@@ -14,13 +14,16 @@ import TextField from '../../components/TextField'
 import { ExclusionList, NatSidesFields, NatTimeoutFields } from '../../components/vpp/NatFields'
 import { nextNumber, numberColumn, PROTOCOLS, ruleNumberProps, withPort } from '../../components/vpp/natRows'
 import { useConnectionWarnings } from '../../hooks/useConnectionWarnings'
+import { useInterfaces } from '../../hooks/useInterfaces'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useVpp, useVppInterfaceError } from '../../hooks/useVpp'
 import { descriptionError, ipAddressError, numberError } from '../../lib/fieldChecks'
-import { fieldOf } from '../../lib/formFields'
+import { fieldOf, keptEntries } from '../../lib/formFields'
+import { appPort } from '../../lib/natWarnings'
 import type { Queued, QueuedNode } from '../../lib/queuedRows'
 import {
   blankNat44Rule,
+  coversPort,
   hasPool,
   nat44Path,
   nat44RuleToOps,
@@ -45,6 +48,25 @@ const ruleColumns: Column<Nat44Rule>[] = [
   { label: 'Description', render: ({ description }) => description },
 ]
 
+/** Which interfaces an exclusion keeps open for this app, and how the browser is
+ * connected through one. */
+function useAppAccess() {
+  const { connection } = useConnectionWarnings(useQueuedConfig('interfaces').data?.data)
+  const interfaces = useInterfaces().data ?? []
+  const { hostname } = window.location
+
+  function isOpen(name: string, exclusion: NatExclusion) {
+    const address = exclusion.localAddress.trim()
+    const own = interfaces.find((iface) => iface.name === name)?.addresses.map((other) => other.address) ?? []
+    const isMeant = address
+      ? // Another address of the router doesn't help the browser.
+        (connection(name) ? [hostname] : own).includes(address)
+      : exclusion.externalInterface === name
+    return isMeant && coversPort(exclusion, appPort(window.location))
+  }
+  return { connection, isOpen }
+}
+
 export default function VppNat44Page() {
   const { node, rows } = useVpp()
   const nat44 = node(parseNat44, nat44Path())
@@ -53,6 +75,17 @@ export default function VppNat44Page() {
     (vpp) => parseExclusions(vpp, 'nat44'),
     ({ name }) => nat44Path('exclude', 'rule', name),
   )
+  const { connection, isOpen } = useAppAccess()
+
+  /** Asks before the last exclusion goes that keeps this app reachable. */
+  function exclusionWarning(exclusion: NatExclusion) {
+    const others = keptEntries(exclusions).filter(({ name }) => name !== exclusion.name)
+    const closed = nat44.outside.find(
+      (name) => connection(name) && isOpen(name, exclusion) && !others.some((other) => isOpen(name, other)),
+    )
+    return closed && `${connection(closed)} Without this exclusion, NAT44 cuts you off.`
+  }
+
   const form = (onClose?: () => void) => (
     <Nat44Form nat44={nat44} hasRules={rules.some(({ queued }) => queued !== 'deleted')} exclusions={exclusions} onClose={onClose} />
   )
@@ -77,7 +110,7 @@ export default function VppNat44Page() {
           columns={ruleColumns}
           form={(entry, onClose) => <RuleForm rule={entry} rules={rules} nat44={nat44} onClose={onClose} />}
         />
-        <ExclusionList area="NAT44" rows={exclusions} path={nat44Path('exclude', 'rule')} withInterface />
+        <ExclusionList area="NAT44" rows={exclusions} path={nat44Path('exclude', 'rule')} withInterface warning={exclusionWarning} />
       </div>
     </Stack>
   )
@@ -92,11 +125,11 @@ interface Nat44FormProps {
 
 function Nat44Form({ nat44, hasRules, exclusions, onClose }: Nat44FormProps) {
   const { names } = useVpp()
-  const { connection } = useConnectionWarnings(useQueuedConfig('interfaces').data?.data)
+  const { connection, isOpen } = useAppAccess()
   const notInVpp = useVppInterfaceError()
   const poolInterfaces = names.filter((name) => !wholeInterfaceError(name))
   const checkPool = (name: string) => wholeInterfaceError(name) ?? notInVpp(name)
-  const excluded = exclusions.filter(({ queued }) => queued !== 'deleted').map(({ externalInterface }) => externalInterface)
+  const kept = keptEntries(exclusions)
 
   return (
     <SettingsForm<Nat44>
@@ -109,7 +142,7 @@ function Nat44Form({ nat44, hasRules, exclusions, onClose }: Nat44FormProps) {
       {(form) => {
         const { values, submitted } = form
         const field = fieldOf(form)
-        const closed = values.outside.filter((name) => !excluded.includes(name))
+        const closed = values.outside.filter((name) => !kept.some((exclusion) => isOpen(name, exclusion)))
         const own = closed.map(connection).find(Boolean)
 
         return (
