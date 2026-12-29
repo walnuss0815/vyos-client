@@ -42,6 +42,10 @@ type selfUpgradeStatusResponse struct {
 	// ":<version>" to build the full image reference to pull.
 	ImageRepo      string `json:"imageRepo,omitempty"`
 	CurrentVersion string `json:"currentVersion,omitempty"`
+	// CertificateToKeep is the name of the PKI entry that an upgrade
+	// should create, so that the new version has the same certificate.
+	// Empty if that isn't needed. See expandCertificateToKeep.
+	CertificateToKeep string `json:"certificateToKeep,omitempty"`
 	// LatestVersion is the newest published (non-draft, non-
 	// prerelease) release found, regardless of whether it's newer
 	// than CurrentVersion - "" if no releases were found at all.
@@ -127,6 +131,10 @@ func (s *Server) handleSelfUpgradeStatus(w http.ResponseWriter, r *http.Request)
 		ImageRepo:      "ghcr.io/" + s.SelfUpgradeGitHub.Repo(),
 		CurrentVersion: s.Version,
 		Releases:       []selfUpgradeReleaseResponse{},
+	}
+
+	if s.Certificate != nil {
+		resp.CertificateToKeep = s.Certificate.NameToKeep()
 	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), selfUpgradeStatusTimeout)

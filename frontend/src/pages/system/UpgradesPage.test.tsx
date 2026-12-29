@@ -117,6 +117,29 @@ describe('UpgradesPage', () => {
     })
   })
 
+  it('also queues the PKI entry that keeps the certificate, as a change of its own', async () => {
+    server.use(
+      http.get('/api/system/self-upgrade', () =>
+        HttpResponse.json({ ...UPDATE_AVAILABLE_STATUS, certificateToKeep: 'vyos-client' }),
+      ),
+      http.post('/api/container/images', () => HttpResponse.json({ message: 'pulled' })),
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<UpgradesPage />)
+
+    await user.click(await screen.findByRole('button', { name: 'Upgrade to 1.3.0' }))
+    await user.click(await screen.findByRole('button', { name: 'Download and queue' }))
+    expect(await screen.findByText(/current certificate and its key/i)).toBeInTheDocument()
+
+    const { changes } = usePendingChangesStore.getState()
+    expect(changes.map((c) => c.op.path.join(' '))).toEqual([
+      'container name vyos-client image',
+      'pki certificate vyos-client',
+    ])
+    expect(changes[1].op.value).toBeUndefined()
+    expect(changes[0].group).not.toBe(changes[1].group)
+  })
+
   it('does not warn about an unrecognized "node" DOM prop when rendering release notes', async () => {
     // Regression test: react-markdown always passes a `node` prop to
     // custom element components; spreading it straight onto the DOM

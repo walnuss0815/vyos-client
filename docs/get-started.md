@@ -291,9 +291,10 @@ the history afterwards. VyOS accepts files of up to 1 MB by default.
   `curl -k https://127.0.0.1/info`, unauthenticated). With bridge
   networking, verify the gateway address is reachable and not excluded by
   a `listen-address` restriction.
-- **TLS certificate warnings** — expected with the auto-generated
-  self-signed cert; mount a real one via `TLS_CERT_FILE`/`TLS_KEY_FILE`
-  (see [configuration-reference.md](configuration-reference.md)).
+- **TLS certificate warnings** — expected with the self-signed
+  certificate. If they come back after every restart, set `SESSION_SECRET`
+  to the output of `openssl rand -hex 32`. To avoid them, add a real
+  certificate to the PKI of VyOS (see [security.md](security.md#tls)).
 - **Logs** — `show container log vyos-client`. The backend logs
   structured JSON to stdout; it never logs request bodies (so login
   passwords and commit payloads aren't logged), but does log VyOS API

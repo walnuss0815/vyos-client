@@ -41,12 +41,13 @@ type Config struct {
 	// to, e.g. ":8443".
 	ListenAddr string
 	// TLSCertFile / TLSKeyFile, if both set, are used for the
-	// backend's HTTPS listener. If unset, a self-signed certificate is
-	// generated at startup (mirroring VyOS's own default behavior for
-	// its API, with the same production caveat). Only consulted when
-	// TLSEnabled is true.
+	// backend's HTTPS listener. If unset, internal/servercert chooses
+	// the certificate. Only consulted when TLSEnabled is true.
 	TLSCertFile string
 	TLSKeyFile  string
+	// TLSPKICertificate is the name of the certificate in the PKI of VyOS
+	// to use if there are no files.
+	TLSPKICertificate string
 	// TLSEnabled selects whether the backend's own listener (distinct
 	// from VyOS's remote HTTPS API - see VyOSAPIURL below) serves
 	// HTTPS (the default, true) or plain HTTP. Only turn this off when
@@ -235,6 +236,9 @@ var selfUpgradeGitHubRepoPattern = regexp.MustCompile(`^[A-Za-z0-9._-]+/[A-Za-z0
 // silently targets a node that doesn't exist.
 var selfUpgradeContainerNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
 
+// tlsPKICertificatePattern is VyOS's own constraint for these names.
+var tlsPKICertificatePattern = regexp.MustCompile(`^[-_a-zA-Z0-9.]+$`)
+
 // Load reads configuration from the environment, applying defaults and
 // validating required fields. missing lists any required environment
 // variables that were not set, for a clear startup error.
@@ -297,6 +301,14 @@ func Load(getenv func(string) string) (*Config, error) {
 			return nil, fmt.Errorf("config: TLS_ENABLED: %w", err)
 		}
 		cfg.TLSEnabled = b
+	}
+	cfg.TLSPKICertificate = orDefault(getenv("TLS_PKI_CERTIFICATE"), "vyos-client")
+	if !tlsPKICertificatePattern.MatchString(cfg.TLSPKICertificate) {
+		return nil, fmt.Errorf(
+			"config: TLS_PKI_CERTIFICATE %q is not a valid name of a VyOS PKI certificate "+
+				"(letters, digits, \"_\", \"-\" and \".\" only)",
+			cfg.TLSPKICertificate,
+		)
 	}
 	cfg.TLSCertFilesIgnored = !cfg.TLSEnabled && (cfg.TLSCertFile != "" || cfg.TLSKeyFile != "")
 

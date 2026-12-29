@@ -139,6 +139,11 @@ export interface SelfUpgradeStatus {
    * image reference to pull. */
   imageRepo: string
   currentVersion: string
+  /** The PKI entry that an upgrade should create, so that the new version has
+   * the same certificate. The backend fills in the certificate and key when
+   * `set pki certificate <name>` is committed. Missing if the
+   * certificate stays the same anyway. */
+  certificateToKeep?: string
   /** '' if no published releases were found at all. */
   latestVersion: string
   /** False when currentVersion isn't a recognizable version (e.g.

@@ -48,7 +48,8 @@ set container name vyos-client environment VYOS_API_KEY value '<SAME-KEY-AS-ABOV
 #
 # Set this explicitly so sessions survive container restarts; if
 # unset, a random secret is generated at each startup and all sessions
-# are invalidated on restart.
+# are invalidated on restart. With the output of `openssl rand -hex 32`,
+# the self-signed certificate also stays the same.
 set container name vyos-client environment SESSION_SECRET value '<GENERATE-A-LONG-RANDOM-STRING>'
 #
 # Optional: lets System > Upgrades check this app's own GitHub

@@ -41,6 +41,8 @@ function Releases({ status }: { status: SelfUpgradeStatus }) {
   const undoNotice = useUndoNotice()
   const imagePath = containerNamePath(status.containerName, 'image')
   const isQueued = usePendingChangesStore((s) => hasPendingSet(s.changes, imagePath))
+  const certificatePath = status.certificateToKeep && ['pki', 'certificate', status.certificateToKeep]
+  const keepsCertificate = usePendingChangesStore((s) => !!certificatePath && hasPendingSet(s.changes, certificatePath))
   const [refreshing, setRefreshing] = useState(false)
   const [refreshError, setRefreshError] = useState<string>()
 
@@ -51,6 +53,14 @@ function Releases({ status }: { status: SelfUpgradeStatus }) {
       kind: 'changed',
       text: `container ${status.containerName}: upgrade to ${version}`,
     })
+    if (certificatePath && !hasPendingSet(usePendingChangesStore.getState().changes, certificatePath)) {
+      // An entry of its own in the commit bar, so that it can be discarded.
+      await Promise.resolve()
+      queueChanges([{ op: 'set', path: certificatePath }], {
+        kind: 'new',
+        text: `certificate ${status.certificateToKeep}: keep this app's current certificate`,
+      })
+    }
   }
 
   // The backend keeps its answer for a while, so refetching isn't enough.
@@ -110,6 +120,12 @@ function Releases({ status }: { status: SelfUpgradeStatus }) {
               Commit it below. This app is not reachable while its container is replaced, and this page then continues by
               itself. If the new version doesn't start, you need the command line of VyOS to go back.
             </span>
+            {keepsCertificate && (
+              <span>
+                It also adds this app's current certificate and its key to the PKI of VyOS, so that your browser doesn't
+                have to accept a new one after every restart.
+              </span>
+            )}
             <span>
               Leave Safe apply off. It can't protect this commit, because only the new version can confirm it. If that
               takes longer than the countdown, even a working upgrade is undone. {undoNotice?.text}

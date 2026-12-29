@@ -782,3 +782,18 @@ func TestSessionSecretIsEphemeral(t *testing.T) {
 		t.Error("expected non-ephemeral when SESSION_SECRET is set")
 	}
 }
+
+func TestLoad_TLSPKICertificate(t *testing.T) {
+	for value, want := range map[string]string{"": "vyos-client", "router.lan": "router.lan", "a b": "", "a/b": ""} {
+		cfg, err := config.Load(fakeEnv(map[string]string{"VYOS_API_KEY": "test-key", "TLS_PKI_CERTIFICATE": value}))
+		if want == "" {
+			if err == nil {
+				t.Errorf("%q was accepted", value)
+			}
+			continue
+		}
+		if err != nil || cfg.TLSPKICertificate != want {
+			t.Errorf("%q: got %+v, %v, want %q", value, cfg, err, want)
+		}
+	}
+}

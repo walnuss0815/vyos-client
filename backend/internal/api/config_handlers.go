@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -166,6 +167,17 @@ func (s *Server) handleCommit(w http.ResponseWriter, r *http.Request) {
 		ops = append(ops, vyos.ConfigOp{Op: o.Op, Path: o.Path, Value: o.Value})
 	}
 
+	ops, err := s.expandCertificateToKeep(r.Context(), ops)
+	if errors.Is(err, errNothingToKeep) {
+		writeError(w, http.StatusConflict, "the certificate of this app stays the same without a PKI entry; discard that change")
+		return
+	}
+	if err != nil {
+		s.Logger.Error("adding the certificate to the PKI", "error", err)
+		writeError(w, http.StatusBadGateway, "can't add the certificate of this app to the PKI")
+		return
+	}
+
 	started := time.Now()
 	if err := s.VyOS.Configure(r.Context(), ops, confirmMinutes); err != nil {
 		s.handleChangeError(w, r, "applying configuration", err, confirmMinutes, started)
@@ -173,6 +185,42 @@ func (s *Server) handleCommit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, newCommitResponse(confirmMinutes))
+}
+
+var errNothingToKeep = errors.New("api: no certificate to add to the PKI")
+
+// expandCertificateToKeep fills in the certificate and key of this app where
+// the frontend only asks for the PKI entry (`set pki certificate <name>`), so
+// that the key never gets to the browser. An entry that exists by now, or that
+// gets other content in the same commit, stays as it is. Without a certificate
+// to add, it returns errNothingToKeep, because VyOS would create an empty entry.
+func (s *Server) expandCertificateToKeep(ctx context.Context, ops []vyos.ConfigOp) ([]vyos.ConfigOp, error) {
+	if s.Certificate == nil || s.Certificate.Name() == "" {
+		return ops, nil
+	}
+	path := []string{"pki", "certificate", s.Certificate.Name()}
+	isRequest := func(op vyos.ConfigOp) bool {
+		return op.Op == vyos.OpSet && op.Value == "" && slices.Equal(op.Path, path)
+	}
+	index := slices.IndexFunc(ops, isRequest)
+	hasContent := slices.ContainsFunc(ops, func(op vyos.ConfigOp) bool {
+		return len(op.Path) >= len(path) && slices.Equal(op.Path[:len(path)], path) && !isRequest(op)
+	})
+	if index < 0 || hasContent {
+		return ops, nil
+	}
+	exists, err := s.VyOS.Exists(ctx, path)
+	if err != nil || exists {
+		return ops, err
+	}
+	keep, err := s.Certificate.OpsToKeep()
+	if err != nil {
+		return nil, err
+	}
+	if len(keep) == 0 {
+		return nil, errNothingToKeep
+	}
+	return slices.Insert(slices.DeleteFunc(ops, isRequest), index, keep...), nil
 }
 
 // unmaskedValue finds the value on the router that is displayed as masked, to

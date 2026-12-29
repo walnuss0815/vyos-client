@@ -36,11 +36,12 @@ const cspPolicy = "default-src 'self'; " +
 // functionally for a single-origin app with no legitimate reason to
 // be framed or to load third-party content. See docs/security.md.
 //
-// tlsEnabled controls whether Strict-Transport-Security is sent -
-// advertising HSTS while actually serving plain HTTP would be
-// actively harmful (it would tell browsers to *require* HTTPS for
-// this host going forward, breaking the next plain-HTTP visit).
-func SecurityHeaders(tlsEnabled bool) func(http.Handler) http.Handler {
+// hsts decides for each response whether Strict-Transport-Security is sent.
+// It must not be while serving plain HTTP, because browsers would then
+// *require* HTTPS for this host, or with a self-signed certificate: a browser
+// that has seen this header can't accept one any more. Subdomains are left
+// out, because other devices can live there.
+func SecurityHeaders(hsts func() bool) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			h := w.Header()
@@ -48,8 +49,8 @@ func SecurityHeaders(tlsEnabled bool) func(http.Handler) http.Handler {
 			h.Set("X-Frame-Options", "DENY")
 			h.Set("Referrer-Policy", "no-referrer")
 			h.Set("Content-Security-Policy", cspPolicy)
-			if tlsEnabled {
-				h.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+			if hsts() {
+				h.Set("Strict-Transport-Security", "max-age=31536000")
 			}
 			next.ServeHTTP(w, r)
 		})
