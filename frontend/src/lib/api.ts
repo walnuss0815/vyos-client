@@ -68,6 +68,8 @@ export interface PendingUndo {
 export class ApiError extends Error {
   status: number
   undo?: PendingUndo
+  /** A proxy in front of the app answered, because the app didn't. */
+  fromProxy = false
 
   constructor(status: number, message: string, undo?: PendingUndo) {
     super(message)
@@ -88,6 +90,7 @@ export interface RequestOptions {
   method?: string
   body?: unknown
   query?: Record<string, string | undefined>
+  signal?: AbortSignal
 }
 
 function buildUrl(path: string, query?: Record<string, string | undefined>): string {
@@ -124,6 +127,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     headers,
     credentials: 'same-origin',
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    signal: options.signal,
   })
 
   if (response.status === 204) {
@@ -141,8 +145,16 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     if (response.status === 401 && !UNAUTHORIZED_HANDLER_EXEMPT_PATHS.includes(path)) {
       unauthorizedHandler?.(requestGeneration)
     }
-    throw new ApiError(response.status, message, payload?.undo)
+    const error = new ApiError(response.status, message, payload?.undo)
+    // The app itself always sends JSON.
+    error.fromProxy = payload === undefined && [502, 503, 504].includes(response.status)
+    throw error
   }
 
   return payload as T
+}
+
+/** Whether the app didn't answer, so nobody knows what became of the request. */
+export function isLostAnswer(error: unknown): boolean {
+  return !(error instanceof ApiError) || error.fromProxy
 }

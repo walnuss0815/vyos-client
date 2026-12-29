@@ -6,14 +6,18 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { useCommitConfirm, useSafeApplyInput } from '../hooks/useSafeApply'
 import { useUndoNotice } from '../hooks/useUndoNotice'
-import { ApiError } from '../lib/api'
+import { ApiError, isLostAnswer } from '../lib/api'
 import { commandOf, describeEntry, groupChanges } from '../lib/describeChanges'
 import { invalidateConfigQueries } from '../lib/invalidateConfigQueries'
+import { reloadPage } from '../lib/reloadPage'
 import * as api from '../lib/vyosApi'
 import { MAX_CONFIRM_SECONDS, MIN_CONFIRM_SECONDS } from '../lib/safeApply'
+import { canReplaceApp, useAppUpdateStore, type AppUpdate } from '../store/appUpdate'
 import { usePendingChangesStore, type PendingChange } from '../store/pendingChanges'
-import { useUnsavedCommitStore } from '../store/unsavedCommit'
-import type { ConfigOp } from '../lib/vyosApi'
+import { recordCommitted, useUnsavedCommitStore } from '../store/unsavedCommit'
+import type { ConfigOp, SelfUpgradeStatus } from '../lib/vyosApi'
+import { useSessionStore } from '../store/session'
+import AppUpdateBar from './AppUpdateBar'
 import Modal from './Modal'
 import QueuedBadge from './QueuedBadge'
 import SafeApplyField, { SAFE_APPLY_RANGE_MESSAGE } from './SafeApplyField'
@@ -52,6 +56,9 @@ const FAILED_TITLES = {
 function hasInvalidQuote(op: ConfigOp): boolean {
   return (typeof op.value === 'string' && op.value.includes("'")) || op.path.some((segment) => segment.includes("'"))
 }
+
+// Later, the running configuration can have changes that nobody meant to save.
+const MAX_SAVE_DELAY_MS = 60 * 60 * 1000
 
 const TONES = {
   neutral: 'border-surface-border',
@@ -175,6 +182,22 @@ export default function PendingChangesBar() {
   const confirm = useCommitConfirm(true)
   const undoNotice = useUndoNotice()
   const blocked = confirm.blockedReason !== null
+  const appUpdate = useAppUpdateStore((s) => s.update)
+
+  if (appUpdate) {
+    return (
+      <Bar tone="warning">
+        <AppUpdateBar
+          update={appUpdate}
+          onActive={(update, complete, outdated) => void finishAppUpdate(update, complete, outdated)}
+          onFailed={(message) => {
+            useAppUpdateStore.getState().close()
+            setError(message)
+          }}
+        />
+      </Bar>
+    )
+  }
 
   // Also stay mounted (rather than disappearing) when there's an error
   // to show, even once changes is empty - e.g. a commit succeeded
@@ -222,16 +245,38 @@ export default function PendingChangesBar() {
   // "Failed to apply changes" (the generic commit-failure message)
   // would be actively misleading - only persistence-to-disk failed,
   // and the change will be lost on reboot unless the user retries Save.
-  async function saveAfterSuccessfulCommit() {
+  // Returns whether it was saved.
+  async function saveAfterSuccessfulCommit(): Promise<boolean> {
     try {
       await api.save()
       markSaved()
+      return true
     } catch (err) {
       const detail = err instanceof ApiError ? err.message : 'saving failed'
       setError(
         `Applied but not saved: ${detail}. Your change is live but will be lost on reboot unless you save.`,
       )
+      return false
     }
+  }
+
+  async function finishAppUpdate(update: AppUpdate, complete: boolean, outdated: boolean) {
+    useAppUpdateStore.getState().close()
+    if (!complete) {
+      // The whole commit stays queued: without the changes that are active, a
+      // deletion could be left whose new value is no longer queued.
+      setError('The router has the new image, but not all changes of this commit. Nothing is saved. Check the queued changes, then commit again.')
+      invalidateConfigQueries(queryClient)
+      return
+    }
+    recordCommitted(update)
+    setBusy(true)
+    const alsoSave = update.alsoSave && Date.now() - update.since < MAX_SAVE_DELAY_MS
+    const failedToSave = alsoSave && !(await saveAfterSuccessfulCommit())
+    setBusy(false)
+    // The new version has other files than the ones this page was built from.
+    if (outdated && !failedToSave) reloadPage()
+    else invalidateConfigQueries(queryClient)
   }
 
   async function runCommit(alsoSave: boolean) {
@@ -242,6 +287,7 @@ export default function PendingChangesBar() {
     // may already reflect newer, unrelated edits made while this
     // commit-confirm window was open.
     const committing = changes
+    const committedBy = useSessionStore.getState().lastUser
     try {
       const result = await api.commit(
         committing.map((c) => c.op),
@@ -268,7 +314,13 @@ export default function PendingChangesBar() {
         await saveAfterSuccessfulCommit()
       }
     } catch (err) {
-      if (!confirm.startFailed(err, 'commit')) {
+      const ownName = queryClient.getQueryData<SelfUpgradeStatus>(['self-upgrade'])?.containerName
+      if (isLostAnswer(err) && !safeApply && canReplaceApp(committing, ownName)) {
+        // Someone else can use this tab by now.
+        if (useSessionStore.getState().lastUser === committedBy) {
+          useAppUpdateStore.getState().start(committing, alsoSave)
+        }
+      } else if (!confirm.startFailed(err, 'commit')) {
         setError(err instanceof ApiError ? err.message : 'Failed to apply changes.')
       }
     } finally {

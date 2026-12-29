@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { carriesSecret } from '../lib/masking'
-import type { PendingChange } from './pendingChanges'
+import { usePendingChangesStore, type PendingChange } from './pendingChanges'
 
 interface UnsavedCommitState {
   /** Every change committed through this app since the last save,
@@ -104,3 +104,15 @@ export const useUnsavedCommitStore = create<UnsavedCommitState>()(
     },
   ),
 )
+
+/** Moves changes from the queue to the unsaved commits, once it is certain
+ * that they are active. */
+export function recordCommitted({ changes, secretPaths }: { changes: PendingChange[]; secretPaths?: string[] }) {
+  // Only what was committed: edits queued in the meantime stay pending.
+  usePendingChangesStore.getState().removeMany(changes.map((c) => c.id))
+  useUnsavedCommitStore.getState().markCommitted(changes)
+  // After a reload, these are listed as lost, but they were committed.
+  usePendingChangesStore.setState((state) => ({
+    droppedSecretPaths: state.droppedSecretPaths.filter((path) => !secretPaths?.includes(path)),
+  }))
+}
