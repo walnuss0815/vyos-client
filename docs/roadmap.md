@@ -20,7 +20,7 @@ an entry.
 | QoS | Policies, Interfaces, Match Groups | the policy types `drop-tail`, `fair-queue`, `random-detect` and `network-emulator`; shaping of incoming traffic |
 | High Availability | VRRP, Conntrack-sync | `virtual-server` |
 | Firewall | Zones, Rulesets, Groups, Global Options | bridge rulesets, the `raw` chains, flowtables |
-| NAT | Source, Destination, Static | NAT64, NAT66, CGNAT, options of the translation |
+| NAT | Source, Destination, Static, NAT66, NAT64 | CGNAT, options of the translation |
 | VPN | IPsec Crypto Groups, IPsec Site-to-Site, IPsec Remote Access, IPsec Settings, L2TP, PPTP, SSTP, OpenConnect, state of WireGuard | DMVPN profiles, OpenVPN, certificates and groups for IPsec with L2TP, identity-based configuration of OpenConnect |
 | Policy | Prefix Lists, Lists, Route Maps, Local Route, Policy Routes | access lists, less common matches and changes of route maps |
 | PKI | Certificate Authorities, Certificates (also with ACME), Key Material, Defaults | OpenSSH and OpenVPN keys |

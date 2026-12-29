@@ -94,6 +94,9 @@ const ROWS: Row[] = [
   ['nat source rule *', 'Source rule $1', '/nat/source'],
   ['nat destination rule *', 'Destination rule $1', '/nat/destination'],
   ['nat static rule *', 'Static rule $1', '/nat/static'],
+  ['nat66 source rule *', 'NAT66 source rule $1', '/nat/nat66'],
+  ['nat66 destination rule *', 'NAT66 destination rule $1', '/nat/nat66'],
+  ['nat64 source rule *', 'NAT64 rule $1', '/nat/nat64'],
 
   ['vpn ipsec ike-group *', 'IKE group $1', '/vpn/ipsec-crypto'],
   ['vpn ipsec esp-group *', 'ESP group $1', '/vpn/ipsec-crypto'],

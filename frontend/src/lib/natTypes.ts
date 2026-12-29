@@ -1,5 +1,5 @@
 /**
- * Typed, UI-friendly shapes for `nat` (NAT44 only) - see natParse.ts
+ * Typed, UI-friendly shapes for `nat` and `nat66` - see natParse.ts
  * for the (pure, unit-tested) functions that convert the raw VyOS
  * JSON tree (as returned by GET /api/config/tree?path=nat) into these
  * shapes, and back into ConfigOp path arrays for the pending-changes
@@ -35,16 +35,19 @@
  * narrower cut than Firewall's own match-field scope), translation
  * address/port (or 'masquerade' for source, or redirect-port for
  * destination), and the disable/exclude/log flags. Deliberately
- * Config-Tree-only for now: NAT64, NAT66/NPTv6, CGNAT (IPv6-
- * transition/carrier-scale features, not relevant to a typical VyOS
- * deployment), translation options (address-mapping/port-mapping
- * randomization), and packet-type matching. ("load-balancing
+ * Config-Tree-only for now: CGNAT, translation options
+ * (address-mapping/port-mapping randomization), and packet-type
+ * matching. ("load-balancing
  * backends" - HAProxy's own concept, unrelated to `nat` - used to be
  * listed here too, back when neither had any UI; see
  * loadBalancingHaproxyForm.ts now.)
+ *
+ * NAT66 rules are the same again, for IPv6 and below `nat66`. They also match
+ * MAC and domain groups, and can't redirect to the router. NAT64 is something
+ * else, see nat64Form.ts.
  */
 
-export type NATRuleKind = 'source' | 'destination'
+export type NATRuleKind = 'source' | 'destination' | 'source66' | 'destination66'
 
 export interface NATMatch {
   address?: string
@@ -52,6 +55,9 @@ export interface NATMatch {
   addressGroup?: string
   networkGroup?: string
   portGroup?: string
+  /** Only for NAT66: in a rule for IPv4, it counts as `other`. */
+  macGroup?: string
+  domainGroup?: string
   /** Whether it has conditions besides these. */
   other: boolean
 }

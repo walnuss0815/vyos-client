@@ -41,6 +41,8 @@ export const AREA_TABS = {
     { to: '/nat/source', label: 'Source' },
     { to: '/nat/destination', label: 'Destination' },
     { to: '/nat/static', label: 'Static' },
+    { to: '/nat/nat66', label: 'NAT66' },
+    { to: '/nat/nat64', label: 'NAT64' },
   ],
   vpn: [
     { to: '/vpn/ipsec-crypto', label: 'IPsec Crypto Groups' },

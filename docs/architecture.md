@@ -1055,6 +1055,33 @@ Checked with real traffic on the oldest supported release and on rolling:
 - `show policy route` has columns for hits, but VyOS looks for the counters in a
   chain that doesn't exist. So there is no button for them.
 
+## NAT66 and NAT64: what VyOS does with them
+
+NAT66 rules use the list, form and operations of the IPv4 rules. `natKind` says
+where each kind is and what is different. Checked with real traffic on the
+oldest supported release and on rolling:
+
+- VyOS accepts prefixes of different lengths. It keeps the end of the address,
+  so with a smaller new prefix, several devices get the same address. It ignores
+  a translation port together with a prefix.
+- A source rule with a fixed address and no interface also changes the
+  connections of the router to itself. The API and commits then hang.
+- VyOS 2025.11 can't recover from a NAT66 commit that nftables rejects, if there
+  was no NAT66 before: all later ones fail too until a restart. So the form
+  checks what nftables does, such as ports without a protocol.
+- NAT64 runs in the kernel module Jool, which can only have one rule. VyOS
+  counts a disabled one too, and older releases accept a second one that does
+  nothing.
+- Without a pool, Jool uses the router's own address with the ports 61001 to
+  65535, and ignores the mark. With a pool on an address of the router, its
+  services on these ports can't be reached anymore.
+- Jool takes the packets before the firewall sees them. The chains `forward`,
+  `input` and `output` don't filter them for other hosts, only `prerouting raw`
+  for IPv6 does. Connections to the router's IPv4 address arrive as if they came
+  from the router itself, so rules for IPv6 or for the device don't match them.
+  Source NAT doesn't change translated packets either. The page warns about it.
+- VyOS has no command that shows what NAT64 does, so there are no hits.
+
 ## Load Balancing: two unrelated features, one config-tree prefix
 
 `load-balancing wan` (multi-uplink failover/distribution) and

@@ -6,7 +6,7 @@ import DeleteAction from '../../components/DeleteAction'
 import LoadState from '../../components/LoadState'
 import NATStaticRuleForm from '../../components/nat/NATStaticRuleForm'
 import RowAction from '../../components/RowAction'
-import { useNATConfig } from '../../hooks/useNATConfig'
+import { useStaticNATRules } from '../../hooks/useNATConfig'
 import { natStaticRulePath } from '../../lib/natParse'
 import type { NATStaticRule } from '../../lib/natTypes'
 
@@ -19,7 +19,7 @@ const columns: Column<NATStaticRule>[] = [
 ]
 
 export default function StaticRulesPage() {
-  const { staticRules, loaded, isError } = useNATConfig()
+  const { rules, loaded, isError } = useStaticNATRules()
   // See NATRuleList.
   const [form, setForm] = useState<{ rule?: NATStaticRule }>()
 
@@ -31,7 +31,7 @@ export default function StaticRulesPage() {
 
       <LoadState loaded={loaded} isError={isError} error="Failed to load NAT configuration.">
         <DataTable
-          rows={staticRules}
+          rows={rules}
           rowKey={(rule) => rule.number}
           columns={columns}
           actions={(rule) => {
@@ -48,7 +48,7 @@ export default function StaticRulesPage() {
         />
       </LoadState>
 
-      {form && <NATStaticRuleForm rule={form.rule} rules={staticRules} onClose={() => setForm(undefined)} />}
+      {form && <NATStaticRuleForm rule={form.rule} rules={rules} onClose={() => setForm(undefined)} />}
     </>
   )
 }

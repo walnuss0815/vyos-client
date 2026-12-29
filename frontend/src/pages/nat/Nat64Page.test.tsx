@@ -1,0 +1,101 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { beforeEach, expect, it } from 'vitest'
+import { usePendingChangesStore } from '../../store/pendingChanges'
+import { server } from '../../test/mocks/server'
+import { fill, renderWithProviders } from '../../test/testUtils'
+import Nat64Page from './Nat64Page'
+
+const RULE = {
+  description: 'Phones',
+  source: { prefix: '64:ff9b::/96' },
+  translation: { pool: { '1': { address: '192.0.2.10', port: '61001-65535', protocol: { tcp: {} } } } },
+}
+const PATH = ['nat64', 'source', 'rule', '10']
+
+const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+
+function load(rules: object, dns64?: string) {
+  const trees: Record<string, unknown> = {
+    nat64: { source: { rule: rules } },
+    service: { dns: { forwarding: dns64 === undefined ? undefined : { 'listen-address': '192.0.2.1', 'dns64-prefix': dns64 } } },
+  }
+  server.use(
+    http.get('/api/config/tree', ({ request }) =>
+      HttpResponse.json({ data: trees[new URL(request.url).searchParams.get('path') ?? ''] ?? {} }),
+    ),
+  )
+}
+
+beforeEach(() => {
+  usePendingChangesStore.setState({ changes: [] })
+  sessionStorage.clear()
+})
+
+it('shows the rule and that the firewall does not filter its traffic', async () => {
+  load({ '10': RULE }, '64:ff9b::/96')
+  renderWithProviders(<Nat64Page />)
+  expect(
+    await screen.findByRole('row', { name: /10 Phones 64:ff9b::\/96 192\.0\.2\.10 :61001-65535 for tcp any/ }),
+  ).toBeInTheDocument()
+  expect(screen.getByText(/The firewall doesn't filter what NAT64 translates/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Add rule' })).not.toBeInTheDocument()
+  expect(screen.queryByText(/DNS64/)).not.toBeInTheDocument()
+})
+
+it('says that DNS64 is off or has another prefix', async () => {
+  load({ '10': RULE })
+  const { unmount } = renderWithProviders(<Nat64Page />)
+  expect(await screen.findByText(/^DNS64 is off/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'DNS forwarding' })).toHaveAttribute('href', '/service/dns-forwarding/settings')
+  unmount()
+
+  load({ '10': RULE }, '2001:db8:64::/96')
+  renderWithProviders(<Nat64Page />)
+  expect(await screen.findByText(/^The prefixes don't match/)).toBeInTheDocument()
+})
+
+it('adds a rule with a pool', async () => {
+  load({})
+  renderWithProviders(<Nat64Page />)
+  await screen.findByText(/^No NAT64 rule yet/)
+  await userEvent.click(screen.getAllByRole('button', { name: 'Add rule' })[0])
+  expect(screen.getByRole('combobox', { name: 'Prefix' })).toHaveValue('64:ff9b::/96')
+  await click('Add pool')
+  const pool = within(screen.getByRole('group', { name: 'pool 1' }))
+  await click('Queue changes')
+  expect(pool.getByText('Enter an address.')).toBeInTheDocument()
+  await fill(pool.getByRole('textbox', { name: 'Address' }), '192.0.2.10')
+  await fill(pool.getByRole('textbox', { name: 'Ports' }), '1-65535')
+  expect(screen.getByText(/The router uses the ports from 32768 to 60999/)).toBeInTheDocument()
+  await fill(pool.getByRole('textbox', { name: 'Ports' }), '61001-65535')
+  await userEvent.click(pool.getByRole('checkbox', { name: 'icmp' }))
+  await click('Queue changes')
+
+  const path = [...PATH, 'translation', 'pool', '1']
+  expect(queuedOps()).toEqual([
+    { op: 'set', path: [...PATH, 'source', 'prefix'], value: '64:ff9b::/96' },
+    { op: 'set', path: [...path, 'address'], value: '192.0.2.10' },
+    { op: 'set', path: [...path, 'port'], value: '61001-65535' },
+    { op: 'set', path: [...path, 'protocol', 'icmp'] },
+  ])
+})
+
+it('disables the rule, and offers to add one once it is deleted', async () => {
+  load({ '10': RULE }, '64:ff9b::/96')
+  renderWithProviders(<Nat64Page />)
+  await screen.findByText('Phones')
+  await click('Disable NAT64 rule 10')
+  expect(queuedOps()).toEqual([{ op: 'set', path: [...PATH, 'disable'] }])
+  expect(screen.queryByText(/The firewall doesn't filter/)).not.toBeInTheDocument()
+  await click('Delete NAT64 rule 10')
+  expect(screen.getByRole('button', { name: 'Add rule' })).toBeInTheDocument()
+})
+
+it('says that only one rule can run', async () => {
+  load({ '10': RULE, '20': { ...RULE, disable: {} } })
+  renderWithProviders(<Nat64Page />)
+  expect(await screen.findByText(/can only run one NAT64 rule/)).toBeInTheDocument()
+})

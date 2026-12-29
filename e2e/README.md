@@ -222,7 +222,8 @@ countries, and where their database comes from, created, changed and deleted, wi
 list from a small server of the test), `firewall-zones.spec.ts` (zones with
 members and rulesets of both families, likewise),
 `nat.spec.ts` (source, destination and static rules, created, changed
-and deleted, and the hits of a destination rule), `dhcp.spec.ts` (the server switched on
+and deleted, and the hits of a destination rule), `nat-ipv6.spec.ts` (NAT66 rules
+and a NAT64 rule with pools, likewise, and DNS64), `dhcp.spec.ts` (the server switched on
 from the list of services with two networks, ranges and reservations, then
 changed and paused), `dhcp-options.spec.ts` (network boot, routes, a client class,
 DNS updates with a key and high availability, and the lease of a real client in a VRF,

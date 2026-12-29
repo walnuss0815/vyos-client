@@ -149,7 +149,9 @@ that is down, a red bar below every page says so. It opens to a list with links.
   server, such as a block list, and dynamic groups, which rules fill, for example to
   block whoever tries a closed port. A button shows who is in them.
 - **NAT** — source, destination and static rules. A button shows the hits of
-  source and destination rules, and of those in rulesets.
+  source and destination rules, and of those in rulesets. NAT66 has the same
+  rules for IPv6, which normally needs none. NAT64 lets devices that only have
+  IPv6 reach IPv4 servers, together with DNS64 of DNS forwarding.
 - **VPN** — IPsec (crypto groups, site-to-site, remote access, settings),
   L2TP, PPTP, SSTP and OpenConnect. Certificates and keys come from PKI,
   also those that are only queued yet. Shows which tunnels are up and who is
