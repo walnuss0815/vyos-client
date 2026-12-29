@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { LIVE_CHART_REFETCH_MS, useLiveChartsStore } from '../store/liveCharts'
+import { LIVE_CHART_REFETCH_MS, USAGE_BACKGROUND_REFETCH_MS, useLiveChartsStore } from '../store/liveCharts'
 import { useHintsStore } from '../store/hints'
 import { useInterfaces } from './useInterfaces'
+import { useSystemResources } from './useSystemResources'
 
 /** Every poll renews the login, so an idle tab is signed out this long
  * plus the backend's 30-minute SessionTTL after the last input (see
@@ -47,20 +48,24 @@ function useUserIdle(timeoutMs: number): boolean {
   return idle
 }
 
-/** Polls interface counters at the live-chart cadence on every page and
- * feeds them into useLiveChartsStore, so the Dashboard's throughput
- * chart opens pre-filled. Mounted once, in Layout. With "Live charts"
+/** Polls interface counters at the live-chart cadence on every page, and
+ * CPU, memory and storage less often, and feeds them into
+ * useLiveChartsStore, so the Dashboard's charts open pre-filled. Mounted once, in Layout. With "Live charts"
  * off it neither polls nor records; after `idleMs` without input it
  * pauses too, except on the Dashboard, which keeps working as a
  * wall display the way it always has. Stopping drops the recording. */
-export function useThroughputRecorder(idleMs: number = IDLE_PAUSE_MS): void {
+export function useLiveChartsRecorder(idleMs: number = IDLE_PAUSE_MS): void {
   const enabled = useLiveChartsStore((s) => s.enabled)
   const record = useLiveChartsStore((s) => s.record)
+  const recordUsage = useLiveChartsStore((s) => s.recordUsage)
   const clear = useLiveChartsStore((s) => s.clear)
   const idle = useUserIdle(idleMs)
   const onDashboard = useLocation().pathname === '/'
   const active = enabled && (!idle || onDashboard)
   const { data, dataUpdatedAt } = useInterfaces(active ? LIVE_CHART_REFETCH_MS : false)
+
+  // The Dashboard makes this faster while it is open.
+  const resources = useSystemResources(active ? USAGE_BACKGROUND_REFETCH_MS : false)
 
   // Also without live charts, from whatever loads the interfaces.
   const recordErrors = useHintsStore((s) => s.recordErrors)
@@ -77,6 +82,13 @@ export function useThroughputRecorder(idleMs: number = IDLE_PAUSE_MS): void {
     lastRecordedAt.current = dataUpdatedAt
     record(data, dataUpdatedAt)
   }, [active, data, dataUpdatedAt, record])
+
+  const lastUsageAt = useRef(0)
+  useEffect(() => {
+    if (!active || !resources.data || resources.dataUpdatedAt <= lastUsageAt.current) return
+    lastUsageAt.current = resources.dataUpdatedAt
+    recordUsage(resources.data, resources.dataUpdatedAt)
+  }, [active, resources.data, resources.dataUpdatedAt, recordUsage])
 
   // A paused recording would otherwise keep its last rate on screen
   // (e.g. the Rate column on Live State) as if it were current.

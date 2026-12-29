@@ -9,7 +9,7 @@ import { useLiveState } from './useLiveState'
  *
  * `refetchIntervalOverride` lets a caller opt into a different (e.g.
  * faster, for a live throughput chart) cadence than the shared
- * preference, without affecting other call sites - useThroughputRecorder
+ * preference, without affecting other call sites - useLiveChartsRecorder
  * (mounted in Layout) uses this; every page leaves it unset. Since this is
  * the same `['interfaces']` query key everywhere, whichever mounted
  * observer currently has the shortest interval effectively governs

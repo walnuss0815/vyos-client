@@ -377,14 +377,15 @@ stateless (no history kept between requests, same as everywhere else in
 this section) — so turning two cumulative snapshots into a bytes/sec
 figure is entirely a frontend calculation
 (`frontend/src/store/liveCharts.ts`), the same way
-`useSampleHistory.ts` accumulates the CPU-load/memory-used history
-those two charts show.
+it accumulates the history of CPU load, memory and storage.
 
-Throughput is recorded app-wide, not just on the Dashboard:
-`useThroughputRecorder` (mounted once in `Layout`) polls
+All of it is recorded app-wide, not just on the Dashboard:
+`useLiveChartsRecorder` (mounted once in `Layout`) polls
 `useInterfaces` every 2 seconds on every page and records the last 5
-minutes for every interface, so the Dashboard chart opens pre-filled
-with whatever was recorded while the app was open. This was chosen
+minutes for every interface, so the Dashboard charts open pre-filled
+with whatever was recorded while the app was open. CPU, memory and
+storage need four op-mode commands, about a second on VyOS 2025.11, so
+they are polled every 10 seconds on pages other than the Dashboard. This was chosen
 over having the backend collect in the background, which would keep the
 router busy when nobody is looking and end the backend's statelessness.
 The trade-off: a page reload, a new tab, or the first visit starts
@@ -393,10 +394,9 @@ recording pauses after 5 minutes without mouse or keyboard input on
 any page but the Dashboard, so an unattended tab is still signed out,
 about 35 minutes after the last input (see
 [security.md](security.md#session-model)). Pausing drops the recording,
-so a paused Rate column shows "—" rather than an old rate. CPU and
-memory are still polled only while the Dashboard is open.
+so a paused Rate column shows "—" rather than an old rate.
 
-All of these poll every 2 seconds (`LIVE_CHART_REFETCH_MS`, via
+While the Dashboard is open, all of these poll every 2 seconds (`LIVE_CHART_REFETCH_MS`, via
 `useSystemResources`/`useInterfaces`'s `refetchIntervalOverride`
 parameter) rather than at the shared 15/30/60s preference above. Even
 though it's the same synchronous op-mode round-trip described above,
@@ -404,7 +404,7 @@ firing it every 2 seconds is a meaningfully higher rate than anything
 else in this app asks of the router, so the "Live charts" toggle (kept
 in the same in-memory store, so "off" stays off across page changes
 until a reload) turns it off: the shared preference then applies again.
-Turning it off also drops the throughput recording, so an old rate is
+Turning it off also drops the recording, so an old rate is
 never shown as current when the Dashboard is opened later; the charts say
 "Live charts are off" instead. `UsageChart.tsx` (a hand-rolled
 SVG line/area sparkline, not a charting library dependency — matching
