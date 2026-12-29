@@ -115,3 +115,58 @@ func (s *Server) handleOpenVPN(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, openVPNResponse{Servers: servers})
 }
+
+type wirelessResponse struct {
+	Interfaces []vyos.WirelessNetwork `json:"interfaces"`
+}
+
+// handleWireless asks for one interface after the other, like
+// handleBridgeMACs.
+func (s *Server) handleWireless(w http.ResponseWriter, r *http.Request) {
+	interfaces, err := s.VyOS.ShowInterfaces(r.Context())
+	if err != nil {
+		s.handleVyOSError(w, "fetching interfaces", err)
+		return
+	}
+	networks := []vyos.WirelessNetwork{}
+	for _, iface := range interfaces {
+		// Nobody is connected to a network that is off.
+		if !vyos.IsWirelessName(iface.Name) || iface.OperState != "up" {
+			continue
+		}
+		devices, err := s.VyOS.ShowWirelessDevices(r.Context(), iface.Name)
+		if err != nil {
+			s.handleVyOSError(w, "fetching the Wi-Fi devices", err)
+			return
+		}
+		networks = append(networks, vyos.WirelessNetwork{Name: iface.Name, Devices: devices})
+	}
+	writeJSON(w, http.StatusOK, wirelessResponse{Interfaces: networks})
+}
+
+type modemsResponse struct {
+	Modems []vyos.Modem `json:"modems"`
+}
+
+func (s *Server) handleModems(w http.ResponseWriter, r *http.Request) {
+	interfaces, err := s.VyOS.ShowInterfaces(r.Context())
+	if err != nil {
+		s.handleVyOSError(w, "fetching interfaces", err)
+		return
+	}
+	modems := []vyos.Modem{}
+	for _, iface := range interfaces {
+		if !vyos.IsModemName(iface.Name) {
+			continue
+		}
+		modem, err := s.VyOS.ShowModem(r.Context(), iface.Name)
+		if err != nil {
+			s.handleVyOSError(w, "fetching the state of the modems", err)
+			return
+		}
+		if modem != nil {
+			modems = append(modems, *modem)
+		}
+	}
+	writeJSON(w, http.StatusOK, modemsResponse{Modems: modems})
+}

@@ -5,6 +5,7 @@ import OptionalFieldset from '../../components/OptionalFieldset'
 import SelectField from '../../components/SelectField'
 import TextField from '../../components/TextField'
 import CommonOptions from '../../components/interfaces/CommonOptions'
+import EapolFields from '../../components/interfaces/EapolFields'
 import InterfaceCards, { type InterfaceType } from '../../components/interfaces/InterfaceCards'
 import type { TypeFieldsProps } from '../../components/interfaces/InterfaceForm'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
@@ -22,6 +23,7 @@ import {
   systemMacError,
   type BondValues,
 } from '../../lib/interfaceConfigForm'
+import { interfacePath } from '../../lib/interfaceParse'
 import { isEthernetInterface } from '../../lib/interfaceType'
 
 const BOND: InterfaceType<BondValues> = {
@@ -107,7 +109,7 @@ function BondFields({ isNew, values, update, submitted }: TypeFieldsProps<BondVa
 
 /** The rare options of a bond, and those of any interface. */
 function BondOptions(props: TypeFieldsProps<BondValues>) {
-  const { values, update } = props
+  const { name, values, update } = props
   const { linkInterval, arpInterval, arpTargets, systemMac, evpnUplink, evpnSegment, evpnSystemMac, evpnPreference } = values
   const hasArp = !!arpInterval || arpTargets.length > 0
 
@@ -160,6 +162,11 @@ function BondOptions(props: TypeFieldsProps<BondValues>) {
           )}
         </Stack>
       </OptionalFieldset>
+      <EapolFields
+        path={interfacePath('bonding', name)}
+        eapol={values.eapol}
+        onChange={(eapol) => update({ eapol })}
+      />
       <OptionalFieldset
         legend="EVPN multihoming"
         empty={!evpnUplink && !evpnSegment && !evpnSystemMac && !evpnPreference}

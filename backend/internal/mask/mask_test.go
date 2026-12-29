@@ -605,3 +605,38 @@ func TestMonitoringAndSyncSecretsAreMasked(t *testing.T) {
 		t.Errorf("a URL without a login = %s", got)
 	}
 }
+
+func TestWirelessAndDialUpSecretsAreMasked(t *testing.T) {
+	for command, masked := range map[string]bool{
+		"interfaces wireless wlan0 security wpa password hunter2":                    true,
+		"interfaces wireless wlan0 security wpa passphrase hunter2":                  true,
+		"interfaces wireless wlan0 security wep key hunter2":                         true,
+		"interfaces wireless wlan0 security wpa radius server 192.0.2.9 key hunter2": true,
+		"interfaces sstpc sstpc0 authentication password hunter2":                    true,
+		"interfaces wwan wwan0 authentication password hunter2":                      true,
+		"interfaces ethernet eth0 eapol passphrase hunter2":                          true,
+		"interfaces bonding bond0 eapol passphrase hunter2":                          true,
+		// Like that of PPPoE, they tell connections apart.
+		"interfaces wireless wlan0 security wpa username hunter2": false,
+		"interfaces sstpc sstpc0 authentication username hunter2": false,
+		"interfaces wwan wwan0 authentication username hunter2":   false,
+		"interfaces wireless wlan0 ssid hunter2":                  false,
+		"interfaces ethernet eth0 eapol certificate hunter2":      false,
+	} {
+		words := strings.Fields(command)
+		path, leaf := words[:len(words)-2], words[len(words)-2]
+		// Several WEP keys are a list.
+		for _, value := range []any{"hunter2", []any{"hunter2", "hunter2"}} {
+			if got := fmt.Sprint(mask.Tree(map[string]any{leaf: value}, path)); strings.Contains(got, "hunter2") == masked {
+				t.Errorf("the tree shows %v for %s", got, command)
+			}
+		}
+		if got := mask.RedactSetCommands("set " + strings.Join(words[:len(words)-1], " ") + " 'hunter2'"); strings.Contains(got, "hunter2") == masked {
+			t.Errorf("the set commands show %s", got)
+		}
+		// The history shows the words of what a commit has changed.
+		if got := mask.Words(words); (got[len(got)-1] == mask.MaskPlaceholder) != masked {
+			t.Errorf("the history shows %v", got)
+		}
+	}
+}

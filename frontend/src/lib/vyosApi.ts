@@ -773,6 +773,35 @@ export function getWireguardStatus(): Promise<{ interfaces: WireguardStatus[] }>
   return apiRequest('/api/interfaces/wireguard')
 }
 
+/** A device that is connected to a Wi-Fi network of this router. The names of
+ * the numbers are as the router sees it, in bytes. */
+export interface WirelessDevice {
+  mac: string
+  /** In dBm. Absent if the card doesn't tell. */
+  signal?: number
+  received: number
+  sent: number
+}
+
+export function getWirelessDevices(): Promise<{ interfaces: { name: string; devices: WirelessDevice[] }[] }> {
+  return apiRequest('/api/interfaces/wireless')
+}
+
+/** The reception of a mobile modem. What it doesn't tell is absent. */
+export interface Modem {
+  interface: string
+  /** Such as "lte". */
+  technology?: string
+  /** Such as "67%". */
+  signal?: string
+  operator?: string
+}
+
+/** Without modems that don't answer. Older versions of VyOS never do. */
+export function getModems(): Promise<{ modems: Modem[] }> {
+  return apiRequest('/api/interfaces/wwan')
+}
+
 /** A client that is connected to an OpenVPN server of this router. This is
  * personal data: don't store it in the browser. */
 export interface OpenvpnConnection {

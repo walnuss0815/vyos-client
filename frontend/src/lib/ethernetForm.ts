@@ -1,4 +1,5 @@
 import { fieldOps, readFields, type FieldPaths } from './configOps'
+import { blankEapol, eapolOps, parseEapol, type EapolValues } from './eapol'
 import { numberError } from './fieldChecks'
 import { formatLinkSpeed } from './formatBytes'
 import { withNode, type InterfaceFormat } from './interfaceConfigForm'
@@ -53,6 +54,7 @@ export interface EthernetValues extends InterfaceOptions {
   ringTx: string
   interrupts: Interrupts
   evpnUplink: boolean
+  eapol: EapolValues
 }
 
 const each = <K extends string, V>(keys: readonly K[], value: (key: K) => V) =>
@@ -69,9 +71,10 @@ const blankEthernet: EthernetValues = {
   ringTx: '',
   interrupts: { ...each(INTERRUPT_FLAGS, () => false), ...each(INTERRUPT_NUMBERS, () => '') },
   evpnUplink: false,
+  eapol: blankEapol,
 }
 
-type CardFields = Omit<EthernetValues, keyof InterfaceOptions | 'offloads' | 'interrupts'>
+type CardFields = Omit<EthernetValues, keyof InterfaceOptions | 'offloads' | 'interrupts' | 'eapol'>
 
 const CARD_PATHS: FieldPaths<CardFields> = {
   speed: ['speed'],
@@ -95,6 +98,7 @@ export const ethernetFormat: InterfaceFormat<EthernetValues> = {
     ...parseInterfaceOptions(node),
     offloads: readFields(node, blankEthernet.offloads, OFFLOAD_PATHS),
     interrupts: readFields(node, blankEthernet.interrupts, INTERRUPT_PATHS),
+    eapol: parseEapol(node),
   }),
   toOps: (path, before = blankEthernet, after) =>
     withNode(path, before, [
@@ -104,6 +108,7 @@ export const ethernetFormat: InterfaceFormat<EthernetValues> = {
       ...fieldOps<CardFields>(path, before, after, CARD_PATHS, [['ring-buffer'], ['evpn']]),
       ...fieldOps(path, before.offloads, after.offloads, OFFLOAD_PATHS, [['offload']]),
       ...fieldOps(path, before.interrupts, after.interrupts, INTERRUPT_PATHS, [['interrupt-coalescing']]),
+      ...eapolOps(path, before.eapol, after.eapol),
     ]),
 }
 

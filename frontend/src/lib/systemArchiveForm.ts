@@ -1,6 +1,7 @@
 import { fieldOps, readFields, type FieldPaths, type Secret } from './configOps'
 import { asArray, asString, child, entriesOf, isRecord } from './configTree'
 import type { ConfigOp } from './vyosApi'
+import { isSince } from './vyosVersion'
 
 export const archivePath = (...rest: string[]) => ['system', 'config-management', 'commit-archive', ...rest]
 
@@ -12,8 +13,7 @@ export const GIT_TRANSPORTS = ['https', 'http', 'ssh', 'file']
 export function hasNamedLocations(system: unknown, version = ''): boolean {
   const locations = locationsOf(system)
   if (locations !== undefined) return isRecord(locations)
-  const [, year, month] = /^(\d{4})\.(\d{1,2})\b/.exec(version) ?? []
-  return Number(year) * 12 + Number(month) >= 2026 * 12 + 10
+  return isSince(version, 2026, 10)
 }
 
 // --- settings -----------------------------------------------------------------

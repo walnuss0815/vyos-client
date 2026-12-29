@@ -139,7 +139,10 @@ that is down, a red bar below every page says so. It opens to a list with links.
   each of your networks a part of them.
   **More** lists the types that are needed less often: tunnels without encryption
   (GRE, IPIP, 6in4 from a tunnel broker, VXLAN, GENEVE and L2TPv3), MACsec to encrypt
-  a cable, VTI for IPsec, and virtual cards and cables. The list says what each is for.
+  a cable, VTI for IPsec, virtual cards and cables, Wi-Fi, mobile modems and an SSTP
+  client. The list says what each is for.
+  For Wi-Fi, choose the country first. The page shows which devices are connected. To
+  have Wi-Fi and LAN in one network, put both into a bridge.
   After you have added the tunnel of a broker, add the static route `::/0` through it.
   For a VLAN in a VLAN (QinQ), open that group at the end of "Add VLAN".
 - **Protocols** — live routes, also of a VRF, static routes, also in other

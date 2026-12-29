@@ -14,11 +14,13 @@ import {
   type Offload,
 } from '../../lib/ethernetForm'
 import { numberError } from '../../lib/fieldChecks'
+import { interfacePath } from '../../lib/interfaceParse'
 import CheckField from '../CheckField'
 import OptionalFieldset from '../OptionalFieldset'
 import SelectField from '../SelectField'
 import TextField from '../TextField'
 import CommonOptions from './CommonOptions'
+import EapolFields from './EapolFields'
 import type { TypeFieldsProps } from './InterfaceForm'
 
 type Labels<K extends string> = Record<K, { label: string; hint?: string }>
@@ -203,6 +205,12 @@ export default function EthernetOptions(props: TypeFieldsProps<EthernetValues>) 
           </OptionalFieldset>
         </Stack>
       </OptionalFieldset>
+
+      <EapolFields
+        path={interfacePath('ethernet', name)}
+        eapol={values.eapol}
+        onChange={(eapol) => update({ eapol })}
+      />
 
       <OptionalFieldset legend="EVPN multihoming" empty={!values.evpnUplink}>
         <CheckField

@@ -27,6 +27,9 @@ const USES: Record<string, PageUse> = {
   '/interfaces/more/pseudo-ethernet': typeOf('pseudo-ethernet', 'A second MAC address on a network card, also called MACVLAN'),
   '/interfaces/more/virtual-ethernet': typeOf('virtual-ethernet', 'A cable between two VRFs or network namespaces'),
   '/interfaces/more/input': typeOf('input', 'Lets QoS shape incoming traffic, also called IFB'),
+  '/interfaces/more/wireless': typeOf('wireless', 'An access point for your devices, or the router as a client of another Wi-Fi', 'network'),
+  '/interfaces/more/wwan': typeOf('wwan', 'Internet over a mobile modem in the router', 'connection'),
+  '/interfaces/more/sstpc': typeOf('sstpc', 'Connects this router to an SSTP server, such as one of Windows', 'connection'),
 }
 
 /** The rare types of interfaces, and which of them are used. */

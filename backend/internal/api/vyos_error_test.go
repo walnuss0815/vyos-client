@@ -67,6 +67,7 @@ func TestHandleVyOSError_WithoutTraceback(t *testing.T) {
 		"Name is missing\n\nCommit failed\n":                                                                 "Name is missing\n\nCommit failed\n",
 		"[ qos ]\n" + traceback + "\n[[qos]] failed\nCommit failed\n":                                        "[ qos ]\nConfigError: Path doesn't exist\n\n[[qos]] failed\nCommit failed\n",
 		traceback + "\nThe above exception was the direct cause of the following exception:\n\n" + traceback: "ConfigError: Path doesn't exist\nConfigError: Path doesn't exist\n",
+		"[ interfaces wireless wlan0 ]\nTraceback (most recent call last):\n  File \"/usr/lib/x.py\", line 1, in f\n    g()\nFileNotFoundError: [Errno 2] No such file or directory: '/sys/class/ieee80211'\n": "[ interfaces wireless wlan0 ]\nThe router has no Wi-Fi card, or VyOS has no driver for it.\n",
 	} {
 		if got := withoutTraceback(message); got != want {
 			t.Errorf("withoutTraceback(%q) = %q, want %q", message, got, want)

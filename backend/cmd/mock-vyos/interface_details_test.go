@@ -41,8 +41,8 @@ func TestInterfaceDetails(t *testing.T) {
 			t.Errorf("link changes of %s: %v", iface.Name, err)
 		}
 	}
-	if bondPorts != 3 || bridgePorts != 3 {
-		t.Errorf("%d members of a bond and %d of a bridge, want 3 and 3", bondPorts, bridgePorts)
+	if bondPorts != 3 || bridgePorts != 4 {
+		t.Errorf("%d members of a bond and %d of a bridge, want 3 and 4", bondPorts, bridgePorts)
 	}
 	if leases, err := c.ShowDHCPClientLeases(ctx); err != nil || len(leases) != 1 || !leases[0].Active || leases[0].Expiry == "" {
 		t.Errorf("leases = %+v, %v, want one", leases, err)

@@ -7,6 +7,9 @@ import type { NetworkInterface } from './vyosApi'
 
 export const pppoePath = (name: string, ...rest: string[]) => [...interfacePath('pppoe', name), ...rest]
 
+/** The login of a connection that dials up. */
+export type LoginValues = Pick<PppoeValues, 'username' | 'password' | 'isSet'>
+
 export interface PppoeValues extends InterfaceOptions {
   source: string
   username: string
@@ -97,7 +100,7 @@ export function mruError({ mru, mtu }: PppoeValues): string | undefined {
 }
 
 /** VyOS needs both or none of them. */
-export function loginErrors({ username, password, isSet }: PppoeValues): { username?: string; password?: string } {
+export function loginErrors({ username, password, isSet }: LoginValues): { username?: string; password?: string } {
   const hasPassword = !!password || (isSet.password && password !== null)
   if (!!username.trim() === hasPassword) return {}
   return hasPassword
