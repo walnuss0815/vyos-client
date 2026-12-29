@@ -10,6 +10,9 @@ name: E2E (real VyOS)
 # and this is meant to catch drift against real VyOS instances over
 # time, not gate every commit. Runs weekly and on demand only, not on
 # release tags: tags created with GITHUB_TOKEN do not start workflows.
+# Also compares the options that the tests set with earlier runs, and
+# collects the fields of the forms in the `fields` job, see "Parity with
+# VyOS versions" in e2e/README.md.
 
 on:
   schedule:

@@ -150,7 +150,7 @@ are never edited by hand: `parity/covered.txt` has the options with a field, and
 |---|---|---|
 | a pull request changes a tag in `vyos-versions.env` (`parity.yml`) | `check.mjs version` | the version lacks an option that the app has a field for, without an exception |
 | after a complete run of the specs (`e2e.yml`) | `check.mjs run` | an option that was tested on this version before wasn't set now |
-| in the same run | `check.mjs fields` | never: it lists where `covered.txt` is out of date |
+| in the same run | `check.mjs fields` | not because of a difference: it lists where `covered.txt` is out of date. It needs the command lists of all versions |
 
 The results are in the summary of each job. A pull request that changes
 something else in `e2e/` only runs the tests of the check itself.
