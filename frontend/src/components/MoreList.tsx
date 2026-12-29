@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router-dom'
 import { useQueuedConfig } from '../hooks/useQueuedConfig'
 import { MORE_PAGES } from '../pages/areaTabs'
 import type { QueuedStatus } from '../lib/queuedRows'
@@ -30,6 +31,8 @@ interface MoreListProps {
 
 /** The pages below the tab "More" of an area, and which of them are used. */
 export default function MoreList({ area, uses, states = {}, kind, error }: MoreListProps) {
+  // Keeps the VRF that is chosen on other pages of Protocols, see VrfScope.
+  const { search } = useLocation()
   const { node, loaded, isError } = useQueuedConfig(area)
   const { tree } = node((tree) => ({ tree }), [area])
 
@@ -38,11 +41,11 @@ export default function MoreList({ area, uses, states = {}, kind, error }: MoreL
       <UsageList
         kind={kind}
         rows={MORE_PAGES[area].map(({ to, title }) => {
-          if (states[to]) return { name: title, to, state: states[to] }
+          if (states[to]) return { name: title, to: to + search, state: states[to] }
           const { paths, isUsed, entries, about } = uses[to]
           return {
             name: title,
-            to,
+            to: to + search,
             state: {
               enabled: isUsed(tree),
               queued: paths.some((path) => node(() => ({}), path).queued) ? 'changed' : undefined,

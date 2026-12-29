@@ -537,6 +537,18 @@ export function getNeighbors(family: 'ipv4' | 'ipv6'): Promise<{ neighbors: Neig
   return apiRequest(`/api/neighbors/${family}`)
 }
 
+/** The IPv4 addresses that must stay reachable for this app and the internet. */
+export interface AccessAddresses {
+  /** Where the browser connects from, unless a proxy or NAT is in between. */
+  client: string
+  /** Of the default route. */
+  gateways: string[]
+}
+
+export function getAccessAddresses(): Promise<AccessAddresses> {
+  return apiRequest('/api/access-addresses')
+}
+
 /** Syslog facility names `?source=facility&facility=<value>` accepts -
  * matches the backend's own `vyos.LogFacilities` list one-for-one
  * (backend/internal/vyos/logs.go), hardcoded here rather than fetched
@@ -959,6 +971,42 @@ export interface OspfNeighbor {
 
 export function getOspfNeighbors(version: 'ospf' | 'ospfv3'): Promise<{ neighbors: OspfNeighbor[] }> {
   return apiRequest(`/api/protocols/${version}/neighbors`)
+}
+
+/** A BFD session on the router, also one that a route or a routing protocol
+ * has started. */
+export interface BfdSession {
+  peer: string
+  /** Absent for the default one. */
+  vrf?: string
+  interface?: string
+  /** "up", "down", "init" or "shutdown". */
+  state: string
+  /** How long it has been up or down, by the clock of the router. */
+  stateFor?: string
+  /** Why it went down, in the words of the routing service. */
+  reason?: string
+  /** In milliseconds, only while it is up. */
+  detectionTime?: number
+  /** Whether it has an entry of its own in the configuration. */
+  configured: boolean
+}
+
+export function getBfdSessions(): Promise<{ sessions: BfdSession[] }> {
+  return apiRequest('/api/protocols/bfd/sessions')
+}
+
+export interface IgmpProxyStatus {
+  /** False if it is paused or has given up. */
+  running: boolean
+  /** The multicast traffic since the start of the proxy. */
+  interfaces: { name: string; packetsIn: number; packetsOut: number; bytesIn: string; bytesOut: string }[]
+  /** The groups that the router receives on each interface. */
+  groups: { interface: string; address: string }[]
+}
+
+export function getIgmpProxyStatus(): Promise<IgmpProxyStatus> {
+  return apiRequest('/api/protocols/igmp-proxy/status')
 }
 
 /** What the router does with a time server. "wrong" and "variable" ones are

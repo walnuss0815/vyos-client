@@ -271,6 +271,7 @@ different VyOS REST endpoints and never conflated:
   what lists and forms read and write.
 - **Operational data** (`GET /api/system/info`, `/api/system/resources`,
   `/api/interfaces`, `/api/neighbors/{family}`, `/api/routes`,
+  `/api/protocols/bfd/sessions`, `/api/protocols/igmp-proxy/status`,
   `/api/dhcp/leases`, `/api/dhcpv6/leases`, `/api/dhcp/client-leases`,
   `/api/container/states`, `/api/vpn/ipsec/tunnels`, `/api/interfaces/wireguard`,
   `/api/interfaces/openvpn`, `/api/vpn/dmvpn/peers`,
@@ -1444,6 +1445,37 @@ it, not even an empty one, so the page deletes that node with the last static ro
 There is no operational command for failover routes. `GET /api/routes/kernel` reads
 `show ip route kernel`, a text, because VyOS only has JSON for all routes together, which
 can be the whole internet.
+
+## BFD, fixed ARP entries and the IGMP proxy: what VyOS really does
+
+Checked on the oldest supported release, the newest Stream release and rolling:
+
+- Static routes, BGP and OSPF start BFD sessions of their own. `show bfd peers` lists them
+  as `dynamic`, next to the `configured` ones. VyOS 2025.11 doesn't tell after which
+  time a loss is noticed.
+- VyOS always hands the default timers of a peer to FRR, and FRR takes them for "not set"
+  if there is a profile. So a timer of the peer that is the same as the default doesn't
+  win over the profile.
+- FRR rejects echo timers for a peer behind other routers, and the commit fails. It drops
+  a source address of the other IP version without an error.
+- A route whose BFD profile doesn't exist uses the default timers. A peer without its
+  profile is rejected.
+- VyOS accepts a fixed ARP entry on an interface that doesn't exist and then does nothing,
+  so the page compares the entries with the ARP table. On 2025.11, an entry stays in the
+  kernel if the node above it is deleted instead of the entry itself.
+- There are no fixed entries for IPv6.
+- The neighbor proxy answers for an IPv4 address only while the route to it leads through
+  another interface. For an IPv6 address it always answers, also if a device there has it.
+- The IGMP proxy needs an IPv4 address on the upstream interface. Without one, the commit
+  succeeds, but the proxy stops at once.
+- The groups that the upstream interface has joined are the channels that somebody
+  watches. The counters of `show ip multicast interface` also count what the firewall drops
+  afterwards in `forward`.
+
+`GET /api/access-addresses` returns the gateways of the default route and the address that
+the request comes from. The form of a fixed ARP entry warns about both, because a wrong
+entry cuts them off. Behind a reverse proxy or NAT, the address isn't that of the user's
+device, and there is no such warning.
 
 ## Route maps and access lists: what FRR does with them
 

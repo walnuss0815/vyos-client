@@ -326,6 +326,9 @@ server of the same router, and the settings of a mobile connection and 802.1X),
 `static-routes.spec.ts` (IPv4 and IPv6 routes, created, changed and
 deleted, and looked up in the live routes), `failover-routes.spec.ts` (a VRF with two
 lines, of which the first fails behind its gateway, and static routes of the VRF, likewise),
+`routing-more.spec.ts` (a static route that disappears when BFD notices a loss, fixed ARP
+entries and the neighbor proxy, and multicast that the IGMP proxy forwards from one VRF to
+another, created, changed and deleted),
 `firewall.spec.ts` (an IPv4
 and an IPv6 ruleset with rules, a move, an IPv6 group and global options,
 created, changed and deleted, and the hits of an input rule),

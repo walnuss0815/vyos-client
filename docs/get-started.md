@@ -122,7 +122,8 @@ that is down, a red bar below every page says so. It opens to a list with links.
 
 **Network**
 
-- **Interfaces** — live state, the devices in the networks (neighbors), and
+- **Interfaces** — live state, the devices in the networks (neighbors), of which each
+  can get a fixed ARP entry, such as for Wake-on-LAN from another network, and
   the settings of Ethernet, bonding and bridge interfaces with their VLANs,
   WireGuard, OpenVPN, PPPoE, and VRFs. For a new WireGuard device such as a phone, the app
   creates the keys and shows the configuration once, as a QR code and a file.
@@ -151,6 +152,9 @@ that is down, a red bar below every page says so. It opens to a list with links.
   For a second internet line that takes over when the first one fails, add a failover
   route: give each line an address on the internet to check, a different one for each,
   and a source NAT rule.
+  **More** has BFD, which notices within a second that a neighbor is gone, and the IGMP
+  proxy, which brings the TV channels of your provider (IPTV) into your networks. The
+  page of the proxy names the firewall rules it needs.
 - **Load Balancing** — WAN spreads outgoing traffic over several uplinks,
   HAProxy spreads incoming requests over several servers.
 - **QoS** — policies, the interfaces that use them, and match groups. Shows how

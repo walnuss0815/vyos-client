@@ -21,6 +21,8 @@ interface EntryListProps<T> {
   badges?: (row: Queued<T>) => ReactNode
   /** What stops working without the row. */
   warning?: (row: T) => string | undefined
+  /** Whether `warning` still waits for data. */
+  loading?: boolean
   /** The EntryDrawer to add or edit a row. */
   form: (entry: T | undefined, onClose: () => void) => ReactNode
 }
@@ -37,6 +39,7 @@ export default function EntryList<T extends { name: string }>({
   columns,
   badges,
   warning,
+  loading,
   form,
 }: EntryListProps<T>) {
   const [open, setOpen] = useState<{ entry?: T }>()
@@ -55,7 +58,13 @@ export default function EntryList<T extends { name: string }>({
               {row.queued !== 'deleted' && (
                 <RowAction kind="edit" target={target} onClick={() => setOpen({ entry: row })} />
               )}
-              <DeleteAction row={row} path={path(row.name)} target={target} warning={warning?.(row)} />
+              <DeleteAction
+                row={row}
+                path={path(row.name)}
+                target={target}
+                warning={warning?.(row)}
+                disabled={loading}
+              />
             </>
           )
         }}

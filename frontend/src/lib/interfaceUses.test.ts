@@ -26,6 +26,9 @@ it('finds everything that names an interface', () => {
     'VPN: IPsec peer dc',
     'service igmp-proxy interface',
   ])
+  const arp = (entries: object) => ({ protocols: { static: { arp: { interface: { eth1: entries } } } } })
+  expect(interfaceUses(arp({ address: { '192.0.2.1': {} } }), 'eth1')).toEqual(['protocols static arp interface'])
+  expect(interfaceUses(arp({}), 'eth1')).toEqual([])
   expect(interfaceUses(CONFIG, 'tun2')).toEqual([])
   expect(interfaceUses(undefined, 'tun1')).toEqual([])
 })

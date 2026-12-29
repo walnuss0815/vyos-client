@@ -1,11 +1,9 @@
 import { Alert, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
-import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useVrfNames } from '../../hooks/useVrfNames'
-import { child, childEntries } from '../../lib/configTree'
 import { descriptionError, ipAddressError, newNameError, numberError, prefixError } from '../../lib/fieldChecks'
-import { keptEntries, missingError } from '../../lib/formFields'
+import { missingError } from '../../lib/formFields'
 import type { Queued } from '../../lib/queuedRows'
 import {
   blankDiscard,
@@ -24,6 +22,7 @@ import {
 } from '../../lib/staticRouteForm'
 import { queueChanges } from '../../store/pendingChanges'
 import CheckField from '../CheckField'
+import BfdProfileField from './BfdProfileField'
 import EntriesField from '../EntriesField'
 import FormDrawer from '../FormDrawer'
 import InterfaceField from '../InterfaceField'
@@ -75,13 +74,6 @@ export default function StaticRouteForm({
   const [values, setValues] = useState<StaticRouteValues>(route ?? blankStaticRoute())
   const interfaceNames = useInterfaceNames()
   const vrfNames = useVrfNames()
-  const { rows } = useQueuedConfig('protocols')
-  const bfdProfiles = keptEntries(
-    rows(
-      (protocols) => childEntries(child(protocols, 'bfd'), 'profile').map(([name]) => ({ name })),
-      ({ name }) => ['protocols', 'bfd', 'profile', name],
-    ),
-  ).map(({ name }) => name)
 
   const destination = destinationInput.trim()
   const name = `static route ${destination}${place}`
@@ -173,14 +165,7 @@ export default function StaticRouteForm({
         )}
         {path.bfd && (
           <>
-            <SuggestField
-              label="BFD profile"
-              placeholder="default settings"
-              suggestions={bfdProfiles}
-              value={path.bfdProfile}
-              onChange={(bfdProfile) => updatePath({ bfdProfile })}
-              hint="Timers of BFD. There is no page for profiles yet: add them in the Config Tree at protocols bfd profile."
-            />
+            <BfdProfileField value={path.bfdProfile} onChange={(bfdProfile) => updatePath({ bfdProfile })} />
             <CheckField
               label="Other routers are in between"
               value={path.bfdMultiHop}

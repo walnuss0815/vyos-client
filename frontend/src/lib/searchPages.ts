@@ -5,7 +5,8 @@ import type { SearchItem } from './search'
 /** Other words that people look for, where the page has a different name. */
 export const OTHER_WORDS: Record<string, string> = {
   '/interfaces/live': 'link speed traffic',
-  '/interfaces/neighbors': 'arp ndp devices mac',
+  '/interfaces/neighbors':
+    'arp ndp devices mac static fixed entries wake-on-lan wol neighbour proxy arp',
   '/interfaces/ethernet':
     'vlan qinq 802.1ad port wan dhcp client prefix delegation speed duplex flow control offload gro tso ring buffer interrupt coalescing network card nic ethtool mirror redirect proxy arp source validation 802.1x eapol certificate',
   '/interfaces/bonding': 'qinq lag lacp link aggregation arp monitor evpn multihoming 802.1x eapol',
@@ -37,6 +38,8 @@ export const OTHER_WORDS: Record<string, string> = {
     'announce advertise redistribute aggregate address summary route leaking vrf import vpn route distinguisher target',
   '/protocols/bgp/settings':
     'router id system as timers best path multipath ecmp med local preference distance dampening confederation graceful restart route reflector listen range dynamic neighbors bmp monitoring',
+  '/protocols/more/bfd': 'bidirectional detection fast failover neighbor lost bgp ospf static route timers',
+  '/protocols/more/igmp-proxy': 'iptv tv television multicast igmpproxy provider streaming entertain upstream downstream',
   '/firewall/rulesets': 'rules connection state rate limit log countries geoip asn raw prerouting notrack untracked bridge firewall layer 2 mac vlan ethernet',
   '/firewall/groups': 'aliases block list url remote dynamic nested port knocking',
   '/firewall/global-options': 'state policy redirects reverse path rp_filter timeouts conntrack geoip country database maxmind resolver',
