@@ -118,7 +118,7 @@ test('connects a client to an access point, and changes and deletes both', async
   await setConfig([['vrf', 'name', VRF, 'table', '1812']])
   await login(page)
 
-  const interfaces = page.waitForResponse((response) => response.url().endsWith('/api/interfaces'))
+  const interfaces = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/interfaces')
   await page.goto(`${MORE}/wireless`)
   await expect(page.getByText('No Wi-Fi networks yet.')).toBeVisible()
   // A failed attempt can leave the cards behind.

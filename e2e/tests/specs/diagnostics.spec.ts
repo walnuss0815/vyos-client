@@ -15,7 +15,7 @@ test.afterEach(() => resetConfig([['nat']]))
 test('pings the gateway, or says that this version of VyOS has no ping', async ({ page }) => {
   await login(page)
   const { version } = await (await page.request.get('/api/system/info')).json()
-  await page.goto('/diagnostics')
+  await page.goto('/diagnostics/ping')
   await textField(page, 'Target').fill(GATEWAY)
   await page.getByRole('button', { name: 'Ping', exact: true }).click()
 
