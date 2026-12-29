@@ -20,7 +20,7 @@ export const OTHER_WORDS: Record<string, string> = {
   '/firewall/groups': 'aliases block list url remote dynamic nested port knocking',
   '/firewall/global-options': 'state policy redirects reverse path rp_filter timeouts conntrack geoip country database maxmind resolver',
   '/nat/source': 'masquerade snat',
-  '/nat/destination': 'port forwarding dnat',
+  '/nat/destination': 'port forwarding dnat load balancing redirect hairpin',
   '/nat/static': 'one-to-one 1:1',
   '/nat/nat66': 'ipv6 nptv6 npt prefix translation masquerade',
   '/nat/nat64': 'ipv6 only dns64 jool ipv4 translation',

@@ -1078,6 +1078,28 @@ Checked with real traffic on the oldest supported release and on rolling:
 - `show policy route` has columns for hits, but VyOS looks for the counters in a
   chain that doesn't exist. So there is no button for them.
 
+## NAT rules: load balancing, mappings and names
+
+Checked with real traffic on the oldest supported release and on rolling:
+
+- Each backend needs a weight: without one, the commit ends in a Python error.
+  Newer releases share connections in proportion to the weights. VyOS 2025.11
+  counts to 100: it doesn't translate what is missing, and cuts off what is above.
+  So the form asks for a sum of 100, but only warns about others.
+- `hash random`, also the default, wins over all other hashes. Hashes of ports
+  need `tcp` or `udp`, not `tcp_udp`.
+- Next to backends, newer releases ignore a translation address and a redirect.
+  VyOS 2025.11 can't combine backends with those, nor with a translation port
+  or a mapping: nftables rejects the rule. If there was no NAT before, all later
+  NAT commits fail too, until a restart. A MAC group that doesn't exist has the
+  same effect there. The form warns about the combinations.
+- `address-mapping random` isn't random: the address of a range depends on both
+  ends of the connection. With `persistent`, it only depends on the client.
+- A domain name matches nothing until VyOS has looked it up, about a second
+  after the commit. Names can't be negated, groups can.
+- NAT rules have no remote or dynamic groups and no countries. NAT66 has none of
+  the options above, except for domain and MAC groups.
+
 ## NAT66 and NAT64: what VyOS does with them
 
 NAT66 rules use the list, form and operations of the IPv4 rules. `natKind` says

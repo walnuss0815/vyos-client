@@ -1,7 +1,6 @@
 import { Checkbox, Fieldset, Group, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
-import { descriptionError, ipv4Error, ipv6Error, portError, portListError, prefixError } from '../../lib/fieldChecks'
-import { nat66Warnings } from '../../lib/nat66Warnings'
+import { descriptionError, domainError, ipv4Error, ipv6Error, portError, portListError, prefixError } from '../../lib/fieldChecks'
 import { natAddressLeaf, natKind } from '../../lib/natParse'
 import {
   blankRuleFormValues,
@@ -11,6 +10,7 @@ import {
   type NATRuleFormValues,
 } from '../../lib/natRuleForm'
 import type { NATRule, NATRuleKind } from '../../lib/natTypes'
+import { natWarnings } from '../../lib/natWarnings'
 import type { Queued } from '../../lib/queuedRows'
 import { nextRuleNumber, ruleNumberError } from '../../lib/ruleNumbers'
 import { queueChanges } from '../../store/pendingChanges'
@@ -19,15 +19,16 @@ import FormDrawer from '../FormDrawer'
 import InfoTooltip from '../InfoTooltip'
 import InterfaceField from '../InterfaceField'
 import OptionalFieldset from '../OptionalFieldset'
+import PacketTypeField from '../PacketTypeField'
+import SelectField from '../SelectField'
 import SuggestField from '../SuggestField'
 import TextField from '../TextField'
+import LoadBalanceFields from './LoadBalanceFields'
 
 const PROTOCOLS = ['all', 'tcp', 'udp', 'tcp_udp', 'icmp', 'gre', 'esp', 'ah']
 const PROTOCOLS_WITH_PORTS = ['tcp', 'udp', 'tcp_udp']
 const IPV6_PROTOCOLS = ['all', 'tcp', 'udp', 'tcp_udp', 'ipv6-icmp', 'sctp', 'gre', 'esp', 'ah']
 const IPV6_PROTOCOLS_WITH_PORTS = [...PROTOCOLS_WITH_PORTS, 'sctp', 'dccp', 'udplite']
-
-
 
 interface NATRuleFormProps {
   kind: NATRuleKind
@@ -47,7 +48,7 @@ export default function NATRuleForm({ kind, rule, rules, onClose }: NATRuleFormP
   const { isIpv6, side, name } = natKind(kind)
   const isSource = side === 'source'
   const ops = ruleFormToOps(kind, number, rule, values)
-  const warnings = isIpv6 ? nat66Warnings(kind, values, window.location) : []
+  const warnings = natWarnings(kind, values, window.location)
 
   const { source, destination, translationAddress, translationPort, redirectPort } = values
   const usesPorts = [
@@ -59,7 +60,7 @@ export default function NATRuleForm({ kind, rule, rules, onClose }: NATRuleFormP
     redirectPort,
   ].some((port) => port.trim())
   const isTranslated =
-    translationAddress.trim() || translationPort.trim() || redirectPort.trim() || rule?.otherTranslation
+    translationAddress.trim() || translationPort.trim() || redirectPort.trim() || rule?.otherTranslation || values.backends.length > 0
 
   function update<K extends keyof NATRuleFormValues>(key: K, value: NATRuleFormValues[K]) {
     setValues((v) => ({ ...v, [key]: value }))
@@ -67,7 +68,11 @@ export default function NATRuleForm({ kind, rule, rules, onClose }: NATRuleFormP
 
   function protocolError() {
     const withPorts = isIpv6 ? IPV6_PROTOCOLS_WITH_PORTS : PROTOCOLS_WITH_PORTS
-    if (usesPorts && !withPorts.includes(values.protocol.trim())) return 'Ports need tcp, udp or tcp_udp.'
+    const protocol = values.protocol.trim()
+    if (values.hash.some((part) => part.endsWith('-port')) && !['tcp', 'udp'].includes(protocol)) {
+      return 'Load balancing by port needs tcp or udp.'
+    }
+    if (usesPorts && !withPorts.includes(protocol)) return 'Ports need tcp, udp or tcp_udp.'
   }
 
   function translationError(submitted: boolean) {
@@ -151,6 +156,23 @@ export default function NATRuleForm({ kind, rule, rules, onClose }: NATRuleFormP
             values={destination}
             onChange={(match) => update('destination', match)}
           />
+          {!isIpv6 && (
+            <OptionalFieldset
+              legend="Interface group and packet type"
+              empty={!values.interfaceGroup && !values.packetType}
+            >
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs" verticalSpacing="xs">
+                <FirewallGroupField
+                  type="interface-group"
+                  label={isSource ? 'Outbound interface group' : 'Inbound interface group'}
+                  value={values.interfaceGroup}
+                  onChange={(value) => update('interfaceGroup', value)}
+                  error={values.interfaceName.trim() && values.interfaceGroup.trim() && "Can't be combined with an interface."}
+                />
+                <PacketTypeField value={values.packetType} onChange={(value) => update('packetType', value)} />
+              </SimpleGrid>
+            </OptionalFieldset>
+          )}
 
           <Fieldset legend="Translation">
             <Stack gap="xs">
@@ -167,7 +189,7 @@ export default function NATRuleForm({ kind, rule, rules, onClose }: NATRuleFormP
                       ? NAT66_HINTS[side]
                       : isSource
                         ? 'The new sender of matching traffic. Use masquerade for the current address of the outbound interface, for example with DHCP.'
-                        : 'The internal address that matching traffic is forwarded to.'
+                        : 'The internal address that matching traffic is forwarded to. For devices in the same network as this address, the rule has to match there too, and their connections to it need a source rule with masquerade.'
                   }
                 />
                 <TextField
@@ -185,11 +207,54 @@ export default function NATRuleForm({ kind, rule, rules, onClose }: NATRuleFormP
                   value={redirectPort}
                   onChange={(value) => update('redirectPort', value)}
                   error={portError(redirectPort)}
-                  hint="Sends matching traffic to this port on the router itself. A translation address or port is ignored then."
+                  hint="Sends matching traffic to this port on the router itself, for example DNS queries to any server to port 53 of the router. A translation address or port is ignored then."
                 />
               )}
             </Stack>
           </Fieldset>
+
+          {!isIpv6 && (
+            <>
+              <LoadBalanceFields
+                side={side}
+                backends={values.backends}
+                hash={values.hash}
+                onChange={(changes) => setValues((v) => ({ ...v, ...changes }))}
+                submitted={submitted}
+              />
+              <OptionalFieldset
+                legend="Address and port mapping"
+                empty={!values.addressMapping && !values.portMapping}
+              >
+                <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs" verticalSpacing="xs">
+                  <SelectField
+                    label="Address mapping"
+                    options={['random', 'persistent']}
+                    empty="Default (random)"
+                    value={values.addressMapping}
+                    onChange={(value) => update('addressMapping', value)}
+                    hint={
+                      isSource
+                        ? 'Only matters if the translation address is a range. With random, a device can get another address for each server it connects to. With persistent, it always has the same one.'
+                        : 'Only matters if the translation address is a range. With persistent, a client always reaches the same address of it, whatever address it connects to.'
+                    }
+                  />
+                  <SelectField
+                    label="Port mapping"
+                    options={['none', 'random']}
+                    empty="Default (none)"
+                    value={values.portMapping}
+                    onChange={(value) => update('portMapping', value)}
+                    hint={
+                      isSource
+                        ? 'With none, a connection keeps its source port if that is free. With random, it gets another one, which makes it harder to guess from outside.'
+                        : 'Only matters if the translation port is a range: random chooses one of them for each connection.'
+                    }
+                  />
+                </SimpleGrid>
+              </OptionalFieldset>
+            </>
+          )}
 
           <Fieldset legend="Options">
             <Stack gap="xs">
@@ -234,6 +299,12 @@ function MatchFields({ legend, kind, values, onChange }: MatchFieldsProps) {
     value: values[key],
     onChange: (value: string) => onChange({ ...values, [key]: value }),
   })
+  // VyOS accepts only one of these for each side.
+  const addresses = ['address', 'addressGroup', 'networkGroup', 'fqdn', 'domainGroup'] as const
+  const addressError = (key: (typeof addresses)[number]) =>
+    values[key].trim() &&
+    addresses.slice(0, addresses.indexOf(key)).some((other) => values[other].trim()) &&
+    "Can't be combined with another address or group."
 
   return (
     <OptionalFieldset legend={legend} empty={Object.values(values).every((value) => value === '')}>
@@ -262,22 +333,30 @@ function MatchFields({ legend, kind, values, onChange }: MatchFieldsProps) {
           <Ipv6GroupFields legend={legend} values={values} field={field} />
         ) : (
           <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs" verticalSpacing="xs">
-            <FirewallGroupField
-              type="address-group"
-              {...field('addressGroup')}
-              error={values.addressGroup && values.address && "Can't be combined with an address."}
-            />
-            <FirewallGroupField
-              type="network-group"
-              {...field('networkGroup')}
-              error={
-                values.networkGroup &&
-                (values.address || values.addressGroup) &&
-                "Can't be combined with an address or address group."
-              }
-            />
+            <FirewallGroupField type="address-group" {...field('addressGroup')} error={addressError('addressGroup')} />
+            <FirewallGroupField type="network-group" {...field('networkGroup')} error={addressError('networkGroup')} />
             <FirewallGroupField type="port-group" {...field('portGroup')} />
           </SimpleGrid>
+        )}
+        {!natKind(kind).isIpv6 && (
+          <OptionalFieldset
+            legend="Domain names and MAC addresses"
+            empty={!values.fqdn && !values.domainGroup && !values.macGroup}
+          >
+            <Stack gap="xs">
+              <TextField
+                label="Domain name"
+                placeholder="none"
+                {...field('fqdn')}
+                error={domainError(values.fqdn) ?? addressError('fqdn')}
+                hint="VyOS looks up its addresses after each NAT commit and then every 5 minutes. The rule matches nothing until it finds any."
+              />
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs" verticalSpacing="xs">
+                <FirewallGroupField type="domain-group" {...field('domainGroup')} error={addressError('domainGroup')} />
+                <FirewallGroupField type="mac-group" {...field('macGroup')} />
+              </SimpleGrid>
+            </Stack>
+          </OptionalFieldset>
         )}
       </Stack>
     </OptionalFieldset>

@@ -1,20 +1,25 @@
+import { ipv4ToInt, isInIpv4Network, isIpv4InRange } from './ipv4'
 import { isInIpv6Network } from './ipv6'
 import { natKind } from './natParse'
 import type { NATRuleFormValues } from './natRuleForm'
 import type { NATRuleKind } from './natTypes'
 
-/** What a NAT66 rule would do that is hardly meant, although VyOS accepts it.
+/** What a rule would do that is hardly meant, although VyOS accepts it.
  * `location` is the address of this app in the browser. */
-export function nat66Warnings(
+export function natWarnings(
   kind: NATRuleKind,
   values: NATRuleFormValues,
   location: Pick<Location, 'hostname' | 'port'>,
 ): string[] {
   const { source, destination, disabled, exclude, interfaceName } = values
   if (disabled || exclude) return []
-  const isSource = natKind(kind).side === 'source'
+  const { isIpv6, side } = natKind(kind)
+  const isSource = side === 'source'
   const address = values.translationAddress.trim()
   const port = values.translationPort.trim()
+  const lockout = !isSource && translates(values) && canCatchApp(isIpv6, values, location) && lockoutWarning(isIpv6)
+  if (!isIpv6) return [lockout, balanceWarning(values)].filter((warning) => typeof warning === 'string')
+
   const from = (isSource ? source : destination).address.trim()
   const [length, newLength] = [prefixLength(from), prefixLength(address)]
   const warnings: string[] = []
@@ -32,25 +37,46 @@ export function nat66Warnings(
       'Without an outbound interface, the rule also changes connections within the router: commits can take minutes, and this app can lose its connection to VyOS.',
     )
   }
-  if (!isSource && (address || port) && canCatchApp(values, location)) {
-    warnings.push(
-      'If you reach this app over IPv6, the rule can also forward your own connection, and you lose access. Limit it to other addresses or ports, or use Safe apply for the commit.',
-    )
-  }
+  if (lockout) warnings.push(lockout)
   return warnings
+}
+
+const translates = ({ translationAddress, translationPort, redirectPort, backends }: NATRuleFormValues) =>
+  backends.length > 0 || [translationAddress, translationPort, redirectPort].some((value) => value.trim())
+
+const lockoutWarning = (isIpv6: boolean) =>
+  `If you reach this app over ${isIpv6 ? 'IPv6' : 'IPv4'}, the rule can also forward your own connection, and you lose access. Limit it to other addresses or ports, or use Safe apply for the commit.`
+
+/** Older versions write a rule that nftables rejects then. */
+function balanceWarning(values: NATRuleFormValues) {
+  if (values.backends.length === 0) return
+  const broken = 'If there was no NAT before, it then rejects all NAT rules until a restart.'
+  if (values.translationAddress.trim() || values.redirectPort.trim()) {
+    return `Next to load balancing, VyOS ignores the translation address and the redirect, and VyOS 2025.11 rejects the commit. ${broken}`
+  }
+  if (values.translationPort.trim() || values.addressMapping === 'persistent' || values.portMapping === 'random') {
+    return `VyOS 2025.11 rejects load balancing with a translation port or a mapping. ${broken}`
+  }
 }
 
 /** Whether a destination rule can match the connection to this app. Groups
  * and names of hosts can stand for any address, so they count. */
-function canCatchApp({ protocol, destination }: NATRuleFormValues, location: Pick<Location, 'hostname' | 'port'>) {
+function canCatchApp(
+  isIpv6: boolean,
+  { protocol, destination }: NATRuleFormValues,
+  location: Pick<Location, 'hostname' | 'port'>,
+) {
   if (!['', 'all', 'tcp', 'tcp_udp', '6'].includes(protocol.trim())) return false
   if (destination.port.trim() && !matchesPort(destination.port.trim(), Number(location.port || 443))) return false
 
   const host = location.hostname.replace(/^\[|\]$/g, '')
   const address = destination.address.trim()
-  if (!address || !host.includes(':')) return true
-  const network = address.replace(/^!/, '')
-  return isInIpv6Network(host, network.includes('/') ? network : `${network}/128`) !== address.startsWith('!')
+  const isAddress = isIpv6 ? host.includes(':') : ipv4ToInt(host) !== undefined
+  if (!address || !isAddress) return true
+  const isInNetwork = isIpv6 ? isInIpv6Network : isInIpv4Network
+  const [start, end] = address.replace(/^!/, '').split('-')
+  const network = start.includes('/') ? start : `${start}/${isIpv6 ? 128 : 32}`
+  return (end ? isIpv4InRange(host, start, end) : isInNetwork(host, network)) !== address.startsWith('!')
 }
 
 /** Whether a list of ports as VyOS writes it contains `port`. The numbers of

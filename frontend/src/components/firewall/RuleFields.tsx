@@ -18,6 +18,7 @@ import FlagSelectField from '../FlagSelectField'
 import InterfaceField from '../InterfaceField'
 import ListField from '../ListField'
 import OptionalFieldset from '../OptionalFieldset'
+import PacketTypeField from '../PacketTypeField'
 import SecretField from '../SecretField'
 import SelectField from '../SelectField'
 import SuggestField from '../SuggestField'
@@ -549,13 +550,7 @@ export function PacketFields(props: RuleFieldsProps) {
           />
         </SimpleGrid>
         <SimpleGrid {...columns(2)}>
-          <SelectField
-            label="Packet type"
-            options={['host', 'broadcast', 'multicast', 'other']}
-            empty="any"
-            {...field('packetType')}
-            hint="Whom the frame was sent to in the local network: this router (host), everyone, a group or another device."
-          />
+          <PacketTypeField {...field('packetType')} />
           <FlagSelectField
             label="Fragments"
             choices={{

@@ -38,6 +38,8 @@ describe('parseNATConfig - source rules', () => {
         translationPort: undefined,
         redirectPort: undefined,
         otherTranslation: undefined,
+        backends: [],
+        hash: [],
         disabled: false,
         exclude: false,
         log: false,
@@ -114,12 +116,43 @@ describe('parseNATConfig - destination rules', () => {
     expect(config.destinationRules[0].otherTranslation).toBeUndefined()
   })
 
-  it.each([
-    ['load balancing', { 'load-balance': { backend: { '192.0.2.5': { weight: '100' } } } }],
-    ['redirect', { translation: { redirect: {} } }],
-  ])('names a translation that the form does not cover: %s', (name, rule) => {
-    const config = parseNATConfig({ destination: { rule: { '10': rule } } })
-    expect(config.destinationRules[0].otherTranslation).toBe(name)
+  it('names a redirect without a port, which the form does not cover', () => {
+    const config = parseNATConfig({ destination: { rule: { '10': { translation: { redirect: {} } } } } })
+    expect(config.destinationRules[0].otherTranslation).toBe('redirect')
+  })
+
+  it('parses load balancing, mappings and rare conditions', () => {
+    const nat = {
+      destination: {
+        rule: {
+          '10': {
+            'inbound-interface': { group: 'WAN' },
+            'packet-type': 'host',
+            source: { fqdn: 'example.com', group: { 'mac-group': 'TV' } },
+            destination: { group: { 'domain-group': 'SHOPS' } },
+            translation: { options: { 'address-mapping': 'persistent', 'port-mapping': 'random' } },
+            'load-balance': {
+              hash: ['source-address', 'source-port'],
+              backend: { '192.0.2.6': { weight: '30' }, '192.0.2.5': { weight: '70' } },
+            },
+          },
+        },
+      },
+    }
+    expect(parseNATConfig(nat).destinationRules[0]).toMatchObject({
+      interfaceGroup: 'WAN',
+      packetType: 'host',
+      otherConditions: false,
+      source: { fqdn: 'example.com', macGroup: 'TV', other: false },
+      destination: { domainGroup: 'SHOPS', other: false },
+      addressMapping: 'persistent',
+      portMapping: 'random',
+      backends: [
+        { address: '192.0.2.5', weight: '70' },
+        { address: '192.0.2.6', weight: '30' },
+      ],
+      hash: ['source-address', 'source-port'],
+    })
   })
 })
 

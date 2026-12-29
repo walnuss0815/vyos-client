@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blankRuleFormValues, ruleFormToOps, ruleToFormValues } from './natRuleForm'
+import { blankRuleFormValues, evenWeights, ruleFormToOps, ruleToFormValues } from './natRuleForm'
 import type { NATRule } from './natTypes'
 
 function emptyRule(kind: NATRule['kind'], overrides: Partial<NATRule> = {}): NATRule {
@@ -12,6 +12,8 @@ function emptyRule(kind: NATRule['kind'], overrides: Partial<NATRule> = {}): NAT
     disabled: false,
     exclude: false,
     log: false,
+    backends: [],
+    hash: [],
     ...overrides,
   }
 }
@@ -200,5 +202,72 @@ describe('ruleFormToOps - editing an existing rule', () => {
     const ops = ruleFormToOps('source', '100', rule, values)
 
     expect(ops).toEqual([{ op: 'delete', path: ['nat', 'source', 'rule', '100', 'exclude'] }])
+  })
+})
+
+describe('load balancing, mappings and rare conditions', () => {
+  const path = (...rest: string[]) => ['nat', 'destination', 'rule', '100', ...rest]
+  const balanced = emptyRule('destination', {
+    interfaceGroup: 'WAN',
+    backends: [
+      { address: '192.0.2.5', weight: '50' },
+      { address: '192.0.2.6', weight: '50' },
+    ],
+    hash: ['source-address'],
+  })
+  const change = (values: Partial<ReturnType<typeof blankRuleFormValues>>) =>
+    ruleFormToOps('destination', '100', balanced, { ...ruleToFormValues(balanced), ...values })
+
+  it('queues a new rule with all of them', () => {
+    const values = blankRuleFormValues()
+    Object.assign(values, {
+      interfaceGroup: 'WAN',
+      packetType: 'host',
+      addressMapping: 'persistent',
+      portMapping: 'random',
+      backends: [{ address: ' 192.0.2.5 ', weight: '100' }],
+      hash: ['source-address'],
+    })
+    values.source.fqdn = 'example.com'
+    values.destination.domainGroup = 'SHOPS'
+
+    expect(ruleFormToOps('destination', '100', undefined, values)).toEqual([
+      { op: 'set', path: path('packet-type'), value: 'host' },
+      { op: 'set', path: path('source', 'fqdn'), value: 'example.com' },
+      { op: 'set', path: path('destination', 'group', 'domain-group'), value: 'SHOPS' },
+      { op: 'set', path: path('translation', 'options', 'address-mapping'), value: 'persistent' },
+      { op: 'set', path: path('translation', 'options', 'port-mapping'), value: 'random' },
+      { op: 'set', path: path('inbound-interface', 'group'), value: 'WAN' },
+      { op: 'set', path: path('load-balance', 'backend', '192.0.2.5', 'weight'), value: '100' },
+      { op: 'set', path: path('load-balance', 'hash'), value: 'source-address', additive: true },
+    ])
+  })
+
+  it('changes single backends', () => {
+    expect(change({ backends: [{ address: '192.0.2.5', weight: '100' }], hash: [] })).toEqual([
+      { op: 'delete', path: path('load-balance', 'backend', '192.0.2.6') },
+      { op: 'set', path: path('load-balance', 'backend', '192.0.2.5', 'weight'), value: '100' },
+      { op: 'delete', path: path('load-balance', 'hash'), value: 'source-address' },
+    ])
+  })
+
+  it('leaves nothing of the load balancing without backends', () => {
+    expect(change({ backends: [], translationAddress: '192.0.2.7' })).toEqual([
+      { op: 'set', path: path('translation', 'address'), value: '192.0.2.7' },
+      { op: 'delete', path: path('load-balance') },
+    ])
+  })
+
+  it('replaces an interface group by an interface, or deletes the node', () => {
+    expect(change({ interfaceGroup: '', interfaceName: 'eth0' })).toEqual([
+      { op: 'set', path: path('inbound-interface', 'name'), value: 'eth0' },
+      { op: 'delete', path: path('inbound-interface', 'group') },
+    ])
+    expect(change({ interfaceGroup: '' })).toEqual([{ op: 'delete', path: path('inbound-interface') }])
+  })
+
+  it('shares connections evenly with weights that add up to 100', () => {
+    const backends = ['192.0.2.1', '192.0.2.2', '192.0.2.3'].map((address) => ({ address, weight: '' }))
+    expect(evenWeights(backends).map(({ weight }) => weight)).toEqual(['34', '33', '33'])
   })
 })

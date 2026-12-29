@@ -64,18 +64,51 @@ describe('the list', () => {
     renderWithProviders(<SourceRulesPage />)
     await screen.findByText('LAN to WAN')
     expect(cells()).toEqual([
-      ['20', 'To the branch officeDisabled', 'any', 'any', 'grp:BRANCH', 'not translated'],
-      ['100', 'LAN to WAN', 'eth0', '192.168.0.0/24', 'any', 'masquerade'],
+      ['20', 'To the branch officeDisabled', 'any', 'all', 'any', 'grp:BRANCH', 'not translated'],
+      ['100', 'LAN to WAN', 'eth0', 'all', '192.168.0.0/24', 'any', 'masquerade'],
     ])
   })
 
   it('says that a rule has conditions the form does not know', async () => {
-    const rule = { 'outbound-interface': { group: 'WAN' }, 'packet-type': 'host', source: { fqdn: 'example.com' }, exclude: {} }
+    const rule = { 'outbound-interface': { group: 'WAN' }, mark: '5', source: { geoip: {} }, exclude: {} }
     server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { source: { rule: { '10': rule } } } })))
     renderWithProviders(<SourceRulesPage />)
     await screen.findByText('not translated')
     expect(cells()).toEqual([
-      ['10', '', 'grp:WAN, other conditions', 'other conditions', 'any', 'not translated'],
+      ['10', '', 'grp:WAN, other conditions', 'all', 'other conditions', 'any', 'not translated'],
+    ])
+  })
+
+  it('shows all conditions and what the translation does besides', async () => {
+    const rule = {
+      'outbound-interface': { name: 'eth0' },
+      'packet-type': 'host',
+      protocol: 'tcp',
+      source: { fqdn: 'nas.example.com', group: { 'mac-group': 'NAS' } },
+      destination: { group: { 'domain-group': 'VIDEO' } },
+      log: {},
+      translation: { address: '203.0.113.5-203.0.113.9', options: { 'address-mapping': 'persistent', 'port-mapping': 'random' } },
+    }
+    const balanced = {
+      protocol: 'tcp',
+      'load-balance': { hash: 'source-address', backend: { '203.0.113.5': { weight: '60' }, '203.0.113.6': { weight: '40' } } },
+    }
+    server.use(
+      http.get('/api/config/tree', () => HttpResponse.json({ data: { source: { rule: { '10': rule, '20': balanced } } } })),
+    )
+    renderWithProviders(<SourceRulesPage />)
+    await screen.findByText('eth0, packet type host')
+    expect(cells()).toEqual([
+      [
+        '10',
+        '',
+        'eth0, packet type host',
+        'tcp',
+        'nas.example.com grp:NAS',
+        'grp:VIDEO',
+        '203.0.113.5-203.0.113.9, random port, same address for each client, logged',
+      ],
+      ['20', '', 'any', 'tcp', 'any', 'any', 'one of 203.0.113.5 (60), 203.0.113.6 (40) by source-address'],
     ])
   })
 
@@ -117,13 +150,13 @@ describe('the hits', () => {
     const { queryClient } = renderWithProviders(<SourceRulesPage />)
     await userEvent.click(await screen.findByRole('button', { name: 'Show hits' }))
     expect(await screen.findByText(/^Counted since the last firewall or NAT change/)).toBeInTheDocument()
-    expect(cells().map((row) => row[6])).toEqual(['', '1,204 (70.55\u00a0KB)'])
+    expect(cells().map((row) => row[7])).toEqual(['', '1,204 (70.55\u00a0KB)'])
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete source NAT rule 100' }))
-    expect(cells().map((row) => row[6])).toEqual(['', ''])
+    expect(cells().map((row) => row[7])).toEqual(['', ''])
     act(() => invalidateConfigQueries(queryClient))
     expect(await screen.findByRole('button', { name: 'Show hits' })).toBeInTheDocument()
-    expect(cells()[0]).toHaveLength(6)
+    expect(cells()[0]).toHaveLength(7)
     expect(requests).toBe(1)
   })
 
@@ -158,7 +191,7 @@ describe('a new rule', () => {
       kind: 'new',
       text: 'source NAT rule 110: Guests to WAN',
     })
-    expect(cells()[2]).toEqual(['110', 'Guests to WANNew', 'eth1', '10.0.0.0/24', 'any', 'masquerade'])
+    expect(cells()[2]).toEqual(['110', 'Guests to WANNew', 'eth1', 'all', '10.0.0.0/24', 'any', 'masquerade'])
   })
 
   it('needs a free number and a translation', async () => {
@@ -198,7 +231,7 @@ describe('a new rule', () => {
 
     await fill(group('Destination').getByRole('textbox', { name: 'Address' }), '192.0.2.1')
     await fill(choice('Address group'), 'SERVERS')
-    expect(screen.getByText("Can't be combined with an address.")).toBeInTheDocument()
+    expect(screen.getByText("Can't be combined with another address or group.")).toBeInTheDocument()
   })
 })
 
@@ -235,16 +268,16 @@ describe('editing', () => {
       { op: 'set', path: rulePath('110', 'translation', 'address'), value: '203.0.113.5' },
       { op: 'delete', path: rulePath('110', 'outbound-interface') },
     ])
-    expect(cells()[2]).toEqual(['110', 'New', 'any', 'any', 'any', '203.0.113.5'])
+    expect(cells()[2]).toEqual(['110', 'New', 'any', 'all', 'any', 'any', '203.0.113.5'])
   })
 
   it('keeps a rule usable whose translation the form does not cover', async () => {
-    const rule = { 'load-balance': { backend: { '192.0.2.5': { weight: '100' } } } }
+    const rule = { translation: { redirect: {} } }
     server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { source: { rule: { '10': rule } } } })))
     await openForm('Edit source NAT rule 10')
-    expect(cells()[0][5]).toBe('load balancing')
-    await fill(field('Description'), 'Balanced')
+    expect(cells()[0][6]).toBe('redirect')
+    await fill(field('Description'), 'Redirected')
     await queueForm()
-    expect(queuedOps()).toEqual([{ op: 'set', path: rulePath('10', 'description'), value: 'Balanced' }])
+    expect(queuedOps()).toEqual([{ op: 'set', path: rulePath('10', 'description'), value: 'Redirected' }])
   })
 })

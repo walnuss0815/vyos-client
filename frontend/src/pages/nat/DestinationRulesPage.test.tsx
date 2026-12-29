@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, expect, it } from 'vitest'
@@ -36,7 +36,7 @@ beforeEach(() => {
 
 it('lists the destination rules', async () => {
   renderWithProviders(<DestinationRulesPage />)
-  expect(await screen.findByRole('row', { name: /10 Web server eth0 any :80 192\.168\.0\.100/ })).toBeInTheDocument()
+  expect(await screen.findByRole('row', { name: /10 Web server eth0 tcp any :80 192\.168\.0\.100/ })).toBeInTheDocument()
 })
 
 it('adds a rule that redirects to the router', async () => {
@@ -65,6 +65,72 @@ it('does not offer masquerade', async () => {
   await fill(choice('Translation address'), 'masquerade')
   expect(screen.queryByRole('option')).not.toBeInTheDocument()
   expect(screen.getByText(/enter an address, a range or a prefix/i)).toBeInTheDocument()
+})
+
+it('spreads connections over several servers', async () => {
+  const user = userEvent.setup()
+  renderWithProviders(<DestinationRulesPage />)
+  await screen.findByText('Web server')
+  await user.click(screen.getByRole('button', { name: 'Add rule' }))
+  await fill(choice('Protocol'), 'udp')
+  await user.click(screen.getByRole('button', { name: 'Load balancing' }))
+  expect(screen.getByRole('link', { name: 'HAProxy' })).toHaveAttribute('href', '/load-balancing/haproxy')
+  const server = (number: number) => within(screen.getByRole('group', { name: `server ${number}` }))
+
+  await user.click(screen.getByRole('button', { name: 'Add server' }))
+  await user.click(screen.getByRole('button', { name: 'Queue changes' }))
+  expect(screen.getByText('Enter an address.')).toBeInTheDocument()
+  await fill(server(1).getByRole('textbox', { name: 'Address' }), '192.168.0.11')
+  expect(server(1).getByRole('textbox', { name: 'Weight' })).toHaveValue('100')
+  await user.click(screen.getByRole('button', { name: 'Add server' }))
+  await fill(server(2).getByRole('textbox', { name: 'Address' }), '192.168.0.12')
+  await fill(server(2).getByRole('textbox', { name: 'Weight' }), '20')
+  expect(screen.getByText(/^The weights add up to 120 instead of 100/)).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Same share for all' }))
+  expect(screen.queryByText(/^The weights add up/)).not.toBeInTheDocument()
+
+  await user.click(screen.getByRole('checkbox', { name: 'source-port' }))
+  await fill(choice('Protocol'), 'tcp_udp')
+  expect(screen.getByText('Load balancing by port needs tcp or udp.')).toBeInTheDocument()
+  await fill(choice('Protocol'), 'udp')
+  await user.click(screen.getByRole('button', { name: 'Queue changes' }))
+
+  const balance = rulePath('20', 'load-balance')
+  expect(queuedOps()).toEqual([
+    { op: 'set', path: rulePath('20', 'protocol'), value: 'udp' },
+    { op: 'set', path: [...balance, 'backend', '192.168.0.11', 'weight'], value: '50' },
+    { op: 'set', path: [...balance, 'backend', '192.168.0.12', 'weight'], value: '50' },
+    { op: 'set', path: [...balance, 'hash'], value: 'source-port', additive: true },
+  ])
+  expect(screen.getByText('one of 192.168.0.11 (50), 192.168.0.12 (50) by source-port')).toBeInTheDocument()
+}, 15_000)
+
+it('warns only if the rule can catch the connection to this app', async () => {
+  const user = userEvent.setup()
+  renderWithProviders(<DestinationRulesPage />)
+  await user.click(await screen.findByRole('button', { name: 'Edit destination NAT rule 10' }))
+  const port = within(screen.getByRole('group', { name: 'Destination' })).getByRole('textbox', { name: 'Port' })
+  await fill(port, '8443')
+  expect(screen.queryByText(/you lose access/)).not.toBeInTheDocument()
+  await fill(port, '')
+  expect(screen.getByText(/you lose access/)).toBeInTheDocument()
+})
+
+it('accepts one kind of address and one of interface', async () => {
+  const user = userEvent.setup()
+  renderWithProviders(<DestinationRulesPage />)
+  await user.click(await screen.findByRole('button', { name: 'Edit destination NAT rule 10' }))
+  await user.click(screen.getByRole('button', { name: 'Interface group and packet type' }))
+  await fill(choice('Inbound interface group'), 'WAN')
+  expect(screen.getByText("Can't be combined with an interface.")).toBeInTheDocument()
+
+  const destination = within(screen.getByRole('group', { name: 'Destination' }))
+  await user.click(destination.getByRole('button', { name: 'Domain names and MAC addresses' }))
+  await fill(destination.getByRole('textbox', { name: 'Domain name' }), '!example.com')
+  expect(screen.getByText('Use only letters, digits, dots and -.')).toBeInTheDocument()
+  await fill(destination.getByRole('textbox', { name: 'Domain name' }), 'example.com')
+  await fill(destination.getByRole('combobox', { name: 'Domain group' }), 'SHOPS')
+  expect(screen.getByText("Can't be combined with another address or group.")).toBeInTheDocument()
 })
 
 it('deletes a rule', async () => {

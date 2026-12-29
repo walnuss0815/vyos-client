@@ -62,10 +62,10 @@ describe('the lists', () => {
   it('show the rules of both directions', async () => {
     renderWithProviders(<Nat66Page />)
     expect(
-      await screen.findByRole('row', { name: /10 Guests eth0 fd00:1::\/64 grp:TV grp:VIDEO masquerade/ }),
+      await screen.findByRole('row', { name: /10 Guests eth0 all fd00:1::\/64 grp:TV grp:VIDEO masquerade/ }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('row', { name: /10 Web server any any 2001:db8::80 :443 fd00:1::80 :8443/ }),
+      screen.getByRole('row', { name: /10 Web server any tcp any 2001:db8::80 :443 fd00:1::80 :8443/ }),
     ).toBeInTheDocument()
     expect(paths).toContain('nat66')
   })

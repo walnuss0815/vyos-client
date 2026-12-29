@@ -113,14 +113,14 @@ test('creates, changes and deletes NAT66 and NAT64 rules through real VyOS commi
   )
   await expect(page.getByText("The prefixes don't match")).toHaveCount(0)
   await page.goto('/nat/nat66')
-  await expect(tableRow(page, 'E2E prefix')).toHaveText(/eth1\s*fd00:1::\/64\s*!fd00::\/8\s*2001:db8:1::\/64/)
+  await expect(tableRow(page, 'E2E prefix')).toHaveText(/eth1\s*all\s*fd00:1::\/64\s*!fd00::\/8\s*2001:db8:1::\/64/)
   await expect(tableRow(page, 'E2E masquerade')).toHaveText(
     /grp:E2E-NETS grp:E2E-PORTS grp:!E2E-MACS\s*masquerade :40000-40010/,
   )
   await expect(tableRow(page, 'E2E forward')).toHaveText(/2001:db8:1::80 :8080\s*fd00:1::80 :80/)
   const forwards = page.getByRole('region', { name: 'Destination rules' })
   await forwards.getByRole('button', { name: 'Show hits' }).click()
-  await expect(tableRow(forwards, 'E2E forward').getByRole('cell').nth(6)).toHaveText(/^0 \(0\sB\)$/)
+  await expect(tableRow(forwards, 'E2E forward').getByRole('cell').nth(7)).toHaveText(/^0 \(0\sB\)$/)
 
   // Clears nodes that VyOS doesn't accept, or misunderstands, when empty.
   form = await openDrawer(page, 'Edit source NAT66 rule 20')
