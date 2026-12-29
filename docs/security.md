@@ -506,7 +506,7 @@ stay `'self'` with no exception at all.
   so even this app's own curated allowlist (`/config`, `/var/log`) is
   something an operator may reasonably want to opt out of entirely
   rather than rely on that allowlist alone. Within that allowlist,
-  complete configurations (`*.boot`, `config.boot*`, `*.pre-migration`),
+  complete configurations (`*.boot`, `config.boot*`, `*.pre-migration`, and unfinished saves),
   `/config/archive` and `/config/auth` (private keys) are blocked, because
   they contain unmasked secrets (the file browser shows raw file contents,
   not the masked config view).

@@ -250,9 +250,16 @@ describe('FilesPage', () => {
     expect(screen.queryByRole('link', { name: 'config.boot' })).not.toBeInTheDocument()
   })
 
-  it('points to the masked configuration instead of a configuration file', async () => {
+  it.each([
+    'config.boot',
+    'config.boot.20261229-101500.pre-migration',
+    '.config.boot.k3j2h1ab',
+    'tmpk3_2h1ab',
+    'test.boot',
+    'test.boot.20261229-101500.pre-migration',
+  ])('points to the masked configuration instead of %s', async (name) => {
     server.use(http.get('/api/files', () => HttpResponse.json({ error: 'refused' }, { status: 400 })))
-    renderFiles('/files/config/config.boot')
+    renderFiles(`/files/config/${name}`)
     expect(await screen.findByRole('alert')).toHaveTextContent('contains passwords and keys in plain text')
     expect(screen.getByRole('link', { name: 'Set Commands' })).toHaveAttribute('href', '/config-tree/set-commands')
   })

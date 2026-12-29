@@ -3,6 +3,7 @@ package auth_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -33,8 +34,9 @@ const (
 // key, which is fine for these tests' simple, non-slash-containing
 // path segments.
 type fakeConfigReader struct {
-	values map[string]string
-	err    error // if set, every call fails with this error
+	values  map[string]string
+	err     error    // if set, every call fails with this error
+	lookups []string // the paths asked for
 }
 
 func (f *fakeConfigReader) key(path []string) string {
@@ -42,6 +44,7 @@ func (f *fakeConfigReader) key(path []string) string {
 }
 
 func (f *fakeConfigReader) Exists(_ context.Context, path []string) (bool, error) {
+	f.lookups = append(f.lookups, f.key(path))
 	if f.err != nil {
 		return false, f.err
 	}
@@ -50,6 +53,7 @@ func (f *fakeConfigReader) Exists(_ context.Context, path []string) (bool, error
 }
 
 func (f *fakeConfigReader) ReturnValue(_ context.Context, path []string) (string, error) {
+	f.lookups = append(f.lookups, f.key(path))
 	if f.err != nil {
 		return "", f.err
 	}
@@ -59,7 +63,7 @@ func (f *fakeConfigReader) ReturnValue(_ context.Context, path []string) (string
 		// valid but unpopulated path (see vyos.IsEmptyPath) - this
 		// case is reached for real by check() querying a nonexistent
 		// user's encrypted-password leaf, now that it always performs
-		// all four lookups regardless of whether the user exists
+		// all its lookups regardless of whether the user exists
 		// (see vyos_verifier.go's timing-equalization doc comment).
 		return "", &vyos.APIError{StatusCode: 400, Message: "Configuration under specified path is empty"}
 	}
@@ -71,7 +75,8 @@ func (f *fakeConfigReader) ReturnValue(_ context.Context, path []string) (string
 func newAliceConfig() *fakeConfigReader {
 	return &fakeConfigReader{
 		values: map[string]string{
-			"system/login/user/alice":                                   "",
+			"service/https":           "",
+			"system/login/user/alice": "",
 			"system/login/user/alice/authentication/encrypted-password": realSHA512CryptHash,
 		},
 	}
@@ -122,7 +127,8 @@ func TestVyOSUserVerifier_DisabledAccount(t *testing.T) {
 func TestVyOSUserVerifier_LockedAccount(t *testing.T) {
 	cfg := &fakeConfigReader{
 		values: map[string]string{
-			"system/login/user/alice":                                   "",
+			"service/https":           "",
+			"system/login/user/alice": "",
 			"system/login/user/alice/authentication/encrypted-password": "!",
 		},
 	}
@@ -136,7 +142,8 @@ func TestVyOSUserVerifier_LockedAccount(t *testing.T) {
 func TestVyOSUserVerifier_EmptyPasswordHash(t *testing.T) {
 	cfg := &fakeConfigReader{
 		values: map[string]string{
-			"system/login/user/alice":                                   "",
+			"service/https":           "",
+			"system/login/user/alice": "",
 			"system/login/user/alice/authentication/encrypted-password": "",
 		},
 	}
@@ -162,6 +169,7 @@ func TestVyOSUserVerifier_OperatorAccount(t *testing.T) {
 func TestVyOSUserVerifier_UnsupportedHashPrefix(t *testing.T) {
 	cfg := &fakeConfigReader{
 		values: map[string]string{
+			"service/https":           "",
 			"system/login/user/alice": "",
 			// A yescrypt hash - not a panic-inducing garbage string,
 			// a genuinely well-formed hash this library just doesn't
@@ -186,6 +194,52 @@ func TestVyOSUserVerifier_BackendError(t *testing.T) {
 	}
 	if errors.Is(err, auth.ErrInvalidCredentials) {
 		t.Error("a backend error should not also satisfy errors.Is(ErrInvalidCredentials) - callers need to tell these apart")
+	}
+}
+
+func TestVyOSUserVerifier_ConfigNotLoaded(t *testing.T) {
+	limiter := auth.NewLoginLimiter()
+	limiter.MaxAttempts = 2
+
+	starting := &fakeConfigReader{}
+	v := auth.NewVyOSUserVerifier(starting, limiter)
+	for _, username := range []string{"alice", "bob", ""} {
+		starting.lookups = nil
+		err := v.Verify(context.Background(), "1.2.3.4", username, realSHA512CryptPassword)
+		if !errors.Is(err, auth.ErrAuthBackendUnavailable) || errors.Is(err, auth.ErrInvalidCredentials) {
+			t.Errorf("user %q: expected only ErrAuthBackendUnavailable, got %v", username, err)
+		}
+		if !slices.Equal(starting.lookups, []string{"service/https"}) {
+			t.Errorf("user %q: lookups = %v, want only service/https", username, starting.lookups)
+		}
+	}
+
+	// The user alone isn't enough to log in.
+	partial := newAliceConfig()
+	delete(partial.values, "service/https")
+	v = auth.NewVyOSUserVerifier(partial, limiter)
+	if err := v.Verify(context.Background(), "1.2.3.4", "alice", realSHA512CryptPassword); !errors.Is(err, auth.ErrAuthBackendUnavailable) {
+		t.Errorf("expected ErrAuthBackendUnavailable, got %v", err)
+	}
+
+	// None of these attempts counted.
+	v = auth.NewVyOSUserVerifier(newAliceConfig(), limiter)
+	if err := v.Verify(context.Background(), "1.2.3.4", "alice", realSHA512CryptPassword); err != nil {
+		t.Errorf("expected the login to succeed once the configuration is loaded, got %v", err)
+	}
+}
+
+func TestVyOSUserVerifier_SameLookupsForEveryUser(t *testing.T) {
+	cfg := newAliceConfig()
+	v := auth.NewVyOSUserVerifier(cfg, auth.NewLoginLimiter())
+	for _, username := range []string{"alice", "bob"} {
+		cfg.lookups = nil
+		_ = v.Verify(context.Background(), "1.2.3.4", username, "wrong")
+		user := "system/login/user/" + username
+		want := []string{"service/https", user, user + "/disable", user + "/authentication/encrypted-password", user + "/operator"}
+		if !slices.Equal(cfg.lookups, want) {
+			t.Errorf("lookups = %v, want %v", cfg.lookups, want)
+		}
 	}
 }
 

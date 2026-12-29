@@ -63,7 +63,10 @@ recording since it shapes the auth model:
   verifying it directly turns out to be possible, and is what
   `AUTH_MODE=vyos-users` (the default) actually does; see
   [security.md](security.md#why-not-vyos-login-credentials) for the full
-  reasoning, both approaches, and their trade-offs.
+  reasoning, both approaches, and their trade-offs. While VyOS starts, its
+  API answers before the configuration is loaded, and every user looks
+  missing. Each login therefore first checks that `service https` exists,
+  and otherwise fails with a 503 that doesn't count as a failed attempt.
 - There is no endpoint that runs any op-mode command. Each has a fixed
   purpose: `/show` only runs what begins with "show" on the CLI. Some of the
   endpoints that this app uses are missing in the API reference of VyOS:
@@ -1026,7 +1029,13 @@ Three things about `show file` shaped this feature:
   `/config` and `/var/log`) is a closed allowlist this backend enforces
   itself before ever calling VyOS — the same defense-in-depth stance
   as container image name validation, where VyOS again provides
-  nothing of its own. `validateFileBrowserPath` does a lexical
+  nothing of its own. Within the roots it also refuses what holds
+  unmasked secrets: `/config/auth`, `/config/archive`, and by their name
+  complete configurations, which are `*.boot`, `config.boot*`,
+  `*.pre-migration` (VyOS leaves copies such as
+  `config.boot.<time>.pre-migration` after an update), and `.config.boot*`
+  and `/config/tmp????????`, which a power cut during a save can leave.
+  `validateFileBrowserPath` does a lexical
   `path.Clean`-based check only; it can't detect a symlink *within* an
   allowed root pointing somewhere else entirely, since this backend has
   no direct filesystem access of its own (it only ever talks to VyOS

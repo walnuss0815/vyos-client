@@ -10,7 +10,8 @@ import (
 
 // ErrAuthBackendUnavailable is returned by VyOSUserVerifier.Verify
 // when looking up the target user's config from VyOS's REST API
-// itself fails (network error, VyOS API down/restarting, etc.) —
+// itself fails (network error, VyOS API down/restarting, etc.), or
+// while VyOS hasn't loaded its configuration yet —
 // distinct from ErrInvalidCredentials so callers can tell "VyOS is
 // unreachable" apart from "wrong password" and surface a more useful
 // message, rather than telling someone their password is wrong when
@@ -86,9 +87,11 @@ const dummyHashForTiming = "$6$rounds=656000$Xk3mQ9vTz2LpRw7B$FOVqmY5Cqecii9m4Vr
 // limiting/error classification, to keep Verify's control flow
 // readable.
 //
-// Always performs the same four VyOS lookups and exactly one crypt(3)
-// verification, regardless of whether the username exists, is
-// disabled, or has no password configured - only the final boolean
+// Once VyOS has loaded its configuration, this always performs the
+// same five VyOS lookups and exactly one crypt(3) verification,
+// regardless of whether the username exists, is disabled, or has no
+// password configured (an empty username only gets the first lookup
+// and the crypt(3) verification) - only the final boolean
 // result differs based on what those lookups actually found. This is
 // deliberate: sha512-crypt verification is the dominant, most
 // reliably-measurable cost in this whole check (VyOS API round-trips
@@ -101,8 +104,20 @@ const dummyHashForTiming = "$6$rounds=656000$Xk3mQ9vTz2LpRw7B$FOVqmY5Cqecii9m4Vr
 // AUTH_MODE=vyos-users to the same standard. VyOS API errors (as
 // opposed to negative-but-successful lookups) still return
 // immediately - an actual connectivity failure isn't a
-// per-username-data-dependent signal worth equalizing against.
+// per-username-data-dependent signal worth equalizing against. Neither
+// is a configuration that isn't loaded yet: that lookup comes first and
+// doesn't depend on the username.
 func (v *VyOSUserVerifier) check(ctx context.Context, username, password string) (bool, error) {
+	// While VyOS starts, its API answers before the configuration is loaded,
+	// and everything looks missing. The API itself needs this node.
+	loaded, err := v.config.Exists(ctx, []string{"service", "https"})
+	if err != nil {
+		return false, fmt.Errorf("%w: checking that the configuration is loaded: %w", ErrAuthBackendUnavailable, err)
+	}
+	if !loaded {
+		return false, fmt.Errorf("%w: VyOS hasn't loaded its configuration yet", ErrAuthBackendUnavailable)
+	}
+
 	if username == "" {
 		verifyUnixCrypt(dummyHashForTiming, password)
 		return false, nil
