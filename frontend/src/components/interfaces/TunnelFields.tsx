@@ -1,6 +1,6 @@
 import { Anchor, SimpleGrid, Stack, Text } from '@mantine/core'
 import { Link } from 'react-router-dom'
-import { useInterfaces } from '../../hooks/useInterfaces'
+import { useOwnAddresses } from '../../hooks/useOwnAddresses'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { prefixError } from '../../lib/fieldChecks'
 import { keptEntries } from '../../lib/formFields'
@@ -53,15 +53,12 @@ export function TunnelFields(props: Props) {
   const field = useTunnelFields(props)
   const { node } = useQueuedConfig('interfaces')
   const { tree } = node((tree) => ({ tree }), ['interfaces'])
-  const live = useInterfaces().data ?? []
+  const ownAddresses = useOwnAddresses()
   const kind = TUNNEL_KINDS[values.kind]
   const sourceInterface = field('sourceInterface')
   const source = values.sourceInterface.trim()
 
-  const addresses = live
-    .flatMap((iface) => iface.addresses)
-    .filter(({ address, scope }) => scope === 'global' && address.includes(':') === !!kind?.overIpv6)
-    .map(({ address }) => address)
+  const addresses = ownAddresses.filter((address) => address.includes(':') === !!kind?.overIpv6)
 
   return (
     <>
@@ -95,7 +92,7 @@ export function TunnelFields(props: Props) {
         <SuggestField
           label="Local address"
           placeholder={kind?.overIpv6 ? '2001:db8::1' : '192.0.2.1'}
-          suggestions={[...new Set(addresses)]}
+          suggestions={addresses}
           {...field('source')}
           hint={`The address of this router that the tunnel starts at. ${
             kind?.overIpv6 ? '' : 'Behind another router, it is the private one. '

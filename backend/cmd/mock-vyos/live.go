@@ -196,5 +196,6 @@ func interfacesOutput(elapsed time.Duration) string {
 		}
 	}
 	interfaces = append(interfaces, virtualInterfacesOutput(elapsed)...)
+	interfaces = append(interfaces, rareInterfacesOutput()...)
 	return mustJSON(addInternetAccess(interfaces, elapsed))
 }

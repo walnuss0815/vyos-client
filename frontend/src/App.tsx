@@ -50,6 +50,13 @@ const ZonesPage = lazyPage(() => import('./pages/firewall/ZonesPage'))
 const BondingPage = lazyPage(() => import('./pages/interfaces/BondingPage'))
 const BridgePage = lazyPage(() => import('./pages/interfaces/BridgePage'))
 const DummyPage = lazyPage(() => import('./pages/interfaces/DummyPage'))
+const GenevePage = lazyPage(() => import('./pages/interfaces/GenevePage'))
+const InputPage = lazyPage(() => import('./pages/interfaces/InputPage'))
+const L2tpv3Page = lazyPage(() => import('./pages/interfaces/L2tpv3Page'))
+const MacsecPage = lazyPage(() => import('./pages/interfaces/MacsecPage'))
+const PseudoEthernetPage = lazyPage(() => import('./pages/interfaces/PseudoEthernetPage'))
+const VirtualEthernetPage = lazyPage(() => import('./pages/interfaces/VirtualEthernetPage'))
+const VxlanPage = lazyPage(() => import('./pages/interfaces/VxlanPage'))
 const EthernetPage = lazyPage(() => import('./pages/interfaces/EthernetPage'))
 const LiveStatePage = lazyPage(() => import('./pages/interfaces/LiveStatePage'))
 const LoopbackPage = lazyPage(() => import('./pages/interfaces/LoopbackPage'))
@@ -215,6 +222,13 @@ export default function App() {
               <Route path="vti" element={<VtiPage />} />
               <Route path="dummy" element={<DummyPage />} />
               <Route path="loopback" element={<LoopbackPage />} />
+              <Route path="vxlan" element={<VxlanPage />} />
+              <Route path="geneve" element={<GenevePage />} />
+              <Route path="l2tpv3" element={<L2tpv3Page />} />
+              <Route path="macsec" element={<MacsecPage />} />
+              <Route path="pseudo-ethernet" element={<PseudoEthernetPage />} />
+              <Route path="virtual-ethernet" element={<VirtualEthernetPage />} />
+              <Route path="input" element={<InputPage />} />
             </Route>
           </Route>
 

@@ -1,13 +1,9 @@
 import { Text } from '@mantine/core'
 import InterfaceOptionFields from '../../components/interfaces/InterfaceOptionFields'
 import type { TypeFieldsProps } from '../../components/interfaces/InterfaceForm'
+import NamespaceField from '../../components/interfaces/NamespaceField'
 import VirtualInterfaces, { type VirtualInterfaceType } from '../../components/interfaces/VirtualInterfaces'
-import OptionalFieldset from '../../components/OptionalFieldset'
-import SuggestField from '../../components/SuggestField'
-import { useQueuedConfig } from '../../hooks/useQueuedConfig'
-import { childEntries } from '../../lib/configTree'
 import { dummyFormat, type DummyValues } from '../../lib/dummyForm'
-import { missingError } from '../../lib/formFields'
 
 const DUMMY: VirtualInterfaceType<DummyValues> = {
   node: 'dummy',
@@ -33,10 +29,6 @@ export default function DummyPage() {
 }
 
 function DummyOptions({ name, values, update }: TypeFieldsProps<DummyValues>) {
-  const { node, data } = useQueuedConfig('netns')
-  const { names } = node((netns) => ({ names: childEntries(netns, 'name').map(([name]) => name) }), ['netns'])
-  const namespace = values.namespace.trim()
-
   return (
     <>
       <InterfaceOptionFields
@@ -63,17 +55,12 @@ function DummyOptions({ name, values, update }: TypeFieldsProps<DummyValues>) {
           'sourceValidationIpv6',
         ]}
       />
-      <OptionalFieldset legend="Network namespace" empty={!namespace}>
-        <SuggestField
-          label="Namespace"
-          placeholder="none"
-          suggestions={names}
-          value={values.namespace}
-          onChange={(namespace) => update({ namespace })}
-          error={data && missingError(namespace, names, 'namespace')}
-          hint="Moves the interface into a separate network stack, where the rest of the router can't use it. Add the namespace in the Config Tree first, under netns name."
-        />
-      </OptionalFieldset>
+      <NamespaceField
+        name={name}
+        value={values.namespace}
+        onChange={(namespace) => update({ namespace })}
+        hint="Moves the interface into a separate network stack, where the rest of the router can't use it. Add the namespace first, on the page Virtual Ethernet."
+      />
     </>
   )
 }

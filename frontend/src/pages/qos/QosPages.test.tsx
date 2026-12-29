@@ -86,6 +86,11 @@ async function open(page: string, button?: string) {
   if (button) await click(button)
 }
 
+it('shows the way to shape incoming traffic', async () => {
+  await open('interfaces')
+  expect(screen.getByRole('link', { name: 'input interface' })).toHaveAttribute('href', '/interfaces/more/input')
+})
+
 describe('PoliciesPage', () => {
   it('lists the policies of all types in one table', async () => {
     await open('policies')

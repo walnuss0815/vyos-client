@@ -112,6 +112,13 @@ export const MORE_PAGES = {
     { to: '/interfaces/more/vti', title: 'VTI' },
     { to: '/interfaces/more/dummy', title: 'Dummy' },
     { to: '/interfaces/more/loopback', title: 'Loopback' },
+    { to: '/interfaces/more/vxlan', title: 'VXLAN' },
+    { to: '/interfaces/more/geneve', title: 'GENEVE' },
+    { to: '/interfaces/more/l2tpv3', title: 'L2TPv3' },
+    { to: '/interfaces/more/macsec', title: 'MACsec' },
+    { to: '/interfaces/more/pseudo-ethernet', title: 'Pseudo-Ethernet' },
+    { to: '/interfaces/more/virtual-ethernet', title: 'Virtual Ethernet' },
+    { to: '/interfaces/more/input', title: 'Input' },
   ],
   system: [
     { to: '/system/more/tasks', title: 'Scheduled tasks' },

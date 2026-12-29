@@ -24,8 +24,8 @@ const CONFIG = {
       eth1: { address: '192.168.1.1/24', description: 'LAN', vif: { '50': { description: 'Guests' } } },
       eth2: { 'vif-s': { '7': { 'vif-c': { '8': {} } } } },
     },
-    macsec: {
-      macsec0: {
+    future: {
+      future0: {
         description: 'Road warriors',
         mtu: '1420',
         security: { static: { peer: { phone: { mac: '02:00:00:00:00:42' } } } },
@@ -103,6 +103,7 @@ describe('searchEntries', () => {
     ['192.168.1.1', 'Interfaces: Ethernet port eth1 -> /interfaces/ethernet'],
     ['eth1.50', 'Interfaces: VLAN eth1.50 -> /interfaces/ethernet'],
     ['guests', 'Interfaces: VLAN eth1.50 -> /interfaces/ethernet'],
+    ['eth2.7.8', 'Interfaces: VLAN eth2.7.8 -> /interfaces/ethernet'],
     ['web server', 'NAT: Destination rule 10 -> /nat/destination'],
     ['2001:db8:90::', 'NAT: NAT66 source rule 20 -> /nat/nat66'],
     ['mail v6', 'NAT: NAT66 destination rule 30 -> /nat/nat66'],
@@ -144,12 +145,11 @@ describe('searchEntries', () => {
   })
 
   it.each([
-    ['eth2.7.8', 'Config Tree: VLAN eth2.7.8'],
-    ['macsec', 'Config Tree: interfaces macsec'],
-    ['macsec0', 'Config Tree: interfaces macsec macsec0'],
-    ['road warriors', 'Config Tree: interfaces macsec macsec0'],
-    ['mtu macsec0', 'Config Tree: interfaces macsec macsec0'],
-    ['02:00:00:00:00:42', 'Config Tree: interfaces macsec macsec0 security static peer phone'],
+    ['future', 'Config Tree: interfaces future'],
+    ['future0', 'Config Tree: interfaces future future0'],
+    ['road warriors', 'Config Tree: interfaces future future0'],
+    ['mtu future0', 'Config Tree: interfaces future future0'],
+    ['02:00:00:00:00:42', 'Config Tree: interfaces future future0 security static peer phone'],
     ['192.0.2.9', 'Config Tree: protocols ospf neighbor 192.0.2.9'],
     ['country-code', 'Config Tree: system wireless'],
   ])('finds "%s", which has no page, in the Config Tree', (query, expected) => {
@@ -157,9 +157,9 @@ describe('searchEntries', () => {
   })
 
   it('opens the Config Tree at the path', () => {
-    const { to } = searchEntries({ interfaces: { macsec: { 'a/b %': {} } } }).at(-1)!
+    const { to } = searchEntries({ interfaces: { future: { 'a/b %': {} } } }).at(-1)!
     expect(to).toMatch(/^\/config-tree\/tree#/)
-    expect(treePath(to.slice(to.indexOf('#')))).toEqual(['interfaces', 'macsec', 'a/b %'])
+    expect(treePath(to.slice(to.indexOf('#')))).toEqual(['interfaces', 'future', 'a/b %'])
   })
 
   it.each([undefined, null, {}, [], 'text'])('finds nothing in %j', (config) => {

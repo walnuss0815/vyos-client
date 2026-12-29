@@ -5,15 +5,18 @@ import { useInterfaces } from '../../hooks/useInterfaces'
 import { useInterfaceUses } from '../../hooks/useInterfaceUses'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { formatBytes } from '../../lib/formatBytes'
+import { child } from '../../lib/configTree'
+import { keptEntries } from '../../lib/formFields'
 import type { InterfaceFormat } from '../../lib/interfaceConfigForm'
 import { mtuIpv6Error, type InterfaceOptions } from '../../lib/interfaceOptions'
-import { interfaceNameError, interfacePath, nextInterfaceName, parseInterfaces } from '../../lib/interfaceParse'
+import { interfaceNameError, interfaceNode, interfacePath, nextInterfaceName, parseInterfaces } from '../../lib/interfaceParse'
 import { isUp } from '../../lib/interfaceState'
 import type { Queued } from '../../lib/queuedRows'
 import { compareNames } from '../../lib/sortable'
 import { isSameNetwork } from '../../lib/tunnelAddresses'
 import type { NetworkInterface } from '../../lib/vyosApi'
 import { AreaAction } from '../AreaLayout'
+import CommitProblems from '../CommitProblems'
 import DataTable, { type Column } from '../DataTable'
 import DeleteAction from '../DeleteAction'
 import { DownUp } from '../InterfacesTable'
@@ -40,6 +43,12 @@ export interface VirtualInterfaceType<V extends InterfaceOptions>
   only?: string
   /** The configured addresses, if they aren't in `addresses`. */
   addressesOf?: (values: V) => string[]
+  /** What is wrong with the MTU, beyond the usual. `mtuOf` returns that of
+   * another interface, if it is known. */
+  checkMtu?: (values: V, mtuOf: (name: string) => number | undefined) => string | undefined
+  /** What keeps VyOS from accepting the interfaces, if no single form can know
+   * it. `tree` is the configuration of all types after the commit. */
+  problems?: (interfaces: Named<V>[], tree: unknown) => string[]
 }
 
 interface VirtualInterfacesProps<V extends InterfaceOptions> {
@@ -60,8 +69,18 @@ export default function VirtualInterfaces<V extends InterfaceOptions>({
   stateColor = (_, up) => (up ? 'green' : 'red'),
   describeState = ({ name }, up) => ({ label: up ? 'Up' : 'Down', color: stateColor(name, up) }),
 }: VirtualInterfacesProps<V>) {
-  const { node, kind, format, prefix, only, addressesOf = ({ addresses }) => addresses, ...formProps } = type
-  const { rows, data, loaded, isError } = useQueuedConfig('interfaces')
+  const {
+    node,
+    kind,
+    format,
+    prefix,
+    only,
+    addressesOf = ({ addresses }) => addresses,
+    checkMtu,
+    problems,
+    ...formProps
+  } = type
+  const { rows, node: queuedNode, data, loaded, isError } = useQueuedConfig('interfaces')
   const live = useInterfaces()
   const warnings = useConnectionWarnings(data?.data)
   const uses = useInterfaceUses()
@@ -73,7 +92,15 @@ export default function VirtualInterfaces<V extends InterfaceOptions>({
   )
   const interfaces = only ? [theOnly(configured, only, format)] : configured
   const onRouter = parseInterfaces(data?.data, node, format.parse)
+  const { tree } = queuedNode((tree) => ({ tree }), ['interfaces'])
   const target = (name: string) => `${kind} ${name}`
+
+  function mtuOf(name: string): number | undefined {
+    const [mtu, before] = [tree, data?.data].map((config) => child(interfaceNode(name, config), 'mtu'))
+    if (mtu !== undefined) return Number(mtu)
+    // With an MTU that is about to be removed, the live one is outdated.
+    return before === undefined ? live.data?.find((iface) => iface.name === name)?.mtu : undefined
+  }
 
   /** The state on the router. A new or disabled interface has none. */
   function liveOf(name: string): NetworkInterface | undefined {
@@ -97,7 +124,15 @@ export default function VirtualInterfaces<V extends InterfaceOptions>({
       },
     },
     ...columns,
-    { label: 'Addresses', render: (iface) => describeAddresses(addressesOf(iface), liveOf(iface.name)), mono: true },
+    ...(type.without?.includes('addresses')
+      ? []
+      : [
+          {
+            label: 'Addresses',
+            render: (iface: Named<V>) => describeAddresses(addressesOf(iface), liveOf(iface.name)),
+            mono: true,
+          },
+        ]),
     {
       label: 'Traffic',
       render: ({ name }) => {
@@ -111,7 +146,7 @@ export default function VirtualInterfaces<V extends InterfaceOptions>({
       },
       mono: true,
     },
-    ...(only ? [] : [{ label: 'VRF', render: ({ vrf }: Named<V>) => vrf, mono: true }]),
+    ...(type.without?.includes('vrf') ? [] : [{ label: 'VRF', render: ({ vrf }: Named<V>) => vrf, mono: true }]),
     { label: 'Description', render: ({ description }) => description },
   ]
 
@@ -124,6 +159,7 @@ export default function VirtualInterfaces<V extends InterfaceOptions>({
 
       {live.isError && interfaces.length > 0 && <LoadError>Failed to load the live state of the interfaces.</LoadError>}
       <LoadState loaded={loaded} isError={isError} error="Failed to load interface configuration.">
+        <CommitProblems problems={problems?.(keptEntries(interfaces), tree) ?? []} />
         <DataTable
           rows={interfaces}
           rowKey={({ name }) => name}
@@ -169,7 +205,7 @@ export default function VirtualInterfaces<V extends InterfaceOptions>({
               </Alert>
             )
           }
-          checkMtu={mtuIpv6Error}
+          checkMtu={(values) => checkMtu?.(values, mtuOf) ?? mtuIpv6Error(values)}
           onClose={() => setForm(undefined)}
         />
       )}

@@ -78,7 +78,7 @@ it.each(['conntrack', 'sessions', 'connections'])('finds both lists of connectio
 
 it('finds other words only by their start', () => {
   expect(titles('vlan')).toEqual(['Interfaces › Ethernet', 'Interfaces › Bridge', 'Firewall › Rulesets'])
-  expect(titles('lan')).toBeUndefined()
+  expect(titles('runk')).toBeUndefined()
 })
 
 it('finds all tabs of an area by its name', () => {

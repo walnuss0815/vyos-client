@@ -138,15 +138,17 @@ that is down, a red bar below every page says so. It opens to a list with links.
   add a PPPoE connection. Both can ask the provider for IPv6 addresses and give
   each of your networks a part of them.
   **More** lists the types that are needed less often: tunnels without encryption
-  (GRE, IPIP, 6in4 from a tunnel broker and others), VTI for IPsec, dummy and
-  loopback. After you have added the tunnel of a broker, add the static route
-  `::/0` through it.
+  (GRE, IPIP, 6in4 from a tunnel broker, VXLAN, GENEVE and L2TPv3), MACsec to encrypt
+  a cable, VTI for IPsec, and virtual cards and cables. The list says what each is for.
+  After you have added the tunnel of a broker, add the static route `::/0` through it.
+  For a VLAN in a VLAN (QinQ), open that group at the end of "Add VLAN".
 - **Protocols** — live routes, also of a VRF, static routes, also in other
   routing tables, BGP, OSPF and OSPFv3.
 - **Load Balancing** — WAN spreads outgoing traffic over several uplinks,
   HAProxy spreads incoming requests over several servers.
 - **QoS** — policies, the interfaces that use them, and match groups. Shows how
-  much each class of a Shaper or CAKE policy sends and drops.
+  much each class of a Shaper or CAKE policy sends and drops. To shape downloads too,
+  redirect them to an input interface (Interfaces, More), which explains the steps.
 - **High Availability** — VRRP, virtual servers and conntrack-sync.
 
 **Security**

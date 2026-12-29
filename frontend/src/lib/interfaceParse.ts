@@ -3,13 +3,24 @@ import { newNameError } from './fieldChecks'
 import type { Queued } from './queuedRows'
 import { compareNames } from './sortable'
 
+/** What a VLAN is in the configuration: a normal one, an outer VLAN for others
+ * inside it (QinQ), or one of those. */
+export type VlanType = 'vif' | 'vif-s' | 'vif-c'
+
+export interface VlanId {
+  /** The interface that has the VLAN. */
+  parent: string
+  /** The number, or both numbers for a VLAN in a VLAN: 100.200. */
+  id: string
+  type: VlanType
+}
+
 /** Where an interface, or a VLAN of one, is in the configuration. */
 export const interfacePath = (node: string, name: string) => ['interfaces', node, name]
-export const vlanPath = (node: string, { parent, id }: { parent: string; id: string }) => [
-  ...interfacePath(node, parent),
-  'vif',
-  id,
-]
+export function vlanPath(node: string, { parent, id, type }: VlanId): string[] {
+  const [outer, inner] = id.split('.')
+  return [...interfacePath(node, parent), ...(type === 'vif-c' ? ['vif-s', outer, type, inner] : [type, id])]
+}
 
 /** The interfaces below a node such as "bonding". */
 export function parseInterfaces<V>(
@@ -22,15 +33,21 @@ export function parseInterfaces<V>(
     .sort((a, b) => compareNames(a.name, b.name))
 }
 
-/** The VLANs (`vif`) of all interfaces below a node such as "bonding". */
+/** The VLANs of all interfaces below a node such as "bonding". */
 export function parseVlans<V>(
   interfaces: unknown,
   node: string,
   parse: (raw: unknown) => V,
-): (V & { parent: string; id: string })[] {
+): (V & VlanId)[] {
+  const read = (parent: string, type: VlanType, raw: unknown, outer = '') =>
+    entriesOf(child(raw, type)).map(([id, vlan]) => ({ ...parse(vlan), parent, id: outer + id, type }))
   return entriesOf(child(interfaces, node))
-    .flatMap(([parent, raw]) => entriesOf(child(raw, 'vif')).map(([id, vlan]) => ({ ...parse(vlan), parent, id })))
-    .sort((a, b) => Number(a.id) - Number(b.id))
+    .flatMap(([parent, raw]) => [
+      ...read(parent, 'vif', raw),
+      ...read(parent, 'vif-s', raw),
+      ...entriesOf(child(raw, 'vif-s')).flatMap(([outer, vlan]) => read(parent, 'vif-c', vlan, `${outer}.`)),
+    ])
+    .sort((a, b) => compareNames(a.id, b.id))
 }
 
 /** The first free name for a type whose names start with `prefix`. */
@@ -47,8 +64,8 @@ export function interfaceNameError(name: string, prefix: string, interfaces: Que
 }
 
 /** The interface `name` and all that it runs over: the parent of a VLAN, the
- * members of a bond or bridge, the interface below PPPoE or a tunnel, and what
- * those run over. */
+ * members of a bond or bridge, the interface below PPPoE or a tunnel, the
+ * other end of a virtual cable, and what those run over. */
 export function interfacesUnder(name: string, interfaces: unknown): string[] {
   const found = [name]
   // Also visits what is added on the way.
@@ -58,10 +75,11 @@ export function interfacesUnder(name: string, interfaces: unknown): string[] {
       const list = child(child(child(child(interfaces, node), current), 'member'), 'interface')
       return isRecord(list) ? Object.keys(list) : asArray(list)
     })
-    const source = ['pppoe', 'tunnel'].flatMap((node) =>
+    const source = ['pppoe', 'tunnel', 'vxlan', 'macsec', 'pseudo-ethernet'].flatMap((node) =>
       asArray(child(child(child(interfaces, node), current), 'source-interface')),
     )
-    found.push(...[...parent, ...members, ...source].filter((other) => !found.includes(other)))
+    const peer = asArray(child(child(child(interfaces, 'virtual-ethernet'), current), 'peer-name'))
+    found.push(...[...parent, ...members, ...source, ...peer].filter((other) => !found.includes(other)))
   }
   return found
 }

@@ -2,9 +2,10 @@ import { Alert, Badge, Button, Divider, Text } from '@mantine/core'
 import { useState, type ComponentType, type ReactNode } from 'react'
 import { useConnectionWarnings } from '../../hooks/useConnectionWarnings'
 import { useInterfaces } from '../../hooks/useInterfaces'
+import { useInterfaceUses } from '../../hooks/useInterfaceUses'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
-import { newNameError } from '../../lib/fieldChecks'
-import { plainFormat, vlanFormat, type InterfaceFormat, type VlanValues } from '../../lib/interfaceConfigForm'
+import { keptEntries } from '../../lib/formFields'
+import { newVlanId, plainFormat, vlanFormat, vlanIdError, type InterfaceFormat, type VlanValues } from '../../lib/interfaceConfigForm'
 import { dhcpDefaultRoute, mtuIpv6Error, type InterfaceOptions } from '../../lib/interfaceOptions'
 import {
   interfaceNameError,
@@ -13,9 +14,10 @@ import {
   parseInterfaces,
   parseVlans,
   vlanPath,
+  type VlanId,
 } from '../../lib/interfaceParse'
 import type { Queued } from '../../lib/queuedRows'
-import { compareNames, compareNumbers } from '../../lib/sortable'
+import { compareNames } from '../../lib/sortable'
 import { AreaAction } from '../AreaLayout'
 import DataTable, { type Column } from '../DataTable'
 import DeleteAction from '../DeleteAction'
@@ -25,7 +27,7 @@ import LoadState from '../LoadState'
 import RowAction from '../RowAction'
 import CommonOptions from './CommonOptions'
 import InterfaceDetails from './InterfaceDetails'
-import InterfaceForm, { type TypeFieldsProps } from './InterfaceForm'
+import InterfaceForm, { type InterfaceFormProps, type TypeFieldsProps } from './InterfaceForm'
 import { BondBadge, MemberStates } from './MemberStates'
 import VlanOptions from './VlanOptions'
 
@@ -55,13 +57,16 @@ export interface InterfaceType<V extends InterfaceOptions> {
   vlanProblem?: (iface: V) => string | undefined
   /** What is wrong with the ID of a new VLAN, beyond the usual. */
   checkVlanId?: (id: string) => string | undefined
+  /** The common fields that this type doesn't have. */
+  without?: InterfaceFormProps<V>['without']
+  mtuHint?: InterfaceFormProps<V>['mtuHint']
 }
 
 type Row<V> = Queued<V & { name: string }>
-type Vlan = VlanValues & { parent: string; id: string }
+type Vlan = VlanValues & VlanId
 
 const vlanColumns: Column<Vlan>[] = [
-  { label: 'VLAN', render: (vlan) => vlan.id, compare: (a, b) => compareNumbers(Number(a.id), Number(b.id)), mono: true },
+  { label: 'VLAN', render: (vlan) => vlan.id, compare: (a, b) => compareNames(a.id, b.id), mono: true },
   { label: 'Addresses', render: (vlan) => vlan.addresses.join(', '), mono: true },
   { label: 'VRF', render: (vlan) => vlan.vrf, mono: true },
   { label: 'MTU', render: (vlan) => vlan.mtu },
@@ -73,6 +78,7 @@ export default function InterfaceCards<V extends InterfaceOptions>({ type }: { t
   const { node, kind, format, prefix, isPort } = type
   const { rows, data, loaded, isError } = useQueuedConfig('interfaces')
   const live = useInterfaces()
+  const uses = useInterfaceUses()
   const [form, setForm] = useState<{ iface?: Row<V> }>()
   const [vlanForm, setVlanForm] = useState<{ parent: Row<V>; vlan?: Vlan }>()
 
@@ -118,6 +124,20 @@ export default function InterfaceCards<V extends InterfaceOptions>({ type }: { t
         {warnings.edit(name)}
       </Alert>
     )
+
+  /** What stops working without an interface or VLAN, or those `inside`. */
+  const deleteWarning = (name: string, inside: Vlan[]) =>
+    [warnings.delete(name), uses.warning(name, ...inside.map(({ parent, id }) => `${parent}.${id}`))]
+      .filter(Boolean)
+      .join(' ')
+
+  function vlanDeleteWarning(vlan: Vlan) {
+    const inside = keptEntries(vlansOf(vlan.parent)).filter(({ id }) => id.startsWith(`${vlan.id}.`))
+    const ids = new Intl.ListFormat('en').format(inside.map(({ id }) => id))
+    return [ids && `Also deletes what is inside: VLAN ${ids}.`, deleteWarning(`${vlan.parent}.${vlan.id}`, inside)]
+      .filter(Boolean)
+      .join(' ')
+  }
 
   const addButton = prefix && <Button onClick={() => setForm({})}>Add {kind}</Button>
   const target = (name: string) => `${kind} ${name}`
@@ -169,7 +189,8 @@ export default function InterfaceCards<V extends InterfaceOptions>({ type }: { t
                   row={iface}
                   path={interfacePath(node, iface.name)}
                   target={target(iface.name)}
-                  warning={warnings.delete(iface.name)}
+                  warning={deleteWarning(iface.name, vlansOf(iface.name))}
+                  warnNew
                 />
               )}
             </>
@@ -185,7 +206,12 @@ export default function InterfaceCards<V extends InterfaceOptions>({ type }: { t
                   rows={vlansOf(parent.name)}
                   rowKey={(vlan) => vlan.id}
                   columns={vlanColumns}
-                  badges={(vlan) => vlan.disabled && <Badge color="gray">Disabled</Badge>}
+                  badges={(vlan) => (
+                    <>
+                      {vlan.type === 'vif-s' && <Badge color="gray">Outer VLAN</Badge>}
+                      {vlan.disabled && <Badge color="gray">Disabled</Badge>}
+                    </>
+                  )}
                   actions={(vlan) => (
                     <>
                       {vlan.queued !== 'deleted' && (
@@ -195,7 +221,8 @@ export default function InterfaceCards<V extends InterfaceOptions>({ type }: { t
                         row={vlan}
                         path={vlanPath(node, vlan)}
                         target={vlanTarget(vlan)}
-                        warning={warnings.delete(`${vlan.parent}.${vlan.id}`)}
+                        warning={vlanDeleteWarning(vlan)}
+                        warnNew
                       />
                     </>
                   )}
@@ -220,6 +247,8 @@ export default function InterfaceCards<V extends InterfaceOptions>({ type }: { t
           notice={form.iface && ifaceNotice(form.iface.name)}
           Fields={type.Fields}
           Options={type.Options ?? CommonOptions}
+          without={type.without}
+          mtuHint={type.mtuHint}
           checkMtu={mtuIpv6Error}
           defaultRoute={dhcpDefaultRoute}
           onClose={() => setForm(undefined)}
@@ -232,12 +261,12 @@ export default function InterfaceCards<V extends InterfaceOptions>({ type }: { t
           iface={vlanForm.vlan}
           nameLabel="VLAN ID"
           initialName={vlanForm.vlan?.id ?? ''}
-          checkName={(id) => vlanIdError(id, vlansOf(vlanForm.parent.name)) ?? type.checkVlanId?.(id)}
-          path={(id) => vlanPath(node, { parent: vlanForm.parent.name, id })}
-          target={(id) => vlanTarget({ parent: vlanForm.parent.name, id })}
+          checkName={(id, values) => vlanIdError(id, values, vlanForm.parent.name, vlansOf(vlanForm.parent.name)) ?? type.checkVlanId?.(id)}
+          path={(id, values) => vlanPath(node, vlanIdOf(id, values))}
+          target={(id, values) => vlanTarget(vlanIdOf(id, values))}
           notice={vlanNotice()}
           Options={VlanOptions}
-          interfaceName={(id) => `${vlanForm.parent.name}.${id}`}
+          interfaceName={(id, values) => `${vlanForm.parent.name}.${vlanIdOf(id, values).id}`}
           checkMtu={mtuIpv6Error}
           defaultRoute={dhcpDefaultRoute}
           onClose={() => setVlanForm(undefined)}
@@ -245,6 +274,11 @@ export default function InterfaceCards<V extends InterfaceOptions>({ type }: { t
       )}
     </>
   )
+
+  function vlanIdOf(id: string, values: VlanValues): VlanId {
+    const { parent, vlan } = vlanForm!
+    return vlan ?? { parent: parent.name, id: newVlanId(id, values), type: values.type }
+  }
 
   function ifaceNotice(name: string): ReactNode {
     if (isMissing(name)) return missingNotice
@@ -287,7 +321,7 @@ const missingNotice = (
   </Alert>
 )
 
-const vlanTarget = ({ parent, id }: { parent: string; id: string }) => `VLAN ${id} of ${parent}`
+const vlanTarget = ({ parent, id }: VlanId) => `VLAN ${id} of ${parent}`
 
 /** Adds the ports without any configuration. The others aren't new either
  * when they get their first options. */
@@ -319,12 +353,4 @@ function describe(iface: InterfaceOptions, options: (string | false)[] = []) {
   ]
     .filter(Boolean)
     .join(' · ')
-}
-
-function vlanIdError(id: string, vlans: Queued<Vlan>[]): string | undefined {
-  if (!/^(0|[1-9]\d*)$/.test(id) || Number(id) > 4094) return 'Enter a number from 0 to 4094.'
-  return newNameError(
-    `VLAN ${id}`,
-    vlans.map((vlan) => ({ name: `VLAN ${vlan.id}`, queued: vlan.queued })),
-  )
 }

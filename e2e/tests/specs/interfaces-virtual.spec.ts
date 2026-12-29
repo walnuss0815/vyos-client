@@ -118,7 +118,7 @@ test('connects tunnels, and creates, changes and deletes virtual interfaces', as
   await expect(tableRow(page, 'tun7')).toContainText(/Up\s*SIT.*2001:db8:77::2\/64/)
   await expect(tableRow(page, 'tun8')).toContainText('e2e-tun')
   await openType('Loopback')
-  await expect(tableRow(page, 'lo')).toContainText(/10\.99\.0\.1\/32.*127\.0\.0\.1\/8/)
+  await expect(tableRow(page, /^lo/)).toContainText(/10\.99\.0\.1\/32.*127\.0\.0\.1\/8/)
 
   await setConfig([
     [...ROUTE, 'interface', 'tun7'],
@@ -184,8 +184,8 @@ test('connects tunnels, and creates, changes and deletes virtual interfaces', as
   await queueDrawer(drawer)
   await commitPendingChanges(page)
 
-  await expect(tableRow(page, 'lo')).not.toContainText('10.99.0.1/32')
-  await expect(tableRow(page, 'lo')).toContainText('127.0.0.1/8')
+  await expect(tableRow(page, /^lo/)).not.toContainText('10.99.0.1/32')
+  await expect(tableRow(page, /^lo/)).toContainText('127.0.0.1/8')
   await openType('Tunnels')
   await expect(page.getByText('No tunnels yet.')).toBeVisible()
 })

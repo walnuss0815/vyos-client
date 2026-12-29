@@ -290,7 +290,7 @@ export function tunnelErrors(values: TunnelValues, others: (TunnelValues & { nam
   }
 }
 
-function hexError(input: string, digits: number): string | undefined {
+export function hexError(input: string, digits: number): string | undefined {
   if (input.trim() && !new RegExp(`^(0x)?0?[\\da-f]{1,${digits}}$`, 'i').test(input.trim())) {
     return `Enter up to ${digits} hexadecimal digits, like 0x1c.`
   }
