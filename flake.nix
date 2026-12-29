@@ -36,6 +36,9 @@
             expect # serial console automation for VM bootstrap
             openssl # random API key/password for the VM, test certificates
             playwright-driver # e2e/tests' browser - see PLAYWRIGHT_BROWSERS_PATH below
+            p7zip # e2e/list-options.sh: reads the ISO
+            squashfsTools # e2e/list-options.sh: reads the image inside it
+            python3 # e2e/parity/extract.py
 
             # --- Misc ---
             jq

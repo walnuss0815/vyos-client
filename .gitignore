@@ -27,6 +27,7 @@ e2e/**/.cache/
 e2e/vm/artifacts/
 e2e/vm/*.iso
 e2e/vm/*.qcow2
+e2e/**/__pycache__/
 
 # --- Nix ---
 .direnv/
