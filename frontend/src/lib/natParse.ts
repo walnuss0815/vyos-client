@@ -1,13 +1,12 @@
 import type { NATConfig, NATMatch, NATRule, NATRuleKind, NATStaticRule } from './natTypes'
-import { isRecord, asString, child, hasOtherKeys, isFlagPresent } from './configTree'
+import { isRecord, asArray, asString, child, childEntries, hasOtherKeys, isFlagPresent } from './configTree'
 
 // --- rule matching (shared by source/destination NAT and, within a
 // rule, by the rule's own source/destination match blocks) -------------
 
-const GROUPS = ['address-group', 'network-group', 'port-group']
+const GROUPS = ['address-group', 'network-group', 'port-group', 'mac-group', 'domain-group']
 
 function parseMatch(kind: NATRuleKind, raw: unknown): NATMatch {
-  const { isIpv6 } = natKind(kind)
   const address = natAddressLeaf(kind)
   const groupRoot = child(raw, 'group')
   return {
@@ -16,13 +15,10 @@ function parseMatch(kind: NATRuleKind, raw: unknown): NATMatch {
     addressGroup: asString(child(groupRoot, 'address-group')),
     networkGroup: asString(child(groupRoot, 'network-group')),
     portGroup: asString(child(groupRoot, 'port-group')),
-    ...(isIpv6 && {
-      macGroup: asString(child(groupRoot, 'mac-group')),
-      domainGroup: asString(child(groupRoot, 'domain-group')),
-    }),
-    other:
-      hasOtherKeys(raw, [address, 'port', 'group']) ||
-      hasOtherKeys(groupRoot, isIpv6 ? [...GROUPS, 'mac-group', 'domain-group'] : GROUPS),
+    macGroup: asString(child(groupRoot, 'mac-group')),
+    domainGroup: asString(child(groupRoot, 'domain-group')),
+    fqdn: asString(child(raw, 'fqdn')),
+    other: hasOtherKeys(raw, [address, 'port', 'group', 'fqdn']) || hasOtherKeys(groupRoot, GROUPS),
   }
 }
 
@@ -31,7 +27,6 @@ function interfaceSegment(kind: NATRuleKind): 'outbound-interface' | 'inbound-in
 }
 
 function parseOtherTranslation(raw: unknown): NATRule['otherTranslation'] {
-  if (child(child(raw, 'load-balance'), 'backend')) return 'load balancing'
   const redirect = child(child(raw, 'translation'), 'redirect')
   if (redirect && !child(redirect, 'port')) return 'redirect'
 }
@@ -45,6 +40,7 @@ const KNOWN_RULE_KEYS = [
   'load-balance',
   'log',
   'outbound-interface',
+  'packet-type',
   'protocol',
   'source',
   'translation',
@@ -52,12 +48,15 @@ const KNOWN_RULE_KEYS = [
 
 function parseRule(kind: NATRuleKind, number: string, raw: unknown): NATRule {
   const translationRoot = child(raw, 'translation')
+  const optionsRoot = child(translationRoot, 'options')
+  const balanceRoot = child(raw, 'load-balance')
   return {
     kind,
     number,
     description: asString(child(raw, 'description')),
     interfaceName: asString(child(child(raw, interfaceSegment(kind)), 'name')),
     interfaceGroup: asString(child(child(raw, interfaceSegment(kind)), 'group')),
+    packetType: asString(child(raw, 'packet-type')),
     otherConditions: hasOtherKeys(raw, KNOWN_RULE_KEYS),
     protocol: asString(child(raw, 'protocol')),
     source: parseMatch(kind, child(raw, 'source')),
@@ -67,6 +66,13 @@ function parseRule(kind: NATRuleKind, number: string, raw: unknown): NATRule {
     redirectPort:
       kind === 'destination' ? asString(child(child(translationRoot, 'redirect'), 'port')) : undefined,
     otherTranslation: parseOtherTranslation(raw),
+    addressMapping: asString(child(optionsRoot, 'address-mapping')),
+    portMapping: asString(child(optionsRoot, 'port-mapping')),
+    backends: childEntries(balanceRoot, 'backend').map(([address, backend]) => ({
+      address,
+      weight: asString(child(backend, 'weight')) ?? '',
+    })),
+    hash: asArray(child(balanceRoot, 'hash')),
     disabled: isFlagPresent(raw, 'disable'),
     exclude: isFlagPresent(raw, 'exclude'),
     log: isFlagPresent(raw, 'log'),

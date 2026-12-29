@@ -19,6 +19,7 @@ const columns: Column<NATRule>[] = [
   { label: '#', render: (rule) => rule.number, mono: true, fixed: true },
   { label: 'Description', render: (rule) => rule.description },
   { label: 'Interface', render: summarizeConditions, mono: true },
+  { label: 'Protocol', render: (rule) => rule.protocol ?? 'all', mono: true },
   { label: 'Source', render: (rule) => summarizeMatch(rule.source), mono: true },
   { label: 'Destination', render: (rule) => summarizeMatch(rule.destination), mono: true },
   { label: 'Translation', render: summarizeTranslation, mono: true },
@@ -102,13 +103,34 @@ export default function NATRuleList({ kind }: { kind: NATRuleKind }) {
   )
 }
 
-function summarizeConditions({ interfaceName, interfaceGroup, otherConditions }: NATRule): string {
-  const interfaces = interfaceName ?? (interfaceGroup ? `grp:${interfaceGroup}` : 'any')
-  return otherConditions ? `${interfaces}, ${OTHER_CONDITIONS}` : interfaces
+const list = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(', ')
+
+function summarizeConditions({ interfaceName, interfaceGroup, packetType, otherConditions }: NATRule): string {
+  return list(
+    interfaceName ?? (interfaceGroup ? `grp:${interfaceGroup}` : 'any'),
+    packetType && `packet type ${packetType}`,
+    otherConditions && OTHER_CONDITIONS,
+  )
 }
 
 function summarizeTranslation(rule: NATRule): string {
-  if (rule.exclude) return 'not translated'
+  if (rule.exclude) return list('not translated', rule.log && 'logged')
+  return list(
+    summarizeTarget(rule),
+    rule.portMapping === 'random' && 'random port',
+    rule.addressMapping === 'persistent' && 'same address for each client',
+    rule.log && 'logged',
+  )
+}
+
+function summarizeTarget(rule: NATRule): string {
+  // VyOS ignores the other translations then.
+  if (rule.backends.length > 0) {
+    const backends = rule.backends.map(({ address, weight }) => `${address} (${weight || 'no weight'})`)
+    // Next to random, VyOS ignores the others.
+    const hash = rule.hash.length > 0 && !rule.hash.includes('random') && `by ${rule.hash.join(' and ')}`
+    return [`one of ${backends.join(', ')}`, rule.translationPort && `:${rule.translationPort}`, hash].filter(Boolean).join(' ')
+  }
   if (rule.otherTranslation) return rule.otherTranslation
   if (rule.redirectPort) return `redirect :${rule.redirectPort}`
   const parts: string[] = []

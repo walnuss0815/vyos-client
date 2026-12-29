@@ -68,13 +68,13 @@ test('creates, changes and deletes NAT rules through real VyOS commits', async (
   await commitPendingChanges(page)
 
   await expect(await row(page, 'source')).toHaveText(
-    /E2E source\s*eth0\s*!198\.51\.100\.0\/24\s*203\.0\.113\.1-203\.0\.113\.9\s*masquerade/,
+    /E2E source\s*eth0\s*all\s*!198\.51\.100\.0\/24\s*203\.0\.113\.1-203\.0\.113\.9\s*masquerade/,
   )
   await expect(tableRow(page, 'E2E queued')).toHaveText(
-    /E2E queued\s*any\s*198\.51\.100\.20\s*any\s*203\.0\.113\.20/,
+    /E2E queued\s*any\s*all\s*198\.51\.100\.20\s*any\s*203\.0\.113\.20/,
   )
   await expect(await row(page, 'destination')).toHaveText(
-    /E2E destination\s*eth\*\s*any\s*198\.51\.100\.10 :80,8000-8010\s*redirect :8080/,
+    /E2E destination\s*eth\*\s*tcp_udp\s*any\s*198\.51\.100\.10 :80,8000-8010\s*redirect :8080/,
   )
   await expect(await row(page, 'static')).toHaveText(/E2E static\s*eth0\s*198\.51\.100\.30\s*203\.0\.113\.30/)
 
@@ -144,6 +144,6 @@ test('shows how often a destination rule was hit', async ({ page }) => {
   await resetConfig([['nat', 'destination', 'rule', '999']])
   await page.getByRole('button', { name: 'Show hits' }).click()
   await expect(page.getByText(/^Counted since the last firewall or NAT change/)).toBeVisible()
-  await expect(tableRow(page, 'E2E destination').getByRole('cell').nth(6)).toHaveText(/^[1-9]\d* \([\d.]+\sK?B\)$/)
-  await expect(tableRow(page, 'E2E other').getByRole('cell').nth(6)).toHaveText(/^0 \(0\sB\)$/)
+  await expect(tableRow(page, 'E2E destination').getByRole('cell').nth(7)).toHaveText(/^[1-9]\d* \([\d.]+\sK?B\)$/)
+  await expect(tableRow(page, 'E2E other').getByRole('cell').nth(7)).toHaveText(/^0 \(0\sB\)$/)
 })

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { nat66Warnings } from './nat66Warnings'
+import { natWarnings } from './natWarnings'
 import { blankRuleFormValues, type NATRuleFormValues } from './natRuleForm'
+import type { NATRuleKind } from './natTypes'
 
 const APP = { hostname: '[2001:db8::1]', port: '8443' }
 
@@ -9,9 +10,9 @@ interface Input extends Partial<Omit<NATRuleFormValues, 'source' | 'destination'
   destination?: Partial<NATRuleFormValues['destination']>
 }
 
-function warnings(kind: 'source66' | 'destination66', { source, destination, ...input }: Input, app = APP) {
+function warnings(kind: NATRuleKind, { source, destination, ...input }: Input, app = APP) {
   const blank = blankRuleFormValues()
-  return nat66Warnings(
+  return natWarnings(
     kind,
     {
       ...blank,
@@ -23,7 +24,7 @@ function warnings(kind: 'source66' | 'destination66', { source, destination, ...
   )
 }
 
-describe('a source rule', () => {
+describe('a source rule of NAT66', () => {
   const rule = { interfaceName: 'eth0', source: { address: 'fd00:1::/64' }, translationAddress: '2001:db8:1::/64' }
 
   it('can translate a prefix to one of the same or a larger size', () => {
@@ -53,7 +54,7 @@ describe('a source rule', () => {
   })
 })
 
-describe('a destination rule', () => {
+describe('a destination rule of NAT66', () => {
   const rule = { translationAddress: 'fd00::10' }
   const LOCKOUT = [expect.stringMatching(/^If you reach this app over IPv6/)]
 
@@ -85,5 +86,53 @@ describe('a destination rule', () => {
     const app = { hostname: 'router.example.com', port: '' }
     const input = { ...rule, protocol: 'tcp', destination: { address: '2001:db8::2', port: 'https' } }
     expect(warnings('destination66', input, app)).toEqual(LOCKOUT)
+  })
+})
+
+describe('a destination rule for IPv4', () => {
+  const app = { hostname: '192.0.2.1', port: '8443' }
+  const rule = { protocol: 'tcp', translationAddress: '192.168.1.10' }
+  const LOCKOUT = [expect.stringMatching(/^If you reach this app over IPv4/)]
+
+  it.each<[string, Input]>([
+    ['everything', {}],
+    ['the port of the app', { destination: { port: '8443' } }],
+    ['the address of the app', { destination: { address: '192.0.2.1' } }],
+    ['its network', { destination: { address: '192.0.2.0/24' } }],
+    ['a range with it', { destination: { address: '192.0.2.1-192.0.2.9' } }],
+    ['all but another address', { destination: { address: '!192.0.2.2' } }],
+    ['a name', { destination: { fqdn: 'router.example.com' } }],
+    ['a redirect', { translationAddress: '', redirectPort: '22' }],
+    ['load balancing', { translationAddress: '', backends: [{ address: '192.168.1.10', weight: '100' }] }],
+  ])('can catch the connection to the app: %s', (_, input) => {
+    expect(warnings('destination', { ...rule, ...input }, app)).toEqual(LOCKOUT)
+  })
+
+  it.each<[string, Input]>([
+    ['a forwarded port', { destination: { port: '443' } }],
+    ['another protocol', { protocol: 'udp' }],
+    ['another address', { destination: { address: '192.0.2.2' } }],
+    ['another range', { destination: { address: '192.0.2.2-192.0.2.9' } }],
+    ['all but its network', { destination: { address: '!192.0.2.0/24' } }],
+    ['no translation', { translationAddress: '' }],
+    ['excluded', { exclude: true }],
+  ])('leaves the connection to the app alone: %s', (_, input) => {
+    expect(warnings('destination', { ...rule, ...input }, app)).toEqual([])
+  })
+})
+
+describe('load balancing', () => {
+  const rule = { interfaceName: 'eth0', backends: [{ address: '203.0.113.5', weight: '100' }] }
+
+  it.each<[string, Input, RegExp]>([
+    ['an address', { translationAddress: 'masquerade' }, /ignores the translation address/],
+    ['a port', { translationPort: '8080' }, /with a translation port or a mapping/],
+    ['a mapping', { portMapping: 'random' }, /with a translation port or a mapping/],
+  ])('is rejected by the oldest version together with %s', (_, input, text) => {
+    expect(warnings('source', { ...rule, ...input })).toEqual([expect.stringMatching(text)])
+  })
+
+  it('is fine alone', () => {
+    expect(warnings('source', { ...rule, addressMapping: 'random', portMapping: 'none' })).toEqual([])
   })
 })

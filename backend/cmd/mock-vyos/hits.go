@@ -59,9 +59,13 @@ func seedRuleHits(fake *testutil.FakeVyOS) {
 	fake.ShowOutputs["nat source statistics"] = formatTabulateTable(nat, [][]string{
 		{"10", "310", "24180", "eth0"},
 		{"20", "9120447", "729635760", "eth0"},
+		{"40", "18233", "3646600", "eth0"},
+		{"50", "96", "5760", "eth0"},
 	})
 	fake.ShowOutputs["nat destination statistics"] = formatTabulateTable(nat, [][]string{
 		{"10", "1204331", "72259860", "eth0"},
 		{"20", "0", "0", "eth0"},
+		{"30", "2204", "119016", "eth0"},
+		{"40", "51877", "3631390", "TRUSTED"},
 	})
 }

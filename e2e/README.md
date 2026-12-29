@@ -225,7 +225,8 @@ countries, and where their database comes from, created, changed and deleted, wi
 list from a small server of the test), `firewall-zones.spec.ts` (zones with
 members and rulesets of both families, likewise),
 `nat.spec.ts` (source, destination and static rules, created, changed
-and deleted, and the hits of a destination rule), `nat-ipv6.spec.ts` (NAT66 rules
+and deleted, and the hits of a destination rule), `nat-options.spec.ts` (load balancing,
+mappings, domain names, interface and MAC groups of NAT rules, likewise), `nat-ipv6.spec.ts` (NAT66 rules
 and a NAT64 rule with pools, likewise, and DNS64), `dhcp.spec.ts` (the server switched on
 from the list of services with two networks, ranges and reservations, then
 changed and paused), `dhcp-options.spec.ts` (network boot, routes, a client class,
@@ -366,6 +367,8 @@ happened, not a real test failure; just retry once load settles.
   internet reliability is confirmed.
 - **Policy routes** are only tested on eth1 too. That traffic really takes the
   chosen table isn't tested.
+- **Load balancing of NAT rules** is only committed. That connections really reach
+  all servers isn't tested.
 - **WAN load balancing** is only tested on eth1, which nothing is connected
   to. That a rule really spreads traffic isn't tested.
 - **VPN tunnels that are up and connected users aren't covered**, because
