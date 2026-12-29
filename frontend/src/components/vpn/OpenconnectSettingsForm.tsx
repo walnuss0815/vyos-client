@@ -1,4 +1,4 @@
-import { Fieldset, SimpleGrid, Stack } from '@mantine/core'
+import { Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
 import { ipAddressError, numberError, prefixError } from '../../lib/fieldChecks'
 import type { QueuedNode } from '../../lib/queuedRows'
 import { fieldOf, type FormState } from '../../lib/formFields'
@@ -92,15 +92,24 @@ function SignInFields(form: FormProps) {
             hint="Which field of the certificate has the name of the user."
           />
         )}
-        {(values.radius || values.radiusTimeout || values.radiusGroupconfig) && (
+        {(values.radius || values.radiusTimeout || values.radiusGroupconfig || values.radiusSourceAddress) && (
           <>
-            <TextField
-              label="RADIUS timeout (seconds)"
-              inputMode="numeric"
-              placeholder="2"
-              {...field('radiusTimeout')}
-              error={numberError(values.radiusTimeout, 1, 240)}
-            />
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+              <TextField
+                label="RADIUS timeout (seconds)"
+                inputMode="numeric"
+                placeholder="2"
+                {...field('radiusTimeout')}
+                error={numberError(values.radiusTimeout, 1, 240)}
+              />
+              <TextField
+                label="Send to RADIUS from address"
+                placeholder="automatic"
+                {...field('radiusSourceAddress')}
+                error={ipAddressError(values.radiusSourceAddress, 'IPv4')}
+                hint="The address of this router that the RADIUS server knows."
+              />
+            </SimpleGrid>
             <CheckField
               label="Take the settings of each user from RADIUS"
               {...field('radiusGroupconfig')}
@@ -121,8 +130,63 @@ function SignInFields(form: FormProps) {
           {...field('groups')}
           hint="Clients can choose one when they connect. A name for people can follow in brackets: sales[Sales team]."
         />
+        <SettingsFileFields {...form} />
       </Stack>
     </Fieldset>
+  )
+}
+
+const filePathError = (path: string) =>
+  path.trim() !== '' && !path.trim().startsWith('/config/auth/') && 'Has to be below /config/auth/.'
+
+/** Settings for single users or groups, which are in files on the router. */
+function SettingsFileFields(form: FormProps) {
+  const { values, submitted } = form
+  const field = fieldOf(form)
+  const { filesFor, filesDirectory, filesDefault, filesDisabled } = values
+  const inUse = [filesFor, filesDirectory, filesDefault].some((value) => value.trim() !== '') || filesDisabled
+
+  return (
+    <OptionalFieldset legend="Settings for single users or groups" empty={!inUse}>
+      <Stack gap="xs">
+        <Text size="xs">
+          They are in files on the router, in the format of ocserv. This app can't create them. Before the commit, there
+          have to be a directory below /config/auth with one file for each user or group, called like it, and another file for
+          everyone without one. VyOS rejects the commit if one of the two is missing.
+        </Text>
+        <SelectField
+          label="Files for"
+          options={['user', 'group']}
+          labels={{ user: 'Users', group: 'Groups, only with radius' }}
+          empty="Not used"
+          {...field('filesFor')}
+          error={
+            (submitted && inUse && !filesFor && 'Choose one, or clear the rest.') ||
+            (filesFor === 'group' && !values.radius && 'Only possible if clients sign in with radius.')
+          }
+          hint="With groups to choose from above, the files are ignored."
+        />
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+          <TextField
+            label="Directory"
+            placeholder="/config/auth/ocserv"
+            {...field('filesDirectory')}
+            error={(submitted && inUse && !filesDirectory.trim() && 'Enter the directory.') || filePathError(filesDirectory)}
+          />
+          <TextField
+            label="File for everyone else"
+            placeholder="/config/auth/default.conf"
+            {...field('filesDefault')}
+            error={(submitted && inUse && !filesDefault.trim() && 'Enter the file.') || filePathError(filesDefault)}
+          />
+        </SimpleGrid>
+        <CheckField
+          label="Disabled"
+          {...field('filesDisabled')}
+          hint="VyOS accepts this, but uses the files anyway. To stop using them, clear all of these fields."
+        />
+      </Stack>
+    </OptionalFieldset>
   )
 }
 

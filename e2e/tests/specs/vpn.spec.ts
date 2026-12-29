@@ -1,7 +1,3 @@
-import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import {
   addEntry,
@@ -20,6 +16,7 @@ import {
   textField,
   vyosHas,
 } from './helpers'
+import { createVpnKeys } from './vpnKeys'
 
 const CA = 'e2e-vpn-ca'
 const CERTIFICATE = 'e2e-vpn-cert'
@@ -38,26 +35,9 @@ test.afterEach(() =>
   ]),
 )
 
-const pem = { ca: '', certificate: '', key: '', publicKey: '' }
-
-/** Creates the keys for each run, so that none is in the repository. */
+let pem: ReturnType<typeof createVpnKeys>
 test.beforeAll(() => {
-  const dir = mkdtempSync(join(tmpdir(), 'vyos-client-vpn-'))
-  const openssl = (...args: string[]) =>
-    execFileSync('openssl', args, { cwd: dir, stdio: ['ignore', 'ignore', 'pipe'] })
-  try {
-    // prettier-ignore
-    openssl('req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', 'caKey', '-out', 'ca', '-days', '3650',
-      '-subj', '/CN=e2e-vpn-ca', '-addext', 'keyUsage=critical,keyCertSign,cRLSign')
-    openssl('req', '-newkey', 'rsa:2048', '-nodes', '-keyout', 'key', '-out', 'request', '-subj', '/CN=vpn.example.com')
-    // prettier-ignore
-    openssl('x509', '-req', '-in', 'request', '-CA', 'ca', '-CAkey', 'caKey', '-CAcreateserial', '-out', 'certificate',
-      '-days', '3650')
-    openssl('pkey', '-in', 'key', '-pubout', '-out', 'publicKey')
-    for (const name of Object.keys(pem) as (keyof typeof pem)[]) pem[name] = readFileSync(join(dir, name), 'utf8')
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  pem = createVpnKeys()
 })
 
 /** Queues a CA, a certificate and a key pair, for the VPN pages to choose. */

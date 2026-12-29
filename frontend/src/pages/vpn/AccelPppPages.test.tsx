@@ -137,7 +137,7 @@ describe('a server that is on', () => {
       ['clients', '10.0.0.10-10.0.0.99', 'more'],
       ['more', '10.1.0.0/24', ''],
     ])
-    expect(cells('IPv6 pools')).toEqual([['six', '2001:db8::/48 (/64 each)']])
+    expect(cells('IPv6 pools')).toEqual([['six', '2001:db8::/48 (/64 each)', '']])
     expect(cells('RADIUS servers')).toEqual([['192.0.2.9', '1812', 'set']])
   })
 
@@ -163,6 +163,10 @@ describe('a server that is on', () => {
     renderWithProviders(<L2tpPage />)
     await openDrawer('Edit L2TP IPv6 pool six')
     await fill(entry('prefix 1').getByRole('textbox', { name: 'Length for each client' }), '56')
+    await click('Add network')
+    await queueDrawer()
+    expect(screen.getByText('Enter a length.')).toBeInTheDocument()
+    await click('Remove network 1')
     await queueDrawer()
     expect(queuedOps()).toEqual([
       { op: 'set', path: l2tp('client-ipv6-pool', 'six', 'prefix', '2001:db8::/48', 'mask'), value: '56' },
@@ -200,6 +204,63 @@ describe('a server that is on', () => {
       { op: 'set', path: l2tp('limits', 'connection-limit'), value: '1/min' },
       { op: 'delete', path: l2tp('ipsec-settings') },
     ])
+  })
+
+  it('protects L2TP with a certificate from PKI', async () => {
+    renderWithProviders(<L2tpPage />)
+    await screen.findByText('alice')
+    await userEvent.selectOptions(choice('Protect with'), 'x509')
+    await click('Queue changes')
+    expect(screen.getByText(/^Choose a certificate\./)).toBeInTheDocument()
+    expect(screen.getByText('Choose at least one CA.')).toBeInTheDocument()
+    await userEvent.selectOptions(choice('Certificate'), 'router')
+    await userEvent.type(choice('CA certificates'), 'root{Enter}')
+    await fill(screen.getByLabelText('Passphrase of its key'), 'key-secret')
+    await click('Queue changes')
+    const authentication = l2tp('ipsec-settings', 'authentication')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...authentication, 'mode'], value: 'x509' },
+      { op: 'delete', path: [...authentication, 'pre-shared-secret'] },
+      { op: 'set', path: [...authentication, 'x509', 'certificate'], value: 'router' },
+      { op: 'set', path: [...authentication, 'x509', 'passphrase'], value: 'key-secret' },
+      { op: 'set', path: [...authentication, 'x509', 'ca-certificate'], value: 'root', additive: true },
+    ])
+    expect(storedQueue()).not.toContain('key-secret')
+  })
+
+  it('keeps the rare options of RADIUS and IPv6 in closed groups', async () => {
+    renderWithProviders(<L2tpPage />)
+    await screen.findByText('alice')
+    expect(screen.queryByRole('textbox', { name: 'Tries' })).not.toBeInTheDocument()
+    await click('RADIUS: changes during a session')
+    await fill(field('Listen on address'), '192.0.2.1')
+    expect(screen.getByText('Enter the key that the RADIUS server uses for it.')).toBeInTheDocument()
+    await fill(screen.getByLabelText('Key for changes'), 'change-secret')
+    await click('RADIUS: speed limits')
+    await fill(field('Factor'), '0')
+    expect(screen.getByText('Enter a number from 0.001 to 1000.')).toBeInTheDocument()
+    await fill(field('Factor'), '0.5')
+    await click('IPv6 interface IDs')
+    await fill(choice('Of this router'), 'abcd:0:0:1')
+    expect(screen.getByText('Enter random or four numbers like 0:0:0:1.')).toBeInTheDocument()
+    await fill(choice('Of this router'), '0:0:0:1')
+    await fill(screen.getByLabelText('Secret for calling-sid'), 'too short')
+    expect(screen.getByText(/enter 16 to 128/i)).toBeInTheDocument()
+    await fill(screen.getByLabelText('Secret for calling-sid'), 'long-enough-secret')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: l2tp('authentication', 'radius', 'rate-limit', 'multiplier'), value: '0.5' },
+      { op: 'set', path: l2tp('authentication', 'radius', 'dynamic-author', 'server'), value: '192.0.2.1' },
+      { op: 'set', path: l2tp('authentication', 'radius', 'dynamic-author', 'key'), value: 'change-secret' },
+      { op: 'set', path: l2tp('ppp-options', 'ipv6-interface-id'), value: '0:0:0:1' },
+      { op: 'set', path: l2tp('ppp-options', 'ipv6-peer-interface-id-secret'), value: 'long-enough-secret' },
+    ])
+    expect(storedQueue()).not.toMatch(/change-secret|long-enough-secret/)
+  })
+
+  it('says that a change disconnects everyone', async () => {
+    renderWithProviders(<L2tpPage />)
+    expect(await screen.findByText(/vyos restarts l2tp for every change/i)).toBeInTheDocument()
   })
 
   it('removes the server only after it said what is cut', async () => {

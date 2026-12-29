@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { fill, renderWithProviders } from '../../test/testUtils'
+import { blankOpenconnectSettings, openconnectSettingsToOps } from '../../lib/vpnOpenconnectForm'
 import OpenconnectPage from './OpenconnectPage'
 import {
   cells,
@@ -109,6 +110,31 @@ describe('OpenconnectPage', () => {
       { op: 'set', path: path('accounting', 'mode', 'radius') },
     ])
     expect(screen.queryByText(/vyos will reject/i)).not.toBeInTheDocument()
+  })
+
+  it('needs all three settings for files, and removes them together', async () => {
+    renderWithProviders(<OpenconnectPage />)
+    await screen.findByText('alice')
+    await click('Settings for single users or groups')
+    expect(screen.getByText(/this app can't create them/i)).toBeInTheDocument()
+    await userEvent.selectOptions(choice('Files for'), 'group')
+    expect(screen.getByText('Only possible if clients sign in with radius.')).toBeInTheDocument()
+    await userEvent.selectOptions(choice('Files for'), 'user')
+    await fill(field('Directory'), '/tmp/users')
+    expect(screen.getByText('Has to be below /config/auth/.')).toBeInTheDocument()
+    await fill(field('Directory'), '/config/auth/users')
+    await click('Queue changes')
+    expect(screen.getByText('Enter the file.')).toBeInTheDocument()
+    await fill(field('File for everyone else'), '/config/auth/default.conf')
+    await click('Queue changes')
+    const files = path('authentication', 'identity-based-config')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...files, 'mode'], value: 'user' },
+      { op: 'set', path: [...files, 'directory'], value: '/config/auth/users' },
+      { op: 'set', path: [...files, 'default-config'], value: '/config/auth/default.conf' },
+    ])
+    const before = { ...blankOpenconnectSettings(), filesFor: 'user', filesDirectory: 'a', filesDefault: 'b' }
+    expect(openconnectSettingsToOps(before, blankOpenconnectSettings())).toEqual([{ op: 'delete', path: files }])
   })
 
   it('adds an accounting server', async () => {

@@ -26,6 +26,7 @@ import DhcpLeasesPage from './service/DhcpLeasesPage'
 import DhcpNetworksPage from './service/DhcpNetworksPage'
 import Dhcpv6LeasesPage from './service/Dhcpv6LeasesPage'
 import ServicesPage from './service/ServicesPage'
+import DmvpnPage from './vpn/DmvpnPage'
 import IpsecCryptoPage from './vpn/IpsecCryptoPage'
 import IpsecRemoteAccessPage from './vpn/IpsecRemoteAccessPage'
 import IpsecSettingsPage from './vpn/IpsecSettingsPage'
@@ -62,6 +63,7 @@ const PAGES: { name: string; Page: ComponentType; empty: RegExp }[] = [
   { name: 'IPsec Site-to-Site', Page: IpsecSiteToSitePage, empty: /no site-to-site peers yet/i },
   { name: 'IPsec Remote Access', Page: IpsecRemoteAccessPage, empty: /no connections yet/i },
   { name: 'IPsec Settings', Page: IpsecSettingsPage, empty: /^switch on$/i },
+  { name: 'DMVPN', Page: DmvpnPage, empty: /no tunnels yet/i },
   { name: 'L2TP', Page: L2tpPage, empty: /^switch on$/i },
   { name: 'OpenConnect', Page: OpenconnectPage, empty: /^switch on$/i },
 ]

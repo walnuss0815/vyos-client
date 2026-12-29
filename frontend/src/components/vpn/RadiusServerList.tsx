@@ -1,10 +1,11 @@
-import { Badge } from '@mantine/core'
+import { Badge, SimpleGrid, Stack } from '@mantine/core'
 import { ipAddressError, numberError } from '../../lib/fieldChecks'
 import type { Queued } from '../../lib/queuedRows'
 import { compareNames } from '../../lib/sortable'
 import { blankRadiusServer, radiusServersToOps, type RadiusServer } from '../../lib/vpnAuthForm'
 import { fieldOf, type FormState } from '../../lib/formFields'
 import CheckField from '../CheckField'
+import OptionalFieldset from '../OptionalFieldset'
 import SecretField from '../SecretField'
 import TextField from '../TextField'
 import EntryDrawer from '../EntryDrawer'
@@ -22,6 +23,8 @@ interface RadiusServerListProps {
   accounting?: boolean
   /** Whether servers have an option to not count the sessions. */
   canSkipAccounting?: boolean
+  /** For L2TP, PPTP and SSTP, which have more options. */
+  isPpp?: boolean
 }
 
 /** The RADIUS servers that a VPN server asks. */
@@ -34,6 +37,7 @@ export default function RadiusServerList({
   help,
   accounting,
   canSkipAccounting,
+  isPpp,
 }: RadiusServerListProps) {
   const defaultPort = accounting ? '1813' : '1812'
 
@@ -59,6 +63,7 @@ export default function RadiusServerList({
         <>
           {server.disabled && <Badge color="gray">Disabled</Badge>}
           {canSkipAccounting && server.noAccounting && <Badge color="gray">No accounting</Badge>}
+          {server.backup && <Badge color="gray">Backup</Badge>}
         </>
       )}
       form={(server, onClose) => (
@@ -88,12 +93,51 @@ export default function RadiusServerList({
                 />
                 <CheckField label="Disabled" {...field('disabled')} />
                 {canSkipAccounting && <CheckField label="Don't send accounting data" {...field('noAccounting')} />}
+                {isPpp && <PppRadiusFields {...form} />}
               </>
             )
           }}
         </EntryDrawer>
       )}
     />
+  )
+}
+
+function PppRadiusFields(form: FormState<RadiusServer>) {
+  const field = fieldOf(form)
+  const { accountingPort, priority, failTime, backup } = form.values
+
+  return (
+    <OptionalFieldset legend="Several servers and accounting" empty={!accountingPort && !priority && !failTime && !backup}>
+      <Stack gap="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+          <TextField
+            label="Priority"
+            inputMode="numeric"
+            placeholder="none"
+            {...field('priority')}
+            error={numberError(priority, 1, 255)}
+            hint="Servers with a higher number get more of the requests."
+          />
+          <TextField
+            label="Pause after a failure (seconds)"
+            inputMode="numeric"
+            placeholder="0"
+            {...field('failTime')}
+            error={numberError(failTime, 0, 600)}
+            hint="How long this server isn't asked after it didn't answer."
+          />
+          <TextField
+            label="Accounting port"
+            inputMode="numeric"
+            placeholder="1813"
+            {...field('accountingPort')}
+            error={numberError(accountingPort, 1, 65535)}
+          />
+        </SimpleGrid>
+        <CheckField label="Only if no other server answers" {...field('backup')} />
+      </Stack>
+    </OptionalFieldset>
   )
 }
 

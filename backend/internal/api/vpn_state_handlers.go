@@ -20,6 +20,19 @@ func (s *Server) handleIPsecTunnels(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, ipsecTunnelsResponse{Tunnels: tunnels})
 }
 
+type dmvpnPeersResponse struct {
+	Peers []vyos.DMVPNPeer `json:"peers"`
+}
+
+func (s *Server) handleDMVPNPeers(w http.ResponseWriter, r *http.Request) {
+	peers, err := s.VyOS.ShowDMVPNPeers(r.Context())
+	if err != nil {
+		s.handleVyOSError(w, "fetching the DMVPN peers", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, dmvpnPeersResponse{Peers: peers})
+}
+
 type vpnUsersResponse struct {
 	Running bool           `json:"running"`
 	Users   []vyos.VPNUser `json:"users"`

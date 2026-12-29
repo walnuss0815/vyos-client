@@ -26,7 +26,10 @@ const L2TP = {
         'local-users': {
           username: { alice: { password: '••••', 'static-ip': '*', 'rate-limit': { upload: '1', download: '2' } } },
         },
-        radius: { server: { '192.0.2.9': { key: '••••', port: '1645' } } },
+        radius: {
+          server: { '192.0.2.9': { key: '••••', port: '1645' } },
+          'dynamic-author': { server: '192.0.2.1', key: '••••' },
+        },
       },
       limits: { burst: '3' },
       'ipsec-settings': {
@@ -58,7 +61,8 @@ describe('settings', () => {
       protocols: ['mschap-v2'],
       lnsSecret: undefined,
       ipsec: { mode: 'pre-shared-secret', secret: undefined, ikeLifetime: '7200', isSet: { secret: true } },
-      isSet: { lnsSecret: true },
+      changeKey: undefined,
+      isSet: { lnsSecret: true, changeKey: true, ipv6PeerSecret: false },
     })
   })
 
@@ -71,16 +75,38 @@ describe('settings', () => {
     ])
   })
 
+  it('changes the rare options of RADIUS and IPv6', () => {
+    const values = { ...l2tp, radiusTries: '5', radiusSigns: true, radiusLimits: true, changeKey: null, ipv6PeerSecret: 'x'.repeat(16) }
+    const radius = [...BASE, 'authentication', 'radius']
+    expect(accelPppSettingsToOps('l2tp', l2tp, values)).toEqual([
+      { op: 'set', path: [...radius, 'max-try'], value: '5' },
+      { op: 'set', path: [...radius, 'message-authenticator', 'include-access-request'] },
+      { op: 'set', path: [...radius, 'rate-limit', 'enable'] },
+      { op: 'delete', path: [...radius, 'dynamic-author', 'key'] },
+      { op: 'set', path: [...BASE, 'ppp-options', 'ipv6-peer-interface-id-secret'], value: 'x'.repeat(16) },
+    ])
+  })
+
   it('removes IPsec as a whole, because VyOS rejects what is left without a mode', () => {
     expect(accelPppSettingsToOps('l2tp', l2tp, { ...l2tp, ipsec: { ...l2tp.ipsec, mode: '' } })).toEqual([
       { op: 'delete', path: [...BASE, 'ipsec-settings'] },
     ])
   })
 
-  it('removes the secret when a certificate takes its place', () => {
-    expect(accelPppSettingsToOps('l2tp', l2tp, { ...l2tp, ipsec: { ...l2tp.ipsec, mode: 'x509' } })).toEqual([
-      { op: 'set', path: [...BASE, 'ipsec-settings', 'authentication', 'mode'], value: 'x509' },
-      { op: 'delete', path: [...BASE, 'ipsec-settings', 'authentication', 'pre-shared-secret'] },
+  it('removes the secret when a certificate takes its place, and the other way around', () => {
+    const authentication = [...BASE, 'ipsec-settings', 'authentication']
+    const x509 = { ...l2tp.ipsec.x509, certificate: 'router', caCertificates: ['root'] }
+    const values = { ...l2tp, ipsec: { ...l2tp.ipsec, mode: 'x509', x509 } }
+    expect(accelPppSettingsToOps('l2tp', l2tp, values)).toEqual([
+      { op: 'set', path: [...authentication, 'mode'], value: 'x509' },
+      { op: 'delete', path: [...authentication, 'pre-shared-secret'] },
+      { op: 'set', path: [...authentication, 'x509', 'certificate'], value: 'router' },
+      { op: 'set', path: [...authentication, 'x509', 'ca-certificate'], value: 'root', additive: true },
+    ])
+    expect(accelPppSettingsToOps('l2tp', values, { ...l2tp, ipsec: { ...l2tp.ipsec, secret: 'new' } })).toEqual([
+      { op: 'set', path: [...authentication, 'mode'], value: 'pre-shared-secret' },
+      { op: 'set', path: [...authentication, 'pre-shared-secret'], value: 'new' },
+      { op: 'delete', path: [...authentication, 'x509'] },
     ])
   })
 })
@@ -124,6 +150,9 @@ describe('pools', () => {
     expect(six.prefixes).toEqual([
       { prefix: '2001:db8::/48', mask: '56' },
       { prefix: '2001:db8:1::/48', mask: '' },
+    ])
+    expect(ipv6ClientPoolToOps('l2tp', six, { ...six, delegates: [{ prefix: '2001:db8:100::/40', length: '56' }] })).toEqual([
+      { op: 'set', path: [...BASE, 'client-ipv6-pool', 'six', 'delegate', '2001:db8:100::/40', 'delegation-prefix'], value: '56' },
     ])
     expect(ipv6ClientPoolToOps('l2tp', six, { ...six, prefixes: [{ ...six.prefixes[0], mask: '' }] })).toEqual([
       { op: 'delete', path: [...BASE, 'client-ipv6-pool', 'six', 'prefix', '2001:db8:1::/48'] },
@@ -187,6 +216,10 @@ describe('accelPppProblems', () => {
   })
 
   it('names everything that is missing', () => {
+    const ipsec = { ...parts.settings.ipsec, mode: 'x509' }
+    expect(accelPppProblems({ ...parts, settings: { ...parts.settings, ipsec } })).toEqual([
+      'Choose a certificate and a CA for IPsec.',
+    ])
     expect(accelPppProblems({ ...parts, users: [], pools: [] })).toHaveLength(2)
     const settings = { ...parts.settings, authMode: 'radius', defaultPool: 'gone' }
     const pools = [{ name: 'clients', ranges: [], nextPool: 'gone' }]

@@ -1,5 +1,6 @@
 import { Badge, SimpleGrid } from '@mantine/core'
 import type { Column } from '../../components/DataTable'
+import InterfaceField from '../../components/InterfaceField'
 import LoadState from '../../components/LoadState'
 import Section from '../../components/Section'
 import SettingsForm from '../../components/SettingsForm'
@@ -11,21 +12,29 @@ import RemoteAccessPoolList from '../../components/vpn/RemoteAccessPoolList'
 import EntryList from '../../components/EntryList'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { child } from '../../lib/configTree'
-import { numberError } from '../../lib/fieldChecks'
+import { ipAddressError, numberError } from '../../lib/fieldChecks'
 import { compareStrings } from '../../lib/sortable'
 import { parseRadiusServers } from '../../lib/vpnAuthForm'
-import { cryptoGroupPath, parseEspGroups, parseIkeGroups } from '../../lib/vpnCryptoForm'
+import {
+  cryptoGroupPath,
+  parseEspGroups,
+  parseIkeGroups,
+  parseSharedKeys,
+  sharedKeyPath,
+} from '../../lib/vpnCryptoForm'
 import { fieldOf, keptEntries } from '../../lib/formFields'
 import {
   connectionPath,
   parseConnections,
-  parseHasDhcpServer,
+  parseRemoteAccessDhcp,
   parseRemoteAccessPools,
   parseRemoteAccessRadius,
+  remoteAccessDhcpToOps,
   remoteAccessNode,
   remoteAccessPath,
   remoteAccessRadiusToOps,
   type Connection,
+  type RemoteAccessDhcp,
   type RemoteAccessRadius,
 } from '../../lib/vpnRemoteAccessForm'
 
@@ -33,7 +42,7 @@ const columns: Column<Connection>[] = [
   { label: 'Name', render: ({ name }) => name, compare: (a, b) => compareStrings(a.name, b.name), mono: true },
   {
     label: 'Local address',
-    render: (connection) => connection.localAddress || (connection.isSet.dhcpInterface ? 'from DHCP' : 'none'),
+    render: (connection) => connection.localAddress || (connection.dhcpInterface ? `from DHCP on ${connection.dhcpInterface}` : 'none'),
     mono: true,
   },
   { label: 'Clients sign in with', render: (connection) => connection.clientMode || 'eap-mschapv2' },
@@ -58,7 +67,7 @@ export default function IpsecRemoteAccessPage() {
     ({ name }) => [...radiusPath, name],
   )
   const radius = node(parseRemoteAccessRadius, remoteAccessPath('radius'))
-  const { hasDhcpServer } = node(parseHasDhcpServer, remoteAccessPath('dhcp'))
+  const dhcp = node(parseRemoteAccessDhcp, remoteAccessPath('dhcp'))
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load VPN configuration.">
@@ -88,12 +97,49 @@ export default function IpsecRemoteAccessPage() {
             espGroups={keptEntries(rows(parseEspGroups, ({ name }) => cryptoGroupPath('esp-group', name)))}
             pools={keptEntries(pools)}
             radiusServers={keptEntries(radiusServers)}
-            hasDhcpServer={hasDhcpServer}
+            ppks={keptEntries(rows((vpn) => parseSharedKeys(vpn, 'ppk'), ({ name }) => sharedKeyPath('ppk', name)))}
+            hasDhcpServer={dhcp.server !== ''}
             onClose={onClose}
           />
         )}
       />
       <RemoteAccessPoolList pools={pools} connections={connections} />
+      <Section
+        title="Addresses from a DHCP server"
+        help="For connections with dhcp as their address pool: this router asks the DHCP server for the address of each client."
+      >
+        <SettingsForm<RemoteAccessDhcp>
+          target="IPsec DHCP"
+          saved={dhcp}
+          committed={dhcp.committed}
+          toOps={remoteAccessDhcpToOps}
+        >
+          {(form) => {
+            const field = fieldOf(form)
+            const isNeeded = keptEntries(connections).some((connection) => connection.pools.includes('dhcp'))
+            return (
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+                <TextField
+                  label="DHCP server"
+                  placeholder="none"
+                  {...field('server')}
+                  error={
+                    (isNeeded && !form.values.server.trim() && 'A connection uses it.') ||
+                    ipAddressError(form.values.server, 'IPv4')
+                  }
+                  hint="Its address, or the broadcast address of its network, like 192.168.1.255."
+                />
+                <InterfaceField
+                  label="Interface to it"
+                  placeholder="automatic"
+                  {...field('interface')}
+                  hint="Where this router reaches the DHCP server."
+                />
+              </SimpleGrid>
+            )
+          }}
+        </SettingsForm>
+      </Section>
       <RadiusServerList
         area="IPsec"
         path={radiusPath}

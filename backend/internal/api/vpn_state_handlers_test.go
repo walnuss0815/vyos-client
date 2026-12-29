@@ -11,7 +11,7 @@ import (
 
 func TestVPNState_RequiresAuth(t *testing.T) {
 	e := newTestEnv(t)
-	for _, path := range []string{"/api/vpn/ipsec/tunnels", "/api/vpn/users/ipsec"} {
+	for _, path := range []string{"/api/vpn/ipsec/tunnels", "/api/vpn/dmvpn/peers", "/api/vpn/users/ipsec"} {
 		resp := e.doJSON(t, http.MethodGet, path, nil)
 		_ = resp.Body.Close()
 		if resp.StatusCode != http.StatusUnauthorized {
@@ -37,6 +37,8 @@ func TestVPNState_PassesOnOnlyWhatIsShownAndLogsNoUsers(t *testing.T) {
 	show["openconnect-server sessions"] = "Interface    Username    IP          Remote IP    RX       TX       State      Uptime\n" +
 		"-----------  ----------  ----------  -----------  -------  -------  ---------  --------\n" +
 		"sslvpn0      alice       10.98.0.50  192.0.2.9    0 bytes  5 bytes  connected  31s\n"
+	show["ip nhrp cache"] = "Iface    Type     Protocol    NBMA         Claimed NBMA    Flags  Identity\n" +
+		"tun0     dynamic  10.9.0.2    192.0.2.9    10.1.1.1         T     alice\n"
 	show["pptp-server sessions"] = "pptp server is not running\n"
 	show["l2tp-server sessions"] = "Service l2tp is not configured\n"
 	show["vpn ipsec remote-access summary"] = "alice 192.0.2.9 in a new format\n"
@@ -48,6 +50,7 @@ func TestVPNState_PassesOnOnlyWhatIsShownAndLogsNoUsers(t *testing.T) {
 		want   string
 	}{
 		{"/api/vpn/ipsec/tunnels", 200, `{"tunnels":[{"name":"home-tunnel-1","state":"up","upFor":"5m","received":"1K","sent":"2K"}]}`},
+		{"/api/vpn/dmvpn/peers", 200, `{"peers":[{"interface":"tun0","kind":"dynamic","address":"10.9.0.2","publicAddress":"192.0.2.9"}]}`},
 		{"/api/vpn/users/openconnect", 200, `{"running":true,"users":[{"name":"alice","address":"10.98.0.50","remoteAddress":"192.0.2.9","connectedFor":"31s","received":"0 bytes","sent":"5 bytes"}]}`},
 		{"/api/vpn/users/pptp", 200, `{"running":false,"users":[]}`},
 		{"/api/vpn/users/l2tp", 404, `{"error":"not configured"}`},

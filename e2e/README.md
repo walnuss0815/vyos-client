@@ -245,7 +245,9 @@ their routes, created, changed, moved and deleted), `service-console-server.spec
 `service-mdns.spec.ts` (switched on, changed and paused), `vpn.spec.ts` (IPsec
 peers with a pre-shared key, a certificate and a key pair, IKEv2 remote
 access, L2TP and OpenConnect, created, changed and deleted, with a tunnel that
-is down and empty lists of connected users), `load-balancing.spec.ts` (HAProxy
+is down and empty lists of connected users), `vpn-extras.spec.ts` (a DMVPN hub and a
+spoke on the same router that signs in to it, and the rare options of all VPN servers, set
+and cleared), `load-balancing.spec.ts` (HAProxy
 services, backends and rules, created, changed and removed),
 `load-balancing-wan.spec.ts` (an interface with failing checks and rules,
 likewise),
@@ -379,6 +381,10 @@ happened, not a real test failure; just retry once load settles.
 - **VPN tunnels that are up and connected users aren't covered**, because
   there is no second machine to connect. The parsers are tested with
   examples instead.
+- **DMVPN over IPsec and direct connections between spokes aren't covered**, because IPsec
+  doesn't connect a router with itself. The spec only commits the IPsec profile.
+- **Files with settings for OpenConnect users aren't covered**, because VyOS wants them on
+  the router before the commit.
 - **One-time codes, bridges and logins of OpenVPN** are only configured. That a client
   can sign in with them isn't tested.
 - **DHCPv6 leases aren't covered**, because no device asks for one: the spec

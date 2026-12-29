@@ -739,6 +739,20 @@ export function getIpsecTunnels(): Promise<{ tunnels: IpsecTunnel[] }> {
   return apiRequest('/api/vpn/ipsec/tunnels')
 }
 
+/** Another router that a DMVPN tunnel of this router knows. */
+export interface DmvpnPeer {
+  interface: string
+  /** The word of FRR, see PEER_KINDS in DmvpnPage.tsx. */
+  kind: string
+  /** In the tunnel. */
+  address: string
+  publicAddress?: string
+}
+
+export function getDmvpnPeers(): Promise<{ peers: DmvpnPeer[] }> {
+  return apiRequest('/api/vpn/dmvpn/peers')
+}
+
 /** The state of a peer. The texts are rounded sizes such as "1.21 MiB". */
 export interface WireguardPeerStatus {
   publicKey: string

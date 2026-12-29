@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { usePendingChangesStore } from '../../store/pendingChanges'
@@ -42,6 +42,9 @@ const VPN = {
 }
 const path = (...rest: string[]) => ['vpn', 'ipsec', 'remote-access', ...rest]
 const connection = (...rest: string[]) => path('connection', ...rest)
+
+const queueSettings = (target: string) =>
+  userEvent.click(within(screen.getByRole('form', { name: `${target} settings` })).getByRole('button', { name: 'Queue changes' }))
 
 beforeEach(() => {
   resetQueue()
@@ -134,6 +137,44 @@ describe('IpsecRemoteAccessPage', () => {
     ])
   })
 
+  it('sets a DHCP server, and offers it as the source of addresses', async () => {
+    renderWithProviders(<IpsecRemoteAccessPage />)
+    await screen.findByText('10.0.0.0/24')
+    await fill(field('DHCP server'), '192.168.1.255')
+    await queueSettings('IPsec DHCP')
+    await openDrawer('Edit IPsec connection staff')
+    await click('Remove staff')
+    await userEvent.type(choice('Address pools'), 'dhcp{Enter}')
+    await queueDrawer()
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: path('dhcp', 'server'), value: '192.168.1.255' },
+      { op: 'set', path: connection('staff', 'pool'), value: 'dhcp', additive: true },
+      { op: 'delete', path: connection('staff', 'pool'), value: 'staff' },
+    ])
+    await userEvent.clear(field('DHCP server'))
+    expect(screen.getByText('A connection uses it.')).toBeInTheDocument()
+  })
+
+  it('sets the rare options of a connection', async () => {
+    renderWithProviders(<IpsecRemoteAccessPage />)
+    await openDrawer('Edit IPsec connection staff')
+    await fill(field('Name of this router'), 'vpn.example.com')
+    await userEvent.type(choice('Networks for the clients'), '192.168.1.0/24{Enter}')
+    await click('Other options')
+    await fill(choice('VTI interface'), 'vti9')
+    expect(screen.getByText('There is no VTI interface vti9.')).toBeInTheDocument()
+    await fill(choice('VTI interface'), 'vti1')
+    await click('Post-quantum key')
+    await fill(choice('Key ID'), 'q1')
+    await queueDrawer()
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: connection('staff', 'authentication', 'local-id'), value: 'vpn.example.com' },
+      { op: 'set', path: connection('staff', 'local', 'prefix'), value: '192.168.1.0/24', additive: true },
+      { op: 'set', path: connection('staff', 'bind'), value: 'vti1' },
+      { op: 'set', path: connection('staff', 'authentication', 'ppk', 'id'), value: 'q1' },
+    ])
+  })
+
   it('edits a RADIUS server without its key', async () => {
     renderWithProviders(<IpsecRemoteAccessPage />)
     await openDrawer('Edit IPsec RADIUS server 192.0.2.9')
@@ -147,7 +188,7 @@ describe('IpsecRemoteAccessPage', () => {
     renderWithProviders(<IpsecRemoteAccessPage />)
     await screen.findByText('10.0.0.0/24')
     await fill(field('NAS identifier'), 'router')
-    await click('Queue changes')
+    await queueSettings('IPsec RADIUS')
     expect(queuedOps()).toEqual([{ op: 'set', path: path('radius', 'nas-identifier'), value: 'router' }])
     usePendingChangesStore.getState().clear()
     expect(await screen.findByRole('textbox', { name: 'NAS identifier' })).toHaveValue('')

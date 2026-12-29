@@ -71,6 +71,8 @@ export interface Peer {
   disabled: boolean
   remoteAddresses: string[]
   localAddress: string
+  /** Its address takes the place of the local address. */
+  dhcpInterface: string
   connectionType: string
   ikeGroup: string
   espGroup: string
@@ -92,8 +94,7 @@ export interface Peer {
   childless: string
   replayWindow: string
   forceUdp: boolean
-  /** Takes the place of the local address, and is only in the Config Tree. */
-  isSet: { dhcpInterface: boolean }
+  unique: string
 }
 
 type PeerFields = Omit<Peer, 'name' | 'x509' | 'rsa' | 'tunnels'>
@@ -104,6 +105,7 @@ export const blankPeer = (): Peer => ({
   disabled: false,
   remoteAddresses: [],
   localAddress: '',
+  dhcpInterface: '',
   connectionType: '',
   ikeGroup: '',
   espGroup: '',
@@ -125,7 +127,7 @@ export const blankPeer = (): Peer => ({
   childless: '',
   replayWindow: '',
   forceUdp: false,
-  isSet: { dhcpInterface: false },
+  unique: '',
 })
 
 const PEER_PATHS: FieldPaths<PeerFields> = {
@@ -133,6 +135,7 @@ const PEER_PATHS: FieldPaths<PeerFields> = {
   disabled: ['disable'],
   remoteAddresses: ['remote-address'],
   localAddress: ['local-address'],
+  dhcpInterface: ['dhcp-interface'],
   connectionType: ['connection-type'],
   ikeGroup: ['ike-group'],
   espGroup: ['default-esp-group'],
@@ -151,6 +154,7 @@ const PEER_PATHS: FieldPaths<PeerFields> = {
   childless: ['childless'],
   replayWindow: ['replay-window'],
   forceUdp: ['force-udp-encapsulation'],
+  unique: ['unique'],
 }
 
 export function parsePeers(vpn: unknown): Peer[] {
@@ -166,7 +170,6 @@ export function parsePeers(vpn: unknown): Peer[] {
         ...readFields<TunnelFields>(tunnel, blankTunnel(number), TUNNEL_PATHS),
         number,
       })),
-      isSet: { dhcpInterface: child(node, 'dhcp-interface') !== undefined },
     }
   })
 }

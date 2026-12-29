@@ -125,6 +125,7 @@ describe('pre-shared keys', () => {
       ids: ['192.0.2.1', '203.0.113.1'],
       secret: undefined,
       secretType: 'hex',
+      dhcpInterfaces: [],
       isSet: { secret: true },
     })
     expect(parseSharedKeys(VPN, 'ppk')).toMatchObject([{ name: 'quantum', isSet: { secret: false } }])

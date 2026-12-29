@@ -60,6 +60,8 @@ const ROWS: Row[] = [
     [`protocols ${node} interface *`, `${label} interface $1`, `/protocols/${node}`],
   ]),
 
+  ['protocols nhrp tunnel *', 'DMVPN tunnel $1', '/vpn/dmvpn'],
+
   ['load-balancing wan interface-health *', 'Interface $1', '/load-balancing/wan'],
   ['load-balancing wan rule *', 'WAN rule $1', '/load-balancing/wan'],
   ['load-balancing haproxy service *', 'HAProxy service $1', '/load-balancing/haproxy/services/$1'],
@@ -105,6 +107,7 @@ const ROWS: Row[] = [
   ['vpn ipsec esp-group *', 'ESP group $1', '/vpn/ipsec-crypto'],
   ['vpn ipsec authentication psk *', 'Pre-shared key $1', '/vpn/ipsec-crypto'],
   ['vpn ipsec authentication ppk *', 'Post-quantum key $1', '/vpn/ipsec-crypto'],
+  ['vpn ipsec profile *', 'DMVPN IPsec profile $1', '/vpn/dmvpn'],
   ['vpn ipsec site-to-site peer *', 'IPsec peer $1', '/vpn/ipsec-site-to-site/$1'],
   ['vpn ipsec remote-access connection *', 'Remote access $1', '/vpn/ipsec-remote-access'],
   ['vpn ipsec remote-access pool *', 'Remote access pool $1', '/vpn/ipsec-remote-access'],

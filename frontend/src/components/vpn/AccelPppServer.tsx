@@ -1,3 +1,4 @@
+import { Alert } from '@mantine/core'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { child } from '../../lib/configTree'
 import {
@@ -13,6 +14,7 @@ import {
 } from '../../lib/vpnAccelPppForm'
 import { parseRadiusServers, parseVpnUsers, USERS_NODE } from '../../lib/vpnAuthForm'
 import { keptEntries } from '../../lib/formFields'
+import { cryptoGroupPath, parseEspGroups, parseIkeGroups } from '../../lib/vpnCryptoForm'
 import { ipsecPath, parseIpsec } from '../../lib/vpnIpsecForm'
 import LoadState from '../LoadState'
 import Section from '../Section'
@@ -53,6 +55,10 @@ export default function AccelPppServer({ kind }: { kind: AccelPppKind }) {
     (vpn) => parseIpv6ClientPools(vpn, kind),
     (pool) => ipv6ClientPoolPath(kind, pool.name),
   )
+  const groups = {
+    ikeGroups: keptEntries(rows(parseIkeGroups, (group) => cryptoGroupPath('ike-group', group.name))),
+    espGroups: keptEntries(rows(parseEspGroups, (group) => cryptoGroupPath('esp-group', group.name))),
+  }
   const problems = accelPppProblems({
     settings: server,
     users: keptEntries(users),
@@ -67,11 +73,20 @@ export default function AccelPppServer({ kind }: { kind: AccelPppKind }) {
         name={name}
         path={accelPppPath(kind)}
         service={server}
-        start={(onClose) => <AccelPppStartForm kind={kind} name={name} ipsecIsOn={ipsecIsOn} onClose={onClose} />}
+        start={(onClose) => (
+          <AccelPppStartForm kind={kind} name={name} ipsecIsOn={ipsecIsOn} {...groups} onClose={onClose} />
+        )}
         warning={`All ${name} users are disconnected and can't connect again. If you reach this app through this VPN, you lose access.`}
       >
         <div>
           <CommitProblems problems={problems} />
+          {/* VyOS can change SSTP without a restart. */}
+          {kind !== 'sstp' && server.committed.enabled && (
+            <Alert color="yellow" py="xs" mb="md">
+              VyOS restarts {name} for every change on this page, also for a new user. Whoever is connected is cut off
+              and has to connect again. If you reach this app through this VPN, use Safe apply.
+            </Alert>
+          )}
           <ConnectedUsers server={kind} enabled={server.committed.enabled} />
           <VpnUserList area={name} path={usersPath} users={users} options="ppp" needsPassword />
           <AccelPppPools kind={kind} name={name} pools={pools} ipv6Pools={ipv6Pools} settings={server} />
@@ -80,6 +95,8 @@ export default function AccelPppServer({ kind }: { kind: AccelPppKind }) {
             path={radiusPath}
             servers={radiusServers}
             help="Only used if the authentication method in the settings is radius."
+            canSkipAccounting
+            isPpp
           />
           <Section title="Settings">
             <AccelPppSettingsForm
@@ -89,6 +106,7 @@ export default function AccelPppServer({ kind }: { kind: AccelPppKind }) {
               pools={keptEntries(pools).map((pool) => pool.name)}
               ipv6Pools={keptEntries(ipv6Pools).map((pool) => pool.name)}
               ipsecIsOn={ipsecIsOn}
+              {...groups}
             />
           </Section>
         </div>

@@ -43,7 +43,7 @@ describe('parsePeers', () => {
       ppkId: 'q1',
       ppkRequired: true,
       x509: { certificate: 'router', passphrase: undefined, caCertificates: ['root'], isSet: { passphrase: true } },
-      isSet: { dhcpInterface: false },
+      dhcpInterface: '',
     })
     expect(branch.tunnels.map((tunnel) => tunnel.number)).toEqual(['1', '2', '10'])
     expect(branch.tunnels[0]).toEqual({
@@ -56,7 +56,7 @@ describe('parsePeers', () => {
       rsa: { localKey: 'own', remoteKey: 'theirs' },
       vtiInterface: 'vti0',
       vtiLocalPrefixes: ['192.168.1.0/24'],
-      isSet: { dhcpInterface: true },
+      dhcpInterface: 'eth0',
     })
     expect(parsePeers(undefined)).toEqual([])
   })

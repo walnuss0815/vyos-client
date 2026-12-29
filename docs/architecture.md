@@ -273,7 +273,7 @@ different VyOS REST endpoints and never conflated:
   `/api/interfaces`, `/api/neighbors/{family}`, `/api/routes`,
   `/api/dhcp/leases`, `/api/dhcpv6/leases`, `/api/dhcp/client-leases`,
   `/api/container/states`, `/api/vpn/ipsec/tunnels`, `/api/interfaces/wireguard`,
-  `/api/interfaces/openvpn`,
+  `/api/interfaces/openvpn`, `/api/vpn/dmvpn/peers`,
   `/api/vpn/users/{server}` and others) — what's
   actually *running*, via VyOS's `/show` op-mode endpoint
   (`vyos.Client.Show`) and its
@@ -625,6 +625,36 @@ never at the live-chart cadence.
 - With NAT, a tunnel whose own packets go through a VRF receives nothing (measured
   with SIT and GRE between two ends on one router). An empty `nat` node is enough for
   that. The end outside of the VRF still receives.
+
+### DMVPN
+
+- One page for two parts of the configuration: `protocols nhrp tunnel` and the
+  `vpn ipsec profile` that encrypts it. VyOS has no option for the role: a tunnel
+  with an entry in `nhs` is a spoke, all others are hubs
+  (`frontend/src/lib/dmvpnForm.ts`).
+- `GET /api/vpn/dmvpn/peers` is `show ip nhrp cache`, which takes about 0.1 seconds and
+  is the same on 2025.11 and rolling. A spoke is connected if it has an entry `nhs` for
+  its hub. FRR drops a router that is gone only after the hold time.
+- While `protocols nhrp` has any tunnel, VyOS rejects each change to **every** tunnel
+  interface with an address that doesn't end with `/32`, so also with IPv6. The page names them.
+- VyOS crashes if `protocols nhrp` is left without a tunnel, so it goes with the last one.
+- 2025.11 accepts an NHRP tunnel without its interface or network ID, and then nothing
+  works. Newer versions reject it. The form always asks for both.
+- NHRP also works between two tunnels on the same router, which the e2e test uses. IPsec
+  doesn't: it was tested once by hand between two VMs, with rolling.
+
+### IPsec, L2TP, PPTP, SSTP and OpenConnect
+
+- VyOS restarts IPsec if `options threads` or `options dos-protection` change, which cuts
+  all tunnels. All other changes keep them. `vpn ipsec interface` only counts when IPsec
+  starts the next time. The form warns about both.
+- `vpn ipsec log subsystem` does nothing. Neither does `disable` below the
+  `identity-based-config` of OpenConnect: VyOS still uses the files. The hints say so.
+- Every change to L2TP or PPTP restarts the server and disconnects its users.
+- 2025.11 crashes at the commit with `local port` of a remote access connection. The hint says so.
+- An interface that a tunnel takes its address from has to use DHCP at that time.
+- PPPoE and IPoE servers run on the same daemon as L2TP, PPTP and SSTP and have mostly the
+  same options, so `vpnAccelPppForm.ts` and `AccelPppSettingsForm.tsx` fit them too.
 
 ### Diagnostics
 

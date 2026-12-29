@@ -4,9 +4,10 @@ import {
   blankConnection,
   connectionToOps,
   parseConnections,
-  parseHasDhcpServer,
+  parseRemoteAccessDhcp,
   parseRemoteAccessPools,
   parseRemoteAccessRadius,
+  remoteAccessDhcpToOps,
   remoteAccessPoolToOps,
   remoteAccessRadiusToOps,
 } from './vpnRemoteAccessForm'
@@ -92,6 +93,37 @@ describe('connections', () => {
     ])
   })
 
+  it('changes the rare options, and removes the post-quantum key as a whole', () => {
+    const [ra] = parseConnections({
+      ipsec: { 'remote-access': { connection: { ra: { 'dhcp-interface': 'eth0', authentication: { ppk: { id: 'q', required: {} } } } } } },
+    })
+    expect(ra).toMatchObject({ dhcpInterface: 'eth0', ppkId: 'q', ppkRequired: true })
+    const path = [...BASE, 'connection', 'ra']
+    expect(
+      connectionToOps(ra, {
+        ...ra,
+        localId: 'vpn.example.com',
+        alwaysSendCertificate: true,
+        localPrefixes: ['192.168.1.0/24'],
+        localPort: '443',
+        vtiInterface: 'vti1',
+        replayWindow: '64',
+        childless: 'allow',
+        ppkId: '',
+        ppkRequired: false,
+      }),
+    ).toEqual([
+      { op: 'set', path: [...path, 'authentication', 'local-id'], value: 'vpn.example.com' },
+      { op: 'set', path: [...path, 'authentication', 'always-send-cert'] },
+      { op: 'set', path: [...path, 'local', 'prefix'], value: '192.168.1.0/24', additive: true },
+      { op: 'set', path: [...path, 'local', 'port'], value: '443' },
+      { op: 'set', path: [...path, 'bind'], value: 'vti1' },
+      { op: 'set', path: [...path, 'replay-window'], value: '64' },
+      { op: 'set', path: [...path, 'childless'], value: 'allow' },
+      { op: 'delete', path: [...path, 'authentication', 'ppk'] },
+    ])
+  })
+
   it('keeps the CA that client certificates are checked with', () => {
     const values = { ...staff, serverMode: 'pre-shared-secret', preSharedSecret: 'new', clientMode: 'eap-tls' }
     expect(connectionToOps(staff, values)).not.toContainEqual({ op: 'delete', path: [...AUTH, 'x509'] })
@@ -106,9 +138,12 @@ it('changes a pool from a range to a network', () => {
     rangeStart: '10.0.0.10',
     rangeStop: '10.0.0.20',
     nameServers: ['192.0.2.53'],
+    excluded: [],
   })
-  expect(remoteAccessPoolToOps(pool, { ...pool, prefix: '10.0.0.0/24', rangeStart: '', rangeStop: '' })).toEqual([
+  const values = { ...pool, prefix: '10.0.0.0/24', rangeStart: '', rangeStop: '', excluded: ['10.9.0.0/24'] }
+  expect(remoteAccessPoolToOps(pool, values)).toEqual([
     { op: 'set', path: [...BASE, 'pool', 'staff', 'prefix'], value: '10.0.0.0/24' },
+    { op: 'set', path: [...BASE, 'pool', 'staff', 'exclude'], value: '10.9.0.0/24', additive: true },
     { op: 'delete', path: [...BASE, 'pool', 'staff', 'range'] },
   ])
 })
@@ -119,6 +154,11 @@ it('reads and changes the settings', () => {
   expect(remoteAccessRadiusToOps(radius, { ...radius, timeout: '' })).toEqual([
     { op: 'delete', path: [...BASE, 'radius', 'timeout'] },
   ])
-  expect(parseHasDhcpServer(VPN)).toEqual({ hasDhcpServer: true })
-  expect(parseHasDhcpServer(undefined)).toEqual({ hasDhcpServer: false })
+  const dhcp = parseRemoteAccessDhcp(VPN)
+  expect(dhcp).toEqual({ server: '192.0.2.67', interface: '' })
+  expect(remoteAccessDhcpToOps(dhcp, { server: '', interface: 'eth1' })).toEqual([
+    { op: 'delete', path: [...BASE, 'dhcp', 'server'] },
+    { op: 'set', path: [...BASE, 'dhcp', 'interface'], value: 'eth1' },
+  ])
+  expect(parseRemoteAccessDhcp(undefined)).toEqual({ server: '', interface: '' })
 })
