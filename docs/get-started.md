@@ -145,8 +145,11 @@ that is down, a red bar below every page says so. It opens to a list with links.
   have Wi-Fi and LAN in one network, put both into a bridge.
   After you have added the tunnel of a broker, add the static route `::/0` through it.
   For a VLAN in a VLAN (QinQ), open that group at the end of "Add VLAN".
-- **Protocols** — live routes, also of a VRF, static routes, also in other
-  routing tables, BGP, OSPF and OSPFv3.
+- **Protocols** — live routes, static routes, also in other routing tables, failover
+  routes, BGP, OSPF and OSPFv3. The first three also exist for each VRF.
+  For a second internet line that takes over when the first one fails, add a failover
+  route: give each line an address on the internet to check, a different one for each,
+  and a source NAT rule.
 - **Load Balancing** — WAN spreads outgoing traffic over several uplinks,
   HAProxy spreads incoming requests over several servers.
 - **QoS** — policies, the interfaces that use them, and match groups. Shows how

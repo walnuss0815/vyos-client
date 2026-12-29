@@ -1,10 +1,13 @@
 import { useEffect } from 'react'
-import { useBlocker, type BlockerFunction } from 'react-router-dom'
+import { useBlocker, type BlockerFunction, type Location } from 'react-router-dom'
 import { forgetUnqueuedInput, useUnqueuedInputStore } from '../store/unqueuedInput'
 import DiscardDialog from './DiscardDialog'
 
+// Another VRF is another page, see VrfScope.
+const pageOf = ({ pathname, search }: Location) => `${pathname} ${new URLSearchParams(search).get('vrf') ?? ''}`
+
 const losesInput: BlockerFunction = ({ currentLocation, nextLocation }) =>
-  currentLocation.pathname !== nextLocation.pathname && useUnqueuedInputStore.getState().forms.length > 0
+  pageOf(currentLocation) !== pageOf(nextLocation) && useUnqueuedInputStore.getState().forms.length > 0
 
 /** Asks before another page is opened, or the tab closed, while a form has
  * input that isn't queued. Rendered once, because the router only supports a

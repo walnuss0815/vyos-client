@@ -168,6 +168,26 @@ func (s *Server) handleRoutes(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, routesResponse{IPv4: ipv4, IPv6: ipv6})
 }
 
+type kernelRoutesResponse struct {
+	Routes []vyos.KernelRoute `json:"routes"`
+}
+
+// handleKernelRoutes returns the IPv4 routes of ?vrf=... that don't come from
+// FRR, such as failover routes.
+func (s *Server) handleKernelRoutes(w http.ResponseWriter, r *http.Request) {
+	vrf := r.URL.Query().Get("vrf")
+	if vrf != "" && !vyos.IsVRFName(vrf) {
+		writeError(w, http.StatusBadRequest, "invalid VRF name")
+		return
+	}
+	routes, err := s.VyOS.ShowKernelRoutes(r.Context(), vrf)
+	if err != nil {
+		s.handleVyOSError(w, "fetching kernel routes", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, kernelRoutesResponse{Routes: routes})
+}
+
 type systemResources struct {
 	Uptime  *vyos.SystemUptime  `json:"uptime"`
 	CPU     *vyos.SystemCPU     `json:"cpu"`

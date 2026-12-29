@@ -324,7 +324,9 @@ with a QoS policy, created, changed and deleted),
 both on simulated cards, then on 5 GHz in a bridge, an SSTP client that connects to the
 server of the same router, and the settings of a mobile connection and 802.1X),
 `static-routes.spec.ts` (IPv4 and IPv6 routes, created, changed and
-deleted, and looked up in the live routes), `firewall.spec.ts` (an IPv4
+deleted, and looked up in the live routes), `failover-routes.spec.ts` (a VRF with two
+lines, of which the first fails behind its gateway, and static routes of the VRF, likewise),
+`firewall.spec.ts` (an IPv4
 and an IPv6 ruleset with rules, a move, an IPv6 group and global options,
 created, changed and deleted, and the hits of an input rule),
 `firewall-rule-options.spec.ts` (rules with nearly every condition and action,

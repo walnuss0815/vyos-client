@@ -91,12 +91,15 @@ export default function PolicyTables({ policy }: { policy: PolicyRoute }) {
       </Text>
       {adding && (
         <StaticRouteForm
+          base={['protocols']}
           family={family}
+          place={` in table ${adding}`}
           table={adding}
           suggested={
             routesOf(adding, family).some(({ destination }) => isDefaultRoute(destination)) ? '' : DEFAULT_ROUTES[family]
           }
           routes={routesOf(adding, family)}
+          failover={[]}
           onClose={() => setAdding(undefined)}
         />
       )}

@@ -61,8 +61,19 @@ const CONFIG = {
       route: { '10.20.0.0/16': { 'next-hop': { '192.168.2.20': {} } } },
       table: { '100': { description: 'Second line', route: { '10.99.0.0/16': { 'next-hop': { '192.0.2.88': {} } } } } },
     },
+    failover: { route: { '10.30.0.0/16': { 'next-hop': { '192.0.2.31': { check: { target: { '192.0.2.32': {} } } } } } } },
     bgp: { neighbor: { '203.0.113.1': { description: 'Provider' } } },
     ospf: { area: { '0': { network: ['192.168.2.0/24'] } }, neighbor: { '192.0.2.9': { priority: '1' } } },
+  },
+  vrf: {
+    name: {
+      red: {
+        protocols: {
+          static: { route: { '10.98.0.0/16': { 'next-hop': { '192.0.2.98': {} } } } },
+          failover: { route: { '10.97.0.0/16': {} } },
+        },
+      },
+    },
   },
   container: { name: { web: { image: 'nginx' } } },
   pki: { certificate: { 'my cert': { certificate: 'MIIB' } } },
@@ -132,6 +143,9 @@ describe('searchEntries', () => {
     ['second line', 'Protocols: Routing table 100 -> /protocols/static/100'],
     ['10.99.0.0', 'Protocols: Table 100 route 10.99.0.0/16 -> /protocols/static/100'],
     ['192.0.2.88', 'Protocols: Table 100 route 10.99.0.0/16 -> /protocols/static/100'],
+    ['192.0.2.32', 'Protocols: Failover route 10.30.0.0/16 -> /protocols/failover'],
+    ['192.0.2.98', 'Protocols: VRF red static route 10.98.0.0/16 -> /protocols/static?vrf=red'],
+    ['10.97.0.0', 'Protocols: VRF red failover route 10.97.0.0/16 -> /protocols/failover?vrf=red'],
     ['tv over', 'Policy: IPv4 policy route LAN rule 20 -> /policy/routes/ipv4/LAN'],
     ['192.168.1.44', 'Policy: IPv4 policy route LAN rule 20 -> /policy/routes/ipv4/LAN'],
     ['lan6 rule 30', 'Policy: IPv6 policy route LAN6 rule 30 -> /policy/routes/ipv6/LAN6'],

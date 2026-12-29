@@ -51,7 +51,7 @@ it('finds every page of an entry', () => {
 })
 
 it('only leads to pages that exist', () => {
-  const exists = (address: string) => all.some((route) => matchPath(route, address.replace(/#.*/, '')))
+  const exists = (address: string) => all.some((route) => matchPath(route, address.replace(/[?#].*/, '')))
   expect([...found, ...entryPages].filter((address) => !exists(address))).toEqual([])
   expect(new Set(found).size).toBe(found.length)
   expect(Object.keys(OTHER_WORDS).filter((address) => !found.includes(address))).toEqual([])

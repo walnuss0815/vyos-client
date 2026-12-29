@@ -213,6 +213,41 @@ it('opens a new routing table without asking about its form', async () => {
   expect(question()).not.toBeInTheDocument()
 })
 
+describe('the VRF of a page', () => {
+  const vrfChoice = () => screen.findByRole('combobox', { name: 'VRF' })
+  const search = (router: ReturnType<typeof renderRoutes>['router']) => router.state.location.search
+
+  beforeEach(() => {
+    const data = { name: { blue: { table: '100' }, red: { table: '200' } } }
+    server.use(
+      http.get('/api/config/tree', ({ request }) =>
+        HttpResponse.json({ data: new URL(request.url).searchParams.get('path') === 'vrf' ? data : null }),
+      ),
+    )
+  })
+
+  it('stays when another tab is opened', async () => {
+    const { router, address } = renderRoutes('/protocols/live')
+    await userEvent.selectOptions(await vrfChoice(), 'red')
+    expect(search(router)).toBe('?vrf=red')
+    await userEvent.click(screen.getByRole('link', { name: 'Static Routes' }))
+    await waitFor(() => expect(address()).toBe('/protocols/static'))
+    expect(search(router)).toBe('?vrf=red')
+    expect(await vrfChoice()).toHaveValue('red')
+    expect(screen.getByRole('link', { name: 'Static Routes' })).toHaveAttribute('aria-current', 'page')
+    await userEvent.selectOptions(await vrfChoice(), '')
+    expect(search(router)).toBe('')
+  })
+
+  it('asks before it changes while a form has input', async () => {
+    const { router } = renderRoutes('/protocols/static')
+    await fill(await screen.findByRole('combobox', { name: 'Route map' }), 'X')
+    await userEvent.selectOptions(await vrfChoice(), 'red')
+    expect(question()).toBeVisible()
+    expect(search(router)).toBe('')
+  })
+})
+
 it('redirects old addresses', async () => {
   const { address } = renderRoutes('/routes')
   await waitFor(() => expect(address()).toBe('/protocols/live'))

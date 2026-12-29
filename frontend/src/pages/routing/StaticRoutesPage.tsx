@@ -8,6 +8,7 @@ import LoadState from '../../components/LoadState'
 import QueuedBadge from '../../components/QueuedBadge'
 import RowAction from '../../components/RowAction'
 import StaticRouteForm from '../../components/routing/StaticRouteForm'
+import VrfScope from '../../components/routing/VrfScope'
 import Section from '../../components/Section'
 import SettingsForm from '../../components/SettingsForm'
 import SuggestField from '../../components/SuggestField'
@@ -15,9 +16,10 @@ import TextField from '../../components/TextField'
 import { usePolicyNames } from '../../hooks/usePolicyNames'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useRoutingTables } from '../../hooks/useRoutingTables'
+import { failoverRoutePath, parseFailoverRoutes } from '../../lib/failoverRouteForm'
 import { descriptionError, numberError } from '../../lib/fieldChecks'
 import { usersOfTable } from '../../lib/policyRoutes'
-import { missingError } from '../../lib/formFields'
+import { keptEntries, missingError } from '../../lib/formFields'
 import type { Queued } from '../../lib/queuedRows'
 import { tableLabel, tableToOps, type RoutingTable } from '../../lib/routingTables'
 import { compareNames } from '../../lib/sortable'
@@ -25,6 +27,7 @@ import {
   DEFAULT_ROUTES,
   describePaths,
   isDefaultRoute,
+  parseStaticRoutes,
   parseStaticSettings,
   staticRoutePath,
   staticSettingsToOps,
@@ -62,23 +65,54 @@ const columns: Column<StaticRoute>[] = [
 
 export default function StaticRoutesPage() {
   const { table } = useParams()
-  const { loaded, isError, tables, routesOf, vrfOf } = useRoutingTables()
+  return (
+    <VrfScope>
+      {(base, vrf) => <StaticRoutes base={base} vrf={vrf} table={vrf ? undefined : table} />}
+    </VrfScope>
+  )
+}
+
+interface StaticRoutesProps {
+  base: string[]
+  vrf: string
+  table?: string
+}
+
+function StaticRoutes({ base, vrf, table }: StaticRoutesProps) {
+  const { rows, loaded, isError } = useQueuedConfig(base.join(' '))
+  const { tables, vrfOf } = useRoutingTables()
   const isDeleted = tables.some(({ number, queued }) => number === table && queued === 'deleted')
+  const place = vrf ? ` in VRF ${vrf}` : table ? ` in table ${table}` : ''
+  const failover = keptEntries(
+    rows(parseFailoverRoutes, ({ destination }) => failoverRoutePath(base, destination)),
+  ).map(({ destination }) => destination)
+
+  const routesOf = (family: RouteFamily) =>
+    rows(
+      (protocols) => parseStaticRoutes(protocols, family, table),
+      ({ destination }) => staticRoutePath(base, family, destination, table),
+    )
+  const isOnly = keptEntries(FAMILIES.flatMap(({ family }) => routesOf(family))).length === 1
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load static routes.">
-      <TableChoice table={table} tables={tables} vrfOf={vrfOf} />
+      {/* A VRF has a single table. */}
+      {!vrf && <TableChoice table={table} tables={tables} vrfOf={vrfOf} />}
       {/* Another table is another page: an open form must not carry over. */}
       {FAMILIES.map(({ family }) => (
         <RouteSection
           key={`${table} ${family}`}
+          base={base}
           family={family}
+          place={place}
           table={table}
-          routes={routesOf(table, family)}
+          routes={routesOf(family)}
+          emptyNode={vrf && isOnly ? [...base, 'static'] : undefined}
+          failover={table ? [] : failover}
           isDeleted={isDeleted}
         />
       ))}
-      {!table && <RouteMapSection />}
+      {!table && !vrf && <RouteMapSection />}
     </LoadState>
   )
 }
@@ -242,14 +276,22 @@ function TableForm({ table, tables, vrfOf, onQueued, onClose }: TableFormProps) 
 }
 
 interface RouteSectionProps {
+  base: string[]
   family: RouteFamily
+  /** Such as " in table 100", empty for the normal routes. */
+  place: string
   table?: string
   routes: Queued<StaticRoute>[]
+  /** The destinations that have a failover route too. */
+  failover: string[]
+  /** What to delete with the last route. In a VRF, VyOS 2025.11 can't delete the
+   * VRF anymore if the empty node stays. */
+  emptyNode?: string[]
   /** Whether the whole table is queued for deletion. */
   isDeleted: boolean
 }
 
-function RouteSection({ family, table, routes, isDeleted }: RouteSectionProps) {
+function RouteSection({ base, family, place, table, routes, failover, emptyNode, isDeleted }: RouteSectionProps) {
   const { label } = FAMILIES.find((f) => f.family === family)!
   const [form, setForm] = useState<{ route?: StaticRoute }>()
 
@@ -266,9 +308,14 @@ function RouteSection({ family, table, routes, isDeleted }: RouteSectionProps) {
         rows={routes}
         rowKey={(route) => route.destination}
         columns={columns}
-        badges={(route) => isDefaultRoute(route.destination) && <Badge color="gray">Default route</Badge>}
+        badges={(route) => (
+          <>
+            {isDefaultRoute(route.destination) && <Badge color="gray">Default route</Badge>}
+            {failover.includes(route.destination) && <Badge color="yellow">After failover</Badge>}
+          </>
+        )}
         actions={(route) => {
-          const target = `static route ${route.destination}${table ? ` in table ${table}` : ''}`
+          const target = `static route ${route.destination}${place}`
           return (
             <>
               {route.queued !== 'deleted' && (
@@ -277,9 +324,13 @@ function RouteSection({ family, table, routes, isDeleted }: RouteSectionProps) {
               {!isDeleted && (
                 <DeleteAction
                   row={route}
-                  path={staticRoutePath(family, route.destination, table)}
+                  path={
+                    (!route.queued || route.queued === 'changed') && emptyNode
+                      ? emptyNode
+                      : staticRoutePath(base, family, route.destination, table)
+                  }
                   target={target}
-                  warning={isDefaultRoute(route.destination) ? deleteWarning(table) : undefined}
+                  warning={isDefaultRoute(route.destination) ? deleteWarning(place, table) : undefined}
                 />
               )}
             </>
@@ -289,11 +340,14 @@ function RouteSection({ family, table, routes, isDeleted }: RouteSectionProps) {
       />
       {form && (
         <StaticRouteForm
+          base={base}
           family={family}
+          place={place}
           table={table}
           route={form.route}
           suggested={table && !routes.some((route) => isDefaultRoute(route.destination)) ? DEFAULT_ROUTES[family] : ''}
           routes={routes}
+          failover={failover}
           onClose={() => setForm(undefined)}
         />
       )}
@@ -301,7 +355,7 @@ function RouteSection({ family, table, routes, isDeleted }: RouteSectionProps) {
   )
 }
 
-const deleteWarning = (table?: string) =>
+const deleteWarning = (place: string, table?: string) =>
   table
     ? `This is the default route of table ${table}. Without it, the traffic that is sent to this table takes the normal route.`
-    : 'This is the default route. Without it, the router can lose its internet access, and you can lose access to this app.'
+    : `This is the default route${place}. Without it, the router can lose its internet access${place}, and you can lose access to this app.`

@@ -1343,6 +1343,25 @@ func TestRoutes_RequiresAuth(t *testing.T) {
 	}
 }
 
+func TestKernelRoutes(t *testing.T) {
+	e := newTestEnv(t)
+	e.login(t)
+	e.fakeVyOS.ShowOutputs["ip route vrf red kernel"] = "K>* 0.0.0.0/0 [0/5] via 192.0.2.2, eth1, weight 1, 00:00:08\n"
+
+	for query, want := range map[string]string{
+		"":         `{"routes":[]}`,
+		"?vrf=red": `{"routes":[{"prefix":"0.0.0.0/0","gateway":"192.0.2.2","interface":"eth1","metric":5,"selected":true}]}`,
+		"?vrf=a+b": `{"error":"invalid VRF name"}`,
+	} {
+		resp := e.doJSON(t, http.MethodGet, "/api/routes/kernel"+query, nil)
+		b, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if got := strings.TrimSpace(string(b)); got != want {
+			t.Errorf("%q: got %s, want %s", query, got, want)
+		}
+	}
+}
+
 func TestRoutes_ReturnsBothFamilies(t *testing.T) {
 	e := newTestEnv(t)
 	e.login(t)

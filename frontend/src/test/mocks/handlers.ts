@@ -123,6 +123,10 @@ export const handlers = [
     return HttpResponse.json({ ipv4: [], ipv6: [] })
   }),
 
+  http.get('/api/routes/kernel', () => {
+    return HttpResponse.json({ routes: [] })
+  }),
+
   http.get('/api/dhcp/leases', () => {
     return HttpResponse.json({ leases: [] })
   }),

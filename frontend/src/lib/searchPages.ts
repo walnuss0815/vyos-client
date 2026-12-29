@@ -29,6 +29,7 @@ export const OTHER_WORDS: Record<string, string> = {
   '/interfaces/more/sstpc': 'vpn windows sstp client dial-up',
   '/protocols/live': 'routing table',
   '/protocols/static': 'default route gateway routing tables',
+  '/protocols/failover': 'second internet line backup wan gateway check ping dual multi-wan default route',
   '/firewall/rulesets': 'rules connection state rate limit log countries geoip asn raw prerouting notrack untracked bridge firewall layer 2 mac vlan ethernet',
   '/firewall/groups': 'aliases block list url remote dynamic nested port knocking',
   '/firewall/global-options': 'state policy redirects reverse path rp_filter timeouts conntrack geoip country database maxmind resolver',

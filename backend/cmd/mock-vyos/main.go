@@ -1174,6 +1174,7 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 	seedVPNStatus(fake)
 	seedRuleHits(fake)
 	seedRoutingNeighbors(fake)
+	seedFailoverRoutes(fake)
 	seedNeighbors(fake)
 	seedConnections(fake, elapsed)
 	seedInterfaceDetails(fake, elapsed)
@@ -1236,7 +1237,12 @@ func seedShowOutputs(fake *testutil.FakeVyOS, elapsed func() time.Duration) {
 
 	setShowOutputJSON(fake, "ip route json", []map[string]any{
 		{
-			"prefix": "0.0.0.0/0", "protocol": "static", "selected": true, "distance": 1, "metric": 0,
+			"prefix": "0.0.0.0/0", "protocol": "kernel", "selected": true, "distance": 0, "metric": 1,
+			"uptime":   "3d02h15m",
+			"nexthops": []map[string]any{{"ip": "203.0.113.1", "interface_name": "eth0", "active": true}},
+		},
+		{
+			"prefix": "0.0.0.0/0", "protocol": "static", "selected": false, "distance": 1, "metric": 0,
 			"uptime":   "3d02h15m",
 			"nexthops": []map[string]any{{"ip": "203.0.113.1", "interface_name": "eth0", "active": true}},
 		},

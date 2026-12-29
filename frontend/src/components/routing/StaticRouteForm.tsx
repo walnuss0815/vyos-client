@@ -39,7 +39,11 @@ const FAMILIES = [
 ] as const
 
 interface StaticRouteFormProps {
+  /** Where the routes are, see VrfScope. */
+  base: string[]
   family: RouteFamily
+  /** Where the route is, such as " in table 100". Empty for the normal ones. */
+  place: string
   /** The routing table, if not the main one. */
   table?: string
   /** undefined = adding a new route. */
@@ -48,16 +52,21 @@ interface StaticRouteFormProps {
   suggested?: string
   /** All routes of the family in the table. */
   routes: Queued<StaticRoute>[]
+  /** The destinations that have a failover route too. */
+  failover: string[]
   onClose: () => void
 }
 
 /** The drawer to add or edit a static route. */
 export default function StaticRouteForm({
+  base,
   family,
+  place,
   table,
   route,
   suggested = '',
   routes,
+  failover,
   onClose,
 }: StaticRouteFormProps) {
   const { label, prefix, nextHop } = FAMILIES.find((f) => f.family === family)!
@@ -75,8 +84,8 @@ export default function StaticRouteForm({
   ).map(({ name }) => name)
 
   const destination = destinationInput.trim()
-  const name = `static route ${destination}${table ? ` in table ${table}` : ''}`
-  const ops = staticRouteToOps(family, destination, route, values, table)
+  const name = `static route ${destination}${place}`
+  const ops = staticRouteToOps(base, family, destination, route, values, table)
   const hasPath =
     values.nextHops.length + values.interfaces.length + values.dhcpInterfaces.length > 0 ||
     DISCARD_KINDS.some((kind) => values[kind].active)
@@ -203,7 +212,7 @@ export default function StaticRouteForm({
 
   return (
     <FormDrawer
-      title={route ? `Edit ${name}` : `Add ${label} route${table ? ` to table ${table}` : ''}`}
+      title={route ? `Edit ${name}` : `Add ${label} route${place}`}
       dirty={ops.length > 0 || (!route && destination !== suggested)}
       onSubmit={() => queueChanges(ops, { kind: route ? 'changed' : 'new', text: name })}
       onClose={onClose}
@@ -214,6 +223,12 @@ export default function StaticRouteForm({
             <Alert color="yellow" py="xs">
               This is the default route. If its path doesn't work, the router can lose its internet access, and you can
               lose access to this app. Use Safe apply for such a change.
+            </Alert>
+          )}
+          {failover.includes(destination) && (
+            <Alert color="yellow" py="xs">
+              There is also a failover route to this destination. The router only uses this static route while none of its
+              gateways answers.
             </Alert>
           )}
           <TextField

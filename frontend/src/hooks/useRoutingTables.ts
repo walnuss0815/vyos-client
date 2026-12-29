@@ -19,7 +19,7 @@ export function useRoutingTables() {
     const routesOf = (table: string | undefined, family: RouteFamily) =>
       rows(
         (tree) => parseStaticRoutes(tree, family, table),
-        ({ destination }) => staticRoutePath(family, destination, table),
+        ({ destination }) => staticRoutePath(['protocols'], family, destination, table),
       )
     return {
       loaded,
