@@ -70,6 +70,11 @@ To test against a **real VyOS router** instead of `mock-vyos`, set
 docker compose up vyos-client --no-deps --build
 ```
 
+If the router still has its self-signed certificate, `.env` also needs
+`VYOS_API_INSECURE_SKIP_VERIFY=true`. Do that only with a test router in a
+network you trust, see
+[security.md](security.md#the-connection-to-the-vyos-api).
+
 `.env` is gitignored (`.env.example` is the tracked template) — never
 commit real secrets into it.
 
@@ -114,7 +119,7 @@ cd backend
 LISTEN_ADDR=:9443 \
 VYOS_API_URL=http://127.0.0.1:8443 \
 VYOS_API_KEY=dev-key \
-SESSION_SECRET=dev-secret-at-least-32-bytes-long \
+SESSION_SECRET="$(openssl rand -hex 32)" \
 go run ./cmd/vyos-client
 ```
 

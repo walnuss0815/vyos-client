@@ -21,9 +21,9 @@ type Config struct {
 	// APIKey is the plaintext key configured via
 	// `set service https api keys id <id> key <key>`.
 	APIKey string
-	// InsecureSkipVerify disables TLS certificate verification. Only
-	// intended for lab/dev use against VyOS's auto-generated
-	// self-signed certificate; defaults to false.
+	// InsecureSkipVerify disables TLS certificate verification, for
+	// VyOS's auto-generated self-signed certificate. Only safe if
+	// BaseURL points at the router this runs on; defaults to false.
 	InsecureSkipVerify bool
 	// Timeout bounds every individual HTTP call. Defaults to 30s.
 	Timeout time.Duration

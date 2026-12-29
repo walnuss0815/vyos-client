@@ -6,7 +6,7 @@
 #
 # Requires (all in flake.nix's dev shell / the e2e CI job): curl,
 # minisign, expect, qemu, go, node, make, openssl (used both for the
-# API key/login password randomness below and, more heavily, by
+# API key/password/session secret randomness below and, more heavily, by
 # tests/specs/pki.spec.ts's own self-signed test certificate
 # generation). Needs KVM (/dev/kvm) for a reasonable boot time -
 # GitHub-hosted Actions runners support it.
@@ -111,7 +111,8 @@ export VYOS_API_INSECURE_SKIP_VERIFY=true
 # real, VyOS-hashed password (see bootstrap.exp), not the AUTH_MODE=static
 # path - that one never talks to VyOS at all, so a real VM adds nothing
 # over the existing unit/integration tests for it.
-export SESSION_SECRET="e2e-test-session-secret-not-for-production-0123456789"
+SESSION_SECRET="$(openssl rand -hex 32)"
+export SESSION_SECRET
 export FILE_BROWSER_ENABLED=true
 export LISTEN_ADDR=":$UI_PORT"
 "$repo_root/backend/bin/vyos-client" > "$vyos_client_log" 2>&1 &

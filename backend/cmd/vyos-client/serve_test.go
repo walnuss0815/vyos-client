@@ -90,6 +90,41 @@ func TestServerCertificate_PrefersFiles(t *testing.T) {
 	}
 }
 
+func TestWarnSessionSecret(t *testing.T) {
+	const published = "local-dev-session-secret-change-me"
+	tests := []struct {
+		name   string
+		secret string
+		want   string
+	}{
+		{"published", published, "openssl rand -hex 32"},
+		{"unset", "", "SESSION_SECRET not set"},
+		{"own", "a-sufficiently-long-explicit-secret-value", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg, err := config.Load(func(key string) string {
+				return map[string]string{"VYOS_API_KEY": "key", "SESSION_SECRET": tt.secret}[key]
+			})
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			logger, buf := captureLogger()
+			warnSessionSecret(cfg, logger)
+			out := buf.String()
+			if (tt.want == "") != (out == "") || !strings.Contains(out, tt.want) {
+				t.Errorf("log = %q, want it to contain %q", out, tt.want)
+			}
+			if strings.Count(out, "level=WARN") > 1 {
+				t.Errorf("more than one warning: %s", out)
+			}
+			if strings.Contains(out, published) || strings.Contains(out, string(cfg.SessionSecret)) {
+				t.Errorf("the secret was logged: %s", out)
+			}
+		})
+	}
+}
+
 func TestWarnInvalidAdminHash(t *testing.T) {
 	valid, err := bcrypt.GenerateFromPassword([]byte("pw"), bcrypt.MinCost)
 	if err != nil {

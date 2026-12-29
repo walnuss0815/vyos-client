@@ -111,7 +111,9 @@ keeps polling while "Live charts" or auto-refresh is on, so an open
 Dashboard stays signed in until the 12-hour cap.
 `SESSION_SECRET` should be set explicitly and
 treated as a high-value secret: anyone who has it can mint a valid
-session without knowing the actual password. Rotating it invalidates
+session without knowing the actual password. Example values that this
+project has published are therefore ignored: the backend logs a warning and
+uses a random secret, as if none were set. Rotating it invalidates
 every outstanding session at once, which is the only revocation
 mechanism available (individual sessions can't be revoked before they
 expire, by design — see
@@ -372,12 +374,31 @@ This is the same trade-off as the "reverse proxy in front" option
 above, made explicit and first-class instead of requiring the backend
 to redundantly re-encrypt a connection the proxy already secured.
 
-Similarly, `VYOS_API_INSECURE_SKIP_VERIFY` disables certificate
-verification on the backend→VyOS connection; only use it in lab
-environments against VyOS's own self-signed default, never in
-production. If VyOS's HTTPS API has a real certificate bound (`service
-https certificates certificate <name>`), leave this at its default
-(`false`).
+### The connection to the VyOS API
+
+The backend checks the certificate of the VyOS API. VyOS's own self-signed
+one fails that check, and then no login works in the default `AUTH_MODE`.
+`VYOS_API_INSECURE_SKIP_VERIFY=true` switches the check off:
+
+- **Acceptable** if `VYOS_API_URL` points at the router that the container
+  runs on, as in both
+  [examples](../deploy/container-config-examples/): the connection stays on
+  the loopback interface or in the router's own container network.
+- **Not acceptable** if the connection goes over a network. Whoever can
+  intercept it can pretend to be the router and gets `VYOS_API_KEY`, which
+  allows everything. The only exception is a test router in a network you
+  trust.
+
+To keep the check on (the default, `false`), VyOS needs a certificate that
+the container trusts, in `service https certificates certificate <name>`:
+
+- It has to be valid for the host in `VYOS_API_URL`. A certificate for a name
+  doesn't match `https://127.0.0.1`, so use that name in the URL. The
+  container has to resolve it to the router.
+- It has to come from a public CA. This app has no setting for your own CA.
+  The Go runtime does read the variable `SSL_CERT_DIR`, so a mounted folder
+  with your CA certificate as a PEM file should work, but that isn't tested
+  on VyOS.
 
 ## Security headers
 
@@ -485,9 +506,10 @@ stay `'self'` with no exception at all.
   so even this app's own curated allowlist (`/config`, `/var/log`) is
   something an operator may reasonably want to opt out of entirely
   rather than rely on that allowlist alone. Within that allowlist,
-  `.boot` config files, `/config/archive` and `/config/auth` (private
-  keys) are blocked, because they contain unmasked secrets (the file
-  browser shows raw file contents, not the masked config view).
+  complete configurations (`*.boot`, `config.boot*`, `*.pre-migration`),
+  `/config/archive` and `/config/auth` (private keys) are blocked, because
+  they contain unmasked secrets (the file browser shows raw file contents,
+  not the masked config view).
 
 ### Restricting access to LAN clients only
 
