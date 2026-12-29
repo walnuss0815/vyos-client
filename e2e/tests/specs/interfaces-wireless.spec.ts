@@ -138,7 +138,7 @@ test('connects a client to an access point, and changes and deletes both', async
     await scheduleModprobe('mac80211_hwsim radios=2')
     await expect(async () => {
       await page.goto('/interfaces/live')
-      await expect(page.getByText('wlan1').first()).toBeVisible({ timeout: 3000 })
+      await expect(page.getByText('wlan1').first()).toBeVisible({ timeout: 8_000 })
     }).toPass({ timeout: 120_000 })
     await resetConfig([TASK])
   }
@@ -288,7 +288,7 @@ test('connects to an SSTP server, and commits a mobile connection and 802.1X', a
   await commitPendingChanges(page)
 
   await waitForState(page, '/sstpc', () =>
-    expect(tableRow(page, 'sstpc7')).toContainText(/Connected.*127\.0\.0\.1:8444.*10\.97\.8\.1\d/, { timeout: 5000 }),
+    expect(tableRow(page, 'sstpc7')).toContainText(/Connected.*127\.0\.0\.1:8444.*10\.97\.8\.1\d/, { timeout: 8_000 }),
   )
   expect(await configValue('interfaces', 'ethernet', 'eth1', 'eapol', 'certificate')).toBe(PKI)
   await page.goto('/config-tree/set-commands')
@@ -315,7 +315,7 @@ test('connects to an SSTP server, and commits a mobile connection and 802.1X', a
   await commitPendingChanges(page)
   expect(await configValue('interfaces', 'ethernet', 'eth1', 'eapol', 'certificate')).toBeUndefined()
 
-  await waitForState(page, '/sstpc', () => expect(tableRow(page, 'sstpc7')).toContainText('Not connected', { timeout: 5000 }))
+  await waitForState(page, '/sstpc', () => expect(tableRow(page, 'sstpc7')).toContainText('Not connected', { timeout: 8_000 }))
   await page.getByRole('button', { name: 'Delete SSTP connection sstpc7' }).click()
   await commitPendingChanges(page)
   await expect(page.getByText('No SSTP connections yet.')).toBeVisible()

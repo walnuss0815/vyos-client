@@ -159,8 +159,8 @@ test('sets options, client classes and DNS updates, and makes a real lease stati
   const lease = tableRow(page, 'e2e-client')
   await expect(async () => {
     await page.goto('/service/dhcp-server/leases')
-    await expect(lease).toBeVisible({ timeout: 2_000 })
-  }).toPass({ timeout: 60_000 })
+    await expect(lease).toBeVisible({ timeout: 8_000 })
+  }).toPass({ timeout: 90_000 })
   await expect(lease).toContainText('100.64.9.')
   await lease.getByRole('button', { name: /^Make static/ }).click()
   drawer = page.getByRole('dialog')

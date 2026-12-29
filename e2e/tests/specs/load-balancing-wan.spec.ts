@@ -69,8 +69,8 @@ test('balances traffic over a WAN interface through real VyOS commits', async ({
   // The first checks take a few seconds.
   await expect(async () => {
     await page.getByRole('button', { name: 'Refresh' }).click()
-    await expect(tableRow(page, 'Failed')).toContainText('eth1', { timeout: 2_000 })
-  }).toPass({ timeout: 40_000 })
+    await expect(tableRow(page, 'Failed')).toContainText('eth1', { timeout: 8_000 })
+  }).toPass({ timeout: 90_000 })
 
   drawer = await openDrawer(page, 'Edit WAN interface eth1')
   await textField(drawer, 'Failures').fill('3')

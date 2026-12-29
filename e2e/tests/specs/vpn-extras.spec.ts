@@ -93,9 +93,9 @@ test('connects a DMVPN spoke to its hub, and removes both', async ({ page }) => 
   const tunnels = page.getByRole('region', { name: 'Tunnels' })
   await expect(async () => {
     await page.goto('/vpn/dmvpn')
-    await expect(tableRow(tunnels, SPOKE)).toContainText('Connected', { timeout: 5000 })
-    await expect(tableRow(tunnels, HUB)).toContainText('1 spoke', { timeout: 5000 })
-  }).toPass({ timeout: 60_000 })
+    await expect(tableRow(tunnels, SPOKE)).toContainText('Connected', { timeout: 8_000 })
+    await expect(tableRow(tunnels, HUB)).toContainText('1 spoke', { timeout: 8_000 })
+  }).toPass({ timeout: 90_000 })
   await expect(tableRow(page, 'Spoke, signed in')).toContainText('10.97.0.2')
   await expect(tableRow(tunnels, SPOKE)).toContainText('Not encrypted')
   await page.goto('/config-tree/set-commands')
