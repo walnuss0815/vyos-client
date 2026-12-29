@@ -24,6 +24,7 @@ func TestRedactLog(t *testing.T) {
 		"{'key': ['x1', 'cut off":                                                                                 "{'key': [••••••••",
 		`{'key': ['x1', 'cut off\`:                                                                                "{'key': [••••••••",
 		"{'key': ['x1', 'cut\nnext line ['password']":                                                             "{'key': [••••••••\nnext line ['password']",
+		"{'servers': [{'address': 'x', 'password': 'pw1'}, {'key': ['x1']}]}":                                     "{'servers': [{'address': 'x', 'password': '••••••••'}, {'key': [••••••••]}]}",
 		"": "",
 	} {
 		if got := mask.RedactLog(in); got != want {

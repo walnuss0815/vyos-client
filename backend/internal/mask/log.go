@@ -3,9 +3,10 @@ package mask
 import "regexp"
 
 // A name and its text value, or list of them, in the way Python prints a
-// dictionary. The end of a value can be missing, because long log lines are cut.
+// dictionary. A list of dictionaries is left out, so that the names in it are
+// found. The end of a value can be missing, because long log lines are cut.
 var dictEntryPattern = regexp.MustCompile(`(['"])([\w-]+)['"]: ?(?:'((?:[^'\\\n]|\\.)*)(?:'|$|\n)|"((?:[^"\\\n]|\\.)*)(?:"|$|\n)|` +
-	`\[((?:[^\]'"\n]|'(?:[^'\\\n]|\\.?)*'?|"(?:[^"\\\n]|\\.?)*"?)*))`)
+	`\[((?:[^\]'"\n{]|'(?:[^'\\\n]|\\.?)*'?|"(?:[^"\\\n]|\\.?)*"?)*))`)
 
 // A URL with a user name or password. A user name alone can be a token.
 var urlLoginPattern = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.-]*://)[^\s/'"]+@`)

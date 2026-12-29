@@ -416,6 +416,44 @@ func TestRequireSession_ReissuesSessionCookieOnSuccess(t *testing.T) {
 	}
 }
 
+// The answer to a poll from before the sign-out must not replace the cookies of
+// the next login.
+func TestRequireSession_SendsNoCookiesAfterASignOut(t *testing.T) {
+	sm := auth.NewSessionManager([]byte("test-secret"))
+	token, _, err := sm.Issue("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := auth.RequireSession(sm, true)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		sm.SignOut(token)
+		http.SetCookie(w, &http.Cookie{Name: "own"})
+		_, _ = w.Write([]byte("slow answer"))
+	}))
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.AddCookie(&http.Cookie{Name: auth.SessionCookieName, Value: token})
+	req.AddCookie(&http.Cookie{Name: auth.CSRFCookieName, Value: "csrf"})
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if cookies := rec.Result().Cookies(); len(cookies) != 1 || cookies[0].Name != "own" {
+		t.Errorf("cookies = %v, want only that of the handler", cookies)
+	}
+}
+
+func TestRequireSession_RenewsWithoutABody(t *testing.T) {
+	sm := auth.NewSessionManager([]byte("test-secret"))
+	token, _, err := sm.Issue("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.AddCookie(&http.Cookie{Name: auth.SessionCookieName, Value: token})
+	auth.RequireSession(sm, true)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(rec, req)
+	if len(rec.Result().Cookies()) != 1 {
+		t.Errorf("cookies = %v, want the renewed one", rec.Result().Cookies())
+	}
+}
+
 func TestRequireSession_RejectsExpiredCookie(t *testing.T) {
 	sm := auth.NewSessionManager([]byte("test-secret"))
 	handler := auth.RequireSession(sm, false)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
