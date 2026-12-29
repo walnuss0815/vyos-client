@@ -32,7 +32,7 @@ jobs:
   e2e:
     name: Real-VyOS end-to-end (${{ matrix.version_key }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       # No fail-fast: each pinned build is an independent, equally
       # interesting data point (e.g. "broken against stream-2 but fine
@@ -57,10 +57,10 @@ jobs:
             frontend/package-lock.json
             e2e/tests/package-lock.json
 
-      - name: Install QEMU, minisign, expect
+      - name: Install QEMU, minisign, expect, 7z, unsquashfs
         run: |
           sudo apt-get update
-          sudo apt-get install -y qemu-system-x86 qemu-utils minisign expect
+          sudo apt-get install -y qemu-system-x86 qemu-utils minisign expect 7zip squashfs-tools
 
       - name: Ensure KVM is accessible
         run: |
@@ -87,3 +87,62 @@ jobs:
             e2e/tests/logs/
           retention-days: 14
           if-no-files-found: ignore
+
+      # What `check.mjs update` needs, with the paths below e2e/.
+      - name: Upload the options of this version
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: parity-${{ matrix.version_key }}
+          path: |
+            e2e/tests/logs/committed-${{ matrix.version_key }}.txt
+            e2e/.cache/${{ matrix.version_key }}/options.json
+          include-hidden-files: true
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Compare the tested options with earlier runs
+        env:
+          VERSION_KEY: ${{ matrix.version_key }}
+        run: node e2e/parity/check.mjs run "$VERSION_KEY" >> "$GITHUB_STEP_SUMMARY"
+
+  fields:
+    name: Fields of the forms
+    needs: e2e
+    # Also after a failed suite: it only needs the options of the versions.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+        working-directory: frontend
+
+      - name: Collect the fields
+        run: npm run fields
+        working-directory: frontend
+
+      - name: Upload the fields
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: form-fields
+          path: e2e/.cache/form-fields.jsonl
+          include-hidden-files: true
+          retention-days: 14
+          if-no-files-found: error
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: parity-*
+          merge-multiple: true
+          path: e2e
+
+      - name: Compare with the covered options
+        run: node e2e/parity/check.mjs fields >> "$GITHUB_STEP_SUMMARY"

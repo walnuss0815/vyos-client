@@ -135,6 +135,18 @@ test('version runs without the previous options', () => {
   }
 })
 
+test('version tells new missing options from those that the previous version lacked', () => {
+  writeCovered(...defaultCommitted, 'system old-name', 'system older-name')
+  write('previous.json', { tag: '2026.12.20-rolling', options: { ...base, 'system old-name': leaf } })
+  const { status, stdout } = run('version', 'rolling', path('previous.json'))
+  assert.equal(status, 1)
+  assert.match(stdout, /### New: 2026\.12\.20-rolling still has them\n\n- `system old-name`\n\n### Not new: 2026\.12\.20-rolling lacks them too\n\nKnown problems[^\n]+\n\n- `system older-name`\n/)
+
+  writeCovered(...defaultCommitted, 'system older-name')
+  assert.match(run('version', 'rolling', path('previous.json')).stdout, /still has them\n\nNone\.\n/)
+  assert.match(run('version', 'rolling').stdout, /Which of them are new is unknown/)
+})
+
 test('version lists unused exceptions with kind and versions', () => {
   write('e2e/parity/exceptions.json', [
     { options: ['service **'], kind: 'left-out', reason: 'test', versions: ['2024.01'] },
@@ -172,6 +184,13 @@ test('run passes if all options that were tested before were committed', () => {
   assert.equal(run('run', 'rolling').status, 0)
 })
 
+test('run passes and lists everything while no option was tested before', () => {
+  writeTested({})
+  const { status, stdout } = run('run', 'rolling')
+  assert.equal(status, 0)
+  assert.match(stdout, /newly committed[^]*- `interfaces ethernet <v> mtu`/i)
+})
+
 test('run does not ask for an option that was only tested on another version', () => {
   writeTested({ 'interfaces ethernet <v>': ['rolling'], 'system host-name': ['stream-0', 'stream-1'] })
   assert.equal(run('run', 'rolling').status, 0)
@@ -203,6 +222,32 @@ test('a list of another version is refused without printing it', () => {
     assert.match(stderr, /committed-rolling\.txt/)
     assert.doesNotMatch(stdout + stderr, /Secret/)
   }
+})
+
+test('fields lists what covered.txt lacks and has too much, and passes', () => {
+  assert.match(run('fields').stdout, /covered\.txt` is up to date/)
+  writeFields(['interfaces ethernet <v> mtu', 'system old-name'])
+  writeCovered(...defaultCommitted, 'system host-name')
+  const { status, stdout } = run('fields')
+  assert.equal(status, 0)
+  assert.match(stdout, /## Not in the list yet\n\n- `system old-name`\n\n## In the list, but without a field\n\n- `system host-name`\n$/)
+  assert.doesNotMatch(stdout, /SecretName/)
+})
+
+test('fields counts a tested option without a field as covered', () => {
+  writeCovered(...defaultCommitted, 'system host-name')
+  writeTested({ 'system host-name': ['stream-3'] })
+  assert.match(run('fields').stdout, /up to date/)
+})
+
+test('changed prints the keys with another tag', () => {
+  const tags = (rolling, stream3) =>
+    `# VYOS_ROLLING_TAG=x\nVYOS_ROLLING_TAG=${rolling}\nVYOS_STREAM_0_TAG=2026.11\nVYOS_STREAM_3_TAG=${stream3}\n`
+  write('e2e/vyos-versions.env', tags('2', '2026.02'))
+  write('same.env', `# other comment\n${tags('2', '2026.02')}`)
+  write('old.env', tags('1', '2025.11'))
+  assert.equal(run('changed', path('same.env')).stdout, '[]\n')
+  assert.equal(run('changed', path('old.env')).stdout, '["rolling","stream-3"]\n')
 })
 
 test('update refuses incomplete input and changes nothing', () => {

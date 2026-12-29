@@ -5,16 +5,22 @@
 //   check.mjs version <key> [previous-options.json]
 //     Fails if the version lacks an option that a form of the app has a
 //     field for. With the options of the previous version, it also lists
-//     what changed.
+//     what changed, and which of the missing options are new.
 //   check.mjs run <key>
 //     Fails if the e2e run didn't commit an option that was tested on this
 //     version before.
+//   check.mjs fields
+//     Compares covered.txt with the fields of the forms (`npm run fields` in
+//     frontend/). Never fails because of a difference.
+//   check.mjs changed <old vyos-versions.env>
+//     Prints the keys of the versions with another tag than in that file, as
+//     JSON.
 //   check.mjs update <directory>
 //     Writes covered.txt, tested.txt and docs/vyos-parity.md from the
-//     fields of the forms (`npm run fields` in frontend/) and the
-//     committed-<key>.txt of complete e2e runs on all versions.
+//     fields of the forms and the committed-<key>.txt of complete e2e runs
+//     on all versions.
 //
-// Needs the command lists of list-options.sh.
+// All but `changed` need the command lists of list-options.sh.
 //
 // covered.txt has the options with a field, and those that were tested although
 // no field was found. tested.txt has the options that the e2e tests committed,
@@ -41,6 +47,7 @@ const coveredFile = join(root, 'e2e/parity/covered.txt')
 const testedFile = join(root, 'e2e/parity/tested.txt')
 const fieldsFile = join(root, 'e2e/.cache/form-fields.jsonl')
 const pageFile = join(root, 'docs/vyos-parity.md')
+const versionsFile = join(root, 'e2e/vyos-versions.env')
 
 // Newest first.
 const keys = ['rolling', 'stream-0', 'stream-1', 'stream-2', 'stream-3']
@@ -103,6 +110,13 @@ function readFields() {
   if (lines.pop() !== '{"complete":true}') throw new Refusal(`form-fields.jsonl is not complete. ${hint}`)
   return lines.map((line) => JSON.parse(line))
 }
+
+/** The options that each path in the forms matches, on any version. */
+const matchFields = (versions) =>
+  readFields().map((words) => versions.flatMap(({ options }) => matchPath(options, words) ?? []))
+
+/** The tag of each version, by the name of its variable. */
+const readTags = (path) => new Map([...readFileSync(path, 'utf8').matchAll(/^(VYOS_\w+_TAG)=(.*)$/gm)].map((m) => [m[1], m[2]]))
 
 const kinds = [...Object.keys(titles), 'missing']
 
@@ -414,6 +428,33 @@ function unusedPart(exceptions, covered) {
 
 const optionList = (options) => list(options.map(code))
 
+const part = (title, options) => (options.length ? [title, optionList(options)] : [])
+
+/** The missing options, those that the previous version still had first. */
+function missingPart(missing, current, previous) {
+  const blocks = [
+    '## Missing options',
+    'The app has a field for these options, but this version lacks them. Change the app, or add a `missing` exception with a reason to `e2e/parity/exceptions.json`.',
+  ]
+  if (!previous) {
+    return [...blocks, 'Which of them are new is unknown without the command list of the previous version.', optionList(missing)]
+  }
+  const removed = new Set(difference(previous.options, current.options).removed)
+  const known = missing.filter((option) => !removed.has(option))
+  return [
+    ...blocks,
+    `### New: ${previous.tag} still has them`,
+    optionList(missing.filter((option) => removed.has(option))) || 'None.',
+    ...(known.length
+      ? [
+          `### Not new: ${previous.tag} lacks them too`,
+          'Known problems of the app, or options with an exception that doesn\'t name this version yet.',
+          optionList(known),
+        ]
+      : []),
+  ]
+}
+
 // Commands
 
 function version(key, previousPath) {
@@ -423,15 +464,9 @@ function version(key, previousPath) {
   const result = { ...current, tested: testedOn(key), ...compare({ ...current, covered, exceptions }) }
   const blocks = [`# Options of VyOS ${heading(current)}`, summaryTable(result)]
 
-  if (result.missing.length) {
-    blocks.push(
-      '## Missing options',
-      'The app has a field for these options, but this version lacks them. Change the app, or add a `missing` exception with a reason to `e2e/parity/exceptions.json`.',
-      optionList(result.missing),
-    )
-  }
-
   const previous = previousPath && readPrevious(previousPath)
+  if (result.missing.length) blocks.push(...missingPart(result.missing, current, previous))
+
   blocks.push('## Changes')
   if (previous) {
     const { summary, blocks: found } = changes(previous, result, covered, true)
@@ -475,6 +510,27 @@ function run(key) {
   return { report: page(blocks), failed: notCommitted.length > 0 }
 }
 
+function fields() {
+  const covered = readCovered()
+  const found = new Set([...matchFields(keys.map(readVersion)).flat(), ...readTested().keys()])
+  const blocks = [
+    ...part('## Not in the list yet', [...found].filter((option) => !covered.has(option)).sort()),
+    ...part('## In the list, but without a field', [...covered].filter((option) => !found.has(option))),
+  ]
+  const text = blocks.length
+    ? 'The forms have other fields than `e2e/parity/covered.txt` says. Update it with `check.mjs update`.'
+    : '`e2e/parity/covered.txt` is up to date.'
+  return { report: page(['# Fields of the forms', text, ...blocks]), failed: false }
+}
+
+function changed(oldPath) {
+  const before = readTags(oldPath)
+  const now = readTags(versionsFile)
+  const name = (key) => `VYOS_${key.toUpperCase().replace('-', '_')}_TAG`
+  const found = keys.filter((key) => now.get(name(key)) !== before.get(name(key)))
+  return { report: `${JSON.stringify(found)}\n`, failed: false }
+}
+
 function parityPage(versions, covered, exceptions) {
   return page([
     '# Parity with VyOS versions',
@@ -515,9 +571,9 @@ function update(directory) {
   const testedBefore = readTested()
   const pinned = keys.map(readVersion).map((found) => ({ ...found, tested: readCommitted(directory, found) }))
 
-  const fields = readFields().map((words) => pinned.flatMap(({ options }) => matchPath(options, words) ?? []))
-  const withField = new Set(fields.flat())
-  const unknown = fields.filter((found) => !found.length).length
+  const inForms = matchFields(pinned)
+  const withField = new Set(inForms.flat())
+  const unknown = inForms.filter((found) => !found.length).length
   const tested = [...new Set(pinned.flatMap((found) => [...found.tested]))].sort()
   const covered = new Set([...withField, ...tested].sort())
   const versions = pinned.map((found) => ({ ...found, ...compare({ ...found, covered, exceptions }) }))
@@ -533,11 +589,10 @@ function update(directory) {
     return gone.length ? [`${code(option)} (${gone.join(', ')})`] : []
   })
   const holes = tested.filter((option) => !withField.has(option))
-  const part = (title, options) => (options.length ? [title, optionList(options)] : [])
   const blocks = [
     '# Updated the covered and tested options',
     `${covered.size} options are covered, ${tested.length} are tested. Wrote \`e2e/parity/covered.txt\`, \`e2e/parity/tested.txt\` and \`docs/vyos-parity.md\`.`,
-    `${unknown} of the ${fields.length} collected paths of the forms match no option of a pinned version.`,
+    `${unknown} of the ${inForms.length} collected paths of the forms match no option of a pinned version.`,
     ...(holes.length
       ? [
           '## Tested, but without a field',
@@ -556,12 +611,16 @@ function update(directory) {
 
 const usage = `usage: check.mjs version <key> [previous-options.json]
        check.mjs run <key>
+       check.mjs fields
+       check.mjs changed <old vyos-versions.env>
        check.mjs update <directory>
   key is one of: ${keys.join(', ')}`
 
 function main([command, target, previousPath]) {
   if (command === 'version' && keys.includes(target)) return version(target, previousPath)
   if (command === 'run' && keys.includes(target)) return run(target)
+  if (command === 'fields') return fields()
+  if (command === 'changed' && target) return changed(target)
   if (command === 'update' && target) return update(target)
   throw new Refusal(usage)
 }

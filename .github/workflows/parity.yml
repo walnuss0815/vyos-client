@@ -1,0 +1,88 @@
+name: Parity with VyOS versions
+
+# Checks whether the app still fits when a pinned VyOS version changes
+# (e2e/vyos-versions.env), without booting it: compares the options in the
+# ISO with those that the app has a field for. See e2e/README.md.
+
+on:
+  pull_request:
+    paths:
+      - 'e2e/**'
+      - .github/workflows/parity.yml
+
+concurrency:
+  group: parity-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests of the check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      changed: ${{ steps.changed.outputs.keys }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The merge commit and its parents, the first of which is the base branch.
+          fetch-depth: 2
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 26
+
+      - run: node --test 'e2e/parity/*.test.mjs'
+
+      - run: python3 e2e/parity/extract_test.py
+
+      - name: Find the versions that changed
+        id: changed
+        run: |
+          git show HEAD^1:e2e/vyos-versions.env > "$RUNNER_TEMP/old-versions.env"
+          keys="$(node e2e/parity/check.mjs changed "$RUNNER_TEMP/old-versions.env")"
+          echo "keys=$keys" | tee -a "$GITHUB_OUTPUT"
+
+  version:
+    name: Options of ${{ matrix.version_key }}
+    needs: tests
+    if: needs.tests.outputs.changed != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        version_key: ${{ fromJSON(needs.tests.outputs.changed) }}
+    env:
+      VERSION_KEY: ${{ matrix.version_key }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 26
+
+      - name: Install minisign, 7z, unsquashfs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y minisign 7zip squashfs-tools
+
+      - name: List the options
+        run: e2e/list-options.sh "$VERSION_KEY"
+
+      - name: List the options of the version before
+        run: |
+          git show HEAD^1:e2e/vyos-versions.env > "$RUNNER_TEMP/old-versions.env"
+          # Old nightly builds disappear. The check also works without them.
+          VYOS_E2E_VERSIONS_FILE="$RUNNER_TEMP/old-versions.env" \
+            e2e/list-options.sh "$VERSION_KEY" "$RUNNER_TEMP/old" ||
+            echo "::warning::No options of the version before, so the summary doesn't list what changed."
+
+      - name: Compare with the app
+        run: |
+          node e2e/parity/check.mjs version "$VERSION_KEY" \
+            "$RUNNER_TEMP/old/$VERSION_KEY/options.json" >> "$GITHUB_STEP_SUMMARY"
