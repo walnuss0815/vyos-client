@@ -47,6 +47,12 @@ export async function commitPendingChanges(page: Page, timeout = 30_000): Promis
   await expect(page.getByText(/changes? queued/)).toHaveCount(0, { timeout })
 }
 
+/** The version of VyOS that the app shows, for a page that is signed in. Asks
+ * through the browser: with `page.request`, the connection to the app sometimes
+ * breaks off in the TLS handshake. */
+export const vyosVersion = (page: Page): Promise<string> =>
+  page.evaluate(async () => (await (await fetch('/api/system/info')).json()).version)
+
 /** A text field of a drawer, a settings form or an entry of a list. */
 export const textField = (scope: Page | Locator, label: string) =>
   scope.getByRole('textbox', { name: label, exact: true })
