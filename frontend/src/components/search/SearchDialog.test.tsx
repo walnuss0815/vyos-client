@@ -1,6 +1,6 @@
 import { MantineProvider } from '@mantine/core'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { act, configure, render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
@@ -13,9 +13,6 @@ import { useSessionStore } from '../../store/session'
 import { useUnqueuedInputStore } from '../../store/unqueuedInput'
 import { server } from '../../test/mocks/server'
 import { createTestQueryClient, fill } from '../../test/testUtils'
-
-// The first test to open a page also loads its code.
-configure({ asyncUtilTimeout: 5000 })
 
 const CONFIG: Record<string, unknown> = {
   system: { 'host-name': 'r1', 'domain-name': 'example.com' },

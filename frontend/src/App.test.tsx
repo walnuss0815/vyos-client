@@ -1,4 +1,4 @@
-import { act, configure, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { useLocation } from 'react-router-dom'
@@ -7,9 +7,6 @@ import App from './App'
 import { useSessionStore } from './store/session'
 import { server } from './test/mocks/server'
 import { createTestQueryClient, renderWithProviders } from './test/testUtils'
-
-// The first test to open a page also loads its code.
-configure({ asyncUtilTimeout: 5000 })
 
 function Address() {
   const { pathname, search, hash } = useLocation()
