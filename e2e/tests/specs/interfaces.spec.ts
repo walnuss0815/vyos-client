@@ -117,7 +117,7 @@ test('creates, changes and deletes interfaces through real VyOS commits', async 
   await page.goto('/interfaces/bonding')
   await expect(page.getByText('No bonds yet.')).toBeVisible()
 
-  const answer = page.waitForResponse('**/api/interfaces')
+  const answer = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/interfaces')
   await page.goto('/interfaces/live')
   const { interfaces } = await (await answer).json()
   expect(interfaces.find(({ name }: { name: string }) => name === 'eth0')).toMatchObject({
