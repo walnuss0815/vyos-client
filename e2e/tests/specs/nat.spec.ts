@@ -11,6 +11,7 @@ import {
   setConfig,
   tableRow,
   textField as text,
+  vyosVersion,
 } from './helpers'
 
 // Leave nothing behind on the shared VM (see resetConfig).
@@ -197,7 +198,7 @@ test('lists the active translations, with their traffic if it is counted', async
  * Older versions, such as 2025.11, don't. There is always a connection to see
  * it from: the one that asks. */
 async function loadTranslations(page: Page): Promise<boolean> {
-  const { version } = await (await page.request.get('/api/system/info')).json()
+  const version = await vyosVersion(page)
   const answer = page.waitForResponse('**/api/nat/translations')
   await page.getByRole('button', { name: 'Show translations' }).click()
   const { listsTraffic } = await (await answer).json()

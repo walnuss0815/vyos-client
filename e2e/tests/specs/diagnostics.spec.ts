@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures'
-import { login, resetConfig, setConfig, tableRow, textField } from './helpers'
+import { login, resetConfig, setConfig, tableRow, textField, vyosVersion } from './helpers'
 
 // QEMU's gateway, which answers.
 const GATEWAY = '10.0.2.2'
@@ -14,7 +14,7 @@ test.afterEach(() => resetConfig([['nat']]))
 
 test('pings the gateway, or says that this version of VyOS has no ping', async ({ page }) => {
   await login(page)
-  const { version } = await (await page.request.get('/api/system/info')).json()
+  const version = await vyosVersion(page)
   await page.goto('/diagnostics/ping')
   await textField(page, 'Target').fill(GATEWAY)
   await page.getByRole('button', { name: 'Ping', exact: true }).click()
