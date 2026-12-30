@@ -90,7 +90,10 @@ function AddInterface({ rows, onClose }: { rows: Queued<RouterAdvertInterface>[]
   const [values, setValues] = useState(BLANK_ROUTER_ADVERT)
 
   const name = nameInput.trim()
-  const { ops, hasField } = useOps(() => routerAdvertToOps(name, undefined, values))
+  const { ops, hasField } = useOps(
+    () => routerAdvertToOps(name, undefined, values),
+    (clean) => setValues((v) => clean(v)),
+  )
   const update: RouterAdvertFieldsProps['update'] = (key, value) => setValues((v) => ({ ...v, [key]: value }))
 
   return (

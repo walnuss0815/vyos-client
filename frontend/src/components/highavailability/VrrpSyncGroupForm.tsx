@@ -31,7 +31,10 @@ export default function VrrpSyncGroupForm({ syncGroup, syncGroups, groups, onClo
   const [values, setValues] = useState(initial)
 
   const name = nameInput.trim()
-  const { ops, hasField } = useOps(() => vrrpSyncGroupToOps(name, syncGroup, values))
+  const { ops, hasField } = useOps(
+    () => vrrpSyncGroupToOps(name, syncGroup, values),
+    (clean) => setValues((v) => clean(v, syncGroup)),
+  )
   const members = groups.filter((group) => group.queued !== 'deleted')
 
   function update(changed: Partial<VrrpSyncGroupValues>) {

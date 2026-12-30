@@ -150,7 +150,10 @@ function UserForm({ user, users, groups, isOwn, onClose }: UserFormProps) {
   const [values, setValues] = useState(user ? userToFormValues(user) : blankUserFormValues())
 
   const name = nameInput.trim()
-  const { ops, hasField } = useOps(() => userFormToOps(name, user, values))
+  const { ops, hasField } = useOps(
+    () => userFormToOps(name, user, values),
+    (clean) => setValues((v) => clean(v, user && userToFormValues(user))),
+  )
   const warning = isOwn && ownUserWarning(values, !!user?.disabled)
 
   function update<K extends keyof SystemUserFormValues>(key: K, value: SystemUserFormValues[K]) {

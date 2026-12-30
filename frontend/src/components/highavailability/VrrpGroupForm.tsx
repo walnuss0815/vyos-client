@@ -48,7 +48,10 @@ export default function VrrpGroupForm({ group, groups, syncGroups, unchecked, on
   const interfaceNames = useInterfaceNames()
 
   const name = nameInput.trim()
-  const { ops, hasField } = useOps(() => vrrpGroupToOps(name, group, values))
+  const { ops, hasField } = useOps(
+    () => vrrpGroupToOps(name, group, values),
+    (clean) => setValues((v) => clean(v, group)),
+  )
   const { addresses, authType, password } = values
   const addressFamily = addresses[0]?.address.trim() ? isIpv6(addresses[0].address) : undefined
   const willHavePassword = password === undefined ? !!group?.hasPassword : !!password?.trim()

@@ -41,7 +41,10 @@ export default function ZoneForm({ zone, zones, onClose }: ZoneFormProps) {
   // VyOS doesn't accept members or a filter between them in the local zone.
   const settings = values.localZone ? { ...values, interfaces: [], vrfs: [], within: blankZone.within } : values
   const isEmpty = values.interfaces.length + values.vrfs.length === 0
-  const { ops, hasField } = useOps(() => zoneToOps(name, zone, settings, oldMemberPath))
+  const { ops, hasField } = useOps(
+    () => zoneToOps(name, zone, settings, oldMemberPath),
+    (clean) => setValues((v) => clean(v, zone)),
+  )
 
   const update = <K extends keyof ZoneSettings>(key: K, value: ZoneSettings[K]) =>
     setValues((v) => ({ ...v, [key]: value }))

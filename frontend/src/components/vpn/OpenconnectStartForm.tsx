@@ -21,7 +21,10 @@ export default function OpenconnectStartForm({ onClose }: { onClose: () => void 
   const [values, setValues] = useState(initial)
   const { settings, user, radiusServer } = values
   const path = openconnectPath('authentication')
-  const { ops, hasField } = useOps(() => openconnectStartToOps(values))
+  const { ops, hasField } = useOps(
+    () => openconnectStartToOps(values),
+    (clean) => setValues((v) => clean(v)),
+  )
 
   const update = <K extends keyof OpenconnectSettings>(key: K, value: OpenconnectSettings[K]) =>
     setValues((v) => ({ ...v, settings: { ...v.settings, [key]: value } }))

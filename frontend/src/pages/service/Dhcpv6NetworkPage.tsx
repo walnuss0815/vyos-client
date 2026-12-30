@@ -196,7 +196,10 @@ function SubnetForm({ network, subnet, others, onClose }: SubnetFormProps) {
   const [values, setValues] = useState(initial)
 
   const name = nameInput.trim()
-  const { ops, hasField } = useOps(() => dhcpv6SubnetToOps(base, network, name, subnet, values))
+  const { ops, hasField } = useOps(
+    () => dhcpv6SubnetToOps(base, network, name, subnet, values),
+    (clean) => setValues((v) => clean(v, subnet)),
+  )
 
   return (
     <FormDrawer

@@ -43,12 +43,18 @@ export function renderWithProviders(
   return { queryClient, ...render(ui, { wrapper: Wrapper, ...renderOptions }) }
 }
 
-/** Lets the router have only these options, such as `interfaces ethernet * mtu`,
- * or an unknown set of them. Fields that it lacks disappear once this is loaded. */
-export function routerHas(paths: string[] | null) {
+/** The options of a router that has only these, such as `interfaces ethernet * mtu`. */
+export function optionTree(paths: string[]): OptionTree {
   const options: OptionTree = {}
-  for (const path of paths ?? []) path.split(' ').reduce((node, name) => (node[name] ??= {}), options)
-  server.use(http.get('/api/config/options', () => HttpResponse.json({ version: '1.5-rolling', options: paths && options })))
+  for (const path of paths) path.split(' ').reduce((node, name) => (node[name] ??= {}), options)
+  return options
+}
+
+/** Lets the router have only these options, see optionTree, or an unknown set of
+ * them. Fields that it lacks disappear once this is loaded. */
+export function routerHas(paths: string[] | null) {
+  const options = paths && optionTree(paths)
+  server.use(http.get('/api/config/options', () => HttpResponse.json({ version: '1.5-rolling', options })))
 }
 
 /** Replaces the text of a field in one step. Typing renders the whole form

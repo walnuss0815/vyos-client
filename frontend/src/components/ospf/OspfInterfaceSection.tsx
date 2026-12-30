@@ -131,7 +131,10 @@ function InterfaceForm({
 
   const isIpv4 = version === 'ospf'
   const ifaceName = ifaceInput.trim()
-  const { ops, hasField } = useOps(() => ospfInterfaceToOps(base, version, ifaceName, iface, values))
+  const { ops, hasField } = useOps(
+    () => ospfInterfaceToOps(base, version, ifaceName, iface, values),
+    (clean) => setValues((v) => clean(v, iface)),
+  )
   // Before, the password of a single interface did nothing on its own.
   const usesOwnPassword = useIsSince(2026, 3)
   const path = ospfInterfacePath(base, version, ifaceName)

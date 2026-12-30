@@ -89,12 +89,23 @@ export default function InterfaceForm<V extends InterfaceOptions>({
   onClose,
 }: InterfaceFormProps<V>) {
   const [nameInput, setNameInput] = useState(initialName)
-  const { hasField: hasInBlank } = useOps(() => format.toOps(path(initialName, format.blank), undefined, format.blank))
-  const [initial] = useState<V>(() => iface ?? withoutHidden(format.blank, hasInBlank))
+  const { hasField: hasInBlank } = useOps(
+    () => format.toOps(path(initialName, format.blank), undefined, format.blank),
+    () => {},
+  )
+  const [initial, setInitial] = useState<V>(() => iface ?? withoutHidden(format.blank, hasInBlank))
   const [values, setValues] = useState(initial)
 
   const name = nameInput.trim()
-  const { ops, hasField } = useOps(() => format.toOps(path(name, values), iface, values))
+  const { ops, hasField } = useOps(
+    () => format.toOps(path(name, values), iface, values),
+    (clean) => {
+      const cleaned = clean(values, iface)
+      setValues(cleaned)
+      // A new form without any input stays one.
+      if (values === initial) setInitial(cleaned)
+    },
+  )
 
   function update(changed: Partial<InterfaceOptions> | Partial<V>) {
     setValues((v) => ({ ...v, ...changed }))

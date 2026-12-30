@@ -68,7 +68,10 @@ export default function DnsRecordForm({ record, domain, domains, records, forwar
   const name = place === ITSELF ? '@' : place === ALL_OTHERS ? 'any' : nameInput.trim()
   const target = record ?? { domain: domainInput.trim(), type, name }
   const fullName = fullRecordName(target)
-  const { ops, hasField } = useOps(() => dnsRecordToOps(target, record, values))
+  const { ops, hasField } = useOps(
+    () => dnsRecordToOps(target, record, values),
+    (clean) => setValues((v) => clean(v, record)),
+  )
   const known = domains.find((other) => other.name === target.domain)
   const isNewDomain = target.domain !== '' && !known && !ownDomainError(target.domain)
 

@@ -35,7 +35,10 @@ export default function WanRuleForm({ rule, rules, wanInterfaces, onClose }: Wan
   const interfaceNames = useInterfaceNames()
 
   const number = values.number.trim()
-  const { ops, hasField } = useOps(() => wanRuleToOps(rule, values))
+  const { ops, hasField } = useOps(
+    () => wanRuleToOps(rule, values),
+    (clean) => setValues((v) => clean(v, rule)),
+  )
   const update = <K extends keyof WanRule>(key: K, value: WanRule[K]) => setValues((v) => ({ ...v, [key]: value }))
   const field = fieldOf({ values, update, hasField })
   const { source, destination, interfaces, exclude } = values

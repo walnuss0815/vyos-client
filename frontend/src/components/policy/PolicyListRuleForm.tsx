@@ -52,7 +52,10 @@ export default function PolicyListRuleForm({
 
   const number = numberInput.trim()
   const target = `${kind} ${list} rule ${number}`
-  const { ops, hasField } = useOps(() => policyListRuleToOps(node, { list, number }, rule, values))
+  const { ops, hasField } = useOps(
+    () => policyListRuleToOps(node, { list, number }, rule, values),
+    (clean) => setValues((v) => clean(v, rule)),
+  )
   const expression = EXPRESSIONS[node]
   const ipv6 = node === 'prefix-list6'
 

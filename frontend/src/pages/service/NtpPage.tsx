@@ -170,7 +170,10 @@ function ServerForm({ server, servers, ptp, onClose }: ServerFormProps) {
   const [values, setValues] = useState<NtpServerValues>(server ?? BLANK_NTP_SERVER)
 
   const name = nameInput.trim()
-  const { ops, hasField } = useOps(() => ntpServerToOps(name, server, values))
+  const { ops, hasField } = useOps(
+    () => ntpServerToOps(name, server, values),
+    (clean) => setValues((v) => clean(v, server)),
+  )
   const field = fieldOf<NtpServerValues>({ values, update: (key, value) => setValues((v) => ({ ...v, [key]: value })), hasField })
 
   return (

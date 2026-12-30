@@ -157,8 +157,10 @@ function SourceForm({
   const isTable = values.source.startsWith(TABLE)
   const table = source.slice(TABLE.length)
   const existing = entry ? undefined : entries.find((other) => other.source === source)
-  const { ops, hasField } = useOps(() =>
-    source && !(isTable && !table) ? redistributionToOps(path, entry, { ...values, source }) : [],
+  const { ops, hasField } = useOps(
+    () =>
+      source && !(isTable && !table) ? redistributionToOps(path, entry, { ...values, source }) : [],
+    (clean) => setValues((v) => clean(v, entry)),
   )
   const { has } = useRouterOptions()
   const offersTables = !!tables && has([...path, 'table'])

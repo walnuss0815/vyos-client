@@ -45,7 +45,10 @@ export default function AccelPppStartForm({ kind, name, onClose }: AccelPppStart
   const isService = isIpoe || kind === 'pppoe'
   const path = accelPppPath(kind, 'authentication')
   const needsPool = settings.authMode !== 'radius'
-  const { ops, hasField } = useOps(() => accelPppStartToOps(kind, values))
+  const { ops, hasField } = useOps(
+    () => accelPppStartToOps(kind, values),
+    (clean) => setValues((v) => clean(v)),
+  )
 
   const update = <K extends keyof AccelPppSettings>(key: K, value: AccelPppSettings[K]) =>
     setValues((v) => ({ ...v, settings: { ...v.settings, [key]: value } }))

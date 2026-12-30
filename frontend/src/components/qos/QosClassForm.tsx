@@ -43,7 +43,10 @@ export default function QosClassForm({ policy, entry, classes, matchGroups, isCh
   const [values, setValues] = useState(initial)
 
   const number = values.number.trim()
-  const { ops, hasField } = useOps(() => qosClassToOps(policy, entry, values))
+  const { ops, hasField } = useOps(
+    () => qosClassToOps(policy, entry, values),
+    (clean) => setValues((v) => clean(v, entry)),
+  )
   const update = (changed: Partial<QosClass>) => setValues((v) => ({ ...v, ...changed }))
 
   function classNumberError() {

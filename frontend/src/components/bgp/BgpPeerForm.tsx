@@ -83,7 +83,10 @@ export default function BgpPeerForm({
 
   const isNeighbor = kind === 'neighbor'
   const name = nameInput.trim()
-  const { ops, hasField } = useOps(() => bgpPeerToOps(root, kind, name, peer, values))
+  const { ops, hasField } = useOps(
+    () => bgpPeerToOps(root, kind, name, peer, values),
+    (clean) => setValues((v) => clean(v, peer)),
+  )
   const { has } = useRouterOptions()
   const familyPath = (family: BgpPeerFamilyInfo, key?: keyof BgpPeerFamily) =>
     bgpPeerFamilyPath(bgpPeerPath(root, kind, name), family, key)

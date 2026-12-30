@@ -179,10 +179,16 @@ function AddNetwork({ networks, onClose }: { networks: Queued<Dhcpv6Network>[]; 
 
   const name = nameInput.trim()
 
-  const { ops, hasField } = useOps(() => [
-    ...dhcpv6NetworkToOps(base, name, BLANK_DHCPV6_NETWORK, network),
-    ...dhcpv6SubnetToOps(base, name, subnetInput.trim(), undefined, subnet),
-  ])
+  const { ops, hasField } = useOps(
+    () => [
+      ...dhcpv6NetworkToOps(base, name, BLANK_DHCPV6_NETWORK, network),
+      ...dhcpv6SubnetToOps(base, name, subnetInput.trim(), undefined, subnet),
+    ],
+    (clean) => {
+      setNetwork(clean(network))
+      setSubnet(clean(subnet))
+    },
+  )
 
   function queue() {
     const description = network.description.trim()
