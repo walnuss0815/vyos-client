@@ -27,7 +27,16 @@ const CONFIG = {
   },
   vpn: { ipsec: { 'site-to-site': { peer: { dc: { vti: { bind: 'tun1' } } } } } },
   service: { 'igmp-proxy': { interface: { tun1: {} } }, 'dhcp-server': { 'listen-interface': 'tun1' } },
-  vrf: { name: { red: { service: { 'dhcp-server': { 'listen-interface': ['tun1', 'tun10'] } } } } },
+  vrf: {
+    name: {
+      red: {
+        service: {
+          'dhcp-server': { 'listen-interface': ['tun1', 'tun10'] },
+          'dhcpv6-server': { 'shared-network-name': { LAN: { subnet: { '2001:db8::/64': { interface: 'tun1' } } } } },
+        },
+      },
+    },
+  },
 }
 
 it('finds everything that names an interface', () => {
@@ -52,6 +61,7 @@ it('finds everything that names an interface', () => {
     'service igmp-proxy interface',
     'DHCP server: Settings',
     'DHCP server: VRF red settings',
+    'DHCPv6 server: VRF red network LAN',
   ])
   const arp = (entries: object) => ({ protocols: { static: { arp: { interface: { eth1: entries } } } } })
   expect(interfaceUses(arp({ address: { '192.0.2.1': {} } }), 'eth1')).toEqual(['protocols static arp interface'])

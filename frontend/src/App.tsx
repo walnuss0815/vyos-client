@@ -387,7 +387,7 @@ export default function App() {
             </Route>
             <Route path="router-advert" element={<RouterAdvertPage />} />
             <Route path="router-advert/:name" element={<RouterAdvertInterfacePage />} />
-            <Route path="dhcpv6-server">
+            <Route path="dhcpv6-server" element={<DhcpServerPages />}>
               <Route index element={<AreaIndex to="networks" page={Dhcpv6ServerPage} />} />
               <Route path="networks" element={<Dhcpv6ServerPage />} />
               <Route path="networks/:name" element={<Dhcpv6NetworkPage />} />

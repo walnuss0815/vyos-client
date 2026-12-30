@@ -26,9 +26,12 @@ func TestNeighborsAndDHCPv6Leases(t *testing.T) {
 			t.Errorf("%s = %+v, %v, want %d neighbors", family, got, err, want)
 		}
 	}
-	leases, err := c.ShowDHCPv6Leases(context.Background())
+	leases, err := c.ShowDHCPv6Leases(context.Background(), "")
 	if err != nil || len(leases) != 7 {
 		t.Fatalf("leases = %+v, %v, want 7", leases, err)
+	}
+	if vrf, err := c.ShowDHCPv6Leases(context.Background(), "cameras"); err != nil || len(vrf) != 2 {
+		t.Errorf("leases of the VRF = %+v, %v, want 2", vrf, err)
 	}
 	if last := leases[6]; !last.Delegated || last.Device != "00:03:00:01:52:54:00:30:01:02" {
 		t.Errorf("last lease = %+v, want a prefix with a DUID", last)

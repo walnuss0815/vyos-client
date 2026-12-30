@@ -515,12 +515,14 @@ export interface Dhcpv6Lease {
   hostname: string
   /** The MAC address, or the DUID if VyOS doesn't know it. */
   device: string
+  duid: string
   state: string
   remaining: string
 }
 
-export function getDhcpv6Leases(): Promise<{ leases: Dhcpv6Lease[] }> {
-  return apiRequest('/api/dhcpv6/leases')
+/** Those of the server in a VRF, or with '' of the router's own. */
+export function getDhcpv6Leases(vrf: string): Promise<{ leases: Dhcpv6Lease[] }> {
+  return apiRequest('/api/dhcpv6/leases', { query: { vrf: vrf || undefined } })
 }
 
 export interface Neighbor {

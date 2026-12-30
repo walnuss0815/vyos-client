@@ -33,15 +33,24 @@ type DHCPLease struct {
 	Origin     string `json:"origin"` // "local" | "remote" (HA failover peer)
 }
 
+// dhcpLeasesCommand asks the server of `protocol` in a VRF, or with "" the
+// router's own.
+func dhcpLeasesCommand(protocol, vrf string) ([]string, error) {
+	if vrf == "" {
+		return []string{protocol, "server", "leases"}, nil
+	}
+	if !IsVRFName(vrf) {
+		return nil, fmt.Errorf("vyos: invalid VRF name %q", vrf)
+	}
+	return []string{protocol, "server", "vrf", vrf, "leases"}, nil
+}
+
 // ShowDHCPLeases returns every active IPv4 DHCP lease of the server in a VRF, or
 // with "" of the router's own.
 func (c *Client) ShowDHCPLeases(ctx context.Context, vrf string) ([]DHCPLease, error) {
-	command := []string{"dhcp", "server", "leases"}
-	if vrf != "" {
-		if !IsVRFName(vrf) {
-			return nil, fmt.Errorf("vyos: invalid VRF name %q", vrf)
-		}
-		command = []string{"dhcp", "server", "vrf", vrf, "leases"}
+	command, err := dhcpLeasesCommand("dhcp", vrf)
+	if err != nil {
+		return nil, err
 	}
 	text, err := c.Show(ctx, command)
 	if err != nil {

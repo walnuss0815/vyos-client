@@ -30,7 +30,7 @@ export function reservationFinder(reservations: Queued<PlacedReservation>[]) {
 
 /** The device's own host name if VyOS accepts it, otherwise one made from its
  * MAC address. */
-export function suggestReservationName({ hostname, macAddress }: DHCPLease): string {
+export function suggestReservationName({ hostname, macAddress }: Pick<DHCPLease, 'hostname' | 'macAddress'>): string {
   const name = hostname.trim()
   if (name && !domainError(name)) return name
   return `device-${macAddress.replace(/[^0-9a-f]/gi, '').toLowerCase()}`

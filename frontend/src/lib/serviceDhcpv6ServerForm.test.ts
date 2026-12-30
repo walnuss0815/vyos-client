@@ -12,10 +12,7 @@ import {
   parseDhcpv6Server,
 } from './serviceDhcpv6ServerForm'
 
-const PATH = ['service', 'dhcpv6-server']
-const LAN = [...PATH, 'shared-network-name', 'LAN']
 const CIDR = '2001:db8::/64'
-const SUBNET = [...LAN, 'subnet', CIDR]
 const NODE = {
   disable: {},
   preference: '10',
@@ -80,72 +77,78 @@ it('reads the settings, networks and subnets', () => {
   ])
 })
 
-it('queues changes of the settings and a network', () => {
-  const server = parseDhcpv6Server(NODE)
-  expect(dhcpv6ServerToOps(server, { ...server, preference: '', nameServers: [] })).toEqual([
-    { op: 'delete', path: [...PATH, 'global-parameters', 'name-server'], value: '2001:db8::53' },
-    { op: 'delete', path: [...PATH, 'preference'] },
-  ])
-  const [network] = parseDhcpv6Networks(NODE)
-  expect(dhcpv6NetworkToOps('LAN', network, network)).toEqual([])
-  expect(dhcpv6NetworkToOps('LAN', network, { ...network, interface: 'eth1', disabled: true })).toEqual([
-    { op: 'set', path: [...LAN, 'interface'], value: 'eth1' },
-    { op: 'set', path: [...LAN, 'disable'] },
-  ])
-})
+describe.each([[['service']], [['vrf', 'name', 'red', 'service']]])('at %j', (base) => {
+  const PATH = [...base, 'dhcpv6-server']
+  const LAN = [...PATH, 'shared-network-name', 'LAN']
+  const SUBNET = [...LAN, 'subnet', CIDR]
 
-describe('dhcpv6SubnetToOps', () => {
-  const [before] = parseDhcpv6Networks(NODE)[0].subnets
-
-  it('queues only what changed, also in the lists', () => {
-    expect(dhcpv6SubnetToOps('LAN', CIDR, before, before)).toEqual([])
-    const after = {
-      ...before,
-      leaseDefault: '',
-      ranges: [...before.ranges, { ...blankDhcpv6Range(before.ranges), prefix: '2001:db8::1000/120' }],
-      reservations: [{ ...before.reservations[0], addresses: ['2001:db8::11'] }],
-    }
-    expect(dhcpv6SubnetToOps('LAN', CIDR, before, after)).toEqual([
-      { op: 'delete', path: [...SUBNET, 'lease-time', 'default'] },
-      { op: 'set', path: [...SUBNET, 'range', '2', 'prefix'], value: '2001:db8::1000/120' },
-      {
-        op: 'set',
-        path: [...SUBNET, 'static-mapping', 'printer', 'ipv6-address'],
-        value: '2001:db8::11',
-        additive: true,
-      },
-      { op: 'delete', path: [...SUBNET, 'static-mapping', 'printer', 'ipv6-address'], value: '2001:db8::10' },
+  it('queues changes of the settings and a network', () => {
+    const server = parseDhcpv6Server(NODE)
+    expect(dhcpv6ServerToOps(base, server, { ...server, preference: '', nameServers: [] })).toEqual([
+      { op: 'delete', path: [...PATH, 'global-parameters', 'name-server'], value: '2001:db8::53' },
+      { op: 'delete', path: [...PATH, 'preference'] },
+    ])
+    const [network] = parseDhcpv6Networks(NODE)
+    expect(dhcpv6NetworkToOps(base, 'LAN', network, network)).toEqual([])
+    expect(dhcpv6NetworkToOps(base, 'LAN', network, { ...network, interface: 'eth1', disabled: true })).toEqual([
+      { op: 'set', path: [...LAN, 'interface'], value: 'eth1' },
+      { op: 'set', path: [...LAN, 'disable'] },
     ])
   })
 
-  it('has the same options in the subnet, a range and a reservation', () => {
-    const options = { sipServers: ['sip.example.com'], captivePortal: 'https://portal.example.com' }
-    const after = {
-      ...before,
-      ...options,
-      ranges: [{ ...before.ranges[0], ...options }],
-      reservations: [{ ...before.reservations[0], ...options }],
-    }
-    const ops = dhcpv6SubnetToOps('LAN', CIDR, before, after)
-    expect(ops).toEqual(
-      [SUBNET, [...SUBNET, 'range', '1'], [...SUBNET, 'static-mapping', 'printer']].flatMap((path) => [
-        { op: 'set', path: [...path, 'option', 'sip-server'], value: 'sip.example.com', additive: true },
-        { op: 'set', path: [...path, 'option', 'captive-portal'], value: 'https://portal.example.com' },
-      ]),
-    )
-  })
+  describe('dhcpv6SubnetToOps', () => {
+    const [before] = parseDhcpv6Networks(NODE)[0].subnets
 
-  it('leaves no empty vendor option, which VyOS rejects', () => {
-    const cisco = { ...before, ciscoTftpServers: ['2001:db8::69'] }
-    expect(dhcpv6SubnetToOps('LAN', CIDR, cisco, before)).toEqual([
-      { op: 'delete', path: [...SUBNET, 'option', 'vendor-option'] },
-    ])
-  })
+    it('queues only what changed, also in the lists', () => {
+      expect(dhcpv6SubnetToOps(base, 'LAN', CIDR, before, before)).toEqual([])
+      const after = {
+        ...before,
+        leaseDefault: '',
+        ranges: [...before.ranges, { ...blankDhcpv6Range(before.ranges), prefix: '2001:db8::1000/120' }],
+        reservations: [{ ...before.reservations[0], addresses: ['2001:db8::11'] }],
+      }
+      expect(dhcpv6SubnetToOps(base, 'LAN', CIDR, before, after)).toEqual([
+        { op: 'delete', path: [...SUBNET, 'lease-time', 'default'] },
+        { op: 'set', path: [...SUBNET, 'range', '2', 'prefix'], value: '2001:db8::1000/120' },
+        {
+          op: 'set',
+          path: [...SUBNET, 'static-mapping', 'printer', 'ipv6-address'],
+          value: '2001:db8::11',
+          additive: true,
+        },
+        { op: 'delete', path: [...SUBNET, 'static-mapping', 'printer', 'ipv6-address'], value: '2001:db8::10' },
+      ])
+    })
 
-  it('leaves no empty prefix delegation, which VyOS rejects', () => {
-    expect(dhcpv6SubnetToOps('LAN', CIDR, before, { ...before, delegations: [] })).toEqual([
-      { op: 'delete', path: [...SUBNET, 'prefix-delegation'] },
-    ])
+    it('has the same options in the subnet, a range and a reservation', () => {
+      const options = { sipServers: ['sip.example.com'], captivePortal: 'https://portal.example.com' }
+      const after = {
+        ...before,
+        ...options,
+        ranges: [{ ...before.ranges[0], ...options }],
+        reservations: [{ ...before.reservations[0], ...options }],
+      }
+      const ops = dhcpv6SubnetToOps(base, 'LAN', CIDR, before, after)
+      expect(ops).toEqual(
+        [SUBNET, [...SUBNET, 'range', '1'], [...SUBNET, 'static-mapping', 'printer']].flatMap((path) => [
+          { op: 'set', path: [...path, 'option', 'sip-server'], value: 'sip.example.com', additive: true },
+          { op: 'set', path: [...path, 'option', 'captive-portal'], value: 'https://portal.example.com' },
+        ]),
+      )
+    })
+
+    it('leaves no empty vendor option, which VyOS rejects', () => {
+      const cisco = { ...before, ciscoTftpServers: ['2001:db8::69'] }
+      expect(dhcpv6SubnetToOps(base, 'LAN', CIDR, cisco, before)).toEqual([
+        { op: 'delete', path: [...SUBNET, 'option', 'vendor-option'] },
+      ])
+    })
+
+    it('leaves no empty prefix delegation, which VyOS rejects', () => {
+      expect(dhcpv6SubnetToOps(base, 'LAN', CIDR, before, { ...before, delegations: [] })).toEqual([
+        { op: 'delete', path: [...SUBNET, 'prefix-delegation'] },
+      ])
+    })
   })
 })
 

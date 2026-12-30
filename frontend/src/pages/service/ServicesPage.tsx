@@ -6,7 +6,7 @@ import { useServiceConfig } from '../../hooks/useServiceConfig'
 import { child, childEntries } from '../../lib/configTree'
 import { countOf } from '../../lib/countOf'
 import { vrfPath } from '../../lib/interfaceParse'
-import { dhcpServerPath, parseVrfDhcpServers } from '../../lib/serviceDhcpServerForm'
+import { parseVrfDhcpServers } from '../../lib/serviceDhcpServerForm'
 
 export default function ServicesPage() {
   const config = useServiceConfig()
@@ -19,6 +19,22 @@ export default function ServicesPage() {
     return countOf(childEntries(path.slice(0, -1).reduce(child, tree), path[path.length - 1]).length, kind)
   }
 
+  const serversOfVrfs = (name: string, service: 'dhcp-server' | 'dhcpv6-server') =>
+    vrfs
+      .rows(
+        (tree) => parseVrfDhcpServers(tree, service),
+        ({ vrf }) => vrfPath(vrf, 'service', service),
+      )
+      .map(
+        ({ vrf, networks, ...server }): UsageRow => ({
+          area: 'Addresses',
+          name: `${name} of VRF ${vrf}`,
+          to: `/service/${service}/networks?vrf=${encodeURIComponent(vrf)}`,
+          state: { ...server, enabled: server.queued !== 'deleted' },
+          entries: countOf(networks, 'network'),
+        }),
+      )
+
   // Within an area, the names are sorted.
   const services: UsageRow[] = [
     { area: 'Addresses', name: 'DHCP relay', to: '/service/dhcp-relay', state: config.dhcpRelay },
@@ -29,17 +45,7 @@ export default function ServicesPage() {
       state: config.dhcpServer,
       entries: count('network', 'dhcp-server', 'shared-network-name'),
     },
-    ...vrfs
-      .rows(parseVrfDhcpServers, ({ vrf }) => dhcpServerPath(vrfPath(vrf, 'service')))
-      .map(
-        ({ vrf, networks, ...server }): UsageRow => ({
-          area: 'Addresses',
-          name: `DHCP server of VRF ${vrf}`,
-          to: `/service/dhcp-server/networks?vrf=${encodeURIComponent(vrf)}`,
-          state: { ...server, enabled: server.queued !== 'deleted' },
-          entries: countOf(networks, 'network'),
-        }),
-      ),
+    ...serversOfVrfs('DHCP server', 'dhcp-server'),
     { area: 'Addresses', name: 'DHCPv6 relay', to: '/service/dhcp-relay#dhcpv6-relay', state: config.dhcpv6Relay },
     {
       area: 'Addresses',
@@ -48,6 +54,7 @@ export default function ServicesPage() {
       state: config.dhcpv6Server,
       entries: count('network', 'dhcpv6-server', 'shared-network-name'),
     },
+    ...serversOfVrfs('DHCPv6 server', 'dhcpv6-server'),
     {
       area: 'Addresses',
       name: 'NDP proxy',
@@ -186,7 +193,7 @@ export default function ServicesPage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
-      {vrfs.isError && !isError && <LoadError>Failed to load the VRFs, so DHCP servers in them are missing here.</LoadError>}
+      {vrfs.isError && !isError && <LoadError>Failed to load the VRFs, so their DHCP and DHCPv6 servers are missing here.</LoadError>}
       <UsageList kind="Service" rows={services} />
     </LoadState>
   )

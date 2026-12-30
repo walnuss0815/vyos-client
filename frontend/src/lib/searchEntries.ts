@@ -319,6 +319,7 @@ const ROWS: Row[] = [
   ['pki dh *', 'DH parameters $1', '/pki/key-material'],
 
   ...networkRows('dhcpv6-server'),
+  ...networkRows('dhcpv6-server').map(inVrf),
   ...DHCP_ROWS,
   ...DHCP_ROWS.map(inVrf),
   ['service dhcp-relay', 'DHCP relay', '/service/dhcp-relay'],

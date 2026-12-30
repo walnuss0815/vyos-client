@@ -31,13 +31,14 @@ func TestShowDHCPv6Leases(t *testing.T) {
 	fake := testutil.New("test-key")
 	t.Cleanup(fake.Close)
 	c := newTestClient(t, fake)
+	const duid = "00:01:00:01:2a:00:00:01:52:54:00:00:02:01"
 	want := []vyos.DHCPv6Lease{
-		{Address: "2001:db8::1000", Pool: "LAN6", Hostname: "laptop-1", Device: "52:54:00:00:02:01", State: "active", Remaining: "1:59:10"},
-		{Address: "2001:db8:8::/56", Delegated: true, Pool: "LAN6", Device: "00:01:00:01:2a:00:00:01:52:54:00:00:02:01", State: "active", Remaining: "1:59:10"},
+		{Address: "2001:db8::1000", Pool: "LAN6", Hostname: "laptop-1", Device: "52:54:00:00:02:01", DUID: duid, State: "active", Remaining: "1:59:10"},
+		{Address: "2001:db8:8::/56", Delegated: true, Pool: "LAN6", Device: duid, DUID: duid, State: "active", Remaining: "1:59:10"},
 	}
 	for _, text := range []string{dhcpv6LeasesRolling, dhcpv6LeasesStream} {
 		fake.ShowOutputs["dhcpv6 server leases"] = text
-		got, err := c.ShowDHCPv6Leases(context.Background())
+		got, err := c.ShowDHCPv6Leases(context.Background(), "")
 		if err != nil || !reflect.DeepEqual(got, want) {
 			t.Errorf("got %+v, %v, want %+v", got, err, want)
 		}
@@ -49,18 +50,35 @@ func TestShowDHCPv6Leases_NoneOrUnknown(t *testing.T) {
 	t.Cleanup(fake.Close)
 	c := newTestClient(t, fake)
 	fake.ShowOutputs["dhcpv6 server leases"] = dhcpv6LeasesNone
-	got, err := c.ShowDHCPv6Leases(context.Background())
+	got, err := c.ShowDHCPv6Leases(context.Background(), "")
 	if err != nil || got == nil || len(got) != 0 {
 		t.Errorf("an empty table = %+v, %v, want an empty list", got, err)
 	}
 	fake.ShowOutputs["dhcpv6 server leases"] = "DHCPv6 server is not configured\n"
-	if _, err := c.ShowDHCPv6Leases(context.Background()); !errors.Is(err, vyos.ErrNotConfigured) {
+	if _, err := c.ShowDHCPv6Leases(context.Background(), ""); !errors.Is(err, vyos.ErrNotConfigured) {
 		t.Errorf("err = %v, want ErrNotConfigured", err)
 	}
 	for _, text := range []string{"", "something new"} {
 		fake.ShowOutputs["dhcpv6 server leases"] = text
-		if got, err := c.ShowDHCPv6Leases(context.Background()); err == nil {
+		if got, err := c.ShowDHCPv6Leases(context.Background(), ""); err == nil {
 			t.Errorf("%q = %+v, want an error", text, got)
 		}
+	}
+}
+
+func TestShowDHCPv6Leases_VRF(t *testing.T) {
+	fake := testutil.New("test-key")
+	t.Cleanup(fake.Close)
+	c := newTestClient(t, fake)
+	fake.ShowOutputs["dhcpv6 server vrf red leases"] = dhcpv6LeasesRolling
+	if got, err := c.ShowDHCPv6Leases(context.Background(), "red"); err != nil || len(got) != 2 {
+		t.Errorf("got %+v, %v, want 2 leases", got, err)
+	}
+	fake.ShowOutputs["dhcpv6 server vrf blue leases"] = "DHCPv6 server is not configured for VRF blue\n"
+	if _, err := c.ShowDHCPv6Leases(context.Background(), "blue"); !errors.Is(err, vyos.ErrNotConfigured) {
+		t.Errorf("err = %v, want ErrNotConfigured", err)
+	}
+	if _, err := c.ShowDHCPv6Leases(context.Background(), "red leases;"); err == nil {
+		t.Error("accepted an invalid name")
 	}
 }
