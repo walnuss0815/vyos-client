@@ -369,12 +369,12 @@ function Compatibility({ vrf, wasOpaque, ...form }: Form & { vrf: string; wasOpa
       <CheckField
         label="Choose external routes like old routers (RFC 1583)"
         {...field('rfc1583')}
-        hint="Has to be the same on all routers, or packets can go in circles. VyOS 2025.11 does not have this option."
+        hint="Has to be the same on all routers, or packets can go in circles. Older versions of VyOS don't have this option."
       />
       <CheckField
         label="Strict sequence numbers with MD5 keys (RFC 7474)"
         {...field('rfc7474')}
-        hint="Protects better against repeated packets, but some other routers don't become neighbors then. VyOS 2025.11 does not have this option."
+        hint="Protects better against repeated packets, but some other routers don't become neighbors then. Older versions of VyOS don't have this option."
       />
       {!vrf && (
         <CheckField

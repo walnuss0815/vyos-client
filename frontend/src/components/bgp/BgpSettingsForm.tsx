@@ -5,6 +5,7 @@ import {
   bgpSettingsToOps,
   blankBmpTarget,
   hasDistances,
+  restartedNeighbors,
   restartsAllSessions,
   type BgpDistances,
   type BgpSettings,
@@ -59,17 +60,24 @@ export default function BgpSettingsForm({ root, settings, peerGroups, isRouter }
           <Dampening {...form} />
           <ListenRanges {...form} peerGroups={peerGroups} />
           <Monitoring {...form} />
-          {restartsAllSessions(settings.committed, form.values) && (
-            <Alert color="yellow" py="xs">
-              {form.values.shutdown && !settings.committed.shutdown
-                ? 'The commit ends all sessions, and the routes from the neighbors are gone.'
-                : 'The commit restarts all sessions. The routes from the neighbors are gone until the sessions are up again.'}{' '}
-              If you need them to reach this app, use Safe apply.
-            </Alert>
-          )}
+          <RestartNote before={settings.committed} after={form.values} />
         </Stack>
       )}
     </SettingsForm>
+  )
+}
+
+function RestartNote({ before, after }: { before: BgpSettings; after: BgpSettings }) {
+  const neighbors = restartedNeighbors(before, after)
+  const isAll = restartsAllSessions(before, after)
+  if (!isAll && neighbors.length === 0) return null
+  return (
+    <Alert color="yellow" py="xs">
+      {isAll && after.shutdown && !before.shutdown
+        ? 'The commit ends all sessions, and the routes from the neighbors are gone.'
+        : `The commit restarts ${isAll ? 'all sessions' : `the sessions with neighbors ${neighbors.join(' and ')}`}. The routes from ${isAll ? 'the neighbors' : 'them'} are gone until the sessions are up again.`}{' '}
+      If you need them to reach this app, use Safe apply.
+    </Alert>
   )
 }
 
@@ -203,7 +211,7 @@ function Timers(form: Form) {
           placeholder="no wait"
           {...field('maxDelay')}
           error={numberError(values.maxDelay, 0, 3600)}
-          hint="Collects the routes of all neighbors before it chooses and announces any. VyOS 2025.11 does not have this option."
+          hint="Collects the routes of all neighbors before it chooses and announces any. Older versions of VyOS don't have this option."
         />
         <TextField
           label="For neighbors to connect (seconds)"
@@ -432,7 +440,7 @@ function Sessions({ isRouter, ...form }: Form & { isRouter: boolean }) {
       <CheckField
         label="Don't send router advertisements for neighbors on an interface"
         {...field('noAutoRa')}
-        hint="They are how such neighbors find each other. VyOS 2025.11 does not have this option."
+        hint="They are how such neighbors find each other. Older versions of VyOS don't have this option."
       />
       <SelectField
         label="Show AS numbers as"
@@ -440,7 +448,7 @@ function Sessions({ isRouter, ...form }: Form & { isRouter: boolean }) {
         labels={{ asdot: '1.10, but small ones like 64512', 'asdot+': '1.10, and small ones like 0.64512' }}
         empty="65546"
         {...field('asNotation')}
-        hint="Only in the output of the router. VyOS 2025.11 does not have this option."
+        hint="Only in the output of the router. Older versions of VyOS don't have this option."
       />
       {isRouter && (
         <SimpleGrid cols={COLUMNS} spacing="xs">
@@ -450,7 +458,7 @@ function Sessions({ isRouter, ...form }: Form & { isRouter: boolean }) {
             placeholder="10000"
             {...field('inputQueue')}
             error={numberError(values.inputQueue, 1, 4294967295)}
-            hint="Per neighbor, also in VRFs. More need more memory. VyOS 2025.11 does not have this option."
+            hint="Per neighbor, also in VRFs. More need more memory. Older versions of VyOS don't have this option."
           />
           <TextField
             label="Waiting messages, to be sent"
@@ -458,7 +466,7 @@ function Sessions({ isRouter, ...form }: Form & { isRouter: boolean }) {
             placeholder="10000"
             {...field('outputQueue')}
             error={numberError(values.outputQueue, 1, 4294967295)}
-            hint="Per neighbor, also in VRFs. More need more memory. VyOS 2025.11 does not have this option."
+            hint="Per neighbor, also in VRFs. More need more memory. Older versions of VyOS don't have this option."
           />
         </SimpleGrid>
       )}
@@ -622,6 +630,8 @@ function Dampening(form: Form) {
   const hasOthers = others.some((value) => value.trim())
   const otherError = (value: string, to: number) =>
     hasOthers && !value.trim() ? 'Enter all four, or only the half-life.' : numberError(value, 1, to)
+  const [suppress, reuse] = [values.dampeningSuppress, values.dampeningReuse]
+  const isTooLow = suppress.trim() !== '' && Number(suppress) < Number(reuse)
   return (
     <OptionGroup
       legend="Dampening of unstable routes"
@@ -649,14 +659,14 @@ function Dampening(form: Form) {
           inputMode="numeric"
           placeholder="2000"
           {...field('dampeningSuppress')}
-          error={otherError(values.dampeningSuppress, 20000)}
+          error={otherError(suppress, 20000) ?? (isTooLow && "Can't be lower than \"Use again below\".")}
         />
         <TextField
           label="Use again below (points)"
           inputMode="numeric"
           placeholder="750"
           {...field('dampeningReuse')}
-          error={otherError(values.dampeningReuse, 20000)}
+          error={otherError(reuse, 20000)}
         />
         <TextField
           label="Ignore at most (minutes)"
@@ -817,7 +827,7 @@ function BmpTargetFields({ target, change, isNew, names, submitted }: BmpTargetF
           label="Source interface"
           placeholder="automatic"
           {...field('sourceInterface')}
-          hint="VyOS 2026.11 and older don't have this option."
+          hint="Older versions of VyOS don't have this option."
         />
         <TextField
           label="First retry after (ms)"
@@ -842,7 +852,7 @@ function BmpTargetFields({ target, change, isNew, names, submitted }: BmpTargetF
                 key={kind}
                 label={`${family === 'ipv4' ? 'IPv4' : 'IPv6'} ${label}`}
                 {...field(`${family}${kind}`)}
-                hint={kind === 'Table' ? 'VyOS 2025.11 does not have this option.' : undefined}
+                hint={kind === 'Table' ? "Older versions of VyOS don't have this option." : undefined}
               />
             ))}
           </Stack>

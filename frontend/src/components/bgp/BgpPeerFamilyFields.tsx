@@ -18,7 +18,7 @@ interface BgpPeerFamilyFieldsProps {
   value: BgpPeerFamily
   onChange: (value: BgpPeerFamily) => void
   /** Why VyOS rejects some of the options for this neighbor. */
-  errors: { reflectorClient?: string; addpathPerAs?: string }
+  errors: { reflectorClient?: string; removePrivateAs?: string; asOverride?: string; addpathPerAs?: string }
 }
 
 /** The routes of one address family that a neighbor or peer group exchanges. */
@@ -143,6 +143,7 @@ export default function BgpPeerFamilyFields({ family, group, value, onChange, er
               )}
               <CheckField
                 {...check('removePrivateAs', 'Remove private AS numbers')}
+                error={errors.removePrivateAs}
                 hint="From the AS path of the routes that this neighbor gets. By default only if the path has no public ones."
               />
               {value.removePrivateAs && (
@@ -150,6 +151,7 @@ export default function BgpPeerFamilyFields({ family, group, value, onChange, er
               )}
               <CheckField
                 {...check('asOverride', "Replace the neighbor's AS number")}
+                error={errors.asOverride}
                 hint="Puts your own AS number in its place, so that several sites with the same AS number accept routes from each other."
               />
               <CheckField

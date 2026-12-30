@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
   bgpPeerToOps,
+  canBeReflectorClient,
   blankBgpPeer,
   blankBgpPeerFamily,
   filtersOf,
   isInternalAs,
+  neighborNameError,
   parseBgp,
   parseBgpPeers,
+  peerPasswordError,
   remoteAsError,
   restartsSession,
   ROUTER_PROTOCOLS,
@@ -93,6 +96,20 @@ describe('what the forms need to know about BGP', () => {
   it('checks the remote AS', () => {
     for (const value of ['', '1', '4294967294', 'external', 'internal', 'auto']) expect(remoteAsError(value)).toBeUndefined()
     for (const value of ['0', '4294967295', 'x']) expect(remoteAsError(value)).toMatch(/^Enter a number/)
+  })
+
+  it('tells interfaces from networks and names of hosts', () => {
+    for (const name of ['', '192.0.2.2', '2001:db8::2', 'eth1', 'eth1.10', 'bond0.10.20', 'enp0s3', 'pod-my_net', 'lo']) {
+      expect(neighborNameError(name)).toBeUndefined()
+    }
+    for (const name of ['192.0.2.2/32', '192.0.2', '2001:db8::2/128', 'router.example.com', 'r1.lan', 'eth 1']) {
+      expect(neighborNameError(name)).toMatch(/^Enter an address/)
+    }
+  })
+
+  it('checks the password', () => {
+    expect(['', 'se!cret'].map(peerPasswordError)).toEqual([undefined, undefined])
+    for (const password of ['my secret', "it's", 'a"b', 'a!!b']) expect(peerPasswordError(password)).toMatch(/^Can't contain/)
   })
 })
 
@@ -246,6 +263,11 @@ describe('what the settings of a neighbor mean', () => {
       undefined,
       undefined,
     ])
+  })
+
+  it('knows who can be a route reflector client', () => {
+    const ases = ['64512', 'internal', '', '64513', 'external', 'auto']
+    expect(ases.map((as) => canBeReflectorClient(as, '64512'))).toEqual([true, true, true, false, false, false])
   })
 
   it('finds the directions without a filter, also with those of the group', () => {

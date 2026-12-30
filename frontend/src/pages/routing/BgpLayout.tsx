@@ -2,6 +2,7 @@ import { Outlet } from 'react-router-dom'
 import AreaLayout from '../../components/AreaLayout'
 import BgpStartForm from '../../components/bgp/BgpStartForm'
 import CommitProblems from '../../components/CommitProblems'
+import LoadError from '../../components/LoadError'
 import LoadState from '../../components/LoadState'
 import ServiceSwitch from '../../components/ServiceSwitch'
 import { useBgp } from '../../hooks/useBgp'
@@ -20,9 +21,9 @@ export default function BgpLayout() {
 /** The pages of BGP, once it is switched on. */
 export function BgpPages({ root = ROUTER_PROTOCOLS }: { root?: string[] }) {
   const { bgp, node, loaded, isError } = useBgp(root)
-  const { rows: vrfRows } = useQueuedConfig('vrf')
+  const vrfConfig = useQueuedConfig('vrf')
   const vrfs = keptEntries(
-    vrfRows(
+    vrfConfig.rows(
       (vrf) =>
         childEntries(vrf, 'name')
           .filter(([, options]) => parseBgp(child(options, 'protocols')).enabled)
@@ -30,10 +31,16 @@ export function BgpPages({ root = ROUTER_PROTOCOLS }: { root?: string[] }) {
       ({ name }) => ['vrf', 'name', name, 'protocols', 'bgp'],
     ),
   ).map(({ name }) => name)
-  const isBlocked = root === ROUTER_PROTOCOLS && bgp.queued === 'deleted' && vrfs.length > 0
+  const isRouterDeleted = root === ROUTER_PROTOCOLS && bgp.queued === 'deleted'
+  const isBlocked = isRouterDeleted && vrfs.length > 0
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load the BGP configuration.">
+      {isRouterDeleted && vrfConfig.isError && !vrfConfig.loaded && (
+        <LoadError>
+          Failed to load the VRFs. BGP of the router has to stay as long as one of them uses BGP.
+        </LoadError>
+      )}
       <CommitProblems
         problems={isBlocked ? [`BGP of the router has to stay as long as a VRF uses BGP: ${vrfs.join(', ')}.`] : []}
       />
