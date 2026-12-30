@@ -1477,6 +1477,34 @@ the request comes from. The form of a fixed ARP entry warns about both, because 
 entry cuts them off. Behind a reverse proxy or NAT, the address isn't that of the user's
 device, and there is no such warning.
 
+## OSPF: what FRR does with the options
+
+VyOS commits some options that FRR ignores, and others that it can't remove again. Checked
+with two routers, one of them in a VRF, on the oldest supported release and on rolling:
+
+- The MD5 keys of a virtual link only work if area 0 has the authentication `md5`.
+  Otherwise the link comes up without any check. In 2025.11, the same is true for a
+  password and `plaintext-password`.
+- FRR rejects a virtual link in area 0 and in a stub area or NSSA. The commit fails, but
+  FRR has already taken over a part of it, and neighbors can be lost.
+- A new router ID only applies after a restart, as long as there are neighbors.
+  `capability opaque` restarts all neighbors at once.
+- If several access lists filter the same source of redistributed routes, only the last
+  one works. One that doesn't exist filters nothing.
+- After a summary with `no-advertise` is deleted, FRR announces it until the next change
+  of any routing protocol.
+- Segment routing, traffic engineering, LDP sync and opaque LSAs only work outside of VRFs.
+  FRR also copies traffic engineering and the prefixes and labels of segment routing into
+  the OSPF of each VRF, where VyOS can't remove them: it then rejects every later change of
+  a routing protocol.
+- VyOS can't delete a segment routing prefix with `explicit-null` or `no-php-flag`: the
+  option has to go one commit earlier. The same applies to a `global-block` other than
+  16000 to 23999 without a `local-block` of its own: it has to be set to these first.
+  Even after OSPF is deleted, FRR remembers the block.
+
+The live neighbors of a VRF come from `show ip ospf vrf <name> neighbor json` and the same
+for OSPFv3, which has no JSON.
+
 ## Route maps and access lists: what FRR does with them
 
 VyOS checks little here and hands the rules to FRR. Checked with real routes on

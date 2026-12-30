@@ -1,9 +1,10 @@
-import { Button, Fieldset, SimpleGrid, Stack } from '@mantine/core'
+import { Alert, Badge, Button, Fieldset, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
-import { newNameError, numberError, prefixError } from '../../lib/fieldChecks'
+import { ipAddressError, newNameError, numberError, prefixError } from '../../lib/fieldChecks'
 import {
   blankOspfArea,
   blankOspfRange,
+  blankOspfVirtualLink,
   ospfAreaIdError,
   ospfAreaPath,
   ospfAreaToOps,
@@ -11,28 +12,30 @@ import {
   type OspfAreaValues,
   type OspfInterface,
   type OspfRange,
-  type OspfVersion,
+  type OspfVirtualLink,
 } from '../../lib/ospfForm'
 import type { Queued } from '../../lib/queuedRows'
 import { compareNames } from '../../lib/sortable'
 import { queueChanges } from '../../store/pendingChanges'
+import OptionGroup from '../bgp/OptionGroup'
 import CheckField from '../CheckField'
 import DataTable, { type Column } from '../DataTable'
 import DeleteAction from '../DeleteAction'
 import EntriesField from '../EntriesField'
+import EntryNameField from '../EntryNameField'
 import FormDrawer from '../FormDrawer'
 import ListField from '../ListField'
+import PolicyNameField from '../PolicyNameField'
 import RowAction from '../RowAction'
 import Section from '../Section'
 import SelectField from '../SelectField'
 import TextField from '../TextField'
+import OspfAuthenticationFields from './OspfAuthenticationFields'
+import type { OspfScope } from './OspfProcess'
 
 const MAX_COST = 16777215
 
-interface OspfAreaSectionProps {
-  version: OspfVersion
-  /** Such as "OSPFv3". */
-  name: string
+interface OspfAreaSectionProps extends OspfScope {
   areas: Queued<OspfArea>[]
   interfaces: Queued<OspfInterface>[]
 }
@@ -48,7 +51,7 @@ const describeRange = ({ prefix, notAdvertise, cost, substitute }: OspfRange) =>
     .join(' ')
 
 export default function OspfAreaSection(props: OspfAreaSectionProps) {
-  const { version, name, areas } = props
+  const { base, version, name, place, areas } = props
   const [form, setForm] = useState<{ area?: OspfArea }>()
 
   const columns: Column<OspfArea>[] = [
@@ -61,6 +64,15 @@ export default function OspfAreaSection(props: OspfAreaSectionProps) {
         ]
       : []),
     { label: 'Ranges', render: (area) => area.ranges.map(describeRange).join(', '), mono: true },
+    ...(areas.some((area) => area.virtualLinks.length > 0)
+      ? [
+          {
+            label: 'Virtual links',
+            render: (area: OspfArea) => area.virtualLinks.map(({ router }) => router).join(', '),
+            mono: true,
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -77,14 +89,15 @@ export default function OspfAreaSection(props: OspfAreaSectionProps) {
         rows={areas}
         rowKey={(area) => area.id}
         columns={columns}
+        badges={(area) => (area.importList || area.exportList) && <Badge color="gray">Filtered</Badge>}
         actions={(area) => {
-          const target = `${name} area ${area.id}`
+          const target = `${name} area ${area.id}${place}`
           return (
             <>
               {area.queued !== 'deleted' && (
                 <RowAction kind="edit" target={target} onClick={() => setForm({ area })} />
               )}
-              <DeleteAction row={area} path={ospfAreaPath(version, area.id)} target={target} />
+              <DeleteAction row={area} path={ospfAreaPath(base, version, area.id)} target={target} />
             </>
           )
         }}
@@ -101,13 +114,13 @@ interface AreaFormProps extends OspfAreaSectionProps {
   onClose: () => void
 }
 
-function AreaForm({ version, name, areas, interfaces, area, onClose }: AreaFormProps) {
+function AreaForm({ base, version, name, place, areas, interfaces, area, onClose }: AreaFormProps) {
   const [idInput, setId] = useState(area?.id ?? (areas.length === 0 ? '0' : ''))
   const [values, setValues] = useState<OspfAreaValues>(area ?? blankOspfArea())
 
   const ipv6 = version === 'ospfv3'
   const id = idInput.trim()
-  const ops = ospfAreaToOps(version, id, area, values)
+  const ops = ospfAreaToOps(base, version, id, area, values)
   const withArea = interfaces.filter((iface) => iface.area && iface.queued !== 'deleted')
 
   function field<K extends keyof OspfAreaValues>(key: K) {
@@ -142,11 +155,21 @@ function AreaForm({ version, name, areas, interfaces, area, onClose }: AreaFormP
     return prefixError(prefix, ipv6)
   }
 
+  const isBackbone = (id: string) => id === '0' || id === '0.0.0.0'
+
+  function linksError() {
+    if (values.virtualLinks.length === 0) return
+    if (isBackbone(id)) return 'Not possible in area 0. Add the link to the area between the two routers.'
+    if (['stub', 'nssa'].includes(values.type)) return `Not possible in an area of the type ${values.type}.`
+  }
+
+  const backbone = areas.find((other) => isBackbone(other.id) && other.queued !== 'deleted')
+
   return (
     <FormDrawer
-      title={area ? `Edit ${name} area ${id}` : `Add ${name} area`}
-      dirty={area ? ops.length > 0 : ops.length > 1 || ops[0].path.length > ospfAreaPath(version, id).length}
-      onSubmit={() => queueChanges(ops, { kind: area ? 'changed' : 'new', text: `${name} area ${id}` })}
+      title={area ? `Edit ${name} area ${id}${place}` : `Add ${name} area${place}`}
+      dirty={area ? ops.length > 0 : ops.length > 1 || ops[0].path.length > ospfAreaPath(base, version, id).length}
+      onSubmit={() => queueChanges(ops, { kind: area ? 'changed' : 'new', text: `${name} area ${id}${place}` })}
       onClose={onClose}
     >
       {(submitted) => (
@@ -195,7 +218,7 @@ function AreaForm({ version, name, areas, interfaces, area, onClose }: AreaFormP
                 options={['stub', 'nssa']}
                 empty="Normal"
                 {...field('type')}
-                hint="A stub area gets a default route instead of external routes. An NSSA is like it, but can have external routes of its own. Area 0 has to be normal."
+                hint="A stub area gets a default route instead of external routes. An NSSA is like it, but can have external routes of its own. Area 0 has to be normal. Set the same on all routers of the area, or they are no longer neighbors."
               />
               {['stub', 'nssa'].includes(values.type) && (
                 <>
@@ -270,14 +293,155 @@ function AreaForm({ version, name, areas, interfaces, area, onClose }: AreaFormP
                 <CheckField
                   label="Don't announce"
                   value={range.notAdvertise}
-                  onChange={(notAdvertise) => updateRange({ notAdvertise })}
+                  onChange={(notAdvertise) =>
+                    updateRange({ notAdvertise, advertise: range.advertise && !notAdvertise })
+                  }
                   hint="Hides the networks in the range from other areas."
                 />
               </Stack>
             )}
           </EntriesField>
+
+          <OptionGroup legend="Filters between areas" values={values} keys={['importList', 'exportList']}>
+            {(
+              [
+                ['importList', 'Networks from other areas', 'Decides which networks of other areas this one gets.'],
+                ['exportList', 'Networks for other areas', 'Decides which networks of this area others get.'],
+              ] as const
+            ).map(([key, label, hint]) => (
+              <PolicyNameField
+                key={key}
+                label={label}
+                node={ipv6 ? 'access-list6' : 'access-list'}
+                placeholder="all"
+                ifMissing={ipv6 ? 'Until there is one, nothing is filtered.' : undefined}
+                {...field(key)}
+                hint={`An access list. ${hint} Only works on a router that is in both areas, after up to half a minute.`}
+              />
+            ))}
+          </OptionGroup>
+
+          {!ipv6 && (
+            <>
+              <OptionGroup legend="Virtual links" values={values} keys={['virtualLinks']}>
+                <EntriesField
+                  legend="Routers at the other end"
+                  entryName="virtual link"
+                  {...field('virtualLinks')}
+                  entries={values.virtualLinks}
+                  blank={blankOspfVirtualLink}
+                  error={linksError()}
+                >
+                  {(link, updateLink, isNew) => (
+                    <VirtualLinkFields
+                      link={link}
+                      update={updateLink}
+                      isNew={isNew}
+                      links={values.virtualLinks}
+                      saved={area?.virtualLinks.find(({ router }) => !isNew && router === link.router)}
+                      path={[...ospfAreaPath(base, version, id), 'virtual-link', link.router.trim()]}
+                      backboneMethod={backbone?.authentication ?? ''}
+                      submitted={submitted}
+                    />
+                  )}
+                </EntriesField>
+              </OptionGroup>
+              <OptionGroup legend="Shortcut" values={values} keys={['shortcut']}>
+                <SelectField
+                  label="Direct routes through this area"
+                  options={['enable', 'disable']}
+                  labels={{ enable: 'Allowed', disable: 'Not allowed', default: 'Default' }}
+                  empty="Default"
+                  {...field('shortcut')}
+                  hint="Lets traffic between other areas take this one instead of area 0. Only if the settings have the type shortcut for border routers."
+                />
+              </OptionGroup>
+            </>
+          )}
         </Stack>
       )}
     </FormDrawer>
+  )
+}
+
+interface VirtualLinkFieldsProps {
+  link: OspfVirtualLink
+  update: (values: Partial<OspfVirtualLink>) => void
+  isNew: boolean
+  links: OspfVirtualLink[]
+  /** As it was when the form opened. */
+  saved?: OspfVirtualLink
+  path: string[]
+  /** The authentication of area 0. */
+  backboneMethod: string
+  submitted: boolean
+}
+
+const LINK_TIMERS = [
+  { key: 'helloInterval', label: 'Hello interval (seconds)', placeholder: '10', from: 1, to: 65535 },
+  { key: 'deadInterval', label: 'Dead interval (seconds)', placeholder: '40', from: 1, to: 65535 },
+  { key: 'retransmitInterval', label: 'Retransmit interval (seconds)', placeholder: '5', from: 1, to: 65535 },
+  { key: 'transmitDelay', label: 'Transmit delay (seconds)', placeholder: '1', from: 1, to: 65535 },
+  { key: 'retransmitWindow', label: 'Retransmit window (ms)', placeholder: '50', from: 20, to: 1000 },
+] as const
+
+function VirtualLinkFields({
+  link,
+  update,
+  isNew,
+  links,
+  saved,
+  path,
+  backboneMethod,
+  submitted,
+}: VirtualLinkFieldsProps) {
+  const { authentication } = link
+
+  return (
+    <Stack gap="xs">
+      <EntryNameField
+        label="Router ID"
+        names={links.map(({ router }) => router)}
+        value={link.router}
+        onChange={(router) => update({ router })}
+        isNew={isNew}
+        submitted={submitted}
+        placeholder="192.0.2.2"
+        check={(router) => ipAddressError(router, 'IPv4')}
+        hint="Of a router in this area that is also in area 0, or has another way to it. It needs a virtual link back to this router."
+      />
+      <OspfAuthenticationFields
+        values={link}
+        onChange={update}
+        submitted={submitted}
+        saved={saved}
+        path={[...path, 'authentication']}
+        empty="As set for area 0"
+        hint="Has to be the same on both ends. Null switches it off; older versions of VyOS don't have it."
+      />
+      {['md5', 'plaintext-password'].includes(authentication) && backboneMethod !== authentication && (
+        <Alert color="yellow" py="xs">
+          {authentication === 'md5'
+            ? 'VyOS only uses the keys if area 0 has the authentication md5. Until then, the link works without a check, and everyone can pretend to be the other end.'
+            : 'Older versions of VyOS only use the password if area 0 has the authentication plaintext-password. Until then, the link works without a check.'}
+        </Alert>
+      )}
+      <OptionGroup legend="Timers" values={link} keys={LINK_TIMERS.map(({ key }) => key)}>
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+          {LINK_TIMERS.map(({ key, label, placeholder, from, to }) => (
+            <TextField
+              key={key}
+              label={label}
+              inputMode="numeric"
+              placeholder={placeholder}
+              value={link[key]}
+              onChange={(value) => update({ [key]: value })}
+              error={numberError(link[key], from, to)}
+              hint={key.endsWith('Interval') && key !== 'retransmitInterval' ? 'Has to be the same on both ends.' : undefined}
+            />
+          ))}
+        </SimpleGrid>
+      </OptionGroup>
+    </Stack>
   )
 }

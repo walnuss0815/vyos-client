@@ -969,8 +969,8 @@ export interface OspfNeighbor {
   stateFor?: string
 }
 
-export function getOspfNeighbors(version: 'ospf' | 'ospfv3'): Promise<{ neighbors: OspfNeighbor[] }> {
-  return apiRequest(`/api/protocols/${version}/neighbors`)
+export function getOspfNeighbors(version: 'ospf' | 'ospfv3', vrf: string): Promise<{ neighbors: OspfNeighbor[] }> {
+  return apiRequest(`/api/protocols/${version}/neighbors`, { query: { vrf: vrf || undefined } })
 }
 
 /** A BFD session on the router, also one that a route or a routing protocol

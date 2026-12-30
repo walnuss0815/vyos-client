@@ -48,8 +48,8 @@ export function useHints(): { hints: Hint[]; unchecked: string[] } {
   const bgp = useBgpNeighborStates()
   const protocols = bgp.config
   const isOspfEnabled = (version: OspfVersion) => parseOspf(protocols.data?.data, version).enabled
-  const ospf = useOspfNeighbors('ospf', isOspfEnabled('ospf'))
-  const ospfv3 = useOspfNeighbors('ospfv3', isOspfEnabled('ospfv3'))
+  const ospf = useOspfNeighbors('ospf', '', isOspfEnabled('ospf'))
+  const ospfv3 = useOspfNeighbors('ospfv3', '', isOspfEnabled('ospfv3'))
   const interfaces = useInterfaces()
   const disks = useDiskCheck()
   const store = useHintsStore()

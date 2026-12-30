@@ -41,6 +41,9 @@ interface RedistributionSectionProps {
   metricTypes?: boolean
   /** Whether the form has route maps. */
   routeMaps?: boolean
+  /** Whether VyOS rejects a route map that doesn't exist. It never does for
+   * another routing table. */
+  needsRouteMaps?: boolean
   /** Offers other routing tables as a source: which versions of VyOS can't do
    * that. */
   tables?: string
@@ -117,6 +120,7 @@ function SourceForm({
   maxMetric,
   metricTypes,
   routeMaps,
+  needsRouteMaps,
   tables,
   entry,
   entries,
@@ -197,7 +201,7 @@ function SourceForm({
             <PolicyNameField
               label="Route map"
               node="route-map"
-              ifMissing="Until there is one, no routes are taken over."
+              ifMissing={needsRouteMaps && !isTable ? undefined : 'Until there is one, no routes are taken over.'}
               {...field('routeMap')}
               hint="Decides which routes are taken over, and can change them. Without one, all of them are."
             />

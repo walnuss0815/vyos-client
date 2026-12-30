@@ -121,7 +121,7 @@ func TestShowOSPFNeighbors(t *testing.T) {
     ]
   }
 }`
-	got, err := c.ShowOSPFNeighbors(context.Background())
+	got, err := c.ShowOSPFNeighbors(context.Background(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,16 +136,16 @@ func TestShowOSPFNeighbors(t *testing.T) {
 	}
 
 	fake.ShowOutputs["ip ospf neighbor json"] = "{\n  \"neighbors\":{\n  }\n}\n"
-	if got, err := c.ShowOSPFNeighbors(context.Background()); err != nil || got == nil || len(got) != 0 {
+	if got, err := c.ShowOSPFNeighbors(context.Background(), ""); err != nil || got == nil || len(got) != 0 {
 		t.Errorf("without neighbors = %v, %v, want an empty list", got, err)
 	}
 	fake.ShowOutputs["ip ospf neighbor json"] = "{\n}\n"
-	if _, err := c.ShowOSPFNeighbors(context.Background()); !errors.Is(err, vyos.ErrNotConfigured) {
+	if _, err := c.ShowOSPFNeighbors(context.Background(), ""); !errors.Is(err, vyos.ErrNotConfigured) {
 		t.Errorf("without OSPF: err = %v, want ErrNotConfigured", err)
 	}
 	for _, text := range []string{"", "ospfd is not running\n"} {
 		fake.ShowOutputs["ip ospf neighbor json"] = text
-		if got, err := c.ShowOSPFNeighbors(context.Background()); err == nil || errors.Is(err, vyos.ErrNotConfigured) {
+		if got, err := c.ShowOSPFNeighbors(context.Background(), ""); err == nil || errors.Is(err, vyos.ErrNotConfigured) {
 			t.Errorf("%q = %v, %v, want another error", text, got, err)
 		}
 	}
@@ -158,7 +158,7 @@ func TestShowOSPFv3Neighbors(t *testing.T) {
 		"192.0.2.2         1    00:00:39     Full/DR              00:00:55 eth1[DROther]\n" +
 		"192.0.2.3         1    00:00:31   Twoway/DROther       1d02:03:04 eth1[DROther]\n" +
 		"192.0.2.4         1    00:00:38 ExChange/PointToPoint    00:00:03 eth2.10[PointToPoint]\n\n"
-	got, err := c.ShowOSPFv3Neighbors(context.Background())
+	got, err := c.ShowOSPFv3Neighbors(context.Background(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,17 +172,43 @@ func TestShowOSPFv3Neighbors(t *testing.T) {
 	}
 
 	fake.ShowOutputs["ipv6 ospfv3 neighbor"] = header
-	if got, err := c.ShowOSPFv3Neighbors(context.Background()); err != nil || got == nil || len(got) != 0 {
+	if got, err := c.ShowOSPFv3Neighbors(context.Background(), ""); err != nil || got == nil || len(got) != 0 {
 		t.Errorf("without neighbors = %v, %v, want an empty list", got, err)
 	}
 	fake.ShowOutputs["ipv6 ospfv3 neighbor"] = "% OSPFv3 instance not found\n"
-	if _, err := c.ShowOSPFv3Neighbors(context.Background()); !errors.Is(err, vyos.ErrNotConfigured) {
+	if _, err := c.ShowOSPFv3Neighbors(context.Background(), ""); !errors.Is(err, vyos.ErrNotConfigured) {
 		t.Errorf("without OSPFv3: err = %v, want ErrNotConfigured", err)
 	}
 	for _, text := range []string{"", "ospf6d is not running\n", header + "192.0.2.2 1 Full/DR eth1[BDR]\n"} {
 		fake.ShowOutputs["ipv6 ospfv3 neighbor"] = text
-		if got, err := c.ShowOSPFv3Neighbors(context.Background()); err == nil || errors.Is(err, vyos.ErrNotConfigured) {
+		if got, err := c.ShowOSPFv3Neighbors(context.Background(), ""); err == nil || errors.Is(err, vyos.ErrNotConfigured) {
 			t.Errorf("%q = %v, %v, want another error", text, got, err)
+		}
+	}
+}
+
+func TestShowOSPFNeighbors_VRF(t *testing.T) {
+	fake, c := newNeighborClient(t)
+	fake.ShowOutputs["ip ospf vrf red neighbor json"] = `{"red": {"vrfName": "red", "vrfId": 5, "neighbors": {
+		"192.0.2.2": [{"nbrState": "Full/DR", "upTimeInMsec": 55218, "ifaceName": "eth1:192.0.2.1"}]
+	}}}`
+	fake.ShowOutputs["ipv6 ospfv3 vrf red neighbor"] = "Neighbor ID     Pri    DeadTime    State/IfState         Duration I/F[State]\n" +
+		"192.0.2.2         1    00:00:39     Full/DR              00:00:55 eth1[BDR]\n"
+	fake.ShowOutputs["ip ospf vrf blue neighbor json"] = "{\n}\n"
+	fake.ShowOutputs["ipv6 ospfv3 vrf blue neighbor"] = "% OSPFv3 instance not found\n"
+
+	want := []vyos.OSPFNeighbor{{RouterID: "192.0.2.2", Interface: "eth1", State: "Full", Role: "DR", StateFor: "00:00:55"}}
+	for name, show := range map[string]func(context.Context, string) ([]vyos.OSPFNeighbor, error){
+		"OSPF": c.ShowOSPFNeighbors, "OSPFv3": c.ShowOSPFv3Neighbors,
+	} {
+		if got, err := show(context.Background(), "red"); err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("%s = %+v, %v, want %+v", name, got, err, want)
+		}
+		if _, err := show(context.Background(), "blue"); !errors.Is(err, vyos.ErrNotConfigured) {
+			t.Errorf("a VRF without %s: err = %v, want ErrNotConfigured", name, err)
+		}
+		if _, err := show(context.Background(), "red json"); err == nil {
+			t.Errorf("%s took an invalid VRF name", name)
 		}
 	}
 }

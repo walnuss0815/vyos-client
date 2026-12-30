@@ -8,9 +8,15 @@ import type { ConfigOp } from './vyosApi'
  * with its own configuration and slightly different options. */
 export type OspfVersion = 'ospf' | 'ospfv3'
 
-export const ospfPath = (version: OspfVersion, ...rest: string[]) => ['protocols', version, ...rest]
-export const ospfAreaPath = (version: OspfVersion, id: string) => ospfPath(version, 'area', id)
-export const ospfInterfacePath = (version: OspfVersion, name: string) => ospfPath(version, 'interface', name)
+/** `base` is where the routing protocols are, see VrfScope. */
+export const ospfPath = (base: string[], version: OspfVersion, ...rest: string[]) => [...base, version, ...rest]
+export const ospfAreaPath = (base: string[], version: OspfVersion, id: string) => ospfPath(base, version, 'area', id)
+export const ospfInterfacePath = (base: string[], version: OspfVersion, name: string) =>
+  ospfPath(base, version, 'interface', name)
+
+export const parseOspf = (protocols: unknown, version: OspfVersion) => ({
+  enabled: child(protocols, version) !== undefined,
+})
 
 export const OSPF_NETWORK_TYPES: Record<OspfVersion, string[]> = {
   ospf: ['broadcast', 'non-broadcast', 'point-to-multipoint', 'point-to-point'],
@@ -34,91 +40,68 @@ function orBareNode(ops: ConfigOp[], isNew: boolean, path: string[]): ConfigOp[]
   return isNew && ops.length === 0 ? [{ op: 'set', path }] : ops
 }
 
-// --- settings -----------------------------------------------------------------
+// --- authentication -----------------------------------------------------------
 
-/** Announces a default route. An empty node does that too. */
-export interface OspfDefaultRoute {
-  active: boolean
-  always: boolean
-  metric: string
-  metricType: string
+export interface OspfKey {
+  id: string
+  key: Secret
 }
 
-export interface OspfSettings {
-  routerId: string
-  referenceBandwidth: string
-  /** OSPFv2 only. */
-  defaultMetric: string
-  distance: string
-  distanceExternal: string
-  distanceInterArea: string
-  distanceIntraArea: string
-  defaultRoute: OspfDefaultRoute
+/** Of an interface or a virtual link. */
+export interface OspfAuthentication {
+  /** "plaintext-password", "md5", "null" or nothing to do it like the area. */
+  authentication: string
+  password: Secret
+  hasPassword: boolean
+  keys: OspfKey[]
 }
 
-export interface Ospf extends OspfSettings {
-  enabled: boolean
-}
-
-const settingsPaths = (version: OspfVersion): FieldPaths<OspfSettings> => ({
-  routerId: ['parameters', 'router-id'],
-  referenceBandwidth: ['auto-cost', 'reference-bandwidth'],
-  defaultMetric: ['default-metric'],
-  distance: ['distance', 'global'],
-  distanceExternal: ['distance', version, 'external'],
-  distanceInterArea: ['distance', version, 'inter-area'],
-  distanceIntraArea: ['distance', version, 'intra-area'],
+const blankAuthentication = (): OspfAuthentication => ({
+  authentication: '',
+  password: undefined,
+  hasPassword: false,
+  keys: [],
 })
 
-const DEFAULT_ROUTE_PATHS: FieldPaths<OspfDefaultRoute> = {
-  active: [],
-  always: ['always'],
-  metric: ['metric'],
-  metricType: ['metric-type'],
-}
-
-export const blankOspfDefaultRoute = (): OspfDefaultRoute => ({
-  active: false,
-  always: false,
-  metric: '',
-  metricType: '',
-})
-
-export function parseOspf(protocols: unknown, version: OspfVersion): Ospf {
-  const ospf = child(protocols, version)
-  const originate = child(child(ospf, 'default-information'), 'originate')
+function parseAuthentication(node: unknown): OspfAuthentication {
+  const authentication = child(node, 'authentication')
   return {
-    ...readFields<OspfSettings>(
-      ospf,
-      {
-        routerId: '',
-        referenceBandwidth: '',
-        defaultMetric: '',
-        distance: '',
-        distanceExternal: '',
-        distanceInterArea: '',
-        distanceIntraArea: '',
-        defaultRoute: blankOspfDefaultRoute(),
-      },
-      settingsPaths(version),
-    ),
-    defaultRoute: readFields(originate, blankOspfDefaultRoute(), DEFAULT_ROUTE_PATHS),
-    enabled: ospf !== undefined,
+    authentication:
+      ['plaintext-password', 'md5', 'null'].find((mode) => child(authentication, mode) !== undefined) ?? '',
+    password: undefined,
+    hasPassword: child(authentication, 'plaintext-password') !== undefined,
+    keys: parseNamed(authentication, ['md5', 'key-id'], (id) => ({ id, key: undefined })),
   }
 }
 
-export function ospfSettingsToOps(version: OspfVersion, before: OspfSettings, after: OspfSettings): ConfigOp[] {
-  return [
-    // FRR rejects the command that VyOS makes of an empty distance.
-    ...fieldOps<OspfSettings>(ospfPath(version), before, after, settingsPaths(version), [['distance', version]]),
-    ...fieldOps(
-      ospfPath(version, 'default-information', 'originate'),
-      before.defaultRoute,
-      after.defaultRoute.active ? after.defaultRoute : blankOspfDefaultRoute(),
-      DEFAULT_ROUTE_PATHS,
-      [[]],
-    ),
-  ]
+/** VyOS accepts only one kind of authentication at a time. */
+function authenticationOps(path: string[], before: OspfAuthentication, after: OspfAuthentication): ConfigOp[] {
+  const changed = before.authentication !== after.authentication
+  const ops: ConfigOp[] = changed && before.authentication ? [{ op: 'delete', path }] : []
+  switch (after.authentication) {
+    case 'plaintext-password':
+      return [...ops, ...passwordOps(path, after.password)]
+    case 'md5':
+      return [
+        ...ops,
+        ...entryOps<OspfKey, 'id'>({
+          path: [...path, 'md5', 'key-id'],
+          id: 'id',
+          before: changed ? [] : before.keys,
+          after: after.keys,
+          blank: { key: undefined },
+          fields: { key: ['md5-key'] },
+        }),
+      ]
+    case 'null':
+      return changed ? [...ops, { op: 'set', path: [...path, 'null'] }] : ops
+    default:
+      return ops
+  }
+}
+
+function passwordOps(path: string[], password: Secret): ConfigOp[] {
+  return fieldOps<{ password: Secret }>(path, { password: undefined }, { password }, { password: ['plaintext-password'] })
 }
 
 // --- areas --------------------------------------------------------------------
@@ -126,6 +109,8 @@ export function ospfSettingsToOps(version: OspfVersion, before: OspfSettings, af
 export interface OspfRange {
   prefix: string
   notAdvertise: boolean
+  /** OSPFv3 only, and the same as neither of both. */
+  advertise: boolean
   /** OSPFv2 only, like `substitute`. */
   cost: string
   substitute: string
@@ -141,6 +126,17 @@ interface AreaTypeOptions {
   originateDefault: boolean
 }
 
+/** Connects an area to area 0 through another one. OSPFv2 only. */
+export interface OspfVirtualLink extends OspfAuthentication {
+  /** The router ID of the other end. */
+  router: string
+  helloInterval: string
+  deadInterval: string
+  retransmitInterval: string
+  retransmitWindow: string
+  transmitDelay: string
+}
+
 export interface OspfAreaValues extends AreaTypeOptions {
   /** "stub", "nssa" or nothing for a normal area. */
   type: string
@@ -148,15 +144,26 @@ export interface OspfAreaValues extends AreaTypeOptions {
   networks: string[]
   authentication: string
   ranges: OspfRange[]
+  /** Access lists for the networks from and for other areas. */
+  importList: string
+  exportList: string
+  /** OSPFv2 only, like `virtualLinks`. */
+  shortcut: string
+  virtualLinks: OspfVirtualLink[]
 }
 
 export interface OspfArea extends OspfAreaValues {
   id: string
 }
 
-const AREA_PATHS: FieldPaths<Pick<OspfAreaValues, 'networks' | 'authentication'>> = {
+type PlainAreaFields = Pick<OspfAreaValues, 'networks' | 'authentication' | 'importList' | 'exportList' | 'shortcut'>
+
+const AREA_PATHS: FieldPaths<PlainAreaFields> = {
   networks: ['network'],
   authentication: ['authentication'],
+  importList: ['import-list'],
+  exportList: ['export-list'],
+  shortcut: ['shortcut'],
 }
 
 const AREA_TYPE_PATHS: FieldPaths<AreaTypeOptions> = {
@@ -168,8 +175,19 @@ const AREA_TYPE_PATHS: FieldPaths<AreaTypeOptions> = {
 
 const RANGE_PATHS: FieldPaths<Omit<OspfRange, 'prefix'>> = {
   notAdvertise: ['not-advertise'],
+  advertise: ['advertise'],
   cost: ['cost'],
   substitute: ['substitute'],
+}
+
+type LinkTimers = Omit<OspfVirtualLink, 'router' | keyof OspfAuthentication>
+
+const LINK_PATHS: FieldPaths<LinkTimers> = {
+  helloInterval: ['hello-interval'],
+  deadInterval: ['dead-interval'],
+  retransmitInterval: ['retransmit-interval'],
+  retransmitWindow: ['retransmit-window'],
+  transmitDelay: ['transmit-delay'],
 }
 
 const blankAreaTypeOptions = (): AreaTypeOptions => ({
@@ -179,7 +197,23 @@ const blankAreaTypeOptions = (): AreaTypeOptions => ({
   originateDefault: false,
 })
 
-export const blankOspfRange = (): OspfRange => ({ prefix: '', notAdvertise: false, cost: '', substitute: '' })
+export const blankOspfRange = (): OspfRange => ({
+  prefix: '',
+  notAdvertise: false,
+  advertise: false,
+  cost: '',
+  substitute: '',
+})
+
+export const blankOspfVirtualLink = (): OspfVirtualLink => ({
+  ...blankAuthentication(),
+  router: '',
+  helloInterval: '',
+  deadInterval: '',
+  retransmitInterval: '',
+  retransmitWindow: '',
+  transmitDelay: '',
+})
 
 export const blankOspfArea = (): OspfAreaValues => ({
   ...blankAreaTypeOptions(),
@@ -187,6 +221,10 @@ export const blankOspfArea = (): OspfAreaValues => ({
   networks: [],
   authentication: '',
   ranges: [],
+  importList: '',
+  exportList: '',
+  shortcut: '',
+  virtualLinks: [],
 })
 
 export function parseOspfAreas(protocols: unknown, version: OspfVersion): OspfArea[] {
@@ -195,12 +233,17 @@ export function parseOspfAreas(protocols: unknown, version: OspfVersion): OspfAr
     const type = Object.keys(isRecord(types) ? types : {})[0] ?? ''
     return {
       ...blankOspfArea(),
-      ...readFields(node, { networks: [] as string[], authentication: '' }, AREA_PATHS),
+      ...readFields<PlainAreaFields>(node, blankOspfArea(), AREA_PATHS),
       ...readFields(child(types, type), blankAreaTypeOptions(), AREA_TYPE_PATHS),
       type,
       ranges: parseNamed(node, ['range'], (prefix, range) => ({
         ...readFields<Omit<OspfRange, 'prefix'>>(range, blankOspfRange(), RANGE_PATHS),
         prefix,
+      })),
+      virtualLinks: parseNamed(node, ['virtual-link'], (router, link) => ({
+        ...readFields<LinkTimers>(link, blankOspfVirtualLink(), LINK_PATHS),
+        ...parseAuthentication(link),
+        router,
       })),
       id,
     }
@@ -208,26 +251,46 @@ export function parseOspfAreas(protocols: unknown, version: OspfVersion): OspfAr
 }
 
 export function ospfAreaToOps(
+  root: string[],
   version: OspfVersion,
   id: string,
   before: OspfArea | undefined,
   after: OspfAreaValues,
 ): ConfigOp[] {
-  const base = ospfAreaPath(version, id)
+  const base = ospfAreaPath(root, version, id)
   const old = before ?? blankOspfArea()
   const ops = [
-    ...fieldOps(base, old, after, AREA_PATHS),
+    ...fieldOps<PlainAreaFields>(base, old, after, AREA_PATHS),
     ...areaTypeOps(version, [...base, 'area-type'], old, after),
     ...entryOps({
       path: [...base, 'range'],
       id: 'prefix',
       before: old.ranges,
       after: after.ranges,
-      blank: { notAdvertise: false, cost: '', substitute: '' },
+      blank: blankOspfRange(),
       fields: RANGE_PATHS,
     }),
+    ...virtualLinkOps([...base, 'virtual-link'], old.virtualLinks, after.virtualLinks),
   ]
   return orBareNode(ops, !before, base)
+}
+
+function virtualLinkOps(path: string[], before: OspfVirtualLink[], after: OspfVirtualLink[]): ConfigOp[] {
+  const isKept = ({ router }: OspfVirtualLink) => after.some((link) => link.router.trim() === router)
+  return [
+    ...before.filter((link) => !isKept(link)).map(({ router }): ConfigOp => ({ op: 'delete', path: [...path, router] })),
+    ...after.flatMap((link) => {
+      const router = link.router.trim()
+      const base = [...path, router]
+      const existing = before.find((other) => other.router === router)
+      const old = existing ?? blankOspfVirtualLink()
+      const ops = [
+        ...fieldOps<LinkTimers>(base, old, link, LINK_PATHS),
+        ...authenticationOps([...base, 'authentication'], old, link),
+      ]
+      return orBareNode(ops, !existing, base)
+    }),
+  ]
 }
 
 function areaTypeOps(version: OspfVersion, path: string[], before: OspfAreaValues, after: OspfAreaValues): ConfigOp[] {
@@ -255,12 +318,7 @@ export function ospfAreaIdError(input: string): string | undefined {
 
 // --- interfaces ---------------------------------------------------------------
 
-interface OspfKey {
-  id: string
-  key: Secret
-}
-
-export interface OspfInterfaceValues {
+export interface OspfInterfaceValues extends OspfAuthentication {
   area: string
   cost: string
   priority: string
@@ -268,23 +326,29 @@ export interface OspfInterfaceValues {
   deadInterval: string
   networkType: string
   passive: boolean
+  /** OSPFv2 only: an exception from `passive-interface default`. */
+  neverPassive: boolean
   mtuIgnore: boolean
   bfd: boolean
-  /** OSPFv2 only: "plaintext-password", "md5", "null" or nothing to do it
-   * like the area. */
-  authentication: string
-  password: Secret
-  keys: OspfKey[]
+  bfdProfile: string
+  retransmitInterval: string
+  transmitDelay: string
+  /** OSPFv2 only, like the next four. */
+  helloMultiplier: string
+  retransmitWindow: string
+  bandwidth: string
+  ldpSyncOff: boolean
+  ldpSyncHolddown: string
+  /** OSPFv3 only, like `mtu`. */
+  instanceId: string
+  mtu: string
 }
 
 export interface OspfInterface extends OspfInterfaceValues {
   name: string
-  hasPassword: boolean
-  /** Whether it is an exception from `passive-interface default`. */
-  neverPassive: boolean
 }
 
-type PlainFields = Omit<OspfInterfaceValues, 'authentication' | 'password'>
+type PlainFields = Omit<OspfInterfaceValues, keyof OspfAuthentication | 'passive' | 'neverPassive'>
 
 const INTERFACE_PATHS: FieldPaths<PlainFields> = {
   area: ['area'],
@@ -293,12 +357,22 @@ const INTERFACE_PATHS: FieldPaths<PlainFields> = {
   helloInterval: ['hello-interval'],
   deadInterval: ['dead-interval'],
   networkType: ['network'],
-  passive: ['passive'],
   mtuIgnore: ['mtu-ignore'],
   bfd: ['bfd'],
+  bfdProfile: ['bfd', 'profile'],
+  retransmitInterval: ['retransmit-interval'],
+  transmitDelay: ['transmit-delay'],
+  helloMultiplier: ['hello-multiplier'],
+  retransmitWindow: ['retransmit-window'],
+  bandwidth: ['bandwidth'],
+  ldpSyncOff: ['ldp-sync', 'disable'],
+  ldpSyncHolddown: ['ldp-sync', 'holddown'],
+  instanceId: ['instance-id'],
+  mtu: ['ifmtu'],
 }
 
 export const blankOspfInterface = (): OspfInterfaceValues => ({
+  ...blankAuthentication(),
   area: '',
   cost: '',
   priority: '',
@@ -306,76 +380,56 @@ export const blankOspfInterface = (): OspfInterfaceValues => ({
   deadInterval: '',
   networkType: '',
   passive: false,
+  neverPassive: false,
   mtuIgnore: false,
   bfd: false,
-  authentication: '',
-  password: undefined,
-  keys: [],
+  bfdProfile: '',
+  retransmitInterval: '',
+  transmitDelay: '',
+  helloMultiplier: '',
+  retransmitWindow: '',
+  bandwidth: '',
+  ldpSyncOff: false,
+  ldpSyncHolddown: '',
+  instanceId: '',
+  mtu: '',
 })
 
 export function parseOspfInterfaces(protocols: unknown, version: OspfVersion): OspfInterface[] {
   return parseNamed(protocols, [version, 'interface'], (name, node) => {
-    const values = readFields<PlainFields>(node, blankOspfInterface(), INTERFACE_PATHS)
-    const authentication = child(node, 'authentication')
-    const neverPassive = child(child(node, 'passive'), 'disable') !== undefined
+    const passive = child(node, 'passive')
+    const neverPassive = child(passive, 'disable') !== undefined
     return {
-      ...values,
-      passive: values.passive && !neverPassive,
-      authentication:
-        ['plaintext-password', 'md5', 'null'].find((mode) => child(authentication, mode) !== undefined) ?? '',
-      password: undefined,
-      keys: parseNamed(authentication, ['md5', 'key-id'], (id) => ({ id, key: undefined })),
-      name,
-      hasPassword: child(authentication, 'plaintext-password') !== undefined,
+      ...blankOspfInterface(),
+      ...readFields<PlainFields>(node, blankOspfInterface(), INTERFACE_PATHS),
+      ...parseAuthentication(node),
+      passive: passive !== undefined && !neverPassive,
       neverPassive,
+      name,
     }
   })
 }
 
 export function ospfInterfaceToOps(
+  root: string[],
   version: OspfVersion,
   name: string,
   before: OspfInterface | undefined,
   after: OspfInterfaceValues,
 ): ConfigOp[] {
-  const base = ospfInterfacePath(version, name)
+  const base = ospfInterfacePath(root, version, name)
   const old = before ?? blankOspfInterface()
   const ops = [
-    ...fieldOps<PlainFields>(base, old, after, INTERFACE_PATHS),
-    ...(before?.neverPassive && after.passive
-      ? [{ op: 'delete', path: [...base, 'passive', 'disable'] } satisfies ConfigOp]
-      : []),
+    ...fieldOps<PlainFields>(base, old, after.bfd ? after : { ...after, bfdProfile: '' }, INTERFACE_PATHS, [['bfd']]),
+    ...passiveOps([...base, 'passive'], old, after),
     ...authenticationOps([...base, 'authentication'], old, after),
   ]
   return orBareNode(ops, !before, base)
 }
 
-/** VyOS accepts only one kind of authentication at a time. */
-function authenticationOps(path: string[], before: OspfInterfaceValues, after: OspfInterfaceValues): ConfigOp[] {
-  const changed = before.authentication !== after.authentication
-  const ops: ConfigOp[] = changed && before.authentication ? [{ op: 'delete', path }] : []
-  switch (after.authentication) {
-    case 'plaintext-password':
-      return [...ops, ...passwordOps(path, after.password)]
-    case 'md5':
-      return [
-        ...ops,
-        ...entryOps<OspfKey, 'id'>({
-          path: [...path, 'md5', 'key-id'],
-          id: 'id',
-          before: changed ? [] : before.keys,
-          after: after.keys,
-          blank: { key: undefined },
-          fields: { key: ['md5-key'] },
-        }),
-      ]
-    case 'null':
-      return changed ? [...ops, { op: 'set', path: [...path, 'null'] }] : ops
-    default:
-      return ops
-  }
-}
-
-function passwordOps(path: string[], password: Secret): ConfigOp[] {
-  return fieldOps<{ password: Secret }>(path, { password: undefined }, { password }, { password: ['plaintext-password'] })
+function passiveOps(path: string[], before: OspfInterfaceValues, after: OspfInterfaceValues): ConfigOp[] {
+  if (before.passive === after.passive && before.neverPassive === after.neverPassive) return []
+  if (after.neverPassive) return [{ op: 'set', path: [...path, 'disable'] }]
+  if (!after.passive) return [{ op: 'delete', path }]
+  return before.neverPassive ? [{ op: 'delete', path: [...path, 'disable'] }] : [{ op: 'set', path }]
 }

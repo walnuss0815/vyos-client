@@ -149,6 +149,12 @@ export async function configValue(...path: string[]): Promise<unknown> {
   return withVyosApi(async (call) => (await call('/retrieve', { op: 'returnValue', path }, true)).data ?? undefined)
 }
 
+/** Everything below a config path on the router, unmasked, or undefined if it
+ * isn't set or empty. */
+export async function configTree(...path: string[]): Promise<unknown> {
+  return withVyosApi(async (call) => (await call('/retrieve', { op: 'showConfig', path }, true)).data ?? undefined)
+}
+
 /** The output of an operational command, such as `show ip access-list 10`. */
 export async function showOutput(...path: string[]): Promise<string> {
   return withVyosApi(async (call) => String((await call('/show', { op: 'show', path })).data ?? ''))

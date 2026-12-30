@@ -35,8 +35,8 @@ function State({ neighbor }: { neighbor: OspfNeighbor }) {
 }
 
 /** The live neighbors of one version of OSPF. */
-export default function OspfNeighbors({ version, name }: { version: OspfVersion; name: string }) {
-  const query = useOspfNeighbors(version)
+export default function OspfNeighbors({ version, vrf, name }: { version: OspfVersion; vrf: string; name: string }) {
+  const query = useOspfNeighbors(version, vrf)
 
   return (
     <StatusPanel query={query} error={`Failed to load the ${name} neighbors.`}>

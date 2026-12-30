@@ -30,7 +30,7 @@ it.each(['ospf', 'ospfv3'] as const)('shows the live neighbors of %s', async (ve
       { routerId: '', interface: 'eth4', state: 'Attempt', role: 'DROther' },
     ],
   })
-  renderWithProviders(<OspfProcess version={version} />)
+  renderWithProviders(<OspfProcess base={['protocols']} vrf="" version={version} />)
   const live = await panel()
   await live.findByText('192.0.2.2')
   const rows = live.getAllByRole('row').slice(1)
@@ -45,17 +45,17 @@ it.each(['ospf', 'ospfv3'] as const)('shows the live neighbors of %s', async (ve
 })
 
 it('tells no neighbors, not running and a failure apart', async () => {
-  const { unmount } = renderWithProviders(<OspfProcess version="ospf" />)
+  const { unmount } = renderWithProviders(<OspfProcess base={['protocols']} vrf="" version="ospf" />)
   expect(await (await panel()).findByText('No OSPF neighbors found.')).toBeInTheDocument()
   unmount()
 
   answer('ospfv3', { error: 'not configured' }, 404)
-  const second = renderWithProviders(<OspfProcess version="ospfv3" />)
+  const second = renderWithProviders(<OspfProcess base={['protocols']} vrf="" version="ospfv3" />)
   expect(await (await panel()).findByText('Not configured')).toBeInTheDocument()
   second.unmount()
 
   answer('ospfv3', { error: 'unreachable' }, 502)
-  renderWithProviders(<OspfProcess version="ospfv3" />)
+  renderWithProviders(<OspfProcess base={['protocols']} vrf="" version="ospfv3" />)
   expect(await (await panel()).findByText('Failed to load the OSPFv3 neighbors.')).toBeInTheDocument()
   expect(screen.queryByText('No OSPFv3 neighbors found.')).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Add area' })).toBeEnabled()
@@ -66,7 +66,7 @@ it('has no live state before the first commit', async () => {
   server.use(http.get('/api/protocols/ospf/neighbors', () => (asked(), HttpResponse.json({ neighbors: [] }))))
   load({ static: {} })
   queueChanges([{ op: 'set', path: ['protocols', 'ospf'] }], { kind: 'new', text: 'OSPF' })
-  renderWithProviders(<OspfProcess version="ospf" />)
+  renderWithProviders(<OspfProcess base={['protocols']} vrf="" version="ospf" />)
   await screen.findByRole('region', { name: 'Areas' })
   expect(screen.queryByRole('region', { name: 'Live status' })).not.toBeInTheDocument()
   expect(asked).not.toHaveBeenCalled()
