@@ -1683,8 +1683,8 @@ second router for RIP, RIPng and Babel, and with a small RPKI cache:
   The form says so. Babel uses both.
 - An empty `default-information` node announces the default route too, so the app deletes
   the whole node.
-- Rolling rejects `passive-interface default` together with single interfaces, and the
-  failed commit leaves FRR with half of the settings. Older releases accept it.
+- Rolling has rejected `passive-interface default` together with single interfaces once, and
+  the failed commit left FRR with half of the settings. It could not be repeated since.
 - `network-distance` compares the address of the neighbor. Its access list never
   reaches FRR.
 - VyOS doesn't check whether the lists of single interfaces exist, for RIP also not the
@@ -1788,7 +1788,7 @@ works.
   for the protocol `ipv6-route` doesn't match them. A rule in `prerouting raw` with the prefix
   of the locator as destination drops them.
 - FRR rejects a locator if block and node together aren't as long as the prefix,
-  `usid-f3216` without /48 and `uncompressed-f4024` without /64. FRR of 2025.11 also rejects
+  `usid-f3216` without /48 and `uncompressed-f4024` without /64. Until 2026.03, it also rejects
   more than 20 function bits. The failed commit can leave half of the locator in FRR.
 - Locators exist once, and the BGP and IS-IS of a VRF can use them too. The BGP of a VRF
   without one takes that of the router's BGP, and on 2025.11 it always does. VyOS accepts a name that doesn't exist: there

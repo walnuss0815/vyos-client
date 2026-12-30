@@ -90,6 +90,21 @@ describe('ospfSettingsToOps', () => {
     ])
   })
 
+  it('uses the names that the router has', () => {
+    const older = { parameters: { 'rfc1583-compatibility': {}, 'opaque-lsa': {} } }
+    const before = parseOspfSettings({ ospf: older }, 'ospf', false)
+    expect(before).toMatchObject({ rfc1583: true, opaque: false, opaqueLsa: true })
+    const change = (from: OspfSettings, changed: Partial<OspfSettings>) =>
+      ospfSettingsToOps(BASE, 'ospf', from, { ...from, ...changed }, false)
+    expect(change(before, {})).toEqual([])
+    expect(change(before, { rfc1583: false })).toEqual([
+      { op: 'delete', path: [...PATH, 'parameters', 'rfc1583-compatibility'] },
+    ])
+    expect(change(parseOspfSettings({ ospf: {} }, 'ospf', false), { rfc1583: true })).toEqual([
+      { op: 'set', path: [...PATH, 'parameters', 'rfc1583-compatibility'] },
+    ])
+  })
+
   it('removes a group with everything in it at once', () => {
     const before = parse(FULL)
     for (const [key, node] of [

@@ -219,8 +219,7 @@ test('sets and removes the rarer options', async ({ page }) => {
   await unfold(form, 'Compatibility')
   await choiceField(form, 'Type for border routers').selectOption('shortcut')
   await check(form, 'Opaque LSAs')
-  if (hasCompatible) await check(form, 'Choose external routes like old routers (RFC 1583)')
-  else await expect(form.getByRole('checkbox', { name: /RFC 1583/ })).toHaveCount(0)
+  await check(form, 'Choose external routes like old routers (RFC 1583)')
   await unfold(form, 'Logging')
   await check(form, 'Log when neighbors come and go')
   await check(form, 'All steps in between too')
@@ -255,7 +254,9 @@ test('sets and removes the rarer options', async ({ page }) => {
     'passive-interface': 'default',
     'segment-routing': { prefix: { '198.51.100.1/32': { index: { value: '5' } } } },
   })
-  expect('compatible' in ospf).toBe(hasCompatible)
+  // Older versions have another name for it.
+  if (hasCompatible) expect(ospf).toHaveProperty('compatible', { rfc1583: {} })
+  else expect(ospf).toMatchObject({ parameters: { 'rfc1583-compatibility': {} } })
   expect(await configTree('protocols', 'ospfv3', 'graceful-restart', 'helper')).toEqual({
     enable: { 'router-id': '192.0.2.9' },
     'lsa-check-disable': {},
