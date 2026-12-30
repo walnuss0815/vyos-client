@@ -41,6 +41,34 @@ async function open() {
 }
 
 describe('ServicesPage', () => {
+  it('has a row for the DHCP server of each VRF', async () => {
+    const vrf = { name: { red: { service: { 'dhcp-server': { disable: {}, 'shared-network-name': { CAMS: {} } } } }, blue: {} } }
+    server.use(
+      http.get('/api/config/tree', ({ request }) => {
+        const isVrf = new URL(request.url).searchParams.get('path') === 'vrf'
+        return HttpResponse.json({ data: isVrf ? vrf : { ssh: {} } })
+      }),
+    )
+    await open()
+    const link = await screen.findByRole('link', { name: 'DHCP server of VRF red' })
+    expect(link).toHaveAttribute('href', '/service/dhcp-server/networks?vrf=red')
+    expect(row('DHCP server of VRF red')).toHaveTextContent(/Paused1 network$/)
+    expect(within(row('DHCP server')).getByText('Off')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /VRF blue/ })).not.toBeInTheDocument()
+  })
+
+  it('says if the servers in VRFs are not known', async () => {
+    server.use(
+      http.get('/api/config/tree', ({ request }) =>
+        new URL(request.url).searchParams.get('path') === 'vrf'
+          ? HttpResponse.json({ error: 'unreachable' }, { status: 502 })
+          : HttpResponse.json({ data: SERVICE }),
+      ),
+    )
+    await open()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load the VRFs')
+  })
+
   it('shows the state of every service', async () => {
     await open()
     const states = Object.fromEntries(

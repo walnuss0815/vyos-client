@@ -5,7 +5,7 @@ import type { ConfigOp } from './vyosApi'
 // The DHCP server can tell a DNS server the names of its devices (RFC 2136).
 // VyOS does so as soon as there is a `dynamic-dns-update` node.
 
-export const dnsUpdatePath = () => ['service', 'dhcp-server', 'dynamic-dns-update']
+export const dnsUpdatePath = (base: string[]) => [...base, 'dhcp-server', 'dynamic-dns-update']
 
 const dnsUpdateNode = (service: unknown) => child(child(service, 'dhcp-server'), 'dynamic-dns-update')
 
@@ -63,8 +63,8 @@ export const DNS_UPDATE_PATHS: FieldPaths<DnsUpdateValues> = {
 export const parseDnsUpdateSettings = (service: unknown): DnsUpdateValues =>
   readFields(child(service, 'dhcp-server'), BLANK_DNS_UPDATE, DNS_UPDATE_PATHS)
 
-export const dnsUpdateSettingsToOps = (before: DnsUpdateValues, after: DnsUpdateValues): ConfigOp[] =>
-  fieldOps(['service', 'dhcp-server'], before, after, DNS_UPDATE_PATHS)
+export const dnsUpdateSettingsToOps = (base: string[], before: DnsUpdateValues, after: DnsUpdateValues): ConfigOp[] =>
+  fieldOps([...base, 'dhcp-server'], before, after, DNS_UPDATE_PATHS)
 
 // --- zones
 
@@ -95,7 +95,7 @@ export function blankDnsZoneServer(servers: DnsZoneServer[]): DnsZoneServer {
   return { number: String(Math.max(0, ...servers.map(({ number }) => Number(number))) + 1), ...SERVER.blank }
 }
 
-export const dnsZonePath = (kind: DnsZoneKind, name: string) => [...dnsUpdatePath(), kind, name]
+export const dnsZonePath = (base: string[], kind: DnsZoneKind, name: string) => [...dnsUpdatePath(base), kind, name]
 
 export function parseDnsZones(service: unknown, kind: DnsZoneKind): DnsZone[] {
   return childEntries(dnsUpdateNode(service), kind).map(([name, node]) => ({
@@ -110,8 +110,13 @@ export function parseDnsZones(service: unknown, kind: DnsZoneKind): DnsZone[] {
 export const zoneName = (input: string) => input.trim().replace(/\.?$/, '.')
 
 /** `before` is undefined for a new zone. */
-export function dnsZoneToOps(kind: DnsZoneKind, before: DnsZone | undefined, after: DnsZone): ConfigOp[] {
-  const path = dnsZonePath(kind, before?.name ?? zoneName(after.name))
+export function dnsZoneToOps(
+  base: string[],
+  kind: DnsZoneKind,
+  before: DnsZone | undefined,
+  after: DnsZone,
+): ConfigOp[] {
+  const path = dnsZonePath(base, kind, before?.name ?? zoneName(after.name))
   const ops = [
     ...fieldOps(path, { keyName: before?.keyName ?? '' }, { keyName: after.keyName }, { keyName: ['key-name'] }),
     ...entryOps<DnsZoneServer, 'number'>({
@@ -137,7 +142,7 @@ export interface DnsKey {
 
 export const BLANK_DNS_KEY: DnsKey = { name: '', algorithm: 'sha256', secret: undefined, hasSecret: false }
 
-export const dnsKeyPath = (name: string) => [...dnsUpdatePath(), 'tsig-key', name]
+export const dnsKeyPath = (base: string[], name: string) => [...dnsUpdatePath(base), 'tsig-key', name]
 
 export function parseDnsKeys(service: unknown): DnsKey[] {
   return childEntries(dnsUpdateNode(service), 'tsig-key').map(([name, node]) => ({
@@ -150,8 +155,8 @@ export function parseDnsKeys(service: unknown): DnsKey[] {
 
 type KeyFields = Pick<DnsKey, 'algorithm' | 'secret'>
 
-export const dnsKeyToOps = (before: DnsKey | undefined, after: DnsKey): ConfigOp[] =>
-  fieldOps<KeyFields>(dnsKeyPath(after.name.trim()), before ?? { algorithm: '', secret: undefined }, after, {
+export const dnsKeyToOps = (base: string[], before: DnsKey | undefined, after: DnsKey): ConfigOp[] =>
+  fieldOps<KeyFields>(dnsKeyPath(base, after.name.trim()), before ?? { algorithm: '', secret: undefined }, after, {
     algorithm: ['algorithm'],
     secret: ['secret'],
   })

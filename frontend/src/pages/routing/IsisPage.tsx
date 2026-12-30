@@ -8,19 +8,21 @@ import IsisSettings from '../../components/isis/IsisSettings'
 import IsisStartForm from '../../components/isis/IsisStartForm'
 import LoadState from '../../components/LoadState'
 import RedistributionSection from '../../components/routing/RedistributionSection'
-import VrfScope from '../../components/routing/VrfScope'
+import VrfScope from '../../components/VrfScope'
 import Section from '../../components/Section'
 import ServiceSwitch from '../../components/ServiceSwitch'
 import { useIsisProblems } from '../../hooks/useIsisProblems'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { child } from '../../lib/configTree'
-import { ISIS_LEVEL_NAMES, ISIS_LEVELS, isisLossWarning, isisPath, parseIsisInterfaces } from '../../lib/isisForm'
+import {
+  ISIS_LEVEL_NAMES,
+  ISIS_LEVELS,
+  ISIS_REDISTRIBUTE_SOURCES,
+  isisLossWarning,
+  isisPath,
+  parseIsisInterfaces,
+} from '../../lib/isisForm'
 import { parseIsis } from '../../lib/isisSettingsForm'
-
-const SOURCES = {
-  ipv4: ['babel', 'bgp', 'connected', 'kernel', 'nhrp', 'ospf', 'rip', 'static'],
-  ipv6: ['babel', 'bgp', 'connected', 'kernel', 'ospf6', 'ripng', 'static'],
-}
 
 export default function IsisPage() {
   return (
@@ -104,7 +106,7 @@ function IsisOf({ base, vrf }: { base: string[]; vrf: string }) {
                 root={base}
                 path={isisPath(base, 'redistribute', family)}
                 rows={rows}
-                sources={SOURCES[family]}
+                sources={ISIS_REDISTRIBUTE_SOURCES[family]}
                 maxMetric={16777215}
                 levels={levels}
               />

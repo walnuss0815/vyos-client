@@ -117,6 +117,7 @@ const ConfigSyncPage = lazyPage(() => import('./pages/service/ConfigSyncPage'))
 const PppoeServerPage = lazyPage(() => import('./pages/service/PppoeServerPage'))
 const IpoeServerPage = lazyPage(() => import('./pages/service/IpoeServerPage'))
 const ConsoleServerPage = lazyPage(() => import('./pages/service/ConsoleServerPage'))
+const DhcpServerPages = lazyPage(() => import('./pages/service/DhcpServerPages'))
 const DhcpClassesPage = lazyPage(() => import('./pages/service/DhcpClassesPage'))
 const DhcpDnsUpdatesPage = lazyPage(() => import('./pages/service/DhcpDnsUpdatesPage'))
 const DhcpLeasesPage = lazyPage(() => import('./pages/service/DhcpLeasesPage'))
@@ -360,7 +361,7 @@ export default function App() {
           <Route path="/service" element={<ServiceLayout />}>
             <Route index element={<ServicesPage />} />
             <Route path="ntp" element={<NtpPage />} />
-            <Route path="dhcp-server">
+            <Route path="dhcp-server" element={<DhcpServerPages />}>
               <Route index element={<AreaIndex to="networks" page={DhcpNetworksPage} />} />
               <Route path="networks" element={<DhcpNetworksPage />} />
               <Route path="networks/:name" element={<DhcpNetworkPage />} />

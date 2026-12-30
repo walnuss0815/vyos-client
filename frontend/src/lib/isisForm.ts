@@ -16,6 +16,11 @@ export const ISIS_LEVEL_NAMES: Record<string, string> = {
   'level-1-2': 'Levels 1 and 2',
 }
 
+export const ISIS_REDISTRIBUTE_SOURCES = {
+  ipv4: ['babel', 'bgp', 'connected', 'kernel', 'nhrp', 'ospf', 'rip', 'static'],
+  ipv6: ['babel', 'bgp', 'connected', 'kernel', 'ospf6', 'ripng', 'static'],
+}
+
 /** `base` is where the routing protocols are, see VrfScope. */
 export const isisPath = (base: string[], ...rest: string[]) => [...base, 'isis', ...rest]
 

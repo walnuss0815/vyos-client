@@ -6,7 +6,7 @@ import LoadState from '../../components/LoadState'
 import DhcpOptionFields from '../../components/service/DhcpOptionFields'
 import DhcpServerNeeded from '../../components/service/DhcpServerNeeded'
 import TextField from '../../components/TextField'
-import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { useDhcpServer } from '../../hooks/useDhcpServer'
 import { child } from '../../lib/configTree'
 import {
   BLANK_DHCP_CLASS,
@@ -20,7 +20,7 @@ import {
 } from '../../lib/dhcpClassForm'
 import { dhcpNameError } from '../../lib/fieldChecks'
 import { fieldOf, updateAll, type FormState } from '../../lib/formFields'
-import { parseDhcpNetworks } from '../../lib/serviceDhcpServerForm'
+import { dhcpServerPath, parseDhcpNetworks } from '../../lib/serviceDhcpServerForm'
 import { compareNames } from '../../lib/sortable'
 
 const NOUN = 'client class'
@@ -38,9 +38,9 @@ function usesOf(service: unknown, name: string): string[] {
 }
 
 export default function DhcpClassesPage() {
-  const { rows, node, loaded, isError } = useQueuedConfig('service')
-  const classes = rows(parseDhcpClasses, ({ name }) => dhcpClassPath(name))
-  const { service } = node((service) => ({ service }), ['service', 'dhcp-server'])
+  const { base, area, rows, node, loaded, isError } = useDhcpServer()
+  const classes = rows(parseDhcpClasses, ({ name }) => dhcpClassPath(base, name))
+  const { service } = node((service) => ({ service }), dhcpServerPath(base))
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
@@ -49,8 +49,9 @@ export default function DhcpClassesPage() {
           title="Client classes"
           help="A class is for devices that say the same about themselves, such as all UEFI computers. They get settings of their own, or a range of addresses that is only for them. Older versions of VyOS don't have classes."
           noun={NOUN}
+          area={area}
           rows={classes}
-          path={dhcpClassPath}
+          path={(name) => dhcpClassPath(base, name)}
           columns={[
             { label: 'Name', render: ({ name }) => name, compare: (a, b) => compareNames(a.name, b.name), mono: true },
             { label: 'Devices', render: (row) => describeDhcpClass(row).join(' and ') },
@@ -61,10 +62,11 @@ export default function DhcpClassesPage() {
           form={(entry, onClose) => (
             <EntryDrawer
               noun={NOUN}
+              area={area}
               entry={entry}
               blank={BLANK_DHCP_CLASS}
               rows={classes}
-              toOps={dhcpClassToOps}
+              toOps={(before, after) => dhcpClassToOps(base, before, after)}
               namePlaceholder="UEFI"
               checkName={dhcpNameError}
               onClose={onClose}

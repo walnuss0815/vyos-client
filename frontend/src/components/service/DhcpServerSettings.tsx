@@ -1,6 +1,7 @@
 import { Alert, Anchor, SimpleGrid, Stack, Text } from '@mantine/core'
 import { Link } from 'react-router-dom'
-import { useInterfaceNames } from '../../hooks/useInterfaceNames'
+import { useDhcpScope, useDhcpServer } from '../../hooks/useDhcpServer'
+import { useInterfaceNamesIn } from '../../hooks/useInterfaceNamesIn'
 import { useInterfaces } from '../../hooks/useInterfaces'
 import { usePkiNames } from '../../hooks/usePkiNames'
 import { useServiceConfig } from '../../hooks/useServiceConfig'
@@ -23,21 +24,22 @@ import TextField from '../TextField'
 
 /** What applies to all networks of the DHCP server. */
 export default function DhcpServerSettings() {
-  const { dhcpServer, dnsForwarding } = useServiceConfig()
+  const { base, vrf, inScope, dhcpServer } = useDhcpServer()
+  const { dnsForwarding } = useServiceConfig()
 
   return (
     <SettingsForm<DhcpServerValues>
-      target="DHCP server"
+      target={inScope('DHCP server')}
       saved={dhcpServer}
       committed={dhcpServer.committed}
-      toOps={dhcpServerToOps}
+      toOps={(before, after) => dhcpServerToOps(base, before, after)}
     >
       {(form) => (
         <Stack gap="sm">
           <CheckField
             label="Names of the devices in DNS"
             {...fieldOf(form)('hostNames')}
-            hint="Adds each device with an address to the host names of this router, with the domain of its network: laptop.lan.example.com. DNS forwarding answers them, next to its own records. The devices choose their names themselves."
+            hint={`Adds each device with an address to the host names of this router, ${vrf ? 'such as laptop' : 'with the domain of its network: laptop.lan.example.com'}. DNS forwarding answers them, next to its own records. The devices choose their names themselves.`}
           />
           {form.values.hostNames && (!dnsForwarding.enabled || dnsForwarding.ignoreHostsFile) && (
             <Alert color="yellow" py="xs">
@@ -46,6 +48,12 @@ export default function DhcpServerSettings() {
               <Anchor component={Link} to="/service/dns-forwarding" inherit>
                 Change it
               </Anchor>
+            </Alert>
+          )}
+          {vrf && form.values.hostNames && (
+            <Alert color="yellow" py="xs">
+              For a VRF, VyOS doesn't add the domain of the network. If the router's own DHCP server has a subnet with the
+              same ID, the names even get the domain of that one: use other IDs here.
             </Alert>
           )}
           <ListenFields {...form} />
@@ -59,7 +67,7 @@ export default function DhcpServerSettings() {
 function ListenFields(form: FormState<DhcpServerValues>) {
   const { listenInterfaces, listenAddresses, logLevel } = form.values
   const field = fieldOf(form)
-  const interfaceNames = useInterfaceNames()
+  const { names } = useInterfaceNamesIn(useDhcpScope().vrf)
 
   return (
     <OptionalFieldset
@@ -71,7 +79,7 @@ function ListenFields(form: FormState<DhcpServerValues>) {
           <ListField
             label="Only on these interfaces"
             placeholder="all"
-            suggestions={interfaceNames}
+            suggestions={names}
             {...field('listenInterfaces')}
           />
           <ListField
@@ -111,7 +119,9 @@ function HighAvailabilityFields(form: FormState<DhcpServerValues>) {
   const { haRole, haAddress, haPeerAddress, haPeerName, haMode, haCertificate, haCa } = values
   const field = fieldOf(form)
   const { certificates, cas } = usePkiNames()
-  const live = useInterfaces().data
+  const { vrf } = useDhcpScope()
+  const { names } = useInterfaceNamesIn(vrf)
+  const live = useInterfaces().data?.filter(({ name }) => names.includes(name))
   const addresses = live?.flatMap((iface) => iface.addresses.map(({ address }) => address))
 
   // VyOS accepts the mode alone.
@@ -183,7 +193,7 @@ function HighAvailabilityFields(form: FormState<DhcpServerValues>) {
         </SimpleGrid>
         {addresses && haAddress.trim() && !ipAddressError(haAddress) && !addresses.includes(haAddress.trim()) && (
           <Alert color="yellow" py="xs">
-            No interface of this router has the address {haAddress.trim()} at the moment. Without it, the whole DHCP server
+            No interface of {vrf ? `VRF ${vrf}` : 'this router'} has the address {haAddress.trim()} at the moment. Without it, the whole DHCP server
             doesn't start, although VyOS accepts the setting.
           </Alert>
         )}

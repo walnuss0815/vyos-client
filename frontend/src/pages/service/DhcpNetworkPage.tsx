@@ -15,7 +15,7 @@ import DhcpOptionFields from '../../components/service/DhcpOptionFields'
 import DhcpServerProblems from '../../components/service/DhcpServerProblems'
 import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
-import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { useDhcpScope, useDhcpServer } from '../../hooks/useDhcpServer'
 import { child } from '../../lib/configTree'
 import { nextSubnetId } from '../../lib/dhcpSubnetIds'
 import { descriptionError } from '../../lib/fieldChecks'
@@ -62,16 +62,16 @@ const parse = (service: unknown) => parseDhcpNetworks(child(service, 'dhcp-serve
 
 export default function DhcpNetworkPage() {
   const { name = '' } = useParams()
-  const { rows, node, loaded, isError } = useQueuedConfig('service')
-  const path = dhcpNetworkPath(name)
-  const networks = rows(parse, (network) => dhcpNetworkPath(network.name))
+  const { base, area, inScope, pageOf, rows, node, loaded, isError } = useDhcpServer()
+  const path = dhcpNetworkPath(base, name)
+  const networks = rows(parse, (network) => dhcpNetworkPath(base, network.name))
   const { committed } = node(
     (service) => parse(service).find((network) => network.name === name) ?? BLANK_DHCP_NETWORK,
     path,
   )
   const subnets = rows(
     (service) => parse(service).find((network) => network.name === name)?.subnets ?? [],
-    (subnet) => dhcpSubnetPath(name, subnet.name),
+    (subnet) => dhcpSubnetPath(base, name, subnet.name),
   )
   const otherSubnets = networks.filter((network) => network.name !== name).flatMap((network) => network.subnets)
   const row = networks.find((network) => network.name === name)
@@ -79,8 +79,9 @@ export default function DhcpNetworkPage() {
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
       <EntryPage
-        back={{ to: '/service/dhcp-server/networks', label: 'Networks' }}
+        back={{ to: pageOf('networks'), label: 'Networks' }}
         kind="network"
+        area={area}
         name={name}
         row={row}
         path={path}
@@ -92,10 +93,10 @@ export default function DhcpNetworkPage() {
             <Subnets network={name} subnets={subnets} otherSubnets={otherSubnets} />
             <Section title="Settings">
               <SettingsForm<DhcpNetworkValues>
-                target={`DHCP network ${name}`}
+                target={inScope(`DHCP network ${name}`)}
                 saved={row}
                 committed={committed}
-                toOps={(before, after) => dhcpNetworkToOps(name, before, after)}
+                toOps={(before, after) => dhcpNetworkToOps(base, name, before, after)}
                 long
               >
                 {(form) => {
@@ -142,6 +143,7 @@ interface SubnetsProps {
 }
 
 function Subnets({ network, subnets, otherSubnets }: SubnetsProps) {
+  const { base, inScope } = useDhcpScope()
   const [form, setForm] = useState<{ subnet?: DhcpSubnet }>()
   const all = [...subnets, ...otherSubnets]
 
@@ -162,14 +164,14 @@ function Subnets({ network, subnets, otherSubnets }: SubnetsProps) {
         columns={subnets.some(({ description }) => description) ? [...columns, descriptionColumn] : columns}
         badges={(subnet) => subnet.disabled && <Badge color="gray">Disabled</Badge>}
         actions={(subnet) => {
-          const target = `subnet ${subnet.name}`
+          const target = inScope(`subnet ${subnet.name}`)
           return (
             <>
               {subnet.queued !== 'deleted' && (
                 <RowAction kind="edit" target={target} onClick={() => setForm({ subnet })} />
               )}
-              <DisableAction row={subnet} path={dhcpSubnetPath(network, subnet.name)} target={target} />
-              <DeleteAction row={subnet} path={dhcpSubnetPath(network, subnet.name)} target={target} />
+              <DisableAction row={subnet} path={dhcpSubnetPath(base, network, subnet.name)} target={target} />
+              <DeleteAction row={subnet} path={dhcpSubnetPath(base, network, subnet.name)} target={target} />
             </>
           )
         }}
@@ -196,6 +198,7 @@ interface SubnetFormProps {
 }
 
 function SubnetForm({ network, subnet, others, onClose }: SubnetFormProps) {
+  const { base, inScope } = useDhcpScope()
   const [nameInput, setNameInput] = useState(subnet?.name ?? '')
   const [initial] = useState<DhcpSubnetValues>(
     () => subnet ?? { ...BLANK_DHCP_SUBNET, subnetId: nextSubnetId(others), ranges: [blankDhcpRange([])] },
@@ -203,14 +206,14 @@ function SubnetForm({ network, subnet, others, onClose }: SubnetFormProps) {
   const [values, setValues] = useState(initial)
 
   const name = nameInput.trim()
-  const ops = dhcpSubnetToOps(network, name, subnet, values)
+  const ops = dhcpSubnetToOps(base, network, name, subnet, values)
 
   return (
     <FormDrawer
       title={subnet ? `Edit subnet ${name}` : 'Add subnet'}
       dirty={subnet ? ops.length > 0 : name !== '' || values !== initial}
       onSubmit={() =>
-        queueChanges(ops, { kind: subnet ? 'changed' : 'new', text: `subnet ${name} of DHCP network ${network}` })
+        queueChanges(ops, { kind: subnet ? 'changed' : 'new', text: inScope(`subnet ${name} of DHCP network ${network}`) })
       }
       onClose={onClose}
     >

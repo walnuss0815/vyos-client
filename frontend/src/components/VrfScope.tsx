@@ -2,34 +2,36 @@ import { Alert } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { Fragment, useMemo, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useQueuedConfig } from '../../hooks/useQueuedConfig'
-import { parseVrfs, vrfPath } from '../../lib/interfaceParse'
-import { getConfigTree } from '../../lib/vyosApi'
-import LoadError from '../LoadError'
-import LoadState from '../LoadState'
-import SelectField from '../SelectField'
+import { useQueuedConfig } from '../hooks/useQueuedConfig'
+import { parseVrfs, vrfPath } from '../lib/interfaceParse'
+import { getConfigTree } from '../lib/vyosApi'
+import LoadError from './LoadError'
+import LoadState from './LoadState'
+import SelectField from './SelectField'
 
 interface VrfScopeProps {
+  /** What the page shows of a VRF, or of the router itself. */
+  node?: 'protocols' | 'service'
   /** Offers what is on the router now instead of after the commit, for live
    * data. */
   live?: boolean
-  /** The page for a VRF, or for '' the router itself. `base` is where its
-   * routes and routing protocols are in the configuration. */
+  /** The page for a VRF, or for '' the router itself. `base` is where the
+   * `node` is in the configuration. */
   children: (base: string[], vrf: string) => ReactNode
 }
 
-/** Chooses the VRF that a page of Protocols shows. The address of the page
+/** Chooses the VRF that a page shows. The address of the page
  * keeps it as `?vrf=`. Without VRFs, there is no choice. */
-export default function VrfScope({ live, children }: VrfScopeProps) {
+export default function VrfScope({ node = 'protocols', live, children }: VrfScopeProps) {
   const [params, setParams] = useSearchParams()
   const vrf = params.get('vrf') ?? ''
-  const base = useMemo(() => (vrf ? vrfPath(vrf, 'protocols') : ['protocols']), [vrf])
+  const base = useMemo(() => (vrf ? vrfPath(vrf, node) : [node]), [vrf, node])
 
   const { rows, loaded, isError } = useQueuedConfig('vrf')
   // If the page itself fails too, its error is enough. Only looks at that request.
   const page = useQuery({
-    queryKey: ['config-tree', 'protocols'],
-    queryFn: () => getConfigTree(['protocols']),
+    queryKey: ['config-tree', node],
+    queryFn: () => getConfigTree([node]),
     enabled: false,
   })
   const vrfs = rows(parseVrfs, ({ name }) => vrfPath(name))

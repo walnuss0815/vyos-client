@@ -1,6 +1,9 @@
 package vyos
 
-import "context"
+import (
+	"context"
+	"fmt"
+)
 
 // DHCPLease is one active IPv4 DHCP lease, sourced from VyOS's
 // `show dhcp server leases` op-mode command.
@@ -30,9 +33,17 @@ type DHCPLease struct {
 	Origin     string `json:"origin"` // "local" | "remote" (HA failover peer)
 }
 
-// ShowDHCPLeases returns every active IPv4 DHCP lease.
-func (c *Client) ShowDHCPLeases(ctx context.Context) ([]DHCPLease, error) {
-	text, err := c.Show(ctx, []string{"dhcp", "server", "leases"})
+// ShowDHCPLeases returns every active IPv4 DHCP lease of the server in a VRF, or
+// with "" of the router's own.
+func (c *Client) ShowDHCPLeases(ctx context.Context, vrf string) ([]DHCPLease, error) {
+	command := []string{"dhcp", "server", "leases"}
+	if vrf != "" {
+		if !IsVRFName(vrf) {
+			return nil, fmt.Errorf("vyos: invalid VRF name %q", vrf)
+		}
+		command = []string{"dhcp", "server", "vrf", vrf, "leases"}
+	}
+	text, err := c.Show(ctx, command)
 	if err != nil {
 		return nil, withoutOutput(err, "the DHCP leases")
 	}

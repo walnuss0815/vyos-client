@@ -15,6 +15,8 @@ interface EntryPageProps<T> {
   name: string
   /** What the entry is, such as "container". */
   kind: string
+  /** What it belongs to, such as "VRF red". */
+  area?: string
   /** The entry's row from queuedRows, undefined if there is none. */
   row: Queued<T> | undefined
   /** The full config path of the entry's own node, unless VyOS always has it. */
@@ -38,6 +40,7 @@ export default function EntryPage<T>({
   back,
   name,
   kind,
+  area,
   row,
   path,
   warning,
@@ -48,7 +51,7 @@ export default function EntryPage<T>({
 }: EntryPageProps<T>) {
   const navigate = useNavigate()
   const [asking, setAsking] = useState(false)
-  const target = `${kind} ${name}`
+  const target = [area, kind, name].filter(Boolean).join(' ')
   const deleted = row?.queued === 'deleted'
   const asksFirst = warning && !deleted && (warnNew || row?.queued !== 'new')
 

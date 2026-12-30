@@ -603,6 +603,28 @@ never at the live-chart cadence.
 - 2025.11 has no client classes and no log level. It accepts the UniFi controller and
   the check for free addresses, but does nothing with them.
 
+**In a VRF**, below `vrf name <name> service dhcp-server`, are the same options. Its
+pages are those of the router: `DhcpServerPages` puts them into `VrfScope`, and
+`useDhcpServer` tells them where they are. Measured on 2025.11 and rolling:
+
+- Each server is a process of its own with its own leases. They run side by side, also
+  with DNS updates and high availability. `show dhcp server vrf <name> leases` answers as
+  fast as for the router, so `GET /api/dhcp/leases` takes `?vrf=`.
+- **An address that exists twice:** without chosen interfaces, the server takes the first
+  interface with its address, also one in another VRF, and gives out addresses there
+  instead of in its own network. The other VRF doesn't need a server for that. With
+  chosen interfaces, two VRFs can have the same address. The router itself and a VRF
+  can't: the server that starts second gives out nothing.
+- VyOS doesn't look at the VRFs of the interfaces. It accepts a server whose networks or
+  chosen interfaces are all in another VRF. `dhcpScope.ts` finds these cases.
+- **Names of the devices** go to the host names of the router, but the script of VyOS
+  looks up the domain in the router's own server, by the ID of the subnet. So the names
+  get no domain, or that of another network with the same ID.
+- Deleting the server or its VRF really stops it. VyOS accepts both.
+- The log of the server in a VRF is only in the system log: `show log dhcp server vrf`
+  never ends, so the API can't read it.
+- The DHCPv6 server also exists in a VRF, but has no page there.
+
 ### Rarer options of other pages
 
 - What applies between two zones without a ruleset is not always the default of

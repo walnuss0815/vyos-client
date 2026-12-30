@@ -67,7 +67,7 @@ export function useServiceConfig() {
       dnsDynamic: read(dynamicDnsPath(), parseDynamicDns),
       dnsForwarding: read(dnsForwardingPath(), parseDnsForwarding),
       routerAdvert: readList(routerAdvertPath(), parseRouterAdverts),
-      dhcpServer: read(dhcpServerPath(), parseDhcpServer),
+      dhcpServer: read(dhcpServerPath(['service']), parseDhcpServer),
       dhcpv6Server: read(dhcpv6ServerPath(), parseDhcpv6Server),
       snmp: read(snmpPath(), parseSnmp),
       snmpEngineId: node((service) => parseSnmpEngineId(child(service, 'snmp')), snmpEngineIdPath()),

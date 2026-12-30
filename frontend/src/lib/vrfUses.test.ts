@@ -9,7 +9,7 @@ const CONFIG = {
   policy: { 'route-map': { IN: { rule: { '10': { match: { 'source-vrf': 'red' } } } } } },
   protocols: { bfd: { peer: { '192.0.2.1': { vrf: 'red' }, '192.0.2.2': {} } } },
   service: { ntp: { vrf: 'red' }, ssh: { vrf: ['default', 'red'] } },
-  vrf: { name: { red: { table: '100', ...imports('red') }, blue: imports(['red', 'green']), green: imports('blue') } },
+  vrf: { name: { red: { table: '100', service: { 'dhcp-server': { 'listen-interface': 'red' } }, ...imports('red') }, blue: imports(['red', 'green']), green: imports('blue') } },
 }
 
 it('finds everything outside of a VRF that uses it', () => {

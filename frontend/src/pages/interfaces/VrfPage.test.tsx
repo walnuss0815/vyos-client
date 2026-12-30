@@ -107,6 +107,23 @@ describe('VrfPage', () => {
     expect(queuedOps()).toHaveLength(1)
   })
 
+  it('names the DHCP servers that are deleted with a VRF', async () => {
+    const dhcp = (...names: string[]) => ({ 'shared-network-name': Object.fromEntries(names.map((name) => [name, {}])) })
+    const vrf = (service: object) => ({ table: '100', service })
+    const data = {
+      name: { a: vrf({ 'dhcp-server': dhcp('LAN', 'WIFI'), 'dhcpv6-server': dhcp('LAN6') }), b: vrf({ 'dhcp-server': {} }) },
+    }
+    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data })))
+    renderWithProviders(<VrfPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete VRF a' }))
+    expect(
+      await screen.findByText('Its DHCP server is deleted too, with LAN and WIFI. Its DHCPv6 server is deleted too, with LAN6.'),
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Delete VRF b' }))
+    expect(queuedOps()).toEqual([{ op: 'delete', path: ['vrf', 'name', 'b'] }])
+  })
+
   it('asks before it drops a new VRF that a queued interface uses', async () => {
     const { add } = usePendingChangesStore.getState()
     add({ op: { op: 'set', path: ['vrf', 'name', 'green', 'table'], value: '300' }, label: '' })

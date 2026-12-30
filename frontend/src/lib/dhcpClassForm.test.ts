@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   BLANK_DHCP_CLASS,
   classExactError,
@@ -8,7 +8,6 @@ import {
   parseDhcpClasses,
 } from './dhcpClassForm'
 
-const PATH = ['service', 'dhcp-server', 'client-class', 'UEFI']
 const [UEFI] = parseDhcpClasses({
   'dhcp-server': {
     'client-class': {
@@ -35,28 +34,32 @@ it('reads and describes a class', () => {
   expect(parseDhcpClasses(undefined)).toEqual([])
 })
 
-it('adds a class', () => {
-  expect(dhcpClassToOps(undefined, { ...BLANK_DHCP_CLASS, name: ' UEFI ', hostNamePart: 'pc', bootFile: 'a.efi' })).toEqual([
-    { op: 'set', path: [...PATH, 'option', 'bootfile-name'], value: 'a.efi' },
-    { op: 'set', path: [...PATH, 'hostname', 'substring', 'value'], value: 'pc' },
-  ])
-})
+describe.each([[['service']], [['vrf', 'name', 'red', 'service']]])('at %j', (base) => {
+  const PATH = [...base, 'dhcp-server', 'client-class', 'UEFI']
 
-// VyOS rejects a class with an empty condition, or with both kinds of one.
-it('leaves no empty conditions', () => {
-  expect(dhcpClassToOps(UEFI, { ...UEFI, vendorPart: '', vendorExact: 'PXEClient' })).toEqual([
-    { op: 'set', path: [...PATH, 'vendor-class-id', 'value'], value: 'PXEClient' },
-    { op: 'delete', path: [...PATH, 'vendor-class-id', 'substring'] },
-  ])
-  expect(dhcpClassToOps(UEFI, { ...UEFI, vendorPart: '', circuitId: 'port1' }).at(-1)).toEqual({
-    op: 'delete',
-    path: [...PATH, 'vendor-class-id'],
+  it('adds a class', () => {
+    expect(dhcpClassToOps(base, undefined, { ...BLANK_DHCP_CLASS, name: ' UEFI ', hostNamePart: 'pc', bootFile: 'a.efi' })).toEqual([
+      { op: 'set', path: [...PATH, 'option', 'bootfile-name'], value: 'a.efi' },
+      { op: 'set', path: [...PATH, 'hostname', 'substring', 'value'], value: 'pc' },
+    ])
   })
-})
 
-it('checks the texts like VyOS', () => {
-  expect(['', 'PXE', '0x1a2B'].map(classExactError)).toEqual([undefined, undefined, undefined])
-  expect(['0x', '0xzz', "it's"].every(classExactError)).toBe(true)
-  expect(['', 'PXE'].map(classPartError)).toEqual([undefined, undefined])
-  expect(['0x1a', "it's"].every(classPartError)).toBe(true)
+  // VyOS rejects a class with an empty condition, or with both kinds of one.
+  it('leaves no empty conditions', () => {
+    expect(dhcpClassToOps(base, UEFI, { ...UEFI, vendorPart: '', vendorExact: 'PXEClient' })).toEqual([
+      { op: 'set', path: [...PATH, 'vendor-class-id', 'value'], value: 'PXEClient' },
+      { op: 'delete', path: [...PATH, 'vendor-class-id', 'substring'] },
+    ])
+    expect(dhcpClassToOps(base, UEFI, { ...UEFI, vendorPart: '', circuitId: 'port1' }).at(-1)).toEqual({
+      op: 'delete',
+      path: [...PATH, 'vendor-class-id'],
+    })
+  })
+
+  it('checks the texts like VyOS', () => {
+    expect(['', 'PXE', '0x1a2B'].map(classExactError)).toEqual([undefined, undefined, undefined])
+    expect(['0x', '0xzz', "it's"].every(classExactError)).toBe(true)
+    expect(['', 'PXE'].map(classPartError)).toEqual([undefined, undefined])
+    expect(['0x1a', "it's"].every(classPartError)).toBe(true)
+  })
 })

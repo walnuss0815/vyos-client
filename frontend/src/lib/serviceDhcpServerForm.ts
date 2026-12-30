@@ -12,7 +12,9 @@ import {
 } from './dhcpOptions'
 import type { ConfigOp } from './vyosApi'
 
-export const dhcpServerPath = () => ['service', 'dhcp-server']
+/** `base` is where the services are, of the router itself or of a VRF, see
+ * VrfScope. */
+export const dhcpServerPath = (base: string[]) => [...base, 'dhcp-server']
 
 // --- settings
 
@@ -77,8 +79,17 @@ export function parseDhcpServer(node: unknown): DhcpServerConfig {
   }
 }
 
-export function dhcpServerToOps(before: DhcpServerValues, after: DhcpServerValues): ConfigOp[] {
-  return fieldOps(dhcpServerPath(), before, after, SERVER_PATHS, [['high-availability']])
+/** The servers in the configuration of all VRFs. */
+export const parseVrfDhcpServers = (tree: unknown) =>
+  childEntries(tree, 'name').flatMap(([vrf, node]) => {
+    const server = child(child(node, 'service'), 'dhcp-server')
+    if (server === undefined) return []
+    const { disabled } = parseDhcpServer(server)
+    return [{ vrf, disabled, networks: childEntries(server, 'shared-network-name').length }]
+  })
+
+export function dhcpServerToOps(base: string[], before: DhcpServerValues, after: DhcpServerValues): ConfigOp[] {
+  return fieldOps(dhcpServerPath(base), before, after, SERVER_PATHS, [['high-availability']])
 }
 
 // --- networks
@@ -113,7 +124,11 @@ const NETWORK_PATHS: FieldPaths<DhcpNetworkValues> = {
   disabled: ['disable'],
 }
 
-export const dhcpNetworkPath = (name: string) => [...dhcpServerPath(), 'shared-network-name', name]
+export const dhcpNetworkPath = (base: string[], name: string) => [
+  ...dhcpServerPath(base),
+  'shared-network-name',
+  name,
+]
 
 export function parseDhcpNetworks(server: unknown): DhcpNetwork[] {
   return childEntries(server, 'shared-network-name').map(([name, network]) => ({
@@ -123,8 +138,13 @@ export function parseDhcpNetworks(server: unknown): DhcpNetwork[] {
   }))
 }
 
-export function dhcpNetworkToOps(name: string, before: DhcpNetworkValues, after: DhcpNetworkValues): ConfigOp[] {
-  const path = dhcpNetworkPath(name)
+export function dhcpNetworkToOps(
+  base: string[],
+  name: string,
+  before: DhcpNetworkValues,
+  after: DhcpNetworkValues,
+): ConfigOp[] {
+  const path = dhcpNetworkPath(base, name)
   return [...fieldOps(path, before, after, NETWORK_PATHS), ...dhcpRouteOps(path, before.routes, after.routes)]
 }
 
@@ -224,10 +244,14 @@ export function blankDhcpRange(ranges: DhcpRange[]): DhcpRange {
 
 export const blankDhcpReservation = (): DhcpReservation => ({ name: '', ...RESERVATION.blank })
 
-export const dhcpSubnetPath = (network: string, subnet: string) => [...dhcpNetworkPath(network), 'subnet', subnet]
+export const dhcpSubnetPath = (base: string[], network: string, subnet: string) => [
+  ...dhcpNetworkPath(base, network),
+  'subnet',
+  subnet,
+]
 
-export const dhcpReservationPath = (network: string, subnet: string, name: string) => [
-  ...dhcpSubnetPath(network, subnet),
+export const dhcpReservationPath = (base: string[], network: string, subnet: string, name: string) => [
+  ...dhcpSubnetPath(base, network, subnet),
   'static-mapping',
   name,
 ]
@@ -243,12 +267,13 @@ function parseSubnet(name: string, node: unknown): DhcpSubnet {
 
 /** `before` is undefined for a new subnet. */
 export function dhcpSubnetToOps(
+  base: string[],
   network: string,
   subnet: string,
   before: DhcpSubnetValues | undefined,
   after: DhcpSubnetValues,
 ): ConfigOp[] {
-  const path = dhcpSubnetPath(network, subnet)
+  const path = dhcpSubnetPath(base, network, subnet)
   const old = before ?? BLANK_DHCP_SUBNET
   return [
     ...fieldOps(path, old, after, SUBNET_PATHS),
@@ -259,18 +284,19 @@ export function dhcpSubnetToOps(
       after: after.ranges,
       ...RANGE,
     }),
-    ...dhcpReservationsToOps(network, subnet, old.reservations, after.reservations),
+    ...dhcpReservationsToOps(base, network, subnet, old.reservations, after.reservations),
   ]
 }
 
 export function dhcpReservationsToOps(
+  base: string[],
   network: string,
   subnet: string,
   before: DhcpReservation[],
   after: DhcpReservation[],
 ): ConfigOp[] {
   return entryWithDhcpOptionsOps<DhcpReservation>({
-    path: [...dhcpSubnetPath(network, subnet), 'static-mapping'],
+    path: [...dhcpSubnetPath(base, network, subnet), 'static-mapping'],
     before,
     after,
     ...RESERVATION,

@@ -5,9 +5,9 @@ import { useLiveState } from './useLiveState'
 /** VyOS needs up to 5 seconds for the leases on some releases. */
 export const LEASES_REFRESH_SECONDS = 60
 
-function useLeases<L>(queryKey: string, load: () => Promise<{ leases: L[] }>, running: boolean) {
+function useLeases<L>(queryKey: string[], load: () => Promise<{ leases: L[] }>, running: boolean) {
   return useLiveState({
-    queryKey: [queryKey],
+    queryKey,
     queryFn: load,
     select: (res) => res.leases,
     enabled: running,
@@ -17,17 +17,18 @@ function useLeases<L>(queryKey: string, load: () => Promise<{ leases: L[] }>, ru
   })
 }
 
-/** Live DHCP leases. Not requested unless `running`: VyOS has none then. */
-export function useDHCPLeases(running: boolean) {
-  return useLeases('dhcp-leases', getDHCPLeases, running)
+/** Live DHCP leases of the server in a VRF, or with '' of the router's own. Not
+ * requested unless `running`: VyOS has none then. */
+export function useDHCPLeases(running: boolean, vrf = '') {
+  return useLeases(['dhcp-leases', vrf], () => getDHCPLeases(vrf), running)
 }
 
 /** Like useDHCPLeases, with the addresses and delegated prefixes of IPv6. */
 export function useDhcpv6Leases(running: boolean) {
-  return useLeases('dhcpv6-leases', getDhcpv6Leases, running)
+  return useLeases(['dhcpv6-leases'], getDhcpv6Leases, running)
 }
 
 /** What the router itself has got from DHCP servers, for all interfaces. */
 export function useDhcpClientLeases() {
-  return useLeases('dhcp-client-leases', getDhcpClientLeases, true)
+  return useLeases(['dhcp-client-leases'], getDhcpClientLeases, true)
 }
