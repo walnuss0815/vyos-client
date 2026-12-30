@@ -20,8 +20,8 @@ const L2TPV3: VirtualInterfaceType<L2tpv3Values> = {
   prefix: 'l2tpeth',
   format: l2tpv3Format,
   Fields: L2tpv3Fields,
-  Options: ({ name, values, update }) => (
-    <InterfaceOptionFields name={name} values={values} update={update} without={['noLinkDetect']} />
+  Options: ({ name, values, update, hasField }) => (
+    <InterfaceOptionFields name={name} values={values} update={update} hasField={hasField} without={['noLinkDetect']} />
   ),
   without: ['dhcp', 'mac'],
   addressHint: `${TUNNEL_ADDRESS_HINT} None if it is in a bridge.`,

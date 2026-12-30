@@ -17,6 +17,8 @@ export interface ListFieldProps
   commas?: boolean
   /** A short explanation behind an "i" icon in the field. */
   hint?: string
+  /** For an option that the router lacks, see fieldOf. */
+  hidden?: boolean
 }
 
 /** A form field for several values, such as DNS servers. Enter, a comma and
@@ -30,11 +32,13 @@ export default function ListField({
   hint,
   commas,
   placeholder,
+  hidden,
   ...props
 }: ListFieldProps) {
   const input = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
   const invalid = values.find((value) => check?.(value))
+  if (hidden) return null
 
   return (
     <TagsInput

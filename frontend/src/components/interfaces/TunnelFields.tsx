@@ -137,7 +137,7 @@ const UNUSED = 'VyOS stores this value, but the current versions do nothing with
 
 /** The less common options of a tunnel. */
 export function TunnelOptions(props: Props) {
-  const { name, values, update } = props
+  const { name, values, update, hasField } = props
   const field = useTunnelFields(props)
   const shows = (option: Parameters<typeof showsOption>[1]) => showsOption(values, option)
   const { erspanVersion, erspanIndex, erspanHardwareId, erspanDirection, prefix6rd, relayPrefix6rd } = values
@@ -150,7 +150,7 @@ export function TunnelOptions(props: Props) {
 
   return (
     <>
-      <InterfaceOptionFields name={name} values={values} update={update} without={['interfaceId']} />
+      <InterfaceOptionFields name={name} values={values} update={update} hasField={hasField} without={['interfaceId']} />
       <OptionalFieldset legend="Tunnel options" empty={!hasOptions}>
         <Stack gap="xs">
           <CheckField

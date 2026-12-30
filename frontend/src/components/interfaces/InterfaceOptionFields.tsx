@@ -1,6 +1,7 @@
 import { SimpleGrid, Stack } from '@mantine/core'
 import type { ReactNode } from 'react'
 import { numberError } from '../../lib/fieldChecks'
+import type { HasField } from '../../lib/formFields'
 import {
   AUTOMATIC_MSS,
   eui64Error,
@@ -27,6 +28,7 @@ interface InterfaceOptionFieldsProps {
   name: string
   values: InterfaceOptions
   update: (changed: Partial<InterfaceOptions>) => void
+  hasField: HasField
   /** The options that this type of interface doesn't have. */
   without?: Option[]
 }
@@ -36,8 +38,14 @@ const SOURCE_VALIDATION_HINT =
 
 /** The less common options that most types of interfaces share, in groups
  * that are closed while they are empty. */
-export default function InterfaceOptionFields({ name, values, update, without = [] }: InterfaceOptionFieldsProps) {
-  const has = (key: Option) => !without.includes(key)
+export default function InterfaceOptionFields({
+  name,
+  values,
+  update,
+  hasField,
+  without = [],
+}: InterfaceOptionFieldsProps) {
+  const has = (key: Option) => !without.includes(key) && hasField(values, key)
   const isEmpty = (...keys: Option[]) => keys.every((key) => values[key].toString() === '' || values[key] === false)
   const field = <K extends Option>(key: K) => ({
     value: values[key],

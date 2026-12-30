@@ -20,6 +20,29 @@ export function multiValueDiffOps(path: string[], oldValues: readonly string[], 
  * undefined to leave it as it is. */
 export type Secret = string | null | undefined
 
+/** What toOps compares, and where that is in the configuration. */
+export interface ComparedValues {
+  base: string[]
+  values: object
+  /** Not for a list of entries, which is at `base`. */
+  paths?: Record<string, string[]>
+}
+
+let compared: ComparedValues[] | undefined
+
+/** Also returns what fieldOps and entryOps were called with, so that a form
+ * knows where each of its fields is written, see useOps. */
+export function recordCompared<T>(toOps: () => T): { result: T; compared: ComparedValues[] } {
+  const outer = compared
+  const own: ComparedValues[] = []
+  compared = own
+  try {
+    return { result: toOps(), compared: own }
+  } finally {
+    compared = outer
+  }
+}
+
 type FieldValue = string | boolean | string[] | Secret
 
 /** Where the fields of a form are in the configuration, relative to its
@@ -56,6 +79,7 @@ export function fieldOps<V extends object>(
   paths: FieldPaths<V>,
   nodes: string[][] = [],
 ): ConfigOp[] {
+  compared?.push({ base, values: after, paths })
   const fields = Object.entries<string[]>(paths).map(([key, path]) => ({
     path,
     before: trimmed((before as Record<string, FieldValue>)[key]),
@@ -102,6 +126,7 @@ export function entryOps<E extends object, K extends keyof E>({
   fields,
   nodes,
 }: EntryOpsOptions<E, K>): ConfigOp[] {
+  compared?.push({ base: path, values: after })
   const idOf = (entry: E) => String(entry[id]).trim()
   const ids = after.map(idOf)
 

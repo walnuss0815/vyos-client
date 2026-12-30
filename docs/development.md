@@ -297,9 +297,9 @@ in `frontend/src/components/` and describe their props themselves.
   open, and keep the row it edits in the state as it was when it opened.
 - `SettingsForm` is a form on the page. It keeps only what was edited, so
   don't copy its values into a state of your own.
-- Show all fields at once, no tabs. Group many fields with Mantine's
-  `Fieldset`. Use `OptionalFieldset` for a group that is often empty: it
-  starts folded.
+- Show all fields at once, no tabs. Group many fields with
+  [Fieldset](../frontend/src/components/Fieldset.tsx). Use `OptionalFieldset`
+  for a group that is often empty: it starts folded.
 
 | Field | For |
 |---|---|
@@ -323,6 +323,30 @@ in `frontend/src/components/` and describe their props themselves.
   [useVrfNames.ts](../frontend/src/hooks/useVrfNames.ts).
 - `data-autofocus` marks the first field of a drawer. Leave it out with
   `undefined`: `false` counts as set.
+
+**Options that the router lacks**
+
+Versions of VyOS differ in their options. A form only shows those of this router
+([example](../frontend/src/pages/service/NtpPage.tsx)), and no text says that a
+version lacks one.
+
+- `SettingsForm`, `EntryDrawer` and `InterfaceForm` find out themselves where each
+  field is written, from the tables that `toOps` passes to `fieldOps` and
+  `entryOps`. For a `FormDrawer` with a state of its own, write
+  `const { ops, hasField } = useOps(() => toOps(...))`.
+- Take the props of a field from `fieldOf(form)`, with the whole `form` or at least
+  its `hasField`. A field without an option gets `hidden` and renders nothing. For
+  an object or an entry inside of the form, use `fieldOf` with that as `values`.
+- For anything else, such as a list or a field of Mantine, use
+  `hasField(values, 'key')`. A component of your own has to pass `hidden` on.
+- `hasField` says yes if it doesn't find the field in a table. If `toOps` writes it
+  in another way, ask for the path: `useRouterOptions().has([...base, 'mtu'])`.
+  Any word is right for the name of a list entry.
+- `Fieldset`, `OptionalFieldset` and the `OptionGroup`s disappear if all fields in
+  their JSX are `hidden`. So pass `hidden` instead of leaving a field out with
+  `&&`. If the fields are in a component of their own, put the group into it too.
+- Test it with `routerHas([...])` from `testUtils.tsx`. Without it, tests see all
+  fields.
 
 **Wording**
 

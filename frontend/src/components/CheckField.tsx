@@ -8,10 +8,13 @@ interface CheckFieldProps {
   /** A short explanation behind an "i" icon next to the field. */
   hint?: string
   error?: string
+  /** For an option that the router lacks, see fieldOf. */
+  hidden?: boolean
 }
 
 /** A form field that is on or off. */
-export default function CheckField({ label, value, onChange, hint, error }: CheckFieldProps) {
+export default function CheckField({ label, value, onChange, hint, error, hidden }: CheckFieldProps) {
+  if (hidden) return null
   return (
     <Group gap={4} wrap="nowrap">
       <Checkbox

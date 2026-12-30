@@ -229,7 +229,7 @@ function ForwardingForm({ config, onClose }: { config: QueuedNode<DnsForwardingC
       onClose={onClose}
       long
     >
-      {({ values, update, submitted }) => {
+      {({ values, update, submitted, hasField }) => {
         const field = <K extends keyof DnsForwardingValues>(key: K) => ({
           value: values[key],
           onChange: (value: DnsForwardingValues[K]) => update(key, value),
@@ -328,7 +328,7 @@ function ForwardingForm({ config, onClose }: { config: QueuedNode<DnsForwardingC
                 />
               </Stack>
             </Fieldset>
-            <DnsForwardingOptions values={values} update={update} submitted={submitted} />
+            <DnsForwardingOptions values={values} update={update} submitted={submitted} hasField={hasField} />
           </Stack>
         )
       }}

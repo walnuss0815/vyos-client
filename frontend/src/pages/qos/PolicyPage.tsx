@@ -120,7 +120,7 @@ export default function PolicyPage() {
                 committed={committed}
                 toOps={qosPolicyToOps}
               >
-                {({ values, update, submitted }) => (
+                {({ values, update, submitted, hasField }) => (
                   <Stack gap="sm">
                     <QosOptionFields
                       type={type}
@@ -132,6 +132,7 @@ export default function PolicyPage() {
                         )
                       }
                       submitted={submitted}
+                      hasField={hasField}
                       isChecked={qos.isChecked}
                     />
                     <Fieldset legend="Traffic without a class">
@@ -141,6 +142,7 @@ export default function PolicyPage() {
                         values={values.default}
                         onChange={(changed) => update('default', { ...values.default, ...changed })}
                         submitted={submitted}
+                        hasField={hasField}
                         isChecked={qos.isChecked}
                       />
                     </Fieldset>

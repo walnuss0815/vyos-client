@@ -65,7 +65,7 @@ export function VxlanFields(props: Props) {
 }
 
 export function VxlanOptions(props: Props) {
-  const { name, values, update, submitted } = props
+  const { name, values, update, submitted, hasField } = props
   const field = useVxlanFields(props)
   const { mappings, external, vniFilter, noLearning, neighborSuppress, gbp, gpe } = values
 
@@ -168,7 +168,7 @@ export function VxlanOptions(props: Props) {
           />
         </Stack>
       </OptionalFieldset>
-      <InterfaceOptionFields name={name} values={values} update={update} without={['noLinkDetect']} />
+      <InterfaceOptionFields name={name} values={values} update={update} hasField={hasField} without={['noLinkDetect']} />
     </>
   )
 }

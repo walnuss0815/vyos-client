@@ -16,6 +16,8 @@ interface RouteMapsFieldProps {
   submitted: boolean
   /** What a route map does here. */
   hint: string
+  /** For an option that the router lacks, see fieldOf. */
+  hidden?: boolean
 }
 
 /** A route map for each routing protocol, which filters what the router takes

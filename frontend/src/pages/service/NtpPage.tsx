@@ -1,9 +1,10 @@
-import { Alert, Button, Fieldset, SimpleGrid, Stack } from '@mantine/core'
+import { Alert, Button, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
 import CheckField from '../../components/CheckField'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
 import EntriesField from '../../components/EntriesField'
+import Fieldset from '../../components/Fieldset'
 import FormDrawer from '../../components/FormDrawer'
 import InterfaceField from '../../components/InterfaceField'
 import ListField from '../../components/ListField'
@@ -19,10 +20,12 @@ import SuggestField from '../../components/SuggestField'
 import TextField from '../../components/TextField'
 import VrfField from '../../components/VrfField'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
+import { useOps } from '../../hooks/useOps'
 import { useServiceConfig } from '../../hooks/useServiceConfig'
 import { useNtpStatus } from '../../hooks/useServiceStatus'
 import { child } from '../../lib/configTree'
 import { cidrError, listenAddressError, newNameError, numberError, onePerFamilyError } from '../../lib/fieldChecks'
+import { fieldOf } from '../../lib/formFields'
 import { matchNtpSources } from '../../lib/ntpSources'
 import type { Queued, QueuedNode } from '../../lib/queuedRows'
 import {
@@ -71,19 +74,19 @@ const OPTIONS: { key: Flag; label: string; short: string; hint: string }[] = [
     key: 'interleave',
     label: 'Interleaved mode',
     short: 'interleaved',
-    hint: "More exact if both ends measure the time in their network card. Older versions of VyOS don't have this option.",
+    hint: "More exact if both ends measure the time in their network card.",
   },
   {
     key: 'ptp',
     label: 'Over PTP',
     short: 'PTP',
-    hint: "Sends the packets as PTP, because some network cards only measure the time of those. Older versions of VyOS don't have this option.",
+    hint: "Sends the packets as PTP, because some network cards only measure the time of those.",
   },
   {
     key: 'extraPrecision',
     label: 'Finer time values',
     short: 'finer time',
-    hint: "Sends the time with more digits (extension field F323). Only for servers that run chrony too. Older versions of VyOS don't have this option.",
+    hint: "Sends the time with more digits (extension field F323). Only for servers that run chrony too.",
   },
 ]
 
@@ -167,11 +170,8 @@ function ServerForm({ server, servers, ptp, onClose }: ServerFormProps) {
   const [values, setValues] = useState<NtpServerValues>(server ?? BLANK_NTP_SERVER)
 
   const name = nameInput.trim()
-  const ops = ntpServerToOps(name, server, values)
-  const text = (key: 'minPoll' | 'maxPoll' | 'presend') => ({
-    value: values[key],
-    onChange: (value: string) => setValues((v) => ({ ...v, [key]: value })),
-  })
+  const { ops, hasField } = useOps(() => ntpServerToOps(name, server, values))
+  const field = fieldOf<NtpServerValues>({ values, update: (key, value) => setValues((v) => ({ ...v, [key]: value })), hasField })
 
   return (
     <FormDrawer
@@ -197,31 +197,25 @@ function ServerForm({ server, servers, ptp, onClose }: ServerFormProps) {
             }
           />
           {OPTIONS.filter(({ key }) => key !== 'ptp' || ptp || values.ptp).map(({ key, label, hint }) => (
-            <CheckField
-              key={key}
-              label={label}
-              hint={hint}
-              value={values[key]}
-              onChange={(value) => setValues((v) => ({ ...v, [key]: value }))}
-            />
+            <CheckField key={key} label={label} hint={hint} {...field(key)} />
           ))}
           <OptionalFieldset
             legend="Time between requests"
             empty={!values.minPoll && !values.maxPoll && !values.presend}
           >
             <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs">
-              <PollField label="Shortest" placeholder="6" {...text('minPoll')} />
+              <PollField label="Shortest" placeholder="6" {...field('minPoll')} />
               <PollField
                 label="Longest"
                 placeholder="10"
-                {...text('maxPoll')}
+                {...field('maxPoll')}
                 error={Number(values.maxPoll || 10) < Number(values.minPoll || 6) && 'Has to be longer than the shortest.'}
               />
               <TextField
                 label="Wake up from"
                 inputMode="numeric"
                 placeholder="off"
-                {...text('presend')}
+                {...field('presend')}
                 error={numberError(values.presend, 0, 10)}
                 hint="Sends a packet in advance if the last request is longer ago than this, as a power of two like the others. For devices on the way that need a moment for the first packet."
               />
@@ -239,6 +233,7 @@ interface PollFieldProps {
   value: string
   onChange: (value: string) => void
   error?: string | false
+  hidden?: boolean
 }
 
 function PollField({ value, error, ...props }: PollFieldProps) {
@@ -250,7 +245,7 @@ function PollField({ value, error, ...props }: PollFieldProps) {
       error={poll.error ?? error}
       description={poll.seconds}
       inputWrapperOrder={['label', 'input', 'description', 'error']}
-      hint="As a power of two: 6 means 64 seconds and 10 means 1024 seconds. Older versions of VyOS don't have this option."
+      hint="As a power of two: 6 means 64 seconds and 10 means 1024 seconds."
       {...props}
     />
   )
@@ -260,11 +255,9 @@ function NtpSettings({ config }: { config: QueuedNode<NtpConfig> }) {
   const interfaceNames = useInterfaceNames()
   return (
     <SettingsForm<NtpValues> target={NAME} saved={config} committed={config.committed} toOps={ntpToOps}>
-      {({ values, update, submitted }) => {
-        const field = <K extends keyof NtpValues>(key: K) => ({
-          value: values[key],
-          onChange: (value: NtpValues[K]) => update(key, value),
-        })
+      {(form) => {
+        const { values, update, submitted, hasField } = form
+        const field = fieldOf(form)
         return (
           <Stack gap="sm">
             <Fieldset legend="Time for other devices">
@@ -296,7 +289,7 @@ function NtpSettings({ config }: { config: QueuedNode<NtpConfig> }) {
                   placeholder="off"
                   {...field('localStratum')}
                   error={numberError(values.localStratum, 1, 15)}
-                  hint="Offers the router's own clock while no server can be reached. Clients prefer sources with a lower number. Older versions of VyOS don't have this option."
+                  hint="Offers the router's own clock while no server can be reached. Clients prefer sources with a lower number."
                 />
               </SimpleGrid>
             </Fieldset>
@@ -306,7 +299,7 @@ function NtpSettings({ config }: { config: QueuedNode<NtpConfig> }) {
                   label="Source interface"
                   placeholder="automatic"
                   {...field('sourceInterface')}
-                  hint="Has to be in the VRF below, if there is one. Older versions of VyOS don't have this option."
+                  hint="Has to be in the VRF below, if there is one."
                 />
                 <ListField
                   label="Source addresses"
@@ -314,7 +307,7 @@ function NtpSettings({ config }: { config: QueuedNode<NtpConfig> }) {
                   {...field('sourceAddresses')}
                   check={listenAddressError}
                   error={onePerFamilyError(values.sourceAddresses)}
-                  hint="Addresses of the router, at most one IPv4 and one IPv6 address. Older versions of VyOS don't have this option."
+                  hint="Addresses of the router, at most one IPv4 and one IPv6 address."
                 />
               </SimpleGrid>
             </Fieldset>
@@ -331,7 +324,7 @@ function NtpSettings({ config }: { config: QueuedNode<NtpConfig> }) {
             <CheckField
               label="Allow PTP packets"
               {...field('ptp')}
-              hint="Has to be on before a server can be used over PTP. Older versions of VyOS don't have this option."
+              hint="Has to be on before a server can be used over PTP."
             />
             {values.ptp && (
               <TextField
@@ -356,6 +349,7 @@ function NtpSettings({ config }: { config: QueuedNode<NtpConfig> }) {
                   entries={values.timestamping}
                   onChange={(timestamping) => update('timestamping', timestamping)}
                   blank={blankNtpTimestamping}
+                  hidden={!hasField(values, 'timestamping')}
                 >
                   {(entry, change, isNew) => (
                     <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
@@ -371,7 +365,6 @@ function NtpSettings({ config }: { config: QueuedNode<NtpConfig> }) {
                             .length > 1 &&
                             'Already in the list.')
                         }
-                        hint="Older versions of VyOS don't have this option."
                       />
                       <SelectField
                         label="Received packets"
@@ -379,6 +372,7 @@ function NtpSettings({ config }: { config: QueuedNode<NtpConfig> }) {
                         empty="Default (what the card can)"
                         value={entry.receiveFilter}
                         onChange={(receiveFilter) => change({ receiveFilter })}
+                        hidden={!hasField(entry, 'receiveFilter')}
                         hint="Which ones are measured. VyOS rejects what the card can't."
                       />
                     </SimpleGrid>

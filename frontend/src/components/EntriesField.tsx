@@ -15,6 +15,8 @@ interface EntriesFieldProps<E> {
   blank: () => E
   /** What is wrong with the list as a whole, such as a missing entry. */
   error?: ReactNode
+  /** For an option that the router lacks, see fieldOf. */
+  hidden?: boolean
   /** The fields of one entry. The one with its name or number has to be
    * `disabled` unless `isNew`: for VyOS, another name is another entry, and
    * the options that the form doesn't know would be lost. */
@@ -30,6 +32,7 @@ export default function EntriesField<E extends object>({
   onChange,
   blank,
   error,
+  hidden,
   children,
 }: EntriesFieldProps<E>) {
   // Keeps the state of the fields with their entry when another is removed.
@@ -39,6 +42,7 @@ export default function EntriesField<E extends object>({
   const list = useRef<HTMLDivElement>(null)
   const addButton = useRef<HTMLButtonElement>(null)
   const errorId = useId()
+  if (hidden) return null
 
   function add() {
     flushSync(() => {

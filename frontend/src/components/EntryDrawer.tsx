@@ -1,7 +1,8 @@
 import { Stack } from '@mantine/core'
 import { useState, type ReactNode } from 'react'
+import { useOps } from '../hooks/useOps'
 import { newNameError } from '../lib/fieldChecks'
-import type { FormState } from '../lib/formFields'
+import { withoutHidden, type FormState } from '../lib/formFields'
 import type { Queued } from '../lib/queuedRows'
 import type { ConfigOp } from '../lib/vyosApi'
 import { queueChanges } from '../store/pendingChanges'
@@ -47,11 +48,12 @@ export default function EntryDrawer<T extends { name: string }>({
   onClose,
   children,
 }: EntryDrawerProps<T>) {
-  const [initial] = useState(entry ?? blank)
+  const { hasField: hasInBlank } = useOps(() => toOps(entry, entry ?? blank))
+  const [initial] = useState(() => entry ?? withoutHidden(blank, hasInBlank))
   const [values, setValues] = useState(initial)
 
   const name = values.name.trim()
-  const ops = toOps(entry, values)
+  const { ops, hasField } = useOps(() => toOps(entry, values))
   const update = <K extends keyof T>(key: K, value: T[K]) => setValues((v) => ({ ...v, [key]: value }))
 
   function nameError() {
@@ -90,7 +92,7 @@ export default function EntryDrawer<T extends { name: string }>({
           ) : (
             <TextField {...nameField(submitted)} />
           )}
-          {children({ values, update, submitted })}
+          {children({ values, update, submitted, hasField })}
         </Stack>
       )}
     </FormDrawer>

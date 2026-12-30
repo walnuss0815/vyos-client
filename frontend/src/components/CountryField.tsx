@@ -11,11 +11,14 @@ interface CountryFieldProps extends Pick<MultiSelectProps, 'label' | 'error'> {
   onChange: (value: string[]) => void
   /** A short explanation behind an "i" icon in the field. */
   hint?: string
+  /** For an option that the router lacks, see fieldOf. */
+  hidden?: boolean
 }
 
 /** A field for countries, found by name or code. */
-export default function CountryField({ hint, value: countries, ...props }: CountryFieldProps) {
+export default function CountryField({ hint, value: countries, hidden, ...props }: CountryFieldProps) {
   const input = useRef<HTMLInputElement>(null)
+  if (hidden) return null
 
   return (
     <MultiSelect

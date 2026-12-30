@@ -506,7 +506,7 @@ function ReachableFields(props: Props) {
 
 /** The less common options of an OpenVPN interface. */
 export function OpenvpnOptions(props: Props) {
-  const { name, values, update } = props
+  const { name, values, update, hasField } = props
   const field = useOpenvpnFields(props)
   const { openvpnKeys, dhParams } = usePkiNames()
   const { mode } = values
@@ -828,6 +828,7 @@ export function OpenvpnOptions(props: Props) {
         name={name}
         values={values}
         update={update}
+        hasField={hasField}
         without={['noLinkDetect', ...(values.deviceType === 'tap' ? [] : NEEDS_MAC.filter((key) => isEmpty(key)))]}
       />
 

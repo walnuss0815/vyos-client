@@ -83,12 +83,12 @@ function VirtualEthernetFields(props: Props) {
 }
 
 function VirtualEthernetOptions(props: Props) {
-  const { name, values, update, submitted } = props
+  const { name, values, update, submitted, hasField } = props
   const { committed } = useOtherInterfaces('virtual-ethernet', virtualEthernetFormat, name)
   const before = asString(child(interfaceNode(name, committed), 'netns'))
   return (
     <>
-      <DhcpClientFields values={values} update={update} submitted={submitted} />
+      <DhcpClientFields values={values} update={update} hasField={hasField} submitted={submitted} />
       <NamespaceField
         name={name}
         value={values.namespace}

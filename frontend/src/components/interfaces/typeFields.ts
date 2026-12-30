@@ -5,7 +5,7 @@ import type { TypeFieldsProps } from './InterfaceForm'
  * are the errors of empty fields, which only show after the first attempt to
  * submit. */
 export function typeFields<V extends InterfaceOptions>(
-  { values, update, submitted }: TypeFieldsProps<V>,
+  { values, update, submitted, hasField }: TypeFieldsProps<V>,
   errors: Partial<Record<keyof V, string>> = {},
   missing: Partial<Record<keyof V, string>> = {},
 ) {
@@ -13,5 +13,6 @@ export function typeFields<V extends InterfaceOptions>(
     value: values[key],
     onChange: (value: V[K]) => update({ [key]: value } as unknown as Partial<V>),
     error: errors[key] ?? (submitted ? missing[key] : undefined),
+    ...(!hasField(values, key) && { hidden: true }),
   })
 }

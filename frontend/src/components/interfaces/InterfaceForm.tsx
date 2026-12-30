@@ -1,6 +1,8 @@
 import { SimpleGrid, Stack } from '@mantine/core'
 import { useState, type ComponentType, type ReactNode } from 'react'
+import { useOps } from '../../hooks/useOps'
 import { descriptionError, numberError } from '../../lib/fieldChecks'
+import { withoutHidden, type HasField } from '../../lib/formFields'
 import {
   interfaceAddressError,
   macError,
@@ -22,6 +24,7 @@ export interface TypeFieldsProps<V> {
   values: V
   update: (changed: Partial<InterfaceOptions> | Partial<V>) => void
   submitted: boolean
+  hasField: HasField
 }
 
 export interface InterfaceFormProps<V extends InterfaceOptions> {
@@ -86,17 +89,20 @@ export default function InterfaceForm<V extends InterfaceOptions>({
   onClose,
 }: InterfaceFormProps<V>) {
   const [nameInput, setNameInput] = useState(initialName)
-  const [values, setValues] = useState<V>(iface ?? format.blank)
+  const { hasField: hasInBlank } = useOps(() => format.toOps(path(initialName, format.blank), undefined, format.blank))
+  const [initial] = useState<V>(() => iface ?? withoutHidden(format.blank, hasInBlank))
+  const [values, setValues] = useState(initial)
 
   const name = nameInput.trim()
-  const ops = format.toOps(path(name, values), iface, values)
+  const { ops, hasField } = useOps(() => format.toOps(path(name, values), iface, values))
 
   function update(changed: Partial<InterfaceOptions> | Partial<V>) {
     setValues((v) => ({ ...v, ...changed }))
   }
 
-  const has = (field: (typeof without)[number]) => !without.includes(field)
-  const typeProps = { name: interfaceName(name, values), isNew: !iface, values, update }
+  const has = (field: (typeof without)[number]) =>
+    !without.includes(field) && (field === 'dhcp' || hasField<InterfaceOptions>(values, field))
+  const typeProps = { name: interfaceName(name, values), isNew: !iface, values, update, hasField }
 
   function queue() {
     const description = values.description.trim()
@@ -109,7 +115,7 @@ export default function InterfaceForm<V extends InterfaceOptions>({
   return (
     <FormDrawer
       title={iface ? `Edit ${target(name, values)}` : `Add ${kind}`}
-      dirty={iface ? ops.length > 0 : name !== initialName || values !== format.blank}
+      dirty={iface ? ops.length > 0 : name !== initialName || values !== initial}
       warning={
         defaultRoute?.(values) !== (iface && defaultRoute?.(iface)) &&
         'This can change the default route of the router. If you reach this app from another network, you can lose access. Use Safe apply for such a change.'
@@ -136,6 +142,7 @@ export default function InterfaceForm<V extends InterfaceOptions>({
               value={values.description}
               onChange={(description) => update({ description })}
               error={descriptionError(values.description)}
+              hidden={!hasField(values, 'description')}
             />
           </SimpleGrid>
           {Fields && <Fields {...typeProps} submitted={submitted} />}

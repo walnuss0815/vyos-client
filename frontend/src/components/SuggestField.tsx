@@ -9,11 +9,14 @@ export interface SuggestFieldProps extends Omit<AutocompleteProps, 'data'> {
   suggestions: string[]
   /** A short explanation behind an "i" icon in the field. */
   hint?: string
+  /** For an option that the router lacks, see fieldOf. */
+  hidden?: boolean
 }
 
 /** A TextField that suggests values while typing, also after a "!", which
  * VyOS reads as "everything but". */
-export default function SuggestField({ hint, suggestions, ...props }: SuggestFieldProps) {
+export default function SuggestField({ hint, suggestions, hidden, ...props }: SuggestFieldProps) {
+  if (hidden) return null
   return (
     <Autocomplete
       {...noExtensionInputProps}

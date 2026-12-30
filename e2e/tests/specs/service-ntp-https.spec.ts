@@ -125,7 +125,10 @@ test('sets options of NTP and tokens of the API through real VyOS commits', asyn
   await waitForApi()
 
   await page.goto('/service/ntp')
-  await expect(ntp.getByRole('checkbox', { name: 'Allow PTP packets' })).not.toBeChecked()
+  const ptp = ntp.getByRole('checkbox', { name: 'Allow PTP packets' })
+  await expect(choiceField(ntp, 'Allowed clients')).toBeVisible()
+  if (hasPtp) await expect(ptp).not.toBeChecked()
+  else await expect(ptp).toHaveCount(0)
   await page.getByRole('button', { name: `Delete NTP server ${SERVER}` }).click()
   await commitPendingChanges(page)
   await expect(tableRow(page, SERVER)).toHaveCount(0)

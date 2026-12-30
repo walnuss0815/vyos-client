@@ -1,5 +1,6 @@
 import { Stack } from '@mantine/core'
 import { useState } from 'react'
+import { useOps } from '../../hooks/useOps'
 import { newNameError, numberError } from '../../lib/fieldChecks'
 import {
   BLANK_QOS_CLASS,
@@ -42,7 +43,7 @@ export default function QosClassForm({ policy, entry, classes, matchGroups, isCh
   const [values, setValues] = useState(initial)
 
   const number = values.number.trim()
-  const ops = qosClassToOps(policy, entry, values)
+  const { ops, hasField } = useOps(() => qosClassToOps(policy, entry, values))
   const update = (changed: Partial<QosClass>) => setValues((v) => ({ ...v, ...changed }))
 
   function classNumberError() {
@@ -79,6 +80,7 @@ export default function QosClassForm({ policy, entry, classes, matchGroups, isCh
             values={values}
             onChange={update}
             submitted={submitted}
+            hasField={hasField}
             // Without a rate, a new class could never be used.
             isChecked={isChecked || !entry}
           />

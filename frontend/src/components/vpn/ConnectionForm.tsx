@@ -253,6 +253,7 @@ function ClientFields({ radiusServers, ...form }: FormState<Connection> & { radi
                       values={user}
                       update={(key, value) => change({ [key]: value })}
                       submitted={submitted}
+                      hasField={form.hasField}
                       path={[...usersPath, user.name.trim()]}
                       required
                     />

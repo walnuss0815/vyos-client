@@ -1,6 +1,7 @@
 import { Alert, Anchor, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useOps } from '../../hooks/useOps'
 import {
   BLANK_DNS_RECORD,
   canBeWildcard,
@@ -67,7 +68,7 @@ export default function DnsRecordForm({ record, domain, domains, records, forwar
   const name = place === ITSELF ? '@' : place === ALL_OTHERS ? 'any' : nameInput.trim()
   const target = record ?? { domain: domainInput.trim(), type, name }
   const fullName = fullRecordName(target)
-  const ops = dnsRecordToOps(target, record, values)
+  const { ops, hasField } = useOps(() => dnsRecordToOps(target, record, values))
   const known = domains.find((other) => other.name === target.domain)
   const isNewDomain = target.domain !== '' && !known && !ownDomainError(target.domain)
 
@@ -182,6 +183,7 @@ export default function DnsRecordForm({ record, domain, domains, records, forwar
             values={values}
             update={(key, value) => setValues((v) => ({ ...v, [key]: value }))}
             submitted={submitted}
+            hasField={hasField}
           />
           <TextField
             label="Remembered for (seconds)"

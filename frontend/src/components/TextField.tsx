@@ -7,10 +7,13 @@ export interface TextFieldProps extends Omit<TextInputProps, 'onChange'> {
   onChange: (value: string) => void
   /** A short explanation behind an "i" icon in the field. */
   hint?: string
+  /** For an option that the router lacks, see fieldOf. */
+  hidden?: boolean
 }
 
 /** A text field of a form. Not for logins, see inputProtection.ts. */
-export default function TextField({ hint, onChange, ...props }: TextFieldProps) {
+export default function TextField({ hint, onChange, hidden, ...props }: TextFieldProps) {
+  if (hidden) return null
   return (
     <TextInput
       {...noExtensionInputProps}

@@ -1,7 +1,8 @@
-import { Fieldset, NativeSelect, Text } from '@mantine/core'
+import { NativeSelect, Text } from '@mantine/core'
 import { BLANK_QOS_POLICY, QOS_POLICY_TYPES, qosPolicyToOps, type QosPolicy } from '../../lib/qosPolicyForm'
 import type { Queued } from '../../lib/queuedRows'
 import EntryDrawer from '../EntryDrawer'
+import Fieldset from '../Fieldset'
 import QosOptionFields from './QosOptionFields'
 import QosPrecedenceFields from './QosPrecedenceFields'
 
@@ -29,11 +30,12 @@ export default function QosPolicyForm({ policy, policies, isChecked, onClose }: 
       }
       onClose={onClose}
     >
-      {({ values, update, submitted }) => {
+      {({ values, update, submitted, hasField }) => {
         const { help, classes, hasPrecedences } = QOS_POLICY_TYPES[values.type]
         const options = {
           type: values.type,
           submitted,
+          hasField,
           // Without a rate, a new policy could never be used.
           isChecked: isChecked || !policy,
         }

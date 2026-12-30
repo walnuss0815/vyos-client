@@ -14,6 +14,7 @@ import RowAction from '../../components/RowAction'
 import SecretField from '../../components/SecretField'
 import SelectField from '../../components/SelectField'
 import TextField from '../../components/TextField'
+import { useOps } from '../../hooks/useOps'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import type { Queued } from '../../lib/queuedRows'
 import { keptEntries, missingError } from '../../lib/formFields'
@@ -149,7 +150,7 @@ function UserForm({ user, users, groups, isOwn, onClose }: UserFormProps) {
   const [values, setValues] = useState(user ? userToFormValues(user) : blankUserFormValues())
 
   const name = nameInput.trim()
-  const ops = userFormToOps(name, user, values)
+  const { ops, hasField } = useOps(() => userFormToOps(name, user, values))
   const warning = isOwn && ownUserWarning(values, !!user?.disabled)
 
   function update<K extends keyof SystemUserFormValues>(key: K, value: SystemUserFormValues[K]) {
@@ -226,7 +227,7 @@ function UserForm({ user, users, groups, isOwn, onClose }: UserFormProps) {
               />
             )}
           </EntriesField>
-          <OtpFields user={name} isSet={!!user?.hasOtpKey} values={values} update={update} submitted={submitted} />
+          <OtpFields user={name} isSet={!!user?.hasOtpKey} values={values} update={update} submitted={submitted} hasField={hasField} />
           <OptionalFieldset legend="Operator" empty={values.operatorGroups.length === 0}>
             <Stack gap="xs">
               <ListField
