@@ -4,13 +4,13 @@ import IconSearch from '@tabler/icons-react/icons/IconSearch'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { usePageExists } from '../../hooks/usePageExists'
 import { useReturnFocus } from '../../hooks/useReturnFocus'
-import { useSystemInfo } from '../../hooks/useSystemInfo'
+import { useRouterOptions } from '../../hooks/useRouterOptions'
 import { noExtensionInputProps } from '../../lib/inputProtection'
-import { search, searchIndex, type SearchResult } from '../../lib/search'
+import { search, searchIndex, type SearchFact, type SearchResult } from '../../lib/search'
 import { searchEntries } from '../../lib/searchEntries'
 import { searchPages } from '../../lib/searchPages'
-import { isSwitchedOn } from '../../lib/switchedPages'
 import { getConfigTree } from '../../lib/vyosApi'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import LoadError from '../LoadError'
@@ -28,9 +28,14 @@ export default function SearchDialog({ onClose }: { onClose: () => void }) {
   useReturnFocus()
 
   const { data, isError } = useQuery({ queryKey: ['config-tree'], queryFn: () => getConfigTree() })
-  const { data: systemInfo } = useSystemInfo()
-  const pageIndex = useMemo(() => searchIndex(searchPages.filter(({ to }) => isSwitchedOn(to, systemInfo))), [systemInfo])
-  const entryIndex = useMemo(() => searchIndex(searchEntries(data?.data)), [data])
+  const exists = usePageExists()
+  const { has, isCurrent } = useRouterOptions()
+  const pageIndex = useMemo(() => {
+    const pages = searchPages.filter(({ to }) => exists(to))
+    const isKnown = ({ option }: SearchFact) => !option || (isCurrent && has(option))
+    return searchIndex(pages.map((page) => ({ ...page, facts: page.facts.filter(isKnown) })))
+  }, [exists, has, isCurrent])
+  const entryIndex = useMemo(() => searchIndex(searchEntries(data?.data, exists)), [data, exists])
   const groups = useMemo(() => [...search(pageIndex, query), ...search(entryIndex, query)], [pageIndex, entryIndex, query])
   const results = groups.flatMap((group) => group.results)
 

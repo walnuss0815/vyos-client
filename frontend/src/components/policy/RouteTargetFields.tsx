@@ -32,7 +32,7 @@ export default function RouteTargetFields({
   rules,
   submitted,
 }: RouteTargetFieldsProps) {
-  const { tables, stateOf, vrfOf, hasVrfs } = useRoutingTables()
+  const { loaded, tables, stateOf, vrfOf, hasVrfs } = useRoutingTables()
   const vrfNames = useVrfNames()
   const table = values.setTable.trim()
   const vrf = values.setVrf.trim()
@@ -43,7 +43,7 @@ export default function RouteTargetFields({
     ) && !values.log
 
   function describeTable() {
-    if (!table || tableError) return
+    if (!loaded || !table || tableError) return
     if (table === 'main') return 'The normal routes.'
     const owner = vrfOf(table)
     if (owner) return `This is the table of the VRF ${owner}.`

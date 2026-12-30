@@ -1,4 +1,4 @@
-import { ActionIcon, Drawer, Kbd, UnstyledButton, VisuallyHidden } from '@mantine/core'
+import { ActionIcon, Drawer, Kbd, Loader, UnstyledButton, VisuallyHidden } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import IconBrandGithub from '@tabler/icons-react/icons/IconBrandGithub'
 import IconMenu2 from '@tabler/icons-react/icons/IconMenu2'
@@ -6,10 +6,11 @@ import IconSearch from '@tabler/icons-react/icons/IconSearch'
 import { useQueryClient } from '@tanstack/react-query'
 import { Suspense, useEffect, useId, useState } from 'react'
 import { matchPath, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { usePageExists } from '../hooks/usePageExists'
 import { useRouterOptions } from '../hooks/useRouterOptions'
 import { useSystemInfo } from '../hooks/useSystemInfo'
 import { DEFAULT_DOCUMENT_TITLE } from '../lib/constants'
-import { isSwitchedOn } from '../lib/switchedPages'
+import NotFoundPage from '../pages/NotFoundPage'
 import { useSessionStore } from '../store/session'
 import ConfigWarningsBanner from './ConfigWarningsBanner'
 import ErrorBoundary from './ErrorBoundary'
@@ -66,7 +67,7 @@ function MenuHeader() {
 
 /** The menu below its header: in the sidebar, or in the phone's drawer. */
 function Menu() {
-  const { data: systemInfo } = useSystemInfo()
+  const exists = usePageExists()
   const user = useSessionStore((s) => s.user)
   const logout = useSessionStore((s) => s.logout)
   const queryClient = useQueryClient()
@@ -86,7 +87,7 @@ function Menu() {
             </p>
             {/* Safari ignores lists without bullets unless they have the role. */}
             <ul role="list" aria-labelledby={`${id}-${label}`}>
-              {items.filter(({ to }) => isSwitchedOn(to, systemInfo)).map((item) => (
+              {items.filter(({ to }) => exists(to)).map((item) => (
                 <li key={item.to}>
                   <MenuLink {...item} />
                 </li>
@@ -131,7 +132,8 @@ function Menu() {
 export default function Layout() {
   const systemInfoQuery = useSystemInfo()
   // Loads them right after signing in, and keeps them for all pages.
-  useRouterOptions()
+  const { loaded: optionsLoaded } = useRouterOptions()
+  const exists = usePageExists()
   const hostname = systemInfoQuery.data?.hostname ?? DEFAULT_DOCUMENT_TITLE
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -147,10 +149,10 @@ export default function Layout() {
     setMenuOpen(false)
   }
 
+  const isPage = exists(location.pathname)
   const page =
-    menuItems.find(
-      ({ to }) => matchPath({ path: to, end: to === '/' }, location.pathname) && isSwitchedOn(to, systemInfoQuery.data),
-    )?.label ??
+    (isPage !== false &&
+      menuItems.find(({ to }) => matchPath({ path: to, end: to === '/' }, location.pathname) && exists(to))?.label) ||
     'Page not found'
 
   useEffect(() => {
@@ -231,7 +233,13 @@ export default function Layout() {
             {/* Only the first page shows the fallback: the router navigates
                 in a transition, which keeps the previous page meanwhile. */}
             <Suspense fallback={<p className="px-6 py-8 text-sm text-slate-400">Loading…</p>}>
-              <Outlet />
+              {isPage === false ? (
+                <NotFoundPage />
+              ) : isPage === undefined && !optionsLoaded ? (
+                <Loader size="sm" role="status" aria-label="Loading" mx={24} my={32} />
+              ) : (
+                <Outlet />
+              )}
             </Suspense>
           </ErrorBoundary>
         </main>

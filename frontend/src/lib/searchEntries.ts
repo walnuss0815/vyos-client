@@ -494,12 +494,18 @@ const NAMING_LEAVES = new Set([
 const isAddress = (text: string) =>
   /^!?\d{1,3}(\.\d{1,3}){3}(?![\w.])/.test(text) || /^!?[\da-f]*:[\da-f]*:[\da-f:]*(?![\w:])/i.test(text)
 
-function rowEntry([, title, page]: Row, path: string[], names: string[]): SearchItem {
+function rowEntry(
+  [, title, page]: Row,
+  path: string[],
+  names: string[],
+  exists: (address: string) => boolean | undefined = () => true,
+): SearchItem {
   const fill = (text: string, format = (name: string) => name) =>
     text.replace(/\$(\d)/g, (_, number: string) => format(names[Number(number) - 1]))
-  const to = page ? fill(page, encodeURIComponent) : treeAddress(path)
-  const own = title.split(' ').findLast((word) => word.includes(`$${names.length}`))
-  return { group: areaOf(to), title: fill(title), name: own ? fill(own) : '', facts: [], to }
+  const own = page && fill(page, encodeURIComponent)
+  const to = own && exists(own) !== false ? own : treeAddress(path)
+  const name = title.split(' ').findLast((word) => word.includes(`$${names.length}`))
+  return { group: areaOf(to), title: fill(title), name: name ? fill(name) : '', facts: [], to }
 }
 
 /** The entry that a path belongs to, if it has a row. */
@@ -524,8 +530,9 @@ function treeEntry(path: string[], name: string): SearchItem {
 
 /** Everything in the configuration that has a name, an address or a
  * description. It never contains secrets: masked values are left out, and so
- * is everything below a node that is named like a secret. */
-export function searchEntries(config: unknown): SearchItem[] {
+ * is everything below a node that is named like a secret. An entry whose page
+ * doesn't exist opens in the Config Tree. */
+export function searchEntries(config: unknown, exists?: (address: string) => boolean | undefined): SearchItem[] {
   const entries: SearchItem[] = []
 
   /** `owner` is the entry of a row that `path` belongs to, and `ownerDepth`
@@ -534,7 +541,7 @@ export function searchEntries(config: unknown): SearchItem[] {
     const key = path[path.length - 1]
     let entry = owner
     if (node?.row) {
-      entry = rowEntry(node.row, path, names)
+      entry = rowEntry(node.row, path, names, exists)
       ownerDepth = path.length
       entries.push(entry)
     } else if (entry && isAddress(key)) {

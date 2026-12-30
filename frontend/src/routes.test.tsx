@@ -63,6 +63,7 @@ beforeEach(() => {
 
 it('opens the first directory if the address of Files names none', async () => {
   server.use(
+    http.get('/api/system/info', () => HttpResponse.json({ hostname: 'r1', version: '1.5', fileBrowserEnabled: true })),
     http.get('/api/files/roots', () => HttpResponse.json({ enabled: true, roots: ['/config', '/var/log'] })),
     http.get('/api/files', () => HttpResponse.json({ path: '/config', isDirectory: true, entries: [] })),
   )

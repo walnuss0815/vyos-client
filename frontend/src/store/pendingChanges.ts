@@ -17,6 +17,9 @@ export interface PendingChange {
   /** What the whole group does, for the commit bar, which otherwise
    * describes it from the config paths. Must not contain a secret. */
   summary?: { kind: QueuedStatus; text: string }
+  /** Queued in the Config Tree, which takes any path: it isn't compared with
+   * the options that the router has. */
+  anyPath?: true
 }
 
 interface PendingChangesState {
@@ -188,11 +191,15 @@ export const usePendingChangesStore = create<PendingChangesState>()(
 
 /** Queues what one user action does, such as submitting a form. `summary`
  * describes it in the commit bar. */
-export function queueChanges(ops: ConfigOp[], { kind, text }: NonNullable<PendingChange['summary']>) {
+export function queueChanges(
+  ops: ConfigOp[],
+  { kind, text }: NonNullable<PendingChange['summary']>,
+  options?: Pick<PendingChange, 'anyPath'>,
+) {
   const { add } = usePendingChangesStore.getState()
   // Before it is stored: the summary outlives the secret, see partialize.
   const summary = { kind, text: maskSecrets(text, ops) }
-  for (const op of ops) add({ op, label: commandOf(op), summary })
+  for (const op of ops) add({ op, label: commandOf(op), summary, ...options })
 }
 
 /** Queues the deletion of the node at `path`, called `target` in the commit

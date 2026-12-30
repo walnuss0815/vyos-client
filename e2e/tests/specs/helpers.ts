@@ -44,6 +44,8 @@ export async function login(page: Page, username = specUser()): Promise<void> {
  */
 export async function commitPendingChanges(page: Page, timeout = 30_000): Promise<void> {
   await page.getByLabel('Safe apply').uncheck()
+  // The app itself never queues an option that the router lacks.
+  await expect(page.getByText(/: this router has no “/)).toHaveCount(0)
   await page.getByRole('button', { name: 'Commit', exact: true }).click()
   await expect(page.getByText(/changes? queued/)).toHaveCount(0, { timeout })
 }

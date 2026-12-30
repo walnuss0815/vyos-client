@@ -4,6 +4,7 @@ import IconChevronUp from '@tabler/icons-react/icons/IconChevronUp'
 import IconX from '@tabler/icons-react/icons/IconX'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
+import { useRouterOptions } from '../hooks/useRouterOptions'
 import { useCommitConfirm, useSafeApplyInput } from '../hooks/useSafeApply'
 import { useUndoNotice } from '../hooks/useUndoNotice'
 import { ApiError, isLostAnswer } from '../lib/api'
@@ -18,6 +19,7 @@ import { recordCommitted, useUnsavedCommitStore } from '../store/unsavedCommit'
 import type { ConfigOp, SelfUpgradeStatus } from '../lib/vyosApi'
 import { useSessionStore } from '../store/session'
 import AppUpdateBar from './AppUpdateBar'
+import CommitProblems from './CommitProblems'
 import Modal from './Modal'
 import QueuedBadge from './QueuedBadge'
 import SafeApplyField, { SAFE_APPLY_RANGE_MESSAGE } from './SafeApplyField'
@@ -181,6 +183,7 @@ export default function PendingChangesBar() {
   const [error, setError] = useState<string | null>(null)
   const confirm = useCommitConfirm(true)
   const undoNotice = useUndoNotice()
+  const { missingIn } = useRouterOptions()
   const blocked = confirm.blockedReason !== null
   const appUpdate = useAppUpdateStore((s) => s.update)
 
@@ -236,6 +239,13 @@ export default function PendingChangesBar() {
 
   const invalidQuoteChanges = entries.filter((entry) => entry.some((c) => hasInvalidQuote(c.op)))
   const hasInvalidQuoteValue = invalidQuoteChanges.length > 0
+
+  // No form offers such an option. But the changes can be from before an update
+  // of the router.
+  const impossible = entries.flatMap((entry) => {
+    const missing = entry.flatMap((c) => (!c.anyPath && missingIn(c.op)?.join(' ')) || [])
+    return missing.length > 0 ? [{ entry, missing: [...new Set(missing)] }] : []
+  })
 
   // Persists the already-applied running config to disk. Used both
   // right after a no-confirm commit and after confirming a pending
@@ -565,6 +575,26 @@ export default function PendingChangesBar() {
 
   return (
     <Bar>
+      <CommitProblems
+        problems={impossible.map(
+          ({ entry, missing }) =>
+            `${describeEntry(entry).text}: this router has no ${missing.map((option) => `“${option}”`).join(', ')}.`,
+        )}
+      >
+        <Text size="xs" mt="xs">
+          Discarding {impossible.length === 1 ? 'it' : 'them'} also removes everything that was queued together with{' '}
+          {impossible.length === 1 ? 'it' : 'them'}. The other changes stay.
+        </Text>
+        <Button
+          variant="default"
+          size="compact-xs"
+          mt="xs"
+          disabled={busy}
+          onClick={() => removeMany(impossible.flatMap(({ entry }) => entry.map((c) => c.id)))}
+        >
+          Discard {impossible.length === 1 ? 'this change' : `these ${impossible.length} changes`}
+        </Button>
+      </CommitProblems>
       <Group justify="space-between" gap="xs">
         <ChangeCount expanded={expanded} onToggle={() => setExpanded((v) => !v)}>
           {entries.length} change{entries.length === 1 ? '' : 's'} queued

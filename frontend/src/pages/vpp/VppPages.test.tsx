@@ -40,7 +40,6 @@ const VPP = {
 const APP_PORT = window.location.port || '443'
 
 let config: Record<string, unknown>
-let version: string
 let requests: string[]
 
 const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
@@ -73,7 +72,6 @@ function open(page: string) {
 
 beforeEach(() => {
   config = { interfaces: INTERFACES, vpp: VPP, system: READY, service: {} }
-  version = '2026.12.24-0014-rolling'
   requests = []
   usePendingChangesStore.setState({ changes: [], droppedSecretPaths: [] })
   sessionStorage.clear()
@@ -93,20 +91,12 @@ beforeEach(() => {
       // The tests open the app at localhost.
       HttpResponse.json({ interfaces: [port('eth0'), port('eth1', 'localhost'), port('eth2'), port('eth3')] }),
     ),
-    http.get('/api/system/info', () => HttpResponse.json({ hostname: 'r', version, loginBanner: '' })),
+    http.get('/api/system/info', () => HttpResponse.json({ hostname: 'r', version: '2026.12.24-0014-rolling', loginBanner: '' })),
     http.get('/api/vpp/status', ({ request }) => {
       requests.push(request.url)
       return HttpResponse.json({ interfaces: [{ name: 'eth1', up: true }, { name: 'eth2', up: false }] })
     }),
   )
-})
-
-it('says that an old VyOS has another VPP, and asks it for nothing', async () => {
-  version = '2025.11'
-  open('overview')
-  expect(await screen.findByText(/VyOS 2025.11, which only has an early version of VPP/)).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: /Switch on/ })).not.toBeInTheDocument()
-  expect(requests).toEqual([])
 })
 
 it('switches VPP on, and says what is missing and what stops working', async () => {

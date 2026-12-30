@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { describeEntry } from '../../lib/describeChanges'
@@ -140,6 +140,29 @@ describe('StaticRoutesPage', () => {
       { op: 'set', path: [...base, 'bfd', 'profile'], value: 'fast' },
     ])
     expect(cells('IPv4 routes')[0][1]).toBe('203.0.113.1 on eth0 in VRF red with BFD')
+  })
+
+  it('takes any route map and VRF while their lists are loading', async () => {
+    server.use(
+      http.get('/api/config/tree', ({ request }) =>
+        new URL(request.url).searchParams.get('path') === 'protocols'
+          ? HttpResponse.json({ data: PROTOCOLS })
+          : delay('infinite'),
+      ),
+    )
+    renderWithProviders(<StaticRoutesPage />)
+    await fill(await screen.findByRole('combobox', { name: 'Route map' }), 'SOURCE')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([{ op: 'set', path: ['protocols', 'static', 'route-map'], value: 'SOURCE' }])
+
+    await click('Edit static route 0.0.0.0/0')
+    const hop = entry('next hop 1')
+    await userEvent.click(hop.getByRole('button', { name: 'More options' }))
+    await fill(hop.getByRole('combobox', { name: 'Through VRF' }), 'red')
+    // Nor does it say that a profile is missing.
+    await userEvent.click(hop.getByRole('checkbox', { name: /BFD/ }))
+    await click('Queue changes')
+    expect(queuedOps()).toContainEqual({ op: 'set', path: path('0.0.0.0/0', 'next-hop', '203.0.113.1', 'vrf'), value: 'red' })
   })
 
   it('sets a route map for all static routes', async () => {

@@ -8,12 +8,6 @@ export const VPP = 'VPP dataplane'
 export const vppPath = (...rest: string[]) => ['vpp', ...rest]
 const vppSettingsPath = (...rest: string[]) => vppPath('settings', ...rest)
 
-/** Until 2026.02, VyOS had an early VPP with its options in other places. */
-export function hasOldVpp(version = ''): boolean {
-  const [, year, month] = /^(\d{4})\.(\d{2})/.exec(version) ?? []
-  return year ? `${year}.${month}` < '2026.03' : /^1\./.test(version)
-}
-
 // --- settings ------------------------------------------------------------------
 
 export interface VppCard {

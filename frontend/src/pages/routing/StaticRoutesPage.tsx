@@ -5,23 +5,22 @@ import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
 import FormDrawer from '../../components/FormDrawer'
 import LoadState from '../../components/LoadState'
+import PolicyNameField from '../../components/PolicyNameField'
 import QueuedBadge from '../../components/QueuedBadge'
 import RowAction from '../../components/RowAction'
 import StaticRouteForm from '../../components/routing/StaticRouteForm'
 import VrfScope from '../../components/VrfScope'
 import Section from '../../components/Section'
 import SettingsForm from '../../components/SettingsForm'
-import SuggestField from '../../components/SuggestField'
 import TextField from '../../components/TextField'
 import { useAccessAddresses } from '../../hooks/useAccessAddresses'
-import { usePolicyNames } from '../../hooks/usePolicyNames'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useRoutingTables } from '../../hooks/useRoutingTables'
 import { accessDeleteWarning, carriesClient, clientRouteAfter } from '../../lib/accessRoutes'
 import { failoverRoutePath, parseFailoverRoutes } from '../../lib/failoverRouteForm'
 import { descriptionError, numberError } from '../../lib/fieldChecks'
 import { usersOfTable } from '../../lib/policyRoutes'
-import { keptEntries, missingError } from '../../lib/formFields'
+import { keptEntries } from '../../lib/formFields'
 import type { Queued } from '../../lib/queuedRows'
 import { tableLabel, tableToOps, type RoutingTable } from '../../lib/routingTables'
 import { compareNames } from '../../lib/sortable'
@@ -134,20 +133,17 @@ function StaticRoutes({ base, vrf, table }: StaticRoutesProps) {
 /** What the main table passes on to the kernel, for all static routes. */
 function RouteMapSection() {
   const { node } = useQueuedConfig('protocols')
-  const routeMaps = usePolicyNames()('route-map')
   const { committed, ...saved } = node(parseStaticSettings, ['protocols', 'static'])
 
   return (
     <Section title="Settings for all static routes">
       <SettingsForm target="static routes" saved={saved} committed={committed} toOps={staticSettingsToOps}>
         {({ values, update }) => (
-          <SuggestField
+          <PolicyNameField
             label="Route map"
-            placeholder="none"
-            suggestions={routeMaps}
+            node="route-map"
             value={values.routeMap}
             onChange={(value) => update('routeMap', value)}
-            error={missingError(values.routeMap.trim(), routeMaps, 'route map')}
             hint="Decides which static routes the router really uses, and can change them, for example their source address. A route map that denies the default route cuts the internet access."
           />
         )}

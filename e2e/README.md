@@ -416,6 +416,8 @@ rare options of all address families),
 `routing-ospf.spec.ts` (OSPF and OSPFv3 with areas, interfaces and keys,
 likewise, the rarer options, and routes between the router and a VRF, over a virtual
 link too), `vpp.spec.ts` (VyOS says why the VM is too small for VPP, see below),
+`missing-options.spec.ts` (pages and fields for options that this version lacks aren't there,
+and a queued change that needs one is named),
 `service-telegraf.spec.ts` (all targets of Telegraf, of which a stand-in for Loki
 really gets values, the Blackbox exporter and a TWAMP server, created, changed and
 partly removed), `service-suricata.spec.ts` (an interface, groups and the log, likewise, without

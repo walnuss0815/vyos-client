@@ -345,6 +345,12 @@ version lacks one.
 - `Fieldset`, `OptionalFieldset` and the `OptionGroup`s disappear if all fields in
   their JSX are `hidden`. So pass `hidden` instead of leaving a field out with
   `&&`. If the fields are in a component of their own, put the group into it too.
+- If a version lacks everything on a page, add the page to `OPTIONS` in
+  [switchedPages.ts](../frontend/src/lib/switchedPages.ts). It is then gone from the
+  menus, lists, tabs and the search, and its address shows "Page not found". Ask
+  `usePageExists` before you link to it from another page. Search words for a single
+  option belong into `WORDS_OF_OPTIONS` in
+  [searchPages.ts](../frontend/src/lib/searchPages.ts).
 - Test it with `routerHas([...])` from `testUtils.tsx`. Without it, tests see all
   fields.
 

@@ -1,7 +1,7 @@
 import { type QueryClient, queryOptions, useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect } from 'react'
-import { hasOption, type OptionTree } from '../lib/routerOptions'
-import { getRouterOptions, type SystemInfo } from '../lib/vyosApi'
+import { hasOption, missingOption, type OptionTree } from '../lib/routerOptions'
+import { getRouterOptions, type ConfigOp, type SystemInfo } from '../lib/vyosApi'
 import { systemInfoQuery } from './useSystemInfo'
 
 /** How long pages wait for the options. The backend has them in memory. */
@@ -47,12 +47,20 @@ const routerOptionsQuery = queryOptions({
 /**
  * The options that this router has. `has` says yes to everything while they
  * aren't known. `loaded` tells that waiting for them is over, also if there is
- * no list, and stays true.
+ * no list, and stays true. `isCurrent` is false again while the options are
+ * loaded after an update of VyOS.
+ *
+ * `missingIn` finds the option of a `set` that the router lacks.
  *
  * They only change with an update of VyOS, so they are loaded again if there is
  * another version in the system info that the app gets anyway.
  */
-export function useRouterOptions(): { has: (path: string[]) => boolean; loaded: boolean } {
+export function useRouterOptions(): {
+  has: (path: string[]) => boolean
+  missingIn: (op: ConfigOp) => string[] | undefined
+  loaded: boolean
+  isCurrent: boolean
+} {
   const { data, dataUpdatedAt, refetch } = useQuery(routerOptionsQuery)
   // Only watches it.
   const { data: info } = useQuery({ ...systemInfoQuery, enabled: false })
@@ -64,5 +72,6 @@ export function useRouterOptions(): { has: (path: string[]) => boolean; loaded: 
 
   const options = isOutdated ? null : data?.options
   const has = useCallback((path: string[]) => hasOption(options, path), [options])
-  return { has, loaded: data !== undefined }
+  const missingIn = useCallback((op: ConfigOp) => missingOption(options, op), [options])
+  return { has, missingIn, loaded: data !== undefined, isCurrent: data !== undefined && !isOutdated }
 }

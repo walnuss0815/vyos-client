@@ -7,7 +7,6 @@ import { ipfixToOps, parseIpfix, timeoutsError, vppSflowToOps } from './vppExpor
 import {
   buffersError,
   countCpus,
-  hasOldVpp,
   HEAP_MIN,
   kernelGroupOf,
   missingResources,
@@ -39,11 +38,6 @@ import { vppProblems } from './vppProblems'
 const settings = (vpp: object = {}) => parseVpp({ settings: vpp })
 
 describe('settings', () => {
-  it('knows which versions have the VPP of these pages', () => {
-    expect(['2025.11', '2026.02', '1.4.3', '1.5-stream-2025-Q2'].map(hasOldVpp)).toEqual([true, true, true, true])
-    expect(['2026.03', '2026.11', '2026.12.24-0014-rolling', '', undefined].map(hasOldVpp)).toEqual(Array(5).fill(false))
-  })
-
   it('adds, changes and removes cards, and keeps other options', () => {
     const before = settings({ interface: { eth1: { 'num-rx-queues': '2' }, eth2: {} }, 'poll-sleep-usec': '10' })
     const after = {

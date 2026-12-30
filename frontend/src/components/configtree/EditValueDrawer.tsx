@@ -41,10 +41,11 @@ export default function EditValueDrawer({ path, before, after, onQueued, onClose
     // VyOS returns a list with one value like a single value, so a bare `set`
     // could add a second value instead of replacing it.
     const remove: ConfigOp[] = replaces && before === undefined ? [] : [{ op: 'delete', path }]
-    queueChanges([...remove, { op: 'set', path, value }], {
-      kind: before === undefined ? 'new' : 'changed',
-      text: `${target}: ${maskValue(path, value)}`,
-    })
+    queueChanges(
+      [...remove, { op: 'set', path, value }],
+      { kind: before === undefined ? 'new' : 'changed', text: `${target}: ${maskValue(path, value)}` },
+      { anyPath: true },
+    )
     onQueued()
   }
 

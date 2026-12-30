@@ -1,3 +1,5 @@
+import type { ConfigOp } from './vyosApi'
+
 /** The options below a node of the configuration by their name. A list has only
  * `*`, with what each of its entries has. */
 export interface OptionTree {
@@ -30,4 +32,13 @@ export function hasOptionOrValue(options: OptionTree | null | undefined, words: 
   if (!options || find(options, words)) return true
   const parent = find(options, words.slice(0, -1))
   return parent !== undefined && Object.keys(parent).length === 0
+}
+
+/** The option that a `set` needs and the router lacks, without what comes behind
+ * it, which can be a secret. */
+export function missingOption(options: OptionTree | null | undefined, { op, path, value }: ConfigOp): string[] | undefined {
+  const words = value === undefined ? path : [...path, value]
+  if (op !== 'set' || hasOptionOrValue(options, words)) return undefined
+  const end = path.findIndex((_, i) => !hasOption(options, path.slice(0, i + 1)))
+  return end === -1 ? path : path.slice(0, end + 1)
 }

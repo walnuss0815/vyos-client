@@ -64,10 +64,11 @@ export default function AddNodeDrawer({ path, node, onAdded, onClose }: AddNodeD
       title={isList ? `Add value to ${path.join(' ')}` : path.length > 0 ? `Add to ${path.join(' ')}` : 'Add node'}
       dirty={name !== '' || value !== ''}
       onSubmit={() => {
-        queueChanges([{ op: 'set', path: target, value: value || undefined, ...(isLeaf && { additive: true }) }], {
-          kind: 'new',
-          text: target.join(' ') + (value && `: ${maskValue(target, value)}`),
-        })
+        queueChanges(
+          [{ op: 'set', path: target, value: value || undefined, ...(isLeaf && { additive: true }) }],
+          { kind: 'new', text: target.join(' ') + (value && `: ${maskValue(target, value)}`) },
+          { anyPath: true },
+        )
         onAdded?.()
       }}
       onClose={onClose}

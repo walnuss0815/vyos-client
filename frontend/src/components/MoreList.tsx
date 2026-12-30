@@ -1,4 +1,5 @@
 import { useLocation } from 'react-router-dom'
+import { usePageExists } from '../hooks/usePageExists'
 import { useQueuedConfig } from '../hooks/useQueuedConfig'
 import { MORE_PAGES } from '../pages/areaTabs'
 import type { QueuedStatus } from '../lib/queuedRows'
@@ -34,13 +35,14 @@ export default function MoreList({ area, uses, states = {}, kind, error }: MoreL
   // Keeps the VRF that is chosen on other pages of Protocols, see VrfScope.
   const { search } = useLocation()
   const { node, loaded, isError } = useQueuedConfig(area)
+  const exists = usePageExists()
   const { tree } = node((tree) => ({ tree }), [area])
 
   return (
     <LoadState loaded={loaded} isError={isError} error={error}>
       <UsageList
         kind={kind}
-        rows={MORE_PAGES[area].map(({ to, title }) => {
+        rows={MORE_PAGES[area].filter(({ to }) => exists(to)).map(({ to, title }) => {
           if (states[to]) return { name: title, to: to + search, state: states[to] }
           const { paths, isUsed, entries, about } = uses[to]
           return {

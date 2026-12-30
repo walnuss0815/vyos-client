@@ -21,9 +21,3 @@ it('has the Upgrades tab only if self-upgrade is on', async () => {
   expect(screen.getByRole('link', { name: 'General' })).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: /Upgrades/ })).not.toBeInTheDocument()
 })
-
-it('has no page for upgrades if self-upgrade is off', async () => {
-  open(false, '/system/upgrades')
-  expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
-  expect(screen.queryByRole('link', { name: 'General' })).not.toBeInTheDocument()
-})

@@ -1,6 +1,7 @@
 import LoadError from '../../components/LoadError'
 import LoadState from '../../components/LoadState'
 import UsageList, { type UsageRow } from '../../components/UsageList'
+import { usePageExists } from '../../hooks/usePageExists'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useServiceConfig } from '../../hooks/useServiceConfig'
 import { child, childEntries } from '../../lib/configTree'
@@ -10,6 +11,7 @@ import { parseVrfDhcpServers } from '../../lib/serviceDhcpServerForm'
 
 export default function ServicesPage() {
   const config = useServiceConfig()
+  const exists = usePageExists()
   const { monitoring, loaded, isError } = config
   const vrfs = useQueuedConfig('vrf')
   const { tree } = useQueuedConfig('service').node((tree) => ({ tree }), ['service'])
@@ -194,7 +196,7 @@ export default function ServicesPage() {
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
       {vrfs.isError && !isError && <LoadError>Failed to load the VRFs, so their DHCP and DHCPv6 servers are missing here.</LoadError>}
-      <UsageList kind="Service" rows={services} />
+      <UsageList kind="Service" rows={services.filter(({ to }) => exists(to))} />
     </LoadState>
   )
 }

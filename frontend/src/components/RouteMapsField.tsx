@@ -1,10 +1,8 @@
 import { SimpleGrid } from '@mantine/core'
-import { usePolicyNames } from '../hooks/usePolicyNames'
-import { missingError } from '../lib/formFields'
 import type { RouteMapOfProtocol } from '../lib/vrfForm'
 import EntriesField from './EntriesField'
+import PolicyNameField from './PolicyNameField'
 import SelectField from './SelectField'
-import SuggestField from './SuggestField'
 
 interface RouteMapsFieldProps {
   legend?: string
@@ -30,8 +28,6 @@ export default function RouteMapsField({
   hint,
   ...props
 }: RouteMapsFieldProps) {
-  const routeMaps = usePolicyNames()('route-map')
-
   return (
     <EntriesField
       legend={legend}
@@ -56,16 +52,14 @@ export default function RouteMapsField({
                 'Already in the list.')
             }
           />
-          <SuggestField
+          <PolicyNameField
             label="Route map"
+            node="route-map"
             required
-            suggestions={routeMaps}
+            placeholder={undefined}
             value={entry.routeMap}
             onChange={(routeMap) => change({ routeMap })}
-            error={
-              (submitted && !entry.routeMap.trim() && 'Choose a route map.') ||
-              missingError(entry.routeMap.trim(), routeMaps, 'route map')
-            }
+            error={submitted && !entry.routeMap.trim() && 'Choose a route map.'}
             hint={hint}
           />
         </SimpleGrid>
