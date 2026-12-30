@@ -88,6 +88,7 @@ test('sets up HAProxy services and backends through real VyOS commits', async ({
   await textField(backend, 'Path').fill('/health')
   await backend.getByRole('checkbox', { name: 'Encrypt without checking the certificates' }).check()
   if (hasChecksOnly) await backend.getByRole('checkbox', { name: 'Only for the health checks' }).check()
+  else await expect(backend.getByRole('checkbox', { name: 'Only for the health checks' })).toHaveCount(0)
   await queueSettings(backend)
   await page.getByRole('link', { name: 'HAProxy' }).first().click()
   await page.getByRole('button', { name: 'Delete HAProxy backend e2e-images' }).click()

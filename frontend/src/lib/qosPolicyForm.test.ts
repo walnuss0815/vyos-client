@@ -9,6 +9,7 @@ import {
   qosPolicyGaps,
   qosPolicyToOps,
   rateError,
+  usesIsolationNode,
 } from './qosPolicyForm'
 
 const QOS = {
@@ -55,6 +56,64 @@ it('reads the policies of all types', () => {
         matches: [{ name: 'x' }],
       },
     ],
+  })
+})
+
+describe('fairness of CAKE as a node, on older versions', () => {
+  const FLOW = path('cake', 'HOME', 'flow-isolation')
+  const parsed = (isolation: object) => parseQosPolicies({ policy: { cake: { HOME: { 'flow-isolation': isolation } } } })[0]
+  const ops = (before: object, after: object) => qosPolicyToOps(parsed(before), { ...parsed(before), ...after }, true)
+
+  it.each([
+    [{ 'dual-src-host': {}, nat: {} }, 'dual-src-host', true],
+    [{ flow: {} }, 'flow', false],
+    [{ nat: {} }, '', true],
+    [{}, '', false],
+    // The app has added a second choice to the first one.
+    [{ blind: {}, flow: {} }, 'blind, flow', false],
+  ])('reads %j', (isolation, flowIsolation, natLookup) => {
+    expect(parsed(isolation)).toMatchObject({ flowIsolation, natLookup })
+    expect(ops(isolation, {})).toEqual([])
+  })
+
+  it('replaces the choice and leaves NAT alone', () => {
+    expect(ops({ 'dual-src-host': {}, nat: {} }, { flowIsolation: 'flow' })).toEqual([
+      { op: 'set', path: [...FLOW, 'flow'] },
+      { op: 'delete', path: [...FLOW, 'dual-src-host'] },
+    ])
+    expect(ops({ 'dual-src-host': {}, nat: {} }, { flowIsolation: '' })).toEqual([
+      { op: 'delete', path: [...FLOW, 'dual-src-host'] },
+    ])
+    expect(ops({ blind: {}, flow: {} }, { flowIsolation: 'flow' })).toEqual([{ op: 'delete', path: [...FLOW, 'blind'] }])
+  })
+
+  it('switches NAT without the choice', () => {
+    expect(ops({ flow: {} }, { natLookup: true })).toEqual([{ op: 'set', path: [...FLOW, 'nat'] }])
+    expect(ops({ flow: {}, nat: {} }, { natLookup: false })).toEqual([{ op: 'delete', path: [...FLOW, 'nat'] }])
+  })
+
+  it('leaves no empty node', () => {
+    expect(ops({ flow: {} }, { flowIsolation: '' })).toEqual([{ op: 'delete', path: FLOW }])
+    expect(ops({ nat: {} }, { natLookup: false })).toEqual([{ op: 'delete', path: FLOW }])
+  })
+
+  it('is a value on newer versions', () => {
+    const [policy] = parseQosPolicies({ policy: { cake: { HOME: { 'flow-isolation': 'flow', 'flow-isolation-nat': {} } } } })
+    expect(policy).toMatchObject({ flowIsolation: 'flow', natLookup: true })
+    expect(qosPolicyToOps(policy, { ...policy, flowIsolation: 'host', natLookup: false })).toEqual([
+      { op: 'set', path: FLOW, value: 'host' },
+      { op: 'delete', path: path('cake', 'HOME', 'flow-isolation-nat') },
+    ])
+  })
+
+  it('is known from the options of the router, or from its version', () => {
+    const only = (leaf: string) => (option: string[]) => option.slice(4).join(' ') === leaf
+    expect(usesIsolationNode(only('flow-isolation nat'), '2026.12.24-0014-rolling')).toBe(true)
+    expect(usesIsolationNode(only('flow-isolation-nat'), '2025.11')).toBe(false)
+    const unknown = () => true
+    expect(usesIsolationNode(unknown, '2026.03')).toBe(true)
+    expect(usesIsolationNode(unknown, '2026.11')).toBe(false)
+    expect(usesIsolationNode(unknown, undefined)).toBe(false)
   })
 })
 

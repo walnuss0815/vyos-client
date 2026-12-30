@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { invalidateConfigQueries } from '../../lib/invalidateConfigQueries'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import GroupsPage from './GroupsPage'
 
 const FIREWALL = {
@@ -208,4 +208,19 @@ describe('GroupsPage', () => {
     await open('Delete port group WEB')
     expect(queuedOps()).toEqual([{ op: 'delete', path: ['firewall', 'group', 'port-group', 'WEB'] }])
   })
+})
+
+it('has no time for a remote group on a router without the option', async () => {
+  routerHas(['firewall group remote-group * url', 'firewall group remote-group * description'])
+  server.use(
+    http.get('/api/config/tree', () =>
+      HttpResponse.json({ data: { group: { 'remote-group': { SERVERS: { url: 'https://example.com/a' } } } } }),
+    ),
+  )
+  await open()
+  expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).not.toContain('Interval')
+  await click('Add group')
+  await userEvent.selectOptions(choice('Type'), 'Remote group')
+  expect(field('Address of the list')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Load every')).not.toBeInTheDocument()
 })

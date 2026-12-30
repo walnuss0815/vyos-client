@@ -2,6 +2,7 @@ import { Anchor, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useInterfaces } from '../../hooks/useInterfaces'
+import { useIsSince } from '../../hooks/useIsSince'
 import { descriptionError, ipv4Error, numberError } from '../../lib/fieldChecks'
 import { fieldOf } from '../../lib/formFields'
 import {
@@ -47,7 +48,7 @@ export default function Nat64RuleForm({ rule, rules, onClose }: Nat64RuleFormPro
 
   const number = ruleNumber.trim()
   const ops = nat64RuleToOps(number, rule, values)
-  const warnings = nat64Warnings(values, ownAddresses)
+  const warnings = nat64Warnings(values, ownAddresses, !useIsSince(2026, 11))
   const field = fieldOf<Nat64Values>({ values, update: (key, value) => setValues((v) => ({ ...v, [key]: value })) })
 
   function queue() {

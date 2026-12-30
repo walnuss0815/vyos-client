@@ -94,6 +94,7 @@ test('creates, changes, moves and deletes rules with all kinds of options throug
   await open(group(form, 'Destination'), 'MAC address and masks')
   await text(group(form, 'Destination'), 'MAC address').fill('00:11:22:00:00:00')
   if (hasNewOptions) await text(group(form, 'Destination'), 'MAC address mask').fill('ff:ff:ff:00:00:00')
+  else await expect(text(form, 'MAC address mask')).toHaveCount(0)
   await open(form, 'Limits and time')
   await text(form, 'At most').fill('5/minute')
   await text(form, 'Burst').fill('9')
@@ -114,6 +115,7 @@ test('creates, changes, moves and deletes rules with all kinds of options throug
   await text(form, 'Bytes of each packet').fill('100')
   await text(form, 'Packets at once').fill('5')
   if (hasNewOptions) await check(form, 'Remember the last match')
+  else await expect(form.getByText('Remember the last match')).toHaveCount(0)
   await queue(form)
 
   form = await addRule(page, 'E2E icmp', 'accept', 'icmp')
@@ -144,7 +146,7 @@ test('creates, changes, moves and deletes rules with all kinds of options throug
   if (hasNewOptions) {
     await choice(form, 'Look up a route for').selectOption('source-address')
     await choice(form, 'Route type').fill('!local')
-  }
+  } else await expect(choice(form, 'Route type')).toHaveCount(0)
   await queue(form)
 
   form = await addRule(page, 'E2E queue', 'queue', '')
@@ -188,7 +190,7 @@ test('creates, changes, moves and deletes rules with all kinds of options throug
   await open(options, 'Timeouts of idle connections (seconds)')
   await text(options, 'TCP, open').fill('86400')
   await text(options, 'UDP, other').fill('20')
-  await open(options, 'Bridges and flowtables')
+  await options.getByRole('button', { name: /^Bridges/ }).click()
   await check(options, 'Apply IPv4 rules to bridged traffic')
   await check(options, 'arp')
   await queueSettings(options)
@@ -243,7 +245,8 @@ test('creates, changes, moves and deletes rules with all kinds of options throug
     await form.getByRole('checkbox', { name: label, exact: true }).uncheck()
   }
   await choice(form, 'Inbound interface group').fill('')
-  for (const label of ['Domain name', 'MAC address mask', 'MAC address']) await text(form, label).fill('')
+  if (hasNewOptions) await text(form, 'MAC address mask').fill('')
+  for (const label of ['Domain name', 'MAC address']) await text(form, label).fill('')
   for (const label of ['At most', 'Burst', 'Address sends more than', 'Start date', 'End time']) {
     await text(form, label).fill('')
   }

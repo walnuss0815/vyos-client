@@ -22,10 +22,11 @@ import LoginFields from './LoginFields'
 type Props = TypeFieldsProps<PppoeValues>
 
 const fieldOf =
-  ({ values, update }: Props) =>
+  ({ values, update, hasField }: Props) =>
   <K extends keyof PppoeValues>(key: K) => ({
     value: values[key],
     onChange: (value: PppoeValues[K]) => update({ [key]: value } as Partial<PppoeValues>),
+    hidden: !hasField(values, key),
   })
 
 /** What every PPPoE connection needs. */

@@ -364,3 +364,22 @@ it('leaves out the options that the router lacks for this type of policy', async
   expect(choice('Fairness between')).toBeInTheDocument()
   expect(drawer.queryByRole('checkbox')).not.toBeInTheDocument()
 })
+
+it('replaces the fairness of CAKE where it is a node', async () => {
+  load({ policy: { cake: { HOME: { bandwidth: '50mbit', 'flow-isolation': { 'dual-src-host': {}, nat: {} } } } } })
+  routerHas(['bandwidth', 'flow-isolation dual-src-host', 'flow-isolation flow', 'flow-isolation nat'].map((o) => `qos policy cake * ${o}`))
+  renderWithProviders(<PoliciesPage />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Edit QoS policy HOME' }))
+  expect(choice('Fairness between')).toHaveValue('dual-src-host')
+  expect(screen.getByRole('checkbox', { name: 'Look behind NAT' })).toBeChecked()
+  expect(screen.queryByLabelText("Don't split large packets")).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Drop needless ACKs')).not.toBeInTheDocument()
+
+  await userEvent.selectOptions(choice('Fairness between'), 'flow')
+  await queue()
+  const isolation = path('policy', 'cake', 'HOME', 'flow-isolation')
+  expect(queuedOps()).toEqual([
+    { op: 'set', path: [...isolation, 'flow'] },
+    { op: 'delete', path: [...isolation, 'dual-src-host'] },
+  ])
+})

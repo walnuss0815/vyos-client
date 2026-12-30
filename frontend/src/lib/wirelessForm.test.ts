@@ -301,6 +301,12 @@ it('knows the name of the password from the router, or from its version', () => 
   expect(passwordLeaf({}, undefined)).toBe('password')
 })
 
+it('takes the name of the password that the router has', () => {
+  const only = (leaf: string) => (path: string[]) => path.at(-1) === leaf
+  expect(passwordLeaf({}, '2026.12.24-0014-rolling', only('passphrase'))).toBe('passphrase')
+  expect(passwordLeaf({}, '2025.11', only('password'))).toBe('password')
+})
+
 it('has the countries of VyOS by name', () => {
   expect(WIFI_COUNTRIES).toHaveLength(173)
   expect(WIFI_COUNTRIES[0].name).toBe('Afghanistan')

@@ -18,6 +18,7 @@ import LoadError from '../../components/LoadError'
 import LoadState from '../../components/LoadState'
 import TextField from '../../components/TextField'
 import { useContainerStates } from '../../hooks/useContainerStates'
+import { useOps } from '../../hooks/useOps'
 import { useOwnContainer } from '../../hooks/useOwnContainer'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useSystemInfo } from '../../hooks/useSystemInfo'
@@ -136,6 +137,7 @@ function AddContainer({ containers, networks, onClose }: AddContainerProps) {
   const [values, setValues] = useState(blank)
 
   const name = nameInput.trim()
+  const { ops, hasField } = useOps(() => containerFormToOps(name, blank, values))
   const update: ContainerFieldsProps['update'] = (key, value) => setValues((v) => ({ ...v, [key]: value }))
 
   return (
@@ -143,12 +145,12 @@ function AddContainer({ containers, networks, onClose }: AddContainerProps) {
       title="Add container"
       dirty={name !== '' || JSON.stringify(values) !== JSON.stringify(blank)}
       onSubmit={() =>
-        queueChanges(containerFormToOps(name, blank, values), { kind: 'new', text: `container ${name}` })
+        queueChanges(ops, { kind: 'new', text: `container ${name}` })
       }
       onClose={onClose}
     >
       {(submitted) => {
-        const fields = { values, update, submitted }
+        const fields = { values, update, submitted, hasField }
         return (
           <Stack gap="sm">
             <TextField

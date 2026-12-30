@@ -144,7 +144,7 @@ test('connects a client to a server, and shows only a state that it knows', asyn
   await addToList(drawer, 'Other address in the tunnel', '10.84.0.2')
   await choiceField(drawer, 'Certificate').selectOption(SERVER)
   await choiceField(drawer, 'Role').selectOption('passive')
-  if (!hasFallback) await choiceField(drawer, 'Cipher').selectOption('')
+  await expect(choiceField(drawer, 'Cipher')).toHaveCount(hasFallback ? 1 : 0)
   await addToList(drawer, 'Fingerprints of the other side', Array(32).fill('AB').join(':'))
   await queueDrawer(drawer)
   await commitPendingChanges(page)

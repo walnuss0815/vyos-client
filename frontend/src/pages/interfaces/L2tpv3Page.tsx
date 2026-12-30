@@ -7,6 +7,7 @@ import VirtualInterfaces, { type VirtualInterfaceType } from '../../components/i
 import SelectField from '../../components/SelectField'
 import SuggestField from '../../components/SuggestField'
 import TextField from '../../components/TextField'
+import { useIsSince } from '../../hooks/useIsSince'
 import { useOtherInterfaces } from '../../hooks/useOtherInterfaces'
 import { useOwnAddresses } from '../../hooks/useOwnAddresses'
 import { TUNNEL_ADDRESS_HINT } from '../../lib/interfaceConfigForm'
@@ -58,6 +59,7 @@ function L2tpv3Fields(props: Props) {
   const { others } = useOtherInterfaces('l2tpv3', l2tpv3Format, name)
   const field = typeFields(props, l2tpv3Errors(values, others), l2tpv3Missing(values))
   const addresses = useOwnAddresses()
+  const cantShareTunnel = !useIsSince(2026, 12)
 
   return (
     <>
@@ -83,7 +85,9 @@ function L2tpv3Fields(props: Props) {
           inputMode="numeric"
           placeholder="1"
           {...field('tunnelId')}
-          hint="Any number. Use another one for each interface: in VyOS 2025.11, deleting one of several with the same number stops the others."
+          hint={`Any number.${
+            cantShareTunnel ? ' Use another one for each interface: deleting one of several with the same number stops the others.' : ''
+          }`}
         />
         <TextField
           label="Tunnel ID of the other side"

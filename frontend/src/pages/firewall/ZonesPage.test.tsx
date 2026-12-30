@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { describeEntry } from '../../lib/describeChanges'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import ZonesPage from './ZonesPage'
 
 const FIREWALL = {
@@ -257,4 +257,14 @@ describe('the matrix', () => {
     await userEvent.click(choice('IPv6 ruleset'))
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['WAN-LAN'])
   })
+})
+
+it('has no default rulesets on a router without them', async () => {
+  routerHas(['default-action', 'default-log', 'member interface', 'from * firewall name'].map((option) => `firewall zone * ${option}`))
+  await open('Edit zone LAN')
+  expect(screen.queryByLabelText('Default IPv4 ruleset')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Default IPv6 ruleset')).not.toBeInTheDocument()
+  expect(choice('Default action')).toBeInTheDocument()
+  expect(choice('IPv4 ruleset')).toHaveValue('WAN-LAN')
+  expect(screen.queryByText(/default ruleset/i)).not.toBeInTheDocument()
 })

@@ -111,15 +111,19 @@ export function isSamePrefix(a: string, b: string): boolean {
 }
 
 /** What a rule would do that is hardly meant. `ownAddresses` are the IPv4
- * addresses of the router. */
-export function nat64Warnings({ pools, mark, disabled }: Nat64Values, ownAddresses: string[]): string[] {
+ * addresses of the router, and `isOld` tells whether VyOS is from before 2026.11. */
+export function nat64Warnings(
+  { pools, mark, disabled }: Nat64Values,
+  ownAddresses: string[],
+  isOld: boolean,
+): string[] {
   const warnings: string[] = []
   const active = pools.filter((pool) => !pool.disabled)
 
   // VyOS checks this also for what is disabled.
   if (pools.some(({ port }) => overlaps(port, 32768, 60999))) {
     warnings.push(
-      'The router uses the ports from 32768 to 60999 for its own connections. Newer versions of VyOS reject a pool with them, in older ones both can disturb each other.',
+      `The router uses the ports from 32768 to 60999 for its own connections. ${isOld ? 'With a pool that has them too, both can disturb each other.' : 'VyOS rejects a pool with them.'}`,
     )
   }
   const taken = active

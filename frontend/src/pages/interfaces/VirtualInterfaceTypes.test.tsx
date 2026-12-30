@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { get } from '../../lib/queuedRows'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import GenevePage from './GenevePage'
 import InputPage from './InputPage'
 import L2tpv3Page from './L2tpv3Page'
@@ -324,4 +324,49 @@ it('shows where the traffic of an input interface comes from, and its policy', a
   expect(screen.queryByRole('combobox', { name: 'Addresses' })).not.toBeInTheDocument()
   await click('Queue changes')
   expect(queuedOps()).toEqual([{ op: 'set', path: ['interfaces', 'input', 'ifb2'] }])
+})
+
+it('leaves out the options that the router lacks', async () => {
+  routerHas([
+    ...['vni', 'parameters ip ttl', 'gpe'].map((option) => `interfaces vxlan * ${option}`),
+    ...['source-interface', 'mode', 'mtu'].map((option) => `interfaces pseudo-ethernet * ${option}`),
+  ])
+  const { unmount } = renderWithProviders(<VxlanPage />)
+  await row('vxlan0')
+  await click('Edit VXLAN interface vxlan0')
+  await click('Extensions')
+  expect(screen.getByLabelText(/\(GPE\)$/)).toBeInTheDocument()
+  expect(screen.queryByLabelText(/\(GBP\)$/)).not.toBeInTheDocument()
+  unmount()
+
+  renderWithProviders(<PseudoEthernetPage />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Edit pseudo-Ethernet interface peth0' }))
+  expect(choice('Others on the same card')).toBeInTheDocument()
+  expect(screen.queryByText('EVPN')).not.toBeInTheDocument()
+})
+
+it.each([
+  ['2026.03', 'The default is 16.', /stops the others/],
+  ['2026.12.24-0014-rolling', 'The default is 64.', undefined],
+])('explains how VyOS %s behaves', async (version, ttl, tunnel) => {
+  server.use(http.get('/api/system/info', () => HttpResponse.json({ hostname: 'r', version, loginBanner: '' })))
+  const hover = async (label: string) => {
+    const hint = field(label).closest('.mantine-InputWrapper-root')!.querySelector<HTMLElement>('[aria-label]')!
+    await userEvent.hover(hint)
+  }
+  const { unmount } = renderWithProviders(<VxlanPage />)
+  await row('vxlan0')
+  await click('Edit VXLAN interface vxlan0')
+  await click('Packets on the way')
+  await hover('Time to live (TTL)')
+  expect(await screen.findByText(new RegExp(ttl))).toBeInTheDocument()
+  unmount()
+
+  renderWithProviders(<L2tpv3Page />)
+  await row('l2tpeth0')
+  await click('Edit L2TPv3 interface l2tpeth0')
+  await hover('Own tunnel ID')
+  expect(await screen.findByText(/^Any number\./)).toBeInTheDocument()
+  if (tunnel) expect(screen.getByText(tunnel)).toBeInTheDocument()
+  else expect(screen.queryByText(/stops the others/)).not.toBeInTheDocument()
 })

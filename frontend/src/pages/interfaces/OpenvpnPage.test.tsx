@@ -5,7 +5,7 @@ import { beforeEach, expect, it } from 'vitest'
 import { get } from '../../lib/queuedRows'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import OpenvpnPage from './OpenvpnPage'
 
 const CONFIG = {
@@ -273,4 +273,24 @@ it('adds settings for a connected client, changes and deletes others', async () 
     { op: 'delete', path: [...path, 'alice', 'ip'], value: '10.8.0.9' },
     { op: 'delete', path: [...path, 'bob'] },
   ])
+})
+
+it('does without the options that the router lacks', async () => {
+  const options = ['mode', 'vrf', 'protocol', 'tls certificate', 'shared-secret-key', 'encryption cipher', 'keep-alive interval']
+  routerHas(options.map((option) => `interfaces openvpn * ${option}`))
+  renderWithProviders(<OpenvpnPage />)
+  await cell('vtun3')
+  await click('Edit OpenVPN interface vtun3')
+  // A new way to sign in brings a cipher on versions that need it.
+  await radio(/^Certificates/)
+  expect(screen.queryByLabelText('Cipher')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('MTU')).not.toBeInTheDocument()
+  expect(choice('VRF')).toBeInTheDocument()
+  await click('Connection')
+  expect(field('Keepalive (seconds)')).toBeInTheDocument()
+  expect(screen.queryByLabelText('IP version')).not.toBeInTheDocument()
+  await userEvent.selectOptions(choice('Certificate'), 'router')
+  await click('Queue changes')
+  expect(queuedOps().filter(({ op, path }) => op === 'set' && path.includes('encryption'))).toEqual([])
+  expect(queuedOps()).toContainEqual({ op: 'set', path: VTUN('vtun3', 'tls', 'certificate'), value: 'router' })
 })

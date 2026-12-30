@@ -1,10 +1,10 @@
-import { screen, within } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import GlobalOptionsPage from './GlobalOptionsPage'
 
 const FIREWALL = {
@@ -105,5 +105,31 @@ describe('GlobalOptionsPage', () => {
     expect(screen.queryByText(/lose access/)).not.toBeInTheDocument()
     await userEvent.selectOptions(choice('Established connections'), 'drop')
     expect(screen.getByText(/lose access/)).toBeInTheDocument()
+  })
+})
+
+describe('on a router without some options', () => {
+  const OPTIONS = ['all-ping', 'resolver-interval', 'apply-to-bridged-traffic ipv4']
+  const open = async (...others: string[]) => {
+    cleanup()
+    routerHas([...OPTIONS, ...others].map((option) => `firewall global-options ${option}`))
+    renderWithProviders(<GlobalOptionsPage />)
+    await screen.findByRole('combobox', { name: 'Answer pings' })
+  }
+
+  it('leaves out their fields, and groups without any', async () => {
+    await open()
+    expect(screen.queryByText('Source of the country database (GeoIP)')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Bridges' }))
+    expect(screen.getByLabelText('Apply IPv4 rules to bridged traffic')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Offload established connections to flowtable')).not.toBeInTheDocument()
+  })
+
+  it('can have only some options for the country database', async () => {
+    await open('geoip provider')
+    await userEvent.click(screen.getByRole('button', { name: 'Source of the country database (GeoIP)' }))
+    expect(choice('Provider')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Download from address')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Download through VRF')).not.toBeInTheDocument()
   })
 })

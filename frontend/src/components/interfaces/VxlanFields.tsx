@@ -1,4 +1,5 @@
 import { SimpleGrid, Stack, Text } from '@mantine/core'
+import { useIsSince } from '../../hooks/useIsSince'
 import { useOtherInterfaces } from '../../hooks/useOtherInterfaces'
 import { useOwnAddresses } from '../../hooks/useOwnAddresses'
 import { ipAddressError } from '../../lib/fieldChecks'
@@ -67,6 +68,7 @@ export function VxlanFields(props: Props) {
 export function VxlanOptions(props: Props) {
   const { name, values, update, submitted, hasField } = props
   const field = useVxlanFields(props)
+  const defaultTtl = !useIsSince(2026, 11) ? 16 : 64
   const { mappings, external, vniFilter, noLearning, neighborSuppress, gbp, gpe } = values
 
   return (
@@ -152,14 +154,14 @@ export function VxlanOptions(props: Props) {
         values={values}
         field={field}
         defaultPort="4789"
-        ttlHint="How many routers the packets can pass. The default is 64, and only 16 in VyOS 2025.11. 0 lets Linux choose."
+        ttlHint={`How many routers the packets can pass. The default is ${defaultTtl}. 0 lets Linux choose.`}
       />
       <OptionalFieldset legend="Extensions" empty={!gbp && !gpe}>
         <Stack gap="xs">
           <CheckField
             label="Send the packet mark along (GBP)"
             {...field('gbp')}
-            hint="The firewall of the other side can then use the mark that this one has set. Both sides need it. VyOS 2025.11 does not have this option."
+            hint="The firewall of the other side can then use the mark that this one has set. Both sides need it."
           />
           <CheckField
             label="Also carry packets without Ethernet (GPE)"

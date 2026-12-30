@@ -10,17 +10,21 @@ interface RulesetNameFieldsProps {
   /** What tells the fields from others of the same form, such as "Default". */
   label?: string
   hint?: string
+  /** For an option that the router lacks, see fieldOf. */
+  hidden?: boolean
 }
 
 /** The custom rulesets of both families for the traffic between two zones. */
-export default function RulesetNameFields({ values, onChange, error, label, hint }: RulesetNameFieldsProps) {
+export default function RulesetNameFields({ values, onChange, error, label, hint, hidden }: RulesetNameFieldsProps) {
   const labelOf = (family: string) => (label ? `${label} ${family} ruleset` : `${family} ruleset`)
+  const names = { ipv4: useRulesetNames('ipv4'), ipv6: useRulesetNames('ipv6') }
+  if (hidden) return null
   return (
     <SimpleGrid cols={2} spacing="xs">
       <SuggestField
         label={labelOf('IPv4')}
         placeholder="none"
-        suggestions={useRulesetNames('ipv4')}
+        suggestions={names.ipv4}
         value={values.name}
         onChange={(name) => onChange({ name })}
         error={error}
@@ -29,7 +33,7 @@ export default function RulesetNameFields({ values, onChange, error, label, hint
       <SuggestField
         label={labelOf('IPv6')}
         placeholder="none"
-        suggestions={useRulesetNames('ipv6')}
+        suggestions={names.ipv6}
         value={values.ipv6Name}
         onChange={(ipv6Name) => onChange({ ipv6Name })}
       />

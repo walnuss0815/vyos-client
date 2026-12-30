@@ -9,6 +9,7 @@ import SelectField from '../../components/SelectField'
 import TextField from '../../components/TextField'
 import { useFirewallConfig } from '../../hooks/useFirewallConfig'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
+import { useRouterOptions } from '../../hooks/useRouterOptions'
 import { descriptionError } from '../../lib/fieldChecks'
 import {
   blankFlowtable,
@@ -18,6 +19,7 @@ import {
   parseFlowtableUses,
   type Flowtable,
 } from '../../lib/firewallFlowtables'
+import { GLOBAL_OPTIONS_PATH } from '../../lib/firewallGlobalOptions'
 import { firewallNameError } from '../../lib/firewallParse'
 import { fieldOf, keptEntries } from '../../lib/formFields'
 import type { Queued } from '../../lib/queuedRows'
@@ -25,6 +27,7 @@ import { compareStrings } from '../../lib/sortable'
 
 export default function FlowtablesPage() {
   const { rows, after, loaded, isError } = useFirewallConfig()
+  const { has } = useRouterOptions()
   const flowtables = rows(parseFlowtables, ({ name }) => flowtablePath(name))
   const uses = parseFlowtableUses(after)
   const usersOf = (name: string) => uses.filter((use) => use.flowtable === name)
@@ -48,11 +51,15 @@ export default function FlowtablesPage() {
       <Text size="sm" mb="md">
         A flowtable forwards the packets of known connections right where they come in, past the rules and most of the
         router's work. It needs a rule with the action offload in the{' '}
-        <RulesetLink family="ipv4">IPv4</RulesetLink> or <RulesetLink family="ipv6">IPv6</RulesetLink> ruleset forward,
-        or the setting for established connections in{' '}
-        <Anchor component={Link} to="/firewall/global-options" inherit>
-          Global Options
-        </Anchor>
+        <RulesetLink family="ipv4">IPv4</RulesetLink> or <RulesetLink family="ipv6">IPv6</RulesetLink> ruleset forward
+        {has([...GLOBAL_OPTIONS_PATH, 'state-policy', 'offload']) && (
+          <>
+            , or the setting for established connections in{' '}
+            <Anchor component={Link} to="/firewall/global-options" inherit>
+              Global Options
+            </Anchor>
+          </>
+        )}
         , to send connections there.
       </Text>
       {unused.length > 0 && (

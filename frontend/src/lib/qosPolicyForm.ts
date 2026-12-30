@@ -1,7 +1,8 @@
-import { entryOps, fieldOps, readEntries, readFields, type FieldPaths } from './configOps'
-import { child, childEntries, entriesOf } from './configTree'
+import { entryOps, fieldOps, flagOps, readEntries, readFlags, readFields, type FieldPaths } from './configOps'
+import { child, childEntries, entriesOf, isRecord } from './configTree'
 import { parseQosMatches, qosMatchOps, type QosMatch } from './qosMatchForm'
 import type { ConfigOp } from './vyosApi'
+import { isSince } from './vyosVersion'
 
 // --- options ---------------------------------------------------------------------
 
@@ -319,7 +320,32 @@ export const BLANK_QOS_POLICY: QosPolicy = {
   classes: [],
 }
 
-const readOptions = (node: unknown) => readFields(node, BLANK_QOS_OPTIONS, PATHS)
+function readOptions(node: unknown): QosOptions {
+  const options = readFields(node, BLANK_QOS_OPTIONS, PATHS)
+  const isolation = child(node, 'flow-isolation')
+  if (!isRecord(isolation)) return options
+  const flags = readFlags(isolation)
+  return {
+    ...options,
+    flowIsolation: flags.filter((flag) => flag !== 'nat').join(', '),
+    natLookup: flags.includes('nat'),
+  }
+}
+
+/** Whether `flow-isolation` of CAKE is a node with an option for each choice and
+ * for NAT, as before 2026.11, and not a value. */
+export function usesIsolationNode(has: (path: string[]) => boolean, version = ''): boolean {
+  const cake = qosPolicyPath('cake', '*')
+  if (!has([...cake, 'flow-isolation', 'nat'])) return false
+  // Without the options of the router, it seems to have both.
+  return !has([...cake, 'flow-isolation-nat']) || (version !== '' && !isSince(version, 2026, 11))
+}
+
+/** The options below `flow-isolation` where it is a node. */
+const isolationFlags = ({ flowIsolation, natLookup }: QosOptions) => [
+  ...flowIsolation.split(', ').filter(Boolean),
+  ...(natLookup ? ['nat'] : []),
+]
 
 /** The policies of all types, also of those without a form. */
 export const parseQosPolicies = (qos: unknown): QosPolicy[] =>
@@ -339,14 +365,23 @@ export const parseQosPolicies = (qos: unknown): QosPolicy[] =>
     })),
   )
 
-/** The classes are queued on their own, see qosClassToOps. */
-export function qosPolicyToOps(before: QosPolicyValues | undefined, after: QosPolicyValues): ConfigOp[] {
+/** The classes are queued on their own, see qosClassToOps. For `isolationNode`,
+ * see usesIsolationNode. */
+export function qosPolicyToOps(
+  before: QosPolicyValues | undefined,
+  after: QosPolicyValues,
+  isolationNode = false,
+): ConfigOp[] {
   const path = qosPolicyPath(after.type, after.name.trim())
   const old = before ?? BLANK_QOS_POLICY
   const { options, classes, hasPrecedences } = QOS_POLICY_TYPES[after.type]
   const values = after.ackFilter ? after : { ...after, ackFilterAggressive: false }
+  const isOwn = (option: QosOption) => !isolationNode || !['flowIsolation', 'natLookup'].includes(option)
   const ops = [
-    ...fieldOps<QosOptions>(path, old, values, pathsOf(options), [['ack-filter']]),
+    ...fieldOps<QosOptions>(path, old, values, pathsOf(options.filter(isOwn)), [['ack-filter']]),
+    ...(isolationNode && options.includes('flowIsolation')
+      ? flagOps([...path, 'flow-isolation'], isolationFlags(old), isolationFlags(after))
+      : []),
     ...fieldOps([...path, 'default'], old.default, after.default, pathsOf(classes?.defaultOptions ?? [])),
     ...entryOps<QosPrecedence, 'number'>({
       path: [...path, 'precedence'],

@@ -40,6 +40,7 @@ import {
   CONTAINER_RESTART_POLICIES,
 } from '../../lib/containerTypes'
 import { descriptionError, ipAddressError, numberError } from '../../lib/fieldChecks'
+import { fieldOf } from '../../lib/formFields'
 
 export default function ContainerPage() {
   const { name = '' } = useParams()
@@ -243,8 +244,9 @@ function ProgramFields({ values, update, submitted }: ContainerFieldsProps) {
   )
 }
 
-function LimitFields({ values, update }: ContainerFieldsProps) {
-  const { cpuQuota, memory, sharedMemory, logDriver, stopTimeout } = values
+function LimitFields(form: ContainerFieldsProps) {
+  const { cpuQuota, memory, sharedMemory, logDriver, stopTimeout } = form.values
+  const field = fieldOf(form)
 
   return (
     <OptionalFieldset
@@ -256,8 +258,7 @@ function LimitFields({ values, update }: ContainerFieldsProps) {
           label="Memory in MB"
           inputMode="numeric"
           placeholder="512"
-          value={memory}
-          onChange={(value) => update('memory', value)}
+          {...field('memory')}
           error={numberError(memory, 0, 16384)}
           hint="0 removes the limit."
         />
@@ -265,8 +266,7 @@ function LimitFields({ values, update }: ContainerFieldsProps) {
           label="Shared memory in MB"
           inputMode="numeric"
           placeholder="64"
-          value={sharedMemory}
-          onChange={(value) => update('sharedMemory', value)}
+          {...field('sharedMemory')}
           error={numberError(sharedMemory, 0, 8192)}
           hint="0 removes the limit."
         />
@@ -274,8 +274,7 @@ function LimitFields({ values, update }: ContainerFieldsProps) {
           label="CPU cores"
           inputMode="decimal"
           placeholder="no limit"
-          value={cpuQuota}
-          onChange={(value) => update('cpuQuota', value)}
+          {...field('cpuQuota')}
           error={
             cpuQuota.trim() && !/^(0|[1-9]\d*)(\.\d{1,3})?$/.test(cpuQuota.trim()) && 'Enter a number like 2 or 0.5.'
           }
@@ -284,26 +283,25 @@ function LimitFields({ values, update }: ContainerFieldsProps) {
           label="Log"
           options={CONTAINER_LOG_DRIVERS}
           empty="Default (journald)"
-          value={logDriver}
-          onChange={(value) => update('logDriver', value)}
+          {...field('logDriver')}
           hint="journald writes to the log of the router, k8s-file to a file, and none discards everything."
         />
         <TextField
           label="Time to stop in seconds"
           inputMode="numeric"
           placeholder="10"
-          value={stopTimeout}
-          onChange={(value) => update('stopTimeout', value)}
+          {...field('stopTimeout')}
           error={numberError(stopTimeout, 1, 60)}
-          hint="Then it is killed. A database can need longer to save its data. Older versions of VyOS don't have this option."
+          hint="Then it is killed. A database can need longer to save its data."
         />
       </SimpleGrid>
     </OptionalFieldset>
   )
 }
 
-function HealthCheckFields({ values, update }: ContainerFieldsProps) {
-  const { healthCommand, healthInterval, healthTimeout, healthRetry } = values
+function HealthCheckFields(form: ContainerFieldsProps) {
+  const { healthCommand, healthInterval, healthTimeout, healthRetry } = form.values
+  const field = fieldOf(form)
 
   return (
     <OptionalFieldset
@@ -314,16 +312,14 @@ function HealthCheckFields({ values, update }: ContainerFieldsProps) {
         <TextField
           label="Check command"
           placeholder="from the image"
-          value={healthCommand}
-          onChange={(value) => update('healthCommand', value)}
+          {...field('healthCommand')}
           error={healthCommand.includes("'") && "Can't contain a single quote (')."}
-          hint="Runs in the container and has to succeed. If this whole group is empty, nothing is checked, even if the image has a command for it. Older versions of VyOS don't have these options."
+          hint="Runs in the container and has to succeed. If this whole group is empty, nothing is checked, even if the image has a command for it."
         />
         <TextField
           label="Interval in seconds"
           placeholder="from the image"
-          value={healthInterval}
-          onChange={(value) => update('healthInterval', value)}
+          {...field('healthInterval')}
           error={
             healthInterval.trim() !== 'disable' &&
             numberError(healthInterval, 1, 16384) &&
@@ -335,16 +331,14 @@ function HealthCheckFields({ values, update }: ContainerFieldsProps) {
           label="Timeout in seconds"
           inputMode="numeric"
           placeholder="from the image"
-          value={healthTimeout}
-          onChange={(value) => update('healthTimeout', value)}
+          {...field('healthTimeout')}
           error={numberError(healthTimeout, 1, 16384)}
         />
         <TextField
           label="Retries"
           inputMode="numeric"
           placeholder="from the image"
-          value={healthRetry}
-          onChange={(value) => update('healthRetry', value)}
+          {...field('healthRetry')}
           error={numberError(healthRetry, 0, 255)}
           hint="How many checks have to fail in a row before the container counts as unhealthy."
         />
@@ -353,7 +347,7 @@ function HealthCheckFields({ values, update }: ContainerFieldsProps) {
   )
 }
 
-function AccessFields({ values, update }: ContainerFieldsProps) {
+function AccessFields({ values, update, hasField }: ContainerFieldsProps) {
   return (
     <Fieldset legend="Access to the router">
       <Stack gap="xs">
@@ -369,12 +363,14 @@ function AccessFields({ values, update }: ContainerFieldsProps) {
           checked={values.allowHostPid}
           onChange={(e) => update('allowHostPid', e.target.checked)}
         />
-        <Checkbox
-          label="Share the router's control groups"
-          description="The container sees how the router divides its resources between programs. Some monitoring tools and containers that run systemd need it. Older versions of VyOS don't have this option."
-          checked={values.allowHostCgroups}
-          onChange={(e) => update('allowHostCgroups', e.target.checked)}
-        />
+        {hasField(values, 'allowHostCgroups') && (
+          <Checkbox
+            label="Share the router's control groups"
+            description="The container sees how the router divides its resources between programs. Some monitoring tools and containers that run systemd need it."
+            checked={values.allowHostCgroups}
+            onChange={(e) => update('allowHostCgroups', e.target.checked)}
+          />
+        )}
         <Checkbox.Group
           label="Capabilities"
           description="Each one gives the container more power over the router. sys-admin, sys-module and sys-rawio come close to privileged. Devices below give it direct access to hardware."

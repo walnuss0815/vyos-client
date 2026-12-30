@@ -1,6 +1,7 @@
 import { Alert, Anchor, Fieldset, Radio, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useIsSince } from '../../hooks/useIsSince'
 import { usePkiNames } from '../../hooks/usePkiNames'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { domainError, ipAddressError, numberError } from '../../lib/fieldChecks'
@@ -41,8 +42,6 @@ import VrfField from '../VrfField'
 
 type Props = TypeFieldsProps<OpenvpnValues>
 
-const NEWER = "Older versions of VyOS don't have this option."
-
 const PROTOCOL_LABELS: Record<string, Record<string, string>> = {
   server: { udp: 'UDP', 'tcp-passive': 'TCP' },
   client: { udp: 'UDP', 'tcp-active': 'TCP' },
@@ -71,7 +70,7 @@ const cipherLabels = Object.fromEntries(
   DATA_CIPHERS.map((cipher) => [cipher, cipher === 'none' ? 'none (not encrypted!)' : cipher]),
 )
 
-function useOpenvpnFields({ name, values, update, submitted }: Props) {
+function useOpenvpnFields({ name, values, update, submitted, hasField }: Props) {
   const { rows, node } = useQueuedConfig('interfaces')
   const { protectedCertificates } = usePkiNames()
   const { tree } = node((tree) => ({ tree }), ['interfaces'])
@@ -89,18 +88,23 @@ function useOpenvpnFields({ name, values, update, submitted }: Props) {
     value: values[key],
     onChange: (value: OpenvpnValues[K]) => update({ [key]: value } as Partial<OpenvpnValues>),
     error: errors[key as keyof typeof errors] ?? missing[key as keyof typeof missing],
+    hidden: !hasField(values, key),
   })
 }
 
 /** The mode of an OpenVPN interface, and what each mode needs. */
 export function OpenvpnFields(props: Props) {
-  const { name, isNew, values, update } = props
+  const { name, isNew, values, update, hasField } = props
+  const interruptsClients = !useIsSince(2026, 11)
   const [oldMode] = useState(values.mode)
   const field = useOpenvpnFields(props)
   const { mode } = values
   const modeError = field('mode').error
   const shows = (option: Parameters<typeof showsOption>[1]) => showsOption(values, option)
   const isSite = mode === 'site-to-site'
+  /** Without the cipher that VyOS wants, if this version doesn't know it. */
+  const change = (next: OpenvpnValues) =>
+    update(hasField(values, 'fallbackCipher') ? next : { ...next, fallbackCipher: values.fallbackCipher })
 
   return (
     <>
@@ -109,7 +113,7 @@ export function OpenvpnFields(props: Props) {
         label="Mode"
         required
         value={mode}
-        onChange={(mode) => update(withMode(values, mode))}
+        onChange={(mode) => change(withMode(values, mode))}
         error={modeError}
       >
         <Stack gap="xs" my={4}>
@@ -136,7 +140,8 @@ export function OpenvpnFields(props: Props) {
       {!isNew && mode === 'server' && oldMode === 'server' && (
         <Text size="xs" c="dimmed">
           A change here interrupts all connected clients. They notice that after the time under Connection, by default
-          after 10 minutes, and then connect again. In current versions of VyOS, the settings of a single client don't interrupt the others.
+          after 10 minutes, and then connect again.
+          {!interruptsClients && " The settings of a single client don't interrupt the others."}
         </Text>
       )}
 
@@ -202,7 +207,7 @@ export function OpenvpnFields(props: Props) {
                   size="xs"
                   aria-label="How the two sides know each other"
                   value={usesSharedSecret(values) ? 'secret' : 'certificates'}
-                  onChange={(value) => update(withSharedSecret(values, value === 'secret'))}
+                  onChange={(value) => change(withSharedSecret(values, value === 'secret'))}
                 >
                   <Stack gap="xs" my={4}>
                     <Radio size="xs" value="certificates" label="Certificates" />
@@ -262,7 +267,8 @@ export function OpenvpnFields(props: Props) {
                 numberError(values.mtu, 100, 16000) ??
                 (values.mtu.trim() && Number(values.mtu) < 1280 && hasIpv6Inside(values) && 'IPv6 in the tunnel needs at least 1280.')
               }
-              hint={`The size of the largest packet in bytes. The same on both sides. If websites don't load through the tunnel, set the MSS below. ${NEWER}`}
+              hidden={!hasField(values, 'mtu')}
+              hint="The size of the largest packet in bytes. The same on both sides. If websites don't load through the tunnel, set the MSS below."
             />
           </SimpleGrid>
         </>
@@ -368,7 +374,7 @@ function FallbackCipher(props: Props) {
       labels={cipherLabels}
       empty="Not set"
       {...useOpenvpnFields(props)('fallbackCipher')}
-      hint="How the traffic is encrypted, the same on both sides. Current versions of VyOS need this. Older ones such as 2025.11 don't have it: choose Not set there."
+      hint="How the traffic is encrypted, the same on both sides. VyOS needs this."
     />
   )
 }
@@ -739,7 +745,7 @@ export function OpenvpnOptions(props: Props) {
               labels={{ ipv4: 'Only IPv4', ipv6: 'Only IPv6', 'dual-stack': 'IPv4 and IPv6' }}
               empty="Automatic"
               {...field('ipVersion')}
-              hint={`Outside of the tunnel. ${NEWER}`}
+              hint="Outside of the tunnel."
             />
             <TextField
               label="Keepalive (seconds)"

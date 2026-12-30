@@ -2,6 +2,8 @@ import { ActionIcon, Anchor, Badge, Group, Paper, Stack, Table, Text, Tooltip } 
 import IconPencil from '@tabler/icons-react/icons/IconPencil'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useRouterOptions } from '../../hooks/useRouterOptions'
+import { zonePath } from '../../lib/firewallParse'
 import {
   FAMILY_LABELS,
   FIREWALL_FAMILIES,
@@ -165,6 +167,8 @@ function CellForm({ from, to, localZone, onClose }: CellFormProps) {
   const isEmpty = !values.name.trim() && !values.ipv6Name.trim()
   const after = { ...to, from: isEmpty ? others : [...others, { ...values, zone: from }] }
   const ops = zoneToOps(to.name, to, after, to.oldMemberPath)
+  const { has } = useRouterOptions()
+  const canHaveDefault = has(zonePath(to.name, 'default-firewall'))
 
   return (
     <FormDrawer
@@ -179,8 +183,8 @@ function CellForm({ from, to, localZone, onClose }: CellFormProps) {
           <RulesetNameFields values={values} onChange={(names) => setValues((v) => ({ ...v, ...names }))} />
           <Text size="xs" c="dimmed">
             {from === localZone
-              ? `Without any ruleset, the default ruleset of ${to.name} applies, or the default action of ${from}.`
-              : `Without a ruleset, the default of ${to.name} applies.`}
+              ? `Without any ruleset, ${canHaveDefault ? `the default ruleset of ${to.name} applies, or ` : ''}the default action of ${from}${canHaveDefault ? '' : ' applies'}.`
+              : `Without a ruleset, the default ${canHaveDefault ? '' : 'action '}of ${to.name} applies.`}
           </Text>
         </Stack>
       )}

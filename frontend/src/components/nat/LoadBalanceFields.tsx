@@ -1,5 +1,6 @@
 import { Alert, Anchor, Button, SimpleGrid, Stack, Text } from '@mantine/core'
 import { Link } from 'react-router-dom'
+import { useIsSince } from '../../hooks/useIsSince'
 import { ipAddressError, numberError } from '../../lib/fieldChecks'
 import { evenWeights, weightSum } from '../../lib/natRuleForm'
 import type { NATBackend } from '../../lib/natTypes'
@@ -23,6 +24,7 @@ export default function LoadBalanceFields({ side, backends, hash, onChange, subm
   const isValid = ({ weight }: NATBackend) => weight.trim() !== '' && !numberError(weight, 1, 100)
   const sum = backends.length > 0 && backends.every(isValid) ? weightSum(backends) : undefined
   const even = evenWeights(backends)
+  const takesWeightsAsPercent = !useIsSince(2026, 11)
 
   function addressError(address: string, index: number) {
     if (!address.trim()) return submitted && 'Enter an address.'
@@ -86,10 +88,11 @@ export default function LoadBalanceFields({ side, backends, hash, onChange, subm
         {sum !== undefined && sum !== 100 && (
           <Alert color="yellow" py="xs">
             The weights add up to {sum} instead of 100.{' '}
-            {sum < 100
-              ? `VyOS 2025.11 doesn't translate ${100 - sum} of 100 connections then.`
-              : 'In VyOS 2025.11, the last ones in the list get less than their share then, or nothing.'}{' '}
-            Newer versions adjust the shares.
+            {!takesWeightsAsPercent
+              ? 'VyOS adjusts the shares.'
+              : sum < 100
+                ? `This version of VyOS doesn't translate ${100 - sum} of 100 connections then.`
+                : 'In this version of VyOS, the last ones in the list get less than their share then, or nothing.'}
           </Alert>
         )}
         {backends.length > 1 && backends.some(({ weight }, i) => weight.trim() !== even[i].weight) && (

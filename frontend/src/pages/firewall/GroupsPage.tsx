@@ -12,6 +12,7 @@ import GroupForm from '../../components/firewall/GroupForm'
 import { useFirewallConfig } from '../../hooks/useFirewallConfig'
 import { useFirewallGroupUses } from '../../hooks/useFirewallGroupUses'
 import { useOnRequest } from '../../hooks/useOnRequest'
+import { useRouterOptions } from '../../hooks/useRouterOptions'
 import { groupPath, parseGroups } from '../../lib/firewallParse'
 import {
   GROUP_TYPE_LABELS,
@@ -53,6 +54,7 @@ const SECTIONS: { title: string; types: GroupType[]; help?: string }[] = [
 
 export default function GroupsPage() {
   const { groups, data } = useFirewallConfig()
+  const { has } = useRouterOptions()
   // Only groups on the router can have members.
   const hasDynamicGroups = parseGroups(data?.data).some(({ type }) => isDynamicType(type))
   const members = useOnRequest(['dynamic-group-members'], getDynamicGroupMembers)
@@ -80,7 +82,9 @@ export default function GroupsPage() {
       return [
         name,
         { label: 'List', render: (group) => group.url, mono: true },
-        { label: 'Interval', render: (group) => group.interval || 'default' },
+        ...(has(groupPath(type, '*', 'interval'))
+          ? [{ label: 'Interval', render: (group: FirewallGroup) => group.interval || 'default' }]
+          : []),
         usedBy,
         description,
       ]

@@ -1,4 +1,5 @@
 import { SimpleGrid, Stack } from '@mantine/core'
+import { useIsSince } from '../../hooks/useIsSince'
 import { cidrError, descriptionError, ipv4Error, numberError } from '../../lib/fieldChecks'
 import { fieldOf, missingError } from '../../lib/formFields'
 import { BLANK_QOS_MATCH, hasIpConditions, type QosIpMatch, type QosMatch } from '../../lib/qosMatchForm'
@@ -71,6 +72,7 @@ interface MatchesFieldProps {
 }
 
 export function MatchesField({ value, onChange, submitted, inGroup }: MatchesFieldProps) {
+  const canFail = !useIsSince(2026, 11)
   return (
     <EntriesField
       legend="Matches"
@@ -157,7 +159,11 @@ export function MatchesField({ value, onChange, submitted, inGroup }: MatchesFie
                     placeholder="any"
                     suggestions={ETHER_PROTOCOLS}
                     {...field('etherProtocol')}
-                    hint="Older versions of VyOS can fail to commit this together with matches for other protocols."
+                    hint={
+                      canFail
+                        ? 'This version of VyOS can fail to commit this together with matches for other protocols.'
+                        : undefined
+                    }
                   />
                 </SimpleGrid>
               </OptionalFieldset>

@@ -5,7 +5,7 @@ import { Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import ContainerPage from './ContainerPage'
 
 const CONTAINER = {
@@ -198,4 +198,24 @@ describe('ContainerPage', () => {
     expect(screen.getByText('The list')).toBeInTheDocument()
     expect(queuedOps()).toEqual([{ op: 'delete', path: path() }])
   })
+})
+
+it('leaves out the options that the router lacks, and groups without any', async () => {
+  const options = ['image', 'memory', 'privileged', 'allow-host-pid', 'tmpfs * destination', 'tmpfs * size']
+  routerHas(options.map((option) => `container name * ${option}`))
+  await open()
+  expect(screen.queryByText('Health check')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Check command')).not.toBeInTheDocument()
+  expect(screen.queryByRole('checkbox', { name: "Share the router's control groups" })).not.toBeInTheDocument()
+  expect(screen.getByRole('checkbox', { name: "Share the router's processes" })).toBeInTheDocument()
+  await click('Add directory')
+  expect(entry('directory 1').getByRole('textbox', { name: 'Size in MB' })).toBeInTheDocument()
+  expect(entry('directory 1').queryByRole('checkbox')).not.toBeInTheDocument()
+  await click('Remove directory 1')
+
+  await click('Limits and log')
+  expect(screen.queryByLabelText('Time to stop in seconds')).not.toBeInTheDocument()
+  await fill(field('Memory in MB'), '256')
+  await click('Queue changes')
+  expect(queuedOps()).toEqual([{ op: 'set', path: path('memory'), value: '256' }])
 })

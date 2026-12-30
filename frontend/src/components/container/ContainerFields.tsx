@@ -13,6 +13,7 @@ import {
   type ContainerNetwork,
 } from '../../lib/containerTypes'
 import { ipAddressError, listenAddressError, numberError, onePerFamilyError, portError } from '../../lib/fieldChecks'
+import type { FormState } from '../../lib/formFields'
 import type { Queued } from '../../lib/queuedRows'
 import CheckField from '../CheckField'
 import EntriesField from '../EntriesField'
@@ -25,11 +26,7 @@ import TextField from '../TextField'
 // The parts of a container that both its drawer and its page have, and the
 // other lists of the page.
 
-export interface ContainerFieldsProps {
-  values: ContainerFormValues
-  update: <K extends keyof ContainerFormValues>(key: K, value: ContainerFormValues[K]) => void
-  submitted: boolean
-}
+export type ContainerFieldsProps = FormState<ContainerFormValues>
 
 export function NetworkFields({
   values,
@@ -223,7 +220,7 @@ export function VolumesField({ values, update, submitted }: ContainerFieldsProps
   )
 }
 
-export function TmpfsField({ values, update, submitted }: ContainerFieldsProps) {
+export function TmpfsField({ values, update, submitted, hasField }: ContainerFieldsProps) {
   return (
     <EntriesField
       legend="Temporary directories in memory (tmpfs)"
@@ -267,7 +264,8 @@ export function TmpfsField({ values, update, submitted }: ContainerFieldsProps) 
             label="Belongs to the user of the container"
             value={entry.chown}
             onChange={(chown) => updateEntry({ chown })}
-            hint="Otherwise it can belong to root, and a container that runs as another user can't write to it. Older versions of VyOS don't have this option."
+            hidden={!hasField(entry, 'chown')}
+            hint="Otherwise it can belong to root, and a container that runs as another user can't write to it."
           />
         </Stack>
       )}

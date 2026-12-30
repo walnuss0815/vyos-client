@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import BridgePage from './BridgePage'
 
 const INTERFACES = {
@@ -221,4 +221,11 @@ describe('BridgePage', () => {
     await open('Delete bridge br0')
     expect(queuedOps()).toEqual([{ op: 'delete', path: path('br0') }])
   })
+})
+
+it('leaves out the options of a member that the router lacks', async () => {
+  routerHas(['member interface * isolated', 'member interface * cost', 'stp'].map((option) => `interfaces bridge * ${option}`))
+  await open('Edit bridge br0')
+  expect(member(1).getByLabelText('Isolated')).toBeInTheDocument()
+  expect(member(1).queryByLabelText("Don't learn addresses")).not.toBeInTheDocument()
 })

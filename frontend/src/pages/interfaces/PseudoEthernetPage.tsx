@@ -103,7 +103,7 @@ function PseudoEthernetOptions(props: Props) {
         <CheckField
           label="Shared gateway of several routers (anycast)"
           {...field('anycastGateway')}
-          hint="All routers of an EVPN network have the same address and MAC address here, so that each device uses the nearest one. VyOS 2025.11 does not have this option."
+          hint="All routers of an EVPN network have the same address and MAC address here, so that each device uses the nearest one."
         />
       </OptionalFieldset>
     </>
