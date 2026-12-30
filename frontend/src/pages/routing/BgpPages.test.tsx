@@ -504,6 +504,29 @@ describe('BGP and VRFs', () => {
     expect(await screen.findByText(/restart it before you switch BGP on again/)).toBeInTheDocument()
   })
 
+  it('warns of that too if all VRFs go with the same commit', async () => {
+    load({ bgp: BGP }, { vrf: VRF })
+    render('neighbors')
+    await screen.findByRole('combobox', { name: 'VRF' })
+    act(() => queueChanges([{ op: 'delete', path: ['vrf'] }], { kind: 'deleted', text: 'VRFs' }))
+    await click('Remove BGP')
+    expect(await screen.findByText(/restart it before you switch BGP on again/)).toBeInTheDocument()
+  })
+
+  it('names the way to this app if a static route of the router leads into the VRF', async () => {
+    const bgp = { 'system-as': '64512' }
+    const removal = async (route: object) => {
+      load({ bgp: BGP, static: { route } }, { vrf: VRF, [root.join(',')]: { bgp }, service: {} })
+      const { unmount } = render('neighbors', 'blue')
+      await userEvent.click(await screen.findByRole('button', { name: 'Remove BGP in VRF blue' }))
+      const text = (await screen.findByRole('dialog')).textContent
+      unmount()
+      return text
+    }
+    expect(await removal({ '10.0.0.0/8': { 'next-hop': { '192.0.2.1': { vrf: 'blue' } } } })).toMatch(/use Safe apply/)
+    expect(await removal({ '10.0.0.0/8': { 'next-hop': { '192.0.2.1': {} } } })).not.toMatch(/use Safe apply/)
+  })
+
   it('changes the BGP of a VRF at its own place', async () => {
     load({ bgp: BGP }, { vrf: VRF, [root.join(',')]: { bgp: { 'system-as': '64512', neighbor: { '192.0.2.77': { 'remote-as': '1' } } } } })
     const { unmount } = render('neighbors', 'blue')

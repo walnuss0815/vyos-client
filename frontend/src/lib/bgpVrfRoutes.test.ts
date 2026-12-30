@@ -9,6 +9,7 @@ import {
   missingForImport,
   parseBgpByVrf,
   routesAdvice,
+  staticRouteVrfs,
 } from './bgpVrfRoutes'
 
 const bgp = (ipv4: object, more: object = {}) => ({ bgp: { 'address-family': { 'ipv4-unicast': ipv4 }, ...more } })
@@ -76,6 +77,13 @@ describe('lost routes', () => {
     expect(routesAdvice(red, separate, 'all')).toBe(` in VRF red.${access}`)
     expect(routesAdvice(red, vrfs(bgp({ import: { vrf: 'red' } }), { red: bgp({}) }), [])).toBe(` in VRF red.${access}`)
     expect(routesAdvice(ROUTER_PROTOCOLS, separate, [])).toBe(`.${access}`)
+  })
+
+  it('of a VRF are also used by static routes of the router', () => {
+    const route = { '10.0.0.0/8': { 'next-hop': { '192.0.2.1': { vrf: 'red' }, '192.0.2.2': {} } } }
+    const route6 = { '2001:db8::/32': { interface: { eth1: { vrf: 'blue' } } } }
+    expect(staticRouteVrfs({ static: { route, route6 } })).toEqual(['red', 'blue'])
+    expect(staticRouteVrfs(undefined)).toEqual([])
   })
 
   it('are those of each import that goes', () => {

@@ -119,7 +119,57 @@ describe('MPLS', () => {
     expect(screen.queryByText(/MPLS is off for/)).not.toBeInTheDocument()
     expect(screen.getByText(/LDP has been running without MPLS/)).toBeInTheDocument()
     await click('Delete LDP interface eth1')
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(dialog.getByText(/neighbors that are only reached over eth1 end/)).toBeInTheDocument()
+    await userEvent.click(dialog.getByRole('button', { name: /^Delete/ }))
     expect(await screen.findByText(/LDP needs at least one interface/)).toBeInTheDocument()
+  })
+
+  it('warns before sessions end', async () => {
+    load({ ospf: {}, mpls: { interface: ['eth1', 'eth2'], ldp: { ...LDP, neighbor: { '10.255.0.2': { 'session-holdtime': '60' }, '10.255.0.3': {} } } } })
+    renderWithProviders(<MplsPage />)
+    await screen.findByRole('form', { name: 'LDP settings' })
+    expect(screen.queryByText(/The commit ends/)).not.toBeInTheDocument()
+    await fill(choice('Transport address, IPv4'), '10.255.0.9')
+    expect(screen.getByText(/ends the LDP sessions over IPv4\./)).toBeInTheDocument()
+    await fill(text('Router ID'), '10.255.0.9')
+    expect(screen.getByText(/ends all LDP sessions\./)).toBeInTheDocument()
+
+    await click('Edit LDP neighbor 10.255.0.2')
+    expect(screen.queryByText(/ends a session with this neighbor/)).not.toBeInTheDocument()
+    await fill(text('Lost after (seconds)'), '90')
+    expect(screen.getByText(/ends a session with this neighbor/)).toBeInTheDocument()
+    await queueDrawer()
+    await click('Delete LDP neighbor 10.255.0.2')
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(dialog.getByText('This ends the session with it.')).toBeInTheDocument()
+    await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
+    await click('Delete LDP neighbor 10.255.0.3')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('says what else needs MPLS on an interface', async () => {
+    load({ mpls: { interface: ['eth1', 'eth2'] } })
+    renderWithProviders(<MplsPage />)
+    await screen.findByText('eth2')
+    expect(screen.queryByText(/drops packets with labels/)).not.toBeInTheDocument()
+    await click('Remove eth2')
+    expect(screen.getByText(/drops packets with labels on eth2\..*segment routing of OSPF and IS-IS, and VPNs/)).toBeInTheDocument()
+  })
+
+  it('offers LDP no interfaces of VRFs', async () => {
+    load(
+      { mpls: { interface: ['eth1', 'eth2'] } },
+      { interfaces: { ethernet: { eth1: {}, eth2: { vrf: 'red' }, eth3: {}, eth4: { vrf: 'red' } } } },
+    )
+    renderWithProviders(<MplsPage />)
+    await click('Switch on LDP')
+    const form = within(screen.getByRole('form', { name: 'LDP settings' }))
+    expect(await form.findByRole('button', { name: 'Remove eth1' })).toBeInTheDocument()
+    expect(form.queryByRole('button', { name: 'Remove eth2' })).not.toBeInTheDocument()
+    await userEvent.click(form.getByRole('combobox', { name: 'Interfaces' }))
+    expect(await screen.findByRole('option', { name: 'eth3' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'eth4' })).not.toBeInTheDocument()
   })
 
   it('never shows the password of a neighbor', async () => {
@@ -178,6 +228,27 @@ describe('Segment routing', () => {
       { op: 'set', path: [...locator, 'node-len'], value: '16' },
     ])
     expect(await screen.findByText(/SRv6 needs at least one interface/)).toBeInTheDocument()
+  })
+
+  it('leaves nothing in the queue after a new locator is dropped', async () => {
+    load({ 'segment-routing': { interface: { eth1: { srv6: {} } } } })
+    renderWithProviders(<SegmentRoutingPage />)
+    await click('Add locator')
+    await fill(text('Name'), 'MAIN')
+    await fill(text('Prefix'), '2001:db8:a::/64')
+    await queueDrawer()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Delete SRv6 locator MAIN' })).toBeEnabled())
+    await click('Delete SRv6 locator MAIN')
+    expect(queuedOps()).toEqual([])
+  })
+
+  it('says that VyOS has no keys for signatures', async () => {
+    load({})
+    renderWithProviders(<SegmentRoutingPage />)
+    await click('Add interface')
+    expect(screen.queryByText(/drops all packets with segments/)).not.toBeInTheDocument()
+    await userEvent.selectOptions(choice('Signature (HMAC)'), 'drop')
+    expect(choice('Signature (HMAC)')).toHaveAccessibleDescription(/Without keys, this drops all packets with segments/)
   })
 
   it('deletes the empty node with the last locator, and warns if it is used', async () => {

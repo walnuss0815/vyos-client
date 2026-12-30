@@ -1,5 +1,5 @@
 import { SimpleGrid, Stack } from '@mantine/core'
-import { useInterfaceNames } from '../../hooks/useInterfaceNames'
+import { useInterfaceNamesIn } from '../../hooks/useInterfaceNamesIn'
 import { ipAddressError } from '../../lib/fieldChecks'
 import { fieldOf } from '../../lib/formFields'
 import { ldpStartToOps, type LdpStart } from '../../lib/mplsForm'
@@ -16,8 +16,13 @@ interface LdpStartFormProps {
 
 /** What VyOS needs to switch LDP on. */
 export default function LdpStartForm({ withMpls, onClose }: LdpStartFormProps) {
-  const interfaceNames = useInterfaceNames()
-  const blank: LdpStart = { routerId: '', transportAddress: '', interfaces: withMpls }
+  // LDP only runs outside of VRFs, unlike MPLS.
+  const { names } = useInterfaceNamesIn('')
+  const blank: LdpStart = {
+    routerId: '',
+    transportAddress: '',
+    interfaces: withMpls.filter((name) => names.includes(name)),
+  }
 
   return (
     <SettingsForm<LdpStart>
@@ -47,7 +52,7 @@ export default function LdpStartForm({ withMpls, onClose }: LdpStartFormProps) {
               label="Interfaces"
               required
               placeholder="eth1"
-              suggestions={interfaceNames}
+              suggestions={names}
               {...field('interfaces')}
               error={submitted && values.interfaces.length === 0 && 'Add at least one interface.'}
               hint="Those to the other routers of the MPLS network. MPLS is switched on there too."

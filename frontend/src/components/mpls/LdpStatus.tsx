@@ -13,6 +13,7 @@ const STATES: Record<LdpNeighbor['state'], { label: string; color: string; detai
   connected: { label: 'Connected', color: 'green' },
   connecting: { label: 'Connecting', color: 'yellow' },
   heard: { label: 'Not connected', color: 'red', details: 'but it can be heard' },
+  unknown: { label: 'Unknown', color: 'gray' },
 }
 
 const columns: Column<LdpNeighbor>[] = [

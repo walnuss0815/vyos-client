@@ -1061,7 +1061,7 @@ export interface LdpNeighbor {
   routerId: string
   family: 'ipv4' | 'ipv6'
   /** "heard" if there is no session with it. */
-  state: 'connected' | 'connecting' | 'heard'
+  state: 'connected' | 'connecting' | 'heard' | 'unknown'
   /** How long it has been connected, by the clock of the router. */
   uptime?: string
   /** The interfaces on which it is heard, or its address if it isn't a direct

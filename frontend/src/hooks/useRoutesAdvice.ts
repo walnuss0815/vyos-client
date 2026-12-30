@@ -1,4 +1,4 @@
-import { routesAdvice } from '../lib/bgpVrfRoutes'
+import { routesAdvice, staticRouteVrfs } from '../lib/bgpVrfRoutes'
 import { parseVrfServices } from '../lib/vrfForm'
 import { useBgpByVrf } from './useBgpByVrf'
 import { useQueuedConfig } from './useQueuedConfig'
@@ -10,6 +10,7 @@ export function useRoutesAdvice(root: string[]): string {
   const { committed, loaded } = useBgpByVrf()
   const service = useServiceConfig()
   const { bindToAll } = useQueuedConfig('vrf').node(parseVrfServices, ['vrf']).committed
+  const protocols = useQueuedConfig('protocols').data?.data
   const isUnknown = !loaded || !service.loaded
-  return routesAdvice(root, committed, isUnknown || bindToAll ? 'all' : [service.https.committed.vrf])
+  return routesAdvice(root, committed, isUnknown || bindToAll ? 'all' : [service.https.committed.vrf, ...staticRouteVrfs(protocols)])
 }

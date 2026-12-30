@@ -24,7 +24,7 @@ interface EntryListProps<T> {
   /** Whether `warning` still waits for data. */
   loading?: boolean
   /** See DeleteAction. */
-  emptyParent?: (row: T) => string[] | undefined
+  emptyParent?: (row: Queued<T>) => string[] | undefined
   /** The EntryDrawer to add or edit a row. */
   form: (entry: T | undefined, onClose: () => void) => ReactNode
 }
