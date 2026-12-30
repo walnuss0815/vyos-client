@@ -321,8 +321,8 @@ describe('Segment routing', () => {
     onVersion(version)
     renderWithProviders(<SegmentRoutingPage />)
     await screen.findByText('MAIN')
-    if (blocks) expect(await screen.findByText(/reject every later commit/)).toBeInTheDocument()
-    else expect(screen.queryByText(/reject every later commit/)).not.toBeInTheDocument()
+    if (blocks) expect(await screen.findByText(/rejects every later commit/)).toBeInTheDocument()
+    else expect(screen.queryByText(/rejects every later commit/)).not.toBeInTheDocument()
   })
 
   it('adds a segment list', async () => {

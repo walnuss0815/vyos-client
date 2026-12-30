@@ -23,6 +23,7 @@ import SelectField from '../../components/SelectField'
 import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
 import { useContainerStates } from '../../hooks/useContainerStates'
+import { useIsSince } from '../../hooks/useIsSince'
 import { useOwnContainer } from '../../hooks/useOwnContainer'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useSystemInfo } from '../../hooks/useSystemInfo'
@@ -347,7 +348,14 @@ function HealthCheckFields(form: ContainerFieldsProps) {
   )
 }
 
+/** Those that VyOS accepts since 2026.11. */
+const NEW_CAPABILITIES = ['chown', 'sys-rawio']
+
 function AccessFields({ values, update, hasField }: ContainerFieldsProps) {
+  const hasAll = useIsSince(2026, 11)
+  const capabilities = CONTAINER_CAPABILITIES.filter(
+    (name) => hasAll || !NEW_CAPABILITIES.includes(name) || values.capabilities.includes(name),
+  )
   return (
     <Fieldset legend="Access to the router">
       <Stack gap="xs">
@@ -373,12 +381,12 @@ function AccessFields({ values, update, hasField }: ContainerFieldsProps) {
         )}
         <Checkbox.Group
           label="Capabilities"
-          description="Each one gives the container more power over the router. sys-admin, sys-module and sys-rawio come close to privileged. Devices below give it direct access to hardware."
+          description={`Each one gives the container more power over the router. ${capabilities.includes('sys-rawio') ? 'sys-admin, sys-module and sys-rawio' : 'sys-admin and sys-module'} come close to privileged. Devices below give it direct access to hardware.`}
           value={values.capabilities}
           onChange={(value) => update('capabilities', value)}
         >
           <SimpleGrid cols={{ base: 2, xs: 3 }} spacing={6} mt="xs">
-            {CONTAINER_CAPABILITIES.map((capability) => (
+            {capabilities.map((capability) => (
               <Checkbox key={capability} value={capability} label={capability} />
             ))}
           </SimpleGrid>

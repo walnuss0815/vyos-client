@@ -1,6 +1,7 @@
 import { Alert, Anchor, Fieldset, Radio, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useDataCiphers } from '../../hooks/useDataCiphers'
 import { useIsSince } from '../../hooks/useIsSince'
 import { usePkiNames } from '../../hooks/usePkiNames'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
@@ -370,7 +371,7 @@ function FallbackCipher(props: Props) {
   return (
     <SelectField
       label="Cipher"
-      options={DATA_CIPHERS}
+      options={useDataCiphers()}
       labels={cipherLabels}
       empty="Not set"
       {...useOpenvpnFields(props)('fallbackCipher')}
@@ -512,6 +513,7 @@ function ReachableFields(props: Props) {
 
 /** The less common options of an OpenVPN interface. */
 export function OpenvpnOptions(props: Props) {
+  const dataCiphers = useDataCiphers()
   const { name, values, update, hasField } = props
   const field = useOpenvpnFields(props)
   const { openvpnKeys, dhParams } = usePkiNames()
@@ -701,7 +703,7 @@ export function OpenvpnOptions(props: Props) {
             <ListField
               label="Allowed ciphers"
               placeholder="automatic"
-              suggestions={DATA_CIPHERS}
+              suggestions={dataCiphers}
               {...field('dataCiphers')}
               check={(cipher) => (DATA_CIPHERS.includes(cipher) ? undefined : 'Choose one from the list.')}
               hint="Both sides agree on the first one that they know. The default is the best choice for all current clients. none doesn't encrypt anything."
@@ -770,7 +772,7 @@ export function OpenvpnOptions(props: Props) {
           <CheckField
             label="Offload to the kernel (DCO)"
             {...field('offload')}
-            hint="Much faster. Only with the ciphers gcm and chacha20poly1305, and without compression."
+            hint={`Much faster. Only with the ciphers ${dataCiphers.includes('chacha20poly1305') ? 'gcm and chacha20poly1305' : 'gcm'}, and without compression.`}
           />
           <CheckField
             label="Compress (LZO)"

@@ -12,6 +12,7 @@ import RowAction from '../../components/RowAction'
 import Section from '../../components/Section'
 import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
+import { useIsSince } from '../../hooks/useIsSince'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useUsesWarning } from '../../hooks/useUsesWarning'
 import { child, childEntries, hasOtherKeys, isRecord } from '../../lib/configTree'
@@ -48,6 +49,7 @@ const columns: Column<VrfSettings>[] = [
 export default function VrfPage() {
   const { data, rows, node, loaded, isError } = useQueuedConfig('vrf')
   const uses = useUsesWarning()
+  const deletesTogether = useIsSince(2026, 2)
   const [form, setForm] = useState<{ vrf?: VrfSettings }>()
 
   const vrfs = rows(parseVrfSettings, (vrf) => vrfPath(vrf.name))
@@ -58,7 +60,7 @@ export default function VrfPage() {
     return [
       uses.warning((config) => vrfUses(config, name)),
       servicesWarning(child(vrf, 'service')),
-      protocolsWarning(name, child(vrf, 'protocols')),
+      protocolsWarning(name, child(vrf, 'protocols'), deletesTogether),
     ]
       .filter(Boolean)
       .join(' ')
@@ -135,15 +137,16 @@ function servicesWarning(services: unknown) {
   return lost.join(' ')
 }
 
-/** What is lost with a VRF, and what older versions of VyOS reject. They also
- * do so if both are deleted in the same commit. */
-function protocolsWarning(name: string, protocols: unknown) {
+/** What is lost with a VRF, and what VyOS 2025.11 rejects. It also does so if
+ * both are deleted in the same commit. */
+function protocolsWarning(name: string, protocols: unknown, deletesTogether: boolean) {
   if (!hasOtherKeys(protocols, ['failover'])) return
   const { static: routes, failover: _, ...others } = protocols as Record<string, unknown>
   const isLeftover = isRecord(routes) && Object.keys(routes).length === 0 && Object.keys(others).length === 0
+  if (deletesTogether) return isLeftover ? undefined : 'Its routes and routing protocols are deleted too.'
   return isLeftover
-    ? `It has no routes, but an empty “static” is left over from them. Older versions of VyOS can reject the commit then: delete “vrf name ${name} protocols static” in the Config Tree, commit, and then delete the VRF.`
-    : 'Its routes and routing protocols are deleted too. Older versions of VyOS can reject the commit then: delete those first, commit, and then delete the VRF.'
+    ? `It has no routes, but an empty “static” is left over from them. This version of VyOS can reject the commit then: delete “vrf name ${name} protocols static” in the Config Tree, commit, and then delete the VRF.`
+    : 'Its routes and routing protocols are deleted too. This version of VyOS can reject the commit then: delete those first, commit, and then delete the VRF.'
 }
 
 interface VrfFormProps {

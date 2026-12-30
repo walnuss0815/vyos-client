@@ -163,7 +163,7 @@ function LocatorTrap({ locators }: { locators: Queued<Srv6Locator>[] }) {
   if (locators.length === 0 || !data || isSince(data.version, 2026, 2)) return null
   return (
     <Alert color="yellow" py="xs" mb="md" title="A locator can block later commits">
-      With a locator, older versions of VyOS reject every later commit that changes interfaces, the firewall, routes,
+      With a locator, this version of VyOS rejects every later commit that changes interfaces, the firewall, routes,
       policies or routing protocols, also another locator. Commit everything else before the locators or together with them. To
       change something later, delete all locators in the same commit, and add them again in the next one.
     </Alert>
@@ -318,8 +318,7 @@ function LocatorFields(form: FormState<Srv6Locator>) {
   const field = fieldOf(form)
   const sizeError = locatorSizeError(values)
   const usual = usualSizes(values.prefix)
-  // When this changed exactly is not known.
-  const acceptsLong = useIsSince(2026, 12)
+  const acceptsLong = useIsSince(2026, 11)
   const canFix = sizeError && usual && locatorSizeError({ ...values, ...usual }) === undefined
 
   return (
@@ -353,7 +352,7 @@ function LocatorFields(form: FormState<Srv6Locator>) {
           placeholder={LOCATOR_DEFAULTS.functionBits}
           {...field('functionBits')}
           error={numberError(values.functionBits, 0, 64)}
-          hint={`Follows the prefix and says what the router does with the packet.${acceptsLong ? '' : ' Older versions of VyOS reject the commit with more than 20.'}`}
+          hint={`Follows the prefix and says what the router does with the packet.${acceptsLong ? '' : ' This version of VyOS rejects the commit with more than 20.'}`}
         />
       </SimpleGrid>
       {sizeError && (

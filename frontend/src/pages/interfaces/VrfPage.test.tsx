@@ -91,6 +91,22 @@ describe('VrfPage', () => {
     expect(queuedOps()).toEqual([{ op: 'delete', path: ['vrf', 'name', 'blue'] }])
   })
 
+  it('only says what is lost where VyOS can delete all of it together', async () => {
+    const vrf = (protocols: object) => ({ table: '100', protocols })
+    const data = { name: { a: vrf({ static: { route: {} } }), b: vrf({ static: {} }) } }
+    server.use(
+      http.get('/api/config/tree', () => HttpResponse.json({ data })),
+      http.get('/api/system/info', () => HttpResponse.json({ hostname: 'r1', version: '2026.02' })),
+    )
+    renderWithProviders(<VrfPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete VRF a' }))
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(await dialog.findByText('Its routes and routing protocols are deleted too.')).toBeInTheDocument()
+    await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Delete VRF b' }))
+    expect(queuedOps()).toEqual([{ op: 'delete', path: ['vrf', 'name', 'b'] }])
+  })
+
   it('says what to delete first, because older versions reject it together', async () => {
     const vrf = (protocols: object) => ({ table: '100', protocols })
     const data = { name: { a: vrf({ static: { route: {} } }), b: vrf({ failover: {} }), c: vrf({ static: {} }) } }

@@ -308,7 +308,7 @@ test('has SRv6 locators, segment lists and data for traffic engineering', async 
     await expect(tableRow(page, /^E2E(?!-)/)).toContainText('Up', { timeout: 8000 })
   }).toPass({ timeout: 60_000 })
   // Only the oldest release can't change anything else as long as there is a locator.
-  await expect(page.getByText(/reject every later commit/)).toHaveCount((await vyosVersion(page)) === '2025.11' ? 1 : 0)
+  await expect(page.getByText(/rejects every later commit/)).toHaveCount((await vyosVersion(page)) === '2025.11' ? 1 : 0)
   if (hasLists) await expect(tableRow(page, 'E2E-WAY')).toContainText('16010, 198.18.87.1 → 198.18.87.2, 10.255.87.2/32')
 
   if (hasLists) {

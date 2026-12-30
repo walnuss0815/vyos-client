@@ -121,7 +121,7 @@ export default function RipSettings({ version, rip }: RipSettingsProps) {
                 )}
                 {values.passiveAll && values.passive.length > 0 && (
                   <Alert color="yellow" py="xs">
-                    All interfaces are passive already. Remove the single ones: newer versions of VyOS reject both together.
+                    All interfaces are passive already. Remove the single ones: VyOS may reject both together.
                   </Alert>
                 )}
               </Stack>

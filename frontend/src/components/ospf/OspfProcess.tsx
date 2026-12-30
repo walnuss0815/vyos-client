@@ -1,4 +1,5 @@
 import { Alert } from '@mantine/core'
+import { useHasOption } from '../../hooks/useHasOption'
 import { useIsSince } from '../../hooks/useIsSince'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { child, childEntries } from '../../lib/configTree'
@@ -12,7 +13,7 @@ import {
   parseOspfInterfaces,
   type OspfVersion,
 } from '../../lib/ospfForm'
-import { areLabelsStuck, parseOspfSettings } from '../../lib/ospfSettingsForm'
+import { areLabelsStuck, parseOspfSettings, RFC1583_PATH } from '../../lib/ospfSettingsForm'
 import { neighborLossWarning } from '../../lib/routingNeighborState'
 import { VRF_ROUTING_STAYS } from '../../lib/vrfForm'
 import LoadState from '../LoadState'
@@ -56,7 +57,8 @@ export default function OspfProcess({ version, base, vrf }: OspfProcessProps) {
 
   const path = ospfPath(base, version)
   const ospf = node((protocols) => parseOspf(protocols, version), path)
-  const settings = node((protocols) => parseOspfSettings(protocols, version), path)
+  const hasCompatible = useHasOption(ospfPath(base, 'ospf', ...RFC1583_PATH), 2026, 11)
+  const settings = node((protocols) => parseOspfSettings(protocols, version, hasCompatible), path)
   const { committed } = node((protocols) => ({ areas: parseOspfAreas(protocols, version) }), path)
   const areas = rows(
     (protocols) => parseOspfAreas(protocols, version),
@@ -107,12 +109,12 @@ export default function OspfProcess({ version, base, vrf }: OspfProcessProps) {
             needsRouteMaps
             tables={
               version === 'ospf'
-                ? `The number of a table under Static Routes${vrf && ' of the router itself, without a VRF'}. OSPF announces its static routes.${vrf && !usesTablesInVrf ? ' Older versions of VyOS announce none of them in a VRF.' : ''}`
+                ? `The number of a table under Static Routes${vrf && ' of the router itself, without a VRF'}. OSPF announces its static routes.${vrf && !usesTablesInVrf ? ' This version of VyOS may announce none of them in a VRF.' : ''}`
                 : undefined
             }
           />
           <Section title="Settings">
-            <OspfSettings {...scope} settings={settings} />
+            <OspfSettings {...scope} settings={settings} hasCompatible={hasCompatible} />
           </Section>
         </div>
       </ServiceSwitch>

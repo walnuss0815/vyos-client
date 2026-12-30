@@ -35,9 +35,19 @@ type Form = FormState<Settings>
 
 interface OspfSettingsProps extends OspfScope {
   settings: QueuedNode<Settings>
+  /** See parseOspfSettings. */
+  hasCompatible: boolean
 }
 
-export default function OspfSettings({ base, vrf, version, name, place, settings }: OspfSettingsProps) {
+export default function OspfSettings({
+  base,
+  vrf,
+  version,
+  name,
+  place,
+  settings,
+  hasCompatible,
+}: OspfSettingsProps) {
   const isIpv4 = version === 'ospf'
 
   return (
@@ -46,7 +56,7 @@ export default function OspfSettings({ base, vrf, version, name, place, settings
       target={name + place}
       saved={settings}
       committed={settings.committed}
-      toOps={(before, after) => ospfSettingsToOps(base, version, before, after)}
+      toOps={(before, after) => ospfSettingsToOps(base, version, before, after, hasCompatible)}
     >
       {(form) => (
         <Stack gap="sm">
@@ -84,7 +94,7 @@ export default function OspfSettings({ base, vrf, version, name, place, settings
               <Timers {...form} />
               <FixedNeighbors {...form} />
               {!vrf && <Labels {...form} committed={settings.committed} />}
-              <Compatibility {...form} vrf={vrf} wasOpaque={settings.committed.opaque} />
+              <Compatibility {...form} vrf={vrf} saved={settings} />
             </>
           )}
           <Logging {...form} />
@@ -355,11 +365,13 @@ function Timers(form: Form) {
   )
 }
 
-function Compatibility({ vrf, wasOpaque, ...form }: Form & { vrf: string; wasOpaque: boolean }) {
-  const { values } = form
+const isOpaque = ({ opaque, opaqueLsa }: Settings) => opaque || opaqueLsa
+
+function Compatibility({ vrf, saved, ...form }: Form & { vrf: string; saved: QueuedNode<Settings> }) {
+  const { values, update } = form
   const field = fieldOf(form)
   return (
-    <OptionGroup legend="Compatibility" values={values} keys={['abrType', 'rfc1583', 'rfc7474', 'opaque']}>
+    <OptionGroup legend="Compatibility" values={values} keys={['abrType', 'rfc1583', 'rfc7474', 'opaque', 'opaqueLsa']}>
       <SelectField
         label="Type for border routers"
         options={['ibm', 'shortcut', 'standard']}
@@ -382,10 +394,16 @@ function Compatibility({ vrf, wasOpaque, ...form }: Form & { vrf: string; wasOpa
         <CheckField
           label="Opaque LSAs"
           {...field('opaque')}
+          value={isOpaque(values)}
+          onChange={(isOn) => {
+            // On again: under the name that it had.
+            update('opaque', isOn && (saved.opaque || !saved.opaqueLsa))
+            update('opaqueLsa', isOn && saved.opaqueLsa)
+          }}
           hint="Carry extra information of other programs and routers through the network."
         />
       )}
-      {!vrf && values.opaque !== wasOpaque && (
+      {!vrf && isOpaque(values) !== isOpaque(saved.committed) && (
         <Alert color="yellow" py="xs">
           Changing the opaque LSAs restarts all OSPF neighbors. Their routes are gone for a moment.
         </Alert>

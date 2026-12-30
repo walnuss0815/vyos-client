@@ -79,6 +79,8 @@ interface PlainSettings extends LabelBlocks {
   rfc1583: boolean
   rfc7474: boolean
   opaque: boolean
+  /** The same, by the name that it also has until 2026.03. */
+  opaqueLsa: boolean
   avoid: boolean
   avoidAfterStart: string
   avoidBeforeStop: string
@@ -102,7 +104,10 @@ const HELPER = ['graceful-restart', 'helper']
 const SPF = ['timers', 'throttle', 'spf']
 const AVOID = ['max-metric', 'router-lsa']
 
-const settingsPaths = (version: OspfVersion): FieldPaths<PlainSettings> => ({
+/** Whether the router has it. Until 2026.03, it is one of the `parameters`. */
+export const RFC1583_PATH = ['compatible', 'rfc1583']
+
+const settingsPaths = (version: OspfVersion, hasCompatible: boolean): FieldPaths<PlainSettings> => ({
   routerId: ['parameters', 'router-id'],
   referenceBandwidth: ['auto-cost', 'reference-bandwidth'],
   distance: ['distance', 'global'],
@@ -128,9 +133,10 @@ const settingsPaths = (version: OspfVersion): FieldPaths<PlainSettings> => ({
   refreshInterval: ['refresh', 'timers'],
   summaryDelay: ['aggregation', 'timer'],
   abrType: ['parameters', 'abr-type'],
-  rfc1583: ['compatible', 'rfc1583'],
+  rfc1583: hasCompatible ? RFC1583_PATH : ['parameters', 'rfc1583-compatibility'],
   rfc7474: ['compatible', 'rfc7474'],
   opaque: ['capability', 'opaque'],
+  opaqueLsa: ['parameters', 'opaque-lsa'],
   avoid: [...AVOID, 'administrative'],
   avoidAfterStart: [...AVOID, 'on-startup'],
   avoidBeforeStop: [...AVOID, 'on-shutdown'],
@@ -225,6 +231,7 @@ const blankPlainSettings = (): PlainSettings => ({
   rfc1583: false,
   rfc7474: false,
   opaque: false,
+  opaqueLsa: false,
   avoid: false,
   avoidAfterStart: '',
   avoidBeforeStop: '',
@@ -240,12 +247,13 @@ const blankPlainSettings = (): PlainSettings => ({
   ldpSyncHolddown: '',
 })
 
-export function parseOspfSettings(protocols: unknown, version: OspfVersion): OspfSettings {
+/** `hasCompatible` tells whether the router has RFC1583_PATH. */
+export function parseOspfSettings(protocols: unknown, version: OspfVersion, hasCompatible = true): OspfSettings {
   const ospf = child(protocols, version)
   const byName = <E>(entries: E[], name: (entry: E) => string) =>
     entries.sort((a, b) => compareNames(name(a), name(b)))
   return {
-    ...readFields(ospf, blankPlainSettings(), settingsPaths(version)),
+    ...readFields(ospf, blankPlainSettings(), settingsPaths(version, hasCompatible)),
     defaultRoute: readFields(
       child(child(ospf, 'default-information'), 'originate'),
       blankOspfDefaultRoute(),
@@ -290,10 +298,17 @@ export function ospfSettingsToOps(
   version: OspfVersion,
   before: OspfSettings,
   after: OspfSettings,
+  hasCompatible = true,
 ): ConfigOp[] {
   const path = (...rest: string[]) => ospfPath(root, version, ...rest)
   return [
-    ...fieldOps<PlainSettings>(path(), before, used(after), settingsPaths(version), nodesToDelete(version)),
+    ...fieldOps<PlainSettings>(
+      path(),
+      before,
+      used(after),
+      settingsPaths(version, hasCompatible),
+      nodesToDelete(version),
+    ),
     ...fieldOps(
       path('default-information', 'originate'),
       before.defaultRoute,

@@ -519,3 +519,42 @@ it('has only the options of OSPF that the router has', async () => {
     'md5',
   ])
 })
+
+describe('OSPF options with an older name', () => {
+  const rfc1583 = () => check('Choose external routes like old routers (RFC 1583)')
+  const opaque = () => check('Opaque LSAs')
+  const queueSettings = async () =>
+    userEvent.click(within(screen.getByRole('form', { name: /^OSPF.* settings$/ })).getByRole('button', { name: 'Queue changes' }))
+  const older = ['parameters rfc1583-compatibility', 'parameters opaque-lsa', 'capability opaque']
+
+  it('reads and writes them, and switches off both names', async () => {
+    routerHas(older.map((option) => `protocols ospf ${option}`))
+    load({ ospf: { parameters: { 'opaque-lsa': {} }, capability: { opaque: {} } } })
+    renderWithProviders(<OSPFPage />)
+    await userEvent.click(await screen.findByRole('checkbox', { name: /RFC 1583/ }))
+    expect(screen.queryByRole('checkbox', { name: /RFC 7474/ })).not.toBeInTheDocument()
+    expect(opaque()).toBeChecked()
+    await userEvent.click(opaque())
+    expect(screen.getByText(/restarts all OSPF neighbors/)).toBeInTheDocument()
+    await queueSettings()
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: path('parameters', 'rfc1583-compatibility') },
+      { op: 'delete', path: path('capability', 'opaque') },
+      { op: 'delete', path: path('parameters', 'opaque-lsa') },
+    ])
+    expect(rfc1583()).toBeChecked()
+    expect(opaque()).not.toBeChecked()
+  })
+
+  it('changes nothing if the opaque LSAs are switched off and on again', async () => {
+    routerHas(older.map((option) => `protocols ospf ${option}`))
+    load({ ospf: { parameters: { 'opaque-lsa': {}, 'rfc1583-compatibility': {} } } })
+    renderWithProviders(<OSPFPage />)
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Opaque LSAs' }))
+    await userEvent.click(opaque())
+    expect(opaque()).toBeChecked()
+    expect(rfc1583()).toBeChecked()
+    expect(screen.queryByText(/restarts all OSPF neighbors/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Your input is not queued yet.')).not.toBeInTheDocument()
+  })
+})

@@ -219,3 +219,15 @@ it('leaves out the options that the router lacks, and groups without any', async
   await click('Queue changes')
   expect(queuedOps()).toEqual([{ op: 'set', path: path('memory'), value: '256' }])
 })
+
+it('offers only the capabilities that VyOS accepts, and keeps one that is set', async () => {
+  server.use(
+    http.get('/api/system/info', () => HttpResponse.json({ hostname: 'r1', version: '2026.03' })),
+    http.get('/api/config/tree', () => HttpResponse.json({ data: { name: { web: { image: 'nginx', capability: 'chown' } } } })),
+  )
+  await open()
+  const group = within(await screen.findByRole('group', { name: 'Capabilities' }))
+  await waitFor(() => expect(group.queryByRole('checkbox', { name: 'sys-rawio' })).not.toBeInTheDocument())
+  expect(group.getByRole('checkbox', { name: 'chown' })).toBeChecked()
+  expect(group.getByRole('checkbox', { name: 'sys-time' })).toBeInTheDocument()
+})

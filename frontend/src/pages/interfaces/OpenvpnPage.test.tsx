@@ -294,3 +294,17 @@ it('does without the options that the router lacks', async () => {
   expect(queuedOps().filter(({ op, path }) => op === 'set' && path.includes('encryption'))).toEqual([])
   expect(queuedOps()).toContainEqual({ op: 'set', path: VTUN('vtun3', 'tls', 'certificate'), value: 'router' })
 })
+
+it.each([
+  ['2026.03', 0],
+  ['2026.11', 1],
+])('offers the ciphers that VyOS %s accepts', async (version, count) => {
+  server.use(http.get('/api/system/info', () => HttpResponse.json({ hostname: 'r1', version })))
+  renderWithProviders(<OpenvpnPage />)
+  await cell('vtun0')
+  await click('Edit OpenVPN interface vtun0')
+  await click('Ciphers')
+  await userEvent.type(choice('Allowed ciphers'), 'a')
+  expect(await screen.findByRole('option', { name: 'aes256gcm' })).toBeInTheDocument()
+  expect(screen.queryAllByRole('option', { name: 'chacha20poly1305' })).toHaveLength(count)
+})

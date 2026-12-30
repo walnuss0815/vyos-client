@@ -111,7 +111,7 @@ export default function BgpLeakingForm({ root, leakings }: BgpLeakingFormProps) 
                   placeholder={vrf ? "as in the router's BGP" : undefined}
                   hint={
                     vrf
-                      ? `The IPv6 prefix that this VRF makes its segments from.${usesOwnLocator ? '' : " Older versions of VyOS ignore it and always use the locator of the router's BGP."}`
+                      ? `The IPv6 prefix that this VRF makes its segments from.${usesOwnLocator ? '' : " This version of VyOS may ignore it and always use the locator of the router's BGP."}`
                       : undefined
                   }
                   value={values.srv6.locator}
