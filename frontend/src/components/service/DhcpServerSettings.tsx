@@ -71,7 +71,7 @@ function ListenFields(form: FormState<DhcpServerValues>) {
 
   return (
     <OptionalFieldset
-      legend="Where the server answers, and its log"
+      legend={form.hasField(form.values, 'logLevel') ? 'Where the server answers, and its log' : 'Where the server answers'}
       empty={listenInterfaces.length + listenAddresses.length === 0 && !logLevel}
     >
       <Stack gap="xs">
@@ -95,7 +95,6 @@ function ListenFields(form: FormState<DhcpServerValues>) {
             options={DHCP_LOG_LEVELS}
             empty="Default (info)"
             {...field('logLevel')}
-            hint="Older versions of VyOS don't have this option."
           />
         </SimpleGrid>
         {listenInterfaces.length > 0 && (

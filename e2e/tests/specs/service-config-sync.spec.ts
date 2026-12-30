@@ -84,7 +84,7 @@ test('copies parts to a second router through real VyOS commits', async ({ page 
   if (canExclude) {
     await settings.getByRole('button', { name: 'Leave out' }).click()
     await addToList(settings, 'Paths that are not copied', 'interfaces dummy address')
-  }
+  } else await expect(settings.getByRole('button', { name: 'Leave out' })).toHaveCount(0)
   await queueSettings(settings)
   await commitPendingChanges(page)
 

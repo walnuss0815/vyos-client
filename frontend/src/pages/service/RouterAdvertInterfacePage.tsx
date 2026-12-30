@@ -19,6 +19,7 @@ import TextField from '../../components/TextField'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { child } from '../../lib/configTree'
 import { ipAddressError, numberError, prefixError, quotesError } from '../../lib/fieldChecks'
+import { fieldOf } from '../../lib/formFields'
 import {
   BLANK_ROUTER_ADVERT,
   blankRouterAdvertNat64Prefix,
@@ -72,7 +73,7 @@ export default function RouterAdvertInterfacePage() {
                     value={form.values.ignoredPrefixes}
                     onChange={(value) => form.update('ignoredPrefixes', value)}
                     check={(value) => prefixError(value, true)}
-                    hint="Prefixes of the interface that are not announced, although ::/64 stands for all of them. Older versions of VyOS don't have this option."
+                    hint="Prefixes of the interface that are not announced, although ::/64 stands for all of them."
                   />
                 )}
                 <RoutesField {...form} />
@@ -174,7 +175,7 @@ function DnsFields(props: RouterAdvertFieldsProps) {
   )
 }
 
-function RouterFields({ values, update }: RouterAdvertFieldsProps) {
+function RouterFields({ values, update, hasField }: RouterAdvertFieldsProps) {
   const lifetime = values.defaultLifetime
   return (
     <Fieldset legend="Router">
@@ -229,7 +230,8 @@ function RouterFields({ values, update }: RouterAdvertFieldsProps) {
             value={values.captivePortal}
             onChange={(value) => update('captivePortal', value)}
             error={quotesError(values.captivePortal)}
-            hint="The address of the API of a login page, such as https://portal.example.com/api. Devices then open the page on their own. Older versions of VyOS don't have this option."
+            hint="The address of the API of a login page, such as https://portal.example.com/api. Devices then open the page on their own."
+            hidden={!hasField(values, 'captivePortal')}
           />
         </SimpleGrid>
         <CheckField
@@ -282,28 +284,26 @@ function Nat64Field({ values, update, submitted }: RouterAdvertFieldsProps) {
 }
 
 /** What devices hear from the router when the service ends. */
-function ExitFields({ values, update }: RouterAdvertFieldsProps) {
-  const { keepOnExit, keepNameServers, keepDnssl } = values
+function ExitFields(form: RouterAdvertFieldsProps) {
+  const { keepOnExit, keepNameServers, keepDnssl } = form.values
+  const field = fieldOf(form)
   return (
     <OptionalFieldset legend="When the router stops" empty={!keepOnExit && !keepNameServers && !keepDnssl}>
       <Stack gap="xs">
         <CheckField
           label="Stay the default router"
-          value={keepOnExit}
-          onChange={(value) => update('keepOnExit', value)}
-          hint="Otherwise devices are told to stop using this router. With VRRP, keep it: the other router takes over its address. Older versions of VyOS don't have this option."
+          {...field('keepOnExit')}
+          hint="Otherwise devices are told to stop using this router. With VRRP, keep it: the other router takes over its address."
         />
         <CheckField
           label="Keep the name servers"
-          value={keepNameServers}
-          onChange={(value) => update('keepNameServers', value)}
-          hint="Otherwise devices are told to forget them. Older versions of VyOS don't have this option."
+          {...field('keepNameServers')}
+          hint="Otherwise devices are told to forget them."
         />
         <CheckField
           label="Keep the search domains"
-          value={keepDnssl}
-          onChange={(value) => update('keepDnssl', value)}
-          hint="Otherwise devices are told to forget them. Older versions of VyOS don't have this option."
+          {...field('keepDnssl')}
+          hint="Otherwise devices are told to forget them."
         />
       </Stack>
     </OptionalFieldset>

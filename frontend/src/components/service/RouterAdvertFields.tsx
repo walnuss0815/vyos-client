@@ -1,5 +1,6 @@
 import { SimpleGrid, Stack } from '@mantine/core'
 import { ipAddressError, prefixError } from '../../lib/fieldChecks'
+import type { FormState } from '../../lib/formFields'
 import {
   blankRouterAdvertPrefix,
   lifetimeError,
@@ -15,13 +16,9 @@ import TextField from '../TextField'
 
 // The parts that both the drawer and the page of an interface have.
 
-export interface RouterAdvertFieldsProps {
-  values: RouterAdvertValues
-  update: <K extends keyof RouterAdvertValues>(key: K, value: RouterAdvertValues[K]) => void
-  submitted: boolean
-}
+export type RouterAdvertFieldsProps = FormState<RouterAdvertValues>
 
-export function PrefixesField({ values, update, submitted }: RouterAdvertFieldsProps) {
+export function PrefixesField({ values, update, submitted, hasField }: RouterAdvertFieldsProps) {
   return (
     <EntriesField
       legend="Prefixes"
@@ -70,7 +67,8 @@ export function PrefixesField({ values, update, submitted }: RouterAdvertFieldsP
                 value={entry.baseInterface}
                 onChange={(baseInterface) => change({ baseInterface })}
                 error={entry.baseInterface.trim() && entry.prefix.trim() !== '::/64' && 'Only possible for ::/64.'}
-                hint="Takes the prefixes from another interface. Older versions of VyOS don't have this option."
+                hint="Takes the prefixes from another interface."
+                hidden={!hasField(entry, 'baseInterface')}
               />
             )}
           </SimpleGrid>

@@ -1,5 +1,6 @@
 import { Alert, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
 import type { ReactNode } from 'react'
+import { useIsSince } from '../../hooks/useIsSince'
 import { useWebproxyLists } from '../../hooks/useWebproxyLists'
 import { domainError, quotesError } from '../../lib/fieldChecks'
 import { fieldOf, type FormState } from '../../lib/formFields'
@@ -18,6 +19,7 @@ interface UrlFilterFieldsProps extends Pick<FormState<FilterLists>, 'values'> {
 export default function UrlFilterFields({ values, update, lists }: UrlFilterFieldsProps) {
   const field = fieldOf<FilterLists>({ values, update })
   const { data } = useWebproxyLists()
+  const worksAlone = useIsSince(2026, 11)
   const { blockedCategories, allowedCategories, defaultAction } = values
   const missing = data
     ? [...blockedCategories, ...allowedCategories].filter((category) => !data.categories.includes(category))
@@ -46,7 +48,7 @@ export default function UrlFilterFields({ values, update, lists }: UrlFilterFiel
             placeholder="example.com/games"
             {...field('blockedUrls')}
             check={blockedUrlError}
-            hint="Only works for unencrypted websites. VyOS 2025.11 has a bug: in a rule, enter a blocked domain too, or the whole filter stops working."
+            hint={`Only works for unencrypted websites.${worksAlone ? '' : ' This version of VyOS has a bug: in a rule, enter a blocked domain too, or the whole filter stops working.'}`}
           />
           <ListField
             label="Allowed addresses of pages"

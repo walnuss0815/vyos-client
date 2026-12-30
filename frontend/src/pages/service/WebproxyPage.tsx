@@ -13,6 +13,7 @@ import ServiceSwitch from '../../components/ServiceSwitch'
 import SettingsForm from '../../components/SettingsForm'
 import SuggestField from '../../components/SuggestField'
 import TextField from '../../components/TextField'
+import { useIsSince } from '../../hooks/useIsSince'
 import { useOwnAddresses } from '../../hooks/useOwnAddresses'
 import { useServiceConfig } from '../../hooks/useServiceConfig'
 import { ipAddressError, numberError, quotesError, targetError } from '../../lib/fieldChecks'
@@ -197,6 +198,7 @@ function ListenFields({ values, update, submitted }: Form) {
 function LoginFields({ values, update, submitted }: Form) {
   const field = fieldOf({ values, update })
   const { method, bindDn, isSet, password } = values
+  const isPasswordHidden = useIsSince(2026, 11)
   const hasPassword = password === undefined ? isSet.password : !!password
   const missing = (value: string, error: string) => submitted && !value.trim() && error
 
@@ -279,7 +281,7 @@ function LoginFields({ values, update, submitted }: Form) {
                   quotesError(password ?? '') ??
                   (submitted && bindDn.trim() !== '' && !hasPassword && 'Enter the password of this account.')
                 }
-                hint="Of the account that searches. In VyOS 2025.11, everyone who can log in to the router can see it in the list of processes."
+                hint={`Of the account that searches.${isPasswordHidden ? '' : ' In this version of VyOS, everyone who can log in to the router can see it in the list of processes.'}`}
               />
             </SimpleGrid>
             <CheckField

@@ -1,4 +1,4 @@
-import { Alert, Checkbox, Fieldset, Group, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, Checkbox, Group, SimpleGrid, Stack } from '@mantine/core'
 import { usePkiNames } from '../../hooks/usePkiNames'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { descriptionError, hostAddressError, ipAddressError, numberError } from '../../lib/fieldChecks'
@@ -16,6 +16,7 @@ import { ipsecPath, parseIpsec } from '../../lib/vpnIpsecForm'
 import { fieldOf, keptEntries, missingError, type FormState } from '../../lib/formFields'
 import { hostNameError } from '../../lib/vpnFields'
 import CheckField from '../CheckField'
+import Fieldset from '../Fieldset'
 import ListField from '../ListField'
 import OptionalFieldset from '../OptionalFieldset'
 import SecretField from '../SecretField'
@@ -182,7 +183,7 @@ export function AnyLoginField(form: FormProps) {
       <CheckField
         label="Accept every user name and password"
         {...fieldOf(form)('anyLogin')}
-        hint="For customers whose routers have to send a login. Older versions of VyOS don't have this option."
+        hint="For customers whose routers have to send a login."
       />
       {anyLogin && (
         <Alert color="red" py="xs">
@@ -211,7 +212,7 @@ function AuthenticationFields({ kind, ...form }: FormProps & { kind: AccelPppKin
         />
         <NoAuthWarning authMode={values.authMode} isIpoe={isIpoe} />
         {kind === 'pppoe' && ['', 'local'].includes(values.authMode) && <AnyLoginField {...form} />}
-        {!isIpoe && (
+        {!isIpoe && form.hasField(values, 'protocols') && (
           <Checkbox.Group
             label="Allowed protocols"
             description="Without a choice, all four are allowed. mschap-v2 is the strongest, and pap sends the password as plain text."
@@ -326,12 +327,12 @@ function RadiusFields({ kind, ...form }: FormProps & { kind: AccelPppKind }) {
         <CheckField
           label="Sign the requests"
           {...field('radiusSigns')}
-          hint="Protects against forged answers (Message-Authenticator). Older versions of VyOS don't have this option."
+          hint="Protects against forged answers (Message-Authenticator)."
         />
         <CheckField
           label="Only accept signed answers"
           {...field('radiusNeedsSignature')}
-          hint="Sign the requests too, or the server may leave the signature out, and nobody can connect. Older versions of VyOS don't have this option."
+          hint="Sign the requests too, or the server may leave the signature out, and nobody can connect."
         />
         <CheckField
           label="Tell the server the interface of a client"
@@ -716,9 +717,6 @@ function LeaseFields(form: FormProps) {
             hint="A script on the router whose functions make a user name for RADIUS. Each interface names its function."
           />
         </SimpleGrid>
-        <Text size="xs" c="dimmed">
-          VyOS 2025.11 only has the Lua file.
-        </Text>
       </Stack>
     </OptionalFieldset>
   )
@@ -970,7 +968,7 @@ function Ipv6IdFields({ kind, ...form }: FormProps & { kind: AccelPppKind }) {
             error={
               secret && !/^[!-~]{16,128}$/.test(secret) && 'Enter 16 to 128 letters, digits or signs without spaces.'
             }
-            hint="Current versions of VyOS need it for calling-sid, so that nobody can guess the addresses. Older ones don't have this option."
+            hint="VyOS needs it for calling-sid, so that nobody can guess the addresses."
           />
         </SimpleGrid>
         <CheckField label="Let clients choose their own" {...field('ipv6AcceptPeerId')} />

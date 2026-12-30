@@ -138,13 +138,14 @@ export function configSyncToOps(before: ConfigSyncValues, after: ConfigSyncValue
   ]
 }
 
-/** What can go wrong on the second router with these sections. */
-export function sectionWarnings(sections: string[]): string[] {
+/** What can go wrong on the second router with these sections. VyOS leaves out the
+ * addresses of Ethernet ports since 2026.11. */
+export function sectionWarnings(sections: string[], leavesOutAddresses = true): string[] {
   const has = (...names: string[]) => names.some((name) => sections.includes(name) || sections.includes(areaOf(name)))
   return [
     ...(sections.some((section) => areaOf(section) === 'interfaces')
       ? [
-          'Interfaces: the second router gets the same addresses, also those of VLANs, and the settings of its network cards change. Both routers then answer for the same address, and you can lose the connection to the second one. VyOS only leaves out the addresses of Ethernet ports themselves, and VyOS 2025.11 not even those.',
+          `Interfaces: the second router gets the same addresses, also those of VLANs, and the settings of its network cards change. Both routers then answer for the same address, and you can lose the connection to the second one.${leavesOutAddresses ? ' VyOS only leaves out the addresses of Ethernet ports themselves.' : ''}`,
         ]
       : []),
     ...(has('system login')

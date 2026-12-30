@@ -1,8 +1,9 @@
-import { Alert, Badge, Button, Checkbox, Fieldset, Group, SimpleGrid, Stack } from '@mantine/core'
+import { Alert, Badge, Button, Checkbox, Group, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
 import CheckField from '../../components/CheckField'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
+import Fieldset from '../../components/Fieldset'
 import FormDrawer from '../../components/FormDrawer'
 import OptionalFieldset from '../../components/OptionalFieldset'
 import ListField from '../../components/ListField'
@@ -21,6 +22,7 @@ import { useServiceConfig } from '../../hooks/useServiceConfig'
 import type { Secret } from '../../lib/configOps'
 import { child } from '../../lib/configTree'
 import { cidrError, listenAddressError, newNameError, numberError, quotesError } from '../../lib/fieldChecks'
+import { fieldOf } from '../../lib/formFields'
 import type { Queued, QueuedNode } from '../../lib/queuedRows'
 import {
   HTTPS_GRAPHQL_AUTH_TYPES,
@@ -170,11 +172,9 @@ function HttpsSettings({ config }: { config: QueuedNode<HttpsConfig> }) {
 
   return (
     <SettingsForm<HttpsValues> target={NAME} long saved={config} committed={config.committed} toOps={httpsToOps}>
-      {({ values, update, submitted }) => {
-        const field = <K extends keyof HttpsValues>(key: K) => ({
-          value: values[key],
-          onChange: (value: HttpsValues[K]) => update(key, value),
-        })
+      {(form) => {
+        const { values, submitted } = form
+        const field = fieldOf(form)
         return (
           <Stack gap="sm">
             <Fieldset legend="Reachable at">
@@ -235,19 +235,20 @@ function HttpsSettings({ config }: { config: QueuedNode<HttpsConfig> }) {
                     hint="From the PKI, with at least 2048 bits. Only some connections with TLS 1.2 use them."
                   />
                 </SimpleGrid>
-                <Checkbox.Group
-                  size="xs"
-                  label="TLS versions"
-                  description="Without a choice, both are allowed."
-                  value={values.tlsVersions}
-                  onChange={(value) => update('tlsVersions', value)}
-                >
-                  <Group mt="xs">
-                    {HTTPS_TLS_VERSIONS.map((version) => (
-                      <Checkbox key={version} value={version} label={`TLS ${version}`} />
-                    ))}
-                  </Group>
-                </Checkbox.Group>
+                {form.hasField(values, 'tlsVersions') && (
+                  <Checkbox.Group
+                    size="xs"
+                    label="TLS versions"
+                    description="Without a choice, both are allowed."
+                    {...field('tlsVersions')}
+                  >
+                    <Group mt="xs">
+                      {HTTPS_TLS_VERSIONS.map((version) => (
+                        <Checkbox key={version} value={version} label={`TLS ${version}`} />
+                      ))}
+                    </Group>
+                  </Checkbox.Group>
+                )}
               </Stack>
             </Fieldset>
             <Fieldset legend="Clients with a certificate">
@@ -259,7 +260,6 @@ function HttpsSettings({ config }: { config: QueuedNode<HttpsConfig> }) {
                   empty="No"
                   {...field('verifyClient')}
                   error={values.verifyClient && !values.caCertificate.trim() && 'Enter the CA certificate above.'}
-                  hint="Older versions of VyOS don't have this option."
                 />
                 {values.verifyClient && (
                   <Alert color="yellow" py="xs">
@@ -299,7 +299,7 @@ function HttpsSettings({ config }: { config: QueuedNode<HttpsConfig> }) {
                         values.oidcJwksUrl.trim() !== '' &&
                         'Enter the issuer of the keys.')
                     }
-                    hint="The address of a login service, exactly as it is in its tokens, such as https://login.example.com/realms/vyos. Older versions of VyOS don't have this option."
+                    hint="The address of a login service, exactly as it is in its tokens, such as https://login.example.com/realms/vyos."
                   />
                   <TextField
                     label="Audience"
@@ -365,7 +365,7 @@ function HttpsSettings({ config }: { config: QueuedNode<HttpsConfig> }) {
                 <CheckField
                   label="Log failed commits in detail"
                   {...field('restDebug')}
-                  hint="For the developers of VyOS. Older versions of VyOS don't have this option."
+                  hint="For the developers of VyOS."
                 />
               </Stack>
             </Fieldset>

@@ -1,5 +1,7 @@
 import { Alert, Checkbox, Fieldset, Input, SimpleGrid, Stack, Text } from '@mantine/core'
+import { useIsSince } from '../../hooks/useIsSince'
 import { usePkiNames } from '../../hooks/usePkiNames'
+import { useRouterOptions } from '../../hooks/useRouterOptions'
 import { listenAddressError, numberError, prefixError, quotesError } from '../../lib/fieldChecks'
 import { fieldOf } from '../../lib/formFields'
 import type { QueuedNode } from '../../lib/queuedRows'
@@ -94,8 +96,9 @@ export default function TelegrafForm({ name, config, onClose }: TelegrafFormProp
       onClose={onClose}
       long
     >
-      {({ values, update, submitted }) => {
-        const field = fieldOf({ values, update })
+      {(form) => {
+        const { values, update, submitted, hasField } = form
+        const field = fieldOf(form)
         const { inputs, interval, collectionJitter, flushInterval, flushJitter } = values
         const noTarget = !hasTarget(values)
         return (
@@ -142,7 +145,7 @@ export default function TelegrafForm({ name, config, onClose }: TelegrafFormProp
                 <CheckField
                   label="Also send the values of the FRR exporter"
                   {...field('frrMetrics')}
-                  hint="Needs the Prometheus FRR exporter on this page, in the same VRF. VyOS 2025.11 does not have this yet."
+                  hint="Needs the Prometheus FRR exporter on this page, in the same VRF."
                 />
                 <EntriesField
                   legend="Prometheus addresses"
@@ -150,6 +153,7 @@ export default function TelegrafForm({ name, config, onClose }: TelegrafFormProp
                   entries={inputs}
                   onChange={field('inputs').onChange}
                   blank={blankInput}
+                  hidden={!hasField(values, 'inputs')}
                 >
                   {(input, change, isNew) => {
                     const saved = config.inputs.find((other) => other.name === input.name)
@@ -164,7 +168,6 @@ export default function TelegrafForm({ name, config, onClose }: TelegrafFormProp
                             submitted={submitted}
                             placeholder="switch"
                             check={(name) => /[\s'"]/.test(name) && "Can't contain spaces or quotes."}
-                            hint="VyOS 2026.11 and older don't have this list."
                           />
                           <TextField
                             label="Address"
@@ -206,7 +209,7 @@ export default function TelegrafForm({ name, config, onClose }: TelegrafFormProp
               </Stack>
             </OptionalFieldset>
             <OptionalFieldset
-              legend="Times, tags and other options"
+              legend={hasField(values, 'interval') ? 'Times, tags and other options' : 'Other options'}
               empty={
                 ![interval, collectionJitter, flushInterval, flushJitter, values.vrf].some(Boolean) &&
                 !values.debug &&
@@ -221,7 +224,6 @@ export default function TelegrafForm({ name, config, onClose }: TelegrafFormProp
                     placeholder="15s"
                     {...field('interval')}
                     error={durationError(interval)}
-                    hint="VyOS 2025.11 does not have these times, tags and the detailed log yet."
                   />
                   <TextField
                     label="Spread collecting over"
@@ -370,6 +372,8 @@ function PrometheusFields({ values, change }: TargetFieldsProps<TelegrafTargets[
 
 function InfluxdbFields({ values, saved, change, submitted }: TargetFieldsProps<TelegrafTargets['influxdb']>) {
   const { certificates, protectedCertificates, cas } = usePkiNames()
+  const { has } = useRouterOptions()
+  const hasTlsOption = (option: string) => has(telegrafPath('influxdb', 'tls', option))
   const { caCertificate, certificate, serverName, noVerify } = values
   const hasTls = noVerify || [caCertificate, certificate, serverName].some((text) => text.trim())
   return (
@@ -385,6 +389,8 @@ function InfluxdbFields({ values, saved, change, submitted }: TargetFieldsProps<
             changedError(values.url, saved?.url, (url) => addressWithoutPortError(url, 'no path')) ??
             missing(submitted, values.url, 'Enter the address of the server.')
           }
+          // Without the option not to check it, VyOS never does.
+          hint={hasTlsOption('insecure') ? undefined : 'With https, this version of VyOS never checks the certificate of the server.'}
         />
         <TextField
           label="Port"
@@ -445,7 +451,8 @@ function InfluxdbFields({ values, saved, change, submitted }: TargetFieldsProps<
               value={caCertificate}
               onChange={(caCertificate) => change({ caCertificate })}
               error={caCertificate && noVerify && "Can't be combined with the option below."}
-              hint="From PKI, if the server has a certificate of your own. VyOS 2025.11 does not have these options yet, and never checks the certificate."
+              hint="From PKI, if the server has a certificate of your own."
+              hidden={!hasTlsOption('ca-certificate')}
             />
             <SelectField
               label="Certificate of the router"
@@ -454,6 +461,7 @@ function InfluxdbFields({ values, saved, change, submitted }: TargetFieldsProps<
               value={certificate}
               onChange={(certificate) => change({ certificate })}
               hint="From PKI, if the server asks for one."
+              hidden={!hasTlsOption('certificate')}
             />
             <TextField
               label="Name in the certificate"
@@ -465,6 +473,7 @@ function InfluxdbFields({ values, saved, change, submitted }: TargetFieldsProps<
                 !/^[A-Za-z0-9]([-.A-Za-z0-9]*[A-Za-z0-9])?$/.test(serverName.trim()) &&
                 'Enter a name like influx.example.com.'
               }
+              hidden={!hasTlsOption('server-name')}
             />
           </SimpleGrid>
           <CheckField
@@ -472,6 +481,7 @@ function InfluxdbFields({ values, saved, change, submitted }: TargetFieldsProps<
             value={noVerify}
             onChange={(noVerify) => change({ noVerify })}
             hint="Someone on the way could then read the token."
+            hidden={!hasTlsOption('insecure')}
           />
         </Stack>
       </OptionalFieldset>
@@ -481,6 +491,7 @@ function InfluxdbFields({ values, saved, change, submitted }: TargetFieldsProps<
 
 function LokiFields({ values, saved, change, submitted }: TargetFieldsProps<TelegrafTargets['loki']>) {
   const hasPassword = hasSecretAfter(values)
+  const takesPath = useIsSince(2026, 11)
   return (
     <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
       <TextField
@@ -493,7 +504,11 @@ function LokiFields({ values, saved, change, submitted }: TargetFieldsProps<Tele
           changedError(values.url, saved?.url, (url) => addressWithoutPortError(url, 'path')) ??
           missing(submitted, values.url, 'Enter the address of the server.')
         }
-        hint="With a path only if Loki doesn't use the usual one, /loki/api/v1/push. VyOS 2025.11 can't use a path."
+        hint={
+          takesPath
+            ? "With a path only if Loki doesn't use the usual one, /loki/api/v1/push."
+            : "This version of VyOS can't use a path."
+        }
       />
       <TextField
         label="Port"

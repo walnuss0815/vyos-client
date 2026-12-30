@@ -13,6 +13,7 @@ import LeaseList from '../../components/service/LeaseList'
 import { LEASES_REFRESH_SECONDS, useDhcpv6Leases } from '../../hooks/useDHCPLeases'
 import { useDhcpScope, useDhcpv6Server } from '../../hooks/useDhcpServer'
 import { isNotConfigured } from '../../hooks/useLiveState'
+import { useOps } from '../../hooks/useOps'
 import { sortByAddress } from '../../lib/addressOrder'
 import { child } from '../../lib/configTree'
 import {
@@ -199,7 +200,9 @@ function ReservationForm({ lease, subnet, reservation, names, onClose }: FormTar
   const [values, setValues] = useState(initial)
 
   const name = values.name.trim()
-  const ops = dhcpv6ReservationsToOps(base, subnet.network, subnet.name, reservation ? [reservation] : [], [values])
+  const { ops, hasField } = useOps(() =>
+    dhcpv6ReservationsToOps(base, subnet.network, subnet.name, reservation ? [reservation] : [], [values]),
+  )
 
   return (
     <FormDrawer
@@ -220,6 +223,7 @@ function ReservationForm({ lease, subnet, reservation, names, onClose }: FormTar
             change={(changed) => setValues({ ...values, ...changed })}
             isNew={!reservation}
             submitted={submitted}
+            hasField={hasField}
             names={reservation ? names : [...names, values.name]}
             subnet={subnet.name}
           />

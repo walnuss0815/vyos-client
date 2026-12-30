@@ -1,7 +1,7 @@
 import { Anchor, Stack, Text } from '@mantine/core'
 import { Link } from 'react-router-dom'
 import type { SharedKey } from '../../lib/vpnCryptoForm'
-import type { PartialForm } from '../../lib/formFields'
+import { fieldOf, type PartialForm } from '../../lib/formFields'
 import CheckField from '../CheckField'
 import OptionalFieldset from '../OptionalFieldset'
 import SelectField from '../SelectField'
@@ -23,6 +23,7 @@ interface PostQuantumFieldsProps {
  * under IPsec Crypto Groups. */
 export default function PostQuantumFields({ form, ppks, error }: PostQuantumFieldsProps) {
   const { ppkId, ppkRequired } = form.values
+  const field = fieldOf(form)
   const inUse = ppkId !== '' || ppkRequired
 
   return (
@@ -32,15 +33,13 @@ export default function PostQuantumFields({ form, ppks, error }: PostQuantumFiel
           label="Key ID"
           placeholder="none"
           suggestions={[...new Set(ppks.flatMap((key) => key.ids))]}
-          value={ppkId}
-          onChange={(id) => form.update('ppkId', id)}
+          {...field('ppkId')}
           error={inUse && error}
-          hint="One of the IDs of a post-quantum key. Older versions of VyOS don't have this option."
+          hint="One of the IDs of a post-quantum key."
         />
         <CheckField
           label="Required"
-          value={ppkRequired}
-          onChange={(required) => form.update('ppkRequired', required)}
+          {...field('ppkRequired')}
           hint="Without the key on the other side, there is no connection."
         />
         <Text size="xs" c="dimmed">
@@ -59,6 +58,8 @@ interface ChildFieldProps {
   value: string
   onChange: (value: string) => void
   error?: string | false
+  /** For an option that the router lacks, see fieldOf. */
+  hidden?: boolean
 }
 
 export function ChildlessField(props: ChildFieldProps) {
@@ -68,20 +69,20 @@ export function ChildlessField(props: ChildFieldProps) {
       options={['allow', 'prefer', 'force', 'never']}
       empty="Not set"
       {...props}
-      hint="Connects first and sets up the tunnels afterwards. Recommended with a post-quantum key. Older versions of VyOS don't have this option."
+      hint="Connects first and sets up the tunnels afterwards. Recommended with a post-quantum key."
     />
   )
 }
 
 /** What happens if someone connects who already is. */
-export function SecondSessionField({ hint, ...props }: ChildFieldProps & { hint?: string }) {
+export function SecondSessionField(props: ChildFieldProps) {
   return (
     <SelectField
       label="Second session"
       options={['never', 'keep', 'replace']}
       empty="Not set"
       {...props}
-      hint={`If someone connects who already is: never allows any number of sessions, keep rejects the new one, and replace ends the old one.${hint ? ` ${hint}` : ''}`}
+      hint="If someone connects who already is: never allows any number of sessions, keep rejects the new one, and replace ends the old one."
     />
   )
 }

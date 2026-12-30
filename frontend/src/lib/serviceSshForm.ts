@@ -1,4 +1,5 @@
 import { fieldOps, readFields, type FieldPaths } from './configOps'
+import { asArray, child } from './configTree'
 import type { ConfigOp } from './vyosApi'
 
 export const SSH_LOG_LEVELS = ['quiet', 'fatal', 'error', 'info', 'verbose']
@@ -144,12 +145,15 @@ const PATHS: FieldPaths<SshValues> = {
 export const sshPath = () => ['service', 'ssh']
 
 export function parseSsh(node: unknown): SshConfig {
-  return { ...readFields(node, BLANK, PATHS), enabled: node !== undefined }
+  // Until 2025.11, the option was called `ciphers`.
+  const ciphers = asArray(child(node, 'cipher') ?? child(node, 'ciphers'))
+  return { ...readFields(node, BLANK, PATHS), ciphers, enabled: node !== undefined }
 }
 
-export function sshToOps(before: SshValues, after: SshValues): ConfigOp[] {
+/** `cipher` is what the router calls the option for the ciphers. */
+export function sshToOps(before: SshValues, after: SshValues, cipher: 'cipher' | 'ciphers' = 'cipher'): ConfigOp[] {
   const { blockTime, detectTime, threshold, allowFrom } = before
   // Its options go with the node. Queued on their own, they would bring it back.
   const values = after.dynamicProtection ? after : { ...after, blockTime, detectTime, threshold, allowFrom }
-  return fieldOps(sshPath(), before, values, PATHS, [['rekey']])
+  return fieldOps(sshPath(), before, values, { ...PATHS, ciphers: [cipher] }, [['rekey']])
 }

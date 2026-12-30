@@ -2,6 +2,7 @@ import { SimpleGrid, Stack, Text } from '@mantine/core'
 import type { ReactNode } from 'react'
 import { textError } from '../../lib/dhcpOptions'
 import { dhcpNameError, domainError, ipAddressError, numberError } from '../../lib/fieldChecks'
+import { fieldOf, type HasField } from '../../lib/formFields'
 import { BLANK_DHCPV6_OPTIONS, type Dhcpv6Options } from '../../lib/serviceDhcpv6ServerForm'
 import { TIME_ZONES } from '../../lib/timeZones'
 import ListField from '../ListField'
@@ -16,6 +17,7 @@ interface Dhcpv6OptionFieldsProps {
   of: 'network' | 'subnet' | 'range' | 'reservation'
   values: Dhcpv6Options
   onChange: (values: Partial<Dhcpv6Options>) => void
+  hasField: HasField
 }
 
 /** What the DHCPv6 server tells devices. For a range or a reservation, all of
@@ -54,12 +56,8 @@ export default function Dhcpv6OptionFields(props: Dhcpv6OptionFieldsProps) {
 
 const isEmpty = (values: Dhcpv6Options, ...keys: (keyof Dhcpv6Options)[]) => keys.every((key) => values[key].length === 0)
 
-const fieldsOf = ({ values, onChange }: Dhcpv6OptionFieldsProps) => {
-  return <K extends keyof Dhcpv6Options>(key: K) => ({
-    value: values[key],
-    onChange: (value: Dhcpv6Options[K]) => onChange({ [key]: value }),
-  })
-}
+const fieldsOf = ({ values, onChange, hasField }: Dhcpv6OptionFieldsProps) =>
+  fieldOf<Dhcpv6Options>({ values, update: (key, value) => onChange({ [key]: value }), hasField })
 
 const Columns = ({ children }: { children: ReactNode }) => (
   <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
@@ -149,7 +147,6 @@ function Groups(props: Dhcpv6OptionFieldsProps) {
             suggestions={TIME_ZONES}
             limit={50}
             {...field('timeZone')}
-            hint="Older versions of VyOS don't have this option."
           />
           <TextField
             label="Ask again after (seconds)"

@@ -13,6 +13,7 @@ import {
   numberError,
   prefixError,
 } from '../../lib/fieldChecks'
+import type { HasField } from '../../lib/formFields'
 import { ipv6ToInt, isInIpv6Network } from '../../lib/ipv6'
 import type { Queued } from '../../lib/queuedRows'
 import {
@@ -45,6 +46,7 @@ interface SubnetFieldsProps {
   submitted: boolean
   /** The other subnets of all networks. */
   others: Queued<Dhcpv6Subnet>[]
+  hasField: HasField
   autoFocus?: boolean
 }
 
@@ -75,6 +77,7 @@ export function SubnetFields({
   onChange,
   submitted,
   others,
+  hasField,
   autoFocus,
 }: SubnetFieldsProps) {
   const { names: interfaceNames } = useInterfaceNamesIn(useDhcpScope('dhcpv6-server').vrf)
@@ -134,6 +137,7 @@ export function SubnetFields({
             change={change}
             isNew={isNewRange || isNew}
             submitted={submitted}
+            hasField={hasField}
             ranges={ranges}
             subnet={subnet}
           />
@@ -152,6 +156,7 @@ export function SubnetFields({
             change={change}
             isNew={isNew}
             submitted={submitted}
+            hasField={hasField}
             names={reservations.map(({ name }) => name)}
             subnet={subnet}
           />
@@ -174,7 +179,7 @@ export function SubnetFields({
           />
         )}
       </EntriesField>
-      <Dhcpv6OptionFields of="subnet" values={values} onChange={onChange} />
+      <Dhcpv6OptionFields of="subnet" values={values} onChange={onChange} hasField={hasField} />
       <OptionalFieldset
         legend="Lease times"
         empty={[leaseDefault, leaseMinimum, leaseMaximum].every((text) => !text.trim())}
@@ -214,6 +219,7 @@ interface EntryProps<E> {
   change: (values: Partial<E>) => void
   isNew: boolean
   submitted: boolean
+  hasField: HasField
 }
 
 interface RangeFieldsProps extends EntryProps<Dhcpv6Range> {
@@ -222,7 +228,7 @@ interface RangeFieldsProps extends EntryProps<Dhcpv6Range> {
   subnet: string
 }
 
-function RangeFields({ range, change, isNew, submitted, ranges, subnet }: RangeFieldsProps) {
+function RangeFields({ range, change, isNew, submitted, hasField, ranges, subnet }: RangeFieldsProps) {
   const [start, stop, prefix] = [range.start.trim(), range.stop.trim(), range.prefix.trim()]
   const isEmpty = !start && !stop && !prefix
 
@@ -274,7 +280,7 @@ function RangeFields({ range, change, isNew, submitted, ranges, subnet }: RangeF
         check={dhcpNameError}
       />
       <div className="col-span-full">
-        <Dhcpv6OptionFields of="range" values={range} onChange={change} />
+        <Dhcpv6OptionFields of="range" values={range} onChange={change} hasField={hasField} />
       </div>
     </SimpleGrid>
   )
@@ -286,7 +292,15 @@ interface ReservationFieldsProps extends EntryProps<Dhcpv6Reservation> {
   subnet: string
 }
 
-export function ReservationFields({ reservation, change, isNew, submitted, names, subnet }: ReservationFieldsProps) {
+export function ReservationFields({
+  reservation,
+  change,
+  isNew,
+  submitted,
+  hasField,
+  names,
+  subnet,
+}: ReservationFieldsProps) {
   const [mac, duid] = [reservation.mac.trim(), reservation.duid.trim()]
 
   function deviceError() {
@@ -344,7 +358,7 @@ export function ReservationFields({ reservation, change, isNew, submitted, names
           hint="If the device is a router that needs networks of its own."
         />
       </SimpleGrid>
-      <Dhcpv6OptionFields of="reservation" values={reservation} onChange={change} />
+      <Dhcpv6OptionFields of="reservation" values={reservation} onChange={change} hasField={hasField} />
       <CheckField
         label="Disable this reservation"
         value={reservation.disabled}
@@ -354,7 +368,7 @@ export function ReservationFields({ reservation, change, isNew, submitted, names
   )
 }
 
-interface DelegationFieldsProps extends EntryProps<Dhcpv6Delegation> {
+interface DelegationFieldsProps extends Omit<EntryProps<Dhcpv6Delegation>, 'hasField'> {
   delegation: Dhcpv6Delegation
   names: string[]
 }

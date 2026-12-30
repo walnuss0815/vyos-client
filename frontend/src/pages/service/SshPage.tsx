@@ -1,5 +1,6 @@
-import { Alert, Fieldset, SimpleGrid, Stack } from '@mantine/core'
+import { Alert, SimpleGrid, Stack } from '@mantine/core'
 import CheckField from '../../components/CheckField'
+import Fieldset from '../../components/Fieldset'
 import ListField from '../../components/ListField'
 import LoadState from '../../components/LoadState'
 import OptionalFieldset from '../../components/OptionalFieldset'
@@ -10,11 +11,13 @@ import ServiceSwitch from '../../components/ServiceSwitch'
 import SettingsForm from '../../components/SettingsForm'
 import SuggestField from '../../components/SuggestField'
 import TextField from '../../components/TextField'
+import { useHasOption } from '../../hooks/useHasOption'
 import { usePkiNames } from '../../hooks/usePkiNames'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useServiceConfig } from '../../hooks/useServiceConfig'
 import { useVrfNames } from '../../hooks/useVrfNames'
 import { listenAddressError, networkError, numberError } from '../../lib/fieldChecks'
+import { fieldOf } from '../../lib/formFields'
 import type { QueuedNode } from '../../lib/queuedRows'
 import {
   SSH_CIPHERS,
@@ -60,13 +63,19 @@ function SshSettings({ config }: { config: QueuedNode<SshConfig> }) {
     .filter((user) => user.queued !== 'deleted')
     .map((user) => user.username)
 
+  const cipher = useHasOption([...sshPath(), 'cipher'], 2026, 2) ? 'cipher' : 'ciphers'
+
   return (
-    <SettingsForm<SshValues> target={NAME} long saved={config} committed={config.committed} toOps={sshToOps}>
-      {({ values, update, submitted }) => {
-        const field = <K extends keyof SshValues>(key: K) => ({
-          value: values[key],
-          onChange: (value: SshValues[K]) => update(key, value),
-        })
+    <SettingsForm<SshValues>
+      target={NAME}
+      long
+      saved={config}
+      committed={config.committed}
+      toOps={(before, after) => sshToOps(before, after, cipher)}
+    >
+      {(form) => {
+        const { values, submitted } = form
+        const field = fieldOf(form)
         return (
           <Stack gap="sm">
             <Alert color="yellow" py="xs">
@@ -114,12 +123,12 @@ function SshSettings({ config }: { config: QueuedNode<SshConfig> }) {
                 <CheckField
                   label="Security keys need their PIN"
                   {...field('fidoPinRequired')}
-                  hint="Only for logins with a FIDO2 key, such as a YubiKey. Older versions of VyOS don't have this option."
+                  hint="Only for logins with a FIDO2 key, such as a YubiKey."
                 />
                 <CheckField
                   label="Security keys need a touch"
                   {...field('fidoTouchRequired')}
-                  hint="Only for logins with a FIDO2 key, such as a YubiKey. Older versions of VyOS don't have this option."
+                  hint="Only for logins with a FIDO2 key, such as a YubiKey."
                 />
               </Stack>
             </Fieldset>
@@ -219,7 +228,6 @@ function SshSettings({ config }: { config: QueuedNode<SshConfig> }) {
                   placeholder="default"
                   suggestions={SSH_CIPHERS}
                   {...field('ciphers')}
-                  hint="Older versions of VyOS don't have this option."
                 />
                 <ListField
                   label="Key exchange"

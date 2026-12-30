@@ -21,6 +21,7 @@ import { useServiceConfig } from '../../hooks/useServiceConfig'
 import { useDnsForwardingStatus } from '../../hooks/useServiceStatus'
 import { child } from '../../lib/configTree'
 import { ipAddressError, listenAddressError, newNameError, numberError, prefixError } from '../../lib/fieldChecks'
+import { fieldOf } from '../../lib/formFields'
 import type { Queued, QueuedNode } from '../../lib/queuedRows'
 import {
   BLANK_DNS_DOMAIN,
@@ -229,11 +230,9 @@ function ForwardingForm({ config, onClose }: { config: QueuedNode<DnsForwardingC
       onClose={onClose}
       long
     >
-      {({ values, update, submitted, hasField }) => {
-        const field = <K extends keyof DnsForwardingValues>(key: K) => ({
-          value: values[key],
-          onChange: (value: DnsForwardingValues[K]) => update(key, value),
-        })
+      {(form) => {
+        const { values, submitted } = form
+        const field = fieldOf(form)
         return (
           <Stack gap="sm">
             <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs">
@@ -328,7 +327,7 @@ function ForwardingForm({ config, onClose }: { config: QueuedNode<DnsForwardingC
                 />
               </Stack>
             </Fieldset>
-            <DnsForwardingOptions values={values} update={update} submitted={submitted} hasField={hasField} />
+            <DnsForwardingOptions {...form} />
           </Stack>
         )
       }}

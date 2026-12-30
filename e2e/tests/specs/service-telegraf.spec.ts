@@ -93,7 +93,7 @@ test('sends values with Telegraf through real VyOS commits', async ({ page }) =>
   await target('Azure Data Explorer')
     .getByLabel(/^Client secret/)
     .fill('e2e-azure-secret')
-  await telegraf.getByRole('button', { name: 'Times, tags and other options' }).click()
+  await telegraf.getByRole('button', { name: isNew ? 'Times, tags and other options' : 'Other options' }).click()
   await choiceField(telegraf, 'VRF').fill('e2etelegraf')
   if (isNew) {
     await target('InfluxDB').getByRole('button', { name: 'Encryption' }).click()
