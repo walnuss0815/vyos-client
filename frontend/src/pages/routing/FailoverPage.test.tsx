@@ -109,6 +109,13 @@ it('adds a second line in one go, with the routes that the checks need', async (
   )
   expect(row('^0.0.0.0/0')).toHaveTextContent('New')
   expect(screen.queryByText('Not available')).not.toBeInTheDocument()
+
+  await click('Delete failover route 0.0.0.0/0')
+  const dialog = await screen.findByRole('dialog')
+  expect(dialog).toHaveTextContent('These static routes for its checks stay: 1.1.1.1/32, 8.8.8.8/32.')
+  expect(dialog).not.toHaveTextContent('This is the default route')
+  await click('Delete')
+  expect(queuedOps().map(({ path }) => path[1])).toEqual(['static', 'static'])
 })
 
 it('checks the input and warns about what VyOS accepts but does not use', async () => {

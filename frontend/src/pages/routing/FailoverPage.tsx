@@ -13,7 +13,7 @@ import { useAccessAddresses } from '../../hooks/useAccessAddresses'
 import { useInterfaces } from '../../hooks/useInterfaces'
 import { useKernelRoutes } from '../../hooks/useKernelRoutes'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
-import { accessDeleteWarning, carriesClient } from '../../lib/accessRoutes'
+import { accessDeleteWarning, carriesClient, clientRouteAfter } from '../../lib/accessRoutes'
 import { asString, child } from '../../lib/configTree'
 import {
   checkRoutes,
@@ -28,6 +28,7 @@ import {
 } from '../../lib/failoverRouteForm'
 import { keptEntries } from '../../lib/formFields'
 import { defaultRouteInterfaces, interfaceNode } from '../../lib/interfaceParse'
+import type { Queued } from '../../lib/queuedRows'
 import { compareNames } from '../../lib/sortable'
 import {
   DEFAULT_ROUTES,
@@ -66,12 +67,11 @@ function FailoverRoutes({ base, vrf }: { base: string[]; vrf: string }) {
   const [form, setForm] = useState<{ route?: FailoverRoute }>()
 
   const routes = rows(parseFailoverRoutes, ({ destination }) => failoverRoutePath(base, destination))
-  const staticRoutes = keptEntries(
-    rows(
-      (protocols) => parseStaticRoutes(protocols, 'ipv4'),
-      ({ destination }) => staticRoutePath(base, 'ipv4', destination),
-    ),
+  const allStaticRoutes = rows(
+    (protocols) => parseStaticRoutes(protocols, 'ipv4'),
+    ({ destination }) => staticRoutePath(base, 'ipv4', destination),
   )
+  const staticRoutes = keptEntries(allStaticRoutes)
   const networks = Object.fromEntries(
     (live ?? []).map(({ name, addresses }) => [
       name,
@@ -81,7 +81,12 @@ function FailoverRoutes({ base, vrf }: { base: string[]; vrf: string }) {
   // Without the networks, each neighbor would seem to need a route.
   const unrouted = (route: FailoverRoute) =>
     live ? unroutedTargets({ ...route, base, staticRoutes, networks }) : []
-  const clientOf = (destination: string) => (!vrf && carriesClient(destination, access) ? access.client : '')
+  const clientRoute = clientRouteAfter(access, [
+    ...routes,
+    ...allStaticRoutes.filter((route) => route.queued === 'deleted' || hasActivePath(route)),
+  ])
+  const clientOf = (destination: string) =>
+    !vrf && carriesClient(destination, { ...access, clientRoute }) ? access.client : ''
 
   const { names: defaultRoutes } = interfaces.node(
     (tree) => ({
@@ -102,15 +107,17 @@ function FailoverRoutes({ base, vrf }: { base: string[]; vrf: string }) {
     return interfaces.loaded ? 'no default route, unless a routing protocol has one' : ''
   }
 
-  function deleteWarning(route: FailoverRoute) {
+  function deleteWarning(route: Queued<FailoverRoute>) {
     const { destination } = route
+    const isOnRouter = route.queued !== 'new'
     const next = fallback(destination)
-    const client = clientOf(destination)
+    const client = destination === clientRoute && clientOf(destination)
     const leftover = checkRoutes(route, keptEntries(routes), staticRoutes)
     return [
-      isDefaultRoute(destination) &&
+      isOnRouter &&
+        isDefaultRoute(destination) &&
         `This is the default route. ${next ? `Without it, the router uses ${next}. ` : ''}It can lose its internet access, and you can lose access to this app.`,
-      client && accessDeleteWarning(client),
+      isOnRouter && client && accessDeleteWarning(client),
       leftover.length > 0 &&
         `These static routes for its checks stay: ${leftover.join(', ')}. If nothing else needs them, delete them under Static Routes.`,
     ]
@@ -206,6 +213,7 @@ function FailoverRoutes({ base, vrf }: { base: string[]; vrf: string }) {
                 path={failoverRoutePath(base, route.destination)}
                 target={target}
                 warning={deleteWarning(route)}
+                warnNew
               />
             </>
           )

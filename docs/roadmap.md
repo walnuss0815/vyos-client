@@ -34,8 +34,7 @@ in [covered.txt](../e2e/parity/covered.txt).
 
 ## Next
 
-Not decided. Candidates are the services in the table above and PPPoE
-interfaces.
+Not decided. Candidates are the services in the table above.
 
 ## Out of scope for now
 

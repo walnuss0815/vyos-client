@@ -1,7 +1,29 @@
+import { keptEntries } from './formFields'
 import { isInIpv4Network } from './ipv4'
 import { isInIpv6Network } from './ipv6'
+import type { Queued } from './queuedRows'
 import { isDefaultRoute } from './staticRouteForm'
 import type { AccessAddresses } from './vyosApi'
+
+const isInNetwork = (address: string, network: string) =>
+  address.includes(':') ? isInIpv6Network(address, network) : isInIpv4Network(address, network)
+const length = (network: string) => Number(network.trim().split('/')[1])
+
+/** The destination of the route that will lead to the user's own device: the one
+ * in use, or without it the next one of `routes` that stays. Empty if there
+ * is none. */
+export function clientRouteAfter(
+  { client, clientRoute }: Pick<AccessAddresses, 'client' | 'clientRoute'>,
+  routes: Queued<{ destination: string }>[],
+): string {
+  const kept = keptEntries(routes).map(({ destination }) => destination)
+  const isDeleted = routes.some(({ destination }) => destination === clientRoute) && !kept.includes(clientRoute)
+  if (clientRoute && !isDeleted) return clientRoute
+  const next = kept
+    .filter((network) => isInNetwork(client, network) && (!clientRoute || length(network) < length(clientRoute)))
+    .sort((a, b) => length(b) - length(a))
+  return next[0] ?? ''
+}
 
 /** Whether a route of the router itself leads to the user's own device, or
  * would do so. The default route has warnings of its own. */
@@ -9,8 +31,6 @@ export function carriesClient(
   destination: string,
   { client, clientRoute }: Pick<AccessAddresses, 'client' | 'clientRoute'>,
 ): boolean {
-  const isInNetwork = client.includes(':') ? isInIpv6Network : isInIpv4Network
-  const length = (network: string) => Number(network.trim().split('/')[1])
   if (isDefaultRoute(destination) || !isInNetwork(client, destination)) return false
   // The router uses the most specific route.
   return !clientRoute || length(destination) >= length(clientRoute)

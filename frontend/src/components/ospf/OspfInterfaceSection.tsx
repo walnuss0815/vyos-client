@@ -12,6 +12,7 @@ import {
   ospfAreaIdError,
   ospfInterfacePath,
   ospfInterfaceToOps,
+  ospfInterfaceWarning,
   ospfLossWarning,
   type OspfArea,
   type OspfInterface,
@@ -79,7 +80,7 @@ export default function OspfInterfaceSection(props: OspfInterfaceSectionProps) {
                 row={iface}
                 path={ospfInterfacePath(base, version, iface.name)}
                 target={target}
-                warning={isPassive(iface) ? undefined : ospfLossWarning(`${name} routers on ${iface.name}`)}
+                warning={ospfInterfaceWarning(iface, version, passiveByDefault)}
               />
             </>
           )
@@ -136,7 +137,8 @@ function InterfaceForm({
     : withNetworks
   const areaHasPassword =
     ownAreas.length > 0 && ownAreas.every((area) => area.authentication === 'plaintext-password')
-  const losesNeighbors = iface && iface.queued !== 'new' && !isPassive(iface) && isPassive(values)
+  const losesNeighbors =
+    iface && iface.queued !== 'new' && (isIpv4 || iface.area) && !isPassive(iface) && isPassive(values)
 
   function field<K extends keyof OspfInterfaceValues>(key: K) {
     return {

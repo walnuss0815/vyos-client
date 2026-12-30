@@ -315,6 +315,9 @@ describe('taking changes back', () => {
     const changes = [...action(del(a)), ...action(del(b), del(['vrf', 'name']))]
     expect(changesDeleting(changes, a)).toEqual([changes[0].id, changes[2].id])
     expect(changesDeleting(changes, b)).toEqual([changes[1].id, changes[2].id])
+    // The Config Tree can also restore what is between the row and the parent.
+    const last = action(del(a), del(['vrf']))
+    expect(changesDeleting(last, ['vrf', 'name'])).toEqual(last.map((c) => c.id))
   })
 
   it('drops a new row without its parent or a similar name', () => {

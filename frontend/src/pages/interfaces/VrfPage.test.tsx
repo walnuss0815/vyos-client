@@ -107,6 +107,18 @@ describe('VrfPage', () => {
     expect(queuedOps()).toHaveLength(1)
   })
 
+  it('asks before it drops a new VRF that a queued interface uses', async () => {
+    const { add } = usePendingChangesStore.getState()
+    add({ op: { op: 'set', path: ['vrf', 'name', 'green', 'table'], value: '300' }, label: '' })
+    add({ op: { op: 'set', path: ['interfaces', 'dummy', 'dum1', 'vrf'], value: 'green' }, label: '' })
+    renderWithProviders(<VrfPage />)
+    const button = await screen.findByRole('button', { name: 'Delete VRF green' })
+    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled'))
+    await userEvent.click(button)
+    expect(await screen.findByText(/Still used by Interfaces: Dummy interface dum1\./)).toBeInTheDocument()
+    expect(queuedOps()).toHaveLength(2)
+  })
+
   it('names what else uses the VRF', async () => {
     const data = { vrf: VRF_CONFIG, protocols: { bfd: { peer: { '192.0.2.2': { vrf: 'blue' } } } } }
     server.use(

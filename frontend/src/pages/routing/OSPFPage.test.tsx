@@ -233,12 +233,13 @@ describe('OSPFPage', () => {
   })
 
   it('warns before the neighbors of an area or an interface are lost', async () => {
+    load({ ospf: { ...OSPF, interface: { ...OSPF.interface, eth2: { cost: '10', 'hello-interval': '5' }, eth3: { cost: '10' } } } })
     renderWithProviders(<OSPFPage />)
     await userEvent.click(await screen.findByRole('button', { name: 'Delete OSPF area 0' }))
     expect(screen.getByRole('dialog')).toHaveTextContent(/^.*routes from OSPF routers in area 0 are gone. You can lose access/)
     await click('Cancel')
     await click('Delete OSPF interface eth2')
-    expect(screen.getByRole('dialog')).toHaveTextContent(/routes from OSPF routers on eth2 are gone/)
+    expect(screen.getByRole('dialog')).toHaveTextContent(/other OSPF routers on eth2 can need these settings/)
     await click('Cancel')
     expect(queuedOps()).toEqual([])
 
@@ -249,12 +250,14 @@ describe('OSPFPage', () => {
     expect(screen.queryByText(/routes from OSPF routers on eth2/)).not.toBeInTheDocument()
     await click('Cancel')
 
-    // Nothing is lost with an unused area and a passive interface.
+    // Nothing is lost with an unused area, a passive interface or a cost.
     await click('Delete OSPF area 1')
     await click('Delete OSPF interface eth1')
+    await click('Delete OSPF interface eth3')
     expect(queuedOps()).toEqual([
       { op: 'delete', path: path('area', '1') },
       { op: 'delete', path: path('interface', 'eth1') },
+      { op: 'delete', path: path('interface', 'eth3') },
     ])
   })
 

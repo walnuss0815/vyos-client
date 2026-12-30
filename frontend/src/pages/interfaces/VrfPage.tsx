@@ -75,7 +75,14 @@ export default function VrfPage() {
             return (
               <>
                 {vrf.queued !== 'deleted' && <RowAction kind="edit" target={target} onClick={() => setForm({ vrf })} />}
-                <DeleteAction row={vrf} path={vrfPath(vrf.name)} target={target} warning={deleteWarning(vrf.name)} disabled={uses.loading} />
+                <DeleteAction
+                  row={vrf}
+                  path={vrfPath(vrf.name)}
+                  target={target}
+                  warning={deleteWarning(vrf.name)}
+                  warnNew
+                  disabled={uses.loading}
+                />
               </>
             )
           }}

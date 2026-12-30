@@ -225,6 +225,32 @@ describe('StaticRoutesPage', () => {
     expect(queuedOps()).toEqual([{ op: 'delete', path: path('10.10.0.0/16') }])
   })
 
+  it('warns about the next route to the own device, but not about an unused one', async () => {
+    const over = (options = {}) => ({ 'next-hop': { '192.0.2.1': options } })
+    const route = { '10.0.0.0/8': over(), '10.20.0.0/16': over(), '10.20.0.0/24': over({ disable: {} }) }
+    server.use(
+      http.get('/api/access-addresses', () =>
+        HttpResponse.json({ client: '10.20.0.7', clientRoute: '10.20.0.0/16', clientGateways: [], gateways: [], incomplete: false }),
+      ),
+      http.get('/api/config/tree', ({ request }) =>
+        HttpResponse.json({
+          data: new URL(request.url).searchParams.get('path') === 'protocols' ? { static: { route } } : null,
+        }),
+      ),
+    )
+    await openForm('Edit static route 10.20.0.0/16')
+    await screen.findByText(/leads to your own device/)
+    await click('Cancel')
+    await click('Delete static route 10.20.0.0/24')
+    expect(queuedOps()).toHaveLength(1)
+    for (const destination of ['10.20.0.0/16', '10.0.0.0/8']) {
+      await click(`Delete static route ${destination}`)
+      expect(await screen.findByText(/reaches your own device/)).toBeInTheDocument()
+      await click('Delete')
+    }
+    expect(queuedOps()).toHaveLength(3)
+  })
+
   describe('in a VRF', () => {
     const inVrf = (...rest: string[]) => ['vrf', 'name', 'red', 'protocols', 'static', ...rest]
     const RED = { static: { route: { '0.0.0.0/0': { 'next-hop': { '192.0.2.9': {} } } } }, failover: { route: { '0.0.0.0/0': {} } } }
@@ -303,6 +329,23 @@ describe('StaticRoutesPage', () => {
       expect(queuedOps()).toEqual([{ op: 'delete', path: node(first) }])
       await button('Restore', first)
       expect(queuedOps()).toEqual([])
+    })
+
+    it('also deletes the empty node if a new route is dropped last', async () => {
+      const added = { op: 'set' as const, path: inVrf('route6', '2001:db8::/32', 'blackhole') }
+      usePendingChangesStore.getState().add({ op: added, label: '' })
+      renderWithProviders(<StaticRoutesPage />, { route: '/protocols/static?vrf=red' })
+      await userEvent.click(await screen.findByRole('button', { name: 'Delete static route 0.0.0.0/0 in VRF red' }))
+      await click('Delete')
+      expect(queuedOps()).toEqual([added, { op: 'delete', path: inVrf('route', '0.0.0.0/0') }])
+      await click('Delete static route 2001:db8::/32 in VRF red')
+      expect(queuedOps()).toEqual([
+        { op: 'delete', path: inVrf('route', '0.0.0.0/0') },
+        { op: 'delete', path: inVrf() },
+      ])
+      await click('Restore static route 0.0.0.0/0 in VRF red')
+      expect(queuedOps()).toEqual([])
+
     })
 
     it('says if the VRFs cannot be loaded', async () => {
