@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/walnuss0815/vyos-client/backend/internal/testutil"
+	"github.com/walnuss0815/vyos-client/backend/internal/vyos"
 )
 
 func main() {
@@ -1490,6 +1491,9 @@ func seedFiles(fake *testutil.FakeVyOS) {
 			"\nOwner:\t\troot:vyattacfg\nPermissions:\t-rw-r--r--\nModified:\tTue Dec 15 09:12:44 2026\n\n" +
 			"########## FILE DATA ##########\n" + content
 	}
+
+	// Without this list, the app shows all options.
+	fake.ShowOutputs["file "+vyos.OptionsFile] = "File or directory " + vyos.OptionsFile + " not found.\n"
 
 	directory("/config",
 		"drwxrwxr-x 2 root 4.0K Dec 15 09:12 archive/",

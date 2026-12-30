@@ -148,10 +148,14 @@ func runServer() error {
 		// handleCheckContainerImageUpdate).
 		ImageRegistry:      imageupdate.NewClient(imageupdate.Config{}),
 		FileBrowserEnabled: cfg.FileBrowserEnabled,
+		Options:            api.NewRouterOptions(vyosClient, logger),
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	// Before the certificate, which can wait for VyOS for a while.
+	go apiServer.Options.Run(ctx)
 
 	hsts := func() bool { return false }
 	var tlsConfig *tls.Config

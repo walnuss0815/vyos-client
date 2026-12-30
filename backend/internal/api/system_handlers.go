@@ -66,6 +66,9 @@ func (s *Server) handleSystemInfo(w http.ResponseWriter, r *http.Request) {
 		s.handleVyOSError(w, "fetching system info", err)
 		return
 	}
+	if s.Options != nil {
+		s.Options.saw(info.Version)
+	}
 	writeJSON(w, http.StatusOK, systemInfoResponse{
 		Hostname:              info.Hostname,
 		Version:               info.Version,

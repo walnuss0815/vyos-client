@@ -386,6 +386,31 @@ update-check url` each time. The app itself doesn't contact it. What VyOS
 prints about a failure can contain that address and a password in it, so the
 backend replaces it with a message of its own.
 
+### The options that the router has
+
+Versions of VyOS differ in the options that they know, and one unknown option
+makes the whole commit fail. So the app asks the router for its own list,
+`GET /api/config/options` (`options_handlers.go`):
+
+- **Source:** VyOS keeps the list in a file of its Python library, which
+  `vyos.ShowOptions` reads with `show file`. The path is a constant, and nothing
+  from a request gets into it. This works without `FILE_BROWSER_ENABLED`. The file
+  is internal to VyOS, so a later version can move or change it.
+- **Form:** nested objects by name, without values, types or help texts. What is
+  inside a list is below `*`:
+  `{"interfaces": {"ethernet": {"*": {"mtu": {}}}}}`.
+- **When:** in the background, as soon as the app runs and the API of VyOS
+  answers. The web server doesn't wait for it, and requests are answered from
+  memory. Only during the first attempt for a version they wait, for up to 10
+  seconds.
+- **After an update of VyOS**, `/api/system/info` returns another version. From
+  then on, the old list isn't used, and the new one is read once.
+- **Without a list**, `options` is `null`, which means "unknown", not "none". The
+  rest of the app works as usual. That is so if the file is missing, has another
+  form, or has fewer than 1,000 options. The log has one warning with the
+  reason, but nothing from the file. The app tries again every minute, 10
+  times, and then only when the version changes.
+
 ### Problems below every page
 
 The red bar "… need attention" (`NeedsAttention.tsx`, `useHints.ts`) is part of
