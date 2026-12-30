@@ -500,9 +500,13 @@ happened, not a real test failure; just retry once load settles.
 
 ### Crashes of VyOS's API
 
-On 2026.02 and 2026.03, the API of VyOS crashes at times, and nginx answers
-with `502 Bad Gateway` until it is back. `helpers.ts` repeats its own calls
-for up to a minute, but a commit from the app fails, and with it the test.
+On 2026.02 and 2026.03, the API of VyOS crashes if it is asked for something
+while it applies a change, and nginx answers with `502 Bad Gateway` until it is
+back. Rarely, it hangs for good. The app keeps its own requests apart
+([architecture.md](../docs/architecture.md#commits-on-versions-that-crash)), but
+`helpers.ts` calls the API past the app, while a page can still be loading. It
+repeats these calls for up to a minute. `run.sh` stops the tests if the API hasn't
+answered for 5 minutes.
 Playwright therefore tries each test up to three times. If one still fails, look
 for the text `502 Bad Gateway` in `tests/logs/vyos-client.log` at that time, and
 repeat the failed jobs. The status 502 alone says nothing: the app also logs it

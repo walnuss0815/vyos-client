@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
 import { server } from '../test/mocks/server'
-import { ApiError, apiRequest, setUnauthorizedHandler } from './api'
+import { ApiError, apiRequest, retryWhileCommitting, setUnauthorizedHandler } from './api'
 
 describe('apiRequest', () => {
   afterEach(() => {
@@ -102,4 +102,13 @@ describe('apiRequest unauthorized handler', () => {
     await expect(apiRequest('/api/config/tree')).rejects.toBeInstanceOf(ApiError)
     expect(called).toBe(false)
   })
+})
+
+it('only repeats queries while the router is busy with a commit', () => {
+  const busy = new ApiError(503, 'VyOS is still applying a change.')
+  expect([0, 4, 5].map((failures) => retryWhileCommitting(failures, busy))).toEqual([true, true, false])
+  const fromProxy = Object.assign(new ApiError(503, 'x'), { fromProxy: true })
+  for (const error of [fromProxy, new ApiError(502, 'x'), new TypeError('x')]) {
+    expect(retryWhileCommitting(0, error)).toBe(false)
+  }
 })

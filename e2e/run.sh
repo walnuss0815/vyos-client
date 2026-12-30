@@ -31,8 +31,13 @@ LOGIN_PASSWORD="${VYOS_E2E_LOGIN_PASSWORD:-$(openssl rand -hex 16)}"
 
 work_dir="$(mktemp -d)"
 qemu_pid_file="$work_dir/qemu.pid"
-bootstrap_log="$work_dir/bootstrap.log"
-vyos_client_log="$work_dir/vyos-client.log"
+# Next to the Playwright results, so that CI uploads them, also if it cancels
+# the job: the only record of what the VM and the backend did.
+log_dir="$script_dir/tests/logs"
+mkdir -p "$log_dir"
+bootstrap_log="$log_dir/bootstrap.log"
+vyos_client_log="$log_dir/vyos-client.log"
+rm -f "$bootstrap_log" "$vyos_client_log"
 
 vyos_client_pid=""
 
@@ -58,17 +63,13 @@ cleanup() {
     echo "--- vyos-client log (last 100 lines) ---"
     tail -n 100 "$vyos_client_log" 2>/dev/null || true
   fi
-  # Keep both logs next to the Playwright results so CI uploads them -
-  # the only record of what the VM and the backend did around a failure.
-  mkdir -p "$script_dir/tests/logs"
-  cp "$bootstrap_log" "$vyos_client_log" "$script_dir/tests/logs/" 2>/dev/null || true
   rm -rf "$work_dir"
   exit "$status"
 }
 trap cleanup EXIT
 
 # A run that stops early must not leave the list of an earlier one.
-committed_log="$script_dir/tests/logs/committed-$VERSION_KEY.txt"
+committed_log="$log_dir/committed-$VERSION_KEY.txt"
 rm -f "$committed_log"
 
 echo "--- downloading/verifying the pinned VyOS ISO ($VERSION_KEY) ---"
@@ -164,11 +165,32 @@ else
   # OS-level dependencies via apt.
   npx playwright install --with-deps chromium
 fi
+# Without an answer of the API, each test would only fail after minutes. Some
+# versions of VyOS can hang for good.
+max_silence=300
+stop_if_silent() {
+  local heard=$SECONDS
+  while sleep 10 && kill -0 "$1" 2>/dev/null; do
+    if curl -skf --max-time 10 "https://localhost:$API_PORT/info" > /dev/null 2>&1; then
+      heard=$SECONDS
+    elif [ $((SECONDS - heard)) -ge "$max_silence" ]; then
+      echo "ERROR: the API of VyOS hasn't answered for $max_silence seconds. Stopping the tests: what failed since then says nothing about the app."
+      # Playwright ends the running test and writes its report. A second
+      # signal ends it at once.
+      kill -INT "$1" && sleep 60 && kill -INT "$1"
+      return
+    fi
+  done
+}
 suite_status=0
-npx playwright test || suite_status=$?
+node_modules/.bin/playwright test &
+suite_pid=$!
+stop_if_silent "$suite_pid" &
+watch_pid=$!
+wait "$suite_pid" || suite_status=$?
+kill "$watch_pid" 2>/dev/null || true
 # The options that the app committed. Without `complete` as its last line, the
 # list can lack some.
-mkdir -p "$script_dir/tests/logs"
 LC_ALL=C sort -u "$E2E_COMMITTED_FILE" > "$committed_log"
 if [ "$suite_status" -eq 0 ]; then
   echo complete >> "$committed_log"

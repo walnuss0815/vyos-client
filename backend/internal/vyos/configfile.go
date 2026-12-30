@@ -13,7 +13,9 @@ var ErrNothingToConfirm = errors.New("vyos: nothing to confirm")
 // If file is empty, VyOS saves to /config/config.boot. This is the
 // app's "Save" action.
 func (c *Client) ConfigFileSave(ctx context.Context, file string) error {
-	return c.doConfig(ctx, "/config-file", configFileOp{Op: "save", File: file}, nil)
+	return c.commit(ctx, "/config-file", func(ctx context.Context) error {
+		return c.doConfig(ctx, "/config-file", configFileOp{Op: "save", File: file}, nil)
+	})
 }
 
 // ConfigFileMerge merges the given configuration text into the running
@@ -52,6 +54,7 @@ func (c *Client) ConfigFileLoad(ctx context.Context, configText string, confirmT
 // `service https` after it has answered, and starts the timer after that.
 func (c *Client) ConfigFileConfirm(ctx context.Context) error {
 	var out string
+	// Without commit, so that nothing can hold it up.
 	if err := c.doConfig(ctx, "/config-file", confirmOp{Op: "confirm"}, &out); err != nil {
 		return err
 	}
@@ -86,10 +89,12 @@ func (c *Client) ConfigFileLoadFile(ctx context.Context, file string, confirmTim
 // would apply it. /configure has no way to discard it, but does so when it
 // gets an operation that it doesn't know.
 func (c *Client) loadConfig(ctx context.Context, op configFileOp) error {
-	err := c.doConfig(ctx, "/config-file", op, nil)
-	var apiErr *APIError
-	if errors.As(err, &apiErr) {
-		_ = c.doConfig(ctx, "/configure", configureSingle{Op: "discard", Path: []string{"system"}}, nil)
-	}
-	return err
+	return c.commit(ctx, "/config-file", func(ctx context.Context) error {
+		err := c.doConfig(ctx, "/config-file", op, nil)
+		var apiErr *APIError
+		if errors.As(err, &apiErr) {
+			_ = c.doConfig(ctx, "/configure", configureSingle{Op: "discard", Path: []string{"system"}}, nil)
+		}
+		return err
+	})
 }

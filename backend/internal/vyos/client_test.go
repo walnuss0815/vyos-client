@@ -145,6 +145,10 @@ func TestConfigure_RepairsSession(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			var ops []string
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/info" {
+					_, _ = io.WriteString(w, `{"success":true,"data":{"version":"2026.03"}}`)
+					return
+				}
 				var op struct{ Op string }
 				_ = json.Unmarshal([]byte(r.FormValue("data")), &op)
 				ops = append(ops, op.Op)

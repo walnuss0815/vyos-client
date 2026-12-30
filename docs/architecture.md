@@ -142,6 +142,7 @@ mirrors this exactly rather than inventing its own semantics:
   locked the user out, the timer is the way back. Stopping records nothing as
   committed. After a page reload the text of the error is missing, because it
   can quote a secret.
+- **Commits on versions that crash:** see [below](#commits-on-versions-that-crash).
 - **Save** (`POST /api/config/save`) calls VyOS's `/config-file` with
   `{"op":"save"}`, independent of Commit — useful for persisting changes
   made outside the UI too.
@@ -195,6 +196,39 @@ app does or doesn't know about (e.g. a commit made via the CLI).
 Rollback there additionally asks for a
 confirmation before the request is even sent, since (unlike the bar's own
 version) there's no committed-changes list to review first.
+
+### Commits on versions that crash
+
+From February to September 2026, VyOS was built with a bug
+([T9307](https://vyos.dev/T9307)): a commit and a read of the configuration at the same
+time can crash the API, and the commit is lost with a `502 Bad Gateway`. Rarely, the API
+hangs until a restart. Of the Stream releases, 2026.02 and 2026.03 have it.
+
+On these versions, the client of the API in the backend keeps the two apart
+(`commitGate` in `internal/vyos/commitgate.go`), for all tabs and users together:
+
+- A commit, save, import, rollback or restore starts when the running requests are answered,
+  and all others wait until it has ended. The order is that of their arrival, so neither
+  side can hold up the other for good.
+- A commit waits at most 5 seconds for others. What takes longer, such as a ping, waits
+  for a command on the router, which does no harm.
+- The confirmation of a Safe apply never waits. VyOS handles it one after the other with
+  reads, and losing it would undo the change.
+- VyOS goes on with a request if the browser goes away, such as for another page. So the
+  backend waits for the answer in any case, but the browser's request ends at once.
+- Others wait 25 seconds at most, longer than most commits take. Then the backend answers
+  with 503. Pages repeat that without an error (`retryWhileCommitting`), and show what
+  they had. A second commit isn't sent then, and says so.
+- After 2 minutes, others go on during the commit. By then, VyOS runs it in a process of
+  its own.
+
+The version comes from `/info`: from each answer, and before the first commit if there was
+none. As long as it isn't known, and for versions without a date, such as LTS releases, the
+backend acts as if they had the bug. On all other versions nothing waits, and live data goes
+on during a commit.
+
+Commits of others aren't covered: on the command line, by other clients of the API, and what
+VyOS itself does at the end of a Safe apply.
 
 ### One-time codes
 

@@ -154,6 +154,16 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   return payload as T
 }
 
+// The backend waits 25 seconds itself, and lets requests through again after 2
+// minutes.
+const MAX_BUSY_RETRIES = 5
+
+/** Queries only try again if the router was still busy with a commit. Until
+ * then, they keep their data and show no error. */
+export function retryWhileCommitting(failures: number, error: Error): boolean {
+  return error instanceof ApiError && error.status === 503 && !error.fromProxy && failures < MAX_BUSY_RETRIES
+}
+
 /** Whether the app didn't answer, so nobody knows what became of the request. */
 export function isLostAnswer(error: unknown): boolean {
   return !(error instanceof ApiError) || error.fromProxy
