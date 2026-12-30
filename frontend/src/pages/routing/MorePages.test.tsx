@@ -184,8 +184,8 @@ describe('IGMP proxy', () => {
   it('knows that VyOS rejects it together with PIM', async () => {
     load({ ...PROTOCOLS, pim: { interface: { eth1: {} } } })
     renderWithProviders(<IgmpProxyPage />)
-    expect(await screen.findByText(/runs only one of both/)).toBeInTheDocument()
+    expect(await screen.findByText(/VyOS runs only one of them. Pause/)).toBeInTheDocument()
     await click('Pause IGMP proxy')
-    expect(screen.queryByText(/runs only one of both/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/VyOS runs only one of them. Pause/)).not.toBeInTheDocument()
   })
 })

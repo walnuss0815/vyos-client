@@ -188,6 +188,8 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /api/protocols/ospfv3/neighbors", authed(s.handleOSPFv3Neighbors))
 	mux.Handle("GET /api/protocols/bfd/sessions", authed(s.handleBFDSessions))
 	mux.Handle("GET /api/protocols/igmp-proxy/status", authed(s.handleIGMPProxyStatus))
+	mux.Handle("GET /api/protocols/pim/status", authed(s.handlePIMStatus(false)))
+	mux.Handle("GET /api/protocols/pim6/status", authed(s.handlePIMStatus(true)))
 	mux.Handle("GET /api/protocols/rip/neighbors", authed(s.handleRIPNeighbors))
 	mux.Handle("GET /api/protocols/ripng/neighbors", authed(s.handleRIPngNeighbors))
 	mux.Handle("GET /api/protocols/babel/neighbors", authed(s.handleBabelNeighbors))

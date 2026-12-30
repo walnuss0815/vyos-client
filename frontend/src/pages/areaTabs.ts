@@ -148,6 +148,8 @@ export const MORE_PAGES = {
     { to: '/protocols/more/openfabric', title: 'OpenFabric' },
     { to: '/protocols/more/babel', title: 'Babel' },
     { to: '/protocols/more/igmp-proxy', title: 'IGMP proxy' },
+    { to: '/protocols/more/pim', title: 'PIM' },
+    { to: '/protocols/more/pim6', title: 'PIM for IPv6' },
     { to: '/protocols/more/rpki', title: 'RPKI' },
   ],
   system: [

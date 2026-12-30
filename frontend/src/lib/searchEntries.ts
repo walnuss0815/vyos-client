@@ -123,6 +123,15 @@ const ROWS: Row[] = [
   ['vrf name * protocols rpki cache *', 'VRF $1 RPKI cache $2', '/protocols/more/rpki?vrf=$1'],
   ['protocols igmp-proxy', 'IGMP proxy', '/protocols/more/igmp-proxy'],
   ['protocols igmp-proxy interface *', 'IGMP proxy interface $1', '/protocols/more/igmp-proxy'],
+  ...[
+    ['pim', 'PIM'],
+    ['pim6', 'PIM for IPv6'],
+  ].flatMap(([node, label]): Row[] => [
+    [`protocols ${node}`, `${label} settings`, `/protocols/more/${node}`],
+    [`protocols ${node} interface *`, `${label} interface $1`, `/protocols/more/${node}`],
+    [`protocols ${node} rp address *`, `${label} rendezvous point $1`, `/protocols/more/${node}`],
+  ]),
+  ['protocols static mroute *', 'Static multicast route $1', '/protocols/more/pim'],
   ['protocols failover route *', 'Failover route $1', '/protocols/failover'],
   ['vrf name * protocols static route *', 'VRF $1 static route $2', '/protocols/static?vrf=$1'],
   ['vrf name * protocols static route6 *', 'VRF $1 static route $2', '/protocols/static?vrf=$1'],

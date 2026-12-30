@@ -73,6 +73,17 @@ func (s *Server) handleIGMPProxyStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, status)
 }
 
+func (s *Server) handlePIMStatus(ipv6 bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		status, err := s.VyOS.ShowPIM(r.Context(), ipv6)
+		if err != nil {
+			s.handleVyOSError(w, "fetching the PIM status", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, status)
+	}
+}
+
 type ripNeighborsResponse struct {
 	Neighbors []vyos.RIPNeighbor `json:"neighbors"`
 }

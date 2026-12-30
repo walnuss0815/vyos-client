@@ -18,7 +18,7 @@ func TestBFDAndIGMPProxyAndAccessAddresses(t *testing.T) {
 		return resp.StatusCode, strings.TrimSpace(string(b))
 	}
 	const bfd, igmp, access = "/api/protocols/bfd/sessions", "/api/protocols/igmp-proxy/status", "/api/access-addresses"
-	for _, path := range []string{bfd, igmp, access} {
+	for _, path := range []string{bfd, igmp, access, "/api/protocols/pim/status", "/api/protocols/pim6/status"} {
 		if status, _ := get(path); status != http.StatusUnauthorized {
 			t.Errorf("%s without a session: status = %d, want 401", path, status)
 		}
@@ -31,6 +31,10 @@ func TestBFDAndIGMPProxyAndAccessAddresses(t *testing.T) {
 	}
 	e.fakeVyOS.ShowOutputs["ip multicast interface"] = "IGMP proxy is not running.\n"
 	e.fakeVyOS.ShowOutputs["bfd peers"] = "BFD Peers:\n\tpeer 192.0.2.2 vrf default\n\t\tID: 1\n\t\tStatus: up\n\t\tPeer Type: dynamic\n"
+	e.fakeVyOS.ShowOutputs["ip pim neighbor"] = "pimd is not running\n"
+	e.fakeVyOS.ShowOutputs["ipv6 pim neighbor"] = "Interface  Neighbor  Uptime  Holdtime  DR Pri\n eth1  fe80::1  00:04:37  00:01:37  1\n"
+	e.fakeVyOS.ShowOutputs["ipv6 pim rp-info"] = "RP address  group/prefix-list  OIF  I am RP  Source  Group-Type\n 2001:db8::1  ff00::/8  eth1  yes  Static  ASM\n"
+	e.fakeVyOS.ShowOutputs["ipv6 mld groups"] = "Interface  Group  Version  Uptime\n eth1  ff15::1  2  00:00:44.040\n"
 	e.fakeVyOS.ShowOutputs["ip rip status"] = "  Routing Information Sources:\n    Gateway          BadPackets BadRoutes  Distance Last Update\n    192.0.2.2  1  0  120  00:00:04\n"
 	e.fakeVyOS.ShowOutputs["ipv6 ripng status"] = "% RIPng instance not found\n"
 	e.fakeVyOS.ShowOutputs["babel neighbor"] = "Neighbour fe80::1 dev eth1 reach ff80 rxcost 256 txcost 264 rtt 0.000 rttcost 0.\n"
@@ -44,10 +48,14 @@ func TestBFDAndIGMPProxyAndAccessAddresses(t *testing.T) {
 	e.fakeVyOS.ShowOutputs["ip route 0.0.0.0/0"] = "Routing entry for 0.0.0.0/0\n  * 192.0.2.1, via eth0, weight 1\n"
 	e.fakeVyOS.ShowOutputs["ip route 127.0.0.1"] = "Routing entry for 127.0.0.0/8\n  * 192.0.2.9, via eth1, weight 1\n"
 	for path, want := range map[string]string{
-		bfd:                              `{"sessions":[{"peer":"192.0.2.2","state":"up","configured":false}]}`,
-		igmp:                             `{"running":false,"interfaces":[],"groups":[]}`,
-		"/api/protocols/rip/neighbors":   `{"neighbors":[{"address":"192.0.2.2","badPackets":1,"badRoutes":0,"lastHeard":"00:00:04"}]}`,
-		"/api/protocols/babel/neighbors": `{"neighbors":[{"address":"fe80::1","interface":"eth1","state":"connected","cost":264,"rtt":0}]}`,
+		bfd:                         `{"sessions":[{"peer":"192.0.2.2","state":"up","configured":false}]}`,
+		igmp:                        `{"running":false,"interfaces":[],"groups":[]}`,
+		"/api/protocols/pim/status": `{"running":false,"neighbors":[],"rendezvousPoints":[],"groups":[]}`,
+		"/api/protocols/pim6/status": `{"running":true,"neighbors":[{"address":"fe80::1","interface":"eth1","uptime":"00:04:37"}],` +
+			`"rendezvousPoints":[{"address":"2001:db8::1","groups":"ff00::/8","interface":"eth1","self":true,"learned":false}],` +
+			`"groups":[{"interface":"eth1","address":"ff15::1"}]}`,
+		"/api/protocols/rip/neighbors":            `{"neighbors":[{"address":"192.0.2.2","badPackets":1,"badRoutes":0,"lastHeard":"00:00:04"}]}`,
+		"/api/protocols/babel/neighbors":          `{"neighbors":[{"address":"fe80::1","interface":"eth1","state":"connected","cost":264,"rtt":0}]}`,
 		"/api/protocols/rpki/connections?vrf=red": `{"connected":[{"host":"192.0.2.4","port":"323"}]}`,
 		access: `{"client":"127.0.0.1","clientRoute":"127.0.0.0/8","clientGateways":["192.0.2.9"],"gateways":["192.0.2.1"],"incomplete":false}`,
 	} {

@@ -8,6 +8,8 @@ import InterfaceField from '../../components/InterfaceField'
 import ListField from '../../components/ListField'
 import LoadState from '../../components/LoadState'
 import OptionalFieldset from '../../components/OptionalFieldset'
+import MulticastFirewallNote from '../../components/routing/MulticastFirewallNote'
+import MulticastGroups from '../../components/routing/MulticastGroups'
 import SelectField from '../../components/SelectField'
 import ServiceSwitch from '../../components/ServiceSwitch'
 import SettingsForm from '../../components/SettingsForm'
@@ -16,11 +18,11 @@ import TextField from '../../components/TextField'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
 import { useLiveState } from '../../hooks/useLiveState'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
-import { child } from '../../lib/configTree'
 import { numberError, prefixError } from '../../lib/fieldChecks'
 import { missingError } from '../../lib/formFields'
 import {
   igmpInterfacesError,
+  igmpProxyConflict,
   igmpProxyPath,
   igmpProxyToOps,
   newIgmpInterface,
@@ -44,17 +46,19 @@ const ROLES: Record<string, string> = {
 export default function IgmpProxyPage() {
   const { node, loaded, isError } = useQueuedConfig('protocols')
   const proxy = node(parseIgmpProxy, igmpProxyPath())
-  const { usesPim } = node((protocols) => ({ usesPim: child(protocols, 'pim') !== undefined }), ['protocols'])
+  const { problems } = node((protocols) => ({ problems: igmpProxyConflict(protocols) }), ['protocols'])
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load the configuration of the IGMP proxy.">
       <Text size="sm" mb="md">
         Brings the TV channels of your provider (IPTV) into your networks, each while a device watches it. Only for
-        IPv4.
+        IPv4. For multicast between several routers of your own, use{' '}
+        <Anchor component={Link} to="/protocols/more/pim" inherit>
+          PIM
+        </Anchor>{' '}
+        instead: VyOS runs only one of them.
       </Text>
-      {proxy.enabled && !proxy.disabled && usesPim && (
-        <CommitProblems problems={['PIM is configured too, and VyOS runs only one of both. Pause or remove the IGMP proxy, or remove PIM.']} />
-      )}
+      <CommitProblems problems={problems} />
       <ServiceSwitch
         name={NAME}
         path={igmpProxyPath()}
@@ -62,28 +66,14 @@ export default function IgmpProxyPage() {
         start={(onClose) => <ProxyForm proxy={proxy} onClose={onClose} />}
       >
         <div>
-          <FirewallNote />
+          <MulticastFirewallNote ipv6={false} protocols="the protocol igmp">
+            from the provider and from your networks to the router, and from the provider to your networks
+          </MulticastFirewallNote>
           <Status proxy={proxy.committed} />
           <ProxyForm proxy={proxy} />
         </div>
       </ServiceSwitch>
     </LoadState>
-  )
-}
-
-const ruleset = (chain: string) => (
-  <Anchor component={Link} to={`/firewall/rulesets/ipv4/base/${chain}`} inherit>
-    {chain}
-  </Anchor>
-)
-
-function FirewallNote() {
-  return (
-    <Alert color="blue" py="xs" mb="md">
-      If your firewall blocks by default, add two rules that accept: the protocol igmp in {ruleset('input')}, and UDP to
-      224.0.0.0/4 in {ruleset('forward')}. With zones, add them to the rulesets from the provider and from your networks
-      to the router, and from the provider to your networks.
-    </Alert>
   )
 }
 
@@ -119,21 +109,13 @@ function Status({ proxy }: { proxy: IgmpProxy }) {
 }
 
 function Traffic({ status, upstream }: { status: IgmpProxyStatus; upstream?: string }) {
-  const watched = status.groups.filter((group) => group.interface === upstream).map(({ address }) => address)
   return (
     <Stack gap="xs">
-      <Text size="sm">
-        {watched.length > 0 ? (
-          <>
-            Watched now:{' '}
-            <Text span inherit ff="monospace">
-              {watched.join(', ')}
-            </Text>
-          </>
-        ) : (
-          'Nobody watches anything now.'
-        )}
-      </Text>
+      <MulticastGroups
+        groups={status.groups.filter((group) => group.interface === upstream)}
+        label="Watched now:"
+        none="Nobody watches anything now."
+      />
       <DataTable
         rows={status.interfaces}
         rowKey={({ name }) => name}

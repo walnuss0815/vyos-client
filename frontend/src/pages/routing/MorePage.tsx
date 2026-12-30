@@ -7,6 +7,7 @@ import { igmpProxyPath, parseIgmpProxy } from '../../lib/igmpProxyForm'
 import { isisPath, parseIsisInterfaces } from '../../lib/isisForm'
 import { parseIsis } from '../../lib/isisSettingsForm'
 import { openfabricPath, parseOpenfabric, parseOpenfabricDomains } from '../../lib/openfabricForm'
+import { parsePim, parsePimInterfaces, pimPath, type PimVersion } from '../../lib/pimForm'
 import { parseRip, parseRipInterfaces, ripPath, type RipVersion } from '../../lib/ripForm'
 import { parseRpki, parseRpkiCaches, rpkiPath } from '../../lib/rpkiForm'
 
@@ -17,9 +18,16 @@ const ripUse = (version: RipVersion, about: string): PageUse => ({
   entries: (protocols) => countOf(parseRipInterfaces(protocols, version).length, 'interface'),
 })
 
+const pimUse = (version: PimVersion, about: string): PageUse => ({
+  about,
+  paths: [pimPath(version)],
+  isUsed: (protocols) => parsePim(protocols, version).enabled,
+  entries: (protocols) => countOf(parsePimInterfaces(protocols, version).length, 'interface'),
+})
+
 const USES: Record<string, PageUse> = {
   '/protocols/more/bfd': {
-    about: 'Notices within a second that a neighbor is gone, for static routes, BGP, OSPF and IS-IS',
+    about: 'Notices within a second that a neighbor is gone, for static routes, BGP, OSPF, IS-IS and PIM',
     paths: [bfdPath()],
     isUsed: (protocols) => parseBfdPeers(protocols).length + parseBfdProfiles(protocols).length > 0,
     entries: (protocols) =>
@@ -59,6 +67,8 @@ const USES: Record<string, PageUse> = {
     isUsed: (protocols) => parseIgmpProxy(protocols).enabled && !parseIgmpProxy(protocols).disabled,
     entries: (protocols) => countOf(parseIgmpProxy(protocols).interfaces.length, 'interface'),
   },
+  '/protocols/more/pim': pimUse('pim', 'IPv4 multicast between your own networks with several routers. Not for the IPTV of a provider'),
+  '/protocols/more/pim6': pimUse('pim6', 'IPv6 multicast between your own networks with several routers'),
 }
 
 /** The rare routing protocols, and which of them are used. */

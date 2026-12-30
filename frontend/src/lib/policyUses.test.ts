@@ -145,3 +145,13 @@ it.each<[PolicyNode, string[], string]>([
   expect(policyUses({ protocols }, node, '10')).toEqual([`Protocols: ${title}`])
   expect(policyUses({ vrf: { name: { red: { protocols } } } }, node, '10')).toEqual([`Protocols: VRF red ${title}`])
 })
+
+it.each<[PolicyNode, string, string[], string]>([
+  ['prefix-list', 'pim', ['ssm', 'prefix-list'], 'PIM settings'],
+  ['prefix-list', 'pim', ['register-accept-list', 'prefix-list'], 'PIM settings'],
+  ['prefix-list', 'pim', ['spt-switchover', 'infinity-and-beyond', 'prefix-list'], 'PIM settings'],
+  ['prefix-list6', 'pim6', ['rp', 'address', '2001:db8::1', 'prefix-list6'], 'PIM for IPv6 rendezvous point 2001:db8::1'],
+])('finds a %s of %s at %j', (node, version, path, title) => {
+  const protocols = { [version]: path.reduceRight<unknown>((value, key) => ({ [key]: value }), 'X') }
+  expect(policyUses({ protocols }, node, 'X')).toEqual([`Protocols: ${title}`])
+})

@@ -60,6 +60,14 @@ export function igmpProxyToOps(before: IgmpProxySettings, after: IgmpProxySettin
   ]
 }
 
+/** What VyOS rejects about the proxy next to PIM for IPv4. */
+export function igmpProxyConflict(protocols: unknown): string[] {
+  const { enabled, disabled } = parseIgmpProxy(protocols)
+  return enabled && !disabled && child(protocols, 'pim') !== undefined
+    ? ['The IGMP proxy and PIM are both configured, and VyOS runs only one of them. Pause or remove the IGMP proxy, or remove PIM.']
+    : []
+}
+
 /** What VyOS rejects about the interfaces as a whole. */
 export function igmpInterfacesError(interfaces: IgmpProxyInterface[]): string | undefined {
   const upstream = interfaces.filter(({ role }) => role === 'upstream').length

@@ -335,6 +335,9 @@ from a small cache of the test, created, changed and deleted),
 `routing-isis.spec.ts` (IS-IS between the router and a VRF with passwords, a route map and BFD,
 a wrong password, the rare options, set and cleared, and OpenFabric with a second routing
 service in a network namespace, likewise),
+`routing-pim.spec.ts` (multicast from a sender behind a second router that really arrives
+over IPv4 and IPv6, with and without a rendezvous point, and through a static multicast
+route, created, changed and deleted),
 `firewall.spec.ts` (an IPv4
 and an IPv6 ruleset with rules, a move, an IPv6 group and global options,
 created, changed and deleted, and the hits of an input rule),

@@ -158,8 +158,10 @@ that is down, a red bar below every page says so. It opens to a list with links.
   **More** has BFD, which notices within a second that a neighbor is gone, and the IGMP
   proxy, which brings the TV channels of your provider (IPTV) into your networks. The
   page of the proxy names the firewall rules it needs. RIP, RIPng, IS-IS, OpenFabric,
-  Babel and RPKI are there too, but a home network rarely needs them. RPKI only changes something together
-  with a route map that matches the RPKI state.
+  Babel and RPKI are there too, but a home network rarely needs them. RPKI only changes
+  something together with a route map that matches the RPKI state. PIM routes multicast
+  between several networks of your own with several routers. Enter the same rendezvous
+  point on all of them.
 - **Load Balancing** — WAN spreads outgoing traffic over several uplinks,
   HAProxy spreads incoming requests over several servers.
 - **QoS** — policies, the interfaces that use them, and match groups. Shows how

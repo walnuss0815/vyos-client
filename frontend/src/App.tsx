@@ -163,6 +163,8 @@ const RipngPage = lazyPage(() => import('./pages/routing/RipngPage'))
 const IsisPage = lazyPage(() => import('./pages/routing/IsisPage'))
 const OpenfabricPage = lazyPage(() => import('./pages/routing/OpenfabricPage'))
 const BabelPage = lazyPage(() => import('./pages/routing/BabelPage'))
+const PimPage = lazyPage(() => import('./pages/routing/PimPage'))
+const Pim6Page = lazyPage(() => import('./pages/routing/Pim6Page'))
 const RpkiPage = lazyPage(() => import('./pages/routing/RpkiPage'))
 const IgmpProxyPage = lazyPage(() => import('./pages/routing/IgmpProxyPage'))
 const SystemMorePage = lazyPage(() => import('./pages/system/MorePage'))
@@ -287,6 +289,8 @@ export default function App() {
               <Route path="openfabric" element={<OpenfabricPage />} />
               <Route path="babel" element={<BabelPage />} />
               <Route path="igmp-proxy" element={<IgmpProxyPage />} />
+              <Route path="pim" element={<PimPage />} />
+              <Route path="pim6" element={<Pim6Page />} />
               <Route path="rpki" element={<RpkiPage />} />
             </Route>
           </Route>

@@ -272,6 +272,7 @@ different VyOS REST endpoints and never conflated:
 - **Operational data** (`GET /api/system/info`, `/api/system/resources`,
   `/api/interfaces`, `/api/neighbors/{family}`, `/api/routes`,
   `/api/protocols/bfd/sessions`, `/api/protocols/igmp-proxy/status`,
+  `/api/protocols/{pim,pim6}/status`,
   `/api/protocols/{rip,ripng,babel,isis,openfabric}/neighbors`, `/api/protocols/rpki/connections`,
   `/api/dhcp/leases`, `/api/dhcpv6/leases`, `/api/dhcp/client-leases`,
   `/api/container/states`, `/api/vpn/ipsec/tunnels`, `/api/interfaces/wireguard`,
@@ -1597,6 +1598,39 @@ router and a VRF as neighbors for IS-IS, and with a second router for OpenFabric
   rejected by 2025.11, for IS-IS and OpenFabric.
 - The neighbors come from the text of `show isis neighbor`: its JSON only has the last
   neighbor of each area.
+
+## PIM: what VyOS really does
+
+Checked on the oldest supported release, the newest Stream release and rolling, with a
+second router, a sender behind it and a receiver, for IPv4 and IPv6:
+
+- An interface of `pim` has no IGMP unless its `igmp` node exists, even an empty one, so
+  the form sets it. MLD is always on for `pim6`, unless it is disabled.
+- Without a rendezvous point, only groups that devices request from a certain sender
+  arrive: 232.0.0.0/8 and ff3x::/32.
+- VyOS rejects `pim` together with an active IGMP proxy, `pim` without interfaces, and an
+  `rp` node without an address. So the whole `rp` node goes with the last one.
+- The MLD options `max-response-time` and `last-member-query-interval` have no field: VyOS
+  ends every commit that sets one of them with a Python error.
+- VyOS wants a `group` for each rendezvous point, also with a `prefix-list6`. FRR keeps only
+  one of both, and each commit that changes a routing protocol swaps them.
+- FRR rejects a query interval that isn't longer than the time to answer. For IPv4 the
+  commit fails. For IPv6 it succeeds, and FRR ignores the interval. The same applies to a
+  `register-suppress-time` up to 10, which 2025.11 still accepts for IPv4.
+- An IPv4 group to join that is no multicast address is accepted and ignored.
+- If a prefix list doesn't exist, it matches nothing: no sender may register, or no group
+  is source-specific.
+- When `ecmp` and `rebalance` are deleted together, `ecmp` stays in FRR until the next
+  commit that changes a routing protocol.
+- PIM only runs outside of VRFs. On an interface in one, it does nothing, and deleting that
+  VRF makes the service for IPv4 crash. Only the next change of `pim` starts it again.
+  `show ip pim neighbor` then says "pimd is not running", and the page says so too.
+- Static multicast routes (`static mroute`) are only used to check from which direction the
+  multicast of a sender may arrive. They are on the page of PIM, because nothing else
+  uses them. PIM of 2025.11 ignores them: it only looks at the normal routes.
+
+`GET /api/protocols/pim/status` reads three short tables: the neighbors, the rendezvous
+points, and the groups of IGMP or MLD without those that routers join themselves.
 
 ## Route maps and access lists: what FRR does with them
 
