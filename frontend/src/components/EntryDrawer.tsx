@@ -48,12 +48,18 @@ export default function EntryDrawer<T extends { name: string }>({
   onClose,
   children,
 }: EntryDrawerProps<T>) {
-  const { hasField: hasInBlank } = useOps(() => toOps(entry, entry ?? blank))
-  const [initial] = useState(() => entry ?? withoutHidden(blank, hasInBlank))
+  const { hasField: hasInBlank } = useOps(() => toOps(entry, entry ?? blank), () => {})
+  const [initial, setInitial] = useState(() => entry ?? withoutHidden(blank, hasInBlank))
   const [values, setValues] = useState(initial)
 
   const name = values.name.trim()
-  const { ops, hasField } = useOps(() => toOps(entry, values))
+  const { ops, hasField } = useOps(
+    () => toOps(entry, values),
+    (clean) => {
+      setValues(clean(values, entry))
+      if (!entry) setInitial(clean(initial))
+    },
+  )
   const update = <K extends keyof T>(key: K, value: T[K]) => setValues((v) => ({ ...v, [key]: value }))
 
   function nameError() {

@@ -104,7 +104,10 @@ function AddPolicyRoute({ policies, onClose }: { policies: Queued<PolicyRoute>[]
 
   const name = nameInput.trim()
   const ref = policyRouteRef({ family, name })
-  const { ops, hasField } = useOps(() => policyRouteToOps(ref, undefined, values))
+  const { ops, hasField } = useOps(
+    () => policyRouteToOps(ref, undefined, values),
+    (clean) => setValues((v) => clean(v)),
+  )
   const nameError = () =>
     newNameError(
       name,

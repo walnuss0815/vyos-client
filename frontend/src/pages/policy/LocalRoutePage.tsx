@@ -127,7 +127,10 @@ function RuleForm({ family, rule, rules, onClose }: RuleFormProps) {
 
   const number = ruleNumber.trim()
   const name = `${label} local route rule`
-  const { ops, hasField } = useOps(() => localRouteFormToOps(family, number, rule, values))
+  const { ops, hasField } = useOps(
+    () => localRouteFormToOps(family, number, rule, values),
+    (clean) => setValues((v) => clean(v, rule && localRouteToFormValues(rule))),
+  )
 
   const { table, vrf, ...conditions } = values
   const hasCondition = Object.values(conditions).some((value) => (Array.isArray(value) ? value.length : value.trim()))

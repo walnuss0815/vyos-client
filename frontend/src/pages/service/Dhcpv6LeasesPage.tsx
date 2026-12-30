@@ -200,8 +200,10 @@ function ReservationForm({ lease, subnet, reservation, names, onClose }: FormTar
   const [values, setValues] = useState(initial)
 
   const name = values.name.trim()
-  const { ops, hasField } = useOps(() =>
-    dhcpv6ReservationsToOps(base, subnet.network, subnet.name, reservation ? [reservation] : [], [values]),
+  const { ops, hasField } = useOps(
+    () =>
+      dhcpv6ReservationsToOps(base, subnet.network, subnet.name, reservation ? [reservation] : [], [values]),
+    (clean) => setValues((v) => clean(v, reservation)),
   )
 
   return (

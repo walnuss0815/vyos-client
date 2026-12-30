@@ -148,7 +148,10 @@ function AreaForm({
 
   const ipv6 = version === 'ospfv3'
   const id = idInput.trim()
-  const { ops, hasField } = useOps(() => ospfAreaToOps(base, version, id, area, values))
+  const { ops, hasField } = useOps(
+    () => ospfAreaToOps(base, version, id, area, values),
+    (clean) => setValues((v) => clean(v, area)),
+  )
   const committed = area && committedAreas.find((other) => other.id === area.id)
   const withArea = interfaces.filter((iface) => iface.area && iface.queued !== 'deleted')
 

@@ -234,7 +234,7 @@ describe('a drawer on a router that lacks an option', () => {
 it('useOps tells the same for a form with a state of its own', async () => {
   without('speed')
   function Own() {
-    const { ops, hasField } = useOps(() => toOps(['service', 'demo'], BLANK, { ...BLANK, port: '1' }))
+    const { ops, hasField } = useOps(() => toOps(['service', 'demo'], BLANK, { ...BLANK, port: '1' }), () => {})
     return <p>{`${ops.length} ${hasField(BLANK, 'port')} ${hasField(BLANK, 'speed')} ${hasField(BLANK, 'name')}`}</p>
   }
   renderWithProviders(<Own />)

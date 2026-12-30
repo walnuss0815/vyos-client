@@ -200,7 +200,10 @@ function AddRuleset({ noun, rulesets, onClose }: AddRulesetProps) {
 
   const id = nameInput.trim()
   const ref = { id, kind: 'custom', family } as const
-  const { ops, hasField } = useOps(() => rulesetToOps(ref, undefined, values))
+  const { ops, hasField } = useOps(
+    () => rulesetToOps(ref, undefined, values),
+    (clean) => setValues((v) => clean(v)),
+  )
 
   function nameError() {
     const sameFamily = rulesets.filter((other) => other.family === family).map((other) => ({ ...other, name: other.id }))

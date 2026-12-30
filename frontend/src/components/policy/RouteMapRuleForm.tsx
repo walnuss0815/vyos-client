@@ -38,7 +38,10 @@ export default function RouteMapRuleForm({ kind, list, rule, rules, onClose }: P
 
   const number = numberInput.trim()
   const target = `${kind} ${list} rule ${number}`
-  const { ops, hasField } = useOps(() => routeMapRuleToOps({ list, number }, rule, values))
+  const { ops, hasField } = useOps(
+    () => routeMapRuleToOps({ list, number }, rule, values),
+    (clean) => setValues((v) => clean(v, rule)),
+  )
   const { action, call, goto, next, continueWith } = values
   // `continue` is an older way to write the same. Once it is emptied, the field
   // is for the usual one.

@@ -27,6 +27,8 @@ interface SettingsFormProps<V> {
   children: (form: FormState<V>) => ReactNode
 }
 
+const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
 /** A form for settings that is always open on its page. It shows what is
  * queued, and keeps the fields that were edited when the data is refreshed. */
 export default function SettingsForm<V extends object>({
@@ -44,7 +46,14 @@ export default function SettingsForm<V extends object>({
   const form = useRef<HTMLFormElement>(null)
 
   const values = { ...saved, ...edits }
-  const { ops, hasField } = useOps(() => toOps(saved, values))
+  const { ops, hasField } = useOps(
+    () => toOps(saved, values),
+    (clean) => {
+      const cleaned = clean(values, saved)
+      const kept = (Object.keys(edits) as (keyof V)[]).filter((key) => !isSame(cleaned[key], saved[key]))
+      setEdits(Object.fromEntries(kept.map((key) => [key, cleaned[key]])) as Partial<V>)
+    },
+  )
   const edited = Object.keys(edits).length > 0
   useUnqueuedInput(edited)
 
@@ -69,7 +78,7 @@ export default function SettingsForm<V extends object>({
   function update<K extends keyof V>(key: K, value: V[K]) {
     setEdits((edits) => {
       const next = { ...edits, [key]: value }
-      if (JSON.stringify(value) === JSON.stringify(saved[key])) delete next[key]
+      if (isSame(value, saved[key])) delete next[key]
       return next
     })
   }

@@ -289,7 +289,10 @@ function RemoteHostForm({ host, hosts, onClose }: RemoteHostFormProps) {
   const errors = tlsErrors(values)
 
   const address = addressInput.trim()
-  const { ops, hasField } = useOps(() => remoteFormToOps(address, host, values))
+  const { ops, hasField } = useOps(
+    () => remoteFormToOps(address, host, values),
+    (clean) => setValues((v) => clean(v, host && remoteToFormValues(host))),
+  )
 
   function addressError() {
     if (!address) return 'Enter an address.'

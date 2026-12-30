@@ -333,7 +333,9 @@ version lacks one.
 - `SettingsForm`, `EntryDrawer` and `InterfaceForm` find out themselves where each
   field is written, from the tables that `toOps` passes to `fieldOps` and
   `entryOps`. For a `FormDrawer` with a state of its own, write
-  `const { ops, hasField } = useOps(() => toOps(...))`.
+  `const { ops, hasField } = useOps(() => toOps(...), (clean) => setValues((v) => clean(v, entry)))`.
+  The second part takes back what is in hidden fields if the options of the router
+  arrive while the form is open.
 - Take the props of a field from `fieldOf(form)`, with the whole `form` or at least
   its `hasField`. A field without an option gets `hidden` and renders nothing. For
   an object or an entry inside of the form, use `fieldOf` with that as `values`.

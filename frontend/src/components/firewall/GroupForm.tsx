@@ -56,7 +56,10 @@ export default function GroupForm({ group, groups, onClose }: GroupFormProps) {
 
   const name = nameInput.trim()
   const target = `${GROUP_TYPE_LABELS[type]} ${name}`
-  const { ops, hasField } = useOps(() => groupToOps(type, name, group, values))
+  const { ops, hasField } = useOps(
+    () => groupToOps(type, name, group, values),
+    (clean) => setValues((v) => clean(v, group)),
+  )
   const sameType = groups.filter((other) => other.type === type)
   const existing = keptEntries(sameType)
   const { description, members, includes, url, interval } = values

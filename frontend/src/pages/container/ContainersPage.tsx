@@ -137,7 +137,10 @@ function AddContainer({ containers, networks, onClose }: AddContainerProps) {
   const [values, setValues] = useState(blank)
 
   const name = nameInput.trim()
-  const { ops, hasField } = useOps(() => containerFormToOps(name, blank, values))
+  const { ops, hasField } = useOps(
+    () => containerFormToOps(name, blank, values),
+    (clean) => setValues((v) => clean(v)),
+  )
   const update: ContainerFieldsProps['update'] = (key, value) => setValues((v) => ({ ...v, [key]: value }))
 
   return (
