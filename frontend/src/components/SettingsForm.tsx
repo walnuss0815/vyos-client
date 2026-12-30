@@ -1,7 +1,9 @@
 import { Button, Group, Paper, Text } from '@mantine/core'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useCheckedSubmit } from '../hooks/useCheckedSubmit'
+import { useOps } from '../hooks/useOps'
 import { useUnqueuedInput } from '../hooks/useUnqueuedInput'
+import type { FormState } from '../lib/formFields'
 import type { ConfigOp } from '../lib/vyosApi'
 import { queueChanges } from '../store/pendingChanges'
 import QueuedBadge from './QueuedBadge'
@@ -22,11 +24,7 @@ interface SettingsFormProps<V> {
   long?: boolean
   /** The fields. `submitted` turns true with the first attempt to submit:
    * from then on, empty required fields should show their error too. */
-  children: (form: {
-    values: V
-    update: <K extends keyof V>(key: K, value: V[K]) => void
-    submitted: boolean
-  }) => ReactNode
+  children: (form: FormState<V>) => ReactNode
 }
 
 /** A form for settings that is always open on its page. It shows what is
@@ -46,7 +44,7 @@ export default function SettingsForm<V extends object>({
   const form = useRef<HTMLFormElement>(null)
 
   const values = { ...saved, ...edits }
-  const ops = toOps(saved, values)
+  const { ops, hasField } = useOps(() => toOps(saved, values))
   const edited = Object.keys(edits).length > 0
   useUnqueuedInput(edited)
 
@@ -90,7 +88,7 @@ export default function SettingsForm<V extends object>({
   return (
     <Paper withBorder p="md">
       <form ref={form} noValidate onSubmit={onSubmit} aria-label={`${target} settings`}>
-        <Fragment key={resets}>{children({ values, update, submitted })}</Fragment>
+        <Fragment key={resets}>{children({ values, update, submitted, hasField })}</Fragment>
         <Group
           justify="flex-end"
           gap="xs"

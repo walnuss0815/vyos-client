@@ -2,6 +2,7 @@ import { Alert, Anchor, SimpleGrid, Stack, Text } from '@mantine/core'
 import { Link } from 'react-router-dom'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
 import { domainError, duidError, ipv4Error, numberError } from '../../lib/fieldChecks'
+import { fieldOf, type HasField } from '../../lib/formFields'
 import {
   dhcpTextError,
   networksIn,
@@ -24,18 +25,16 @@ interface DhcpClientFieldsProps {
   values: InterfaceOptions
   update: (changed: Partial<InterfaceOptions>) => void
   submitted: boolean
+  hasField: HasField
   /** PPPoE has no DHCP for IPv4, but can always ask for prefixes. */
   isPppoe?: boolean
 }
 
 /** What the router asks the provider for with DHCP and DHCPv6. Only shows
  * what fits the addresses of the interface, and what is set. */
-export default function DhcpClientFields({ values, update, submitted, isPppoe }: DhcpClientFieldsProps) {
+export default function DhcpClientFields({ values, update, submitted, hasField, isPppoe }: DhcpClientFieldsProps) {
   const { addresses, autoconf, prefixRequests } = values
-  const field = <K extends keyof InterfaceOptions>(key: K) => ({
-    value: values[key],
-    onChange: (value: InterfaceOptions[K]) => update({ [key]: value } as Partial<InterfaceOptions>),
-  })
+  const field = fieldOf<InterfaceOptions>({ values, update: (key, value) => update({ [key]: value }), hasField })
   const isEmpty = (...keys: (keyof InterfaceOptions)[]) => keys.every((key) => !values[key] || !values[key].toString())
 
   const dhcp = addresses.includes('dhcp')
@@ -146,14 +145,14 @@ export default function DhcpClientFields({ values, update, submitted, isPppoe }:
             />
             <CheckField
               label="Only get settings, no address"
-              value={values.dhcpv6ParametersOnly}
+              {...field('dhcpv6ParametersOnly')}
               // VyOS rejects both together.
               onChange={(on) => update({ dhcpv6ParametersOnly: on, ...(on && { dhcpv6Temporary: false }) })}
               hint="Such as DNS servers, if the address comes from SLAAC."
             />
             <CheckField
               label="Don't ask for a permanent address"
-              value={values.dhcpv6Temporary}
+              {...field('dhcpv6Temporary')}
               onChange={(on) => update({ dhcpv6Temporary: on, ...(on && { dhcpv6ParametersOnly: false }) })}
               hint="VyOS calls this option temporary. The current versions then get no address with DHCPv6 at all."
             />

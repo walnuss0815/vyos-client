@@ -36,6 +36,9 @@ export const theme = createTheme({
     InputWrapper: { styles: { label: { color: 'var(--mantine-color-dimmed)' } } },
     MultiSelect: { defaultProps: { size: 'xs' } },
     NativeSelect: { defaultProps: { size: 'xs' } },
+    // Their fields can all be hidden. An empty row would still have a gap.
+    SimpleGrid: { classNames: { root: 'empty:hidden' } },
+    Stack: { classNames: { root: 'empty:hidden' } },
     TagsInput: { defaultProps: { size: 'xs' } },
     TextInput: { defaultProps: { size: 'xs' } },
     Tooltip: {

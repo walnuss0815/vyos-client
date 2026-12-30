@@ -12,6 +12,8 @@ interface CheckGroupFieldProps {
   error?: string | false
   /** A short explanation behind an "i" icon after the options. */
   hint?: string
+  /** For an option that the router lacks, see fieldOf. */
+  hidden?: boolean
 }
 
 /** A form field for any number of a few fixed values. */
@@ -23,7 +25,9 @@ export default function CheckGroupField({
   onChange,
   error,
   hint,
+  hidden,
 }: CheckGroupFieldProps) {
+  if (hidden) return null
   // Otherwise a value that is set would not show, and be lost with the next click.
   const all = [...options, ...value.filter((other) => !options.includes(other))]
 

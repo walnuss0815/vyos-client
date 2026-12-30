@@ -76,7 +76,7 @@ function GeneveFields(props: Props) {
 }
 
 function GeneveOptions(props: Props) {
-  const { name, values, update } = props
+  const { name, values, update, hasField } = props
   const field = useGeneveFields(props)
   return (
     <>
@@ -91,7 +91,7 @@ function GeneveOptions(props: Props) {
         defaultPort="6081"
         ttlHint="How many routers the packets can pass. Without a number, Linux chooses."
       />
-      <InterfaceOptionFields name={name} values={values} update={update} without={['noLinkDetect']} />
+      <InterfaceOptionFields name={name} values={values} update={update} hasField={hasField} without={['noLinkDetect']} />
     </>
   )
 }

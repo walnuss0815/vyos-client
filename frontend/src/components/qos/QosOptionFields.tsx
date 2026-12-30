@@ -1,5 +1,6 @@
-import { Fieldset, SimpleGrid, Stack } from '@mantine/core'
+import { SimpleGrid, Stack } from '@mantine/core'
 import { descriptionError, numberError } from '../../lib/fieldChecks'
+import type { HasField } from '../../lib/formFields'
 import {
   curveError,
   QOS_POLICY_TYPES,
@@ -8,6 +9,7 @@ import {
   type QosOptions,
 } from '../../lib/qosPolicyForm'
 import CheckField from '../CheckField'
+import Fieldset from '../Fieldset'
 import OptionalFieldset from '../OptionalFieldset'
 import SelectField from '../SelectField'
 import TextField from '../TextField'
@@ -30,6 +32,7 @@ export interface QosOptionFieldsProps {
   values: QosOptions
   onChange: (values: Partial<QosOptions>) => void
   submitted: boolean
+  hasField: HasField
   /** Whether VyOS rejects it without a bandwidth or a rate. */
   isChecked: boolean
   /** Leaves out all others. */
@@ -43,12 +46,14 @@ export default function QosOptionFields({
   values,
   onChange,
   submitted,
+  hasField,
   isChecked,
   only,
 }: QosOptionFieldsProps) {
   const { options, classes } = QOS_POLICY_TYPES[type]
   const known = (of === 'policy' ? options : of === 'class' ? classes?.options : classes?.defaultOptions) ?? []
-  const has = (option: QosOption) => known.includes(option) && (!only || only.includes(option))
+  const has = (option: QosOption) =>
+    known.includes(option) && (!only || only.includes(option)) && hasField(values, option)
   const field = <K extends QosOption>(option: K) => ({
     value: values[option],
     onChange: (value: QosOptions[K]) => onChange({ [option]: value }),
@@ -234,24 +239,24 @@ export default function QosOptionFields({
         <CheckField
           label="Look behind NAT"
           {...field('natLookup')}
-          hint="Needed for fairness between internal hosts, because they all have the same address after source NAT. Older versions of VyOS don't have this option."
+          hint="Needed for fairness between internal hosts, because they all have the same address after source NAT."
         />
       )}
       {has('keepGso') && (
         <CheckField
           label="Don't split large packets"
           {...field('keepGso')}
-          hint="Needs less CPU at high rates, but other packets wait longer. Older versions of VyOS don't have this option."
+          hint="Needs less CPU at high rates, but other packets wait longer."
         />
       )}
       {has('ackFilter') && (
         <CheckField
           label="Drop needless ACKs"
           {...field('ackFilter')}
-          hint="For uplinks that are much slower than the downlink. Older versions of VyOS don't have this option."
+          hint="For uplinks that are much slower than the downlink."
         />
       )}
-      {values.ackFilter && <CheckField label="Drop even more ACKs" {...field('ackFilterAggressive')} />}
+      {values.ackFilter && has('ackFilterAggressive') && <CheckField label="Drop even more ACKs" {...field('ackFilterAggressive')} />}
       {has('linkshareM2') && <CurveFields values={values} onChange={onChange} submitted={submitted && isChecked} />}
     </Stack>
   )

@@ -1,5 +1,6 @@
 import { Fieldset, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
+import { useOps } from '../../hooks/useOps'
 import type { AccelInterface } from '../../lib/accelInterfaceForm'
 import {
   accelPppPath,
@@ -44,6 +45,7 @@ export default function AccelPppStartForm({ kind, name, onClose }: AccelPppStart
   const isService = isIpoe || kind === 'pppoe'
   const path = accelPppPath(kind, 'authentication')
   const needsPool = settings.authMode !== 'radius'
+  const { ops, hasField } = useOps(() => accelPppStartToOps(kind, values))
 
   const update = <K extends keyof AccelPppSettings>(key: K, value: AccelPppSettings[K]) =>
     setValues((v) => ({ ...v, settings: { ...v.settings, [key]: value } }))
@@ -52,17 +54,18 @@ export default function AccelPppStartForm({ kind, name, onClose }: AccelPppStart
     <FormDrawer
       title={`Switch on ${name}`}
       dirty={JSON.stringify(values) !== JSON.stringify(initial)}
-      onSubmit={() => queueChanges(accelPppStartToOps(kind, values), { kind: 'new', text: name })}
+      onSubmit={() => queueChanges(ops, { kind: 'new', text: name })}
       onClose={onClose}
     >
       {(submitted) => {
-        const form = { values: settings, update, submitted }
+        const form = { values: settings, update, submitted, hasField }
         const field = fieldOf(form)
         const interfaceForm = {
           values: iface,
           update: (key: keyof AccelInterface, value: AccelInterface[keyof AccelInterface]) =>
             setValues((v) => ({ ...v, iface: { ...v.iface, [key]: value } })),
           submitted,
+          hasField,
         }
         return (
           <Stack gap="sm">
@@ -108,6 +111,7 @@ export default function AccelPppStartForm({ kind, name, onClose }: AccelPppStart
                     onChange={(user) => setValues((v) => ({ ...v, user }))}
                     path={[...path, ...USERS_NODE]}
                     submitted={submitted}
+                    hasField={hasField}
                   />
                 )}
                 {settings.authMode === 'radius' && (
@@ -116,6 +120,7 @@ export default function AccelPppStartForm({ kind, name, onClose }: AccelPppStart
                     onChange={(radiusServer) => setValues((v) => ({ ...v, radiusServer }))}
                     path={[...path, 'radius', 'server']}
                     submitted={submitted}
+                    hasField={hasField}
                   />
                 )}
               </Stack>

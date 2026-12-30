@@ -1,5 +1,6 @@
 import { Fieldset, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
+import { useOps } from '../../hooks/useOps'
 import { USERS_NODE } from '../../lib/vpnAuthForm'
 import { otpKeyError } from '../../lib/vpnFields'
 import {
@@ -20,6 +21,7 @@ export default function OpenconnectStartForm({ onClose }: { onClose: () => void 
   const [values, setValues] = useState(initial)
   const { settings, user, radiusServer } = values
   const path = openconnectPath('authentication')
+  const { ops, hasField } = useOps(() => openconnectStartToOps(values))
 
   const update = <K extends keyof OpenconnectSettings>(key: K, value: OpenconnectSettings[K]) =>
     setValues((v) => ({ ...v, settings: { ...v.settings, [key]: value } }))
@@ -28,11 +30,11 @@ export default function OpenconnectStartForm({ onClose }: { onClose: () => void 
     <FormDrawer
       title="Switch on OpenConnect"
       dirty={JSON.stringify(values) !== JSON.stringify(initial)}
-      onSubmit={() => queueChanges(openconnectStartToOps(values), { kind: 'new', text: 'OpenConnect' })}
+      onSubmit={() => queueChanges(ops, { kind: 'new', text: 'OpenConnect' })}
       onClose={onClose}
     >
       {(submitted) => {
-        const form = { values: settings, update, submitted }
+        const form = { values: settings, update, submitted, hasField }
         return (
           <Stack gap="sm">
             <Fieldset legend="Authentication">
@@ -44,6 +46,7 @@ export default function OpenconnectStartForm({ onClose }: { onClose: () => void 
                     onChange={(user) => setValues((v) => ({ ...v, user }))}
                     path={[...path, ...USERS_NODE]}
                     submitted={submitted}
+                    hasField={hasField}
                     needsPassword={settings.localMode.includes('password')}
                   />
                 )}
@@ -65,6 +68,7 @@ export default function OpenconnectStartForm({ onClose }: { onClose: () => void 
                     onChange={(radiusServer) => setValues((v) => ({ ...v, radiusServer }))}
                     path={[...path, 'radius', 'server']}
                     submitted={submitted}
+                    hasField={hasField}
                   />
                 )}
               </Stack>

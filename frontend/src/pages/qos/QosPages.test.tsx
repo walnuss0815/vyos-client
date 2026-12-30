@@ -5,7 +5,7 @@ import { Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import InterfacesPage from './InterfacesPage'
 import MatchGroupsPage from './MatchGroupsPage'
 import PoliciesPage from './PoliciesPage'
@@ -343,4 +343,24 @@ describe('MatchGroupsPage', () => {
     await open('match-groups', 'Delete QoS match group VOICE')
     expect(screen.getByText(/Still used by policy WAN-OUT class 10, match group ALL/)).toBeInTheDocument()
   })
+})
+
+it('leaves out the options that the router lacks for this type of policy', async () => {
+  load(QOS)
+  routerHas([
+    ...['bandwidth', 'description', 'rtt', 'flow-isolation'].map((option) => `qos policy cake * ${option}`),
+    ...['bandwidth', 'default bandwidth', 'default ceiling', 'class * bandwidth'].map((o) => `qos policy shaper * ${o}`),
+  ])
+  renderWithProviders(<PoliciesPage />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Add policy' }))
+  const drawer = within(screen.getByRole('dialog'))
+  expect(field('Name')).toBeInTheDocument()
+  expect(drawer.queryByLabelText('Description')).not.toBeInTheDocument()
+  expect(drawer.getByRole('textbox', { name: 'Up to' })).toBeInTheDocument()
+
+  await userEvent.selectOptions(choice('Type'), 'cake')
+  expect(field('Description')).toBeInTheDocument()
+  expect(field('Round trip (ms)')).toBeInTheDocument()
+  expect(choice('Fairness between')).toBeInTheDocument()
+  expect(drawer.queryByRole('checkbox')).not.toBeInTheDocument()
 })

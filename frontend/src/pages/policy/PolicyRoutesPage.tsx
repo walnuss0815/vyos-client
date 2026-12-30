@@ -8,6 +8,7 @@ import FormDrawer from '../../components/FormDrawer'
 import LoadState from '../../components/LoadState'
 import PolicyRouteFields from '../../components/policy/PolicyRouteFields'
 import TextField from '../../components/TextField'
+import { useOps } from '../../hooks/useOps'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useRoutingTables } from '../../hooks/useRoutingTables'
 import { newNameError } from '../../lib/fieldChecks'
@@ -102,6 +103,7 @@ function AddPolicyRoute({ policies, onClose }: { policies: Queued<PolicyRoute>[]
 
   const name = nameInput.trim()
   const ref = policyRouteRef({ family, name })
+  const { ops, hasField } = useOps(() => policyRouteToOps(ref, undefined, values))
   const nameError = () =>
     newNameError(
       name,
@@ -112,7 +114,7 @@ function AddPolicyRoute({ policies, onClose }: { policies: Queued<PolicyRoute>[]
     <FormDrawer
       title="Add policy route"
       dirty={name !== '' || policyRouteToOps(ref, blankPolicyRoute(), values).length > 0}
-      onSubmit={() => queueChanges(policyRouteToOps(ref, undefined, values), { kind: 'new', text: rulesetTitle(ref) })}
+      onSubmit={() => queueChanges(ops, { kind: 'new', text: rulesetTitle(ref) })}
       onClose={onClose}
     >
       {(submitted) => (
@@ -138,6 +140,7 @@ function AddPolicyRoute({ policies, onClose }: { policies: Queued<PolicyRoute>[]
                 values={values}
                 update={(key, value) => setValues((v) => ({ ...v, [key]: value }))}
                 submitted={submitted}
+                hasField={hasField}
               />
             </Stack>
           </Fieldset>

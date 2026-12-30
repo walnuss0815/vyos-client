@@ -1,5 +1,6 @@
 import { SimpleGrid } from '@mantine/core'
 import { ipAddressError } from '../../lib/fieldChecks'
+import type { HasField } from '../../lib/formFields'
 import type { RadiusServer, VpnUser } from '../../lib/vpnAuthForm'
 import TextField from '../TextField'
 import { RadiusKeyField } from './RadiusServerList'
@@ -11,11 +12,12 @@ interface FirstUserFieldsProps {
   /** The full config path of the list. */
   path: string[]
   submitted: boolean
+  hasField: HasField
   needsPassword?: boolean
 }
 
 /** The user that a VPN server needs before it can be switched on. */
-export function FirstUserFields({ user, onChange, path, submitted, needsPassword = true }: FirstUserFieldsProps) {
+export function FirstUserFields({ user, onChange, path, submitted, hasField, needsPassword = true }: FirstUserFieldsProps) {
   const name = user.name.trim()
   return (
     <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
@@ -30,6 +32,7 @@ export function FirstUserFields({ user, onChange, path, submitted, needsPassword
         values={user}
         update={(key, value) => onChange({ ...user, [key]: value })}
         submitted={submitted}
+        hasField={hasField}
         path={[...path, name]}
         required={needsPassword}
       />
@@ -43,9 +46,10 @@ interface FirstRadiusServerFieldsProps {
   /** The full config path of the list. */
   path: string[]
   submitted: boolean
+  hasField: HasField
 }
 
-export function FirstRadiusServerFields({ server, onChange, path, submitted }: FirstRadiusServerFieldsProps) {
+export function FirstRadiusServerFields({ server, onChange, path, submitted, hasField }: FirstRadiusServerFieldsProps) {
   const address = server.name.trim()
   return (
     <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
@@ -61,6 +65,7 @@ export function FirstRadiusServerFields({ server, onChange, path, submitted }: F
         values={server}
         update={(key, value) => onChange({ ...server, [key]: value })}
         submitted={submitted}
+        hasField={hasField}
         path={[...path, address]}
       />
     </SimpleGrid>

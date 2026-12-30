@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import EthernetPage from './EthernetPage'
 
 const INTERFACES = {
@@ -467,5 +467,44 @@ describe('VLANs', () => {
     await open('Delete VLAN 20 of eth1')
     expect(screen.getByRole('dialog')).toHaveTextContent(/connected to this app through eth1\.20/i)
     expect(queuedOps()).toEqual([])
+  })
+})
+
+describe('EthernetPage on a router without some options', () => {
+  it('leaves out their fields, and groups without any', async () => {
+    routerHas(
+      ['mtu', 'description', 'offload gro', 'offload lro', 'speed', 'duplex', 'ip adjust-mss', 'vif * ipv6 adjust-mss'].map(
+        (option) => `interfaces ethernet * ${option}`,
+      ),
+    )
+    await open('Edit Ethernet port eth1')
+    const drawer = within(screen.getByRole('dialog'))
+    expect(field('MTU')).toBeInTheDocument()
+    expect(drawer.queryByLabelText('VRF')).not.toBeInTheDocument()
+    expect(drawer.queryByLabelText('Disabled')).not.toBeInTheDocument()
+    for (const legend of ['Ring buffers', 'Interrupts (coalescing)', 'EVPN multihoming', 'IPv4 options']) {
+      expect(drawer.queryByText(legend)).not.toBeInTheDocument()
+    }
+    await click('Offloading')
+    expect(drawer.getAllByRole('checkbox').map((box) => (box as HTMLInputElement).labels?.[0].textContent)).toEqual([
+      'Join received packets (GRO)',
+      'Let the card join received packets (LRO)',
+    ])
+    await click('Packet size of TCP (MSS)')
+    expect(choice('IPv4 MSS')).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'IPv6 MSS' })).not.toBeInTheDocument()
+
+    // What is configured without a field stays.
+    await fill(field('MTU'), '1300')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([{ op: 'set', path: [...ETH1, 'mtu'], value: '1300' }])
+  })
+
+  it('goes by the options of VLANs for a VLAN', async () => {
+    routerHas(['ip adjust-mss', 'vif * ipv6 adjust-mss'].map((option) => `interfaces ethernet * ${option}`))
+    await open('Add VLAN to eth1')
+    await click('Packet size of TCP (MSS)')
+    expect(choice('IPv6 MSS')).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'IPv4 MSS' })).not.toBeInTheDocument()
   })
 })

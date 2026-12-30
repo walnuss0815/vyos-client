@@ -31,12 +31,14 @@ export default function SecretField({
   readable,
   disabled,
   placeholder,
+  hidden,
   ...props
 }: SecretFieldProps) {
   const queued = usePendingChangesStore((s) => hasPendingSet(s.changes, path))
   const [revealed, setRevealed] = useState<{ value?: string; error?: string }>()
   const [revealing, setRevealing] = useState(false)
   const removed = value === null
+  if (hidden) return null
 
   async function reveal() {
     setRevealing(true)

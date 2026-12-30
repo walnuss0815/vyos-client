@@ -97,11 +97,11 @@ export function WireguardFields({ name, isNew, values, update, submitted }: Type
 export const NO_KEYS = "This browser can't create keys, because it is too old or the page was opened without HTTPS."
 
 /** The less common options of a WireGuard interface. */
-export function WireguardOptions({ name, values, update }: TypeFieldsProps<WireguardValues>) {
+export function WireguardOptions({ name, values, update, hasField }: TypeFieldsProps<WireguardValues>) {
   const { fwmark, maxDnsRetry, perClientThread } = values
   return (
     <>
-      <InterfaceOptionFields name={name} values={values} update={update} without={['interfaceId', 'noLinkDetect']} />
+      <InterfaceOptionFields name={name} values={values} update={update} hasField={hasField} without={['interfaceId', 'noLinkDetect']} />
       <OptionalFieldset legend="WireGuard options" empty={!fwmark && !maxDnsRetry && !perClientThread}>
         <Stack gap="xs">
           <SimpleGrid cols={2} spacing="xs">

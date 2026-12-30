@@ -3,6 +3,8 @@ import SelectField from './SelectField'
 interface PacketTypeFieldProps {
   value: string
   onChange: (value: string) => void
+  /** For an option that the router lacks, see fieldOf. */
+  hidden?: boolean
 }
 
 /** Whom the frame of a packet was sent to, as a condition of a rule. */

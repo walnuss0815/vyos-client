@@ -12,6 +12,8 @@ interface FlagSelectFieldProps<K extends string> {
   empty: string
   hint?: string
   error?: string
+  /** For an option that the router lacks, see fieldOf. */
+  hidden?: boolean
 }
 
 /** A form field for flags that exclude each other. */

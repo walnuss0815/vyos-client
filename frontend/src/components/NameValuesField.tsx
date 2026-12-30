@@ -18,6 +18,8 @@ interface NameValuesFieldProps {
   example: { name: string; value: string }
   /** What is wrong with a name that isn't empty. */
   checkName?: (name: string) => string | false
+  /** For an option that the router lacks, see fieldOf. */
+  hidden?: boolean
 }
 
 /** Names with a value each, such as environment variables. Values of names
@@ -31,6 +33,7 @@ export default function NameValuesField({
   path,
   example,
   checkName,
+  hidden,
 }: NameValuesFieldProps) {
   function valueError(value: string, isKept: boolean) {
     if (value.includes("'")) return "Can't contain a single quote (')."
@@ -38,7 +41,7 @@ export default function NameValuesField({
   }
 
   return (
-    <EntriesField legend={legend} entryName={entryName} entries={entries} onChange={onChange} blank={blankNameValue}>
+    <EntriesField legend={legend} entryName={entryName} entries={entries} onChange={onChange} blank={blankNameValue} hidden={hidden}>
       {({ name, value }, updateEntry, isNew) => {
         const isSecret = isSecretName(name)
         return (

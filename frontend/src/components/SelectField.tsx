@@ -12,10 +12,13 @@ interface SelectFieldProps extends Omit<NativeSelectProps, 'data' | 'onChange'> 
   empty: string
   /** A short explanation behind an "i" icon in the field. */
   hint?: string
+  /** For an option that the router lacks, see fieldOf. */
+  hidden?: boolean
 }
 
 /** A form field with a fixed set of values. */
-export default function SelectField({ value, onChange, options, labels = {}, empty, hint, ...props }: SelectFieldProps) {
+export default function SelectField({ value, onChange, options, labels = {}, empty, hint, hidden, ...props }: SelectFieldProps) {
+  if (hidden) return null
   // Otherwise the field would show another value than the one that is set.
   const known = value === '' || options.includes(value)
 

@@ -2,7 +2,7 @@ import { Alert, Fieldset, SimpleGrid, Stack } from '@mantine/core'
 import type { ReactNode } from 'react'
 import { usePkiNames } from '../../hooks/usePkiNames'
 import { descriptionError, ipAddressError, numberError } from '../../lib/fieldChecks'
-import { fieldOf, type FormState } from '../../lib/formFields'
+import { fieldOf, type FormState, type PartialForm } from '../../lib/formFields'
 import {
   haproxyUriError,
   isWrongMode,
@@ -303,7 +303,7 @@ const TIMEOUTS = [
 ] as const
 
 interface TimeoutFieldsProps {
-  form: FormState<Timeouts>
+  form: PartialForm<Timeouts>
   /** What applies without a value. */
   placeholder: string | Record<keyof Timeouts, string>
   /** More fields in front. */

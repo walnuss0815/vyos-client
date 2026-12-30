@@ -14,6 +14,7 @@ import {
   type Offload,
 } from '../../lib/ethernetForm'
 import { numberError } from '../../lib/fieldChecks'
+import { fieldOf } from '../../lib/formFields'
 import { interfacePath } from '../../lib/interfaceParse'
 import CheckField from '../CheckField'
 import OptionalFieldset from '../OptionalFieldset'
@@ -30,7 +31,7 @@ const OFFLOAD_LABELS: Labels<Offload> = {
   gso: { label: 'Split sent packets late (GSO)', hint: 'The same for packets that the router sends.' },
   tso: { label: 'Let the card split TCP packets (TSO)' },
   sg: { label: 'Let the card collect the parts of a packet (SG)', hint: 'The two options for splitting packets need it.' },
-  rx: { label: 'Let the card check received packets (RX checksums)', hint: 'VyOS 2025.11 does not have this option.' },
+  rx: { label: 'Let the card check received packets (RX checksums)' },
   rps: { label: 'Spread the work over the CPUs (RPS)', hint: 'Helps if a fast link keeps one CPU busy while the others are idle.' },
   rfs: { label: 'Prefer the CPU of the program (RFS)', hint: 'For traffic to the router itself, together with RPS.' },
   lro: { label: 'Let the card join received packets (LRO)', hint: 'Not for a router: forwarded packets can get lost. GRO does the same without that problem.' },
@@ -77,20 +78,28 @@ const entries = <K extends string>(labels: Partial<Labels<K>>) => Object.entries
 
 /** The options of the network card of a port, and those of any interface. */
 export default function EthernetOptions(props: TypeFieldsProps<EthernetValues>) {
-  const { name, values, update } = props
+  const { name, values, update, hasField } = props
   const card = useEthernetCard(name)
   const { offloads, interrupts } = values
-  const cantSwitch = card?.offloads && OFFLOADS.filter((key) => !['rps', 'rfs', ...card.offloads!].includes(key))
+  const cantSwitch =
+    card?.offloads &&
+    OFFLOADS.filter((key) => hasField(offloads, key) && !['rps', 'rfs', ...card.offloads!].includes(key))
+  const field = fieldOf<EthernetValues>({ values, update: (key, value) => update({ [key]: value }), hasField })
+  const offload = fieldOf<EthernetValues['offloads']>({
+    values: offloads,
+    update: (key, value) => update({ offloads: { ...offloads, [key]: value } }),
+    hasField,
+  })
+  const interrupt = fieldOf<EthernetValues['interrupts']>({
+    values: interrupts,
+    update: (key, value) => update({ interrupts: { ...interrupts, [key]: value } }),
+    hasField,
+  })
 
   const interruptFields = (flags: Partial<Labels<InterruptFlag>>, numbers: Partial<Labels<InterruptNumber>>) => (
     <Stack gap="xs">
       {entries(flags).map(([key, texts]) => (
-        <CheckField
-          key={key}
-          {...texts}
-          value={interrupts[key]}
-          onChange={(value) => update({ interrupts: { ...interrupts, [key]: value } })}
-        />
+        <CheckField key={key} {...texts} {...interrupt(key)} />
       ))}
       <SimpleGrid cols={2} spacing="xs">
         {entries(numbers).map(([key, texts]) => (
@@ -98,8 +107,7 @@ export default function EthernetOptions(props: TypeFieldsProps<EthernetValues>) 
             key={key}
             {...texts}
             inputMode="numeric"
-            value={interrupts[key]}
-            onChange={(value) => update({ interrupts: { ...interrupts, [key]: value } })}
+            {...interrupt(key)}
             error={numberError(interrupts[key], 0, INTERRUPT_LIMITS[key])}
           />
         ))}
@@ -120,6 +128,7 @@ export default function EthernetOptions(props: TypeFieldsProps<EthernetValues>) 
             options={speedOptions(card?.modes)}
             labels={Object.fromEntries([...speedOptions(), '1000/half'].map((mode) => [mode, speedLabel(mode)]))}
             empty="Automatic"
+            {...field('speed')}
             value={fixedSpeed(values)}
             onChange={(mode) => update(withFixedSpeed(mode))}
             hint="Automatic is right for nearly all devices. Fix the speed only if the other side has a fixed one too: if the two differ, the link goes down or gets very slow."
@@ -134,8 +143,7 @@ export default function EthernetOptions(props: TypeFieldsProps<EthernetValues>) 
           )}
           <CheckField
             label="No flow control"
-            value={values.noFlowControl}
-            onChange={(noFlowControl) => update({ noFlowControl })}
+            {...field('noFlowControl')}
             hint="Usually, a device that can't keep up asks the other side to pause. VyOS rejects this option if the card can't switch it."
           />
         </Stack>
@@ -147,18 +155,12 @@ export default function EthernetOptions(props: TypeFieldsProps<EthernetValues>) 
       >
         <Stack gap="xs">
           {OFFLOADS.map((key) => (
-            <CheckField
-              key={key}
-              {...OFFLOAD_LABELS[key]}
-              value={offloads[key]}
-              onChange={(value) => update({ offloads: { ...offloads, [key]: value } })}
-            />
+            <CheckField key={key} {...OFFLOAD_LABELS[key]} {...offload(key)} />
           ))}
           <CheckField
             label="Card as a switch (switchdev)"
-            value={values.switchdev}
-            onChange={(switchdev) => update({ switchdev })}
-            hint="Only for cards that can forward between virtual machines themselves. VyOS 2025.11 does not have this option."
+            {...field('switchdev')}
+            hint="Only for cards that can forward between virtual machines themselves."
           />
           {cantSwitch && cantSwitch.length > 0 && (
             <Text size="xs" c="dimmed">
@@ -175,8 +177,7 @@ export default function EthernetOptions(props: TypeFieldsProps<EthernetValues>) 
             label="Incoming packets"
             inputMode="numeric"
             placeholder={card?.ringRxMax ? `up to ${card.ringRxMax}` : 'unchanged'}
-            value={values.ringRx}
-            onChange={(ringRx) => update({ ringRx })}
+            {...field('ringRx')}
             error={ringError(values.ringRx, card?.ringRxMax)}
             hint="How many packets can wait for the CPU. More helps if packets get lost under load. After you remove the number, the size stays until the router restarts."
           />
@@ -184,8 +185,7 @@ export default function EthernetOptions(props: TypeFieldsProps<EthernetValues>) 
             label="Outgoing packets"
             inputMode="numeric"
             placeholder={card?.ringTxMax ? `up to ${card.ringTxMax}` : 'unchanged'}
-            value={values.ringTx}
-            onChange={(ringTx) => update({ ringTx })}
+            {...field('ringTx')}
             error={ringError(values.ringTx, card?.ringTxMax)}
           />
         </SimpleGrid>
@@ -194,7 +194,7 @@ export default function EthernetOptions(props: TypeFieldsProps<EthernetValues>) 
       <OptionalFieldset legend="Interrupts (coalescing)" empty={areInterruptsEmpty(interrupts)}>
         <Stack gap="xs">
           <Text size="xs" c="dimmed">
-            VyOS 2025.11 does not have these options. Later versions ignore or reject what the card can't do.
+            VyOS ignores or rejects what the card can't do.
           </Text>
           {interruptFields(COMMON_FLAGS, COMMON_NUMBERS)}
           <OptionalFieldset
@@ -215,8 +215,7 @@ export default function EthernetOptions(props: TypeFieldsProps<EthernetValues>) 
       <OptionalFieldset legend="EVPN multihoming" empty={!values.evpnUplink}>
         <CheckField
           label="Leads to the VXLAN network (uplink)"
-          value={values.evpnUplink}
-          onChange={(evpnUplink) => update({ evpnUplink })}
+          {...field('evpnUplink')}
           hint="If all uplinks are down, the router also takes down its links to the devices, so that they use another router."
         />
       </OptionalFieldset>

@@ -69,7 +69,7 @@ const UNUSED = 'VyOS stores this value, but the current versions do nothing with
 
 /** The less common options of a PPPoE connection. */
 export function PppoeOptions(props: Props) {
-  const { name, values, update, submitted } = props
+  const { name, values, update, submitted, hasField } = props
   const { mtu, mru, noPeerDns, noDefaultRoute, routeDistance, onDemand, idleTimeout, holdoff, vrf, addresses } = values
   const { serviceName, concentrator, hostUniq, localAddress, remoteAddress } = values
   const field = fieldOf(props)
@@ -200,11 +200,12 @@ export function PppoeOptions(props: Props) {
         onChange={(on) => update({ addresses: on ? ['dhcpv6'] : [] })}
         hint="Only if your provider says so. Most use SLAAC, which is in the IPv6 options."
       />
-      <DhcpClientFields values={values} update={update} submitted={submitted} isPppoe />
+      <DhcpClientFields values={values} update={update} hasField={hasField} submitted={submitted} isPppoe />
       <InterfaceOptionFields
         name={name}
         values={values}
         update={update}
+        hasField={hasField}
         without={[
           'arpCacheTimeout',
           'directedBroadcast',

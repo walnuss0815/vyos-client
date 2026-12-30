@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import NtpPage from './NtpPage'
 
 const SERVICE = {
@@ -178,5 +178,47 @@ describe('NtpPage', () => {
     renderWithProviders(<NtpPage />)
     expect(await screen.findByText('Failed to load the NTP status.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add server' })).toBeInTheDocument()
+  })
+})
+
+describe('NtpPage on VyOS 2025.11', () => {
+  const ntp = ['allow-client address', 'interface', 'leap-second', 'listen-address', 'vrf']
+  const ofServer = ['noselect', 'nts', 'pool', 'prefer']
+  beforeEach(() =>
+    routerHas([...ntp, ...ofServer.map((option) => `server * ${option}`)].map((option) => `service ntp ${option}`)),
+  )
+
+  it('has only the settings that it knows', async () => {
+    renderWithProviders(<NtpPage />)
+    await screen.findByText('192.0.2.1')
+    const form = within(screen.getByRole('form', { name: 'NTP settings' }))
+    expect(form.getAllByRole('group').map((group) => group.querySelector('legend')?.textContent)).toEqual([
+      'Time for other devices',
+    ])
+    expect(form.getAllByRole('combobox').map((input) => (input as HTMLInputElement).labels?.[0].textContent)).toEqual([
+      'Allowed clients',
+      'Listen addresses',
+      'Listen interface',
+      'VRF',
+      'Leap seconds',
+    ])
+    expect(form.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(form.queryByRole('checkbox')).not.toBeInTheDocument()
+  })
+
+  it('has only the options of a server that it knows', async () => {
+    renderWithProviders(<NtpPage />)
+    await screen.findByText('192.0.2.1')
+    await click('Add server')
+    expect(drawer().getAllByRole('checkbox').map((box) => (box as HTMLInputElement).labels?.[0].textContent)).toEqual([
+      'Pool of servers',
+      'Preferred',
+      'Encrypted with NTS',
+      'Only watch',
+    ])
+    expect(drawer().queryByText('Time between requests')).not.toBeInTheDocument()
+    await fill(field('Server'), 'time.example.com')
+    await queueDrawer()
+    expect(queuedOps()).toEqual([{ op: 'set', path: [...PATH, 'server', 'time.example.com'] }])
   })
 })

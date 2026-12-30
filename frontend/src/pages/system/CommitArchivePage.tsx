@@ -141,7 +141,7 @@ function LocationUrls({ urls }: { urls: QueuedNode<{ urls: string[] }> }) {
           )
         }
       >
-        {({ values: { entries }, update, submitted }) => (
+        {({ values: { entries }, update, submitted, hasField }) => (
           <EntriesField
             legend="Servers"
             entryName="destination"
@@ -163,6 +163,7 @@ function LocationUrls({ urls }: { urls: QueuedNode<{ urls: string[] }> }) {
                   values={entry}
                   update={(key, value) => change({ [key]: value })}
                   submitted={submitted}
+                  hasField={hasField}
                   named={false}
                 />
               )

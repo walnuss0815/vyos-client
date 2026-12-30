@@ -2,9 +2,12 @@ import { MantineProvider } from '@mantine/core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, type RenderOptions } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
 import type { ReactElement, ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { theme } from '../lib/mantineTheme'
+import type { OptionTree } from '../lib/routerOptions'
+import { server } from './mocks/server'
 
 /** A fresh, retry-disabled QueryClient per call, so tests don't share
  * cache state or wait through React Query's default retry/backoff. */
@@ -38,6 +41,14 @@ export function renderWithProviders(
   }
 
   return { queryClient, ...render(ui, { wrapper: Wrapper, ...renderOptions }) }
+}
+
+/** Lets the router have only these options, such as `interfaces ethernet * mtu`,
+ * or an unknown set of them. Fields that it lacks disappear once this is loaded. */
+export function routerHas(paths: string[] | null) {
+  const options: OptionTree = {}
+  for (const path of paths ?? []) path.split(' ').reduce((node, name) => (node[name] ??= {}), options)
+  server.use(http.get('/api/config/options', () => HttpResponse.json({ version: '1.5-rolling', options: paths && options })))
 }
 
 /** Replaces the text of a field in one step. Typing renders the whole form

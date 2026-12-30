@@ -28,13 +28,14 @@ export default function DummyPage() {
   )
 }
 
-function DummyOptions({ name, values, update }: TypeFieldsProps<DummyValues>) {
+function DummyOptions({ name, values, update, hasField }: TypeFieldsProps<DummyValues>) {
   return (
     <>
       <InterfaceOptionFields
         name={name}
         values={values}
         update={update}
+        hasField={hasField}
         without={[
           'mssIpv4',
           'mssIpv6',

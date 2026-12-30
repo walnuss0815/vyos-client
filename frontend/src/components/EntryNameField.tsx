@@ -13,6 +13,8 @@ interface EntryNameFieldProps {
   /** What is wrong with a name that isn't empty. */
   check?: (name: string) => string | false | undefined
   hint?: string
+  /** For an option that the router lacks, see fieldOf. */
+  hidden?: boolean
 }
 
 /** The name of an entry of an EntriesField. */

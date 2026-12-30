@@ -10,6 +10,7 @@ import OptionalFieldset from '../../components/OptionalFieldset'
 import Section from '../../components/Section'
 import TextField from '../../components/TextField'
 import { useFirewallConfig } from '../../hooks/useFirewallConfig'
+import { useOps } from '../../hooks/useOps'
 import { newNameError } from '../../lib/fieldChecks'
 import { firewallNameError, rulesetPath, rulesetTitle } from '../../lib/firewallParse'
 import {
@@ -199,7 +200,7 @@ function AddRuleset({ noun, rulesets, onClose }: AddRulesetProps) {
 
   const id = nameInput.trim()
   const ref = { id, kind: 'custom', family } as const
-  const ops = rulesetToOps(ref, undefined, values)
+  const { ops, hasField } = useOps(() => rulesetToOps(ref, undefined, values))
 
   function nameError() {
     const sameFamily = rulesets.filter((other) => other.family === family).map((other) => ({ ...other, name: other.id }))
@@ -245,6 +246,7 @@ function AddRuleset({ noun, rulesets, onClose }: AddRulesetProps) {
                 values={values}
                 update={(key, value) => setValues((v) => ({ ...v, [key]: value }))}
                 submitted={submitted}
+                hasField={hasField}
               />
             </Stack>
           </Fieldset>

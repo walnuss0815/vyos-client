@@ -1,5 +1,6 @@
 import { Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
+import { useOps } from '../../hooks/useOps'
 import { usePolicyNames } from '../../hooks/usePolicyNames'
 import { descriptionError, numberError } from '../../lib/fieldChecks'
 import { fieldOf, missingError } from '../../lib/formFields'
@@ -36,7 +37,7 @@ export default function RouteMapRuleForm({ kind, list, rule, rules, onClose }: P
 
   const number = numberInput.trim()
   const target = `${kind} ${list} rule ${number}`
-  const ops = routeMapRuleToOps({ list, number }, rule, values)
+  const { ops, hasField } = useOps(() => routeMapRuleToOps({ list, number }, rule, values))
   const { action, call, goto, next, continueWith } = values
   // `continue` is an older way to write the same. Once it is emptied, the field
   // is for the usual one.
@@ -45,8 +46,8 @@ export default function RouteMapRuleForm({ kind, list, rule, rules, onClose }: P
 
   const update = <K extends keyof RouteMapRuleValues>(key: K, value: RouteMapRuleValues[K]) =>
     setValues((v) => ({ ...v, [key]: value }))
-  const field = fieldOf({ values, update })
-  const form = { values, update, submitted: false }
+  const form = { values, update, submitted: false, hasField }
+  const field = fieldOf(form)
 
   function actionError(submitted: boolean) {
     if (submitted && !action) return 'Choose an action.'

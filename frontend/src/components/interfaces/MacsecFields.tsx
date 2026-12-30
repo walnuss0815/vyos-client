@@ -180,7 +180,7 @@ export function MacsecFields(props: Props) {
 }
 
 export function MacsecOptions(props: Props) {
-  const { name, values, update, submitted } = props
+  const { name, values, update, submitted, hasField } = props
   const { replayWindow, priority, keys } = values
   const field = typeFields(props, {
     replayWindow: replayWindowError(replayWindow),
@@ -208,8 +208,8 @@ export function MacsecOptions(props: Props) {
           )}
         </SimpleGrid>
       </OptionalFieldset>
-      <DhcpClientFields values={values} update={update} submitted={submitted} />
-      <InterfaceOptionFields name={name} values={values} update={update} without={['noLinkDetect']} />
+      <DhcpClientFields values={values} update={update} hasField={hasField} submitted={submitted} />
+      <InterfaceOptionFields name={name} values={values} update={update} hasField={hasField} without={['noLinkDetect']} />
     </>
   )
 }
