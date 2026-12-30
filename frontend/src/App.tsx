@@ -158,6 +158,10 @@ const SystemIpOptionsPage = lazyPage(() => import('./pages/system/IpOptionsPage'
 const LoginOptionsPage = lazyPage(() => import('./pages/system/LoginOptionsPage'))
 const ProtocolsMorePage = lazyPage(() => import('./pages/routing/MorePage'))
 const BfdPage = lazyPage(() => import('./pages/routing/BfdPage'))
+const RipPage = lazyPage(() => import('./pages/routing/RipPage'))
+const RipngPage = lazyPage(() => import('./pages/routing/RipngPage'))
+const BabelPage = lazyPage(() => import('./pages/routing/BabelPage'))
+const RpkiPage = lazyPage(() => import('./pages/routing/RpkiPage'))
 const IgmpProxyPage = lazyPage(() => import('./pages/routing/IgmpProxyPage'))
 const SystemMorePage = lazyPage(() => import('./pages/system/MorePage'))
 const SystemOptionsPage = lazyPage(() => import('./pages/system/OptionsPage'))
@@ -275,7 +279,11 @@ export default function App() {
             <Route path="more" element={<MoreLayout to="/protocols/more" pages={MORE_PAGES.protocols} />}>
               <Route index element={<ProtocolsMorePage />} />
               <Route path="bfd" element={<BfdPage />} />
+              <Route path="rip" element={<RipPage />} />
+              <Route path="ripng" element={<RipngPage />} />
+              <Route path="babel" element={<BabelPage />} />
               <Route path="igmp-proxy" element={<IgmpProxyPage />} />
+              <Route path="rpki" element={<RpkiPage />} />
             </Route>
           </Route>
           <Route path="/protocols/bgp" element={<BgpLayout />}>

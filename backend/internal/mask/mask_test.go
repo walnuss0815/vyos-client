@@ -302,6 +302,11 @@ func TestIsMaskedPath_SensitivePaths(t *testing.T) {
 		"service dns forwarding authoritative-domain example.com records spf auth value":               false,
 		"service dns forwarding authoritative-domain example.com records txt password":                 true,
 		"container name records environment default._domainkey value":                                  true,
+
+		"protocols rpki cache 192.0.2.4 ssh key":              false,
+		"vrf name red protocols rpki cache 192.0.2.4 ssh key": false,
+		"pki openssh cachekey private key":                    true,
+		"protocols rip interface eth1 authentication md5 1":   false,
 	} {
 		if got := mask.IsMaskedPath(strings.Fields(path)); got != want {
 			t.Errorf("IsMaskedPath(%s) = %v, want %v", path, got, want)
@@ -339,6 +344,8 @@ func TestVPNSecretsAreMasked(t *testing.T) {
 		"vpn ipsec profile offices authentication pre-shared-secret",
 		"vpn ipsec authentication ppk offices secret",
 		"protocols nhrp tunnel tun0 authentication",
+		"protocols rip interface eth1 authentication plaintext-password",
+		"protocols rip interface eth1 authentication md5 1 password",
 	} {
 		words := strings.Fields(path)
 		last := len(words) - 1

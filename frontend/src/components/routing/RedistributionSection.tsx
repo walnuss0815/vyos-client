@@ -36,7 +36,9 @@ interface RedistributionSectionProps {
   sources: string[]
   /** What to know about some of them. */
   sourceHints?: Record<string, string>
-  maxMetric: number
+  /** Without it, a source has no options at all, like in Babel. */
+  maxMetric?: number
+  minMetric?: number
   /** Whether each source has a metric type, like in OSPF. */
   metricTypes?: boolean
   /** Whether the form has route maps. */
@@ -51,8 +53,8 @@ interface RedistributionSectionProps {
 
 const columns: Column<Redistribution>[] = [
   { label: 'Source', render: (entry) => entry.source, compare: (a, b) => compareNames(a.source, b.source), mono: true },
-  { label: 'Metric', render: (entry) => entry.metric || 'default' },
 ]
+const metricColumn: Column<Redistribution> = { label: 'Metric', render: (entry) => entry.metric || 'default' }
 const metricTypeColumn: Column<Redistribution> = { label: 'Metric type', render: (entry) => entry.metricType || '2' }
 const routeMapColumn: Column<Redistribution> = { label: 'Route map', render: (entry) => entry.routeMap, mono: true }
 
@@ -65,7 +67,7 @@ export default function RedistributionSection({
   rows,
   ...props
 }: RedistributionSectionProps) {
-  const { protocol, path, metricTypes, routeMaps } = props
+  const { protocol, path, maxMetric, metricTypes, routeMaps } = props
   const [form, setForm] = useState<{ entry?: Redistribution }>()
 
   const entries = rows(
@@ -86,12 +88,12 @@ export default function RedistributionSection({
       <DataTable
         rows={entries}
         rowKey={(entry) => entry.source}
-        columns={[...columns, ...(metricTypes ? [metricTypeColumn] : []), ...(routeMaps ? [routeMapColumn] : [])]}
+        columns={[...columns, ...(maxMetric ? [metricColumn] : []), ...(metricTypes ? [metricTypeColumn] : []), ...(routeMaps ? [routeMapColumn] : [])]}
         actions={(entry) => {
           const target = `${protocol} redistribution of ${entry.source}`
           return (
             <>
-              {entry.queued !== 'deleted' && (
+              {entry.queued !== 'deleted' && maxMetric && (
                 <RowAction kind="edit" target={target} onClick={() => setForm({ entry })} />
               )}
               <DeleteAction row={entry} path={redistributionPath(path, entry.source)} target={target} />
@@ -118,6 +120,7 @@ function SourceForm({
   sources,
   sourceHints = {},
   maxMetric,
+  minMetric = 0,
   metricTypes,
   routeMaps,
   needsRouteMaps,
@@ -178,25 +181,27 @@ function SourceForm({
               hint={tables}
             />
           )}
-          <SimpleGrid cols={2} spacing="xs">
-            <TextField
-              label="Metric"
-              data-autofocus={entry ? true : undefined}
-              inputMode="numeric"
-              placeholder="default"
-              {...field('metric')}
-              error={numberError(values.metric, 0, maxMetric)}
-            />
-            {metricTypes && (
-              <SelectField
-                label="Metric type"
-                options={['1', '2']}
-                empty="Default (2)"
-                {...field('metricType')}
-                hint={METRIC_TYPE_HINT}
+          {maxMetric && (
+            <SimpleGrid cols={2} spacing="xs">
+              <TextField
+                label="Metric"
+                data-autofocus={entry ? true : undefined}
+                inputMode="numeric"
+                placeholder="default"
+                {...field('metric')}
+                error={numberError(values.metric, minMetric, maxMetric)}
               />
-            )}
-          </SimpleGrid>
+              {metricTypes && (
+                <SelectField
+                  label="Metric type"
+                  options={['1', '2']}
+                  empty="Default (2)"
+                  {...field('metricType')}
+                  hint={METRIC_TYPE_HINT}
+                />
+              )}
+            </SimpleGrid>
+          )}
           {routeMaps && (
             <PolicyNameField
               label="Route map"

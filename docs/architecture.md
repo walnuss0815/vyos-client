@@ -272,6 +272,7 @@ different VyOS REST endpoints and never conflated:
 - **Operational data** (`GET /api/system/info`, `/api/system/resources`,
   `/api/interfaces`, `/api/neighbors/{family}`, `/api/routes`,
   `/api/protocols/bfd/sessions`, `/api/protocols/igmp-proxy/status`,
+  `/api/protocols/{rip,ripng,babel}/neighbors`, `/api/protocols/rpki/connections`,
   `/api/dhcp/leases`, `/api/dhcpv6/leases`, `/api/dhcp/client-leases`,
   `/api/container/states`, `/api/vpn/ipsec/tunnels`, `/api/interfaces/wireguard`,
   `/api/interfaces/openvpn`, `/api/vpn/dmvpn/peers`,
@@ -1538,6 +1539,38 @@ with two routers, one of them in a VRF, on the oldest supported release and on r
 
 The live neighbors of a VRF come from `show ip ospf vrf <name> neighbor json` and the same
 for OSPFv3, which has no JSON.
+
+## RIP, RIPng, Babel and RPKI: what VyOS really does
+
+Checked on the oldest supported release, the newest Stream release and rolling, with a
+second router for RIP, RIPng and Babel, and with a small RPKI cache:
+
+- RIP and RIPng ignore the distribute lists for all interfaces: `show ip rip status`
+  names them, but every route passes, in both directions. Those of single interfaces work.
+  The form says so. Babel uses both.
+- An empty `default-information` node announces the default route too, so the app deletes
+  the whole node.
+- Rolling rejects `passive-interface default` together with single interfaces, and the
+  failed commit leaves FRR with half of the settings. Older releases accept it.
+- `network-distance` compares the address of the neighbor. Its access list never
+  reaches FRR.
+- VyOS doesn't check whether the lists of single interfaces exist, for RIP also not the
+  prefix list for accepted routes. FRR filters nothing with a list that doesn't exist.
+- After poison reverse is switched off, FRR runs without split horizon until the next
+  commit that changes a routing protocol: RIPng on all versions, RIP on 2025.11.
+- RIP counts refused packets, such as those with another password, but keeps the
+  neighbor in the list. There is no other sign of a wrong password.
+- FRR treats every interface of Babel as wireless unless the type is wired. VyOS calls
+  that "automatic".
+- When an interface is removed from Babel and added again, no IPv4 routes were exchanged
+  over it on rolling until its IPv4 address was removed and added again.
+- FRR rejects an RPKI `expire-interval` that is shorter than the `polling-period`, also if
+  one of them is the default. VyOS wants a port and a unique preference for each cache.
+- An RPKI cache over SSH never connected: VyOS writes the public part of the key to the file
+  in which FRR looks for the keys of known servers. Neither the own key nor that of the
+  server helps.
+- The name of the SSH key for a cache is in a node called `key`. It is an exception from the
+  masking, because it only names an entry of the PKI.
 
 ## Route maps and access lists: what FRR does with them
 

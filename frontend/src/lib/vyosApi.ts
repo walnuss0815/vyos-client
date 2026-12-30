@@ -1002,6 +1002,40 @@ export function getBfdSessions(): Promise<{ sessions: BfdSession[] }> {
   return apiRequest('/api/protocols/bfd/sessions')
 }
 
+/** A router that sends RIP or RIPng packets to this one. */
+export interface RipNeighbor {
+  address: string
+  /** Refused, for example for a wrong password. */
+  badPackets: number
+  badRoutes: number
+  /** How long ago its last packet came, by the clock of the router. */
+  lastHeard: string
+}
+
+export function getRipNeighbors(version: 'rip' | 'ripng'): Promise<{ neighbors: RipNeighbor[] }> {
+  return apiRequest(`/api/protocols/${version}/neighbors`)
+}
+
+export interface BabelNeighbor {
+  address: string
+  interface: string
+  /** "oneWay" if the neighbor doesn't hear this router. */
+  state: 'connected' | 'oneWay' | 'lost'
+  cost: number
+  /** In milliseconds, or 0 if it isn't measured. */
+  rtt: number
+}
+
+export function getBabelNeighbors(): Promise<{ neighbors: BabelNeighbor[] }> {
+  return apiRequest('/api/protocols/babel/neighbors')
+}
+
+/** The RPKI caches that are connected now, of a VRF or with '' of the router
+ * itself. */
+export function getRpkiConnections(vrf: string): Promise<{ connected: { host: string; port: string }[] }> {
+  return apiRequest('/api/protocols/rpki/connections', { query: { vrf: vrf || undefined } })
+}
+
 export interface IgmpProxyStatus {
   /** False if it is paused or has given up. */
   running: boolean

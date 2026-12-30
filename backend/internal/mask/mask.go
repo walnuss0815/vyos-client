@@ -149,11 +149,16 @@ func endsLike(path []string, ends [][]string) bool {
 // shape. Checking only the last segments (not the leaf's whole
 // ancestry beyond that) is deliberate: it keeps this correct
 // regardless of how deep the tag-node collection itself is nested.
+//
+// The publicValuePaths are exceptions from all of this.
 func IsMaskedPath(path []string) bool {
+	if endsLike(path, publicValuePaths) {
+		return false
+	}
 	if IsSensitivePath(path) || endsLike(path, sensitivePaths) || endsLike(path, sensitiveURLPaths) || endsLike(path, sensitiveOptionPaths) {
 		return true
 	}
-	if len(path) < 2 || path[len(path)-1] != "value" || endsLike(path, publicValuePaths) {
+	if len(path) < 2 || path[len(path)-1] != "value" {
 		return false
 	}
 	return IsSensitiveIdentifier(path[len(path)-2])

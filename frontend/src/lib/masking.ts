@@ -57,11 +57,13 @@ function endsLike(path: string[], ends: string[][]): boolean {
  * isSensitivePath: also catches the generic "value" leaf of a
  * tag-node collection (container/event-handler environment
  * variables, labels, sysctl parameters, ...) whose own identifier -
- * the second-to-last path segment - looks sensitive. */
+ * the second-to-last path segment - looks sensitive. The
+ * publicValuePaths are exceptions from all of this. */
 export function isMaskedPath(path: string[]): boolean {
+  if (endsLike(path, publicValuePaths)) return false
   if (isSensitivePath(path) || [sensitivePaths, sensitiveUrlPaths, sensitiveOptionPaths].some((ends) => endsLike(path, ends)))
     return true
-  if (path.length < 2 || path[path.length - 1] !== 'value' || endsLike(path, publicValuePaths)) return false
+  if (path.length < 2 || path[path.length - 1] !== 'value') return false
   return isSensitiveIdentifier(path[path.length - 2])
 }
 

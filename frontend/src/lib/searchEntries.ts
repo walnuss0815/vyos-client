@@ -62,6 +62,18 @@ const ROWS: Row[] = [
   ['protocols static neighbor-proxy nd *', 'Neighbor proxy $1', '/interfaces/neighbors'],
   ['protocols bfd profile *', 'BFD profile $1', '/protocols/more/bfd'],
   ['protocols bfd peer *', 'BFD peer $1', '/protocols/more/bfd'],
+  ...[
+    ['rip', 'RIP'],
+    ['ripng', 'RIPng'],
+    ['babel', 'Babel'],
+  ].flatMap(([node, label]): Row[] => [
+    [`protocols ${node}`, `${label} settings`, `/protocols/more/${node}`],
+    [`protocols ${node} interface *`, `${label} interface $1`, `/protocols/more/${node}`],
+  ]),
+  ['protocols rpki', 'RPKI settings', '/protocols/more/rpki'],
+  ['protocols rpki cache *', 'RPKI cache $1', '/protocols/more/rpki'],
+  ['vrf name * protocols rpki', 'VRF $1 RPKI settings', '/protocols/more/rpki?vrf=$1'],
+  ['vrf name * protocols rpki cache *', 'VRF $1 RPKI cache $2', '/protocols/more/rpki?vrf=$1'],
   ['protocols igmp-proxy', 'IGMP proxy', '/protocols/more/igmp-proxy'],
   ['protocols igmp-proxy interface *', 'IGMP proxy interface $1', '/protocols/more/igmp-proxy'],
   ['protocols failover route *', 'Failover route $1', '/protocols/failover'],

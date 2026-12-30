@@ -41,6 +41,10 @@ export const OTHER_WORDS: Record<string, string> = {
   '/protocols/bgp/settings':
     'router id system as timers best path multipath ecmp med local preference distance dampening confederation graceful restart route reflector listen range dynamic neighbors bmp monitoring',
   '/protocols/more/bfd': 'bidirectional detection fast failover neighbor lost bgp ospf static route timers',
+  '/protocols/more/rip': 'routing information protocol rfc 2453 neighbors distribute list md5 password old router',
+  '/protocols/more/ripng': 'rip ipv6 routing information protocol neighbors distribute list',
+  '/protocols/more/babel': 'mesh wireless wi-fi routing neighbors rtt diversity distribute list',
+  '/protocols/more/rpki': 'bgp route origin validation roa cache validator rtr hijack routinator invalid',
   '/protocols/more/igmp-proxy': 'iptv tv television multicast igmpproxy provider streaming entertain upstream downstream',
   '/firewall/rulesets': 'rules connection state rate limit log countries geoip asn raw prerouting notrack untracked bridge firewall layer 2 mac vlan ethernet',
   '/firewall/groups': 'aliases block list url remote dynamic nested port knocking',

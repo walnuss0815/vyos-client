@@ -194,6 +194,10 @@ export const handlers = [
     return HttpResponse.json({ running: true, interfaces: [], groups: [] })
   }),
 
+  http.get('/api/protocols/rpki/connections', () => {
+    return HttpResponse.json({ connected: [] })
+  }),
+
   http.get('/api/access-addresses', () => {
     return HttpResponse.json({ client: '', clientRoute: '', clientGateways: [], gateways: [], incomplete: false })
   }),

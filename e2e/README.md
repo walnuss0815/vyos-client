@@ -329,6 +329,9 @@ lines, of which the first fails behind its gateway, and static routes of the VRF
 `routing-more.spec.ts` (a static route that disappears when BFD notices a loss, fixed ARP
 entries and the neighbor proxy, and multicast that the IGMP proxy forwards from one VRF to
 another, created, changed and deleted),
+`routing-rip-babel-rpki.spec.ts` (filtered routes that a second routing service in a network
+namespace really exchanges over RIP with a key, RIPng and Babel, a wrong key, and RPKI data
+from a small cache of the test, created, changed and deleted),
 `firewall.spec.ts` (an IPv4
 and an IPv6 ruleset with rules, a move, an IPv6 group and global options,
 created, changed and deleted, and the hits of an input rule),
@@ -571,6 +574,8 @@ for the options that it changes.
   answers for everything itself. The parser is tested with examples instead.
 - **Certificates of clients for the HTTPS API aren't covered**, because requiring them
   would cut off the tests and the app.
+- **RPKI over SSH** is only configured, because VyOS doesn't connect that way. That BGP
+  refuses an invalid route isn't tested.
 - **Routing with a second router is only tested inside one VM**: BGP and OSPF
   exchange real routes with a VRF of the same router. A BGP neighbor in the same AS,
   BFD sessions of BGP or OSPF, and a real graceful restart aren't covered.
