@@ -7052,3 +7052,4 @@ vrf name <v> ipv6 protocol <v>
 vrf name <v> ipv6 protocol <v> route-map
 vrf name <v> table
 vrf name <v> vni
+system invented-option
