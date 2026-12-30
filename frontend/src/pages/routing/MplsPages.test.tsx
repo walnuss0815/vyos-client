@@ -314,6 +314,7 @@ describe('Segment routing', () => {
 
   it.each([
     ['2025.11', true],
+    ['2026.02', false],
     ['2026.12.24-0014-rolling', false],
   ])('says for %s whether a locator blocks later commits', async (version, blocks) => {
     load({ 'segment-routing': SR })

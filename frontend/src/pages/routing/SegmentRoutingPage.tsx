@@ -152,7 +152,7 @@ export default function SegmentRoutingPage() {
  * locator in it: FRR shows a "formats" node of its own that can't be deleted. */
 function LocatorTrap({ locators }: { locators: Queued<Srv6Locator>[] }) {
   const { data } = useSystemInfo()
-  if (locators.length === 0 || !data || isSince(data.version, 2026, 11)) return null
+  if (locators.length === 0 || !data || isSince(data.version, 2026, 2)) return null
   return (
     <Alert color="yellow" py="xs" mb="md" title="A locator can block later commits">
       With a locator, older versions of VyOS reject every later commit that changes interfaces, the firewall, routes,

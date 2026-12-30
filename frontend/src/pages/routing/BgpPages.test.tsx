@@ -806,6 +806,30 @@ describe('rare address families', () => {
     expect(screen.getByText('No filter')).toBeInTheDocument()
   })
 
+  const VPN = { 'ipv4-vpn': { network: { '198.51.100.0/24': { rd: '64512:1', label: '100' } } } }
+
+  it.each([
+    ['2025.11', VPN, true],
+    ['2026.03', VPN, true],
+    ['2026.03', BGP['address-family'], false],
+    ['2026.11', VPN, false],
+    ['2026.12.24-0014-rolling', VPN, false],
+  ])('say on %s whether a network for VPNs can block commits', async (version, families, blocks) => {
+    server.use(http.get('/api/system/info', () => HttpResponse.json({ hostname: 'router', version })))
+    load({ bgp: { ...BGP, 'address-family': families } })
+    const { queryClient } = render('networks')
+    await screen.findByText('198.51.100.0/24')
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    expect(screen.queryAllByText(/until you add the network again as it was/)).toHaveLength(blocks ? 1 : 0)
+  })
+
+  it('advise a restart if BGP with a network for VPNs goes', async () => {
+    load({ bgp: { ...BGP, 'address-family': VPN } })
+    render('networks')
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove BGP' }))
+    expect(await screen.findByText(/restart it before you switch BGP on again/)).toBeInTheDocument()
+  })
+
   it('have networks of their own, with a label for VPNs', async () => {
     await openForm('networks', 'Add networks')
     await userEvent.type(choice('Prefixes'), '198.51.100.0/24{Enter}')

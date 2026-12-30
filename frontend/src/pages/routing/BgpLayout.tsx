@@ -13,6 +13,7 @@ import { useRoutesAdvice } from '../../hooks/useRoutesAdvice'
 import { useTabsOfVrf } from '../../hooks/useTabsOfVrf'
 import { useVrfNames } from '../../hooks/useVrfNames'
 import { bgpPath, inVrf } from '../../lib/bgpForm'
+import { bgpNetworkPath, parseBgpNetworks } from '../../lib/bgpNetworkForm'
 import { parseBgpSettings } from '../../lib/bgpSettingsForm'
 import { importersOf, ROUTER } from '../../lib/bgpVrfRoutes'
 import { asString, child } from '../../lib/configTree'
@@ -31,11 +32,14 @@ export function BgpPages() {
 
 /** The pages of one BGP, once it is switched on. */
 function BgpOf({ root, vrf }: { root: string[]; vrf: string }) {
-  const { bgp, node, loaded, isError } = useBgp(root)
+  const { bgp, node, rows, loaded, isError } = useBgp(root)
   const { bgps, committed, isError: isUseUnknown } = useBgpByVrf()
   const advice = useRoutesAdvice(root)
   // VRFs that go with the same commit had BGP until then.
   const hasVrfs = useVrfNames().length > 0 || Object.keys(committed).some((name) => name !== ROUTER)
+  const hasVpnNetworks = rows(parseBgpNetworks, (network) => bgpNetworkPath(root, network)).some(
+    ({ kind }) => kind === 'vpn',
+  )
   const isLast = Object.keys(bgps).every((name) => name === (vrf || ROUTER))
   const vrfs = Object.keys(bgps).filter((name) => name !== ROUTER)
   const [importers, committedImporters] = [bgps, committed].map((all) =>
@@ -86,8 +90,8 @@ function BgpOf({ root, vrf }: { root: string[]; vrf: string }) {
             ? `All BGP sessions end, and the routes from neighbors and other VRFs are gone${advice} ${VRF_ROUTING_STAYS}`
             : 'All BGP sessions end, and the routes from the neighbors are gone. You can lose access to this app, and networks behind this router can become unreachable.',
           isLast &&
-            hasVrfs &&
-            'If VRFs used BGP since the last start of the router, restart it before you switch BGP on again, because the routing service of VyOS can crash otherwise.',
+            (hasVrfs || hasVpnNetworks) &&
+            'If VRFs used BGP or it had networks for VPNs since the last start of the router, restart it before you switch BGP on again, because the routing service of VyOS can crash otherwise.',
         ]
           .filter(Boolean)
           .join(' ')}

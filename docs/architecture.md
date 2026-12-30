@@ -1731,7 +1731,7 @@ works.
   configuration, which fails. That affects routing protocols, static routes, policies,
   interfaces, the firewall and other locators. All changes in the commit that adds the first locator work,
   and so do those in the commit that deletes `segment-routing srv6`. The page warns on
-  versions before 2026.11.
+  versions before 2026.02, where later commits work.
 - VyOS wants an interface with SRv6 even for an empty `srv6` node, so the app deletes it with
   the last locator. An interface without any options accepts SRv6 too.
 - VyOS has no option for the keys of `srv6 hmac`. With `drop`, every packet for a segment
@@ -1934,8 +1934,15 @@ in `bgpForm.ts`: which options each has, and whether a VRF or a peer group can h
 - A neighbor with labeled routes gets the normal networks. Those of
   `ipv4-labeled-unicast` are announced once and are gone when the session restarts.
   Those of `ipv4-multicast` were never announced in tests.
-- A `network` of a VPN needs both `rd` and `label`. VyOS 2025.11 can't change or remove
-  it, except with all of BGP.
+- A `network` of a VPN needs both `rd` and `label`. Before 2026.11, FRR can't change or
+  remove it ("Can't find static route specified"), except with all of BGP. If VyOS
+  runs another script after that of BGP in the same commit, such as for the BGP of a VRF or
+  a system option, that one gets the error, and VyOS forgets the network although FRR keeps
+  it. All later commits that change the FRR configuration then fail, until the network is
+  added again as it was. The page warns on these versions.
+- **Crash:** once the router had a `network` of a VPN, `bgpd` can crash when all of BGP was
+  removed and is switched on again, also if the network was removed before (2026.02 to
+  rolling, in `bgp_config_write_network` or `bgp_static_set`).
 - The routing service rejects `backdoor` for labeled IPv6 and summaries for multicast
   IPv6. VyOS 2025.11 accepts such a summary, and then no other change of BGP.
 - Received flowspec rules showed as "not installed in PBR" in all tests.
