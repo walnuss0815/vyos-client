@@ -115,6 +115,19 @@ describe('isisSettingsToOps', () => {
     )
   })
 
+  it('deletes the node of segment routing with the last option or prefix', () => {
+    const off = [{ op: 'delete', path: path('segment-routing') }]
+    const depth = parse({ 'segment-routing': { 'maximum-label-depth': '8' } })
+    expect(toOps(depth, { labelDepth: '' })).toEqual(off)
+    const prefix = parse({ 'segment-routing': { prefix: { '192.0.2.1/32': { index: { value: '1' } } } } })
+    expect(toOps(prefix, { segments: [] })).toEqual(off)
+    expect(toOps(prefix, { segments: [], labelDepth: '8' })).toEqual([
+      { op: 'set', path: path('segment-routing', 'maximum-label-depth'), value: '8' },
+      { op: 'delete', path: path('segment-routing', 'prefix', '192.0.2.1/32') },
+    ])
+    expect(toOps(depth, { labelDepth: '', overload: true })).toEqual([{ op: 'set', path: path('set-overload-bit') }, ...off])
+  })
+
   it('changes the lists', () => {
     const before = parse(FULL)
     expect(

@@ -104,7 +104,7 @@ describe('IS-IS', () => {
     await fill(choice('Interface'), '')
     await click('Cancel')
     await click('Remove IS-IS in VRF red')
-    expect(screen.getByRole('dialog')).toHaveTextContent(/until then, it keeps its neighbors/)
+    expect(screen.getByRole('dialog')).toHaveTextContent(/until the next commit that adds or changes something/)
   })
 
   it('protects an interface with a password that is never shown', async () => {
@@ -121,6 +121,39 @@ describe('IS-IS', () => {
     await queueDrawer()
     expect(queuedOps()).toEqual([{ op: 'set', path: isis('interface', 'eth1', 'password', 'md5'), value: 'hunter2' }])
     expect(document.body).not.toHaveTextContent('hunter2')
+  })
+
+  it('warns about nothing if no neighbor is lost', async () => {
+    load({ protocols: { isis: { ...on, interface: { eth1: { 'circuit-type': 'level-1' }, lo: {} } } } })
+    renderWithProviders(<IsisPage />)
+    expect(await rowsOf('Interfaces')).toEqual(['eth1Level 110defaultnone', 'loPassiveas in the settings10defaultnone'])
+    await click('Edit IS-IS interface eth1')
+    await userEvent.selectOptions(choice('Neighbors in'), 'level-1-2')
+    expect(screen.queryByText(/are lost/)).not.toBeInTheDocument()
+    await userEvent.selectOptions(choice('Neighbors in'), 'level-2-only')
+    expect(screen.getByText(/neighbors on eth1 are lost/)).toBeInTheDocument()
+    await userEvent.selectOptions(choice('Neighbors in'), 'level-1')
+    await click('Cancel')
+    await click('Edit IS-IS interface lo')
+    await userEvent.click(check('Point-to-point'))
+    expect(screen.queryByText(/are lost/)).not.toBeInTheDocument()
+    await userEvent.click(check('Point-to-point'))
+    await click('Cancel')
+    await click('Delete IS-IS interface lo')
+    expect(queuedOps()).toEqual([{ op: 'delete', path: isis('interface', 'lo') }])
+  })
+
+  it('forgets the tunnel of LFA with another method', async () => {
+    load({ protocols: { isis: on } })
+    renderWithProviders(<IsisPage />)
+    await click('Edit IS-IS interface eth1')
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Backup routes' }))
+    await userEvent.selectOptions(choice('If this link fails, level 1'), 'Another neighbor takes over (LFA)')
+    await userEvent.click(check('Also through a tunnel to a farther router, level 1'))
+    await userEvent.selectOptions(choice('If this link fails, level 1'), 'Any other way, with labels (TI-LFA)')
+    expect(screen.queryByRole('checkbox', { name: /Also through a tunnel/ })).not.toBeInTheDocument()
+    await queueDrawer()
+    expect(queuedOps()).toEqual([{ op: 'set', path: isis('interface', 'eth1', 'fast-reroute', 'ti-lfa', 'level-1') }])
   })
 
   it('warns before neighbors are lost', async () => {

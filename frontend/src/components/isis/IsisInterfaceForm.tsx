@@ -4,15 +4,18 @@ import { numberError } from '../../lib/fieldChecks'
 import { fieldOf, updateAll, type FormState } from '../../lib/formFields'
 import {
   blankIsisInterface,
+  dropsLevel,
   ISIS_LEVEL_NAMES,
   ISIS_LEVELS,
   isisInterfaceToOps,
-  isisLossWarning,
+  isIsisPassive,
+  withRerouteMethod,
   type IsisInterface,
   type IsisLevel,
   type IsisReroute,
 } from '../../lib/isisForm'
 import type { Queued } from '../../lib/queuedRows'
+import { neighborLossWarning } from '../../lib/routingNeighborState'
 import OptionGroup from '../bgp/OptionGroup'
 import CheckField from '../CheckField'
 import EntryDrawer from '../EntryDrawer'
@@ -31,6 +34,8 @@ interface IsisInterfaceFormProps {
   /** Such as "IS-IS in VRF red". */
   area: string
   vrf?: string
+  /** Those that the router has. */
+  levels?: string[]
   /** Where an interface is in the configuration. */
   path: (name: string) => string[]
   iface?: Queued<IsisInterface>
@@ -45,6 +50,7 @@ export default function IsisInterfaceForm({
   protocol,
   area,
   vrf = '',
+  levels = [],
   path,
   iface,
   interfaces,
@@ -133,7 +139,7 @@ export default function IsisInterfaceForm({
                 {values.bfd && <BfdProfileField {...field('bfdProfile')} />}
               </>
             )}
-            <LostNeighbors {...form} iface={iface} area={area} />
+            <LostNeighbors {...form} iface={iface} area={area} levels={levels} />
 
             <Fieldset legend="Password">
               <IsisPasswordFields
@@ -238,18 +244,23 @@ export default function IsisInterfaceForm({
 }
 
 /** What the change does to the neighbors that are there now. */
-function LostNeighbors({ values, iface, area }: FormState<IsisInterface> & { iface?: Queued<IsisInterface>; area: string }) {
-  if (!iface || iface.queued === 'new' || iface.passive) return
+function LostNeighbors({
+  values,
+  iface,
+  area,
+  levels,
+}: FormState<IsisInterface> & { iface?: Queued<IsisInterface>; area: string; levels: string[] }) {
+  if (!iface || iface.queued === 'new' || isIsisPassive(iface)) return
   if (values.passive) {
     return (
       <Alert color="yellow" py="xs">
-        {isisLossWarning(`${area} routers on ${iface.name}`)}
+        {neighborLossWarning(`${area} routers on ${iface.name}`)}
       </Alert>
     )
   }
   const isOther =
     values.pointToPoint !== iface.pointToPoint ||
-    values.circuitType !== iface.circuitType ||
+    dropsLevel(iface.circuitType, values.circuitType, levels) ||
     values.authentication !== iface.authentication ||
     !!values.password
   return (
@@ -305,7 +316,7 @@ function RerouteFields({ level, vrf, value, onChange }: RerouteFieldsProps) {
         label={`If this link fails${suffix}`}
         choices={{ 'Another neighbor takes over (LFA)': ['lfa'], 'Any other way, with labels (TI-LFA)': ['tiLfa'] }}
         values={{ lfa: value.lfa, tiLfa: value.tiLfa }}
-        onChange={onChange}
+        onChange={(method) => onChange(withRerouteMethod(value, method))}
         empty="Calculate a new way then"
         hint="Traffic changes over at once instead of after a calculation. LFA only finds a way if a neighbor has one that doesn't lead back here. TI-LFA nearly always does, but needs segment routing in the settings."
       />

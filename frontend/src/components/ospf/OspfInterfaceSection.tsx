@@ -13,12 +13,12 @@ import {
   ospfInterfacePath,
   ospfInterfaceToOps,
   ospfInterfaceWarning,
-  ospfLossWarning,
   type OspfArea,
   type OspfInterface,
   type OspfInterfaceValues,
 } from '../../lib/ospfForm'
 import type { Queued } from '../../lib/queuedRows'
+import { neighborLossWarning } from '../../lib/routingNeighborState'
 import { compareNames } from '../../lib/sortable'
 import { queueChanges } from '../../store/pendingChanges'
 import CheckField from '../CheckField'
@@ -262,7 +262,7 @@ function InterfaceForm({
               )}
               {losesNeighbors && (
                 <Alert color="yellow" py="xs">
-                  {ospfLossWarning(`${name} routers on ${ifaceName}`)}
+                  {neighborLossWarning(`${name} routers on ${ifaceName}`)}
                 </Alert>
               )}
               <CheckField

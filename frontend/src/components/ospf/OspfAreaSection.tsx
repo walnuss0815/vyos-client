@@ -9,7 +9,6 @@ import {
   ospfAreaIdError,
   ospfAreaPath,
   ospfAreaToOps,
-  ospfLossWarning,
   type OspfArea,
   type OspfAreaValues,
   type OspfInterface,
@@ -17,6 +16,7 @@ import {
   type OspfVirtualLink,
 } from '../../lib/ospfForm'
 import type { Queued } from '../../lib/queuedRows'
+import { neighborLossWarning } from '../../lib/routingNeighborState'
 import { compareNames } from '../../lib/sortable'
 import { queueChanges } from '../../store/pendingChanges'
 import OptionGroup from '../bgp/OptionGroup'
@@ -104,7 +104,7 @@ export default function OspfAreaSection(props: OspfAreaSectionProps) {
                 row={area}
                 path={ospfAreaPath(base, version, area.id)}
                 target={target}
-                warning={isUsed ? ospfLossWarning(`${name} routers in area ${area.id}`) : undefined}
+                warning={isUsed ? neighborLossWarning(`${name} routers in area ${area.id}`) : undefined}
               />
             </>
           )

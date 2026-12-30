@@ -5,7 +5,6 @@ import {
   OSPF_REDISTRIBUTE_SOURCES,
   ospfAreaPath,
   ospfInterfacePath,
-  ospfLossWarning,
   ospfPath,
   parseOspf,
   parseOspfAreas,
@@ -13,6 +12,7 @@ import {
   type OspfVersion,
 } from '../../lib/ospfForm'
 import { areLabelsStuck, parseOspfSettings } from '../../lib/ospfSettingsForm'
+import { neighborLossWarning } from '../../lib/routingNeighborState'
 import { VRF_ROUTING_STAYS } from '../../lib/vrfForm'
 import LoadState from '../LoadState'
 import RedistributionSection from '../routing/RedistributionSection'
@@ -74,7 +74,7 @@ export default function OspfProcess({ version, base, vrf }: OspfProcessProps) {
         name={name}
         path={path}
         service={ospf}
-        warning={`${areLabelsStuck(settings.committed) ? 'First set the labels of segment routing for all routers to 16000 and 23999 and commit. Otherwise VyOS keeps the old ones, and rejects changes when OSPF is switched on again. ' : ''}${ospfLossWarning(`other ${scope.name} routers`)}${vrf && ` ${VRF_ROUTING_STAYS}`}`}
+        warning={`${areLabelsStuck(settings.committed) ? 'First set the labels of segment routing for all routers to 16000 and 23999 and commit. Otherwise VyOS keeps the old ones, and rejects changes when OSPF is switched on again. ' : ''}${neighborLossWarning(`other ${scope.name} routers`)}${vrf && ` ${VRF_ROUTING_STAYS}`}`}
       >
         <div>
           {ospf.committed.enabled && <OspfNeighbors version={version} vrf={vrf} name={scope.name} />}

@@ -238,6 +238,7 @@ test('exchanges filtered routes with another router over RIP, RIPng and Babel', 
   await page.goto(`${MORE}/babel`)
   await page.getByRole('button', { name: 'Delete Babel, IPv4 redistribution of connected' }).click()
   await page.getByRole('button', { name: 'Delete Babel interface veth81' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
   await commitPendingChanges(page)
   expect(await showOutput('ip', 'route', 'babel')).not.toContain('203.0.113.128/25')
   expect(await configValue('protocols', 'rip', 'interface', 'veth81', 'receive', 'version')).toBe('2')

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   blankRipInterface,
+  changesRipPassword,
   parseRip,
   parseRipInterfaces,
   ripInterfaceToOps,
@@ -143,6 +144,17 @@ describe('interfaces', () => {
     expect(ripPasswordError('a'.repeat(16))).toBeUndefined()
     expect(ripPasswordError(undefined)).toBeUndefined()
     expect(ripPasswordError('a'.repeat(17))).toBeDefined()
-    expect(ripPasswordError('a b')).toBeDefined()
+    for (const password of ['a b', "a'b", 'a"b']) expect(ripPasswordError(password)).toBeDefined()
+  })
+
+  it('know when the other routers have to change too', () => {
+    const changes = (iface: typeof eth1, changed: Partial<typeof eth1>) => changesRipPassword(iface, { ...iface, ...changed })
+    expect(changes(eth1, { splitHorizon: 'disable' })).toBe(false)
+    expect(changes(eth1, { keys: [...eth1.keys, { id: '3', key: 'x' }] })).toBe(false)
+    expect(changes(eth1, { keys: eth1.keys.slice(1) })).toBe(true)
+    expect(changes(eth1, { keys: [{ id: '1', key: 'x' }, eth1.keys[1]] })).toBe(true)
+    expect(changes(eth1, { authentication: '' })).toBe(true)
+    expect(changes(eth2, {})).toBe(false)
+    expect(changes(eth2, { password: 'x' })).toBe(true)
   })
 })

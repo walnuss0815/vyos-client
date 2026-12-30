@@ -208,7 +208,7 @@ function Passwords({ base, saved, ...form }: Form & { base: string[]; saved: Set
   )
 }
 
-export const DOMAIN_MD5_HINT = 'VyOS 2025.11 rejects the commit with MD5 here.'
+export const DOMAIN_MD5_HINT = 'Older versions of VyOS reject the commit with MD5 here.'
 
 function Timers(form: Form) {
   const { values, submitted } = form

@@ -7,6 +7,17 @@ import (
 	"github.com/walnuss0815/vyos-client/backend/internal/vyos"
 )
 
+// requestedVRF returns the name in ?vrf=..., or "" without one. If it is
+// invalid, it has already answered the request, and ok is false.
+func requestedVRF(w http.ResponseWriter, r *http.Request) (vrf string, ok bool) {
+	vrf = r.URL.Query().Get("vrf")
+	if vrf != "" && !vyos.IsVRFName(vrf) {
+		writeError(w, http.StatusBadRequest, "invalid VRF name")
+		return "", false
+	}
+	return vrf, true
+}
+
 type bgpNeighborsResponse struct {
 	Neighbors []vyos.BGPNeighbor `json:"neighbors"`
 }
@@ -38,9 +49,8 @@ func (s *Server) writeOSPFNeighbors(
 	w http.ResponseWriter, r *http.Request, action string,
 	show func(ctx context.Context, vrf string) ([]vyos.OSPFNeighbor, error),
 ) {
-	vrf := r.URL.Query().Get("vrf")
-	if vrf != "" && !vyos.IsVRFName(vrf) {
-		writeError(w, http.StatusBadRequest, "invalid VRF name")
+	vrf, ok := requestedVRF(w, r)
+	if !ok {
 		return
 	}
 	neighbors, err := show(r.Context(), vrf)
@@ -126,9 +136,8 @@ type rpkiConnectionsResponse struct {
 // handleRPKIConnections returns the RPKI caches that are connected in
 // ?vrf=..., or outside of any VRF.
 func (s *Server) handleRPKIConnections(w http.ResponseWriter, r *http.Request) {
-	vrf := r.URL.Query().Get("vrf")
-	if vrf != "" && !vyos.IsVRFName(vrf) {
-		writeError(w, http.StatusBadRequest, "invalid VRF name")
+	vrf, ok := requestedVRF(w, r)
+	if !ok {
 		return
 	}
 	connected, err := s.VyOS.ShowRPKIConnections(r.Context(), vrf)
@@ -146,9 +155,8 @@ type isisNeighborsResponse struct {
 // handleISISNeighbors returns the neighbors in ?vrf=..., or those outside of
 // any VRF.
 func (s *Server) handleISISNeighbors(w http.ResponseWriter, r *http.Request) {
-	vrf := r.URL.Query().Get("vrf")
-	if vrf != "" && !vyos.IsVRFName(vrf) {
-		writeError(w, http.StatusBadRequest, "invalid VRF name")
+	vrf, ok := requestedVRF(w, r)
+	if !ok {
 		return
 	}
 	neighbors, err := s.VyOS.ShowISISNeighbors(r.Context(), vrf)

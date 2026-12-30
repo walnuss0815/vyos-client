@@ -160,6 +160,33 @@ it('says what missing prefix lists do', async () => {
   ])
 })
 
+it('says that there is no rendezvous point only if it knows', async () => {
+  load({ pim: { interface: { eth1: {} } } })
+  let answer = () => {}
+  const waiting = new Promise<void>((resolve) => (answer = resolve))
+  const body = { running: true, neighbors: [], rendezvousPoints: [], groups: [] }
+  server.use(http.get('/api/protocols/pim/status', async () => (await waiting, HttpResponse.json(body))))
+  const { unmount } = renderWithProviders(<PimPage />)
+  await screen.findByRole('region', { name: 'Interfaces' })
+  expect(screen.queryByText(/There is no rendezvous point/)).not.toBeInTheDocument()
+  answer()
+  expect(await screen.findByText(/There is no rendezvous point/)).toBeInTheDocument()
+  unmount()
+
+  server.use(http.get('/api/protocols/pim/status', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
+  renderWithProviders(<PimPage />)
+  expect(await screen.findByText(/Failed to load the status of PIM/)).toBeInTheDocument()
+  expect(screen.queryByText(/There is no rendezvous point/)).not.toBeInTheDocument()
+})
+
+it('can bring back the only multicast route', async () => {
+  load({ static: { mroute: { '10.20.0.0/16': { interface: { eth2: {} } } } } })
+  renderWithProviders(<PimPage />)
+  await click('Delete multicast route 10.20.0.0/16')
+  await click('Restore multicast route 10.20.0.0/16')
+  expect(queuedOps()).toEqual([])
+})
+
 it('has static multicast routes, also without PIM', async () => {
   load({ static: { mroute: { '10.20.0.0/16': { 'next-hop': { '192.0.2.1': {} }, interface: { eth2: { distance: '10' } } } } } })
   renderWithProviders(<PimPage />)

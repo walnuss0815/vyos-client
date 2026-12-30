@@ -225,6 +225,17 @@ function authenticationOps(path: string[], before: RipInterface, after: RipInter
   ]
 }
 
+/** Whether the other routers have to change their password too. A new key alone
+ * doesn't matter: they can have both for a while. */
+export const changesRipPassword = (before: RipInterface, after: RipInterface): boolean =>
+  before.authentication !== after.authentication ||
+  (after.authentication === 'plaintext-password' && !!after.password) ||
+  (after.authentication === 'md5' &&
+    before.keys.some(({ id }) => {
+      const kept = after.keys.find((key) => key.id === id)
+      return !kept || !!kept.key
+    }))
+
 export function ripPasswordError(password: Secret): string | undefined {
-  if (password && !/^\S{1,16}$/.test(password)) return 'Up to 16 characters without spaces.'
+  if (password && !/^[^\s'"]{1,16}$/.test(password)) return 'Up to 16 characters without spaces and quotes.'
 }

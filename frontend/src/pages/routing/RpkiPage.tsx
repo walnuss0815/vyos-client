@@ -44,6 +44,9 @@ const routeMaps = (
   </Anchor>
 )
 
+const NO_DATA =
+  'Route maps then find no RPKI state anymore. If they only accept valid routes, BGP loses all of them.'
+
 export default function RpkiPage() {
   return (
     <>
@@ -99,7 +102,7 @@ function RpkiOf({ base, vrf }: { base: string[]; vrf: string }) {
         name={area}
         path={rpkiPath(base)}
         service={rpki}
-        warning="Route maps then find no RPKI state anymore. If they only accept valid routes, BGP loses all of them."
+        warning={NO_DATA}
       >
         <div>
           {policy.loaded && !isMatched && keptEntries(caches).length > 0 && (
@@ -126,6 +129,7 @@ function RpkiOf({ base, vrf }: { base: string[]; vrf: string }) {
               },
               { label: 'Connection', render: ({ transport }) => (transport ? 'SSH' : 'TCP, not encrypted') },
             ]}
+            warning={() => (keptEntries(caches).length === 1 ? NO_DATA : undefined)}
             form={(cache, onClose) => (
               <CacheForm base={base} area={area} cache={cache} caches={caches} onClose={onClose} />
             )}

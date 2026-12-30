@@ -2,13 +2,16 @@ import { describe, expect, it } from 'vitest'
 import {
   blankIsisCommonSettings,
   blankIsisInterface,
+  dropsLevel,
   identifyingAddress,
   isisInterfaceToOps,
+  isIsisPassive,
   isisPasswordError,
   lspTimerErrors,
   netError,
   netFrom,
   parseIsisInterfaces,
+  withRerouteMethod,
 } from './isisForm'
 
 const PATH = ['protocols', 'isis', 'interface', 'eth1']
@@ -104,7 +107,7 @@ describe('interfaces', () => {
   it('delete the options of a backup route together with it', () => {
     const before = parse(FULL)
     const reroute = {
-      'level-1': { ...before.reroute['level-1'], lfa: false, tiLfa: true },
+      'level-1': withRerouteMethod(before.reroute['level-1'], { lfa: false, tiLfa: true }),
       'level-2': { ...before.reroute['level-2'], nodeProtection: false },
     }
     const path = [...PATH, 'fast-reroute']
@@ -114,6 +117,33 @@ describe('interfaces', () => {
       { op: 'delete', path: [...path, 'remote-lfa', 'level-1'] },
       { op: 'delete', path: [...path, 'ti-lfa', 'level-2', 'node-protection'] },
     ])
+  })
+
+  it('never queue a tunnel without LFA, which VyOS rejects', () => {
+    const before = parse({})
+    const lfa = { ...withRerouteMethod(before.reroute['level-1'], { lfa: true, tiLfa: false }), tunnel: true, maxMetric: '5', exclude: ['eth2'] }
+    const reroute = { ...before.reroute, 'level-1': withRerouteMethod(lfa, { lfa: false, tiLfa: true }) }
+    expect(isisInterfaceToOps(PATH, before, { ...before, reroute })).toEqual([
+      { op: 'set', path: [...PATH, 'fast-reroute', 'ti-lfa', 'level-1'] },
+    ])
+  })
+
+  it('know what loses neighbors', () => {
+    const both = ['level-1', 'level-2']
+    for (const [before, after, levels, drops] of [
+      ['level-1', 'level-1-2', both, false],
+      ['level-1', '', both, false],
+      ['', 'level-1-2', both, false],
+      ['level-1-2', 'level-1', both, true],
+      ['', 'level-2-only', both, true],
+      ['level-1', 'level-2-only', both, true],
+      ['', 'level-1', ['level-1'], false],
+      ['', 'level-2-only', ['level-1'], true],
+    ] as const) {
+      expect(dropsLevel(before, after, [...levels]), `${before} to ${after}`).toBe(drops)
+    }
+    expect(isIsisPassive({ name: 'lo', passive: false })).toBe(true)
+    expect(isIsisPassive({ name: 'eth1', passive: false })).toBe(false)
   })
 
   it('change, replace and remove the password', () => {

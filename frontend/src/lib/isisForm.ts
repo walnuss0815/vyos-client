@@ -24,11 +24,6 @@ export const ISIS_REDISTRIBUTE_SOURCES = {
 /** `base` is where the routing protocols are, see VrfScope. */
 export const isisPath = (base: string[], ...rest: string[]) => [...base, 'isis', ...rest]
 
-/** What to know before something is deleted that has neighbors, such as "other
- * IS-IS routers". */
-export const isisLossWarning = (routers: string) =>
-  `The routes from ${routers} are gone. You can lose access to this app, and networks behind this router can become unreachable.`
-
 // --- NET ----------------------------------------------------------------------
 
 /** The network entity title: area, system ID and 00. */
@@ -189,6 +184,25 @@ const blankReroute = (): IsisReroute => ({
   linkFallback: false,
 })
 
+/** The routing service always treats the loopback interface as passive. */
+export const isIsisPassive = ({ name, passive }: Pick<IsisInterface, 'name' | 'passive'>) => passive || name === 'lo'
+
+/** Whether an interface has no neighbors anymore in one of the `levels` of the
+ * router after its circuit type has changed. */
+export function dropsLevel(before: string, after: string, levels: string[]): boolean {
+  const has = (type: string, level: string) => !['level-1', 'level-2-only'].includes(type) || type.startsWith(level)
+  return levels.some((level) => has(before, level) && !has(after, level))
+}
+
+/** Chooses how to find another way, without the options of the other one: VyOS
+ * rejects a tunnel without LFA. */
+export const withRerouteMethod = (reroute: IsisReroute, method: Pick<IsisReroute, 'lfa' | 'tiLfa'>): IsisReroute => ({
+  ...reroute,
+  ...method,
+  ...(!method.lfa && { exclude: [], tunnel: false, maxMetric: '' }),
+  ...(!method.tiLfa && { nodeProtection: false, linkFallback: false }),
+})
+
 export const blankIsisInterface = (): IsisInterface => ({
   ...blankIsisAuthentication(),
   name: '',
@@ -240,7 +254,8 @@ export function isisInterfaceToOps(path: string[], before: IsisInterface | undef
       fieldOps<IsisReroute>(
         [...path, 'fast-reroute'],
         old.reroute[level],
-        usedReroute(old.reroute[level], after.reroute[level]),
+        // This one is hidden without the other.
+        { ...after.reroute[level], linkFallback: after.reroute[level].nodeProtection && after.reroute[level].linkFallback },
         reroutePaths(level),
         [
           ['lfa', level],
@@ -252,16 +267,6 @@ export function isisInterfaceToOps(path: string[], before: IsisInterface | undef
     ),
   ]
   return !before && ops.length === 0 ? [{ op: 'set', path }] : ops
-}
-
-/** Without the options of a method that was switched off. */
-function usedReroute(before: IsisReroute, after: IsisReroute): IsisReroute {
-  return {
-    ...after,
-    ...(before.lfa && !after.lfa && { exclude: [], tunnel: false, maxMetric: '' }),
-    ...(!after.tiLfa && { nodeProtection: false, linkFallback: false }),
-    ...(!after.nodeProtection && { linkFallback: false }),
-  }
 }
 
 // --- settings of both ----------------------------------------------------------

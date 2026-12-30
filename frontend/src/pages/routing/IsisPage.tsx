@@ -18,11 +18,13 @@ import {
   ISIS_LEVEL_NAMES,
   ISIS_LEVELS,
   ISIS_REDISTRIBUTE_SOURCES,
-  isisLossWarning,
+  isIsisPassive,
   isisPath,
   parseIsisInterfaces,
 } from '../../lib/isisForm'
 import { parseIsis } from '../../lib/isisSettingsForm'
+import { neighborLossWarning } from '../../lib/routingNeighborState'
+import { VRF_ROUTING_STAYS } from '../../lib/vrfForm'
 
 export default function IsisPage() {
   return (
@@ -65,12 +67,7 @@ function IsisOf({ base, vrf }: { base: string[]; vrf: string }) {
             onClose={onClose}
           />
         )}
-        warning={
-          isisLossWarning('other IS-IS routers') +
-          (vrf
-            ? ' In a VRF, VyOS only stops IS-IS with the next commit that sets a route or a routing protocol: until then, it keeps its neighbors.'
-            : '')
-        }
+        warning={`${neighborLossWarning('other IS-IS routers')}${vrf && ` ${VRF_ROUTING_STAYS}`}`}
       >
         <div>
           {settings.committed.enabled && <IsisNeighbors protocol="isis" name="IS-IS" vrf={vrf} />}
@@ -82,13 +79,14 @@ function IsisOf({ base, vrf }: { base: string[]; vrf: string }) {
             rows={interfaces}
             path={interfacePath}
             columns={ISIS_INTERFACE_COLUMNS.isis}
-            badges={({ passive }) => passive && <Badge color="gray">Passive</Badge>}
-            warning={(iface) => (iface.passive ? undefined : isisLossWarning(`IS-IS routers on ${iface.name}`))}
+            badges={(iface) => isIsisPassive(iface) && <Badge color="gray">Passive</Badge>}
+            warning={(iface) => (isIsisPassive(iface) ? undefined : neighborLossWarning(`IS-IS routers on ${iface.name}`))}
             form={(iface, onClose) => (
               <IsisInterfaceForm
                 protocol="isis"
                 area={name}
                 vrf={vrf}
+                levels={levels}
                 path={interfacePath}
                 iface={iface}
                 interfaces={interfaces}

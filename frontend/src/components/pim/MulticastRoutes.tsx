@@ -27,7 +27,7 @@ export default function MulticastRoutes() {
   return (
     <EntryList<MulticastRoute>
       title="Static multicast routes"
-      help="The router only accepts multicast that arrives from the direction of its sender, which it looks up in the normal routes. Add a route here if multicast takes another way. Other traffic doesn't use it. PIM of VyOS 2025.11 ignores these routes."
+      help="The router only accepts multicast that arrives from the direction of its sender, which it looks up in the normal routes. Add a route here if multicast takes another way. Other traffic doesn't use it. Older versions of VyOS ignore these routes."
       noun="multicast route"
       rows={routes}
       path={multicastRoutePath}
