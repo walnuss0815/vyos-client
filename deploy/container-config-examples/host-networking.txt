@@ -13,8 +13,10 @@
 set service https api rest
 set service https api keys id vyos-client key '<GENERATE-A-LONG-RANDOM-KEY>'
 
-# 2. Pull and configure the container.
-set container name vyos-client image 'ghcr.io/<org>/vyos-client:latest'
+# 2. Configure the container.
+#    VyOS doesn't pull the image on commit. Pull it first, in operational mode:
+#      add container image ghcr.io/walnuss0815/vyos-client:latest
+set container name vyos-client image 'ghcr.io/walnuss0815/vyos-client:latest'
 set container name vyos-client allow-host-networks
 set container name vyos-client restart 'always'
 set container name vyos-client memory '256'
@@ -48,7 +50,7 @@ set container name vyos-client environment VYOS_API_INSECURE_SKIP_VERIFY value '
 #
 # set container name vyos-client environment AUTH_MODE value 'static'
 # set container name vyos-client environment UI_ADMIN_USER value 'admin'
-# # Generate this with: docker run --rm ghcr.io/<org>/vyos-client:latest hash-password
+# # Generate this with: docker run --rm ghcr.io/walnuss0815/vyos-client:latest hash-password
 # # Never put a plaintext password here - VyOS does not mask container
 # # environment values in `show configuration`.
 # set container name vyos-client environment UI_ADMIN_PASSWORD_HASH value '<BCRYPT-HASH>'

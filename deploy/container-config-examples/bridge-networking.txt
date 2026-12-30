@@ -17,7 +17,9 @@ set container network ui-net description 'vyos-client management network'
 set service https api rest
 set service https api keys id vyos-client key '<GENERATE-A-LONG-RANDOM-KEY>'
 
-set container name vyos-client image 'ghcr.io/<org>/vyos-client:latest'
+# VyOS doesn't pull the image on commit. Pull it first, in operational mode:
+#   add container image ghcr.io/walnuss0815/vyos-client:latest
+set container name vyos-client image 'ghcr.io/walnuss0815/vyos-client:latest'
 set container name vyos-client network ui-net
 set container name vyos-client restart 'always'
 set container name vyos-client memory '256'

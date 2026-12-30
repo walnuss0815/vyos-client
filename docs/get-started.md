@@ -49,7 +49,7 @@ password into VyOS's own config, since `show configuration` does not
 mask arbitrary container environment values:
 
 ```sh
-docker run --rm ghcr.io/<org>/vyos-client:latest hash-password
+docker run --rm ghcr.io/walnuss0815/vyos-client:latest hash-password
 Password: ********
 $2a$10$N/PWSTvPq41SstHSaMTAQuiy/RhmgGlIKwQcWgmpGMbr975/E2DoG
 ```
@@ -61,6 +61,23 @@ See [security.md](security.md#why-not-vyos-login-credentials) for the
 full design rationale behind both modes, including their trade-offs.
 
 ## 3. Deploy the container
+
+### Pull the image
+
+Each release is published as a container image at
+`ghcr.io/walnuss0815/vyos-client`. The GitHub releases page has no separate
+download. VyOS doesn't pull images on commit, so pull it first, in
+operational mode:
+
+```
+add container image ghcr.io/walnuss0815/vyos-client:latest
+show container image
+```
+
+Use the tag `latest`, as here and in the examples below. It is always the
+newest release, and [an upgrade](#upgrade) then takes two commands.
+
+### Configure it
 
 Two networking options are documented, depending on how isolated you want
 the container to be:
@@ -322,8 +339,65 @@ HTTPS API, this app loses its access. VyOS converts a file of another version,
 but leaves out what it doesn't know without a message. Look at the changes in
 the history afterwards. VyOS accepts files of up to 1 MB by default.
 
+## Upgrade
+
+Pull the newest release and restart the container, in operational mode:
+
+```
+update container image vyos-client
+restart container vyos-client
+```
+
+Here, `vyos-client` is the name of the container in the configuration. VyOS
+never does this by itself: until you run these commands, it keeps the image it
+has, also after a reboot. The
+[releases page](https://github.com/walnuss0815/vyos-client/releases) says what
+is new.
+
+### Go back to an older version
+
+If a new release causes problems, pull an older one by its number, without the
+`v` of the release:
+
+```
+add container image ghcr.io/walnuss0815/vyos-client:<version>
+```
+
+Then switch to it:
+
+```
+configure
+set container name vyos-client image 'ghcr.io/walnuss0815/vyos-client:<version>'
+commit
+save
+```
+
+The container stays on this version until you set the tag back to `latest` in
+the same way. Pull `latest` again before you do.
+
+### Upgrade in the app
+
+The app can also look for new releases and pull them, under System >
+Upgrades. This page is hidden by default. To show it:
+
+```
+configure
+set container name vyos-client environment SELF_UPGRADE_ENABLED value 'true'
+set container name vyos-client environment SELF_UPGRADE_CONTAINER_NAME value 'vyos-client'
+commit
+save
+```
+
+The app restarts, so log in again. An upgrade on this page replaces `latest` in
+the configuration with the number of the new version, so the two commands above
+no longer find newer releases. Use one way or the other.
+
 ## Troubleshooting
 
+- **The commit warns that the image "does not exist locally"** — VyOS doesn't
+  start the container without it. Pull the image with exactly the name and
+  tag from the configuration, see [step 3](#pull-the-image), then run
+  `restart container vyos-client`.
 - **"server is misconfigured (VyOS API key rejected)"** — the
   `VYOS_API_KEY` env var doesn't match a key configured under
   `service https api keys`. Check `show configuration commands | match "api keys"`.

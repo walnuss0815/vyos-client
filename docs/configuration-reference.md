@@ -60,7 +60,7 @@ no config file. This is the complete list, matching
 
 ```sh
 # Bcrypt password hash for UI_ADMIN_PASSWORD_HASH (AUTH_MODE=static only)
-docker run --rm ghcr.io/<org>/vyos-client:latest hash-password
+docker run --rm ghcr.io/walnuss0815/vyos-client:latest hash-password
 
 # A random SESSION_SECRET
 openssl rand -hex 32
