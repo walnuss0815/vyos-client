@@ -1690,14 +1690,18 @@ works.
 - **An SRv6 locator blocks later commits on VyOS 2025.11.** FRR shows a node `formats` as
   soon as a locator has a prefix. VyOS then tries to delete it with every change of its FRR
   configuration, which fails. That affects routing protocols, static routes, policies,
-  interfaces and other locators. All changes in the commit that adds the first locator work,
+  interfaces, the firewall and other locators. All changes in the commit that adds the first locator work,
   and so do those in the commit that deletes `segment-routing srv6`. The page warns on
   versions before 2026.11.
 - VyOS wants an interface with SRv6 even for an empty `srv6` node, so the app deletes it with
   the last locator. An interface without any options accepts SRv6 too.
 - VyOS has no option for the keys of `srv6 hmac`. With `drop`, every packet for a segment
-  of the router is dropped then, and that stays after the interface is deleted. Without it, the
-  segments of FRR also work on interfaces that aren't in the list.
+  of the router is dropped then, and that stays after the interface is deleted, so the app
+  warns before.
+- The list of interfaces is no protection: the segments of FRR also work on interfaces that
+  aren't in it. The firewall chains `input` and `forward` don't see their packets, and a rule
+  for the protocol `ipv6-route` doesn't match them. A rule in `prerouting raw` with the prefix
+  of the locator as destination drops them.
 - FRR rejects a locator if block and node together aren't as long as the prefix,
   `usid-f3216` without /48 and `uncompressed-f4024` without /64. FRR of 2025.11 also rejects
   more than 20 function bits. The failed commit can leave half of the locator in FRR.
