@@ -184,6 +184,80 @@ describe('OSPFPage', () => {
     expect(screen.getByText(/^Not possible in area 0/)).toBeInTheDocument()
   })
 
+  it('takes no cost or other prefix for a range that is not announced', async () => {
+    await openForm('Edit OSPF area 1')
+    const range = entry('range 1')
+    await userEvent.click(range.getByRole('checkbox', { name: "Don't announce" }))
+    expect(range.getByRole('textbox', { name: 'Cost' })).toHaveAccessibleDescription(/^Leave this empty/)
+    await fill(range.getByRole('textbox', { name: 'Cost' }), '')
+    await fill(range.getByRole('textbox', { name: 'Announce as' }), '10.2.0.0/16')
+    expect(range.getByRole('textbox', { name: 'Announce as' })).toHaveAccessibleDescription(/^Leave this empty/)
+    await fill(range.getByRole('textbox', { name: 'Announce as' }), '')
+    await queue()
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: path('area', '1', 'range', '10.1.0.0/16', 'not-advertise') },
+      { op: 'delete', path: path('area', '1', 'range', '10.1.0.0/16', 'cost') },
+    ])
+  })
+
+  it('offers no type for area 0, but keeps one that is set', async () => {
+    load({ ospf: { area: { '0.0.0.0': { 'area-type': { stub: {} } } } } })
+    await openForm('Edit OSPF area 0.0.0.0')
+    expect(choice('Area type')).not.toHaveAccessibleDescription(/Not possible/)
+    await userEvent.selectOptions(choice('Area type'), 'nssa')
+    expect(choice('Area type')).toHaveAccessibleDescription('Not possible in area 0.')
+    await userEvent.selectOptions(choice('Area type'), 'stub')
+    await click('Shortcut')
+    await userEvent.selectOptions(choice('Direct routes through this area'), 'enable')
+    expect(choice('Direct routes through this area')).toHaveAccessibleDescription('Not possible in area 0.')
+  })
+
+  it('says when older versions do not use the password of an interface', async () => {
+    const area = { '0': { network: '192.0.2.0/24', authentication: 'plaintext-password' }, '1': { network: '198.51.100.0/24' } }
+    const eth2 = { authentication: { 'plaintext-password': '•' } }
+    const unused = /only use the password if the area has/
+    load({ ospf: { area, interface: { eth2 } } })
+    await openForm('Edit OSPF interface eth2')
+    expect(screen.getByText(unused)).toBeInTheDocument()
+    await userEvent.selectOptions(choice('Method'), 'null')
+    expect(screen.queryByText(unused)).not.toBeInTheDocument()
+  })
+
+  it('looks at the area of the interface for its password', async () => {
+    const area = { '0.0.0.0': { authentication: 'plaintext-password' }, '1': {} }
+    load({ ospf: { area, interface: { eth2: { area: '0', authentication: { 'plaintext-password': '•' } } } } })
+    await openForm('Edit OSPF interface eth2')
+    expect(screen.queryByText(/only use the password if/)).not.toBeInTheDocument()
+    await fill(choice('Area'), '1')
+    expect(screen.getByText(/only use the password if/)).toBeInTheDocument()
+  })
+
+  it('warns before the neighbors of an area or an interface are lost', async () => {
+    renderWithProviders(<OSPFPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete OSPF area 0' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent(/^.*routes from OSPF routers in area 0 are gone. You can lose access/)
+    await click('Cancel')
+    await click('Delete OSPF interface eth2')
+    expect(screen.getByRole('dialog')).toHaveTextContent(/routes from OSPF routers on eth2 are gone/)
+    await click('Cancel')
+    expect(queuedOps()).toEqual([])
+
+    await click('Edit OSPF interface eth2')
+    await userEvent.click(check('Passive'))
+    expect(screen.getByText(/routes from OSPF routers on eth2 are gone/)).toBeInTheDocument()
+    await userEvent.click(check('Passive'))
+    expect(screen.queryByText(/routes from OSPF routers on eth2/)).not.toBeInTheDocument()
+    await click('Cancel')
+
+    // Nothing is lost with an unused area and a passive interface.
+    await click('Delete OSPF area 1')
+    await click('Delete OSPF interface eth1')
+    expect(queuedOps()).toEqual([
+      { op: 'delete', path: path('area', '1') },
+      { op: 'delete', path: path('interface', 'eth1') },
+    ])
+  })
+
   it('rejects an access list that does not exist, like VyOS', async () => {
     await openForm('Edit OSPF area 1')
     await click('Filters between areas')
@@ -233,6 +307,8 @@ describe('OSPFPage', () => {
     await screen.findByText('Only one filter works for each source: static is in several.')
     await click('Summaries of redistributed routes')
     await click('Add summary')
+    await fill(entry('summary 1').getByRole('textbox', { name: 'Prefix' }), '0.0.0.0/0')
+    expect(screen.getByText(/^VyOS ignores the default route here/)).toBeInTheDocument()
     await fill(entry('summary 1').getByRole('textbox', { name: 'Prefix' }), '10.0.0.0/8')
     await fill(entry('summary 1').getByRole('textbox', { name: 'Tag' }), '7')
     await userEvent.click(entry('summary 1').getByRole('checkbox', { name: "Don't announce" }))
@@ -312,6 +388,13 @@ describe('in a VRF', () => {
     await queue()
     expect(queuedOps()).toEqual([{ op: 'set', path: ['vrf', 'name', 'red', 'protocols', 'ospf', 'area', '0'] }])
     expect(usePendingChangesStore.getState().changes[0].summary).toEqual({ kind: 'new', text: 'OSPF area 0 in VRF red' })
+  })
+
+  it('says where the routing tables for redistribution are', async () => {
+    renderWithProviders(<OSPFPage />, { route: '/protocols/ospf?vrf=red' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Add source to Redistribution' }))
+    await userEvent.selectOptions(choice('Source'), 'another routing table')
+    expect(screen.getByRole('button', { name: /of the router itself, without a VRF/ })).toBeInTheDocument()
   })
 
   it('leaves out what VyOS only has for the router itself', async () => {

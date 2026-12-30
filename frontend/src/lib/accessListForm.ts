@@ -179,7 +179,10 @@ export function accessListNetworkError(end: AccessListEnd, ipv6: boolean): strin
   return ipAddressError(end.network, 'IPv4') && 'Enter an address like 192.0.2.0, or with its length, 192.0.2.0/24.'
 }
 
-export function inverseMaskError(end: AccessListEnd): string | undefined {
+/** VyOS rejects a rule of an `extended` list without a mask. In others, it then
+ * stands for one address. */
+export function inverseMaskError(end: AccessListEnd, extended: boolean): string | undefined {
   if (end.network.includes('/')) return end.inverseMask.trim() ? 'Leave this empty: the network has its length already.' : undefined
   if (ipAddressError(end.inverseMask, 'IPv4')) return 'Enter an inverse mask like 0.0.0.255.'
+  if (extended && !end.inverseMask.trim()) return 'Enter an inverse mask. 0.0.0.0 stands for exactly this one.'
 }

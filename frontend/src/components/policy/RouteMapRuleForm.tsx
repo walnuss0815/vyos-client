@@ -122,6 +122,7 @@ export default function RouteMapRuleForm({ kind, list, rule, rules, onClose }: P
                   options={ROUTE_MAP_PROTOCOLS}
                   empty="any protocol"
                   {...field('matchProtocol')}
+                  hint="OSPF ignores the condition, so that the rule matches every route there. Give each source under Redistribution a route map of its own instead."
                 />
                 <SuggestField
                   label="Community list"
@@ -136,6 +137,7 @@ export default function RouteMapRuleForm({ kind, list, rule, rules, onClose }: P
                   placeholder="any"
                   {...field('matchMetric')}
                   error={numberError(values.matchMetric, 1, 65535)}
+                  hint="OSPF ignores the condition, so that the rule matches every route there."
                 />
                 <TextField
                   label="Local preference"

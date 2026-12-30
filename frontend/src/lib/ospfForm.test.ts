@@ -4,6 +4,7 @@ import {
   blankOspfInterface,
   blankOspfRange,
   blankOspfVirtualLink,
+  isSameOspfArea,
   ospfAreaIdError,
   ospfAreaToOps,
   ospfInterfaceToOps,
@@ -104,9 +105,35 @@ describe('areas', () => {
     ])
     const plain = { ...first, authentication: 'plaintext-password', password: 'secret' }
     expect(ospfAreaToOps(base, 'ospf', '1', before, { ...before, virtualLinks: [plain, before.virtualLinks[1]] })).toEqual([
-      { op: 'delete', path: [...links, '192.0.2.2', 'authentication'] },
+      { op: 'delete', path: [...links, '192.0.2.2', 'authentication', 'md5'] },
       { op: 'set', path: [...links, '192.0.2.2', 'authentication', 'plaintext-password'], value: 'secret' },
     ])
+  })
+
+  it('keeps the keys of a virtual link that also has a password', () => {
+    const links = [...PATH, 'virtual-link']
+    const both = { 'plaintext-password': '•', md5: { 'key-id': { '1': { 'md5-key': '•' } } } }
+    const before = parse({ 'virtual-link': { '192.0.2.2': { authentication: both } } })
+    const [link] = before.virtualLinks
+    const switchTo = (changed: object) =>
+      ospfAreaToOps(BASE, 'ospf', '1', before, { ...before, virtualLinks: [{ ...link, ...changed }] })
+    const auth = [...links, '192.0.2.2', 'authentication']
+    expect(link).toMatchObject({ authentication: 'plaintext-password', keys: [{ id: '1' }] })
+    expect(switchTo({})).toEqual([])
+    expect(switchTo({ authentication: 'md5' })).toEqual([{ op: 'delete', path: [...auth, 'plaintext-password'] }])
+    expect(switchTo({ authentication: 'null' })).toEqual([
+      { op: 'delete', path: [...auth, 'plaintext-password'] },
+      { op: 'delete', path: [...auth, 'md5'] },
+      { op: 'set', path: [...auth, 'null'] },
+    ])
+    expect(switchTo({ authentication: '' })).toEqual([{ op: 'delete', path: auth }])
+  })
+
+  it('knows both forms of an ID', () => {
+    expect(isSameOspfArea('0', '0.0.0.0')).toBe(true)
+    expect(isSameOspfArea('256', '0.0.1.0')).toBe(true)
+    expect(isSameOspfArea('1', '0.0.0.2')).toBe(false)
+    expect(isSameOspfArea('', '0')).toBe(false)
   })
 
   it('checks the ID', () => {
@@ -151,11 +178,11 @@ describe('interfaces', () => {
     const before = parse(TWO_KEYS)
     const after = { ...before, authentication: 'plaintext-password', password: 'secret' }
     expect(ospfInterfaceToOps(BASE, 'ospf', 'eth1', before, after)).toEqual([
-      { op: 'delete', path: AUTH },
+      { op: 'delete', path: [...AUTH, 'md5'] },
       { op: 'set', path: [...AUTH, 'plaintext-password'], value: 'secret' },
     ])
     expect(ospfInterfaceToOps(BASE, 'ospf', 'eth1', before, { ...before, authentication: 'null' })).toEqual([
-      { op: 'delete', path: AUTH },
+      { op: 'delete', path: [...AUTH, 'md5'] },
       { op: 'set', path: [...AUTH, 'null'] },
     ])
     expect(ospfInterfaceToOps(BASE, 'ospf', 'eth1', before, { ...before, authentication: '' })).toEqual([
@@ -165,7 +192,7 @@ describe('interfaces', () => {
 
   it('keeps a password that is left blank', () => {
     const before = parse({ authentication: { 'plaintext-password': '••' }, cost: '5' })
-    expect(before.hasPassword).toBe(true)
+    expect(before.methods).toEqual(['plaintext-password'])
     expect(ospfInterfaceToOps(BASE, 'ospf', 'eth1', before, { ...before, cost: '6' })).toEqual([
       { op: 'set', path: [...PATH, 'cost'], value: '6' },
     ])

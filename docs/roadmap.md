@@ -16,7 +16,7 @@ in [covered.txt](../e2e/parity/covered.txt).
 
 | Area | Pages | Only in the Config Tree |
 |---|---|---|
-| Interfaces | Live State, Neighbors with fixed ARP entries and neighbor proxy, Ethernet, Bonding, Bridge, WireGuard, OpenVPN, PPPoE, VRFs, with VLANs, also in VLANs (QinQ); under More: tunnels, VTI, dummy, loopback, VXLAN, GENEVE, L2TPv3, MACsec, pseudo-Ethernet, virtual Ethernet, input, Wi-Fi, mobile connections, SSTP client | routing protocols of a VRF |
+| Interfaces | Live State, Neighbors with fixed ARP entries and neighbor proxy, Ethernet, Bonding, Bridge, WireGuard, OpenVPN, PPPoE, VRFs, with VLANs, also in VLANs (QinQ); under More: tunnels, VTI, dummy, loopback, VXLAN, GENEVE, L2TPv3, MACsec, pseudo-Ethernet, virtual Ethernet, input, Wi-Fi, mobile connections, SSTP client | BGP, IS-IS and RPKI of a VRF |
 | Protocols | Live Routes, Static Routes and Failover, each also for a VRF, BGP (Neighbors, Peer Groups, Networks, Settings), OSPF and OSPFv3, both also for a VRF; under More: BFD, IGMP proxy | RIP, IS-IS, multicast routing (PIM), MPLS, RPKI and other protocols; BGP: address families besides IPv4 and IPv6 unicast, the SRv6 locator and MPLS on interfaces |
 | Load Balancing | WAN, HAProxy | - |
 | QoS | Policies, Interfaces, Match Groups | - |

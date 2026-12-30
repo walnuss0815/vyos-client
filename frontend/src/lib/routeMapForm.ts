@@ -1,6 +1,6 @@
 import { fieldOps, readFields, type FieldPaths } from './configOps'
 import { isRecord } from './configTree'
-import { numberError } from './fieldChecks'
+import { ipAddressError, ipv6Groups, numberError } from './fieldChecks'
 import { ipv4ToInt } from './ipv4'
 import { policyRulePath, type PolicyNode, type PolicyRule } from './policyParse'
 import type { ConfigOp } from './vyosApi'
@@ -339,6 +339,20 @@ export function communityError(input: string): string | undefined {
   const parts = /^(\d+):(\d+)$/.exec(input)
   if (WELL_KNOWN_COMMUNITIES.includes(input) || (parts && Number(parts[1]) <= 65535 && Number(parts[2]) <= 65535)) return
   return 'Enter two numbers up to 65535 like 64512:100, or a name like no-export.'
+}
+
+/** The routing service takes global and link-local addresses in different
+ * fields, and no others. */
+export function nextHop6Error(input: string, linkLocal: boolean): string | undefined {
+  const error = ipAddressError(input, 'IPv6')
+  const groups = ipv6Groups(input.trim())
+  if (error || !groups) return error
+  if ((groups[0] & 0xffc0) === 0xfe80) {
+    return linkLocal ? undefined : 'Enter this address under “Set link-local next hop”.'
+  }
+  if (linkLocal) return 'Enter an address that starts with fe80.'
+  const isUnusable = groups[0] >= 0xff00 || (groups.slice(0, 7).every((group) => group === 0) && groups[7] <= 1)
+  return isUnusable ? 'Enter the global address of a router.' : undefined
 }
 
 export function metricError(input: string): string | undefined {

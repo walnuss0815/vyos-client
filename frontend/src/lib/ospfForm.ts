@@ -1,6 +1,7 @@
 import { entryOps, fieldOps, readFields, type FieldPaths, type Secret } from './configOps'
 import { child, isRecord } from './configTree'
 import { ipAddressError, numberError } from './fieldChecks'
+import { ipv4ToInt } from './ipv4'
 import { compareNames } from './sortable'
 import type { ConfigOp } from './vyosApi'
 
@@ -28,6 +29,11 @@ export const OSPF_REDISTRIBUTE_SOURCES: Record<OspfVersion, string[]> = {
   ospfv3: ['babel', 'bgp', 'connected', 'isis', 'kernel', 'ripng', 'static'],
 }
 
+/** What to know before something is deleted that has neighbors, such as "other
+ * OSPF routers". */
+export const ospfLossWarning = (routers: string) =>
+  `The routes from ${routers} are gone. You can lose access to this app, and networks behind this router can become unreachable.`
+
 function parseNamed<T>(protocols: unknown, path: string[], parse: (name: string, node: unknown) => T): T[] {
   const entries = path.reduce(child, protocols)
   return Object.entries(isRecord(entries) ? entries : {})
@@ -51,25 +57,28 @@ export interface OspfKey {
 export interface OspfAuthentication {
   /** "plaintext-password", "md5", "null" or nothing to do it like the area. */
   authentication: string
+  /** All that are configured: a virtual link can have several. */
+  methods: string[]
   password: Secret
-  hasPassword: boolean
   keys: OspfKey[]
 }
 
+const AUTHENTICATION_METHODS = ['plaintext-password', 'md5', 'null']
+
 const blankAuthentication = (): OspfAuthentication => ({
   authentication: '',
+  methods: [],
   password: undefined,
-  hasPassword: false,
   keys: [],
 })
 
 function parseAuthentication(node: unknown): OspfAuthentication {
   const authentication = child(node, 'authentication')
+  const methods = AUTHENTICATION_METHODS.filter((method) => child(authentication, method) !== undefined)
   return {
-    authentication:
-      ['plaintext-password', 'md5', 'null'].find((mode) => child(authentication, mode) !== undefined) ?? '',
+    authentication: methods[0] ?? '',
+    methods,
     password: undefined,
-    hasPassword: child(authentication, 'plaintext-password') !== undefined,
     keys: parseNamed(authentication, ['md5', 'key-id'], (id) => ({ id, key: undefined })),
   }
 }
@@ -77,7 +86,12 @@ function parseAuthentication(node: unknown): OspfAuthentication {
 /** VyOS accepts only one kind of authentication at a time. */
 function authenticationOps(path: string[], before: OspfAuthentication, after: OspfAuthentication): ConfigOp[] {
   const changed = before.authentication !== after.authentication
-  const ops: ConfigOp[] = changed && before.authentication ? [{ op: 'delete', path }] : []
+  if (changed && !after.authentication) return [{ op: 'delete', path }]
+  const ops: ConfigOp[] = changed
+    ? before.methods
+        .filter((method) => method !== after.authentication)
+        .map((method) => ({ op: 'delete', path: [...path, method] }))
+    : []
   switch (after.authentication) {
     case 'plaintext-password':
       return [...ops, ...passwordOps(path, after.password)]
@@ -87,14 +101,14 @@ function authenticationOps(path: string[], before: OspfAuthentication, after: Os
         ...entryOps<OspfKey, 'id'>({
           path: [...path, 'md5', 'key-id'],
           id: 'id',
-          before: changed ? [] : before.keys,
+          before: before.keys,
           after: after.keys,
           blank: { key: undefined },
           fields: { key: ['md5-key'] },
         }),
       ]
     case 'null':
-      return changed ? [...ops, { op: 'set', path: [...path, 'null'] }] : ops
+      return before.methods.includes('null') ? ops : [...ops, { op: 'set', path: [...path, 'null'] }]
     default:
       return ops
   }
@@ -309,6 +323,12 @@ function areaTypeOps(version: OspfVersion, path: string[], before: OspfAreaValue
     ...(after.type ? [{ op: 'set', path: own } satisfies ConfigOp] : []),
     ...(after.type ? fieldOps(own, blankAreaTypeOptions(), options, AREA_TYPE_PATHS) : []),
   ]
+}
+
+/** Whether two IDs, such as 1 and 0.0.0.1, are the same area. */
+export function isSameOspfArea(a: string, b: string): boolean {
+  const [first, second] = [a, b].map((id) => ipv4ToInt(id) ?? Number(id || NaN))
+  return first === second
 }
 
 export function ospfAreaIdError(input: string): string | undefined {

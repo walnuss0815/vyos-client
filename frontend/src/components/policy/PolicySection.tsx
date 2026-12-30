@@ -194,7 +194,7 @@ function RuleTable<R extends { action: string; description: string }>({
   const { isFetching } = useQueuedConfig('policy')
   const changes = usePendingChangesStore((s) => s.changes)
   const notice = useRef<HTMLDivElement>(null)
-  const [moveError, setMoveError] = useState<string>()
+  const [moveRefused, setMoveRefused] = useState(false)
 
   const path = [...policyPath(node, list), 'rule']
   // A moved rule gets a new number, which would look like a deleted and a new
@@ -203,13 +203,13 @@ function RuleTable<R extends { action: string; description: string }>({
   const shown = moved
     ? keptEntries(rules).map((rule): Queued<RawRule<R>> => (rule.queued ? { ...rule, queued: 'changed' } : rule))
     : rules
+  const moveError = moveRefused ? checkMove?.(shown) : undefined
+  if (moveRefused && !moveError) setMoveRefused(false)
   // After a commit, the old numbers are shown until the new ones are loaded.
   const canMove = !isFetching && !changes.some((change) => startsWith(change.op.path, path))
 
   function move(from: number, to: number) {
-    const error = checkMove?.(shown)
-    setMoveError(error)
-    if (error) return
+    if (checkMove?.(shown)) return setMoveRefused(true)
     const ops = moveRuleOps(path, shown, from, to, MAX_RULE_NUMBER)
     flushSync(() =>
       queueChanges(ops, { kind: 'changed', text: `order of ${listTarget}: rule ${shown[from].number} moved` }),

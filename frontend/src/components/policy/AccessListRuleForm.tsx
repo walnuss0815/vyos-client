@@ -82,6 +82,7 @@ export default function AccessListRuleForm({
           <EndFields
             legend="Network of the route (source)"
             ipv6={ipv6}
+            extended={extended}
             end={values.source}
             onChange={(source) => change({ source })}
             submitted={submitted}
@@ -90,6 +91,7 @@ export default function AccessListRuleForm({
             <EndFields
               legend="Netmask of the route (destination)"
               netmask
+              extended
               end={values.destination}
               onChange={(destination) => change({ destination })}
               submitted={submitted}
@@ -118,17 +120,19 @@ interface EndFieldsProps {
   ipv6?: boolean
   /** Compares the netmask of the route instead of its address. */
   netmask?: boolean
+  /** Whether the list also compares the netmask. */
+  extended: boolean
   end: AccessListEnd
   onChange: (end: AccessListEnd) => void
   submitted: boolean
 }
 
-function EndFields({ legend, ipv6 = false, netmask = false, end, onChange, submitted }: EndFieldsProps) {
+function EndFields({ legend, ipv6 = false, netmask = false, extended, end, onChange, submitted }: EndFieldsProps) {
   const change = (changed: Partial<AccessListEnd>) => onChange({ ...end, ...changed })
   const missing = (value: string) => submitted && !value.trim() && (netmask ? 'Enter a netmask.' : 'Enter an address.')
   const invalid =
-    end.kind === 'host' ? hostError(end) : (accessListNetworkError(end, ipv6) ?? (!ipv6 && inverseMaskError(end)))
-  const { text, warning } = invalid ? {} : explain(end, ipv6, netmask)
+    end.kind === 'host' ? hostError(end) : (accessListNetworkError(end, ipv6) ?? (!ipv6 && inverseMaskError(end, extended)))
+  const { text, warning } = invalid ? {} : explain(end, ipv6, netmask, extended)
   const hasLength = !ipv6 && end.network.includes('/') && !accessListNetworkError(end, false)
 
   return (
@@ -193,10 +197,11 @@ function EndFields({ legend, ipv6 = false, netmask = false, end, onChange, submi
             />
             <TextField
               label="Inverse mask"
+              required={extended && !hasLength}
               placeholder={hasLength ? splitNetwork(end).inverseMask : netmask ? '0.0.255.0' : '0.0.0.255'}
               value={end.inverseMask}
               onChange={(inverseMask) => change({ inverseMask })}
-              error={inverseMaskError(end)}
+              error={inverseMaskError(end, extended && submitted)}
               hint="The opposite of a netmask: 255 stands for numbers that don't matter, and 0 for those that have to be the same."
             />
           </SimpleGrid>
@@ -217,7 +222,7 @@ function EndFields({ legend, ipv6 = false, netmask = false, end, onChange, submi
 }
 
 /** What the valid input means for routes. */
-function explain(end: AccessListEnd, ipv6: boolean, netmask: boolean): { text?: string; warning?: string } {
+function explain(end: AccessListEnd, ipv6: boolean, netmask: boolean, extended: boolean): { text?: string; warning?: string } {
   if (end.kind === '' || end.kind === 'any' || !(end.kind === 'host' ? end.host : end.network).trim()) return {}
   if (ipv6) {
     const network = end.network.trim()
@@ -234,13 +239,15 @@ function explain(end: AccessListEnd, ipv6: boolean, netmask: boolean): { text?: 
       ? { text: `Matches routes with the length ${lengths}.` }
       : { warning: 'No route matches: this is no netmask, such as 255.255.255.0 for /24.' }
   }
-  const startsAt = (address: string) => ({ text: `Matches all routes that start at ${address}, such as ${address}/24.` })
+  const startsAt = (address: string) => ({
+    text: `Matches all routes that start at ${address}, ${extended ? 'if their length matches below' : `such as ${address}/24`}.`,
+  })
   if (end.kind === 'host') return startsAt(end.host.trim())
   const prefix = networkPrefix(end)
   if (prefix?.endsWith('/32')) return startsAt(prefix.slice(0, -3))
   return {
     text: prefix
-      ? `This is ${prefix}. Matches it and all smaller networks inside.`
+      ? `This is ${prefix}. Matches all routes whose address is in it, ${extended ? 'if their length matches below' : 'whatever their length'}.`
       : 'Matches routes whose address has the same numbers where the inverse mask is 0.',
   }
 }

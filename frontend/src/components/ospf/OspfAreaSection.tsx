@@ -5,9 +5,11 @@ import {
   blankOspfArea,
   blankOspfRange,
   blankOspfVirtualLink,
+  isSameOspfArea,
   ospfAreaIdError,
   ospfAreaPath,
   ospfAreaToOps,
+  ospfLossWarning,
   type OspfArea,
   type OspfAreaValues,
   type OspfInterface,
@@ -51,7 +53,7 @@ const describeRange = ({ prefix, notAdvertise, cost, substitute }: OspfRange) =>
     .join(' ')
 
 export default function OspfAreaSection(props: OspfAreaSectionProps) {
-  const { base, version, name, place, areas } = props
+  const { base, version, name, place, areas, interfaces } = props
   const [form, setForm] = useState<{ area?: OspfArea }>()
 
   const columns: Column<OspfArea>[] = [
@@ -92,12 +94,18 @@ export default function OspfAreaSection(props: OspfAreaSectionProps) {
         badges={(area) => (area.importList || area.exportList) && <Badge color="gray">Filtered</Badge>}
         actions={(area) => {
           const target = `${name} area ${area.id}${place}`
+          const isUsed = area.networks.length > 0 || interfaces.some((iface) => isSameOspfArea(iface.area, area.id))
           return (
             <>
               {area.queued !== 'deleted' && (
                 <RowAction kind="edit" target={target} onClick={() => setForm({ area })} />
               )}
-              <DeleteAction row={area} path={ospfAreaPath(base, version, area.id)} target={target} />
+              <DeleteAction
+                row={area}
+                path={ospfAreaPath(base, version, area.id)}
+                target={target}
+                warning={isUsed ? ospfLossWarning(`${name} routers in area ${area.id}`) : undefined}
+              />
             </>
           )
         }}
@@ -155,7 +163,14 @@ function AreaForm({ base, version, name, place, areas, interfaces, area, onClose
     return prefixError(prefix, ipv6)
   }
 
-  const isBackbone = (id: string) => id === '0' || id === '0.0.0.0'
+  const isBackbone = (id: string) => isSameOspfArea(id, '0')
+
+  /** VyOS accepts these options in area 0, but the routing service of OSPFv2
+   * ignores them. */
+  function backboneError(key: 'type' | 'shortcut') {
+    const value = values[key]
+    if (!ipv6 && isBackbone(id) && value && value !== 'normal' && value !== area?.[key]) return 'Not possible in area 0.'
+  }
 
   function linksError() {
     if (values.virtualLinks.length === 0) return
@@ -218,6 +233,7 @@ function AreaForm({ base, version, name, place, areas, interfaces, area, onClose
                 options={['stub', 'nssa']}
                 empty="Normal"
                 {...field('type')}
+                error={backboneError('type')}
                 hint="A stub area gets a default route instead of external routes. An NSSA is like it, but can have external routes of its own. Area 0 has to be normal. Set the same on all routers of the area, or they are no longer neighbors."
               />
               {['stub', 'nssa'].includes(values.type) && (
@@ -279,14 +295,14 @@ function AreaForm({ base, version, name, place, areas, interfaces, area, onClose
                       placeholder="automatic"
                       value={range.cost}
                       onChange={(cost) => updateRange({ cost })}
-                      error={numberError(range.cost, 0, MAX_COST)}
+                      error={hiddenRangeError(range, range.cost) ?? numberError(range.cost, 0, MAX_COST)}
                     />
                     <TextField
                       label="Announce as"
                       placeholder="the same prefix"
                       value={range.substitute}
                       onChange={(substitute) => updateRange({ substitute })}
-                      error={prefixError(range.substitute, false)}
+                      error={hiddenRangeError(range, range.substitute) ?? prefixError(range.substitute, false)}
                     />
                   </SimpleGrid>
                 )}
@@ -353,6 +369,7 @@ function AreaForm({ base, version, name, place, areas, interfaces, area, onClose
                   labels={{ enable: 'Allowed', disable: 'Not allowed', default: 'Default' }}
                   empty="Default"
                   {...field('shortcut')}
+                  error={backboneError('shortcut')}
                   hint="Lets traffic between other areas take this one instead of area 0. Only if the settings have the type shortcut for border routers."
                 />
               </OptionGroup>
@@ -362,6 +379,11 @@ function AreaForm({ base, version, name, place, areas, interfaces, area, onClose
       )}
     </FormDrawer>
   )
+}
+
+/** With one of the other options, the routing service announces the range again. */
+function hiddenRangeError({ notAdvertise }: OspfRange, value: string) {
+  if (notAdvertise && value.trim()) return 'Leave this empty for a range that is not announced.'
 }
 
 interface VirtualLinkFieldsProps {

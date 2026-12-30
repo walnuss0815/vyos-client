@@ -15,8 +15,6 @@ export type PolicyNode =
   | 'extcommunity-list'
   | 'large-community-list'
   | 'route-map'
-  | 'access-list'
-  | 'access-list6'
 
 export interface PolicyEntry {
   name: string

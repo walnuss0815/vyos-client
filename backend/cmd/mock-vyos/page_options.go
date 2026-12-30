@@ -18,9 +18,6 @@ func seedPageOptions(fake *testutil.FakeVyOS) {
 		"firewall": map[string]any{"name": "ALLOW-ALL-v4", "ipv6-name": "ALLOW-ALL-v6"},
 	}
 
-	at(fake.Config, "protocols")["bfd"] = map[string]any{
-		"profile": map[string]any{"fast": map[string]any{"interval": map[string]any{"transmit": "100", "receive": "100"}}},
-	}
 	routes := at(fake.Config, "protocols", "static", "route")
 	at(routes, "10.20.0.0/16")["description"] = "Warehouse"
 	at(routes, "10.20.0.0/16", "next-hop")["192.168.2.20"] = map[string]any{

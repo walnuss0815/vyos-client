@@ -1,4 +1,4 @@
-import { Badge, Button, Fieldset, SimpleGrid, Stack } from '@mantine/core'
+import { Alert, Badge, Button, Fieldset, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
@@ -7,10 +7,12 @@ import { newNameError, numberError } from '../../lib/fieldChecks'
 import { interfaceNode } from '../../lib/interfaceParse'
 import {
   blankOspfInterface,
+  isSameOspfArea,
   OSPF_NETWORK_TYPES,
   ospfAreaIdError,
   ospfInterfacePath,
   ospfInterfaceToOps,
+  ospfLossWarning,
   type OspfArea,
   type OspfInterface,
   type OspfInterfaceValues,
@@ -41,7 +43,8 @@ interface OspfInterfaceSectionProps extends OspfScope {
 
 export default function OspfInterfaceSection(props: OspfInterfaceSectionProps) {
   const { base, version, name, place, passiveByDefault, interfaces } = props
-  const [form, setForm] = useState<{ iface?: OspfInterface }>()
+  const [form, setForm] = useState<{ iface?: Queued<OspfInterface> }>()
+  const isPassive = (iface: OspfInterfaceValues) => iface.passive || (passiveByDefault && !iface.neverPassive)
 
   const columns: Column<OspfInterface>[] = [
     {
@@ -64,9 +67,7 @@ export default function OspfInterfaceSection(props: OspfInterfaceSectionProps) {
         rows={interfaces}
         rowKey={(iface) => iface.name}
         columns={columns}
-        badges={(iface) =>
-          (iface.passive || (passiveByDefault && !iface.neverPassive)) && <Badge color="gray">Passive</Badge>
-        }
+        badges={(iface) => isPassive(iface) && <Badge color="gray">Passive</Badge>}
         actions={(iface) => {
           const target = `${name} interface ${iface.name}${place}`
           return (
@@ -74,13 +75,20 @@ export default function OspfInterfaceSection(props: OspfInterfaceSectionProps) {
               {iface.queued !== 'deleted' && (
                 <RowAction kind="edit" target={target} onClick={() => setForm({ iface })} />
               )}
-              <DeleteAction row={iface} path={ospfInterfacePath(base, version, iface.name)} target={target} />
+              <DeleteAction
+                row={iface}
+                path={ospfInterfacePath(base, version, iface.name)}
+                target={target}
+                warning={isPassive(iface) ? undefined : ospfLossWarning(`${name} routers on ${iface.name}`)}
+              />
             </>
           )
         }}
         empty="No interfaces yet."
       />
-      {form && <InterfaceForm {...props} iface={form.iface} onClose={() => setForm(undefined)} />}
+      {form && (
+        <InterfaceForm {...props} isPassive={isPassive} iface={form.iface} onClose={() => setForm(undefined)} />
+      )}
     </Section>
   )
 }
@@ -92,12 +100,24 @@ function describeAuthentication({ authentication, keys }: OspfInterface) {
 }
 
 interface InterfaceFormProps extends OspfInterfaceSectionProps {
+  isPassive: (iface: OspfInterfaceValues) => boolean
   /** undefined = adding a new one. */
-  iface?: OspfInterface
+  iface?: Queued<OspfInterface>
   onClose: () => void
 }
 
-function InterfaceForm({ base, vrf, version, name, place, areas, interfaces, iface, onClose }: InterfaceFormProps) {
+function InterfaceForm({
+  base,
+  vrf,
+  version,
+  name,
+  place,
+  areas,
+  interfaces,
+  isPassive,
+  iface,
+  onClose,
+}: InterfaceFormProps) {
   const [ifaceInput, setIfaceInput] = useState(iface?.name ?? '')
   const [values, setValues] = useState<OspfInterfaceValues>(iface ?? blankOspfInterface())
 
@@ -108,7 +128,15 @@ function InterfaceForm({ base, vrf, version, name, place, areas, interfaces, ifa
   const ifaceName = ifaceInput.trim()
   const ops = ospfInterfaceToOps(base, version, ifaceName, iface, values)
   const path = ospfInterfacePath(base, version, ifaceName)
-  const withNetworks = areas.filter((area) => area.networks.length > 0 && area.queued !== 'deleted')
+  const keptAreas = areas.filter((area) => area.queued !== 'deleted')
+  const withNetworks = keptAreas.filter((area) => area.networks.length > 0)
+  // Which of the networks the interface is in is not known here.
+  const ownAreas = values.area.trim()
+    ? keptAreas.filter((area) => isSameOspfArea(area.id, values.area.trim()))
+    : withNetworks
+  const areaHasPassword =
+    ownAreas.length > 0 && ownAreas.every((area) => area.authentication === 'plaintext-password')
+  const losesNeighbors = iface && iface.queued !== 'new' && !isPassive(iface) && isPassive(values)
 
   function field<K extends keyof OspfInterfaceValues>(key: K) {
     return {
@@ -158,7 +186,7 @@ function InterfaceForm({ base, vrf, version, name, place, areas, interfaces, ifa
               label="Area"
               data-autofocus={iface ? true : undefined}
               placeholder={version === 'ospf' ? 'by network' : 'none'}
-              suggestions={areas.filter((area) => area.queued !== 'deleted').map((area) => area.id)}
+              suggestions={keptAreas.map((area) => area.id)}
               {...field('area')}
               error={areaError()}
               hint={
@@ -230,6 +258,11 @@ function InterfaceForm({ base, vrf, version, name, place, areas, interfaces, ifa
                   hint="An exception if the settings make all interfaces passive."
                 />
               )}
+              {losesNeighbors && (
+                <Alert color="yellow" py="xs">
+                  {ospfLossWarning(`${name} routers on ${ifaceName}`)}
+                </Alert>
+              )}
               <CheckField
                 label="Ignore different MTUs"
                 {...field('mtuIgnore')}
@@ -255,6 +288,12 @@ function InterfaceForm({ base, vrf, version, name, place, areas, interfaces, ifa
                 empty="As set for the area"
                 hint="Has to be the same on all routers of the link. Null switches it off for this interface; older versions of VyOS don't have it."
               />
+              {values.authentication === 'plaintext-password' && !areaHasPassword && (
+                <Alert color="yellow" py="xs" mt="xs">
+                  Older versions of VyOS only use the password if the area has the authentication plaintext-password.
+                  Until then, the interface works without a check, and everyone on the link can become a neighbor.
+                </Alert>
+              )}
             </Fieldset>
           )}
 
