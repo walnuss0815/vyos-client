@@ -148,7 +148,7 @@ test('commits the rare options of the address families', async ({ page }) => {
     await queueDrawer(drawer)
   }
   await vpn.getByRole('button', { name: 'SRv6 instead of MPLS' }).click()
-  await textField(vpn, 'Locator').fill('E2E')
+  await choiceField(vpn, 'Locator').fill('E2E')
   await choiceField(vpn, 'SRv6 segment for all routes').fill('auto')
   await queueSettings(vpn)
 
@@ -201,7 +201,7 @@ test('commits the rare options of the address families', async ({ page }) => {
   for (const name of ['network 100.64.73.0/24 (labeled)', 'network 2001:db8:73::/48 (multicast)', 'summary 2001:db8::/32 (labeled)', 'summary 100.64.0.0/10 (multicast)']) {
     await page.getByRole('button', { name: `Delete BGP ${name}`, exact: true }).click()
   }
-  await textField(vpn, 'Locator').fill('')
+  await choiceField(vpn, 'Locator').fill('')
   await choiceField(vpn, 'SRv6 segment for all routes').fill('')
   await queueSettings(vpn)
   await textField(evpn, 'Site of origin').fill('')

@@ -166,6 +166,9 @@ const OpenfabricPage = lazyPage(() => import('./pages/routing/OpenfabricPage'))
 const BabelPage = lazyPage(() => import('./pages/routing/BabelPage'))
 const PimPage = lazyPage(() => import('./pages/routing/PimPage'))
 const Pim6Page = lazyPage(() => import('./pages/routing/Pim6Page'))
+const MplsPage = lazyPage(() => import('./pages/routing/MplsPage'))
+const SegmentRoutingPage = lazyPage(() => import('./pages/routing/SegmentRoutingPage'))
+const TrafficEngineeringPage = lazyPage(() => import('./pages/routing/TrafficEngineeringPage'))
 const RpkiPage = lazyPage(() => import('./pages/routing/RpkiPage'))
 const IgmpProxyPage = lazyPage(() => import('./pages/routing/IgmpProxyPage'))
 const SystemMorePage = lazyPage(() => import('./pages/system/MorePage'))
@@ -293,6 +296,9 @@ export default function App() {
               <Route path="pim" element={<PimPage />} />
               <Route path="pim6" element={<Pim6Page />} />
               <Route path="rpki" element={<RpkiPage />} />
+              <Route path="mpls" element={<MplsPage />} />
+              <Route path="segment-routing" element={<SegmentRoutingPage />} />
+              <Route path="traffic-engineering" element={<TrafficEngineeringPage />} />
             </Route>
           </Route>
           <Route path="/protocols/bgp" element={<BgpLayout />}>

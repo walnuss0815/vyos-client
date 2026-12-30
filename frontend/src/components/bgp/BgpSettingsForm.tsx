@@ -603,7 +603,12 @@ function Mpls({ root, ...form }: Form & { root: string[] }) {
       keys={['mplsInterfaces', 'labeledPathsExternal', 'labeledPathsInternal']}
     >
       <Text size="xs" c="dimmed">
-        For neighbors that exchange labeled or VPN routes. These are for the networks of providers.
+        For neighbors that exchange labeled or VPN routes. These are for the networks of providers. MPLS also has to be on
+        for the interfaces to them, under{' '}
+        <Anchor component={Link} to="/protocols/more/mpls" inherit>
+          More › MPLS
+        </Anchor>
+        .
       </Text>
       <EntriesField
         legend="Interfaces to such neighbors in another AS"

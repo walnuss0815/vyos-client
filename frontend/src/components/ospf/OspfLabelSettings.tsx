@@ -1,4 +1,5 @@
-import { SimpleGrid, Stack } from '@mantine/core'
+import { Anchor, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Link } from 'react-router-dom'
 import { ipAddressError, numberError, prefixError } from '../../lib/fieldChecks'
 import { fieldOf, type FormState, type PartialForm } from '../../lib/formFields'
 import {
@@ -48,6 +49,7 @@ export function Labels({ committed, ...form }: LabelsProps) {
           hint="Routers find their way with labels, without LDP. MPLS also has to be on for the interfaces."
         />
         {values.segmentRouting && <SegmentRouting {...form} committed={committed} />}
+        <MplsNote />
       </OptionGroup>
       <OptionGroup
         legend="Traffic engineering and LDP (MPLS)"
@@ -59,6 +61,7 @@ export function Labels({ committed, ...form }: LabelsProps) {
           {...field('trafficEngineering')}
           hint="Such as the bandwidth of the links, for programs that choose paths."
         />
+        <LinksNote />
         <TextField
           label="Address of this router for it"
           placeholder="0.0.0.0"
@@ -189,4 +192,33 @@ function SegmentRouting({ committed, ...form }: LabelsProps) {
 function indexError({ index, explicitNull, keepLabel }: OspfSegment, needed: boolean, settings: OspfSettings) {
   if (!index.trim()) return (needed || explicitNull || keepLabel) && 'Enter a number.'
   return segmentIndexError(index, settings)
+}
+
+/** Also for IS-IS, like LinksNote. */
+export function MplsNote() {
+  return (
+    <Text size="xs" c="dimmed">
+      Switch MPLS on under{' '}
+      <Anchor component={Link} to="/protocols/more/mpls" inherit>
+        More › MPLS
+      </Anchor>
+      . Lists of labels for a certain way are under{' '}
+      <Anchor component={Link} to="/protocols/more/segment-routing" inherit>
+        More › Segment routing
+      </Anchor>
+      .
+    </Text>
+  )
+}
+
+export function LinksNote() {
+  return (
+    <Text size="xs" c="dimmed">
+      Describe the links under{' '}
+      <Anchor component={Link} to="/protocols/more/traffic-engineering" inherit>
+        More › Traffic engineering
+      </Anchor>
+      .
+    </Text>
+  )
 }

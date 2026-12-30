@@ -198,7 +198,11 @@ export const RARE_BGP_FAMILIES: BgpPeerFamilyInfo[] = [
     live: 'Vpn',
     about:
       'Carries the separate networks of customers through the network of a provider. It needs MPLS or SRv6 between the routers, and a VRF for each customer whose Networks page says what it exchanges with VPNs.',
-    links: [{ to: '/protocols/bgp/networks', label: 'Networks' }],
+    links: [
+      { to: '/protocols/more/mpls', label: 'MPLS' },
+      { to: '/protocols/more/segment-routing', label: 'Segment routing' },
+      { to: '/protocols/bgp/networks', label: 'Networks' },
+    ],
     inVrf: false,
     inGroup: true,
     without: [...ORF, 'defaultOriginate', 'defaultOriginateRouteMap'],
@@ -210,7 +214,10 @@ export const RARE_BGP_FAMILIES: BgpPeerFamilyInfo[] = [
     live: 'LabeledUnicast',
     about:
       'The normal routes together with MPLS labels, for the networks of providers. The neighbor gets the same networks and redistributed routes as without labels. It needs MPLS on the interfaces.',
-    links: [{ to: '/protocols/bgp/settings', label: 'Settings' }],
+    links: [
+      { to: '/protocols/more/mpls', label: 'MPLS' },
+      { to: '/protocols/bgp/settings', label: 'Settings' },
+    ],
     inVrf: false,
     inGroup: true,
   }),

@@ -48,6 +48,9 @@ export const OTHER_WORDS: Record<string, string> = {
   '/protocols/more/openfabric': 'is-is leaf spine fabric data center data centre domain net tier',
   '/protocols/more/babel': 'mesh wireless wi-fi routing neighbors rtt diversity distribute list',
   '/protocols/more/rpki': 'bgp route origin validation roa cache validator rtr hijack routinator invalid',
+  '/protocols/more/mpls': 'ldp label switching distribution protocol lsp transport address neighbors md5 password provider ttl',
+  '/protocols/more/segment-routing': 'srv6 locator sid usid segment list sr-te hmac ipv6 encapsulation',
+  '/protocols/more/traffic-engineering': 'mpls te link bandwidth reservable metric admin group affinity ospf isis',
   '/protocols/more/igmp-proxy': 'iptv tv television multicast igmpproxy provider streaming entertain upstream downstream',
   '/protocols/more/pim':
     'multicast routing pim-sm sparse mode rendezvous point rp igmp ssm source-specific mroute static multicast route rpf bsr',

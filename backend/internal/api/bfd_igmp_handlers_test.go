@@ -39,6 +39,10 @@ func TestBFDAndIGMPProxyAndAccessAddresses(t *testing.T) {
 	e.fakeVyOS.ShowOutputs["ipv6 ripng status"] = "% RIPng instance not found\n"
 	e.fakeVyOS.ShowOutputs["babel neighbor"] = "Neighbour fe80::1 dev eth1 reach ff80 rxcost 256 txcost 264 rtt 0.000 rttcost 0.\n"
 	e.fakeVyOS.ShowOutputs["rpki cache-connection vrf red"] = "Connected to group 1\nrpki tcp cache 192.0.2.4 323 pref 1 (connected)\n"
+	e.fakeVyOS.ShowOutputs["mpls ldp neighbor"] = "AF   ID              State       Remote Address    Uptime\nipv4 10.255.0.2      OPERATIONAL 10.255.0.2      00:00:44\n"
+	e.fakeVyOS.ShowOutputs["mpls ldp discovery"] = "AF   ID              Type     Source           Holdtime\nipv4 10.255.0.2      Link     eth1                 15\n"
+	e.fakeVyOS.ShowOutputs["mpls table"] = " Inbound Label  Type  Nexthop      Outbound Label\n 16             LDP   192.0.2.2    implicit-null\n"
+	e.fakeVyOS.ShowOutputs["segment-routing srv6 locator"] = "Locator:\nMAIN    1 2001:db8:a::/48          Up\n"
 	if status, body := get("/api/protocols/ripng/neighbors"); status != http.StatusNotFound {
 		t.Errorf("RIPng if it isn't configured = %d %s", status, body)
 	}
@@ -56,6 +60,9 @@ func TestBFDAndIGMPProxyAndAccessAddresses(t *testing.T) {
 			`"groups":[{"interface":"eth1","address":"ff15::1"}]}`,
 		"/api/protocols/rip/neighbors":            `{"neighbors":[{"address":"192.0.2.2","badPackets":1,"badRoutes":0,"lastHeard":"00:00:04"}]}`,
 		"/api/protocols/babel/neighbors":          `{"neighbors":[{"address":"fe80::1","interface":"eth1","state":"connected","cost":264,"rtt":0}]}`,
+		"/api/protocols/ldp/neighbors":            `{"neighbors":[{"routerId":"10.255.0.2","family":"ipv4","state":"connected","uptime":"00:00:44","sources":["eth1"]}]}`,
+		"/api/protocols/ldp/labels":               `{"count":1}`,
+		"/api/protocols/srv6/locators":            `{"locators":[{"name":"MAIN","prefix":"2001:db8:a::/48","up":true}]}`,
 		"/api/protocols/rpki/connections?vrf=red": `{"connected":[{"host":"192.0.2.4","port":"323"}]}`,
 		access: `{"client":"127.0.0.1","clientRoute":"127.0.0.0/8","clientGateways":["192.0.2.9"],"gateways":["192.0.2.1"],"incomplete":false}`,
 	} {

@@ -162,6 +162,7 @@ that is down, a red bar below every page says so. It opens to a list with links.
   something together with a route map that matches the RPKI state. PIM routes multicast
   between several networks of your own with several routers. Enter the same rendezvous
   point on all of them.
+  MPLS with LDP, segment routing and traffic engineering are for networks of providers.
 - **Load Balancing** — WAN spreads outgoing traffic over several uplinks,
   HAProxy spreads incoming requests over several servers.
 - **QoS** — policies, the interfaces that use them, and match groups. Shows how

@@ -136,6 +136,11 @@ describe('isMaskedPath', () => {
     expect(isMaskedPath(['pki', 'openssh', 'cachekey', 'private', 'key'])).toBe(true)
   })
 
+  it('masks the passwords of LDP neighbors', () => {
+    expect(isMaskedPath(['protocols', 'mpls', 'ldp', 'neighbor', '10.255.0.2', 'password'])).toBe(true)
+    expect(isMaskedPath(['protocols', 'mpls', 'ldp', 'neighbor', '10.255.0.2', 'ttl-security'])).toBe(false)
+  })
+
   it('only checks the immediate second-to-last segment, not any ancestor further up', () => {
     expect(isMaskedPath(['container', 'name', 'my-secret-app', 'environment', 'TZ', 'value'])).toBe(false)
   })

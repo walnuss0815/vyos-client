@@ -1,7 +1,5 @@
 import { Alert, Group, SimpleGrid, Stack } from '@mantine/core'
 import { useInterfaceNamesIn } from '../../hooks/useInterfaceNamesIn'
-import { useQueuedConfig } from '../../hooks/useQueuedConfig'
-import { child, childEntries } from '../../lib/configTree'
 import { ipAddressError, numberError, prefixError } from '../../lib/fieldChecks'
 import { fieldOf, type FormState } from '../../lib/formFields'
 import { ISIS_LEVEL_NAMES, ISIS_LEVELS } from '../../lib/isisForm'
@@ -18,8 +16,9 @@ import EntriesField from '../EntriesField'
 import EntryNameField from '../EntryNameField'
 import FlagSelectField from '../FlagSelectField'
 import OptionalFieldset from '../OptionalFieldset'
-import { LabelBlockFields } from '../ospf/OspfLabelSettings'
+import { LabelBlockFields, LinksNote, MplsNote } from '../ospf/OspfLabelSettings'
 import PolicyNameField from '../PolicyNameField'
+import LocatorField, { LocatorNote } from '../routing/LocatorField'
 import SelectField from '../SelectField'
 import SuggestField from '../SuggestField'
 import TextField from '../TextField'
@@ -99,6 +98,7 @@ export function Labels({ committed, ...form }: Form & { committed: IsisSettings 
           </Stack>
         )}
       </EntriesField>
+      <MplsNote />
     </OptionGroup>
   )
 }
@@ -114,12 +114,6 @@ export function Srv6({ vrf, ...form }: Form & { vrf: string }) {
   const { values } = form
   const field = fieldOf(form)
   const { names } = useInterfaceNamesIn(vrf)
-  const { locators } = useQueuedConfig('protocols').node(
-    (protocols) => ({
-      locators: childEntries(child(child(protocols, 'segment-routing'), 'srv6'), 'locator').map(([name]) => name),
-    }),
-    ['protocols', 'segment-routing'],
-  )
   return (
     <OptionGroup
       legend="Segment routing (IPv6)"
@@ -127,13 +121,7 @@ export function Srv6({ vrf, ...form }: Form & { vrf: string }) {
       keys={['srv6Interface', 'srv6Locator', ...SRV6_FIELDS.map(({ key }) => key)]}
     >
       <SimpleGrid cols={COLUMNS} spacing="xs">
-        <SuggestField
-          label="Locator"
-          placeholder="none"
-          suggestions={locators}
-          {...field('srv6Locator')}
-          hint="The IPv6 prefix that this router makes its segments from (SRv6). It is set up under protocols segment-routing."
-        />
+        <LocatorField {...field('srv6Locator')} />
         <SuggestField
           label="Interface for the segments"
           placeholder="none"
@@ -152,6 +140,7 @@ export function Srv6({ vrf, ...form }: Form & { vrf: string }) {
           />
         ))}
       </SimpleGrid>
+      <LocatorNote />
     </OptionGroup>
   )
 }
@@ -171,6 +160,7 @@ export function TrafficEngineering({ vrf, ...form }: Form & { vrf: string }) {
         {...field('trafficEngineering')}
         hint="Such as the bandwidth of the links, for programs that choose paths. After you switch it off, it ends with the next commit that changes a routing protocol."
       />
+      <LinksNote />
       <TextField
         label="Address of this router for it"
         placeholder="none"
