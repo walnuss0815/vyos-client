@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bgpHints, containerHints, diskHints, bondHints, ospfHints, sortHints, tunnelHints } from './hints'
+import { bgpHints, containerHints, diskHints, bondHints, ospfHints, sortHints, tunnelHints, vrfBgpHints } from './hints'
 import type { BgpNeighborState, ContainerState, Disk, NetworkInterface, OspfNeighbor } from './vyosApi'
 
 const texts = (hints: { text: string }[]) => hints.map(({ text }) => text)
@@ -48,6 +48,17 @@ it('has hints for BGP neighbors that are down but not shut down', () => {
   }
   const hints = bgpHints([...Object.keys(states), 'eth1'], (name) => states[name] as BgpNeighborState)
   expect(texts(hints)).toEqual(['BGP neighbor 192.0.2.1 is not connected'])
+
+  const inVrf = Object.values(states).map((state, i) => ({ vrf: 'red', name: `192.0.2.${i}`, ...state }) as BgpNeighborState)
+  expect(vrfBgpHints([...inVrf, { ...inVrf[0], vrf: '' }])).toEqual(
+    inVrf
+      .filter(({ state, shutDown }) => state === states['192.0.2.1'].state && !shutDown)
+      .map(({ name }) => ({
+        text: `BGP neighbor ${name} in VRF red is not connected`,
+        to: '/protocols/bgp/neighbors?vrf=red',
+        severity: 'yellow',
+      })),
+  )
 })
 
 it('has hints for OSPF neighbors that are stuck, but not for two DROther routers', () => {

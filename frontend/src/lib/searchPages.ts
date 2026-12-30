@@ -34,10 +34,10 @@ export const OTHER_WORDS: Record<string, string> = {
   '/protocols/ospfv3': 'area ipv6 graceful restart stub nssa',
   '/protocols/failover': 'second internet line backup wan gateway check ping dual multi-wan default route',
   '/protocols/bgp/neighbors':
-    'peers sessions autonomous system asn provider ebgp ibgp route map prefix list filter md5 password bfd communities local as next hop',
+    'evpn l2vpn vpnv4 vpnv6 labeled unicast flowspec link-state address family peers sessions autonomous system asn provider ebgp ibgp route map prefix list filter md5 password bfd communities local as next hop',
   '/protocols/bgp/peer-groups': 'templates neighbors',
   '/protocols/bgp/networks':
-    'announce advertise redistribute aggregate address summary route leaking vrf import vpn route distinguisher target',
+    'announce advertise redistribute aggregate address summary route leaking between vrf import vpn mpls l3vpn srv6 sid route distinguisher target evpn vxlan vni',
   '/protocols/bgp/settings':
     'router id system as timers best path multipath ecmp med local preference distance dampening confederation graceful restart route reflector listen range dynamic neighbors bmp monitoring',
   '/protocols/more/bfd': 'bidirectional detection fast failover neighbor lost bgp ospf static route timers',

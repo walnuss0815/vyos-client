@@ -19,7 +19,7 @@ it('finds everything outside of a VRF that uses it', () => {
     'Protocols: BFD peer 192.0.2.1',
     'NTP: Settings',
     'SSH: Settings',
-    'Interfaces: VRF blue',
+    'BGP: VRF blue IPv4 routes',
   ])
   expect(vrfUses(CONFIG, 'gray')).toEqual([])
   expect(vrfUses(undefined, 'red')).toEqual([])

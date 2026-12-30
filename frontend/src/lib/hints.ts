@@ -54,6 +54,16 @@ export function bgpHints(names: string[], stateOf: (name: string) => BgpNeighbor
   })
 }
 
+/** The same for the neighbors in VRFs. The answer of the router has them too. */
+export const vrfBgpHints = (neighbors: BgpNeighborState[]): Hint[] =>
+  neighbors
+    .filter((neighbor) => neighbor.vrf && bgpStatus(neighbor) === 'connecting')
+    .map(({ name, vrf }) => ({
+      text: `BGP neighbor ${name} in VRF ${vrf} is not connected`,
+      to: `/protocols/bgp/neighbors?vrf=${encodeURIComponent(vrf)}`,
+      severity: 'yellow',
+    }))
+
 export function ospfHints(version: OspfVersion, neighbors: OspfNeighbor[]): Hint[] {
   const protocol = version === 'ospf' ? 'OSPF' : 'OSPFv3'
   return neighbors

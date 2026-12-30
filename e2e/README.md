@@ -398,7 +398,9 @@ keys and blocked addresses, the members of a dynamic firewall group and the
 routes of a VRF), `routing-bgp.spec.ts` (a neighbor in a VRF
 that really exchanges routes through filters, a summary and redistribution with a
 route map, changed and removed, neighbors that are shut down or don't answer, and the
-rare options),
+rare options), `routing-bgp-vrf.spec.ts` (VRFs that exchange routes with each other and the
+router, VPN, labeled, flowspec and EVPN routes with a small BGP neighbor of the test, and the
+rare options of all address families),
 `routing-ospf.spec.ts` (OSPF and OSPFv3 with areas, interfaces and keys,
 likewise, the rarer options, and routes between the router and a VRF, over a virtual
 link too), `vpp.spec.ts` (VyOS says why the VM is too small for VPP, see below),

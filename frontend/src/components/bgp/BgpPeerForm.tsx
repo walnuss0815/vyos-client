@@ -2,22 +2,28 @@ import { Alert, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
 import {
-  BGP_FAMILIES,
   bgpPeerPath,
   bgpPeerToOps,
   blankBgpPeer,
   canBeReflectorClient,
+  inVrf,
   isInternalAs,
   isShutDown,
   neighborNameError,
+  PEER_FAMILIES,
   peerPasswordError,
+  RARE_BGP_FAMILIES,
   remoteAsError,
   restartsSession,
-  SESSION_ENDS,
+  routesAdvice,
+  sessionEnds,
   unfilteredFamilies,
+  vrfOf,
   type Bgp,
   type BgpPeer,
   type BgpPeerFamily,
+  type BgpPeerFamilyInfo,
+  type BgpPeerFamilyKey,
   type BgpPeerKind,
   type BgpPeerValues,
 } from '../../lib/bgpForm'
@@ -66,12 +72,20 @@ export default function BgpPeerForm({
   const [values, setValues] = useState<BgpPeerValues>(peer ?? blankBgpPeer())
   const interfaceNames = useInterfaceNames()
 
+  /** The rare families that were added in this form. */
+  const [added, setAdded] = useState<BgpPeerFamilyKey[]>([])
+
   const isNeighbor = kind === 'neighbor'
   const name = nameInput.trim()
   const ops = bgpPeerToOps(root, kind, name, peer, values)
   const groupNamed = (groupName?: string) => peerGroups.find((other) => other.name === groupName)
   const group = groupNamed(values.peerGroup)
-  const hasFamily = BGP_FAMILIES.some(({ key }) => values[key].active || group?.[key].active)
+  const usesFamily = ({ key }: BgpPeerFamilyInfo) => values[key].active || !!group?.[key].active
+  const isShown = (family: BgpPeerFamilyInfo) =>
+    !RARE_BGP_FAMILIES.includes(family) || usesFamily(family) || !!peer?.[family.key].active || added.includes(family.key)
+  const otherFamilies = RARE_BGP_FAMILIES.filter(
+    (family) => !isShown(family) && (family.inVrf || !vrfOf(root)) && (family.inGroup || isNeighbor),
+  )
   const remoteAs = values.remoteAs.trim() || group?.remoteAs || ''
   const internal = isInternalAs(remoteAs, bgp.systemAs)
   const canReflect = canBeReflectorClient(remoteAs, bgp.systemAs)
@@ -105,7 +119,7 @@ export default function BgpPeerForm({
   }
 
   function groupError() {
-    if (canReflect || !group || !BGP_FAMILIES.some(({ key }) => group[key].routeReflectorClient)) return
+    if (canReflect || !group || !PEER_FAMILIES.some(({ key }) => group[key].routeReflectorClient)) return
     return `${group.name} makes its neighbors route reflector clients. That is only possible in your own AS.`
   }
 
@@ -115,9 +129,20 @@ export default function BgpPeerForm({
     if (others.length > 0) return `Only possible for neighbors in your own AS, unlike ${namesOf(others)}.`
   }
 
-  function familyErrors(family: BgpPeerFamily) {
+  function addFamily(key: BgpPeerFamilyKey) {
+    setAdded((keys) => [...keys, key])
+    update({ [key]: { ...values[key], active: true } })
+  }
+
+  function familyErrors({ key }: BgpPeerFamilyInfo) {
+    const family: BgpPeerFamily = values[key]
+    const withoutLabels = { ipv4Labeled: values.ipv4, ipv6Labeled: values.ipv6 }[key as string]
     const internalError = internal ? `Not possible for ${isNeighbor ? 'a neighbor' : 'neighbors'} in your own AS.` : undefined
     return {
+      active:
+        family.active && withoutLabels?.active
+          ? 'Not possible together with the same routes without labels. Switch those off.'
+          : undefined,
       reflectorClient: family.routeReflectorClient ? reflectorError() : undefined,
       removePrivateAs: family.removePrivateAs ? internalError : undefined,
       asOverride: family.asOverride ? internalError : undefined,
@@ -132,20 +157,20 @@ export default function BgpPeerForm({
     if (!peer || peer.queued === 'new') return
     if (isShutDown(values, group) && !isShutDown(peer, groupNamed(peer.peerGroup))) {
       return isNeighbor
-        ? SESSION_ENDS
-        : 'This ends the sessions of all neighbors in the group, and their routes are gone. If you need them to reach this app, use Safe apply.'
+        ? sessionEnds(root)
+        : `This ends the sessions of all neighbors in the group, and their routes are gone${routesAdvice(root)}`
     }
     if (restartsSession(peer, values, group)) {
-      return `This restarts ${isNeighbor ? 'the session' : 'the sessions of the group'}. Its routes are gone until the session is up again. If you need them to reach this app, use Safe apply.`
+      return `This restarts ${isNeighbor ? 'the session' : 'the sessions of the group'}. Its routes are gone until the session is up again${routesAdvice(root)}`
     }
   }
 
   return (
     <FormDrawer
-      title={peer ? `Edit ${noun} ${name}` : `Add ${noun}`}
+      title={(peer ? `Edit ${noun} ${name}` : `Add ${noun}`) + inVrf(root)}
       dirty={peer ? ops.length > 0 : name !== '' || ops.length > 1}
       warning={warning()}
-      onSubmit={() => queueChanges(ops, { kind: peer ? 'changed' : 'new', text: `BGP ${noun} ${name}` })}
+      onSubmit={() => queueChanges(ops, { kind: peer ? 'changed' : 'new', text: `BGP ${noun} ${name}${inVrf(root)}` })}
       onClose={onClose}
     >
       {(submitted) => (
@@ -211,21 +236,32 @@ export default function BgpPeerForm({
             hint="The same on both sides. It protects the session against forged packets."
           />
 
-          {!hasFamily && (
+          {!PEER_FAMILIES.some(usesFamily) && (
             <Alert color="yellow" py="xs">
               No IPv4 or IPv6 routes are exchanged as long as neither of them is switched on
               {isNeighbor ? ', here or in the peer group.' : ', here or for the neighbor.'}
             </Alert>
           )}
-          {BGP_FAMILIES.map((family) => (
+          {PEER_FAMILIES.filter(isShown).map((family) => (
             <BgpPeerFamilyFields
               key={family.key}
               family={family}
               group={group?.[family.key]}
               {...field(family.key)}
-              errors={familyErrors(values[family.key])}
+              errors={familyErrors(family)}
             />
           ))}
+          {otherFamilies.length > 0 && (
+            <SelectField
+              label="Add other routes"
+              options={otherFamilies.map(({ key }) => key)}
+              labels={Object.fromEntries(otherFamilies.map(({ key, label }) => [key, label]))}
+              empty="None"
+              value=""
+              onChange={(key) => key && addFamily(key as BgpPeerFamilyKey)}
+              hint="For data centres and providers: EVPN, VPNs, flowspec and others. Most networks only need IPv4 and IPv6."
+            />
+          )}
           {internal === false && <UnfilteredNote peer={values} group={group} requiresPolicy={bgp.requiresPolicy} />}
 
           <BgpPeerOptions

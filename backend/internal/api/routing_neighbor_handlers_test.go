@@ -24,7 +24,7 @@ func TestRoutingNeighbors(t *testing.T) {
 	}
 	e.login(t)
 
-	e.fakeVyOS.ShowOutputs["bgp neighbors json"] = "{}"
+	e.fakeVyOS.ShowOutputs["bgp vrf all neighbors json"] = "{}"
 	e.fakeVyOS.ShowOutputs["ip ospf neighbor json"] = "{}"
 	e.fakeVyOS.ShowOutputs["ipv6 ospfv3 neighbor"] = "% OSPFv3 instance not found\n"
 	for path, want := range map[string]int{bgp: http.StatusOK, ospf: http.StatusNotFound, ospfv3: http.StatusNotFound} {
@@ -33,12 +33,12 @@ func TestRoutingNeighbors(t *testing.T) {
 		}
 	}
 
-	e.fakeVyOS.ShowOutputs["bgp neighbors json"] = `{"192.0.2.2": {
+	e.fakeVyOS.ShowOutputs["bgp vrf all neighbors json"] = `{"red": {"vrfId": 8, "vrfName": "red", "192.0.2.2": {
 		"remoteAs": 65002, "nbrDesc": "Upstream", "hostname": "upstream", "bgpState": "Established",
 		"bgpTimerUpMsec": 98000, "bgpTimerUpString": "00:01:38", "authenticationEnabled": 1,
 		"addressFamilyInfo": {"ipv4Unicast": {"acceptedPrefixCounter": 1, "sentPrefixCounter": 2}},
 		"lastResetDueTo": "Waiting for peer OPEN"
-	}}`
+	}}}`
 	e.fakeVyOS.ShowOutputs["ip ospf neighbor json"] = `{"neighbors": {"192.0.2.2": [{
 		"nbrState": "Full/DR", "nbrPriority": 1, "upTimeInMsec": 55218, "ifaceAddress": "192.0.2.2", "ifaceName": "eth1:192.0.2.1"
 	}]}}`
@@ -46,7 +46,7 @@ func TestRoutingNeighbors(t *testing.T) {
 		"192.0.2.2         1    00:00:39     Full/DR              00:00:55 eth1[BDR]\n"
 	const ospfNeighbors = `{"neighbors":[{"routerId":"192.0.2.2","interface":"eth1","state":"Full","role":"DR","stateFor":"00:00:55"}]}`
 	for path, want := range map[string]string{
-		bgp:    `{"neighbors":[{"name":"192.0.2.2","remoteAs":65002,"state":"Established","shutDown":false,"upFor":"00:01:38","families":[{"name":"ipv4Unicast","received":1,"sent":2}]}]}`,
+		bgp:    `{"neighbors":[{"vrf":"red","name":"192.0.2.2","remoteAs":65002,"state":"Established","shutDown":false,"upFor":"00:01:38","families":[{"name":"ipv4Unicast","received":1,"sent":2}]}]}`,
 		ospf:   ospfNeighbors,
 		ospfv3: ospfNeighbors,
 	} {

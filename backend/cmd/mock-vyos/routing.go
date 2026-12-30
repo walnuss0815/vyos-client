@@ -7,7 +7,21 @@ import "github.com/walnuss0815/vyos-client/backend/internal/testutil"
 // many hints. 192.168.30.40 connected from a listen range.
 func seedRoutingNeighbors(fake *testutil.FakeVyOS) {
 	type object = map[string]any
-	setShowOutputJSON(fake, "bgp neighbors json", object{
+	setShowOutputJSON(fake, "bgp vrf all neighbors json", object{"cameras": object{
+		"vrfId": 9, "vrfName": "cameras",
+		"192.168.60.9": object{
+			"remoteAs": 64530, "bgpState": "Established", "bgpTimerUpString": "2d04h11m",
+			"addressFamilyInfo": object{"ipv4Unicast": object{"acceptedPrefixCounter": 2, "sentPrefixCounter": 5}},
+		},
+	}, "default": object{
+		"vrfId": 0, "vrfName": "default",
+		"10.255.0.2": object{
+			"remoteAs": 64500, "bgpState": "Established", "bgpTimerUpString": "2d04h11m",
+			"addressFamilyInfo": object{
+				"l2VpnEvpn": object{"acceptedPrefixCounter": 37, "sentPrefixCounter": 52},
+				"ipv4Vpn":   object{"acceptedPrefixCounter": 4, "sentPrefixCounter": 0},
+			},
+		},
 		"203.0.113.1": object{
 			"remoteAs": 64501, "bgpState": "Established", "bgpTimerUpString": "03w2d05h", "lastResetDueTo": "Waiting for peer OPEN",
 			"addressFamilyInfo": object{"ipv4Unicast": object{"acceptedPrefixCounter": 948213, "sentPrefixCounter": 2}},
@@ -34,7 +48,7 @@ func seedRoutingNeighbors(fake *testutil.FakeVyOS) {
 				"ipv6Unicast": object{"acceptedPrefixCounter": 1, "sentPrefixCounter": 1},
 			},
 		},
-	})
+	}})
 	setShowOutputJSON(fake, "ip ospf neighbor json", object{"neighbors": object{
 		"192.168.2.2": []object{{"nbrState": "Full/DR", "upTimeInMsec": 2005965000, "ifaceName": "bond0:192.168.2.1"}},
 		"192.168.2.3": []object{{"nbrState": "Full/Backup", "upTimeInMsec": 2005921000, "ifaceName": "bond0:192.168.2.1"}},

@@ -11,8 +11,10 @@ import (
 	"time"
 )
 
-// BGPNeighbor is the live state of one BGP neighbor in the default VRF.
+// BGPNeighbor is the live state of one BGP neighbor.
 type BGPNeighbor struct {
+	// VRF is empty for the router itself.
+	VRF string `json:"vrf"`
 	// Name is the address, or the interface of a neighbor that is
 	// configured by its interface.
 	Name     string `json:"name"`
@@ -39,48 +41,66 @@ type BGPNeighborFamily struct {
 	Sent *int64 `json:"sent,omitempty"`
 }
 
-// ShowBGPNeighbors returns all neighbors that FRR knows, also those that
-// connected from a listen range. Without BGP there are none.
+// bgpNeighborJSON is what FRR writes about a neighbor.
+type bgpNeighborJSON struct {
+	RemoteAS  int64  `json:"remoteAs"`
+	State     string `json:"bgpState"`
+	ShutDown  bool   `json:"adminShutDown"`
+	UpFor     string `json:"bgpTimerUpString"`
+	LastReset string `json:"lastResetDueTo"`
+	Families  map[string]struct {
+		Received int64  `json:"acceptedPrefixCounter"`
+		Sent     *int64 `json:"sentPrefixCounter"`
+	} `json:"addressFamilyInfo"`
+}
+
+// ShowBGPNeighbors returns all neighbors that FRR knows in all VRFs, also those
+// that connected from a listen range. Without BGP there are none.
 func (c *Client) ShowBGPNeighbors(ctx context.Context) ([]BGPNeighbor, error) {
-	text, err := c.Show(ctx, []string{"bgp", "neighbors", "json"})
+	text, err := c.Show(ctx, []string{"bgp", "vrf", "all", "neighbors", "json"})
 	if err != nil {
 		return nil, err
 	}
-	var raw map[string]struct {
-		RemoteAS  int64  `json:"remoteAs"`
-		State     string `json:"bgpState"`
-		ShutDown  bool   `json:"adminShutDown"`
-		UpFor     string `json:"bgpTimerUpString"`
-		LastReset string `json:"lastResetDueTo"`
-		Families  map[string]struct {
-			Received int64  `json:"acceptedPrefixCounter"`
-			Sent     *int64 `json:"sentPrefixCounter"`
-		} `json:"addressFamilyInfo"`
-	}
-	if err := json.Unmarshal([]byte(text), &raw); err != nil {
+	var vrfs map[string]map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(text), &vrfs); err != nil {
 		return nil, fmt.Errorf("vyos: decoding BGP neighbors: %w", err)
 	}
 
-	neighbors := make([]BGPNeighbor, 0, len(raw))
-	for _, name := range slices.Sorted(maps.Keys(raw)) {
-		r := raw[name]
-		neighbor := BGPNeighbor{
-			Name: name, RemoteAS: r.RemoteAS, State: r.State, ShutDown: r.ShutDown,
-			Families: []BGPNeighborFamily{},
-		}
-		if r.State == "Established" {
-			neighbor.UpFor = r.UpFor
-			for _, family := range slices.Sorted(maps.Keys(r.Families)) {
-				counters := r.Families[family]
-				neighbor.Families = append(neighbor.Families,
-					BGPNeighborFamily{Name: family, Received: counters.Received, Sent: counters.Sent})
+	neighbors := []BGPNeighbor{}
+	for _, vrf := range slices.Sorted(maps.Keys(vrfs)) {
+		for _, name := range slices.Sorted(maps.Keys(vrfs[vrf])) {
+			if name == "vrfId" || name == "vrfName" {
+				continue // They are next to the neighbors.
 			}
-		} else if !r.ShutDown {
-			neighbor.LastReset = r.LastReset
+			var raw bgpNeighborJSON
+			if err := json.Unmarshal(vrfs[vrf][name], &raw); err != nil {
+				return nil, fmt.Errorf("vyos: decoding the BGP neighbor %s: %w", name, err)
+			}
+			neighbors = append(neighbors, newBGPNeighbor(vrf, name, raw))
 		}
-		neighbors = append(neighbors, neighbor)
 	}
 	return neighbors, nil
+}
+
+func newBGPNeighbor(vrf, name string, raw bgpNeighborJSON) BGPNeighbor {
+	if vrf == "default" {
+		vrf = ""
+	}
+	neighbor := BGPNeighbor{
+		VRF: vrf, Name: name, RemoteAS: raw.RemoteAS, State: raw.State, ShutDown: raw.ShutDown,
+		Families: []BGPNeighborFamily{},
+	}
+	if raw.State == "Established" {
+		neighbor.UpFor = raw.UpFor
+		for _, family := range slices.Sorted(maps.Keys(raw.Families)) {
+			counters := raw.Families[family]
+			neighbor.Families = append(neighbor.Families,
+				BGPNeighborFamily{Name: family, Received: counters.Received, Sent: counters.Sent})
+		}
+	} else if !raw.ShutDown {
+		neighbor.LastReset = raw.LastReset
+	}
+	return neighbor
 }
 
 // OSPFNeighbor is the live state of one neighbor of OSPF or OSPFv3. A router

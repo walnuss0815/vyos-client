@@ -1,5 +1,5 @@
 import { SimpleGrid } from '@mantine/core'
-import { asNumberError } from '../../lib/bgpForm'
+import { asNumberError, inVrf, vrfOf } from '../../lib/bgpForm'
 import { bgpSettingsToOps, type BgpSettings } from '../../lib/bgpSettingsForm'
 import { ipAddressError } from '../../lib/fieldChecks'
 import type { QueuedNode } from '../../lib/queuedRows'
@@ -8,15 +8,17 @@ import TextField from '../TextField'
 
 interface BgpStartFormProps {
   root: string[]
+  /** The AS number of the router itself, for a VRF. */
+  routerAs?: string
   settings: QueuedNode<BgpSettings>
   onClose: () => void
 }
 
 /** What VyOS needs to switch BGP on. */
-export default function BgpStartForm({ root, settings, onClose }: BgpStartFormProps) {
+export default function BgpStartForm({ root, routerAs, settings, onClose }: BgpStartFormProps) {
   return (
     <SettingsForm<BgpSettings>
-      target="BGP"
+      target={`BGP${inVrf(root)}`}
       saved={settings}
       committed={settings.committed}
       toOps={(before, after) => bgpSettingsToOps(root, before, after)}
@@ -24,7 +26,13 @@ export default function BgpStartForm({ root, settings, onClose }: BgpStartFormPr
     >
       {({ values, update, submitted }) => (
         <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
-          <SystemAsField value={values.systemAs} onChange={(value) => update('systemAs', value)} submitted={submitted} />
+          <SystemAsField
+            value={values.systemAs}
+            onChange={(value) => update('systemAs', value)}
+            submitted={submitted}
+            placeholder={routerAs}
+            hint={vrfOf(root) && 'Every VRF needs it, usually with the same number as the router itself.'}
+          />
           <RouterIdField value={values.routerId} onChange={(value) => update('routerId', value)} />
         </SimpleGrid>
       )}
@@ -37,17 +45,23 @@ interface FieldProps {
   onChange: (value: string) => void
 }
 
-export function SystemAsField({ value, onChange, submitted }: FieldProps & { submitted: boolean }) {
+export function SystemAsField({
+  value,
+  onChange,
+  submitted,
+  placeholder,
+  hint,
+}: FieldProps & { submitted: boolean; placeholder?: string; hint?: string }) {
   return (
     <TextField
       label="System AS"
       required
       inputMode="numeric"
-      placeholder="64512"
+      placeholder={placeholder || '64512'}
       value={value}
       onChange={onChange}
       error={(submitted && !value.trim() && 'Enter the AS number.') || asNumberError(value)}
-      hint="The number of your own network. Numbers from 64512 to 65534 are for private use."
+      hint={hint || 'The number of your own network. Numbers from 64512 to 65534 are for private use.'}
     />
   )
 }

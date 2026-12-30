@@ -4,7 +4,13 @@ import { http, HttpResponse } from 'msw'
 import { expect, it } from 'vitest'
 import { TcpFlagFields } from '../../components/firewall/RuleFields'
 import { BGP_FAMILIES, bgpPeerToOps, blankBgpPeer, ROUTER_PROTOCOLS } from '../../lib/bgpForm'
-import { BGP_REDISTRIBUTE_SOURCES, bgpRedistributePath } from '../../lib/bgpNetworkForm'
+import {
+  BGP_REDISTRIBUTE_SOURCES,
+  bgpNetworksToOps,
+  bgpRedistributePath,
+  blankBgpNetwork,
+  kindsIn,
+} from '../../lib/bgpNetworkForm'
 import { fieldOps } from '../../lib/configOps'
 import {
   BLANK_TIMEOUT_RULE,
@@ -367,6 +373,15 @@ it('BGP neighbors and peer groups', () => {
   bgpPeerToOps(ROUTER_PROTOCOLS, 'neighbor', '192.0.2.1', undefined, blankBgpPeer())
   bgpPeerToOps(ROUTER_PROTOCOLS, 'neighbor', 'eth0', undefined, blankBgpPeer())
   bgpPeerToOps(ROUTER_PROTOCOLS, 'peer-group', 'X', undefined, blankBgpPeer())
+})
+
+it('BGP networks of all address families', () => {
+  for (const root of [ROUTER_PROTOCOLS, ['vrf', 'name', 'x', 'protocols']]) {
+    // A VRF has no labeled ones, but the same table.
+    for (const kind of [...kindsIn(root), 'labeled-unicast'] as const) {
+      bgpNetworksToOps(root, undefined, kind, ['192.0.2.0/24', '2001:db8::/32'], blankBgpNetwork())
+    }
+  }
 })
 
 it('OSPF', () => {

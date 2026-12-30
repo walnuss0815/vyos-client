@@ -27,7 +27,11 @@ func TestShowBGPNeighbors(t *testing.T) {
 	fake, c := newNeighborClient(t)
 
 	for release, answer := range map[string]string{
-		"rolling": `{
+		"rolling": `{"red":{"vrfId":8, "vrfName":"red",
+  "192.0.2.2":{"remoteAs":65001, "bgpState":"Connect", "addressFamilyInfo":{"l2VpnEvpn":{"acceptedPrefixCounter":0}}}
+},
+"default":{
+  "vrfId":0, "vrfName":"default",
   "192.0.2.2":{
     "neighborAddr":"192.0.2.2", "remoteAs":65002, "localAs":65001, "nbrDesc":"Upstream", "hostname":"upstream",
     "bgpState":"Established", "bgpTimerUpMsec":98000, "bgpTimerUpString":"00:01:38",
@@ -47,9 +51,12 @@ func TestShowBGPNeighbors(t *testing.T) {
     "addressFamilyInfo":{"ipv4Unicast":{"acceptedPrefixCounter":0}}, "lastResetDueTo":"No path to specified Neighbor"
   },
   "eth1":{"remoteAs":0, "bgpState":"Idle", "addressFamilyInfo":{}}
+}
 }`,
 		// Without neighborAddr.
 		"2025.11": `{
+"default":{
+  "vrfId":0, "vrfName":"default",
   "192.0.2.2":{
     "remoteAs":65002, "localAs":65001, "nbrDesc":"Upstream", "hostname":"upstream",
     "bgpState":"Established", "bgpTimerUpMsec":98000, "bgpTimerUpString":"00:01:38",
@@ -69,9 +76,10 @@ func TestShowBGPNeighbors(t *testing.T) {
     "addressFamilyInfo":{"ipv4Unicast":{"acceptedPrefixCounter":0}}, "lastResetDueTo":"No path to specified Neighbor"
   },
   "eth1":{"remoteAs":0, "bgpState":"Idle", "addressFamilyInfo":{}}
+}
 }`,
 	} {
-		fake.ShowOutputs["bgp neighbors json"] = answer
+		fake.ShowOutputs["bgp vrf all neighbors json"] = answer
 		got, err := c.ShowBGPNeighbors(context.Background())
 		if err != nil {
 			t.Fatalf("%s: %v", release, err)
@@ -86,17 +94,20 @@ func TestShowBGPNeighbors(t *testing.T) {
 			{Name: "192.0.2.99", RemoteAS: 65099, State: "Active", LastReset: "No path to specified Neighbor", Families: none},
 			{Name: "eth1", State: "Idle", Families: none},
 		}
+		if release == "rolling" {
+			want = append(want, vyos.BGPNeighbor{VRF: "red", Name: "192.0.2.2", RemoteAS: 65001, State: "Connect", Families: none})
+		}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s:\n got %+v\nwant %+v", release, got, want)
 		}
 	}
 
-	fake.ShowOutputs["bgp neighbors json"] = "{}\n"
+	fake.ShowOutputs["bgp vrf all neighbors json"] = "{}\n"
 	if got, err := c.ShowBGPNeighbors(context.Background()); err != nil || got == nil || len(got) != 0 {
 		t.Errorf("without BGP = %v, %v, want an empty list", got, err)
 	}
-	for _, text := range []string{"", "bgpd is not running\n"} {
-		fake.ShowOutputs["bgp neighbors json"] = text
+	for _, text := range []string{"", "bgpd is not running\n", `{"default": {"192.0.2.2": 1}}`} {
+		fake.ShowOutputs["bgp vrf all neighbors json"] = text
 		if got, err := c.ShowBGPNeighbors(context.Background()); err == nil {
 			t.Errorf("%q = %v, want an error", text, got)
 		}

@@ -1,60 +1,90 @@
-import { Text } from '@mantine/core'
+import { Alert } from '@mantine/core'
 import { Outlet, useSearchParams } from 'react-router-dom'
 import AreaLayout from '../../components/AreaLayout'
 import BgpStartForm from '../../components/bgp/BgpStartForm'
 import CommitProblems from '../../components/CommitProblems'
 import LoadError from '../../components/LoadError'
 import LoadState from '../../components/LoadState'
+import VrfScope from '../../components/routing/VrfScope'
 import ServiceSwitch from '../../components/ServiceSwitch'
 import { useBgp } from '../../hooks/useBgp'
-import { useQueuedConfig } from '../../hooks/useQueuedConfig'
-import { bgpPath, parseBgp, ROUTER_PROTOCOLS } from '../../lib/bgpForm'
+import { useBgpByVrf } from '../../hooks/useBgpByVrf'
+import { bgpPath, inVrf } from '../../lib/bgpForm'
 import { parseBgpSettings } from '../../lib/bgpSettingsForm'
-import { child, childEntries } from '../../lib/configTree'
-import { keptEntries } from '../../lib/formFields'
+import { importersOf, ROUTER } from '../../lib/bgpVrfRoutes'
+import { asString, child } from '../../lib/configTree'
 import { AREA_TABS } from '../areaTabs'
 
 /** BGP has too many settings for one page. */
 export default function BgpLayout() {
-  return <AreaLayout title="BGP" tabs={AREA_TABS.bgp} back={{ to: '/protocols', label: 'Protocols' }} />
+  // The VRF stays chosen on the next tab, see VrfScope.
+  const vrf = useSearchParams()[0].get('vrf')
+  const query = vrf ? `?vrf=${encodeURIComponent(vrf)}` : ''
+  const tabs = AREA_TABS.bgp.map((tab) => ({ ...tab, to: tab.to + query }))
+  return <AreaLayout title="BGP" tabs={tabs} back={{ to: '/protocols', label: 'Protocols' }} />
 }
 
-/** The pages of BGP, once it is switched on. */
-export function BgpPages({ root = ROUTER_PROTOCOLS }: { root?: string[] }) {
-  const vrf = useSearchParams()[0].get('vrf')
+/** The pages of BGP, of the router itself or of the chosen VRF. */
+export function BgpPages() {
+  return <VrfScope>{(root, vrf) => <BgpOf root={root} vrf={vrf} />}</VrfScope>
+}
+
+/** The pages of one BGP, once it is switched on. */
+function BgpOf({ root, vrf }: { root: string[]; vrf: string }) {
   const { bgp, node, loaded, isError } = useBgp(root)
-  const vrfConfig = useQueuedConfig('vrf')
-  const vrfs = keptEntries(
-    vrfConfig.rows(
-      (vrf) =>
-        childEntries(vrf, 'name')
-          .filter(([, options]) => parseBgp(child(options, 'protocols')).enabled)
-          .map(([name]) => ({ name })),
-      ({ name }) => ['vrf', 'name', name, 'protocols', 'bgp'],
-    ),
-  ).map(({ name }) => name)
-  const isRouterDeleted = root === ROUTER_PROTOCOLS && bgp.queued === 'deleted'
-  const isBlocked = isRouterDeleted && vrfs.length > 0
+  const { bgps, committed, isError: isUseUnknown } = useBgpByVrf()
+  const vrfs = Object.keys(bgps).filter((name) => name !== ROUTER)
+  const [importers, committedImporters] = [bgps, committed].map((all) =>
+    importersOf(all, vrf || ROUTER)
+      .map((name) => (name === ROUTER ? 'the router itself' : `VRF ${name}`))
+      .join(', '),
+  )
+
+  function problems() {
+    if (bgp.queued !== 'deleted') return []
+    if (!vrf) {
+      return vrfs.length > 0 ? [`BGP of the router has to stay as long as a VRF uses BGP: ${vrfs.join(', ')}.`] : []
+    }
+    return importers ? [`BGP of VRF ${vrf} has to stay as long as others take over its routes: ${importers}.`] : []
+  }
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load the BGP configuration.">
-      {isRouterDeleted && vrfConfig.isError && !vrfConfig.loaded && (
+      {bgp.queued === 'deleted' && isUseUnknown && (
         <LoadError>
-          Failed to load the VRFs. BGP of the router has to stay as long as one of them uses BGP.
+          {vrf
+            ? 'Failed to load the other BGP configuration. BGP of this VRF has to stay as long as others take over its routes.'
+            : 'BGP of the router has to stay as long as a VRF uses BGP, which is not known now.'}
         </LoadError>
       )}
-      {vrf && <Text size="sm" mb="md">This is BGP of the router itself, not of the VRF {vrf}.</Text>}
-      <CommitProblems
-        problems={isBlocked ? [`BGP of the router has to stay as long as a VRF uses BGP: ${vrfs.join(', ')}.`] : []}
-      />
+      <CommitProblems problems={problems()} />
+      {/* The routing service of VyOS forgets their other imports too. */}
+      {bgp.queued === 'deleted' && vrf && !importers && committedImporters && (
+        <Alert color="yellow" py="xs" mb="md" title="Better use two commits">
+          Routes from here are still in use: {committedImporters}. If both changes are in one commit, all routes from other
+          VRFs are missing there afterwards. Restore this BGP, commit, and then remove it.
+        </Alert>
+      )}
       <ServiceSwitch
-        name="BGP"
+        name={`BGP${inVrf(root)}`}
         path={bgpPath(root)}
         service={bgp}
         start={(onClose) => (
-          <BgpStartForm root={root} settings={node(parseBgpSettings, bgpPath(root))} onClose={onClose} />
+          <BgpStartForm
+            root={root}
+            routerAs={vrf && asString(child(bgps[ROUTER], 'system-as'))}
+            settings={node(parseBgpSettings, bgpPath(root))}
+            onClose={onClose}
+          />
         )}
-        warning="All BGP sessions end, and the routes from the neighbors are gone. You can lose access to this app, and networks behind this router can become unreachable."
+        warning={
+          (vrf
+            ? `All BGP sessions of VRF ${vrf} end, and its routes from neighbors and other VRFs are gone. Its networks can become unreachable.`
+            : 'All BGP sessions end, and the routes from the neighbors are gone. You can lose access to this app, and networks behind this router can become unreachable.') +
+          (Object.keys(committed).some((name) => name !== ROUTER)
+            ? ' BGP was used in VRFs too: restart the router before you switch all of it on again, because the routing service of VyOS can crash otherwise.'
+            : '')
+        }
       >
         <div>
           <Outlet context={root} />

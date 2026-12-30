@@ -28,7 +28,13 @@ const BGP = {
   'address-family': {
     'ipv4-unicast': { distance: DISTANCE, 'maximum-paths': { ebgp: '4', ibgp: '2' } },
     'ipv6-unicast': { distance: DISTANCE, 'maximum-paths': { ebgp: '4', ibgp: '2' } },
+    'ipv4-labeled-unicast': { 'maximum-paths': { ebgp: '4', ibgp: '2' } },
+    'ipv4-multicast': { distance: DISTANCE },
+    'ipv6-multicast': { distance: DISTANCE },
+    'ipv4-flowspec': { 'local-install': { interface: ['eth1', 'eth2'] } },
+    'ipv6-flowspec': { 'local-install': { interface: ['eth1'] } },
   },
+  interface: { eth1: { mpls: { forwarding: {}, 'l3vpn-multi-domain-switching': {} } }, eth2: {} },
   parameters: {
     'router-id': '192.0.2.1',
     'log-neighbor-changes': {},
@@ -91,7 +97,16 @@ describe.each([[ROUTER_PROTOCOLS], [VRF]])('at %j', (root) => {
       'system-as': '64512',
       parameters: { distance: { prefix: {} } },
       listen: { range: {} },
-      'address-family': { 'ipv4-unicast': {}, 'ipv6-unicast': {} },
+      interface: {},
+      'address-family': {
+        'ipv4-unicast': {},
+        'ipv6-unicast': {},
+        'ipv4-labeled-unicast': {},
+        'ipv4-multicast': {},
+        'ipv6-multicast': {},
+        'ipv4-flowspec': {},
+        'ipv6-flowspec': {},
+      },
     })
   })
 })

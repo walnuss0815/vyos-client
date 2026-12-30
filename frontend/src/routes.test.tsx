@@ -239,11 +239,16 @@ describe('the VRF of a page', () => {
     expect(search(router)).toBe('')
   })
 
-  it('is not that of BGP, which says so', async () => {
-    const { address } = renderRoutes('/protocols/static?vrf=red')
+  it('is kept by BGP, from tab to tab', async () => {
+    const { address, router } = renderRoutes('/protocols/static?vrf=red')
     await userEvent.click(await screen.findByRole('link', { name: 'BGP' }))
     await waitFor(() => expect(address()).toBe('/protocols/bgp/neighbors'))
-    expect(await screen.findByText('This is BGP of the router itself, not of the VRF red.')).toBeInTheDocument()
+    expect(search(router)).toBe('?vrf=red')
+    expect(await vrfChoice()).toHaveValue('red')
+    await userEvent.click(screen.getByRole('link', { name: 'Networks' }))
+    await waitFor(() => expect(address()).toBe('/protocols/bgp/networks'))
+    expect(search(router)).toBe('?vrf=red')
+    expect(await vrfChoice()).toHaveValue('red')
   })
 
   it('asks before it changes while a form has input', async () => {

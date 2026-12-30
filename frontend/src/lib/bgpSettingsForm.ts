@@ -27,6 +27,13 @@ export interface ListenRange {
   peerGroup: string
 }
 
+/** What MPLS does on an interface for BGP. */
+export interface MplsInterface {
+  name: string
+  forwarding: boolean
+  multiDomain: boolean
+}
+
 export interface BmpTarget {
   name: string
   address: string
@@ -107,6 +114,15 @@ export interface BgpSettings {
   distances: BgpDistances
   ipv4: BgpFamilySettings
   ipv6: BgpFamilySettings
+  ipv4Multicast: BgpDistances
+  ipv6Multicast: BgpDistances
+  /** VyOS has these only for IPv4. */
+  labeledPathsExternal: string
+  labeledPathsInternal: string
+
+  mplsInterfaces: MplsInterface[]
+  flowspecIpv4: string[]
+  flowspecIpv6: string[]
 
   listenLimit: string
   listenRanges: ListenRange[]
@@ -114,7 +130,15 @@ export interface BgpSettings {
   bmpTargets: BmpTarget[]
 }
 
-type Fields = Omit<BgpSettings, 'distances' | BgpFamily | 'listenRanges' | 'bmpTargets'>
+type Fields = Omit<
+  BgpSettings,
+  'distances' | BgpFamily | (typeof MULTICAST)[number]['key'] | 'mplsInterfaces' | 'listenRanges' | 'bmpTargets'
+>
+
+const MULTICAST = [
+  { key: 'ipv4Multicast', node: 'ipv4-multicast' },
+  { key: 'ipv6Multicast', node: 'ipv6-multicast' },
+] as const
 
 const PATHS: FieldPaths<Fields> = {
   systemAs: ['system-as'],
@@ -175,6 +199,11 @@ const PATHS: FieldPaths<Fields> = {
   dampeningSuppress: ['parameters', 'dampening', 'start-suppress-time'],
   dampeningMaximum: ['parameters', 'dampening', 'max-suppress-time'],
 
+  labeledPathsExternal: ['address-family', 'ipv4-labeled-unicast', 'maximum-paths', 'ebgp'],
+  labeledPathsInternal: ['address-family', 'ipv4-labeled-unicast', 'maximum-paths', 'ibgp'],
+  flowspecIpv4: ['address-family', 'ipv4-flowspec', 'local-install', 'interface'],
+  flowspecIpv6: ['address-family', 'ipv6-flowspec', 'local-install', 'interface'],
+
   listenLimit: ['listen', 'limit'],
   bmpBuffer: ['bmp', 'mirror-buffer-limit'],
 }
@@ -184,6 +213,9 @@ const NODES = [
   ...['conditional-advertisement', 'tcp-keepalive', 'update-delay', 'default', 'bestpath', 'confederation', 'dampening']
     .map((name) => ['parameters', name]),
   ['parameters', 'bestpath', 'peer-type'],
+  ['address-family', 'ipv4-labeled-unicast', 'maximum-paths'],
+  ['address-family', 'ipv4-flowspec', 'local-install'],
+  ['address-family', 'ipv6-flowspec', 'local-install'],
 ]
 
 const blankDistances = (): BgpDistances => ({ external: '', internal: '', local: '', prefixes: [] })
@@ -243,6 +275,13 @@ export const blankBgpSettings = (): BgpSettings => ({
   distances: blankDistances(),
   ipv4: blankFamily(),
   ipv6: blankFamily(),
+  ipv4Multicast: blankDistances(),
+  ipv6Multicast: blankDistances(),
+  labeledPathsExternal: '',
+  labeledPathsInternal: '',
+  mplsInterfaces: [],
+  flowspecIpv4: [],
+  flowspecIpv6: [],
   listenLimit: '',
   listenRanges: [],
   bmpBuffer: '',
@@ -256,6 +295,13 @@ type List<E extends object, K extends keyof E> = Pick<EntryOpsOptions<E, K>, 'id
 const PREFIXES: List<PrefixDistance, 'prefix'> = { id: 'prefix', blank: { distance: '' }, fields: { distance: ['distance'] } }
 
 const RANGES: List<ListenRange, 'prefix'> = { id: 'prefix', blank: { peerGroup: '' }, fields: { peerGroup: ['peer-group'] } }
+
+const MPLS_INTERFACES: List<MplsInterface, 'name'> = {
+  id: 'name',
+  blank: { forwarding: false, multiDomain: false },
+  fields: { forwarding: ['mpls', 'forwarding'], multiDomain: ['mpls', 'l3vpn-multi-domain-switching'] },
+  nodes: [['mpls']],
+}
 
 const BLANK_TARGET: Omit<BmpTarget, 'name'> = {
   address: '',
@@ -300,12 +346,9 @@ type Triple = Omit<BgpDistances, 'prefixes'>
 
 const TRIPLE_PATHS: FieldPaths<Triple> = { external: ['external'], internal: ['internal'], local: ['local'] }
 
-type FamilyFields = Triple & Pick<BgpFamilySettings, 'pathsExternal' | 'pathsInternal'>
+type PathFields = Pick<BgpFamilySettings, 'pathsExternal' | 'pathsInternal'>
 
-const FAMILY_PATHS: FieldPaths<FamilyFields> = {
-  external: ['distance', 'external'],
-  internal: ['distance', 'internal'],
-  local: ['distance', 'local'],
+const PATHS_PATHS: FieldPaths<PathFields> = {
   pathsExternal: ['maximum-paths', 'ebgp'],
   pathsInternal: ['maximum-paths', 'ibgp'],
 }
@@ -316,14 +359,31 @@ export const hasDistances = ({ external, internal, local, prefixes }: BgpDistanc
 const prefixDistanceOps = (path: string[], before: PrefixDistance[], after: PrefixDistance[]) =>
   entryOps<PrefixDistance, 'prefix'>({ path, before, after, ...PREFIXES })
 
+function parseDistances(node: unknown): BgpDistances {
+  return {
+    ...readFields<Triple>(node, blankDistances(), TRIPLE_PATHS),
+    prefixes: readEntries(child(node, 'prefix'), PREFIXES),
+  }
+}
+
+/** `path` is the `distance` node of an address family. */
+function distanceOps(path: string[], before: BgpDistances, after: BgpDistances): ConfigOp[] {
+  // VyOS wants all three distances as long as there is the node.
+  if (!hasDistances(after)) return hasDistances(before) ? [{ op: 'delete', path }] : []
+  return [
+    ...fieldOps<Triple>(path, before, after, TRIPLE_PATHS),
+    ...prefixDistanceOps([...path, 'prefix'], before.prefixes, after.prefixes),
+  ]
+}
+
 // --- all ----------------------------------------------------------------------------
 
 export function parseBgpSettings(protocols: unknown): BgpSettings {
   const bgp = child(protocols, 'bgp')
   const at = (...path: string[]) => path.reduce(child, bgp)
   const family = (node: string): BgpFamilySettings => ({
-    ...readFields<FamilyFields>(at('address-family', node), blankFamily(), FAMILY_PATHS),
-    prefixes: readEntries(at('address-family', node, 'distance', 'prefix'), PREFIXES),
+    ...readFields<PathFields>(at('address-family', node), blankFamily(), PATHS_PATHS),
+    ...parseDistances(at('address-family', node, 'distance')),
   })
   return {
     ...blankBgpSettings(),
@@ -334,6 +394,9 @@ export function parseBgpSettings(protocols: unknown): BgpSettings {
     },
     ipv4: family('ipv4-unicast'),
     ipv6: family('ipv6-unicast'),
+    ipv4Multicast: parseDistances(at('address-family', 'ipv4-multicast', 'distance')),
+    ipv6Multicast: parseDistances(at('address-family', 'ipv6-multicast', 'distance')),
+    mplsInterfaces: readEntries(at('interface'), MPLS_INTERFACES),
     listenRanges: readEntries(at('listen', 'range'), RANGES),
     bmpTargets: readEntries(at('bmp', 'target'), TARGETS),
   }
@@ -362,15 +425,19 @@ export function bgpSettingsToOps(root: string[], before: BgpSettings, values: Bg
     ),
     ...BGP_FAMILIES.flatMap((family) => {
       const path = bgpFamilyPath(root, family)
-      const own = after[family.key]
-      // VyOS wants all three distances as long as there is the node.
-      const areDistancesGone = hasDistances(old[family.key]) && !hasDistances(own)
-      const oldOwn = areDistancesGone ? { ...old[family.key], ...blankDistances() } : old[family.key]
       return [
-        ...(areDistancesGone ? [{ op: 'delete', path: [...path, 'distance'] } satisfies ConfigOp] : []),
-        ...fieldOps<FamilyFields>(path, oldOwn, own, FAMILY_PATHS, [['maximum-paths']]),
-        ...prefixDistanceOps([...path, 'distance', 'prefix'], oldOwn.prefixes, own.prefixes),
+        ...fieldOps<PathFields>(path, old[family.key], after[family.key], PATHS_PATHS, [['maximum-paths']]),
+        ...distanceOps([...path, 'distance'], old[family.key], after[family.key]),
       ]
+    }),
+    ...MULTICAST.flatMap((family) =>
+      distanceOps([...bgpFamilyPath(root, family), 'distance'], old[family.key], after[family.key]),
+    ),
+    ...entryOps<MplsInterface, 'name'>({
+      path: bgpPath(root, 'interface'),
+      before: old.mplsInterfaces,
+      after: after.mplsInterfaces,
+      ...MPLS_INTERFACES,
     }),
     ...entryOps<ListenRange, 'prefix'>({
       path: bgpPath(root, 'listen', 'range'),

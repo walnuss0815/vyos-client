@@ -1,6 +1,7 @@
-import { SimpleGrid, Stack } from '@mantine/core'
+import { Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
+import { useBgpByVrf } from '../../hooks/useBgpByVrf'
 import { useVrfNames } from '../../hooks/useVrfNames'
-import { BGP_FAMILIES, type BgpFamilyInfo } from '../../lib/bgpForm'
+import { BGP_FAMILIES, inVrf, vrfOf, type BgpFamily, type BgpFamilyInfo } from '../../lib/bgpForm'
 import {
   bgpLeakingsToOps,
   leakingConflict,
@@ -8,6 +9,7 @@ import {
   type BgpLeaking,
   type BgpLeakings,
 } from '../../lib/bgpNetworkForm'
+import { importedError, importError, missingForImport, ROUTER } from '../../lib/bgpVrfRoutes'
 import { ipAddressError, numberError } from '../../lib/fieldChecks'
 import type { QueuedNode } from '../../lib/queuedRows'
 import CheckField from '../CheckField'
@@ -16,6 +18,7 @@ import PolicyNameField from '../PolicyNameField'
 import SettingsForm from '../SettingsForm'
 import SuggestField from '../SuggestField'
 import TextField from '../TextField'
+import MissingSteps from './MissingSteps'
 import OptionGroup from './OptionGroup'
 
 const COLUMNS = { base: 1, xs: 2 }
@@ -27,69 +30,166 @@ interface BgpLeakingFormProps {
 
 /** Which routes BGP takes over from other VRFs, and exchanges with VPNs. */
 export default function BgpLeakingForm({ root, leakings }: BgpLeakingFormProps) {
+  const vrf = vrfOf(root)
+  const vrfNames = useVrfNames()
+  const { bgps, loaded } = useBgpByVrf()
+
   return (
     <SettingsForm<BgpLeakings>
-      target="BGP VRF and VPN"
+      target={`BGP VRF and VPN${inVrf(root)}`}
       saved={leakings}
       committed={leakings.committed}
       toOps={(before, after) => bgpLeakingsToOps(root, before, after)}
     >
-      {({ values, update }) => (
-        <Stack gap="sm">
-          {BGP_FAMILIES.map((family) => (
-            <LeakingFields
-              key={family.key}
-              family={family}
-              values={values[family.key]}
-              onChange={(changed) => update(family.key, changed)}
-            />
-          ))}
-        </Stack>
-      )}
+      {({ values, update }) => {
+        const srv6 = (changed: Partial<BgpLeakings['srv6']>) => update('srv6', { ...values.srv6, ...changed })
+        const hasImport = ({ importVrfs, importVrfRouteMap }: BgpLeaking) => importVrfs.length > 0 || importVrfRouteMap !== ''
+        const sources = [...(vrf ? [ROUTER] : []), ...vrfNames.filter((name) => name !== vrf)]
+        const steps = BGP_FAMILIES.flatMap(({ key }) =>
+          missingForImport(bgps, vrf || ROUTER, key, values[key].importVrfs),
+        )
+        return (
+          <Stack gap="sm">
+            {(sources.length > 0 || BGP_FAMILIES.some(({ key }) => hasImport(values[key]))) && (
+              <Fieldset legend="Routes from other VRFs">
+                <Stack gap="xs">
+                  <Text size="xs" c="dimmed">
+                    Devices in different VRFs can&apos;t reach each other. To connect{' '}
+                    {vrf ? `VRF ${vrf} and another one` : 'a VRF and the networks outside of it'}, both sides have to
+                    take over the BGP routes of the other one. Each side brings its networks into BGP with the source
+                    &quot;connected&quot; under Redistribution. The firewall still decides what may pass.
+                  </Text>
+                  {BGP_FAMILIES.map(({ key }) => (
+                    <ImportFields
+                      key={key}
+                      family={key}
+                      sources={sources}
+                      values={values[key]}
+                      onChange={(changed) => update(key, changed)}
+                      error={leakingConflict(values[key]) ?? importError(bgps, key, values[key].importVrfs)}
+                    />
+                  ))}
+                  {loaded && <MissingSteps title="Not all devices can reach each other yet" steps={steps} />}
+                </Stack>
+              </Fieldset>
+            )}
+            {BGP_FAMILIES.map((family) => (
+              <VpnFields
+                key={family.key}
+                family={family}
+                values={values[family.key]}
+                onChange={(changed) => update(family.key, changed)}
+                importedError={importedError(bgps, family.key, vrf || ROUTER)}
+                hasOwnSid={values.srv6.sid.trim() !== ''}
+              />
+            ))}
+            <OptionGroup legend="SRv6 instead of MPLS" values={values.srv6} keys={['locator', 'sid']}>
+              <SimpleGrid cols={COLUMNS} spacing="xs">
+                <TextField
+                  label="Locator"
+                  placeholder="none"
+                  value={values.srv6.locator}
+                  onChange={(locator) => srv6({ locator })}
+                  error={values.srv6.locator.trim() && !/^[-\w]+$/.test(values.srv6.locator.trim()) && 'Use only letters, digits, "-" and "_".'}
+                  hint="The name of the address range for segments, from the segment routing of the router."
+                />
+                <SuggestField
+                  label="SRv6 segment for all routes"
+                  placeholder="none"
+                  suggestions={['auto']}
+                  value={values.srv6.sid}
+                  onChange={(sid) => srv6({ sid })}
+                  error={labelOrSidError(values.srv6.sid, 1)}
+                  hint="One segment for IPv4 and IPv6 together."
+                />
+              </SimpleGrid>
+            </OptionGroup>
+          </Stack>
+        )
+      }}
     </SettingsForm>
   )
 }
 
-interface LeakingFieldsProps {
-  family: BgpFamilyInfo
-  values: BgpLeaking
-  onChange: (values: BgpLeaking) => void
-}
+const labelOrSidError = (value: string, from: number) =>
+  value.trim() && value.trim() !== 'auto' && numberError(value, from, 1048575)
+    ? `Enter a number from ${from} to 1048575, or auto.`
+    : undefined
 
-function LeakingFields({ family: { label }, values, onChange }: LeakingFieldsProps) {
-  const vrfNames = useVrfNames()
-  const field = <K extends keyof BgpLeaking>(key: K) => ({
+const leakingField =
+  (values: BgpLeaking, onChange: (values: BgpLeaking) => void) =>
+  <K extends keyof BgpLeaking>(key: K) => ({
     value: values[key],
     onChange: (value: BgpLeaking[K]) => onChange({ ...values, [key]: value }),
   })
-  const labelOrSidError = (value: string, from: number) =>
-    value.trim() && value.trim() !== 'auto' && numberError(value, from, 1048575)
-      ? `Enter a number from ${from} to 1048575, or auto.`
-      : undefined
+
+interface ImportFieldsProps {
+  family: BgpFamily
+  /** The VRFs to choose from. */
+  sources: string[]
+  values: BgpLeaking
+  onChange: (values: BgpLeaking) => void
+  error?: string
+}
+
+function ImportFields({ family, sources, values, onChange, error }: ImportFieldsProps) {
+  const field = leakingField(values, onChange)
+  const label = family === 'ipv4' ? 'IPv4' : 'IPv6'
+  return (
+    <SimpleGrid cols={COLUMNS} spacing="xs">
+      <ListField
+        label={`${label} routes from`}
+        placeholder="none"
+        suggestions={sources}
+        {...field('importVrfs')}
+        error={error}
+        hint={sources.includes(ROUTER) ? 'default is the router outside of any VRF.' : undefined}
+      />
+      <PolicyNameField
+        label={`Route map for ${label}`}
+        node="route-map"
+        {...field('importVrfRouteMap')}
+        hint="Decides which routes are taken over. Without one, all of them are, also a default route."
+      />
+    </SimpleGrid>
+  )
+}
+
+const VPN_KEYS: (keyof BgpLeaking)[] = [
+  'importVpn',
+  'exportVpn',
+  'importRouteMap',
+  'exportRouteMap',
+  'routeDistinguisher',
+  'targetsBoth',
+  'targetsImport',
+  'targetsExport',
+  'label',
+  'labelPerNexthop',
+  'nexthop',
+  'sid',
+]
+
+interface VpnFieldsProps {
+  family: BgpFamilyInfo
+  values: BgpLeaking
+  onChange: (values: BgpLeaking) => void
+  /** Why the routes can't have a distinguisher or targets. */
+  importedError?: string
+  /** Whether there is a segment for both families. */
+  hasOwnSid: boolean
+}
+
+function VpnFields({ family: { label }, values, onChange, importedError, hasOwnSid }: VpnFieldsProps) {
+  const field = leakingField(values, onChange)
   const both = values.targetsBoth.trim()
 
   return (
-    <OptionGroup
-      legend={`${label} routes`}
-      values={values}
-      keys={Object.keys(values) as (keyof BgpLeaking)[]}
-    >
-      <SimpleGrid cols={COLUMNS} spacing="xs">
-        <ListField
-          label="Take over routes from VRFs"
-          placeholder="none"
-          suggestions={['default', ...vrfNames]}
-          {...field('importVrfs')}
-          error={leakingConflict(values)}
-          hint="Their BGP routes, so that devices here can reach networks there. default is the router outside of any VRF. Each of them needs BGP."
-        />
-        <PolicyNameField
-          label="Route map for them"
-          node="route-map"
-          {...field('importVrfRouteMap')}
-          hint="Decides which routes are taken over. Older versions of VyOS don't have this option."
-        />
-      </SimpleGrid>
+    <OptionGroup legend={`VPNs, ${label}`} values={values} keys={VPN_KEYS}>
+      <Text size="xs" c="dimmed">
+        For routers of a provider, whose customers each have a VRF. Set it up in the BGP of the VRF. The neighbors that
+        get the routes are in the BGP of the router itself, with {label} VPN routes.
+      </Text>
       <CheckField
         label="Accept routes from VPNs"
         {...field('importVpn')}
@@ -103,7 +203,7 @@ function LeakingFields({ family: { label }, values, onChange }: LeakingFieldsPro
           label="Route distinguisher"
           placeholder="64512:100"
           {...field('routeDistinguisher')}
-          error={routeTargetError(values.routeDistinguisher, false)}
+          error={routeTargetError(values.routeDistinguisher, false) ?? (values.routeDistinguisher.trim() && importedError)}
           hint="Keeps the same networks of different customers apart. Needs a router ID in the settings."
         />
         <TextField
@@ -113,7 +213,7 @@ function LeakingFields({ family: { label }, values, onChange }: LeakingFieldsPro
           error={
             both && (values.targetsImport.trim() || values.targetsExport.trim())
               ? 'Not possible together with the targets for one direction.'
-              : routeTargetError(values.targetsBoth)
+              : (routeTargetError(values.targetsBoth) ?? (both && importedError))
           }
           hint="Say which VPN a route belongs to: added to announced routes, and wanted in received ones."
         />
@@ -121,13 +221,13 @@ function LeakingFields({ family: { label }, values, onChange }: LeakingFieldsPro
           label="Route targets, only wanted"
           placeholder="none"
           {...field('targetsImport')}
-          error={routeTargetError(values.targetsImport)}
+          error={routeTargetError(values.targetsImport) ?? (values.targetsImport.trim() && importedError)}
         />
         <TextField
           label="Route targets, only added"
           placeholder="none"
           {...field('targetsExport')}
-          error={routeTargetError(values.targetsExport)}
+          error={routeTargetError(values.targetsExport) ?? (values.targetsExport.trim() && importedError)}
         />
         <SuggestField
           label="MPLS label"
@@ -147,7 +247,11 @@ function LeakingFields({ family: { label }, values, onChange }: LeakingFieldsPro
           placeholder="none"
           suggestions={['auto']}
           {...field('sid')}
-          error={labelOrSidError(values.sid, 1)}
+          error={
+            values.sid.trim() && hasOwnSid
+              ? 'Not possible together with the segment for all routes.'
+              : labelOrSidError(values.sid, 1)
+          }
         />
       </SimpleGrid>
       <CheckField label="An MPLS label for each next hop" {...field('labelPerNexthop')} />
