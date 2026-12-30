@@ -61,6 +61,14 @@ it('masks every secret of the VPN servers', () => {
     'service ipoe-server authentication radius dynamic-author key',
     'vpn ipsec profile offices authentication pre-shared-secret',
     'vpn ipsec authentication ppk offices secret',
+    'protocols isis area-password md5',
+    'protocols isis domain-password plaintext-password',
+    'vrf name red protocols isis area-password plaintext-password',
+    'vrf name red protocols isis domain-password md5',
+    'vrf name red protocols isis interface eth1 password md5',
+    'vrf name red protocols isis interface eth1 password plaintext-password',
+    'protocols openfabric domain FAB domain-password md5',
+    'protocols openfabric domain FAB interface eth1 password plaintext-password',
   ]) {
     expect(isMaskedPath(path.split(' ')), path).toBe(true)
   }

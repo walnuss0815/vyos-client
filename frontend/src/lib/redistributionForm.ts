@@ -1,4 +1,4 @@
-import { fieldOps, readFields, type FieldPaths } from './configOps'
+import { entryOps, fieldOps, readEntries, readFields, type FieldPaths } from './configOps'
 import { isRecord } from './configTree'
 import type { ConfigOp } from './vyosApi'
 
@@ -10,11 +10,27 @@ export interface Redistribution {
   /** Only OSPF has it. */
   metricType: string
   routeMap: string
+  /** Only IS-IS has them, and then the options above are empty. */
+  levels?: RedistributionLevel[]
 }
 
-type Options = Omit<Redistribution, 'source'>
+/** The options for one level of IS-IS. */
+export interface RedistributionLevel {
+  /** "level-1" or "level-2". */
+  level: string
+  metric: string
+  routeMap: string
+}
+
+type Options = Omit<Redistribution, 'source' | 'levels'>
 
 const PATHS: FieldPaths<Options> = { metric: ['metric'], metricType: ['metric-type'], routeMap: ['route-map'] }
+
+const LEVELS = {
+  id: 'level' as const,
+  blank: { metric: '', routeMap: '' },
+  fields: { metric: ['metric'], routeMap: ['route-map'] },
+}
 
 export const blankRedistribution = (): Redistribution => ({ source: '', metric: '', metricType: '', routeMap: '' })
 
@@ -28,10 +44,14 @@ export function parseRedistributions(node: unknown): Redistribution[] {
         ? Object.entries(options).map(([table, own]) => [`table ${table}`, own] as const)
         : [[source, options] as const],
     )
-    .map(([source, options]) => ({
-      ...readFields<Options>(options, blankRedistribution(), PATHS),
-      source,
-    }))
+    .map(([source, options]) => {
+      const levels = Object.entries(isRecord(options) ? options : {}).filter(([level]) => level.startsWith('level-'))
+      return {
+        ...readFields<Options>(options, blankRedistribution(), PATHS),
+        source,
+        ...(levels.length > 0 && { levels: readEntries<RedistributionLevel, 'level'>(Object.fromEntries(levels), LEVELS) }),
+      }
+    })
 }
 
 export function redistributionToOps(
@@ -40,6 +60,14 @@ export function redistributionToOps(
   after: Redistribution,
 ): ConfigOp[] {
   const base = redistributionPath(path, after.source)
-  const ops = fieldOps<Options>(base, before ?? blankRedistribution(), after, PATHS)
+  const ops = [
+    ...fieldOps<Options>(base, before ?? blankRedistribution(), after, PATHS),
+    ...entryOps<RedistributionLevel, 'level'>({
+      path: base,
+      before: before?.levels ?? [],
+      after: after.levels ?? [],
+      ...LEVELS,
+    }),
+  ]
   return before ? ops : [{ op: 'set', path: base }, ...ops]
 }

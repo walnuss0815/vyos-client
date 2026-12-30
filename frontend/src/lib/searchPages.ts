@@ -40,9 +40,12 @@ export const OTHER_WORDS: Record<string, string> = {
     'announce advertise redistribute aggregate address summary route leaking between vrf import vpn mpls l3vpn srv6 sid route distinguisher target evpn vxlan vni',
   '/protocols/bgp/settings':
     'router id system as timers best path multipath ecmp med local preference distance dampening confederation graceful restart route reflector listen range dynamic neighbors bmp monitoring',
-  '/protocols/more/bfd': 'bidirectional detection fast failover neighbor lost bgp ospf static route timers',
+  '/protocols/more/bfd': 'bidirectional detection fast failover neighbor lost bgp ospf is-is static route timers',
   '/protocols/more/rip': 'routing information protocol rfc 2453 neighbors distribute list md5 password old router',
   '/protocols/more/ripng': 'rip ipv6 routing information protocol neighbors distribute list',
+  '/protocols/more/isis':
+    'is-is intermediate system net level 1 level 2 area provider clns segment routing srv6 fast reroute lfa redistribute',
+  '/protocols/more/openfabric': 'is-is leaf spine fabric data center data centre domain net tier',
   '/protocols/more/babel': 'mesh wireless wi-fi routing neighbors rtt diversity distribute list',
   '/protocols/more/rpki': 'bgp route origin validation roa cache validator rtr hijack routinator invalid',
   '/protocols/more/igmp-proxy': 'iptv tv television multicast igmpproxy provider streaming entertain upstream downstream',

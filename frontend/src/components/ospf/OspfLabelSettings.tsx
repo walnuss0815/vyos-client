@@ -1,6 +1,6 @@
 import { SimpleGrid, Stack } from '@mantine/core'
 import { ipAddressError, numberError, prefixError } from '../../lib/fieldChecks'
-import { fieldOf, type FormState } from '../../lib/formFields'
+import { fieldOf, type FormState, type PartialForm } from '../../lib/formFields'
 import {
   areLabelsStuck,
   DEFAULT_LABELS,
@@ -8,6 +8,7 @@ import {
   segmentIndexError,
   stuckSegments,
   type OspfSegment,
+  type LabelBlocks,
   type OspfSettings,
 } from '../../lib/ospfSettingsForm'
 import OptionGroup from '../bgp/OptionGroup'
@@ -84,15 +85,15 @@ export function Labels({ committed, ...form }: LabelsProps) {
   )
 }
 
-function SegmentRouting({ committed, ...form }: LabelsProps) {
-  const { values, update, submitted } = form
-  const field = fieldOf(form)
+/** The labels of segment routing, also for IS-IS. */
+export function LabelBlockFields({ committed, values, update }: PartialForm<LabelBlocks> & { committed: LabelBlocks }) {
   const errors = labelBlockErrors(values)
-  const isStuck = areLabelsStuck(committed) && !values.globalLow.trim() && !values.globalHigh.trim()
-  const stuck = stuckSegments(committed, values)
+  const isStuck =
+    areLabelsStuck({ ...committed, segmentRouting: true }) && !values.globalLow.trim() && !values.globalHigh.trim()
+  const field = (key: keyof LabelBlocks) => ({ value: values[key], onChange: (value: string) => update(key, value) })
 
   return (
-    <Stack gap="xs">
+    <>
       {BLOCKS.map(({ title, low, high }) => {
         const error = low === 'globalLow' ? (isStuck ? STUCK : errors.global) : errors.local
         return (
@@ -115,6 +116,18 @@ function SegmentRouting({ committed, ...form }: LabelsProps) {
           </SimpleGrid>
         )
       })}
+    </>
+  )
+}
+
+function SegmentRouting({ committed, ...form }: LabelsProps) {
+  const { values, update, submitted } = form
+  const field = fieldOf(form)
+  const stuck = stuckSegments(committed, values)
+
+  return (
+    <Stack gap="xs">
+      <LabelBlockFields {...form} committed={committed} />
       <TextField
         label="Labels in a packet, at most"
         inputMode="numeric"

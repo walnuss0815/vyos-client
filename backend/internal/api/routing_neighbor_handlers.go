@@ -127,3 +127,32 @@ func (s *Server) handleRPKIConnections(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, rpkiConnectionsResponse{Connected: connected})
 }
+
+type isisNeighborsResponse struct {
+	Neighbors []vyos.ISISNeighbor `json:"neighbors"`
+}
+
+// handleISISNeighbors returns the neighbors in ?vrf=..., or those outside of
+// any VRF.
+func (s *Server) handleISISNeighbors(w http.ResponseWriter, r *http.Request) {
+	vrf := r.URL.Query().Get("vrf")
+	if vrf != "" && !vyos.IsVRFName(vrf) {
+		writeError(w, http.StatusBadRequest, "invalid VRF name")
+		return
+	}
+	neighbors, err := s.VyOS.ShowISISNeighbors(r.Context(), vrf)
+	if err != nil {
+		s.handleVyOSError(w, "fetching the IS-IS neighbors", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, isisNeighborsResponse{Neighbors: neighbors})
+}
+
+func (s *Server) handleOpenFabricNeighbors(w http.ResponseWriter, r *http.Request) {
+	neighbors, err := s.VyOS.ShowOpenFabricNeighbors(r.Context())
+	if err != nil {
+		s.handleVyOSError(w, "fetching the OpenFabric neighbors", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, isisNeighborsResponse{Neighbors: neighbors})
+}

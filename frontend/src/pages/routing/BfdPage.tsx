@@ -87,7 +87,7 @@ export default function BfdPage() {
         />
         <EntryList
           title="Peers"
-          help="Neighbors to watch without a route or a routing protocol, such as for the other side of a static route on another router. Routes, BGP and OSPF start their own sessions and need no peer here."
+          help="Neighbors to watch without a route or a routing protocol, such as for the other side of a static route on another router. Routes, BGP, OSPF and IS-IS start their own sessions and need no peer here."
           area="BFD"
           noun="peer"
           rows={peers}

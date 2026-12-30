@@ -101,6 +101,22 @@ const ROWS: Row[] = [
     [`protocols ${node}`, `${label} settings`, `/protocols/more/${node}`],
     [`protocols ${node} interface *`, `${label} interface $1`, `/protocols/more/${node}`],
   ]),
+  ...[
+    ['', 'settings'],
+    [' interface *', 'interface $1'],
+    [' redistribute ipv4 *', 'IPv4 redistribution of $1'],
+    [' redistribute ipv6 *', 'IPv6 redistribution of $1'],
+  ].flatMap(([path, title]): Row[] => [
+    [`protocols isis${path}`, `IS-IS ${title}`, '/protocols/more/isis'],
+    [
+      `vrf name * protocols isis${path}`,
+      `VRF $1 IS-IS ${title.replace('$1', '$2')}`,
+      '/protocols/more/isis?vrf=$1',
+    ],
+  ]),
+  ['protocols openfabric', 'OpenFabric settings', '/protocols/more/openfabric'],
+  ['protocols openfabric domain *', 'OpenFabric domain $1', '/protocols/more/openfabric'],
+  ['protocols openfabric domain * interface *', 'OpenFabric interface $2', '/protocols/more/openfabric'],
   ['protocols rpki', 'RPKI settings', '/protocols/more/rpki'],
   ['protocols rpki cache *', 'RPKI cache $1', '/protocols/more/rpki'],
   ['vrf name * protocols rpki', 'VRF $1 RPKI settings', '/protocols/more/rpki?vrf=$1'],

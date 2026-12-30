@@ -1,8 +1,12 @@
 import MoreList, { type PageUse } from '../../components/MoreList'
 import { babelPath, parseBabel, parseBabelInterfaces } from '../../lib/babelForm'
 import { bfdPath, parseBfdPeers, parseBfdProfiles } from '../../lib/bfdForm'
+import { child } from '../../lib/configTree'
 import { countOf } from '../../lib/countOf'
 import { igmpProxyPath, parseIgmpProxy } from '../../lib/igmpProxyForm'
+import { isisPath, parseIsisInterfaces } from '../../lib/isisForm'
+import { parseIsis } from '../../lib/isisSettingsForm'
+import { openfabricPath, parseOpenfabric, parseOpenfabricDomains } from '../../lib/openfabricForm'
 import { parseRip, parseRipInterfaces, ripPath, type RipVersion } from '../../lib/ripForm'
 import { parseRpki, parseRpkiCaches, rpkiPath } from '../../lib/rpkiForm'
 
@@ -15,7 +19,7 @@ const ripUse = (version: RipVersion, about: string): PageUse => ({
 
 const USES: Record<string, PageUse> = {
   '/protocols/more/bfd': {
-    about: 'Notices within a second that a neighbor is gone, for static routes, BGP and OSPF',
+    about: 'Notices within a second that a neighbor is gone, for static routes, BGP, OSPF and IS-IS',
     paths: [bfdPath()],
     isUsed: (protocols) => parseBfdPeers(protocols).length + parseBfdProfiles(protocols).length > 0,
     entries: (protocols) =>
@@ -25,6 +29,18 @@ const USES: Record<string, PageUse> = {
   },
   '/protocols/more/rip': ripUse('rip', 'IPv4 routes from old or simple routers. A home network rarely needs it'),
   '/protocols/more/ripng': ripUse('ripng', 'IPv6 routes from old or simple routers. A home network rarely needs it'),
+  '/protocols/more/isis': {
+    about: "Routes through the network of a provider or a large company. A home network doesn't need it",
+    paths: [isisPath(['protocols'])],
+    isUsed: (protocols) => parseIsis(protocols).enabled,
+    entries: (protocols) => countOf(parseIsisInterfaces(child(protocols, 'isis')).length, 'interface'),
+  },
+  '/protocols/more/openfabric': {
+    about: "Routes between the switches of a data centre (leaf and spine). A home network doesn't need it",
+    paths: [openfabricPath()],
+    isUsed: (protocols) => parseOpenfabric(protocols).enabled,
+    entries: (protocols) => countOf(parseOpenfabricDomains(protocols).length, 'domain'),
+  },
   '/protocols/more/babel': {
     about: 'Routes through a mesh of routers, also over Wi-Fi. A home network rarely needs it',
     paths: [babelPath()],

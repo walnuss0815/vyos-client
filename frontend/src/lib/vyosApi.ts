@@ -981,6 +981,23 @@ export function getOspfNeighbors(version: 'ospf' | 'ospfv3', vrf: string): Promi
   return apiRequest(`/api/protocols/${version}/neighbors`, { query: { vrf: vrf || undefined } })
 }
 
+/** A neighbor of IS-IS or OpenFabric on the router, for one interface and level. */
+export interface IsisNeighbor {
+  /** Its host name, or its system ID until it is known. */
+  name: string
+  interface: string
+  /** Only for OpenFabric. */
+  domain?: string
+  /** 3 for both. */
+  level: number
+  /** "Up", "Initializing" or "Down". */
+  state: string
+}
+
+export function getIsisNeighbors(protocol: 'isis' | 'openfabric', vrf: string): Promise<{ neighbors: IsisNeighbor[] }> {
+  return apiRequest(`/api/protocols/${protocol}/neighbors`, { query: { vrf: vrf || undefined } })
+}
+
 /** A BFD session on the router, also one that a route or a routing protocol
  * has started. */
 export interface BfdSession {

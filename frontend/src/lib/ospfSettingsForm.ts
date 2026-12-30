@@ -40,7 +40,15 @@ export interface OspfSegment {
   keepLabel: boolean
 }
 
-interface PlainSettings {
+/** The labels of segment routing, also for IS-IS. */
+export interface LabelBlocks {
+  globalLow: string
+  globalHigh: string
+  localLow: string
+  localHigh: string
+}
+
+interface PlainSettings extends LabelBlocks {
   routerId: string
   referenceBandwidth: string
   distance: string
@@ -76,10 +84,6 @@ interface PlainSettings {
   avoidBeforeStop: string
   segmentRouting: boolean
   labelDepth: string
-  globalLow: string
-  globalHigh: string
-  localLow: string
-  localHigh: string
   trafficEngineering: boolean
   trafficEngineeringAddress: string
   ldpSync: boolean
@@ -328,7 +332,7 @@ export function ospfSettingsToOps(
 }
 
 /** What VyOS or its routing service rejects about the label ranges. */
-export function labelBlockErrors(settings: PlainSettings): { global?: string; local?: string } {
+export function labelBlockErrors(settings: LabelBlocks): { global?: string; local?: string } {
   const [globalLow, globalHigh, localLow, localHigh] = [
     settings.globalLow,
     settings.globalHigh,
@@ -373,7 +377,7 @@ export function segmentIndexError(index: string, settings: OspfSettings): string
 
 /** Whether the routing service can't remove the labels for all routers: it only
  * knows how together with labels for this router, and hides its defaults. */
-export function areLabelsStuck(settings: PlainSettings): boolean {
+export function areLabelsStuck(settings: LabelBlocks & { segmentRouting: boolean }): boolean {
   const { globalLow, globalHigh, localLow, localHigh } = settings
   const isDefault = (low: string, high: string, first: string, last: string) =>
     !low || (Number(low) === Number(first) && Number(high) === Number(last))
