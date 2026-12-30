@@ -151,12 +151,10 @@
   {
     "options": [
       "protocols ospf parameters opaque-lsa",
-      "protocols ospf parameters rfc1583-compatibility",
-      "vrf name <v> protocols ospf parameters opaque-lsa",
-      "vrf name <v> protocols ospf parameters rfc1583-compatibility"
+      "vrf name <v> protocols ospf parameters opaque-lsa"
     ],
-    "kind": "no-page",
-    "reason": "Newer versions only have these options as `capability opaque` and `compatible rfc1583`. The page only knows those."
+    "kind": "left-out",
+    "reason": "Another name for `capability opaque`, which all versions have. The page reads both and sets only that one."
   },
   {
     "options": [
