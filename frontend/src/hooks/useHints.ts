@@ -8,6 +8,7 @@ import {
   ospfHints,
   sortHints,
   tunnelHints,
+  vrfBgpHints,
   type Hint,
 } from '../lib/hints'
 import { parseOspf, type OspfVersion } from '../lib/ospfForm'
@@ -57,7 +58,7 @@ export function useHints(): { hints: Hint[]; unchecked: string[] } {
   const sources: Source[] = [
     { ...containers, name: 'containers', hints: containerHints(containers.names, containers.stateOf) },
     { ...tunnels, name: 'VPN tunnels', hints: tunnelHints(tunnels.names, tunnels.stateOf) },
-    { ...bgp, name: 'BGP', hints: bgpHints(bgp.names, bgp.stateOf) },
+    { ...bgp, name: 'BGP', hints: [...bgpHints(bgp.names, bgp.stateOf), ...vrfBgpHints(bgp.all)] },
     {
       name: 'OSPF',
       config: protocols,

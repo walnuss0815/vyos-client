@@ -4,11 +4,13 @@ import {
   canBeReflectorClient,
   blankBgpPeer,
   blankBgpPeerFamily,
+  familyHas,
   filtersOf,
   isInternalAs,
   neighborNameError,
   parseBgp,
   parseBgpPeers,
+  PEER_FAMILIES,
   peerPasswordError,
   remoteAsError,
   restartsSession,
@@ -73,6 +75,12 @@ const GROUP = {
   'address-family': {
     'ipv4-unicast': FAMILY,
     'ipv6-unicast': { ...FAMILY, 'nexthop-local': { unchanged: {} } },
+    'ipv4-labeled-unicast': FAMILY,
+    'ipv6-labeled-unicast': FAMILY,
+    'ipv4-vpn': FAMILY,
+    'ipv6-vpn': FAMILY,
+    'l2vpn-evpn': FAMILY,
+    'link-state': {},
   },
 }
 
@@ -84,6 +92,13 @@ const NEIGHBOR = {
   'advertisement-interval': '3',
   'enforce-first-as': {},
   'strict-capability-match': {},
+  'address-family': {
+    ...GROUP['address-family'],
+    'ipv4-flowspec': FAMILY,
+    'ipv6-flowspec': FAMILY,
+    'ipv4-multicast': FAMILY,
+    'ipv6-multicast': FAMILY,
+  },
 }
 
 describe('what the forms need to know about BGP', () => {
@@ -288,5 +303,31 @@ describe('what the settings of a neighbor mean', () => {
     const withIpv6 = { ...before, ipv6: { ...before.ipv6, active: true } }
     expect(restartsSession(before, withIpv6)).toBe(true)
     expect(restartsSession(before, withIpv6, withIpv6)).toBe(false)
+  })
+})
+
+describe('the rare address families', () => {
+  // As listed by VyOS below `neighbor * address-family`.
+  it.each([
+    ['ipv4-vpn', ['orfSend', 'defaultOriginate', 'nexthopLocalUnchanged']],
+    ['ipv6-vpn', ['orfSend', 'defaultOriginate']],
+    ['ipv4-labeled-unicast', ['nexthopLocalUnchanged']],
+    ['ipv6-labeled-unicast', []],
+    ['ipv4-multicast', ['nexthopLocalUnchanged']],
+    ['ipv6-multicast', ['orfSend']],
+    ['l2vpn-evpn', ['orfSend', 'defaultOriginate', 'nexthopLocalUnchanged', 'prefixListIn', 'maximumPrefix']],
+    ['ipv4-flowspec', ['orfSend', 'defaultOriginate', 'nexthopLocalUnchanged', 'nexthopSelf', 'maximumPrefix']],
+    ['link-state', ['orfSend', 'defaultOriginate', 'nexthopLocalUnchanged', 'nexthopSelf', 'prefixListIn', 'maximumPrefix']],
+  ] as const)('%s lacks some options', (node, missing) => {
+    const family = PEER_FAMILIES.find((other) => other.node === node)!
+    const options = ['orfSend', 'defaultOriginate', 'nexthopLocalUnchanged', 'nexthopSelf', 'prefixListIn', 'maximumPrefix'] as const
+    expect(options.filter((option) => !familyHas(family, option))).toEqual(missing)
+  })
+
+  it('count as routes without a filter only if they are normal ones with labels', () => {
+    const active = { ...blankBgpPeerFamily(), active: true }
+    const peer = { ...blankBgpPeer(), evpn: active, ipv4Vpn: active, ipv4Labeled: active }
+    expect(unfilteredFamilies(peer)).toEqual([{ label: 'IPv4 labeled', in: true, out: true }])
+    expect(restartsSession(blankBgpPeer(), peer)).toBe(true)
   })
 })

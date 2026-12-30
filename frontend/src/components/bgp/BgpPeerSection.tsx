@@ -1,13 +1,14 @@
 import { Badge, Button } from '@mantine/core'
 import { useState, type ReactNode } from 'react'
 import {
-  BGP_FAMILIES,
   bgpPeerPath,
   describePrefixes,
   filtersOf,
+  inVrf,
   isInternalAs,
   isShutDown,
-  SESSION_ENDS,
+  PEER_FAMILIES,
+  sessionEnds,
   unfilteredFamilies,
   type Bgp,
   type BgpPeer,
@@ -69,13 +70,13 @@ export default function BgpPeerSection({
   }
 
   function describeFamilies(peer: BgpPeer) {
-    const active = BGP_FAMILIES.filter(({ key }) => peer[key].active || groupOf(peer)?.[key].active)
+    const active = PEER_FAMILIES.filter(({ key }) => peer[key].active || groupOf(peer)?.[key].active)
     return active.map(({ label }) => label).join(', ') || 'none'
   }
 
   function describeFilters(peer: BgpPeer) {
     const group = groupOf(peer)
-    return BGP_FAMILIES.flatMap(({ key, label }) => {
+    return PEER_FAMILIES.flatMap(({ key, label }) => {
       const filters = filtersOf(peer[key], group?.[key])
       return (['in', 'out'] as const)
         .filter((direction) => filters[direction].length > 0)
@@ -95,7 +96,7 @@ export default function BgpPeerSection({
   const membersOf = (group: string) => keptEntries(neighbors).filter((peer) => peer.peerGroup === group)
 
   function deleteWarning(peer: BgpPeer) {
-    if (kind === 'neighbor') return isShutDown(peer, groupOf(peer)) ? undefined : SESSION_ENDS
+    if (kind === 'neighbor') return isShutDown(peer, groupOf(peer)) ? undefined : sessionEnds(root)
     const { name } = peer
     const users = membersOf(name).map((member) => member.name)
     if (listenGroups.includes(name)) users.push('a listen range')
@@ -143,7 +144,7 @@ export default function BgpPeerSection({
           </>
         )}
         actions={(peer) => {
-          const target = `BGP ${noun} ${peer.name}`
+          const target = `BGP ${noun} ${peer.name}${inVrf(root)}`
           return (
             <>
               {peer.queued !== 'deleted' && (

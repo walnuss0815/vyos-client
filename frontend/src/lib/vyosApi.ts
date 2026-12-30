@@ -946,6 +946,8 @@ export function getNATTranslations(body: NATTranslationFilter): Promise<NATTrans
 export interface BgpNeighborState {
   /** The address, or the interface of a neighbor configured by interface. */
   name: string
+  /** Empty for the router itself. */
+  vrf: string
   remoteAs: number
   /** Such as "Established" or "Active". */
   state: string

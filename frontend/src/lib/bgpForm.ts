@@ -10,6 +10,13 @@ export const ROUTER_PROTOCOLS = ['protocols']
 /** A path below BGP. `root` is where its routing protocols are. */
 export const bgpPath = (root: string[], ...rest: string[]) => [...root, 'bgp', ...rest]
 
+/** The VRF whose BGP this is, or '' for that of the router itself. */
+export const vrfOf = (root: string[]) => (root[0] === 'vrf' ? root[2] : '')
+
+/** What to add to the name of something in BGP: " in VRF red", or nothing for
+ * the router itself. */
+export const inVrf = (root: string[]) => (vrfOf(root) ? ` in VRF ${vrfOf(root)}` : '')
+
 const MAX_AS = 4294967294
 
 export const asNumberError = (input: string) => numberError(input, 1, MAX_AS)
@@ -77,6 +84,191 @@ export type BgpFamilyInfo = (typeof BGP_FAMILIES)[number]
 export type BgpFamily = BgpFamilyInfo['key']
 
 export const familyOf = (prefix: string): BgpFamilyInfo => BGP_FAMILIES[prefix.includes(':') ? 1 : 0]
+
+const RARE_KEYS = [
+  'ipv4Labeled',
+  'ipv6Labeled',
+  'ipv4Vpn',
+  'ipv6Vpn',
+  'evpn',
+  'ipv4Flowspec',
+  'ipv6Flowspec',
+  'ipv4Multicast',
+  'ipv6Multicast',
+  'linkState',
+] as const
+
+/** An address family that a neighbor can exchange, also the rare ones. */
+export type BgpPeerFamilyKey = BgpFamily | (typeof RARE_KEYS)[number]
+
+export interface BgpPeerFamilyInfo {
+  key: BgpPeerFamilyKey
+  /** Such as "IPv4 VPN", followed by "routes". */
+  label: string
+  node: string
+  isIpv6: boolean
+  /** The name in the live state. */
+  live: string
+  /** What it is for, and what else it needs. Not for IPv4 and IPv6. */
+  about?: string
+  /** Where to set up what it needs. */
+  links?: { to: string; label: string }[]
+  /** Whether a VRF or a peer group can have it. */
+  inVrf: boolean
+  inGroup: boolean
+  /** The options that VyOS has for it, if not all. */
+  only?: readonly (keyof BgpPeerFamily)[]
+  /** The options that it lacks. */
+  without: readonly (keyof BgpPeerFamily)[]
+}
+
+const ORF = ['orfSend', 'orfReceive'] as const
+const EVPN_OPTIONS = [
+  'routeMapIn',
+  'routeMapOut',
+  'softReconfiguration',
+  'nexthopSelf',
+  'nexthopSelfForce',
+  'unchanged',
+  'unchangedAsPath',
+  'unchangedMed',
+  'unchangedNextHop',
+  'allowOwnAs',
+  'allowOwnAsNumber',
+  'routeReflectorClient',
+  'routeServerClient',
+] as const
+const FLOWSPEC_OPTIONS = [
+  'routeMapIn',
+  'routeMapOut',
+  'prefixListIn',
+  'prefixListOut',
+  'asPathListIn',
+  'asPathListOut',
+  'softReconfiguration',
+  'routeReflectorClient',
+  'routeServerClient',
+] as const
+
+/** The families that come in one kind for IPv4 and one for IPv6. */
+function bothKinds({
+  kind,
+  without = [],
+  withoutIpv6 = without,
+  ...info
+}: Omit<BgpPeerFamilyInfo, 'key' | 'isIpv6' | 'without'> & {
+  kind: 'Labeled' | 'Vpn' | 'Flowspec' | 'Multicast'
+  without?: BgpPeerFamilyInfo['without']
+  withoutIpv6?: BgpPeerFamilyInfo['without']
+}): BgpPeerFamilyInfo[] {
+  return BGP_FAMILIES.map(({ key, label, isIpv6 }) => ({
+    ...info,
+    key: `${key}${kind}`,
+    label: `${label} ${info.label}`,
+    node: `${key}-${info.node}`,
+    live: key + info.live,
+    isIpv6,
+    without: isIpv6 ? withoutIpv6 : ['nexthopLocalUnchanged', ...without],
+  }))
+}
+
+/** The rare families, the more common ones first. */
+export const RARE_BGP_FAMILIES: BgpPeerFamilyInfo[] = [
+  {
+    key: 'evpn',
+    label: 'EVPN',
+    node: 'l2vpn-evpn',
+    isIpv6: false,
+    live: 'l2VpnEvpn',
+    about:
+      'Connects networks in several places as if they were on one switch, over VXLAN. It needs a VXLAN interface in a bridge, and EVPN switched on under Networks.',
+    links: [
+      { to: '/interfaces/more/vxlan', label: 'VXLAN' },
+      { to: '/protocols/bgp/networks', label: 'Networks' },
+    ],
+    inVrf: true,
+    inGroup: true,
+    only: EVPN_OPTIONS,
+    without: [],
+  },
+  ...bothKinds({
+    kind: 'Vpn',
+    label: 'VPN',
+    node: 'vpn',
+    live: 'Vpn',
+    about:
+      'Carries the separate networks of customers through the network of a provider. It needs MPLS or SRv6 between the routers, and a VRF for each customer whose Networks page says what it exchanges with VPNs.',
+    links: [{ to: '/protocols/bgp/networks', label: 'Networks' }],
+    inVrf: false,
+    inGroup: true,
+    without: [...ORF, 'defaultOriginate', 'defaultOriginateRouteMap'],
+  }),
+  ...bothKinds({
+    kind: 'Labeled',
+    label: 'labeled',
+    node: 'labeled-unicast',
+    live: 'LabeledUnicast',
+    about:
+      'The normal routes together with MPLS labels, for the networks of providers. The neighbor gets the same networks and redistributed routes as without labels. It needs MPLS on the interfaces.',
+    links: [{ to: '/protocols/bgp/settings', label: 'Settings' }],
+    inVrf: false,
+    inGroup: true,
+  }),
+  ...bothKinds({
+    kind: 'Flowspec',
+    label: 'flowspec',
+    node: 'flowspec',
+    live: 'Flowspec',
+    about:
+      'Firewall rules sent by BGP, for example to stop an attack at all routers at once. This router can receive and pass them on, but not create any. In our tests, VyOS did not apply them itself: check it with "show bgp ipv4 flowspec detail".',
+    inVrf: false,
+    inGroup: false,
+    only: FLOWSPEC_OPTIONS,
+  }),
+  ...bothKinds({
+    kind: 'Multicast',
+    label: 'multicast',
+    node: 'multicast',
+    live: 'Multicast',
+    about:
+      'Routes that are only used to find the source of multicast, if that should take another way than other traffic.',
+    inVrf: true,
+    inGroup: false,
+    withoutIpv6: ORF,
+  }),
+  {
+    key: 'linkState',
+    label: 'Link-state',
+    node: 'link-state',
+    isIpv6: false,
+    live: 'linkState',
+    about:
+      'Tells a controller how the routers of the network are connected.',
+    inVrf: false,
+    inGroup: true,
+    only: [],
+    without: [],
+  },
+]
+
+/** All families of a neighbor. */
+export const PEER_FAMILIES: BgpPeerFamilyInfo[] = [
+  ...BGP_FAMILIES.map((family) => ({
+    ...family,
+    live: `${family.key}Unicast`,
+    inVrf: true,
+    inGroup: true,
+    without: family.isIpv6 ? [] : (['nexthopLocalUnchanged'] as const),
+  })),
+  ...RARE_BGP_FAMILIES,
+]
+
+export const familyHas = ({ only, without }: BgpPeerFamilyInfo, option: keyof BgpPeerFamily) =>
+  !without.includes(option) && (!only || only.includes(option))
+
+const LIVE_LABELS: Record<string, string> = Object.fromEntries(PEER_FAMILIES.map(({ live, label }) => [live, label]))
+
+type PeerFamilies = Record<BgpPeerFamilyKey, BgpPeerFamily>
 
 // --- neighbors and peer groups ----------------------------------------------
 
@@ -290,7 +482,7 @@ interface LinkFields {
   peerGroup: string
 }
 
-export interface BgpPeerValues extends PeerFields, LinkFields {
+export interface BgpPeerValues extends PeerFields, LinkFields, PeerFamilies {
   /** Only for neighbors on an interface. */
   v6only: boolean
   localAs: string
@@ -298,8 +490,6 @@ export interface BgpPeerValues extends PeerFields, LinkFields {
   localAsMode: string
   localRole: string
   localRoleStrict: boolean
-  ipv4: BgpPeerFamily
-  ipv6: BgpPeerFamily
 }
 
 export interface BgpPeer extends BgpPeerValues {
@@ -347,6 +537,9 @@ const PEER_NODES = [['bfd'], ['bfd', 'strict'], ['ttl-security'], ['timers'], ['
 
 const LINK_PATHS: FieldPaths<LinkFields> = { remoteAs: ['remote-as'], peerGroup: ['peer-group'] }
 
+const familiesFrom = (read: (family: BgpPeerFamilyInfo) => BgpPeerFamily) =>
+  Object.fromEntries(PEER_FAMILIES.map((family) => [family.key, read(family)])) as PeerFamilies
+
 export const blankBgpPeer = (): BgpPeerValues => ({
   remoteAs: '',
   peerGroup: '',
@@ -385,8 +578,7 @@ export const blankBgpPeer = (): BgpPeerValues => ({
   localAsMode: '',
   localRole: '',
   localRoleStrict: false,
-  ipv4: blankBgpPeerFamily(),
-  ipv6: blankBgpPeerFamily(),
+  ...familiesFrom(blankBgpPeerFamily),
 })
 
 export const bgpPeerPath = (root: string[], kind: BgpPeerKind, name: string) => bgpPath(root, kind, name)
@@ -418,8 +610,7 @@ export function parseBgpPeers(protocols: unknown, kind: BgpPeerKind): BgpPeer[] 
     const link = linkPath(kind, name, v6only)
     const localAs = firstName(child(node, 'local-as'))
     const localRole = firstName(child(node, 'local-role'))
-    const family = (afi: string) =>
-      readFields(child(child(node, 'address-family'), afi), blankBgpPeerFamily(), FAMILY_PATHS)
+    const families = child(node, 'address-family')
     return {
       ...blankBgpPeer(),
       ...readFields<PeerFields>(node, blankBgpPeer(), PEER_PATHS),
@@ -429,8 +620,7 @@ export function parseBgpPeers(protocols: unknown, kind: BgpPeerKind): BgpPeer[] 
       localAsMode: parseLocalAsMode(['local-as', localAs].reduce(child, node)),
       localRole,
       localRoleStrict: ['local-role', localRole, 'strict'].reduce(child, node) !== undefined,
-      ipv4: family('ipv4-unicast'),
-      ipv6: family('ipv6-unicast'),
+      ...familiesFrom((family) => readFields(child(families, family.node), blankBgpPeerFamily(), FAMILY_PATHS)),
       name,
       hasPassword: child(node, 'password') !== undefined,
       link,
@@ -489,7 +679,7 @@ export function bgpPeerToOps(
       [old.localRole, old.localRoleStrict ? 'strict' : ''],
       [after.localRole, after.localRoleStrict ? 'strict' : ''],
     ),
-    ...BGP_FAMILIES.flatMap(({ key, node }) =>
+    ...PEER_FAMILIES.flatMap(({ key, node }) =>
       fieldOps([...base, 'address-family', node], old[key], cleanFamily(after[key]), FAMILY_PATHS, FAMILY_NODES),
     ),
   ]
@@ -526,10 +716,13 @@ export function filtersOf(own: FamilyFilters, group?: FamilyFilters) {
   return { in: names(FILTERS_IN), out: names(FILTERS_OUT) }
 }
 
+/** The normal routes, with or without labels. */
+const ROUTE_FAMILIES = PEER_FAMILIES.filter(({ node }) => node.endsWith('unicast'))
+
 /** The families whose routes are exchanged without a filter in one direction
  * or both. */
-export function unfilteredFamilies(peer: Pick<BgpPeerValues, BgpFamily>, group?: Pick<BgpPeerValues, BgpFamily>) {
-  return BGP_FAMILIES.flatMap(({ key, label }) => {
+export function unfilteredFamilies(peer: PeerFamilies, group?: PeerFamilies) {
+  return ROUTE_FAMILIES.flatMap(({ key, label }) => {
     if (!peer[key].active && !group?.[key].active) return []
     const filters = filtersOf(peer[key], group?.[key])
     const missingIn = filters.in.length === 0
@@ -570,7 +763,7 @@ const RESTARTING_IN_FAMILY: (keyof BgpPeerFamily)[] = [
 export function restartsSession(before: BgpPeerValues, after: BgpPeerValues, group?: BgpPeerValues): boolean {
   return (
     RESTARTING.some((key) => (before[key] ?? '') !== (after[key] ?? '')) ||
-    BGP_FAMILIES.some(({ key: family }) =>
+    PEER_FAMILIES.some(({ key: family }) =>
       RESTARTING_IN_FAMILY.some(
         (key) => before[family][key] !== after[family][key] && !(key === 'active' && group?.[family].active),
       ),
@@ -582,14 +775,18 @@ export function restartsSession(before: BgpPeerValues, after: BgpPeerValues, gro
 export const isShutDown = (peer: Pick<BgpPeerValues, 'shutdown'>, group?: Pick<BgpPeerValues, 'shutdown'>) =>
   peer.shutdown || !!group?.shutdown
 
-export const SESSION_ENDS =
-  'This ends the session, and its routes are gone. If you need them to reach this app, use Safe apply.'
+/** The end of a sentence about lost routes. This app is rarely reached through
+ * those of a VRF. */
+export const routesAdvice = (root: string[]) =>
+  `${inVrf(root)}.${vrfOf(root) ? '' : ' If you need them to reach this app, use Safe apply.'}`
+
+export const sessionEnds = (root: string[]) => `This ends the session, and its routes are gone${routesAdvice(root)}`
 
 /** The live prefixes of a neighbor: "IPv4: 3 received, 14 sent". */
 export function describePrefixes({ families }: BgpNeighborState): string {
   return families
     .map(({ name, received, sent }) => {
-      const label = { ipv4Unicast: 'IPv4', ipv6Unicast: 'IPv6' }[name] ?? name
+      const label = LIVE_LABELS[name] ?? name
       const count = (n: number, what: string) => `${n.toLocaleString('en')} ${what}`
       return `${label}: ${count(received, 'received')}${sent === undefined ? '' : `, ${count(sent, 'sent')}`}`
     })

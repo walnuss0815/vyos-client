@@ -147,8 +147,11 @@ that is down, a red bar below every page says so. It opens to a list with links.
   After you have added the tunnel of a broker, add the static route `::/0` through it.
   For a VLAN in a VLAN (QinQ), open that group at the end of "Add VLAN".
 - **Protocols** — live routes, static routes, also in other routing tables, failover
-  routes, BGP with filters for each neighbor, OSPF and OSPFv3. All but BGP also exist
-  for each VRF.
+  routes, BGP with filters for each neighbor, OSPF and OSPFv3, all of them also for
+  each VRF.
+  To connect two VRFs, or a VRF and the router, switch on BGP for both, add
+  "connected" to their redistribution, and choose the other one under Networks,
+  "Routes from other VRFs". The page says what is still missing.
   For a second internet line that takes over when the first one fails, add a failover
   route: give each line an address on the internet to check, a different one for each,
   and a source NAT rule.

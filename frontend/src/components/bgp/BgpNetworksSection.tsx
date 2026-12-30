@@ -1,11 +1,17 @@
-import { Button, Stack } from '@mantine/core'
+import { Button, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
-import { familyOf } from '../../lib/bgpForm'
+import { inVrf } from '../../lib/bgpForm'
 import {
   bgpNetworkPath,
   bgpNetworksToOps,
   blankBgpNetwork,
+  describePrefix,
+  KIND_LABELS,
+  kindsIn,
+  networkOptions,
+  routeTargetError,
   type BgpNetwork,
+  type BgpNetworkKind,
   type BgpNetworkOptions,
 } from '../../lib/bgpNetworkForm'
 import { newNameError, numberError, prefixError } from '../../lib/fieldChecks'
@@ -20,6 +26,7 @@ import PolicyNameField from '../PolicyNameField'
 import RowAction from '../RowAction'
 import Section from '../Section'
 import TextField from '../TextField'
+import NetworkKindField from './NetworkKindField'
 import OptionGroup from './OptionGroup'
 
 interface BgpNetworksSectionProps {
@@ -39,20 +46,23 @@ export default function BgpNetworksSection({ root, networks }: BgpNetworksSectio
     >
       <DataTable
         rows={networks}
-        rowKey={(network) => network.prefix}
+        rowKey={describePrefix}
         columns={[
           { label: 'Prefix', render: (network) => network.prefix, mono: true },
+          ...(networks.some(({ kind }) => kind !== 'unicast')
+            ? [{ label: 'Kind', render: ({ kind }: BgpNetwork) => KIND_LABELS[kind] }]
+            : []),
           { label: 'Route map', render: (network) => network.routeMap, mono: true },
           { label: 'Options', render: describeOptions },
         ]}
         actions={(network) => {
-          const target = `BGP network ${network.prefix}`
+          const target = `BGP network ${describePrefix(network)}${inVrf(root)}`
           return (
             <>
               {network.queued !== 'deleted' && (
                 <RowAction kind="edit" target={target} onClick={() => setForm({ network })} />
               )}
-              <DeleteAction row={network} path={bgpNetworkPath(root, network.prefix)} target={target} />
+              <DeleteAction row={network} path={bgpNetworkPath(root, network)} target={target} />
             </>
           )
         }}
@@ -63,8 +73,15 @@ export default function BgpNetworksSection({ root, networks }: BgpNetworksSectio
   )
 }
 
-const describeOptions = ({ backdoor, pathLimit }: BgpNetwork) =>
-  [backdoor && 'backdoor', pathLimit && `path limit ${pathLimit}`].filter(Boolean).join(', ')
+const describeOptions = ({ backdoor, pathLimit, rd, label }: BgpNetwork) =>
+  [
+    backdoor && 'backdoor',
+    pathLimit && `path limit ${pathLimit}`,
+    rd && `route distinguisher ${rd}`,
+    label && `label ${label}`,
+  ]
+    .filter(Boolean)
+    .join(', ')
 
 interface NetworkFormProps extends BgpNetworksSectionProps {
   /** undefined = adding new ones. */
@@ -74,9 +91,11 @@ interface NetworkFormProps extends BgpNetworksSectionProps {
 
 function NetworkForm({ root, network, networks, onClose }: NetworkFormProps) {
   const [prefixes, setPrefixes] = useState(network ? [network.prefix] : [])
+  const [kind, setKind] = useState<BgpNetworkKind>(network?.kind ?? 'unicast')
   const [values, setValues] = useState<BgpNetworkOptions>(network ?? blankBgpNetwork())
-  const ops = bgpNetworksToOps(root, network, prefixes, values)
-  const hasFamily = (isIpv6: boolean) => prefixes.some((prefix) => familyOf(prefix).isIpv6 === isIpv6)
+  const ops = bgpNetworksToOps(root, network, kind, prefixes, values)
+  const has = (option: keyof ReturnType<typeof networkOptions>) =>
+    prefixes.some((prefix) => networkOptions(kind, prefix)[option])
 
   const field = <K extends keyof BgpNetworkOptions>(key: K) => ({
     value: values[key],
@@ -87,15 +106,22 @@ function NetworkForm({ root, network, networks, onClose }: NetworkFormProps) {
     prefixError(prefix, prefix.includes(':')) ??
     newNameError(
       prefix,
-      networks.map((other) => ({ name: other.prefix, queued: other.queued })),
+      networks
+        .filter((other) => other.kind === kind)
+        .map((other) => ({ name: other.prefix, queued: other.queued })),
     )
+
+  const missing = (submitted: boolean, value: string, text: string) => (submitted && !value.trim() ? text : undefined)
 
   return (
     <FormDrawer
-      title={network ? `Edit network ${network.prefix}` : 'Add networks'}
-      dirty={ops.length > 0 || (!network && values.routeMap !== '')}
+      title={(network ? `Edit network ${describePrefix(network)}` : 'Add networks') + inVrf(root)}
+      dirty={ops.length > 0 || (!network && (values.routeMap !== '' || kind !== 'unicast'))}
       onSubmit={() =>
-        queueChanges(ops, { kind: network ? 'changed' : 'new', text: `BGP network ${prefixes.join(', ')}` })
+        queueChanges(ops, {
+          kind: network ? 'changed' : 'new',
+          text: `BGP network ${prefixes.map((prefix) => describePrefix({ prefix, kind })).join(', ')}${inVrf(root)}`,
+        })
       }
       onClose={onClose}
     >
@@ -113,24 +139,26 @@ function NetworkForm({ root, network, networks, onClose }: NetworkFormProps) {
               error={submitted && prefixes.length === 0 && 'Enter at least one prefix.'}
             />
           )}
-          <PolicyNameField
-            label="Route map"
-            data-autofocus={network ? true : undefined}
-            node="route-map"
-            ifMissing="Until there is one, the network is not announced."
-            {...field('routeMap')}
-            hint="Changes what is announced with the network, such as communities."
-          />
-          {prefixes.length > 0 && (
+          {kind !== 'vpn' && (
+            <PolicyNameField
+              label="Route map"
+              data-autofocus={network ? true : undefined}
+              node="route-map"
+              ifMissing="Until there is one, the network is not announced."
+              {...field('routeMap')}
+              hint="Changes what is announced with the network, such as communities."
+            />
+          )}
+          {(has('backdoor') || has('pathLimit')) && (
             <OptionGroup legend="Rare options" values={values} keys={['backdoor', 'pathLimit']}>
-              {hasFamily(false) && (
+              {has('backdoor') && (
                 <CheckField
                   label="Backdoor"
                   {...field('backdoor')}
                   hint="Doesn't announce an IPv4 network, but prefers the routes of other protocols to it over those from BGP."
                 />
               )}
-              {hasFamily(true) && (
+              {has('pathLimit') && (
                 <TextField
                   label="Path limit"
                   inputMode="numeric"
@@ -142,6 +170,28 @@ function NetworkForm({ root, network, networks, onClose }: NetworkFormProps) {
               )}
             </OptionGroup>
           )}
+          <NetworkKindField value={kind} onChange={network ? undefined : setKind} kinds={kindsIn(root)}>
+            {kind === 'vpn' && (
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs" mt="xs">
+                <TextField
+                  label="Route distinguisher"
+                  required
+                  placeholder="64512:100"
+                  {...field('rd')}
+                  error={missing(submitted, values.rd, 'Enter a value like 64512:100.') ?? routeTargetError(values.rd, false)}
+                  hint="Keeps the same networks of different customers apart."
+                />
+                <TextField
+                  label="MPLS label"
+                  required
+                  inputMode="numeric"
+                  placeholder="100"
+                  {...field('label')}
+                  error={missing(submitted, values.label, 'Enter a label.') ?? numberError(values.label, 0, 1048575)}
+                />
+              </SimpleGrid>
+            )}
+          </NetworkKindField>
         </Stack>
       )}
     </FormDrawer>

@@ -19,6 +19,37 @@ const FAMILIES = [
   ['ipv6', 'IPv6'],
 ]
 
+const BGP_ROWS: Row[] = [
+  ['protocols bgp', 'BGP settings', '/protocols/bgp/settings'],
+  ['protocols bgp neighbor *', 'Neighbor $1', '/protocols/bgp/neighbors'],
+  ['protocols bgp peer-group *', 'Peer group $1', '/protocols/bgp/peer-groups'],
+  ['protocols bgp listen range *', 'Listen range $1', '/protocols/bgp/settings'],
+  ['protocols bgp bmp target *', 'Monitoring station $1', '/protocols/bgp/settings'],
+  ['protocols bgp interface *', 'MPLS on $1', '/protocols/bgp/settings'],
+  ['protocols bgp address-family l2vpn-evpn', 'EVPN', '/protocols/bgp/networks'],
+  ['protocols bgp address-family l2vpn-evpn vni *', 'EVPN network $1', '/protocols/bgp/networks'],
+  ...FAMILIES.flatMap(([family, label]): Row[] => {
+    const node = `protocols bgp address-family ${family}-unicast`
+    return [
+      [node, `${label} routes`, '/protocols/bgp/networks'],
+      [`${node} network *`, 'Network $1', '/protocols/bgp/networks'],
+      [`${node} aggregate-address *`, 'Summary $1', '/protocols/bgp/networks'],
+      [`${node} redistribute *`, `${label} redistribution of $1`, '/protocols/bgp/networks'],
+      [`${node} redistribute table *`, `${label} redistribution of table $1`, '/protocols/bgp/networks'],
+      [`${node} distance`, `${label} distances`, '/protocols/bgp/settings'],
+      [`${node} maximum-paths`, `${label} paths`, '/protocols/bgp/settings'],
+      ...[
+        ['labeled-unicast', 'Labeled'],
+        ['vpn', 'VPN'],
+        ['multicast', 'Multicast'],
+      ].flatMap(([kind, name]): Row[] => [
+        [`protocols bgp address-family ${family}-${kind} network *`, `${name} network $1`, '/protocols/bgp/networks'],
+        [`protocols bgp address-family ${family}-${kind} aggregate-address *`, `${name} summary $1`, '/protocols/bgp/networks'],
+      ]),
+    ]
+  }),
+]
+
 const ROWS: Row[] = [
   ...[
     ['ethernet', 'Ethernet port'],
@@ -80,23 +111,12 @@ const ROWS: Row[] = [
   ['vrf name * protocols static route *', 'VRF $1 static route $2', '/protocols/static?vrf=$1'],
   ['vrf name * protocols static route6 *', 'VRF $1 static route $2', '/protocols/static?vrf=$1'],
   ['vrf name * protocols failover route *', 'VRF $1 failover route $2', '/protocols/failover?vrf=$1'],
-  ['protocols bgp', 'BGP settings', '/protocols/bgp/settings'],
-  ['protocols bgp neighbor *', 'Neighbor $1', '/protocols/bgp/neighbors'],
-  ['protocols bgp peer-group *', 'Peer group $1', '/protocols/bgp/peer-groups'],
-  ['protocols bgp listen range *', 'Listen range $1', '/protocols/bgp/settings'],
-  ['protocols bgp bmp target *', 'Monitoring station $1', '/protocols/bgp/settings'],
-  ...FAMILIES.flatMap(([family, label]): Row[] => {
-    const node = `protocols bgp address-family ${family}-unicast`
-    return [
-      [node, `${label} routes`, '/protocols/bgp/networks'],
-      [`${node} network *`, 'Network $1', '/protocols/bgp/networks'],
-      [`${node} aggregate-address *`, 'Summary $1', '/protocols/bgp/networks'],
-      [`${node} redistribute *`, `${label} redistribution of $1`, '/protocols/bgp/networks'],
-      [`${node} redistribute table *`, `${label} redistribution of table $1`, '/protocols/bgp/networks'],
-      [`${node} distance`, `${label} distances`, '/protocols/bgp/settings'],
-      [`${node} maximum-paths`, `${label} paths`, '/protocols/bgp/settings'],
-    ]
-  }),
+  ...BGP_ROWS,
+  ...BGP_ROWS.map(([path, title, page]): Row => [
+    `vrf name * ${path}`,
+    `VRF $1 ${title.replace('$1', '$2').replace(/^[A-Z](?=[a-z])/, (letter) => letter.toLowerCase())}`,
+    `${page}?vrf=$1`,
+  ]),
   ...[
     ['ospf', 'OSPF'],
     ['ospfv3', 'OSPFv3'],

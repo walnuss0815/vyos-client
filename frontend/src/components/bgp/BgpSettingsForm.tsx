@@ -1,6 +1,8 @@
 import { Alert, Anchor, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
 import { Link } from 'react-router-dom'
-import { asNumberError, BGP_FAMILIES, holdTimeError, timesHint, type BgpPeer } from '../../lib/bgpForm'
+import { useInterfaceNames } from '../../hooks/useInterfaceNames'
+import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { asNumberError, BGP_FAMILIES, holdTimeError, inVrf, routesAdvice, timesHint, vrfOf, type BgpPeer } from '../../lib/bgpForm'
 import {
   bgpSettingsToOps,
   blankBmpTarget,
@@ -11,8 +13,10 @@ import {
   type BgpSettings,
   type BmpTarget,
 } from '../../lib/bgpSettingsForm'
+import { asString, child } from '../../lib/configTree'
 import { ipAddressError, numberError, prefixError } from '../../lib/fieldChecks'
 import { fieldOf, keptEntries, type FormState } from '../../lib/formFields'
+import { interfaceNode } from '../../lib/interfaceParse'
 import type { Queued, QueuedNode } from '../../lib/queuedRows'
 import CheckField from '../CheckField'
 import CheckGroupField from '../CheckGroupField'
@@ -35,14 +39,13 @@ interface BgpSettingsFormProps {
   root: string[]
   settings: QueuedNode<BgpSettings>
   peerGroups: Queued<BgpPeer>[]
-  /** Whether these are the settings of the router itself, not of a VRF. */
-  isRouter: boolean
 }
 
-export default function BgpSettingsForm({ root, settings, peerGroups, isRouter }: BgpSettingsFormProps) {
+export default function BgpSettingsForm({ root, settings, peerGroups }: BgpSettingsFormProps) {
+  const isRouter = !vrfOf(root)
   return (
     <SettingsForm<BgpSettings>
-      target="BGP"
+      target={`BGP${inVrf(root)}`}
       saved={settings}
       committed={settings.committed}
       toOps={(before, after) => bgpSettingsToOps(root, before, after)}
@@ -57,26 +60,27 @@ export default function BgpSettingsForm({ root, settings, peerGroups, isRouter }
           <Sessions {...form} isRouter={isRouter} />
           <Reflection {...form} />
           <Distances {...form} />
+          <Mpls {...form} root={root} />
+          {isRouter && <Flowspec {...form} />}
           <Dampening {...form} />
           <ListenRanges {...form} peerGroups={peerGroups} />
           <Monitoring {...form} />
-          <RestartNote before={settings.committed} after={form.values} />
+          <RestartNote root={root} before={settings.committed} after={form.values} />
         </Stack>
       )}
     </SettingsForm>
   )
 }
 
-function RestartNote({ before, after }: { before: BgpSettings; after: BgpSettings }) {
+function RestartNote({ root, before, after }: { root: string[]; before: BgpSettings; after: BgpSettings }) {
   const neighbors = restartedNeighbors(before, after)
   const isAll = restartsAllSessions(before, after)
   if (!isAll && neighbors.length === 0) return null
   return (
     <Alert color="yellow" py="xs">
       {isAll && after.shutdown && !before.shutdown
-        ? 'The commit ends all sessions, and the routes from the neighbors are gone.'
-        : `The commit restarts ${isAll ? 'all sessions' : `the sessions with neighbors ${neighbors.join(' and ')}`}. The routes from ${isAll ? 'the neighbors' : 'them'} are gone until the sessions are up again.`}{' '}
-      If you need them to reach this app, use Safe apply.
+        ? `The commit ends all sessions, and the routes from the neighbors are gone${routesAdvice(root)}`
+        : `The commit restarts ${isAll ? 'all sessions' : `the sessions with neighbors ${neighbors.join(' and ')}`}. The routes from ${isAll ? 'the neighbors' : 'them'} are gone until the sessions are up again${routesAdvice(root)}`}
     </Alert>
   )
 }
@@ -528,9 +532,10 @@ function Distances({ values, update, submitted }: Form) {
   const ipv4 = hasDistances(values.ipv4)
   const ipv6 = hasDistances(values.ipv6)
   const all = hasDistances(values.distances)
-  const keys = { distances: all, ipv4, ipv6 }
+  const multicast = hasDistances(values.ipv4Multicast) || hasDistances(values.ipv6Multicast)
+  const keys = { distances: all, ipv4, ipv6, multicast }
   return (
-    <OptionGroup legend="Distances" values={keys} keys={['distances', 'ipv4', 'ipv6']}>
+    <OptionGroup legend="Distances" values={keys} keys={['distances', 'ipv4', 'ipv6', 'multicast']}>
       <Text size="xs" c="dimmed">
         If several protocols know the same network, the router uses the route with the lowest distance.
       </Text>
@@ -556,6 +561,127 @@ function Distances({ values, update, submitted }: Form) {
           onChange={(changed) => update('distances', { ...values.distances, ...changed })}
         />
       )}
+      <OptionGroup legend="Multicast routes" values={keys} keys={['multicast']}>
+        {(
+          [
+            ['ipv4Multicast', 'IPv4 multicast'],
+            ['ipv6Multicast', 'IPv6 multicast'],
+          ] as const
+        ).map(([key, label]) => (
+          <DistanceFields
+            key={key}
+            label={label}
+            isIpv6={key === 'ipv6Multicast'}
+            values={values[key]}
+            needsAll={hasDistances(values[key])}
+            submitted={submitted}
+            onChange={(changed) => update(key, { ...values[key], ...changed })}
+          />
+        ))}
+      </OptionGroup>
+    </OptionGroup>
+  )
+}
+
+function Mpls({ root, ...form }: Form & { root: string[] }) {
+  const { values, update, submitted } = form
+  const field = fieldOf(form)
+  const vrf = vrfOf(root)
+  const { interfaces } = useQueuedConfig('interfaces').node((interfaces) => ({ interfaces }), ['interfaces'])
+
+  function checkInterface(name: string) {
+    const node = interfaceNode(name, interfaces)
+    const other = asString(child(node, 'vrf')) ?? ''
+    if (node === undefined || other === vrf) return
+    return other ? `${name} belongs to VRF ${other}.` : `${name} doesn't belong to VRF ${vrf}.`
+  }
+
+  return (
+    <OptionGroup
+      legend="MPLS"
+      values={values}
+      keys={['mplsInterfaces', 'labeledPathsExternal', 'labeledPathsInternal']}
+    >
+      <Text size="xs" c="dimmed">
+        For neighbors that exchange labeled or VPN routes. These are for the networks of providers.
+      </Text>
+      <EntriesField
+        legend="Interfaces to such neighbors in another AS"
+        entryName="interface"
+        entries={values.mplsInterfaces}
+        onChange={(mplsInterfaces) => update('mplsInterfaces', mplsInterfaces)}
+        blank={() => ({ name: '', forwarding: true, multiDomain: false })}
+      >
+        {(entry, change, isNew) => (
+          <Stack gap="xs">
+            <EntryNameField
+              label="Interface"
+              names={values.mplsInterfaces.map(({ name }) => name)}
+              value={entry.name}
+              onChange={(name) => change({ name })}
+              isNew={isNew}
+              submitted={submitted}
+              placeholder="eth1"
+              check={checkInterface}
+            />
+            <CheckField
+              label="Forward packets with labels"
+              value={entry.forwarding}
+              onChange={(forwarding) => change({ forwarding })}
+              hint="To a directly connected neighbor, without another protocol for labels."
+            />
+            <CheckField
+              label="Pass on VPN routes to the other AS"
+              value={entry.multiDomain}
+              onChange={(multiDomain) => change({ multiDomain })}
+              hint="Gives them labels of this router."
+            />
+          </Stack>
+        )}
+      </EntriesField>
+      {!vrf && (
+        <SimpleGrid cols={COLUMNS} spacing="xs">
+          <TextField
+            label="Labeled IPv4 paths over other ASes"
+            inputMode="numeric"
+            placeholder="as many as there are"
+            {...field('labeledPathsExternal')}
+            error={numberError(values.labeledPathsExternal, 1, 256)}
+          />
+          <TextField
+            label="Labeled IPv4 paths in your own AS"
+            inputMode="numeric"
+            placeholder="as many as there are"
+            {...field('labeledPathsInternal')}
+            error={numberError(values.labeledPathsInternal, 1, 256)}
+          />
+        </SimpleGrid>
+      )}
+    </OptionGroup>
+  )
+}
+
+function Flowspec(form: Form) {
+  const { values } = form
+  const interfaceNames = useInterfaceNames()
+  const field = fieldOf(form)
+  return (
+    <OptionGroup legend="Flowspec" values={values} keys={['flowspecIpv4', 'flowspecIpv6']}>
+      <Text size="xs" c="dimmed">
+        Firewall rules that neighbors send with BGP only apply to packets from these interfaces. In our tests, VyOS
+        received the rules, but did not apply them: check it with &quot;show bgp ipv4 flowspec detail&quot;.
+      </Text>
+      <SimpleGrid cols={COLUMNS} spacing="xs">
+        {(['flowspecIpv4', 'flowspecIpv6'] as const).map((key) => (
+          <ListField
+            key={key}
+            label={`Interfaces for ${key === 'flowspecIpv4' ? 'IPv4' : 'IPv6'} rules`}
+            placeholder="all"
+            suggestions={interfaceNames}
+            {...field(key)}
+          />
+        ))}
+      </SimpleGrid>
     </OptionGroup>
   )
 }

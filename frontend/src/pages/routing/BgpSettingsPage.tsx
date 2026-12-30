@@ -1,6 +1,6 @@
 import BgpSettingsForm from '../../components/bgp/BgpSettingsForm'
 import { useBgp, useBgpRoot } from '../../hooks/useBgp'
-import { bgpPath, ROUTER_PROTOCOLS } from '../../lib/bgpForm'
+import { bgpPath } from '../../lib/bgpForm'
 import { parseBgpSettings } from '../../lib/bgpSettingsForm'
 
 export default function BgpSettingsPage() {
@@ -12,7 +12,6 @@ export default function BgpSettingsPage() {
       root={root}
       settings={node(parseBgpSettings, bgpPath(root))}
       peerGroups={peerGroups}
-      isRouter={root === ROUTER_PROTOCOLS}
     />
   )
 }

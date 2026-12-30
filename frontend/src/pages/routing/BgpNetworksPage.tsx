@@ -1,10 +1,12 @@
 import BgpAggregatesSection from '../../components/bgp/BgpAggregatesSection'
+import BgpEvpnForm from '../../components/bgp/BgpEvpnForm'
 import BgpLeakingForm from '../../components/bgp/BgpLeakingForm'
 import BgpNetworksSection from '../../components/bgp/BgpNetworksSection'
 import RedistributionSection from '../../components/routing/RedistributionSection'
 import Section from '../../components/Section'
 import { useBgp, useBgpRoot } from '../../hooks/useBgp'
-import { BGP_FAMILIES, bgpPath } from '../../lib/bgpForm'
+import { bgpEvpnPath, parseBgpEvpn } from '../../lib/bgpEvpnForm'
+import { BGP_FAMILIES, bgpPath, inVrf } from '../../lib/bgpForm'
 import {
   BGP_REDISTRIBUTE_SOURCES,
   bgpAggregatePath,
@@ -23,13 +25,13 @@ export default function BgpNetworksPage() {
     <>
       <BgpNetworksSection
         root={root}
-        networks={rows(parseBgpNetworks, (network) => bgpNetworkPath(root, network.prefix))}
+        networks={rows(parseBgpNetworks, (network) => bgpNetworkPath(root, network))}
       />
       {BGP_FAMILIES.map((family) => (
         <RedistributionSection
           key={family.key}
           title={`Redistribution, ${family.label}`}
-          protocol={`BGP ${family.label}`}
+          protocol={`BGP${inVrf(root)} ${family.label}`}
           root={root}
           path={bgpRedistributePath(root, family)}
           rows={rows}
@@ -42,13 +44,19 @@ export default function BgpNetworksPage() {
       ))}
       <BgpAggregatesSection
         root={root}
-        aggregates={rows(parseBgpAggregates, (aggregate) => bgpAggregatePath(root, aggregate.prefix))}
+        aggregates={rows(parseBgpAggregates, (aggregate) => bgpAggregatePath(root, aggregate))}
       />
       <Section
         title="Other VRFs and VPNs"
         help="Only needed if VRFs exchange routes, or if this router is part of a VPN of a provider."
       >
         <BgpLeakingForm root={root} leakings={node(parseBgpLeakings, bgpPath(root))} />
+      </Section>
+      <Section
+        title="EVPN"
+        help="Connects networks in several places as if they were on one switch, over VXLAN. For data centres. It also needs neighbors with EVPN routes."
+      >
+        <BgpEvpnForm root={root} evpn={node(parseBgpEvpn, bgpEvpnPath(root))} />
       </Section>
     </>
   )

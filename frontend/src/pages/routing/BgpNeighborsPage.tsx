@@ -7,7 +7,7 @@ import { useBgpNeighborStates } from '../../hooks/useBgpNeighborStates'
 export default function BgpNeighborsPage() {
   const root = useBgpRoot()
   const { bgp, neighbors, peerGroups } = useBgp(root)
-  const states = useBgpNeighborStates()
+  const states = useBgpNeighborStates(root)
 
   return (
     <>

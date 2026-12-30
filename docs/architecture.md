@@ -1669,8 +1669,11 @@ many customers fit, and finds what the commit would reject. Checked with real tr
 ## BGP: what VyOS and its routing service do with the settings
 
 The pages below Protocols > BGP get the place of the routing protocols from
-`BgpPages`: `protocols` for the router itself. A VRF has the same options at
+`VrfScope`: `protocols` for the router itself. A VRF has the same options at
 `vrf name <name> protocols`, except for the two queue limits, which exist only once.
+The live state of all VRFs comes with one request (`show bgp vrf all neighbors json`).
+The Dashboard only asks for it if the router itself has BGP, so it misses neighbors
+if only a VRF has.
 
 - **Filters:** VyOS switches off FRR's `ebgp-requires-policy`. A neighbor in
   another AS without a filter then exchanges everything. With the parameter, it
@@ -1699,6 +1702,29 @@ The pages below Protocols > BGP get the place of the routing protocols from
   the distance of IPv4.
 - The BGP of the router can't be removed as long as a VRF has BGP. VyOS 2025.11
   can't delete a VRF together with its BGP.
+- **Between VRFs** (`import vrf`): VyOS accepts the import from a VRF without BGP, and
+  nothing arrives. Entries of `network` in the BGP of the router arrive in a VRF, but
+  stay inactive; redistributed routes work. If the import and the BGP that it reads
+  from are deleted in one commit, all other imported routes are gone too.
+- **Crash:** after VRFs and the router exchanged routes and all BGP was removed, the
+  routing service can crash when BGP is switched on again (seen with 2026.11 and
+  rolling). The commit then fails, and all commits do until it runs again.
+
+**Address families** other than IPv4 and IPv6 unicast are described by `PEER_FAMILIES`
+in `bgpForm.ts`: which options each has, and whether a VRF or a peer group can have it.
+
+- A VRF only has unicast, multicast and EVPN. The routing service rejects the others.
+- **EVPN** announces nothing without a VXLAN interface that has a local address and is in
+  a bridge, or for the routes of a VRF, without a VNI of the VRF. VyOS doesn't say so.
+  If the router itself has BGP, only that can announce all VNIs.
+- A neighbor with labeled routes gets the normal networks. Those of
+  `ipv4-labeled-unicast` are announced once and are gone when the session restarts.
+  Those of `ipv4-multicast` were never announced in tests.
+- A `network` of a VPN needs both `rd` and `label`. VyOS 2025.11 can't change or remove
+  it, except with all of BGP.
+- The routing service rejects `backdoor` for labeled IPv6 and summaries for multicast
+  IPv6. VyOS 2025.11 accepts such a summary, and then no other change of BGP.
+- Received flowspec rules showed as "not installed in PBR" in all tests.
 
 ## Load Balancing: two unrelated features, one config-tree prefix
 

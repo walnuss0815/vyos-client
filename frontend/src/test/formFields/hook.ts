@@ -15,6 +15,8 @@ export const LEFT_OUT_FUNCTIONS = [
 const RANGE = 'service dhcp-server shared-network-name * subnet * range *'
 const ONLY_CUSTOM = 'only custom rulesets offer the action jump'
 const NOT_FOR_RANGE = 'the fields are hidden for a range'
+const LABELED_IPV6 = 'protocols bgp address-family ipv6-labeled-unicast network *'
+const NOT_LABELED_IPV6 = 'the routing service rejects it for labeled IPv6'
 
 /** What is in the table of a form that several kinds of entries share, but has no
  * field for one of them. `*` stands for a name. */
@@ -23,6 +25,8 @@ export const HIDDEN = [
   { base: 'firewall ipv6 prerouting raw', path: 'default-jump-target', reason: ONLY_CUSTOM },
   { base: RANGE, path: 'option bootfile-server', reason: NOT_FOR_RANGE },
   { base: RANGE, path: 'option bootfile-name', reason: NOT_FOR_RANGE },
+  { base: LABELED_IPV6, path: 'backdoor', reason: NOT_LABELED_IPV6 },
+  { base: `vrf name * ${LABELED_IPV6}`, path: 'backdoor', reason: NOT_LABELED_IPV6 },
 ]
 
 interface Node {
