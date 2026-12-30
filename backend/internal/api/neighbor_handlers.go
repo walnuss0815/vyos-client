@@ -62,7 +62,12 @@ func (s *Server) handleAccessAddresses(w http.ResponseWriter, r *http.Request) {
 	}
 	wg.Wait()
 
-	if err := errors.Join(gatewaysErr, routeErr); err != nil {
+	err := errors.Join(gatewaysErr, routeErr)
+	if errors.Is(err, vyos.ErrCommitRunning) {
+		s.handleVyOSError(w, "fetching the routes for the access", err)
+		return
+	}
+	if err != nil {
 		// The client alone is still worth a warning.
 		s.Logger.Warn("fetching the routes for the access failed", "error", err)
 		res.Incomplete = true

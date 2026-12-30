@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net"
 	"net/http"
 
@@ -52,7 +53,11 @@ func (s *Server) handleDHCPLeases(w http.ResponseWriter, r *http.Request) {
 	// A failure resolving subnets isn't fatal to the leases response -
 	// it just means every lease's Subnet is left empty, degrading
 	// "make static" to unavailable rather than failing the whole page.
-	subnetsByPool := s.dhcpSubnetsByPool(r.Context(), vrf)
+	subnetsByPool, err := s.dhcpSubnetsByPool(r.Context(), vrf)
+	if errors.Is(err, vyos.ErrCommitRunning) {
+		s.handleVyOSError(w, "fetching DHCP subnets", err)
+		return
+	}
 
 	out := make([]dhcpLeaseResponse, 0, len(leases))
 	for _, l := range leases {
@@ -75,21 +80,20 @@ func (s *Server) handleDHCPLeases(w http.ResponseWriter, r *http.Request) {
 // dhcpSubnetsByPool reads `service dhcp-server shared-network-name` of a VRF,
 // or with "" of the router itself, and
 // returns each pool's (shared-network's) configured subnet CIDRs, for
-// resolveDHCPSubnet to match a lease's IP against. Returns nil on any
-// error or if nothing is configured - callers must treat that as "no
-// subnets known", not fail outright.
-func (s *Server) dhcpSubnetsByPool(ctx context.Context, vrf string) map[string][]string {
+// resolveDHCPSubnet to match a lease's IP against, or nil if nothing is
+// configured.
+func (s *Server) dhcpSubnetsByPool(ctx context.Context, vrf string) (map[string][]string, error) {
 	path := []string{"service", "dhcp-server", "shared-network-name"}
 	if vrf != "" {
 		path = append([]string{"vrf", "name", vrf}, path...)
 	}
 	tree, err := s.VyOS.ShowConfig(ctx, path)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	pools, ok := tree.(map[string]any)
 	if !ok {
-		return nil
+		return nil, nil
 	}
 	out := make(map[string][]string, len(pools))
 	for pool, poolConfig := range pools {
@@ -105,7 +109,7 @@ func (s *Server) dhcpSubnetsByPool(ctx context.Context, vrf string) map[string][
 			out[pool] = append(out[pool], cidr)
 		}
 	}
-	return out
+	return out, nil
 }
 
 // resolveDHCPSubnet picks which of a pool's configured subnets

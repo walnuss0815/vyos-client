@@ -6,6 +6,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -110,7 +111,8 @@ type interfaceLinksResponse struct {
 // VyOS itself, never from the request. A port whose lookup fails is
 // skipped rather than failing the rest, and once interfaceLinkTimeout
 // runs out the ports collected so far are returned, with a warning
-// naming the port the lookups stopped at.
+// naming the port the lookups stopped at. If a commit holds up the lookups, it
+// fails, and the frontend tries again.
 func (s *Server) handleInterfaceLinks(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), interfaceLinkTimeout)
 	defer cancel()
@@ -125,6 +127,10 @@ func (s *Server) handleInterfaceLinks(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		link, err := s.VyOS.ShowEthernetLink(ctx, iface.Name)
+		if errors.Is(err, vyos.ErrCommitRunning) {
+			s.handleVyOSError(w, "fetching interface links", err)
+			return
+		}
 		if err != nil {
 			if ctx.Err() != nil {
 				// Not logged when the browser just went away.

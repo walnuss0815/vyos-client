@@ -90,11 +90,16 @@ func (c *Client) ConfigFileLoadFile(ctx context.Context, file string, confirmTim
 // gets an operation that it doesn't know.
 func (c *Client) loadConfig(ctx context.Context, op configFileOp) error {
 	return c.commit(ctx, "/config-file", func(ctx context.Context) error {
-		err := c.doConfig(ctx, "/config-file", op, nil)
-		var apiErr *APIError
-		if errors.As(err, &apiErr) {
-			_ = c.doConfig(ctx, "/configure", configureSingle{Op: "discard", Path: []string{"system"}}, nil)
-		}
-		return err
+		return c.loadOrDiscard(ctx, op)
 	})
+}
+
+// loadOrDiscard is loadConfig for the inside of a commit.
+func (c *Client) loadOrDiscard(ctx context.Context, op configFileOp) error {
+	err := c.doConfig(ctx, "/config-file", op, nil)
+	var apiErr *APIError
+	if errors.As(err, &apiErr) {
+		_ = c.doConfig(ctx, "/configure", configureSingle{Op: "discard", Path: []string{"system"}}, nil)
+	}
+	return err
 }

@@ -13,6 +13,13 @@ func SetInterfaceLinkTimeout(d time.Duration) (restore func()) {
 	return func() { interfaceLinkTimeout = prev }
 }
 
+// SetChangeTimeout does the same for withChangeTimeout.
+func SetChangeTimeout(d time.Duration) (restore func()) {
+	prev := changeTimeout
+	changeTimeout = d
+	return func() { changeTimeout = prev }
+}
+
 func (s *Server) HandleDiagnosticsError(w http.ResponseWriter, action string, err error) {
 	s.handleDiagnosticsError(w, action, err)
 }

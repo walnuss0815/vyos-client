@@ -5,6 +5,7 @@
 package api
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"sync/atomic"
@@ -139,7 +140,7 @@ func (s *Server) Routes() http.Handler {
 	// response size caps (see decodeJSON/maxFileViewContentBytes)
 	// rather than being "expensive per call" the way a commit is.
 	rateLimited := func(h http.HandlerFunc) http.Handler {
-		return authed(s.commitRateLimited(h))
+		return authed(s.commitRateLimited(withChangeTimeout(h)))
 	}
 
 	mux.Handle("POST /api/auth/logout", authed(s.handleLogout))
@@ -274,6 +275,20 @@ func (s *Server) commitRateLimited(h http.HandlerFunc) http.HandlerFunc {
 			}
 		}
 		h(w, r)
+	}
+}
+
+// changeTimeout bounds all that a handler asks VyOS for around a change, so that
+// the answer comes before the server's 60s WriteTimeout. Without an answer, the
+// browser can't offer to keep a change with Safe apply. A var only so tests can
+// shorten it (export_test.go).
+var changeTimeout = vyos.ConfigTimeout
+
+func withChangeTimeout(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), changeTimeout)
+		defer cancel()
+		h(w, r.WithContext(ctx))
 	}
 }
 

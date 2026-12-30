@@ -2,6 +2,7 @@ package vyos
 
 import (
 	"context"
+	"errors"
 	"regexp"
 	"slices"
 	"strconv"
@@ -56,8 +57,12 @@ func (c *Client) ShowEthernetCard(ctx context.Context, name string) (EthernetCar
 		return EthernetCard{}, err
 	}
 	card := parseEthernetCard(text)
+	features, err := c.Show(ctx, []string{"interfaces", "ethernet", name, "physical", "offload"})
+	if errors.Is(err, ErrCommitRunning) {
+		return EthernetCard{}, err
+	}
 	// The rest is useful without it.
-	if features, err := c.Show(ctx, []string{"interfaces", "ethernet", name, "physical", "offload"}); err == nil {
+	if err == nil {
 		card.Offloads = parseOffloads(features)
 	}
 	return card, nil

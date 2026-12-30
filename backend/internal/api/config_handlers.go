@@ -172,6 +172,10 @@ func (s *Server) handleCommit(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "the certificate of this app stays the same without a PKI entry; discard that change")
 		return
 	}
+	if errors.Is(err, vyos.ErrCommitRunning) {
+		s.handleVyOSError(w, "applying configuration", err)
+		return
+	}
 	if err != nil {
 		s.Logger.Error("adding the certificate to the PKI", "error", err)
 		writeError(w, http.StatusBadGateway, "can't add the certificate of this app to the PKI")
@@ -333,10 +337,7 @@ func (s *Server) handleImportConfig(w http.ResponseWriter, r *http.Request) {
 	} else {
 		err = s.VyOS.ConfigFileMerge(r.Context(), req.Content, confirmMinutes)
 	}
-	// The first is from nginx, the second from the API itself.
-	var apiErr *vyos.APIError
-	if errors.As(err, &apiErr) &&
-		(apiErr.StatusCode == http.StatusRequestEntityTooLarge || strings.Contains(apiErr.Message, "exceeded maximum size")) {
+	if vyos.IsTooLarge(err) {
 		writeError(w, http.StatusRequestEntityTooLarge, "The file is larger than VyOS accepts, by default 1 MB.")
 		return
 	}

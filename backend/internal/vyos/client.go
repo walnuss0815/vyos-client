@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -110,19 +111,19 @@ func refuseUnsafeRedirect(req *http.Request, via []*http.Request) error {
 // is echoed back in an error message.
 const maxErrorMessageBytes = 512
 
-// configTimeout bounds /configure and /config-file calls. A commit can
+// ConfigTimeout bounds /configure and /config-file calls. A commit can
 // legitimately outlast the default timeout, but must stay under the
 // server's 60s WriteTimeout so the caller still gets a clean error.
-const configTimeout = 55 * time.Second
+const ConfigTimeout = 55 * time.Second
 
-// doConfig is do with configTimeout, for /configure and /config-file. What
+// doConfig is do with ConfigTimeout, for /configure and /config-file. What
 // changes something has to call it inside of commit.
 func (c *Client) doConfig(ctx context.Context, endpoint string, payload any, out any) error {
 	req, err := c.newRequest(ctx, endpoint, payload)
 	if err != nil {
 		return err
 	}
-	timeout := configTimeout
+	timeout := ConfigTimeout
 	if limit, ok := ctx.Value(commitLimitKey{}).(time.Duration); ok {
 		timeout = limit
 	}
@@ -133,7 +134,8 @@ func (c *Client) doConfig(ctx context.Context, endpoint string, payload any, out
 	return decodeEnvelope(respBody, statusCode, out)
 }
 
-// commitLimitKey is for the timeout of requests that commit doesn't wait for.
+// commitLimitKey is for the timeout of requests that commit doesn't wait for. It
+// also marks reads that are part of a commit, which would wait for themselves.
 type commitLimitKey struct{}
 
 // commit runs change, which sends one or more requests to VyOS that change,
@@ -151,6 +153,10 @@ func (c *Client) commit(ctx context.Context, endpoint string, change func(contex
 		_, _ = c.infoWith(infoCtx, send)
 		cancel()
 	}
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		// Not the error of a timeout, after which the change can be applied.
+		return fmt.Errorf("vyos: calling %s: %w", endpoint, ErrCommitRunning)
+	}
 	if !c.gate.isNeeded() {
 		return change(ctx)
 	}
@@ -165,7 +171,7 @@ func (c *Client) commit(ctx context.Context, endpoint string, change func(contex
 		defer cancel()
 		done <- change(context.WithValue(work, commitLimitKey{}, maxCommitTime))
 	}()
-	timeout := time.NewTimer(configTimeout - time.Since(started))
+	timeout := time.NewTimer(ConfigTimeout - time.Since(started))
 	defer timeout.Stop()
 	select {
 	case err := <-done:
@@ -183,7 +189,8 @@ const versionTimeout = 5 * time.Second
 // sendRead is send for everything that isn't a commit. On versions that crash
 // otherwise, it waits for a running commit. The time counts for the timeout.
 func (c *Client) sendRead(httpClient *http.Client, req *http.Request, endpoint string) ([]byte, int, error) {
-	if !c.gate.isNeeded() {
+	_, isPartOfCommit := req.Context().Value(commitLimitKey{}).(time.Duration)
+	if isPartOfCommit || !c.gate.isNeeded() {
 		return send(httpClient, req, endpoint)
 	}
 	ctx, started := req.Context(), time.Now()

@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
 
@@ -59,7 +60,12 @@ func (s *Server) handleDisks(w http.ResponseWriter, r *http.Request) {
 	disks := make([]diskResponse, 0, len(names))
 	for _, name := range names {
 		disk := diskResponse{Name: name}
-		if health, err := s.VyOS.ShowDiskHealth(ctx, name); err != nil {
+		health, err := s.VyOS.ShowDiskHealth(ctx, name)
+		if errors.Is(err, vyos.ErrCommitRunning) {
+			s.handleVyOSError(w, "checking the disks", err)
+			return
+		}
+		if err != nil {
 			s.Logger.Warn("checking a disk", "disk", name, "error", err)
 			disk.CheckFailed = true
 		} else {

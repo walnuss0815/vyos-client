@@ -210,7 +210,8 @@ with the same rules (`mask.Words`). A changed secret is still listed, without
 its value. Text that can't be read reliably is an error, which names the line
 but never quotes it. If VyOS rejects a revision, the secrets of both
 configurations are masked in its message. A restore names a revision, and
-VyOS loads its own file. Comments in the configuration are never shown.
+the backend sends its text back to VyOS, never to the browser. Comments in the
+configuration are never shown.
 
 **Tag-node identifiers, not just fixed leaf names:** the exact-match
 rule above only ever catches a fixed, known-in-advance schema leaf name
