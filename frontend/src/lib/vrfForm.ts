@@ -27,6 +27,11 @@ export interface VrfSettings {
   ipv6: IpFamilyOptions
 }
 
+/** For deleting a whole protocol of a VRF, also the static routes: VyOS doesn't
+ * tell the routing service if a commit does nothing else. */
+export const VRF_ROUTING_STAYS =
+  'VyOS keeps using what is deleted here until the next commit that adds or changes something.'
+
 export const VRF_PROTOCOLS = {
   ipv4: ['any', 'babel', 'bgp', 'isis', 'ospf', 'rip', 'static'],
   ipv6: ['any', 'babel', 'bgp', 'isis', 'ospfv3', 'ripng', 'static'],

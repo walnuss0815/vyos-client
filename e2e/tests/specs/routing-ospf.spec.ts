@@ -21,19 +21,25 @@ import {
   vyosHas,
 } from './helpers'
 
-// Leave nothing behind on the shared VM (see resetConfig).
-test.afterEach(() =>
-  resetConfig([
+// Leave nothing behind on the shared VM (see resetConfig). The VRF goes last:
+// VyOS deletes it before it tells the routing service, which crashes if a
+// virtual link in the VRF sends something in between. Deleting OSPF of the VRF
+// alone, here or on the page, only reaches it with the commit after that.
+test.afterEach(async () => {
+  await resetConfig([['vrf', 'name', 'E2EOSPF', 'protocols', 'ospf']])
+  await resetConfig([
     ['protocols', 'ospf'],
     ['protocols', 'ospfv3'],
+  ])
+  await resetConfig([
     ['protocols', 'bfd'],
     ['protocols', 'static', 'route', '198.18.1.0/24'],
     ['protocols', 'static', 'route', '198.18.2.0/24'],
     ['vrf'],
     ['interfaces', 'virtual-ethernet'],
     ['policy'],
-  ]),
-)
+  ])
+})
 
 /** Opens a group of rare options. */
 const unfold = (scope: Page | Locator, legend: string) =>

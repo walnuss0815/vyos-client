@@ -38,6 +38,7 @@ import {
   type RouteFamily,
   type StaticRoute,
 } from '../../lib/staticRouteForm'
+import { VRF_ROUTING_STAYS } from '../../lib/vrfForm'
 import { queueChanges } from '../../store/pendingChanges'
 import { forgetUnqueuedInput } from '../../store/unqueuedInput'
 
@@ -367,12 +368,17 @@ function RouteSection({
                   // Without a deleted route, a new one is all there is.
                   emptyParent={route.queued !== 'new' || hasDeleted ? emptyNode : undefined}
                   target={target}
-                  warning={deleteWarning(
-                    route.destination,
-                    place,
-                    route.destination === clientRoute ? clientOf(route.destination) : '',
-                    table,
-                  )}
+                  warning={[
+                    deleteWarning(
+                      route.destination,
+                      place,
+                      route.destination === clientRoute ? clientOf(route.destination) : '',
+                      table,
+                    ),
+                    emptyNode && VRF_ROUTING_STAYS,
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
                 />
               )}
             </>
