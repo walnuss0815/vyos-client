@@ -1,6 +1,7 @@
 import { entryOps, fieldOps, readFields, type FieldPaths } from './configOps'
 import { child, childEntries, isRecord } from './configTree'
 import { ipv6Groups } from './fieldChecks'
+import { hasOtherOptions } from './firewallParse'
 import { compareNames } from './sortable'
 import type { ConfigOp } from './vyosApi'
 
@@ -166,12 +167,24 @@ const samePrefix = (a: string, b: string) => {
   return first === second
 }
 
+/** What a rule can have and still match every packet to its destination, so
+ * not `disable`. */
+const UNCONDITIONAL = [
+  ['action'],
+  ['description'],
+  ['log'],
+  ['log-options'],
+  ['add-address-to-group'],
+  ['destination', 'address'],
+  ['inbound-interface'],
+]
+
 /** The prefixes of locators that no rule drops before the router handles the
  * segments. `firewall` is the node of that name. */
 export function openLocators(locators: Srv6Locator[], firewall: unknown): string[] {
   const chain = ['ipv6', 'prerouting', 'raw'].reduce(child, firewall)
   const dropped = childEntries(chain, 'rule')
-    .filter(([, rule]) => child(rule, 'action') === 'drop' && child(rule, 'disable') === undefined)
+    .filter(([, rule]) => child(rule, 'action') === 'drop' && !hasOtherOptions(rule, UNCONDITIONAL))
     .map(([, rule]) => String(child(child(rule, 'destination'), 'address') ?? ''))
   return locators
     .map(({ prefix }) => prefix)

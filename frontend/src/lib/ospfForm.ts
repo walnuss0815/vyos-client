@@ -3,6 +3,7 @@ import { entryOps, fieldOps, readFields, type FieldPaths, type Secret } from './
 import { child, isRecord } from './configTree'
 import { ipAddressError, numberError } from './fieldChecks'
 import { ipv4ToInt } from './ipv4'
+import type { Queued } from './queuedRows'
 import { neighborLossWarning } from './routingNeighborState'
 import { compareNames } from './sortable'
 import type { ConfigOp } from './vyosApi'
@@ -368,6 +369,29 @@ export interface OspfInterfaceValues extends OspfAuthentication {
 
 export interface OspfInterface extends OspfInterfaceValues {
   name: string
+}
+
+/** Whether a change of the authentication of `area` can lose neighbors. `area` and
+ * `areas` are the committed ones. */
+export function hasNeighborsByAreaMethod(
+  area: OspfArea,
+  areas: OspfArea[],
+  interfaces: Queued<OspfInterface>[],
+  passiveByDefault: boolean,
+): boolean {
+  const hasNetworks = area.networks.length > 0
+  if (hasNetworks && !passiveByDefault) return true
+  // Virtual links belong to area 0, whichever area they lead through.
+  if (isSameOspfArea(area.id, '0') && areas.some(({ virtualLinks }) => virtualLinks.length > 0)) return true
+  return interfaces.some(
+    (iface) =>
+      iface.queued !== 'new' &&
+      iface.name !== 'lo' &&
+      !iface.authentication &&
+      !iface.passive &&
+      (!passiveByDefault || iface.neverPassive) &&
+      (iface.area ? isSameOspfArea(iface.area, area.id) : hasNetworks),
+  )
 }
 
 /** What to know before the entry of an interface is deleted. Without an area of

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { usePendingChangesStore } from '../../store/pendingChanges'
+import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
 import { fill, renderWithProviders } from '../../test/testUtils'
 import OSPFPage from './OSPFPage'
@@ -189,6 +189,25 @@ describe('OSPFPage', () => {
     await userEvent.click(link.getByRole('button', { name: 'Add key' }))
     expect(link.getAllByRole('textbox', { name: 'Key ID' }).at(-1)).toHaveValue('3')
     expect(link.getByText(/neighbors on the virtual link to 192.0.2.2 are lost until/)).toBeInTheDocument()
+  })
+
+  it('has no warning for a virtual link that is only queued', async () => {
+    load({ ospf: { area: { '0': {}, '2': {} } } })
+    const key = path('area', '2', 'virtual-link', '192.0.2.2', 'authentication', 'md5', 'key-id', '1', 'md5-key')
+    queueChanges([{ op: 'set', path: key, value: 'secret' }], { kind: 'changed', text: 'OSPF area 2' })
+    await openForm('Edit OSPF area 2')
+    const link = entry('virtual link 1')
+    await userEvent.click(link.getByRole('button', { name: 'Add key' }))
+    expect(link.getAllByRole('textbox', { name: 'Key ID' })).toHaveLength(2)
+    expect(screen.queryByText(/are lost until/)).not.toBeInTheDocument()
+  })
+
+  it('warns if the authentication of an area differs from the one on the router', async () => {
+    queueChanges([{ op: 'delete', path: path('area', '0', 'authentication') }], { kind: 'changed', text: 'OSPF area 0' })
+    await openForm('Edit OSPF area 0')
+    expect(screen.getByText(/neighbors on the links of area 0 that use its method are lost until/)).toBeInTheDocument()
+    await userEvent.selectOptions(choice('Authentication'), 'md5')
+    expect(screen.queryByText(/are lost until/)).not.toBeInTheDocument()
   })
 
   it('takes no virtual link in area 0 or a stub area, like VyOS', async () => {

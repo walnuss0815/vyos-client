@@ -5,6 +5,7 @@ import {
   blankOspfArea,
   blankOspfRange,
   blankOspfVirtualLink,
+  hasNeighborsByAreaMethod,
   isSameOspfArea,
   ospfAreaIdError,
   ospfAreaPath,
@@ -16,7 +17,7 @@ import {
   type OspfVirtualLink,
 } from '../../lib/ospfForm'
 import type { Queued } from '../../lib/queuedRows'
-import { neighborLossWarning } from '../../lib/routingNeighborState'
+import { neighborLossWarning, settingsLossWarning } from '../../lib/routingNeighborState'
 import { compareNames } from '../../lib/sortable'
 import { queueChanges } from '../../store/pendingChanges'
 import OptionGroup from '../bgp/OptionGroup'
@@ -38,6 +39,10 @@ import type { OspfScope } from './OspfProcess'
 const MAX_COST = 16777215
 
 interface OspfAreaSectionProps extends OspfScope {
+  /** Whether only interfaces marked as never passive have neighbors. */
+  passiveByDefault: boolean
+  /** As they are on the router now. */
+  committedAreas: OspfArea[]
   areas: Queued<OspfArea>[]
   interfaces: Queued<OspfInterface>[]
 }
@@ -122,13 +127,25 @@ interface AreaFormProps extends OspfAreaSectionProps {
   onClose: () => void
 }
 
-function AreaForm({ base, version, name, place, areas, interfaces, area, onClose }: AreaFormProps) {
+function AreaForm({
+  base,
+  version,
+  name,
+  place,
+  passiveByDefault,
+  committedAreas,
+  areas,
+  interfaces,
+  area,
+  onClose,
+}: AreaFormProps) {
   const [idInput, setId] = useState(area?.id ?? (areas.length === 0 ? '0' : ''))
   const [values, setValues] = useState<OspfAreaValues>(area ?? blankOspfArea())
 
   const ipv6 = version === 'ospfv3'
   const id = idInput.trim()
   const ops = ospfAreaToOps(base, version, id, area, values)
+  const committed = area && committedAreas.find((other) => other.id === area.id)
   const withArea = interfaces.filter((iface) => iface.area && iface.queued !== 'deleted')
 
   function field<K extends keyof OspfAreaValues>(key: K) {
@@ -222,6 +239,13 @@ function AreaForm({ base, version, name, place, areas, interfaces, area, onClose
                 {...field('authentication')}
                 hint="For all interfaces of the area. The password or the keys are set for each interface."
               />
+              {committed &&
+                committed.authentication !== values.authentication &&
+                hasNeighborsByAreaMethod(committed, committedAreas, interfaces, passiveByDefault) && (
+                  <Alert color="yellow" py="xs">
+                    {settingsLossWarning(`the links of area ${id} that use its method`)}
+                  </Alert>
+                )}
             </>
           )}
 
@@ -355,7 +379,11 @@ function AreaForm({ base, version, name, place, areas, interfaces, area, onClose
                       isNew={isNew}
                       links={values.virtualLinks}
                       saved={area?.virtualLinks.find(({ router }) => !isNew && router === link.router)}
-                      neighborsOn={area?.queued === 'new' ? undefined : `the virtual link to ${link.router}`}
+                      neighborsOn={
+                        committed?.virtualLinks.some(({ router }) => router === link.router)
+                          ? `the virtual link to ${link.router}`
+                          : undefined
+                      }
                       path={[...ospfAreaPath(base, version, id), 'virtual-link', link.router.trim()]}
                       backboneMethod={backbone?.authentication ?? ''}
                       submitted={submitted}

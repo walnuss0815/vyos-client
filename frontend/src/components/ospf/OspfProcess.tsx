@@ -54,6 +54,7 @@ export default function OspfProcess({ version, base, vrf }: OspfProcessProps) {
   const path = ospfPath(base, version)
   const ospf = node((protocols) => parseOspf(protocols, version), path)
   const settings = node((protocols) => parseOspfSettings(protocols, version), path)
+  const { committed } = node((protocols) => ({ areas: parseOspfAreas(protocols, version) }), path)
   const areas = rows(
     (protocols) => parseOspfAreas(protocols, version),
     (area) => ospfAreaPath(base, version, area.id),
@@ -78,7 +79,13 @@ export default function OspfProcess({ version, base, vrf }: OspfProcessProps) {
       >
         <div>
           {ospf.committed.enabled && <OspfNeighbors version={version} vrf={vrf} name={scope.name} />}
-          <OspfAreaSection {...scope} areas={areas} interfaces={interfaces} />
+          <OspfAreaSection
+            {...scope}
+            passiveByDefault={settings.passive === 'default'}
+            committedAreas={committed.areas}
+            areas={areas}
+            interfaces={interfaces}
+          />
           <OspfInterfaceSection
             {...scope}
             passiveByDefault={settings.passive === 'default'}

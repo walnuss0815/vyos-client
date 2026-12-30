@@ -4,6 +4,7 @@ import {
   blankOspfInterface,
   blankOspfRange,
   blankOspfVirtualLink,
+  hasNeighborsByAreaMethod,
   isSameOspfArea,
   ospfAreaIdError,
   ospfAreaToOps,
@@ -247,6 +248,27 @@ describe('interfaces', () => {
       { op: 'delete', path: [...PATH, 'passive'] },
     ])
   })
+})
+
+it('knows whether neighbors depend on the authentication of an area', () => {
+  const hasNeighbors = (area: object, iface: object = {}, passiveByDefault = false, name = 'eth1') => {
+    const protocols = { ospf: { area, interface: { [name]: iface } } }
+    const areas = parseOspfAreas(protocols, 'ospf')
+    return hasNeighborsByAreaMethod(areas[0], areas, parseOspfInterfaces(protocols, 'ospf'), passiveByDefault)
+  }
+  const networks = { '1': { network: ['192.0.2.0/24'] } }
+  expect(hasNeighbors(networks)).toBe(true)
+  expect(hasNeighbors(networks, {}, true)).toBe(false)
+  expect(hasNeighbors(networks, { passive: { disable: {} } }, true)).toBe(true)
+  expect(hasNeighbors({ '1': {} })).toBe(false)
+  expect(hasNeighbors({ '1': {} }, { area: '0.0.0.1' })).toBe(true)
+  expect(hasNeighbors({ '1': {} }, { area: '2' })).toBe(false)
+  expect(hasNeighbors({ '1': {} }, { area: '1', passive: {} })).toBe(false)
+  expect(hasNeighbors({ '1': {} }, { area: '1', authentication: { md5: {} } })).toBe(false)
+  expect(hasNeighbors({ '1': {} }, { area: '1' }, false, 'lo')).toBe(false)
+  const link = { 'virtual-link': { '192.0.2.2': {} } }
+  expect(hasNeighbors({ '0': {}, '1': link })).toBe(true)
+  expect(hasNeighbors({ '1': link, '2': {} })).toBe(false)
 })
 
 it('warns about the deletion of an interface only if neighbors are at stake', () => {

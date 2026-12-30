@@ -116,6 +116,15 @@ it('finds locators that no firewall rule protects', () => {
   expect(open(rule)).toEqual([])
   expect(open({ ...rule, disable: {} }, { ...rule, action: 'accept' })).toEqual(['2001:db8:a::/48'])
   expect(open({ ...rule, destination: { address: '2001:db8:b::/48' } }, { action: 'drop' })).toEqual(['2001:db8:a::/48'])
+  // Other packets still get through.
+  for (const condition of [
+    { protocol: 'tcp' },
+    { source: { address: '2001:db8:c::/48' } },
+    { destination: { ...rule.destination, port: '22' } },
+  ]) {
+    expect(open({ ...rule, ...condition })).toEqual(['2001:db8:a::/48'])
+  }
+  expect(open({ ...rule, description: 'SRv6', log: {}, 'log-options': { level: 'info' } })).toEqual([])
   expect(openLocators(locators, undefined)).toEqual(['2001:db8:a::/48'])
 })
 
