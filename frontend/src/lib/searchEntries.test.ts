@@ -82,6 +82,11 @@ const CONFIG = {
     name: {
       red: {
         service: {
+          'dhcpv6-server': {
+            'shared-network-name': {
+              CAMS6: { subnet: { '2001:db8:81::/64': { 'static-mapping': { dome6: { 'ipv6-address': '2001:db8:81::9' } } } } },
+            },
+          },
           'dhcp-server': {
             'listen-address': '192.0.2.81',
             'client-class': { DOME: { option: { 'bootfile-server': '192.0.2.82' } } },
@@ -162,6 +167,8 @@ describe('searchEntries', () => {
     ['dome1', 'DHCP server: VRF red CAMS reservation dome1 -> /service/dhcp-server/networks/CAMS?vrf=red'],
     ['192.0.2.82', 'DHCP server: VRF red client class DOME -> /service/dhcp-server/classes?vrf=red'],
     ['192.0.2.83', 'DHCP server: VRF red DNS zone b.arpa. -> /service/dhcp-server/dns-updates?vrf=red'],
+    ['2001:db8:81::/64', 'DHCPv6 server: VRF red network CAMS6 -> /service/dhcpv6-server/networks/CAMS6?vrf=red'],
+    ['dome6', 'DHCPv6 server: VRF red CAMS6 reservation dome6 -> /service/dhcpv6-server/networks/CAMS6?vrf=red'],
     ['192.0.2.77', 'Monitoring: Zabbix agent -> /service/monitoring#zabbix-agent'],
     ['tablet', 'Interfaces: WireGuard peer tablet of wg0 -> /interfaces/wireguard'],
     ['pppoe0', 'Interfaces: PPPoE pppoe0 -> /interfaces/pppoe'],

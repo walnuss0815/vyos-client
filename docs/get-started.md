@@ -210,9 +210,11 @@ that is down, a red bar below every page says so. It opens to a list with links.
 
 - **Service** — a list of all services that shows which are on, off or
   paused, with a page for each. The DHCP and DHCPv6 servers also show their
-  leases and how full each network is. You can make DHCP leases static.
-  If you have VRFs, choose one at the top of the DHCP server: each can have a server
-  of its own, next to that of the router.
+  leases and how full each network is. You can make leases static.
+  If you have VRFs, choose one at the top of both servers: each can have servers
+  of its own, next to those of the router.
+  For DHCPv6, choose the interface of each network, and turn on "Get addresses with
+  DHCPv6" under Router advertisements: devices don't ask otherwise.
   Networks, subnets, ranges and single devices can have settings for network
   boot, static routes, UniFi and more, and client classes give some devices
   other settings than the rest.

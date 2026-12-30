@@ -25,7 +25,7 @@ func (c *Client) Show(ctx context.Context, path []string) (string, error) {
 }
 
 // The whole output, such as "Haproxy is not configured".
-var notConfiguredPattern = regexp.MustCompile(`(?i)^[^\n]* not configured[.!]?$`)
+var notConfiguredPattern = regexp.MustCompile(`(?i)^[^\n]* not configured( for VRF \S+)?[.!]?$`)
 
 // showService is Show for the state of a service. It returns
 // ErrNotConfigured if VyOS says that the service isn't configured, which

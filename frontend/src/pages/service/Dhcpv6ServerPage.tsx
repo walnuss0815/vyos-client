@@ -2,31 +2,30 @@ import { Alert, Anchor, Badge, Button, Fieldset, SimpleGrid, Stack, Text } from 
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import CheckField from '../../components/CheckField'
-import CommitProblems from '../../components/CommitProblems'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
 import DisableAction from '../../components/DisableAction'
 import FormDrawer from '../../components/FormDrawer'
-import InterfaceField from '../../components/InterfaceField'
 import ListField from '../../components/ListField'
 import LoadError from '../../components/LoadError'
 import LoadState from '../../components/LoadState'
 import Section from '../../components/Section'
 import SelectField from '../../components/SelectField'
-import { SubnetFields } from '../../components/service/Dhcpv6Fields'
+import { NetworkInterfaceField, SubnetFields } from '../../components/service/Dhcpv6Fields'
+import Dhcpv6ServerProblems from '../../components/service/Dhcpv6ServerProblems'
 import PoolUsage from '../../components/service/PoolUsage'
 import ServiceSwitch from '../../components/ServiceSwitch'
 import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
 import { useDhcpv6Leases } from '../../hooks/useDHCPLeases'
-import { useInterfaceNames } from '../../hooks/useInterfaceNames'
+import { useDhcpScope, useDhcpv6Server } from '../../hooks/useDhcpServer'
+import { useInterfaceNamesIn } from '../../hooks/useInterfaceNamesIn'
 import { isNotConfigured } from '../../hooks/useLiveState'
-import { useServiceConfig } from '../../hooks/useServiceConfig'
 import { child } from '../../lib/configTree'
 import { computeDhcpv6Utilization } from '../../lib/dhcpPoolUtilization'
 import { nextSubnetId } from '../../lib/dhcpSubnetIds'
+import { interfacesOf } from '../../lib/dhcpv6Scope'
 import { descriptionError, dhcpNameError, ipAddressError, newNameError, numberError } from '../../lib/fieldChecks'
-import { keptEntries } from '../../lib/formFields'
 import type { Queued, QueuedNode } from '../../lib/queuedRows'
 import {
   BLANK_DHCPV6_NETWORK,
@@ -47,17 +46,15 @@ import { compareNumbers, compareStrings } from '../../lib/sortable'
 import type { Dhcpv6Lease } from '../../lib/vyosApi'
 import { queueChanges } from '../../store/pendingChanges'
 
-const NAME = 'DHCPv6 server'
-
 /** Above, a percentage says nothing: it would always be 0. */
 const MAX_COUNTED_ADDRESSES = 2 ** 16
 
 /** `leases` is undefined if they are not known. */
-const columnsFor = (leases: Dhcpv6Lease[] | undefined): Column<Dhcpv6Network>[] => [
+const columnsFor = (leases: Dhcpv6Lease[] | undefined, pageOf: (page: string) => string): Column<Dhcpv6Network>[] => [
   {
     label: 'Name',
     render: ({ name }) => (
-      <Anchor component={Link} to={`/service/dhcpv6-server/networks/${encodeURIComponent(name)}`} inherit>
+      <Anchor component={Link} to={pageOf(`networks/${encodeURIComponent(name)}`)} inherit>
         {name}
       </Anchor>
     ),
@@ -66,7 +63,7 @@ const columnsFor = (leases: Dhcpv6Lease[] | undefined): Column<Dhcpv6Network>[] 
   },
   { label: 'Description', render: (network) => network.description },
   { label: 'Subnets', render: (network) => network.subnets.map(({ name }) => name).join(', '), mono: true },
-  { label: 'Interface', render: (network) => network.interface || 'automatic', mono: true },
+  { label: 'Interface', render: (network) => interfacesOf(network).join(', ') || 'none', mono: true },
   {
     label: 'Usage',
     render: (network) => <Usage network={network} leases={leases} />,
@@ -79,32 +76,30 @@ const columnsFor = (leases: Dhcpv6Lease[] | undefined): Column<Dhcpv6Network>[] 
 ]
 
 export default function Dhcpv6ServerPage() {
-  const { dhcpv6Server, rows, loaded, isError } = useServiceConfig()
+  const { base, vrf, inScope, pageOf, dhcpv6Server, rows, loaded, isError } = useDhcpv6Server()
   const networks = rows(
     (service) => parseDhcpv6Networks(child(service, 'dhcpv6-server')),
-    (network) => dhcpv6NetworkPath(network.name),
+    (network) => dhcpv6NetworkPath(base, network.name),
   )
   const { committed } = dhcpv6Server
-  const leases = useDhcpv6Leases(committed.enabled && !committed.disabled)
+  const leases = useDhcpv6Leases(committed.enabled && !committed.disabled, vrf)
   const [adding, setAdding] = useState(false)
   const isEmpty = networks.every((network) => network.queued === 'deleted')
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
       <ServiceSwitch
-        name={NAME}
-        path={dhcpv6ServerPath()}
+        name={inScope('DHCPv6 server')}
+        path={dhcpv6ServerPath(base)}
         service={dhcpv6Server}
         start={(onClose) => <AddNetwork networks={networks} onClose={onClose} />}
       >
-        <CommitProblems
-          problems={
-            !isEmpty && !dhcpv6Server.disabled && keptEntries(networks).every((network) => network.disabled)
-              ? ['All DHCPv6 networks are disabled. Enable one of them, or pause the server instead.']
-              : []
-          }
-        />
-        <Section title="Networks" action={<Button onClick={() => setAdding(true)}>Add network</Button>}>
+        <Dhcpv6ServerProblems />
+        <Section
+          title="Networks"
+          help="Devices only ask a DHCPv6 server if router advertisements tell them to: turn on Get addresses with DHCPv6 there for the interface, also for one in a VRF."
+          action={<Button onClick={() => setAdding(true)}>Add network</Button>}
+        >
           {isEmpty && !dhcpv6Server.disabled && (
             <Alert color="yellow" mb="xs" py="xs">
               VyOS doesn't accept the server without a network. Add one, or remove or pause the server.
@@ -116,19 +111,19 @@ export default function Dhcpv6ServerPage() {
           <DataTable
             rows={networks}
             rowKey={(network) => network.name}
-            columns={columnsFor(leases.data)}
+            columns={columnsFor(leases.data, pageOf)}
             badges={(network) => network.disabled && <Badge color="gray">Disabled</Badge>}
             actions={(network) => (
               <>
                 <DisableAction
                   row={network}
-                  path={dhcpv6NetworkPath(network.name)}
-                  target={`DHCPv6 network ${network.name}`}
+                  path={dhcpv6NetworkPath(base, network.name)}
+                  target={inScope(`DHCPv6 network ${network.name}`)}
                 />
                 <DeleteAction
                   row={network}
-                  path={dhcpv6NetworkPath(network.name)}
-                  target={`DHCPv6 network ${network.name}`}
+                  path={dhcpv6NetworkPath(base, network.name)}
+                  target={inScope(`DHCPv6 network ${network.name}`)}
                 />
               </>
             )}
@@ -169,6 +164,7 @@ function Usage({ network, leases }: { network: Dhcpv6Network; leases: Dhcpv6Leas
 }
 
 function AddNetwork({ networks, onClose }: { networks: Queued<Dhcpv6Network>[]; onClose: () => void }) {
+  const { base, inScope } = useDhcpScope('dhcpv6-server')
   const others = networks.flatMap((network) => network.subnets)
   const [nameInput, setNameInput] = useState('')
   const [network, setNetwork] = useState(BLANK_DHCPV6_NETWORK)
@@ -186,10 +182,10 @@ function AddNetwork({ networks, onClose }: { networks: Queued<Dhcpv6Network>[]; 
     const description = network.description.trim()
     queueChanges(
       [
-        ...dhcpv6NetworkToOps(name, BLANK_DHCPV6_NETWORK, network),
-        ...dhcpv6SubnetToOps(name, subnetInput.trim(), undefined, subnet),
+        ...dhcpv6NetworkToOps(base, name, BLANK_DHCPV6_NETWORK, network),
+        ...dhcpv6SubnetToOps(base, name, subnetInput.trim(), undefined, subnet),
       ],
-      { kind: 'new', text: `DHCPv6 network ${name}${description && `: ${description}`}` },
+      { kind: 'new', text: inScope(`DHCPv6 network ${name}${description && `: ${description}`}`) },
     )
   }
 
@@ -222,9 +218,8 @@ function AddNetwork({ networks, onClose }: { networks: Queued<Dhcpv6Network>[]; 
               error={descriptionError(network.description)}
             />
           </SimpleGrid>
-          <InterfaceField
+          <NetworkInterfaceField
             label="Interface of the network"
-            placeholder="automatic"
             value={network.interface}
             onChange={(value) => setNetwork({ ...network, interface: value })}
           />
@@ -248,25 +243,26 @@ function AddNetwork({ networks, onClose }: { networks: Queued<Dhcpv6Network>[]; 
 }
 
 function ServerSettings({ config }: { config: QueuedNode<Dhcpv6ServerConfig> }) {
-  const interfaceNames = useInterfaceNames()
+  const { base, vrf, inScope } = useDhcpScope('dhcpv6-server')
+  const { names } = useInterfaceNamesIn(vrf)
 
   return (
     <SettingsForm<Dhcpv6ServerValues>
-      target={NAME}
+      target={inScope('DHCPv6 server')}
       saved={config}
       committed={config.committed}
-      toOps={dhcpv6ServerToOps}
+      toOps={(before, after) => dhcpv6ServerToOps(base, before, after)}
     >
       {({ values, update }) => (
         <Stack gap="sm">
           <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <ListField
               label="Listen interfaces"
-              placeholder="automatic"
-              suggestions={interfaceNames}
+              placeholder="all"
+              suggestions={names}
               value={values.listenInterfaces}
               onChange={(value) => update('listenInterfaces', value)}
-              hint="Without any, the interfaces of the subnets are used."
+              hint="Without any, the server answers on all interfaces, also on those of VRFs that have a server of their own."
             />
             <ListField
               label="Name servers"

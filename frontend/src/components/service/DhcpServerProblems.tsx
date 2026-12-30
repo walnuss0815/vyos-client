@@ -1,7 +1,5 @@
 import { Alert } from '@mantine/core'
-import { useDhcpServer } from '../../hooks/useDhcpServer'
-import { useQueuedConfig } from '../../hooks/useQueuedConfig'
-import { child, childEntries } from '../../lib/configTree'
+import { useAllDhcpServers, useDhcpServer } from '../../hooks/useDhcpServer'
 import { dhcpScopeWarnings } from '../../lib/dhcpScope'
 import { dhcpServerProblems } from '../../lib/dhcpServerProblems'
 import { dhcpServerPath } from '../../lib/serviceDhcpServerForm'
@@ -11,15 +9,9 @@ import CommitProblems from '../CommitProblems'
  * nothing from it, for each of its pages. */
 export default function DhcpServerProblems() {
   const { base, vrf, node } = useDhcpServer()
-  const router = useQueuedConfig('service').node((service) => ({ server: child(service, 'dhcp-server') }), ['service'])
-  const { vrfs } = useQueuedConfig('vrf').node((tree) => ({ vrfs: childEntries(tree, 'name') }), ['vrf'])
-  const { interfaces } = useQueuedConfig('interfaces').node((interfaces) => ({ interfaces }), ['interfaces'])
+  const { servers, interfaces } = useAllDhcpServers('dhcp-server')
 
   const { problems } = node((service) => ({ problems: dhcpServerProblems(service) }), dhcpServerPath(base))
-  const servers = Object.fromEntries([
-    ['', router.server],
-    ...vrfs.map(([name, tree]) => [name, child(child(tree, 'service'), 'dhcp-server')]),
-  ])
   const warnings = dhcpScopeWarnings(vrf, servers, interfaces)
 
   return (

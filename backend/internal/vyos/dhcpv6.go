@@ -16,17 +16,24 @@ type DHCPv6Lease struct {
 	Pool     string `json:"pool"`
 	Hostname string `json:"hostname"`
 	// Device is the MAC address, or the DUID if VyOS doesn't know it.
-	Device    string `json:"device"`
+	Device string `json:"device"`
+	// DUID identifies the device in a reservation, unlike the MAC address also
+	// if it uses several network cards.
+	DUID      string `json:"duid"`
 	State     string `json:"state"`
 	Remaining string `json:"remaining"`
 }
 
 var errUnknownDHCPv6Leases = errors.New("vyos: unexpected answer for the DHCPv6 leases")
 
-// ShowDHCPv6Leases returns the current leases of the DHCPv6 server. Its
-// statistics are not used: they count delegated prefixes as addresses.
-func (c *Client) ShowDHCPv6Leases(ctx context.Context) ([]DHCPv6Lease, error) {
-	out, err := c.showService(ctx, []string{"dhcpv6", "server", "leases"})
+// ShowDHCPv6Leases returns the current leases of the DHCPv6 server in a VRF, or
+// with "" of the router's own. Its statistics are not used: they count delegated prefixes as addresses.
+func (c *Client) ShowDHCPv6Leases(ctx context.Context, vrf string) ([]DHCPv6Lease, error) {
+	command, err := dhcpLeasesCommand("dhcpv6", vrf)
+	if err != nil {
+		return nil, err
+	}
+	out, err := c.showService(ctx, command)
 	if err != nil {
 		return nil, withoutOutput(err, "the DHCPv6 leases")
 	}
@@ -46,6 +53,7 @@ func (c *Client) ShowDHCPv6Leases(ctx context.Context) ([]DHCPv6Lease, error) {
 			Pool:      row["Pool"],
 			Hostname:  withoutDash(row["Hostname"]),
 			Device:    device,
+			DUID:      withoutDash(row["DUID"]),
 			State:     row["State"],
 			Remaining: withoutDash(row["Remaining"]),
 		})

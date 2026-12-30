@@ -79,13 +79,12 @@ export function parseDhcpServer(node: unknown): DhcpServerConfig {
   }
 }
 
-/** The servers in the configuration of all VRFs. */
-export const parseVrfDhcpServers = (tree: unknown) =>
+/** The servers for DHCP or DHCPv6 in the configuration of all VRFs. */
+export const parseVrfDhcpServers = (tree: unknown, service: 'dhcp-server' | 'dhcpv6-server') =>
   childEntries(tree, 'name').flatMap(([vrf, node]) => {
-    const server = child(child(node, 'service'), 'dhcp-server')
+    const server = child(child(node, 'service'), service)
     if (server === undefined) return []
-    const { disabled } = parseDhcpServer(server)
-    return [{ vrf, disabled, networks: childEntries(server, 'shared-network-name').length }]
+    return [{ vrf, disabled: isFlagPresent(server, 'disable'), networks: childEntries(server, 'shared-network-name').length }]
   })
 
 export function dhcpServerToOps(base: string[], before: DhcpServerValues, after: DhcpServerValues): ConfigOp[] {

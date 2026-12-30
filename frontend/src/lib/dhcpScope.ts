@@ -3,29 +3,29 @@ import { parseInterfaceNames } from './interfaceParse'
 import { isInIpv4Network } from './ipv4'
 import { parseDhcpNetworks, parseDhcpServer } from './serviceDhcpServerForm'
 
-interface Place {
+export interface Place {
   name: string
   /** Empty if it is in none. */
   vrf: string
-  /** The IPv4 addresses that are set, without their length. */
+  /** Those of the wanted family that are set, without their length. */
   addresses: string[]
   usesDhcp: boolean
 }
 
-function parsePlaces(interfaces: unknown): Place[] {
+export function parsePlaces(interfaces: unknown, family: 'ipv4' | 'ipv6'): Place[] {
   return parseInterfaceNames(interfaces).map(({ name, path }) => {
     const node = path.slice(1).reduce(child, interfaces)
     const addresses = asArray(child(node, 'address'))
     return {
       name,
       vrf: asString(child(node, 'vrf')) ?? '',
-      addresses: addresses.filter((address) => address.includes('.')).map((address) => address.split('/')[0]),
+      addresses: addresses.filter((address) => address.includes(family === 'ipv4' ? '.' : ':')).map((address) => address.split('/')[0]),
       usesDhcp: addresses.includes('dhcp'),
     }
   })
 }
 
-const placeOf = (vrf: string) => (vrf ? `in VRF ${vrf}` : 'in no VRF')
+export const placeOf = (vrf: string) => (vrf ? `in VRF ${vrf}` : 'in no VRF')
 
 /** Whether a DHCP server takes `address` for itself on the interfaces of its VRF. */
 function takes(server: unknown, own: Place[], address: string): boolean {
@@ -43,7 +43,7 @@ export function dhcpScopeWarnings(vrf: string, servers: Record<string, unknown>,
   const { enabled, disabled, listenInterfaces, listenAddresses } = parseDhcpServer(servers[vrf])
   if (!enabled || disabled || listenAddresses.length > 0) return []
 
-  const all = parsePlaces(interfaces)
+  const all = parsePlaces(interfaces, 'ipv4')
   const own = all.filter((place) => place.vrf === vrf)
   const others = all.filter((place) => place.vrf !== vrf)
   const subnets = parseDhcpNetworks(servers[vrf])

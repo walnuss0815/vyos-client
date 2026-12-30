@@ -2,6 +2,9 @@ package main
 
 import "github.com/walnuss0815/vyos-client/backend/internal/testutil"
 
+// garageDUID is the ID of a camera, which its lease has too.
+const garageDUID = "00:03:00:01:02:00:00:60:00:02"
+
 // seedDHCPExtras adds the less common options of the DHCP servers: network
 // boot, routes and settings for some devices, client classes, a second server
 // and updates of a DNS server.
@@ -91,5 +94,30 @@ func seedDHCPExtras(fake *testutil.FakeVyOS) {
 		}},
 	}}
 
-	at(fake.Config, "service", "dhcpv6-server", "shared-network-name", "LAN", "option")["sip-server"] = "phones.lan.example.com"
+	v6 := at(fake.Config, "service", "dhcpv6-server")
+	v6["listen-interface"] = []any{"eth1", "eth1.50", "bond0.30"}
+	networks := at(v6, "shared-network-name")
+	at(networks, "LAN")["interface"] = "eth1"
+	at(networks, "LAN", "option")["sip-server"] = "phones.lan.example.com"
+	at(networks, "GUESTS")["interface"] = "eth1.50"
+	at(networks, "ROUTERS")["interface"] = "bond0.30"
+
+	at(fake.Config, "interfaces", "ethernet", "eth1", "vif", "60")["address"] = []any{"192.168.60.1/24", "fd00:1234:5678:60::1/64"}
+	at(fake.Config, "service", "router-advert", "interface")["eth1.60"] = map[string]any{
+		"managed-flag": set,
+		"prefix":       map[string]any{"fd00:1234:5678:60::/64": map[string]any{"no-autonomous-flag": set}},
+	}
+	at(fake.Config, "vrf", "name", "cameras", "service")["dhcpv6-server"] = map[string]any{
+		"listen-interface": "eth1.60",
+		"shared-network-name": map[string]any{"CAMERAS": map[string]any{
+			"interface": "eth1.60",
+			"subnet": map[string]any{"fd00:1234:5678:60::/64": map[string]any{
+				"subnet-id": "60",
+				"range":     map[string]any{"1": map[string]any{"start": "fd00:1234:5678:60::100", "stop": "fd00:1234:5678:60::1ff"}},
+				"static-mapping": map[string]any{
+					"garage": map[string]any{"duid": garageDUID, "ipv6-address": "fd00:1234:5678:60::12"},
+				},
+			}},
+		}},
+	}
 }

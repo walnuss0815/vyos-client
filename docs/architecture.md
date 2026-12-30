@@ -616,7 +616,7 @@ pages are those of the router: `DhcpServerPages` puts them into `VrfScope`, and
   instead of in its own network. The other VRF doesn't need a server for that. With
   chosen interfaces, two VRFs can have the same address. The router itself and a VRF
   can't: the server that starts second gives out nothing.
-- VyOS doesn't look at the VRFs of the interfaces. It accepts a server whose networks or
+- For DHCP, VyOS doesn't look at the VRFs of the interfaces. It accepts a server whose networks or
   chosen interfaces are all in another VRF. `dhcpScope.ts` finds these cases.
 - **Names of the devices** go to the host names of the router, but the script of VyOS
   looks up the domain in the router's own server, by the ID of the subnet. So the names
@@ -624,7 +624,28 @@ pages are those of the router: `DhcpServerPages` puts them into `VrfScope`, and
 - Deleting the server or its VRF really stops it. VyOS accepts both.
 - The log of the server in a VRF is only in the system log: `show log dhcp server vrf`
   never ends, so the API can't read it.
-- The DHCPv6 server also exists in a VRF, but has no page there.
+
+### DHCPv6 server
+
+Its pages have the same choice of a VRF. Measured on 2025.11 and rolling, for the
+server of the router as well:
+
+- **A network needs its interface.** The server doesn't know which of its subnets a
+  device is in, not even if an interface has an address in it. Without the option
+  `interface` for the network or one of its subnets, only relays can ask for addresses.
+- Without `listen-interface`, the server answers on all interfaces, also on those in
+  other VRFs. With several servers, each tells the devices of the others that it has no
+  address. One client then needed more than 14 seconds instead of 2.
+- A server also gives out addresses on an interface outside of its VRF, if it is chosen.
+- An address that exists twice is no problem, because only the interface counts.
+- **Delegated prefixes:** VyOS adds their routes to the main routing table, also for a
+  VRF. In the VRF, the networks behind these devices are unreachable without a static
+  route.
+- `dhcpv6Scope.ts` finds these cases for the pages.
+- Router advertisements have no option for VRFs and need none: `radvd` also sends them
+  on interfaces in a VRF, and answers there.
+- Kea accepts one reservation for each device in a subnet. "Make static" therefore adds a
+  second address or prefix of a device to the reservation that it has.
 
 ### Rarer options of other pages
 

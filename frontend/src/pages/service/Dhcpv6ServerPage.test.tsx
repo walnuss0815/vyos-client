@@ -38,7 +38,7 @@ beforeEach(() => {
 describe('Dhcpv6ServerPage', () => {
   it('lists the networks with a link to their page', async () => {
     renderWithProviders(<Dhcpv6ServerPage />)
-    expect(await screen.findByRole('row', { name: /LAN Office 2001:db8::\/64 automatic/ })).toBeInTheDocument()
+    expect(await screen.findByRole('row', { name: /LAN Office 2001:db8::\/64 none/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'LAN' })).toHaveAttribute('href', '/service/dhcpv6-server/networks/LAN')
   })
 
@@ -65,7 +65,7 @@ describe('Dhcpv6ServerPage', () => {
     const usage = await screen.findByText('7 of 10 leased (70%)')
     expect(usage.parentElement?.innerHTML).toContain('color-yellow')
     expect(row(/^SMALL .* 1 prefix delegated/)).toBeInTheDocument()
-    expect(row(/^HUGE .* automatic 3 leased/)).toBeInTheDocument()
+    expect(row(/^HUGE .* none 3 leased/)).toBeInTheDocument()
     expect(row(/^PREFIXES .* no ranges ?2 prefixes delegated/)).toBeInTheDocument()
   })
 

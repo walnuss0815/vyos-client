@@ -41,8 +41,8 @@ async function open() {
 }
 
 describe('ServicesPage', () => {
-  it('has a row for the DHCP server of each VRF', async () => {
-    const vrf = { name: { red: { service: { 'dhcp-server': { disable: {}, 'shared-network-name': { CAMS: {} } } } }, blue: {} } }
+  it('has a row for the DHCP and DHCPv6 server of each VRF', async () => {
+    const vrf = { name: { red: { service: { 'dhcp-server': { disable: {}, 'shared-network-name': { CAMS: {} } }, 'dhcpv6-server': {} } }, blue: {} } }
     server.use(
       http.get('/api/config/tree', ({ request }) => {
         const isVrf = new URL(request.url).searchParams.get('path') === 'vrf'
@@ -54,6 +54,8 @@ describe('ServicesPage', () => {
     expect(link).toHaveAttribute('href', '/service/dhcp-server/networks?vrf=red')
     expect(row('DHCP server of VRF red')).toHaveTextContent(/Paused1 network$/)
     expect(within(row('DHCP server')).getByText('Off')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'DHCPv6 server of VRF red' })).toHaveAttribute('href', '/service/dhcpv6-server/networks?vrf=red')
+    expect(within(row('DHCPv6 server of VRF red')).getByText('On')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /VRF blue/ })).not.toBeInTheDocument()
   })
 

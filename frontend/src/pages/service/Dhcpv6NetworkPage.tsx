@@ -6,15 +6,15 @@ import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
 import EntryPage from '../../components/EntryPage'
 import FormDrawer from '../../components/FormDrawer'
-import InterfaceField from '../../components/InterfaceField'
 import LoadState from '../../components/LoadState'
 import RowAction from '../../components/RowAction'
 import Section from '../../components/Section'
-import { SubnetFields } from '../../components/service/Dhcpv6Fields'
+import { NetworkInterfaceField, SubnetFields } from '../../components/service/Dhcpv6Fields'
 import Dhcpv6OptionFields from '../../components/service/Dhcpv6OptionFields'
+import Dhcpv6ServerProblems from '../../components/service/Dhcpv6ServerProblems'
 import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
-import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { useDhcpScope, useDhcpv6Server } from '../../hooks/useDhcpServer'
 import { child } from '../../lib/configTree'
 import { nextSubnetId } from '../../lib/dhcpSubnetIds'
 import { descriptionError } from '../../lib/fieldChecks'
@@ -56,16 +56,16 @@ const parse = (service: unknown) => parseDhcpv6Networks(child(service, 'dhcpv6-s
 
 export default function Dhcpv6NetworkPage() {
   const { name = '' } = useParams()
-  const { rows, node, loaded, isError } = useQueuedConfig('service')
-  const path = dhcpv6NetworkPath(name)
-  const networks = rows(parse, (network) => dhcpv6NetworkPath(network.name))
+  const { base, area, inScope, pageOf, rows, node, loaded, isError } = useDhcpv6Server()
+  const path = dhcpv6NetworkPath(base, name)
+  const networks = rows(parse, (network) => dhcpv6NetworkPath(base, network.name))
   const { committed } = node(
     (service) => parse(service).find((network) => network.name === name) ?? BLANK_DHCPV6_NETWORK,
     path,
   )
   const subnets = rows(
     (service) => parse(service).find((network) => network.name === name)?.subnets ?? [],
-    (subnet) => dhcpv6SubnetPath(name, subnet.name),
+    (subnet) => dhcpv6SubnetPath(base, name, subnet.name),
   )
   const otherSubnets = networks.filter((network) => network.name !== name).flatMap((network) => network.subnets)
   const row = networks.find((network) => network.name === name)
@@ -73,8 +73,9 @@ export default function Dhcpv6NetworkPage() {
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
       <EntryPage
-        back={{ to: '/service/dhcpv6-server/networks', label: 'DHCPv6 server' }}
+        back={{ to: pageOf('networks'), label: 'DHCPv6 server' }}
         kind="network"
+        area={area}
         name={name}
         row={row}
         path={path}
@@ -82,13 +83,14 @@ export default function Dhcpv6NetworkPage() {
       >
         {(row) => (
           <>
+            <Dhcpv6ServerProblems />
             <Subnets network={name} subnets={subnets} otherSubnets={otherSubnets} />
             <Section title="Settings">
               <SettingsForm<Dhcpv6NetworkValues>
-                target={`DHCPv6 network ${name}`}
+                target={inScope(`DHCPv6 network ${name}`)}
                 saved={row}
                 committed={committed}
-                toOps={(before, after) => dhcpv6NetworkToOps(name, before, after)}
+                toOps={(before, after) => dhcpv6NetworkToOps(base, name, before, after)}
               >
                 {({ values, update }) => (
                   <Stack gap="sm">
@@ -99,12 +101,10 @@ export default function Dhcpv6NetworkPage() {
                         onChange={(value) => update('description', value)}
                         error={descriptionError(values.description)}
                       />
-                      <InterfaceField
+                      <NetworkInterfaceField
                         label="Interface"
-                        placeholder="automatic"
                         value={values.interface}
                         onChange={(value) => update('interface', value)}
-                        hint="Only needed if the subnets are not those of an interface."
                       />
                     </SimpleGrid>
                     <Dhcpv6OptionFields
@@ -137,6 +137,7 @@ interface SubnetsProps {
 }
 
 function Subnets({ network, subnets, otherSubnets }: SubnetsProps) {
+  const { base, inScope } = useDhcpScope('dhcpv6-server')
   const [form, setForm] = useState<{ subnet?: Dhcpv6Subnet }>()
   const all = [...subnets, ...otherSubnets]
 
@@ -152,13 +153,13 @@ function Subnets({ network, subnets, otherSubnets }: SubnetsProps) {
         rowKey={(subnet) => subnet.name}
         columns={columns}
         actions={(subnet) => {
-          const target = `subnet ${subnet.name}`
+          const target = inScope(`subnet ${subnet.name}`)
           return (
             <>
               {subnet.queued !== 'deleted' && (
                 <RowAction kind="edit" target={target} onClick={() => setForm({ subnet })} />
               )}
-              <DeleteAction row={subnet} path={dhcpv6SubnetPath(network, subnet.name)} target={target} />
+              <DeleteAction row={subnet} path={dhcpv6SubnetPath(base, network, subnet.name)} target={target} />
             </>
           )
         }}
@@ -185,6 +186,7 @@ interface SubnetFormProps {
 }
 
 function SubnetForm({ network, subnet, others, onClose }: SubnetFormProps) {
+  const { base, inScope } = useDhcpScope('dhcpv6-server')
   const [nameInput, setNameInput] = useState(subnet?.name ?? '')
   const [initial] = useState<Dhcpv6SubnetValues>(
     () => subnet ?? { ...BLANK_DHCPV6_SUBNET, subnetId: nextSubnetId(others), ranges: [blankDhcpv6Range([])] },
@@ -192,14 +194,14 @@ function SubnetForm({ network, subnet, others, onClose }: SubnetFormProps) {
   const [values, setValues] = useState(initial)
 
   const name = nameInput.trim()
-  const ops = dhcpv6SubnetToOps(network, name, subnet, values)
+  const ops = dhcpv6SubnetToOps(base, network, name, subnet, values)
 
   return (
     <FormDrawer
       title={subnet ? `Edit subnet ${name}` : 'Add subnet'}
       dirty={subnet ? ops.length > 0 : name !== '' || values !== initial}
       onSubmit={() =>
-        queueChanges(ops, { kind: subnet ? 'changed' : 'new', text: `subnet ${name} of DHCPv6 network ${network}` })
+        queueChanges(ops, { kind: subnet ? 'changed' : 'new', text: inScope(`subnet ${name} of DHCPv6 network ${network}`) })
       }
       onClose={onClose}
     >

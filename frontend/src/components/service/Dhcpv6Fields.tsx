@@ -1,4 +1,6 @@
 import { SimpleGrid, Stack } from '@mantine/core'
+import { useDhcpScope } from '../../hooks/useDhcpServer'
+import { useInterfaceNamesIn } from '../../hooks/useInterfaceNamesIn'
 import { subnetIdError } from '../../lib/dhcpSubnetIds'
 import {
   dhcpNameError,
@@ -26,9 +28,9 @@ import {
 import CheckField from '../CheckField'
 import EntriesField from '../EntriesField'
 import EntryNameField from '../EntryNameField'
-import InterfaceField from '../InterfaceField'
 import ListField from '../ListField'
 import OptionalFieldset from '../OptionalFieldset'
+import SuggestField from '../SuggestField'
 import TextField from '../TextField'
 import Dhcpv6OptionFields from './Dhcpv6OptionFields'
 
@@ -46,6 +48,24 @@ interface SubnetFieldsProps {
   autoFocus?: boolean
 }
 
+interface NetworkInterfaceFieldProps {
+  label: string
+  value: string
+  onChange: (value: string) => void
+}
+
+export function NetworkInterfaceField(props: NetworkInterfaceFieldProps) {
+  const { names } = useInterfaceNamesIn(useDhcpScope('dhcpv6-server').vrf)
+  return (
+    <SuggestField
+      placeholder="none"
+      suggestions={names}
+      hint="Where the devices are. Without it, here or for the subnet, only DHCP relays get an answer with addresses."
+      {...props}
+    />
+  )
+}
+
 /** Everything of a subnet. */
 export function SubnetFields({
   subnet,
@@ -57,6 +77,7 @@ export function SubnetFields({
   others,
   autoFocus,
 }: SubnetFieldsProps) {
+  const { names: interfaceNames } = useInterfaceNamesIn(useDhcpScope('dhcpv6-server').vrf)
   const { ranges, reservations, delegations, leaseDefault, leaseMinimum, leaseMaximum } = values
   const givesNothing = ranges.length + reservations.length + delegations.length === 0
 
@@ -91,12 +112,13 @@ export function SubnetFields({
           hint="Leases are stored under this number. With another one, the devices lose their current addresses."
         />
       </SimpleGrid>
-      <InterfaceField
+      <SuggestField
         label="Interface"
-        placeholder="automatic"
+        placeholder="that of the network"
+        suggestions={interfaceNames}
         value={values.interface}
         onChange={(value) => onChange({ interface: value })}
-        hint="Only needed if the subnet is not that of an interface."
+        hint="Where the devices are, unless it is set for the whole network."
       />
       <EntriesField
         legend="Ranges"
@@ -264,7 +286,7 @@ interface ReservationFieldsProps extends EntryProps<Dhcpv6Reservation> {
   subnet: string
 }
 
-function ReservationFields({ reservation, change, isNew, submitted, names, subnet }: ReservationFieldsProps) {
+export function ReservationFields({ reservation, change, isNew, submitted, names, subnet }: ReservationFieldsProps) {
   const [mac, duid] = [reservation.mac.trim(), reservation.duid.trim()]
 
   function deviceError() {

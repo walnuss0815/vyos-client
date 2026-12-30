@@ -35,7 +35,9 @@ const SERVER_PATHS: FieldPaths<Dhcpv6ServerValues> = {
   disableRouteAutoinstall: ['disable-route-autoinstall'],
 }
 
-export const dhcpv6ServerPath = () => ['service', 'dhcpv6-server']
+/** `base` is where the services are, of the router itself or of a VRF, see
+ * VrfScope. */
+export const dhcpv6ServerPath = (base: string[]) => [...base, 'dhcpv6-server']
 
 export function parseDhcpv6Server(node: unknown): Dhcpv6ServerConfig {
   return {
@@ -45,8 +47,8 @@ export function parseDhcpv6Server(node: unknown): Dhcpv6ServerConfig {
   }
 }
 
-export function dhcpv6ServerToOps(before: Dhcpv6ServerValues, after: Dhcpv6ServerValues): ConfigOp[] {
-  return fieldOps(dhcpv6ServerPath(), before, after, SERVER_PATHS)
+export function dhcpv6ServerToOps(base: string[], before: Dhcpv6ServerValues, after: Dhcpv6ServerValues): ConfigOp[] {
+  return fieldOps(dhcpv6ServerPath(base), before, after, SERVER_PATHS)
 }
 
 // --- networks
@@ -128,7 +130,11 @@ const NETWORK_PATHS: FieldPaths<Dhcpv6NetworkValues> = {
   disabled: ['disable'],
 }
 
-export const dhcpv6NetworkPath = (name: string) => [...dhcpv6ServerPath(), 'shared-network-name', name]
+export const dhcpv6NetworkPath = (base: string[], name: string) => [
+  ...dhcpv6ServerPath(base),
+  'shared-network-name',
+  name,
+]
 
 export function parseDhcpv6Networks(server: unknown): Dhcpv6Network[] {
   return childEntries(server, 'shared-network-name').map(([name, network]) => ({
@@ -138,8 +144,13 @@ export function parseDhcpv6Networks(server: unknown): Dhcpv6Network[] {
   }))
 }
 
-export function dhcpv6NetworkToOps(name: string, before: Dhcpv6NetworkValues, after: Dhcpv6NetworkValues): ConfigOp[] {
-  return fieldOps(dhcpv6NetworkPath(name), before, after, NETWORK_PATHS, OPTION_NODES)
+export function dhcpv6NetworkToOps(
+  base: string[],
+  name: string,
+  before: Dhcpv6NetworkValues,
+  after: Dhcpv6NetworkValues,
+): ConfigOp[] {
+  return fieldOps(dhcpv6NetworkPath(base, name), before, after, NETWORK_PATHS, OPTION_NODES)
 }
 
 // --- subnets
@@ -249,7 +260,17 @@ export function blankDhcpv6Range(ranges: Dhcpv6Range[]): Dhcpv6Range {
 export const blankDhcpv6Reservation = (): Dhcpv6Reservation => ({ name: '', ...RESERVATION.blank })
 export const blankDhcpv6Delegation = (): Dhcpv6Delegation => ({ prefix: '', ...DELEGATION.blank })
 
-export const dhcpv6SubnetPath = (network: string, subnet: string) => [...dhcpv6NetworkPath(network), 'subnet', subnet]
+export const dhcpv6SubnetPath = (base: string[], network: string, subnet: string) => [
+  ...dhcpv6NetworkPath(base, network),
+  'subnet',
+  subnet,
+]
+
+export const dhcpv6ReservationPath = (base: string[], network: string, subnet: string, name: string) => [
+  ...dhcpv6SubnetPath(base, network, subnet),
+  'static-mapping',
+  name,
+]
 
 function parseSubnet(name: string, node: unknown): Dhcpv6Subnet {
   return {
@@ -263,12 +284,13 @@ function parseSubnet(name: string, node: unknown): Dhcpv6Subnet {
 
 /** `before` is undefined for a new subnet. */
 export function dhcpv6SubnetToOps(
+  base: string[],
   network: string,
   subnet: string,
   before: Dhcpv6SubnetValues | undefined,
   after: Dhcpv6SubnetValues,
 ): ConfigOp[] {
-  const path = dhcpv6SubnetPath(network, subnet)
+  const path = dhcpv6SubnetPath(base, network, subnet)
   const old = before ?? BLANK_DHCPV6_SUBNET
   // VyOS rejects an empty `prefix-delegation` node.
   const delegationOps: ConfigOp[] =
@@ -283,12 +305,22 @@ export function dhcpv6SubnetToOps(
   return [
     ...fieldOps(path, old, after, SUBNET_PATHS, OPTION_NODES),
     ...entryOps<Dhcpv6Range, 'name'>({ path: [...path, 'range'], before: old.ranges, after: after.ranges, ...RANGE }),
-    ...entryOps<Dhcpv6Reservation, 'name'>({
-      path: [...path, 'static-mapping'],
-      before: old.reservations,
-      after: after.reservations,
-      ...RESERVATION,
-    }),
+    ...dhcpv6ReservationsToOps(base, network, subnet, old.reservations, after.reservations),
     ...delegationOps,
   ]
+}
+
+export function dhcpv6ReservationsToOps(
+  base: string[],
+  network: string,
+  subnet: string,
+  before: Dhcpv6Reservation[],
+  after: Dhcpv6Reservation[],
+): ConfigOp[] {
+  return entryOps<Dhcpv6Reservation, 'name'>({
+    path: [...dhcpv6SubnetPath(base, network, subnet), 'static-mapping'],
+    before,
+    after,
+    ...RESERVATION,
+  })
 }

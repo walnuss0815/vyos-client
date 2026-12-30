@@ -24,8 +24,8 @@ export function useDHCPLeases(running: boolean, vrf = '') {
 }
 
 /** Like useDHCPLeases, with the addresses and delegated prefixes of IPv6. */
-export function useDhcpv6Leases(running: boolean) {
-  return useLeases(['dhcpv6-leases'], getDhcpv6Leases, running)
+export function useDhcpv6Leases(running: boolean, vrf = '') {
+  return useLeases(['dhcpv6-leases', vrf], () => getDhcpv6Leases(vrf), running)
 }
 
 /** What the router itself has got from DHCP servers, for all interfaces. */
