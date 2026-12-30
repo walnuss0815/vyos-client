@@ -118,6 +118,14 @@ describe('isMaskedPath', () => {
     expect(isMaskedPath(['container', 'name', 'web', 'environment', 'default._domainkey', 'value'])).toBe(true)
   })
 
+  it('masks the passwords of RIP, but not the name of the key for an RPKI cache', () => {
+    const authentication = ['protocols', 'rip', 'interface', 'eth1', 'authentication']
+    expect(isMaskedPath([...authentication, 'plaintext-password'])).toBe(true)
+    expect(isMaskedPath([...authentication, 'md5', '1', 'password'])).toBe(true)
+    expect(isMaskedPath(['vrf', 'name', 'red', 'protocols', 'rpki', 'cache', '192.0.2.4', 'ssh', 'key'])).toBe(false)
+    expect(isMaskedPath(['pki', 'openssh', 'cachekey', 'private', 'key'])).toBe(true)
+  })
+
   it('only checks the immediate second-to-last segment, not any ancestor further up', () => {
     expect(isMaskedPath(['container', 'name', 'my-secret-app', 'environment', 'TZ', 'value'])).toBe(false)
   })

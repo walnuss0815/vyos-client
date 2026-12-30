@@ -72,3 +72,58 @@ func (s *Server) handleIGMPProxyStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, status)
 }
+
+type ripNeighborsResponse struct {
+	Neighbors []vyos.RIPNeighbor `json:"neighbors"`
+}
+
+func (s *Server) handleRIPNeighbors(w http.ResponseWriter, r *http.Request) {
+	neighbors, err := s.VyOS.ShowRIPNeighbors(r.Context())
+	if err != nil {
+		s.handleVyOSError(w, "fetching the RIP neighbors", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, ripNeighborsResponse{Neighbors: neighbors})
+}
+
+func (s *Server) handleRIPngNeighbors(w http.ResponseWriter, r *http.Request) {
+	neighbors, err := s.VyOS.ShowRIPngNeighbors(r.Context())
+	if err != nil {
+		s.handleVyOSError(w, "fetching the RIPng neighbors", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, ripNeighborsResponse{Neighbors: neighbors})
+}
+
+type babelNeighborsResponse struct {
+	Neighbors []vyos.BabelNeighbor `json:"neighbors"`
+}
+
+func (s *Server) handleBabelNeighbors(w http.ResponseWriter, r *http.Request) {
+	neighbors, err := s.VyOS.ShowBabelNeighbors(r.Context())
+	if err != nil {
+		s.handleVyOSError(w, "fetching the Babel neighbors", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, babelNeighborsResponse{Neighbors: neighbors})
+}
+
+type rpkiConnectionsResponse struct {
+	Connected []vyos.RPKIConnection `json:"connected"`
+}
+
+// handleRPKIConnections returns the RPKI caches that are connected in
+// ?vrf=..., or outside of any VRF.
+func (s *Server) handleRPKIConnections(w http.ResponseWriter, r *http.Request) {
+	vrf := r.URL.Query().Get("vrf")
+	if vrf != "" && !vyos.IsVRFName(vrf) {
+		writeError(w, http.StatusBadRequest, "invalid VRF name")
+		return
+	}
+	connected, err := s.VyOS.ShowRPKIConnections(r.Context(), vrf)
+	if err != nil {
+		s.handleVyOSError(w, "fetching the RPKI connections", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, rpkiConnectionsResponse{Connected: connected})
+}

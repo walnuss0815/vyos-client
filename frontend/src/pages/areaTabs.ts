@@ -142,7 +142,11 @@ export const MORE_PAGES = {
   ],
   protocols: [
     { to: '/protocols/more/bfd', title: 'BFD' },
+    { to: '/protocols/more/rip', title: 'RIP' },
+    { to: '/protocols/more/ripng', title: 'RIPng' },
+    { to: '/protocols/more/babel', title: 'Babel' },
     { to: '/protocols/more/igmp-proxy', title: 'IGMP proxy' },
+    { to: '/protocols/more/rpki', title: 'RPKI' },
   ],
   system: [
     { to: '/system/more/tasks', title: 'Scheduled tasks' },

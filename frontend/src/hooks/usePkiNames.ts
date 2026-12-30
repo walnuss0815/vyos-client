@@ -11,6 +11,8 @@ interface PkiNames {
   publicKeys: string[]
   dhParams: string[]
   opensshKeys: string[]
+  /** Those of `opensshKeys` with their private key. */
+  opensshKeyPairs: string[]
   /** The shared secrets of OpenVPN. */
   openvpnKeys: string[]
   /** Those of `certificates` whose private key has a passphrase. */
@@ -34,6 +36,11 @@ export function usePkiNames(): PkiNames {
       ({ name }) => pkiKeyPairPath(name),
     )
 
+    const opensshKeys = rows(
+      (pki) => parsePKIConfig(pki).opensshKeys,
+      ({ name }) => pkiOpensshPath(name),
+    )
+
     return {
       certificates: names(
         certificates,
@@ -55,13 +62,8 @@ export function usePkiNames(): PkiNames {
         ),
         () => true,
       ),
-      opensshKeys: names(
-        rows(
-          (pki) => parsePKIConfig(pki).opensshKeys,
-          ({ name }) => pkiOpensshPath(name),
-        ),
-        ({ hasPublicKey }) => hasPublicKey,
-      ),
+      opensshKeys: names(opensshKeys, ({ hasPublicKey }) => hasPublicKey),
+      opensshKeyPairs: names(opensshKeys, ({ hasPublicKey, hasPrivateKey }) => hasPublicKey && hasPrivateKey),
       openvpnKeys: names(
         rows(parseOpenvpnKeys, ({ name }) => openvpnKeyPath(name)),
         ({ hasKey }) => hasKey,
