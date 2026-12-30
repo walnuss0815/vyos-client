@@ -39,6 +39,9 @@ export const handlers = [
     })
   }),
 
+  // So tests see all fields.
+  http.get('/api/config/options', () => HttpResponse.json({ version: '1.5-rolling', options: null })),
+
   http.get('/api/config/set-commands', () => {
     return HttpResponse.json({ text: "set system host-name 'test-router'\n" })
   }),

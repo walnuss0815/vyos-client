@@ -1,5 +1,6 @@
 import { apiRequest } from './api'
 import type { AddressConnection } from './diagnosticsApi'
+import type { OptionTree } from './routerOptions'
 import type { AccelPppKind } from './vpnAccelPppForm'
 
 export interface LoginResponse {
@@ -31,6 +32,18 @@ export function getConfigTree(path: string[] = [], signal?: AbortSignal): Promis
     signal,
     query: { path: path.length ? path.join(',') : undefined },
   })
+}
+
+export interface RouterOptionsResponse {
+  /** Of VyOS, or empty if the backend doesn't know it yet. */
+  version: string
+  /** Null if VyOS has no list that the backend can read. */
+  options: OptionTree | null
+}
+
+/** All configuration options that this version of VyOS has. */
+export function getRouterOptions(signal?: AbortSignal): Promise<RouterOptionsResponse> {
+  return apiRequest<RouterOptionsResponse>('/api/config/options', { signal })
 }
 
 export interface SetCommandsResponse {

@@ -410,6 +410,12 @@ makes the whole commit fail. So the app asks the router for its own list,
   form, or has fewer than 1,000 options. The log has one warning with the
   reason, but nothing from the file. The app tries again every minute, 10
   times, and then only when the version changes.
+- **In the browser**, `useRouterOptions` loads the list once after signing in,
+  after the system info, because only that tells the backend about an update. It
+  loads it again when the app gets a system info with another version. Until
+  then, `has` says yes to every option. Pages wait for the list together with
+  their configuration (`LoadState`), but not longer than 3 seconds. A page that is
+  opened later asks again for a list that was missing.
 
 ### Problems below every page
 
