@@ -35,6 +35,7 @@ import {
   locatorToOps,
   locatorUses,
   nextIndex,
+  openLocators,
   parseLocators,
   parseSegmentLists,
   parseSegmentRouting,
@@ -210,6 +211,8 @@ interface LocatorsProps {
 
 function Locators({ locators, warning, loading, emptyParent }: LocatorsProps) {
   const isRunning = locators.some(({ queued }) => queued !== 'new')
+  const firewall = useQueuedConfig('firewall')
+  const { open } = firewall.node((tree) => ({ open: openLocators(keptEntries(locators), tree) }), ['firewall'])
   const query = useLiveState({
     queryKey: ['srv6-locators'],
     queryFn: getSrv6Locators,
@@ -253,10 +256,10 @@ function Locators({ locators, warning, loading, emptyParent }: LocatorsProps) {
         </Anchor>{' '}
         and {isisLink} use a locator by its name, also in VRFs.
       </Text>
-      {locators.length > 0 && (
+      {(firewall.loaded || firewall.isError) && open.length > 0 && (
         <Alert color="yellow" py="xs" mb="md" title="Keep out segments from others">
-          Whoever can send packets to the prefix of a locator can get into the VRFs behind it, on every interface. Drop
-          these packets on the interfaces to customers and the internet, in the raw IPv6 ruleset{' '}
+          Whoever can send packets to {open.join(' or ')} can get into the VRFs behind the locator, on every interface.
+          Drop these packets on the interfaces to customers and the internet, in the raw IPv6 ruleset{' '}
           <Anchor component={Link} to="/firewall/rulesets/ipv6/raw/prerouting" inherit>
             Prerouting
           </Anchor>

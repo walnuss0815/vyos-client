@@ -158,9 +158,20 @@ const activeFilters = (values: LdpFamily): string[][] =>
     values.transportAddress.trim() && networks.trim() ? [networks.trim(), neighbors.trim()] : [],
   )
 
-/** Which sessions end when the settings change: "all", or those over the
- * families in the list. Other settings don't end any. */
-export function endedSessions(before: LdpSettings, after: LdpSettings): 'all' | (typeof LDP_FAMILIES)[number][] {
+/** Sessions that end: those over a family, with neighbors that have both
+ * families, or with neighbors that are only reached over other routers. */
+export type EndedSessions = 'all' | ('ipv4' | 'ipv6' | 'bothFamilies' | 'targeted')[]
+
+const hasBothFamilies = ({ ipv4, ipv6 }: LdpSettings) => !!ipv4.transportAddress.trim() && !!ipv6.transportAddress.trim()
+
+/** Whether the choices that neighbors with both families have to share change.
+ * They stay disconnected until both sides have the same. */
+export const changesSharedChoice = (before: LdpSettings, after: LdpSettings): boolean =>
+  hasBothFamilies(before) && (before.preferIpv4 !== after.preferIpv4 || before.ciscoInterop !== after.ciscoInterop)
+
+/** Which sessions end when the settings change, some of them only after the
+ * hold time. Other settings don't end any. */
+export function endedSessions(before: LdpSettings, after: LdpSettings): EndedSessions {
   const isAll =
     before.routerId !== after.routerId.trim() ||
     before.orderedControl !== after.orderedControl ||
@@ -168,10 +179,21 @@ export function endedSessions(before: LdpSettings, after: LdpSettings): 'all' | 
       (family) => JSON.stringify(activeFilters(before[family])) !== JSON.stringify(activeFilters(after[family])),
     )
   if (isAll) return 'all'
-  return LDP_FAMILIES.filter((family) => {
-    const address = before[family].transportAddress
-    return address !== '' && address !== after[family].transportAddress.trim()
-  })
+
+  const used = LDP_FAMILIES.filter((family) => before[family].transportAddress)
+  const losesTargeted = used.some(
+    (family) =>
+      (before[family].targetedAccept && !after[family].targetedAccept) ||
+      before[family].targetedNeighbors.some((address) => !after[family].targetedNeighbors.includes(address)),
+  )
+  // Neighbors see from the hellos whether this router has one family or both.
+  const changesBoth =
+    changesSharedChoice(before, after) || (used.length > 0 && hasBothFamilies(before) !== hasBothFamilies(after))
+  return [
+    ...used.filter((family) => before[family].transportAddress !== after[family].transportAddress.trim()),
+    ...(changesBoth ? (['bothFamilies'] as const) : []),
+    ...(losesTargeted ? (['targeted'] as const) : []),
+  ]
 }
 
 export interface LdpStart {

@@ -1726,7 +1726,13 @@ works.
   neighbors is ignored without one for the networks. LDP only knows lists with numbers.
 - These end all LDP sessions, over IPv4 and IPv6: another router ID, ordered control, and a
   change of a filter for networks of either family. Another transport address ends those of its
-  family, and a change of a neighbor's options that with the neighbor. The other options don't.
+  family, and a change of a neighbor's options that with the neighbor.
+- With a neighbor that has IPv4 and IPv6, a session also ends when this router gets a second
+  transport address or loses one of two, partly only after the hold time of 15 seconds. After
+  a change of `transport-prefer-ipv4` or `cisco-interop-tlv`, it stays down until both sides
+  have the same. For a router with one family, these two change nothing.
+- A session without a common interface ends when the `targeted-neighbor` address or `enable`
+  behind it is removed.
 - The filters for IPv6 come back when the IPv6 transport address is removed together with them
   and added again later, until the next change of a routing protocol.
 - FRR of 2025.11 rejects `ttl-security disable`. It rejects spaces in a password and cuts it

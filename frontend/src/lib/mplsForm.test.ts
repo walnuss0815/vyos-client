@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   blankLdpNeighbor,
+  changesSharedChoice,
   endedSessions,
   endsNeighborSession,
   isFamilyUnused,
@@ -142,7 +143,6 @@ describe('LDP', () => {
     expect(endedSessions(before, before)).toEqual([])
     expect(endedSessions(before, { ...before, routerId: '10.255.0.9' })).toBe('all')
     expect(endedSessions(before, { ...before, orderedControl: true })).toBe('all')
-    expect(endedSessions(before, { ...before, preferIpv4: true, ciscoInterop: true })).toEqual([])
     expect(change('ipv4', { importNetworks: '10' })).toBe('all')
     expect(change('ipv6', { exportNetworks: '20' })).toBe('all')
     expect(change('ipv4', { importNetworks: '10', importNeighbors: '11' })).toBe('all')
@@ -150,9 +150,22 @@ describe('LDP', () => {
     expect(change('ipv4', { importNeighbors: '10' })).toEqual([])
     expect(change('ipv4', { allocate: '10', explicitNull: true, helloInterval: '4', targetedAccept: true })).toEqual([])
     expect(change('ipv4', { transportAddress: '10.255.0.3' })).toEqual(['ipv4'])
-    expect(change('ipv6', { transportAddress: '' })).toEqual(['ipv6'])
+    expect(change('ipv6', { transportAddress: '' })).toEqual(['ipv6', 'bothFamilies'])
     const only4 = { ...before, ipv6: blank.ipv6 }
-    expect(endedSessions(only4, before)).toEqual([])
+    expect(endedSessions(only4, before)).toEqual(['bothFamilies'])
+    expect(endedSessions(blank, { ...blank, ipv6: before.ipv6 })).toEqual([])
+    for (const choice of [{ preferIpv4: true }, { ciscoInterop: true }]) {
+      expect(endedSessions(before, { ...before, ...choice })).toEqual(['bothFamilies'])
+      expect(changesSharedChoice(before, { ...before, ...choice })).toBe(true)
+      expect(endedSessions(only4, { ...only4, ...choice })).toEqual([])
+      expect(changesSharedChoice(only4, { ...only4, ...choice })).toBe(false)
+    }
+    const targeted = { ...only4, ipv4: { ...only4.ipv4, targetedAccept: true, targetedNeighbors: ['10.255.0.8'] } }
+    const changeTargeted = (values: object) => endedSessions(targeted, { ...targeted, ipv4: { ...targeted.ipv4, ...values } })
+    expect(endedSessions(only4, targeted)).toEqual([])
+    expect(changeTargeted({ targetedNeighbors: ['10.255.0.8', '10.255.0.9'], targetedInterval: '7' })).toEqual([])
+    expect(changeTargeted({ targetedNeighbors: ['10.255.0.9'] })).toEqual(['targeted'])
+    expect(changeTargeted({ targetedAccept: false })).toEqual(['targeted'])
     expect(endedSessions(only4, { ...only4, ipv6: { ...blank.ipv6, importNetworks: '20' } })).toEqual([])
   })
 

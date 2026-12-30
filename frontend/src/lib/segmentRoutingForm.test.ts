@@ -8,6 +8,7 @@ import {
   locatorToOps,
   locatorUses,
   nextIndex,
+  openLocators,
   parseLocators,
   parseSegmentLists,
   parseSegmentRouting,
@@ -104,6 +105,18 @@ describe('SRv6', () => {
     expect(locatorUses(config, 'OTHER')).toEqual([])
     expect(locatorUses(undefined, 'MAIN')).toEqual([])
   })
+})
+
+it('finds locators that no firewall rule protects', () => {
+  const locators = parseLocators(PROTOCOLS)
+  const open = (...rules: object[]) =>
+    openLocators(locators, { ipv6: { prerouting: { raw: { rule: Object.fromEntries(rules.map((rule, i) => [i + 1, rule])) } } } })
+  const rule = { action: 'drop', destination: { address: '2001:0DB8:a:0::/48' }, 'inbound-interface': { name: 'eth0' } }
+  expect(open()).toEqual(['2001:db8:a::/48'])
+  expect(open(rule)).toEqual([])
+  expect(open({ ...rule, disable: {} }, { ...rule, action: 'accept' })).toEqual(['2001:db8:a::/48'])
+  expect(open({ ...rule, destination: { address: '2001:db8:b::/48' } }, { action: 'drop' })).toEqual(['2001:db8:a::/48'])
+  expect(openLocators(locators, undefined)).toEqual(['2001:db8:a::/48'])
 })
 
 describe('segment lists', () => {

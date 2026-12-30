@@ -2,6 +2,7 @@ import { Alert, SimpleGrid, Stack, Text } from '@mantine/core'
 import { ipAddressError, numberError } from '../../lib/fieldChecks'
 import { fieldOf, type FormState } from '../../lib/formFields'
 import {
+  changesSharedChoice,
   endedSessions,
   isFamilyUnused,
   LDP_FAMILIES,
@@ -76,14 +77,23 @@ export default function LdpSettingsForm({ ldp }: { ldp: QueuedNode<Ldp> }) {
   )
 }
 
+const ENDED = {
+  ipv4: 'over IPv4',
+  ipv6: 'over IPv6',
+  bothFamilies: 'with neighbors that have both IPv4 and IPv6',
+  targeted: 'with neighbors that are only reached over other routers',
+}
+
 function SessionsNote({ before, after }: { before: LdpSettings; after: LdpSettings }) {
   const ended = endedSessions(before, after)
   if (ended.length === 0) return null
-  const sessions = ended === 'all' ? 'all LDP sessions' : `the LDP sessions over ${ended.map((family) => NAMES[family]).join(' and ')}`
+  const sessions = ended === 'all' ? 'all LDP sessions' : `the LDP sessions ${ended.map((kind) => ENDED[kind]).join(' and ')}`
   return (
     <Alert color="yellow" py="xs">
       The commit ends {sessions}. The labels from these neighbors are missing until they are connected again, and VPNs of
       BGP that need them are interrupted.
+      {changesSharedChoice(before, after) &&
+        ' Neighbors with IPv4 and IPv6 stay disconnected until they have the same choice under More options.'}
     </Alert>
   )
 }

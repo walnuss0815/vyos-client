@@ -78,7 +78,7 @@ export function LdpRouterIdField({ value, submitted, ...props }: LdpRouterIdFiel
       placeholder="10.255.0.1"
       value={value}
       error={(submitted && !value.trim() && 'Enter a router ID.') || ipAddressError(value, 'IPv4')}
-      hint="Identifies this router, so it has to be unique in the network. Usually the same as the transport address. A change restarts all sessions."
+      hint="Identifies this router, so it has to be unique in the network. Usually the same as the transport address."
       {...props}
     />
   )
