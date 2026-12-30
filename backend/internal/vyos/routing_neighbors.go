@@ -83,8 +83,8 @@ func (c *Client) ShowBGPNeighbors(ctx context.Context) ([]BGPNeighbor, error) {
 	return neighbors, nil
 }
 
-// OSPFNeighbor is the live state of one neighbor of OSPF or OSPFv3 in the
-// default VRF. A router has several if it is on several interfaces.
+// OSPFNeighbor is the live state of one neighbor of OSPF or OSPFv3. A router
+// has several if it is on several interfaces.
 type OSPFNeighbor struct {
 	// RouterID is empty for a configured neighbor that hasn't answered yet.
 	RouterID  string `json:"routerId"`
@@ -98,13 +98,29 @@ type OSPFNeighbor struct {
 	StateFor string `json:"stateFor,omitempty"`
 }
 
-// ShowOSPFNeighbors returns ErrNotConfigured if OSPF doesn't run.
-func (c *Client) ShowOSPFNeighbors(ctx context.Context) ([]OSPFNeighbor, error) {
-	text, err := c.Show(ctx, []string{"ip", "ospf", "neighbor", "json"})
+// ospfNeighborCommand asks for the neighbors in a VRF, or with "" for those of
+// the router itself.
+func ospfNeighborCommand(vrf string, protocol ...string) ([]string, error) {
+	if vrf == "" {
+		return append(protocol, "neighbor"), nil
+	}
+	if !IsVRFName(vrf) {
+		return nil, fmt.Errorf("vyos: invalid VRF name %q", vrf)
+	}
+	return append(protocol, "vrf", vrf, "neighbor"), nil
+}
+
+// ShowOSPFNeighbors returns ErrNotConfigured if OSPF doesn't run in the VRF.
+func (c *Client) ShowOSPFNeighbors(ctx context.Context, vrf string) ([]OSPFNeighbor, error) {
+	command, err := ospfNeighborCommand(vrf, "ip", "ospf")
 	if err != nil {
 		return nil, err
 	}
-	var raw struct {
+	text, err := c.Show(ctx, append(command, "json"))
+	if err != nil {
+		return nil, err
+	}
+	type answer struct {
 		Neighbors map[string][]struct {
 			// State is the state and the role, such as "Full/DR" or "Full/-".
 			State     string `json:"nbrState"`
@@ -112,7 +128,15 @@ func (c *Client) ShowOSPFNeighbors(ctx context.Context) ([]OSPFNeighbor, error) 
 			Interface string `json:"ifaceName"`
 		} `json:"neighbors"`
 	}
-	if err := json.Unmarshal([]byte(text), &raw); err != nil {
+	var raw answer
+	if vrf == "" {
+		err = json.Unmarshal([]byte(text), &raw)
+	} else {
+		var vrfs map[string]answer
+		err = json.Unmarshal([]byte(text), &vrfs)
+		raw = vrfs[vrf]
+	}
+	if err != nil {
 		return nil, fmt.Errorf("vyos: decoding OSPF neighbors: %w", err)
 	}
 	if raw.Neighbors == nil {
@@ -132,10 +156,14 @@ func (c *Client) ShowOSPFNeighbors(ctx context.Context) ([]OSPFNeighbor, error) 
 	return neighbors, nil
 }
 
-// ShowOSPFv3Neighbors returns ErrNotConfigured if OSPFv3 doesn't run. VyOS
-// has no JSON for this command.
-func (c *Client) ShowOSPFv3Neighbors(ctx context.Context) ([]OSPFNeighbor, error) {
-	text, err := c.Show(ctx, []string{"ipv6", "ospfv3", "neighbor"})
+// ShowOSPFv3Neighbors returns ErrNotConfigured if OSPFv3 doesn't run in the
+// VRF. VyOS has no JSON for this command.
+func (c *Client) ShowOSPFv3Neighbors(ctx context.Context, vrf string) ([]OSPFNeighbor, error) {
+	command, err := ospfNeighborCommand(vrf, "ipv6", "ospfv3")
+	if err != nil {
+		return nil, err
+	}
+	text, err := c.Show(ctx, command)
 	if err != nil {
 		return nil, err
 	}

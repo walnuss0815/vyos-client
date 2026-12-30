@@ -1,6 +1,10 @@
 import { Badge, Button, Fieldset, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
+import { useInterfaceNames } from '../../hooks/useInterfaceNames'
+import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { asString, child } from '../../lib/configTree'
 import { newNameError, numberError } from '../../lib/fieldChecks'
+import { interfaceNode } from '../../lib/interfaceParse'
 import {
   blankOspfInterface,
   OSPF_NETWORK_TYPES,
@@ -10,7 +14,6 @@ import {
   type OspfArea,
   type OspfInterface,
   type OspfInterfaceValues,
-  type OspfVersion,
 } from '../../lib/ospfForm'
 import type { Queued } from '../../lib/queuedRows'
 import { compareNames } from '../../lib/sortable'
@@ -18,26 +21,26 @@ import { queueChanges } from '../../store/pendingChanges'
 import CheckField from '../CheckField'
 import DataTable, { type Column } from '../DataTable'
 import DeleteAction from '../DeleteAction'
-import EntriesField from '../EntriesField'
+import OptionGroup from '../bgp/OptionGroup'
 import FormDrawer from '../FormDrawer'
-import InterfaceField from '../InterfaceField'
+import BfdProfileField from '../routing/BfdProfileField'
 import RowAction from '../RowAction'
-import SecretField from '../SecretField'
 import Section from '../Section'
 import SelectField from '../SelectField'
 import SuggestField from '../SuggestField'
 import TextField from '../TextField'
+import OspfAuthenticationFields from './OspfAuthenticationFields'
+import type { OspfScope } from './OspfProcess'
 
-interface OspfInterfaceSectionProps {
-  version: OspfVersion
-  /** Such as "OSPFv3". */
-  name: string
+interface OspfInterfaceSectionProps extends OspfScope {
+  /** Whether only interfaces marked as never passive have neighbors. */
+  passiveByDefault: boolean
   areas: Queued<OspfArea>[]
   interfaces: Queued<OspfInterface>[]
 }
 
 export default function OspfInterfaceSection(props: OspfInterfaceSectionProps) {
-  const { version, name, interfaces } = props
+  const { base, version, name, place, passiveByDefault, interfaces } = props
   const [form, setForm] = useState<{ iface?: OspfInterface }>()
 
   const columns: Column<OspfInterface>[] = [
@@ -61,15 +64,17 @@ export default function OspfInterfaceSection(props: OspfInterfaceSectionProps) {
         rows={interfaces}
         rowKey={(iface) => iface.name}
         columns={columns}
-        badges={(iface) => iface.passive && <Badge color="gray">Passive</Badge>}
+        badges={(iface) =>
+          (iface.passive || (passiveByDefault && !iface.neverPassive)) && <Badge color="gray">Passive</Badge>
+        }
         actions={(iface) => {
-          const target = `${name} interface ${iface.name}`
+          const target = `${name} interface ${iface.name}${place}`
           return (
             <>
               {iface.queued !== 'deleted' && (
                 <RowAction kind="edit" target={target} onClick={() => setForm({ iface })} />
               )}
-              <DeleteAction row={iface} path={ospfInterfacePath(version, iface.name)} target={target} />
+              <DeleteAction row={iface} path={ospfInterfacePath(base, version, iface.name)} target={target} />
             </>
           )
         }}
@@ -92,13 +97,17 @@ interface InterfaceFormProps extends OspfInterfaceSectionProps {
   onClose: () => void
 }
 
-function InterfaceForm({ version, name, areas, interfaces, iface, onClose }: InterfaceFormProps) {
+function InterfaceForm({ base, vrf, version, name, place, areas, interfaces, iface, onClose }: InterfaceFormProps) {
   const [ifaceInput, setIfaceInput] = useState(iface?.name ?? '')
   const [values, setValues] = useState<OspfInterfaceValues>(iface ?? blankOspfInterface())
 
+  const interfaceNames = useInterfaceNames()
+  const { tree } = useQueuedConfig('interfaces').node((tree) => ({ tree }), ['interfaces'])
+
+  const isIpv4 = version === 'ospf'
   const ifaceName = ifaceInput.trim()
-  const ops = ospfInterfaceToOps(version, ifaceName, iface, values)
-  const path = ospfInterfacePath(version, ifaceName)
+  const ops = ospfInterfaceToOps(base, version, ifaceName, iface, values)
+  const path = ospfInterfacePath(base, version, ifaceName)
   const withNetworks = areas.filter((area) => area.networks.length > 0 && area.queued !== 'deleted')
 
   function field<K extends keyof OspfInterfaceValues>(key: K) {
@@ -116,31 +125,34 @@ function InterfaceForm({ version, name, areas, interfaces, iface, onClose }: Int
     return area && ospfAreaIdError(area)
   }
 
-  function keyIdError(id: string, index: number, submitted: boolean) {
-    if (!id.trim()) return submitted && 'Enter a number.'
-    if (values.keys.findIndex((key) => key.id.trim() === id.trim()) !== index) return `Key ${id.trim()} exists already.`
-    return numberError(id, 1, 255)
+  const vrfOf = (iface: string) => asString(child(interfaceNode(iface, tree), 'vrf')) ?? ''
+
+  function nameError() {
+    if (!ifaceName) return 'Enter an interface.'
+    const isOutside = vrf && interfaceNode(ifaceName, tree) !== undefined && vrfOf(ifaceName) !== vrf
+    return isOutside ? `${ifaceName} doesn't belong to VRF ${vrf}.` : newNameError(ifaceName, interfaces)
   }
 
   return (
     <FormDrawer
-      title={iface ? `Edit ${name} interface ${ifaceName}` : `Add ${name} interface`}
+      title={iface ? `Edit ${name} interface ${ifaceName}${place}` : `Add ${name} interface${place}`}
       dirty={iface ? ops.length > 0 : ifaceName !== '' || ops.length > 1}
-      onSubmit={() => queueChanges(ops, { kind: iface ? 'changed' : 'new', text: `${name} interface ${ifaceName}` })}
+      onSubmit={() => queueChanges(ops, { kind: iface ? 'changed' : 'new', text: `${name} interface ${ifaceName}${place}` })}
       onClose={onClose}
     >
       {(submitted) => (
         <Stack gap="sm">
           <SimpleGrid cols={2} spacing="xs">
-            <InterfaceField
+            <SuggestField
               label="Interface"
               required={!iface}
               data-autofocus={iface ? undefined : true}
               disabled={!!iface}
               placeholder="eth1"
+              suggestions={interfaceNames.filter((other) => vrfOf(other) === vrf)}
               value={ifaceInput}
               onChange={setIfaceInput}
-              error={!iface && (submitted || ifaceName) && interfaceError(ifaceName, interfaces)}
+              error={!iface && (submitted || ifaceName) && nameError()}
             />
             <SuggestField
               label="Area"
@@ -187,9 +199,13 @@ function InterfaceForm({ version, name, areas, interfaces, iface, onClose }: Int
                 <TextField
                   label="Dead interval (seconds)"
                   inputMode="numeric"
-                  placeholder="40"
+                  placeholder={values.helloMultiplier.trim() ? '1' : '40'}
                   {...field('deadInterval')}
-                  error={numberError(values.deadInterval, 1, 65535)}
+                  error={
+                    values.deadInterval.trim() && values.helloMultiplier.trim()
+                      ? 'Leave this empty: with several hellos per second, it is always 1 second.'
+                      : numberError(values.deadInterval, 1, 65535)
+                  }
                   hint="How long a neighbor can be silent before it counts as down. Has to be the same on all routers of the link."
                 />
               </SimpleGrid>
@@ -202,9 +218,18 @@ function InterfaceForm({ version, name, areas, interfaces, iface, onClose }: Int
               />
               <CheckField
                 label="Passive"
-                {...field('passive')}
+                value={values.passive}
+                onChange={(passive) => setValues((v) => ({ ...v, passive, neverPassive: v.neverPassive && !passive }))}
                 hint="Announces the network of the interface, but looks for no neighbors there. For networks without other routers."
               />
+              {isIpv4 && (
+                <CheckField
+                  label="Never passive"
+                  value={values.neverPassive}
+                  onChange={(neverPassive) => setValues((v) => ({ ...v, neverPassive, passive: v.passive && !neverPassive }))}
+                  hint="An exception if the settings make all interfaces passive."
+                />
+              )}
               <CheckField
                 label="Ignore different MTUs"
                 {...field('mtuIgnore')}
@@ -215,93 +240,117 @@ function InterfaceForm({ version, name, areas, interfaces, iface, onClose }: Int
                 {...field('bfd')}
                 hint="Notices a lost neighbor within a second. The neighbor needs it too."
               />
+              {values.bfd && <BfdProfileField {...field('bfdProfile')} />}
             </Stack>
           </Fieldset>
 
-          {version === 'ospf' && (
+          {isIpv4 && (
             <Fieldset legend="Authentication">
-              <Stack gap="xs">
-                <SelectField
-                  label="Method"
-                  options={['plaintext-password', 'md5', 'null']}
-                  empty="As set for the area"
-                  {...field('authentication')}
-                  hint="Has to be the same on all routers of the link. Null switches it off for this interface; older versions of VyOS don't have it."
-                />
-                {values.authentication === 'plaintext-password' && (
-                  <SecretField
-                    label="Password"
-                    required
-                    {...field('password')}
-                    isSet={!!iface?.hasPassword}
-                    path={[...path, 'authentication', 'plaintext-password']}
-                    error={
-                      secretError(values.password, 8) ??
-                      (submitted && isMissing(values.password, !!iface?.hasPassword) && 'Enter a password.')
-                    }
-                    hint="Up to 8 characters."
-                  />
-                )}
-                {values.authentication === 'md5' && (
-                  <EntriesField
-                    legend="Keys"
-                    entryName="key"
-                    {...field('keys')}
-                    entries={values.keys}
-                    blank={() => ({ id: nextKeyId(values.keys), key: undefined })}
-                    error={submitted && values.keys.length === 0 && 'Add at least one key.'}
-                  >
-                    {(key, updateKey, isNew) => {
-                      const isSet = !isNew && !!iface?.keys.some((other) => other.id === key.id)
-                      return (
-                        <Stack gap="xs">
-                          <TextField
-                            label="Key ID"
-                            inputMode="numeric"
-                            disabled={!isNew}
-                            value={key.id}
-                            onChange={(id) => updateKey({ id })}
-                            error={keyIdError(key.id, values.keys.indexOf(key), submitted)}
-                            hint="The same key needs the same ID on all routers of the link."
-                          />
-                          <SecretField
-                            label="Key"
-                            required
-                            value={key.key}
-                            onChange={(value) => updateKey({ key: value })}
-                            isSet={isSet}
-                            path={[...path, 'authentication', 'md5', 'key-id', key.id, 'md5-key']}
-                            error={
-                              secretError(key.key, 16) ??
-                              (submitted && isMissing(key.key, isSet) && 'Enter a key, or remove the entry.')
-                            }
-                            hint="Up to 16 characters. To change it without an interruption, first add a new key on all routers, then remove the old one."
-                          />
-                        </Stack>
-                      )
-                    }}
-                  </EntriesField>
-                )}
-              </Stack>
+              <OspfAuthenticationFields
+                values={values}
+                onChange={(changed) => setValues((v) => ({ ...v, ...changed }))}
+                submitted={submitted}
+                saved={iface}
+                path={[...path, 'authentication']}
+                empty="As set for the area"
+                hint="Has to be the same on all routers of the link. Null switches it off for this interface; older versions of VyOS don't have it."
+              />
             </Fieldset>
+          )}
+
+          <OptionGroup
+            legend="More timers"
+            values={values}
+            keys={['helloMultiplier', 'retransmitInterval', 'retransmitWindow', 'transmitDelay']}
+          >
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+              <TextField
+                label="Retransmit interval (seconds)"
+                inputMode="numeric"
+                placeholder="5"
+                {...field('retransmitInterval')}
+                error={numberError(values.retransmitInterval, 1, 65535)}
+                hint="How long to wait for a confirmation before something is sent again."
+              />
+              <TextField
+                label="Transmit delay (seconds)"
+                inputMode="numeric"
+                placeholder="1"
+                {...field('transmitDelay')}
+                error={numberError(values.transmitDelay, 1, 65535)}
+                hint="How long packets take over the link. Only for very slow ones."
+              />
+              {isIpv4 && (
+                <>
+                  <TextField
+                    label="Retransmit window (ms)"
+                    inputMode="numeric"
+                    placeholder="50"
+                    {...field('retransmitWindow')}
+                    error={numberError(values.retransmitWindow, 20, 1000)}
+                    hint="What is due within this time is sent again together."
+                  />
+                  <TextField
+                    label="Hellos per second"
+                    inputMode="numeric"
+                    placeholder="none"
+                    {...field('helloMultiplier')}
+                    error={numberError(values.helloMultiplier, 1, 10)}
+                    hint="Notices a lost neighbor after 1 second, without BFD. Replaces the hello and dead interval, and all routers of the link need a dead interval of 1 second."
+                  />
+                </>
+              )}
+            </SimpleGrid>
+          </OptionGroup>
+
+          {isIpv4 ? (
+            <OptionGroup legend="More options" values={values} keys={['bandwidth', 'ldpSyncOff', 'ldpSyncHolddown']}>
+              <TextField
+                label="Bandwidth (Mbit/s)"
+                inputMode="numeric"
+                placeholder="that of the interface"
+                {...field('bandwidth')}
+                error={numberError(values.bandwidth, 1, 100000)}
+                hint="Only to calculate the cost if none is set. Doesn't limit anything."
+              />
+              {!vrf && (
+                <>
+                  <TextField
+                    label="Wait for LDP (seconds)"
+                    inputMode="numeric"
+                    placeholder="as in the settings"
+                    {...field('ldpSyncHolddown')}
+                    error={numberError(values.ldpSyncHolddown, 0, 10000)}
+                    hint="For MPLS with LDP: the link is avoided until LDP is ready, but at most for this time. 0 waits without a limit."
+                  />
+                  <CheckField label="Don't wait for LDP" {...field('ldpSyncOff')} />
+                </>
+              )}
+            </OptionGroup>
+          ) : (
+            <OptionGroup legend="More options" values={values} keys={['instanceId', 'mtu']}>
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+                <TextField
+                  label="Instance ID"
+                  inputMode="numeric"
+                  placeholder="0"
+                  {...field('instanceId')}
+                  error={numberError(values.instanceId, 0, 255)}
+                  hint="Separates several OSPFv3 networks on one link. Only routers with the same ID become neighbors."
+                />
+                <TextField
+                  label="MTU for OSPFv3"
+                  inputMode="numeric"
+                  placeholder="that of the interface"
+                  {...field('mtu')}
+                  error={numberError(values.mtu, 1, 65535)}
+                  hint="At most that of the interface. A change restarts the neighbors on it, and they need the same MTU."
+                />
+              </SimpleGrid>
+            </OptionGroup>
           )}
         </Stack>
       )}
     </FormDrawer>
   )
-}
-
-const interfaceError = (name: string, interfaces: Queued<OspfInterface>[]) =>
-  name ? newNameError(name, interfaces) : 'Enter an interface.'
-
-function secretError(secret: string | null | undefined, maxLength: number) {
-  if (secret && (/\s/.test(secret) || secret.length > maxLength)) return `Up to ${maxLength} characters without spaces.`
-}
-
-const isMissing = (secret: string | null | undefined, isSet: boolean) => !secret && !isSet
-
-function nextKeyId(keys: { id: string }[]): string {
-  let id = 1
-  while (keys.some((key) => Number(key.id) === id)) id++
-  return String(id)
 }

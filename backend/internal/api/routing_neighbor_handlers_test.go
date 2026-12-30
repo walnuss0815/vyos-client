@@ -55,3 +55,21 @@ func TestRoutingNeighbors(t *testing.T) {
 		}
 	}
 }
+
+func TestOSPFNeighbors_VRF(t *testing.T) {
+	e := newTestEnv(t)
+	e.login(t)
+	e.fakeVyOS.ShowOutputs["ip ospf vrf red neighbor json"] = `{"red": {"neighbors": {}}}`
+	e.fakeVyOS.ShowOutputs["ipv6 ospfv3 vrf red neighbor"] = "Neighbor ID     Pri    DeadTime    State/IfState         Duration I/F[State]\n"
+
+	for _, version := range []string{"ospf", "ospfv3"} {
+		for query, want := range map[string]string{"red": `{"neighbors":[]}`, "a+b": `{"error":"invalid VRF name"}`} {
+			resp := e.doJSON(t, http.MethodGet, "/api/protocols/"+version+"/neighbors?vrf="+query, nil)
+			b, _ := io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
+			if got := strings.TrimSpace(string(b)); got != want {
+				t.Errorf("%s, %q: got %s, want %s", version, query, got, want)
+			}
+		}
+	}
+}

@@ -88,7 +88,7 @@ describe('policyUses', () => {
       [
         'Policy: Route map ALL rule 10',
         'BGP: Neighbor 192.0.2.1',
-        'protocols ospf access-list',
+        'Protocols: OSPF settings',
         'Protocols: OSPF area 0',
         'Interfaces: VRF ipv6',
       ],
@@ -106,4 +106,19 @@ describe('policyUses', () => {
   it('finds nothing without a configuration', () => {
     expect(policyUses(undefined, 'route-map', 'X')).toEqual([])
   })
+})
+
+it.each<[PolicyNode, string[], string]>([
+  ['route-map', ['default-information', 'originate', 'route-map'], 'OSPF settings'],
+  ['route-map', ['redistribute', 'static', 'route-map'], 'OSPF redistribution of static'],
+  ['route-map', ['redistribute', 'table', '100', 'route-map'], 'OSPF redistribution of table 100'],
+  ['access-list', ['area', '1', 'import-list'], 'OSPF area 1'],
+  ['access-list', ['area', '1', 'export-list'], 'OSPF area 1'],
+  ['access-list6', ['area', '1', 'export-list'], 'OSPFv3 area 1'],
+  ['route-map', ['redistribute', 'ripng', 'route-map'], 'OSPFv3 redistribution of ripng'],
+])('finds a %s of OSPF at %j, also in a VRF', (node, path, title) => {
+  const version = title.split(' ')[0].toLowerCase()
+  const protocols = { [version]: path.reduceRight<unknown>((value, key) => ({ [key]: value }), '10') }
+  expect(policyUses({ protocols }, node, '10')).toEqual([`Protocols: ${title}`])
+  expect(policyUses({ vrf: { name: { red: { protocols } } } }, node, '10')).toEqual([`Protocols: VRF red ${title}`])
 })

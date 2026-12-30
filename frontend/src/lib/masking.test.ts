@@ -46,6 +46,9 @@ it('masks leaves that are only secret below certain nodes', () => {
 
 it('masks every secret of the VPN servers', () => {
   for (const path of [
+    'protocols ospf area 1 virtual-link 192.0.2.2 authentication plaintext-password',
+    'protocols ospf area 1 virtual-link 192.0.2.2 authentication md5 key-id 1 md5-key',
+    'vrf name red protocols ospf area 1 virtual-link 192.0.2.2 authentication md5 key-id 1 md5-key',
     'vpn l2tp remote-access authentication radius dynamic-author key',
     'vpn sstp authentication radius server 192.0.2.9 key',
     'vpn pptp remote-access ppp-options ipv6-peer-interface-id-secret',

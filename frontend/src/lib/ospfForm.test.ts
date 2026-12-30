@@ -1,49 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import {
   blankOspfArea,
-  blankOspfDefaultRoute,
   blankOspfInterface,
+  blankOspfRange,
+  blankOspfVirtualLink,
   ospfAreaIdError,
   ospfAreaToOps,
   ospfInterfaceToOps,
-  ospfSettingsToOps,
-  parseOspf,
   parseOspfAreas,
   parseOspfInterfaces,
 } from './ospfForm'
 
-describe('settings', () => {
-  const PATH = ['protocols', 'ospf']
-
-  it('reads the distances of each version', () => {
-    const protocols = { ospfv3: { distance: { global: '90', ospfv3: { external: '95' } } } }
-    expect(parseOspf(protocols, 'ospfv3')).toMatchObject({ enabled: true, distance: '90', distanceExternal: '95' })
-    expect(parseOspf(protocols, 'ospf')).toMatchObject({ enabled: false, distance: '' })
-  })
-
-  it('knows that an empty node announces a default route', () => {
-    const before = parseOspf({ ospf: { 'default-information': { originate: {} } } }, 'ospf')
-    expect(before.defaultRoute.active).toBe(true)
-    expect(ospfSettingsToOps('ospf', before, { ...before, defaultRoute: blankOspfDefaultRoute() })).toEqual([
-      { op: 'delete', path: [...PATH, 'default-information', 'originate'] },
-    ])
-  })
-
-  it('keeps announcing it when an option goes', () => {
-    const before = parseOspf({ ospf: { 'default-information': { originate: { always: {} } } } }, 'ospf')
-    const after = { ...before, defaultRoute: { ...before.defaultRoute, always: false } }
-    expect(ospfSettingsToOps('ospf', before, after)).toEqual([
-      { op: 'delete', path: [...PATH, 'default-information', 'originate', 'always'] },
-    ])
-  })
-
-  it('leaves no empty distance behind', () => {
-    const before = parseOspf({ ospf: { distance: { ospf: { external: '95' } } } }, 'ospf')
-    expect(ospfSettingsToOps('ospf', before, { ...before, distanceExternal: '' })).toEqual([
-      { op: 'delete', path: [...PATH, 'distance', 'ospf'] },
-    ])
-  })
-})
+const BASE = ['protocols']
 
 describe('areas', () => {
   const PATH = ['protocols', 'ospf', 'area', '1']
@@ -56,33 +24,33 @@ describe('areas', () => {
       networks: ['192.0.2.0/24'],
       type: 'nssa',
       translate: 'always',
-      ranges: [{ prefix: '192.0.0.0/16', notAdvertise: false, cost: '', substitute: '' }],
+      ranges: [{ ...blankOspfRange(), prefix: '192.0.0.0/16' }],
     }
-    expect(ospfAreaToOps('ospf', '1', undefined, after)).toEqual([
+    expect(ospfAreaToOps(BASE, 'ospf', '1', undefined, after)).toEqual([
       { op: 'set', path: [...PATH, 'network'], value: '192.0.2.0/24', additive: true },
       { op: 'set', path: [...PATH, 'area-type', 'nssa'] },
       { op: 'set', path: [...PATH, 'area-type', 'nssa', 'translate'], value: 'always' },
       { op: 'set', path: [...PATH, 'range', '192.0.0.0/16'] },
     ])
-    expect(ospfAreaToOps('ospf', '1', undefined, blankOspfArea())).toEqual([{ op: 'set', path: PATH }])
+    expect(ospfAreaToOps(BASE, 'ospf', '1', undefined, blankOspfArea())).toEqual([{ op: 'set', path: PATH }])
   })
 
   it('replaces the type, without options that the new one does not have', () => {
     const before = parse({ 'area-type': { nssa: { translate: 'always', 'no-summary': {} } } })
     expect(before).toMatchObject({ type: 'nssa', translate: 'always', noSummary: true })
-    expect(ospfAreaToOps('ospf', '1', before, { ...before, type: 'stub' })).toEqual([
+    expect(ospfAreaToOps(BASE, 'ospf', '1', before, { ...before, type: 'stub' })).toEqual([
       { op: 'delete', path: [...PATH, 'area-type'] },
       { op: 'set', path: [...PATH, 'area-type', 'stub'] },
       { op: 'set', path: [...PATH, 'area-type', 'stub', 'no-summary'] },
     ])
-    expect(ospfAreaToOps('ospf', '1', before, { ...before, type: '' })).toEqual([
+    expect(ospfAreaToOps(BASE, 'ospf', '1', before, { ...before, type: '' })).toEqual([
       { op: 'delete', path: [...PATH, 'area-type'] },
     ])
   })
 
   it('changes an option of the type', () => {
     const before = parse({ 'area-type': { stub: { 'default-cost': '5' } } })
-    expect(ospfAreaToOps('ospf', '1', before, { ...before, defaultCost: '' })).toEqual([
+    expect(ospfAreaToOps(BASE, 'ospf', '1', before, { ...before, defaultCost: '' })).toEqual([
       { op: 'delete', path: [...PATH, 'area-type', 'stub', 'default-cost'] },
     ])
   })
@@ -90,9 +58,54 @@ describe('areas', () => {
   it('uses only options that OSPFv3 has', () => {
     const after = { ...blankOspfArea(), type: 'nssa', defaultCost: '5', translate: 'always', originateDefault: true }
     const path = ['protocols', 'ospfv3', 'area', '1', 'area-type', 'nssa']
-    expect(ospfAreaToOps('ospfv3', '1', undefined, after)).toEqual([
+    expect(ospfAreaToOps(BASE, 'ospfv3', '1', undefined, after)).toEqual([
       { op: 'set', path },
       { op: 'set', path: [...path, 'default-information-originate'] },
+    ])
+  })
+
+  it('leaves an area with every option as it is', () => {
+    const area = {
+      network: '192.0.2.0/24',
+      authentication: 'md5',
+      'area-type': { normal: {} },
+      range: { '10.0.0.0/8': { cost: '5', substitute: '10.0.0.0/7', advertise: {} } },
+      'import-list': '10',
+      'export-list': '20',
+      shortcut: 'default',
+      'virtual-link': {
+        '192.0.2.2': { 'hello-interval': '5', authentication: { md5: { 'key-id': { '1': { 'md5-key': '•' } } } } },
+        '192.0.2.3': { authentication: { 'plaintext-password': '•' } },
+        '192.0.2.4': {},
+      },
+    }
+    const before = parse(area)
+    expect(before).toMatchObject({ importList: '10', exportList: '20', shortcut: 'default' })
+    expect(ospfAreaToOps(BASE, 'ospf', '1', before, before)).toEqual([])
+  })
+
+  it('adds, changes and removes virtual links in a VRF', () => {
+    const base = ['vrf', 'name', 'red', 'protocols']
+    const links = [...base, 'ospf', 'area', '1', 'virtual-link']
+    const before = parse({
+      'virtual-link': {
+        '192.0.2.2': { 'dead-interval': '20', authentication: { md5: { 'key-id': { '1': { 'md5-key': '•' } } } } },
+        '192.0.2.3': {},
+      },
+    })
+    const [first] = before.virtualLinks
+    const changed = { ...first, deadInterval: '', keys: [...first.keys, { id: '2', key: 'new' }] }
+    const added = { ...blankOspfVirtualLink(), router: '192.0.2.4 ' }
+    expect(ospfAreaToOps(base, 'ospf', '1', before, { ...before, virtualLinks: [changed, added] })).toEqual([
+      { op: 'delete', path: [...links, '192.0.2.3'] },
+      { op: 'delete', path: [...links, '192.0.2.2', 'dead-interval'] },
+      { op: 'set', path: [...links, '192.0.2.2', 'authentication', 'md5', 'key-id', '2', 'md5-key'], value: 'new' },
+      { op: 'set', path: [...links, '192.0.2.4'] },
+    ])
+    const plain = { ...first, authentication: 'plaintext-password', password: 'secret' }
+    expect(ospfAreaToOps(base, 'ospf', '1', before, { ...before, virtualLinks: [plain, before.virtualLinks[1]] })).toEqual([
+      { op: 'delete', path: [...links, '192.0.2.2', 'authentication'] },
+      { op: 'set', path: [...links, '192.0.2.2', 'authentication', 'plaintext-password'], value: 'secret' },
     ])
   })
 
@@ -121,7 +134,7 @@ describe('interfaces', () => {
   it('adds and removes a key without touching the others', () => {
     const before = parse(TWO_KEYS)
     expect(
-      ospfInterfaceToOps('ospf', 'eth1', before, {
+      ospfInterfaceToOps(BASE, 'ospf', 'eth1', before, {
         ...before,
         keys: [
           { id: '2', key: undefined },
@@ -137,15 +150,15 @@ describe('interfaces', () => {
   it('removes the old method before it sets another', () => {
     const before = parse(TWO_KEYS)
     const after = { ...before, authentication: 'plaintext-password', password: 'secret' }
-    expect(ospfInterfaceToOps('ospf', 'eth1', before, after)).toEqual([
+    expect(ospfInterfaceToOps(BASE, 'ospf', 'eth1', before, after)).toEqual([
       { op: 'delete', path: AUTH },
       { op: 'set', path: [...AUTH, 'plaintext-password'], value: 'secret' },
     ])
-    expect(ospfInterfaceToOps('ospf', 'eth1', before, { ...before, authentication: 'null' })).toEqual([
+    expect(ospfInterfaceToOps(BASE, 'ospf', 'eth1', before, { ...before, authentication: 'null' })).toEqual([
       { op: 'delete', path: AUTH },
       { op: 'set', path: [...AUTH, 'null'] },
     ])
-    expect(ospfInterfaceToOps('ospf', 'eth1', before, { ...before, authentication: '' })).toEqual([
+    expect(ospfInterfaceToOps(BASE, 'ospf', 'eth1', before, { ...before, authentication: '' })).toEqual([
       { op: 'delete', path: AUTH },
     ])
   })
@@ -153,7 +166,7 @@ describe('interfaces', () => {
   it('keeps a password that is left blank', () => {
     const before = parse({ authentication: { 'plaintext-password': '••' }, cost: '5' })
     expect(before.hasPassword).toBe(true)
-    expect(ospfInterfaceToOps('ospf', 'eth1', before, { ...before, cost: '6' })).toEqual([
+    expect(ospfInterfaceToOps(BASE, 'ospf', 'eth1', before, { ...before, cost: '6' })).toEqual([
       { op: 'set', path: [...PATH, 'cost'], value: '6' },
     ])
   })
@@ -161,14 +174,49 @@ describe('interfaces', () => {
   it('does not show an exception from the default as passive', () => {
     const before = parse({ passive: { disable: {} } })
     expect(before.passive).toBe(false)
-    expect(ospfInterfaceToOps('ospf', 'eth1', before, before)).toEqual([])
-    expect(ospfInterfaceToOps('ospf', 'eth1', before, { ...before, passive: true })).toEqual([
-      { op: 'set', path: [...PATH, 'passive'] },
+    expect(ospfInterfaceToOps(BASE, 'ospf', 'eth1', before, before)).toEqual([])
+    expect(ospfInterfaceToOps(BASE, 'ospf', 'eth1', before, { ...before, passive: true, neverPassive: false })).toEqual([
       { op: 'delete', path: [...PATH, 'passive', 'disable'] },
     ])
   })
 
   it('adds an interface without any options', () => {
-    expect(ospfInterfaceToOps('ospf', 'eth1', undefined, blankOspfInterface())).toEqual([{ op: 'set', path: PATH }])
+    expect(ospfInterfaceToOps(BASE, 'ospf', 'eth1', undefined, blankOspfInterface())).toEqual([{ op: 'set', path: PATH }])
+  })
+
+  it('leaves an interface with every option as it is', () => {
+    const before = parse({
+      area: '0',
+      bandwidth: '100',
+      bfd: { profile: 'fast' },
+      'hello-multiplier': '4',
+      'ldp-sync': { holddown: '5', disable: {} },
+      'retransmit-interval': '6',
+      'retransmit-window': '60',
+      'transmit-delay': '2',
+      ifmtu: '1400',
+      'instance-id': '3',
+      passive: { disable: {} },
+      authentication: { null: {} },
+    })
+    expect(before).toMatchObject({ bfd: true, bfdProfile: 'fast', helloMultiplier: '4', ldpSyncOff: true, mtu: '1400' })
+    expect(ospfInterfaceToOps(BASE, 'ospf', 'eth1', before, before)).toEqual([])
+  })
+
+  it('removes the BFD profile together with BFD', () => {
+    const before = parse({ bfd: { profile: 'fast' } })
+    expect(ospfInterfaceToOps(BASE, 'ospf', 'eth1', before, { ...before, bfd: false })).toEqual([
+      { op: 'delete', path: [...PATH, 'bfd'] },
+    ])
+  })
+
+  it('makes an interface an exception from the default', () => {
+    const before = parse({ passive: {} })
+    expect(ospfInterfaceToOps(BASE, 'ospf', 'eth1', before, { ...before, passive: false, neverPassive: true })).toEqual([
+      { op: 'set', path: [...PATH, 'passive', 'disable'] },
+    ])
+    expect(ospfInterfaceToOps(BASE, 'ospf', 'eth1', before, { ...before, passive: false })).toEqual([
+      { op: 'delete', path: [...PATH, 'passive'] },
+    ])
   })
 })

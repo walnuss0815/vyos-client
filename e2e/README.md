@@ -397,7 +397,8 @@ that really exchanges routes through filters, a summary and redistribution with 
 route map, changed and removed, neighbors that are shut down or don't answer, and the
 rare options),
 `routing-ospf.spec.ts` (OSPF and OSPFv3 with areas, interfaces and keys,
-likewise), `vpp.spec.ts` (VyOS says why the VM is too small for VPP, see below),
+likewise, the rarer options, and routes between the router and a VRF, over a virtual
+link too), `vpp.spec.ts` (VyOS says why the VM is too small for VPP, see below),
 `service-telegraf.spec.ts` (all targets of Telegraf, of which a stand-in for Loki
 really gets values, the Blackbox exporter and a TWAMP server, created, changed and
 partly removed), `service-suricata.spec.ts` (an interface, groups and the log, likewise, without
@@ -570,9 +571,6 @@ for the options that it changes.
   answers for everything itself. The parser is tested with examples instead.
 - **Certificates of clients for the HTTPS API aren't covered**, because requiring them
   would cut off the tests and the app.
-- **OSPF neighbor/peering behavior isn't exercised** - only
-  config that doesn't need a peer that answers, and the live state without
-  one. BGP has a second router in a VRF, but none in the same AS. A real two-VM (or VM +
-  FRR container) setup would be needed to
-  test actual route exchange, a larger undertaking than this suite
-  currently attempts.
+- **Routing with a second router is only tested inside one VM**: BGP and OSPF
+  exchange real routes with a VRF of the same router. A BGP neighbor in the same AS,
+  BFD sessions of BGP or OSPF, and a real graceful restart aren't covered.

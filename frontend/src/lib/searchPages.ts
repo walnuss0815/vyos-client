@@ -30,6 +30,8 @@ export const OTHER_WORDS: Record<string, string> = {
   '/interfaces/more/sstpc': 'vpn windows sstp client dial-up',
   '/protocols/live': 'routing table',
   '/protocols/static': 'default route gateway routing tables',
+  '/protocols/ospf': 'area virtual link summary graceful restart stub nssa segment routing',
+  '/protocols/ospfv3': 'area ipv6 graceful restart stub nssa',
   '/protocols/failover': 'second internet line backup wan gateway check ping dual multi-wan default route',
   '/protocols/bgp/neighbors':
     'peers sessions autonomous system asn provider ebgp ibgp route map prefix list filter md5 password bfd communities local as next hop',

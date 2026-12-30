@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/walnuss0815/vyos-client/backend/internal/vyos"
@@ -24,18 +25,27 @@ func (s *Server) handleBGPNeighbors(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleOSPFNeighbors(w http.ResponseWriter, r *http.Request) {
-	neighbors, err := s.VyOS.ShowOSPFNeighbors(r.Context())
-	if err != nil {
-		s.handleVyOSError(w, "fetching the OSPF neighbors", err)
-		return
-	}
-	writeJSON(w, http.StatusOK, ospfNeighborsResponse{Neighbors: neighbors})
+	s.writeOSPFNeighbors(w, r, "fetching the OSPF neighbors", s.VyOS.ShowOSPFNeighbors)
 }
 
 func (s *Server) handleOSPFv3Neighbors(w http.ResponseWriter, r *http.Request) {
-	neighbors, err := s.VyOS.ShowOSPFv3Neighbors(r.Context())
+	s.writeOSPFNeighbors(w, r, "fetching the OSPFv3 neighbors", s.VyOS.ShowOSPFv3Neighbors)
+}
+
+// writeOSPFNeighbors answers with the neighbors in ?vrf=..., or those outside
+// of any VRF.
+func (s *Server) writeOSPFNeighbors(
+	w http.ResponseWriter, r *http.Request, action string,
+	show func(ctx context.Context, vrf string) ([]vyos.OSPFNeighbor, error),
+) {
+	vrf := r.URL.Query().Get("vrf")
+	if vrf != "" && !vyos.IsVRFName(vrf) {
+		writeError(w, http.StatusBadRequest, "invalid VRF name")
+		return
+	}
+	neighbors, err := show(r.Context(), vrf)
 	if err != nil {
-		s.handleVyOSError(w, "fetching the OSPFv3 neighbors", err)
+		s.handleVyOSError(w, action, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, ospfNeighborsResponse{Neighbors: neighbors})

@@ -74,6 +74,7 @@ const CONFIG = {
         protocols: {
           static: { route: { '10.98.0.0/16': { 'next-hop': { '192.0.2.98': {} } } } },
           failover: { route: { '10.97.0.0/16': {} } },
+          ospf: { area: { '1': { 'virtual-link': { '192.0.2.97': {} } } } },
         },
       },
     },
@@ -142,6 +143,8 @@ describe('searchEntries', () => {
     ['100.64.9.0', 'BGP: Network 100.64.9.0/24 -> /protocols/bgp/networks'],
     ['table 77', 'BGP: IPv4 redistribution of table 77 -> /protocols/bgp/networks'],
     ['192.168.2.0', 'Protocols: OSPF area 0 -> /protocols/ospf'],
+    ['192.0.2.9', 'Protocols: OSPF neighbor 192.0.2.9 -> /protocols/ospf'],
+    ['192.0.2.97', 'Protocols: VRF red OSPF virtual link 192.0.2.97 -> /protocols/ospf?vrf=red'],
     ['web container', 'Container: Container web -> /container/containers/web'],
     ['my cert', 'PKI: Certificate my cert -> /pki/certificates'],
     ['198.51.100.0/24', 'Policy: Prefix list OWN rule 10 -> /policy/prefix-lists'],
@@ -169,7 +172,6 @@ describe('searchEntries', () => {
     ['road warriors', 'Config Tree: interfaces future future0'],
     ['mtu future0', 'Config Tree: interfaces future future0'],
     ['02:00:00:00:00:42', 'Config Tree: interfaces future future0 security static peer phone'],
-    ['192.0.2.9', 'Config Tree: protocols ospf neighbor 192.0.2.9'],
     ['country-code', 'Config Tree: system wireless'],
   ])('finds "%s", which has no page, in the Config Tree', (query, expected) => {
     expect(first(query)?.split(' -> ')[0]).toBe(expected)

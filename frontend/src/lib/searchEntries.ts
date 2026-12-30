@@ -88,11 +88,25 @@ const ROWS: Row[] = [
   ...[
     ['ospf', 'OSPF'],
     ['ospfv3', 'OSPFv3'],
-  ].flatMap(([node, label]): Row[] => [
-    [`protocols ${node} parameters`, `${label} settings`, `/protocols/${node}`],
-    [`protocols ${node} area *`, `${label} area $1`, `/protocols/${node}`],
-    [`protocols ${node} interface *`, `${label} interface $1`, `/protocols/${node}`],
-  ]),
+  ].flatMap(([node, label]) =>
+    [
+      ['', 'settings'],
+      [' area *', 'area $1'],
+      [' area * virtual-link *', 'virtual link $2'],
+      [' interface *', 'interface $1'],
+      [' neighbor *', 'neighbor $1'],
+      [' summary-address *', 'summary $1'],
+      [' redistribute *', 'redistribution of $1'],
+      [' redistribute table *', 'redistribution of table $1'],
+    ].flatMap(([path, title]): Row[] => [
+      [`protocols ${node}${path}`, `${label} ${title}`, `/protocols/${node}`],
+      [
+        `vrf name * protocols ${node}${path}`,
+        `VRF $1 ${label} ${title.replace(/\$(\d)/, (_, n) => `$${Number(n) + 1}`)}`,
+        `/protocols/${node}?vrf=$1`,
+      ],
+    ]),
+  ),
 
   ['protocols nhrp tunnel *', 'DMVPN tunnel $1', '/vpn/dmvpn'],
 
