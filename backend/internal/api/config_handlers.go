@@ -525,6 +525,13 @@ func (s *Server) vyosError(action string, err error) (status int, message string
 		// The frontend looks for this text, see useLiveState.ts.
 		return http.StatusNotFound, "not configured"
 	}
+	if errors.Is(err, vyos.ErrCommitRunning) {
+		s.Logger.Warn("vyos is busy with a commit", "action", action)
+		if configWriteActions[action] {
+			return http.StatusServiceUnavailable, "VyOS is still busy with another change, so nothing was sent. Try again in a moment."
+		}
+		return http.StatusServiceUnavailable, "VyOS is still applying a change. Try again in a moment."
+	}
 	apiErr, ok := err.(*vyos.APIError)
 	if !ok {
 		if timedOut(err) && configWriteActions[action] {

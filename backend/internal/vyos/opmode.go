@@ -102,6 +102,14 @@ func (c *Client) Poweroff(ctx context.Context, path []string) error {
 // used to power the pre-login screen (e.g. showing the router's
 // hostname/banner) or as a lightweight reachability check.
 func (c *Client) Info(ctx context.Context) (*InfoResponse, error) {
+	return c.infoWith(ctx, c.sendRead)
+}
+
+type sender func(httpClient *http.Client, req *http.Request, endpoint string) ([]byte, int, error)
+
+// infoWith is Info with one of the ways to send a request. The gate learns the
+// version from every answer, because the router can be upgraded meanwhile.
+func (c *Client) infoWith(ctx context.Context, send sender) (*InfoResponse, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/info", nil)
 	if err != nil {
 		return nil, fmt.Errorf("vyos: building request: %w", err)
@@ -116,5 +124,6 @@ func (c *Client) Info(ctx context.Context) (*InfoResponse, error) {
 	if err := decodeEnvelope(respBody, statusCode, &info); err != nil {
 		return nil, err
 	}
+	c.gate.setVersion(info.Version)
 	return &info, nil
 }

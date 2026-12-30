@@ -24,6 +24,12 @@ func (c *Client) Configure(ctx context.Context, ops []ConfigOp, confirmTime int)
 		return &APIError{StatusCode: 400, Message: "no operations to apply"}
 	}
 
+	return c.commit(ctx, "/configure", func(ctx context.Context) error {
+		return c.configureRepairing(ctx, ops, confirmTime)
+	})
+}
+
+func (c *Client) configureRepairing(ctx context.Context, ops []ConfigOp, confirmTime int) error {
 	err := c.configure(ctx, ops, confirmTime)
 	var apiErr *APIError
 	if !errors.As(err, &apiErr) || strings.TrimSpace(apiErr.Message) != "Set failed" {

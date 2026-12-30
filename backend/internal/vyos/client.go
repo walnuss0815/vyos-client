@@ -39,6 +39,7 @@ type Client struct {
 	baseURL    string
 	apiKey     string
 	httpClient *http.Client
+	gate       commitGate
 }
 
 // New constructs a Client from cfg.
@@ -114,9 +115,111 @@ const maxErrorMessageBytes = 512
 // server's 60s WriteTimeout so the caller still gets a clean error.
 const configTimeout = 55 * time.Second
 
-// doConfig is do with configTimeout, for /configure and /config-file.
+// doConfig is do with configTimeout, for /configure and /config-file. What
+// changes something has to call it inside of commit.
 func (c *Client) doConfig(ctx context.Context, endpoint string, payload any, out any) error {
-	return c.doWithClient(ctx, c.withTimeout(configTimeout), endpoint, payload, out)
+	req, err := c.newRequest(ctx, endpoint, payload)
+	if err != nil {
+		return err
+	}
+	timeout := configTimeout
+	if limit, ok := ctx.Value(commitLimitKey{}).(time.Duration); ok {
+		timeout = limit
+	}
+	respBody, statusCode, err := send(c.withTimeout(timeout), req, endpoint)
+	if err != nil {
+		return err
+	}
+	return decodeEnvelope(respBody, statusCode, out)
+}
+
+// commitLimitKey is for the timeout of requests that commit doesn't wait for.
+type commitLimitKey struct{}
+
+// commit runs change, which sends one or more requests to VyOS that change,
+// save or load the configuration. On versions that crash otherwise, nothing
+// else is sent meanwhile, except for the confirmation of a commit: losing that
+// would undo the change, and VyOS doesn't handle it at the same time as a read.
+//
+// VyOS goes on with a commit if nobody waits for its answer any more, so the
+// requests and the gate do too.
+func (c *Client) commit(ctx context.Context, endpoint string, change func(context.Context) error) error {
+	started := time.Now()
+	if !c.gate.isVersionKnown() {
+		// If this fails, the gate counts on the bug.
+		infoCtx, cancel := context.WithTimeout(ctx, versionTimeout)
+		_, _ = c.infoWith(infoCtx, send)
+		cancel()
+	}
+	if !c.gate.isNeeded() {
+		return change(ctx)
+	}
+	leave, err := c.gate.enter(ctx, true, commitQueueWait)
+	if err != nil {
+		return fmt.Errorf("vyos: calling %s: %w", endpoint, err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		defer leave()
+		work, cancel := context.WithTimeout(context.WithoutCancel(ctx), maxCommitTime)
+		defer cancel()
+		done <- change(context.WithValue(work, commitLimitKey{}, maxCommitTime))
+	}()
+	timeout := time.NewTimer(configTimeout - time.Since(started))
+	defer timeout.Stop()
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		return fmt.Errorf("vyos: calling %s: %w", endpoint, ctx.Err())
+	case <-timeout.C:
+		return fmt.Errorf("vyos: calling %s: %w", endpoint, context.DeadlineExceeded)
+	}
+}
+
+// versionTimeout bounds the question for the version before the first commit.
+const versionTimeout = 5 * time.Second
+
+// sendRead is send for everything that isn't a commit. On versions that crash
+// otherwise, it waits for a running commit. The time counts for the timeout.
+func (c *Client) sendRead(httpClient *http.Client, req *http.Request, endpoint string) ([]byte, int, error) {
+	if !c.gate.isNeeded() {
+		return send(httpClient, req, endpoint)
+	}
+	ctx, started := req.Context(), time.Now()
+	wait := commitQueueWait
+	if httpClient.Timeout > 0 {
+		wait = min(wait, httpClient.Timeout)
+	}
+	leave, err := c.gate.enter(ctx, false, wait)
+	if err != nil {
+		return nil, 0, fmt.Errorf("vyos: calling %s: %w", endpoint, err)
+	}
+	if httpClient.Timeout > 0 {
+		rest := *httpClient
+		rest.Timeout = max(time.Millisecond, httpClient.Timeout-time.Since(started))
+		httpClient = &rest
+	}
+
+	type answer struct {
+		body       []byte
+		statusCode int
+		err        error
+	}
+	answers := make(chan answer, 1)
+	go func() {
+		defer leave()
+		// VyOS goes on with a read if the client goes away, so a commit still
+		// has to wait for it.
+		body, statusCode, err := send(httpClient, req.WithContext(context.WithoutCancel(ctx)), endpoint)
+		answers <- answer{body, statusCode, err}
+	}()
+	select {
+	case a := <-answers:
+		return a.body, a.statusCode, a.err
+	case <-ctx.Done():
+		return nil, 0, fmt.Errorf("vyos: calling %s: %w", endpoint, ctx.Err())
+	}
 }
 
 // do POSTs payload (already a struct that will be JSON-encoded into the
@@ -133,34 +236,41 @@ func (c *Client) do(ctx context.Context, endpoint string, payload any, out any) 
 // different one (a longer timeout for one specific kind of request,
 // without changing every other call this Client makes).
 func (c *Client) doWithClient(ctx context.Context, httpClient *http.Client, endpoint string, payload any, out any) error {
+	req, err := c.newRequest(ctx, endpoint, payload)
+	if err != nil {
+		return err
+	}
+	respBody, statusCode, err := c.sendRead(httpClient, req, endpoint)
+	if err != nil {
+		return err
+	}
+	return decodeEnvelope(respBody, statusCode, out)
+}
+
+func (c *Client) newRequest(ctx context.Context, endpoint string, payload any) (*http.Request, error) {
 	dataJSON, err := json.Marshal(payload)
 	if err != nil {
-		return fmt.Errorf("vyos: encoding request: %w", err)
+		return nil, fmt.Errorf("vyos: encoding request: %w", err)
 	}
 
 	body := &bytes.Buffer{}
 	writer := multipart.NewWriter(body)
 	if err := writer.WriteField("data", string(dataJSON)); err != nil {
-		return fmt.Errorf("vyos: building request: %w", err)
+		return nil, fmt.Errorf("vyos: building request: %w", err)
 	}
 	if err := writer.WriteField("key", c.apiKey); err != nil {
-		return fmt.Errorf("vyos: building request: %w", err)
+		return nil, fmt.Errorf("vyos: building request: %w", err)
 	}
 	if err := writer.Close(); err != nil {
-		return fmt.Errorf("vyos: building request: %w", err)
+		return nil, fmt.Errorf("vyos: building request: %w", err)
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+endpoint, body)
 	if err != nil {
-		return fmt.Errorf("vyos: building request: %w", err)
+		return nil, fmt.Errorf("vyos: building request: %w", err)
 	}
 	req.Header.Set("Content-Type", writer.FormDataContentType())
-
-	respBody, statusCode, err := send(httpClient, req, endpoint)
-	if err != nil {
-		return err
-	}
-	return decodeEnvelope(respBody, statusCode, out)
+	return req, nil
 }
 
 // maxResponseBodyBytes caps how much of any single VyOS API response

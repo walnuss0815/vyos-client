@@ -106,3 +106,22 @@ func TestUndoAfterError_Timeout(t *testing.T) {
 		t.Errorf("without Safe apply = %+v", undo)
 	}
 }
+
+func TestHandleVyOSError_BusyWithACommit(t *testing.T) {
+	s := &Server{Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	err := fmt.Errorf("vyos: calling /x: %w", vyos.ErrCommitRunning)
+	for action, want := range map[string]string{
+		"applying configuration": "nothing was sent",
+		"fetching interfaces":    "still applying a change",
+	} {
+		rec := httptest.NewRecorder()
+		s.handleVyOSError(rec, action, err)
+		if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("%s: %d %s, want 503 with %q", action, rec.Code, rec.Body.String(), want)
+		}
+	}
+	// The change was never sent, so there is nothing that VyOS could undo.
+	if undo := s.undoAfterError(context.Background(), err, 1, time.Now()); undo != nil {
+		t.Errorf("undo = %+v, want none", undo)
+	}
+}
