@@ -66,7 +66,7 @@ test('creates, changes and deletes static routes through real VyOS commits', asy
   if (hasMultiHop) {
     await first.getByRole('checkbox', { name: 'Other routers are in between' }).check()
     await textField(first, 'BFD source address').fill('10.0.2.15')
-  }
+  } else await expect(first.getByRole('checkbox', { name: 'Other routers are in between' })).toHaveCount(0)
   await choiceField(await addEntry(drawer, 'interface'), 'Interface').fill('eth1')
   const leak = await addEntry(drawer, 'next hop')
   await textField(leak, 'Address').fill('192.0.2.3')

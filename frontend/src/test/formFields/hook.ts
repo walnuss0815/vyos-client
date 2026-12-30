@@ -16,10 +16,13 @@ const RANGE = 'service dhcp-server shared-network-name * subnet * range *'
 const ONLY_CUSTOM = 'only custom rulesets offer the action jump'
 const NOT_FOR_RANGE = 'the fields are hidden for a range'
 const LABELED_IPV6 = 'protocols bgp address-family ipv6-labeled-unicast network *'
+const MULTICAST_IPV6 = 'protocols bgp address-family ipv6-multicast'
+const OSPF_AREA = 'protocols ospf area *'
+const OSPFV3_RANGE = 'protocols ospfv3 area * range *'
 const NOT_LABELED_IPV6 = 'the routing service rejects it for labeled IPv6'
 
 /** What is in the table of a form that several kinds of entries share, but has no
- * field for one of them. `*` stands for a name. */
+ * field for one of them. `*` stands for a name. Also hides what is below the path. */
 export const HIDDEN = [
   { base: 'firewall ipv4 prerouting raw', path: 'default-jump-target', reason: ONLY_CUSTOM },
   { base: 'firewall ipv6 prerouting raw', path: 'default-jump-target', reason: ONLY_CUSTOM },
@@ -29,6 +32,21 @@ export const HIDDEN = [
   ]),
   { base: LABELED_IPV6, path: 'backdoor', reason: NOT_LABELED_IPV6 },
   { base: `vrf name * ${LABELED_IPV6}`, path: 'backdoor', reason: NOT_LABELED_IPV6 },
+  ...[MULTICAST_IPV6, `vrf name * ${MULTICAST_IPV6}`].map((base) => ({
+    base,
+    path: 'aggregate-address',
+    reason: 'the routing service rejects it for multicast IPv6',
+  })),
+  ...[OSPF_AREA, `vrf name * ${OSPF_AREA}`].map((base) => ({
+    base,
+    path: 'area-type normal',
+    reason: 'it is the default, and the form sets nothing for it',
+  })),
+  ...[OSPFV3_RANGE, `vrf name * ${OSPFV3_RANGE}`].map((base) => ({
+    base,
+    path: 'advertise',
+    reason: 'only its opposite has a field',
+  })),
 ]
 
 interface Node {

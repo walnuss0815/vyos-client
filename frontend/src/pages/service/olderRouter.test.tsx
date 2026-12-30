@@ -211,7 +211,7 @@ const CASES: Case[] = [
     form: /^IPoE/,
     base: 'service ipoe-server',
     options: ['lua-file', 'authentication radius max-try'],
-    present: ['Leases and user names', 'Lua file'],
+    present: ['User names', 'Lua file'],
     absent: [
       'Lease (seconds)',
       'Renew after (seconds)',

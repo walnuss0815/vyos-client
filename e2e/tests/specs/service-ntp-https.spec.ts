@@ -67,7 +67,7 @@ test('sets options of NTP and tokens of the API through real VyOS commits', asyn
     await textField(drawer, 'Shortest').fill('8')
     await textField(drawer, 'Longest').fill('12')
     await textField(drawer, 'Wake up from').fill('9')
-  }
+  } else await expect(drawer.getByRole('button', { name: 'Time between requests' })).toHaveCount(0)
   await queueDrawer(drawer)
   const ntp = settingsForm(page, 'NTP')
   if (hasPtp) {
@@ -77,7 +77,7 @@ test('sets options of NTP and tokens of the API through real VyOS commits', asyn
   if (hasTimestamps) {
     await ntp.getByRole('button', { name: 'Time measured by the network card' }).click()
     await choiceField(await addEntry(ntp, 'interface'), 'Interface').fill('all')
-  }
+  } else await expect(ntp.getByRole('button', { name: 'Time measured by the network card' })).toHaveCount(0)
   if (hasPtp || hasTimestamps) await queueSettings(ntp)
 
   const https = settingsForm(page, 'HTTPS API')

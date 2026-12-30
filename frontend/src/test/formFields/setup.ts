@@ -11,7 +11,7 @@ const hiddenFound = new Set<(typeof HIDDEN)[number]>()
 
 const hiddenEntry = (path: string[]) =>
   HIDDEN_PATHS.find(
-    ({ words }) => words.length === path.length && words.every((word, i) => word === '*' || word === path[i]),
+    ({ words }) => words.length <= path.length && words.every((word, i) => word === '*' || word === path[i]),
   )?.entry
 
 /** Logs a change. Its value can be a name, for an option with a node for each. */

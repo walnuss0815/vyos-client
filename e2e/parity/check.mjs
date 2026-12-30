@@ -3,9 +3,9 @@
 //
 // Usage:
 //   check.mjs version <key> [previous-options.json]
-//     Fails if the version lacks an option that a form of the app has a
-//     field for. With the options of the previous version, it also lists
-//     what changed, and which of the missing options are new.
+//     Lists what changed since the previous version. Fails if that still
+//     had an option that the app has a field for: the app hides what the
+//     router lacks, so a function would disappear without a word.
 //   check.mjs run <key>
 //     Fails if the e2e run didn't commit an option that was tested on this
 //     version before.
@@ -171,8 +171,6 @@ function readPrevious(path) {
 
 // Markdown
 
-const NO_REASON = 'No reason recorded yet: possibly a known problem of the form'
-
 const code = (text) => `\`${text}\``
 
 const cell = (text) => text.replaceAll('|', '\\|')
@@ -333,37 +331,15 @@ function changes(older, newer, covered, onlyCoveredDefaults = false) {
   }
 }
 
-/** The covered options that versions lack, by versions and reason. */
-function missingOptions(versions, covered, exceptions) {
-  const entries = [...covered].sort().flatMap((option) => {
-    const without = versions
-      .filter(({ status }) => !status.has(option))
-      .map((version) => ({
-        version,
-        reason:
-          exceptions.find(
-            (e) =>
-              e.kind === 'missing' && appliesTo(e, version.tag) && e.options.some((p) => matchesPattern(p, option)),
-          )?.reason ?? NO_REASON,
-      }))
-    return [...Map.groupBy(without, ({ reason }) => reason)].map(([reason, found]) => {
-      const names = found.map(({ version }) => version.name)
-      return { option, names, title: `**Missing in ${names.join(', ')}**: ${prose(reason)}` }
-    })
+/** The covered options that each version lacks. */
+function hiddenOptions(versions, covered) {
+  const blocks = versions.flatMap(({ name, status }) => {
+    const entries = mergePlaces([...covered].filter((option) => !status.has(option)), [...status.keys()])
+    if (!entries.length) return []
+    const lists = byArea(entries).flatMap(([area, found]) => [`**${area}**`, list(found.map(label))])
+    return folded(`${name}: ${counted(entries, 'hidden')}`, lists)
   })
-  if (!entries.length) return ['None.']
-
-  // Those that the newest version lacks come first.
-  const order = ({ names }) => versions.flatMap(({ name }, i) => (names.includes(name) ? [i] : [])).join()
-  const groups = [...Map.groupBy(entries, ({ title }) => title)].sort(([, [a]], [, [b]]) =>
-    order(a) < order(b) ? -1 : order(a) > order(b) ? 1 : 0,
-  )
-  return groups.flatMap(([title, group]) => {
-    const existing = versions
-      .filter(({ name }) => group[0].names.includes(name))
-      .flatMap(({ status }) => [...status.keys()])
-    return [title, list(mergePlaces(group.map(({ option }) => option), existing).map(label))]
-  })
+  return blocks.length ? blocks : ['None.']
 }
 
 function neverTested(versions, covered) {
@@ -448,31 +424,6 @@ const optionList = (options) => list(options.map(code))
 
 const part = (title, options) => (options.length ? [title, optionList(options)] : [])
 
-/** The missing options, those that the previous version still had first. */
-function missingPart(missing, current, previous) {
-  const blocks = [
-    '## Missing options',
-    'The app has a field for these options, but this version lacks them. Change the app, or add a `missing` exception with a reason to `e2e/parity/exceptions.json`.',
-  ]
-  if (!previous) {
-    return [...blocks, 'Which of them are new is unknown without the command list of the previous version.', optionList(missing)]
-  }
-  const removed = new Set(difference(previous.options, current.options).removed)
-  const known = missing.filter((option) => !removed.has(option))
-  return [
-    ...blocks,
-    `### New: ${previous.tag} still has them`,
-    optionList(missing.filter((option) => removed.has(option))) || 'None.',
-    ...(known.length
-      ? [
-          `### Not new: ${previous.tag} lacks them too`,
-          `${NO_REASON}. An exception for other versions can also need this one.`,
-          optionList(known),
-        ]
-      : []),
-  ]
-}
-
 // Commands
 
 function version(key, previousPath) {
@@ -483,20 +434,28 @@ function version(key, previousPath) {
   const blocks = [`# Options of VyOS ${heading(current)}`, summaryTable(result)]
 
   const previous = previousPath && readPrevious(previousPath)
-  if (result.missing.length) blocks.push(...missingPart(result.missing, current, previous))
+  const before = previous && compare({ ...previous, covered, exceptions }).status
+  const lost = before ? result.missing.filter((option) => before.get(option) === 'covered') : []
+  if (lost.length) {
+    blocks.push(
+      '## Lost options',
+      `The app has a field for these options. ${previous.tag} still had them, but this version lacks them, so the fields disappear. Change the app, or add a \`missing\` exception with a reason to \`e2e/parity/exceptions.json\`.`,
+      optionList(lost),
+    )
+  }
 
   blocks.push('## Changes')
   if (previous) {
     const { summary, blocks: found } = changes(previous, result, covered, true)
     blocks.push(`Compared with ${previous.tag}: ${summary}. Only defaults of covered options are listed.`, ...found)
   } else {
-    blocks.push('Not compared with the previous version: its command list is not available.')
+    blocks.push('Not compared with the previous version, because its command list is not available. The app can have lost options.')
   }
 
   const undecided = notCovered([result], []) // without exceptions, only the undecided options are left
   if (undecided.length) blocks.push('## Undecided options', ...undecided)
   blocks.push(...unusedPart(exceptions, covered))
-  return { report: page(blocks), failed: result.missing.length > 0 }
+  return { report: page(blocks), failed: lost.length > 0 }
 }
 
 function run(key) {
@@ -564,8 +523,9 @@ function parityPage(versions, covered, exceptions) {
     '`<v>` stands for a name. In patterns, `*` stands for one word and `**` for everything below.',
     '## Versions',
     ...versions.flatMap((found) => [`### ${heading(found)}`, summaryTable(found)]),
-    '## Used by the app, but missing in a version',
-    ...missingOptions(versions, covered, exceptions),
+    '## Hidden in a version',
+    'The app only shows what the router has. These options have a field, but the version lacks them, so the app hides the field there.',
+    ...hiddenOptions(versions, covered),
     '## Differences between versions',
     'Each version is compared with the next older one. A renamed option is listed as removed and new.',
     ...versions.slice(0, -1).flatMap((newer, i) => {
@@ -621,7 +581,6 @@ function update(directory) {
     ...part('## Newly covered', [...covered].filter((option) => !coveredBefore.has(option))),
     ...part('## No longer covered', [...coveredBefore].filter((option) => !covered.has(option))),
     ...(lost.length ? ['## No longer tested', list(lost)] : []),
-    ...versions.flatMap((found) => part(`## Missing in ${heading(found)} without a reason`, found.missing)),
     ...unusedPart(exceptions, covered),
   ]
   return { report: page(blocks), failed: false }

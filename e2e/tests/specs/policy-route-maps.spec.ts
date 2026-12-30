@@ -91,6 +91,7 @@ test('creates, changes, moves and deletes access lists and a route map with rare
   await drawer.getByRole('button', { name: 'Match by neighbor, interface or VRF' }).click()
   await textField(drawer, 'BGP neighbor').fill('192.0.2.9')
   if (hasSourceVrf) await choiceField(drawer, 'From VRF').fill('default')
+  else await expect(choiceField(drawer, 'From VRF')).toHaveCount(0)
   await textField(drawer, 'Set metric').fill('50')
   await drawer.getByRole('button', { name: 'Change the next hop' }).click()
   await choiceField(drawer, 'Set IPv4 next hop').fill('192.0.2.77')

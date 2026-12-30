@@ -102,11 +102,37 @@ beforeEach(() => {
 
 afterEach(() => rmSync(root, { recursive: true }))
 
-test('version fails and names an option that is missing', () => {
-  writeCovered(...defaultCommitted, 'system old-name')
-  const { status, stdout } = run('version', 'rolling')
+const writePrevious = (more) =>
+  write('previous.json', { tag: '2026.12.20-rolling', options: { ...base, ...more } })
+
+test('version fails and names an option of the app that the previous version still had', () => {
+  writeCovered(...defaultCommitted, 'system old-name', 'system older-name')
+  writePrevious({ 'system old-name': leaf, 'system unused': leaf })
+  const { status, stdout } = run('version', 'rolling', path('previous.json'))
   assert.equal(status, 1)
-  assert.match(stdout, /missing[^]*- `system old-name`/i)
+  assert.match(stdout, /## Lost options\n\n[^\n]*2026\.12\.20-rolling[^\n]*\n\n- `system old-name`\n\n## /)
+  assert.doesNotMatch(stdout, /older-name/)
+})
+
+test('version accepts the loss of an option with a reason', () => {
+  writeCovered(...defaultCommitted, 'system old-name')
+  writePrevious({ 'system old-name': leaf })
+  const except = (versions) =>
+    write('e2e/parity/exceptions.json', [{ options: ['system old-name'], kind: 'missing', reason: 'test', versions }])
+  except(['rolling'])
+  const { status, stdout } = run('version', 'rolling', path('previous.json'))
+  assert.equal(status, 0)
+  assert.doesNotMatch(stdout, /Lost options/)
+  except(['2026.11'])
+  assert.equal(run('version', 'rolling', path('previous.json')).status, 1)
+})
+
+test('version does not call an option lost if the previous version had no page for it', () => {
+  writeCovered(...defaultCommitted, 'system old-name')
+  write('e2e/parity/exceptions.json', [
+    { options: ['system old-name'], kind: 'no-page', reason: 'test', versions: ['2025.11'] },
+  ])
+  assert.equal(run('version', 'stream-2', path('e2e/.cache/stream-3/options.json')).status, 0)
 })
 
 test('version lists an undecided option and passes', () => {
@@ -137,22 +163,11 @@ test('version runs without the previous options', () => {
   write('broken.json', '')
   write('empty.json', {})
   for (const args of [[], [path('absent.json')], [path('broken.json')], [path('empty.json')]]) {
+    writeCovered(...defaultCommitted, 'system old-name')
     const { status, stdout } = run('version', 'rolling', ...args)
     assert.equal(status, 0)
-    assert.match(stdout, /Not compared with the previous version/)
+    assert.match(stdout, /Not compared with the previous version.* lost/)
   }
-})
-
-test('version tells new missing options from those that the previous version lacked', () => {
-  writeCovered(...defaultCommitted, 'system old-name', 'system older-name')
-  write('previous.json', { tag: '2026.12.20-rolling', options: { ...base, 'system old-name': leaf } })
-  const { status, stdout } = run('version', 'rolling', path('previous.json'))
-  assert.equal(status, 1)
-  assert.match(stdout, /### New: 2026\.12\.20-rolling still has them\n\n- `system old-name`\n\n### Not new: 2026\.12\.20-rolling lacks them too\n\nNo reason recorded yet: possibly a known problem of the form[^\n]+\n\n- `system older-name`\n/)
-
-  writeCovered(...defaultCommitted, 'system older-name')
-  assert.match(run('version', 'rolling', path('previous.json')).stdout, /still has them\n\nNone\.\n/)
-  assert.match(run('version', 'rolling').stdout, /Which of them are new is unknown/)
 })
 
 test('version lists unused exceptions with kind and versions', () => {
@@ -205,13 +220,9 @@ test('run does not ask for an option that was only tested on another version', (
   assert.equal(run('run', 'stream-0').status, 1)
 })
 
-test('run does not ask for an option that the version lacks or that is a missing exception', () => {
-  writeTested({ 'system host-name': ['rolling', '2026.11'], 'system old-name': ['rolling'] })
-  write('e2e/parity/exceptions.json', [
-    { options: ['system host-name'], kind: 'missing', reason: 'test', versions: ['rolling'] },
-  ])
+test('run does not ask for an option that the version lacks', () => {
+  writeTested({ 'system old-name': ['rolling'] })
   assert.equal(run('run', 'rolling').status, 0)
-  assert.equal(run('run', 'stream-0').status, 1)
 })
 
 test('run refuses a list that is not complete', () => {
@@ -443,17 +454,22 @@ test('the page lists covered options that were not tested on any version', () =>
 test('the page has the details below the tables, in order', () => {
   writeCommitted('stream-3', ['system old-name'])
   write('e2e/parity/exceptions.json', [
-    { options: ['system old-name'], kind: 'missing', reason: 'Renamed in 2026.02' },
+    { options: ['system old-name'], kind: 'missing', reason: 'Renamed' },
     { options: ['newthing **'], kind: 'left-out', reason: 'Not for this app' },
   ])
   const page = update()
-  const [tables, missing, differences, , notCovered] = page.split(
-    /^## (?:Used by the app, but missing in a version|Differences between versions|Covered, but never tested|Not covered)$/m,
+  const [tables, hidden, differences, , notCovered] = page.split(
+    /^## (?:Hidden in a version|Differences between versions|Covered, but never tested|Not covered)$/m,
   )
   assert.ok(tables.includes('| Area |'))
 
-  assert.doesNotMatch(missing, /<details>/)
-  assert.match(missing, /\*\*Missing in rolling, 2026\.11, 2026\.03, 2026\.02\*\*: Renamed in 2026\.02\n\n- `system old-name`\n/)
+  for (const name of ['rolling', '2026\\.11', '2026\\.03', '2026\\.02']) {
+    assert.match(
+      hidden,
+      new RegExp(`<summary>${name}: 1 hidden</summary>\n\n\\*\\*System\\*\\*\n\n- \`system old-name\`\n\n</details>`),
+    )
+  }
+  assert.doesNotMatch(hidden, /Renamed|2025\.11/)
 
   assert.equal(differences.split('<details>').length - 1, 4)
   assert.match(differences, /\*\*Interfaces\*\*\n\nNew:\n\n- `interfaces <v> speed` \(2 places\): not covered/)
@@ -465,19 +481,8 @@ test('the page has the details below the tables, in order', () => {
   assert.match(notCovered, /<summary>Other: 0 undecided<\/summary>[^]*- Left out: `newthing \*\*` \(1 place\)\. Not for this app/)
 })
 
-test('a missing option without a reason is on the page', () => {
-  writeCommitted('stream-3', ['system old-name'])
-  assert.match(update(), /\*\*Missing in rolling, .*\*\*: No reason recorded yet: possibly a known problem of the form\n\n- `system old-name`\n/)
-})
-
-test('missing options start with those that the newest version lacks', () => {
-  writeCommitted('rolling', ['interfaces ethernet <v> speed'])
-  writeCommitted('stream-3', ['system old-name'])
-  const titles = update().match(/^\*\*Missing in .*$/gm)
-  assert.deepEqual(titles, [
-    '**Missing in rolling, 2026.11, 2026.03, 2026.02**: No reason recorded yet: possibly a known problem of the form',
-    '**Missing in 2026.11, 2026.03, 2026.02, 2025.11**: No reason recorded yet: possibly a known problem of the form',
-  ])
+test('the page says so if no version hides anything', () => {
+  assert.match(update(), /## Hidden in a version\n\n[^\n]+\n\nNone\.\n\n## /)
 })
 
 test('the exceptions of covered options are listed as unused', () => {
@@ -487,7 +492,7 @@ test('the exceptions of covered options are listed as unused', () => {
   assert.match(run('update', path('e2e/tests/logs')).stdout, unused)
 })
 
-test('missing options are one entry only if the version lacks the option in all places', () => {
+test('hidden options are one entry only if the version lacks the option in all places', () => {
   const [name, options] = versions.rolling
   const more = { ...options, 'interfaces bonding <v> mtu': leaf, 'interfaces dummy <v> mtu': leaf }
   write('e2e/.cache/rolling/options.json', { tag: name, options: more })
@@ -495,10 +500,10 @@ test('missing options are one entry only if the version lacks the option in all 
     'rolling',
     Object.keys(more).filter((option) => /speed|mtu/.test(option)),
   )
-  const missing = update().split('## Used by the app, but missing in a version')[1].split('## Differences')[0]
-  assert.match(missing, /- `interfaces <v> speed` \(2 places\)\n/)
-  assert.match(missing, /- `interfaces bonding <v> mtu`\n- `interfaces dummy <v> mtu`\n/)
-  assert.doesNotMatch(missing, /`interfaces <v> mtu`/)
+  const hidden = update().split('## Hidden in a version')[1].split('## Differences')[0]
+  assert.match(hidden, /- `interfaces <v> speed` \(2 places\)\n/)
+  assert.match(hidden, /- `interfaces bonding <v> mtu`\n- `interfaces dummy <v> mtu`\n/)
+  assert.doesNotMatch(hidden, /`interfaces <v> mtu`/)
 })
 
 test('the page does not call an option covered on a version without the page', () => {
@@ -568,17 +573,14 @@ test('the summaries give the number of options and of their places', () => {
   assert.match(page, /<summary>Interfaces: 3 undecided \(4 places\)<\/summary>/)
 })
 
-test('an exception for rolling applies to the page after the tag changed', () => {
-  writeCommitted('stream-3', ['system old-name'])
+test('an exception for rolling still applies after the tag changed', () => {
   write('e2e/parity/exceptions.json', [
-    { options: ['system old-name'], kind: 'missing', reason: 'Gone', versions: ['rolling'] },
+    { options: ['newthing <v>'], kind: 'left-out', reason: 'Not for this app', versions: ['rolling'] },
   ])
   for (const tag of ['2026.12.24-0014-rolling', '2026.12.28-0014-rolling']) {
     write('e2e/.cache/rolling/options.json', { tag, options: versions.rolling[1] })
     pinTags({ ...pinnedTags, rolling: tag })
-    const page = update()
-    assert.match(page, /\*\*Missing in rolling\*\*: Gone\n\n- `system old-name`\n/)
-    assert.match(page, /\*\*Missing in 2026\.11, 2026\.03, 2026\.02\*\*: No reason recorded yet: possibly a known problem of the form\n\n- `system old-name`\n/)
+    assert.match(update(), /- Left out: `newthing <v>` \(1 place\)\. Not for this app/)
   }
 })
 

@@ -295,6 +295,7 @@ test('has SRv6 locators, segment lists and data for traffic engineering', async 
   if (hasSource || hasLists) {
     const form = settingsForm(page, 'Segment routing')
     if (hasSource) await choiceField(form, 'Source address of SRv6 packets').fill('2001:db8:87::1')
+    else await expect(choiceField(form, 'Source address of SRv6 packets')).toHaveCount(0)
     if (hasLists) await choiceField(form, 'Topology for segment lists').selectOption('OSPF')
     else await expect(choiceField(form, 'Topology for segment lists')).toHaveCount(0)
     await queueSettings(form)

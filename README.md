@@ -65,7 +65,8 @@ VyOS **rolling** and **Stream**. The LTS versions 1.4 and 1.5 are **not
 supported**. The exact builds that are tested are in
 [e2e/vyos-versions.env](e2e/vyos-versions.env).
 [docs/vyos-parity.md](docs/vyos-parity.md) shows how many options of each build
-have a page, and names those that don't.
+have a page, and names those that don't. The app asks the router which options it
+has, and hides pages and fields for all others.
 
 ### Try it locally without a router
 
