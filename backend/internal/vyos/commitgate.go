@@ -102,7 +102,9 @@ func (g *commitGate) enter(ctx context.Context, isCommit bool, wait time.Duratio
 	case <-ticket.admitted:
 		return sync.OnceFunc(func() { g.leave(isCommit) }), nil
 	case <-ctx.Done():
-		err = ctx.Err()
+		if err = ctx.Err(); errors.Is(err, context.DeadlineExceeded) {
+			err = ErrCommitRunning
+		}
 	case <-timer.C:
 		err = ErrCommitRunning
 	}

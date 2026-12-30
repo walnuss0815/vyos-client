@@ -3,6 +3,7 @@ package vyos
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 )
 
@@ -20,6 +21,14 @@ var ErrNotConfigured = errors.New("not configured")
 
 func (e *APIError) Error() string {
 	return fmt.Sprintf("vyos api error (http %d): %s", e.StatusCode, e.Message)
+}
+
+// IsTooLarge reports whether a configuration was larger than VyOS accepts.
+func IsTooLarge(err error) bool {
+	// The first is from nginx, the second from the API itself.
+	var apiErr *APIError
+	return errors.As(err, &apiErr) &&
+		(apiErr.StatusCode == http.StatusRequestEntityTooLarge || strings.Contains(apiErr.Message, "exceeded maximum size"))
 }
 
 // IsEmptyPath reports whether err represents VyOS's "configuration under

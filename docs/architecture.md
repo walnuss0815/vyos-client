@@ -214,11 +214,16 @@ On these versions, the client of the API in the backend keeps the two apart
   for a command on the router, which does no harm.
 - The confirmation of a Safe apply never waits. VyOS handles it one after the other with
   reads, and losing it would undo the change.
+- A restore reads the revision and the list in its own turn, so no other commit of the app
+  comes between the check and the load.
 - VyOS goes on with a request if the browser goes away, such as for another page. So the
   backend waits for the answer in any case, but the browser's request ends at once.
 - Others wait 25 seconds at most, longer than most commits take. Then the backend answers
   with 503. Pages repeat that without an error (`retryWhileCommitting`), and show what
-  they had. A second commit isn't sent then, and says so.
+  they had. So must handlers that otherwise leave out what they can't read. A second commit
+  isn't sent then, and says so.
+- A change and the reads around it share one limit of 55 seconds (`withChangeTimeout`), so
+  that the browser gets an answer before the server closes the connection.
 - After 2 minutes, others go on during the commit. By then, VyOS runs it in a process of
   its own.
 
@@ -249,10 +254,12 @@ from `show system commit`, and can restore one:
   commit file N`), because VyOS's own comparison is empty on 2026.03. It
   compares the real values and masks them afterwards, so a changed secret is
   still listed. Text that it can't read is an error and is never passed on.
-- **Restore** (`POST /api/config/revisions/{number}/restore`) lets VyOS load
-  its own file `/config/archive/config.boot.N.gz`, with the same
-  commit-confirm timer as a commit. The configuration never reaches the
-  browser.
+- **Restore** (`POST /api/config/revisions/{number}/restore`) reads the text of
+  the revision, then the list, and lets VyOS load exactly this text, with the
+  same commit-confirm timer as a commit. VyOS could also load its file
+  `/config/archive/config.boot.N.gz`, but any commit just before would make that
+  another revision. The backend only falls back to it if the text is larger than
+  VyOS accepts, by default 1 MB. The configuration never reaches the browser.
 - After `commit-revisions` was lowered, VyOS still lists the older revisions,
   but the files with these numbers are gone or belong to other commits.
   `vyos.ShowRevisions` leaves them out.

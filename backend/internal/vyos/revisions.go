@@ -73,8 +73,41 @@ func (c *Client) ShowRevision(ctx context.Context, number int) (string, error) {
 	return text, nil
 }
 
+// NotLoadedError is why LoadRevision has stopped before the load.
+type NotLoadedError struct{ Err error }
+
+func (e *NotLoadedError) Error() string { return "vyos: revision not loaded: " + e.Err.Error() }
+func (e *NotLoadedError) Unwrap() error { return e.Err }
+
 // LoadRevision replaces the running configuration with a revision, like
-// ConfigFileLoadFile.
-func (c *Client) LoadRevision(ctx context.Context, number, confirmTime int) error {
-	return c.ConfigFileLoadFile(ctx, fmt.Sprintf("/config/archive/config.boot.%d.gz", number), confirmTime)
+// ConfigFileLoad. Before that, check gets the text of the revision and the
+// current list, and can refuse with an error.
+//
+// It loads that text and not the file of the revision: any commit, such as from
+// the command line, can shift the numbers until VyOS opens the file. The list is
+// read after the text, so if its numbers are still right, the text is too.
+func (c *Client) LoadRevision(ctx context.Context, number, confirmTime int, check func(text string, revisions []Revision) error) error {
+	return c.commit(ctx, "/config-file", func(work context.Context) error {
+		text, textErr := c.ShowRevision(work, number)
+		revisions, err := c.ShowRevisions(work)
+		if err == nil {
+			err = check(text, revisions)
+		}
+		if err == nil {
+			err = textErr
+		}
+		if err == nil {
+			// Nobody waits for the answer any more.
+			err = ctx.Err()
+		}
+		if err != nil {
+			return &NotLoadedError{err}
+		}
+		err = c.loadOrDiscard(work, configFileOp{Op: "load", String: text, ConfirmTime: confirmTime})
+		if IsTooLarge(err) {
+			file := fmt.Sprintf("/config/archive/config.boot.%d.gz", number)
+			return c.loadOrDiscard(work, configFileOp{Op: "load", File: file, ConfirmTime: confirmTime})
+		}
+		return err
+	})
 }

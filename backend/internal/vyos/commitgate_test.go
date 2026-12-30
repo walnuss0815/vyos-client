@@ -238,6 +238,24 @@ func TestRead_WaitsOnlyAsLongAsItsOwnTimeout(t *testing.T) {
 	}
 }
 
+// Otherwise the app would say that the change may have been applied.
+func TestCommit_ThatWasNeverSentIsNotATimeout(t *testing.T) {
+	s, c := newSlowVyOS(t, "2026.03")
+	first := commit(context.Background(), c)
+	s.waitFor(t, "/configure")
+	short, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
+	defer cancel()
+	for _, when := range []string{"while it waits", "before"} {
+		if err := <-commit(short, c); !errors.Is(err, vyos.ErrCommitRunning) {
+			t.Errorf("deadline %s: err = %v, want ErrCommitRunning", when, err)
+		}
+	}
+	s.release("/configure")
+	if err := <-first; err != nil {
+		t.Error(err)
+	}
+}
+
 func TestSaveAndLoad_AreCommitsToo(t *testing.T) {
 	for name, change := range map[string]func(*vyos.Client) error{
 		"save":  func(c *vyos.Client) error { return c.ConfigFileSave(context.Background(), "") },

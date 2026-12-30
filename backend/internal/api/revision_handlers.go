@@ -48,21 +48,16 @@ func revisionNumber(w http.ResponseWriter, r *http.Request) (int, bool) {
 	return number, true
 }
 
-// checkRevision reads the list again. If it isn't the one that the user has
-// seen, it writes an error and returns false.
-func (s *Server) checkRevision(w http.ResponseWriter, r *http.Request, listed listedRevision) bool {
-	revisions, err := s.VyOS.ShowRevisions(r.Context())
-	if err != nil {
-		s.handleVyOSError(w, "loading the history", err)
-		return false
-	}
-	if listed.number >= len(revisions) ||
-		revisions[listed.number].Time != listed.time || revisions[0].Time != listed.newest {
-		writeError(w, http.StatusConflict,
-			"The configuration was changed in the meantime, so this entry has another number now. Close this and choose it again.")
-		return false
-	}
-	return true
+func (listed listedRevision) isIn(revisions []vyos.Revision) bool {
+	return listed.number < len(revisions) &&
+		revisions[listed.number].Time == listed.time && revisions[0].Time == listed.newest
+}
+
+var errRevisionShifted = errors.New("api: the revision has another number now")
+
+func writeRevisionShifted(w http.ResponseWriter) {
+	writeError(w, http.StatusConflict,
+		"The configuration was changed in the meantime, so this entry has another number now. Close this and choose it again.")
 }
 
 type revisionDiffResponse struct {
@@ -84,7 +79,13 @@ func (s *Server) handleRevisionDiff(w http.ResponseWriter, r *http.Request) {
 	}
 	oldText, newText, err := s.showRevisions(r.Context(), from, to)
 	// Afterwards, so that a commit in the meantime can't mix up the files.
-	if !s.checkRevision(w, r, listedRevision{number, query.Get("time"), query.Get("newest")}) {
+	revisions, listErr := s.VyOS.ShowRevisions(r.Context())
+	if listErr != nil {
+		s.handleVyOSError(w, "loading the history", listErr)
+		return
+	}
+	if !(listedRevision{number, query.Get("time"), query.Get("newest")}).isIn(revisions) {
+		writeRevisionShifted(w)
 		return
 	}
 	if err != nil {
@@ -116,8 +117,7 @@ type restoreRequest struct {
 }
 
 // handleRestoreRevision makes a revision the running configuration, with the
-// same risk of a lockout as handleRollback. VyOS loads it from its own
-// archive, so its secrets never leave the router.
+// same risk of a lockout as handleRollback.
 func (s *Server) handleRestoreRevision(w http.ResponseWriter, r *http.Request) {
 	number, ok := revisionNumber(w, r)
 	if !ok {
@@ -132,18 +132,29 @@ func (s *Server) handleRestoreRevision(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !s.checkRevision(w, r, listedRevision{number, req.Time, req.Newest}) {
-		return
-	}
 	started := time.Now()
-	if err := s.VyOS.LoadRevision(r.Context(), number, confirmMinutes); err != nil {
+	var revision string
+	err := s.VyOS.LoadRevision(r.Context(), number, confirmMinutes, func(text string, revisions []vyos.Revision) error {
+		if !(listedRevision{number, req.Time, req.Newest}).isIn(revisions) {
+			return errRevisionShifted
+		}
+		revision = text
+		return nil
+	})
+	var notLoaded *vyos.NotLoadedError
+	switch {
+	case err == nil:
+		writeJSON(w, http.StatusOK, newCommitResponse(confirmMinutes))
+	case errors.Is(err, errRevisionShifted):
+		writeRevisionShifted(w)
+	case errors.As(err, &notLoaded):
+		s.handleVyOSError(w, "loading the revision", notLoaded.Err)
+	default:
 		s.handleChangeError(w, r, "restoring configuration", s.withoutSecrets(err, func() ([]string, error) {
-			current, revision, err := s.showRevisions(r.Context(), 0, number)
+			current, err := s.VyOS.ShowRevision(r.Context(), 0)
 			return []string{current, revision}, err
 		}), confirmMinutes, started)
-		return
 	}
-	writeJSON(w, http.StatusOK, newCommitResponse(confirmMinutes))
 }
 
 // withoutSecrets masks the secrets of the given configurations, the current one
