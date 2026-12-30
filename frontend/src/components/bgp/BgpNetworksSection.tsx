@@ -1,5 +1,6 @@
-import { Button, SimpleGrid, Stack } from '@mantine/core'
+import { Alert, Button, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
+import { useSystemInfo } from '../../hooks/useSystemInfo'
 import { inVrf } from '../../lib/bgpForm'
 import {
   bgpNetworkPath,
@@ -16,6 +17,7 @@ import {
 } from '../../lib/bgpNetworkForm'
 import { newNameError, numberError, prefixError } from '../../lib/fieldChecks'
 import type { Queued } from '../../lib/queuedRows'
+import { isSince } from '../../lib/vyosVersion'
 import { queueChanges } from '../../store/pendingChanges'
 import CheckField from '../CheckField'
 import DataTable from '../DataTable'
@@ -44,6 +46,7 @@ export default function BgpNetworksSection({ root, networks }: BgpNetworksSectio
       help="The networks that this router announces to its neighbors. Unless the settings of BGP require a route, also those that it has none to itself."
       action={<Button onClick={() => setForm({})}>Add networks</Button>}
     >
+      {networks.some(({ kind }) => kind === 'vpn') && <VpnNetworkTrap />}
       <DataTable
         rows={networks}
         rowKey={describePrefix}
@@ -70,6 +73,20 @@ export default function BgpNetworksSection({ root, networks }: BgpNetworksSectio
       />
       {form && <NetworkForm root={root} {...form} networks={networks} onClose={() => setForm(undefined)} />}
     </Section>
+  )
+}
+
+/** Before 2026.11, FRR can't delete these networks. If another script than that of
+ * BGP gets the error, VyOS forgets the network, but tries again with every commit. */
+function VpnNetworkTrap() {
+  const { data } = useSystemInfo()
+  if (!data || isSince(data.version, 2026, 11)) return null
+  return (
+    <Alert color="yellow" py="xs" mb="md" title="A network for VPNs can block later commits">
+      On this version of VyOS, a commit that changes or deletes such a network fails. If it changes something else too, later
+      commits can fail as well, until you add the network again as it was. To get rid of it, remove all of BGP, commit
+      and save, restart the router, and then set up BGP again without it.
+    </Alert>
   )
 }
 
