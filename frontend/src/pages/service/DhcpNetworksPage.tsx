@@ -15,7 +15,7 @@ import PoolUsage from '../../components/service/PoolUsage'
 import ServiceSwitch from '../../components/ServiceSwitch'
 import TextField from '../../components/TextField'
 import { useDHCPLeases } from '../../hooks/useDHCPLeases'
-import { useDhcpScope, useDhcpServer } from '../../hooks/useDhcpServer'
+import { useDhcpScope, useDhcpServer, useOtherDhcpSubnets } from '../../hooks/useDhcpServer'
 import { child } from '../../lib/configTree'
 import { computePoolUtilization } from '../../lib/dhcpPoolUtilization'
 import { nextSubnetId } from '../../lib/dhcpSubnetIds'
@@ -147,11 +147,12 @@ function Usage({ network, leases }: { network: DhcpNetwork; leases: DHCPLease[] 
 function AddNetwork({ networks, onClose }: { networks: Queued<DhcpNetwork>[]; onClose: () => void }) {
   const { base, inScope } = useDhcpScope()
   const others = networks.flatMap((network) => network.subnets)
+  const elsewhere = useOtherDhcpSubnets()
   const [nameInput, setNameInput] = useState('')
   const [subnetInput, setSubnetInput] = useState('')
   const [initialSubnet] = useState(() => ({
     ...BLANK_DHCP_SUBNET,
-    subnetId: nextSubnetId(others),
+    subnetId: nextSubnetId([...others, ...elsewhere]),
     ranges: [blankDhcpRange([])],
   }))
   const [subnet, setSubnet] = useState(initialSubnet)

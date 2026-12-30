@@ -85,6 +85,8 @@ test('gives out addresses in a VRF while the DHCP server of the router runs too'
   let drawer = page.getByRole('dialog')
   await textField(drawer, 'Name').fill('E2E-VRF')
   await textField(drawer, 'Subnet').fill('100.64.9.0/24')
+  // Not that of a subnet of the router.
+  await expect(textField(drawer, 'ID')).toHaveValue('12')
   await textField(drawer, 'First address').fill('100.64.9.100')
   await textField(drawer, 'Last address').fill('100.64.9.109')
   await textField(drawer, 'Default router').fill('100.64.9.1')

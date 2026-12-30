@@ -28,7 +28,11 @@ export function subnetOfLease({ pool, address, delegated }: Dhcpv6Lease, subnets
 /** The reservation for the device of a lease, and whether it has the leased
  * address or prefix. VyOS accepts only one for each device in a subnet. */
 export function reservationOfLease(lease: Dhcpv6Lease, reservations: Queued<PlacedDhcpv6Reservation>[]) {
-  const own = reservations.filter(({ network }) => network === lease.pool)
+  const own = reservations
+    // The addresses of another subnet don't fit into it.
+    .filter(({ network, subnet }) => network === lease.pool && (lease.delegated || isInIpv6Network(lease.address, subnet)))
+    // One that stays wins over one that is queued for deletion.
+    .sort((a, b) => Number(a.queued === 'deleted') - Number(b.queued === 'deleted'))
   const has = ({ addresses, prefixes }: Dhcpv6Reservation) =>
     (lease.delegated ? prefixes : addresses).some((value) => isSame(value, lease.address))
   const isDevice = ({ duid, mac }: Dhcpv6Reservation) =>

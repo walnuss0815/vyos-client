@@ -96,6 +96,43 @@ it('shows the networks and leases of the chosen VRF, and makes one static there'
   expect(queue()[0].summary?.text ?? queue()[0].label).toContain('VRF red')
 })
 
+it('says what misses for delegated prefixes until there is a static route', async () => {
+  const cams = { '2001:db8:2::/64': { 'subnet-id': '1', 'prefix-delegation': { prefix: { '2001:db8:9::': { 'prefix-length': '48' } } } } }
+  const red = {
+    table: '100',
+    service: { 'dhcpv6-server': { 'listen-interface': 'eth2', 'shared-network-name': { CAMS: { interface: 'eth2', subnet: cams } } } },
+  }
+  const text = /networks behind 2001:db8:9::\/48\. .* turn on Don't add routes/
+  load({ ...CONFIG, service: {}, vrf: { name: { red } } })
+  const { unmount } = open('networks?vrf=red')
+  expect(await screen.findByText(text)).toBeInTheDocument()
+  unmount()
+  const protocols = { static: { route6: { '2001:db8:9::/48': { 'next-hop': { '2001:db8:2::100': {} } } } } }
+  load({ ...CONFIG, service: {}, vrf: { name: { red: { ...red, protocols } } } })
+  open('networks?vrf=red')
+  await screen.findByRole('link', { name: 'CAMS' })
+  expect(screen.queryByText(text)).not.toBeInTheDocument()
+})
+
+it('says that VyOS rejects several interfaces in one network', async () => {
+  const subnets = { '2001:db8:2::/64': { interface: 'eth2' }, '2001:db8:3::/64': { interface: 'eth3' } }
+  const red = { service: { 'dhcpv6-server': { 'shared-network-name': { CAMS: { subnet: subnets } } } } }
+  load({ ...CONFIG, vrf: { name: { red } } })
+  open('networks?vrf=red')
+  expect((await screen.findByText(/CAMS has several interfaces: eth2, eth3/)).closest('[role="alert"]')).toHaveTextContent('VyOS will reject')
+})
+
+it('says if problems cannot be known', async () => {
+  server.use(
+    http.get('/api/config/tree', ({ request }) => {
+      if (new URL(request.url).searchParams.get('path') === 'interfaces') return HttpResponse.json({ error: 'unreachable' }, { status: 502 })
+    }),
+  )
+  open('networks?vrf=red')
+  expect(await screen.findByText(/^Failed to load the interfaces and the other servers/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'CAMS' })).toBeInTheDocument()
+})
+
 it('switches the server of a VRF on, pauses it, and changes its settings', async () => {
   const { unmount } = open('networks?vrf=blue')
   await click('Switch on VRF blue DHCPv6 server')
@@ -120,7 +157,7 @@ it('switches the server of a VRF on, pauses it, and changes its settings', async
 
 it('changes a network, and suggests only interfaces of the VRF', async () => {
   open('networks/CAMS?vrf=red')
-  expect(await screen.findByText(/CAMS get no addresses, because it has no interface. Choose eth2/)).toBeInTheDocument()
+  expect(await screen.findByText(/CAMS has no interface, so devices directly on eth2 get no addresses from it. Choose eth2/)).toBeInTheDocument()
   expect(screen.getByText(/The DHCPv6 server of the router itself also answers devices here/)).toBeInTheDocument()
   const interfaces = screen.getByRole('combobox', { name: 'Interface' })
   await userEvent.click(interfaces)
@@ -137,7 +174,7 @@ it('changes a network, and suggests only interfaces of the VRF', async () => {
     { op: 'set', path: [...own, 'interface'], value: 'eth2' },
     { op: 'set', path: [...own, 'subnet', '2001:db8:2::/64', 'subnet-id'], value: '9' },
   ])
-  expect(screen.queryByText(/has no interface/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/CAMS has no interface/)).not.toBeInTheDocument()
   await click('Delete VRF red network CAMS')
   expect(queuedOps().at(-1)).toEqual({ op: 'delete', path: own })
   expect(await screen.findByRole('button', { name: 'Restore VRF red DHCPv6 network CAMS' })).toBeInTheDocument()

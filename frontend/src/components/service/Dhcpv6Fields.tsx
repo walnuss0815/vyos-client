@@ -118,7 +118,7 @@ export function SubnetFields({
         suggestions={interfaceNames}
         value={values.interface}
         onChange={(value) => onChange({ interface: value })}
-        hint="Where the devices are, unless it is set for the whole network."
+        hint="Where the devices are, unless it is set for the whole network. All subnets of a network share one interface: devices on another need a network of their own."
       />
       <EntriesField
         legend="Ranges"
