@@ -8,8 +8,16 @@ import { isisPath, parseIsisInterfaces } from '../../lib/isisForm'
 import { parseIsis } from '../../lib/isisSettingsForm'
 import { openfabricPath, parseOpenfabric, parseOpenfabricDomains } from '../../lib/openfabricForm'
 import { parsePim, parsePimInterfaces, pimPath, type PimVersion } from '../../lib/pimForm'
+import { mplsPath, parseLdp, parseMpls } from '../../lib/mplsForm'
 import { parseRip, parseRipInterfaces, ripPath, type RipVersion } from '../../lib/ripForm'
 import { parseRpki, parseRpkiCaches, rpkiPath } from '../../lib/rpkiForm'
+import {
+  isSegmentRoutingUsed,
+  parseLocators,
+  parseSegmentLists,
+  segmentRoutingPath,
+} from '../../lib/segmentRoutingForm'
+import { parseAdminGroups, parseTeInterfaces, trafficEngineeringPath } from '../../lib/trafficEngineeringForm'
 
 const ripUse = (version: RipVersion, about: string): PageUse => ({
   about,
@@ -60,6 +68,39 @@ const USES: Record<string, PageUse> = {
     paths: [rpkiPath(['protocols'])],
     isUsed: (protocols) => parseRpki(protocols).enabled,
     entries: (protocols) => countOf(parseRpkiCaches(protocols).length, 'cache'),
+  },
+  '/protocols/more/mpls': {
+    about: "Forwards packets by labels, in networks of providers. A home network doesn't need it",
+    paths: [mplsPath()],
+    isUsed: (protocols) => parseMpls(protocols).interfaces.length > 0 || parseLdp(protocols).enabled,
+    entries: (protocols) =>
+      [countOf(parseMpls(protocols).interfaces.length, 'interface'), parseLdp(protocols).enabled && 'LDP']
+        .filter(Boolean)
+        .join(', '),
+  },
+  '/protocols/more/segment-routing': {
+    about: "The first router sets the way of a packet, for providers and data centers. A home network doesn't need it",
+    paths: [segmentRoutingPath()],
+    isUsed: isSegmentRoutingUsed,
+    entries: (protocols) =>
+      [
+        countOf(parseLocators(protocols).length, 'locator'),
+        countOf(parseSegmentLists(protocols).length, 'segment list'),
+      ]
+        .filter(Boolean)
+        .join(', '),
+  },
+  '/protocols/more/traffic-engineering': {
+    about: "Tells programs that choose paths about bandwidth and cost of the links. A home network doesn't need it",
+    paths: [trafficEngineeringPath()],
+    isUsed: (protocols) => parseTeInterfaces(protocols).length + parseAdminGroups(protocols).length > 0,
+    entries: (protocols) =>
+      [
+        countOf(parseTeInterfaces(protocols).length, 'interface'),
+        countOf(parseAdminGroups(protocols).length, 'admin group'),
+      ]
+        .filter(Boolean)
+        .join(', '),
   },
   '/protocols/more/igmp-proxy': {
     about: 'TV channels of your provider (IPTV) in your networks',

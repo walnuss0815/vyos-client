@@ -338,6 +338,10 @@ service in a network namespace, likewise),
 `routing-pim.spec.ts` (multicast from a sender behind a second router that really arrives
 over IPv4 and IPv6, with and without a rendezvous point, and through a static multicast
 route, created, changed and deleted),
+`routing-mpls.spec.ts` (labels that a second routing service in a network namespace really
+exchanges over LDP with a password, a wrong password and a filter, an SRv6 locator that is
+up, segment lists and the data of a link for traffic engineering, created, changed and
+deleted),
 `firewall.spec.ts` (an IPv4
 and an IPv6 ruleset with rules, a move, an IPv6 group and global options,
 created, changed and deleted, and the hits of an input rule),
@@ -586,6 +590,8 @@ for the options that it changes.
   would cut off the tests and the app.
 - **RPKI over SSH** is only configured, because VyOS doesn't connect that way. That BGP
   refuses an invalid route isn't tested.
+- **Packets with labels or SRv6 segments aren't sent**: only the tables of the router are
+  checked. Segment lists are only accepted, because VyOS has no policies that use them.
 - **Routing with a second router is only tested inside one VM**: BGP and OSPF
   exchange real routes with a VRF of the same router. A BGP neighbor in the same AS,
   BFD sessions of BGP or OSPF, and a real graceful restart aren't covered.

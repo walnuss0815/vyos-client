@@ -273,7 +273,8 @@ different VyOS REST endpoints and never conflated:
   `/api/interfaces`, `/api/neighbors/{family}`, `/api/routes`,
   `/api/protocols/bfd/sessions`, `/api/protocols/igmp-proxy/status`,
   `/api/protocols/{pim,pim6}/status`,
-  `/api/protocols/{rip,ripng,babel,isis,openfabric}/neighbors`, `/api/protocols/rpki/connections`,
+  `/api/protocols/{rip,ripng,babel,isis,openfabric,ldp}/neighbors`,
+  `/api/protocols/ldp/labels`, `/api/protocols/srv6/locators`, `/api/protocols/rpki/connections`,
   `/api/dhcp/leases`, `/api/dhcpv6/leases`, `/api/dhcp/client-leases`,
   `/api/container/states`, `/api/vpn/ipsec/tunnels`, `/api/interfaces/wireguard`,
   `/api/interfaces/openvpn`, `/api/vpn/dmvpn/peers`,
@@ -1653,6 +1654,53 @@ second router, a sender behind it and a receiver, for IPv4 and IPv6:
 
 `GET /api/protocols/pim/status` reads three short tables: the neighbors, the rendezvous
 points, and the groups of IGMP or MLD without those that routers join themselves.
+
+## MPLS, segment routing and traffic engineering: what VyOS really does
+
+Checked with a second router in a network namespace, on the oldest supported release and on
+rolling. The policies for segment lists don't exist in VyOS, so nothing shows whether a list
+works.
+
+- **An SRv6 locator blocks later commits on VyOS 2025.11.** FRR shows a node `formats` as
+  soon as a locator has a prefix. VyOS then tries to delete it with every change of its FRR
+  configuration, which fails. That affects routing protocols, static routes, policies,
+  interfaces and other locators. All changes in the commit that adds the first locator work,
+  and so do those in the commit that deletes `segment-routing srv6`. The page warns on
+  versions before 2026.11.
+- VyOS wants an interface with SRv6 even for an empty `srv6` node, so the app deletes it with
+  the last locator. An interface without any options accepts SRv6 too.
+- FRR rejects a locator if block and node together aren't as long as the prefix,
+  `usid-f3216` without /48 and `uncompressed-f4024` without /64. FRR of 2025.11 also rejects
+  more than 20 function bits. The failed commit can leave half of the locator in FRR.
+- Locators exist once, and the BGP and IS-IS of a VRF can use them too. The BGP of a VRF
+  without one takes that of the router's BGP, and on 2025.11 it always does. VyOS accepts a name that doesn't exist: there
+  are no segments then, and BGP announces nothing to VPNs.
+- `mpls forwarding` of a BGP interface doesn't let the kernel accept packets with labels:
+  `protocols mpls interface` is needed too.
+- VyOS doesn't check whether an LDP interface also has MPLS. LDP then connects and shows
+  labels as in use, but the kernel has none. They only get there after MPLS is on and the
+  routes were learned again, for example with `clear ip ospf process` in FRR. Labels are
+  also lost when the last MPLS interface is removed. So the app always switches both on
+  together.
+- After `maximum-ttl` or `no-propagate-ttl` is deleted, the kernel keeps the value until
+  the other one is gone too.
+- An access list of LDP that doesn't exist matches nothing: no labels at all. A list of
+  neighbors is ignored without one for the networks. LDP only knows lists with numbers.
+- The filters for IPv6 come back when the IPv6 transport address is removed together with them
+  and added again later, until the next change of a routing protocol.
+- FRR of 2025.11 rejects `ttl-security disable`. It rejects spaces in a password and cuts it
+  off after 80 characters.
+- With two prefixes in one segment, FRR uses the last one.
+- After an interface is deleted from `traffic-engineering`, FRR keeps an empty entry for it and
+  announces it with 10 Mbit/s until it is restarted. That is also its default if it doesn't
+  know the speed.
+- FRR copies the `mpls-te` of OSPF into the OSPF of each VRF, see
+  [OSPF](#ospf-what-frr-does-with-the-options). Every later change of a routing protocol
+  fails then, also one of the options here.
+
+The LDP neighbors come from `show mpls ldp neighbor` and `show mpls ldp discovery`: only the
+second one has routers that can be heard but don't connect, for example because of another
+password. The labels in use are only counted on request, because VyOS lists them all.
 
 ## Route maps and access lists: what FRR does with them
 

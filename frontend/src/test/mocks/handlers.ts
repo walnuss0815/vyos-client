@@ -202,6 +202,14 @@ export const handlers = [
     return HttpResponse.json({ connected: [] })
   }),
 
+  http.get('/api/protocols/ldp/labels', () => {
+    return HttpResponse.json({ count: 0 })
+  }),
+
+  http.get('/api/protocols/srv6/locators', () => {
+    return HttpResponse.json({ locators: [] })
+  }),
+
   http.get('/api/access-addresses', () => {
     return HttpResponse.json({ client: '', clientRoute: '', clientGateways: [], gateways: [], incomplete: false })
   }),

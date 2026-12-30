@@ -167,3 +167,42 @@ func (s *Server) handleOpenFabricNeighbors(w http.ResponseWriter, r *http.Reques
 	}
 	writeJSON(w, http.StatusOK, isisNeighborsResponse{Neighbors: neighbors})
 }
+
+type ldpNeighborsResponse struct {
+	Neighbors []vyos.LDPNeighbor `json:"neighbors"`
+}
+
+func (s *Server) handleLDPNeighbors(w http.ResponseWriter, r *http.Request) {
+	neighbors, err := s.VyOS.ShowLDPNeighbors(r.Context())
+	if err != nil {
+		s.handleVyOSError(w, "fetching the LDP neighbors", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, ldpNeighborsResponse{Neighbors: neighbors})
+}
+
+type ldpLabelsResponse struct {
+	Count int `json:"count"`
+}
+
+func (s *Server) handleLDPLabels(w http.ResponseWriter, r *http.Request) {
+	count, err := s.VyOS.CountLDPLabels(r.Context())
+	if err != nil {
+		s.handleVyOSError(w, "counting the MPLS labels", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, ldpLabelsResponse{Count: count})
+}
+
+type srv6LocatorsResponse struct {
+	Locators []vyos.SRv6Locator `json:"locators"`
+}
+
+func (s *Server) handleSRv6Locators(w http.ResponseWriter, r *http.Request) {
+	locators, err := s.VyOS.ShowSRv6Locators(r.Context())
+	if err != nil {
+		s.handleVyOSError(w, "fetching the SRv6 locators", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, srv6LocatorsResponse{Locators: locators})
+}

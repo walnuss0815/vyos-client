@@ -1055,6 +1055,31 @@ export function getRpkiConnections(vrf: string): Promise<{ connected: { host: st
   return apiRequest('/api/protocols/rpki/connections', { query: { vrf: vrf || undefined } })
 }
 
+export interface LdpNeighbor {
+  routerId: string
+  family: 'ipv4' | 'ipv6'
+  /** "heard" if there is no session with it. */
+  state: 'connected' | 'connecting' | 'heard'
+  /** How long it has been connected, by the clock of the router. */
+  uptime?: string
+  /** The interfaces on which it is heard, or its address if it isn't a direct
+   * neighbor. */
+  sources: string[]
+}
+
+export function getLdpNeighbors(): Promise<{ neighbors: LdpNeighbor[] }> {
+  return apiRequest('/api/protocols/ldp/neighbors')
+}
+
+/** How many labels from LDP the router uses. VyOS lists all of them for it. */
+export function getLdpLabelCount(): Promise<{ count: number }> {
+  return apiRequest('/api/protocols/ldp/labels')
+}
+
+export function getSrv6Locators(): Promise<{ locators: { name: string; prefix: string; up: boolean }[] }> {
+  return apiRequest('/api/protocols/srv6/locators')
+}
+
 /** A group that the router receives on an interface, or with PIM one that a
  * device there wants. */
 export interface MulticastGroup {

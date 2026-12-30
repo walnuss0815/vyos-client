@@ -151,6 +151,9 @@ export const MORE_PAGES = {
     { to: '/protocols/more/pim', title: 'PIM' },
     { to: '/protocols/more/pim6', title: 'PIM for IPv6' },
     { to: '/protocols/more/rpki', title: 'RPKI' },
+    { to: '/protocols/more/mpls', title: 'MPLS' },
+    { to: '/protocols/more/segment-routing', title: 'Segment routing' },
+    { to: '/protocols/more/traffic-engineering', title: 'Traffic engineering' },
   ],
   system: [
     { to: '/system/more/tasks', title: 'Scheduled tasks' },

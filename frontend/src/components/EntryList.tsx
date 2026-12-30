@@ -23,6 +23,8 @@ interface EntryListProps<T> {
   warning?: (row: T) => string | undefined
   /** Whether `warning` still waits for data. */
   loading?: boolean
+  /** See DeleteAction. */
+  emptyParent?: (row: T) => string[] | undefined
   /** The EntryDrawer to add or edit a row. */
   form: (entry: T | undefined, onClose: () => void) => ReactNode
 }
@@ -40,6 +42,7 @@ export default function EntryList<T extends { name: string }>({
   badges,
   warning,
   loading,
+  emptyParent,
   form,
 }: EntryListProps<T>) {
   const [open, setOpen] = useState<{ entry?: T }>()
@@ -61,6 +64,7 @@ export default function EntryList<T extends { name: string }>({
               <DeleteAction
                 row={row}
                 path={path(row.name)}
+                emptyParent={emptyParent?.(row)}
                 target={target}
                 warning={warning?.(row)}
                 disabled={loading}

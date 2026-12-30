@@ -60,7 +60,19 @@ const CONFIG = {
         ipv6: { interface: { eth1: { 'access-list': { in: '10' }, 'prefix-list': { in: 'X' } } } },
       },
     },
-    mpls: { ldp: { allocation: { ipv6: { 'access-list6': '10' } } } },
+    mpls: {
+      ldp: {
+        allocation: { ipv4: { 'access-list': '30' }, ipv6: { 'access-list6': '10' } },
+        import: {
+          ipv4: { 'import-filter': { 'filter-access-list': '31', 'neighbor-access-list': '32' } },
+          ipv6: { 'import-filter': { 'filter-access-list6': '31', 'neighbor-access-list6': '32' } },
+        },
+        export: {
+          ipv4: { 'export-filter': { 'filter-access-list': '33', 'neighbor-access-list': '34' } },
+          ipv6: { 'export-filter': { 'filter-access-list6': '33', 'neighbor-access-list6': '34' } },
+        },
+      },
+    },
   },
   system: { ip: { protocol: { bgp: { 'route-map': 'X' } } } },
   vrf: { name: { ipv6: { protocols: { rip: { 'distribute-list': { 'access-list': { in: '10' } } } } } } },
@@ -118,9 +130,19 @@ describe('policyUses', () => {
         'Protocols: OSPFv3 area 0',
         'Protocols: RIPng settings',
         'Protocols: Babel settings',
-        'protocols mpls ldp allocation ipv6 access-list6',
+        'Protocols: LDP settings',
       ],
     ],
+    ...['30', '31', '32', '33', '34'].map((name): [PolicyNode, string, string[]] => [
+      'access-list',
+      name,
+      ['Protocols: LDP settings'],
+    ]),
+    ...['31', '32', '33', '34'].map((name): [PolicyNode, string, string[]] => [
+      'access-list6',
+      name,
+      ['Protocols: LDP settings'],
+    ]),
     ['route-map', 'Y', []],
   ])('finds what uses the %s %s', (node, name, expected) => {
     expect(policyUses(CONFIG, node, name)).toEqual(expected)

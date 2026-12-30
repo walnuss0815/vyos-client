@@ -15,6 +15,7 @@ import type { QueuedNode } from '../../lib/queuedRows'
 import CheckField from '../CheckField'
 import ListField from '../ListField'
 import PolicyNameField from '../PolicyNameField'
+import LocatorField, { LocatorNote } from '../routing/LocatorField'
 import SettingsForm from '../SettingsForm'
 import SuggestField from '../SuggestField'
 import TextField from '../TextField'
@@ -85,13 +86,15 @@ export default function BgpLeakingForm({ root, leakings }: BgpLeakingFormProps) 
             ))}
             <OptionGroup legend="SRv6 instead of MPLS" values={values.srv6} keys={['locator', 'sid']}>
               <SimpleGrid cols={COLUMNS} spacing="xs">
-                <TextField
-                  label="Locator"
-                  placeholder="none"
+                <LocatorField
+                  placeholder={vrf ? "as in the router's BGP" : undefined}
+                  hint={
+                    vrf
+                      ? "The IPv6 prefix that this VRF makes its segments from. Older versions of VyOS ignore it and always use the locator of the router's BGP."
+                      : undefined
+                  }
                   value={values.srv6.locator}
                   onChange={(locator) => srv6({ locator })}
-                  error={values.srv6.locator.trim() && !/^[-\w]+$/.test(values.srv6.locator.trim()) && 'Use only letters, digits, "-" and "_".'}
-                  hint="The name of the address range for segments, from the segment routing of the router."
                 />
                 <SuggestField
                   label="SRv6 segment for all routes"
@@ -103,6 +106,7 @@ export default function BgpLeakingForm({ root, leakings }: BgpLeakingFormProps) 
                   hint="One segment for IPv4 and IPv6 together."
                 />
               </SimpleGrid>
+              <LocatorNote />
             </OptionGroup>
           </Stack>
         )
