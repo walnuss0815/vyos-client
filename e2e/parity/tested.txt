@@ -1,0 +1,1462 @@
+container name <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> allow-host-cgroups: rolling, 2026.11
+container name <v> allow-host-networks: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> capability: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> command: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> device <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> device <v> destination: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> device <v> source: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> disable: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> environment <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> environment <v> value: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> health-check command: rolling, 2026.11, 2026.03, 2026.02
+container name <v> health-check interval: rolling, 2026.11, 2026.03, 2026.02
+container name <v> host-name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> image: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> label <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> label <v> value: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> name-server: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> network <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> network <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> network <v> mac: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> port <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> port <v> destination: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> port <v> source: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> stop-timeout: rolling, 2026.11
+container name <v> sysctl parameter <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> sysctl parameter <v> value: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> tmpfs <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> tmpfs <v> chown: rolling, 2026.11
+container name <v> tmpfs <v> destination: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> tmpfs <v> size: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> uid: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> volume <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> volume <v> destination: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> volume <v> mode: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container name <v> volume <v> source: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container network <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container network <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container network <v> gateway: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container network <v> no-name-server: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container network <v> prefix: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+container network <v> type bridge: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall bridge forward filter rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall bridge forward filter rule <v> action: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall bridge forward filter rule <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall bridge forward filter rule <v> destination address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall bridge forward filter rule <v> inbound-interface name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall bridge forward filter rule <v> jump-target: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall bridge forward filter rule <v> outbound-interface name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall bridge name <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall bridge name <v> default-action: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall bridge name <v> rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall bridge name <v> rule <v> action: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall bridge name <v> rule <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall bridge name <v> rule <v> dscp: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall bridge name <v> rule <v> ethernet-type: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall bridge name <v> rule <v> hop-limit lt: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall bridge name <v> rule <v> icmpv6 type-name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall bridge name <v> rule <v> source group ipv6-address-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall bridge name <v> rule <v> source group mac-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall bridge name <v> rule <v> vlan ethernet-type: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall bridge name <v> rule <v> vlan id: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall bridge name <v> rule <v> vlan priority: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall flowtable <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall flowtable <v> interface: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall flowtable <v> offload: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall global-options apply-to-bridged-traffic accept-invalid ethernet-type: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall global-options apply-to-bridged-traffic ipv4: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall global-options geoip maxmind-account-id: rolling, 2026.11, 2026.03, 2026.02
+firewall global-options geoip maxmind-license-key: rolling, 2026.11, 2026.03, 2026.02
+firewall global-options geoip maxmind-lite: rolling, 2026.11, 2026.03, 2026.02
+firewall global-options geoip provider: rolling, 2026.11, 2026.03, 2026.02
+firewall global-options geoip source-address: rolling
+firewall global-options ipv6-source-validation: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall global-options ipv6-src-route: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall global-options resolver-cache: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall global-options resolver-interval: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall global-options send-redirects: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall global-options state-policy invalid log: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall global-options state-policy invalid log-level: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall global-options state-policy related action: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall global-options syn-cookies: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall global-options timeout tcp established: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall global-options timeout udp other: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall group address-group <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall group address-group <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall group dynamic-group address-group <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall group dynamic-group address-group <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall group dynamic-group ipv6-address-group <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall group interface-group <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall group interface-group <v> interface: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall group ipv6-address-group <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall group ipv6-address-group <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall group ipv6-address-group <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall group network-group <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall group network-group <v> include: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall group network-group <v> network: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall group remote-group <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall group remote-group <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall group remote-group <v> interval: rolling
+firewall group remote-group <v> url: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 forward filter rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 forward filter rule <v> action: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 forward filter rule <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 forward filter rule <v> jump-target: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 forward filter rule <v> offload-target: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 forward filter rule <v> state: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 input filter rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 input filter rule <v> action: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 input filter rule <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 input filter rule <v> disable: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> default-action: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> default-jump-target: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> default-log: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> action: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> add-address-to-group source-address address-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> add-address-to-group source-address timeout: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> connection-mark: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> connection-status nat: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> conntrack-helper: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> destination fqdn: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> destination group network-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> destination mac-address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> destination mac-address-mask: rolling, 2026.11
+firewall ipv4 name <v> rule <v> destination port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> dscp: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> dscp-exclude: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> fib lookup: rolling, 2026.11
+firewall ipv4 name <v> rule <v> fib match route-type: rolling, 2026.11
+firewall ipv4 name <v> rule <v> fragment match-non-frag: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> gre flags checksum unset: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> gre inner-proto: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> gre key: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> gre version: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> icmp code: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> icmp type: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> inbound-interface group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> inbound-interface name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> ipsec match-none-in: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> ipsec match-none-out: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> last-used: rolling, 2026.11
+firewall ipv4 name <v> rule <v> limit burst: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> limit rate: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> log: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> log-options group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> log-options level: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> log-options queue-threshold: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> log-options snapshot-length: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> mark: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> packet-length: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> packet-length-exclude: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> packet-type: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> protocol: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> queue: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> queue-options: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> recent count: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> recent time: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> set connection-mark: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> set dscp: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> set mark: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> set tcp-mss: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> set ttl: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> source address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> source address-mask: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> source geoip country-code: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> source geoip inverse-match: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> source group dynamic-address-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> source group remote-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> state: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> synproxy tcp mss: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> synproxy tcp window-scale: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> tcp flags not ack: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> tcp flags syn: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> tcp mss: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> time startdate: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> time stoptime: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> time weekdays: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> ttl gt: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 name <v> rule <v> ttl lt: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 output raw rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 output raw rule <v> action: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 output raw rule <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 output raw rule <v> destination address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 prerouting raw rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 prerouting raw rule <v> action: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 prerouting raw rule <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 prerouting raw rule <v> destination address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv4 prerouting raw rule <v> inbound-interface name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv6 forward filter disable-conntrack: rolling, 2026.11
+firewall ipv6 forward filter rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv6 forward filter rule <v> action: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv6 forward filter rule <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv6 forward filter rule <v> offload-target: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv6 forward filter rule <v> state: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv6 name <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv6 name <v> default-action: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv6 name <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv6 name <v> rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv6 name <v> rule <v> action: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv6 name <v> rule <v> add-address-to-group source-address address-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv6 name <v> rule <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv6 name <v> rule <v> hop-limit eq: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv6 name <v> rule <v> icmpv6 type: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv6 name <v> rule <v> icmpv6 type-name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv6 name <v> rule <v> protocol: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv6 name <v> rule <v> set hop-limit: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv6 name <v> rule <v> source geoip asn: rolling, 2026.11
+firewall ipv6 name <v> rule <v> source geoip country-code: 2026.03, 2026.02, 2025.11
+firewall ipv6 name <v> rule <v> source group address-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv6 prerouting raw rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv6 prerouting raw rule <v> action: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv6 prerouting raw rule <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv6 prerouting raw rule <v> destination address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv6 prerouting raw rule <v> hop-limit gt: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall ipv6 prerouting raw rule <v> inbound-interface name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall zone <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall zone <v> default-action: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall zone <v> default-firewall ipv6-name: rolling, 2026.11
+firewall zone <v> default-log: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall zone <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall zone <v> from <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall zone <v> from <v> firewall ipv6-name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall zone <v> from <v> firewall name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall zone <v> intra-zone-filtering action: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall zone <v> intra-zone-filtering firewall name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall zone <v> member interface: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+firewall zone <v> member vrf: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+high-availability virtual-server <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+high-availability virtual-server <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+high-availability virtual-server <v> algorithm: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+high-availability virtual-server <v> delay-loop: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+high-availability virtual-server <v> forward-method: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+high-availability virtual-server <v> fwmark: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+high-availability virtual-server <v> persistence-timeout: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+high-availability virtual-server <v> port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+high-availability virtual-server <v> real-server <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+high-availability virtual-server <v> real-server <v> connection-timeout: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+high-availability virtual-server <v> real-server <v> port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+high-availability vrrp global-parameters garp interval: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+high-availability vrrp group <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+high-availability vrrp group <v> address <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+high-availability vrrp group <v> authentication password: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+high-availability vrrp group <v> authentication type: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+high-availability vrrp group <v> garp interval: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+high-availability vrrp group <v> garp master-refresh: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+high-availability vrrp group <v> health-check ping: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+high-availability vrrp group <v> health-check timeout: rolling, 2026.11
+high-availability vrrp group <v> interface: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+high-availability vrrp group <v> priority: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+high-availability vrrp group <v> vrid: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+high-availability vrrp sync-group <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+high-availability vrrp sync-group <v> member: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bonding <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bonding <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bonding <v> arp-monitor interval: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bonding <v> arp-monitor target: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bonding <v> evpn es-df-pref: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bonding <v> evpn es-id: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bonding <v> evpn es-sys-mac: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bonding <v> member interface: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bonding <v> mii-mon-interval: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bonding <v> mode: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bonding <v> primary: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bonding <v> system-mac: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bonding <v> vif <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bonding <v> vif <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bonding <v> vif <v> vrf: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v> aging: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v> dhcp-options client-id: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v> dhcp-options default-route-distance: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v> dhcp-options vendor-class-id: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v> dhcpv6-options no-release: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v> dhcpv6-options no-request-dns: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v> enable-vlan: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v> forwarding-delay: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v> hello-time: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v> igmp querier: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v> igmp snooping: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v> max-age: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v> member interface <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v> member interface <v> allowed-vlan: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v> member interface <v> bpdu-guard: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v> member interface <v> cost: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v> member interface <v> disable-learning: rolling, 2026.11
+interfaces bridge <v> member interface <v> isolated: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v> member interface <v> native-vlan: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v> member interface <v> priority: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v> priority: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v> stp: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v> vif <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v> vif <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v> vif <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v> vif <v> egress-qos: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v> vif <v> ingress-qos: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces bridge <v> vrf: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces dummy <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces dummy <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces dummy <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces dummy <v> ip disable-forwarding: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces ethernet <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces ethernet <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces ethernet <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces ethernet <v> disable-link-detect: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces ethernet <v> eapol ca-certificate: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces ethernet <v> eapol certificate: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces ethernet <v> evpn uplink: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces ethernet <v> interrupt-coalescing rx-frames: rolling, 2026.11, 2026.03, 2026.02
+interfaces ethernet <v> ip disable-forwarding: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces ethernet <v> ip enable-proxy-arp: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces ethernet <v> ip source-validation: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces ethernet <v> mirror ingress: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces ethernet <v> offload gro: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces ethernet <v> offload rps: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces ethernet <v> redirect: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces ethernet <v> ring-buffer rx: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces ethernet <v> vif <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces ethernet <v> vif <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces ethernet <v> vif <v> disable: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces ethernet <v> vif <v> egress-qos: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces ethernet <v> vif <v> ipv6 dup-addr-detect-transmits: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces ethernet <v> vif <v> ipv6 source-validation: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces ethernet <v> vif <v> mtu: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces ethernet <v> vif <v> redirect: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces ethernet <v> vif-s <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces ethernet <v> vif-s <v> protocol: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces ethernet <v> vif-s <v> vif-c <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces geneve <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces geneve <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces geneve <v> remote: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces geneve <v> vni: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces input <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces l2tpv3 <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces l2tpv3 <v> peer-session-id: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces l2tpv3 <v> peer-tunnel-id: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces l2tpv3 <v> remote: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces l2tpv3 <v> session-id: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces l2tpv3 <v> source-address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces l2tpv3 <v> source-port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces l2tpv3 <v> tunnel-id: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces loopback <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces loopback <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces macsec <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces macsec <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces macsec <v> security cipher: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces macsec <v> security encrypt: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces macsec <v> security mka cak: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces macsec <v> security mka ckn: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces macsec <v> source-interface: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces macsec <v> vrf: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> authentication password: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> authentication username: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> encryption cipher: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> encryption data-ciphers-fallback: rolling, 2026.11, 2026.03, 2026.02
+interfaces openvpn <v> hash: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> keep-alive failure-count: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> local-address <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> local-port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> mode: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> openvpn-option: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> persistent-tunnel: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> remote-address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> remote-host: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> remote-port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> replace-default-route local: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> server client <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> server client <v> disable: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> server client <v> ip: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> server client <v> subnet: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> server client-ip-pool start: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> server client-ip-pool stop: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> server name-server: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> server push-route <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> server reject-unconfigured-clients: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> server subnet: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> shared-secret-key: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> tls ca-certificate: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> tls certificate: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> tls crypt-key: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> tls peer-fingerprint: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> tls role: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces openvpn <v> vrf: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces pppoe <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces pppoe <v> authentication password: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces pppoe <v> authentication username: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces pppoe <v> connect-on-demand: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces pppoe <v> default-route-distance: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces pppoe <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces pppoe <v> dhcpv6-options pd <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces pppoe <v> dhcpv6-options pd <v> interface <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces pppoe <v> dhcpv6-options pd <v> interface <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces pppoe <v> dhcpv6-options pd <v> interface <v> sla-id: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces pppoe <v> dhcpv6-options pd <v> length: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces pppoe <v> ip adjust-mss: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces pppoe <v> ipv6 address autoconf: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces pppoe <v> no-default-route: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces pppoe <v> no-peer-dns: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces pppoe <v> source-interface: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces pseudo-ethernet <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces pseudo-ethernet <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces pseudo-ethernet <v> mode: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces pseudo-ethernet <v> source-interface: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces sstpc <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces sstpc <v> authentication password: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces sstpc <v> authentication username: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces sstpc <v> mtu: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces sstpc <v> port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces sstpc <v> server: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces sstpc <v> ssl ca-certificate: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces tunnel <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces tunnel <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces tunnel <v> enable-multicast: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces tunnel <v> encapsulation: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces tunnel <v> mtu: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces tunnel <v> parameters ip key: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces tunnel <v> parameters ip ttl: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces tunnel <v> remote: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces tunnel <v> source-address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces tunnel <v> vrf: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces virtual-ethernet <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces virtual-ethernet <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces virtual-ethernet <v> peer-name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces virtual-ethernet <v> vif-s <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces virtual-ethernet <v> vif-s <v> vif-c <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces virtual-ethernet <v> vif-s <v> vif-c <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces virtual-ethernet <v> vif-s <v> vif-c <v> vrf: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces vti <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces vti <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces vti <v> ip adjust-mss: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces vti <v> mtu: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces vxlan <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces vxlan <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces vxlan <v> mtu: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces vxlan <v> parameters ip ttl: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces vxlan <v> remote: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces vxlan <v> source-address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces vxlan <v> vni: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireguard <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireguard <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireguard <v> ip adjust-mss: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireguard <v> ip source-validation: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireguard <v> mirror ingress: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireguard <v> mtu: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireguard <v> peer <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireguard <v> peer <v> allowed-ips: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireguard <v> peer <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireguard <v> peer <v> host-name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireguard <v> peer <v> persistent-keepalive: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireguard <v> peer <v> port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireguard <v> peer <v> preshared-key: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireguard <v> peer <v> public-key: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireguard <v> port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireguard <v> private-key: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireguard <v> redirect: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireless <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireless <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireless <v> capabilities ht channel-set-width: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireless <v> capabilities ht short-gi: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireless <v> capabilities vht center-channel-freq freq-1: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireless <v> capabilities vht channel-set-width: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireless <v> channel: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireless <v> disable-broadcast-ssid: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireless <v> isolate-stations: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireless <v> max-stations: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireless <v> mgmt-frame-protection: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireless <v> mode: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireless <v> physical-device: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireless <v> reduce-transmit-power: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireless <v> security station-address deny mac: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireless <v> security wpa cipher: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireless <v> security wpa mode: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireless <v> security wpa passphrase: 2026.03, 2026.02, 2025.11
+interfaces wireless <v> security wpa password: rolling, 2026.11
+interfaces wireless <v> ssid: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireless <v> type: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wireless <v> vrf: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+interfaces wwan <v>: rolling, 2026.11
+interfaces wwan <v> address: rolling, 2026.11
+interfaces wwan <v> apn: rolling, 2026.11
+interfaces wwan <v> authentication password: rolling, 2026.11
+interfaces wwan <v> authentication username: rolling, 2026.11
+interfaces wwan <v> disable: rolling, 2026.11
+load-balancing haproxy backend <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing haproxy backend <v> http-check uri: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing haproxy backend <v> server <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing haproxy backend <v> server <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing haproxy backend <v> server <v> port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing haproxy backend <v> ssl checks-only: rolling, 2026.11
+load-balancing haproxy backend <v> ssl no-verify: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing haproxy global-parameters tls-version-min: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing haproxy service <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing haproxy service <v> backend: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing haproxy service <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing haproxy service <v> http-response-headers <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing haproxy service <v> http-response-headers <v> value: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing haproxy service <v> logging facility <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing haproxy service <v> port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing haproxy service <v> rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing haproxy service <v> rule <v> set backend: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing haproxy service <v> rule <v> url-path begin: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing wan disable-source-nat: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing wan interface-health <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing wan interface-health <v> failure-count: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing wan interface-health <v> nexthop: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing wan interface-health <v> test <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing wan interface-health <v> test <v> target: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing wan interface-health <v> test <v> ttl-limit: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing wan interface-health <v> test <v> type: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing wan rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing wan rule <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing wan rule <v> destination port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing wan rule <v> exclude: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing wan rule <v> failover: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing wan rule <v> inbound-interface: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing wan rule <v> interface <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing wan rule <v> interface <v> weight: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing wan rule <v> protocol: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+load-balancing wan sticky-connections inbound: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat cgnat log-allocation: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat cgnat pool external <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat cgnat pool external <v> external-port-range: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat cgnat pool external <v> per-user-limit port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat cgnat pool external <v> range <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat cgnat pool external <v> range <v> seq: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat cgnat pool internal <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat cgnat pool internal <v> range: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat cgnat rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat cgnat rule <v> source pool: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat cgnat rule <v> translation pool: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat destination rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat destination rule <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat destination rule <v> destination address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat destination rule <v> destination port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat destination rule <v> exclude: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat destination rule <v> inbound-interface group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat destination rule <v> inbound-interface name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat destination rule <v> load-balance backend <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat destination rule <v> load-balance backend <v> weight: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat destination rule <v> load-balance hash: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat destination rule <v> packet-type: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat destination rule <v> protocol: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat destination rule <v> source group domain-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat destination rule <v> source group mac-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat destination rule <v> source port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat destination rule <v> translation address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat destination rule <v> translation redirect port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat source rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat source rule <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat source rule <v> destination address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat source rule <v> destination fqdn: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat source rule <v> disable: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat source rule <v> outbound-interface name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat source rule <v> source address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat source rule <v> translation address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat source rule <v> translation options address-mapping: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat source rule <v> translation options port-mapping: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat static rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat static rule <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat static rule <v> destination address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat static rule <v> inbound-interface: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat static rule <v> translation address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat64 source rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat64 source rule <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat64 source rule <v> match mark: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat64 source rule <v> source prefix: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat64 source rule <v> translation pool <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat64 source rule <v> translation pool <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat64 source rule <v> translation pool <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat64 source rule <v> translation pool <v> disable: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat64 source rule <v> translation pool <v> port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat64 source rule <v> translation pool <v> protocol tcp: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat66 destination rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat66 destination rule <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat66 destination rule <v> destination address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat66 destination rule <v> destination port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat66 destination rule <v> exclude: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat66 destination rule <v> inbound-interface name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat66 destination rule <v> protocol: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat66 destination rule <v> translation address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat66 destination rule <v> translation port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat66 source rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat66 source rule <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat66 source rule <v> destination group mac-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat66 source rule <v> destination group network-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat66 source rule <v> destination group port-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat66 source rule <v> destination prefix: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat66 source rule <v> log: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat66 source rule <v> outbound-interface name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat66 source rule <v> protocol: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat66 source rule <v> source group domain-group: rolling, 2026.11, 2026.03, 2026.02
+nat66 source rule <v> source prefix: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat66 source rule <v> translation address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+nat66 source rule <v> translation port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+netns name <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+pki ca <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+pki ca <v> certificate: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+pki ca <v> crl: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+pki ca <v> private key: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+pki ca <v> private password-protected: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+pki ca <v> system-install: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+pki certificate <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+pki certificate <v> certificate: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+pki certificate <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+pki certificate <v> private key: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+pki certificate <v> revoke: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+pki dh <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+pki dh <v> parameters: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+pki key-pair <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+pki key-pair <v> private key: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+pki key-pair <v> public key: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+pki openssh <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+pki openssh <v> private key: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+pki openssh <v> public key: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+pki openssh <v> public type: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+pki openvpn shared-secret <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+pki openvpn shared-secret <v> key: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+pki x509 default country: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+pki x509 default locality: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy as-path-list <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy as-path-list <v> rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy as-path-list <v> rule <v> action: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy as-path-list <v> rule <v> regex: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy community-list <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy community-list <v> rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy community-list <v> rule <v> action: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy community-list <v> rule <v> regex: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy local-route rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy local-route rule <v> destination address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy local-route rule <v> protocol: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy local-route rule <v> set table: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy local-route rule <v> set vrf: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy local-route rule <v> source address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy local-route rule <v> source port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy local-route6 rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy local-route6 rule <v> destination address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy local-route6 rule <v> inbound-interface: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy local-route6 rule <v> set vrf: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy prefix-list <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy prefix-list <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy prefix-list <v> rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy prefix-list <v> rule <v> action: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy prefix-list <v> rule <v> ge: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy prefix-list <v> rule <v> le: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy prefix-list <v> rule <v> prefix: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> default-log: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> interface: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> action: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> connection-mark: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> destination address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> destination geoip country-code: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> dscp: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> dscp-exclude: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> fragment match-non-frag: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> icmp type-name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> ipsec match-none-in: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> limit burst: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> limit rate: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> log: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> mark: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> packet-length: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> packet-length-exclude: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> packet-type: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> protocol: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> set connection-mark: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> set dscp: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> set mark: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> set table: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> set tcp-mss: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> source group address-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> source mac-address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> source port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> state: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> tcp flags not ack: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> tcp flags syn: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> tcp mss: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> time starttime: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> time stopdate: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> time weekdays: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> ttl gt: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route <v> rule <v> ttl lt: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route-map <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route-map <v> rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route-map <v> rule <v> action: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route-map <v> rule <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route-map <v> rule <v> match community community-list: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route-map <v> rule <v> match ip address prefix-list: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route-map <v> rule <v> on-match next: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route-map <v> rule <v> set community add: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route-map <v> rule <v> set metric: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route6 <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route6 <v> interface: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route6 <v> rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route6 <v> rule <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route6 <v> rule <v> hop-limit eq: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route6 <v> rule <v> icmpv6 type: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route6 <v> rule <v> protocol: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+policy route6 <v> rule <v> set vrf: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols bgp address-family ipv4-unicast network <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols bgp address-family ipv4-unicast redistribute connected metric: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols bgp address-family ipv6-unicast network <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols bgp neighbor <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols bgp neighbor <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols bgp neighbor <v> ebgp-multihop: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols bgp neighbor <v> interface remote-as: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols bgp neighbor <v> password: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols bgp neighbor <v> peer-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols bgp neighbor <v> remote-as: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols bgp neighbor <v> shutdown: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols bgp parameters router-id: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols bgp peer-group <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols bgp peer-group <v> remote-as: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols bgp system-as: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols nhrp tunnel <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols nhrp tunnel <v> authentication: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols nhrp tunnel <v> holdtime: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols nhrp tunnel <v> map tunnel-ip <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols nhrp tunnel <v> map tunnel-ip <v> nbma: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols nhrp tunnel <v> mtu: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols nhrp tunnel <v> multicast: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols nhrp tunnel <v> network-id: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols nhrp tunnel <v> nhs tunnel-ip <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols nhrp tunnel <v> nhs tunnel-ip <v> nbma: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols nhrp tunnel <v> redirect: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols nhrp tunnel <v> registration-no-unique: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols nhrp tunnel <v> shortcut: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols ospf area <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols ospf area <v> area-type nssa no-summary: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols ospf area <v> area-type nssa translate: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols ospf area <v> area-type stub no-summary: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols ospf area <v> authentication: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols ospf area <v> network: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols ospf area <v> range <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols ospf area <v> range <v> cost: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols ospf distance ospf external: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols ospf interface <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols ospf interface <v> authentication md5 key-id <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols ospf interface <v> authentication md5 key-id <v> md5-key: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols ospf interface <v> cost: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols ospf redistribute static metric-type: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols ospfv3 area <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols ospfv3 area <v> range <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols ospfv3 interface <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols ospfv3 interface <v> area: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols ospfv3 interface <v> passive: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols static route <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols static route <v> blackhole distance: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols static route <v> blackhole tag: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols static route <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols static route <v> interface <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols static route <v> next-hop <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols static route <v> next-hop <v> bfd multi-hop source-address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols static route <v> next-hop <v> bfd profile: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols static route <v> next-hop <v> disable: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols static route <v> next-hop <v> distance: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols static route <v> next-hop <v> interface: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols static route <v> next-hop <v> vrf: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols static route <v> reject disable: rolling, 2026.11
+protocols static route <v> reject distance: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols static route <v> reject tag: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols static route-map: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols static route6 <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols static route6 <v> next-hop <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols static route6 <v> next-hop <v> interface: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols static table <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols static table <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols static table <v> route <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols static table <v> route <v> blackhole distance: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols static table <v> route <v> interface <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols static table <v> route6 <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+protocols static table <v> route6 <v> next-hop <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos interface <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos interface <v> egress: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos interface <v> ingress: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy cake <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy cake <v> bandwidth: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy drop-tail <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy drop-tail <v> queue-limit: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy fair-queue <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy fair-queue <v> hash-interval: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy fair-queue <v> queue-limit: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy limiter <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy limiter <v> default bandwidth: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy network-emulator <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy network-emulator <v> bandwidth: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy network-emulator <v> corruption: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy network-emulator <v> delay: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy network-emulator <v> duplicate: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy network-emulator <v> loss: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy network-emulator <v> reordering: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy random-detect <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy random-detect <v> bandwidth: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy random-detect <v> precedence <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy random-detect <v> precedence <v> maximum-threshold: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy random-detect <v> precedence <v> minimum-threshold: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy random-detect <v> precedence <v> queue-limit: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy shaper <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy shaper <v> bandwidth: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy shaper <v> class <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy shaper <v> class <v> bandwidth: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy shaper <v> class <v> ceiling: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy shaper <v> class <v> match <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy shaper <v> class <v> match <v> ether protocol: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy shaper <v> class <v> match <v> ip destination port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy shaper <v> class <v> match <v> ipv6 protocol: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy shaper <v> class <v> match <v> ipv6 tcp syn: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy shaper <v> class <v> match-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy shaper <v> class <v> maximum-threshold: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy shaper <v> class <v> queue-type: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy shaper <v> class <v> set-dscp: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy shaper <v> default bandwidth: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy shaper <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy shaper-hfsc <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos policy shaper-hfsc <v> default linkshare m2: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos traffic-match-group <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos traffic-match-group <v> match <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+qos traffic-match-group <v> match <v> ip dscp: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service config-sync exclude-path: rolling
+service config-sync mode: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service config-sync secondary address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service config-sync secondary key: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service config-sync secondary port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service config-sync secondary timeout: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service config-sync section firewall: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service config-sync section interfaces dummy: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service config-sync section nat: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service config-sync section nat66: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service config-sync section policy: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service config-sync section qos policy: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service config-sync section system conntrack: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service config-sync section system static-host-mapping: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service config-sync section system time-zone: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service conntrack-sync accept-protocol: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service conntrack-sync failover-mechanism vrrp sync-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service conntrack-sync interface <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service conntrack-sync interface <v> peer: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service console-server device <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service console-server device <v> alias: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service console-server device <v> data-bits: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service console-server device <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service console-server device <v> parity: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service console-server device <v> speed: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service console-server device <v> ssh port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server client-class <v>: rolling, 2026.11, 2026.03, 2026.02
+service dhcp-server client-class <v> hostname value: rolling, 2026.11
+service dhcp-server client-class <v> option ntp-server: rolling, 2026.11
+service dhcp-server client-class <v> relay-agent-information circuit-id: 2026.03, 2026.02
+service dhcp-server client-class <v> relay-agent-information remote-id: 2026.03, 2026.02
+service dhcp-server client-class <v> vendor-class-id substring value: rolling, 2026.11
+service dhcp-server disable: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server dynamic-dns-update forward-domain <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server dynamic-dns-update forward-domain <v> dns-server <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server dynamic-dns-update forward-domain <v> dns-server <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server dynamic-dns-update forward-domain <v> key-name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server dynamic-dns-update qualifying-suffix: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server dynamic-dns-update tsig-key <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server dynamic-dns-update tsig-key <v> algorithm: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server dynamic-dns-update tsig-key <v> secret: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server high-availability name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server high-availability remote: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server high-availability source-address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server high-availability status: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server hostfile-update: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server listen-interface: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> authoritative: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> disable: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> dynamic-dns-update replace-client-name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> option bootfile-name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> option bootfile-server: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> option captive-portal: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> option default-router: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> option domain-name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> option domain-search: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> option interface-mtu: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> option name-server: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> option ntp-server: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> option static-route <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> option static-route <v> next-hop: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> option time-offset: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> option time-zone: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> option vendor-option ubiquiti unifi-controller: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> option wpad-url: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> ping-check: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> subnet <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> subnet <v> exclude: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> subnet <v> lease: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> subnet <v> option default-router: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> subnet <v> range <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> subnet <v> range <v> client-class: rolling, 2026.11, 2026.03, 2026.02
+service dhcp-server shared-network-name <v> subnet <v> range <v> option domain-name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> subnet <v> range <v> start: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> subnet <v> range <v> stop: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> subnet <v> static-mapping <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> disable: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> duid: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> ip-address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> mac: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option bootfile-name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option default-router: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcp-server shared-network-name <v> subnet <v> subnet-id: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcpv6-server shared-network-name <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcpv6-server shared-network-name <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcpv6-server shared-network-name <v> option captive-portal: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcpv6-server shared-network-name <v> option name-server: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcpv6-server shared-network-name <v> subnet <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcpv6-server shared-network-name <v> subnet <v> option vendor-option cisco tftp-server: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcpv6-server shared-network-name <v> subnet <v> prefix-delegation prefix <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcpv6-server shared-network-name <v> subnet <v> prefix-delegation prefix <v> delegated-length: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcpv6-server shared-network-name <v> subnet <v> prefix-delegation prefix <v> prefix-length: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcpv6-server shared-network-name <v> subnet <v> range <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcpv6-server shared-network-name <v> subnet <v> range <v> prefix: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcpv6-server shared-network-name <v> subnet <v> range <v> start: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcpv6-server shared-network-name <v> subnet <v> range <v> stop: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> duid: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> ipv6-address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> mac: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option name-server: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dhcpv6-server shared-network-name <v> subnet <v> subnet-id: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns dynamic name <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns dynamic name <v> address interface: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns dynamic name <v> host-name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns dynamic name <v> password: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns dynamic name <v> protocol: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns dynamic name <v> server: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns dynamic name <v> username: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding allow-from: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records a <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records a <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records a <v> disable: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records aaaa <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records aaaa <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records aaaa <v> ttl: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records cname <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records cname <v> target: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records mx <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records mx <v> server <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records mx <v> server <v> priority: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records naptr <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records naptr <v> rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records naptr <v> rule <v> regexp: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records naptr <v> rule <v> replacement: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records naptr <v> rule <v> resolve-uri: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records naptr <v> rule <v> service: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records ns <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records ns <v> target: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records ptr <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records ptr <v> target: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records spf <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records spf <v> value: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records srv <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records srv <v> entry <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records srv <v> entry <v> hostname: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records srv <v> entry <v> port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records txt <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding authoritative-domain <v> records txt <v> value: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding dns64-prefix: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding exclude-throttle-address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding listen-address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding minimum-ttl-override: rolling
+service dns forwarding nothing-below-nxdomain: rolling
+service dns forwarding options ecs-add-for: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding options ecs-ipv4-bits: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding options edns-subnet-allow-list: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding options security-status-poll-domain: rolling, 2026.11
+service dns forwarding recursion-exclude-address: rolling, 2026.11
+service dns forwarding serve-stale-extension: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding timeout: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service dns forwarding ttl-percent: rolling
+service dns forwarding zone-cache <v>: rolling, 2026.11, 2026.03
+service dns forwarding zone-cache <v> options dnssec: rolling, 2026.11, 2026.03
+service dns forwarding zone-cache <v> options max-zone-size: rolling, 2026.11, 2026.03
+service dns forwarding zone-cache <v> options refresh interval: rolling, 2026.11, 2026.03
+service dns forwarding zone-cache <v> options retry-interval: rolling, 2026.11, 2026.03
+service dns forwarding zone-cache <v> options timeout: rolling, 2026.11, 2026.03
+service dns forwarding zone-cache <v> options zonemd: rolling, 2026.11, 2026.03
+service dns forwarding zone-cache <v> source url: rolling, 2026.11, 2026.03
+service https api rest authentication expiration: rolling
+service https api rest authentication oidc audience: rolling
+service https api rest authentication oidc issuer: rolling
+service https api rest authentication oidc jwks-url: rolling
+service https api rest authentication secret-length: rolling
+service https api rest debug: rolling
+service ipoe-server authentication interface <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service ipoe-server authentication interface <v> mac <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service ipoe-server authentication interface <v> mac <v> ip-address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service ipoe-server authentication interface <v> mac <v> rate-limit download: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service ipoe-server authentication interface <v> mac <v> rate-limit upload: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service ipoe-server authentication interface <v> mac <v> vlan: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service ipoe-server authentication mode: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service ipoe-server client-ip-pool <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service ipoe-server client-ip-pool <v> range: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service ipoe-server default-pool: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service ipoe-server gateway-address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service ipoe-server idle-timeout: rolling, 2026.11
+service ipoe-server interface <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service ipoe-server interface <v> client-subnet: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service ipoe-server interface <v> network: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service ipoe-server interface <v> vlan: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service ipoe-server interface <v> vlan-mon: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service ipoe-server lease-time: rolling, 2026.11
+service ipoe-server log level: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service ipoe-server name-server: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service mdns repeater allow-service: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service mdns repeater browse-domain: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service mdns repeater cache-entries: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service mdns repeater disable: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service mdns repeater interface: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service mdns repeater ip-version: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service mdns repeater vrrp-disable: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service monitoring prometheus blackbox-exporter modules dns name <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service monitoring prometheus blackbox-exporter modules dns name <v> ip-protocol-fallback: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service monitoring prometheus blackbox-exporter modules dns name <v> query-name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service monitoring prometheus blackbox-exporter modules dns name <v> query-type: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service monitoring prometheus blackbox-exporter modules icmp name <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service monitoring prometheus blackbox-exporter modules icmp name <v> ip-protocol-fallback: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service monitoring prometheus blackbox-exporter modules icmp name <v> preferred-ip-protocol: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service monitoring telegraf agent flush-interval: rolling, 2026.11
+service monitoring telegraf agent interval: rolling, 2026.11
+service monitoring telegraf azure-data-explorer authentication client-id: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service monitoring telegraf azure-data-explorer authentication client-secret: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service monitoring telegraf azure-data-explorer authentication tenant-id: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service monitoring telegraf azure-data-explorer database: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service monitoring telegraf azure-data-explorer url: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service monitoring telegraf frr-metrics: rolling, 2026.11
+service monitoring telegraf global-tag <v>: rolling, 2026.11
+service monitoring telegraf global-tag <v> value: rolling, 2026.11
+service monitoring telegraf influxdb authentication organization: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service monitoring telegraf influxdb authentication token: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service monitoring telegraf influxdb tls insecure: rolling, 2026.11
+service monitoring telegraf influxdb url: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service monitoring telegraf loki authentication password: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service monitoring telegraf loki authentication username: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service monitoring telegraf loki port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service monitoring telegraf loki url: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service monitoring telegraf prometheus input <v>: rolling
+service monitoring telegraf prometheus input <v> password: rolling
+service monitoring telegraf prometheus input <v> url: rolling
+service monitoring telegraf prometheus-client authentication password: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service monitoring telegraf prometheus-client authentication username: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service monitoring telegraf prometheus-client port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service monitoring telegraf splunk authentication token: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service monitoring telegraf splunk url: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service monitoring telegraf vrf: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service ntp ptp port: rolling, 2026.11
+service ntp server <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service ntp server <v> extfield-f323: rolling, 2026.11
+service ntp server <v> maxpoll: rolling, 2026.11
+service ntp server <v> minpoll: rolling, 2026.11
+service ntp server <v> presend: rolling, 2026.11
+service ntp timestamp interface <v>: rolling, 2026.11
+service pppoe-server accept-blank-service: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service pppoe-server access-concentrator: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service pppoe-server authentication local-users username <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service pppoe-server authentication local-users username <v> password: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service pppoe-server authentication local-users username <v> rate-limit download: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service pppoe-server authentication local-users username <v> rate-limit upload: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service pppoe-server authentication local-users username <v> static-ip: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service pppoe-server authentication radius called-sid-format: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service pppoe-server authentication radius server <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service pppoe-server authentication radius server <v> key: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service pppoe-server client-ip-pool <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service pppoe-server client-ip-pool <v> range: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service pppoe-server client-ipv6-pool <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service pppoe-server client-ipv6-pool <v> delegate <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service pppoe-server client-ipv6-pool <v> delegate <v> delegation-prefix: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service pppoe-server client-ipv6-pool <v> prefix <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service pppoe-server default-ipv6-pool: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service pppoe-server default-pool: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service pppoe-server gateway-address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service pppoe-server interface <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service pppoe-server interface <v> combined: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service pppoe-server interface <v> vlan: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service pppoe-server max-concurrent-sessions: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service pppoe-server pado-delay <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service pppoe-server pado-delay <v> sessions: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service pppoe-server ppp-options ipv6: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service pppoe-server service-name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service pppoe-server session-control: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service router-advert interface <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service router-advert interface <v> captive-portal: rolling, 2026.11, 2026.03, 2026.02
+service router-advert interface <v> name-server: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service router-advert interface <v> name-server-lifetime: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service router-advert interface <v> nat64prefix <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service router-advert interface <v> no-flush-dnssl: rolling, 2026.11
+service router-advert interface <v> no-flush-name-server: rolling, 2026.11
+service router-advert interface <v> no-remove-on-exit: rolling, 2026.11
+service router-advert interface <v> no-send-advert: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service router-advert interface <v> prefix <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service router-advert interface <v> prefix <v> preferred-lifetime: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service router-advert interface <v> prefix <v> valid-lifetime: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service router-advert interface <v> route <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service router-advert interface <v> route <v> route-preference: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service snmp community <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service snmp community <v> network: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service snmp contact: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service snmp mib interface: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service snmp mib interface-max: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service snmp oid-enable: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service snmp script-extensions extension-name <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service snmp script-extensions extension-name <v> script: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service snmp smux-peer: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service snmp trap-target <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service snmp trap-target <v> community: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service snmp v3 engineid: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service snmp v3 group <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service snmp v3 group <v> view: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service snmp v3 trap-target <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service snmp v3 trap-target <v> auth plaintext-password: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service snmp v3 trap-target <v> privacy plaintext-password: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service snmp v3 trap-target <v> user: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service snmp v3 user <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service snmp v3 user <v> auth plaintext-password: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service snmp v3 user <v> auth type: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service snmp v3 user <v> group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service snmp v3 user <v> privacy plaintext-password: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service snmp v3 user <v> privacy type: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service snmp v3 view <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service snmp v3 view <v> oid <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service snmp vrf: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service ssh trusted-user-ca: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service stunnel client <v>: rolling
+service stunnel client <v> connect address: rolling
+service stunnel client <v> connect port: rolling
+service stunnel client <v> listen address: rolling
+service stunnel client <v> listen port: rolling
+service stunnel client <v> options host address: rolling
+service stunnel client <v> options host port: rolling
+service stunnel client <v> options password: rolling
+service stunnel client <v> options username: rolling
+service stunnel client <v> protocol: rolling
+service stunnel client <v> psk <v>: rolling
+service stunnel client <v> psk <v> id: rolling
+service stunnel client <v> psk <v> secret: rolling
+service stunnel log level: rolling
+service stunnel server <v>: rolling
+service stunnel server <v> connect address: rolling
+service stunnel server <v> connect port: rolling
+service stunnel server <v> listen address: rolling
+service stunnel server <v> listen port: rolling
+service stunnel server <v> psk <v>: rolling
+service stunnel server <v> psk <v> id: rolling
+service stunnel server <v> psk <v> secret: rolling
+service suricata address-group <v>: rolling
+service suricata address-group <v> address: rolling
+service suricata address-group <v> group: rolling
+service suricata interface: rolling
+service suricata log eve filetype: rolling
+service suricata log eve type: rolling
+service suricata port-group <v>: rolling
+service suricata port-group <v> port: rolling
+service webproxy append-domain: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service webproxy authentication ldap base-dn: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service webproxy authentication ldap bind-dn: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service webproxy authentication ldap password: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service webproxy authentication ldap server: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service webproxy authentication ldap use-ssl: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service webproxy authentication method: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service webproxy cache-peer <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service webproxy cache-peer <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service webproxy cache-size: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service webproxy domain-block: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service webproxy listen-address <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service webproxy listen-address <v> disable-transparent: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service webproxy reply-block-mime: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service webproxy ssl-safe-ports: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service webproxy url-filtering squidguard default-action: rolling
+service webproxy url-filtering squidguard local-block: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service webproxy url-filtering squidguard local-block-keyword: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service webproxy url-filtering squidguard local-ok: rolling
+service webproxy url-filtering squidguard log: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service webproxy url-filtering squidguard redirect-url: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service webproxy url-filtering squidguard rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service webproxy url-filtering squidguard rule <v> default-action: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service webproxy url-filtering squidguard rule <v> local-block: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service webproxy url-filtering squidguard rule <v> local-ok: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service webproxy url-filtering squidguard rule <v> source-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service webproxy url-filtering squidguard source-group <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service webproxy url-filtering squidguard source-group <v> address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service webproxy url-filtering squidguard time-period <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service webproxy url-filtering squidguard time-period <v> days <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+service webproxy url-filtering squidguard time-period <v> days <v> time: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system config-management commit-archive location: 2026.03, 2026.02, 2025.11
+system config-management commit-archive location <v>: rolling, 2026.11
+system config-management commit-archive location <v> http authentication password: rolling, 2026.11
+system config-management commit-archive location <v> http authentication username: rolling, 2026.11
+system config-management commit-archive location <v> http path: rolling, 2026.11
+system config-management commit-archive location <v> http port: rolling, 2026.11
+system config-management commit-archive location <v> http server: rolling, 2026.11
+system config-management commit-confirm action: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system conntrack flow-accounting: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system conntrack ignore ipv4 rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system conntrack ignore ipv4 rule <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system conntrack ignore ipv4 rule <v> destination port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system conntrack ignore ipv4 rule <v> protocol: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system conntrack ignore ipv4 rule <v> source group address-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system conntrack ignore ipv4 rule <v> tcp flags syn: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system conntrack ignore ipv6 rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system conntrack ignore ipv6 rule <v> destination address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system conntrack log event new icmp: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system conntrack log timestamp: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system conntrack modules ftp: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system conntrack modules sip: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system conntrack table-size: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system conntrack timeout custom ipv4 rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system conntrack timeout custom ipv4 rule <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system conntrack timeout custom ipv4 rule <v> destination address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system conntrack timeout custom ipv4 rule <v> destination port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system conntrack timeout custom ipv4 rule <v> protocol tcp established: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system conntrack timeout custom ipv4 rule <v> protocol udp unreplied: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system conntrack timeout custom ipv6 rule <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system conntrack timeout custom ipv6 rule <v> protocol udp replied: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system conntrack timeout custom ipv6 rule <v> source address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system domain-name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system domain-search: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system flow-accounting netflow engine-id: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system flow-accounting netflow interface: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system flow-accounting netflow server <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system flow-accounting netflow server <v> port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system flow-accounting netflow server <v> source-interface: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system flow-accounting netflow version: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system frr snmp bgpd: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system frr watchfrr-timeout: rolling, 2026.11
+system ip arp table-size: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system ip import-table <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system ip import-table <v> distance: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system ip multipath layer4-hashing: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system ip protocol <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system ip protocol <v> route-map: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system ip tcp mss probing: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system login banner pre-login: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system login max-login-session: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system login operator-group <v>: rolling
+system login operator-group <v> command-policy allow: rolling
+system login radius server <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system login radius server <v> key: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system login radius server <v> priority: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system login timeout: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system login user <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system login user <v> authentication otp key: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system login user <v> authentication plaintext-password: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system login user <v> authentication public-keys <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system login user <v> authentication public-keys <v> key: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system login user <v> authentication public-keys <v> options: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system login user <v> authentication public-keys <v> type: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system login user <v> disable: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system login user <v> full-name: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system login user <v> operator group: rolling
+system option kernel quiet: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system option keyboard-layout: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system proxy password: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system proxy port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system proxy url: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system proxy username: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system sflow interface: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system sflow polling: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system sflow server <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system static-host-mapping host-name <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system static-host-mapping host-name <v> alias: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system static-host-mapping host-name <v> inet: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system sysctl parameter <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system sysctl parameter <v> value: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system syslog console facility <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system syslog console facility <v> level: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system syslog local facility <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system syslog marker interval: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system syslog preserve-fqdn: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system syslog remote <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system syslog remote <v> facility <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system syslog remote <v> facility <v> level: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system syslog remote <v> format include-timezone: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system syslog remote <v> port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system syslog remote <v> protocol: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system task-scheduler task <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system task-scheduler task <v> crontab-spec: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system task-scheduler task <v> executable arguments: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system task-scheduler task <v> executable path: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system task-scheduler task <v> interval: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system time-zone: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system update-check url: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+system watchdog module: rolling, 2026.11
+system watchdog timeout: rolling, 2026.11
+system wireless country-code: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec authentication ppk <v>: rolling, 2026.11, 2026.03
+vpn ipsec authentication ppk <v> id: rolling, 2026.11, 2026.03
+vpn ipsec authentication ppk <v> secret: rolling, 2026.11, 2026.03
+vpn ipsec authentication psk <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec authentication psk <v> dhcp-interface: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec authentication psk <v> id: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec authentication psk <v> secret: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec esp-group <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec esp-group <v> mode: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec esp-group <v> pfs: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec esp-group <v> proposal <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec esp-group <v> proposal <v> encryption: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec esp-group <v> proposal <v> hash: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec ike-group <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec ike-group <v> key-exchange: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec ike-group <v> proposal <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec ike-group <v> proposal <v> dh-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec ike-group <v> proposal <v> encryption: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec ike-group <v> proposal <v> hash: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec interface: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec log level: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec log subsystem: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec options dos-protection block-threshold: rolling
+vpn ipsec options dos-protection cookie-threshold: rolling
+vpn ipsec options dos-protection cookie-threshold-per-peer: rolling
+vpn ipsec options dos-protection half-open-timeout: rolling
+vpn ipsec options dos-protection init-limit-half-open: rolling
+vpn ipsec options dos-protection init-limit-job-load: rolling
+vpn ipsec options threads: rolling
+vpn ipsec profile <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec profile <v> authentication mode: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec profile <v> authentication pre-shared-secret: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec profile <v> bind tunnel: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec profile <v> esp-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec profile <v> ike-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec remote-access connection <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec remote-access connection <v> authentication always-send-cert: rolling, 2026.11, 2026.03, 2026.02
+vpn ipsec remote-access connection <v> authentication local-id: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec remote-access connection <v> authentication local-users username <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec remote-access connection <v> authentication local-users username <v> password: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec remote-access connection <v> authentication ppk id: rolling, 2026.11, 2026.03
+vpn ipsec remote-access connection <v> authentication pre-shared-secret: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec remote-access connection <v> authentication server-mode: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec remote-access connection <v> authentication x509 ca-certificate: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec remote-access connection <v> authentication x509 certificate: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec remote-access connection <v> bind: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec remote-access connection <v> childless: rolling, 2026.11, 2026.03
+vpn ipsec remote-access connection <v> dhcp-interface: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec remote-access connection <v> esp-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec remote-access connection <v> ike-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec remote-access connection <v> local port: rolling, 2026.11, 2026.03
+vpn ipsec remote-access connection <v> local prefix: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec remote-access connection <v> local-address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec remote-access connection <v> pool: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec remote-access connection <v> replay-window: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec remote-access dhcp interface: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec remote-access dhcp server: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec remote-access pool <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec remote-access pool <v> exclude: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec remote-access pool <v> name-server: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec remote-access pool <v> prefix: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec site-to-site peer <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec site-to-site peer <v> authentication mode: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec site-to-site peer <v> authentication ppk id: rolling, 2026.11, 2026.03
+vpn ipsec site-to-site peer <v> authentication rsa local-key: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec site-to-site peer <v> authentication rsa remote-key: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec site-to-site peer <v> authentication x509 ca-certificate: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec site-to-site peer <v> authentication x509 certificate: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec site-to-site peer <v> childless: rolling, 2026.11, 2026.03
+vpn ipsec site-to-site peer <v> connection-type: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec site-to-site peer <v> default-esp-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec site-to-site peer <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec site-to-site peer <v> dhcp-interface: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec site-to-site peer <v> disable: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec site-to-site peer <v> ike-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec site-to-site peer <v> local-address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec site-to-site peer <v> remote-address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec site-to-site peer <v> tunnel <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec site-to-site peer <v> tunnel <v> esp-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec site-to-site peer <v> tunnel <v> local prefix: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec site-to-site peer <v> tunnel <v> remote port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec site-to-site peer <v> tunnel <v> remote prefix: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn ipsec site-to-site peer <v> unique: rolling, 2026.11
+vpn l2tp remote-access authentication local-users username <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access authentication local-users username <v> password: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access authentication local-users username <v> rate-limit download: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access authentication local-users username <v> rate-limit upload: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access authentication local-users username <v> static-ip: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access authentication protocols: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access authentication radius acct-interim-jitter: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access authentication radius acct-timeout: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access authentication radius dynamic-author key: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access authentication radius dynamic-author port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access authentication radius dynamic-author server: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access authentication radius max-try: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access authentication radius message-authenticator include-access-request: rolling, 2026.11
+vpn l2tp remote-access authentication radius message-authenticator require-access-response: rolling, 2026.11
+vpn l2tp remote-access authentication radius nas-ip-address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access authentication radius preallocate-vif: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access authentication radius rate-limit attribute: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access authentication radius rate-limit enable: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access authentication radius rate-limit multiplier: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access authentication radius rate-limit vendor: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access authentication radius server <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access authentication radius server <v> acct-port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access authentication radius server <v> backup: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access authentication radius server <v> fail-time: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access authentication radius server <v> key: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access authentication radius server <v> priority: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access authentication radius source-address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access client-ip-pool <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access client-ip-pool <v> next-pool: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access client-ip-pool <v> range: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access client-ipv6-pool <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access client-ipv6-pool <v> delegate <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access client-ipv6-pool <v> delegate <v> delegation-prefix: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access client-ipv6-pool <v> prefix <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access client-ipv6-pool <v> prefix <v> mask: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access default-ipv6-pool: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access default-pool: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access gateway-address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access ipsec-settings authentication mode: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access ipsec-settings authentication pre-shared-secret: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access ipsec-settings authentication x509 ca-certificate: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access ipsec-settings authentication x509 certificate: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access ipsec-settings esp-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access ipsec-settings ike-group: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access limits connection-limit: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access outside-address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access ppp-options interface-cache: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access ppp-options ipv6: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access ppp-options ipv6-accept-peer-interface-id: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access ppp-options ipv6-interface-id: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access ppp-options ipv6-peer-interface-id: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn l2tp remote-access ppp-options ipv6-peer-interface-id-secret: rolling, 2026.11
+vpn openconnect accounting mode radius: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn openconnect accounting radius server <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn openconnect accounting radius server <v> key: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn openconnect accounting radius server <v> port: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn openconnect authentication local-users username <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn openconnect authentication local-users username <v> password: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn openconnect authentication mode local: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn openconnect authentication mode radius: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn openconnect authentication radius groupconfig: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn openconnect authentication radius server <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn openconnect authentication radius server <v> key: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn openconnect authentication radius source-address: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn openconnect listen-ports tcp: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn openconnect listen-ports udp: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn openconnect network-settings client-ip-settings subnet: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn openconnect network-settings push-route: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vpn openconnect ssl certificate: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vrf bind-to-all: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vrf name <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vrf name <v> description: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vrf name <v> disable: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vrf name <v> ip disable-forwarding: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vrf name <v> ip nht no-resolve-via-default: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vrf name <v> ip protocol <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vrf name <v> ip protocol <v> route-map: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vrf name <v> ipv6 disable-forwarding: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vrf name <v> ipv6 nht no-resolve-via-default: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vrf name <v> ipv6 protocol <v>: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vrf name <v> ipv6 protocol <v> route-map: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vrf name <v> table: rolling, 2026.11, 2026.03, 2026.02, 2025.11
+vrf name <v> vni: rolling, 2026.11, 2026.03, 2026.02, 2025.11
