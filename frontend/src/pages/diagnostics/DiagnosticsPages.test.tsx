@@ -55,7 +55,7 @@ it('says why ping is unavailable', async () => {
   renderWithProviders(<PingPage />)
   await fill(field('Target'), 'example.com')
   await click('Ping')
-  expect(await screen.findByRole('alert')).toHaveTextContent(/no ping in its API\. Versions from 2026\.11 on have it/)
+  expect(await screen.findByRole('alert')).toHaveTextContent('The API of this router has no ping.')
   expect(screen.queryByRole('button', { name: 'Ping' })).not.toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Traceroute' })).toHaveAttribute('href', '/diagnostics/traceroute')
 })

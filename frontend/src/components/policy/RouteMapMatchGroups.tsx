@@ -1,8 +1,9 @@
 import { SimpleGrid, Stack } from '@mantine/core'
+import { useIsSince } from '../../hooks/useIsSince'
 import { ipAddressError, numberError } from '../../lib/fieldChecks'
 import { fieldOf, missingError, type FormState } from '../../lib/formFields'
 import type { PolicyNode } from '../../lib/policyParse'
-import { distinguisherError, EVPN_ROUTE_LABELS, EVPN_ROUTE_TYPES, isBlank, type RouteMapRuleValues } from '../../lib/routeMapForm'
+import { distinguisherError, EARLY_EVPN_ROUTE_TYPES, EVPN_ROUTE_LABELS, EVPN_ROUTE_TYPES, isBlank, type RouteMapRuleValues } from '../../lib/routeMapForm'
 import CheckField from '../CheckField'
 import InterfaceField from '../InterfaceField'
 import OptionalFieldset from '../OptionalFieldset'
@@ -22,6 +23,7 @@ const RPKI_STATES = { options: ['valid', 'invalid', 'notfound'], labels: { notfo
 export default function RouteMapMatchGroups({ names, ...form }: RouteMapGroupsProps) {
   const { values } = form
   const field = fieldOf(form)
+  const hasAllTypes = useIsSince(2026, 5)
   const areEmpty = (...keys: (keyof RouteMapRuleValues)[]) => keys.every((key) => isBlank(values[key]))
 
   return (
@@ -168,7 +170,7 @@ export default function RouteMapMatchGroups({ names, ...form }: RouteMapGroupsPr
             placeholder="192.0.2.1"
             {...field('matchSourcePeer')}
             error={/\s/.test(values.matchSourcePeer.trim()) && "Can't contain spaces."}
-            hint="When a route is sent on: the neighbor that it came from. Also takes the name of a peer group or an interface. Older versions of VyOS don't have this option."
+            hint="When a route is sent on: the neighbor that it came from. Also takes the name of a peer group or an interface."
           />
           <SuggestField
             label="Sender in IPv4 prefix list"
@@ -248,11 +250,11 @@ export default function RouteMapMatchGroups({ names, ...form }: RouteMapGroupsPr
           <SimpleGrid cols={2} spacing="xs">
             <SelectField
               label="Kind of route"
-              options={Object.keys(EVPN_ROUTE_TYPES)}
+              options={hasAllTypes ? Object.keys(EVPN_ROUTE_TYPES) : EARLY_EVPN_ROUTE_TYPES}
               labels={EVPN_ROUTE_LABELS}
               empty="any"
               {...field('matchEvpnType')}
-              hint="EVPN connects switched networks of several places with VXLAN. Older versions of VyOS only know the types 2, 3 and 5."
+              hint="EVPN connects switched networks of several places with VXLAN."
             />
             <TextField
               label="VXLAN network (VNI)"

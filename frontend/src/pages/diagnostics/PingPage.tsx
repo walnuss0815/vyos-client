@@ -18,7 +18,7 @@ export default function PingPage() {
   if (result?.available === false) {
     return (
       <Alert color="yellow" title="Ping isn't available">
-        This version of VyOS has no ping in its API. Versions from 2026.11 on have it.{' '}
+        The API of this router has no ping.{' '}
         <Anchor component={Link} to="/diagnostics/traceroute" inherit>
           Traceroute
         </Anchor>{' '}

@@ -1,10 +1,11 @@
-import { Anchor, Button, Fieldset, Group, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Anchor, Button, Group, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import CheckField from '../../components/CheckField'
 import CheckGroupField from '../../components/CheckGroupField'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
+import Fieldset from '../../components/Fieldset'
 import LoadState from '../../components/LoadState'
 import RowAction from '../../components/RowAction'
 import Section from '../../components/Section'
@@ -15,6 +16,7 @@ import IgnoreRuleForm from '../../components/system/IgnoreRuleForm'
 import { Columns, OptionGroup, Risk } from '../../components/system/OptionGroup'
 import TimeoutRuleForm from '../../components/system/TimeoutRuleForm'
 import { useConnections } from '../../hooks/useConnections'
+import { useIsSince } from '../../hooks/useIsSince'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import {
   CONNTRACK_MODULES,
@@ -86,10 +88,11 @@ function Settings({ settings }: { settings: QueuedNode<ConntrackSettings> }) {
 
 type Form = FormState<ConntrackSettings>
 
-function TableFields({ values, update }: Form) {
-  const field = fieldOf({ values, update })
+function TableFields({ values, update, hasField }: Form) {
+  const field = fieldOf({ values, update, hasField })
   const { data, isError } = useConnections()
   const size = values.tableSize.trim() && Number(values.tableSize)
+  const isListed = useIsSince(2026, 2)
 
   return (
     <Fieldset legend="Table of connections">
@@ -126,7 +129,7 @@ function TableFields({ values, update }: Form) {
         <CheckField
           label="Count the traffic of each connection"
           {...field('flowAccounting')}
-          hint="VyOS then knows the packets and bytes of each new connection, but not of those that are already open. The command show conntrack table lists them, except in VyOS 2025.11."
+          hint={`VyOS then knows the packets and bytes of each new connection, but not of those that are already open.${isListed ? ' The command show conntrack table lists them.' : ''}`}
         />
       </Stack>
     </Fieldset>
@@ -156,8 +159,8 @@ function ModuleFields({ values, update }: Form) {
   )
 }
 
-function TcpFields({ values, update }: Form) {
-  const field = fieldOf({ values, update })
+function TcpFields({ values, update, hasField }: Form) {
+  const field = fieldOf({ values, update, hasField })
   const { hashSize, expectTableSize, halfOpen, loose, maxRetrans } = values
   return (
     <OptionGroup
@@ -222,8 +225,8 @@ const LOG_EVENTS = [
   { key: 'logDestroy', label: 'Log the end of connections' },
 ] as const
 
-function LogFields({ values, update }: Form) {
-  const field = fieldOf({ values, update })
+function LogFields({ values, update, hasField }: Form) {
+  const field = fieldOf({ values, update, hasField })
   const { logNew, logUpdate, logDestroy, logTimestamp, logLevel, logQueueSize } = values
   const hasEvents = logsEvents(values)
   const hasOptions = !!(logTimestamp || logLevel || logQueueSize)
@@ -332,6 +335,7 @@ const timeoutColumns: Column<TimeoutRule>[] = [
 ]
 
 function TimeoutRules({ rules }: { rules: Queued<TimeoutRule>[] }) {
+  const hasEffect = useIsSince(2026, 3)
   const [form, setForm] = useState<{ family: FirewallFamily; rule?: TimeoutRule }>()
 
   return (
@@ -340,10 +344,12 @@ function TimeoutRules({ rules }: { rules: Queued<TimeoutRule>[] }) {
       help="How long the router remembers a connection without traffic, instead of the timeouts in Firewall > Global Options. The first rule that matches counts, and only for new connections."
       action={<AddButtons noun="timeout rule" onAdd={(family) => setForm({ family })} />}
     >
-      <Text size="sm" c="dimmed" mb="xs">
-        VyOS 2025.11 accepts these rules, but they have no effect there. Only the timeouts in Firewall &gt; Global
-        Options work in that version.
-      </Text>
+      {!hasEffect && (
+        <Text size="sm" c="dimmed" mb="xs">
+          This version of VyOS accepts these rules, but they have no effect. Only the timeouts in Firewall &gt; Global
+          Options work.
+        </Text>
+      )}
       <DataTable
         rows={rules}
         rowKey={ruleKey}

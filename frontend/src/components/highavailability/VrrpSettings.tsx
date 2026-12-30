@@ -1,23 +1,28 @@
-import { Fieldset, SimpleGrid, Stack } from '@mantine/core'
+import { SimpleGrid, Stack } from '@mantine/core'
 import { numberError } from '../../lib/fieldChecks'
 import { updateAll } from '../../lib/formFields'
+import { fieldOf } from '../../lib/formFields'
 import { vrrpSettingsToOps, type VrrpSettings as Settings } from '../../lib/haVrrpForm'
 import type { QueuedNode } from '../../lib/queuedRows'
 import CheckField from '../CheckField'
+import Fieldset from '../Fieldset'
 import SelectField from '../SelectField'
 import SettingsForm from '../SettingsForm'
 import TextField from '../TextField'
 import VrrpGarpFields from './VrrpGarpFields'
 
+interface VrrpSettingsProps {
+  settings: QueuedNode<Settings>
+  hasTrapNode: boolean
+}
+
 /** The settings that all VRRP groups share. */
-export default function VrrpSettings({ settings }: { settings: QueuedNode<Settings> }) {
+export default function VrrpSettings({ settings, hasTrapNode }: VrrpSettingsProps) {
   return (
-    <SettingsForm target="VRRP" saved={settings} committed={settings.committed} toOps={vrrpSettingsToOps}>
-      {({ values, update }) => {
-        const field = <K extends keyof Settings>(key: K) => ({
-          value: values[key],
-          onChange: (value: Settings[K]) => update(key, value),
-        })
+    <SettingsForm target="VRRP" saved={settings} committed={settings.committed} toOps={(before, after) => vrrpSettingsToOps(before, after, hasTrapNode)}>
+      {(form) => {
+        const { values, update, hasField } = form
+        const field = fieldOf(form)
         return (
           <Stack gap="sm">
             <CheckField
@@ -25,11 +30,7 @@ export default function VrrpSettings({ settings }: { settings: QueuedNode<Settin
               {...field('disabled')}
               hint="Stops all VRRP groups and also the virtual servers. To stop a single group, disable that group."
             />
-            <CheckField
-              label="Send SNMP traps"
-              {...field('snmpTraps')}
-              hint="Older versions of VyOS don't have this option."
-            />
+            <CheckField label="Send SNMP traps" {...field('snmpTraps')} />
             <SimpleGrid cols={2} spacing="xs">
               <TextField
                 label="Startup delay (seconds)"
@@ -50,6 +51,7 @@ export default function VrrpSettings({ settings }: { settings: QueuedNode<Settin
               <VrrpGarpFields
                 values={values}
                 onChange={updateAll(update)}
+                hasField={hasField}
                 hint="Groups with own values don't use these."
               />
             </Fieldset>

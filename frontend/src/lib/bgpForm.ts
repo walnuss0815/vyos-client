@@ -590,6 +590,15 @@ export const blankBgpPeer = (): BgpPeerValues => ({
 
 export const bgpPeerPath = (root: string[], kind: BgpPeerKind, name: string) => bgpPath(root, kind, name)
 
+/** Where the options of an address family are, or one of them. `peer` is the
+ * path of the neighbor or peer group. */
+export const bgpPeerFamilyPath = (peer: string[], { node }: { node: string }, key: keyof BgpPeerFamily = 'active') => [
+  ...peer,
+  'address-family',
+  node,
+  ...FAMILY_PATHS[key],
+]
+
 /** Whether the neighbor is given by the interface it is connected to. */
 export const isInterfaceNeighbor = (kind: BgpPeerKind, name: string) =>
   kind === 'neighbor' && name.trim() !== '' && !!ipAddressError(name.trim())
@@ -686,8 +695,14 @@ export function bgpPeerToOps(
       [old.localRole, old.localRoleStrict ? 'strict' : ''],
       [after.localRole, after.localRoleStrict ? 'strict' : ''],
     ),
-    ...PEER_FAMILIES.flatMap(({ key, node }) =>
-      fieldOps([...base, 'address-family', node], old[key], cleanFamily(after[key]), FAMILY_PATHS, FAMILY_NODES),
+    ...PEER_FAMILIES.flatMap((family) =>
+      fieldOps(
+        bgpPeerFamilyPath(base, family),
+        old[family.key],
+        cleanFamily(after[family.key]),
+        FAMILY_PATHS,
+        FAMILY_NODES,
+      ),
     ),
   ]
   return !before && ops.length === 0 ? [{ op: 'set', path: base }] : ops

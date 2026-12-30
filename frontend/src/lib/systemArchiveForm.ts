@@ -1,7 +1,6 @@
 import { fieldOps, readFields, type FieldPaths, type Secret } from './configOps'
 import { asArray, asString, child, entriesOf, isRecord } from './configTree'
 import type { ConfigOp } from './vyosApi'
-import { isSince } from './vyosVersion'
 
 export const archivePath = (...rest: string[]) => ['system', 'config-management', 'commit-archive', ...rest]
 
@@ -9,11 +8,12 @@ export const ARCHIVE_PROTOCOLS = ['scp', 'sftp', 'ssh', 'ftp', 'ftps', 'http', '
 export const GIT_TRANSPORTS = ['https', 'http', 'ssh', 'file']
 
 /** Whether locations have a name and settings (T6304). Before that, each was
- * a URL. What the router already has tells it for certain. */
-export function hasNamedLocations(system: unknown, version = ''): boolean {
+ * a URL. What is configured tells it for certain, otherwise what the router
+ * has. */
+export function hasNamedLocations(system: unknown, hasNames: boolean): boolean {
   const locations = locationsOf(system)
   if (locations !== undefined) return isRecord(locations)
-  return isSince(version, 2026, 10)
+  return hasNames
 }
 
 // --- settings -----------------------------------------------------------------

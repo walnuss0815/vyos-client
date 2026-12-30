@@ -1,6 +1,8 @@
 import { SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
+import { useOps } from '../../hooks/useOps'
 import { descriptionError, prefixError } from '../../lib/fieldChecks'
+import { fieldOf } from '../../lib/formFields'
 import {
   blankPolicyListRule,
   largeCommunityError,
@@ -50,13 +52,15 @@ export default function PolicyListRuleForm({
 
   const number = numberInput.trim()
   const target = `${kind} ${list} rule ${number}`
-  const ops = policyListRuleToOps(node, { list, number }, rule, values)
+  const { ops, hasField } = useOps(() => policyListRuleToOps(node, { list, number }, rule, values))
   const expression = EXPRESSIONS[node]
   const ipv6 = node === 'prefix-list6'
 
-  function field(key: keyof PolicyListRuleValues) {
-    return { value: values[key], onChange: (value: string) => setValues((v) => ({ ...v, [key]: value })) }
-  }
+  const field = fieldOf<PolicyListRuleValues>({
+    values,
+    update: (key, value) => setValues((v) => ({ ...v, [key]: value })),
+    hasField,
+  })
 
   function lengthsError() {
     if (values.ge.trim() && values.le.trim() && Number(values.ge) > Number(values.le)) {

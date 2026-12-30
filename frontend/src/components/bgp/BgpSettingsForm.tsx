@@ -1,4 +1,4 @@
-import { Alert, Anchor, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, Anchor, SimpleGrid, Stack, Text } from '@mantine/core'
 import { Link } from 'react-router-dom'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
@@ -16,13 +16,14 @@ import {
 } from '../../lib/bgpSettingsForm'
 import { asString, child } from '../../lib/configTree'
 import { ipAddressError, numberError, prefixError } from '../../lib/fieldChecks'
-import { fieldOf, keptEntries, type FormState } from '../../lib/formFields'
+import { fieldOf, keptEntries, type FormState, type HasField } from '../../lib/formFields'
 import { interfaceNode } from '../../lib/interfaceParse'
 import type { Queued, QueuedNode } from '../../lib/queuedRows'
 import CheckField from '../CheckField'
 import CheckGroupField from '../CheckGroupField'
 import EntriesField from '../EntriesField'
 import EntryNameField from '../EntryNameField'
+import Fieldset from '../Fieldset'
 import InterfaceField from '../InterfaceField'
 import ListField from '../ListField'
 import SelectField from '../SelectField'
@@ -217,7 +218,7 @@ function Timers(form: Form) {
           placeholder="no wait"
           {...field('maxDelay')}
           error={numberError(values.maxDelay, 0, 3600)}
-          hint="Collects the routes of all neighbors before it chooses and announces any. Older versions of VyOS don't have this option."
+          hint="Collects the routes of all neighbors before it chooses and announces any."
         />
         <TextField
           label="For neighbors to connect (seconds)"
@@ -404,7 +405,7 @@ function Policy(form: Form) {
 }
 
 function Sessions({ isRouter, ...form }: Form & { isRouter: boolean }) {
-  const { values } = form
+  const { values, hasField } = form
   const field = fieldOf(form)
   return (
     <OptionGroup
@@ -446,7 +447,7 @@ function Sessions({ isRouter, ...form }: Form & { isRouter: boolean }) {
       <CheckField
         label="Don't send router advertisements for neighbors on an interface"
         {...field('noAutoRa')}
-        hint="They are how such neighbors find each other. Older versions of VyOS don't have this option."
+        hint="They are how such neighbors find each other."
       />
       <SelectField
         label="Show AS numbers as"
@@ -454,9 +455,9 @@ function Sessions({ isRouter, ...form }: Form & { isRouter: boolean }) {
         labels={{ asdot: '1.10, but small ones like 64512', 'asdot+': '1.10, and small ones like 0.64512' }}
         empty="65546"
         {...field('asNotation')}
-        hint="Only in the output of the router. Older versions of VyOS don't have this option."
+        hint="Only in the output of the router."
       />
-      {isRouter && (
+      {isRouter && (hasField(values, 'inputQueue') || hasField(values, 'outputQueue')) && (
         <SimpleGrid cols={COLUMNS} spacing="xs">
           <TextField
             label="Waiting messages, received"
@@ -464,7 +465,7 @@ function Sessions({ isRouter, ...form }: Form & { isRouter: boolean }) {
             placeholder="10000"
             {...field('inputQueue')}
             error={numberError(values.inputQueue, 1, 4294967295)}
-            hint="Per neighbor, also in VRFs. More need more memory. Older versions of VyOS don't have this option."
+            hint="Per neighbor, also in VRFs. More need more memory."
           />
           <TextField
             label="Waiting messages, to be sent"
@@ -472,7 +473,7 @@ function Sessions({ isRouter, ...form }: Form & { isRouter: boolean }) {
             placeholder="10000"
             {...field('outputQueue')}
             error={numberError(values.outputQueue, 1, 4294967295)}
-            hint="Per neighbor, also in VRFs. More need more memory. Older versions of VyOS don't have this option."
+            hint="Per neighbor, also in VRFs. More need more memory."
           />
         </SimpleGrid>
       )}
@@ -586,7 +587,7 @@ function Distances({ values, update, submitted }: Form) {
 }
 
 function Mpls({ root, ...form }: Form & { root: string[] }) {
-  const { values, update, submitted } = form
+  const { values, update, submitted, hasField } = form
   const field = fieldOf(form)
   const vrf = vrfOf(root)
   const { interfaces } = useQueuedConfig('interfaces').node((interfaces) => ({ interfaces }), ['interfaces'])
@@ -641,6 +642,7 @@ function Mpls({ root, ...form }: Form & { root: string[] }) {
               label="Pass on VPN routes to the other AS"
               value={entry.multiDomain}
               onChange={(multiDomain) => change({ multiDomain })}
+              hidden={!hasField(entry, 'multiDomain')}
               hint="Gives them labels of this router."
             />
           </Stack>
@@ -879,7 +881,7 @@ const REPORTS = [
 ] as const
 
 function Monitoring(form: Form) {
-  const { values, update, submitted } = form
+  const { values, update, submitted, hasField } = form
   const field = fieldOf(form)
   return (
     <OptionGroup legend="Monitoring stations (BMP)" values={values} keys={['bmpBuffer', 'bmpTargets']}>
@@ -904,6 +906,7 @@ function Monitoring(form: Form) {
             isNew={isNew}
             names={values.bmpTargets.map(({ name }) => name)}
             submitted={submitted}
+            hasField={hasField}
           />
         )}
       </EntriesField>
@@ -924,13 +927,11 @@ interface BmpTargetFieldsProps {
   isNew: boolean
   names: string[]
   submitted: boolean
+  hasField: HasField
 }
 
-function BmpTargetFields({ target, change, isNew, names, submitted }: BmpTargetFieldsProps) {
-  const field = <K extends keyof BmpTarget>(key: K) => ({
-    value: target[key],
-    onChange: (value: BmpTarget[K]) => change({ [key]: value }),
-  })
+function BmpTargetFields({ target, change, isNew, names, submitted, hasField }: BmpTargetFieldsProps) {
+  const field = fieldOf<BmpTarget>({ values: target, update: (key, value) => change({ [key]: value }), hasField })
   return (
     <Stack gap="xs">
       <SimpleGrid cols={COLUMNS} spacing="xs">
@@ -960,7 +961,6 @@ function BmpTargetFields({ target, change, isNew, names, submitted }: BmpTargetF
           label="Source interface"
           placeholder="automatic"
           {...field('sourceInterface')}
-          hint="Older versions of VyOS don't have this option."
         />
         <TextField
           label="First retry after (ms)"
@@ -985,7 +985,6 @@ function BmpTargetFields({ target, change, isNew, names, submitted }: BmpTargetF
                 key={kind}
                 label={`${family === 'ipv4' ? 'IPv4' : 'IPv6'} ${label}`}
                 {...field(`${family}${kind}`)}
-                hint={kind === 'Table' ? "Older versions of VyOS don't have this option." : undefined}
               />
             ))}
           </Stack>

@@ -1,4 +1,5 @@
 import { Alert } from '@mantine/core'
+import { useIsSince } from '../../hooks/useIsSince'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { child, childEntries } from '../../lib/configTree'
 import {
@@ -48,6 +49,8 @@ export default function OspfProcess({ version, base, vrf }: OspfProcessProps) {
   // Not only this version: VyOS answers for an empty node as if there was none.
   const { rows, node, loaded, isError } = useQueuedConfig(base.join(' '))
   const conflict = useLabelConflict(version, vrf)
+  // When this changed exactly is not known.
+  const usesTablesInVrf = useIsSince(2026, 12)
   const scope: OspfScope = { base, vrf, version, name: NAMES[version], place: vrf && ` in VRF ${vrf}` }
   const name = scope.name + scope.place
 
@@ -104,7 +107,7 @@ export default function OspfProcess({ version, base, vrf }: OspfProcessProps) {
             needsRouteMaps
             tables={
               version === 'ospf'
-                ? `The number of a table under Static Routes${vrf && ' of the router itself, without a VRF'}. OSPF announces its static routes.${vrf && ' Older versions of VyOS announce none of them in a VRF.'}`
+                ? `The number of a table under Static Routes${vrf && ' of the router itself, without a VRF'}. OSPF announces its static routes.${vrf && !usesTablesInVrf ? ' Older versions of VyOS announce none of them in a VRF.' : ''}`
                 : undefined
             }
           />

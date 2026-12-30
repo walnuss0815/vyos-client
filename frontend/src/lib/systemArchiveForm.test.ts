@@ -20,12 +20,11 @@ const [nas] = parseLocations(system({ nas: NAS }))
 const at = (...rest: string[]) => archivePath('location', 'nas', ...rest)
 
 describe('hasNamedLocations', () => {
-  it('goes by what the router has, and else by its version', () => {
-    expect(hasNamedLocations(system({ nas: NAS }), '2025.11')).toBe(true)
-    expect(hasNamedLocations(system('scp://a/b'), '2026.12.24-0014-rolling')).toBe(false)
-    expect(hasNamedLocations(system(['scp://a/b', 'scp://a/c']), '2026.11')).toBe(false)
-    const versions = ['2025.11', '2026.03', '1.5.0', '2026.11', '2026.12.24-0014-rolling', '2027.02']
-    expect(versions.map((version) => hasNamedLocations({}, version))).toEqual([false, false, false, true, true, true])
+  it('goes by what is configured, and else by what the router has', () => {
+    expect(hasNamedLocations(system({ nas: NAS }), false)).toBe(true)
+    expect(hasNamedLocations(system('scp://a/b'), true)).toBe(false)
+    expect(hasNamedLocations(system(['scp://a/b', 'scp://a/c']), true)).toBe(false)
+    expect([true, false].map((hasNames) => hasNamedLocations({}, hasNames))).toEqual([true, false])
   })
 })
 

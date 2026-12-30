@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import SyslogPage from './SyslogPage'
 
 const SYSTEM = {
@@ -130,4 +130,11 @@ describe('SyslogPage', () => {
       { op: 'set', path: ['system', 'syslog', 'marker', 'interval'], value: '60' },
     ])
   })
+})
+
+it('has no encryption on a router without it', async () => {
+  routerHas(['protocol', 'source-address', 'facility * level'].map((option) => `system syslog remote * ${option}`))
+  await openForm('Edit syslog server 10.0.0.1')
+  expect(screen.getByText('Other options')).toBeInTheDocument()
+  expect(screen.queryByText('Encryption (TLS)')).not.toBeInTheDocument()
 })

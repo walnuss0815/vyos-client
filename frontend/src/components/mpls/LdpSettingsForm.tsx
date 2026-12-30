@@ -99,10 +99,10 @@ function SessionsNote({ before, after }: { before: LdpSettings; after: LdpSettin
 }
 
 /** The rare options of one family, in closed groups. */
-function Family({ family, values: all, update: updateAll }: FormState<LdpSettings> & { family: 'ipv4' | 'ipv6' }) {
+function Family({ family, values: all, update: updateAll, hasField }: FormState<LdpSettings> & { family: 'ipv4' | 'ipv6' }) {
   const values = all[family]
   const update = <K extends keyof LdpFamily>(key: K, value: LdpFamily[K]) => updateAll(family, { ...values, [key]: value })
-  const field = fieldOf<LdpFamily>({ values, update })
+  const field = fieldOf<LdpFamily>({ values, update, hasField })
   const name = NAMES[family]
   const seconds = (key: 'helloInterval' | 'helloHoldtime' | 'sessionHoldtime' | 'targetedInterval' | 'targetedHoldtime', from = 1) => ({
     inputMode: 'numeric' as const,

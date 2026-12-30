@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { describeEntry } from '../../lib/describeChanges'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import VrrpPage from './VrrpPage'
 
 const HA = {
@@ -219,5 +219,57 @@ describe('VrrpPage', () => {
       { op: 'set', path: ['high-availability', 'disable'] },
       { op: 'set', path: ['high-availability', 'vrrp', 'global-parameters', 'garp', 'interval'], value: '0.5' },
     ])
+  })
+})
+
+describe('VrrpPage on other versions', () => {
+  const vrrp = (...paths: string[]) => paths.map((path) => `high-availability vrrp ${path}`)
+  const traps = () => screen.getByRole('checkbox', { name: 'Send SNMP traps' })
+  const older = vrrp('snmp', 'group * health-check interval')
+
+  it('switches the SNMP traps off and on where the router has them', async () => {
+    routerHas(older)
+    load({ vrrp: { snmp: {} } })
+    await open()
+    expect(traps()).toBeChecked()
+    await userEvent.click(traps())
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([{ op: 'delete', path: ['high-availability', 'vrrp', 'snmp'] }])
+  })
+
+  it('switches them on there', async () => {
+    routerHas(older)
+    load({ vrrp: {} })
+    await open()
+    await userEvent.click(traps())
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([{ op: 'set', path: ['high-availability', 'vrrp', 'snmp'] }])
+  })
+
+  it('uses the newer name if the router has it', async () => {
+    routerHas(vrrp('snmp trap'))
+    load({ vrrp: {} })
+    await open()
+    expect(traps()).not.toBeChecked()
+    await userEvent.click(traps())
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([{ op: 'set', path: ['high-availability', 'vrrp', 'snmp', 'trap'] }])
+  })
+
+  it('goes by the version without a list of options', async () => {
+    server.use(http.get('/api/system/info', () => HttpResponse.json({ hostname: 'r1', version: '2026.11' })))
+    load({ vrrp: {} })
+    await open()
+    await userEvent.click(traps())
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([{ op: 'set', path: ['high-availability', 'vrrp', 'snmp', 'trap'] }])
+  })
+
+  it('has no timeout of the health check', async () => {
+    routerHas(older)
+    await open('Edit VRRP group OUTSIDE')
+    await click('Health check')
+    expect(field('Interval (seconds)')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Timeout (seconds)' })).not.toBeInTheDocument()
   })
 })

@@ -1,4 +1,4 @@
-import { Alert, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, SimpleGrid, Stack, Text } from '@mantine/core'
 import { ipAddressError, numberError } from '../../lib/fieldChecks'
 import { fieldOf, type FormState } from '../../lib/formFields'
 import {
@@ -10,6 +10,7 @@ import {
 import type { QueuedNode } from '../../lib/queuedRows'
 import OptionGroup from '../bgp/OptionGroup'
 import CheckField from '../CheckField'
+import Fieldset from '../Fieldset'
 import ListField from '../ListField'
 import PolicyNameField from '../PolicyNameField'
 import { METRIC_TYPE_HINT } from '../routing/RedistributionSection'
@@ -153,11 +154,12 @@ function General({ isIpv4, wasPassive, ...form }: Form & { isIpv4: boolean; wasP
   )
 }
 
-function DefaultRoute({ values, update }: Form) {
+function DefaultRoute({ values, update, hasField }: Form) {
   const { defaultRoute } = values
-  const field = <K extends keyof OspfDefaultRoute>(key: K) => ({
-    value: defaultRoute[key],
-    onChange: (value: OspfDefaultRoute[K]) => update('defaultRoute', { ...defaultRoute, [key]: value }),
+  const field = fieldOf<OspfDefaultRoute>({
+    values: defaultRoute,
+    update: (key, value) => update('defaultRoute', { ...defaultRoute, [key]: value }),
+    hasField,
   })
   return (
     <Fieldset legend="Default route">
@@ -369,12 +371,12 @@ function Compatibility({ vrf, wasOpaque, ...form }: Form & { vrf: string; wasOpa
       <CheckField
         label="Choose external routes like old routers (RFC 1583)"
         {...field('rfc1583')}
-        hint="Has to be the same on all routers, or packets can go in circles. Older versions of VyOS don't have this option."
+        hint="Has to be the same on all routers, or packets can go in circles."
       />
       <CheckField
         label="Strict sequence numbers with MD5 keys (RFC 7474)"
         {...field('rfc7474')}
-        hint="Protects better against repeated packets, but some other routers don't become neighbors then. Older versions of VyOS don't have this option."
+        hint="Protects better against repeated packets, but some other routers don't become neighbors then."
       />
       {!vrf && (
         <CheckField

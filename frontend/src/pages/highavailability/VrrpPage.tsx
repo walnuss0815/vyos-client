@@ -9,12 +9,14 @@ import StatusPanel from '../../components/StatusPanel'
 import VrrpGroupForm from '../../components/highavailability/VrrpGroupForm'
 import VrrpSettings from '../../components/highavailability/VrrpSettings'
 import VrrpSyncGroupForm from '../../components/highavailability/VrrpSyncGroupForm'
+import { useHasOption } from '../../hooks/useHasOption'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useVRRPStatus } from '../../hooks/useVRRPStatus'
 import {
   parseVrrpGroups,
   parseVrrpSettings,
   parseVrrpSyncGroups,
+  TRAP_PATH,
   vrrpGroupPath,
   vrrpSyncGroupPath,
   type VrrpAddress,
@@ -71,7 +73,8 @@ export default function VrrpPage() {
   const [groupForm, setGroupForm] = useState<{ group?: VrrpGroup }>()
   const [syncGroupForm, setSyncGroupForm] = useState<{ syncGroup?: VrrpSyncGroup }>()
 
-  const settings = node(parseVrrpSettings, ['high-availability'])
+  const hasTrapNode = useHasOption(TRAP_PATH, 2026, 5)
+  const settings = node((tree) => parseVrrpSettings(tree, hasTrapNode), ['high-availability'])
   const groups = rows(parseVrrpGroups, (group) => vrrpGroupPath(group.name))
   const syncGroups = rows(parseVrrpSyncGroups, (group) => vrrpSyncGroupPath(group.name))
 
@@ -144,7 +147,7 @@ export default function VrrpPage() {
         </Section>
 
         <Section title="Settings">
-          <VrrpSettings settings={settings} />
+          <VrrpSettings settings={settings} hasTrapNode={hasTrapNode} />
         </Section>
       </LoadState>
 

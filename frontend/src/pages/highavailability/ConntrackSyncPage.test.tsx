@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import ConntrackSyncPage from './ConntrackSyncPage'
 
 const CONNTRACK_SYNC = {
@@ -134,4 +134,11 @@ describe('ConntrackSyncPage', () => {
       ]),
     )
   })
+})
+
+it('has only the settings that the router has', async () => {
+  routerHas(['event-listen-queue-size', 'accept-protocol'].map((option) => `service conntrack-sync ${option}`))
+  await open()
+  expect(field('Event queue (MB)')).toBeInTheDocument()
+  expect(screen.queryByRole('textbox', { name: /Purge timeout/ })).not.toBeInTheDocument()
 })

@@ -69,8 +69,8 @@ export default function VppSettingsForm({ vpp: { settings, trees, cards }, onClo
       onClose={onClose}
       long={!onClose}
     >
-      {({ values, update, submitted }) => {
-        const field = fieldOf({ values, update })
+      {({ values, update, submitted, hasField }) => {
+        const field = fieldOf({ values, update, hasField })
         const needs = vppNeeds(values)
         const missing = missingResources(needs, parseSystemOptions(trees.system))
         const names = values.cards.map(({ name }) => name.trim())
@@ -365,7 +365,7 @@ export default function VppSettingsForm({ vpp: { settings, trees, cards }, onClo
               <CheckField
                 label="Count for each part of VPP"
                 {...field('nodeCounters')}
-                hint="To find out where time or packets get lost, such as with the Prometheus exporter. Costs a little speed. Needs VyOS 2026.11 or newer."
+                hint="To find out where time or packets get lost, such as with the Prometheus exporter. Costs a little speed."
               />
             </OptionGroup>
           </Stack>

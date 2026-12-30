@@ -224,6 +224,7 @@ test('sets and removes the rarer options of IS-IS', async ({ page }) => {
   await check(form, 'Announce data for traffic engineering')
   await textField(form, 'Address of this router for it').fill('192.0.2.1')
   if (hasExport) await check(form, 'Collect the data of all routers')
+  else await expect(form.getByRole('checkbox', { name: 'Collect the data of all routers' })).toHaveCount(0)
   await check(form, 'Avoid links until LDP is ready')
   await unfold(form, 'More options')
   await choiceField(form, 'Metric style').selectOption('wide')

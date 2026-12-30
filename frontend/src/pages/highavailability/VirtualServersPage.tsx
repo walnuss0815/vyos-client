@@ -1,14 +1,16 @@
-import { Alert, Anchor, Badge, Fieldset, SimpleGrid, Stack } from '@mantine/core'
+import { Alert, Anchor, Badge, SimpleGrid, Stack } from '@mantine/core'
 import { Link } from 'react-router-dom'
 import type { Column } from '../../components/DataTable'
 import EntriesField from '../../components/EntriesField'
 import EntryDrawer from '../../components/EntryDrawer'
 import EntryList from '../../components/EntryList'
 import EntryNameField from '../../components/EntryNameField'
+import Fieldset from '../../components/Fieldset'
 import LoadState from '../../components/LoadState'
 import OptionalFieldset from '../../components/OptionalFieldset'
 import SelectField from '../../components/SelectField'
 import TextField from '../../components/TextField'
+import { useIsSince } from '../../hooks/useIsSince'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { ipAddressError, numberError } from '../../lib/fieldChecks'
 import { fieldOf, type FormState } from '../../lib/formFields'
@@ -84,10 +86,11 @@ export default function VirtualServersPage() {
   )
 }
 
-function VirtualServerFields({ values, update, submitted }: FormState<VirtualServer>) {
-  const field = fieldOf({ values, update })
+function VirtualServerFields({ values, update, submitted, hasField }: FormState<VirtualServer>) {
+  const field = fieldOf({ values, update, hasField })
   const { address, port, mark, servers } = values
   const hasMark = mark.trim() !== ''
+  const canSwitchOff = useIsSince(2026, 6)
 
   return (
     <>
@@ -202,8 +205,8 @@ function VirtualServerFields({ values, update, submitted }: FormState<VirtualSer
             inputMode="numeric"
             placeholder="300"
             {...field('persistence')}
-            error={numberError(values.persistence, 0, 86400)}
-            hint="How long a client stays with its server after its last connection. With 0, each connection can go to another one, which older versions of VyOS don't accept."
+            error={numberError(values.persistence, canSwitchOff ? 0 : 1, 86400)}
+            hint={`How long a client stays with its server after its last connection.${canSwitchOff ? ' With 0, each connection can go to another one.' : ''}`}
           />
           <TextField
             label="Check every (seconds)"

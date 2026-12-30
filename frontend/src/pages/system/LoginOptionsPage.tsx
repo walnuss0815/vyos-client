@@ -1,14 +1,16 @@
-import { Anchor, Fieldset, SimpleGrid, Stack, Text, Textarea } from '@mantine/core'
+import { Anchor, SimpleGrid, Stack, Text, Textarea } from '@mantine/core'
 import { Link } from 'react-router-dom'
 import CommitProblems from '../../components/CommitProblems'
 import EntryDrawer from '../../components/EntryDrawer'
 import EntryList from '../../components/EntryList'
+import Fieldset from '../../components/Fieldset'
 import ListField from '../../components/ListField'
 import LoadState from '../../components/LoadState'
 import Section from '../../components/Section'
 import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { useRouterOptions } from '../../hooks/useRouterOptions'
 import { numberError, quotesError } from '../../lib/fieldChecks'
 import { fieldOf, keptEntries } from '../../lib/formFields'
 import { noExtensionInputProps } from '../../lib/inputProtection'
@@ -29,6 +31,7 @@ import { loginNameError } from '../../lib/systemUserForm'
 
 export default function LoginOptionsPage() {
   const { node, rows, loaded, isError } = useQueuedConfig('system')
+  const { has } = useRouterOptions()
   const groups = rows(parseOperatorGroups, (group) => operatorGroupPath(group.name))
   const users = keptEntries(rows(parseUsers, (user) => userPath(user.username)))
 
@@ -50,7 +53,7 @@ export default function LoginOptionsPage() {
       <Section title="Settings">
         <Options options={node(parseLoginOptions, ['system', 'login'])} />
       </Section>
-      <OperatorGroups groups={groups} />
+      {has(operatorGroupPath('')) && <OperatorGroups groups={groups} />}
     </LoadState>
   )
 }
@@ -63,8 +66,8 @@ function Options({ options }: { options: QueuedNode<LoginOptions> }) {
       committed={options.committed}
       toOps={loginOptionsToOps}
     >
-      {({ values, update, submitted }) => {
-        const field = fieldOf({ values, update })
+      {({ values, update, submitted, hasField }) => {
+        const field = fieldOf({ values, update, hasField })
         return (
           <Stack gap="sm">
             <Fieldset legend="Sessions">
@@ -140,7 +143,7 @@ function OperatorGroups({ groups }: { groups: Queued<OperatorGroup>[] }) {
   return (
     <EntryList
       title="Operator groups"
-      help="What operators may do on the command line. You make a user an operator at System > Users. Older versions of VyOS don't have this option."
+      help="What operators may do on the command line. You make a user an operator at System > Users."
       noun="operator group"
       rows={groups}
       path={operatorGroupPath}

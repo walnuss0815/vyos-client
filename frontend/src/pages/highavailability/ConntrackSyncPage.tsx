@@ -1,6 +1,7 @@
-import { Fieldset, Paper, SimpleGrid, Stack, Table } from '@mantine/core'
+import { Paper, SimpleGrid, Stack, Table } from '@mantine/core'
 import CheckField from '../../components/CheckField'
 import EntriesField from '../../components/EntriesField'
+import Fieldset from '../../components/Fieldset'
 import InterfaceField from '../../components/InterfaceField'
 import ListField from '../../components/ListField'
 import LoadState from '../../components/LoadState'
@@ -13,6 +14,7 @@ import { useConntrackSyncStatus } from '../../hooks/useConntrackSyncStatus'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useServiceConfig } from '../../hooks/useServiceConfig'
 import { ipAddressError, ipv4Error, ipv6Error, numberError } from '../../lib/fieldChecks'
+import { fieldOf } from '../../lib/formFields'
 import {
   CONNTRACK_SYNC_PROTOCOLS,
   conntrackSyncPath,
@@ -109,12 +111,10 @@ function ConntrackSyncForm({ config, syncGroups, onClose }: ConntrackSyncFormPro
       toOps={conntrackSyncToOps}
       onClose={onClose}
     >
-      {({ values, update, submitted }) => {
+      {(form) => {
+        const { values, update, submitted } = form
         const { interfaces } = values
-        const field = <K extends keyof ConntrackSyncValues>(key: K) => ({
-          value: values[key],
-          onChange: (value: ConntrackSyncValues[K]) => update(key, value),
-        })
+        const field = fieldOf(form)
         const usesPeers = interfaces.some(({ peer }) => peer.trim())
 
         return (
@@ -246,7 +246,7 @@ function ConntrackSyncForm({ config, syncGroups, onClose }: ConntrackSyncFormPro
                 placeholder="60"
                 {...field('purgeTimeout')}
                 error={numberError(values.purgeTimeout, 1, 2147483647)}
-                hint="How long old entries are kept after a takeover. Older versions of VyOS don't have this option."
+                hint="How long old entries are kept after a takeover."
               />
               <TextField
                 label="Event queue (MB)"

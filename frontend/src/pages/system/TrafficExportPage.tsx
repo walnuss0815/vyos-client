@@ -12,6 +12,7 @@ import TextField from '../../components/TextField'
 import VrfField from '../../components/VrfField'
 import { OptionGroup } from '../../components/system/OptionGroup'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
+import { useIsSince } from '../../hooks/useIsSince'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { ipAddressError, listenAddressError, numberError } from '../../lib/fieldChecks'
 import { fieldOf } from '../../lib/formFields'
@@ -87,6 +88,8 @@ const EGRESS_HINT =
   'Otherwise only those that come in. With all interfaces in the list, traffic through the router then counts twice.'
 
 function NetflowForm({ config, onClose }: FormProps<Netflow>) {
+  // Before, VyOS accepted it, but the export didn't start.
+  const canUseVersion5 = useIsSince(2026, 3)
   const interfaceNames = useInterfaceNames()
 
   return (
@@ -97,8 +100,8 @@ function NetflowForm({ config, onClose }: FormProps<Netflow>) {
       toOps={netflowToOps}
       onClose={onClose}
     >
-      {({ values, update, submitted }) => {
-        const field = fieldOf({ values, update })
+      {({ values, update, submitted, hasField }) => {
+        const field = fieldOf({ values, update, hasField })
         const { servers, interfaces, version, engineId } = values
 
         function engineError() {
@@ -166,11 +169,11 @@ function NetflowForm({ config, onClose }: FormProps<Netflow>) {
             <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <SelectField
                 label="Version"
-                options={['5', '9', '10']}
+                options={canUseVersion5 ? ['5', '9', '10'] : ['9', '10']}
                 labels={{ 5: '5 (only IPv4)', 10: '10 (IPFIX)' }}
                 empty="Default (9)"
                 {...field('version')}
-                hint="What the collector understands. VyOS 2025.11 can't use version 5."
+                hint="What the collector understands."
               />
               <TextField
                 label="Count one of (packets)"
@@ -248,8 +251,8 @@ function SflowForm({ config, onClose }: FormProps<Sflow>) {
       toOps={sflowToOps}
       onClose={onClose}
     >
-      {({ values, update, submitted }) => {
-        const field = fieldOf({ values, update })
+      {({ values, update, submitted, hasField }) => {
+        const field = fieldOf({ values, update, hasField })
         const { servers, interfaces, agentAddress, agentInterface, dropLimit, vrf } = values
         return (
           <Stack gap="sm">

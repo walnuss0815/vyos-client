@@ -1,5 +1,6 @@
 import { Anchor, SimpleGrid, Stack, Text } from '@mantine/core'
 import { Link } from 'react-router-dom'
+import { useRouterOptions } from '../../hooks/useRouterOptions'
 import { ipAddressError, numberError, prefixError } from '../../lib/fieldChecks'
 import { fieldOf, type FormState, type PartialForm } from '../../lib/formFields'
 import {
@@ -196,22 +197,31 @@ function indexError({ index, explicitNull, keepLabel }: OspfSegment, needed: boo
 
 /** Also for IS-IS, like LinksNote. */
 export function MplsNote() {
+  const { has } = useRouterOptions()
   return (
     <Text size="xs" c="dimmed">
       Switch MPLS on under{' '}
       <Anchor component={Link} to="/protocols/more/mpls" inherit>
         More › MPLS
       </Anchor>
-      . Lists of labels for a certain way are under{' '}
-      <Anchor component={Link} to="/protocols/more/segment-routing" inherit>
-        More › Segment routing
-      </Anchor>
       .
+      {has(['protocols', 'segment-routing', 'traffic-engineering']) && (
+        <>
+          {' '}
+          Lists of labels for a certain way are under{' '}
+          <Anchor component={Link} to="/protocols/more/segment-routing" inherit>
+            More › Segment routing
+          </Anchor>
+          .
+        </>
+      )}
     </Text>
   )
 }
 
 export function LinksNote() {
+  const { has } = useRouterOptions()
+  if (!has(['protocols', 'traffic-engineering'])) return null
   return (
     <Text size="xs" c="dimmed">
       Describe the links under{' '}

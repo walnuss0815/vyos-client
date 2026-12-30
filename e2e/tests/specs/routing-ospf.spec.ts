@@ -220,6 +220,7 @@ test('sets and removes the rarer options', async ({ page }) => {
   await choiceField(form, 'Type for border routers').selectOption('shortcut')
   await check(form, 'Opaque LSAs')
   if (hasCompatible) await check(form, 'Choose external routes like old routers (RFC 1583)')
+  else await expect(form.getByRole('checkbox', { name: /RFC 1583/ })).toHaveCount(0)
   await unfold(form, 'Logging')
   await check(form, 'Log when neighbors come and go')
   await check(form, 'All steps in between too')

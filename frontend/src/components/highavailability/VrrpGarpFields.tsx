@@ -1,5 +1,6 @@
 import { SimpleGrid } from '@mantine/core'
 import { numberError } from '../../lib/fieldChecks'
+import { fieldOf, type HasField } from '../../lib/formFields'
 import type { VrrpGarp } from '../../lib/haVrrpForm'
 import TextField from '../TextField'
 
@@ -12,16 +13,14 @@ function garpIntervalError(input: string) {
 interface VrrpGarpFieldsProps {
   values: VrrpGarp
   onChange: (values: Partial<VrrpGarp>) => void
+  hasField: HasField
   /** How these values and those of the other place go together. */
   hint: string
 }
 
 /** The gratuitous ARP messages of a group, or of all of them. */
-export default function VrrpGarpFields({ values, onChange, hint }: VrrpGarpFieldsProps) {
-  const field = (key: keyof VrrpGarp) => ({
-    value: values[key],
-    onChange: (value: string) => onChange({ [key]: value }),
-  })
+export default function VrrpGarpFields({ values, onChange, hasField, hint }: VrrpGarpFieldsProps) {
+  const field = fieldOf<VrrpGarp>({ values, update: (key, value) => onChange({ [key]: value }), hasField })
 
   return (
     <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">

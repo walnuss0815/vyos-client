@@ -43,24 +43,28 @@ export interface VrrpSettings extends VrrpGarp {
   version: string
 }
 
-const SETTINGS_PATHS: FieldPaths<VrrpSettings> = {
+/** Until 2026.03, `snmp` itself switches the traps on. */
+export const TRAP_PATH = [HA, 'vrrp', 'snmp', 'trap']
+
+/** `hasTrapNode` tells whether the router has TRAP_PATH. */
+const settingsPaths = (hasTrapNode: boolean): FieldPaths<VrrpSettings> => ({
   disabled: ['disable'],
-  snmpTraps: ['vrrp', 'snmp', 'trap'],
+  snmpTraps: ['vrrp', 'snmp', ...(hasTrapNode ? ['trap'] : [])],
   startupDelay: ['vrrp', 'global-parameters', 'startup-delay'],
   version: ['vrrp', 'global-parameters', 'version'],
   ...garpPaths('vrrp', 'global-parameters'),
-}
+})
 
-export function parseVrrpSettings(tree: unknown): VrrpSettings {
+export function parseVrrpSettings(tree: unknown, hasTrapNode = true): VrrpSettings {
   return readFields(
     tree,
     { ...BLANK_GARP, disabled: false, snmpTraps: false, startupDelay: '', version: '' },
-    SETTINGS_PATHS,
+    settingsPaths(hasTrapNode),
   )
 }
 
-export function vrrpSettingsToOps(before: VrrpSettings, after: VrrpSettings): ConfigOp[] {
-  return fieldOps([HA], before, after, SETTINGS_PATHS)
+export function vrrpSettingsToOps(before: VrrpSettings, after: VrrpSettings, hasTrapNode = true): ConfigOp[] {
+  return fieldOps([HA], before, after, settingsPaths(hasTrapNode))
 }
 
 // --- what groups and sync groups have in common ---------------------------

@@ -32,8 +32,8 @@ export default function LdpStartForm({ withMpls, onClose }: LdpStartFormProps) {
       toOps={(before, after) => (before === after ? [] : ldpStartToOps(after, withMpls))}
       onClose={onClose}
     >
-      {({ values, update, submitted }) => {
-        const field = fieldOf({ values, update })
+      {({ values, update, submitted, hasField }) => {
+        const field = fieldOf({ values, update, hasField })
         return (
           <Stack gap="xs">
             <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">

@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import OSPFPage from './OSPFPage'
 import OSPFv3Page from './OSPFv3Page'
 
@@ -252,24 +252,33 @@ describe('OSPFPage', () => {
     expect(choice('Direct routes through this area')).toHaveAccessibleDescription('Not possible in area 0.')
   })
 
-  it('says when older versions do not use the password of an interface', async () => {
+  it('says when VyOS does not use the password of an interface', async () => {
     const area = { '0': { network: '192.0.2.0/24', authentication: 'plaintext-password' }, '1': { network: '198.51.100.0/24' } }
     const eth2 = { authentication: { 'plaintext-password': '•' } }
-    const unused = /only use the password if the area has/
+    const unused = /only uses the password if the area has/
     load({ ospf: { area, interface: { eth2 } } })
     await openForm('Edit OSPF interface eth2')
     expect(screen.getByText(unused)).toBeInTheDocument()
     await userEvent.selectOptions(choice('Method'), 'null')
     expect(screen.queryByText(unused)).not.toBeInTheDocument()
+    await userEvent.selectOptions(choice('Method'), 'plaintext-password')
+    expect(screen.getByText(unused)).toBeInTheDocument()
+  })
+
+  it('says nothing about the password on versions that use it', async () => {
+    server.use(http.get('/api/system/info', () => HttpResponse.json({ hostname: 'r1', version: '2026.03' })))
+    load({ ospf: { interface: { eth2: { authentication: { 'plaintext-password': '•' } } } } })
+    await openForm('Edit OSPF interface eth2')
+    await waitFor(() => expect(screen.queryByText(/only uses the password if/)).not.toBeInTheDocument())
   })
 
   it('looks at the area of the interface for its password', async () => {
     const area = { '0.0.0.0': { authentication: 'plaintext-password' }, '1': {} }
     load({ ospf: { area, interface: { eth2: { area: '0', authentication: { 'plaintext-password': '•' } } } } })
     await openForm('Edit OSPF interface eth2')
-    expect(screen.queryByText(/only use the password if/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/only uses the password if/)).not.toBeInTheDocument()
     await fill(choice('Area'), '1')
-    expect(screen.getByText(/only use the password if/)).toBeInTheDocument()
+    expect(screen.getByText(/only uses the password if/)).toBeInTheDocument()
   })
 
   it('warns before the neighbors of an area or an interface are lost', async () => {
@@ -482,4 +491,31 @@ describe('OSPFv3Page', () => {
       { op: 'set', path: [...type, 'default-information-originate'] },
     ])
   })
+})
+
+it('has only the options of OSPF that the router has', async () => {
+  routerHas(
+    [
+      ...['parameters router-id', 'parameters abr-type', 'default-information originate metric'],
+      ...['interface * cost', 'interface * authentication md5 key-id * md5-key'],
+    ].map((option) => `protocols ospf ${option}`),
+  )
+  renderWithProviders(<OSPFPage />)
+  await userEvent.click(await screen.findByRole('checkbox', { name: 'Announce a default route' }))
+  const settings = within(screen.getByRole('form', { name: 'OSPF settings' }))
+  expect(settings.getByRole('textbox', { name: 'Metric' })).toBeInTheDocument()
+  expect(settings.queryByRole('combobox', { name: 'Metric type' })).not.toBeInTheDocument()
+  await click('Compatibility')
+  expect(choice('Type for border routers')).toBeInTheDocument()
+  expect(settings.queryByRole('checkbox', { name: /RFC/ })).not.toBeInTheDocument()
+  expect(settings.queryByText('Graceful restart')).not.toBeInTheDocument()
+
+  await click('Edit OSPF interface eth2')
+  expect(field('Cost')).toBeInTheDocument()
+  expect(screen.queryByRole('textbox', { name: 'Priority' })).not.toBeInTheDocument()
+  expect(within(choice('Method')).getAllByRole('option').map((option) => option.textContent)).toEqual([
+    'As set for the area',
+    'plaintext-password',
+    'md5',
+  ])
 })

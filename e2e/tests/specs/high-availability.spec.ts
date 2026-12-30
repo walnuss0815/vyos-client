@@ -65,12 +65,18 @@ test('sets up VRRP and conntrack-sync through real VyOS commits', async ({ page 
   await drawer.getByRole('button', { name: 'Health check' }).click()
   await textField(drawer, 'Ping address').fill('192.0.2.9')
   if (hasTimeout) await textField(drawer, 'Timeout (seconds)').fill('60')
+  else await expect(textField(drawer, 'Timeout (seconds)')).toHaveCount(0)
   await queueDrawer(drawer)
 
   drawer = await openDrawer(page, 'Add sync group')
   await textField(drawer, 'Name').fill('E2ESYNC')
   await addToList(drawer, 'Members', 'E2ETEST')
   await queueDrawer(drawer)
+
+  // Older versions have another option for it.
+  const traps = settingsForm(page, 'VRRP').getByRole('checkbox', { name: 'Send SNMP traps' })
+  await traps.check()
+  await queueSettings(settingsForm(page, 'VRRP'))
 
   await page.getByRole('link', { name: 'Virtual Servers' }).click()
   drawer = await openDrawer(page, 'Add virtual server')
@@ -123,6 +129,9 @@ test('sets up VRRP and conntrack-sync through real VyOS commits', async ({ page 
   await queueDrawer(drawer)
   await page.goto('/high-availability/vrrp')
 
+  await expect(traps).toBeChecked()
+  await traps.uncheck()
+  await queueSettings(settingsForm(page, 'VRRP'))
   // Removes the whole authentication and one of the groups.
   drawer = await openDrawer(page, 'Edit VRRP group E2ETEST')
   await textField(drawer, 'Priority').fill('150')

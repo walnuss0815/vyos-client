@@ -46,6 +46,9 @@ export const EVPN_ROUTE_TYPES: Record<string, string> = {
   prefix: 'IP networks (type 5)',
 }
 
+/** Those that VyOS knew until 2026.03. */
+export const EARLY_EVPN_ROUTE_TYPES = ['macip', 'multicast', 'prefix']
+
 /** Newer versions of VyOS also accept the numbers of the types. */
 export const EVPN_ROUTE_LABELS: Record<string, string> = {
   ...EVPN_ROUTE_TYPES,

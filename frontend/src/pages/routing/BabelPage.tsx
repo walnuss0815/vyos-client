@@ -285,8 +285,8 @@ function InterfaceForm({ iface, interfaces, onClose }: InterfaceFormProps) {
 function Settings({ babel }: { babel: QueuedNode<Babel> }) {
   return (
     <SettingsForm<BabelSettings> target="Babel" saved={babel} committed={babel.committed} toOps={babelSettingsToOps}>
-      {({ values, update, submitted }) => {
-        const field = fieldOf({ values, update })
+      {({ values, update, submitted, hasField }) => {
+        const field = fieldOf({ values, update, hasField })
         return (
           <Stack gap="sm">
             <RouteFilterFields legend="Filters for IPv4" ipv6={false} {...field('filters4')} submitted={submitted} />

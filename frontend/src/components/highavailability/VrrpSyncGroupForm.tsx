@@ -1,5 +1,6 @@
 import { Stack } from '@mantine/core'
 import { useState } from 'react'
+import { useOps } from '../../hooks/useOps'
 import { newNameError } from '../../lib/fieldChecks'
 import {
   blankVrrpSyncGroup,
@@ -30,7 +31,7 @@ export default function VrrpSyncGroupForm({ syncGroup, syncGroups, groups, onClo
   const [values, setValues] = useState(initial)
 
   const name = nameInput.trim()
-  const ops = vrrpSyncGroupToOps(name, syncGroup, values)
+  const { ops, hasField } = useOps(() => vrrpSyncGroupToOps(name, syncGroup, values))
   const members = groups.filter((group) => group.queued !== 'deleted')
 
   function update(changed: Partial<VrrpSyncGroupValues>) {
@@ -70,7 +71,7 @@ export default function VrrpSyncGroupForm({ syncGroup, syncGroups, groups, onClo
             check={memberError}
             hint="The VRRP groups that change their state together. Only the health check of the sync group counts for them."
           />
-          <VrrpScriptFields values={values} onChange={update} />
+          <VrrpScriptFields values={values} onChange={update} hasField={hasField} />
         </Stack>
       )}
     </FormDrawer>

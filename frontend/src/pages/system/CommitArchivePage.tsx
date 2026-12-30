@@ -10,6 +10,7 @@ import ArchiveLocationFields from '../../components/system/ArchiveLocationFields
 import TextField from '../../components/TextField'
 import VrfField from '../../components/VrfField'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { useHasOption } from '../../hooks/useHasOption'
 import { useSystemInfo } from '../../hooks/useSystemInfo'
 import { ipAddressError, numberError } from '../../lib/fieldChecks'
 import { fieldOf } from '../../lib/formFields'
@@ -44,6 +45,8 @@ const columns: Column<ArchiveLocation>[] = [
 export default function CommitArchivePage() {
   const { node, rows, loaded, isError } = useQueuedConfig('system')
   const info = useSystemInfo()
+  // The list itself is there in all versions.
+  const hasNames = useHasOption(archivePath('location', '', 'sftp'), 2026, 10)
   const settings = node(parseArchiveSettings, ['system', 'config-management'])
   const { system } = node((system) => ({ system }), ['system'])
 
@@ -65,7 +68,7 @@ export default function CommitArchivePage() {
         </Text>
       </Stack>
 
-      {hasNamedLocations(system, info.data?.version) ? (
+      {hasNamedLocations(system, hasNames) ? (
         <Locations locations={rows(parseLocations, (location) => archivePath('location', location.name))} />
       ) : (
         <LocationUrls urls={node((system) => ({ urls: parseLocationUrls(system) }), archivePath('location'))} />
@@ -183,8 +186,8 @@ function Settings({ settings }: { settings: QueuedNode<ArchiveConfig> }) {
       committed={settings.committed}
       toOps={archiveSettingsToOps}
     >
-      {({ values, update }) => {
-        const field = fieldOf({ values, update })
+      {({ values, update, hasField }) => {
+        const field = fieldOf({ values, update, hasField })
         const revisions = values.revisions.trim()
         const isLower = Number(revisions) < Number(settings.committed.revisions || 0)
         return (
@@ -210,7 +213,7 @@ function Settings({ settings }: { settings: QueuedNode<ArchiveConfig> }) {
                 error={ipAddressError(values.sourceAddress)}
                 hint="The address of the router that copies are sent from. Not used for git."
               />
-              <VrfField {...field('vrf')} hint="Older versions of VyOS don't have this option." />
+              <VrfField {...field('vrf')} />
             </SimpleGrid>
             {revisions !== '' && isLower && (
               <Alert color="yellow" py="xs">

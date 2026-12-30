@@ -17,6 +17,7 @@ import SuggestField from '../../components/SuggestField'
 import TextField from '../../components/TextField'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
 import { useInterfaceNamesIn } from '../../hooks/useInterfaceNamesIn'
+import { useIsSince } from '../../hooks/useIsSince'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { ipAddressError, numberError } from '../../lib/fieldChecks'
 import { fieldOf } from '../../lib/formFields'
@@ -202,8 +203,8 @@ function Settings({ mpls }: { mpls: QueuedNode<MplsSettings> }) {
   const interfaceNames = useInterfaceNames()
   return (
     <SettingsForm<MplsSettings> target="MPLS" saved={mpls} committed={mpls.committed} toOps={mplsSettingsToOps}>
-      {({ values, update }) => {
-        const field = fieldOf({ values, update })
+      {({ values, update, hasField }) => {
+        const field = fieldOf({ values, update, hasField })
         const stuck = stuckTtl(mpls.committed, values)
         const removed = mpls.committed.interfaces.filter((name) => !values.interfaces.includes(name))
         return (
@@ -291,6 +292,8 @@ interface NeighborFormProps {
 }
 
 function NeighborForm({ neighbor, neighbors, onClose }: NeighborFormProps) {
+  // Before, VyOS rejected the commit with it.
+  const canDisableTtl = useIsSince(2026, 11)
   return (
     <EntryDrawer
       noun="neighbor"
@@ -331,12 +334,12 @@ function NeighborForm({ neighbor, neighbors, onClose }: NeighborFormProps) {
               <SuggestField
                 label="Hops, at most"
                 placeholder="1"
-                suggestions={['disable']}
+                suggestions={canDisableTtl ? ['disable'] : []}
                 {...field('ttlSecurity')}
                 error={
                   ttl !== 'disable' && numberError(ttl, 1, 254) && 'Enter a number from 1 to 254, or disable.'
                 }
-                hint="Refuses packets from farther away (TTL security). disable accepts any distance, but older versions of VyOS reject the commit with it."
+                hint={`Refuses packets from farther away (TTL security).${canDisableTtl ? ' disable accepts any distance.' : ''}`}
               />
             </SimpleGrid>
             {endsNeighborSession(neighbor, values) && (

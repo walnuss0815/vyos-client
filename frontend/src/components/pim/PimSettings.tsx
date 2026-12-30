@@ -31,8 +31,8 @@ export default function PimSettings({ version, pim }: { version: PimVersion; pim
       toOps={(before, after) => pimSettingsToOps(version, before, after)}
       long
     >
-      {({ values, update, submitted }) => {
-        const field = fieldOf({ values, update })
+      {({ values, update, submitted, hasField }) => {
+        const field = fieldOf({ values, update, hasField })
         const points = values.rendezvousPoints
         const seconds = (key: 'joinPruneInterval' | 'keepAlive' | 'registerSuppress' | 'rpKeepAlive') => ({
           inputMode: 'numeric' as const,

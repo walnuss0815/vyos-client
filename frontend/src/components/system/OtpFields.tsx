@@ -19,9 +19,9 @@ interface OtpFieldsProps extends FormState<SystemUserFormValues> {
 /** The second factor of a user. The secret is created here and shown once. It
  * can only be queued after a right code, so that nobody is locked out by a
  * secret that no app knows. */
-export default function OtpFields({ user, isSet, values, update, submitted }: OtpFieldsProps) {
+export default function OtpFields({ user, isSet, values, update, submitted, hasField }: OtpFieldsProps) {
   const { otpKey, otpWindow, otpRateLimit, otpRateTime } = values
-  const field = fieldOf({ values, update })
+  const field = fieldOf({ values, update, hasField })
   const hasOptions = [otpWindow, otpRateLimit, otpRateTime].some((value) => value !== '')
   const isUsed = otpKey ? true : isSet && otpKey === undefined
 

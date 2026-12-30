@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { child } from '../../lib/configTree'
 import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import BgpNetworksPage from './BgpNetworksPage'
 import { BgpPages } from './BgpLayout'
 import IsisPage from './IsisPage'
@@ -411,4 +411,40 @@ describe('locators of other protocols', () => {
     await userEvent.click(form.getByRole('button', { name: 'Queue changes' }))
     expect(queuedOps()).toContainEqual({ op: 'set', path: ['vrf', 'name', 'red', 'protocols', protocol, ...path], value: 'MAIN' })
   })
+})
+
+describe('segment routing on a router that lacks options', () => {
+  const srv6 = 'protocols segment-routing srv6'
+
+  it('has no segment lists and no settings without any option', async () => {
+    routerHas(['protocols segment-routing interface * srv6 hmac', `${srv6} locator * prefix`, `${srv6} locator * func-bits`])
+    load({ 'segment-routing': {} })
+    renderWithProviders(<SegmentRoutingPage />)
+    await click('Add locator')
+    expect(text('Prefix')).toBeInTheDocument()
+    expect(text('Function (bits)')).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Format' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Segment lists')).not.toBeInTheDocument()
+    expect(screen.queryByText('Settings')).not.toBeInTheDocument()
+  })
+
+  it('has the settings that exist', async () => {
+    routerHas([`${srv6} encapsulation source-address`])
+    load({ 'segment-routing': {} })
+    renderWithProviders(<SegmentRoutingPage />)
+    expect(await screen.findByRole('combobox', { name: 'Source address of SRv6 packets' })).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Topology for segment lists' })).not.toBeInTheDocument()
+  })
+})
+
+it.each([
+  ['2026.03', false],
+  ['2026.11', true],
+])('on %s, offers to switch off the check of the distance: %s', async (version, isOffered) => {
+  onVersion(version)
+  load({ mpls: { ldp: { 'router-id': '10.255.0.1', neighbor: { '10.255.0.2': {} } } } })
+  renderWithProviders(<MplsPage />)
+  await click('Edit LDP neighbor 10.255.0.2')
+  await userEvent.type(choice('Hops, at most'), 'd')
+  await waitFor(() => expect(screen.queryAllByRole('option', { name: 'disable' })).toHaveLength(isOffered ? 1 : 0))
 })

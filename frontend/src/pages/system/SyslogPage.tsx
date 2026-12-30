@@ -15,10 +15,11 @@ import SettingsForm from '../../components/SettingsForm'
 import SuggestField from '../../components/SuggestField'
 import TextField from '../../components/TextField'
 import VrfField from '../../components/VrfField'
+import { useOps } from '../../hooks/useOps'
 import { usePkiNames } from '../../hooks/usePkiNames'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { ipAddressError, numberError, quotesError } from '../../lib/fieldChecks'
-import { fieldOf } from '../../lib/formFields'
+import { fieldOf, type HasField } from '../../lib/formFields'
 import type { Queued } from '../../lib/queuedRows'
 import { compareStrings } from '../../lib/sortable'
 import {
@@ -121,8 +122,8 @@ export default function SyslogPage() {
           committed={settings.committed}
           toOps={syslogSettingsToOps}
         >
-          {({ values, update }) => {
-            const field = fieldOf({ values, update })
+          {({ values, update, hasField }) => {
+            const field = fieldOf({ values, update, hasField })
             return (
               <Stack gap="xs">
                 <CheckField
@@ -288,7 +289,7 @@ function RemoteHostForm({ host, hosts, onClose }: RemoteHostFormProps) {
   const errors = tlsErrors(values)
 
   const address = addressInput.trim()
-  const ops = remoteFormToOps(address, host, values)
+  const { ops, hasField } = useOps(() => remoteFormToOps(address, host, values))
 
   function addressError() {
     if (!address) return 'Enter an address.'
@@ -364,6 +365,7 @@ function RemoteHostForm({ host, hosts, onClose }: RemoteHostFormProps) {
           <RemoteOptions
             values={values.options}
             onChange={(options) => setValues((v) => ({ ...v, options: { ...v.options, ...options } }))}
+            hasField={hasField}
             errors={errors}
           />
         </Stack>
@@ -375,12 +377,13 @@ function RemoteHostForm({ host, hosts, onClose }: RemoteHostFormProps) {
 interface RemoteOptionsProps {
   values: SyslogRemoteOptions
   onChange: (values: Partial<SyslogRemoteOptions>) => void
+  hasField: HasField
   errors: ReturnType<typeof tlsErrors>
 }
 
-function RemoteOptions({ values, onChange, errors }: RemoteOptionsProps) {
+function RemoteOptions({ values, onChange, hasField, errors }: RemoteOptionsProps) {
   const { cas, certificates } = usePkiNames()
-  const field = fieldOf({ values, update: (key, value) => onChange({ [key]: value }) })
+  const field = fieldOf({ values, update: (key, value) => onChange({ [key]: value }), hasField })
   const { sourceAddress, vrf, includeTimezone, octetCounted, tls, authMode } = values
 
   return (
@@ -390,7 +393,7 @@ function RemoteOptions({ values, onChange, errors }: RemoteOptionsProps) {
           <CheckField
             label="Encrypt the messages"
             {...field('tls')}
-            hint="Needs the protocol tcp, and a server that supports it, usually on port 6514. Older versions of VyOS don't have this option."
+            hint="Needs the protocol tcp, and a server that supports it, usually on port 6514."
           />
           {tls && (
             <>

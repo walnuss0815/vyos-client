@@ -1,5 +1,7 @@
-import { Alert, Badge, Button, Fieldset, SimpleGrid, Stack } from '@mantine/core'
+import { Alert, Badge, Button, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
+import { useIsSince } from '../../hooks/useIsSince'
+import { useOps } from '../../hooks/useOps'
 import { ipAddressError, newNameError, numberError, prefixError } from '../../lib/fieldChecks'
 import {
   blankOspfArea,
@@ -16,6 +18,7 @@ import {
   type OspfRange,
   type OspfVirtualLink,
 } from '../../lib/ospfForm'
+import { fieldOf } from '../../lib/formFields'
 import type { Queued } from '../../lib/queuedRows'
 import { neighborLossWarning, settingsLossWarning } from '../../lib/routingNeighborState'
 import { compareNames } from '../../lib/sortable'
@@ -26,6 +29,7 @@ import DataTable, { type Column } from '../DataTable'
 import DeleteAction from '../DeleteAction'
 import EntriesField from '../EntriesField'
 import EntryNameField from '../EntryNameField'
+import Fieldset from '../Fieldset'
 import FormDrawer from '../FormDrawer'
 import ListField from '../ListField'
 import PolicyNameField from '../PolicyNameField'
@@ -144,16 +148,15 @@ function AreaForm({
 
   const ipv6 = version === 'ospfv3'
   const id = idInput.trim()
-  const ops = ospfAreaToOps(base, version, id, area, values)
+  const { ops, hasField } = useOps(() => ospfAreaToOps(base, version, id, area, values))
   const committed = area && committedAreas.find((other) => other.id === area.id)
   const withArea = interfaces.filter((iface) => iface.area && iface.queued !== 'deleted')
 
-  function field<K extends keyof OspfAreaValues>(key: K) {
-    return {
-      value: values[key],
-      onChange: (value: OspfAreaValues[K]) => setValues((v) => ({ ...v, [key]: value })),
-    }
-  }
+  const field = fieldOf<OspfAreaValues>({
+    values,
+    update: (key, value) => setValues((v) => ({ ...v, [key]: value })),
+    hasField,
+  })
 
   function idError(submitted: boolean) {
     if (area || (!submitted && !id)) return
@@ -449,6 +452,8 @@ function VirtualLinkFields({
   submitted,
 }: VirtualLinkFieldsProps) {
   const { authentication } = link
+  // Before, the password of a single link or interface did nothing on its own.
+  const usesOwnPassword = useIsSince(2026, 3)
 
   return (
     <Stack gap="xs">
@@ -471,13 +476,14 @@ function VirtualLinkFields({
         neighborsOn={neighborsOn}
         path={[...path, 'authentication']}
         empty="As set for area 0"
-        hint="Has to be the same on both ends. Null switches it off; older versions of VyOS don't have it."
+        hint="Has to be the same on both ends."
       />
-      {['md5', 'plaintext-password'].includes(authentication) && backboneMethod !== authentication && (
+      {(authentication === 'md5' || (authentication === 'plaintext-password' && !usesOwnPassword)) &&
+        backboneMethod !== authentication && (
         <Alert color="yellow" py="xs">
           {authentication === 'md5'
             ? 'VyOS only uses the keys if area 0 has the authentication md5. Until then, the link works without a check, and everyone can pretend to be the other end.'
-            : 'Older versions of VyOS only use the password if area 0 has the authentication plaintext-password. Until then, the link works without a check.'}
+            : 'This version of VyOS only uses the password if area 0 has the authentication plaintext-password. Until then, the link works without a check.'}
         </Alert>
       )}
       <OptionGroup legend="Timers" values={link} keys={LINK_TIMERS.map(({ key }) => key)}>
