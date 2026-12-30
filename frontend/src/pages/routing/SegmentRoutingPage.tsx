@@ -16,9 +16,11 @@ import SettingsForm from '../../components/SettingsForm'
 import SuggestField from '../../components/SuggestField'
 import TextField from '../../components/TextField'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
+import { useIsSince } from '../../hooks/useIsSince'
 import { useLiveState } from '../../hooks/useLiveState'
 import { useOwnAddresses } from '../../hooks/useOwnAddresses'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { useRouterOptions } from '../../hooks/useRouterOptions'
 import { useSystemInfo } from '../../hooks/useSystemInfo'
 import { useUsesWarning } from '../../hooks/useUsesWarning'
 import { ipAddressError, numberError, prefixError } from '../../lib/fieldChecks'
@@ -80,6 +82,8 @@ export default function SegmentRoutingPage() {
   const lists = rows(parseSegmentLists, ({ name }) => segmentListPath(name))
   const { problems } = node((protocols) => ({ problems: segmentRoutingProblems(protocols) }), segmentRoutingPath())
   const kept = keptEntries(locators)
+  const { has } = useRouterOptions()
+  const hasSettings = [['srv6', 'encapsulation'], ['traffic-engineering']].some((path) => has(segmentRoutingPath(...path)))
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load the configuration of segment routing.">
@@ -129,21 +133,25 @@ export default function SegmentRoutingPage() {
         // VyOS still wants an interface for an empty "srv6".
         emptyParent={kept.length === 1 && !settings.sourceAddress ? segmentRoutingPath('srv6') : undefined}
       />
-      <EntryList
-        title="Segment lists"
-        help="Ways through the network for segment routing with MPLS. VyOS has no options for the policies that choose a list for some traffic, so a list alone changes nothing."
-        noun="segment list"
-        rows={lists}
-        path={segmentListPath}
-        columns={[
-          { label: 'Name', render: ({ name }) => name, compare: (a, b) => compareNames(a.name, b.name) },
-          { label: 'Way', render: describeSegments, mono: true },
-        ]}
-        form={(list, onClose) => <SegmentListForm list={list} lists={lists} onClose={onClose} />}
-      />
-      <Section title="Settings">
-        <Settings settings={settings} hasLocators={kept.length > 0} />
-      </Section>
+      {has(segmentListPath('')) && (
+        <EntryList
+          title="Segment lists"
+          help="Ways through the network for segment routing with MPLS. VyOS has no options for the policies that choose a list for some traffic, so a list alone changes nothing."
+          noun="segment list"
+          rows={lists}
+          path={segmentListPath}
+          columns={[
+            { label: 'Name', render: ({ name }) => name, compare: (a, b) => compareNames(a.name, b.name) },
+            { label: 'Way', render: describeSegments, mono: true },
+          ]}
+          form={(list, onClose) => <SegmentListForm list={list} lists={lists} onClose={onClose} />}
+        />
+      )}
+      {hasSettings && (
+        <Section title="Settings">
+          <Settings settings={settings} hasLocators={kept.length > 0} />
+        </Section>
+      )}
     </LoadState>
   )
 }
@@ -310,6 +318,8 @@ function LocatorFields(form: FormState<Srv6Locator>) {
   const field = fieldOf(form)
   const sizeError = locatorSizeError(values)
   const usual = usualSizes(values.prefix)
+  // When this changed exactly is not known.
+  const acceptsLong = useIsSince(2026, 12)
   const canFix = sizeError && usual && locatorSizeError({ ...values, ...usual }) === undefined
 
   return (
@@ -343,7 +353,7 @@ function LocatorFields(form: FormState<Srv6Locator>) {
           placeholder={LOCATOR_DEFAULTS.functionBits}
           {...field('functionBits')}
           error={numberError(values.functionBits, 0, 64)}
-          hint="Follows the prefix and says what the router does with the packet. Older versions of VyOS reject the commit with more than 20."
+          hint={`Follows the prefix and says what the router does with the packet.${acceptsLong ? '' : ' Older versions of VyOS reject the commit with more than 20.'}`}
         />
       </SimpleGrid>
       {sizeError && (
@@ -532,8 +542,8 @@ function Settings({ settings, hasLocators }: SettingsProps) {
       committed={settings.committed}
       toOps={(before, after) => segmentRoutingToOps(before, after, hasLocators)}
     >
-      {({ values, update }) => {
-        const field = fieldOf({ values, update })
+      {({ values, update, hasField }) => {
+        const field = fieldOf({ values, update, hasField })
         return (
           <SimpleGrid cols={COLUMNS} spacing="xs">
             <SuggestField
@@ -548,6 +558,7 @@ function Settings({ settings, hasLocators }: SettingsProps) {
               label="Topology for segment lists"
               choices={{ OSPF: ['importOspf'], 'IS-IS': ['importIsis'] }}
               values={values}
+              hidden={!hasField(values, 'importOspf')}
               onChange={({ importOspf, importIsis }) => {
                 update('importOspf', importOspf)
                 update('importIsis', importIsis)

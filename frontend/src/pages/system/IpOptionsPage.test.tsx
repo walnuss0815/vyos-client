@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { beforeEach, expect, it } from 'vitest'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import IpOptionsPage from './IpOptionsPage'
 
 const CONFIG: Record<string, unknown> = {
@@ -16,7 +16,7 @@ const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.o
 const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
 const box = (name: string) => screen.getByRole('checkbox', { name })
 
-beforeEach(async () => {
+beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
   server.use(
@@ -24,11 +24,15 @@ beforeEach(async () => {
       HttpResponse.json({ data: CONFIG[new URL(request.url).searchParams.get('path') ?? ''] ?? {} }),
     ),
   )
-  renderWithProviders(<IpOptionsPage />)
-  await screen.findByRole('form', { name: 'IP options settings' })
 })
 
+async function open() {
+  renderWithProviders(<IpOptionsPage />)
+  await screen.findByRole('form', { name: 'IP options settings' })
+}
+
 it('warns clearly that the router stops routing', async () => {
+  await open()
   await click('Forwarding')
   await userEvent.click(box("Don't forward IPv4"))
   expect(screen.getByRole('alert')).toHaveTextContent(/stops being a router for IPv4:.*Use Safe apply/)
@@ -37,6 +41,7 @@ it('warns clearly that the router stops routing', async () => {
 })
 
 it('only takes route maps that exist', async () => {
+  await open()
   const entry = within(screen.getByRole('group', { name: 'IPv4 route map 1' }))
   const routeMap = entry.getByRole('combobox', { name: 'Route map' })
   expect(routeMap).toHaveValue('IN')
@@ -57,6 +62,7 @@ it('only takes route maps that exist', async () => {
 })
 
 it('says that options of the routing service need a restart', async () => {
+  await open()
   await click('Routing service (FRR)')
   expect(screen.getByRole('link', { name: 'Power' })).toHaveAttribute('href', '/system/power')
   await userEvent.click(box('OSPFv3'))
@@ -66,4 +72,12 @@ it('says that options of the routing service need a restart', async () => {
     { op: 'set', path: ['system', 'ip', 'multipath', 'layer4-hashing'] },
     { op: 'set', path: ['system', 'frr', 'snmp', 'ospf6d'] },
   ])
+})
+
+it('has only the options of the routing service that the router has', async () => {
+  routerHas(['system frr profile', 'system frr descriptors'])
+  await open()
+  await click('Routing service (FRR)')
+  expect(screen.getByRole('textbox', { name: 'Open files for each process' })).toBeInTheDocument()
+  expect(screen.queryByRole('textbox', { name: /Restart a process/ })).not.toBeInTheDocument()
 })

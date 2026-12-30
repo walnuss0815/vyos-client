@@ -1,9 +1,12 @@
-import { Alert, Badge, Button, Fieldset, SimpleGrid, Stack } from '@mantine/core'
+import { Alert, Badge, Button, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
+import { useIsSince } from '../../hooks/useIsSince'
+import { useOps } from '../../hooks/useOps'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { asString, child } from '../../lib/configTree'
 import { newNameError, numberError } from '../../lib/fieldChecks'
+import { fieldOf } from '../../lib/formFields'
 import { interfaceNode } from '../../lib/interfaceParse'
 import {
   blankOspfInterface,
@@ -25,6 +28,7 @@ import CheckField from '../CheckField'
 import DataTable, { type Column } from '../DataTable'
 import DeleteAction from '../DeleteAction'
 import OptionGroup from '../bgp/OptionGroup'
+import Fieldset from '../Fieldset'
 import FormDrawer from '../FormDrawer'
 import BfdProfileField from '../routing/BfdProfileField'
 import RowAction from '../RowAction'
@@ -127,7 +131,9 @@ function InterfaceForm({
 
   const isIpv4 = version === 'ospf'
   const ifaceName = ifaceInput.trim()
-  const ops = ospfInterfaceToOps(base, version, ifaceName, iface, values)
+  const { ops, hasField } = useOps(() => ospfInterfaceToOps(base, version, ifaceName, iface, values))
+  // Before, the password of a single interface did nothing on its own.
+  const usesOwnPassword = useIsSince(2026, 3)
   const path = ospfInterfacePath(base, version, ifaceName)
   const keptAreas = areas.filter((area) => area.queued !== 'deleted')
   const withNetworks = keptAreas.filter((area) => area.networks.length > 0)
@@ -140,12 +146,11 @@ function InterfaceForm({
   const losesNeighbors =
     iface && iface.queued !== 'new' && (isIpv4 || iface.area) && !isPassive(iface) && isPassive(values)
 
-  function field<K extends keyof OspfInterfaceValues>(key: K) {
-    return {
-      value: values[key],
-      onChange: (value: OspfInterfaceValues[K]) => setValues((v) => ({ ...v, [key]: value })),
-    }
-  }
+  const field = fieldOf<OspfInterfaceValues>({
+    values,
+    update: (key, value) => setValues((v) => ({ ...v, [key]: value })),
+    hasField,
+  })
 
   function areaError() {
     const area = values.area.trim()
@@ -289,11 +294,11 @@ function InterfaceForm({
                 neighborsOn={iface && iface.queued !== 'new' && !isPassive(iface) ? ifaceName : undefined}
                 path={[...path, 'authentication']}
                 empty="As set for the area"
-                hint="Has to be the same on all routers of the link. Null switches it off for this interface; older versions of VyOS don't have it."
+                hint="Has to be the same on all routers of the link."
               />
-              {values.authentication === 'plaintext-password' && !areaHasPassword && (
+              {values.authentication === 'plaintext-password' && !usesOwnPassword && !areaHasPassword && (
                 <Alert color="yellow" py="xs" mt="xs">
-                  Older versions of VyOS only use the password if the area has the authentication plaintext-password.
+                  This version of VyOS only uses the password if the area has the authentication plaintext-password.
                   Until then, the interface works without a check, and everyone on the link can become a neighbor.
                 </Alert>
               )}

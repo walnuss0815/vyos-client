@@ -412,3 +412,11 @@ it('has no MAC address for a loopback interface on a router without the option',
   expect(field('MTU')).toBeInTheDocument()
   expect(screen.queryByLabelText('MAC address')).not.toBeInTheDocument()
 })
+
+it('has only the settings that the router has', async () => {
+  routerHas(['vpp settings interface-rx-mode', 'vpp settings resource-allocation memory stats size'])
+  open('overview')
+  await userEvent.click(await screen.findByRole('button', { name: 'More about memory' }))
+  expect(field('Memory for counters')).toBeInTheDocument()
+  expect(screen.queryByRole('checkbox', { name: 'Count for each part of VPP' })).not.toBeInTheDocument()
+})

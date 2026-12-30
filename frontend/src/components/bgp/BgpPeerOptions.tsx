@@ -8,6 +8,7 @@ import {
   type BgpPeerValues,
 } from '../../lib/bgpForm'
 import { numberError } from '../../lib/fieldChecks'
+import type { HasField } from '../../lib/formFields'
 import CheckField from '../CheckField'
 import InterfaceField from '../InterfaceField'
 import ListField from '../ListField'
@@ -34,11 +35,20 @@ interface BgpPeerOptionsProps {
   update: (changed: Partial<BgpPeerValues>) => void
   group?: BgpPeerValues
   systemAs: string
+  hasField: HasField
 }
 
 /** The rare options of a session, in folded groups. */
-export default function BgpPeerOptions({ kind, name, values, update, group, systemAs }: BgpPeerOptionsProps) {
-  const { text, choice, check } = inheritingFields(values, update, group)
+export default function BgpPeerOptions({
+  kind,
+  name,
+  values,
+  update,
+  group,
+  systemAs,
+  hasField,
+}: BgpPeerOptionsProps) {
+  const { text, choice, check } = inheritingFields(values, update, group, (key) => hasField(values, key))
   const groupOf = { values, group }
   const isNeighbor = kind === 'neighbor'
   const isOnInterface = isInterfaceNeighbor(kind, name)
@@ -193,7 +203,6 @@ export default function BgpPeerOptions({ kind, name, values, update, group, syst
                 inputMode="numeric"
                 {...text('bfdStrictHoldTime', 'automatic')}
                 error={numberError(values.bfdStrictHoldTime, 1, 4294967295)}
-                hint="Older versions of VyOS don't have this option."
               />
             )}
           </>
@@ -251,10 +260,7 @@ export default function BgpPeerOptions({ kind, name, values, update, group, syst
             hint="Not for route servers, which leave out their own number."
           />
         )}
-        <CheckField
-          {...check('solo', "Don't send back routes to where they came from")}
-          hint="In a peer group, older versions of VyOS don't have this option."
-        />
+        <CheckField {...check('solo', "Don't send back routes to where they came from")} />
       </OptionGroup>
 
       <OptionGroup
@@ -303,6 +309,7 @@ export default function BgpPeerOptions({ kind, name, values, update, group, syst
           placeholder="26, 128"
           value={values.discardAttributes}
           onChange={(discardAttributes) => update({ discardAttributes })}
+          hidden={!hasField(values, 'discardAttributes')}
           check={(value) => numberError(value, 1, 255)}
           hint="Numbers of attributes that are removed from received routes, for example if they cause trouble."
         />

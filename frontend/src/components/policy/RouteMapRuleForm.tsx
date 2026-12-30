@@ -1,4 +1,4 @@
-import { Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
+import { SimpleGrid, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import { useOps } from '../../hooks/useOps'
 import { usePolicyNames } from '../../hooks/usePolicyNames'
@@ -18,6 +18,7 @@ import {
 import { nextRuleNumber, ruleNumberError } from '../../lib/ruleNumbers'
 import { queueChanges } from '../../store/pendingChanges'
 import CheckField from '../CheckField'
+import Fieldset from '../Fieldset'
 import FormDrawer from '../FormDrawer'
 import OptionalFieldset from '../OptionalFieldset'
 import SelectField from '../SelectField'

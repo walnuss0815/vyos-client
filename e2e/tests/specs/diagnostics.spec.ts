@@ -20,7 +20,7 @@ test('pings the gateway, or says that this version of VyOS has no ping', async (
   await page.getByRole('button', { name: 'Ping', exact: true }).click()
 
   if (version < '2026.11') {
-    await expect(page.getByRole('main').getByRole('alert')).toContainText('This version of VyOS has no ping in its API.')
+    await expect(page.getByRole('main').getByRole('alert')).toContainText('The API of this router has no ping.')
     return
   }
   await expect(page.getByRole('region', { name: 'Result' })).toContainText('3 packets transmitted, 3 received, 0% packet loss', { timeout: 40_000 })

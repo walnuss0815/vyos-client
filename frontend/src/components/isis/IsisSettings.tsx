@@ -1,4 +1,4 @@
-import { Alert, Fieldset, SimpleGrid, Stack } from '@mantine/core'
+import { Alert, SimpleGrid, Stack } from '@mantine/core'
 import { numberError } from '../../lib/fieldChecks'
 import { fieldOf, type FormState } from '../../lib/formFields'
 import { ISIS_LEVEL_NAMES, ISIS_TIMERS, isisPath } from '../../lib/isisForm'
@@ -13,6 +13,7 @@ import type { QueuedNode } from '../../lib/queuedRows'
 import OptionGroup from '../bgp/OptionGroup'
 import CheckField from '../CheckField'
 import EntriesField from '../EntriesField'
+import Fieldset from '../Fieldset'
 import OptionalFieldset from '../OptionalFieldset'
 import PolicyNameField from '../PolicyNameField'
 import SelectField from '../SelectField'
@@ -201,14 +202,12 @@ function Passwords({ base, saved, ...form }: Form & { base: string[]; saved: Set
           saved={saved.domainPassword}
           path={isisPath(base, 'domain-password')}
           hint="Protects what the routers between the areas announce. Has to be the same on all of them, or their routes are missing."
-          md5Hint={DOMAIN_MD5_HINT}
+          isDomain
         />
       </Stack>
     </Fieldset>
   )
 }
-
-export const DOMAIN_MD5_HINT = 'Older versions of VyOS reject the commit with MD5 here.'
 
 function Timers(form: Form) {
   const { values, submitted } = form

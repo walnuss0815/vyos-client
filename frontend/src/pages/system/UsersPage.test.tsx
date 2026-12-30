@@ -6,7 +6,7 @@ import { otpCode } from '../../lib/otp'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { useSessionStore } from '../../store/session'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import UsersPage from './UsersPage'
 
 const SYSTEM = {
@@ -197,4 +197,11 @@ describe('UsersPage', () => {
       { op: 'set', path: userPath('admin', 'operator', 'group'), value: 'helpdesk', additive: true },
     ])
   })
+})
+
+it('has no operators on a router without them', async () => {
+  routerHas(['full-name', 'home-directory'].map((option) => `system login user * ${option}`))
+  await openForm('Edit user guest')
+  expect(screen.getByText('Other options')).toBeInTheDocument()
+  expect(screen.queryByText('Operator')).not.toBeInTheDocument()
 })

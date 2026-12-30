@@ -1,4 +1,4 @@
-import { Alert, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useRoutingTables } from '../../hooks/useRoutingTables'
 import { useVrfNames } from '../../hooks/useVrfNames'
 import { numberError } from '../../lib/fieldChecks'
@@ -8,6 +8,7 @@ import { keptEntries } from '../../lib/formFields'
 import { catchesLocalNetworks, usesMainTable } from '../../lib/policyRoutes'
 import type { Queued } from '../../lib/queuedRows'
 import { tableLabel, TABLE_STATES } from '../../lib/routingTables'
+import Fieldset from '../Fieldset'
 import SuggestField from '../SuggestField'
 
 interface RouteTargetFieldsProps {

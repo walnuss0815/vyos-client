@@ -236,8 +236,9 @@ function UserForm({ user, users, groups, isOwn, onClose }: UserFormProps) {
                 suggestions={groups}
                 value={values.operatorGroups}
                 onChange={(value) => update('operatorGroups', value)}
+                hidden={!hasField(values, 'operatorGroups')}
                 check={(group) => missingError(group, groups, 'operator group')}
-                hint="The user can then only run the commands of these groups. You add groups at System > More > Login options. Older versions of VyOS don't have this option."
+                hint="The user can then only run the commands of these groups. You add groups at System > More > Login options."
               />
               {values.operatorGroups.length > 0 && (
                 <Alert color="yellow" py="xs">

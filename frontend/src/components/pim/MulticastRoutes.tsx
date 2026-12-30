@@ -1,5 +1,6 @@
 import { SimpleGrid } from '@mantine/core'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
+import { useIsSince } from '../../hooks/useIsSince'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { numberError, prefixError } from '../../lib/fieldChecks'
 import {
@@ -22,12 +23,14 @@ import TextField from '../TextField'
 export default function MulticastRoutes() {
   const { rows } = useQueuedConfig('protocols')
   const interfaceNames = useInterfaceNames()
+  // When this changed exactly is not known.
+  const isUsed = useIsSince(2026, 12)
   const routes = rows(parseMulticastRoutes, ({ name }) => multicastRoutePath(name))
 
   return (
     <EntryList<MulticastRoute>
       title="Static multicast routes"
-      help="The router only accepts multicast that arrives from the direction of its sender, which it looks up in the normal routes. Add a route here if multicast takes another way. Other traffic doesn't use it. Older versions of VyOS ignore these routes."
+      help={`The router only accepts multicast that arrives from the direction of its sender, which it looks up in the normal routes. Add a route here if multicast takes another way. Other traffic doesn't use it.${isUsed ? '' : ' Older versions of VyOS ignore these routes.'}`}
       noun="multicast route"
       rows={routes}
       path={multicastRoutePath}

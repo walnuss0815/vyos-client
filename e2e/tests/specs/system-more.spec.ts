@@ -119,6 +119,8 @@ test('sets up tasks, archive, logins and options through real VyOS commits', asy
     await textField(drawer, 'Name').fill('e2e-group')
     await addToList(drawer, 'Allowed commands', 'show interfaces', '* vpn')
     await queueDrawer(drawer)
+  } else {
+    await expect(page.getByRole('region', { name: 'Operator groups' })).toHaveCount(0)
   }
 
   await openMore(page, 'RADIUS and TACACS+')
@@ -153,6 +155,9 @@ test('sets up tasks, archive, logins and options through real VyOS commits', asy
     await options.getByRole('checkbox', { name: /^Restart when the system hangs/ }).check()
     await choiceField(options, 'Driver').fill('softdog')
     await textField(options, 'Restart after (seconds)').fill('60')
+  } else {
+    await group('After a failure')
+    await expect(options.getByRole('checkbox', { name: /^Restart when the system hangs/ })).toHaveCount(0)
   }
   await queueSettings(options)
 
@@ -180,6 +185,8 @@ test('sets up tasks, archive, logins and options through real VyOS commits', asy
   if (hasTls) {
     await drawer.getByRole('button', { name: 'Encryption (TLS)' }).click()
     await drawer.getByRole('checkbox', { name: 'Encrypt the messages' }).check()
+  } else {
+    await expect(drawer.getByText('Encryption (TLS)')).toHaveCount(0)
   }
   await drawer.getByRole('button', { name: 'Other options' }).click()
   await drawer.getByRole('checkbox', { name: 'Send the time with year and time zone' }).check()

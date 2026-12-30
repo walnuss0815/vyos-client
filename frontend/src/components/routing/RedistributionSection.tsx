@@ -1,8 +1,11 @@
-import { Alert, Button, Fieldset, SimpleGrid, Stack } from '@mantine/core'
+import { Alert, Button, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
+import { useOps } from '../../hooks/useOps'
 import type { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { useRouterOptions } from '../../hooks/useRouterOptions'
 import { child } from '../../lib/configTree'
 import { numberError } from '../../lib/fieldChecks'
+import { fieldOf } from '../../lib/formFields'
 import type { Queued } from '../../lib/queuedRows'
 import {
   blankRedistribution,
@@ -18,6 +21,7 @@ import { queueChanges } from '../../store/pendingChanges'
 import CheckField from '../CheckField'
 import DataTable, { type Column } from '../DataTable'
 import DeleteAction from '../DeleteAction'
+import Fieldset from '../Fieldset'
 import FormDrawer from '../FormDrawer'
 import PolicyNameField from '../PolicyNameField'
 import RowAction from '../RowAction'
@@ -49,9 +53,8 @@ interface RedistributionSectionProps {
   /** Whether VyOS rejects a route map that doesn't exist. It never does for
    * another routing table. */
   needsRouteMaps?: boolean
-  /** Offers other routing tables as a source: which versions of VyOS can't do
-   * that. */
-  tables?: string
+  /** Offers other routing tables as a source, with what to know about them. */
+  tables?: boolean | string
   /** The levels of IS-IS that this router has: each source has its options for
    * each level. */
   levels?: string[]
@@ -154,11 +157,16 @@ function SourceForm({
   const isTable = values.source.startsWith(TABLE)
   const table = source.slice(TABLE.length)
   const existing = entry ? undefined : entries.find((other) => other.source === source)
-  const ops = source && !(isTable && !table) ? redistributionToOps(path, entry, { ...values, source }) : []
-
-  function field<K extends keyof Redistribution>(key: K) {
-    return { value: values[key], onChange: (value: string) => setValues((v) => ({ ...v, [key]: value })) }
-  }
+  const { ops, hasField } = useOps(() =>
+    source && !(isTable && !table) ? redistributionToOps(path, entry, { ...values, source }) : [],
+  )
+  const { has } = useRouterOptions()
+  const offersTables = !!tables && has([...path, 'table'])
+  const field = fieldOf<Omit<Redistribution, 'levels'>>({
+    values,
+    update: (key, value) => setValues((v) => ({ ...v, [key]: value })),
+    hasField,
+  })
 
   const chosenLevels = values.levels ?? []
   const setLevels = (levels: RedistributionLevel[]) => setValues((v) => ({ ...v, levels }))
@@ -184,7 +192,7 @@ function SourceForm({
             label="Source"
             data-autofocus={entry ? undefined : true}
             disabled={!!entry}
-            options={tables ? [...sources, TABLE] : sources}
+            options={offersTables ? [...sources, TABLE] : sources}
             labels={{ [TABLE]: 'another routing table' }}
             empty="Choose a source"
             value={isTable && !entry ? TABLE : values.source}
@@ -201,7 +209,7 @@ function SourceForm({
               value={values.source.slice(TABLE.length)}
               onChange={(number) => setValues((v) => ({ ...v, source: TABLE + number }))}
               error={(submitted && !table && 'Enter the number of the table.') || numberError(table, 1, 200) || sourceError(false)}
-              hint={tables}
+              hint={typeof tables === 'string' ? tables : undefined}
             />
           )}
           {levels && maxMetric && (

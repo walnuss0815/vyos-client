@@ -1,8 +1,9 @@
-import { Anchor, Button, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Anchor, Button, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
+import Fieldset from '../../components/Fieldset'
 import FormDrawer from '../../components/FormDrawer'
 import InterfaceField from '../../components/InterfaceField'
 import ListField from '../../components/ListField'
@@ -11,9 +12,11 @@ import RowAction from '../../components/RowAction'
 import Section from '../../components/Section'
 import SuggestField from '../../components/SuggestField'
 import TextField from '../../components/TextField'
+import { useOps } from '../../hooks/useOps'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useVrfNames } from '../../hooks/useVrfNames'
 import { ipv4Error, ipv6Error, numberError } from '../../lib/fieldChecks'
+import { fieldOf } from '../../lib/formFields'
 import {
   blankLocalRouteFormValues,
   localRouteFormToOps,
@@ -124,17 +127,16 @@ function RuleForm({ family, rule, rules, onClose }: RuleFormProps) {
 
   const number = ruleNumber.trim()
   const name = `${label} local route rule`
-  const ops = localRouteFormToOps(family, number, rule, values)
+  const { ops, hasField } = useOps(() => localRouteFormToOps(family, number, rule, values))
 
   const { table, vrf, ...conditions } = values
   const hasCondition = Object.values(conditions).some((value) => (Array.isArray(value) ? value.length : value.trim()))
 
-  function field<K extends keyof LocalRouteFormValues>(key: K) {
-    return {
-      value: values[key],
-      onChange: (value: LocalRouteFormValues[K]) => setValues((v) => ({ ...v, [key]: value })),
-    }
-  }
+  const field = fieldOf<LocalRouteFormValues>({
+    values,
+    update: (key, value) => setValues((v) => ({ ...v, [key]: value })),
+    hasField,
+  })
 
   return (
     <FormDrawer

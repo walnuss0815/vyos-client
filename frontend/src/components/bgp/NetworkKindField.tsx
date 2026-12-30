@@ -1,5 +1,6 @@
 import { Text } from '@mantine/core'
 import type { ReactNode } from 'react'
+import { useIsSince } from '../../hooks/useIsSince'
 import { KIND_LABELS, type BgpNetworkKind } from '../../lib/bgpNetworkForm'
 import OptionalFieldset from '../OptionalFieldset'
 import SelectField from '../SelectField'
@@ -7,7 +8,7 @@ import SelectField from '../SelectField'
 const NOTES: Partial<Record<BgpNetworkKind, string>> = {
   'labeled-unicast':
     'Neighbors with labeled routes already get the normal networks. VyOS forgets the labeled ones when a session restarts, so a normal one is the better choice.',
-  vpn: 'Goes directly to neighbors with VPN routes, with a fixed label. For the networks of a VRF, use the BGP of the VRF instead. VyOS 2025.11 can only change or remove such a network together with all of BGP.',
+  vpn: 'Goes directly to neighbors with VPN routes, with a fixed label. For the networks of a VRF, use the BGP of the VRF instead.',
   multicast: 'In our tests, VyOS accepted these networks, but did not announce them.',
 }
 
@@ -23,6 +24,7 @@ interface NetworkKindFieldProps {
 
 /** The rare address families that a network or summary can belong to. */
 export default function NetworkKindField({ value, onChange, kinds, error, children }: NetworkKindFieldProps) {
+  const isStuck = !useIsSince(2026, 2) && value === 'vpn'
   return (
     <OptionalFieldset legend="Another address family" empty={value === 'unicast'}>
       <SelectField
@@ -39,6 +41,7 @@ export default function NetworkKindField({ value, onChange, kinds, error, childr
       {NOTES[value] && (
         <Text size="xs" c="dimmed" mt="xs">
           {NOTES[value]}
+          {isStuck && ' This version of VyOS can only change or remove such a network together with all of BGP.'}
         </Text>
       )}
       {children}

@@ -5,7 +5,7 @@ import { beforeEach, expect, it } from 'vitest'
 import { loginPath } from '../../lib/systemLoginForm'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import LoginOptionsPage from './LoginOptionsPage'
 
 const SYSTEM = {
@@ -20,15 +20,19 @@ const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.o
 const field = (name: string) => screen.getByRole('textbox', { name })
 const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
 
-beforeEach(async () => {
+beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
   server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: SYSTEM })))
-  renderWithProviders(<LoginOptionsPage />)
-  await screen.findByRole('form', { name: 'Login settings' })
 })
 
+async function open() {
+  renderWithProviders(<LoginOptionsPage />)
+  await screen.findByRole('form', { name: 'Login settings' })
+}
+
 it('changes banners and limits', async () => {
+  await open()
   expect(field('Before the login')).toHaveValue('one\ntwo')
   await fill(field('After the login'), 'It\'s me')
   expect(field('After the login')).toHaveAccessibleDescription(/quotes/)
@@ -46,6 +50,7 @@ it('changes banners and limits', async () => {
 })
 
 it('adds a group, and says why VyOS rejects the deletion of one that is used', async () => {
+  await open()
   await click('Add operator group')
   const drawer = within(screen.getByRole('dialog'))
   await fill(drawer.getByRole('textbox', { name: 'Name' }), 'net')
@@ -57,4 +62,12 @@ it('adds a group, and says why VyOS rejects the deletion of one that is used', a
 
   await click('Delete operator group helpdesk')
   expect(screen.getByText(/User bob belongs to the operator group helpdesk/)).toBeInTheDocument()
+})
+
+it('has no operator groups on a router without them', async () => {
+  routerHas(['system login timeout'])
+  await open()
+  expect(field('Sign out after (seconds)')).toBeInTheDocument()
+  expect(screen.queryByText('Operator groups')).not.toBeInTheDocument()
+  expect(screen.queryByText('Banners')).not.toBeInTheDocument()
 })

@@ -1,6 +1,7 @@
-import { Alert, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
+import { useRouterOptions } from '../../hooks/useRouterOptions'
 import { useVrfChoices } from '../../hooks/useVrfNames'
 import { descriptionError, ipAddressError, newNameError, numberError, prefixError } from '../../lib/fieldChecks'
 import { missingError } from '../../lib/formFields'
@@ -12,6 +13,7 @@ import {
   DEFAULT_ROUTES,
   DISCARD_KINDS,
   isDefaultRoute,
+  staticRoutePath,
   staticRouteToOps,
   type Discard,
   type DiscardKind,
@@ -24,6 +26,7 @@ import { queueChanges } from '../../store/pendingChanges'
 import CheckField from '../CheckField'
 import BfdProfileField from './BfdProfileField'
 import EntriesField from '../EntriesField'
+import Fieldset from '../Fieldset'
 import FormDrawer from '../FormDrawer'
 import InterfaceField from '../InterfaceField'
 import ListField from '../ListField'
@@ -82,6 +85,8 @@ export default function StaticRouteForm({
   const client = clientOf?.(destination)
   const name = `static route ${destination}${place}`
   const ops = staticRouteToOps(base, family, destination, route, values, table)
+  const { has } = useRouterOptions()
+  const hasOption = (...path: string[]) => has([...staticRoutePath(base, family, destination, table), ...path])
   const hasPath =
     values.nextHops.length + values.interfaces.length + values.dhcpInterfaces.length > 0 ||
     DISCARD_KINDS.some((kind) => values[kind].active)
@@ -152,11 +157,12 @@ export default function StaticRouteForm({
             placeholder="none"
             value={path.segments}
             onChange={(segments) => updatePath({ segments })}
+            hidden={!hasOption(isNextHop ? 'next-hop' : 'interface', path.via, 'segments')}
             error={
               path.segments.split('/').some((segment) => segment.trim() && ipAddressError(segment.trim(), 'IPv6')) &&
               'Enter IPv6 addresses with / between them.'
             }
-            hint={`For segment routing: IPv6 addresses that the packets visit first, such as 2001:db8::1/2001:db8::2.${ipv6 ? '' : " Older versions of VyOS don't have this option for IPv4."}`}
+            hint="For segment routing: IPv6 addresses that the packets visit first, such as 2001:db8::1/2001:db8::2."
           />
         </SimpleGrid>
         {isNextHop && (
@@ -183,7 +189,7 @@ export default function StaticRouteForm({
                 value={path.bfdSource}
                 onChange={(bfdSource) => updatePath({ bfdSource })}
                 error={ipAddressError(path.bfdSource, label)}
-                hint="An address of this router that the next hop expects BFD from. Older versions of VyOS don't have this option."
+                hint="An address of this router that the next hop expects BFD from."
               />
             )}
           </>
@@ -353,7 +359,7 @@ export default function StaticRouteForm({
                     label="Disabled"
                     value={discard.disabled}
                     onChange={(disabled) => updateDiscard({ disabled })}
-                    hint="Older versions of VyOS don't have this option."
+                    hidden={!hasOption(discardKind, 'disable')}
                   />
                 </SimpleGrid>
               )}

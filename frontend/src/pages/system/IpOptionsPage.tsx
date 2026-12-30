@@ -1,9 +1,10 @@
-import { Alert, Anchor, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, Anchor, SimpleGrid, Stack, Text } from '@mantine/core'
 import { Link } from 'react-router-dom'
 import CheckField from '../../components/CheckField'
 import CheckGroupField from '../../components/CheckGroupField'
 import EntriesField from '../../components/EntriesField'
 import EntryNameField from '../../components/EntryNameField'
+import Fieldset from '../../components/Fieldset'
 import LoadState from '../../components/LoadState'
 import RouteMapsField from '../../components/RouteMapsField'
 import SelectField from '../../components/SelectField'
@@ -65,8 +66,8 @@ function Options({ options }: { options: QueuedNode<SystemIpOptions> }) {
 
 type Form = FormState<SystemIpOptions>
 
-function MultipathFields({ values, update }: Form) {
-  const field = fieldOf({ values, update })
+function MultipathFields({ values, update, hasField }: Form) {
+  const field = fieldOf({ values, update, hasField })
   return (
     <Fieldset legend="Several routes to the same destination">
       <Stack gap="xs">
@@ -86,8 +87,8 @@ function MultipathFields({ values, update }: Form) {
   )
 }
 
-function NeighborFields({ values, update }: Form) {
-  const field = fieldOf({ values, update })
+function NeighborFields({ values, update, hasField }: Form) {
+  const field = fieldOf({ values, update, hasField })
   const size = (label: string, key: 'arpTableSize' | 'neighborTableSize', hint?: string) => (
     <SelectField label={label} options={NEIGHBOR_TABLE_SIZES} empty="Default (8192)" {...field(key)} hint={hint} />
   )
@@ -136,8 +137,8 @@ function ForwardingFields({ values, update }: Form) {
   )
 }
 
-function MssFields({ values, update }: Form) {
-  const field = fieldOf({ values, update })
+function MssFields({ values, update, hasField }: Form) {
+  const field = fieldOf({ values, update, hasField })
   const { mssProbing, mssBase, mssFloor } = values
   return (
     <OptionGroup legend="TCP connections of the router itself" values={[mssProbing, mssBase, mssFloor]}>
@@ -243,8 +244,8 @@ function RouteFields({ values, update, submitted }: Form) {
   )
 }
 
-function FrrFields({ values, update }: Form) {
-  const field = fieldOf({ values, update })
+function FrrFields({ values, update, hasField }: Form) {
+  const field = fieldOf({ values, update, hasField })
   const { frrProfile, frrDescriptors, frrTimeout, frrBmp, frrIrdp, frrSnmp } = values
   return (
     <OptionGroup
@@ -281,7 +282,7 @@ function FrrFields({ values, update }: Form) {
           placeholder="90"
           {...field('frrTimeout')}
           error={numberError(frrTimeout, 60, 600)}
-          hint="If it doesn't answer for this long. Older versions of VyOS don't have this option."
+          hint="If it doesn't answer for this long."
         />
       </Columns>
       <CheckGroupField

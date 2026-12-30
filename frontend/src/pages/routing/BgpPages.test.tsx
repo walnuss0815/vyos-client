@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { invalidateConfigQueries } from '../../lib/invalidateConfigQueries'
 import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import { BgpPages } from './BgpLayout'
 import BgpNeighborsPage from './BgpNeighborsPage'
 import BgpNetworksPage from './BgpNetworksPage'
@@ -1008,5 +1008,71 @@ describe('the live state of the BGP neighbors', () => {
     render('neighbors')
     await screen.findByRole('region', { name: 'Neighbors' })
     expect(asked).not.toHaveBeenCalled()
+  })
+})
+
+describe('BGP on a router that lacks options', () => {
+  const family = (node: string, ...options: string[]) => options.map((option) => `address-family ${node} ${option}`)
+  const has = (...paths: string[]) => routerHas(paths.map((path) => `protocols bgp ${path}`))
+
+  it('has only the settings that exist', async () => {
+    has(
+      ...['system-as', 'parameters router-id', 'timers keepalive', 'parameters shutdown', 'interface * mpls forwarding'],
+      ...['address', 'port', 'monitor ipv4-unicast pre-policy'].map((option) => `bmp target * ${option}`),
+    )
+    load({ bgp: { ...BGP, interface: { eth1: { mpls: { forwarding: {} } } }, bmp: { target: { a: { address: '192.0.2.9' } } } } })
+    render('settings')
+    expect(await screen.findByRole('checkbox', { name: 'Forward packets with labels' })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Pass on VPN routes to the other AS' })).not.toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'IPv4 routes before the filters' })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'IPv4 chosen routes' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Source interface' })).not.toBeInTheDocument()
+    await click('Timers')
+    expect(field('Keepalive interval (seconds)')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: /After a start/ })).not.toBeInTheDocument()
+    await click('Sessions')
+    expect(screen.getByRole('checkbox', { name: 'Shut down all sessions' })).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: /Waiting messages/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Route reflector' })).not.toBeInTheDocument()
+  })
+
+  it('looks for the options of a neighbor in each address family', async () => {
+    const unicast = ['route-map import', 'weight']
+    has(
+      ...['remote-as', 'bfd profile', 'address-family l2vpn-evpn'].map((option) => `neighbor * ${option}`),
+      ...[...family('ipv4-unicast', ...unicast), ...family('ipv6-unicast', 'route-map import')].map((path) => `neighbor * ${path}`),
+    )
+    load({ bgp: BGP })
+    render('neighbors')
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit BGP neighbor 192.0.2.2' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Exchange IPv6 routes' }))
+    expect(screen.getAllByRole('combobox', { name: 'Route map for receiving' })).toHaveLength(2)
+    expect(screen.queryByRole('combobox', { name: 'Route map for announcing' })).not.toBeInTheDocument()
+    expect(screen.getByText('Limits and preference, IPv4')).toBeInTheDocument()
+    expect(screen.queryByText('Limits and preference, IPv6')).not.toBeInTheDocument()
+    const others = within(choice('Add other routes')).getAllByRole('option')
+    expect(others.map((option) => option.textContent)).toEqual(['None', 'EVPN'])
+    await click('Timers, BFD and restart')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'BFD' }))
+    expect(choice('BFD profile')).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: /Only start the session/ })).not.toBeInTheDocument()
+  })
+
+  it('looks for the options of a VRF there, and offers no tables that can not be redistributed', async () => {
+    const inVrf = 'vrf name * protocols bgp'
+    routerHas([
+      ...family('ipv4-unicast', 'import vrf', 'route-map vrf import', 'redistribute static', 'redistribute table *'),
+      ...family('ipv6-unicast', 'import vrf', 'redistribute static'),
+    ].map((path) => `${inVrf} ${path}`))
+    load({}, { vrf: { name: { red: {}, blue: {} } }, 'vrf,name,red,protocols': { bgp: { 'system-as': '64512' } } })
+    render('networks', 'red')
+    expect(await screen.findByRole('combobox', { name: 'Route map for IPv4' })).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Route map for IPv6' })).not.toBeInTheDocument()
+    expect(choice('IPv6 routes from')).toBeInTheDocument()
+    await click('Add source to Redistribution, IPv6')
+    expect(screen.queryByRole('option', { name: 'another routing table' })).not.toBeInTheDocument()
+    await click('Cancel')
+    await click('Add source to Redistribution, IPv4')
+    expect(screen.getByRole('option', { name: 'another routing table' })).toBeInTheDocument()
   })
 })

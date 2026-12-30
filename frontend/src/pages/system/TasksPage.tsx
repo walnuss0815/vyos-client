@@ -67,8 +67,8 @@ export default function TasksPage() {
   )
 }
 
-function TaskFields({ values, update, submitted }: FormState<SystemTask>) {
-  const field = fieldOf({ values, update })
+function TaskFields({ values, update, submitted, hasField }: FormState<SystemTask>) {
+  const field = fieldOf({ values, update, hasField })
   const { count, unit } = splitInterval(values.interval)
   const cron = values.cron.trim()
 

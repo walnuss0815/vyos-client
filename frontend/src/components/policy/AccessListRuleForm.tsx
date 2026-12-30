@@ -1,4 +1,4 @@
-import { Alert, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import {
   accessListNetworkError,
@@ -20,6 +20,7 @@ import { descriptionError } from '../../lib/fieldChecks'
 import { nextRuleNumber, ruleNumberError } from '../../lib/ruleNumbers'
 import { queueChanges } from '../../store/pendingChanges'
 import CheckField from '../CheckField'
+import Fieldset from '../Fieldset'
 import FormDrawer from '../FormDrawer'
 import SelectField from '../SelectField'
 import TextField from '../TextField'

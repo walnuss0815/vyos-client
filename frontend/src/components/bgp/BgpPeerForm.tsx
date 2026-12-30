@@ -1,8 +1,12 @@
 import { Alert, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
+import { useIsSince } from '../../hooks/useIsSince'
+import { useOps } from '../../hooks/useOps'
+import { useRouterOptions } from '../../hooks/useRouterOptions'
 import { useRoutesAdvice } from '../../hooks/useRoutesAdvice'
 import {
+  bgpPeerFamilyPath,
   bgpPeerPath,
   bgpPeerToOps,
   blankBgpPeer,
@@ -29,7 +33,7 @@ import {
   type BgpPeerValues,
 } from '../../lib/bgpForm'
 import { descriptionError, newNameError } from '../../lib/fieldChecks'
-import { keptEntries } from '../../lib/formFields'
+import { fieldOf, keptEntries } from '../../lib/formFields'
 import type { Queued } from '../../lib/queuedRows'
 import { queueChanges } from '../../store/pendingChanges'
 import FormDrawer from '../FormDrawer'
@@ -79,14 +83,19 @@ export default function BgpPeerForm({
 
   const isNeighbor = kind === 'neighbor'
   const name = nameInput.trim()
-  const ops = bgpPeerToOps(root, kind, name, peer, values)
+  const { ops, hasField } = useOps(() => bgpPeerToOps(root, kind, name, peer, values))
+  const { has } = useRouterOptions()
+  const familyPath = (family: BgpPeerFamilyInfo, key?: keyof BgpPeerFamily) =>
+    bgpPeerFamilyPath(bgpPeerPath(root, kind, name), family, key)
+  const canDetectAs = useIsSince(2026, 3)
   const groupNamed = (groupName?: string) => peerGroups.find((other) => other.name === groupName)
   const group = groupNamed(values.peerGroup)
   const usesFamily = ({ key }: BgpPeerFamilyInfo) => values[key].active || !!group?.[key].active
   const isShown = (family: BgpPeerFamilyInfo) =>
     !RARE_BGP_FAMILIES.includes(family) || usesFamily(family) || !!peer?.[family.key].active || added.includes(family.key)
   const otherFamilies = RARE_BGP_FAMILIES.filter(
-    (family) => !isShown(family) && (family.inVrf || !vrfOf(root)) && (family.inGroup || isNeighbor),
+    (family) =>
+      !isShown(family) && (family.inVrf || !vrfOf(root)) && (family.inGroup || isNeighbor) && has(familyPath(family)),
   )
   const remoteAs = values.remoteAs.trim() || group?.remoteAs || ''
   const internal = isInternalAs(remoteAs, bgp.systemAs)
@@ -94,9 +103,7 @@ export default function BgpPeerForm({
 
   const update = (changed: Partial<BgpPeerValues>) => setValues((v) => ({ ...v, ...changed }))
 
-  function field<K extends keyof BgpPeerValues>(key: K) {
-    return { value: values[key], onChange: (value: BgpPeerValues[K]) => update({ [key]: value }) }
-  }
+  const field = fieldOf<BgpPeerValues>({ values, update: (key, value) => update({ [key]: value }), hasField })
 
   function nameError(submitted: boolean) {
     if (peer || (!submitted && !name)) return
@@ -217,10 +224,10 @@ export default function BgpPeerForm({
               label="Remote AS"
               data-autofocus={peer ? true : undefined}
               placeholder={group?.remoteAs ? `${group.remoteAs} (from the group)` : '64513'}
-              suggestions={['external', 'internal', 'auto']}
+              suggestions={['external', 'internal', ...(canDetectAs ? ['auto'] : [])]}
               {...field('remoteAs')}
               error={asError(submitted)}
-              hint="The number of the neighbor's network. External accepts any other than your own, internal only your own, and auto takes what the neighbor says (older versions of VyOS don't have auto)."
+              hint={`The number of the neighbor's network. External accepts any other than your own, internal only your own${canDetectAs ? ', and auto takes what the neighbor says' : ''}.`}
             />
             {isNeighbor && (
               <SelectField
@@ -258,6 +265,7 @@ export default function BgpPeerForm({
             <BgpPeerFamilyFields
               key={family.key}
               family={family}
+              hasOption={(key) => has(familyPath(family, key))}
               group={group?.[family.key]}
               {...field(family.key)}
               errors={familyErrors(family)}
@@ -283,6 +291,7 @@ export default function BgpPeerForm({
             update={update}
             group={group}
             systemAs={bgp.systemAs}
+            hasField={hasField}
           />
         </Stack>
       )}

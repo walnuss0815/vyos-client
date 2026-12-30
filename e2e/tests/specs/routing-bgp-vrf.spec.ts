@@ -130,6 +130,7 @@ test('commits the rare options of the address families', async ({ page }) => {
     await group.getByRole('checkbox', { name: 'Route reflector client' }).check()
   }
   if (hasLinkState) await choiceField(drawer, 'Add other routes').selectOption('Link-state')
+  else await expect(choiceField(drawer, 'Add other routes').getByRole('option', { name: 'Link-state' })).toHaveCount(0)
   await queueDrawer(drawer)
 
   await open(page, 'Networks')
@@ -178,6 +179,7 @@ test('commits the rare options of the address families', async ({ page }) => {
   const port = await addEntry(settings, 'interface')
   await textField(port, 'Interface').fill('eth0')
   if (hasMultiDomain) await port.getByRole('checkbox', { name: 'Pass on VPN routes to the other AS' }).check()
+  else await expect(port.getByRole('checkbox', { name: 'Pass on VPN routes to the other AS' })).toHaveCount(0)
   await settings.getByRole('button', { name: 'Flowspec' }).click()
   await addToList(settings, 'Interfaces for IPv4 rules', 'eth1', 'eth2')
   await queueSettings(settings)
@@ -441,7 +443,7 @@ test('connects VRFs with each other and with the router', async ({ page }) => {
   await textField(page, 'Target').fill('198.51.100.1')
   await page.getByRole('button', { name: 'Ping', exact: true }).click()
   await expect(
-    page.getByText(/3 received, 0% packet loss|This version of VyOS has no ping/).first(),
+    page.getByText(/3 received, 0% packet loss|The API of this router has no ping/).first(),
   ).toBeVisible({ timeout: 40_000 })
 
   // Nobody answers yet: the router has no such neighbor.

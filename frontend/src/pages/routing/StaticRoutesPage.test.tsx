@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { describeEntry } from '../../lib/describeChanges'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import StaticRoutesPage from './StaticRoutesPage'
 
 const PROTOCOLS = {
@@ -448,4 +448,28 @@ describe('StaticRoutesPage', () => {
       expect(cells('IPv4 routes')).toEqual([[]])
     })
   })
+})
+
+it('has only the options of a route that the router has, by its kind of path', async () => {
+  const route = 'protocols static route *'
+  routerHas([
+    ...['next-hop * vrf', 'interface * segments', 'blackhole disable', 'reject tag'].map((option) => `${route} ${option}`),
+    'protocols static route-map',
+  ])
+  await openForm('Add IPv4 route')
+  await click('Add next hop')
+  await userEvent.click(entry('next hop 1').getByRole('button', { name: 'More options' }))
+  expect(entry('next hop 1').getByRole('combobox', { name: 'Through VRF' })).toBeInTheDocument()
+  expect(entry('next hop 1').queryByRole('textbox', { name: 'SRv6 segments' })).not.toBeInTheDocument()
+  await click('Add interface')
+  await userEvent.click(entry('interface 1').getByRole('button', { name: 'More options' }))
+  expect(entry('interface 1').getByRole('textbox', { name: 'SRv6 segments' })).toBeInTheDocument()
+
+  await click('Remove next hop 1')
+  await click('Remove interface 1')
+  await userEvent.selectOptions(choice('Drop'), 'blackhole')
+  expect(screen.getByRole('checkbox', { name: 'Disabled' })).toBeInTheDocument()
+  await userEvent.selectOptions(choice('Drop'), 'reject')
+  expect(field('Tag')).toBeInTheDocument()
+  expect(screen.queryByRole('checkbox', { name: 'Disabled' })).not.toBeInTheDocument()
 })

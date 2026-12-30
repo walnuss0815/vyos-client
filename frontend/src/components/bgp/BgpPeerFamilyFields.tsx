@@ -1,9 +1,10 @@
-import { Anchor, Fieldset, Group, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Anchor, Group, SimpleGrid, Stack, Text } from '@mantine/core'
 import { Fragment, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { familyHas, type BgpPeerFamily, type BgpPeerFamilyInfo } from '../../lib/bgpForm'
 import { numberError } from '../../lib/fieldChecks'
 import CheckField from '../CheckField'
+import Fieldset from '../Fieldset'
 import PolicyNameField from '../PolicyNameField'
 import TextField from '../TextField'
 import { inheritingFields } from './inheritingFields'
@@ -15,6 +16,8 @@ const COLUMNS = { base: 1, xs: 2 }
 
 interface BgpPeerFamilyFieldsProps {
   family: BgpPeerFamilyInfo
+  /** Whether the router has it for this kind of neighbor. */
+  hasOption: (key: keyof BgpPeerFamily) => boolean
   /** The family of the peer group, if the neighbor is in one. */
   group?: BgpPeerFamily
   value: BgpPeerFamily
@@ -30,14 +33,21 @@ interface BgpPeerFamilyFieldsProps {
 }
 
 /** The routes of one address family that a neighbor or peer group exchanges. */
-export default function BgpPeerFamilyFields({ family, group, value, onChange, errors }: BgpPeerFamilyFieldsProps) {
+export default function BgpPeerFamilyFields({
+  family,
+  hasOption,
+  group,
+  value,
+  onChange,
+  errors,
+}: BgpPeerFamilyFieldsProps) {
   const { label, isIpv6, node, about, links = [] } = family
   const has = (option: keyof BgpPeerFamily) => familyHas(family, option)
   // VyOS checks some lists and route maps only for some families.
   const missingMap = node.endsWith('-vpn') ? NOTHING_PASSES : undefined
   const missingPrefixList = node === 'ipv4-unicast' || node === 'ipv6-unicast' ? undefined : NOTHING_PASSES
   const inherited = !!group?.active
-  const { text, check } = inheritingFields(value, (changed) => onChange({ ...value, ...changed }), group)
+  const { text, check } = inheritingFields(value, (changed) => onChange({ ...value, ...changed }), group, hasOption)
 
   const advertises = value.advertiseMap.trim() !== ''
   const conditions = [value.existMap, value.nonExistMap].filter((map) => map.trim()).length
@@ -48,7 +58,7 @@ export default function BgpPeerFamilyFields({ family, group, value, onChange, er
         ? 'Choose what it depends on: one of the two route maps.'
         : undefined
 
-  const groupOf = { family, values: value, group }
+  const groupOf = { family, hasOption, values: value, group }
 
   return (
     <Fieldset legend={`${label} routes`}>
@@ -378,6 +388,7 @@ export default function BgpPeerFamilyFields({ family, group, value, onChange, er
 
 interface OptionsProps {
   family: BgpPeerFamilyInfo
+  hasOption: BgpPeerFamilyFieldsProps['hasOption']
   legend: string
   keys: (keyof BgpPeerFamily)[]
   values: BgpPeerFamily
@@ -386,7 +397,7 @@ interface OptionsProps {
 }
 
 /** A group of rare options, if the family has any of them. */
-function Options({ family, legend, keys, ...props }: OptionsProps) {
-  const own = keys.filter((key) => familyHas(family, key))
+function Options({ family, hasOption, legend, keys, ...props }: OptionsProps) {
+  const own = keys.filter((key) => familyHas(family, key) && hasOption(key))
   return own.length > 0 && <OptionGroup legend={`${legend}, ${family.label}`} keys={own} {...props} />
 }

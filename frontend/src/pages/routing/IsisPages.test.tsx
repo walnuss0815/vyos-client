@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import IsisPage from './IsisPage'
 import OpenfabricPage from './OpenfabricPage'
 
@@ -306,4 +306,21 @@ describe('OpenFabric', () => {
     await queueDrawer()
     expect(queuedOps()).toEqual([{ op: 'set', path: openfabric('domain', 'FAB', 'domain-password', 'md5'), value: 'new' }])
   })
+})
+
+it('has only the options of IS-IS that the router has', async () => {
+  const options = ['net', 'segment-routing srv6 locator', 'traffic-engineering enable', 'traffic-engineering address']
+  routerHas(options.map((option) => `protocols isis ${option}`))
+  load({ protocols: { isis: { net: NET, interface: { eth1: {} } } } })
+  renderWithProviders(<IsisPage />)
+  await click('Segment routing (IPv6)')
+  expect(choice('Locator')).toBeInTheDocument()
+  expect(screen.queryByRole('combobox', { name: 'Interface for the segments' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('textbox', { name: /Segments/ })).not.toBeInTheDocument()
+  await click('Traffic engineering and LDP (MPLS)')
+  expect(check('Announce data for traffic engineering')).toBeInTheDocument()
+  expect(screen.queryByRole('checkbox', { name: 'Collect the data of all routers' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('checkbox', { name: 'Pass the link states on' })).not.toBeInTheDocument()
+  // The page with the links is missing too.
+  expect(screen.queryByText(/Describe the links/)).not.toBeInTheDocument()
 })

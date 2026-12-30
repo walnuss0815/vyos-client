@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { beforeEach, expect, it } from 'vitest'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import OptionsPage from './OptionsPage'
 
 const SYSTEM = {
@@ -17,15 +17,19 @@ const field = (name: string) => screen.getByRole('textbox', { name })
 const box = (name: RegExp) => screen.getByRole('checkbox', { name })
 const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
 
-beforeEach(async () => {
+beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
   server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: SYSTEM })))
-  renderWithProviders(<OptionsPage />)
-  await screen.findByRole('form', { name: 'System options settings' })
 })
 
-it('only opens the groups that are used, and links to the update check', () => {
+async function open() {
+  renderWithProviders(<OptionsPage />)
+  await screen.findByRole('form', { name: 'System options settings' })
+}
+
+it('only opens the groups that are used, and links to the update check', async () => {
+  await open()
   expect(screen.getByRole('combobox', { name: 'Keyboard layout' })).toHaveValue('de')
   expect(field('Port')).toHaveValue('ttyS0')
   expect(screen.queryByRole('checkbox', { name: /flaws of the CPU/ })).not.toBeInTheDocument()
@@ -33,6 +37,7 @@ it('only opens the groups that are used, and links to the update check', () => {
 })
 
 it('says what the risk of an option is', async () => {
+  await open()
   await click('Kernel')
   await userEvent.click(box(/flaws of the CPU/))
   expect(screen.getByText(/can then read passwords and keys/)).toBeInTheDocument()
@@ -46,6 +51,7 @@ it('says what the risk of an option is', async () => {
 })
 
 it('queues options of several groups together', async () => {
+  await open()
   await click('Connections of the router itself')
   await fill(field('Proxy'), 'http://proxy.example.com')
   expect(field('Proxy port')).toHaveAccessibleDescription('Enter the port.')
@@ -61,4 +67,18 @@ it('queues options of several groups together', async () => {
     { op: 'set', path: ['system', 'proxy', 'port'], value: '3128' },
     { op: 'set', path: ['system', 'sysctl', 'parameter', 'net.ipv4.tcp_mtu_probing', 'value'], value: '1' },
   ])
+})
+
+it('has only the options that the router has, with those of a serial console', async () => {
+  routerHas(['option reboot-on-panic', 'option kernel disable-mce', 'console device * speed'].map((option) => `system ${option}`))
+  await open()
+  expect(screen.getByRole('combobox', { name: 'Speed (baud)' })).toBeInTheDocument()
+  expect(screen.queryByRole('checkbox', { name: 'Show the messages of the kernel' })).not.toBeInTheDocument()
+  await click('After a failure')
+  expect(box(/after a kernel panic/)).toBeInTheDocument()
+  expect(screen.queryByRole('checkbox', { name: /watchdog|kdump/ })).not.toBeInTheDocument()
+  await click('Kernel')
+  expect(box(/errors of the hardware/)).toBeInTheDocument()
+  expect(screen.queryByRole('checkbox', { name: /FIPS/ })).not.toBeInTheDocument()
+  expect(screen.queryByText('Performance')).not.toBeInTheDocument()
 })

@@ -1,4 +1,5 @@
 import { Alert, Stack } from '@mantine/core'
+import { useRouterOptions } from '../../hooks/useRouterOptions'
 import { nextKeyId } from '../../lib/authenticationKeys'
 import { numberError } from '../../lib/fieldChecks'
 import { changesOspfPassword, type OspfAuthentication } from '../../lib/ospfForm'
@@ -35,6 +36,7 @@ export default function OspfAuthenticationFields({
   hint,
 }: OspfAuthenticationFieldsProps) {
   const { authentication, password, keys } = values
+  const hasNull = useRouterOptions().has([...path, 'null'])
   const hasPassword = !!saved?.methods.includes('plaintext-password')
 
   function keyIdError(id: string, index: number) {
@@ -47,11 +49,11 @@ export default function OspfAuthenticationFields({
     <Stack gap="xs">
       <SelectField
         label="Method"
-        options={['plaintext-password', 'md5', 'null']}
+        options={['plaintext-password', 'md5', ...(hasNull ? ['null'] : [])]}
         empty={empty}
         value={authentication}
         onChange={(method) => onChange({ authentication: method })}
-        hint={hint}
+        hint={hint + (hasNull ? ' Null switches it off here.' : '')}
       />
       {authentication === 'plaintext-password' && (
         <SecretField

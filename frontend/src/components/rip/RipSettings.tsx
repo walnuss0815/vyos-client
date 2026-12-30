@@ -62,8 +62,8 @@ export default function RipSettings({ version, rip }: RipSettingsProps) {
       committed={rip.committed}
       toOps={(before, after) => ripSettingsToOps(version, before, after)}
     >
-      {({ values, update, submitted }) => {
-        const field = fieldOf({ values, update })
+      {({ values, update, submitted, hasField }) => {
+        const field = fieldOf({ values, update, hasField })
         return (
           <Stack gap="sm">
             <CheckField

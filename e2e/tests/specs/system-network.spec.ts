@@ -137,6 +137,7 @@ test('sets up connection tracking, traffic export and IP options through real Vy
   await options.getByRole('button', { name: 'Routing service (FRR)' }).click()
   await options.getByRole('checkbox', { name: 'BGP', exact: true }).check()
   if (hasWatchTimeout) await textField(options, 'Restart a process after (seconds)').fill('120')
+  else await expect(textField(options, 'Restart a process after (seconds)')).toHaveCount(0)
   await queueSettings(options)
   await commitPendingChanges(page)
 

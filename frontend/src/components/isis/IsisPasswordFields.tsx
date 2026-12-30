@@ -1,4 +1,5 @@
 import { SimpleGrid } from '@mantine/core'
+import { useIsSince } from '../../hooks/useIsSince'
 import { isisPasswordError, type IsisAuthentication } from '../../lib/isisForm'
 import SecretField from '../SecretField'
 import SelectField from '../SelectField'
@@ -14,8 +15,8 @@ interface IsisPasswordFieldsProps {
   /** The path of the node with the password. */
   path: string[]
   hint: string
-  /** Shown while MD5 is chosen. */
-  md5Hint?: string
+  /** Whether this is `domain-password`, for which not all versions accept MD5. */
+  isDomain?: boolean
   error?: string
 }
 
@@ -28,11 +29,12 @@ export default function IsisPasswordFields({
   saved,
   path,
   hint,
-  md5Hint,
+  isDomain,
   error,
 }: IsisPasswordFieldsProps) {
   const { authentication, password } = value
   const isSet = !!saved?.methods.includes(authentication)
+  const acceptsMd5 = useIsSince(2026, 4) || !isDomain
 
   return (
     <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
@@ -45,7 +47,7 @@ export default function IsisPasswordFields({
         onChange={(method) => onChange({ authentication: method, password: undefined })}
         hint={hint}
         error={error}
-        description={authentication === 'md5' && md5Hint}
+        description={authentication === 'md5' && !acceptsMd5 && 'This version of VyOS rejects the commit with MD5 here.'}
         inputWrapperOrder={['label', 'input', 'description', 'error']}
       />
       {authentication && (

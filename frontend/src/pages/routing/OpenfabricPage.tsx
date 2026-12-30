@@ -1,4 +1,4 @@
-import { Badge, Button, Fieldset, Stack, Text } from '@mantine/core'
+import { Badge, Button, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import OptionGroup from '../../components/bgp/OptionGroup'
 import CommitProblems from '../../components/CommitProblems'
@@ -16,9 +16,9 @@ import { ISIS_INTERFACE_COLUMNS } from '../../components/isis/interfaceColumns'
 import IsisInterfaceForm from '../../components/isis/IsisInterfaceForm'
 import IsisNeighbors from '../../components/isis/IsisNeighbors'
 import IsisPasswordFields from '../../components/isis/IsisPasswordFields'
-import { DOMAIN_MD5_HINT } from '../../components/isis/IsisSettings'
 import IsisStartForm from '../../components/isis/IsisStartForm'
 import NetField from '../../components/isis/NetField'
+import Fieldset from '../../components/Fieldset'
 import LoadState from '../../components/LoadState'
 import RowAction from '../../components/RowAction'
 import Section from '../../components/Section'
@@ -239,7 +239,7 @@ function DomainForm({ domain, committed, domains, onClose }: DomainFormProps) {
                 saved={domain?.password}
                 path={openfabricPath('domain', values.name.trim(), 'domain-password')}
                 hint="Protects what the routers announce. Has to be the same on all of them, or their routes are missing."
-                md5Hint={DOMAIN_MD5_HINT}
+                isDomain
                 error={
                   committed?.password.authentication && !values.password.authentication
                     ? "VyOS can't remove it. Delete the domain, commit, and add it again without a password."

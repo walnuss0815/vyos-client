@@ -125,6 +125,7 @@ test('creates, changes and deletes static routes through real VyOS commits', asy
   drawer = await openDrawer(page, 'Edit static route 198.51.100.0/24')
   await choiceField(drawer, 'Drop').selectOption('reject')
   if (canDisable) await drawer.getByRole('checkbox', { name: 'Disabled' }).check()
+  else await expect(drawer.getByRole('checkbox', { name: 'Disabled' })).toHaveCount(0)
   await queueDrawer(drawer)
   await page.getByRole('button', { name: 'Delete static route 2001:db8:a::/48' }).click()
   await commitPendingChanges(page)

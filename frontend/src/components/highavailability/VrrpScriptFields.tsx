@@ -1,5 +1,6 @@
 import { SimpleGrid } from '@mantine/core'
 import { ipAddressError, numberError } from '../../lib/fieldChecks'
+import { fieldOf, type HasField } from '../../lib/formFields'
 import type { VrrpScripts } from '../../lib/haVrrpForm'
 import OptionalFieldset from '../OptionalFieldset'
 import TextField from '../TextField'
@@ -7,18 +8,17 @@ import TextField from '../TextField'
 interface VrrpScriptFieldsProps {
   values: VrrpScripts
   onChange: (values: Partial<VrrpScripts>) => void
+  hasField: HasField
   /** Why there can't be a health check, if so. */
   healthCheckError?: string | false
 }
 
 /** The health check and the scripts of a VRRP group or sync group. */
-export default function VrrpScriptFields({ values, onChange, healthCheckError }: VrrpScriptFieldsProps) {
+export default function VrrpScriptFields({ values, onChange, hasField, healthCheckError }: VrrpScriptFieldsProps) {
   const { healthPing, healthScript, healthFailureCount, healthInterval, healthTimeout } = values
   const { scriptMaster, scriptBackup, scriptFault, scriptStop } = values
 
-  function field(key: keyof VrrpScripts) {
-    return { value: values[key], onChange: (value: string) => onChange({ [key]: value }) }
-  }
+  const field = fieldOf<VrrpScripts>({ values, update: (key, value) => onChange({ [key]: value }), hasField })
 
   return (
     <>
@@ -60,7 +60,7 @@ export default function VrrpScriptFields({ values, onChange, healthCheckError }:
             placeholder="the interval"
             {...field('healthTimeout')}
             error={numberError(healthTimeout, 1, Infinity) && 'Enter a number from 1.'}
-            hint="A check that takes longer is stopped and counts as failed. Older versions of VyOS don't have this option."
+            hint="A check that takes longer is stopped and counts as failed."
           />
         </SimpleGrid>
       </OptionalFieldset>

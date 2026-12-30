@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import RouteMapsPage from './RouteMapsPage'
 
 const POLICY = {
@@ -229,4 +229,20 @@ describe('RouteMapsPage', () => {
     await click('Delete')
     expect(queuedOps()).toEqual([{ op: 'delete', path: ['policy', 'route-map', 'EXPORT'] }])
   })
+})
+
+it('has only the conditions and kinds of EVPN routes that the router knows', async () => {
+  server.use(http.get('/api/system/info', () => HttpResponse.json({ hostname: 'r1', version: '2026.03' })))
+  routerHas(['action', 'match peer', 'match evpn route-type'].map((option) => `policy route-map * rule * ${option}`))
+  await open('Edit route map EXPORT rule 10')
+  expect(field('BGP neighbor')).toBeInTheDocument()
+  expect(screen.queryByRole('textbox', { name: 'Learned from neighbor' })).not.toBeInTheDocument()
+  expect(screen.queryByText('Match by RPKI')).not.toBeInTheDocument()
+  await click('Match EVPN routes')
+  expect(within(choice('Kind of route')).getAllByRole('option').map((option) => option.textContent)).toEqual([
+    'any',
+    'MAC and IP addresses (type 2)',
+    'Multicast (type 3)',
+    'IP networks (type 5)',
+  ])
 })

@@ -127,7 +127,7 @@ export function Srv6({ vrf, ...form }: Form & { vrf: string }) {
           placeholder="none"
           suggestions={names}
           {...field('srv6Interface')}
-          hint="Newer versions of VyOS reject a locator without it. A dummy interface is usual."
+          hint="VyOS rejects a locator without it. A dummy interface is usual."
         />
         {SRV6_FIELDS.map(({ key, label, placeholder }) => (
           <TextField

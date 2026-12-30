@@ -20,8 +20,9 @@ interface ArchiveLocationFieldsProps extends FormState<ArchiveLocation> {
 }
 
 /** Where a copy of the configuration is sent to. */
-export default function ArchiveLocationFields({ values, update, submitted, named }: ArchiveLocationFieldsProps) {
-  const field = fieldOf({ values, update })
+export default function ArchiveLocationFields({ values, update, submitted, named, hasField }: ArchiveLocationFieldsProps) {
+  // The options are below the protocol.
+  const field = fieldOf({ values, update, hasField: values.protocol ? hasField : undefined })
   const { name, protocol, transport, server, port, path, username, password } = values
   // The password belongs to the settings of a protocol.
   const [saved] = useState(values)

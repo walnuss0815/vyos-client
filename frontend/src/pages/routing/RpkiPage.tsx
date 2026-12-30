@@ -265,8 +265,8 @@ function Settings({ base, area, rpki }: { base: string[]; area: string; rpki: Qu
       committed={rpki.committed}
       toOps={(before, after) => rpkiSettingsToOps(base, before, after)}
     >
-      {({ values, update }) => {
-        const field = fieldOf({ values, update })
+      {({ values, update, hasField }) => {
+        const field = fieldOf({ values, update, hasField })
         return (
           <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs">
             <TextField

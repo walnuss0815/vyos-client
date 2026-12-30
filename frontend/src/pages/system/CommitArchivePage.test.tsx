@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { archivePath } from '../../lib/systemArchiveForm'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import CommitArchivePage from './CommitArchivePage'
 
 const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
@@ -126,5 +126,33 @@ describe('versions on the router', () => {
     expect(field('Versions kept on the router')).toHaveAccessibleDescription(/System > General/)
     await click('Queue changes')
     expect(queuedOps()).toEqual([])
+  })
+})
+
+describe('the kind of destinations', () => {
+  const archive = 'system config-management commit-archive'
+
+  it('is a list of names if the router has options below them, whatever its version', async () => {
+    use('2026.03')
+    routerHas([`${archive} location * sftp server`, `${archive} location * tftp server`, `${archive} vrf`])
+    await open()
+    expect(screen.getByRole('combobox', { name: 'VRF' })).toBeInTheDocument()
+    await click('Add destination')
+    expect(field('Name')).toBeInTheDocument()
+    expect(field('Server')).toBeInTheDocument()
+    await choose('Protocol', 'sftp')
+    expect(field('Server')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Port' })).not.toBeInTheDocument()
+  })
+
+  it('is an address if the router has none', async () => {
+    use('2026.11')
+    routerHas([`${archive} location`, `${archive} source-address`])
+    await open()
+    expect(field('Source address')).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'VRF' })).not.toBeInTheDocument()
+    await click('Add destination')
+    expect(screen.queryByRole('textbox', { name: 'Name' })).not.toBeInTheDocument()
+    expect(field('Server')).toBeInTheDocument()
   })
 })

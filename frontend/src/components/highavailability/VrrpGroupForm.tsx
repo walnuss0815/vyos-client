@@ -1,7 +1,9 @@
-import { Fieldset, SimpleGrid, Stack } from '@mantine/core'
+import { SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
+import { useOps } from '../../hooks/useOps'
 import { descriptionError, hostAddressError, ipAddressError, newNameError, numberError } from '../../lib/fieldChecks'
+import { fieldOf } from '../../lib/formFields'
 import {
   blankVrrpGroup,
   vrrpGroupPath,
@@ -15,6 +17,7 @@ import type { Queued } from '../../lib/queuedRows'
 import { queueChanges } from '../../store/pendingChanges'
 import CheckField from '../CheckField'
 import EntriesField from '../EntriesField'
+import Fieldset from '../Fieldset'
 import FormDrawer from '../FormDrawer'
 import InterfaceField from '../InterfaceField'
 import ListField from '../ListField'
@@ -45,7 +48,7 @@ export default function VrrpGroupForm({ group, groups, syncGroups, unchecked, on
   const interfaceNames = useInterfaceNames()
 
   const name = nameInput.trim()
-  const ops = vrrpGroupToOps(name, group, values)
+  const { ops, hasField } = useOps(() => vrrpGroupToOps(name, group, values))
   const { addresses, authType, password } = values
   const addressFamily = addresses[0]?.address.trim() ? isIpv6(addresses[0].address) : undefined
   const willHavePassword = password === undefined ? !!group?.hasPassword : !!password?.trim()
@@ -55,9 +58,7 @@ export default function VrrpGroupForm({ group, groups, syncGroups, unchecked, on
     setValues((v) => ({ ...v, ...changed }))
   }
 
-  function field<K extends keyof VrrpGroupValues>(key: K) {
-    return { value: values[key], onChange: (value: VrrpGroupValues[K]) => update({ [key]: value }) }
-  }
+  const field = fieldOf<VrrpGroupValues>({ values, update: (key, value) => update({ [key]: value }), hasField })
 
   function vridError() {
     const other = groups.find(
@@ -262,6 +263,7 @@ export default function VrrpGroupForm({ group, groups, syncGroups, unchecked, on
             <VrrpGarpFields
               values={values}
               onChange={update}
+              hasField={hasField}
               hint="With at least one value here, this group doesn't use those of the settings at all, and the empty ones are the defaults of VyOS."
             />
           </OptionalFieldset>
@@ -307,6 +309,7 @@ export default function VrrpGroupForm({ group, groups, syncGroups, unchecked, on
           <VrrpScriptFields
             values={values}
             onChange={update}
+            hasField={hasField}
             healthCheckError={syncGroup && `Not possible, because sync group ${syncGroup.name} has its own.`}
           />
         </Stack>

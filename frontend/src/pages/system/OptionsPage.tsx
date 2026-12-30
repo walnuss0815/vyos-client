@@ -30,7 +30,6 @@ import {
   type SystemOptions,
 } from '../../lib/systemOptionsForm'
 
-const NEWER = "Older versions of VyOS don't have this option."
 const RESTART = 'These options only work after a restart. Save the configuration before.'
 
 export default function OptionsPage() {
@@ -78,8 +77,8 @@ function Options({ options }: { options: QueuedNode<SystemOptions> }) {
 
 type Form = FormState<SystemOptions>
 
-function GeneralFields({ values, update }: Form) {
-  const field = fieldOf({ values, update })
+function GeneralFields({ values, update, hasField }: Form) {
+  const field = fieldOf({ values, update, hasField })
   const { keyboardLayout, timeFormat, ctrlAltDelete, startupBeep, noUsbSuspend, resizeRoot } = values
   return (
     <OptionGroup
@@ -129,8 +128,8 @@ function GeneralFields({ values, update }: Form) {
   )
 }
 
-function FailureFields({ values, update }: Form) {
-  const field = fieldOf({ values, update })
+function FailureFields({ values, update, hasField }: Form) {
+  const field = fieldOf({ values, update, hasField })
   const { rebootOnPanic, rebootOnUpgradeFailure, watchdog, kdump, kdumpMemory, kdumpPath } = values
   return (
     <OptionGroup legend="After a failure" values={[rebootOnPanic, rebootOnUpgradeFailure, watchdog, kdump]}>
@@ -152,7 +151,7 @@ function FailureFields({ values, update }: Form) {
       <CheckField
         label="Restart when the system hangs (watchdog)"
         {...field('watchdog')}
-        hint={`A timer in the hardware restarts the router when VyOS stops answering. ${NEWER}`}
+        hint="A timer in the hardware restarts the router when VyOS stops answering."
       />
       {watchdog && (
         <>
@@ -195,7 +194,7 @@ function FailureFields({ values, update }: Form) {
       <CheckField
         label="Save the memory after a kernel panic (kdump)"
         {...field('kdump')}
-        hint={`For the search for bugs in the kernel. Reserves memory, and works after a restart. ${NEWER}`}
+        hint="For the search for bugs in the kernel. Reserves memory, and works after a restart."
       />
       {kdump && (
         <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
@@ -221,8 +220,8 @@ function FailureFields({ values, update }: Form) {
   )
 }
 
-function ConnectionFields({ values, update }: Form) {
-  const field = fieldOf({ values, update })
+function ConnectionFields({ values, update, hasField }: Form) {
+  const field = fieldOf({ values, update, hasField })
   const { proxyUrl, proxyPort, proxyUsername, proxyPassword, httpAddress, httpInterface, sshAddress, sshInterface, isSet } =
     values
   const errors = proxyErrors(values)
@@ -294,8 +293,8 @@ function ConnectionFields({ values, update }: Form) {
   )
 }
 
-function ConsoleFields({ values, update, submitted }: Form) {
-  const field = fieldOf({ values, update })
+function ConsoleFields({ values, update, submitted, hasField }: Form) {
+  const field = fieldOf({ values, update, hasField })
   const { consoleDevices, consolePowersave, lcdModel, lcdDevice } = values
   const kernelDevices = consoleDevices.filter((device) => device.kernel).length
   return (
@@ -334,7 +333,8 @@ function ConsoleFields({ values, update, submitted }: Form) {
               label="Show the messages of the kernel"
               value={device.kernel}
               onChange={(kernel) => change({ kernel })}
-              hint={`Also while the router starts. Only one ttyS or ttyAMA port can have this. ${NEWER}`}
+              hidden={!hasField(device, 'kernel')}
+              hint="Also while the router starts. Only one ttyS or ttyAMA port can have this."
             />
             {device.kernel && (kernelDevices > 1 || !/^tty(S|AMA)/.test(device.name.trim() || 'ttyS')) && (
               <Risk>VyOS will reject this: only one port can have it, and only a ttyS or ttyAMA port.</Risk>
@@ -371,8 +371,8 @@ function ConsoleFields({ values, update, submitted }: Form) {
   )
 }
 
-function LogFields({ values, update }: Form) {
-  const field = fieldOf({ values, update })
+function LogFields({ values, update, hasField }: Form) {
+  const field = fieldOf({ values, update, hasField })
   const { messagesSize, messagesCount, atopSize, atopCount } = values
   const size = (label: string, key: 'messagesSize' | 'atopSize', placeholder: string) => (
     <TextField
@@ -406,8 +406,8 @@ function LogFields({ values, update }: Form) {
   )
 }
 
-function PerformanceFields({ values, update }: Form) {
-  const field = fieldOf({ values, update })
+function PerformanceFields({ values, update, hasField }: Form) {
+  const field = fieldOf({ values, update, hasField })
   const { performance, noPowerSaving, amdPstate, qat, shmmax, maxMapCount } = values
   return (
     <OptionGroup legend="Performance" values={[performance, noPowerSaving, amdPstate, qat, shmmax, maxMapCount]}>
@@ -456,8 +456,8 @@ function PerformanceFields({ values, update }: Form) {
   )
 }
 
-function KernelFields({ values, update }: Form) {
-  const field = fieldOf({ values, update })
+function KernelFields({ values, update, hasField }: Form) {
+  const field = fieldOf({ values, update, hasField })
   const { noMitigations, fips, noMce, noSoftlockup, noNmiWatchdog, noHpet, quiet, debugWireguard } = values
   return (
     <OptionGroup
@@ -480,7 +480,7 @@ function KernelFields({ values, update }: Form) {
       <CheckField
         label="Only encryption that is approved by FIPS 140-3"
         {...field('fips')}
-        hint={`For authorities that need it. ${NEWER}`}
+        hint="For authorities that need it."
       />
       {fips && (
         <Risk>
@@ -513,8 +513,8 @@ function KernelFields({ values, update }: Form) {
   )
 }
 
-function CpuFields({ values, update }: Form) {
-  const field = fieldOf({ values, update })
+function CpuFields({ values, update, hasField }: Form) {
+  const field = fieldOf({ values, update, hasField })
   const { isolateCpus, nohzFull, rcuNoCbs, noNumaBalancing, pageSize, pages2M, pages1G } = values
   const cpus = (label: string, key: 'isolateCpus' | 'nohzFull' | 'rcuNoCbs', hint: string) => (
     <TextField label={label} placeholder="none" {...field(key)} error={cpuListError(values[key])} hint={hint} />

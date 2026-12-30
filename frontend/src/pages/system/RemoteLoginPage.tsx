@@ -82,8 +82,8 @@ function RemoteLoginForm({ kind, login, onClose }: RemoteLoginProps & { onClose?
       toOps={(before, after) => remoteLoginToOps(kind, before, after)}
       onClose={onClose}
     >
-      {({ values, update, submitted }) => {
-        const field = fieldOf({ values, update })
+      {({ values, update, submitted, hasField }) => {
+        const field = fieldOf({ values, update, hasField })
         const { servers, mode, vrf, sourceAddress, sourceAddresses, timeout } = values
         return (
           <Stack gap="sm">

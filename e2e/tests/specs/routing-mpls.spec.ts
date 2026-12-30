@@ -268,6 +268,7 @@ test('has SRv6 locators, segment lists and data for traffic engineering', async 
   await drawer.getByRole('button', { name: 'Use 32 and 16' }).click()
   await drawer.getByRole('checkbox', { name: 'Short segments (uSID)' }).check()
   if (hasFormat) await choiceField(drawer, 'Format').selectOption('usid-f3216')
+  else await expect(choiceField(drawer, 'Format')).toHaveCount(0)
   await queueDrawer(drawer)
   await expect(page.getByText(/SRv6 needs at least one interface/)).toBeVisible()
   drawer = await openDrawer(page, 'Add interface')
@@ -288,12 +289,17 @@ test('has SRv6 locators, segment lists and data for traffic engineering', async 
     await choiceField(segment, 'Leads to').selectOption('prefix')
     await textField(segment, 'Its prefix').fill('10.255.87.2/32')
     await queueDrawer(drawer)
+  } else {
+    await expect(page.getByRole('region', { name: 'Segment lists' })).toHaveCount(0)
   }
   if (hasSource || hasLists) {
     const form = settingsForm(page, 'Segment routing')
     if (hasSource) await choiceField(form, 'Source address of SRv6 packets').fill('2001:db8:87::1')
     if (hasLists) await choiceField(form, 'Topology for segment lists').selectOption('OSPF')
+    else await expect(choiceField(form, 'Topology for segment lists')).toHaveCount(0)
     await queueSettings(form)
+  } else {
+    await expect(settingsForm(page, 'Segment routing')).toHaveCount(0)
   }
   await commitPendingChanges(page)
 

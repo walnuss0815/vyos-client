@@ -1,4 +1,4 @@
-import { Alert, Fieldset, SimpleGrid, Stack } from '@mantine/core'
+import { Alert, SimpleGrid, Stack } from '@mantine/core'
 import { useInterfaceNamesIn } from '../../hooks/useInterfaceNamesIn'
 import { numberError } from '../../lib/fieldChecks'
 import { fieldOf, updateAll, type FormState } from '../../lib/formFields'
@@ -19,6 +19,7 @@ import { neighborLossWarning, settingsLossWarning } from '../../lib/routingNeigh
 import OptionGroup from '../bgp/OptionGroup'
 import CheckField from '../CheckField'
 import EntryDrawer from '../EntryDrawer'
+import Fieldset from '../Fieldset'
 import FlagSelectField from '../FlagSelectField'
 import ListField from '../ListField'
 import OptionalFieldset from '../OptionalFieldset'
