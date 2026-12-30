@@ -17,7 +17,7 @@ import { useAccessAddresses } from '../../hooks/useAccessAddresses'
 import { usePolicyNames } from '../../hooks/usePolicyNames'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useRoutingTables } from '../../hooks/useRoutingTables'
-import { accessDeleteWarning, carriesClient } from '../../lib/accessRoutes'
+import { accessDeleteWarning, carriesClient, clientRouteAfter } from '../../lib/accessRoutes'
 import { failoverRoutePath, parseFailoverRoutes } from '../../lib/failoverRouteForm'
 import { descriptionError, numberError } from '../../lib/fieldChecks'
 import { usersOfTable } from '../../lib/policyRoutes'
@@ -28,6 +28,7 @@ import { compareNames } from '../../lib/sortable'
 import {
   DEFAULT_ROUTES,
   describePaths,
+  hasActivePath,
   isDefaultRoute,
   parseStaticRoutes,
   parseStaticSettings,
@@ -86,16 +87,20 @@ function StaticRoutes({ base, vrf, table }: StaticRoutesProps) {
   const access = useAccessAddresses()
   const isDeleted = tables.some(({ number, queued }) => number === table && queued === 'deleted')
   const place = vrf ? ` in VRF ${vrf}` : table ? ` in table ${table}` : ''
-  const failover = keptEntries(
-    rows(parseFailoverRoutes, ({ destination }) => failoverRoutePath(base, destination)),
-  ).map(({ destination }) => destination)
+  const failoverRoutes = rows(parseFailoverRoutes, ({ destination }) => failoverRoutePath(base, destination))
+  const failover = keptEntries(failoverRoutes).map(({ destination }) => destination)
 
   const routesOf = (family: RouteFamily) =>
     rows(
       (protocols) => parseStaticRoutes(protocols, family, table),
       ({ destination }) => staticRoutePath(base, family, destination, table),
     )
-  const isOnly = keptEntries(FAMILIES.flatMap(({ family }) => routesOf(family))).length === 1
+  const routes = FAMILIES.flatMap(({ family }) => routesOf(family))
+  const isOnly = keptEntries(routes).length === 1
+  const clientRoute = clientRouteAfter(access, [
+    ...failoverRoutes,
+    ...routes.filter((route) => route.queued === 'deleted' || hasActivePath(route)),
+  ])
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load static routes.">
@@ -113,7 +118,11 @@ function StaticRoutes({ base, vrf, table }: StaticRoutesProps) {
           emptyNode={vrf && isOnly ? [...base, 'static'] : undefined}
           failover={table ? [] : failover}
           isDeleted={isDeleted}
-          clientOf={(destination) => (!vrf && !table && carriesClient(destination, access) ? access.client : '')}
+          hasDeleted={routes.some(({ queued }) => queued === 'deleted')}
+          clientRoute={clientRoute}
+          clientOf={(destination) =>
+            !vrf && !table && carriesClient(destination, { ...access, clientRoute }) ? access.client : ''
+          }
         />
       ))}
       {!table && !vrf && <RouteMapSection />}
@@ -293,6 +302,10 @@ interface RouteSectionProps {
   emptyNode?: string[]
   /** Whether the whole table is queued for deletion. */
   isDeleted: boolean
+  /** Whether a route of either family is. */
+  hasDeleted: boolean
+  /** The route that leads to the user's device. */
+  clientRoute: string
   /** The address of the user's device, if the route leads there. */
   clientOf: (destination: string) => string
 }
@@ -314,6 +327,8 @@ function RouteSection({
   failover,
   emptyNode,
   isDeleted,
+  hasDeleted,
+  clientRoute,
   clientOf,
 }: RouteSectionProps) {
   const { label } = FAMILIES.find((f) => f.family === family)!
@@ -349,9 +364,15 @@ function RouteSection({
                 <DeleteAction
                   row={route}
                   path={staticRoutePath(base, family, route.destination, table)}
-                  emptyParent={emptyNode}
+                  // Without a deleted route, a new one is all there is.
+                  emptyParent={route.queued !== 'new' || hasDeleted ? emptyNode : undefined}
                   target={target}
-                  warning={deleteWarning(route.destination, place, clientOf(route.destination), table)}
+                  warning={deleteWarning(
+                    route.destination,
+                    place,
+                    route.destination === clientRoute ? clientOf(route.destination) : '',
+                    table,
+                  )}
                 />
               )}
             </>

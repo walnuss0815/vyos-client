@@ -3,6 +3,8 @@ package api_test
 import (
 	"io"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -38,6 +40,28 @@ func TestBFDAndIGMPProxyAndAccessAddresses(t *testing.T) {
 	} {
 		if status, body := get(path); status != http.StatusOK || body != want {
 			t.Errorf("%s = %d %s, want exactly %s", path, status, body, want)
+		}
+	}
+
+	server, err := url.Parse(e.server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.fakeVyOS.ShowOutputs["ip route 192.0.2.7"] = "Routing entry for 192.0.2.0/24\n  * directly connected, eth1, weight 1\n"
+	e.fakeVyOS.ShowOutputs["ipv6 route fe80::1"] = "Routing entry for fe80::/64\n  * directly connected, eth1, weight 1\n"
+	for remote, want := range map[string]string{
+		"[::ffff:192.0.2.7]:1234": `{"client":"192.0.2.7","clientRoute":"192.0.2.0/24",`,
+		"[fe80::1%eth0]:1234":     `{"client":"fe80::1","clientRoute":"fe80::/64",`,
+	} {
+		req := httptest.NewRequest(http.MethodGet, access, nil)
+		req.RemoteAddr = remote
+		for _, cookie := range e.jar.Cookies(server) {
+			req.AddCookie(cookie)
+		}
+		rec := httptest.NewRecorder()
+		e.apiServer.Routes().ServeHTTP(rec, req)
+		if body := rec.Body.String(); !strings.HasPrefix(body, want) {
+			t.Errorf("%s from %s = %s, want %s...", access, remote, body, want)
 		}
 	}
 

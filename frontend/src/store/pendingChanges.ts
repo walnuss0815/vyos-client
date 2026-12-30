@@ -197,7 +197,8 @@ export function queueChanges(ops: ConfigOp[], { kind, text }: NonNullable<Pendin
 
 /** Queues the deletion of the node at `path`, called `target` in the commit
  * bar. A new node is dropped from the queue instead, and one that is already
- * queued for deletion is restored. `emptyParent` is deleted together with it. */
+ * queued for deletion is restored. `emptyParent` is deleted in any case,
+ * unless the row is restored. */
 export function toggleDeletion(
   queued: QueuedStatus | undefined,
   path: string[],
@@ -206,8 +207,13 @@ export function toggleDeletion(
 ) {
   const { changes, removeMany } = usePendingChangesStore.getState()
   if (queued === 'deleted') removeMany(changesDeleting(changes, path))
-  else if (queued === 'new') removeMany(changesBelow(changes, path))
-  else {
+  else if (queued === 'new') {
+    removeMany(changesBelow(changes, path))
+    const left = usePendingChangesStore.getState().changes
+    if (emptyParent && changesDeleting(left, emptyParent).length === 0) {
+      queueChanges([{ op: 'delete', path: emptyParent }], { kind: 'deleted', text: emptyParent.join(' ') })
+    }
+  } else {
     const paths = emptyParent ? [path, emptyParent] : [path]
     queueChanges(paths.map((path) => ({ op: 'delete', path })), { kind: 'deleted', text: target })
   }

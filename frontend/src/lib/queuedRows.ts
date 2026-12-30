@@ -98,9 +98,9 @@ export function changesDeleting(changes: PendingChange[], path: string[]): strin
   const covering = changes.slice(lastSet + 1).filter((c) => c.op.op === 'delete' && startsWith(path, fullPath(c.op)))
   const own = covering.filter((c) => fullPath(c.op).length === path.length).map(groupOf)
   const groups = covering.map(groupOf)
-  const isOther = (c: PendingChange) =>
-    !own.includes(groupOf(c)) && c.op.op === 'delete' && !startsWith(path, fullPath(c.op))
-  return changes.filter((c) => groups.includes(groupOf(c)) && !isOther(c)).map((c) => c.id)
+  const isOther = ({ op }: PendingChange) =>
+    op.op === 'delete' && !startsWith(path, fullPath(op)) && !startsWith(fullPath(op), path)
+  return changes.filter((c) => groups.includes(groupOf(c)) && (own.includes(groupOf(c)) || !isOther(c))).map((c) => c.id)
 }
 
 /** The queued changes to drop to get rid of the new row at `path`. Leaves

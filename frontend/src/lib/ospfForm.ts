@@ -368,6 +368,29 @@ export interface OspfInterface extends OspfInterfaceValues {
   name: string
 }
 
+/** What to know before the entry of an interface is deleted. Without an area of
+ * its own, it only changes how OSPF works there, if it does at all. */
+export function ospfInterfaceWarning(
+  iface: OspfInterface,
+  version: OspfVersion,
+  passiveByDefault: boolean,
+): string | undefined {
+  const { name, area, passive, neverPassive } = iface
+  if (passive || (passiveByDefault && !neverPassive)) return
+  if (area || passiveByDefault) return ospfLossWarning(`${version === 'ospf' ? 'OSPF' : 'OSPFv3'} routers on ${name}`)
+  if (version === 'ospfv3') return
+  // What has to be the same on both sides.
+  const isShared =
+    iface.authentication ||
+    iface.helloInterval ||
+    iface.deadInterval ||
+    iface.helloMultiplier ||
+    iface.networkType ||
+    iface.mtuIgnore
+  if (!isShared) return
+  return `The other OSPF routers on ${name} can need these settings. Without them, the router can lose these neighbors and their routes, and you can lose access to this app.`
+}
+
 type PlainFields = Omit<OspfInterfaceValues, keyof OspfAuthentication | 'passive' | 'neverPassive'>
 
 const INTERFACE_PATHS: FieldPaths<PlainFields> = {

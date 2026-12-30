@@ -8,6 +8,7 @@ import {
   ospfAreaIdError,
   ospfAreaToOps,
   ospfInterfaceToOps,
+  ospfInterfaceWarning,
   parseOspfAreas,
   parseOspfInterfaces,
 } from './ospfForm'
@@ -246,4 +247,22 @@ describe('interfaces', () => {
       { op: 'delete', path: [...PATH, 'passive'] },
     ])
   })
+})
+
+it('warns about the deletion of an interface only if neighbors are at stake', () => {
+  const warn = (node: object, version: 'ospf' | 'ospfv3' = 'ospf', passiveByDefault = false) => {
+    const [iface] = parseOspfInterfaces({ [version]: { interface: { eth1: node } } }, version)
+    const warning = ospfInterfaceWarning(iface, version, passiveByDefault)
+    return warning && (warning.includes('are gone') ? 'lost' : 'can be lost')
+  }
+  // The area has the network, so OSPF goes on there.
+  expect(warn({ cost: '10' })).toBeUndefined()
+  expect(warn({ area: '0' })).toBe('lost')
+  expect(warn({ area: '0', passive: {} })).toBeUndefined()
+  expect(warn({ 'dead-interval': '20' })).toBe('can be lost')
+  expect(warn({ authentication: { md5: {} } })).toBe('can be lost')
+  expect(warn({ passive: { disable: {} } }, 'ospf', true)).toBe('lost')
+  expect(warn({ area: '0' }, 'ospf', true)).toBeUndefined()
+  expect(warn({ 'dead-interval': '20' }, 'ospfv3')).toBeUndefined()
+  expect(warn({ area: '0' }, 'ospfv3')).toBe('lost')
 })
