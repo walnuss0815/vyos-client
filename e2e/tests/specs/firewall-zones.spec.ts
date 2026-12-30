@@ -81,6 +81,7 @@ test('creates zones with rulesets between them, changes and deletes them through
   if (hasDefaults) await choice(form, 'Default IPv6 ruleset').fill(RULESET)
   else await expect(choice(form, 'Default IPv6 ruleset')).toHaveCount(0)
   if (hasVrfs) await addToList(form, 'VRFs', VRF)
+  else await expect(choice(form, 'VRFs')).toHaveCount(0)
   await form.getByRole('button', { name: 'Traffic within this zone' }).click()
   await choice(form, 'Between its members').selectOption('ruleset')
   await choice(form, 'Within IPv4 ruleset').fill(RULESET)

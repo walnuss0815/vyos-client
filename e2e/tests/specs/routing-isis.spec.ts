@@ -215,11 +215,11 @@ test('sets and removes the rarer options of IS-IS', async ({ page }) => {
     await textField(segment, 'Number').fill(number)
     await choiceField(segment, 'Label on the last hop').selectOption('Stays on the packet')
   }
+  await unfold(form, 'Segment routing (IPv6)')
   if (hasSrv6) {
-    await unfold(form, 'Segment routing (IPv6)')
     await choiceField(form, 'Interface for the segments').fill('lo')
     await textField(form, 'Segments left, at most').fill('4')
-  }
+  } else await expect(choiceField(form, 'Interface for the segments')).toHaveCount(0)
   await unfold(form, 'Traffic engineering and LDP (MPLS)')
   await check(form, 'Announce data for traffic engineering')
   await textField(form, 'Address of this router for it').fill('192.0.2.1')

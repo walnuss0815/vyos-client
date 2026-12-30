@@ -110,7 +110,7 @@ test('sends values with Telegraf through real VyOS commits', async ({ page }) =>
     const tag = await addEntry(telegraf, 'tag')
     await textField(tag, 'Name').fill('site')
     await textField(tag, 'Value').fill('e2e office')
-  }
+  } else await expect(textField(telegraf, 'Collect values every')).toHaveCount(0)
   await queueSettings(telegraf)
 
   await page.getByRole('button', { name: `Switch on ${BLACKBOX}` }).click()
@@ -140,7 +140,10 @@ test('sends values with Telegraf through real VyOS commits', async ({ page }) =>
   }
   await choiceField(telegraf, 'VRF').fill('')
   if (isNew) {
-    if (!hasInputs) await telegraf.getByRole('button', { name: 'Also collect from other places' }).click()
+    if (!hasInputs) {
+      await telegraf.getByRole('button', { name: 'Also collect from other places' }).click()
+      await expect(telegraf.getByRole('button', { name: 'Add address' })).toHaveCount(0)
+    }
     await telegraf.getByRole('checkbox', { name: 'Also send the values of the FRR exporter' }).check()
   }
   await queueSettings(telegraf)

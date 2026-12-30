@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { expect, it } from 'vitest'
 import { TcpFlagFields } from '../../components/firewall/RuleFields'
+import { accessListRuleToOps, blankAccessListRule } from '../../lib/accessListForm'
+import { BABEL_REDISTRIBUTE_SOURCES, babelPath, babelSettingsToOps, parseBabel } from '../../lib/babelForm'
 import { BGP_FAMILIES, bgpPeerToOps, blankBgpPeer, ROUTER_PROTOCOLS } from '../../lib/bgpForm'
 import {
   BGP_REDISTRIBUTE_SOURCES,
@@ -66,6 +68,11 @@ import {
 import { macsecFormat } from '../../lib/macsecForm'
 import { blankRuleFormValues as blankNatRule, ruleFormToOps as natRuleToOps } from '../../lib/natRuleForm'
 import { blankStaticFormValues, staticFormToOps } from '../../lib/natStaticForm'
+import {
+  blankOpenfabricDomain,
+  openfabricDomainToOps,
+  openfabricInterfacePath,
+} from '../../lib/openfabricForm'
 import { openvpnFormat } from '../../lib/openvpnForm'
 import {
   blankOspfArea,
@@ -92,6 +99,10 @@ import {
   qosPolicyToOps,
 } from '../../lib/qosPolicyForm'
 import { blankRedistribution, redistributionToOps } from '../../lib/redistributionForm'
+import { blankRipInterface, parseRip, RIP_REDISTRIBUTE_SOURCES, ripInterfaceToOps, ripPath, ripSettingsToOps } from '../../lib/ripForm'
+import { blankInterfaceFilter } from '../../lib/routeFilterForm'
+import { blankRpkiCache, rpkiCacheToOps } from '../../lib/rpkiForm'
+import { blankSegment, segmentListToOps } from '../../lib/segmentRoutingForm'
 import { configSyncToOps, parseConfigSync, SECTION_GROUPS } from '../../lib/serviceConfigSyncForm'
 import { BLANK_DHCP_SUBNET, blankDhcpRange, dhcpSubnetToOps } from '../../lib/serviceDhcpServerForm'
 import { slaServerToOps } from '../../lib/serviceSlaForm'
@@ -364,9 +375,13 @@ it('policy lists', () => {
     ...(['prefix-list', 'prefix-list6', 'as-path-list'] as const),
     ...(['community-list', 'extcommunity-list', 'large-community-list'] as const),
   ]
-  for (const node of [...lists, 'route-map' as const]) policyEntryToOps(node, 'X', undefined, '')
+  const accessLists = ['access-list', 'access-list6'] as const
+  for (const node of [...lists, ...accessLists, 'route-map' as const]) policyEntryToOps(node, 'X', undefined, '')
   for (const node of lists) {
     policyListRuleToOps(node, { list: 'X', number: '1' }, undefined, blankPolicyListRule())
+  }
+  for (const node of accessLists) {
+    accessListRuleToOps(node, { list: '1', number: '1' }, undefined, blankAccessListRule())
   }
 })
 
@@ -398,13 +413,16 @@ it.each(PROTOCOL_ROOTS.map((root) => [root]))('redistribution at %j', (root) => 
 })
 
 it('BGP neighbors and peer groups', () => {
-  bgpPeerToOps(ROUTER_PROTOCOLS, 'neighbor', '192.0.2.1', undefined, blankBgpPeer())
-  bgpPeerToOps(ROUTER_PROTOCOLS, 'neighbor', 'eth0', undefined, blankBgpPeer())
-  bgpPeerToOps(ROUTER_PROTOCOLS, 'peer-group', 'X', undefined, blankBgpPeer())
+  const own = { localAs: '1', localAsMode: 'no-prepend replace-as', localRole: 'peer', localRoleStrict: true }
+  for (const root of PROTOCOL_ROOTS) {
+    bgpPeerToOps(root, 'neighbor', '192.0.2.1', undefined, { ...blankBgpPeer(), ...own })
+    bgpPeerToOps(root, 'neighbor', 'eth0', undefined, blankBgpPeer())
+    bgpPeerToOps(root, 'peer-group', 'X', undefined, { ...blankBgpPeer(), ...own })
+  }
 })
 
 it('BGP networks of all address families', () => {
-  for (const root of [ROUTER_PROTOCOLS, ['vrf', 'name', 'x', 'protocols']]) {
+  for (const root of PROTOCOL_ROOTS) {
     // A VRF has no labeled ones, but the same table.
     for (const kind of [...kindsIn(root), 'labeled-unicast'] as const) {
       bgpNetworksToOps(root, undefined, kind, ['192.0.2.0/24', '2001:db8::/32'], blankBgpNetwork())
@@ -419,7 +437,7 @@ it('BGP networks of all address families', () => {
 
 it.each(PROTOCOL_ROOTS.map((root) => [root]))('OSPF at %j', (root) => {
   for (const version of ['ospf', 'ospfv3'] as const) {
-    for (const type of ['stub', 'nssa']) {
+    for (const type of ['normal', 'stub', 'nssa']) {
       ospfAreaToOps(root, version, '1', undefined, { ...blankOspfArea(), type, ranges: [blankOspfRange()] })
     }
     ospfInterfaceToOps(root, version, 'eth0', undefined, { ...blankOspfInterface(), passive: true })
@@ -465,12 +483,57 @@ it.each(PROTOCOL_ROOTS.map((root) => [root]))('IS-IS at %j', (root) => {
   }
 })
 
+it('OpenFabric', () => {
+  for (const authentication of ['md5', 'plaintext-password']) {
+    const login = { ...blankIsisAuthentication(), authentication, password: 'x' }
+    openfabricDomainToOps(undefined, { ...blankOpenfabricDomain(), name: 'x', password: login })
+    isisInterfaceToOps(openfabricInterfacePath('x', 'eth0'), undefined, { ...blankIsisInterface(), ...login })
+  }
+})
+
+it('RIP and Babel', () => {
+  const filters = { ...blankInterfaceFilter(), interfaces: [{ ...blankInterfaceFilter(), interface: 'eth0', accessIn: '1' }] }
+  for (const version of ['rip', 'ripng'] as const) {
+    const settings = parseRip(undefined, version)
+    ripSettingsToOps(version, settings, { ...settings, filters })
+    for (const splitHorizon of ['poison-reverse', 'disable']) {
+      ripInterfaceToOps(version, undefined, { ...blankRipInterface(), name: 'eth0', splitHorizon })
+    }
+    for (const source of RIP_REDISTRIBUTE_SOURCES[version]) {
+      redistributionToOps(ripPath(version, 'redistribute'), undefined, { ...blankRedistribution(), source })
+    }
+  }
+  const babel = parseBabel(undefined)
+  babelSettingsToOps(babel, { ...babel, filters4: filters, filters6: filters })
+  for (const [family, sources] of Object.entries(BABEL_REDISTRIBUTE_SOURCES)) {
+    for (const source of sources) {
+      redistributionToOps(babelPath('redistribute', family), undefined, { ...blankRedistribution(), source })
+    }
+  }
+})
+
+it('RPKI servers and segment lists', () => {
+  for (const root of PROTOCOL_ROOTS) rpkiCacheToOps(root, undefined, { ...blankRpkiCache(), name: 'x' })
+  for (const [family, prefix] of [
+    ['ipv4', '192.0.2.0/24'],
+    ['ipv6', '2001:db8::/32'],
+  ]) {
+    const segments = ['spf', 'strict-spf'].map((algorithm) => ({ ...blankSegment('1'), kind: 'prefix', prefix, algorithm }))
+    segments.push({ ...blankSegment('1'), kind: 'adjacency', source: prefix, destination: prefix })
+    segmentListToOps(undefined, { name: family, segments })
+  }
+})
+
 // --- QoS and VPN --------------------------------------------------------------------------
+
+const CAKE_CHOICES = 'blind, src-host, dst-host, host, flow, dual-src-host, dual-dst-host, triple-isolate'
 
 it('QoS policies', () => {
   for (const [type, { classes }] of Object.entries(QOS_POLICY_TYPES)) {
     const policy = { ...BLANK_QOS_POLICY, type, name: 'x', precedences: [nextQosPrecedence([])] }
     qosPolicyToOps(undefined, policy)
+    // Until 2026.03, CAKE has an option for each choice.
+    if (type === 'cake') qosPolicyToOps(undefined, { ...policy, flowIsolation: CAKE_CHOICES, natLookup: true }, true)
     if (classes) qosClassToOps(policy, undefined, { ...BLANK_QOS_CLASS, number: '1', matches: [BLANK_QOS_MATCH] })
   }
 })

@@ -180,11 +180,16 @@ export async function show(...path: string[]): Promise<string> {
   return withVyosApi(async (call) => String((await call('/show', { op: 'show', path })).data))
 }
 
-/** Stops the timer of a commit-confirm and returns whether one was running. */
-export async function stopTimer(): Promise<boolean> {
+/** Stops the timer of a commit-confirm and returns whether one was running.
+ * Undefined if that is unknown: the API crashed on the first try, which can have
+ * stopped it before that. */
+export async function stopTimer(): Promise<boolean | undefined> {
+  let tries = 0
   return withVyosApi(async (call) => {
+    tries++
     const { data } = await call('/config-file', { op: 'confirm' })
-    return !String(data).includes('No confirm pending')
+    if (!String(data).includes('No confirm pending')) return true
+    return tries === 1 ? false : undefined
   })
 }
 

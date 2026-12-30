@@ -142,7 +142,7 @@ which options the app covers. It is generated from:
 | `.cache/<version-key>/options.json` | all options of a version. `list-options.sh` reads them from the ISO, without a VM. Delete these files after a change of `parity/extract.py`: otherwise the old ones are used |
 | `.cache/form-fields.jsonl` | the fields of all forms. `npm run fields` in `frontend/` collects them while the unit tests run. The names, values and keys in it are invented by these tests |
 | `tests/logs/committed-<version-key>.txt` | what the specs have set from a page. `run.sh` writes it, and ends it with `complete` if all specs passed. Specs that use the Config Tree don't count |
-| `parity/exceptions.json` | written by hand: options that the app leaves out, that have no page, or that a version lacks, with a reason |
+| `parity/exceptions.json` | written by hand: options that the app leaves out or that have no page, and options of the app that VyOS has removed or renamed (`missing`), with a reason |
 
 `parity/check.mjs` compares them. It keeps two lists in the repository, which
 are never edited by hand: `parity/covered.txt` has the options with a field, and
@@ -151,18 +151,22 @@ releases, or `rolling`.
 
 | When | Check | Fails if |
 |---|---|---|
-| a pull request changes a tag in `vyos-versions.env` (`parity.yml`) | `check.mjs version` | the version lacks an option that the app has a field for, without an exception |
+| a pull request changes a tag in `vyos-versions.env` (`parity.yml`) | `check.mjs version` | the version lacks an option that the app has a field for, but the version before still had it, and there is no `missing` exception |
 | after a complete run of the specs (`e2e.yml`) | `check.mjs run` | an option that was tested on this version before wasn't set now |
 | in the same run | `check.mjs fields` | not because of a difference: it lists where `covered.txt` is out of date. It needs the command lists of all versions |
 
 The results are in the summary of each job. A pull request that changes
 something else in `e2e/` only runs the tests of the check itself.
 
-**Known problems on Stream:** some forms don't say that an older version lacks
-an option. The check of a Stream version fails as long as there are such
-fields. The summary lists the missing options in two groups: "New" are those
-that the version before still had, which is what the update has broken. "Not
-new" are those that it lacked too.
+The app hides the fields of options that the router lacks. So a version may lack
+an option that others have, and docs/vyos-parity.md lists it as hidden there. But if
+VyOS removes or renames an option, a function of the app disappears without a word,
+which is why the check of a new version fails then. Without the options of the
+version before, it can't tell, and passes.
+
+In the specs, ask with `vyosHas` whether to fill in such a field, and otherwise expect
+that it isn't there. Each test also fails if the app sets an option that the version
+lacks (`fixtures.ts`). Only `run.sh` checks that, not `dev-vm.sh`.
 
 #### Updating the lists
 
@@ -170,9 +174,7 @@ After adding a page or a field, or when a summary says that a list is out of
 date. After an update of a pinned version, start with step 3, or with step 4 if
 `e2e.yml` has already passed on its branch:
 
-1. Remove the exceptions of the options that now have a field. If a version
-   lacks an option, let the form say so, and add an exception of the kind
-   `missing`.
+1. Remove the exceptions of the options that now have a field.
 2. Check that the fields are found. Tables passed to `fieldOps` and changes with
    `op` and `path` are found if a unit test runs that code. Add what no test
    reaches to
@@ -210,8 +212,8 @@ date. After an update of a pinned version, start with step 3, or with step 4 if
    cp "$results/form-fields/form-fields.jsonl" e2e/.cache/
    node e2e/parity/check.mjs update e2e/tests/logs
    ```
-5. Read what it prints, above all "No longer covered", "No longer tested" and
-   "Missing … without a reason", and commit the three files.
+5. Read what it prints, above all "No longer covered" and "No longer tested", and
+   commit the three files.
 
 Without GitHub, run `e2e/run.sh` for each version key and `npm run fields` in
 `frontend/`, then the last command.
@@ -229,13 +231,9 @@ needs a human touch a few times a year at most - re-run the suite (at
 least against the newly-shifted-in `stream-3`) to confirm it still
 passes before merging.
 
-In the same pull request, go through `parity/exceptions.json`:
-
-1. Add the new tag to each `missing` exception that still applies to the new
-   release, and to the `no-page` ones that name versions. Otherwise
-   docs/vyos-parity.md says that no reason is recorded for these options.
-   The summary of `parity.yml` for `stream-0` lists them under "Not new".
-2. Remove the tag of the dropped release.
+In the same pull request, add the new tag to each exception in
+`parity/exceptions.json` that names versions, if it applies to the new release, and
+remove the tag of the dropped one.
 
 Then update the lists as described above. `parity/tested.txt` names the
 releases by their tags, so what was tested on them stays valid. The new release

@@ -687,7 +687,10 @@ function LeaseFields(form: FormProps) {
   )
 
   return (
-    <OptionalFieldset legend="Leases and user names" empty={keys.every((key) => !values[key]) && !values.luaFile}>
+    <OptionalFieldset
+      legend={field('leaseTime').hidden ? 'User names' : 'Leases and user names'}
+      empty={keys.every((key) => !values[key]) && !values.luaFile}
+    >
       <Stack gap="xs">
         <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs">
           {time('Lease (seconds)', 'leaseTime', '600', 'How long a device can use its address without asking again.')}

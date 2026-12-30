@@ -172,10 +172,9 @@ test('compare lists the differences between what was tested before and committed
     tested: new Set([
       'interfaces ethernet <v>',
       'interfaces ethernet <v> description',
-      'interfaces ethernet <v> disable',
       'system name',
     ]),
-    exceptions: [exception('missing', 'interfaces ethernet <v> disable', ['2025.11'])],
+    exceptions: [],
   }
   const result = compare({ ...args, committed: new Set(['interfaces ethernet <v>', 'system host-name']) })
   assert.deepEqual(result.notCommitted, ['interfaces ethernet <v> description'])

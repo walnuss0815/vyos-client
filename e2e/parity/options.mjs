@@ -67,7 +67,7 @@ export function compare({ tag, options, covered, tested = new Set(), exceptions,
 
   const missing = [...covered].filter((option) => !status.has(option) && !isExcused(option, 'missing'))
   const notCommitted = committed
-    ? [...tested].filter((o) => status.has(o) && !committed.has(o) && !isExcused(o, 'missing'))
+    ? [...tested].filter((option) => status.has(option) && !committed.has(option))
     : []
   const newlyCommitted = committed ? [...committed].filter((option) => !tested.has(option)) : []
 

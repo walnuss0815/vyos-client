@@ -98,6 +98,12 @@ body {
   font-feature-settings: 'tnum';
 }
 
+/* Without the fields that the router lacks, a grid can be empty. In a Stack it would
+ * still take a gap. */
+.mantine-SimpleGrid-root:empty {
+  display: none;
+}
+
 @layer base {
   html,
   body,
