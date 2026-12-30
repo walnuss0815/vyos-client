@@ -106,6 +106,10 @@ type Server struct {
 	// off) and via handleSystemInfo (so the UI can leave out the page).
 	FileBrowserEnabled bool
 
+	// Options has the configuration options of the router. Without it, none are
+	// known.
+	Options *RouterOptions
+
 	// The live data that every open tab polls, see sharedReading.
 	interfaces sharedReading[[]vyos.Interface]
 	resources  sharedReading[systemResources]
@@ -148,6 +152,7 @@ func (s *Server) Routes() http.Handler {
 
 	mux.Handle("GET /api/config/tree", authed(s.handleGetConfigTree))
 	mux.Handle("GET /api/config/set-commands", authed(s.handleGetSetCommands))
+	mux.Handle("GET /api/config/options", authed(s.handleConfigOptions))
 	mux.Handle("POST /api/config/reveal", authed(s.handleReveal))
 	mux.Handle("POST /api/config/commit", rateLimited(s.handleCommit))
 	mux.Handle("POST /api/config/commit/confirm", rateLimited(s.handleCommitConfirm))

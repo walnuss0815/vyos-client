@@ -9,10 +9,14 @@ import (
 	"encoding/pem"
 	"log/slog"
 	"math/big"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"golang.org/x/crypto/bcrypt"
 
@@ -87,6 +91,59 @@ func TestServerCertificate_PrefersFiles(t *testing.T) {
 	}
 	if served, err := source.GetCertificate(nil); err != nil || !bytes.Equal(served.Certificate[0], der) {
 		t.Errorf("the certificate from the files isn't served (error %v)", err)
+	}
+}
+
+func TestRunServer_ReadsTheOptionsWithoutWaitingForThem(t *testing.T) {
+	fake := testutil.New("key")
+	t.Cleanup(fake.Close)
+	asked, release := make(chan struct{}), make(chan struct{})
+	fake.ShowFuncs["file "+vyos.OptionsFile] = func() string {
+		close(asked)
+		<-release
+		return ""
+	}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := listener.Addr().String()
+	_ = listener.Close()
+	t.Setenv("VYOS_API_URL", fake.URL())
+	t.Setenv("VYOS_API_KEY", "key")
+	t.Setenv("LISTEN_ADDR", addr)
+	t.Setenv("TLS_ENABLED", "false")
+
+	stopped := make(chan error, 1)
+	go func() { stopped <- runServer() }()
+	select {
+	case <-asked:
+	case err := <-stopped:
+		t.Fatalf("runServer: %v", err)
+	case <-time.After(10 * time.Second):
+		t.Error("the options are not read")
+	}
+	healthy := false
+	for range 100 {
+		if resp, err := http.Get("http://" + addr + "/healthz"); err == nil {
+			_ = resp.Body.Close()
+			healthy = true
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if !healthy {
+		t.Error("the server waits for the options")
+	}
+	close(release)
+	// The server only answers once it also handles the signal.
+	if healthy {
+		if err := syscall.Kill(syscall.Getpid(), syscall.SIGTERM); err != nil {
+			t.Fatal(err)
+		}
+		if err := <-stopped; err != nil {
+			t.Errorf("runServer: %v", err)
+		}
 	}
 }
 
