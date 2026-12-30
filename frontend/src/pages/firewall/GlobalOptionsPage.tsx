@@ -1,7 +1,8 @@
-import { Alert, Anchor, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, Anchor, SimpleGrid, Stack, Text } from '@mantine/core'
 import { Link } from 'react-router-dom'
 import CheckField from '../../components/CheckField'
 import CheckGroupField from '../../components/CheckGroupField'
+import Fieldset from '../../components/Fieldset'
 import LoadState from '../../components/LoadState'
 import OptionalFieldset from '../../components/OptionalFieldset'
 import SelectField from '../../components/SelectField'
@@ -13,6 +14,7 @@ import VrfField from '../../components/VrfField'
 import GeoipDatabase from '../../components/firewall/GeoipDatabase'
 import { useFlowtableNames } from '../../hooks/useFlowtableNames'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { useRouterOptions } from '../../hooks/useRouterOptions'
 import { ipAddressError, numberError, quotesError } from '../../lib/fieldChecks'
 import {
   blankGlobalOptions,
@@ -21,7 +23,9 @@ import {
   parseGlobalOptions,
   type FirewallGlobalOptions,
 } from '../../lib/firewallGlobalOptions'
+import { groupPath } from '../../lib/firewallParse'
 import { LOG_LEVELS } from '../../lib/firewallRuleForm'
+import { fieldOf } from '../../lib/formFields'
 
 type Key<T> = { [K in keyof FirewallGlobalOptions]: FirewallGlobalOptions[K] extends T ? K : never }[keyof FirewallGlobalOptions]
 type Option = { key: Key<string>; label: string; hint: string; empty: string; options?: string[] }
@@ -168,6 +172,7 @@ const BRIDGED = ['arp', 'dhcp', 'pppoe', 'pppoe-discovery', '802.1q', '802.1ad',
 export default function GlobalOptionsPage() {
   const { node, loaded, isError } = useQueuedConfig('firewall')
   const flowtables = useFlowtableNames()
+  const { has } = useRouterOptions()
   const { committed, queued: _, hasMaxmindKey, ...saved } = node(parseGlobalOptions, GLOBAL_OPTIONS_PATH)
 
   return (
@@ -179,18 +184,19 @@ export default function GlobalOptionsPage() {
         toOps={globalOptionsToOps}
         long
       >
-        {({ values, update, submitted }) => {
+        {(form) => {
+          const { values, submitted, hasField } = form
+          const field = fieldOf(form)
           const isUnset = (keys: (keyof FirewallGlobalOptions)[]) =>
             keys.every((key) => JSON.stringify(values[key]) === JSON.stringify(blankGlobalOptions[key]))
           const selects = (list: Option[]) => (
             <SimpleGrid cols={{ base: 1, xs: 2, md: 3 }} spacing="xs">
-              {list.map(({ key, options = ['enable', 'disable'], ...field }) => (
+              {list.map(({ key, options = ['enable', 'disable'], ...texts }) => (
                 <SelectField
                   key={key}
-                  {...field}
+                  {...texts}
                   options={options}
-                  value={values[key]}
-                  onChange={(value) => update(key, value)}
+                  {...field(key)}
                 />
               ))}
             </SimpleGrid>
@@ -208,13 +214,11 @@ export default function GlobalOptionsPage() {
                           hint={hint}
                           options={['accept', 'drop', 'reject']}
                           empty="Not set"
-                          value={values[action]}
-                          onChange={(value) => update(action, value)}
+                          {...field(action)}
                         />
                         <CheckField
                           label={`Log ${label.toLowerCase()}`}
-                          value={values[log]}
-                          onChange={(value) => update(log, value)}
+                          {...field(log)}
                           hint={
                             log === 'establishedLog'
                               ? 'A line in the firewall log for almost every packet. Only for a short time.'
@@ -226,8 +230,7 @@ export default function GlobalOptionsPage() {
                             label={`Log level for ${label.toLowerCase()}`}
                             options={LOG_LEVELS}
                             empty="Default (warn)"
-                            value={values[logLevel]}
-                            onChange={(value) => update(logLevel, value)}
+                            {...field(logLevel)}
                           />
                         )}
                       </Stack>
@@ -272,8 +275,7 @@ export default function GlobalOptionsPage() {
                       hint={hint}
                       inputMode="numeric"
                       placeholder={`Default (${standard})`}
-                      value={values[key]}
-                      onChange={(value) => update(key, value)}
+                      {...field(key)}
                       error={numberError(values[key], 1, 21474836)}
                     />
                   ))}
@@ -288,15 +290,15 @@ export default function GlobalOptionsPage() {
                     label="Look up every (seconds)"
                     inputMode="numeric"
                     placeholder="Default (300)"
-                    value={values.resolverInterval}
-                    onChange={(value) => update('resolverInterval', value)}
+                    {...field('resolverInterval')}
                     error={numberError(values.resolverInterval, 10, 3600)}
-                    hint="How often VyOS looks up the domain names in rules and groups, and loads the remote groups without a time of their own."
+                    hint={`How often VyOS looks up the domain names in rules and groups, and loads the remote groups${
+                      has(groupPath('remote-group', '*', 'interval')) ? ' without a time of their own' : ''
+                    }.`}
                   />
                   <CheckField
                     label="Keep the last addresses if a lookup fails"
-                    value={values.resolverCache}
-                    onChange={(value) => update('resolverCache', value)}
+                    {...field('resolverCache')}
                     hint="Otherwise, a domain name has no addresses until the DNS server answers again. Remote groups always keep their last list."
                   />
                 </Stack>
@@ -314,9 +316,8 @@ export default function GlobalOptionsPage() {
                     options={['db-ip', 'maxmind']}
                     labels={{ 'db-ip': 'DB-IP (free)', maxmind: 'MaxMind' }}
                     empty="Default (DB-IP)"
-                    value={values.geoipProvider}
-                    onChange={(value) => update('geoipProvider', value)}
-                    hint="A change applies with the next update of the database. VyOS 2025.11 only has DB-IP, and none of these options."
+                    {...field('geoipProvider')}
+                    hint="A change applies with the next update of the database."
                   />
                   {(values.geoipProvider === 'maxmind' || values.maxmindAccount || hasMaxmindKey) && (
                     <>
@@ -324,8 +325,7 @@ export default function GlobalOptionsPage() {
                         <TextField
                           label="MaxMind account ID"
                           required={values.geoipProvider === 'maxmind'}
-                          value={values.maxmindAccount}
-                          onChange={(value) => update('maxmindAccount', value)}
+                          {...field('maxmindAccount')}
                           error={
                             quotesError(values.maxmindAccount) ??
                             (submitted &&
@@ -337,8 +337,7 @@ export default function GlobalOptionsPage() {
                         <SecretField
                           label="MaxMind license key"
                           required={values.geoipProvider === 'maxmind'}
-                          value={values.maxmindKey}
-                          onChange={(value) => update('maxmindKey', value)}
+                          {...field('maxmindKey')}
                           isSet={hasMaxmindKey}
                           path={[...GLOBAL_OPTIONS_PATH, 'geoip', 'maxmind-license-key']}
                           error={
@@ -353,8 +352,7 @@ export default function GlobalOptionsPage() {
                       </SimpleGrid>
                       <CheckField
                         label="Use the free database (GeoLite)"
-                        value={values.maxmindLite}
-                        onChange={(value) => update('maxmindLite', value)}
+                        {...field('maxmindLite')}
                         hint="Without this, your account needs a subscription for GeoIP2."
                       />
                     </>
@@ -363,50 +361,43 @@ export default function GlobalOptionsPage() {
                     <TextField
                       label="Download from address"
                       placeholder="any"
-                      value={values.geoipSource}
-                      onChange={(value) => update('geoipSource', value)}
+                      {...field('geoipSource')}
                       error={ipAddressError(values.geoipSource)}
-                      hint="The address of the router that the download uses. VyOS 2026.11 and older don't have this option."
+                      hint="The address of the router that the download uses."
                     />
                     <VrfField
                       label="Download through VRF"
-                      value={values.geoipVrf}
-                      onChange={(value) => update('geoipVrf', value)}
-                      hint="VyOS 2026.11 and older don't have this option."
+                      {...field('geoipVrf')}
                     />
                   </SimpleGrid>
                 </Stack>
               </OptionalFieldset>
               <OptionalFieldset
-                legend="Bridges and flowtables"
+                legend={hasField(values, 'offloadTarget') ? 'Bridges and flowtables' : 'Bridges'}
                 empty={isUnset(['bridgedIpv4', 'bridgedIpv6', 'bridgedAcceptInvalid', 'offloadTarget'])}
               >
                 <Stack gap="xs">
                   <CheckField
                     label="Apply IPv4 rules to bridged traffic"
-                    value={values.bridgedIpv4}
-                    onChange={(value) => update('bridgedIpv4', value)}
+                    {...field('bridgedIpv4')}
                     hint="Otherwise, the IPv4 rulesets don't see traffic between the ports of a bridge. Use this if the same rules should apply there as between networks. For rules of their own, also by MAC address or VLAN, use the bridge rulesets."
                   />
                   <CheckField
                     label="Apply IPv6 rules to bridged traffic"
-                    value={values.bridgedIpv6}
-                    onChange={(value) => update('bridgedIpv6', value)}
+                    {...field('bridgedIpv6')}
                   />
                   <CheckGroupField
                     label="Bridged frames to accept although they look invalid"
                     options={BRIDGED}
-                    value={values.bridgedAcceptInvalid}
-                    onChange={(value) => update('bridgedAcceptInvalid', value)}
+                    {...field('bridgedAcceptInvalid')}
                     hint="Connection tracking doesn't know these protocols. Only used by the bridge ruleset output."
                   />
                   <SuggestField
                     label="Offload established connections to flowtable"
                     placeholder="none"
                     suggestions={flowtables}
-                    value={values.offloadTarget}
-                    onChange={(value) => update('offloadTarget', value)}
-                    hint="Forwards them faster, past the rulesets and most of the router's processing. VyOS 2025.11 does not have this yet."
+                    {...field('offloadTarget')}
+                    hint="Forwards them faster, past the rulesets and most of the router's processing."
                   />
                 </Stack>
               </OptionalFieldset>

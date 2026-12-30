@@ -10,7 +10,7 @@ interface Input extends Partial<Omit<NATRuleFormValues, 'source' | 'destination'
   destination?: Partial<NATRuleFormValues['destination']>
 }
 
-function warnings(kind: NATRuleKind, { source, destination, ...input }: Input, app = APP) {
+function warnings(kind: NATRuleKind, { source, destination, ...input }: Input, app = APP, isOld = false) {
   const blank = blankRuleFormValues()
   return natWarnings(
     kind,
@@ -21,6 +21,7 @@ function warnings(kind: NATRuleKind, { source, destination, ...input }: Input, a
       destination: { ...blank.destination, ...destination },
     },
     app,
+    isOld,
   )
 }
 
@@ -124,12 +125,13 @@ describe('a destination rule for IPv4', () => {
 describe('load balancing', () => {
   const rule = { interfaceName: 'eth0', backends: [{ address: '203.0.113.5', weight: '100' }] }
 
-  it.each<[string, Input, RegExp]>([
-    ['an address', { translationAddress: 'masquerade' }, /ignores the translation address/],
-    ['a port', { translationPort: '8080' }, /with a translation port or a mapping/],
-    ['a mapping', { portMapping: 'random' }, /with a translation port or a mapping/],
-  ])('is rejected by the oldest version together with %s', (_, input, text) => {
-    expect(warnings('source', { ...rule, ...input })).toEqual([expect.stringMatching(text)])
+  it.each<[string, Input, RegExp, RegExp[]]>([
+    ['an address', { translationAddress: 'masquerade' }, /rejects .* with a translation address/, [/ignores the translation address/]],
+    ['a port', { translationPort: '8080' }, /with a translation port or a mapping/, []],
+    ['a mapping', { portMapping: 'random' }, /with a translation port or a mapping/, []],
+  ])('is rejected by older versions together with %s', (_, input, old, current) => {
+    expect(warnings('source', { ...rule, ...input }, APP, true)).toEqual([expect.stringMatching(old)])
+    expect(warnings('source', { ...rule, ...input })).toEqual(current.map((text) => expect.stringMatching(text)))
   })
 
   it('is fine alone', () => {

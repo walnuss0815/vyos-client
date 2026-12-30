@@ -1,6 +1,7 @@
 import { Fieldset, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
+import { useOps } from '../../hooks/useOps'
 import { descriptionError, newNameError } from '../../lib/fieldChecks'
 import { useVrfNames } from '../../hooks/useVrfNames'
 import type { FirewallZone, ZoneSettings } from '../../lib/firewallTypes'
@@ -40,7 +41,7 @@ export default function ZoneForm({ zone, zones, onClose }: ZoneFormProps) {
   // VyOS doesn't accept members or a filter between them in the local zone.
   const settings = values.localZone ? { ...values, interfaces: [], vrfs: [], within: blankZone.within } : values
   const isEmpty = values.interfaces.length + values.vrfs.length === 0
-  const ops = zoneToOps(name, zone, settings, oldMemberPath)
+  const { ops, hasField } = useOps(() => zoneToOps(name, zone, settings, oldMemberPath))
 
   const update = <K extends keyof ZoneSettings>(key: K, value: ZoneSettings[K]) =>
     setValues((v) => ({ ...v, [key]: value }))
@@ -161,7 +162,8 @@ export default function ZoneForm({ zone, zones, onClose }: ZoneFormProps) {
                 label="Default"
                 values={values.defaultRulesets}
                 onChange={(names) => update('defaultRulesets', { ...values.defaultRulesets, ...names })}
-                hint="For traffic from all zones without a ruleset above. Older versions of VyOS don't have this option."
+                hint="For traffic from all zones without a ruleset above."
+                hidden={!hasField(values.defaultRulesets, 'name')}
               />
               <SelectField
                 label="Default action"

@@ -366,8 +366,15 @@ export const isWpa = (protection: Protection) => protection.startsWith('wpa')
 export type PasswordLeaf = 'password' | 'passphrase'
 const PASSWORD_LEAVES: PasswordLeaf[] = ['password', 'passphrase']
 
-/** `interfaces` is the configuration on the router, which knows it best. */
-export function passwordLeaf(interfaces: unknown, version = ''): PasswordLeaf {
+/** From the options of the router. Without them, from `interfaces`, which is the
+ * configuration on the router, or else from its version. */
+export function passwordLeaf(
+  interfaces: unknown,
+  version = '',
+  has: (path: string[]) => boolean = () => true,
+): PasswordLeaf {
+  const existing = PASSWORD_LEAVES.filter((leaf) => has(wirelessPath('*', 'security', 'wpa', leaf)))
+  if (existing.length === 1) return existing[0]
   const used = childEntries(interfaces, 'wireless').map(([, node]) => child(child(node, 'security'), 'wpa'))
   const known = PASSWORD_LEAVES.find((leaf) => used.some((wpa) => child(wpa, leaf) !== undefined))
   return known ?? (version && !isSince(version, 2026, 11) ? 'passphrase' : 'password')

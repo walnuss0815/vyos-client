@@ -1,6 +1,7 @@
 import { NativeSelect, Text } from '@mantine/core'
-import { BLANK_QOS_POLICY, QOS_POLICY_TYPES, qosPolicyToOps, type QosPolicy } from '../../lib/qosPolicyForm'
+import { BLANK_QOS_POLICY, QOS_POLICY_TYPES, type QosPolicy, type QosPolicyValues } from '../../lib/qosPolicyForm'
 import type { Queued } from '../../lib/queuedRows'
+import type { ConfigOp } from '../../lib/vyosApi'
 import EntryDrawer from '../EntryDrawer'
 import Fieldset from '../Fieldset'
 import QosOptionFields from './QosOptionFields'
@@ -12,18 +13,19 @@ interface QosPolicyFormProps {
   /** Of all types: a name can only be used once. */
   policies: Queued<QosPolicy>[]
   isChecked: boolean
+  toOps: (before: QosPolicyValues | undefined, after: QosPolicyValues) => ConfigOp[]
   onClose: () => void
 }
 
 /** The drawer to add a policy, or to edit one of a type without classes. */
-export default function QosPolicyForm({ policy, policies, isChecked, onClose }: QosPolicyFormProps) {
+export default function QosPolicyForm({ policy, policies, isChecked, toOps, onClose }: QosPolicyFormProps) {
   return (
     <EntryDrawer
       noun="QoS policy"
       entry={policy}
       blank={BLANK_QOS_POLICY}
       rows={policies}
-      toOps={qosPolicyToOps}
+      toOps={toOps}
       namePlaceholder="WAN-OUT"
       checkName={(name) =>
         /^[A-Za-z0-9][-_A-Za-z0-9]*$/.test(name) ? undefined : 'Use letters, digits, - and _, and start with a letter or a digit.'

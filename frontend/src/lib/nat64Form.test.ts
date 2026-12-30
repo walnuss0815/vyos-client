@@ -76,8 +76,12 @@ it('compares prefixes by their value', () => {
 
 describe('the warnings', () => {
   const OWN = ['192.0.2.1', '2001:db8::1']
-  const warnings = (pool: object, rule: object = {}) =>
-    nat64Warnings({ ...blankNat64Rule(), pools: [{ ...blankNat64Pool('1'), address: '192.0.2.1', ...pool }], ...rule }, OWN)
+  const warnings = (pool: object, rule: object = {}, isOld = false) =>
+    nat64Warnings(
+      { ...blankNat64Rule(), pools: [{ ...blankNat64Pool('1'), address: '192.0.2.1', ...pool }], ...rule },
+      OWN,
+      isOld,
+    )
 
   it('say nothing about free ports or addresses', () => {
     expect(warnings({})).toEqual([])
@@ -93,6 +97,8 @@ describe('the warnings', () => {
     expect(warnings({ address: '192.0.2.2', port: '60999-61005' })).toEqual([connections])
     expect(warnings({ port: '1-65535', disabled: true })).toEqual([connections])
     expect(warnings({ port: '443' }, { disabled: true })).toEqual([])
+    expect(warnings({ port: '40000' })[0]).toMatch(/VyOS rejects a pool with them/)
+    expect(warnings({ port: '40000' }, {}, true)[0]).toMatch(/both can disturb each other/)
   })
 
   it('say that a mark needs a pool', () => {

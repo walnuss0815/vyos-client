@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import WanPage from './WanPage'
 
 const WAN = {
@@ -188,4 +188,11 @@ describe('WanPage', () => {
       { op: 'delete', path: path('sticky-connections') },
     ])
   })
+})
+
+it('leaves out the settings that the router lacks', async () => {
+  routerHas(['disable-source-nat', 'flush-connections', 'interface-health * nexthop'].map((option) => `load-balancing wan ${option}`))
+  await open()
+  expect(screen.getByLabelText('No source NAT')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Specific routes first')).not.toBeInTheDocument()
 })

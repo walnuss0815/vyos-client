@@ -76,6 +76,7 @@ test('carries the VLANs of bridge ports through real VyOS commits', async ({ pag
   await choiceField(member, 'Interface').fill('eth1')
   await textField(member, 'Untagged VLAN').fill('80')
   if (hasNoLearning) await member.getByRole('checkbox', { name: "Don't learn addresses" }).check()
+  else await expect(member.getByRole('checkbox', { name: "Don't learn addresses" })).toHaveCount(0)
   await drawer.getByRole('checkbox', { name: 'Spanning tree (STP)' }).check()
   await textField(member, 'STP priority').fill('10')
   await choiceField(member, 'STP guard').selectOption('BPDU')
@@ -158,7 +159,7 @@ test('changes the options of a port and a bond through real VyOS commits', async
   if (hasInterrupts) {
     await drawer.getByRole('button', { name: 'Interrupts (coalescing)' }).click()
     await textField(drawer, 'Incoming: packets').fill('1')
-  }
+  } else await expect(drawer.getByText('Interrupts (coalescing)')).toHaveCount(0)
   await drawer.getByRole('button', { name: 'EVPN multihoming' }).click()
   await drawer.getByRole('checkbox', { name: /uplink/ }).check()
   await drawer.getByRole('button', { name: 'IPv4 options' }).click()

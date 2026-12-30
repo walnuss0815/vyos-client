@@ -233,7 +233,7 @@ export function HaproxyBackendMoreFields(form: HaproxyBackendFieldsProps) {
                   ? 'Switch on “Check the server” for at least one server.'
                   : undefined
               }
-              hint="The requests go to the servers as they are. For clients that already encrypt them up to the server, in tcp mode. Older versions of VyOS don't have this option."
+              hint="The requests go to the servers as they are. For clients that already encrypt them up to the server, in tcp mode."
             />
           )}
         </Stack>
@@ -258,7 +258,6 @@ export function HaproxyBackendMoreFields(form: HaproxyBackendFieldsProps) {
             <CheckField
               label="Close the connection to the server after each answer"
               {...field('closeServer')}
-              hint="Older versions of VyOS don't have this option."
             />
           )}
         </Stack>
@@ -298,7 +297,7 @@ const TIMEOUTS = [
     key: 'tunnelTimeout',
     label: 'Tunnel (seconds)',
     max: 86400,
-    hint: "How long both sides of a WebSocket or a similar long connection can be silent. Older versions of VyOS don't have this option.",
+    hint: 'How long both sides of a WebSocket or a similar long connection can be silent.',
   },
 ] as const
 

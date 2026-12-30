@@ -4,6 +4,7 @@ import {
   addToList,
   choiceField,
   commitPendingChanges,
+  configTree,
   login,
   openDrawer,
   queueDrawer,
@@ -81,6 +82,47 @@ test('delays, queues and drops packets with the simple types of policies', async
   await page.getByRole('button', { name: 'Delete QoS policy E2E-BAD' }).click()
   await commitPendingChanges(page)
   await expect(tableRow(page, 'E2E-BAD')).toHaveCount(0)
+})
+
+/** VyOS had the fairness of CAKE as a node with an option for each choice, and has
+ * it as a value now. The form is the same for both. */
+test('changes the fairness of CAKE as this version of VyOS has it', async ({ page }) => {
+  const HOME = ['qos', 'policy', 'cake', 'E2E-FAIR']
+  const isValue = await vyosHas(...HOME, 'flow-isolation-nat')
+  await login(page)
+  await page.goto('/qos/policies')
+  let drawer = await openDrawer(page, 'Add policy')
+  await choiceField(drawer, 'Type').selectOption('cake')
+  await textField(drawer, 'Name').fill('E2E-FAIR')
+  await textField(drawer, 'Bandwidth').fill('50mbit')
+  await choiceField(drawer, 'Fairness between').selectOption('dual-src-host')
+  await drawer.getByRole('checkbox', { name: 'Look behind NAT' }).check()
+  await queueDrawer(drawer)
+  await page.goto('/qos/interfaces')
+  drawer = await openDrawer(page, 'Add QoS interface')
+  await choiceField(drawer, 'Interface').fill('eth1')
+  await choiceField(drawer, 'Outgoing traffic').selectOption('E2E-FAIR')
+  await queueDrawer(drawer)
+  await commitPendingChanges(page)
+
+  const change = async (from: string, to: string, nat: boolean) => {
+    await page.goto('/qos/policies')
+    drawer = await openDrawer(page, 'Edit QoS policy E2E-FAIR')
+    await expect(choiceField(drawer, 'Fairness between')).toHaveValue(from)
+    const checkbox = drawer.getByRole('checkbox', { name: 'Look behind NAT' })
+    await expect(checkbox).toBeChecked()
+    await choiceField(drawer, 'Fairness between').selectOption(to)
+    await checkbox.setChecked(nat)
+    await queueDrawer(drawer)
+    await commitPendingChanges(page)
+  }
+  await change('dual-src-host', 'flow', true)
+  expect(await configTree(...HOME)).toEqual({
+    bandwidth: '50mbit',
+    ...(isValue ? { 'flow-isolation': 'flow', 'flow-isolation-nat': {} } : { 'flow-isolation': { flow: {}, nat: {} } }),
+  })
+  await change('flow', '', false)
+  expect(await configTree(...HOME)).toEqual({ bandwidth: '50mbit' })
 })
 
 /**

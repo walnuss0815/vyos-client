@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { get } from '../../lib/queuedRows'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import BondingPage from './BondingPage'
 import EthernetPage from './EthernetPage'
 import SstpcPage from './SstpcPage'
@@ -158,6 +158,18 @@ describe('WirelessPage', () => {
   it('uses the name that older versions have for the password', async () => {
     config = { interfaces: {} }
     server.use(http.get('/api/system/info', () => HttpResponse.json({ hostname: 'r', version: '2025.11', loginBanner: '' })))
+    renderWithProviders(<WirelessPage />)
+    await screen.findByText('No Wi-Fi networks yet.')
+    await click('Add Wi-Fi network')
+    await fill(field('Network name (SSID)'), 'Garden')
+    await fill(screen.getByLabelText(/^Wi-Fi password/), 'long enough')
+    await queue()
+    expect(queuedOps().at(-1)).toBe('set interfaces wireless wlan0 security wpa passphrase long enough')
+  })
+
+  it('takes the name for the password from the options of the router', async () => {
+    config = { interfaces: {} }
+    routerHas(['type', 'ssid', 'mode', 'security wpa mode', 'security wpa passphrase'].map((o) => `interfaces wireless * ${o}`))
     renderWithProviders(<WirelessPage />)
     await screen.findByText('No Wi-Fi networks yet.')
     await click('Add Wi-Fi network')

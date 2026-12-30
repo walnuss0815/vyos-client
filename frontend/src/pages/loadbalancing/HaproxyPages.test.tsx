@@ -5,7 +5,7 @@ import { Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import HaproxyBackendPage from './HaproxyBackendPage'
 import HaproxyPage from './HaproxyPage'
 import HaproxyServicePage from './HaproxyServicePage'
@@ -239,4 +239,16 @@ describe('HaproxyBackendPage', () => {
       { op: 'set', path: path('backend', 'app', 'server', 'a', 'check') },
     ])
   })
+})
+
+it('leaves out the options of a backend that the router lacks', async () => {
+  const options = ['ssl no-verify', 'timeout connect', 'timeout server', 'http-check']
+  routerHas([...options.map((option) => `load-balancing haproxy backend * ${option}`), 'load-balancing haproxy timeout client'])
+  await open('/backends/app')
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Encrypt without checking the certificates' }))
+  expect(screen.queryByLabelText('Only for the health checks')).not.toBeInTheDocument()
+  await click('Connections')
+  expect(field('Server (seconds)')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Tunnel (seconds)')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Close the connection to the server after each answer')).not.toBeInTheDocument()
 })

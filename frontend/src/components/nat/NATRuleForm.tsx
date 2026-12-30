@@ -1,7 +1,9 @@
 import { Checkbox, Fieldset, Group, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
+import { useIsSince } from '../../hooks/useIsSince'
+import { useRouterOptions } from '../../hooks/useRouterOptions'
 import { descriptionError, domainError, ipv4Error, ipv6Error, portError, portListError, prefixError } from '../../lib/fieldChecks'
-import { natAddressLeaf, natKind } from '../../lib/natParse'
+import { natAddressLeaf, natKind, natRulePath } from '../../lib/natParse'
 import {
   blankRuleFormValues,
   ruleFormToOps,
@@ -48,7 +50,7 @@ export default function NATRuleForm({ kind, rule, rules, onClose }: NATRuleFormP
   const { isIpv6, side, name } = natKind(kind)
   const isSource = side === 'source'
   const ops = ruleFormToOps(kind, number, rule, values)
-  const warnings = natWarnings(kind, values, window.location)
+  const warnings = natWarnings(kind, values, window.location, !useIsSince(2026, 11))
 
   const { source, destination, translationAddress, translationPort, redirectPort } = values
   const usesPorts = [
@@ -330,7 +332,7 @@ function MatchFields({ legend, kind, values, onChange }: MatchFieldsProps) {
           />
         </SimpleGrid>
         {natKind(kind).isIpv6 ? (
-          <Ipv6GroupFields legend={legend} values={values} field={field} />
+          <Ipv6GroupFields legend={legend} kind={kind} values={values} field={field} />
         ) : (
           <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs" verticalSpacing="xs">
             <FirewallGroupField type="address-group" {...field('addressGroup')} error={addressError('addressGroup')} />
@@ -390,34 +392,34 @@ function Ipv6MatchField({ legend, kind, ...field }: Ipv6MatchFieldProps) {
 
 interface Ipv6GroupFieldsProps {
   legend: 'Source' | 'Destination'
+  kind: NATRuleKind
   values: NATMatchFormValues
   field: (key: keyof NATMatchFormValues) => { value: string; onChange: (value: string) => void }
 }
 
-function Ipv6GroupFields({ legend, values, field }: Ipv6GroupFieldsProps) {
+function Ipv6GroupFields({ legend, kind, values, field }: Ipv6GroupFieldsProps) {
   const { addressGroup, networkGroup, domainGroup } = values
-  const older = legend === 'Source' && {
-    hint: "A group from Firewall > Groups. Older versions of VyOS don't have this option for the source.",
-  }
+  const { has } = useRouterOptions()
+  const hidden = !has(natRulePath(kind, '*', legend.toLowerCase(), 'group'))
   const only = 'Only one of address, network and domain group is possible.'
 
   return (
     <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs" verticalSpacing="xs">
-      <FirewallGroupField type="ipv6-address-group" {...field('addressGroup')} {...older} />
+      <FirewallGroupField type="ipv6-address-group" {...field('addressGroup')} hidden={hidden} />
       <FirewallGroupField
         type="ipv6-network-group"
         {...field('networkGroup')}
-        {...older}
+        hidden={hidden}
         error={networkGroup && addressGroup && only}
       />
       <FirewallGroupField
         type="domain-group"
         {...field('domainGroup')}
-        {...older}
+        hidden={hidden}
         error={domainGroup && (addressGroup || networkGroup) && only}
       />
-      <FirewallGroupField type="port-group" {...field('portGroup')} {...older} />
-      <FirewallGroupField type="mac-group" {...field('macGroup')} {...older} />
+      <FirewallGroupField type="port-group" {...field('portGroup')} hidden={hidden} />
+      <FirewallGroupField type="mac-group" {...field('macGroup')} hidden={hidden} />
     </SimpleGrid>
   )
 }

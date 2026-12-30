@@ -1,6 +1,7 @@
 import { Fieldset, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
+import { useOps } from '../../hooks/useOps'
 import { descriptionError, numberError } from '../../lib/fieldChecks'
 import { fieldOf, missingError, type FormState } from '../../lib/formFields'
 import { BLANK_WAN_RULE, wanRuleToOps, type WanRule } from '../../lib/loadBalancingWanForm'
@@ -34,9 +35,9 @@ export default function WanRuleForm({ rule, rules, wanInterfaces, onClose }: Wan
   const interfaceNames = useInterfaceNames()
 
   const number = values.number.trim()
-  const ops = wanRuleToOps(rule, values)
+  const { ops, hasField } = useOps(() => wanRuleToOps(rule, values))
   const update = <K extends keyof WanRule>(key: K, value: WanRule[K]) => setValues((v) => ({ ...v, [key]: value }))
-  const field = fieldOf({ values, update })
+  const field = fieldOf({ values, update, hasField })
   const { source, destination, interfaces, exclude } = values
 
   function protocolError() {
@@ -160,15 +161,16 @@ export default function WanRuleForm({ rule, rules, wanInterfaces, onClose }: Wan
             values={destination}
             onChange={(match) => update('destination', match)}
           />
-          {!exclude && <LimitFields values={values} update={update} />}
+          {!exclude && <LimitFields values={values} update={update} hasField={hasField} />}
         </Stack>
       )}
     </FormDrawer>
   )
 }
 
-function LimitFields({ values, update }: Pick<FormState<WanRule>, 'values' | 'update'>) {
-  const field = fieldOf({ values, update })
+function LimitFields(form: Omit<FormState<WanRule>, 'submitted'>) {
+  const { values } = form
+  const field = fieldOf(form)
   return (
     <Fieldset legend="Rate limit">
       <Stack gap="xs">

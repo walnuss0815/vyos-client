@@ -70,7 +70,7 @@ export default function RulesetFields({ rulesetRef, guardsRouter, ...form }: Rul
         <CheckField
           label="Don't track connections"
           {...field('disableConntrack')}
-          hint="Saves work with very many connections. Rules can't match a connection state then, and NAT doesn't work for this traffic. VyOS 2025.11 does not have this yet."
+          hint="Saves work with very many connections. Rules can't match a connection state then, and NAT doesn't work for this traffic."
         />
       )}
       {values.disableConntrack && guardsRouter && (

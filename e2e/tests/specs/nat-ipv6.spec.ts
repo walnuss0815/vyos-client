@@ -65,10 +65,10 @@ test('creates, changes and deletes NAT66 and NAT64 rules through real VyOS commi
   await choice(destination, 'Network group').fill('E2E-NETS')
   await choice(destination, 'MAC group').fill('!E2E-MACS')
   await choice(destination, 'Port group').fill('E2E-PORTS')
-  if (hasSourceGroups) {
-    await form.getByRole('button', { name: 'Source' }).click()
-    await choice(form.getByRole('group', { name: 'Source' }), 'Domain group').fill('E2E-NAMES')
-  }
+  await form.getByRole('button', { name: 'Source' }).click()
+  const sourceGroup = choice(form.getByRole('group', { name: 'Source' }), 'Domain group')
+  if (hasSourceGroups) await sourceGroup.fill('E2E-NAMES')
+  else await expect(sourceGroup).toHaveCount(0)
   await choice(form, 'Translation address').fill('masquerade')
   await text(form, 'Translation port').fill('40000-40010')
   await queue(form)

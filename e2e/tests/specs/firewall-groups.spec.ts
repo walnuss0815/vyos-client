@@ -139,6 +139,7 @@ test('creates, changes and deletes groups of all kinds and rules with countries 
     await addToList(form, 'AS numbers', '13335')
   } else {
     await chooseCountries(form, 'Source', 'FR')
+    await expect(choice(form, 'AS numbers')).toHaveCount(0)
   }
   await open(form, 'Remember addresses in a dynamic group')
   await choice(form, 'Add source to').fill('E2E-SEEN6')
@@ -172,7 +173,8 @@ test('creates, changes and deletes groups of all kinds and rules with countries 
     await options.getByLabel('MaxMind license key').fill(PASSWORD)
     await options.getByRole('checkbox', { name: 'Use the free database (GeoLite)' }).check()
     if (hasSource) await text(options, 'Download from address').fill('192.0.2.1')
-  }
+    else await expect(text(options, 'Download from address')).toHaveCount(0)
+  } else await expect(options.getByText('Source of the country database (GeoIP)')).toHaveCount(0)
   await queueSettings(options)
   await page.getByRole('link', { name: 'Groups', exact: true }).click()
   form = await addGroup(page, 'Remote group', 'E2E-LIST')
@@ -180,6 +182,7 @@ test('creates, changes and deletes groups of all kinds and rules with countries 
   const list = `10.0.2.2:${(lists.address() as AddressInfo).port}/list.txt`
   await text(form, 'Address of the list').fill(`http://e2e:${PASSWORD}@${list}`)
   if (hasInterval) await text(form, 'Load every').fill('12h')
+  else await expect(text(form, 'Load every')).toHaveCount(0)
   await queue(form)
   await commitPendingChanges(page)
 
@@ -188,7 +191,8 @@ test('creates, changes and deletes groups of all kinds and rules with countries 
   await expect(tableRow(page, /^E2E-OUTER/)).toContainText('all of E2E-INNER')
   await expect(tableRow(page, /^E2E-INNER/)).toContainText('group E2E-OUTER')
   await expect(tableRow(page, /^E2E-LIST/)).toContainText(`http://••••••••@${list}`)
-  await expect(tableRow(page, /^E2E-LIST/)).toContainText(hasInterval ? '12h' : 'default')
+  if (hasInterval) await expect(tableRow(page, /^E2E-LIST/)).toContainText('12h')
+  else await expect(page.getByRole('columnheader', { name: 'Interval' })).toHaveCount(0)
   await expect(tableRow(page, /^E2E-SEENIPv4/)).toContainText(`IPv4 rule 20 of ${NAME}IPv4 rule 30 of ${NAME}`)
   await expect(tableRow(page, /^E2E-SEEN6IPv6/)).toContainText(`IPv6 rule 10 of ${NAME}`)
   await expect.poll(() => logins.at(-1), { timeout: 30_000 }).toBe(`Basic ${btoa(`e2e:${PASSWORD}`)}`)

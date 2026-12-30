@@ -1,5 +1,7 @@
 import { Alert, Fieldset, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
+import { useIsSince } from '../../hooks/useIsSince'
+import { useRouterOptions } from '../../hooks/useRouterOptions'
 import { useRulesetNames } from '../../hooks/useRulesetNames'
 import { descriptionError, domainError, ipAddressError, ipv4Error, macError, portListError } from '../../lib/fieldChecks'
 import { isIpv6Match, isMacAddress } from '../../lib/firewallGroupForm'
@@ -75,7 +77,8 @@ export default function RuleForm({ rulesetRef, rule, rules, warning, onClose }: 
   const name = `${rulesetTitle(rulesetRef)} rule ${number}`
   const path = rulePath(rulesetRef, number)
   const ops = ruleFormToOps(path, family, rule?.raw, values)
-  const can = ruleAbilities(rulesetRef)
+  const can = ruleAbilities(rulesetRef, useRouterOptions().has)
+  const mixesCountries = !useIsSince(2026, 11)
   const hasGreKey = get(rule?.raw, GRE_KEY_PATH) !== undefined
   const needsGre = usesGre(values, hasGreKey)
   const { source, destination } = values
@@ -228,9 +231,9 @@ export default function RuleForm({ rulesetRef, rule, rules, warning, onClose }: 
             blocks={blocks}
             guardsRouter={!!warning}
           />
-          {source.countries.length > 0 && destination.countries.length > 0 && (
+          {mixesCountries && source.countries.length > 0 && destination.countries.length > 0 && (
             <Alert color="yellow" py="xs">
-              VyOS 2025.11 mixes up the countries of the source and the destination. Use two rules there.
+              This version of VyOS mixes up the countries of the source and the destination. Use two rules.
             </Alert>
           )}
           {can.isPolicy && <ConnectionFields {...fields} />}
@@ -293,11 +296,13 @@ type TextKey = { [K in keyof MatchFormValues]: MatchFormValues[K] extends string
 function MatchFields({ legend, family, can, values, onChange, blocks, guardsRouter }: MatchFieldsProps) {
   const isIpv6 = family === 'ipv6'
   const isBridge = family === 'bridge'
+  const rejectsRawFqdn = !useIsSince(2026, 11)
   const hasMac = can.has('macAddress')
   const isSet = (key: keyof MatchFormValues) => values[key] !== false && String(values[key]).trim() !== ''
   const field = (key: TextKey) => ({
     value: values[key],
     onChange: (value: string) => onChange({ ...values, [key]: value }),
+    hidden: !can.has(key),
   })
 
   function addressError() {
@@ -378,7 +383,7 @@ function MatchFields({ legend, family, can, values, onChange, blocks, guardsRout
               {...field('fqdn')}
               error={domainError(values.fqdn) ?? groupError('fqdn')}
               hint={`VyOS looks up its addresses after each firewall commit and then every 5 minutes, see Global Options. The rule matches nothing until it finds any.${
-                can.isRaw && can.has('inboundInterface') ? ' VyOS 2025.11 rejects it in this ruleset.' : ''
+                rejectsRawFqdn && can.isRaw && can.has('inboundInterface') ? ' This version of VyOS rejects it in this ruleset.' : ''
               }`}
             />
           )}
@@ -390,9 +395,7 @@ function MatchFields({ legend, family, can, values, onChange, blocks, guardsRout
               type="remote-group"
               {...field('remoteGroup')}
               error={groupError('remoteGroup')}
-              hint={`A list of addresses that VyOS loads from a web server, from Firewall > Groups.${
-                isIpv6 ? ' VyOS 2025.11 does not have this for IPv6 yet.' : ''
-              }`}
+              hint="A list of addresses that VyOS loads from a web server, from Firewall > Groups."
             />
           )}
           {can.has('dynamicGroup') && (
@@ -417,6 +420,7 @@ function MatchFields({ legend, family, can, values, onChange, blocks, guardsRout
         {can.has('countries') && (
           <GeoipFields
             values={values}
+            hasAsNumbers={can.has('asNumbers')}
             onChange={(changes) => onChange({ ...values, ...changes })}
             error={groupError(values.countries.length > 0 ? 'countries' : 'asNumbers')}
             blocks={blocks}
@@ -424,7 +428,7 @@ function MatchFields({ legend, family, can, values, onChange, blocks, guardsRout
           />
         )}
         <OptionalFieldset
-          legend={hasMac ? `MAC address${can.has('macAddressMask') ? ' and masks' : ''}` : 'Address mask'}
+          legend={hasMac ? `MAC address${can.has('macAddressMask') || can.has('addressMask') ? ' and masks' : ''}` : 'Address mask'}
           empty={!values.macAddress && !values.macAddressMask && !values.macGroup && !values.addressMask}
         >
           <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs" verticalSpacing="xs">
@@ -451,7 +455,7 @@ function MatchFields({ legend, family, can, values, onChange, blocks, guardsRout
                   macError(values.macAddressMask) ??
                   (values.macAddressMask.trim() && !values.macAddress.trim() && 'Needs a MAC address.')
                 }
-                hint="Which part of the MAC address has to match: ff:ff:ff:00:00:00 for all devices of a manufacturer. VyOS 2025.11 does not have this yet."
+                hint="Which part of the MAC address has to match: ff:ff:ff:00:00:00 for all devices of a manufacturer."
               />
             )}
             {can.has('addressMask') && (

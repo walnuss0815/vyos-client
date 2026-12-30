@@ -6,7 +6,7 @@ import { beforeEach, expect, it } from 'vitest'
 import { get } from '../../lib/queuedRows'
 import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import VppAclsPage from './VppAclsPage'
 import VppCgnatPage from './VppCgnatPage'
 import VppInterfacePage from './VppInterfacePage'
@@ -403,4 +403,12 @@ it('asks for a card if other parts of VPP are queued first', async () => {
   queueChanges([{ op: 'set', path: ['vpp', 'nat', 'cgnat', 'rule', '10'] }], { kind: 'new', text: 'x' })
   open('cgnat')
   expect(await screen.findByText('Add a network card for VPP on the page Overview.')).toBeInTheDocument()
+})
+
+it('has no MAC address for a loopback interface on a router without the option', async () => {
+  routerHas([...['address', 'mtu', 'description'].map((option) => `interfaces vpp loopback * ${option}`), 'vpp settings'])
+  open('interfaces/loopback')
+  await userEvent.click((await screen.findAllByRole('button', { name: 'Add loopback interface' }))[0])
+  expect(field('MTU')).toBeInTheDocument()
+  expect(screen.queryByLabelText('MAC address')).not.toBeInTheDocument()
 })

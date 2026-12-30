@@ -8,6 +8,7 @@ import DisableAction from '../../components/DisableAction'
 import LoadState from '../../components/LoadState'
 import Nat64RuleForm from '../../components/nat/Nat64RuleForm'
 import RowAction from '../../components/RowAction'
+import { useIsSince } from '../../hooks/useIsSince'
 import { useNat64Rules } from '../../hooks/useNat64Rules'
 import { useServiceConfig } from '../../hooks/useServiceConfig'
 import { keptEntries } from '../../lib/formFields'
@@ -28,6 +29,7 @@ function summarizePool({ address, port, tcp, udp, icmp, disabled }: Nat64Pool) {
 
 export default function Nat64Page() {
   const { rules, loaded, isError } = useNat64Rules()
+  const acceptsSeveral = !useIsSince(2026, 11)
   // See NATRuleList.
   const [form, setForm] = useState<{ rule?: Nat64Rule }>()
 
@@ -43,8 +45,8 @@ export default function Nat64Page() {
       <LoadState loaded={loaded} isError={isError} error="Failed to load NAT64 configuration.">
         {kept.length > 1 && (
           <Alert color="yellow" py="xs" mb="md">
-            The router can only run one NAT64 rule, even if the others are disabled. Newer versions of VyOS reject a second
-            one, in older ones it does nothing. Delete all but one.
+            The router can only run one NAT64 rule, even if the others are disabled.{' '}
+            {acceptsSeveral ? 'A second one does nothing.' : 'VyOS rejects a second one.'} Delete all but one.
           </Alert>
         )}
         {active && (

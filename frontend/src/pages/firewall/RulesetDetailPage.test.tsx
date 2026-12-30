@@ -8,7 +8,7 @@ import { invalidateConfigQueries } from '../../lib/invalidateConfigQueries'
 import { MASK_PLACEHOLDER } from '../../lib/masking'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import RulesetDetailPage from './RulesetDetailPage'
 
 const FIREWALL = {
@@ -793,5 +793,60 @@ describe('raw and bridge rulesets', () => {
       { op: 'set', path: rulePath('40', 'action'), value: 'offload' },
       { op: 'set', path: rulePath('40', 'offload-target'), value: 'FAST' },
     ])
+  })
+})
+
+describe('on a router without some options', () => {
+  const RULE = ['action', 'description', 'ipsec match-ipsec-in', 'connection-status nat', 'conntrack-helper', 'log']
+  const MATCH = ['address', 'address-mask', 'geoip country-code', 'group domain-group', 'mac-address']
+  const has = (ruleset: string, ...others: string[]) =>
+    routerHas(
+      [...RULE, ...MATCH.map((option) => `source ${option}`), ...others]
+        .map((option) => `firewall ${ruleset} rule * ${option}`)
+        .concat(`firewall ${ruleset} default-action`),
+    )
+
+  it('leaves out their fields in a rule', async () => {
+    has('ipv6 name *')
+    await open('ipv6/custom/V6')
+    await click('Add rule')
+    expect(drawer().queryByLabelText('Remember the last match')).not.toBeInTheDocument()
+    expect(drawer().getByLabelText('Log matches')).toBeInTheDocument()
+    await click('IPsec, NAT and other matches')
+    expect(drawer().queryByLabelText('Look up a route for')).not.toBeInTheDocument()
+    expect(drawer().queryByLabelText('Route type')).not.toBeInTheDocument()
+    expect(choice('Came through IPsec')).toBeInTheDocument()
+
+    await click('Source')
+    expect(drawer().queryByLabelText('Remote group')).not.toBeInTheDocument()
+    expect(choice('Domain group')).toBeInTheDocument()
+    await click('Countries (GeoIP)')
+    expect(drawer().queryByLabelText('AS numbers')).not.toBeInTheDocument()
+    expect(choice('Countries')).toBeInTheDocument()
+    await click('MAC address and masks')
+    expect(drawer().queryByLabelText('MAC address mask')).not.toBeInTheDocument()
+    expect(field('MAC address')).toBeInTheDocument()
+    expect(field('Address mask')).toBeInTheDocument()
+  })
+
+  it('goes by the options of this ruleset', async () => {
+    has('ipv4 forward filter', 'last-used', 'source group remote-group')
+    await open()
+    expect(screen.queryByLabelText("Don't track connections")).not.toBeInTheDocument()
+    expect(choice('Default action')).toBeInTheDocument()
+    await click('Add rule')
+    expect(drawer().getByLabelText('Remember the last match')).toBeInTheDocument()
+    await click('Source')
+    expect(choice('Remote group')).toBeInTheDocument()
+  })
+
+  it('can add a rule, and leaves alone what has no field', async () => {
+    has('ipv4 forward filter')
+    load({ ipv4: { forward: { filter: { rule: { '10': { action: 'accept', 'last-used': {} } } } } } })
+    await open()
+    await click('Edit IPv4 ruleset forward rule 10')
+    await fill(field('Description'), 'web')
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([{ op: 'set', path: rulePath('10', 'description'), value: 'web' }])
   })
 })

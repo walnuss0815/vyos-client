@@ -49,7 +49,7 @@ export function BridgePorts({ members }: { members: BridgeMember[] }) {
   )
 }
 
-export function BridgeFields({ name, values, update, submitted }: TypeFieldsProps<BridgeValues>) {
+export function BridgeFields({ name, values, update, submitted, hasField }: TypeFieldsProps<BridgeValues>) {
   const interfaces = useInterfaceNames().filter((other) => other !== name && other !== 'lo')
   const vlans = useQueuedConfig('interfaces')
     .rows(
@@ -185,7 +185,8 @@ export function BridgeFields({ name, values, update, submitted }: TypeFieldsProp
                   label="Don't learn addresses"
                   value={member.noLearning}
                   onChange={(noLearning) => change({ noLearning })}
-                  hint="Then packets for the devices behind this port go to all ports. Rarely useful. VyOS 2025.11 does not have this option."
+                  hidden={!hasField(member, 'noLearning')}
+                  hint="Then packets for the devices behind this port go to all ports. Rarely useful."
                 />
               </Group>
             </Stack>

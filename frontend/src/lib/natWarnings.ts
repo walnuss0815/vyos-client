@@ -5,11 +5,13 @@ import type { NATRuleFormValues } from './natRuleForm'
 import type { NATRuleKind } from './natTypes'
 
 /** What a rule would do that is hardly meant, although VyOS accepts it.
- * `location` is the address of this app in the browser. */
+ * `location` is the address of this app in the browser, and `isOld` whether VyOS
+ * is from before 2026.11. */
 export function natWarnings(
   kind: NATRuleKind,
   values: NATRuleFormValues,
   location: Pick<Location, 'hostname' | 'port'>,
+  isOld: boolean,
 ): string[] {
   const { source, destination, disabled, exclude, interfaceName } = values
   if (disabled || exclude) return []
@@ -18,7 +20,7 @@ export function natWarnings(
   const address = values.translationAddress.trim()
   const port = values.translationPort.trim()
   const lockout = !isSource && translates(values) && canCatchApp(isIpv6, values, location) && lockoutWarning(isIpv6)
-  if (!isIpv6) return [lockout, balanceWarning(values)].filter((warning) => typeof warning === 'string')
+  if (!isIpv6) return [lockout, balanceWarning(values, isOld)].filter((warning) => typeof warning === 'string')
 
   const from = (isSource ? source : destination).address.trim()
   const [length, newLength] = [prefixLength(from), prefixLength(address)]
@@ -47,15 +49,18 @@ const translates = ({ translationAddress, translationPort, redirectPort, backend
 const lockoutWarning = (isIpv6: boolean) =>
   `If you reach this app over ${isIpv6 ? 'IPv6' : 'IPv4'}, the rule can also forward your own connection, and you lose access. Limit it to other addresses or ports, or use Safe apply for the commit.`
 
-/** Older versions write a rule that nftables rejects then. */
-function balanceWarning(values: NATRuleFormValues) {
+/** Versions before 2026.11 write a rule that nftables rejects then. */
+function balanceWarning(values: NATRuleFormValues, isOld: boolean) {
   if (values.backends.length === 0) return
   const broken = 'If there was no NAT before, it then rejects all NAT rules until a restart.'
   if (values.translationAddress.trim() || values.redirectPort.trim()) {
-    return `Next to load balancing, VyOS ignores the translation address and the redirect, and VyOS 2025.11 rejects the commit. ${broken}`
+    return isOld
+      ? `This version of VyOS rejects load balancing with a translation address or a redirect. ${broken}`
+      : 'Next to load balancing, VyOS ignores the translation address and the redirect.'
   }
+  if (!isOld) return
   if (values.translationPort.trim() || values.addressMapping === 'persistent' || values.portMapping === 'random') {
-    return `VyOS 2025.11 rejects load balancing with a translation port or a mapping. ${broken}`
+    return `This version of VyOS rejects load balancing with a translation port or a mapping. ${broken}`
   }
 }
 

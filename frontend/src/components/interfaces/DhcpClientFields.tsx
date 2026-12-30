@@ -1,6 +1,7 @@
 import { Alert, Anchor, SimpleGrid, Stack, Text } from '@mantine/core'
 import { Link } from 'react-router-dom'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
+import { useIsSince } from '../../hooks/useIsSince'
 import { domainError, duidError, ipv4Error, numberError } from '../../lib/fieldChecks'
 import { fieldOf, type HasField } from '../../lib/formFields'
 import {
@@ -34,6 +35,7 @@ interface DhcpClientFieldsProps {
  * what fits the addresses of the interface, and what is set. */
 export default function DhcpClientFields({ values, update, submitted, hasField, isPppoe }: DhcpClientFieldsProps) {
   const { addresses, autoconf, prefixRequests } = values
+  const needsAutoconf = !useIsSince(2026, 11)
   const field = fieldOf<InterfaceOptions>({ values, update: (key, value) => update({ [key]: value }), hasField })
   const isEmpty = (...keys: (keyof InterfaceOptions)[]) => keys.every((key) => !values[key] || !values[key].toString())
 
@@ -125,7 +127,9 @@ export default function DhcpClientFields({ values, update, submitted, hasField, 
         <Alert color="yellow" py="xs">
           DHCPv6 gives the router no route to the internet. Most connections also need "Get an address by itself (SLAAC)"
           in the IPv6 options below.
-          {isPppoe && ' On older versions of VyOS, PPPoE has no IPv6 at all without it, and a connection that already exists has to be deleted and added again to get it.'}
+          {isPppoe &&
+            needsAutoconf &&
+            ' In this version of VyOS, PPPoE has no IPv6 at all without it, and a connection that already exists has to be deleted and added again to get it.'}
         </Alert>
       )}
       {(dhcpv6 || hasRequests || !noDhcpv6Options) && (

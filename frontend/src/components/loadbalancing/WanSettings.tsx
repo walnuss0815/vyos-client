@@ -34,7 +34,7 @@ export default function WanSettings({ settings }: { settings: QueuedNode<Setting
             <CheckField
               label="Specific routes first"
               {...field('onlyDefaultRoute')}
-              hint="Only balances traffic that would use the default route. Older versions of VyOS don't have this option."
+              hint="Only balances traffic that would use the default route."
             />
             <CheckField
               label="Sticky incoming connections"

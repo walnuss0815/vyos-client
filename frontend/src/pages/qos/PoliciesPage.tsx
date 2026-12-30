@@ -41,7 +41,8 @@ function watchedInterfaces(qos: unknown) {
 }
 
 export default function PoliciesPage() {
-  const { policies, committed, problems, isChecked, usersOfPolicy, policyWarning, loaded, isError } = useQosConfig()
+  const { policies, committed, problems, isChecked, usersOfPolicy, policyToOps, policyWarning, loaded, isError } =
+    useQosConfig()
   const status = useQosStatus(watchedInterfaces(committed))
   const [form, setForm] = useState<{ policy?: QosPolicy }>()
 
@@ -120,6 +121,7 @@ export default function PoliciesPage() {
           policy={form.policy}
           policies={policies}
           isChecked={isChecked}
+          toOps={policyToOps}
           onClose={() => setForm(undefined)}
         />
       )}

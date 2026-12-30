@@ -1,6 +1,7 @@
 import { Fieldset, NativeSelect, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
+import { useOps } from '../../hooks/useOps'
 import { descriptionError, newNameError } from '../../lib/fieldChecks'
 import { keptEntries } from '../../lib/formFields'
 import {
@@ -55,7 +56,7 @@ export default function GroupForm({ group, groups, onClose }: GroupFormProps) {
 
   const name = nameInput.trim()
   const target = `${GROUP_TYPE_LABELS[type]} ${name}`
-  const ops = groupToOps(type, name, group, values)
+  const { ops, hasField } = useOps(() => groupToOps(type, name, group, values))
   const sameType = groups.filter((other) => other.type === type)
   const existing = keptEntries(sameType)
   const { description, members, includes, url, interval } = values
@@ -113,8 +114,9 @@ export default function GroupForm({ group, groups, onClose }: GroupFormProps) {
                   placeholder="Default (as in Global Options, 5m)"
                   value={interval}
                   onChange={(value) => update({ interval: value })}
+                  hidden={!hasField(values, 'interval')}
                   error={intervalError(interval)}
-                  hint="Like 30m, 4h or 1d. Many lists ask you to load them only once an hour or less. VyOS 2025.11 does not have this yet."
+                  hint="Like 30m, 4h or 1d. Many lists ask you to load them only once an hour or less."
                 />
               </>
             )}

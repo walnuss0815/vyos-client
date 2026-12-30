@@ -29,7 +29,7 @@ type Props = TypeFieldsProps<TunnelValues>
 
 const KIND_LABELS = Object.fromEntries(Object.entries(TUNNEL_KINDS).map(([kind, { label }]) => [kind, label]))
 
-function useTunnelFields({ name, values, update, submitted }: Props) {
+function useTunnelFields({ name, values, update, submitted, hasField }: Props) {
   const { rows } = useQueuedConfig('interfaces')
   const others = keptEntries(
     rows(
@@ -44,6 +44,7 @@ function useTunnelFields({ name, values, update, submitted }: Props) {
     value: values[key],
     onChange: (value: TunnelValues[K]) => update({ [key]: value } as Partial<TunnelValues>),
     error: errors[key as keyof typeof errors] ?? missing[key as keyof typeof missing],
+    hidden: !hasField(values, key),
   })
 }
 

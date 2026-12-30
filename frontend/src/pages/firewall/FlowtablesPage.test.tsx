@@ -1,10 +1,10 @@
-import { screen, within } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, expect, it } from 'vitest'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import FlowtablesPage from './FlowtablesPage'
 
 const FIREWALL = {
@@ -77,4 +77,14 @@ it('names what uses a flowtable before it deletes it', async () => {
   await click('Delete')
   expect(queuedOps()).toEqual([{ op: 'delete', path: ['firewall', 'flowtable', 'IDLE'] }])
   expect(screen.getByText('Still in use')).toBeInTheDocument()
+})
+
+it('names the setting for established connections only if the router has it', async () => {
+  expect(screen.getByText(/or the setting for established connections in/)).toBeInTheDocument()
+  cleanup()
+  routerHas(['firewall flowtable * interface'])
+  renderWithProviders(<FlowtablesPage />)
+  await screen.findByText('Internet')
+  expect(screen.queryByText(/setting for established connections/)).not.toBeInTheDocument()
+  expect(screen.getByText(/ruleset forward\s*, to send connections there/)).toBeInTheDocument()
 })

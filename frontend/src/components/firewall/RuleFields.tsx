@@ -1,5 +1,6 @@
 import { Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useFlowtableNames } from '../../hooks/useFlowtableNames'
+import { useIsSince } from '../../hooks/useIsSince'
 import { numberError } from '../../lib/fieldChecks'
 import {
   blankRuleFormValues,
@@ -25,8 +26,6 @@ import SecretField from '../SecretField'
 import SelectField from '../SelectField'
 import SuggestField from '../SuggestField'
 import TextField from '../TextField'
-
-const NOT_IN_OLDEST = 'VyOS 2025.11 does not have this yet.'
 
 const STATES = ['established', 'related', 'new', 'invalid']
 const TCP_FLAGS = ['syn', 'ack', 'fin', 'rst', 'psh', 'urg', 'ecn', 'cwr']
@@ -78,8 +77,12 @@ export interface RuleFieldsProps {
   submitted?: boolean
 }
 
-const fieldsOf = ({ values, onChange }: RuleFieldsProps) =>
-  fieldOf<RuleFormValues>({ values, update: (key, value) => onChange({ [key]: value }) })
+const fieldsOf = ({ can, values, onChange }: RuleFieldsProps) =>
+  fieldOf<RuleFormValues>({
+    values,
+    update: (key, value) => onChange({ [key]: value }),
+    hasField: (_, key) => can.has(key as Parameters<RuleAbilities['has']>[0]),
+  })
 
 const BLANK = blankRuleFormValues()
 const isBlank = (values: RuleFormValues, keys: (keyof RuleFormValues)[]) =>
@@ -324,6 +327,7 @@ const TIMEOUT_HINT =
 export function AddToGroupFields(props: RuleFieldsProps) {
   const { family, can, values } = props
   const field = fieldsOf(props)
+  const mixesUpSides = !useIsSince(2026, 11)
   if (!can.has('addSourceTo')) return
 
   const type = family === 'ipv6' ? 'dynamic-ipv6-address-group' : 'dynamic-address-group'
@@ -360,7 +364,7 @@ export function AddToGroupFields(props: RuleFieldsProps) {
             label="Add destination to"
             {...field('addDestinationTo')}
             error={groupError(values.addDestinationTo, values.addDestinationFor)}
-            hint="VyOS 2025.11 adds the source here too, by mistake."
+            hint={mixesUpSides ? 'By mistake, this version of VyOS adds the source instead if you enter no time.' : undefined}
           />
           <TextField
             label="Remove destination after"
@@ -379,6 +383,7 @@ export function LimitFields(props: RuleFieldsProps) {
   const { can, values, onChange } = props
   const field = fieldsOf(props)
   const hasRecent = !!(values.recentCount.trim() || values.recentTime)
+  const missesMidnight = !useIsSince(2026, 11)
 
   function rateError() {
     const rate = values.limitRate.trim()
@@ -469,7 +474,9 @@ export function LimitFields(props: RuleFieldsProps) {
             placeholder="18:00"
             {...field('stopTime')}
             error={timeError(values.stopTime)}
-            hint="With an end date, the time on that day. Otherwise every day. In VyOS 2025.11, a daily time that goes past midnight never matches: use two rules there."
+            hint={`With an end date, the time on that day. Otherwise every day.${
+              missesMidnight ? ' In this version of VyOS, a daily time that goes past midnight never matches: use two rules.' : ''
+            }`}
           />
         </SimpleGrid>
         <CheckGroupField
@@ -715,7 +722,7 @@ export function OtherMatchFields(props: RuleFieldsProps) {
 
   return (
     <OptionalFieldset
-      legend={can.has('routeLookup') ? `${parts.join(', ')} and other matches` : parts.join(' and ')}
+      legend={can.has('routeLookup') || can.has('conntrackHelper') ? `${parts.join(', ')} and other matches` : parts.join(' and ')}
       empty={isBlank(values, [
         'ipsecIn',
         'noIpsecIn',
@@ -777,7 +784,7 @@ export function OtherMatchFields(props: RuleFieldsProps) {
               value={values.routeLookup.join(', ')}
               onChange={(lookup) => onChange({ routeLookup: lookup ? [lookup] : [] })}
               error={submitted && values.routeType && values.routeLookup.length === 0 && 'Choose an address.'}
-              hint={`Matches by what the routing table knows about the address. ${NOT_IN_OLDEST}`}
+              hint="Matches by what the routing table knows about the address."
             />
             <SuggestField
               label="Route type"
@@ -1016,7 +1023,7 @@ export function RuleStateFields(props: RuleFieldsProps) {
           <CheckField
             label="Remember the last match"
             {...field('lastUsed')}
-            hint={`"show firewall detail" on the command line then says when the rule last matched. ${NOT_IN_OLDEST}`}
+            hint='"show firewall detail" on the command line then says when the rule last matched.'
           />
         )}
         <CheckField label="Disable this rule" {...field('disabled')} />

@@ -81,11 +81,11 @@ test('creates, changes and deletes a container and its network through real VyOS
   // Its other settings, before the first commit.
   await page.getByRole('link', { name: CONTAINER }).click()
   let form = settingsForm(page, `container ${CONTAINER}`)
-  await form.getByRole('button', { name: 'Health check' }).click()
   if (hasHealthCheck) {
+    await form.getByRole('button', { name: 'Health check' }).click()
     await textField(form, 'Check command').fill('curl -f http://localhost')
     await textField(form, 'Interval in seconds').fill('30')
-  }
+  } else await expect(form.getByText('Health check')).toHaveCount(0)
   await form.getByRole('button', { name: 'Program' }).click()
   await textField(form, 'Command').fill('sleep 60')
   await textField(form, 'Host name').fill('e2e-host')
@@ -99,7 +99,7 @@ test('creates, changes and deletes a container and its network through real VyOS
     await form.getByRole('button', { name: 'Limits and log' }).click()
     await textField(form, 'Time to stop in seconds').fill('20')
     await form.getByRole('checkbox', { name: "Share the router's control groups" }).check()
-  }
+  } else await expect(form.getByRole('checkbox', { name: /control groups|Belongs to the user/ })).toHaveCount(0)
   const label = await addEntry(form, 'label')
   await textField(label, 'Name').fill('com.example.team')
   await textField(label, 'Value').fill('network')
@@ -164,7 +164,9 @@ test('creates, changes and deletes a container and its network through real VyOS
   await page.getByRole('link', { name: CONTAINER }).click()
   await expect(textField(form, 'MAC address')).toHaveValue('02:00:00:00:e2:e1')
   await expect(form.getByRole('button', { name: 'Remove 192.0.2.53' })).toBeVisible()
-  await expect(form.getByRole('button', { name: 'Health check' })).toHaveAttribute('aria-expanded', 'false')
+  if (hasHealthCheck) {
+    await expect(form.getByRole('button', { name: 'Health check' })).toHaveAttribute('aria-expanded', 'false')
+  }
   await expect(form.getByRole('group', { name: 'volume 1' })).toHaveCount(0)
 
   await page.getByRole('button', { name: `Delete container ${CONTAINER}` }).click()

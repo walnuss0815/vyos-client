@@ -1,5 +1,6 @@
 import { Alert, Stack } from '@mantine/core'
 import { useGeoipDatabase } from '../../hooks/useGeoipDatabase'
+import { useIsSince } from '../../hooks/useIsSince'
 import { numberError } from '../../lib/fieldChecks'
 import type { MatchFormValues } from '../../lib/firewallTypes'
 import CheckField from '../CheckField'
@@ -9,6 +10,8 @@ import OptionalFieldset from '../OptionalFieldset'
 
 interface GeoipFieldsProps {
   values: MatchFormValues
+  /** Whether the router can match AS numbers. */
+  hasAsNumbers: boolean
   onChange: (values: Partial<MatchFormValues>) => void
   /** Why it can't be combined with the other conditions, if so. */
   error?: string | false
@@ -19,10 +22,11 @@ interface GeoipFieldsProps {
 }
 
 /** Countries and AS numbers that a side of a rule matches. */
-export default function GeoipFields({ values, onChange, error, blocks, guardsRouter }: GeoipFieldsProps) {
+export default function GeoipFields({ values, hasAsNumbers, onChange, error, blocks, guardsRouter }: GeoipFieldsProps) {
   const { countries, asNumbers, geoipInverse } = values
   const isUsed = countries.length + asNumbers.length > 0
   const { data: database } = useGeoipDatabase(isUsed)
+  const downloadsWithCommit = !useIsSince(2026, 2)
 
   // Without any of them, VyOS ignores the inversion, and the rule matches all
   // addresses.
@@ -42,11 +46,12 @@ export default function GeoipFields({ values, onChange, error, blocks, guardsRou
         <ListField
           label="AS numbers"
           placeholder="any"
+          hidden={!hasAsNumbers}
           value={asNumbers}
           onChange={(value) => choose({ countries, asNumbers: value })}
           check={(value) => numberError(value, 1, 4294967294)}
           error={asNumbers.length > 0 && (countries.length > 0 ? "Can't be combined with countries." : error)}
-          hint="All addresses of a provider or company, such as 13335 for Cloudflare. VyOS 2025.11 does not have this yet."
+          hint="All addresses of a provider or company, such as 13335 for Cloudflare."
         />
         {(isUsed || geoipInverse) && (
           <CheckField
@@ -65,8 +70,8 @@ export default function GeoipFields({ values, onChange, error, blocks, guardsRou
         {isUsed && database?.present === false && (
           <Alert color="yellow" py="xs">
             The router has no country database, so the rule matches {geoipInverse ? 'all addresses' : 'nothing'}. VyOS
-            2025.11 downloads one with the commit. Newer versions do on Monday at 4:30, or with "update geoip" on the
-            command line.
+            downloads one{' '}
+            {downloadsWithCommit ? 'with the commit.' : 'on Monday at 4:30, or with "update geoip" on the command line.'}
           </Alert>
         )}
       </Stack>

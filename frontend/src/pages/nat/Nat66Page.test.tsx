@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { describeEntry } from '../../lib/describeChanges'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import Nat66Page from './Nat66Page'
 
 const NAT66 = {
@@ -160,4 +160,12 @@ describe('a destination rule', () => {
       ]),
     )
   })
+})
+
+it('has no groups for the source on a router without them', async () => {
+  routerHas(['source prefix', 'source port', 'destination group'].map((option) => `nat66 source rule * ${option}`))
+  await open('Edit source NAT66 rule 10')
+  expect(group('Source').getByRole('textbox', { name: 'Port' })).toBeInTheDocument()
+  expect(group('Source').queryByRole('combobox')).not.toBeInTheDocument()
+  expect(group('Destination').getAllByRole('combobox')).toHaveLength(5)
 })

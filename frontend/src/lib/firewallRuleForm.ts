@@ -1,6 +1,6 @@
 import { fieldOps, multiValueDiffOps, readFields, type FieldPaths, type Secret } from './configOps'
 import { child, isRecord } from './configTree'
-import { BLANK_MATCH, hasOtherOptions, matchPaths, rulesetPath, type RulesetRef } from './firewallParse'
+import { BLANK_MATCH, hasOtherOptions, matchPaths, rulePath, rulesetPath, type RulesetRef } from './firewallParse'
 import type { FirewallRule, MatchFormValues, RuleFamily } from './firewallTypes'
 import { applyOp, get, startsWith } from './queuedRows'
 import { isRuleMoveQueued, moveRuleOps } from './ruleOrder'
@@ -423,8 +423,29 @@ const NOT_IN_POLICY: RuleOption[] = [
   'addSourceTo',
 ]
 
-/** Of options that only exist together, the first stands for all of them. */
-export function ruleAbilities({ kind, id, family }: RulesetRef): RuleAbilities {
+/** Where the router has an option, for a source or destination both places. */
+function placesOf(ref: RulesetRef, option: RuleOption): string[][] {
+  const own = (OPTION_PATHS[ref.family] as Partial<Record<RuleOption, string[]>>)[option]
+  if (own) return [rulePath(ref, '*', ...own)]
+  const match = (matchPaths(ref.family) as Partial<Record<RuleOption, string[]>>)[option]
+  return match ? ['source', 'destination'].map((side) => rulePath(ref, '*', side, ...match)) : []
+}
+
+/** Of options that only exist together, the first stands for all of them.
+ * `hasOption` tells what the router has, see useRouterOptions. */
+export function ruleAbilities(ref: RulesetRef, hasOption: (path: string[]) => boolean = () => true): RuleAbilities {
+  const abilities = abilitiesOf(ref)
+  return {
+    ...abilities,
+    has(option) {
+      const places = placesOf(ref, option)
+      return abilities.has(option) && (places.length === 0 || places.some(hasOption))
+    },
+  }
+}
+
+/** The same for a router that has all options. */
+function abilitiesOf({ kind, id, family }: RulesetRef): RuleAbilities {
   const without = (options: RuleOption[]) => (option: RuleOption) => !options.includes(option)
   if (kind === 'policy') {
     return {
