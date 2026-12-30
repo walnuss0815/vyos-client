@@ -9,6 +9,8 @@ interface DeleteActionProps {
   row: { queued?: QueuedStatus }
   /** The full config path of the row's own node. */
   path: string[]
+  /** A node to delete too, because it is empty without the row. */
+  emptyParent?: string[]
   /** What the row is, such as "VRF mgmt". */
   target: string
   /** What stops working without it, such as access to this app. Asks first. */
@@ -21,13 +23,13 @@ interface DeleteActionProps {
 
 /** The delete button of a DataTable row. A new row is dropped from the
  * queue, and a row queued for deletion gets an undo button instead. */
-export default function DeleteAction({ row, path, target, warning, warnNew, disabled }: DeleteActionProps) {
+export default function DeleteAction({ row, path, emptyParent, target, warning, warnNew, disabled }: DeleteActionProps) {
   const [asking, setAsking] = useState(false)
   const asksFirst = warning && row.queued !== 'deleted' && (warnNew || row.queued !== 'new')
 
   function toggle() {
     setAsking(false)
-    toggleDeletion(row.queued, path, target)
+    toggleDeletion(row.queued, path, target, emptyParent)
   }
 
   return (

@@ -3,6 +3,7 @@ package vyos_test
 import (
 	"context"
 	"errors"
+	"net/netip"
 	"reflect"
 	"testing"
 
@@ -66,10 +67,32 @@ Routing entry for 0.0.0.0/0
     192.0.2.1, via eth0, weight 1
 `: {"192.0.2.1", "198.51.100.1"},
 		"Routing entry for 0.0.0.0/0\n  * directly connected, pppoe0, weight 1\n": {},
+		// A recursive route: only the resolved gateway is a neighbor.
+		"Routing entry for 0.0.0.0/0\n    203.0.113.9 (recursive), weight 1\n  *   192.0.2.1, via eth0, weight 1\n": {"192.0.2.1"},
 	} {
 		fake.ShowOutputs["ip route 0.0.0.0/0"] = answer
 		if got, err := c.ShowDefaultGateways(context.Background()); err != nil || !reflect.DeepEqual(got, want) {
 			t.Errorf("%q: got %v, %v, want %v", answer, got, err, want)
+		}
+	}
+}
+
+func TestShowRouteTo(t *testing.T) {
+	fake, c := newNeighborClient(t)
+	fake.ShowOutputs["ip route 10.20.0.7"] = "Routing entry for 10.20.0.0/16\n  Known via \"static\", distance 1, metric 0, best\n  * 192.0.2.9, via eth1, weight 1\n"
+	fake.ShowOutputs["ip route 10.30.0.7"] = "% Network not in table\n"
+	fake.ShowOutputs["ipv6 route 2001:db8::7"] = "Routing entry for 2001:db8::/32\n  * fe80::1, via eth1, weight 1\n"
+	for address, want := range map[string]struct {
+		network  string
+		gateways []string
+	}{
+		"10.20.0.7":       {"10.20.0.0/16", []string{"192.0.2.9"}},
+		"10.30.0.7":       {"", []string{}},
+		"2001:db8::7%eth": {"2001:db8::/32", []string{}},
+	} {
+		network, gateways, err := c.ShowRouteTo(context.Background(), netip.MustParseAddr(address))
+		if err != nil || network != want.network || !reflect.DeepEqual(gateways, want.gateways) {
+			t.Errorf("%s: got %q %v, %v, want %+v", address, network, gateways, err, want)
 		}
 	}
 }

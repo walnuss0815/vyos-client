@@ -67,7 +67,14 @@ it('knows what VyOS needs', () => {
   expect(errors({ name: '2001:db8::2' })).toEqual(['sourceAddress'])
   expect(errors({ name: '2001:db8::2' }, false)).toEqual([])
   expect(errors({ name: 'fe80::2', sourceAddress: 'fe80::1' })).toEqual(['sourceInterface'])
+  expect(errors({ name: 'fe80::2', sourceAddress: 'fe80::1', multihop: true })).toEqual(['multihop'])
   expect(errors({ sourceAddress: '2001:db8::1' })).toEqual(['sourceAddress'])
+})
+
+it('accepts any VRF as long as they are not known', () => {
+  const peer = { ...BLANK_BFD_PEER, name: '192.0.2.2', vrf: 'red' }
+  expect(bfdPeerErrors(peer, { profiles: [], submitted: true }).vrf).toBeUndefined()
+  expect(bfdPeerErrors(peer, { profiles: [], vrfs: ['default'], submitted: true }).vrf).toBeDefined()
 })
 
 it('calculates when a loss is noticed', () => {
@@ -75,6 +82,9 @@ it('calculates when a loss is noticed', () => {
   expect(bfdDetectionTime(BLANK_BFD_PEER)).toBe(900)
   expect(bfdDetectionTime(BLANK_BFD_PEER, slow)).toBe(2700)
   expect(bfdDetectionTime({ ...BLANK_BFD_PEER, transmit: '100', multiplier: '5' }, slow)).toBe(1500)
+  // For the routing service, the defaults of a peer are not set.
+  expect(bfdDetectionTime({ ...BLANK_BFD_PEER, receive: '300', transmit: '300', multiplier: '3' }, slow)).toBe(2700)
+  expect(bfdDetectionTime({ ...BLANK_BFD_PEER, multiplier: '3' }, { ...BLANK_BFD_PEER, multiplier: '9' })).toBe(2700)
   expect(bfdDetectionTime({ ...BLANK_BFD_PEER, transmit: 'x' })).toBeUndefined()
 })
 

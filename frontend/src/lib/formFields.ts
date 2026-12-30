@@ -22,9 +22,10 @@ export function keptEntries<T extends { queued?: string }>(entries: T[]): T[] {
   return entries.filter((entry) => entry.queued !== 'deleted')
 }
 
-/** What is wrong with the name of something that has to exist. */
-export function missingError(value: string, names: string[], noun: string): string | undefined {
-  return value && !names.includes(value) ? `There is no ${noun} ${value}.` : undefined
+/** What is wrong with the name of something that has to exist. Nothing as long
+ * as the `names` aren't known. */
+export function missingError(value: string, names: string[] | undefined, noun: string): string | undefined {
+  return value && names && !names.includes(value) ? `There is no ${noun} ${value}.` : undefined
 }
 
 /** Changes several fields of a SettingsForm at once. */

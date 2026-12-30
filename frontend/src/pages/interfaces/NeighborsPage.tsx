@@ -12,6 +12,7 @@ import QueuedBadge from '../../components/QueuedBadge'
 import RowAction from '../../components/RowAction'
 import Section from '../../components/Section'
 import TextField from '../../components/TextField'
+import { useAccessAddresses } from '../../hooks/useAccessAddresses'
 import { useInterfaces } from '../../hooks/useInterfaces'
 import { useLiveState } from '../../hooks/useLiveState'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
@@ -86,6 +87,7 @@ export default function NeighborsPage() {
   const ipv4 = useNeighbors('ipv4')
   const ipv6 = useNeighbors('ipv6')
   const config = useQueuedConfig('protocols')
+  const access = useAccessAddresses()
   const queryClient = useQueryClient()
   const [form, setForm] = useState<ArpForm>()
   const hasBridge = !!useInterfaces().data?.some(({ name }) => isBridgeInterface(name))
@@ -100,6 +102,10 @@ export default function NeighborsPage() {
   const proxies = config.rows(parseNeighborProxies, ({ address }) => neighborProxyPath(address))
   const fixedOf = (neighbor: Pick<Neighbor, 'address' | 'interface'>) =>
     fixed.find(({ address, interface: iface }) => address === neighbor.address && iface === neighbor.interface)
+
+  /** Some routing protocols set such entries, which nobody has to take over. */
+  const isFromVyos = (neighbor: Neighbor) =>
+    config.loaded && neighborState(neighbor.state) === 'fixed' && !fixedOf(neighbor)
 
   // After a commit, the last answer is from before it.
   const isOutdated = ipv4.isFetching && queryClient.getQueryState(['neighbors', 'ipv4'])?.isInvalidated
@@ -135,7 +141,7 @@ export default function NeighborsPage() {
         />
       )
     }
-    if (!config.loaded || neighbor.address.includes(':') || !neighbor.macAddress) return
+    if (!config.loaded || neighbor.address.includes(':') || !neighbor.macAddress || isFromVyos(neighbor)) return
     return (
       <Button
         variant="subtle"
@@ -179,7 +185,12 @@ export default function NeighborsPage() {
             placeholder="Part of an address, MAC address or interface"
             badges={(neighbor) => {
               const queued = fixedOf(neighbor)?.queued
-              return queued && <QueuedBadge kind={queued} />
+              return (
+                <>
+                  {queued && <QueuedBadge kind={queued} />}
+                  {isFromVyos(neighbor) && <Badge color="gray">Set by VyOS</Badge>}
+                </>
+              )
             }}
             actions={actions}
           />
@@ -192,7 +203,7 @@ export default function NeighborsPage() {
         <NeighborProxies proxies={proxies} isNeighbor={isNeighbor} />
       </LoadState>
       {hasBridge && <BridgeDevices />}
-      {form && <FixedArpForm {...form} entries={fixed} onClose={() => setForm(undefined)} />}
+      {form && <FixedArpForm {...form} entries={fixed} access={access} onClose={() => setForm(undefined)} />}
     </>
   )
 }

@@ -1,7 +1,7 @@
 import { Alert, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
-import { useVrfNames } from '../../hooks/useVrfNames'
+import { useVrfChoices } from '../../hooks/useVrfNames'
 import { descriptionError, ipAddressError, newNameError, numberError, prefixError } from '../../lib/fieldChecks'
 import { missingError } from '../../lib/formFields'
 import type { Queued } from '../../lib/queuedRows'
@@ -53,6 +53,8 @@ interface StaticRouteFormProps {
   routes: Queued<StaticRoute>[]
   /** The destinations that have a failover route too. */
   failover: string[]
+  /** The address of the user's device, if a route to `destination` leads there. */
+  clientOf?: (destination: string) => string
   onClose: () => void
 }
 
@@ -66,6 +68,7 @@ export default function StaticRouteForm({
   suggested = '',
   routes,
   failover,
+  clientOf,
   onClose,
 }: StaticRouteFormProps) {
   const { label, prefix, nextHop } = FAMILIES.find((f) => f.family === family)!
@@ -73,9 +76,10 @@ export default function StaticRouteForm({
   const [destinationInput, setDestination] = useState(route?.destination ?? suggested)
   const [values, setValues] = useState<StaticRouteValues>(route ?? blankStaticRoute())
   const interfaceNames = useInterfaceNames()
-  const vrfNames = useVrfNames()
+  const vrfs = useVrfChoices()
 
   const destination = destinationInput.trim()
+  const client = clientOf?.(destination)
   const name = `static route ${destination}${place}`
   const ops = staticRouteToOps(base, family, destination, route, values, table)
   const hasPath =
@@ -137,10 +141,10 @@ export default function StaticRouteForm({
           <SuggestField
             label="Through VRF"
             placeholder="the same"
-            suggestions={['default', ...vrfNames]}
+            suggestions={vrfs ?? []}
             value={path.vrf}
             onChange={(vrf) => updatePath({ vrf })}
-            error={path.vrf.trim() !== 'default' && missingError(path.vrf.trim(), vrfNames, 'VRF')}
+            error={missingError(path.vrf.trim(), vrfs, 'VRF')}
             hint={`The VRF that ${isNextHop ? 'the address is reachable in' : 'the interface belongs to'}, if it is not the one of this route. default is the router itself.`}
           />
           <TextField
@@ -208,6 +212,12 @@ export default function StaticRouteForm({
             <Alert color="yellow" py="xs">
               This is the default route. If its path doesn't work, the router can lose its internet access, and you can
               lose access to this app. Use Safe apply for such a change.
+            </Alert>
+          )}
+          {client && (
+            <Alert color="yellow" py="xs">
+              This route leads to your own device ({client}). If its path doesn&apos;t work, you can lose access to this
+              app. Use Safe apply for such a change.
             </Alert>
           )}
           {failover.includes(destination) && (

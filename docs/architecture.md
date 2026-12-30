@@ -1436,13 +1436,19 @@ supported release and on rolling:
 - Two gateways with the same metric can't be active together: the first one stays until
   it fails.
 - For PPPoE, any address works as the gateway together with `onlink`.
+- Static routes have no `onlink`: one whose next hop is outside of the networks of its
+  interface stays inactive. It works with a second route to the next hop itself, over the
+  interface. The form explains this instead of offering a route that is never used.
+- The routes for the checks belong to nothing: deleting the failover route leaves them, so
+  the page names them.
 - The service only stops at the end of a pause. With more than 90 seconds, systemd kills
   it before, and the route of the last deleted entry stays in the kernel.
 - Open connections break when the line changes, and each line needs its own source NAT
   rule.
 
 VyOS 2025.11 can't delete a VRF while there is a `static` node or a routing protocol in
-it, not even an empty one, so the page deletes that node with the last static route.
+it, not even an empty one, if other VRFs stay. Deleting both in the same commit fails too.
+So the page deletes that node with the last static route.
 
 There is no operational command for failover routes. `GET /api/routes/kernel` reads
 `show ip route kernel`, a text, because VyOS only has JSON for all routes together, which
@@ -1460,12 +1466,18 @@ Checked on the oldest supported release, the newest Stream release and rolling:
   win over the profile.
 - FRR rejects echo timers for a peer behind other routers, and the commit fails. It drops
   a source address of the other IP version without an error.
+- VyOS rejects a peer with a link-local address behind other routers: it needs an
+  interface, which a multi-hop peer can't have.
+- VyOS deletes a VRF that a BFD peer uses, and then rejects every later change of BFD.
 - A route whose BFD profile doesn't exist uses the default timers. A peer without its
   profile is rejected.
 - VyOS accepts a fixed ARP entry on an interface that doesn't exist and then does nothing,
   so the page compares the entries with the ARP table. On 2025.11, an entry stays in the
   kernel if the node above it is deleted instead of the entry itself.
 - There are no fixed entries for IPv6.
+- VyOS only clears the kernel's list of neighbor proxies while there is an IPv4 address in
+  the configuration, or if there is none at all. If the last IPv4 address is deleted and
+  IPv6 ones stay, the router goes on answering for it. The other way round works.
 - The neighbor proxy answers for an IPv4 address only while the route to it leads through
   another interface. For an IPv6 address it always answers, also if a device there has it.
 - The IGMP proxy needs an IPv4 address on the upstream interface. Without one, the commit
@@ -1474,10 +1486,13 @@ Checked on the oldest supported release, the newest Stream release and rolling:
   watches. The counters of `show ip multicast interface` also count what the firewall drops
   afterwards in `forward`.
 
-`GET /api/access-addresses` returns the gateways of the default route and the address that
-the request comes from. The form of a fixed ARP entry warns about both, because a wrong
-entry cuts them off. Behind a reverse proxy or NAT, the address isn't that of the user's
-device, and there is no such warning.
+`GET /api/access-addresses` returns the gateways of the default route, the address that
+the request comes from, and the network and gateways of the route to it (`show ip route
+<address>`). The form of a fixed ARP entry warns about these addresses, because a wrong
+entry cuts them off. The pages of static and failover routes warn if a route is the one
+to the user's device, or a more specific one. Behind a reverse proxy or NAT, the address
+isn't that of the user's device, and there is no such warning. If VyOS doesn't answer, the
+response still has the address, and is `incomplete`.
 
 ## OSPF: what FRR does with the options
 

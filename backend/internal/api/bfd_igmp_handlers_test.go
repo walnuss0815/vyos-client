@@ -30,13 +30,21 @@ func TestBFDAndIGMPProxyAndAccessAddresses(t *testing.T) {
 	e.fakeVyOS.ShowOutputs["ip multicast interface"] = "IGMP proxy is not running.\n"
 	e.fakeVyOS.ShowOutputs["bfd peers"] = "BFD Peers:\n\tpeer 192.0.2.2 vrf default\n\t\tID: 1\n\t\tStatus: up\n\t\tPeer Type: dynamic\n"
 	e.fakeVyOS.ShowOutputs["ip route 0.0.0.0/0"] = "Routing entry for 0.0.0.0/0\n  * 192.0.2.1, via eth0, weight 1\n"
+	e.fakeVyOS.ShowOutputs["ip route 127.0.0.1"] = "Routing entry for 127.0.0.0/8\n  * 192.0.2.9, via eth1, weight 1\n"
 	for path, want := range map[string]string{
 		bfd:    `{"sessions":[{"peer":"192.0.2.2","state":"up","configured":false}]}`,
 		igmp:   `{"running":false,"interfaces":[],"groups":[]}`,
-		access: `{"client":"127.0.0.1","gateways":["192.0.2.1"]}`,
+		access: `{"client":"127.0.0.1","clientRoute":"127.0.0.0/8","clientGateways":["192.0.2.9"],"gateways":["192.0.2.1"],"incomplete":false}`,
 	} {
 		if status, body := get(path); status != http.StatusOK || body != want {
 			t.Errorf("%s = %d %s, want exactly %s", path, status, body, want)
 		}
+	}
+
+	e.fakeVyOS.ShowErrors["ip route 0.0.0.0/0"] = "failed"
+	e.fakeVyOS.ShowErrors["ip route 127.0.0.1"] = "failed"
+	want := `{"client":"127.0.0.1","clientRoute":"","clientGateways":[],"gateways":[],"incomplete":true}`
+	if status, body := get(access); status != http.StatusOK || body != want {
+		t.Errorf("%s without the routes = %d %s, want exactly %s", access, status, body, want)
 	}
 }

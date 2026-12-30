@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/netip"
 	"regexp"
 	"slices"
 	"strconv"
@@ -198,8 +199,11 @@ func (c *Client) ShowKernelRoutes(ctx context.Context, vrf string) ([]KernelRout
 	return out, nil
 }
 
-// Such as "  * 192.0.2.1, via eth0, weight 1".
-var gatewayPattern = regexp.MustCompile(`(?m)^\s+(?:\* )?([\d.]+)(?: \(recursive\))?, via `)
+// Such as "  * 192.0.2.1, via eth0, weight 1". The one behind a recursive
+// gateway has more spaces after the star.
+var gatewayPattern = regexp.MustCompile(`(?m)^\s+(?:\*\s+)?([\d.]+), via `)
+
+var routeEntryPattern = regexp.MustCompile(`(?m)^Routing entry for (\S+)`)
 
 // ShowDefaultGateways returns the IPv4 gateways of the default route outside
 // of any VRF, wherever it comes from.
@@ -208,11 +212,32 @@ func (c *Client) ShowDefaultGateways(ctx context.Context) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	return parseGateways(text), nil
+}
+
+// ShowRouteTo returns the network of the route that leads to an address
+// outside of any VRF, or "" if there is none, and its IPv4 gateways.
+func (c *Client) ShowRouteTo(ctx context.Context, address netip.Addr) (network string, gateways []string, err error) {
+	family := "ip"
+	if address.Is6() {
+		family = "ipv6"
+	}
+	text, err := c.Show(ctx, []string{family, "route", address.WithZone("").String()})
+	if err != nil {
+		return "", nil, err
+	}
+	if m := routeEntryPattern.FindStringSubmatch(text); m != nil {
+		network = m[1]
+	}
+	return network, parseGateways(text), nil
+}
+
+func parseGateways(text string) []string {
 	gateways := []string{}
 	for _, m := range gatewayPattern.FindAllStringSubmatch(text, -1) {
 		if !slices.Contains(gateways, m[1]) {
 			gateways = append(gateways, m[1])
 		}
 	}
-	return gateways, nil
+	return gateways
 }

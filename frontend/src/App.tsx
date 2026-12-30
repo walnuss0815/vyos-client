@@ -192,9 +192,10 @@ const WireguardStatusPage = lazyPage(() => import('./pages/vpn/WireguardStatusPa
  * redirect back until that page is loaded - on its own it would replace
  * the previous page with an empty area in the meantime. */
 function AreaIndex({ to, page: Page }: { to: string; page: ComponentType }) {
+  const { search } = useLocation()
   return (
     <>
-      <Navigate to={to} replace />
+      <Navigate to={to + search} replace />
       <Page />
     </>
   )

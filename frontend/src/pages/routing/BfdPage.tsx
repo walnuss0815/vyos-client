@@ -16,7 +16,7 @@ import { useLiveState } from '../../hooks/useLiveState'
 import { useOwnAddresses } from '../../hooks/useOwnAddresses'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useUsesWarning } from '../../hooks/useUsesWarning'
-import { useVrfNames } from '../../hooks/useVrfNames'
+import { useVrfChoices } from '../../hooks/useVrfNames'
 import {
   BFD_DEFAULTS,
   bfdDetectionTime,
@@ -227,7 +227,7 @@ interface PeerFormProps {
 }
 
 function PeerForm({ peer, peers, profiles, onClose }: PeerFormProps) {
-  const vrfs = useVrfNames()
+  const vrfs = useVrfChoices()
   const ownAddresses = useOwnAddresses()
   const names = keptEntries(profiles).map(({ name }) => name)
 
@@ -258,12 +258,13 @@ function PeerForm({ peer, peers, profiles, onClose }: PeerFormProps) {
               suggestions={names}
               {...field('profile')}
               error={errors.profile}
-              hint="Timers that are set here count more than those of the profile."
+              hint="Timers that are set here count more than those of the profile, except for the normal values (300 ms and 3 packets): with those, the profile decides."
             />
             <CheckField
               label="Other routers are in between"
               {...field('multihop')}
               hint="For a neighbor that is not in a network of this router (multi-hop)."
+              error={errors.multihop}
             />
             <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <SuggestField

@@ -209,6 +209,22 @@ describe('StaticRoutesPage', () => {
     expect(queuedOps()[1]).toEqual({ op: 'delete', path: path('0.0.0.0/0') })
   })
 
+  it('warns about the route to the own device, but not about the same one in another table', async () => {
+    server.use(
+      http.get('/api/access-addresses', () =>
+        HttpResponse.json({ client: '10.9.0.7', clientRoute: '10.9.0.0/16', clientGateways: [], gateways: [], incomplete: false }),
+      ),
+    )
+    await openForm('Edit static route 10.9.0.0/16')
+    expect(await screen.findByText(/leads to your own device \(10\.9\.0\.7\)/)).toBeInTheDocument()
+    await click('Cancel')
+    await click('Delete static route 10.9.0.0/16')
+    expect(await screen.findByText(/reaches your own device \(10\.9\.0\.7\)/)).toBeInTheDocument()
+    await click('Cancel')
+    await click('Delete static route 10.10.0.0/16')
+    expect(queuedOps()).toEqual([{ op: 'delete', path: path('10.10.0.0/16') }])
+  })
+
   describe('in a VRF', () => {
     const inVrf = (...rest: string[]) => ['vrf', 'name', 'red', 'protocols', 'static', ...rest]
     const RED = { static: { route: { '0.0.0.0/0': { 'next-hop': { '192.0.2.9': {} } } } }, failover: { route: { '0.0.0.0/0': {} } } }
@@ -249,10 +265,57 @@ describe('StaticRoutesPage', () => {
       renderWithProviders(<StaticRoutesPage />, { route: '/protocols/static?vrf=red' })
       await userEvent.click(await screen.findByRole('button', { name: 'Delete static route 0.0.0.0/0 in VRF red' }))
       await click('Delete')
-      expect(queuedOps()).toEqual([{ op: 'delete', path: inVrf() }])
+      expect(queuedOps()).toEqual([
+        { op: 'delete', path: inVrf('route', '0.0.0.0/0') },
+        { op: 'delete', path: inVrf() },
+      ])
       expect(cells('IPv4 routes')[0][0]).toContain('To be deleted')
       await click('Restore static route 0.0.0.0/0 in VRF red')
       expect(queuedOps()).toEqual([])
+    })
+
+    it.each([
+      ['10.1.0.0/16', '2001:db8::/32'],
+      ['2001:db8::/32', '10.1.0.0/16'],
+    ])('restores %s without the other deleted route', async (first, second) => {
+      const hop = { 'next-hop': { '192.0.2.9': {} } }
+      const protocols = { static: { route: { '10.1.0.0/16': hop }, route6: { '2001:db8::/32': hop } } }
+      server.use(
+        http.get('/api/config/tree', ({ request }) => {
+          const path = new URL(request.url).searchParams.get('path')
+          const data = { vrf: { name: { red: { table: '160', protocols } } }, 'vrf,name,red,protocols': protocols }
+          return HttpResponse.json({ data: data[path as keyof typeof data] ?? null })
+        }),
+      )
+      const node = (destination: string) => inVrf(destination.includes(':') ? 'route6' : 'route', destination)
+      const button = (kind: string, destination: string) => click(`${kind} static route ${destination} in VRF red`)
+      renderWithProviders(<StaticRoutesPage />, { route: '/protocols/static?vrf=red' })
+      await screen.findByText(first)
+      await button('Delete', first)
+      await button('Delete', second)
+      expect(queuedOps()).toHaveLength(3)
+
+      await button('Restore', first)
+      expect(queuedOps()).toEqual([{ op: 'delete', path: node(second) }])
+      // Now this is the last one, and the other one can be restored.
+      await button('Delete', first)
+      await button('Restore', second)
+      expect(queuedOps()).toEqual([{ op: 'delete', path: node(first) }])
+      await button('Restore', first)
+      expect(queuedOps()).toEqual([])
+    })
+
+    it('says if the VRFs cannot be loaded', async () => {
+      server.use(
+        http.get('/api/config/tree', ({ request }) =>
+          new URL(request.url).searchParams.get('path') === 'vrf'
+            ? HttpResponse.json({ error: 'unreachable' }, { status: 502 })
+            : HttpResponse.json({ data: PROTOCOLS }),
+        ),
+      )
+      renderWithProviders(<StaticRoutesPage />)
+      expect(await screen.findByText('Failed to load the VRFs.')).toBeInTheDocument()
+      expect(await screen.findByRole('region', { name: 'IPv4 routes' })).toBeInTheDocument()
     })
 
     it('also offers a VRF that is only queued, and none that is deleted or unknown', async () => {

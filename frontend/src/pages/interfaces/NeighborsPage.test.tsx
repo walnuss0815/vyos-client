@@ -166,7 +166,7 @@ describe('fixed entries', () => {
     )
     load('ipv6', neighbor('2001:db8::7'))
     server.use(
-      http.get('/api/access-addresses', () => HttpResponse.json({ client: '192.0.2.50', gateways: ['192.0.2.1'] })),
+      http.get('/api/access-addresses', () => HttpResponse.json({ client: '192.0.2.50', clientRoute: '', clientGateways: [], gateways: ['192.0.2.1'], incomplete: false })),
       http.get('/api/config/tree', ({ request }) =>
         HttpResponse.json({
           data:
@@ -214,6 +214,45 @@ describe('fixed entries', () => {
 
     await click('Make fixed 192.0.2.1 on eth1')
     expect(await screen.findByText(/gateway of the default route/)).toBeInTheDocument()
+  })
+
+  it('does not offer to take over what a routing protocol has fixed', async () => {
+    load('ipv4', neighbor('169.254.0.1', 'PERMANENT'), neighbor('192.0.2.10', 'PERMANENT'))
+    renderWithProviders(<NeighborsPage />)
+    await screen.findByText('Set by VyOS')
+    expect(rows()[0]).toBe('169.254.0.1Set by VyOS eth1 52:54:00:00:02:01 Fixed')
+    expect(rows()[1]).toBe('192.0.2.10 eth1 52:54:00:00:02:01 Fixed')
+    expect(screen.queryByRole('button', { name: /^Make fixed/ })).not.toBeInTheDocument()
+  })
+
+  it('says if it is not known what the access depends on', async () => {
+    server.use(http.get('/api/access-addresses', () => HttpResponse.json({ error: 'x' }, { status: 502 })))
+    renderWithProviders(<NeighborsPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Make fixed 192.0.2.50 on eth1' }))
+    expect(await screen.findByText(/Failed to check whether your access depends on this address/)).toBeInTheDocument()
+  })
+
+  it('says that VyOS goes on answering for the last IPv4 address', async () => {
+    usePendingChangesStore.getState().add({
+      op: { op: 'set', path: path('neighbor-proxy', 'arp', '192.0.2.60', 'interface'), value: 'eth1' },
+      label: '',
+    })
+    const { unmount } = renderWithProviders(<NeighborsPage />)
+    // It isn't on the router yet.
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete neighbor proxy 192.0.2.60' }))
+    expect(queuedOps()).toEqual([])
+    unmount()
+
+    const proxies = { arp: { '192.0.2.60': { interface: 'eth1' } }, nd: { '2001:db8::60': { interface: 'eth1' } } }
+    server.use(
+      http.get('/api/config/tree', () => HttpResponse.json({ data: { static: { 'neighbor-proxy': proxies } } })),
+    )
+    renderWithProviders(<NeighborsPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete neighbor proxy 192.0.2.60' }))
+    expect(await screen.findByText(/VyOS goes on answering for it/)).toBeInTheDocument()
+    await click('Cancel')
+    await click('Delete neighbor proxy 2001:db8::60')
+    expect(queuedOps()).toHaveLength(1)
   })
 
   it('checks a new entry and deletes others', async () => {

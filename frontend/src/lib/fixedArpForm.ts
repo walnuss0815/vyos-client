@@ -1,6 +1,7 @@
 import { fieldOps, readFields, type FieldPaths } from './configOps'
 import { child, childEntries } from './configTree'
-import type { ConfigOp } from './vyosApi'
+import { ipAddressError } from './fieldChecks'
+import type { AccessAddresses, ConfigOp } from './vyosApi'
 
 export interface FixedArpEntry {
   address: string
@@ -41,7 +42,7 @@ export const fixedArpToOps = (before: FixedArpEntry | undefined, after: FixedArp
  * browser finds this app. */
 export function arpWarning(
   address: string,
-  { client, gateways, host }: { client: string; gateways: string[]; host: string },
+  { client, clientGateways, gateways, host, incomplete }: Omit<AccessAddresses, 'clientRoute'> & { host: string },
 ): string | undefined {
   const wanted = address.trim()
   if (!wanted) return
@@ -53,6 +54,12 @@ export function arpWarning(
   }
   if (gateways.includes(wanted)) {
     return 'This is the gateway of the default route. With a wrong MAC address, or when the gateway is replaced, the router loses its internet access, and you can lose access to this app. Use Safe apply for the commit.'
+  }
+  if (clientGateways.includes(wanted)) {
+    return 'The router reaches your own device through this address. With a wrong MAC address, you lose access to this app. Use Safe apply for the commit.'
+  }
+  if (incomplete && !ipAddressError(wanted, 'IPv4')) {
+    return "Failed to check whether your access depends on this address. If it is your own device or a gateway, a wrong MAC address cuts off the access to this app. Use Safe apply for the commit."
   }
 }
 

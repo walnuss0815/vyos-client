@@ -41,6 +41,8 @@ interface FailoverRouteFormProps {
   /** What the router uses for a destination if no gateway answers. */
   fallback: (destination: string) => string
   unrouted: (route: FailoverRoute) => UnroutedTarget[]
+  /** The address of the user's device, if a route to `destination` leads there. */
+  clientOf: (destination: string) => string
   onClose: () => void
 }
 
@@ -53,6 +55,7 @@ export default function FailoverRouteForm({
   routes,
   fallback,
   unrouted,
+  clientOf,
   onClose,
 }: FailoverRouteFormProps) {
   const [destinationInput, setDestination] = useState(route?.destination ?? suggested)
@@ -68,6 +71,7 @@ export default function FailoverRouteForm({
   const added = addsRoutes ? missingRoutes : []
   const ops = [...failoverRouteToOps(base, destination, route?.gateways ?? [], gateways), ...added]
   const isDefault = isDefaultRoute(destination)
+  const client = clientOf(destination)
   const ending = fallback(destination)
 
   function destinationError(submitted: boolean) {
@@ -98,10 +102,12 @@ export default function FailoverRouteForm({
     >
       {(submitted) => (
         <Stack gap="sm">
-          {isDefault && (
+          {(isDefault || client) && (
             <Alert color="yellow" py="xs">
-              This is the default route. If its checks fail, the router can lose its internet access, and you can lose
-              access to this app. {route && 'After a change, VyOS removes the route until its checks have succeeded again. '}
+              {isDefault
+                ? 'This is the default route. If its checks fail, the router can lose its internet access, and you can lose access to this app. '
+                : `This route leads to your own device (${client}). If its checks fail, you can lose access to this app. `}
+              {route && 'After a change, VyOS removes the route until its checks have succeeded again. '}
               Use Safe apply for such a change.
             </Alert>
           )}
@@ -151,11 +157,10 @@ export default function FailoverRouteForm({
           {problems.length > 0 && (
             <Alert color="yellow" py="xs">
               <Stack gap="xs">
-                {problems.map(({ gateway, target, op }) => (
+                {problems.map(({ gateway, target, problem }) => (
                   <span key={`${gateway} ${target}`}>
-                    {op
-                      ? `The router has no static route to ${target} over ${gateway}, so the check can fail or use another line.`
-                      : `${target} is reached another way than over ${gateway}. Check a different address for each gateway.`}
+                    {problem ??
+                      `The router has no static route to ${target} over ${gateway}, so the check can fail or use another line.`}
                   </span>
                 ))}
                 {missingRoutes.length > 0 && (

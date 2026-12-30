@@ -1,8 +1,11 @@
 import { Alert } from '@mantine/core'
+import { useQuery } from '@tanstack/react-query'
 import { Fragment, useMemo, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { parseVrfs, vrfPath } from '../../lib/interfaceParse'
+import { getConfigTree } from '../../lib/vyosApi'
+import LoadError from '../LoadError'
 import LoadState from '../LoadState'
 import SelectField from '../SelectField'
 
@@ -23,6 +26,12 @@ export default function VrfScope({ live, children }: VrfScopeProps) {
   const base = useMemo(() => (vrf ? vrfPath(vrf, 'protocols') : ['protocols']), [vrf])
 
   const { rows, loaded, isError } = useQueuedConfig('vrf')
+  // If the page itself fails too, its error is enough. Only looks at that request.
+  const page = useQuery({
+    queryKey: ['config-tree', 'protocols'],
+    queryFn: () => getConfigTree(['protocols']),
+    enabled: false,
+  })
   const vrfs = rows(parseVrfs, ({ name }) => vrfPath(name))
     .filter(({ queued }) => queued !== (live ? 'new' : 'deleted'))
     .map(({ name }) => name)
@@ -37,6 +46,7 @@ export default function VrfScope({ live, children }: VrfScopeProps) {
 
   return (
     <>
+      {isError && !vrf && !page.isError && <LoadError>Failed to load the VRFs.</LoadError>}
       {(vrfs.length > 0 || vrf) && (
         <SelectField label="VRF" options={vrfs} empty="default" value={vrf} onChange={choose} maw={400} mb="md" />
       )}
