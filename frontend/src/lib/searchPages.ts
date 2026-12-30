@@ -49,6 +49,9 @@ export const OTHER_WORDS: Record<string, string> = {
   '/protocols/more/babel': 'mesh wireless wi-fi routing neighbors rtt diversity distribute list',
   '/protocols/more/rpki': 'bgp route origin validation roa cache validator rtr hijack routinator invalid',
   '/protocols/more/igmp-proxy': 'iptv tv television multicast igmpproxy provider streaming entertain upstream downstream',
+  '/protocols/more/pim':
+    'multicast routing pim-sm sparse mode rendezvous point rp igmp ssm source-specific mroute static multicast route rpf bsr',
+  '/protocols/more/pim6': 'multicast routing pimv6 sparse mode rendezvous point rp mld ssm source-specific bsr',
   '/firewall/rulesets': 'rules connection state rate limit log countries geoip asn raw prerouting notrack untracked bridge firewall layer 2 mac vlan ethernet',
   '/firewall/groups': 'aliases block list url remote dynamic nested port knocking',
   '/firewall/global-options': 'state policy redirects reverse path rp_filter timeouts conntrack geoip country database maxmind resolver',

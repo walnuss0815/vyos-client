@@ -1055,17 +1055,46 @@ export function getRpkiConnections(vrf: string): Promise<{ connected: { host: st
   return apiRequest('/api/protocols/rpki/connections', { query: { vrf: vrf || undefined } })
 }
 
+/** A group that the router receives on an interface, or with PIM one that a
+ * device there wants. */
+export interface MulticastGroup {
+  interface: string
+  address: string
+}
+
 export interface IgmpProxyStatus {
   /** False if it is paused or has given up. */
   running: boolean
   /** The multicast traffic since the start of the proxy. */
   interfaces: { name: string; packetsIn: number; packetsOut: number; bytesIn: string; bytesOut: string }[]
-  /** The groups that the router receives on each interface. */
-  groups: { interface: string; address: string }[]
+  groups: MulticastGroup[]
 }
 
 export function getIgmpProxyStatus(): Promise<IgmpProxyStatus> {
   return apiRequest('/api/protocols/igmp-proxy/status')
+}
+
+export interface PimStatus {
+  /** False if the service for IPv4 has stopped. */
+  running: boolean
+  /** Other routers, and by the clock of the router how long they are there. */
+  neighbors: { address: string; interface: string; uptime: string }[]
+  rendezvousPoints: {
+    address: string
+    /** A range of groups, or the name of a prefix list. */
+    groups: string
+    /** Empty if no route leads to it. */
+    interface: string
+    /** Whether it is this router. */
+    self: boolean
+    /** Whether another router has announced it. */
+    learned: boolean
+  }[]
+  groups: MulticastGroup[]
+}
+
+export function getPimStatus(version: 'pim' | 'pim6'): Promise<PimStatus> {
+  return apiRequest(`/api/protocols/${version}/status`)
 }
 
 /** What the router does with a time server. "wrong" and "variable" ones are

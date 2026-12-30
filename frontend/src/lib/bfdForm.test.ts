@@ -96,6 +96,7 @@ it('finds everything that uses a profile', () => {
         static: { route: { '203.0.113.0/24': { 'next-hop': { '192.0.2.1': { bfd: { profile: 'slow' } } } } } },
         bgp: { neighbor: { '192.0.2.3': { bfd: { profile: 'slow' } }, '192.0.2.4': { bfd: { profile: 'fast' } } } },
         ospf: { interface: { eth1: { bfd: { profile: 'slow' } } } },
+        pim: { interface: { eth1: { bfd: { profile: 'slow' } } } },
       },
       vrf: { name: { red: { protocols: { static: { route: { '10.0.0.0/8': { 'next-hop': { '192.0.2.1': { bfd: { profile: 'slow' } } } } } } } } } },
     },
@@ -106,6 +107,7 @@ it('finds everything that uses a profile', () => {
     'Protocols: Static route 203.0.113.0/24',
     'BGP: Neighbor 192.0.2.3',
     'Protocols: OSPF interface eth1',
+    'Protocols: PIM interface eth1',
     'Protocols: VRF red static route 10.0.0.0/8',
   ])
 })

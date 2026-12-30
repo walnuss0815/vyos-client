@@ -3,7 +3,6 @@ package vyos
 import (
 	"context"
 	"errors"
-	"net/netip"
 	"strconv"
 	"strings"
 )
@@ -28,17 +27,15 @@ type IGMPProxyInterface struct {
 	BytesOut string `json:"bytesOut"`
 }
 
-// MulticastGroup is a group that the router receives on an interface. On the
-// upstream interface, these are what the devices behind the proxy watch.
+// MulticastGroup is a group that the router receives on an interface, or with
+// PIM one that a device there wants. On the upstream interface of the proxy,
+// these are what the devices behind it watch.
 type MulticastGroup struct {
 	Interface string `json:"interface"`
 	Address   string `json:"address"`
 }
 
 var errUnknownIGMPProxy = errors.New("vyos: unexpected answer for the IGMP proxy")
-
-// Routers never forward these: they are for the network itself.
-var localMulticast = netip.MustParsePrefix("224.0.0.0/24")
 
 // ShowIGMPProxy returns ErrNotConfigured without an IGMP proxy.
 func (c *Client) ShowIGMPProxy(ctx context.Context) (*IGMPProxyStatus, error) {
@@ -80,8 +77,7 @@ func (c *Client) ShowIGMPProxy(ctx context.Context) (*IGMPProxyStatus, error) {
 		return nil, errUnknownIGMPProxy
 	}
 	for _, row := range rows {
-		address, err := netip.ParseAddr(row["Address"])
-		if err == nil && !localMulticast.Contains(address) {
+		if isRoutedGroup(row["Address"]) {
 			status.Groups = append(status.Groups, MulticastGroup{Interface: row["Interface"], Address: row["Address"]})
 		}
 	}
