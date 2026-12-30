@@ -1,6 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, renderHook, waitFor } from '@testing-library/react'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -13,12 +13,15 @@ import { IDLE_PAUSE_MS, useLiveChartsRecorder } from './useLiveChartsRecorder'
 function setup({ route = '/firewall', idleMs }: { route?: string; idleMs?: number } = {}) {
   let calls = 0
   server.use(
-    http.get('/api/interfaces', () => {
+    http.get('/api/interfaces', async () => {
       calls++
       const bytes = calls * 2048
+      const measuredAt = Date.now()
+      // The answer never arrives in the same millisecond.
+      await delay(2)
       return HttpResponse.json({
         interfaces: [{ name: 'eth0', mtu: 1500, operState: 'up', adminState: 'up', addresses: [], rxBytes: bytes, txBytes: bytes }],
-        measuredAt: Date.now(),
+        measuredAt,
       })
     }),
   )
