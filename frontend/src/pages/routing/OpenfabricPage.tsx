@@ -29,7 +29,7 @@ import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { fieldOps } from '../../lib/configOps'
 import { numberError } from '../../lib/fieldChecks'
 import { fieldOf, keptEntries } from '../../lib/formFields'
-import { ISIS_TIMERS, isisLossWarning } from '../../lib/isisForm'
+import { isIsisPassive, ISIS_TIMERS } from '../../lib/isisForm'
 import {
   blankOpenfabricDomain,
   domainNameError,
@@ -43,9 +43,7 @@ import {
   type OpenfabricInterface,
 } from '../../lib/openfabricForm'
 import type { Queued } from '../../lib/queuedRows'
-
-/** The routing service always treats the loopback interface so. */
-const isPassive = ({ name, passive }: OpenfabricInterface) => passive || name === 'lo'
+import { neighborLossWarning } from '../../lib/routingNeighborState'
 
 export default function OpenfabricPage() {
   // Not only OpenFabric: VyOS answers for an empty node as if there was none.
@@ -101,7 +99,7 @@ export default function OpenfabricPage() {
             onClose={onClose}
           />
         )}
-        warning={isisLossWarning('other OpenFabric routers')}
+        warning={neighborLossWarning('other OpenFabric routers')}
       >
         <div>
           {openfabric.committed.enabled && <IsisNeighbors protocol="openfabric" name="OpenFabric" />}
@@ -129,7 +127,7 @@ export default function OpenfabricPage() {
                       row={domain}
                       path={openfabricPath('domain', domain.name)}
                       target={target}
-                      warning={isisLossWarning(`the routers in domain ${domain.name}`)}
+                      warning={neighborLossWarning(`the routers in domain ${domain.name}`)}
                     />
                   </>
                 )
@@ -140,7 +138,7 @@ export default function OpenfabricPage() {
                   rows={interfacesOf(domain)}
                   rowKey={({ name }) => name}
                   columns={ISIS_INTERFACE_COLUMNS.openfabric}
-                  badges={(iface) => isPassive(iface) && <Badge color="gray">Passive</Badge>}
+                  badges={(iface) => isIsisPassive(iface) && <Badge color="gray">Passive</Badge>}
                   actions={(iface) => {
                     const target = `OpenFabric interface ${iface.name}`
                     return (
@@ -152,7 +150,7 @@ export default function OpenfabricPage() {
                           row={iface}
                           path={openfabricInterfacePath(domain, iface.name)}
                           target={target}
-                          warning={isPassive(iface) ? undefined : isisLossWarning(`OpenFabric routers on ${iface.name}`)}
+                          warning={isIsisPassive(iface) ? undefined : neighborLossWarning(`OpenFabric routers on ${iface.name}`)}
                         />
                       </>
                     )

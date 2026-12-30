@@ -55,6 +55,31 @@ describe('RIP', () => {
     expect(await rowsOf('Live status')).toEqual(['192.0.2.200:00:04 ago1,2140'])
   })
 
+  it('warns before neighbors are lost', async () => {
+    load({ protocols: { rip: { interface: { eth0: { authentication: { md5: { '1': { password: '••••••••' } } } } } } } })
+    renderWithProviders(<RipPage />)
+    await click('Delete RIP interface eth0')
+    expect(screen.getByRole('dialog')).toHaveTextContent('The routes from RIP routers on eth0 are gone.')
+    await click('Cancel')
+    await click('Edit RIP interface eth0')
+    expect(screen.queryByText(/are lost/)).not.toBeInTheDocument()
+    await userEvent.selectOptions(choice('Method'), '')
+    expect(screen.getByText(/neighbors on eth0 are lost/)).toBeInTheDocument()
+  })
+
+  it('rejects a route map that does not exist, like VyOS', async () => {
+    load({ protocols: { rip: {} } })
+    renderWithProviders(<RipPage />)
+    await click('Add source to Redistribution')
+    await userEvent.selectOptions(choice('Source'), 'static')
+    // The settings have one too.
+    const routeMap = within(screen.getByRole('dialog')).getByRole('combobox', { name: 'Route map' })
+    await fill(routeMap, 'NONE')
+    await waitFor(() => expect(routeMap).toHaveAttribute('aria-invalid', 'true'))
+    await queueDrawer()
+    expect(queuedOps()).toEqual([])
+  })
+
   it('adds an interface with a password that is never shown', async () => {
     load({ protocols: { rip: {} } })
     renderWithProviders(<RipPage />)
@@ -139,6 +164,9 @@ describe('Babel', () => {
     const section = within(screen.getByRole('region', { name: 'IPv4 redistribution' }))
     expect(section.queryByText('Metric')).not.toBeInTheDocument()
     expect(section.queryByRole('button', { name: /^Edit/ })).not.toBeInTheDocument()
+    await click('Delete Babel interface eth1')
+    expect(screen.getByRole('dialog')).toHaveTextContent('The routes from Babel routers on eth1 are gone.')
+    await click('Cancel')
     await click('Add source to IPv6 redistribution')
     expect(screen.queryByRole('textbox', { name: 'Metric' })).not.toBeInTheDocument()
     await userEvent.selectOptions(choice('Source'), 'ripng')
@@ -176,6 +204,16 @@ describe('RPKI', () => {
     renderWithProviders(<RpkiPage />)
     expect(await screen.findAllByText('Not connected')).toHaveLength(2)
     expect(screen.queryByText(/the caches change nothing yet/)).not.toBeInTheDocument()
+  })
+
+  it('warns before the last cache is deleted', async () => {
+    load({ protocols: { rpki: { cache: CACHES } } })
+    connected([])
+    renderWithProviders(<RpkiPage />)
+    await click('Delete RPKI cache 192.0.2.4')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await click('Delete RPKI cache 192.0.2.5')
+    expect(screen.getByRole('dialog')).toHaveTextContent('BGP loses all of them.')
   })
 
   it('adds a cache over SSH in a VRF', async () => {

@@ -1,5 +1,10 @@
 import type { BgpNeighborState, OspfNeighbor } from './vyosApi'
 
+/** What to know before something is deleted that has neighbors, such as "other
+ * OSPF routers". */
+export const neighborLossWarning = (routers: string) =>
+  `The routes from ${routers} are gone. You can lose access to this app, and networks behind this router can become unreachable.`
+
 const BGP_CONNECTING = ['Idle', 'Connect', 'Active', 'OpenSent', 'OpenConfirm']
 const OSPF_CONNECTING = ['Down', 'Attempt', 'Init', '2-Way', 'ExStart', 'Exchange', 'Loading']
 

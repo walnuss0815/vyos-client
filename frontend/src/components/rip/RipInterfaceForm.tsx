@@ -5,6 +5,7 @@ import { fieldOf, type FormState } from '../../lib/formFields'
 import type { Queued } from '../../lib/queuedRows'
 import {
   blankRipInterface,
+  changesRipPassword,
   RIP_NAMES,
   ripInterfaceToOps,
   ripPasswordError,
@@ -20,7 +21,7 @@ import TextField from '../TextField'
 
 interface RipInterfaceFormProps {
   version: RipVersion
-  iface?: RipInterface
+  iface?: Queued<RipInterface>
   interfaces: Queued<RipInterface>[]
   onClose: () => void
 }
@@ -80,7 +81,7 @@ export default function RipInterfaceForm({ version, iface, interfaces, onClose }
   )
 }
 
-function Authentication({ iface, ...form }: FormState<RipInterface> & { iface?: RipInterface }) {
+function Authentication({ iface, ...form }: FormState<RipInterface> & { iface?: Queued<RipInterface> }) {
   const { values, submitted } = form
   const field = fieldOf(form)
   const path = ripPath('rip', 'interface', values.name.trim(), 'authentication')
@@ -155,6 +156,12 @@ function Authentication({ iface, ...form }: FormState<RipInterface> & { iface?: 
               )
             }}
           </EntriesField>
+        )}
+        {iface && iface.queued !== 'new' && changesRipPassword(iface, values) && (
+          <Alert color="yellow" py="xs">
+            The neighbors on {iface.name} are lost until they have the same settings, and with them their routes. If you
+            reach this app through them, change the other side first.
+          </Alert>
         )}
       </Stack>
     </Fieldset>

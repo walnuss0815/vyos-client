@@ -3,6 +3,7 @@ package vyos
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -13,7 +14,9 @@ import (
 type ISISNeighbor struct {
 	// Name is the host name of the neighbor, or its system ID until it is
 	// known.
-	Name      string `json:"name"`
+	Name string `json:"name"`
+	// Interface is empty if it can't be told apart from the name: then the name
+	// contains both.
 	Interface string `json:"interface"`
 	// Domain is only for OpenFabric.
 	Domain string `json:"domain,omitempty"`
@@ -43,6 +46,26 @@ func (c *Client) ShowOpenFabricNeighbors(ctx context.Context) ([]ISISNeighbor, e
 	return c.showISISNeighbors(ctx, []string{"openfabric", "neighbor"})
 }
 
+// FRR pads the name to 20 characters and the interface to 12, without a space
+// after longer ones, so the columns behind them are read from the right.
+var isisNeighborPattern = regexp.MustCompile(`^(.*)([123])\s+(\S+)\s+\S+\s+\S+$`)
+
+const isisInterfaceWidth = 12
+
+// splitISISNeighbor returns the name and the interface at the start of a row.
+func splitISISNeighbor(text string) (name, iface string) {
+	fields := strings.Fields(text)
+	if len(fields) == 2 {
+		return fields[0], fields[1]
+	}
+	// A long name and a short interface, which fills its column with spaces.
+	if len(text) > isisInterfaceWidth && strings.HasSuffix(text, " ") {
+		split := len(text) - isisInterfaceWidth
+		return text[:split], strings.TrimSpace(text[split:])
+	}
+	return strings.TrimSpace(text), ""
+}
+
 // showISISNeighbors reads the text: the JSON of FRR leaves out all neighbors
 // of an area but the last one.
 func (c *Client) showISISNeighbors(ctx context.Context, command []string) ([]ISISNeighbor, error) {
@@ -65,20 +88,19 @@ func (c *Client) showISISNeighbors(ctx context.Context, command []string) ([]ISI
 			domain, hasHeader = strings.TrimSuffix(name, ":"), false
 			continue
 		}
-		fields := strings.Fields(line)
 		switch {
-		case len(fields) == 0:
-		case strings.Join(fields, " ") == "System Id Interface L State Holdtime SNPA":
+		case line == "":
+		case strings.Join(strings.Fields(line), " ") == "System Id Interface L State Holdtime SNPA":
 			hasHeader = true
-		case hasHeader && len(fields) == 6:
-			level, err := strconv.Atoi(fields[2])
-			if err != nil {
+		default:
+			match := isisNeighborPattern.FindStringSubmatch(line)
+			if !hasHeader || match == nil || strings.TrimSpace(match[1]) == "" {
 				return nil, fmt.Errorf("vyos: unexpected IS-IS neighbor: %q", line)
 			}
+			name, iface := splitISISNeighbor(match[1])
+			level, _ := strconv.Atoi(match[2])
 			neighbors = append(neighbors,
-				ISISNeighbor{Name: fields[0], Interface: fields[1], Domain: domain, Level: level, State: fields[3]})
-		default:
-			return nil, fmt.Errorf("vyos: unexpected IS-IS neighbor: %q", line)
+				ISISNeighbor{Name: name, Interface: iface, Domain: domain, Level: level, State: match[3]})
 		}
 	}
 	return neighbors, nil

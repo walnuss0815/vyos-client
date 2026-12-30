@@ -10,6 +10,7 @@ import {
   type RipInterface,
   type RipVersion,
 } from '../../lib/ripForm'
+import { neighborLossWarning } from '../../lib/routingNeighborState'
 import { compareNames } from '../../lib/sortable'
 import { getRipNeighbors, type RipNeighbor } from '../../lib/vyosApi'
 import DataTable, { type Column } from '../DataTable'
@@ -49,7 +50,7 @@ export default function RipProcess({ version }: { version: RipVersion }) {
         name={name}
         path={ripPath(version)}
         service={rip}
-        warning={`The routes from other ${name} routers are gone. You can lose access to this app, and networks behind this router can become unreachable.`}
+        warning={neighborLossWarning(`other ${name} routers`)}
       >
         <div>
           {rip.committed.enabled && <Neighbors version={version} />}
@@ -61,6 +62,7 @@ export default function RipProcess({ version }: { version: RipVersion }) {
             rows={interfaces}
             path={(iface) => ripPath(version, 'interface', iface)}
             columns={version === 'rip' ? [NAME, AUTHENTICATION, OPTIONS] : [NAME, OPTIONS]}
+            warning={(iface) => neighborLossWarning(`${name} routers on ${iface.name}`)}
             form={(iface, onClose) => (
               <RipInterfaceForm version={version} iface={iface} interfaces={interfaces} onClose={onClose} />
             )}
@@ -73,6 +75,7 @@ export default function RipProcess({ version }: { version: RipVersion }) {
             minMetric={1}
             maxMetric={16}
             routeMaps
+            needsRouteMaps
           />
           <Section title="Settings">
             <RipSettings version={version} rip={rip} />

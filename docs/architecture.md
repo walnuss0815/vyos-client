@@ -1636,7 +1636,7 @@ router and a VRF as neighbors for IS-IS, and with a second router for OpenFabric
 - The labels for all routers can only go in one step together with own labels for this
   router, as with OSPF. `node-msd` can't be deleted, only emptied.
 - When a VRF loses its IS-IS, OSPF or another whole protocol, FRR keeps it, with its
-  neighbors and routes, until the next commit that sets a route or a routing protocol.
+  neighbors and routes, until the next commit that adds or changes something.
 - Moving an interface of OpenFabric to another domain in one commit makes its service
   crash. The password of a domain can be changed but not removed. MD5 for a domain is
   rejected by 2025.11, for IS-IS and OpenFabric.

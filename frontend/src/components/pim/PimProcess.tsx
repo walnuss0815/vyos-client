@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useLiveState } from '../../hooks/useLiveState'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { igmpProxyConflict } from '../../lib/igmpProxyForm'
-import { parseMulticastRoutes } from '../../lib/multicastRouteForm'
+import { multicastRoutePath, parseMulticastRoutes } from '../../lib/multicastRouteForm'
 import { keptEntries } from '../../lib/formFields'
 import { parsePim, parsePimInterfaces, PIM, pimPath, type PimInterface, type PimVersion } from '../../lib/pimForm'
 import { compareNames } from '../../lib/sortable'
@@ -31,10 +31,9 @@ export default function PimProcess({ version }: { version: PimVersion }) {
     (protocols) => parsePimInterfaces(protocols, version),
     (iface) => pimPath(version, 'interface', iface.name),
   )
-  const { conflict, hasRoutes } = node(
-    (protocols) => ({ conflict: igmpProxyConflict(protocols), hasRoutes: parseMulticastRoutes(protocols).length > 0 }),
-    ['protocols'],
-  )
+  const { conflict } = node((protocols) => ({ conflict: igmpProxyConflict(protocols) }), ['protocols'])
+  // Also those that are queued for deletion: their button can bring them back.
+  const hasRoutes = rows(parseMulticastRoutes, ({ name }) => multicastRoutePath(name)).length > 0
   const status = useLiveState({
     queryKey: ['pim-status', version],
     queryFn: () => getPimStatus(version),
@@ -48,7 +47,11 @@ export default function PimProcess({ version }: { version: PimVersion }) {
       : []),
   ]
   const needsRendezvousPoint =
-    pim.enabled && pim.rendezvousPoints.length === 0 && !pim.ssmList && !status.data?.rendezvousPoints.length
+    pim.enabled &&
+    pim.rendezvousPoints.length === 0 &&
+    !pim.ssmList &&
+    // Another router can announce one.
+    (!pim.committed.enabled || status.data?.rendezvousPoints.length === 0)
 
   return (
     <LoadState loaded={loaded} isError={isError} error={`Failed to load the ${name} configuration.`}>

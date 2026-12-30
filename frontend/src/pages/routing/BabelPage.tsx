@@ -33,6 +33,7 @@ import {
 import { numberError } from '../../lib/fieldChecks'
 import { fieldOf } from '../../lib/formFields'
 import type { Queued, QueuedNode } from '../../lib/queuedRows'
+import { neighborLossWarning } from '../../lib/routingNeighborState'
 import { compareNames } from '../../lib/sortable'
 import { getBabelNeighbors, type BabelNeighbor } from '../../lib/vyosApi'
 
@@ -52,7 +53,7 @@ export default function BabelPage() {
         name="Babel"
         path={babelPath()}
         service={babel}
-        warning="The routes from other Babel routers are gone. You can lose access to this app, and networks behind this router can become unreachable."
+        warning={neighborLossWarning('other Babel routers')}
       >
         <div>
           {babel.committed.enabled && <Neighbors />}
@@ -73,6 +74,7 @@ export default function BabelPage() {
               { label: 'Type', render: ({ type }) => type || 'automatic' },
               { label: 'Options', render: describeOptions },
             ]}
+            warning={(iface) => neighborLossWarning(`Babel routers on ${iface.name}`)}
             form={(iface, onClose) => <InterfaceForm iface={iface} interfaces={interfaces} onClose={onClose} />}
           />
           {(['ipv4', 'ipv6'] as const).map((family) => {

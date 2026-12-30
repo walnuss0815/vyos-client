@@ -243,7 +243,7 @@ export function isisSettingsToOps(root: string[], before: IsisSettings, after: I
   const path = (...rest: string[]) => isisPath(root, ...rest)
   const named = (tiebreakers: IsisTiebreaker[]) =>
     tiebreakers.map(({ type, index, level1, level2 }) => ({ name: `${type} index ${index.trim()}`, level1, level2 }))
-  return [
+  const ops = [
     ...fieldOps<PlainSettings>(path(), before, after.ldpSync ? after : { ...after, ldpSyncHolddown: '' }, PATHS, NODES),
     ...isisAuthenticationOps(path('area-password'), before.areaPassword, after.areaPassword),
     ...isisAuthenticationOps(path('domain-password'), before.domainPassword, after.domainPassword),
@@ -270,7 +270,19 @@ export function isisSettingsToOps(root: string[], before: IsisSettings, after: I
     ),
     ...remoteListOps(path(...REROUTE, 'remote', 'prefix-list'), before, after),
   ]
+  if (!hasSegmentRouting(before) || hasSegmentRouting(after)) return ops
+  // Older versions of VyOS keep it switched on as long as the empty node is there.
+  return [
+    ...ops.filter((op) => op.path[path().length] !== 'segment-routing'),
+    { op: 'delete', path: path('segment-routing') },
+  ]
 }
+
+const SEGMENT_ROUTING_KEYS = (Object.keys(PATHS) as (keyof PlainSettings)[]).filter(
+  (key) => PATHS[key][0] === 'segment-routing',
+)
+const hasSegmentRouting = (settings: IsisSettings) =>
+  settings.segments.length > 0 || SEGMENT_ROUTING_KEYS.some((key) => String(settings[key]).trim())
 
 function segmentOps(path: string[], before: IsisSegment[], after: IsisSegment[]): ConfigOp[] {
   const isKept = ({ prefix }: IsisSegment) => after.some((segment) => segment.prefix.trim() === prefix)

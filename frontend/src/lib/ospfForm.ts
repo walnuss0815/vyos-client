@@ -2,6 +2,7 @@ import { entryOps, fieldOps, readFields, type FieldPaths, type Secret } from './
 import { child, isRecord } from './configTree'
 import { ipAddressError, numberError } from './fieldChecks'
 import { ipv4ToInt } from './ipv4'
+import { neighborLossWarning } from './routingNeighborState'
 import { compareNames } from './sortable'
 import type { ConfigOp } from './vyosApi'
 
@@ -28,11 +29,6 @@ export const OSPF_REDISTRIBUTE_SOURCES: Record<OspfVersion, string[]> = {
   ospf: ['babel', 'bgp', 'connected', 'isis', 'kernel', 'nhrp', 'rip', 'static'],
   ospfv3: ['babel', 'bgp', 'connected', 'isis', 'kernel', 'ripng', 'static'],
 }
-
-/** What to know before something is deleted that has neighbors, such as "other
- * OSPF routers". */
-export const ospfLossWarning = (routers: string) =>
-  `The routes from ${routers} are gone. You can lose access to this app, and networks behind this router can become unreachable.`
 
 function parseNamed<T>(protocols: unknown, path: string[], parse: (name: string, node: unknown) => T): T[] {
   const entries = path.reduce(child, protocols)
@@ -377,7 +373,7 @@ export function ospfInterfaceWarning(
 ): string | undefined {
   const { name, area, passive, neverPassive } = iface
   if (passive || (passiveByDefault && !neverPassive)) return
-  if (area || passiveByDefault) return ospfLossWarning(`${version === 'ospf' ? 'OSPF' : 'OSPFv3'} routers on ${name}`)
+  if (area || passiveByDefault) return neighborLossWarning(`${version === 'ospf' ? 'OSPF' : 'OSPFv3'} routers on ${name}`)
   if (version === 'ospfv3') return
   // What has to be the same on both sides.
   const isShared =
