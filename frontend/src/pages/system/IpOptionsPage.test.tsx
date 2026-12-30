@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { beforeEach, expect, it } from 'vitest'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
@@ -59,6 +59,25 @@ it('only takes route maps that exist', async () => {
     { op: 'set', path: ['system', 'ip', 'protocol', 'bgp', 'route-map'], value: 'OUT' },
     { op: 'set', path: ['system', 'ip', 'import-table', '100'] },
   ])
+})
+
+it('takes any route map while their list is loading', async () => {
+  server.use(
+    http.get('/api/config/tree', ({ request }) =>
+      new URL(request.url).searchParams.get('path') === 'policy'
+        ? delay('infinite')
+        : HttpResponse.json({ data: CONFIG.system }),
+    ),
+  )
+  await open()
+  const entry = within(screen.getByRole('group', { name: 'IPv4 route map 1' }))
+  await fill(entry.getByRole('combobox', { name: 'Route map' }), 'OUT')
+  await click('Add routing table')
+  const table = within(screen.getByRole('group', { name: 'routing table 1' }))
+  await fill(table.getByRole('textbox', { name: 'Table' }), '100')
+  await fill(table.getByRole('combobox', { name: 'Route map' }), 'IN')
+  await click('Queue changes')
+  expect(queuedOps()).toHaveLength(2)
 })
 
 it('says that options of the routing service need a restart', async () => {

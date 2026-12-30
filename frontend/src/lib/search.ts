@@ -4,6 +4,8 @@ export interface SearchFact {
    * and left out for what isn't shown. */
   label?: string
   value: string
+  /** The option that the router needs for it. */
+  option?: string[]
 }
 
 export interface SearchItem {

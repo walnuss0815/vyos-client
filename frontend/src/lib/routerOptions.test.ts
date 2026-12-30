@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hasOption, hasOptionOrValue, type OptionTree } from './routerOptions'
+import { hasOption, hasOptionOrValue, missingOption, type OptionTree } from './routerOptions'
 
 // From JSON, as in the app.
 const options = JSON.parse(`{
@@ -69,6 +69,29 @@ describe('hasOption', () => {
   // On some versions, `flow-isolation` has a value, on others options below it.
   it('does not take a value for an option', () => {
     expect(hasOption(options, words('interfaces ethernet eth0 mtu 1500'))).toBe(false)
+  })
+})
+
+describe('missingOption', () => {
+  const missing = (text: string, value?: string) => missingOption(options, { op: 'set', path: words(text), value })
+
+  it('takes the value apart or in the path', () => {
+    expect(missing('interfaces ethernet eth0 mtu', '1500')).toBeUndefined()
+    expect(missing('interfaces ethernet eth0 mtu 1500')).toBeUndefined()
+    expect(missing('interfaces ethernet', 'eth0')).toBeUndefined()
+  })
+
+  it('names the option without what comes behind it', () => {
+    expect(missing('interfaces ethernet eth0 speed', '1000')).toEqual(words('interfaces ethernet eth0 speed'))
+    expect(missing('vpp settings interface eth1')).toEqual(['vpp'])
+    // Has options below it here, and a value on other versions.
+    expect(missing('interfaces ethernet eth0 ip', '1500')).toEqual(words('interfaces ethernet eth0 ip'))
+  })
+
+  it('only looks at set, and at nothing without a tree', () => {
+    expect(missingOption(options, { op: 'delete', path: ['vpp'] })).toBeUndefined()
+    expect(missingOption(options, { op: 'comment', path: ['vpp'], value: 'x' })).toBeUndefined()
+    expect(missingOption(null, { op: 'set', path: ['vpp'] })).toBeUndefined()
   })
 })
 

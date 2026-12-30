@@ -8,7 +8,7 @@ export const OTHER_WORDS: Record<string, string> = {
   '/interfaces/neighbors':
     'arp ndp devices mac static fixed entries wake-on-lan wol neighbour proxy arp',
   '/interfaces/ethernet':
-    'vlan qinq 802.1ad port wan dhcp client prefix delegation speed duplex flow control offload gro tso ring buffer interrupt coalescing network card nic ethtool mirror redirect proxy arp source validation 802.1x eapol certificate',
+    'vlan qinq 802.1ad port wan dhcp client prefix delegation speed duplex flow control offload gro tso ring buffer network card nic ethtool mirror redirect proxy arp source validation 802.1x eapol certificate',
   '/interfaces/bonding': 'qinq lag lacp link aggregation arp monitor evpn multihoming 802.1x eapol',
   '/interfaces/bridge': 'switch vlan trunk access port tagged untagged native isolated stp spanning tree bpdu guard igmp snooping',
   '/interfaces/wireguard': 'vpn tunnel peer wg qr code',
@@ -21,7 +21,7 @@ export const OTHER_WORDS: Record<string, string> = {
   '/interfaces/more/geneve': 'gnv vni overlay hypervisor tunnel nsx ovn',
   '/interfaces/more/l2tpv3': 'l2tpeth pseudowire ethernet tunnel layer 2',
   '/interfaces/more/macsec': '802.1ae encryption mka cak ckn cable',
-  '/interfaces/more/pseudo-ethernet': 'peth macvlan second mac address anycast gateway',
+  '/interfaces/more/pseudo-ethernet': 'peth macvlan second mac address',
   '/interfaces/more/virtual-ethernet': 'veth pair cable vrf netns network namespace',
   '/interfaces/more/input': 'ifb redirect shaping incoming download qos',
   '/interfaces/more/wireless':
@@ -34,7 +34,7 @@ export const OTHER_WORDS: Record<string, string> = {
   '/protocols/ospfv3': 'area ipv6 graceful restart stub nssa',
   '/protocols/failover': 'second internet line backup wan gateway check ping dual multi-wan default route',
   '/protocols/bgp/neighbors':
-    'evpn l2vpn vpnv4 vpnv6 labeled unicast flowspec link-state address family peers sessions autonomous system asn provider ebgp ibgp route map prefix list filter md5 password bfd communities local as next hop',
+    'evpn l2vpn vpnv4 vpnv6 labeled unicast flowspec address family peers sessions autonomous system asn provider ebgp ibgp route map prefix list filter md5 password bfd communities local as next hop',
   '/protocols/bgp/peer-groups': 'templates neighbors',
   '/protocols/bgp/networks':
     'announce advertise redistribute aggregate address summary route leaking between vrf import vpn mpls l3vpn srv6 sid route distinguisher target evpn vxlan vni',
@@ -49,15 +49,15 @@ export const OTHER_WORDS: Record<string, string> = {
   '/protocols/more/babel': 'mesh wireless wi-fi routing neighbors rtt diversity distribute list',
   '/protocols/more/rpki': 'bgp route origin validation roa cache validator rtr hijack routinator invalid',
   '/protocols/more/mpls': 'ldp label switching distribution protocol lsp transport address neighbors md5 password provider ttl',
-  '/protocols/more/segment-routing': 'srv6 locator sid usid segment list sr-te hmac ipv6 encapsulation',
+  '/protocols/more/segment-routing': 'srv6 locator sid usid hmac ipv6 encapsulation',
   '/protocols/more/traffic-engineering': 'mpls te link bandwidth reservable metric admin group affinity ospf isis',
   '/protocols/more/igmp-proxy': 'iptv tv television multicast igmpproxy provider streaming entertain upstream downstream',
   '/protocols/more/pim':
     'multicast routing pim-sm sparse mode rendezvous point rp igmp ssm source-specific mroute static multicast route rpf bsr',
   '/protocols/more/pim6': 'multicast routing pimv6 sparse mode rendezvous point rp mld ssm source-specific bsr',
-  '/firewall/rulesets': 'rules connection state rate limit log countries geoip asn raw prerouting notrack untracked bridge firewall layer 2 mac vlan ethernet',
+  '/firewall/rulesets': 'rules connection state rate limit log countries geoip raw prerouting notrack untracked bridge firewall layer 2 mac vlan ethernet',
   '/firewall/groups': 'aliases block list url remote dynamic nested port knocking',
-  '/firewall/global-options': 'state policy redirects reverse path rp_filter timeouts conntrack geoip country database maxmind resolver',
+  '/firewall/global-options': 'state policy redirects reverse path rp_filter timeouts conntrack resolver',
   '/firewall/flowtables': 'offload fast path hardware acceleration fasttrack',
   '/nat/source': 'masquerade snat',
   '/nat/destination': 'port forwarding dnat load balancing redirect hairpin',
@@ -66,9 +66,9 @@ export const OTHER_WORDS: Record<string, string> = {
   '/nat/nat64': 'ipv6 only dns64 jool ipv4 translation',
   '/nat/cgnat': 'carrier-grade nat provider customers shared address port block deterministic 100.64.0.0/10',
   '/nat/translations': 'conntrack sessions connections',
-  '/vpn/ipsec-crypto': 'psk pre-shared key ppk post-quantum proposal encryption phase 1 phase 2',
+  '/vpn/ipsec-crypto': 'psk pre-shared key proposal encryption phase 1 phase 2',
   '/vpn/ipsec-remote-access': 'ikev2 road warrior phones clients',
-  '/vpn/ipsec-settings': 'dos flood protection cookies threads log level interfaces',
+  '/vpn/ipsec-settings': 'log level interfaces',
   '/vpn/dmvpn': 'nhrp hub spoke mgre multipoint gre ipsec profile next hop',
   '/vpn/openconnect': 'anyconnect ocserv',
   '/policy/lists': 'acl access lists wildcard inverse mask as path communities extcommunity',
@@ -84,7 +84,7 @@ export const OTHER_WORDS: Record<string, string> = {
   '/pki/certificates': 'ssl tls acme lets encrypt',
   '/service/dhcp-server/networks':
     'reservations static mappings network boot pxe tftp unifi wpad static routes high availability failover names in dns vrf',
-  '/service/dhcp-server/classes': 'pxe uefi bios vendor class option 82 circuit id',
+  '/service/dhcp-server/classes': 'option 82 circuit id',
   '/service/dhcp-server/dns-updates': 'ddns dynamic dns tsig key rfc 2136',
   '/service/dhcp-server/leases': 'devices',
   '/service/dhcp-relay': 'dhcpv6 relay',
@@ -105,17 +105,17 @@ export const OTHER_WORDS: Record<string, string> = {
   '/system/general': 'host name dns servers time zone',
   '/system/hardware': 'temperature sensors fans disks',
   '/system/users': 'passwords ssh keys accounts one-time codes otp totp mfa two-factor 2fa',
-  '/system/syslog': 'logging tls marker console',
+  '/system/syslog': 'logging marker console',
   '/system/history': 'commits revisions undo restore changes',
   '/system/backup': 'download export restore',
   '/system/power': 'reboot restart shutdown rollback',
   '/system/images': 'update upgrade vyos version',
   '/system/more/tasks': 'cron crontab scheduler scripts jobs',
   '/system/more/commit-archive': 'backup copy upload scp sftp git revisions config management',
-  '/system/more/login': 'banner motd operators session timeout auto logout',
+  '/system/more/login': 'banner motd session timeout auto logout',
   '/system/more/remote-login': 'aaa authentication central users',
   '/system/more/options':
-    'sysctl kernel parameters proxy keyboard layout watchdog kdump performance tuned serial console lcd fips hugepages logrotate mitigations',
+    'sysctl kernel parameters proxy keyboard layout performance tuned serial console lcd hugepages logrotate mitigations',
   '/system/more/conntrack':
     'conntrack sessions table size full limit helper alg ftp sip pptp timeouts flow accounting notrack log connections',
   '/system/more/traffic-export': 'ipfix flow accounting collector who uses the bandwidth ntopng',
@@ -130,11 +130,36 @@ export const OTHER_WORDS: Record<string, string> = {
   '/diagnostics/connections': 'conntrack sessions',
 }
 
+/** Words for an option that not every version of VyOS has. */
+const WORDS_OF_OPTIONS: [to: string, words: string, option: string][] = [
+  ['/interfaces/ethernet', 'interrupt coalescing', 'interfaces ethernet * interrupt-coalescing'],
+  ['/interfaces/more/pseudo-ethernet', 'anycast gateway', 'interfaces pseudo-ethernet * anycast-gateway'],
+  ['/protocols/bgp/neighbors', 'link-state', 'protocols bgp neighbor * address-family link-state'],
+  ['/protocols/more/segment-routing', 'segment list sr-te', 'protocols segment-routing traffic-engineering'],
+  ['/firewall/rulesets', 'asn', 'firewall ipv4 name * rule * source geoip asn'],
+  ['/firewall/global-options', 'geoip country database maxmind', 'firewall global-options geoip'],
+  ['/vpn/ipsec-crypto', 'ppk post-quantum', 'vpn ipsec authentication ppk'],
+  ['/vpn/ipsec-settings', 'dos flood protection cookies', 'vpn ipsec options dos-protection'],
+  ['/vpn/ipsec-settings', 'threads', 'vpn ipsec options threads'],
+  ['/service/dhcp-server/classes', 'pxe uefi bios vendor class', 'service dhcp-server client-class * vendor-class-id'],
+  ['/system/syslog', 'tls', 'system syslog remote * tls'],
+  ['/system/more/login', 'operators', 'system login operator-group'],
+  ['/system/more/options', 'watchdog', 'system watchdog'],
+  ['/system/more/options', 'kdump', 'system option kdump'],
+  ['/system/more/options', 'fips', 'system option fips'],
+]
+
 const page = (area: string | undefined, name: string, to: string): SearchItem => ({
   group: 'Pages',
   title: area ? `${area} › ${name}` : name,
   name,
-  facts: [area, OTHER_WORDS[to]].filter((value) => value !== undefined).map((value) => ({ value })),
+  facts: [
+    ...[area, OTHER_WORDS[to]].filter((value) => value !== undefined).map((value) => ({ value })),
+    ...WORDS_OF_OPTIONS.filter(([address]) => address === to).map(([, value, option]) => ({
+      value,
+      option: option.split(' '),
+    })),
+  ],
   to,
 })
 

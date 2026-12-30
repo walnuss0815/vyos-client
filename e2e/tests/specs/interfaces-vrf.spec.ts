@@ -60,8 +60,6 @@ test('creates, changes and deletes a VRF through real VyOS commits', async ({ pa
     const map = await addEntry(form, `${family} route map`)
     await choiceField(map, 'Routes from').selectOption(protocol)
     await choiceField(map, 'Route map').fill('E2EVRF')
-    // Shown until the route maps are loaded. The form can't be submitted before.
-    await expect(map.getByText(/^There is no route map/)).toHaveCount(0)
   }
   await form.getByRole('button', { name: 'Overlay network' }).click()
   await textField(form, 'VNI').fill('5000')

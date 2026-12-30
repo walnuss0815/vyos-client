@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { server } from '../../test/mocks/server'
 import { fill, renderWithProviders } from '../../test/testUtils'
@@ -122,6 +122,28 @@ describe('VrfPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     await userEvent.click(screen.getByRole('button', { name: 'Delete VRF b' }))
     expect(queuedOps()).toEqual([{ op: 'delete', path: ['vrf', 'name', 'b'] }])
+  })
+
+  it.each([
+    ['never comes', () => delay('infinite')],
+    ['fails', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })],
+  ])('takes any route map if the list of them %s', async (_, answer) => {
+    server.use(
+      http.get('/api/config/tree', ({ request }) =>
+        new URL(request.url).searchParams.get('path') === 'policy' ? answer() : HttpResponse.json({ data: VRF_CONFIG }),
+      ),
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<VrfPage />)
+    await user.click(await screen.findByRole('button', { name: 'Edit VRF blue' }))
+    await user.click(screen.getByRole('button', { name: 'IPv6' }))
+    await user.click(screen.getByRole('button', { name: 'Add IPv6 route map' }))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Routes from' }), 'any')
+    await fill(screen.getByRole('combobox', { name: 'Route map' }), 'SOURCE')
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Queue changes' }))
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: ['vrf', 'name', 'blue', 'ipv6', 'protocol', 'any', 'route-map'], value: 'SOURCE' },
+    ])
   })
 
   it('asks before it drops a new VRF that a queued interface uses', async () => {

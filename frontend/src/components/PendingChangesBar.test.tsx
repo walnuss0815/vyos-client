@@ -3,9 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { server } from '../test/mocks/server'
-import { createTestQueryClient, renderWithProviders } from '../test/testUtils'
+import { createTestQueryClient, renderWithProviders, routerHas } from '../test/testUtils'
 import { useConfirmWindowStore } from '../store/confirmWindow'
-import { usePendingChangesStore } from '../store/pendingChanges'
+import { queueChanges, usePendingChangesStore } from '../store/pendingChanges'
 import { useUnsavedCommitStore } from '../store/unsavedCommit'
 import PendingChangesBar from './PendingChangesBar'
 
@@ -123,6 +123,74 @@ describe('PendingChangesBar', () => {
       await openList([{ ...ssh[0], summary: { kind: 'new', text: 'SSH access' } }])
       expect(within(screen.getByRole('listitem')).getByText('New')).toBeInTheDocument()
       expect(screen.getByText('SSH access')).toBeInTheDocument()
+    })
+  })
+
+  describe('changes that need an option the router lacks', () => {
+    const problems = () => screen.findByRole('alert', { name: 'VyOS will reject the next commit' })
+    const texts = () => usePendingChangesStore.getState().changes.map((c) => c.op.path.join(' '))
+    const mtu = ['interfaces', 'ethernet', 'eth0', 'mtu']
+    const speed = ['interfaces', 'ethernet', 'eth0', 'speed']
+
+    /** Queues each of these in an event of its own. */
+    async function queue(...actions: Parameters<typeof queueChanges>[]) {
+      for (const action of actions) {
+        queueChanges(...action)
+        await Promise.resolve()
+      }
+      renderWithProviders(<PendingChangesBar />)
+    }
+
+    beforeEach(() => routerHas(['interfaces ethernet * mtu', 'system host-name']))
+
+    it('are named, and discarded with all that was queued together with them', async () => {
+      await queue(
+        [[{ op: 'set', path: ['system', 'host-name', 'r1'] }], { kind: 'changed', text: 'host name' }],
+        [
+          [
+            { op: 'delete', path: mtu },
+            { op: 'set', path: speed, value: '1000' },
+          ],
+          { kind: 'changed', text: 'Ethernet port eth0' },
+        ],
+        [[{ op: 'set', path: ['service', 'stunnel', 'server', 'a'] }], { kind: 'new', text: 'Stunnel server a' }],
+      )
+      const alert = await problems()
+      expect(alert).toHaveTextContent('Ethernet port eth0: this router has no “interfaces ethernet eth0 speed”.')
+      expect(alert).toHaveTextContent('Stunnel server a: this router has no “service”.')
+      expect(alert).not.toHaveTextContent('host name')
+      expect(alert).toHaveTextContent('everything that was queued together with them')
+
+      await userEvent.click(within(alert).getByRole('button', { name: 'Discard these 2 changes' }))
+      expect(texts()).toEqual(['system host-name r1'])
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('never show a value', async () => {
+      await queue([[{ op: 'set', path: ['pki', 'key'], value: 'secret' }], { kind: 'new', text: 'key' }])
+      expect(await problems()).not.toHaveTextContent('secret')
+      expect(screen.getByRole('button', { name: 'Discard this change' })).toBeInTheDocument()
+    })
+
+    it.each<[string, Parameters<typeof queueChanges>]>([
+      ['a deletion', [[{ op: 'delete', path: ['service', 'stunnel'] }], { kind: 'deleted', text: 'x' }]],
+      ['the Config Tree', [[{ op: 'set', path: ['service', 'stunnel'] }], { kind: 'new', text: 'x' }, { anyPath: true }]],
+    ])('are not looked for in %s', async (_, action) => {
+      await queue(action, [[{ op: 'set', path: speed, value: '10' }], { kind: 'changed', text: 'speed' }])
+      expect(await problems()).toHaveTextContent('speed: ')
+      expect(screen.getByRole('button', { name: 'Discard this change' })).toBeInTheDocument()
+    })
+
+    it('are not known without a list', async () => {
+      routerHas(null)
+      let loaded = false
+      server.events.on('response:mocked', ({ request }) => {
+        if (request.url.endsWith('/api/config/options')) loaded = true
+      })
+      await queue([[{ op: 'set', path: speed, value: '10' }], { kind: 'changed', text: 'speed' }])
+      await waitFor(() => expect(loaded).toBe(true))
+      server.events.removeAllListeners()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
   })
 

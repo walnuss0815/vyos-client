@@ -6,17 +6,16 @@ import EntriesField from '../../components/EntriesField'
 import EntryNameField from '../../components/EntryNameField'
 import Fieldset from '../../components/Fieldset'
 import LoadState from '../../components/LoadState'
+import PolicyNameField from '../../components/PolicyNameField'
 import RouteMapsField from '../../components/RouteMapsField'
 import SelectField from '../../components/SelectField'
 import SettingsForm from '../../components/SettingsForm'
-import SuggestField from '../../components/SuggestField'
 import TextField from '../../components/TextField'
 import { Columns, OptionGroup } from '../../components/system/OptionGroup'
-import { usePolicyNames } from '../../hooks/usePolicyNames'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { numberError } from '../../lib/fieldChecks'
 import { FAMILY_LABELS, FIREWALL_FAMILIES } from '../../lib/firewallTypes'
-import { fieldOf, missingError, type FormState } from '../../lib/formFields'
+import { fieldOf, type FormState } from '../../lib/formFields'
 import type { QueuedNode } from '../../lib/queuedRows'
 import {
   FRR_SNMP,
@@ -174,7 +173,6 @@ function MssFields({ values, update, hasField }: Form) {
 }
 
 function RouteFields({ values, update, submitted }: Form) {
-  const routeMaps = usePolicyNames()('route-map')
   const { ipv4, ipv6, importTables } = values
   return (
     <OptionGroup
@@ -229,13 +227,12 @@ function RouteFields({ values, update, submitted }: Form) {
               error={numberError(entry.distance, 1, 255)}
               hint="Of several routes to the same destination, the one with the lowest distance is used."
             />
-            <SuggestField
+            <PolicyNameField
               label="Route map"
+              node="route-map"
               placeholder="all routes"
-              suggestions={routeMaps}
               value={entry.routeMap}
               onChange={(routeMap) => change({ routeMap })}
-              error={missingError(entry.routeMap.trim(), routeMaps, 'route map')}
             />
           </Columns>
         )}

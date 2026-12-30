@@ -17,6 +17,7 @@ import ServiceSwitch from '../../components/ServiceSwitch'
 import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
 import { nextNumber, numberColumn } from '../../components/vpp/natRows'
+import { usePageExists } from '../../hooks/usePageExists'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { numberError } from '../../lib/fieldChecks'
 import { fieldOf, keptEntries, missingError } from '../../lib/formFields'
@@ -74,6 +75,7 @@ const nameColumn = <T extends { name: string }>(): Column<T> => ({
 
 export default function CgnatPage() {
   const { rows, node, loaded, isError } = useQueuedConfig('nat')
+  const exists = usePageExists()
   const cgnat = node(parseCgnat, cgnatPath())
   const rules = rows(parseCgnatRules, ({ name }) => cgnatPath('rule', name))
   const publicPools = rows(parsePublicPools, ({ name }) => publicPoolPath(name))
@@ -114,11 +116,17 @@ export default function CgnatPage() {
       <Stack gap="md">
         <Text size="sm">
           For providers: many customers share a few public addresses. Each always gets the same address and range of
-          ports, so that it is known who used which port. The{' '}
-          <Anchor component={Link} to="/system/vpp/cgnat" inherit>
-            CGNAT of VPP
-          </Anchor>{' '}
-          is something else, for network cards that VPP has taken over. For your own network, a source rule is enough.
+          ports, so that it is known who used which port.{' '}
+          {exists('/system/vpp/cgnat') && (
+            <>
+              The{' '}
+              <Anchor component={Link} to="/system/vpp/cgnat" inherit>
+                CGNAT of VPP
+              </Anchor>{' '}
+              is something else, for network cards that VPP has taken over.{' '}
+            </>
+          )}
+          For your own network, a source rule is enough.
         </Text>
         <ServiceSwitch
           name={NAME}

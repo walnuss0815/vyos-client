@@ -416,6 +416,14 @@ makes the whole commit fail. So the app asks the router for its own list,
   then, `has` says yes to every option. Pages wait for the list together with
   their configuration (`LoadState`), but not longer than 3 seconds. A page that is
   opened later asks again for a list that was missing.
+- **Pages** for an option that the router lacks don't exist (`usePageExists`). While
+  the list is loading, menus and the search leave them out, so that nothing
+  disappears again.
+- **Before a commit**, the bar names queued changes that set an option the router
+  lacks, such as those from before an update of VyOS, and can discard them. Each is
+  discarded with all that was queued in the same step, because half of a form could
+  break something. Deletions and changes from the Config Tree aren't checked, and
+  import, history and backup don't use the queue.
 
 ### Problems below every page
 
@@ -899,8 +907,8 @@ the devices of IPoE. Checked with real clients on 2025.11 and rolling:
 - The pages are an area of their own at `/system/vpp`, but not in the menu, because few routers use
   VPP. The way there is a row under System > More, and the search.
 - Until 2026.02, VyOS had an early VPP with its options in other places (`vpp interfaces`,
-  `vpp nat44`, `driver` for each card). `hasOldVpp` in `frontend/src/lib/vppForm.ts` goes by the version,
-  and the pages then only say so.
+  `vpp nat44`, `driver` for each card). The pages don't exist there. They need `interfaces vpp`, which
+  only the later one has (`frontend/src/lib/switchedPages.ts`).
 - VyOS wants 8 GB of memory, 4 cores, isolated CPUs and huge pages. The last two are `system option
   kernel` and only count after a restart. `vppNeeds` calculates the memory like
   `config_resource_checks/memory.py` of vyos-1x, for one NUMA node.

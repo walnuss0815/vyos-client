@@ -15,7 +15,7 @@ import {
   settingsForm,
   tableRow,
   textField,
-  vyosVersion,
+  vyosHas,
 } from './helpers'
 
 const VPP = 'VPP dataplane'
@@ -36,16 +36,10 @@ async function choose(scope: Page | Locator, label: string, value: string) {
 test('says why the router has no VPP', async ({ page }) => {
   test.skip(canRunVpp, 'This VM can run VPP.')
   await login(page)
+  test.skip(!(await vyosHas('interfaces', 'vpp', 'loopback')), 'This version of VyOS has another VPP.')
   await page.goto('/system/more')
   await expect(tableRow(page, VPP)).toContainText('Not used')
   await page.getByRole('link', { name: VPP }).click()
-
-  const version = await vyosVersion(page)
-  if (version < '2026.03') {
-    await expect(page.getByText(`This router runs VyOS ${version}, which only has an early version of VPP`)).toBeVisible()
-    await expect(page.getByRole('button', { name: `Switch on ${VPP}` })).toHaveCount(0)
-    return
-  }
 
   await expect(page.getByText('VPP is not set up on the router.')).toBeVisible()
   await page.getByRole('button', { name: `Switch on ${VPP}` }).click()
