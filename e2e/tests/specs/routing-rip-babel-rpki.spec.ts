@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { createServer, type Server } from 'node:http'
 import { createServer as createTcpServer, type AddressInfo, type Server as TcpServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Locator, Page } from '@playwright/test'
+import { farRouter } from './farRouter'
 import { expect, test } from './fixtures'
 import {
   addEntry,
@@ -26,31 +26,17 @@ import {
 } from './helpers'
 import { pemBody } from './vpnKeys'
 
-const VETH = ['interfaces', 'virtual-ethernet']
-const TASK = ['system', 'task-scheduler', 'task', 'e2e-far']
 const KEY = 'e2e-rip-secret'
 const MORE = '/protocols/more'
 
-const portOf = (server: Server | TcpServer) => (server.address() as AddressInfo).port
-const listen = (server: Server | TcpServer) =>
+const portOf = (server: TcpServer) => (server.address() as AddressInfo).port
+const listen = (server: TcpServer) =>
   new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()))
 
-/**
- * A second router in a network namespace of the same VM, at the other end of a
- * virtual cable: VyOS runs RIP and Babel only once and outside of VRFs, so the
- * script starts the routing service again. VyOS runs it as a scheduled task.
- * It reports the routes that it has learned until it is told to stop, and then
- * removes everything.
- */
-const farRouter = (address: string) => `
-N=e2efar; IN="ip netns exec $N"
-[ -e /run/frr/$N ] && exit
-install -d -o frr -g frr /run/frr/$N /etc/frr/$N /var/lib/frr/$N
-ip netns add $N; ip link set veth82 netns $N
-$IN ip link set lo up; $IN ip link set veth82 up
-$IN ip addr add 198.18.81.2/24 dev veth82; $IN ip addr add 2001:db8:81::2/64 dev veth82 nodad
-cat > /etc/frr/$N/frr.conf <<X
-key chain k
+/** Speaks all three protocols, with a key for RIP. */
+const FAR = {
+  daemons: ['ripd', 'ripngd', 'babeld'],
+  config: `key chain k
  key 7
   key-string ${KEY}
  exit
@@ -77,53 +63,18 @@ router babel
  network veth82
  redistribute ipv4 static
  redistribute ipv6 static
-exit
-X
-for d in mgmtd zebra staticd ripd ripngd babeld; do $IN /usr/lib/frr/$d -N $N --daemon -A 127.0.0.1; done
-sleep 2
-$IN vtysh -N $N -f /etc/frr/$N/frr.conf
-while { $IN vtysh -N $N -c "show ip route"; $IN vtysh -N $N -c "show ipv6 route"; } | curl -sf --data-binary @- ${address}; do sleep 2; done
-pkill -f -- "-N $N "
-sleep 1
-$IN ip link set veth82 netns 1
-ip netns del $N
-find /run/frr/$N /etc/frr/$N /var/lib/frr/$N -delete
-curl -s ${address}/gone
-`
+exit`,
+}
 
-let far: Server
-let farRoutes: string
-let isStopping: boolean
-let isGone: boolean
-
-test.beforeEach(async () => {
-  farRoutes = ''
-  isStopping = false
-  isGone = false
-  far = createServer((request, response) => {
-    if (request.url === '/gone') isGone = true
-    // QEMU's address for the computer that this test runs on.
-    if (request.method === 'GET') return void response.end(isStopping ? '' : farRouter(`http://10.0.2.2:${portOf(far)}`))
-    let body = ''
-    request.on('data', (chunk) => (body += chunk))
-    request.on('end', () => {
-      farRoutes = body
-      response.writeHead(isStopping ? 410 : 200).end()
-    })
-  })
-  await listen(far)
-})
+let far: Awaited<ReturnType<typeof farRouter>> | undefined
 
 // Leave nothing behind on the shared VM (see resetConfig).
 test.afterEach(async () => {
   test.setTimeout(400_000)
-  isStopping = true
-  if (farRoutes) await expect.poll(() => isGone, { timeout: 30_000 }).toBe(true)
-  far.close()
-  await resetConfig([['protocols', 'rip'], ['protocols', 'ripng'], ['protocols', 'babel'], ['protocols', 'rpki'], TASK])
+  await resetConfig([['protocols', 'rip'], ['protocols', 'ripng'], ['protocols', 'babel'], ['protocols', 'rpki']])
+  await far?.stop()
+  far = undefined
   await resetConfig([
-    [...VETH, 'veth81'],
-    [...VETH, 'veth82'],
     ['policy', 'prefix-list', 'E2E-FAR'],
     ['policy', 'prefix-list', 'E2E-SECOND'],
     ['policy', 'prefix-list6', 'E2E-FAR6'],
@@ -164,17 +115,13 @@ const expectRoute = (path: string[], text: string, isThere = true) =>
  * default route to the router, so the REST API stays reachable. */
 test('exchanges filtered routes with another router over RIP, RIPng and Babel', async ({ page }) => {
   test.setTimeout(420_000)
+  far = await farRouter(FAR)
+  const farRoutes = far.routes
   await setConfig([
-    [...VETH, 'veth81', 'peer-name', 'veth82'],
-    [...VETH, 'veth81', 'address', '198.18.81.1/24'],
-    [...VETH, 'veth81', 'address', '2001:db8:81::1/64'],
-    [...VETH, 'veth82', 'peer-name', 'veth81'],
+    ...far.config,
     ...prefixList('prefix-list', 'E2E-FAR', '203.0.113.0/25'),
     ...prefixList('prefix-list', 'E2E-SECOND', '203.0.113.128/25'),
     ...prefixList('prefix-list6', 'E2E-FAR6', '2001:db8:113::/48'),
-    [...TASK, 'interval', '1m'],
-    [...TASK, 'executable', 'path', '/usr/bin/curl'],
-    [...TASK, 'executable', 'arguments', `-s http://10.0.2.2:${portOf(far)} | bash`],
   ])
   await login(page)
 
@@ -225,14 +172,14 @@ test('exchanges filtered routes with another router over RIP, RIPng and Babel', 
   await queueSettings(form)
   await commitPendingChanges(page)
 
-  await expect.poll(() => farRoutes, { timeout: 120_000 }).toContain('203.0.113.0/25')
+  await expect.poll(farRoutes, { timeout: 120_000 }).toContain('203.0.113.0/25')
   await expectRoute(['ip', 'route', 'rip'], '203.0.113.0/25 [140/2] via 198.18.81.2')
   await expectRoute(['ipv6', 'route', 'ripng'], '2001:db8:113::/48')
   expect(await showOutput('ip', 'route', 'rip')).not.toContain('203.0.113.128/25')
   expect(await showOutput('ipv6', 'route', 'ripng')).not.toContain('2001:db8:114::/48')
-  await expect.poll(() => farRoutes, { timeout: 60_000 }).toMatch(/R>\* 10\.0\.2\.0\/24 \[120\/5\][^]*R>\* 198\.51\.100\.0\/24/)
-  await expect.poll(() => farRoutes, { timeout: 60_000 }).toContain('2001:db8:200::/40')
-  expect(farRoutes).not.toContain('2001:db8:201::/48')
+  await expect.poll(farRoutes, { timeout: 60_000 }).toMatch(/R>\* 10\.0\.2\.0\/24 \[120\/5\][^]*R>\* 198\.51\.100\.0\/24/)
+  await expect.poll(farRoutes, { timeout: 60_000 }).toContain('2001:db8:200::/40')
+  expect(farRoutes()).not.toContain('2001:db8:201::/48')
   await expectNeighbor(page, `${MORE}/rip`, /^198\.18\.81\.2.*ago/)
   await expectNeighbor(page, `${MORE}/ripng`, /^fe80::.*ago/)
 
@@ -272,7 +219,7 @@ test('exchanges filtered routes with another router over RIP, RIPng and Babel', 
   expect(await showOutput('ip', 'route', 'babel')).not.toContain('203.0.113.0/25')
   await expectNeighbor(page, `${MORE}/rip`, /^198\.18\.81\.2.*ago[1-9]/)
   await expectNeighbor(page, `${MORE}/babel`, /^fe80::.*veth81Connected/)
-  await expect.poll(() => farRoutes, { timeout: 60_000 }).toMatch(/A>\* 10\.0\.2\.0\/24/)
+  await expect.poll(farRoutes, { timeout: 60_000 }).toMatch(/A>\* 10\.0\.2\.0\/24/)
   expect(await configValue('protocols', 'rip', 'interface', 'veth81', 'authentication', 'md5', '7', 'password')).toBe('another')
   await page.goto('/config-tree/set-commands')
   await expect(page.getByText(/protocols rip interface veth81 authentication md5 7 password/)).toContainText('••••••••')

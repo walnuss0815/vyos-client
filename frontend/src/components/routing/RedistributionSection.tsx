@@ -1,4 +1,4 @@
-import { Button, SimpleGrid, Stack } from '@mantine/core'
+import { Alert, Button, Fieldset, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
 import type { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { child } from '../../lib/configTree'
@@ -10,9 +10,12 @@ import {
   redistributionPath,
   redistributionToOps,
   type Redistribution,
+  type RedistributionLevel,
 } from '../../lib/redistributionForm'
+import { ISIS_LEVEL_NAMES, ISIS_LEVELS } from '../../lib/isisForm'
 import { compareNames } from '../../lib/sortable'
 import { queueChanges } from '../../store/pendingChanges'
+import CheckField from '../CheckField'
 import DataTable, { type Column } from '../DataTable'
 import DeleteAction from '../DeleteAction'
 import FormDrawer from '../FormDrawer'
@@ -49,6 +52,9 @@ interface RedistributionSectionProps {
   /** Offers other routing tables as a source: which versions of VyOS can't do
    * that. */
   tables?: string
+  /** The levels of IS-IS that this router has: each source has its options for
+   * each level. */
+  levels?: string[]
 }
 
 const columns: Column<Redistribution>[] = [
@@ -57,6 +63,19 @@ const columns: Column<Redistribution>[] = [
 const metricColumn: Column<Redistribution> = { label: 'Metric', render: (entry) => entry.metric || 'default' }
 const metricTypeColumn: Column<Redistribution> = { label: 'Metric type', render: (entry) => entry.metricType || '2' }
 const routeMapColumn: Column<Redistribution> = { label: 'Route map', render: (entry) => entry.routeMap, mono: true }
+
+const levelColumns = ISIS_LEVELS.map(
+  (name): Column<Redistribution> => ({
+    label: ISIS_LEVEL_NAMES[name],
+    render: ({ levels }) => {
+      const level = levels?.find((other) => other.level === name)
+      if (!level) return ''
+      // VyOS ignores the route map if there is a metric.
+      if (level.metric) return `metric ${level.metric}`
+      return level.routeMap ? `route map ${level.routeMap}` : 'all routes'
+    },
+  }),
+)
 
 const TABLE = 'table '
 
@@ -67,7 +86,7 @@ export default function RedistributionSection({
   rows,
   ...props
 }: RedistributionSectionProps) {
-  const { protocol, path, maxMetric, metricTypes, routeMaps } = props
+  const { protocol, path, maxMetric, metricTypes, routeMaps, levels } = props
   const [form, setForm] = useState<{ entry?: Redistribution }>()
 
   const entries = rows(
@@ -88,7 +107,7 @@ export default function RedistributionSection({
       <DataTable
         rows={entries}
         rowKey={(entry) => entry.source}
-        columns={[...columns, ...(maxMetric ? [metricColumn] : []), ...(metricTypes ? [metricTypeColumn] : []), ...(routeMaps ? [routeMapColumn] : [])]}
+        columns={levels ? [...columns, ...levelColumns] : [...columns, ...(maxMetric ? [metricColumn] : []), ...(metricTypes ? [metricTypeColumn] : []), ...(routeMaps ? [routeMapColumn] : [])]}
         actions={(entry) => {
           const target = `${protocol} redistribution of ${entry.source}`
           return (
@@ -125,6 +144,7 @@ function SourceForm({
   routeMaps,
   needsRouteMaps,
   tables,
+  levels,
   entry,
   entries,
   onClose,
@@ -140,6 +160,9 @@ function SourceForm({
     return { value: values[key], onChange: (value: string) => setValues((v) => ({ ...v, [key]: value })) }
   }
 
+  const chosenLevels = values.levels ?? []
+  const setLevels = (levels: RedistributionLevel[]) => setValues((v) => ({ ...v, levels }))
+
   function sourceError(submitted: boolean) {
     if (submitted && !source) return 'Choose a source.'
     if (existing?.queued === 'deleted') return `Commit the deletion of ${source} before you add it again.`
@@ -149,7 +172,7 @@ function SourceForm({
   return (
     <FormDrawer
       title={entry ? `Edit redistribution of ${source}` : `Add source to ${protocol}`}
-      dirty={ops.length > 0 || values.metric !== (entry?.metric ?? '') || (!entry && values.routeMap !== '')}
+      dirty={ops.length > 0 || values.metric !== (entry?.metric ?? '') || (!entry && (values.routeMap !== '' || chosenLevels.length > 0))}
       onSubmit={() =>
         queueChanges(ops, { kind: entry ? 'changed' : 'new', text: `${protocol} redistribution of ${source}` })
       }
@@ -181,7 +204,16 @@ function SourceForm({
               hint={tables}
             />
           )}
-          {maxMetric && (
+          {levels && maxMetric && (
+            <LevelFields
+              levels={levels}
+              maxMetric={maxMetric}
+              value={chosenLevels}
+              onChange={setLevels}
+              submitted={submitted}
+            />
+          )}
+          {maxMetric && !levels && (
             <SimpleGrid cols={2} spacing="xs">
               <TextField
                 label="Metric"
@@ -202,7 +234,7 @@ function SourceForm({
               )}
             </SimpleGrid>
           )}
-          {routeMaps && (
+          {routeMaps && !levels && (
             <PolicyNameField
               label="Route map"
               node="route-map"
@@ -215,6 +247,70 @@ function SourceForm({
       )}
     </FormDrawer>
   )
+}
+
+interface LevelFieldsProps {
+  levels: string[]
+  maxMetric: number
+  value: RedistributionLevel[]
+  onChange: (value: RedistributionLevel[]) => void
+  submitted: boolean
+}
+
+/** The options for each level of IS-IS. */
+function LevelFields({ levels, maxMetric, value, onChange, submitted }: LevelFieldsProps) {
+  const isMissing = submitted && value.length === 0
+  return ISIS_LEVELS.filter((name) => levels.includes(name) || value.some(({ level }) => level === name)).map((name, i) => {
+    const level = value.find((other) => other.level === name)
+    const others = value.filter((other) => other.level !== name)
+    const change = (changed: Partial<RedistributionLevel>) =>
+      level && onChange(value.map((other) => (other === level ? { ...level, ...changed } : other)))
+    const label = ISIS_LEVEL_NAMES[name]
+    return (
+      <Fieldset key={name} legend={label}>
+        <Stack gap="xs">
+          <CheckField
+            label={`Announce in ${label.toLowerCase()}`}
+            value={!!level}
+            onChange={(isOn) => onChange(isOn ? [...others, { level: name, metric: '', routeMap: '' }] : others)}
+            error={
+              isMissing && i === 0
+                ? 'Choose at least one level.'
+                : level && !levels.includes(name)
+                  ? 'This router only has the other level, see the settings.'
+                  : undefined
+            }
+          />
+          {level && (
+            <>
+              <PolicyNameField
+                label={`Route map, ${label.toLowerCase()}`}
+                node="route-map"
+                ifMissing="Until there is one, no routes are taken over."
+                value={level.routeMap}
+                onChange={(routeMap) => change({ routeMap })}
+                hint="Decides which routes are taken over, and can change them. Without one, all of them are."
+              />
+              <TextField
+                label={`Metric, ${label.toLowerCase()}`}
+                inputMode="numeric"
+                placeholder="0"
+                value={level.metric}
+                onChange={(metric) => change({ metric })}
+                error={numberError(level.metric, 0, maxMetric)}
+              />
+              {level.metric.trim() && level.routeMap.trim() && (
+                <Alert color="yellow" py="xs">
+                  VyOS ignores the route map if there is a metric, and takes over all routes. Leave the metric empty and
+                  set it in the route map.
+                </Alert>
+              )}
+            </>
+          )}
+        </Stack>
+      </Fieldset>
+    )
+  })
 }
 
 export const METRIC_TYPE_HINT =

@@ -346,6 +346,16 @@ func TestVPNSecretsAreMasked(t *testing.T) {
 		"protocols nhrp tunnel tun0 authentication",
 		"protocols rip interface eth1 authentication plaintext-password",
 		"protocols rip interface eth1 authentication md5 1 password",
+		"protocols isis area-password md5",
+		"protocols isis domain-password plaintext-password",
+		"protocols isis interface eth1 password md5",
+		"protocols isis interface eth1 password plaintext-password",
+		"vrf name red protocols isis area-password plaintext-password",
+		"vrf name red protocols isis domain-password md5",
+		"vrf name red protocols isis interface eth1 password md5",
+		"vrf name red protocols isis interface eth1 password plaintext-password",
+		"protocols openfabric domain FAB domain-password md5",
+		"protocols openfabric domain FAB interface eth1 password plaintext-password",
 	} {
 		words := strings.Fields(path)
 		last := len(words) - 1

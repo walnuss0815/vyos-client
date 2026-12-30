@@ -272,7 +272,7 @@ different VyOS REST endpoints and never conflated:
 - **Operational data** (`GET /api/system/info`, `/api/system/resources`,
   `/api/interfaces`, `/api/neighbors/{family}`, `/api/routes`,
   `/api/protocols/bfd/sessions`, `/api/protocols/igmp-proxy/status`,
-  `/api/protocols/{rip,ripng,babel}/neighbors`, `/api/protocols/rpki/connections`,
+  `/api/protocols/{rip,ripng,babel,isis,openfabric}/neighbors`, `/api/protocols/rpki/connections`,
   `/api/dhcp/leases`, `/api/dhcpv6/leases`, `/api/dhcp/client-leases`,
   `/api/container/states`, `/api/vpn/ipsec/tunnels`, `/api/interfaces/wireguard`,
   `/api/interfaces/openvpn`, `/api/vpn/dmvpn/peers`,
@@ -1571,6 +1571,32 @@ second router for RIP, RIPng and Babel, and with a small RPKI cache:
   server helps.
 - The name of the SSH key for a cache is in a node called `key`. It is an exception from the
   masking, because it only names an entry of the PKI.
+
+## IS-IS and OpenFabric: what VyOS really does
+
+Checked on the oldest supported release, the newest Stream release and rolling, with the
+router and a VRF as neighbors for IS-IS, and with a second router for OpenFabric:
+
+- FRR checks the whole IS-IS configuration at once. After one setting that it refuses,
+  VyOS often still reports success, but FRR ignores that change and all later ones until
+  the setting is gone. The form rejects the known cases: labels for all routers that
+  overlap those for this router (15000 to 15999 by default), a segment number that is
+  there twice or beyond the labels, the same rule for backup routes twice in a level, a
+  topology with a metric style other than wide, and times that contradict each other.
+- LDP synchronization is one of these cases in a VRF. BFD, passwords, segment routing and
+  traffic engineering were accepted there.
+- A metric in `redistribute` makes VyOS leave out the route map: every route is announced.
+- `set-attached-bit` has no field: VyOS rejects every commit with it. It also rejects a
+  `psnp-interval` of 0 or above 120, which its own check allows.
+- The labels for all routers can only go in one step together with own labels for this
+  router, as with OSPF. `node-msd` can't be deleted, only emptied.
+- When a VRF loses its IS-IS, OSPF or another whole protocol, FRR keeps it, with its
+  neighbors and routes, until the next commit that sets a route or a routing protocol.
+- Moving an interface of OpenFabric to another domain in one commit makes its service
+  crash. The password of a domain can be changed but not removed. MD5 for a domain is
+  rejected by 2025.11, for IS-IS and OpenFabric.
+- The neighbors come from the text of `show isis neighbor`: its JSON only has the last
+  neighbor of each area.
 
 ## Route maps and access lists: what FRR does with them
 

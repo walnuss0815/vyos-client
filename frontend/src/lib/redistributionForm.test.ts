@@ -27,3 +27,20 @@ it('adds a source with and without a metric, and changes one', () => {
     { op: 'delete', path: [...PATH, 'static', 'route-map'] },
   ])
 })
+
+it('reads and changes the levels of IS-IS', () => {
+  const [entry] = parseRedistributions({ static: { 'level-1': { metric: '30' }, 'level-2': { 'route-map': 'FILTER' } } })
+  expect(entry.levels).toEqual([
+    { level: 'level-1', metric: '30', routeMap: '' },
+    { level: 'level-2', metric: '', routeMap: 'FILTER' },
+  ])
+  expect(redistributionToOps(PATH, entry, structuredClone(entry))).toEqual([])
+  expect(redistributionToOps(PATH, entry, { ...entry, levels: [{ level: 'level-2', metric: '', routeMap: '' }] })).toEqual([
+    { op: 'delete', path: [...PATH, 'static', 'level-1'] },
+    { op: 'delete', path: [...PATH, 'static', 'level-2', 'route-map'] },
+  ])
+  expect(redistributionToOps(PATH, undefined, { ...entry, levels: [{ level: 'level-1', metric: '', routeMap: '' }] })).toEqual([
+    { op: 'set', path: [...PATH, 'static'] },
+    { op: 'set', path: [...PATH, 'static', 'level-1'] },
+  ])
+})

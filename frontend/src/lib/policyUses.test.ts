@@ -88,7 +88,7 @@ describe('policyUses', () => {
         'Policy: Route map ipv6 rule 10',
         'Policy: Route map ALL rule 10',
         'BGP: Peer group ipv6-peers',
-        'protocols isis fast-reroute lfa remote prefix-list',
+        'Protocols: IS-IS settings',
         'Protocols: RIP settings',
         'Protocols: Babel settings',
       ],

@@ -191,6 +191,8 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /api/protocols/rip/neighbors", authed(s.handleRIPNeighbors))
 	mux.Handle("GET /api/protocols/ripng/neighbors", authed(s.handleRIPngNeighbors))
 	mux.Handle("GET /api/protocols/babel/neighbors", authed(s.handleBabelNeighbors))
+	mux.Handle("GET /api/protocols/isis/neighbors", authed(s.handleISISNeighbors))
+	mux.Handle("GET /api/protocols/openfabric/neighbors", authed(s.handleOpenFabricNeighbors))
 	mux.Handle("GET /api/protocols/rpki/connections", authed(s.handleRPKIConnections))
 	mux.Handle("GET /api/access-addresses", authed(s.handleAccessAddresses))
 	mux.Handle("GET /api/dhcp/leases", authed(s.handleDHCPLeases))

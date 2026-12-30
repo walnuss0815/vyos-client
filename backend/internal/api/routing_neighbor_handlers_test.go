@@ -3,6 +3,7 @@ package api_test
 import (
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -70,6 +71,38 @@ func TestOSPFNeighbors_VRF(t *testing.T) {
 			if got := strings.TrimSpace(string(b)); got != want {
 				t.Errorf("%s, %q: got %s, want %s", version, query, got, want)
 			}
+		}
+	}
+}
+
+func TestISISNeighbors(t *testing.T) {
+	e := newTestEnv(t)
+	const isis, openfabric = "/api/protocols/isis/neighbors", "/api/protocols/openfabric/neighbors"
+	get := func(path string) string {
+		resp := e.doJSON(t, http.MethodGet, path, nil)
+		defer func() { _ = resp.Body.Close() }()
+		b, _ := io.ReadAll(resp.Body)
+		return strconv.Itoa(resp.StatusCode) + " " + strings.TrimSpace(string(b))
+	}
+	for _, path := range []string{isis, openfabric} {
+		if got := get(path); !strings.HasPrefix(got, "401 ") {
+			t.Errorf("%s without a session: %s", path, got)
+		}
+	}
+	e.login(t)
+
+	const header = " System Id           Interface   L  State         Holdtime SNPA\n"
+	e.fakeVyOS.ShowOutputs["isis neighbor"] = "\n"
+	e.fakeVyOS.ShowOutputs["isis vrf red neighbor"] = "Area VyOS:\n" + header + " core1   eth1   1  Up   28   6a47.be6b.52bc\n"
+	e.fakeVyOS.ShowOutputs["openfabric neighbor"] = "Area FAB:\n" + header + " spine1   eth2   2  Up   28   2020.2020.2020\n"
+	for path, want := range map[string]string{
+		isis:              "404 ",
+		isis + "?vrf=a+b": `400 {"error":"invalid VRF name"}`,
+		isis + "?vrf=red": `200 {"neighbors":[{"name":"core1","interface":"eth1","level":1,"state":"Up"}]}`,
+		openfabric:        `200 {"neighbors":[{"name":"spine1","interface":"eth2","domain":"FAB","level":2,"state":"Up"}]}`,
+	} {
+		if got := get(path); !strings.HasPrefix(got, want) {
+			t.Errorf("%s = %s, want %s", path, got, want)
 		}
 	}
 }
