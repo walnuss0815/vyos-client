@@ -317,7 +317,15 @@ test('has SRv6 locators, segment lists and data for traffic engineering', async 
     await queueSettings(form)
   }
   await page.getByRole('button', { name: 'Delete SRv6 locator E2E' }).click()
-  await page.getByRole('button', { name: 'Delete SRv6 interface veth871' }).click()
+  // VyOS keeps the required signature after the deletion, so the app asks for another commit first.
+  const deleteInterface = page.getByRole('button', { name: 'Delete SRv6 interface veth871' })
+  await deleteInterface.click()
+  const question = page.getByRole('dialog')
+  await expect(question.getByText(/keeps dropping packets with segments on veth871/)).toBeVisible()
+  await question.getByRole('button', { name: 'Cancel' }).click()
+  drawer = await openDrawer(page, 'Edit SRv6 interface veth871')
+  await choiceField(drawer, 'Signature (HMAC)').selectOption('ignore')
+  await queueDrawer(drawer)
   await expect(page.getByText(/SRv6 needs at least one interface/)).toHaveCount(0)
   if (hasLinks) {
     await page.goto(`${MORE}/traffic-engineering`)
@@ -326,6 +334,11 @@ test('has SRv6 locators, segment lists and data for traffic engineering', async 
   }
   await commitPendingChanges(page)
   expect(await showOutput('segment-routing', 'srv6', 'locator')).not.toContain('E2E')
+
+  await page.goto(`${MORE}/segment-routing`)
+  await deleteInterface.click()
+  await commitPendingChanges(page)
+  expect(await configValue(...sr('interface', 'veth871'))).toBeUndefined()
   if (hasLists) {
     const list = sr('traffic-engineering', 'segment-list', 'E2E-WAY', 'index')
     expect(await configValue(...list, '10', 'mpls', 'label')).toBe('16011')

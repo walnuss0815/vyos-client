@@ -1,10 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { child } from '../../lib/configTree'
-import { usePendingChangesStore } from '../../store/pendingChanges'
+import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
 import { fill, renderWithProviders } from '../../test/testUtils'
 import BgpNetworksPage from './BgpNetworksPage'
@@ -270,6 +270,18 @@ describe('Segment routing', () => {
     renderWithProviders(<SegmentRoutingPage />)
     expect(await screen.findByText('Keep out segments from others')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Prerouting' })).toHaveAttribute('href', '/firewall/rulesets/ipv6/raw/prerouting')
+
+    const path = ['firewall', 'ipv6', 'prerouting', 'raw', 'rule', '10']
+    act(() =>
+      queueChanges(
+        [
+          { op: 'set', path: [...path, 'action'], value: 'drop' },
+          { op: 'set', path: [...path, 'destination', 'address'], value: '2001:db8:a::/64' },
+        ],
+        { kind: 'new', text: 'rule' },
+      ),
+    )
+    expect(screen.queryByText('Keep out segments from others')).not.toBeInTheDocument()
   })
 
   it('says that VyOS has no keys for signatures', async () => {
