@@ -40,6 +40,26 @@ func TestShowLDPNeighbors(t *testing.T) {
 		t.Errorf("got %+v, %v, want %+v", got, err, want)
 	}
 
+	// As VyOS shows it, with addresses that are longer than their column.
+	fake.ShowOutputs["mpls ldp neighbor"] = neighborHeader +
+		"ipv6 10.255.9.2      OPERATIONAL 2001:db8:9:1111:2222::2\n                                                 00:00:20\n" +
+		"ipv4 10.255.9.3      SOMETHING-NEW\n" +
+		"ipv4 10.255.9.4      OPERATIONAL 10.255.9.4      00:01:00\n"
+	fake.ShowOutputs["mpls ldp discovery"] = discoveryHeader +
+		"ipv6 10.255.9.2      Targeted 2001:db8:9:1111:2222::2 \n                                                     45\n" +
+		"ipv4 10.255.9.3      Link     eth1                 15\n" +
+		"ipv4 10.255.9.4      Unheard-of\n" +
+		"ipv4 10.255.9.5      Link     eth2                 15\n"
+	want = []vyos.LDPNeighbor{
+		{RouterID: "10.255.9.2", Family: "ipv6", State: "connected", Uptime: "00:00:20", Sources: []string{"2001:db8:9:1111:2222::2"}},
+		{RouterID: "10.255.9.3", Family: "ipv4", State: "unknown", Sources: []string{"eth1"}},
+		{RouterID: "10.255.9.4", Family: "ipv4", State: "connected", Uptime: "00:01:00", Sources: []string{}},
+		{RouterID: "10.255.9.5", Family: "ipv4", State: "heard", Sources: []string{"eth2"}},
+	}
+	if got, err := c.ShowLDPNeighbors(ctx); err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("long addresses: got %+v, %v, want %+v", got, err, want)
+	}
+
 	fake.ShowOutputs["mpls ldp discovery"] = "ldpd is not running\n"
 	if got, err := c.ShowLDPNeighbors(ctx); err == nil {
 		t.Errorf("unknown answer: got %+v, want an error", got)

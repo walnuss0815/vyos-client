@@ -1,7 +1,15 @@
 import { Alert, SimpleGrid, Stack, Text } from '@mantine/core'
 import { ipAddressError, numberError } from '../../lib/fieldChecks'
 import { fieldOf, type FormState } from '../../lib/formFields'
-import { isFamilyUnused, LDP_FAMILIES, ldpSettingsToOps, type Ldp, type LdpFamily, type LdpSettings } from '../../lib/mplsForm'
+import {
+  endedSessions,
+  isFamilyUnused,
+  LDP_FAMILIES,
+  ldpSettingsToOps,
+  type Ldp,
+  type LdpFamily,
+  type LdpSettings,
+} from '../../lib/mplsForm'
 import type { QueuedNode } from '../../lib/queuedRows'
 import OptionGroup from '../bgp/OptionGroup'
 import CheckField from '../CheckField'
@@ -60,10 +68,23 @@ export default function LdpSettingsForm({ ldp }: { ldp: QueuedNode<Ldp> }) {
                 hint="They announce IPv4 and IPv6 in a format of their own."
               />
             </OptionGroup>
+            {ldp.committed.enabled && <SessionsNote before={ldp.committed} after={values} />}
           </Stack>
         )
       }}
     </SettingsForm>
+  )
+}
+
+function SessionsNote({ before, after }: { before: LdpSettings; after: LdpSettings }) {
+  const ended = endedSessions(before, after)
+  if (ended.length === 0) return null
+  const sessions = ended === 'all' ? 'all LDP sessions' : `the LDP sessions over ${ended.map((family) => NAMES[family]).join(' and ')}`
+  return (
+    <Alert color="yellow" py="xs">
+      The commit ends {sessions}. The labels from these neighbors are missing until they are connected again, and VPNs of
+      BGP that need them are interrupted.
+    </Alert>
   )
 }
 

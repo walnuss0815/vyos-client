@@ -16,11 +16,13 @@ import SettingsForm from '../../components/SettingsForm'
 import SuggestField from '../../components/SuggestField'
 import TextField from '../../components/TextField'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
+import { useInterfaceNamesIn } from '../../hooks/useInterfaceNamesIn'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { ipAddressError, numberError } from '../../lib/fieldChecks'
 import { fieldOf } from '../../lib/formFields'
 import {
   blankLdpNeighbor,
+  endsNeighborSession,
   hasIgp,
   ldpInterfaceToOps,
   ldpNeighborToOps,
@@ -136,6 +138,9 @@ export default function MplsPage() {
               noun="interface"
               rows={interfaces}
               path={(name) => ldpPath('interface', name)}
+              warning={({ name }) =>
+                `The sessions with neighbors that are only reached over ${name} end, and the labels from them are gone.`
+              }
               columns={[
                 {
                   label: 'Interface',
@@ -156,8 +161,10 @@ export default function MplsPage() {
               noun="neighbor"
               rows={neighbors}
               path={(name) => ldpPath('neighbor', name)}
-              warning={({ hasPassword }) =>
-                hasPassword ? 'Without its password, LDP can no longer connect to it, unless it has none either.' : undefined
+              warning={({ hasPassword, sessionHoldtime, ttlSecurity }) =>
+                hasPassword || sessionHoldtime || ttlSecurity
+                  ? `This ends the session with it.${hasPassword ? ' Without its password, LDP can only connect again if the neighbor has none either.' : ''}`
+                  : undefined
               }
               columns={[
                 {
@@ -198,6 +205,7 @@ function Settings({ mpls }: { mpls: QueuedNode<MplsSettings> }) {
       {({ values, update }) => {
         const field = fieldOf({ values, update })
         const stuck = stuckTtl(mpls.committed, values)
+        const removed = mpls.committed.interfaces.filter((name) => !values.interfaces.includes(name))
         return (
           <Stack gap="xs">
             <ListField
@@ -207,6 +215,12 @@ function Settings({ mpls }: { mpls: QueuedNode<MplsSettings> }) {
               {...field('interfaces')}
               hint="The interfaces to the other routers of the MPLS network. Don't add those to customers or the internet: others could send packets with labels of their choice."
             />
+            {removed.length > 0 && (
+              <Alert color="yellow" py="xs">
+                The router then drops packets with labels on {removed.join(', ')}. Not only LDP needs them, but also segment
+                routing of OSPF and IS-IS, and VPNs of BGP that go over MPLS.
+              </Alert>
+            )}
             <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <TextField
                 label="TTL of new labels"
@@ -244,7 +258,7 @@ interface InterfaceFormProps {
 }
 
 function InterfaceForm({ iface, interfaces, withMpls, onClose }: InterfaceFormProps) {
-  const interfaceNames = useInterfaceNames()
+  const { names } = useInterfaceNamesIn('')
   return (
     <EntryDrawer
       noun="interface"
@@ -256,7 +270,7 @@ function InterfaceForm({ iface, interfaces, withMpls, onClose }: InterfaceFormPr
       nameLabel="Interface"
       namePlaceholder="eth1"
       nameHint="Not one in a VRF: LDP of VyOS only runs outside of them."
-      nameSuggestions={interfaceNames}
+      nameSuggestions={names}
       onClose={onClose}
     >
       {(form) => (
@@ -303,7 +317,7 @@ function NeighborForm({ neighbor, neighbors, onClose }: NeighborFormProps) {
               isSet={!!neighbor?.hasPassword}
               path={ldpPath('neighbor', values.name.trim(), 'password')}
               error={ldpPasswordError(values.password)}
-              hint="The same on both routers. It protects the session against others in the network (TCP MD5). A change ends the session for a moment."
+              hint="The same on both routers. It protects the session against others in the network (TCP MD5)."
             />
             <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <TextField
@@ -325,6 +339,11 @@ function NeighborForm({ neighbor, neighbors, onClose }: NeighborFormProps) {
                 hint="Refuses packets from farther away (TTL security). disable accepts any distance, but older versions of VyOS reject the commit with it."
               />
             </SimpleGrid>
+            {endsNeighborSession(neighbor, values) && (
+              <Alert color="yellow" py="xs">
+                The commit ends a session with this neighbor. The labels from it are missing until it is connected again.
+              </Alert>
+            )}
           </>
         )
       }}

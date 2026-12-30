@@ -34,7 +34,8 @@ function BgpOf({ root, vrf }: { root: string[]; vrf: string }) {
   const { bgp, node, loaded, isError } = useBgp(root)
   const { bgps, committed, isError: isUseUnknown } = useBgpByVrf()
   const advice = useRoutesAdvice(root)
-  const hasVrfs = useVrfNames().length > 0
+  // VRFs that go with the same commit had BGP until then.
+  const hasVrfs = useVrfNames().length > 0 || Object.keys(committed).some((name) => name !== ROUTER)
   const isLast = Object.keys(bgps).every((name) => name === (vrf || ROUTER))
   const vrfs = Object.keys(bgps).filter((name) => name !== ROUTER)
   const [importers, committedImporters] = [bgps, committed].map((all) =>

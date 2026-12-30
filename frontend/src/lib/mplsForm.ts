@@ -148,6 +148,32 @@ export const isFamilyUnused = (values: LdpFamily): boolean =>
   !values.transportAddress.trim() &&
   JSON.stringify({ ...values, transportAddress: '' }) !== JSON.stringify(blankFamily())
 
+/** The lists that VyOS uses as filters. It ignores one for the neighbors without
+ * one for the networks. */
+const activeFilters = (values: LdpFamily): string[][] =>
+  [
+    [values.importNetworks, values.importNeighbors],
+    [values.exportNetworks, values.exportNeighbors],
+  ].map(([networks, neighbors]) =>
+    values.transportAddress.trim() && networks.trim() ? [networks.trim(), neighbors.trim()] : [],
+  )
+
+/** Which sessions end when the settings change: "all", or those over the
+ * families in the list. Other settings don't end any. */
+export function endedSessions(before: LdpSettings, after: LdpSettings): 'all' | (typeof LDP_FAMILIES)[number][] {
+  const isAll =
+    before.routerId !== after.routerId.trim() ||
+    before.orderedControl !== after.orderedControl ||
+    LDP_FAMILIES.some(
+      (family) => JSON.stringify(activeFilters(before[family])) !== JSON.stringify(activeFilters(after[family])),
+    )
+  if (isAll) return 'all'
+  return LDP_FAMILIES.filter((family) => {
+    const address = before[family].transportAddress
+    return address !== '' && address !== after[family].transportAddress.trim()
+  })
+}
+
 export interface LdpStart {
   routerId: string
   transportAddress: string
@@ -237,6 +263,10 @@ export function ldpNeighborToOps(before: LdpNeighborConfig | undefined, after: L
   const ops = fieldOps<NeighborOptions>(path, before ?? blankLdpNeighbor(), after, NEIGHBOR)
   return !before && ops.length === 0 ? [{ op: 'set', path }] : ops
 }
+
+/** Whether a change of the entry ends the session with the neighbor. */
+export const endsNeighborSession = (before: LdpNeighborConfig | undefined, after: LdpNeighborConfig): boolean =>
+  ldpNeighborToOps(before ?? { ...blankLdpNeighbor(), name: after.name }, after).length > 0
 
 export function ldpPasswordError(password: Secret): string | undefined {
   if (!password) return

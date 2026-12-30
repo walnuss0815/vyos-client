@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   blankLdpNeighbor,
+  endedSessions,
+  endsNeighborSession,
   isFamilyUnused,
   ldpInterfaceToOps,
   ldpNeighborToOps,
@@ -125,6 +127,42 @@ describe('LDP', () => {
     expect(ldpPasswordError('two words')).toBeDefined()
     expect(ldpPasswordError('a'.repeat(81))).toBeDefined()
     expect(ldpPasswordError("it's")).toBeDefined()
+  })
+
+  it('knows which changes end sessions', () => {
+    const blank = parseLdp({})
+    const before = {
+      ...blank,
+      routerId: '10.255.0.1',
+      ipv4: { ...blank.ipv4, transportAddress: '10.255.0.1' },
+      ipv6: { ...blank.ipv6, transportAddress: '2001:db8::1' },
+    }
+    const change = (family: 'ipv4' | 'ipv6', values: object) =>
+      endedSessions(before, { ...before, [family]: { ...before[family], ...values } })
+    expect(endedSessions(before, before)).toEqual([])
+    expect(endedSessions(before, { ...before, routerId: '10.255.0.9' })).toBe('all')
+    expect(endedSessions(before, { ...before, orderedControl: true })).toBe('all')
+    expect(endedSessions(before, { ...before, preferIpv4: true, ciscoInterop: true })).toEqual([])
+    expect(change('ipv4', { importNetworks: '10' })).toBe('all')
+    expect(change('ipv6', { exportNetworks: '20' })).toBe('all')
+    expect(change('ipv4', { importNetworks: '10', importNeighbors: '11' })).toBe('all')
+    // VyOS ignores a list for the neighbors alone.
+    expect(change('ipv4', { importNeighbors: '10' })).toEqual([])
+    expect(change('ipv4', { allocate: '10', explicitNull: true, helloInterval: '4', targetedAccept: true })).toEqual([])
+    expect(change('ipv4', { transportAddress: '10.255.0.3' })).toEqual(['ipv4'])
+    expect(change('ipv6', { transportAddress: '' })).toEqual(['ipv6'])
+    const only4 = { ...before, ipv6: blank.ipv6 }
+    expect(endedSessions(only4, before)).toEqual([])
+    expect(endedSessions(only4, { ...only4, ipv6: { ...blank.ipv6, importNetworks: '20' } })).toEqual([])
+  })
+
+  it('knows which changes of a neighbor end its session', () => {
+    const [neighbor] = parseLdpNeighbors(PROTOCOLS)
+    expect(endsNeighborSession(neighbor, neighbor)).toBe(false)
+    expect(endsNeighborSession(neighbor, { ...neighbor, sessionHoldtime: '90' })).toBe(true)
+    expect(endsNeighborSession(neighbor, { ...neighbor, password: null })).toBe(true)
+    expect(endsNeighborSession(undefined, { ...blankLdpNeighbor(), name: '10.255.0.7' })).toBe(false)
+    expect(endsNeighborSession(undefined, { ...blankLdpNeighbor(), name: '10.255.0.7', ttlSecurity: '2' })).toBe(true)
   })
 
   it('says what VyOS needs', () => {

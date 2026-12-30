@@ -183,7 +183,11 @@ function InterfaceForm({ iface, interfaces, onClose }: InterfaceFormProps) {
           labels={HMAC}
           empty="Checked if there is one"
           {...fieldOf(form)('hmac')}
-          hint="Proves that the segments come from a trusted router. Required drops packets without one."
+          hint="It would prove that the segments come from a trusted router. But VyOS has no option for the keys, so the router can't check any signature."
+          description={
+            form.values.hmac === 'drop' && 'Without keys, this drops all packets with segments that arrive here.'
+          }
+          inputWrapperOrder={['label', 'input', 'description', 'error']}
         />
       )}
     </EntryDrawer>
@@ -222,7 +226,10 @@ function Locators({ locators, warning, loading, emptyParent }: LocatorsProps) {
         noun="locator"
         rows={locators}
         path={locatorPath}
-        emptyParent={() => emptyParent}
+        // Without a deleted locator, a new one is all there is.
+        emptyParent={({ queued }) =>
+          queued !== 'new' || locators.some((other) => other.queued === 'deleted') ? emptyParent : undefined
+        }
         warning={warning}
         loading={loading}
         columns={[

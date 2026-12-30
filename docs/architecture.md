@@ -1695,6 +1695,9 @@ works.
   versions before 2026.11.
 - VyOS wants an interface with SRv6 even for an empty `srv6` node, so the app deletes it with
   the last locator. An interface without any options accepts SRv6 too.
+- VyOS has no option for the keys of `srv6 hmac`. With `drop`, every packet for a segment
+  of the router is dropped then, and that stays after the interface is deleted. Without it, the
+  segments of FRR also work on interfaces that aren't in the list.
 - FRR rejects a locator if block and node together aren't as long as the prefix,
   `usid-f3216` without /48 and `uncompressed-f4024` without /64. FRR of 2025.11 also rejects
   more than 20 function bits. The failed commit can leave half of the locator in FRR.
@@ -1712,6 +1715,9 @@ works.
   the other one is gone too.
 - An access list of LDP that doesn't exist matches nothing: no labels at all. A list of
   neighbors is ignored without one for the networks. LDP only knows lists with numbers.
+- These end all LDP sessions, over IPv4 and IPv6: another router ID, ordered control, and a
+  change of a filter for networks of either family. Another transport address ends those of its
+  family, and a change of a neighbor's options that with the neighbor. The other options don't.
 - The filters for IPv6 come back when the IPv6 transport address is removed together with them
   and added again later, until the next change of a routing protocol.
 - FRR of 2025.11 rejects `ttl-security disable`. It rejects spaces in a password and cuts it

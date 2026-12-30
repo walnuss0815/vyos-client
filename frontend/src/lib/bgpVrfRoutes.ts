@@ -1,6 +1,7 @@
 import { BGP_FAMILIES, inVrf, vrfOf, type BgpFamily } from './bgpForm'
 import type { BgpLeakings } from './bgpNetworkForm'
 import { asArray, child, childEntries, isRecord } from './configTree'
+import { parseStaticRoutes } from './staticRouteForm'
 
 /** The name that VyOS has for the router itself in a list of VRFs. */
 export const ROUTER = 'default'
@@ -85,12 +86,20 @@ export function missingForImport(bgps: BgpByVrf, vrf: string, family: BgpFamily,
     })
 }
 
+/** The VRFs that static routes of the router itself lead into. */
+export const staticRouteVrfs = (protocols: unknown): string[] =>
+  (['ipv4', 'ipv6'] as const)
+    .flatMap((family) => parseStaticRoutes(protocols, family))
+    .flatMap(({ nextHops, interfaces }) => [...nextHops, ...interfaces])
+    .map(({ vrf }) => vrf)
+    .filter(Boolean)
+
 /** The end of a sentence about lost routes, such as " in VRF red." This app is
- * only reached through those of a VRF if the router takes them over, or if the
- * API of VyOS answers there. */
-export function routesAdvice(root: string[], bgps: BgpByVrf, apiVrfs: string[] | 'all'): string {
+ * only reached through those of a VRF if the router takes them over or has a
+ * static route into it (`usedVrfs`), or if the API of VyOS answers there. */
+export function routesAdvice(root: string[], bgps: BgpByVrf, usedVrfs: string[] | 'all'): string {
   const vrf = vrfOf(root)
-  const isNeeded = !vrf || importersOf(bgps, vrf).includes(ROUTER) || apiVrfs === 'all' || apiVrfs.includes(vrf)
+  const isNeeded = !vrf || importersOf(bgps, vrf).includes(ROUTER) || usedVrfs === 'all' || usedVrfs.includes(vrf)
   return `${inVrf(root)}.${isNeeded ? ' If you need them to reach this app, use Safe apply.' : ''}`
 }
 
