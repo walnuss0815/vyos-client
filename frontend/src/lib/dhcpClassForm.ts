@@ -8,6 +8,7 @@ import {
   type DhcpOptions,
 } from './dhcpOptions'
 import { child } from './configTree'
+import { dhcpServerPath } from './serviceDhcpServerForm'
 import { compareNames } from './sortable'
 import type { ConfigOp } from './vyosApi'
 
@@ -51,18 +52,18 @@ const CLASS_PATHS: FieldPaths<Omit<DhcpClass, 'name'>> = {
 
 const CLASS = { id: 'name' as const, blank: BLANK, fields: CLASS_PATHS }
 
-const classesPath = () => ['service', 'dhcp-server', 'client-class']
+const classesPath = (base: string[]) => [...dhcpServerPath(base), 'client-class']
 
-export const dhcpClassPath = (name: string) => [...classesPath(), name]
+export const dhcpClassPath = (base: string[], name: string) => [...classesPath(base), name]
 
 export const parseDhcpClasses = (service: unknown): DhcpClass[] =>
   readEntriesWithDhcpOptions<DhcpClass>(child(child(service, 'dhcp-server'), 'client-class'), CLASS).sort((a, b) =>
     compareNames(a.name, b.name),
   )
 
-export function dhcpClassToOps(before: DhcpClass | undefined, after: DhcpClass): ConfigOp[] {
+export function dhcpClassToOps(base: string[], before: DhcpClass | undefined, after: DhcpClass): ConfigOp[] {
   return entryWithDhcpOptionsOps<DhcpClass>({
-    path: classesPath(),
+    path: classesPath(base),
     before: before ? [before] : [],
     after: [after],
     ...CLASS,

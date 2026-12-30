@@ -1,6 +1,7 @@
 import { Alert, Anchor, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { useDhcpScope } from '../../hooks/useDhcpServer'
 import {
   BLANK_DHCP_OPTIONS,
   bootFileError,
@@ -279,8 +280,9 @@ function Groups(props: DhcpOptionFieldsProps) {
 function BootFields(props: DhcpOptionFieldsProps) {
   const { of, values } = props
   const field = fieldsOf(props)
+  const { pageOf } = useDhcpScope()
   const classes = (
-    <Anchor component={Link} to="/service/dhcp-server/classes" inherit>
+    <Anchor component={Link} to={pageOf('classes')} inherit>
       client class
     </Anchor>
   )

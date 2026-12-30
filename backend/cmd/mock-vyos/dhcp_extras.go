@@ -76,5 +76,20 @@ func seedDHCPExtras(fake *testutil.FakeVyOS) {
 		},
 	}
 
+	at(fake.Config, "vrf", "name", "cameras")["service"] = map[string]any{"dhcp-server": map[string]any{
+		"listen-interface": "eth1.60",
+		"shared-network-name": map[string]any{"CAMERAS": map[string]any{
+			"description": "Garden and garage",
+			"subnet": map[string]any{"192.168.60.0/24": map[string]any{
+				"subnet-id": "60",
+				"range":     map[string]any{"0": map[string]any{"start": "192.168.60.100", "stop": "192.168.60.119"}},
+				"option":    map[string]any{"ntp-server": "192.168.60.1"},
+				"static-mapping": map[string]any{
+					"garage": map[string]any{"mac": "02:00:00:60:00:02", "ip-address": "192.168.60.12"},
+				},
+			}},
+		}},
+	}}
+
 	at(fake.Config, "service", "dhcpv6-server", "shared-network-name", "LAN", "option")["sip-server"] = "phones.lan.example.com"
 }

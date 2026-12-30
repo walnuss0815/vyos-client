@@ -50,6 +50,35 @@ const BGP_ROWS: Row[] = [
   }),
 ]
 
+const networkRows = (server: string): Row[] => [
+  [`service ${server}`, 'Settings', `/service/${server}/networks`],
+  [`service ${server} shared-network-name *`, 'Network $1', `/service/${server}/networks/$1`],
+  [
+    `service ${server} shared-network-name * subnet * static-mapping *`,
+    '$1 reservation $3',
+    `/service/${server}/networks/$1`,
+  ],
+]
+
+const DHCP_ROWS: Row[] = [
+  ...networkRows('dhcp-server'),
+  ['service dhcp-server high-availability', 'High availability', '/service/dhcp-server/networks'],
+  ['service dhcp-server client-class *', 'Client class $1', '/service/dhcp-server/classes'],
+  ['service dhcp-server dynamic-dns-update forward-domain *', 'DNS zone $1', '/service/dhcp-server/dns-updates'],
+  ['service dhcp-server dynamic-dns-update reverse-domain *', 'DNS zone $1', '/service/dhcp-server/dns-updates'],
+  ['service dhcp-server dynamic-dns-update tsig-key *', 'DNS update key $1', '/service/dhcp-server/dns-updates'],
+]
+
+/** The same in a VRF, whose name is then the first one. */
+function inVrf([path, title, page]: Row): Row {
+  const shifted = (text: string) => text.replace(/\$(\d)/g, (_, number: string) => `$${Number(number) + 1}`)
+  return [
+    `vrf name * ${path}`,
+    `VRF $1 ${shifted(title).replace(/^[A-Z](?=[a-z])/, (letter) => letter.toLowerCase())}`,
+    `${shifted(page ?? '')}?vrf=$1`,
+  ]
+}
+
 const ROWS: Row[] = [
   ...[
     ['ethernet', 'Ethernet port'],
@@ -137,11 +166,7 @@ const ROWS: Row[] = [
   ['vrf name * protocols static route6 *', 'VRF $1 static route $2', '/protocols/static?vrf=$1'],
   ['vrf name * protocols failover route *', 'VRF $1 failover route $2', '/protocols/failover?vrf=$1'],
   ...BGP_ROWS,
-  ...BGP_ROWS.map(([path, title, page]): Row => [
-    `vrf name * ${path}`,
-    `VRF $1 ${title.replace('$1', '$2').replace(/^[A-Z](?=[a-z])/, (letter) => letter.toLowerCase())}`,
-    `${page}?vrf=$1`,
-  ]),
+  ...BGP_ROWS.map(inVrf),
   ...[
     ['ospf', 'OSPF'],
     ['ospfv3', 'OSPFv3'],
@@ -275,19 +300,9 @@ const ROWS: Row[] = [
   ['pki openssh *', 'OpenSSH key $1', '/pki/key-material'],
   ['pki dh *', 'DH parameters $1', '/pki/key-material'],
 
-  ...['dhcp-server', 'dhcpv6-server'].flatMap((server): Row[] => {
-    const page = `/service/${server}/networks/$1`
-    return [
-      [`service ${server}`, 'Settings', `/service/${server}/networks`],
-      [`service ${server} shared-network-name *`, 'Network $1', page],
-      [`service ${server} shared-network-name * subnet * static-mapping *`, '$1 reservation $3', page],
-    ]
-  }),
-  ['service dhcp-server high-availability', 'High availability', '/service/dhcp-server/networks'],
-  ['service dhcp-server client-class *', 'Client class $1', '/service/dhcp-server/classes'],
-  ['service dhcp-server dynamic-dns-update forward-domain *', 'DNS zone $1', '/service/dhcp-server/dns-updates'],
-  ['service dhcp-server dynamic-dns-update reverse-domain *', 'DNS zone $1', '/service/dhcp-server/dns-updates'],
-  ['service dhcp-server dynamic-dns-update tsig-key *', 'DNS update key $1', '/service/dhcp-server/dns-updates'],
+  ...networkRows('dhcpv6-server'),
+  ...DHCP_ROWS,
+  ...DHCP_ROWS.map(inVrf),
   ['service dhcp-relay', 'DHCP relay', '/service/dhcp-relay'],
   ['service dhcpv6-relay', 'DHCPv6 relay', '/service/dhcp-relay#dhcpv6-relay'],
   ['service dns forwarding', 'Settings', '/service/dns-forwarding/settings'],

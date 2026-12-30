@@ -14,7 +14,7 @@ import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useUsesWarning } from '../../hooks/useUsesWarning'
-import { child, hasOtherKeys, isRecord } from '../../lib/configTree'
+import { child, childEntries, hasOtherKeys, isRecord } from '../../lib/configTree'
 import { descriptionError, numberError } from '../../lib/fieldChecks'
 import { keptEntries } from '../../lib/formFields'
 import { vrfPath } from '../../lib/interfaceParse'
@@ -54,8 +54,14 @@ export default function VrfPage() {
   const { committed, bindToAll } = node(parseVrfServices, ['vrf'])
 
   function deleteWarning(name: string) {
-    const protocols = child(child(child(data?.data, 'name'), name), 'protocols')
-    return [uses.warning((config) => vrfUses(config, name)), protocolsWarning(name, protocols)].filter(Boolean).join(' ')
+    const vrf = child(child(data?.data, 'name'), name)
+    return [
+      uses.warning((config) => vrfUses(config, name)),
+      servicesWarning(child(vrf, 'service')),
+      protocolsWarning(name, child(vrf, 'protocols')),
+    ]
+      .filter(Boolean)
+      .join(' ')
   }
 
   const addButton = <Button onClick={() => setForm({})}>Add VRF</Button>
@@ -115,6 +121,18 @@ export default function VrfPage() {
       {form && <VrfForm vrf={form.vrf} vrfs={vrfs} onClose={() => setForm(undefined)} />}
     </>
   )
+}
+
+/** The DHCP servers that are lost with a VRF. */
+function servicesWarning(services: unknown) {
+  const lost = [
+    ['dhcp-server', 'DHCP server'],
+    ['dhcpv6-server', 'DHCPv6 server'],
+  ].flatMap(([node, title]) => {
+    const networks = childEntries(child(services, node), 'shared-network-name').map(([name]) => name)
+    return networks.length > 0 ? [`Its ${title} is deleted too, with ${new Intl.ListFormat('en').format(networks)}.`] : []
+  })
+  return lost.join(' ')
 }
 
 /** What is lost with a VRF, and what older versions of VyOS reject. They also

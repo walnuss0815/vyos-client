@@ -1,14 +1,15 @@
 import { Alert } from '@mantine/core'
-import { Outlet, useSearchParams } from 'react-router-dom'
+import { Outlet } from 'react-router-dom'
 import AreaLayout from '../../components/AreaLayout'
 import BgpStartForm from '../../components/bgp/BgpStartForm'
 import CommitProblems from '../../components/CommitProblems'
 import LoadError from '../../components/LoadError'
 import LoadState from '../../components/LoadState'
-import VrfScope from '../../components/routing/VrfScope'
+import VrfScope from '../../components/VrfScope'
 import ServiceSwitch from '../../components/ServiceSwitch'
 import { useBgp } from '../../hooks/useBgp'
 import { useBgpByVrf } from '../../hooks/useBgpByVrf'
+import { useTabsOfVrf } from '../../hooks/useTabsOfVrf'
 import { bgpPath, inVrf } from '../../lib/bgpForm'
 import { parseBgpSettings } from '../../lib/bgpSettingsForm'
 import { importersOf, ROUTER } from '../../lib/bgpVrfRoutes'
@@ -17,11 +18,7 @@ import { AREA_TABS } from '../areaTabs'
 
 /** BGP has too many settings for one page. */
 export default function BgpLayout() {
-  // The VRF stays chosen on the next tab, see VrfScope.
-  const vrf = useSearchParams()[0].get('vrf')
-  const query = vrf ? `?vrf=${encodeURIComponent(vrf)}` : ''
-  const tabs = AREA_TABS.bgp.map((tab) => ({ ...tab, to: tab.to + query }))
-  return <AreaLayout title="BGP" tabs={tabs} back={{ to: '/protocols', label: 'Protocols' }} />
+  return <AreaLayout title="BGP" tabs={useTabsOfVrf(AREA_TABS.bgp)} back={{ to: '/protocols', label: 'Protocols' }} />
 }
 
 /** The pages of BGP, of the router itself or of the chosen VRF. */

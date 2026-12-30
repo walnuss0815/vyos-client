@@ -498,11 +498,11 @@ export interface DHCPLeasesResponse {
   leases: DHCPLease[]
 }
 
-/** Live DHCP leases (dynamic assignments) - distinct from static
- * mappings (config, read/written like anything else under `service
- * dhcp-server`). */
-export function getDHCPLeases(): Promise<DHCPLeasesResponse> {
-  return apiRequest<DHCPLeasesResponse>('/api/dhcp/leases')
+/** Live DHCP leases (dynamic assignments) of the server in a VRF, or with ''
+ * of the router's own - distinct from static mappings (config, read/written
+ * like anything else under `service dhcp-server`). */
+export function getDHCPLeases(vrf: string): Promise<DHCPLeasesResponse> {
+  return apiRequest<DHCPLeasesResponse>('/api/dhcp/leases', { query: { vrf: vrf || undefined } })
 }
 
 /** An address or a prefix that the DHCPv6 server has given to a device. */

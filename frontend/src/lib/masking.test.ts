@@ -44,7 +44,7 @@ it('masks leaves that are only secret below certain nodes', () => {
   expect(isMasked('tunnel tun0 authentication')).toBe(false)
 })
 
-it('masks every secret of the VPN servers', () => {
+it('masks every secret of the servers and routing protocols', () => {
   for (const path of [
     'protocols ospf area 1 virtual-link 192.0.2.2 authentication plaintext-password',
     'protocols ospf area 1 virtual-link 192.0.2.2 authentication md5 key-id 1 md5-key',
@@ -59,6 +59,8 @@ it('masks every secret of the VPN servers', () => {
     'service pppoe-server ppp-options ipv6-peer-interface-id-secret',
     'service ipoe-server authentication radius server 192.0.2.9 key',
     'service ipoe-server authentication radius dynamic-author key',
+    'service dhcp-server dynamic-dns-update tsig-key updates secret',
+    'vrf name red service dhcp-server dynamic-dns-update tsig-key updates secret',
     'vpn ipsec profile offices authentication pre-shared-secret',
     'vpn ipsec authentication ppk offices secret',
     'protocols isis area-password md5',

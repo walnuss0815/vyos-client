@@ -23,7 +23,8 @@ const CONFIG = {
     ipv4: { forward: { filter: { rule: { '10': { 'inbound-interface': { name: '!tun1' } } } } } },
   },
   vpn: { ipsec: { 'site-to-site': { peer: { dc: { vti: { bind: 'tun1' } } } } } },
-  service: { 'igmp-proxy': { interface: { tun1: {} } } },
+  service: { 'igmp-proxy': { interface: { tun1: {} } }, 'dhcp-server': { 'listen-interface': 'tun1' } },
+  vrf: { name: { red: { service: { 'dhcp-server': { 'listen-interface': ['tun1', 'tun10'] } } } } },
 }
 
 it('finds everything that names an interface', () => {
@@ -42,6 +43,8 @@ it('finds everything that names an interface', () => {
     'Firewall: IPv4 forward rule 10',
     'VPN: IPsec peer dc',
     'service igmp-proxy interface',
+    'DHCP server: Settings',
+    'DHCP server: VRF red settings',
   ])
   const arp = (entries: object) => ({ protocols: { static: { arp: { interface: { eth1: entries } } } } })
   expect(interfaceUses(arp({ address: { '192.0.2.1': {} } }), 'eth1')).toEqual(['protocols static arp interface'])

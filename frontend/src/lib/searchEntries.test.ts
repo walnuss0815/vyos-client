@@ -75,6 +75,16 @@ const CONFIG = {
   vrf: {
     name: {
       red: {
+        service: {
+          'dhcp-server': {
+            'listen-address': '192.0.2.81',
+            'client-class': { DOME: { option: { 'bootfile-server': '192.0.2.82' } } },
+            'dynamic-dns-update': { 'reverse-domain': { 'b.arpa.': { 'dns-server': { '1': { address: '192.0.2.83' } } } } },
+            'shared-network-name': {
+              CAMS: { subnet: { '192.0.2.128/25': { 'static-mapping': { dome1: { 'ip-address': '192.0.2.130' } } } } },
+            },
+          },
+        },
         protocols: {
           static: { route: { '10.98.0.0/16': { 'next-hop': { '192.0.2.98': {} } } } },
           failover: { route: { '10.97.0.0/16': {} } },
@@ -141,6 +151,11 @@ describe('searchEntries', () => {
     ['192.0.2.78', 'DHCP server: Settings -> /service/dhcp-server/networks'],
     ['uefi', 'DHCP server: Client class UEFI -> /service/dhcp-server/classes'],
     ['192.0.2.80', 'DHCP server: DNS zone lan.example.com. -> /service/dhcp-server/dns-updates'],
+    ['192.0.2.81', 'DHCP server: VRF red settings -> /service/dhcp-server/networks?vrf=red'],
+    ['192.0.2.128/25', 'DHCP server: VRF red network CAMS -> /service/dhcp-server/networks/CAMS?vrf=red'],
+    ['dome1', 'DHCP server: VRF red CAMS reservation dome1 -> /service/dhcp-server/networks/CAMS?vrf=red'],
+    ['192.0.2.82', 'DHCP server: VRF red client class DOME -> /service/dhcp-server/classes?vrf=red'],
+    ['192.0.2.83', 'DHCP server: VRF red DNS zone b.arpa. -> /service/dhcp-server/dns-updates?vrf=red'],
     ['192.0.2.77', 'Monitoring: Zabbix agent -> /service/monitoring#zabbix-agent'],
     ['tablet', 'Interfaces: WireGuard peer tablet of wg0 -> /interfaces/wireguard'],
     ['pppoe0', 'Interfaces: PPPoE pppoe0 -> /interfaces/pppoe'],
@@ -222,6 +237,7 @@ describe('searchEntries', () => {
       interfaces: { wireguard: { wg0: { 'private-key': value, peer: { a: { 'preshared-key': value } } } } },
       vpn: { ipsec: { authentication: { psk: { office: { id: '192.0.2.8', secret: value } } } } },
       protocols: { isis: { 'area-password': { md5: value }, interface: { eth1: { password: { md5: value } } } }, openfabric: { domain: { FAB: { 'domain-password': { md5: value } } } }, rip: { interface: { eth1: { authentication: { 'plaintext-password': value, md5: { '1': { password: value } } } } } }, nhrp: { tunnel: { tun0: { authentication: value } } }, bgp: { neighbor: { '192.0.2.7': { password: value } } } },
+      vrf: { name: { red: { service: { 'dhcp-server': { 'dynamic-dns-update': { 'tsig-key': { updates: { secret: value } } } } } } } },
       container: { name: { db: { environment: { DB_PASSWORD: { value } } } } },
       system: { 'config-management': { 'commit-archive': { location: [value] } } },
     })

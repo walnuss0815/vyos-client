@@ -4,6 +4,8 @@ import (
 	"context"
 	"net"
 	"net/http"
+
+	"github.com/walnuss0815/vyos-client/backend/internal/vyos"
 )
 
 type dhcpLeaseResponse struct {
@@ -32,8 +34,16 @@ type dhcpLeasesResponse struct {
 	Leases []dhcpLeaseResponse `json:"leases"`
 }
 
+// handleDHCPLeases returns the leases of the DHCP server in ?vrf=..., or of the
+// router's own.
 func (s *Server) handleDHCPLeases(w http.ResponseWriter, r *http.Request) {
-	leases, err := s.VyOS.ShowDHCPLeases(r.Context())
+	vrf := r.URL.Query().Get("vrf")
+	if vrf != "" && !vyos.IsVRFName(vrf) {
+		writeError(w, http.StatusBadRequest, "invalid VRF name")
+		return
+	}
+
+	leases, err := s.VyOS.ShowDHCPLeases(r.Context(), vrf)
 	if err != nil {
 		s.handleVyOSError(w, "fetching DHCP leases", err)
 		return
@@ -42,7 +52,7 @@ func (s *Server) handleDHCPLeases(w http.ResponseWriter, r *http.Request) {
 	// A failure resolving subnets isn't fatal to the leases response -
 	// it just means every lease's Subnet is left empty, degrading
 	// "make static" to unavailable rather than failing the whole page.
-	subnetsByPool := s.dhcpSubnetsByPool(r.Context())
+	subnetsByPool := s.dhcpSubnetsByPool(r.Context(), vrf)
 
 	out := make([]dhcpLeaseResponse, 0, len(leases))
 	for _, l := range leases {
@@ -62,13 +72,18 @@ func (s *Server) handleDHCPLeases(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, dhcpLeasesResponse{Leases: out})
 }
 
-// dhcpSubnetsByPool reads `service dhcp-server shared-network-name` and
+// dhcpSubnetsByPool reads `service dhcp-server shared-network-name` of a VRF,
+// or with "" of the router itself, and
 // returns each pool's (shared-network's) configured subnet CIDRs, for
 // resolveDHCPSubnet to match a lease's IP against. Returns nil on any
 // error or if nothing is configured - callers must treat that as "no
 // subnets known", not fail outright.
-func (s *Server) dhcpSubnetsByPool(ctx context.Context) map[string][]string {
-	tree, err := s.VyOS.ShowConfig(ctx, []string{"service", "dhcp-server", "shared-network-name"})
+func (s *Server) dhcpSubnetsByPool(ctx context.Context, vrf string) map[string][]string {
+	path := []string{"service", "dhcp-server", "shared-network-name"}
+	if vrf != "" {
+		path = append([]string{"vrf", "name", vrf}, path...)
+	}
+	tree, err := s.VyOS.ShowConfig(ctx, path)
 	if err != nil {
 		return nil
 	}

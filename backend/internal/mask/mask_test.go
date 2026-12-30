@@ -494,7 +494,13 @@ func TestTree_CommitArchiveLocation(t *testing.T) {
 }
 
 func TestDNSUpdateKeysAreMasked(t *testing.T) {
-	path := []string{"service", "dhcp-server", "dynamic-dns-update", "tsig-key"}
+	for _, base := range []string{"", "vrf name red "} {
+		testDNSUpdateKeys(t, strings.Fields(base+"service dhcp-server dynamic-dns-update tsig-key"))
+	}
+}
+
+func testDNSUpdateKeys(t *testing.T, path []string) {
+	t.Helper()
 	tree := mask.Tree(map[string]any{"updates": map[string]any{"algorithm": "sha256", "secret": "c2VjcmV0"}}, path)
 	want := map[string]any{"updates": map[string]any{"algorithm": "sha256", "secret": mask.MaskPlaceholder}}
 	if !reflect.DeepEqual(tree, want) {

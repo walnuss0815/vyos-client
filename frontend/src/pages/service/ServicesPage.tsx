@@ -1,13 +1,17 @@
+import LoadError from '../../components/LoadError'
 import LoadState from '../../components/LoadState'
 import UsageList, { type UsageRow } from '../../components/UsageList'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useServiceConfig } from '../../hooks/useServiceConfig'
 import { child, childEntries } from '../../lib/configTree'
 import { countOf } from '../../lib/countOf'
+import { vrfPath } from '../../lib/interfaceParse'
+import { dhcpServerPath, parseVrfDhcpServers } from '../../lib/serviceDhcpServerForm'
 
 export default function ServicesPage() {
   const config = useServiceConfig()
   const { monitoring, loaded, isError } = config
+  const vrfs = useQueuedConfig('vrf')
   const { tree } = useQueuedConfig('service').node((tree) => ({ tree }), ['service'])
 
   /** How many entries the list at `path` has, such as "2 networks". */
@@ -25,6 +29,17 @@ export default function ServicesPage() {
       state: config.dhcpServer,
       entries: count('network', 'dhcp-server', 'shared-network-name'),
     },
+    ...vrfs
+      .rows(parseVrfDhcpServers, ({ vrf }) => dhcpServerPath(vrfPath(vrf, 'service')))
+      .map(
+        ({ vrf, networks, ...server }): UsageRow => ({
+          area: 'Addresses',
+          name: `DHCP server of VRF ${vrf}`,
+          to: `/service/dhcp-server/networks?vrf=${encodeURIComponent(vrf)}`,
+          state: { ...server, enabled: server.queued !== 'deleted' },
+          entries: countOf(networks, 'network'),
+        }),
+      ),
     { area: 'Addresses', name: 'DHCPv6 relay', to: '/service/dhcp-relay#dhcpv6-relay', state: config.dhcpv6Relay },
     {
       area: 'Addresses',
@@ -171,6 +186,7 @@ export default function ServicesPage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
+      {vrfs.isError && !isError && <LoadError>Failed to load the VRFs, so DHCP servers in them are missing here.</LoadError>}
       <UsageList kind="Service" rows={services} />
     </LoadState>
   )

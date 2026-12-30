@@ -196,13 +196,13 @@ describe('queuedRows', () => {
   })
 
   it('finds a DHCP reservation in a subnet that is itself queued', () => {
-    const path = dhcpReservationPath('LAN', '192.0.2.0/24', 'printer')
+    const path = dhcpReservationPath(['service'], 'LAN', '192.0.2.0/24', 'printer')
     const rows = queuedRows({
       root: ['service', 'dhcp-server'],
       tree: null,
       changes: action(set([...path, 'ip-address'], '192.0.2.5')),
       parse: (tree) => parseDhcpNetworks(tree)[0]?.subnets[0]?.reservations ?? [],
-      path: ({ name }) => dhcpReservationPath('LAN', '192.0.2.0/24', name),
+      path: ({ name }) => dhcpReservationPath(['service'], 'LAN', '192.0.2.0/24', name),
     })
     expect(rows).toMatchObject([{ name: 'printer', queued: 'new' }])
   })

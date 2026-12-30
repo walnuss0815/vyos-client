@@ -1746,6 +1746,46 @@ func TestDHCPLeases_ResolvesSubnetForMakeStatic(t *testing.T) {
 	}
 }
 
+// The same network and address can exist once in each VRF.
+func TestDHCPLeases_VRF(t *testing.T) {
+	e := newTestEnv(t)
+	e.login(t)
+	network := func(cidr string) map[string]any {
+		return map[string]any{"dhcp-server": map[string]any{"shared-network-name": map[string]any{
+			"LAN": map[string]any{"subnet": map[string]any{cidr: map[string]any{"subnet-id": "1"}}},
+		}}}
+	}
+	e.fakeVyOS.Config["service"] = network("192.168.1.0/24")
+	e.fakeVyOS.Config["vrf"] = map[string]any{"name": map[string]any{"red": map[string]any{"service": network("192.168.0.0/16")}}}
+	const header = "IP Address     MAC address        State   Lease start          Lease expiration     Remaining  Pool  Hostname  Origin\n" +
+		"-------------  -----------------  ------  -------------------  -------------------  ---------  ----  --------  ------\n"
+	e.fakeVyOS.ShowOutputs["dhcp server leases"] = header +
+		"192.168.1.134  00:50:79:66:68:09  active  2023/11/29 09:51:05  2023/11/29 10:21:05  0:24:10    LAN   router    local"
+	e.fakeVyOS.ShowOutputs["dhcp server vrf red leases"] = header +
+		"192.168.1.134  00:50:79:66:68:10  active  2023/11/29 09:51:05  2023/11/29 10:21:05  0:24:10    LAN   red       local"
+
+	for query, want := range map[string]string{
+		"":                "200 router 192.168.1.0/24",
+		"?vrf=red":        "200 red 192.168.0.0/16",
+		"?vrf=red+leases": "400",
+		"?vrf=red%3Bid":   "400",
+	} {
+		resp := e.doJSON(t, http.MethodGet, "/api/dhcp/leases"+query, nil)
+		var out struct {
+			Leases []struct{ Hostname, Subnet string }
+		}
+		_ = json.NewDecoder(resp.Body).Decode(&out)
+		_ = resp.Body.Close()
+		got := fmt.Sprint(resp.StatusCode)
+		for _, lease := range out.Leases {
+			got += " " + lease.Hostname + " " + lease.Subnet
+		}
+		if got != want {
+			t.Errorf("%q = %s, want %s", query, got, want)
+		}
+	}
+}
+
 func TestLogs_RequiresAuth(t *testing.T) {
 	e := newTestEnv(t)
 	resp := e.doJSON(t, http.MethodGet, "/api/logs?source=system", nil)

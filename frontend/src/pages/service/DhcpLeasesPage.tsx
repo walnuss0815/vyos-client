@@ -11,7 +11,7 @@ import RowAction from '../../components/RowAction'
 import { ReservationFields } from '../../components/service/DhcpFields'
 import LeaseList from '../../components/service/LeaseList'
 import { LEASES_REFRESH_SECONDS, useDHCPLeases } from '../../hooks/useDHCPLeases'
-import { useServiceConfig } from '../../hooks/useServiceConfig'
+import { useDhcpScope, useDhcpServer } from '../../hooks/useDhcpServer'
 import { child } from '../../lib/configTree'
 import {
   placedReservations,
@@ -71,11 +71,11 @@ const columns: Column<DHCPLease>[] = [
 type PlacedSubnet = DhcpSubnet & { network: string }
 
 export default function DhcpLeasesPage() {
-  const { dhcpServer, rows, loaded, isError } = useServiceConfig()
+  const { base, vrf, dhcpServer, rows, loaded, isError } = useDhcpServer()
   const { enabled, disabled } = dhcpServer.committed
   const isRunning = enabled && !disabled
   // Without the configuration, it isn't known whether the server runs.
-  const leases = useDHCPLeases(loaded ? isRunning : isError)
+  const leases = useDHCPLeases(loaded ? isRunning : isError, vrf)
   const [form, setForm] = useState<{
     lease: DHCPLease
     subnet: PlacedSubnet
@@ -86,14 +86,14 @@ export default function DhcpLeasesPage() {
     const networks = (service: unknown) => parseDhcpNetworks(child(service, 'dhcp-server'))
     const reservations = rows(
       (service) => placedReservations(networks(service)),
-      ({ network, subnet, name }) => dhcpReservationPath(network, subnet, name),
+      ({ network, subnet, name }) => dhcpReservationPath(base, network, subnet, name),
     )
     const subnets = rows<PlacedSubnet>(
       (service) => networks(service).flatMap(({ name, subnets }) => subnets.map((s) => ({ ...s, network: name }))),
-      ({ network, name }) => dhcpSubnetPath(network, name),
+      ({ network, name }) => dhcpSubnetPath(base, network, name),
     ).filter((subnet) => subnet.queued !== 'deleted')
     return { subnets, reservations, findReservation: reservationFinder(reservations) }
-  }, [rows])
+  }, [rows, base])
 
   const all = isRunning || !loaded ? (leases.data ?? []) : []
 
@@ -160,7 +160,7 @@ export default function DhcpLeasesPage() {
           actions={actions}
           filterBy={({ ipAddress, hostname, macAddress }) => [ipAddress, hostname, macAddress]}
           filterPlaceholder="Part of an address, host name or MAC address"
-          empty={isRunning ? 'No leases yet.' : 'The DHCP server is not running.'}
+          empty={isRunning ? 'No leases yet.' : `The DHCP server${vrf && ` of VRF ${vrf}`} is not running.`}
         />
       </LoadState>
 
@@ -189,6 +189,7 @@ interface ReservationFormProps {
 }
 
 function ReservationForm({ lease, subnet, reservation, others, onClose }: ReservationFormProps) {
+  const { base, inScope } = useDhcpScope()
   const [initial] = useState(
     () =>
       reservation ?? {
@@ -201,7 +202,7 @@ function ReservationForm({ lease, subnet, reservation, others, onClose }: Reserv
   const [values, setValues] = useState(initial)
 
   const name = values.name.trim()
-  const ops = dhcpReservationsToOps(subnet.network, subnet.name, reservation ? [reservation] : [], [values])
+  const ops = dhcpReservationsToOps(base, subnet.network, subnet.name, reservation ? [reservation] : [], [values])
 
   return (
     <FormDrawer
@@ -210,7 +211,7 @@ function ReservationForm({ lease, subnet, reservation, others, onClose }: Reserv
       onSubmit={() =>
         queueChanges(ops, {
           kind: reservation ? 'changed' : 'new',
-          text: `reservation ${name} in DHCP network ${subnet.network}`,
+          text: inScope(`reservation ${name} in DHCP network ${subnet.network}`),
         })
       }
       onClose={onClose}

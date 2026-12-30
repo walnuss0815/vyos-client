@@ -12,7 +12,7 @@ import ServiceSwitch from '../../components/ServiceSwitch'
 import SettingsForm from '../../components/SettingsForm'
 import SuggestField from '../../components/SuggestField'
 import TextField from '../../components/TextField'
-import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { useDhcpScope, useDhcpServer } from '../../hooks/useDhcpServer'
 import {
   base64Error,
   BLANK_DNS_KEY,
@@ -40,28 +40,27 @@ import { fieldOf, keptEntries, missingError, updateAll, type FormState } from '.
 import type { Queued } from '../../lib/queuedRows'
 import { compareNames } from '../../lib/sortable'
 
-const NAME = 'DNS updates'
-
 export default function DhcpDnsUpdatesPage() {
-  const { rows, node, loaded, isError } = useQueuedConfig('service')
-  const updates = node(parseDnsUpdates, dnsUpdatePath())
-  const settings = node(parseDnsUpdateSettings, dnsUpdatePath())
-  const keys = rows(parseDnsKeys, ({ name }) => dnsKeyPath(name))
+  const { base, vrf, inScope, rows, node, loaded, isError } = useDhcpServer()
+  const name = inScope('DNS updates')
+  const updates = node(parseDnsUpdates, dnsUpdatePath(base))
+  const settings = node(parseDnsUpdateSettings, dnsUpdatePath(base))
+  const keys = rows(parseDnsKeys, ({ name }) => dnsKeyPath(base, name))
   const keyNames = keptEntries(keys).map(({ name }) => name)
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
       <DhcpServerNeeded>
-        <ServiceSwitch name={NAME} path={dnsUpdatePath()} service={updates}>
+        <ServiceSwitch name={name} path={dnsUpdatePath(base)} service={updates}>
           <Section
             title="Settings"
-            help="The DHCP server tells another DNS server the names and addresses of its devices. For the DNS forwarding of this router, use Names of the devices in DNS on the page Networks instead. A network or subnet can have settings of its own."
+            help={`The DHCP server tells another DNS server the names and addresses of its devices.${vrf && ' The DNS server has to be reachable in the VRF.'} For the DNS forwarding of this router, use Names of the devices in DNS on the page Networks instead. A network or subnet can have settings of its own.`}
           >
             <SettingsForm<DnsUpdateValues>
-              target={NAME}
+              target={name}
               saved={settings}
               committed={settings.committed}
-              toOps={dnsUpdateSettingsToOps}
+              toOps={(before, after) => dnsUpdateSettingsToOps(base, before, after)}
             >
               {({ values, update }) => <DnsUpdateFields values={values} onChange={updateAll<DnsUpdateValues>(update)} />}
             </SettingsForm>
@@ -73,7 +72,7 @@ export default function DhcpDnsUpdatesPage() {
             placeholder="lan.example.com"
             rows={rows(
               (service) => parseDnsZones(service, 'forward-domain'),
-              ({ name }) => dnsZonePath('forward-domain', name),
+              ({ name }) => dnsZonePath(base, 'forward-domain', name),
             )}
             keyNames={keyNames}
           />
@@ -84,7 +83,7 @@ export default function DhcpDnsUpdatesPage() {
             placeholder="2.0.192.in-addr.arpa"
             rows={rows(
               (service) => parseDnsZones(service, 'reverse-domain'),
-              ({ name }) => dnsZonePath('reverse-domain', name),
+              ({ name }) => dnsZonePath(base, 'reverse-domain', name),
             )}
             keyNames={keyNames}
           />
@@ -105,6 +104,7 @@ interface ZoneListProps {
 }
 
 function ZoneList({ kind, title, help, placeholder, rows, keyNames }: ZoneListProps) {
+  const { base, area } = useDhcpScope()
   const noun = kind === 'forward-domain' ? 'zone for names' : 'zone for addresses'
   const ignored = keptEntries(rows).filter(({ name }) => !name.endsWith('.'))
 
@@ -114,8 +114,9 @@ function ZoneList({ kind, title, help, placeholder, rows, keyNames }: ZoneListPr
         title={title}
         help={help}
         noun={noun}
+        area={area}
         rows={rows}
-        path={(name) => dnsZonePath(kind, name)}
+        path={(name) => dnsZonePath(base, kind, name)}
         columns={[
           { label: 'Zone', render: ({ name }) => name, compare: (a, b) => compareNames(a.name, b.name), mono: true },
           {
@@ -130,10 +131,11 @@ function ZoneList({ kind, title, help, placeholder, rows, keyNames }: ZoneListPr
         form={(zone, onClose) => (
           <EntryDrawer
             noun={noun}
+            area={area}
             entry={zone}
             blank={BLANK_DNS_ZONE}
             rows={rows}
-            toOps={(before, after) => dnsZoneToOps(kind, before, after)}
+            toOps={(before, after) => dnsZoneToOps(base, kind, before, after)}
             nameLabel="Zone"
             namePlaceholder={placeholder}
             checkName={(name) =>
@@ -205,14 +207,15 @@ function ZoneFields({ keyNames, ...form }: FormState<DnsZone> & { keyNames: stri
 }
 
 function KeyList({ keys }: { keys: Queued<DnsKey>[] }) {
+  const { base, inScope } = useDhcpScope()
   return (
     <EntryList
       title="Keys"
       help="A key (TSIG) has the same name, algorithm and secret here and on the DNS server."
       noun="key"
-      area="DNS update"
+      area={inScope('DNS update')}
       rows={keys}
-      path={dnsKeyPath}
+      path={(name) => dnsKeyPath(base, name)}
       columns={[
         { label: 'Name', render: ({ name }) => name, compare: (a, b) => compareNames(a.name, b.name), mono: true },
         { label: 'Algorithm', render: ({ algorithm }) => algorithm },
@@ -220,11 +223,11 @@ function KeyList({ keys }: { keys: Queued<DnsKey>[] }) {
       form={(key, onClose) => (
         <EntryDrawer
           noun="key"
-          area="DNS update"
+          area={inScope('DNS update')}
           entry={key}
           blank={BLANK_DNS_KEY}
           rows={keys}
-          toOps={dnsKeyToOps}
+          toOps={(before, after) => dnsKeyToOps(base, before, after)}
           namePlaceholder="dhcp-updates"
           nameHint="Exactly as on the DNS server."
           checkName={(name) => (/^[\w-]+$/.test(name) ? undefined : 'Use only letters, digits, - and _.')}
@@ -249,7 +252,7 @@ function KeyList({ keys }: { keys: Queued<DnsKey>[] }) {
                   required
                   {...field('secret')}
                   isSet={hasSecret}
-                  path={[...dnsKeyPath(name.trim()), 'secret']}
+                  path={[...dnsKeyPath(base, name.trim()), 'secret']}
                   error={base64Error(secret ?? '') ?? (form.submitted && !hasSecret && !secret?.trim() && 'Enter the secret.')}
                   hint="The key itself, in Base64."
                 />

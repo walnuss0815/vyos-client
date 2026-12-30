@@ -6,8 +6,10 @@ import { TcpFlagFields } from '../../components/firewall/RuleFields'
 import { BGP_FAMILIES, bgpPeerToOps, blankBgpPeer, ROUTER_PROTOCOLS } from '../../lib/bgpForm'
 import {
   BGP_REDISTRIBUTE_SOURCES,
+  bgpAggregateToOps,
   bgpNetworksToOps,
   bgpRedistributePath,
+  blankBgpAggregate,
   blankBgpNetwork,
   kindsIn,
 } from '../../lib/bgpNetworkForm'
@@ -46,6 +48,21 @@ import {
   newHaproxyServer,
   parseHaproxySettings,
 } from '../../lib/loadBalancingHaproxyForm'
+import {
+  blankIsisAuthentication,
+  blankIsisInterface,
+  ISIS_LEVELS,
+  ISIS_REDISTRIBUTE_SOURCES,
+  isisInterfaceToOps,
+  isisPath,
+} from '../../lib/isisForm'
+import {
+  blankIsisSegment,
+  DEFAULT_ROUTE_PLACES,
+  isisSettingsToOps,
+  parseIsis,
+  PRIORITIES,
+} from '../../lib/isisSettingsForm'
 import { macsecFormat } from '../../lib/macsecForm'
 import { blankRuleFormValues as blankNatRule, ruleFormToOps as natRuleToOps } from '../../lib/natRuleForm'
 import { blankStaticFormValues, staticFormToOps } from '../../lib/natStaticForm'
@@ -54,11 +71,13 @@ import {
   blankOspfArea,
   blankOspfInterface,
   blankOspfRange,
+  blankOspfVirtualLink,
   OSPF_REDISTRIBUTE_SOURCES,
   ospfAreaToOps,
   ospfInterfaceToOps,
   ospfPath,
 } from '../../lib/ospfForm'
+import { ospfSettingsToOps, parseOspfSettings } from '../../lib/ospfSettingsForm'
 import { blankPolicyListRule, policyEntryToOps, policyListRuleToOps } from '../../lib/policyListForm'
 import { blankPolicyRoute, policyRouteToOps } from '../../lib/policyRoutes'
 import { pppoeFormat } from '../../lib/pppoeForm'
@@ -351,21 +370,30 @@ it('policy lists', () => {
   }
 })
 
+/** The routing protocols exist once for the router and once for each VRF. */
+const PROTOCOL_ROOTS = [ROUTER_PROTOCOLS, ['vrf', 'name', 'x', 'protocols']]
+
 it('static routes', () => {
   const route = { ...blankStaticRoute(), nextHops: [blankRoutePath()], interfaces: [blankRoutePath()] }
   for (const family of ['ipv4', 'ipv6'] as const) {
     for (const table of [undefined, '100']) staticRouteToOps(ROUTER_PROTOCOLS, family, 'x', undefined, route, table)
+    for (const root of PROTOCOL_ROOTS) staticRouteToOps(root, family, 'x', undefined, route)
   }
 })
 
-it('redistribution', () => {
-  const add = (path: string[], source: string) =>
-    redistributionToOps(path, undefined, { ...blankRedistribution(), source })
+it.each(PROTOCOL_ROOTS.map((root) => [root]))('redistribution at %j', (root) => {
+  const add = (path: string[], source: string, more: object = {}) =>
+    redistributionToOps(path, undefined, { ...blankRedistribution(), ...more, source })
   for (const family of BGP_FAMILIES) {
-    for (const source of BGP_REDISTRIBUTE_SOURCES[family.key]) add(bgpRedistributePath(ROUTER_PROTOCOLS, family), source)
+    for (const source of [...BGP_REDISTRIBUTE_SOURCES[family.key], 'table 1']) add(bgpRedistributePath(root, family), source)
   }
   for (const version of ['ospf', 'ospfv3'] as const) {
-    for (const source of OSPF_REDISTRIBUTE_SOURCES[version]) add(ospfPath(ROUTER_PROTOCOLS, version, 'redistribute'), source)
+    for (const source of OSPF_REDISTRIBUTE_SOURCES[version]) add(ospfPath(root, version, 'redistribute'), source)
+  }
+  add(ospfPath(root, 'ospf', 'redistribute'), 'table 1')
+  const levels = ISIS_LEVELS.map((level) => ({ level, metric: '', routeMap: '' }))
+  for (const [family, sources] of Object.entries(ISIS_REDISTRIBUTE_SOURCES)) {
+    for (const source of sources) add(isisPath(root, 'redistribute', family), source, { levels })
   }
 })
 
@@ -381,15 +409,59 @@ it('BGP networks of all address families', () => {
     for (const kind of [...kindsIn(root), 'labeled-unicast'] as const) {
       bgpNetworksToOps(root, undefined, kind, ['192.0.2.0/24', '2001:db8::/32'], blankBgpNetwork())
     }
+    for (const kind of ['unicast', 'multicast'] as const) {
+      for (const prefix of ['192.0.2.0/24', '2001:db8::/32']) {
+        bgpAggregateToOps(root, undefined, { ...blankBgpAggregate(), prefix, kind })
+      }
+    }
   }
 })
 
-it('OSPF', () => {
+it.each(PROTOCOL_ROOTS.map((root) => [root]))('OSPF at %j', (root) => {
   for (const version of ['ospf', 'ospfv3'] as const) {
     for (const type of ['stub', 'nssa']) {
-      ospfAreaToOps(ROUTER_PROTOCOLS, version, '1', undefined, { ...blankOspfArea(), type, ranges: [blankOspfRange()] })
+      ospfAreaToOps(root, version, '1', undefined, { ...blankOspfArea(), type, ranges: [blankOspfRange()] })
     }
-    ospfInterfaceToOps(ROUTER_PROTOCOLS, version, 'eth0', undefined, blankOspfInterface())
+    ospfInterfaceToOps(root, version, 'eth0', undefined, { ...blankOspfInterface(), passive: true })
+  }
+  ospfInterfaceToOps(root, 'ospf', 'eth0', undefined, { ...blankOspfInterface(), neverPassive: true })
+  for (const authentication of ['plaintext-password', 'md5', 'null']) {
+    const login = { authentication, password: 'x', keys: [{ id: '1', key: 'x' }] }
+    ospfInterfaceToOps(root, 'ospf', 'eth0', undefined, { ...blankOspfInterface(), ...login })
+    const virtualLinks = [{ ...blankOspfVirtualLink(), ...login, router: '192.0.2.1' }]
+    ospfAreaToOps(root, 'ospf', '1', undefined, { ...blankOspfArea(), virtualLinks })
+  }
+  const v3 = parseOspfSettings(undefined, 'ospfv3')
+  ospfSettingsToOps(root, 'ospfv3', v3, v3)
+  const settings = { ...parseOspfSettings(undefined, 'ospf'), segmentRouting: true }
+  ospfSettingsToOps(root, 'ospf', settings, {
+    ...settings,
+    summaries: [{ prefix: 'x', tag: '', hidden: false }],
+    filters: [{ list: '1', sources: [] }],
+    neighbors: [{ address: '192.0.2.1', priority: '', pollInterval: '' }],
+    segments: [{ prefix: 'x', index: '', explicitNull: false, keepLabel: false }],
+  })
+})
+
+it.each(PROTOCOL_ROOTS.map((root) => [root]))('IS-IS at %j', (root) => {
+  const settings = parseIsis(undefined)
+  for (const authentication of ['md5', 'plaintext-password']) {
+    const login = { ...blankIsisAuthentication(), authentication, password: 'x' }
+    isisSettingsToOps(root, settings, { ...settings, areaPassword: login, domainPassword: login })
+    isisInterfaceToOps(isisPath(root, 'interface', 'eth0'), undefined, { ...blankIsisInterface(), ...login })
+  }
+  const levels = { level1: true, level2: true }
+  isisSettingsToOps(root, settings, {
+    ...settings,
+    defaultRoutes: DEFAULT_ROUTE_PLACES.map((place) => ({ place, always: true, metric: '', routeMap: '' })),
+    segments: (['index', 'absolute'] as const).map((kind) => ({ ...blankIsisSegment(), prefix: kind, kind })),
+    noLoadSharing: 'level-1 level-2',
+    tiebreakers: ['downstream', 'lowest-backup-metric', 'node-protecting'].map((type) => ({ type, index: '1', ...levels })),
+    remoteList: 'x',
+    remoteLevel: 'level-1 level-2',
+  })
+  for (const priority of PRIORITIES) {
+    isisSettingsToOps(root, settings, { ...settings, priorityLimit: { 'level-1': priority, 'level-2': priority } })
   }
 })
 
@@ -434,7 +506,9 @@ it('ACLs and exclusions from NAT of VPP', () => {
 })
 
 it('ranges of the DHCP server', () => {
-  dhcpSubnetToOps('x', 'x', undefined, { ...BLANK_DHCP_SUBNET, ranges: [blankDhcpRange([])] })
+  for (const base of [['service'], ['vrf', 'name', 'x', 'service']]) {
+    dhcpSubnetToOps(base, 'x', 'x', undefined, { ...BLANK_DHCP_SUBNET, ranges: [blankDhcpRange([])] })
+  }
 })
 
 it('DNS records', () => {

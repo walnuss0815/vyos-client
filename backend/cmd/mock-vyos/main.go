@@ -1313,11 +1313,16 @@ func seedShowOutputs(fake *testutil.FakeVyOS, elapsed func() time.Duration) {
 	// the same tabulate "simple" text shape vyos.ShowDHCPLeases parses,
 	// matching the subnets seeded in fake.Config above.
 	start := time.Now().UTC()
-	fake.ShowFuncs["dhcp server leases"] = func() string {
-		return formatTabulateTable(
-			[]string{"IP Address", "MAC address", "State", "Lease start", "Lease expiration", "Remaining", "Pool", "Hostname", "Origin"},
-			dhcpLeases(start, elapsed()),
-		)
+	for command, leases := range map[string]func(time.Time, time.Duration) [][]string{
+		"dhcp server leases":             dhcpLeases,
+		"dhcp server vrf cameras leases": cameraLeases,
+	} {
+		fake.ShowFuncs[command] = func() string {
+			return formatTabulateTable(
+				[]string{"IP Address", "MAC address", "State", "Lease start", "Lease expiration", "Remaining", "Pool", "Hostname", "Origin"},
+				leases(start, elapsed()),
+			)
+		}
 	}
 
 	setShowOutputJSON(fake, "container image json", []map[string]any{
@@ -1373,16 +1378,7 @@ func seedShowOutputs(fake *testutil.FakeVyOS, elapsed func() time.Duration) {
 // and enough others to make the networks for guests and phones quite full.
 // The devices renew their leases after half of the time.
 func dhcpLeases(start time.Time, elapsed time.Duration) [][]string {
-	now := start.Add(elapsed)
-	lease := func(address, mac string, valid, age time.Duration, pool, hostname string) []string {
-		begin := now.Add(-(age + elapsed) % (valid / 2))
-		end := begin.Add(valid)
-		left := int(end.Sub(now).Seconds())
-		return []string{
-			address, mac, "active", begin.Format(time.DateTime), end.Format(time.DateTime),
-			fmt.Sprintf("%d:%02d:%02d", left/3600, left/60%60, left%60), pool, hostname, "local",
-		}
-	}
+	lease := leaseAt(start, elapsed)
 	const day = 24 * time.Hour
 	leases := [][]string{
 		lease("192.168.1.10", "02:00:00:12:34:57", day, 165*time.Minute, "LAN", "nas"),
@@ -1400,6 +1396,31 @@ func dhcpLeases(start time.Time, elapsed time.Duration) [][]string {
 			day, time.Duration(i*71)*time.Minute, "PHONES", fmt.Sprintf("phone-%d", 201+i)))
 	}
 	return leases
+}
+
+// cameraLeases are those of the DHCP server in the VRF of the cameras.
+func cameraLeases(start time.Time, elapsed time.Duration) [][]string {
+	lease := leaseAt(start, elapsed)
+	const day = 24 * time.Hour
+	return [][]string{
+		lease("192.168.60.12", "02:00:00:60:00:02", day, 95*time.Minute, "CAMERAS", "garage"),
+		lease("192.168.60.100", "02:00:00:60:00:07", day, 230*time.Minute, "CAMERAS", "garden-left"),
+		lease("192.168.60.101", "02:00:00:60:00:08", day, 410*time.Minute, "CAMERAS", "garden-right"),
+	}
+}
+
+// leaseAt returns the function that makes the row of a lease.
+func leaseAt(start time.Time, elapsed time.Duration) func(address, mac string, valid, age time.Duration, pool, hostname string) []string {
+	now := start.Add(elapsed)
+	return func(address, mac string, valid, age time.Duration, pool, hostname string) []string {
+		begin := now.Add(-(age + elapsed) % (valid / 2))
+		end := begin.Add(valid)
+		left := int(end.Sub(now).Seconds())
+		return []string{
+			address, mac, "active", begin.Format(time.DateTime), end.Format(time.DateTime),
+			fmt.Sprintf("%d:%02d:%02d", left/3600, left/60%60, left%60), pool, hostname, "local",
+		}
+	}
 }
 
 // setCommands lists the commands that create the configuration below prefix.

@@ -2,7 +2,7 @@ import { AreaAction } from '../../components/AreaLayout'
 import LoadState from '../../components/LoadState'
 import RefreshControl from '../../components/RefreshControl'
 import RoutesTable from '../../components/RoutesTable'
-import VrfScope from '../../components/routing/VrfScope'
+import VrfScope from '../../components/VrfScope'
 import Section from '../../components/Section'
 import { useRoutes } from '../../hooks/useRoutes'
 

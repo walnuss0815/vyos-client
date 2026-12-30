@@ -80,7 +80,7 @@ export const OTHER_WORDS: Record<string, string> = {
   '/load-balancing/haproxy': 'reverse proxy',
   '/pki/certificates': 'ssl tls acme lets encrypt',
   '/service/dhcp-server/networks':
-    'reservations static mappings network boot pxe tftp unifi wpad static routes high availability failover names in dns',
+    'reservations static mappings network boot pxe tftp unifi wpad static routes high availability failover names in dns vrf',
   '/service/dhcp-server/classes': 'pxe uefi bios vendor class option 82 circuit id',
   '/service/dhcp-server/dns-updates': 'ddns dynamic dns tsig key rfc 2136',
   '/service/dhcp-server/leases': 'devices',

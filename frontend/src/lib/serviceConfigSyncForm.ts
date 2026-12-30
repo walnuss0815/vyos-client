@@ -157,7 +157,7 @@ export function sectionWarnings(sections: string[]): string[] {
           'Service: the second router also gets this config sync and the keys of the HTTPS API, so other apps can lose their access.',
         ]
       : []),
-    ...(has('service dhcp-server', 'service dhcpv6-server')
+    ...(has('service dhcp-server', 'service dhcpv6-server', 'vrf')
       ? ['DHCP server: both routers would give out the same addresses at the same time.']
       : []),
     ...(has('protocols static', 'protocols failover', 'vrf')

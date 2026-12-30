@@ -15,7 +15,7 @@ import PoolUsage from '../../components/service/PoolUsage'
 import ServiceSwitch from '../../components/ServiceSwitch'
 import TextField from '../../components/TextField'
 import { useDHCPLeases } from '../../hooks/useDHCPLeases'
-import { useServiceConfig } from '../../hooks/useServiceConfig'
+import { useDhcpScope, useDhcpServer } from '../../hooks/useDhcpServer'
 import { child } from '../../lib/configTree'
 import { computePoolUtilization } from '../../lib/dhcpPoolUtilization'
 import { nextSubnetId } from '../../lib/dhcpSubnetIds'
@@ -34,14 +34,12 @@ import { compareNumbers, compareStrings } from '../../lib/sortable'
 import type { DHCPLease } from '../../lib/vyosApi'
 import { queueChanges, toggleDeletion } from '../../store/pendingChanges'
 
-const NAME = 'DHCP server'
-
 /** `leases` is undefined if they are not known. */
-const columnsFor = (leases: DHCPLease[] | undefined): Column<DhcpNetwork>[] => [
+const columnsFor = (leases: DHCPLease[] | undefined, pageOf: (page: string) => string): Column<DhcpNetwork>[] => [
   {
     label: 'Name',
     render: ({ name }) => (
-      <Anchor component={Link} to={`/service/dhcp-server/networks/${encodeURIComponent(name)}`} inherit>
+      <Anchor component={Link} to={pageOf(`networks/${encodeURIComponent(name)}`)} inherit>
         {name}
       </Anchor>
     ),
@@ -62,21 +60,23 @@ const columnsFor = (leases: DHCPLease[] | undefined): Column<DhcpNetwork>[] => [
 ]
 
 export default function DhcpNetworksPage() {
-  const { dhcpServer, rows, loaded, isError } = useServiceConfig()
+  const { base, vrf, inScope, pageOf, dhcpServer, rows, loaded, isError } = useDhcpServer()
+  const name = inScope('DHCP server')
+  const path = dhcpServerPath(base)
   const networks = rows(
     (service) => parseDhcpNetworks(child(service, 'dhcp-server')),
-    (network) => dhcpNetworkPath(network.name),
+    (network) => dhcpNetworkPath(base, network.name),
   )
   const { committed } = dhcpServer
-  const leases = useDHCPLeases(committed.enabled && !committed.disabled)
+  const leases = useDHCPLeases(committed.enabled && !committed.disabled, vrf)
   const [adding, setAdding] = useState(false)
   const isEmpty = networks.every((network) => network.queued === 'deleted')
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
       <ServiceSwitch
-        name={NAME}
-        path={dhcpServerPath()}
+        name={name}
+        path={path}
         service={dhcpServer}
         start={(onClose) => <AddNetwork networks={networks} onClose={onClose} />}
       >
@@ -92,7 +92,7 @@ export default function DhcpNetworksPage() {
                 <span>VyOS doesn't accept the server without a network. Add one, or remove or pause the server.</span>
                 <Button
                   variant="default"
-                  onClick={() => toggleDeletion(dhcpServer.queued, dhcpServerPath(), NAME)}
+                  onClick={() => toggleDeletion(dhcpServer.queued, path, name)}
                 >
                   Remove the server too
                 </Button>
@@ -103,7 +103,7 @@ export default function DhcpNetworksPage() {
           <DataTable
             rows={networks}
             rowKey={(network) => network.name}
-            columns={columnsFor(leases.data)}
+            columns={columnsFor(leases.data, pageOf)}
             badges={(network) => (
               <>
                 {network.authoritative && <Badge color="gray">Authoritative</Badge>}
@@ -114,13 +114,13 @@ export default function DhcpNetworksPage() {
               <>
                 <DisableAction
                   row={network}
-                  path={dhcpNetworkPath(network.name)}
-                  target={`DHCP network ${network.name}`}
+                  path={dhcpNetworkPath(base, network.name)}
+                  target={inScope(`DHCP network ${network.name}`)}
                 />
                 <DeleteAction
                   row={network}
-                  path={dhcpNetworkPath(network.name)}
-                  target={`DHCP network ${network.name}`}
+                  path={dhcpNetworkPath(base, network.name)}
+                  target={inScope(`DHCP network ${network.name}`)}
                 />
               </>
             )}
@@ -145,6 +145,7 @@ function Usage({ network, leases }: { network: DhcpNetwork; leases: DHCPLease[] 
 }
 
 function AddNetwork({ networks, onClose }: { networks: Queued<DhcpNetwork>[]; onClose: () => void }) {
+  const { base, inScope } = useDhcpScope()
   const others = networks.flatMap((network) => network.subnets)
   const [nameInput, setNameInput] = useState('')
   const [subnetInput, setSubnetInput] = useState('')
@@ -162,9 +163,9 @@ function AddNetwork({ networks, onClose }: { networks: Queued<DhcpNetwork>[]; on
       title="Add DHCP network"
       dirty={nameInput !== '' || subnetInput !== '' || subnet !== initialSubnet}
       onSubmit={() =>
-        queueChanges(dhcpSubnetToOps(name, subnetInput.trim(), undefined, subnet), {
+        queueChanges(dhcpSubnetToOps(base, name, subnetInput.trim(), undefined, subnet), {
           kind: 'new',
-          text: `DHCP network ${name}`,
+          text: inScope(`DHCP network ${name}`),
         })
       }
       onClose={onClose}

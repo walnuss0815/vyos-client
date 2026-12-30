@@ -23,8 +23,10 @@ const NOT_LABELED_IPV6 = 'the routing service rejects it for labeled IPv6'
 export const HIDDEN = [
   { base: 'firewall ipv4 prerouting raw', path: 'default-jump-target', reason: ONLY_CUSTOM },
   { base: 'firewall ipv6 prerouting raw', path: 'default-jump-target', reason: ONLY_CUSTOM },
-  { base: RANGE, path: 'option bootfile-server', reason: NOT_FOR_RANGE },
-  { base: RANGE, path: 'option bootfile-name', reason: NOT_FOR_RANGE },
+  ...[RANGE, `vrf name * ${RANGE}`].flatMap((base) => [
+    { base, path: 'option bootfile-server', reason: NOT_FOR_RANGE },
+    { base, path: 'option bootfile-name', reason: NOT_FOR_RANGE },
+  ]),
   { base: LABELED_IPV6, path: 'backdoor', reason: NOT_LABELED_IPV6 },
   { base: `vrf name * ${LABELED_IPV6}`, path: 'backdoor', reason: NOT_LABELED_IPV6 },
 ]

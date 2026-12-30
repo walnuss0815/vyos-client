@@ -25,7 +25,7 @@ func TestShowDHCPLeases(t *testing.T) {
 	}
 	fake.ShowOutputs["dhcp server leases"] = dhcpLeasesFixture
 
-	got, err := c.ShowDHCPLeases(context.Background())
+	got, err := c.ShowDHCPLeases(context.Background(), "")
 	if err != nil {
 		t.Fatalf("ShowDHCPLeases: %v", err)
 	}
@@ -67,7 +67,7 @@ func TestShowDHCPLeases_MockVyOSSeedFixture(t *testing.T) {
 		"192.168.1.50  52:54:00:11:22:33  active  2026/08/26 10:00:00  2026/08/26 11:00:00  0:45:00    LAN   mock-laptop  local\n" +
 		"192.168.1.51  52:54:00:44:55:66  active  2026/08/26 10:05:00  2026/08/26 11:05:00  0:50:00    LAN   -            local"
 
-	got, err := c.ShowDHCPLeases(context.Background())
+	got, err := c.ShowDHCPLeases(context.Background(), "")
 	if err != nil {
 		t.Fatalf("ShowDHCPLeases: %v", err)
 	}
@@ -94,11 +94,28 @@ func TestShowDHCPLeases_UnconfiguredServer(t *testing.T) {
 	}
 	fake.ShowOutputs["dhcp server leases"] = "DHCP server is not configured\n"
 
-	got, err := c.ShowDHCPLeases(context.Background())
+	got, err := c.ShowDHCPLeases(context.Background(), "")
 	if err != nil {
 		t.Fatalf("ShowDHCPLeases: %v", err)
 	}
 	if len(got) != 0 {
 		t.Errorf("len(got) = %d, want 0", len(got))
+	}
+}
+
+func TestShowDHCPLeases_VRF(t *testing.T) {
+	fake := testutil.New("test-key")
+	defer fake.Close()
+	c, err := vyos.New(vyos.Config{BaseURL: fake.URL(), APIKey: "test-key"})
+	if err != nil {
+		t.Fatalf("vyos.New: %v", err)
+	}
+	fake.ShowOutputs["dhcp server vrf red leases"] = dhcpLeasesFixture
+
+	if got, err := c.ShowDHCPLeases(context.Background(), "red"); err != nil || len(got) != 2 {
+		t.Errorf("got %+v, %v, want 2 leases", got, err)
+	}
+	if _, err := c.ShowDHCPLeases(context.Background(), "red leases;"); err == nil {
+		t.Error("accepted an invalid name")
 	}
 }
