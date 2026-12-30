@@ -216,7 +216,7 @@ func TestCommit_IsNotSentIfTheClientLeavesBefore(t *testing.T) {
 	committed := commit(leaving, c)
 	s.waitFor(t, "/info")
 	leave()
-	<-committed
+	_ = <-committed
 	s.release("/show")
 	s.waitFor(t, "/show done")
 	s.neverYet(t, "/configure")
@@ -231,7 +231,7 @@ func TestRead_WaitsOnlyAsLongAsItsOwnTimeout(t *testing.T) {
 		t.Errorf("err = %v, want ErrCommitRunning", err)
 	}
 	s.release("/configure")
-	<-committed
+	_ = <-committed
 }
 
 func TestSaveAndLoad_AreCommitsToo(t *testing.T) {
