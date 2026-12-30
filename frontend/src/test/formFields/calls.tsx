@@ -3,13 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { expect, it } from 'vitest'
 import { TcpFlagFields } from '../../components/firewall/RuleFields'
-import {
-  BGP_FAMILIES,
-  BGP_REDISTRIBUTE_SOURCES,
-  bgpPeerToOps,
-  bgpRedistributePath,
-  blankBgpPeer,
-} from '../../lib/bgpForm'
+import { BGP_FAMILIES, bgpPeerToOps, blankBgpPeer, ROUTER_PROTOCOLS } from '../../lib/bgpForm'
+import { BGP_REDISTRIBUTE_SOURCES, bgpRedistributePath } from '../../lib/bgpNetworkForm'
 import { fieldOps } from '../../lib/configOps'
 import {
   BLANK_TIMEOUT_RULE,
@@ -353,33 +348,33 @@ it('policy lists', () => {
 it('static routes', () => {
   const route = { ...blankStaticRoute(), nextHops: [blankRoutePath()], interfaces: [blankRoutePath()] }
   for (const family of ['ipv4', 'ipv6'] as const) {
-    for (const table of [undefined, '100']) staticRouteToOps(family, 'x', undefined, route, table)
+    for (const table of [undefined, '100']) staticRouteToOps(ROUTER_PROTOCOLS, family, 'x', undefined, route, table)
   }
 })
 
 it('redistribution', () => {
   const add = (path: string[], source: string) =>
     redistributionToOps(path, undefined, { ...blankRedistribution(), source })
-  for (const { key } of BGP_FAMILIES) {
-    for (const source of BGP_REDISTRIBUTE_SOURCES[key]) add(bgpRedistributePath(key), source)
+  for (const family of BGP_FAMILIES) {
+    for (const source of BGP_REDISTRIBUTE_SOURCES[family.key]) add(bgpRedistributePath(ROUTER_PROTOCOLS, family), source)
   }
   for (const version of ['ospf', 'ospfv3'] as const) {
-    for (const source of OSPF_REDISTRIBUTE_SOURCES[version]) add(ospfPath(version, 'redistribute'), source)
+    for (const source of OSPF_REDISTRIBUTE_SOURCES[version]) add(ospfPath(ROUTER_PROTOCOLS, version, 'redistribute'), source)
   }
 })
 
 it('BGP neighbors and peer groups', () => {
-  bgpPeerToOps('neighbor', '192.0.2.1', undefined, blankBgpPeer())
-  bgpPeerToOps('neighbor', 'eth0', undefined, blankBgpPeer())
-  bgpPeerToOps('peer-group', 'X', undefined, blankBgpPeer())
+  bgpPeerToOps(ROUTER_PROTOCOLS, 'neighbor', '192.0.2.1', undefined, blankBgpPeer())
+  bgpPeerToOps(ROUTER_PROTOCOLS, 'neighbor', 'eth0', undefined, blankBgpPeer())
+  bgpPeerToOps(ROUTER_PROTOCOLS, 'peer-group', 'X', undefined, blankBgpPeer())
 })
 
 it('OSPF', () => {
   for (const version of ['ospf', 'ospfv3'] as const) {
     for (const type of ['stub', 'nssa']) {
-      ospfAreaToOps(version, '1', undefined, { ...blankOspfArea(), type, ranges: [blankOspfRange()] })
+      ospfAreaToOps(ROUTER_PROTOCOLS, version, '1', undefined, { ...blankOspfArea(), type, ranges: [blankOspfRange()] })
     }
-    ospfInterfaceToOps(version, 'eth0', undefined, blankOspfInterface())
+    ospfInterfaceToOps(ROUTER_PROTOCOLS, version, 'eth0', undefined, blankOspfInterface())
   }
 })
 

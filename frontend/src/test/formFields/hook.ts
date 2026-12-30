@@ -9,7 +9,7 @@ export const LEFT_OUT = [
 ]
 /** The same for single functions, with the file they have to be in. */
 export const LEFT_OUT_FUNCTIONS = [
-  { file: 'src/lib/firewallRuleForm.ts', name: 'subtreeToSetOps', reason: 'moves a rule with all it has' },
+  { file: 'src/lib/ruleOrder.ts', name: 'subtreeToSetOps', reason: 'moves a rule with all it has' },
 ]
 
 const RANGE = 'service dhcp-server shared-network-name * subnet * range *'
