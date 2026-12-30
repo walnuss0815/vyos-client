@@ -1,4 +1,5 @@
-import { BGP_FAMILIES, type BgpFamily } from './bgpForm'
+import { BGP_FAMILIES, inVrf, vrfOf, type BgpFamily } from './bgpForm'
+import type { BgpLeakings } from './bgpNetworkForm'
 import { asArray, child, childEntries, isRecord } from './configTree'
 
 /** The name that VyOS has for the router itself in a list of VRFs. */
@@ -83,3 +84,22 @@ export function missingForImport(bgps: BgpByVrf, vrf: string, family: BgpFamily,
       ]
     })
 }
+
+/** The end of a sentence about lost routes, such as " in VRF red." This app is
+ * only reached through those of a VRF if the router takes them over, or if the
+ * API of VyOS answers there. */
+export function routesAdvice(root: string[], bgps: BgpByVrf, apiVrfs: string[] | 'all'): string {
+  const vrf = vrfOf(root)
+  const isNeeded = !vrf || importersOf(bgps, vrf).includes(ROUTER) || apiVrfs === 'all' || apiVrfs.includes(vrf)
+  return `${inVrf(root)}.${isNeeded ? ' If you need them to reach this app, use Safe apply.' : ''}`
+}
+
+/** The routes that a change no longer takes over, such as "IPv4 routes from VRF
+ * red". */
+export const lostImports = (before: BgpLeakings, after: BgpLeakings): string[] =>
+  BGP_FAMILIES.flatMap(({ key, label }) => [
+    ...before[key].importVrfs
+      .filter((vrf) => !after[key].importVrfs.includes(vrf))
+      .map((vrf) => `${label} routes from ${vrf === ROUTER ? 'the router itself' : `VRF ${vrf}`}`),
+    ...(before[key].importVpn && !after[key].importVpn ? [`${label} routes from VPNs`] : []),
+  ])

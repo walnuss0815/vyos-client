@@ -9,11 +9,14 @@ import VrfScope from '../../components/VrfScope'
 import ServiceSwitch from '../../components/ServiceSwitch'
 import { useBgp } from '../../hooks/useBgp'
 import { useBgpByVrf } from '../../hooks/useBgpByVrf'
+import { useRoutesAdvice } from '../../hooks/useRoutesAdvice'
 import { useTabsOfVrf } from '../../hooks/useTabsOfVrf'
+import { useVrfNames } from '../../hooks/useVrfNames'
 import { bgpPath, inVrf } from '../../lib/bgpForm'
 import { parseBgpSettings } from '../../lib/bgpSettingsForm'
 import { importersOf, ROUTER } from '../../lib/bgpVrfRoutes'
 import { asString, child } from '../../lib/configTree'
+import { VRF_ROUTING_STAYS } from '../../lib/vrfForm'
 import { AREA_TABS } from '../areaTabs'
 
 /** BGP has too many settings for one page. */
@@ -30,6 +33,9 @@ export function BgpPages() {
 function BgpOf({ root, vrf }: { root: string[]; vrf: string }) {
   const { bgp, node, loaded, isError } = useBgp(root)
   const { bgps, committed, isError: isUseUnknown } = useBgpByVrf()
+  const advice = useRoutesAdvice(root)
+  const hasVrfs = useVrfNames().length > 0
+  const isLast = Object.keys(bgps).every((name) => name === (vrf || ROUTER))
   const vrfs = Object.keys(bgps).filter((name) => name !== ROUTER)
   const [importers, committedImporters] = [bgps, committed].map((all) =>
     importersOf(all, vrf || ROUTER)
@@ -74,14 +80,16 @@ function BgpOf({ root, vrf }: { root: string[]; vrf: string }) {
             onClose={onClose}
           />
         )}
-        warning={
-          (vrf
-            ? `All BGP sessions of VRF ${vrf} end, and its routes from neighbors and other VRFs are gone. Its networks can become unreachable.`
-            : 'All BGP sessions end, and the routes from the neighbors are gone. You can lose access to this app, and networks behind this router can become unreachable.') +
-          (Object.keys(committed).some((name) => name !== ROUTER)
-            ? ' BGP was used in VRFs too: restart the router before you switch all of it on again, because the routing service of VyOS can crash otherwise.'
-            : '')
-        }
+        warning={[
+          vrf
+            ? `All BGP sessions end, and the routes from neighbors and other VRFs are gone${advice} ${VRF_ROUTING_STAYS}`
+            : 'All BGP sessions end, and the routes from the neighbors are gone. You can lose access to this app, and networks behind this router can become unreachable.',
+          isLast &&
+            hasVrfs &&
+            'If VRFs used BGP since the last start of the router, restart it before you switch BGP on again, because the routing service of VyOS can crash otherwise.',
+        ]
+          .filter(Boolean)
+          .join(' ')}
       >
         <div>
           <Outlet context={root} />

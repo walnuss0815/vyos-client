@@ -34,7 +34,7 @@ export default function BgpPeerFamilyFields({ family, group, value, onChange, er
   const { label, isIpv6, node, about, links = [] } = family
   const has = (option: keyof BgpPeerFamily) => familyHas(family, option)
   // VyOS checks some lists and route maps only for some families.
-  const missingMap = node.endsWith('vpn') ? NOTHING_PASSES : undefined
+  const missingMap = node.endsWith('-vpn') ? NOTHING_PASSES : undefined
   const missingPrefixList = node === 'ipv4-unicast' || node === 'ipv6-unicast' ? undefined : NOTHING_PASSES
   const inherited = !!group?.active
   const { text, check } = inheritingFields(value, (changed) => onChange({ ...value, ...changed }), group)

@@ -13,6 +13,7 @@ import {
   parseBgpLeakings,
   parseBgpNetworks,
   routeTargetError,
+  siteOfOriginError,
   type BgpNetworkKind,
 } from './bgpNetworkForm'
 import { applyOp, get } from './queuedRows'
@@ -118,6 +119,13 @@ it('knows what VyOS rejects together', () => {
 
 it('checks route targets', () => {
   for (const value of ['', '64512:1', '192.0.2.1:5', '64512:1 64512:2']) expect(routeTargetError(value)).toBeUndefined()
-  for (const value of ['64512', 'a:1', '64512:1  64512:2']) expect(routeTargetError(value)).toMatch(/^Enter a value/)
+  for (const value of ['64512', 'a:1', '1.2:3', '1.2.3.256:4', '64512:1  64512:2']) expect(routeTargetError(value)).toMatch(/^Enter a value/)
   expect(routeTargetError('64512:1 64512:2', false)).toMatch(/^Enter a value/)
+})
+
+it('checks the numbers of a site of origin', () => {
+  for (const value of ['', '65535:4294967295', '192.0.2.1:65535', '0:0']) expect(siteOfOriginError(value)).toBeUndefined()
+  for (const value of ['1.2:3', '65536:1', '65535:4294967296', '192.0.2.1:65536', '64512:1 64512:2']) {
+    expect(siteOfOriginError(value)).toMatch(/enter/i)
+  }
 })

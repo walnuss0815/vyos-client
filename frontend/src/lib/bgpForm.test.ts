@@ -290,9 +290,9 @@ describe('what the settings of a neighbor mean', () => {
     const peer = { ...blankBgpPeer(), ipv4: family({ prefixListIn: 'OWN' }) }
     const group = { ...blankBgpPeer(), ipv4: family({ prefixListIn: 'GROUP', routeMapOut: 'OUT' }), ipv6: family() }
     expect(filtersOf(peer.ipv4, group.ipv4)).toEqual({ in: ['OWN'], out: ['OUT'] })
-    expect(unfilteredFamilies(peer)).toEqual([{ label: 'IPv4', in: false, out: true }])
-    expect(unfilteredFamilies(peer, group)).toEqual([{ label: 'IPv6', in: true, out: true }])
-    expect(unfilteredFamilies(blankBgpPeer())).toEqual([])
+    expect(unfilteredFamilies(peer, undefined, false)).toEqual([{ label: 'IPv4', in: false, out: true }])
+    expect(unfilteredFamilies(peer, group, false)).toEqual([{ label: 'IPv6', in: true, out: true }])
+    expect(unfilteredFamilies(blankBgpPeer(), undefined, true)).toEqual([])
   })
 
   it('knows which changes restart the session', () => {
@@ -327,7 +327,16 @@ describe('the rare address families', () => {
   it('count as routes without a filter only if they are normal ones with labels', () => {
     const active = { ...blankBgpPeerFamily(), active: true }
     const peer = { ...blankBgpPeer(), evpn: active, ipv4Vpn: active, ipv4Labeled: active }
-    expect(unfilteredFamilies(peer)).toEqual([{ label: 'IPv4 labeled', in: true, out: true }])
+    expect(unfilteredFamilies(peer, undefined, false)).toEqual([{ label: 'IPv4 labeled', in: true, out: true }])
     expect(restartsSession(blankBgpPeer(), peer)).toBe(true)
+  })
+
+  it('all need a filter if the settings require one', () => {
+    const active = { ...blankBgpPeerFamily(), active: true }
+    const peer = { ...blankBgpPeer(), evpn: { ...active, routeMapIn: 'IN' }, ipv4Flowspec: active, linkState: active }
+    expect(unfilteredFamilies(peer, undefined, true)).toEqual([
+      { label: 'EVPN', in: false, out: true },
+      { label: 'IPv4 flowspec', in: true, out: true },
+    ])
   })
 })

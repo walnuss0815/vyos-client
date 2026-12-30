@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { importedError, importError, importersOf, missingForImport, parseBgpByVrf } from './bgpVrfRoutes'
+import { ROUTER_PROTOCOLS } from './bgpForm'
+import { parseBgpLeakings } from './bgpNetworkForm'
+import {
+  importedError,
+  importError,
+  importersOf,
+  lostImports,
+  missingForImport,
+  parseBgpByVrf,
+  routesAdvice,
+} from './bgpVrfRoutes'
 
 const bgp = (ipv4: object, more: object = {}) => ({ bgp: { 'address-family': { 'ipv4-unicast': ipv4 }, ...more } })
 const connected = { redistribute: { connected: {} } }
@@ -53,5 +63,28 @@ describe('routes between VRFs', () => {
   it('expects routes from neighbors too', () => {
     const bgps = vrfs(undefined, { red: bgp({ import: { vrf: 'blue' } }, { neighbor: { '192.0.2.2': {} } }), blue: bgp({}) })
     expect(texts(bgps, 'blue', 'ipv4', ['red'])).toEqual([])
+  })
+})
+
+describe('lost routes', () => {
+  it('of a VRF can lead to this app if the router takes them over or the API is there', () => {
+    const red = ['vrf', 'name', 'red', 'protocols']
+    const access = ' If you need them to reach this app, use Safe apply.'
+    const separate = vrfs(bgp({}), { red: bgp({}), blue: bgp({ import: { vrf: 'red' } }) })
+    expect(routesAdvice(red, separate, ['blue', ''])).toBe(' in VRF red.')
+    expect(routesAdvice(red, separate, ['red'])).toBe(` in VRF red.${access}`)
+    expect(routesAdvice(red, separate, 'all')).toBe(` in VRF red.${access}`)
+    expect(routesAdvice(red, vrfs(bgp({ import: { vrf: 'red' } }), { red: bgp({}) }), [])).toBe(` in VRF red.${access}`)
+    expect(routesAdvice(ROUTER_PROTOCOLS, separate, [])).toBe(`.${access}`)
+  })
+
+  it('are those of each import that goes', () => {
+    const before = parseBgpLeakings(bgp({ import: { vrf: ['red', 'default'], vpn: {} } }))
+    expect(lostImports(before, before)).toEqual([])
+    expect(lostImports(before, parseBgpLeakings(bgp({ import: { vrf: 'red' } })))).toEqual([
+      'IPv4 routes from the router itself',
+      'IPv4 routes from VPNs',
+    ])
+    expect(lostImports(parseBgpLeakings(undefined), before)).toEqual([])
   })
 })

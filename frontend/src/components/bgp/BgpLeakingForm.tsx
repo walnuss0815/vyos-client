@@ -1,6 +1,7 @@
-import { Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useBgpByVrf } from '../../hooks/useBgpByVrf'
-import { useVrfNames } from '../../hooks/useVrfNames'
+import { useRoutesAdvice } from '../../hooks/useRoutesAdvice'
+import { useVrfChoices } from '../../hooks/useVrfNames'
 import { BGP_FAMILIES, inVrf, vrfOf, type BgpFamily, type BgpFamilyInfo } from '../../lib/bgpForm'
 import {
   bgpLeakingsToOps,
@@ -9,11 +10,13 @@ import {
   type BgpLeaking,
   type BgpLeakings,
 } from '../../lib/bgpNetworkForm'
-import { importedError, importError, missingForImport, ROUTER } from '../../lib/bgpVrfRoutes'
+import { importedError, importError, lostImports, missingForImport, ROUTER } from '../../lib/bgpVrfRoutes'
 import { ipAddressError, numberError } from '../../lib/fieldChecks'
+import { missingError } from '../../lib/formFields'
 import type { QueuedNode } from '../../lib/queuedRows'
 import CheckField from '../CheckField'
 import ListField from '../ListField'
+import LoadError from '../LoadError'
 import PolicyNameField from '../PolicyNameField'
 import LocatorField, { LocatorNote } from '../routing/LocatorField'
 import SettingsForm from '../SettingsForm'
@@ -32,8 +35,15 @@ interface BgpLeakingFormProps {
 /** Which routes BGP takes over from other VRFs, and exchanges with VPNs. */
 export default function BgpLeakingForm({ root, leakings }: BgpLeakingFormProps) {
   const vrf = vrfOf(root)
-  const vrfNames = useVrfNames()
-  const { bgps, loaded } = useBgpByVrf()
+  const choices = useVrfChoices()
+  const { bgps, loaded, isError } = useBgpByVrf()
+  const advice = useRoutesAdvice(root)
+  const own = vrf || ROUTER
+
+  function checkSource(name: string) {
+    if (name === own) return 'This is where the routes go.'
+    return missingError(name, choices, 'VRF')
+  }
 
   return (
     <SettingsForm<BgpLeakings>
@@ -45,12 +55,16 @@ export default function BgpLeakingForm({ root, leakings }: BgpLeakingFormProps) 
       {({ values, update }) => {
         const srv6 = (changed: Partial<BgpLeakings['srv6']>) => update('srv6', { ...values.srv6, ...changed })
         const hasImport = ({ importVrfs, importVrfRouteMap }: BgpLeaking) => importVrfs.length > 0 || importVrfRouteMap !== ''
-        const sources = [...(vrf ? [ROUTER] : []), ...vrfNames.filter((name) => name !== vrf)]
+        const sources = (choices ?? []).filter((name) => name !== own)
+        const lost = lostImports(leakings.committed, values)
         const steps = BGP_FAMILIES.flatMap(({ key }) =>
-          missingForImport(bgps, vrf || ROUTER, key, values[key].importVrfs),
+          missingForImport(bgps, own, key, values[key].importVrfs),
         )
         return (
           <Stack gap="sm">
+            {isError && (
+              <LoadError>Failed to load the BGP of the other VRFs, so nothing is checked against it.</LoadError>
+            )}
             {(sources.length > 0 || BGP_FAMILIES.some(({ key }) => hasImport(values[key]))) && (
               <Fieldset legend="Routes from other VRFs">
                 <Stack gap="xs">
@@ -65,6 +79,7 @@ export default function BgpLeakingForm({ root, leakings }: BgpLeakingFormProps) 
                       key={key}
                       family={key}
                       sources={sources}
+                      check={checkSource}
                       values={values[key]}
                       onChange={(changed) => update(key, changed)}
                       error={leakingConflict(values[key]) ?? importError(bgps, key, values[key].importVrfs)}
@@ -80,7 +95,7 @@ export default function BgpLeakingForm({ root, leakings }: BgpLeakingFormProps) 
                 family={family}
                 values={values[family.key]}
                 onChange={(changed) => update(family.key, changed)}
-                importedError={importedError(bgps, family.key, vrf || ROUTER)}
+                importedError={importedError(bgps, family.key, own)}
                 hasOwnSid={values.srv6.sid.trim() !== ''}
               />
             ))}
@@ -108,6 +123,11 @@ export default function BgpLeakingForm({ root, leakings }: BgpLeakingFormProps) 
               </SimpleGrid>
               <LocatorNote />
             </OptionGroup>
+            {lost.length > 0 && (
+              <Alert color="yellow" py="xs">
+                After the commit, {lost.join(' and ')} are gone{advice}
+              </Alert>
+            )}
           </Stack>
         )
       }}
@@ -131,12 +151,13 @@ interface ImportFieldsProps {
   family: BgpFamily
   /** The VRFs to choose from. */
   sources: string[]
+  check: (source: string) => string | undefined
   values: BgpLeaking
   onChange: (values: BgpLeaking) => void
   error?: string
 }
 
-function ImportFields({ family, sources, values, onChange, error }: ImportFieldsProps) {
+function ImportFields({ family, sources, check, values, onChange, error }: ImportFieldsProps) {
   const field = leakingField(values, onChange)
   const label = family === 'ipv4' ? 'IPv4' : 'IPv6'
   return (
@@ -146,6 +167,7 @@ function ImportFields({ family, sources, values, onChange, error }: ImportFields
         placeholder="none"
         suggestions={sources}
         {...field('importVrfs')}
+        check={check}
         error={error}
         hint={sources.includes(ROUTER) ? 'default is the router outside of any VRF.' : undefined}
       />

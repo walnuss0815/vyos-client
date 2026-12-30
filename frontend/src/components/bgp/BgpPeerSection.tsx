@@ -1,5 +1,6 @@
 import { Badge, Button } from '@mantine/core'
 import { useState, type ReactNode } from 'react'
+import { useRoutesAdvice } from '../../hooks/useRoutesAdvice'
 import {
   bgpPeerPath,
   describePrefixes,
@@ -61,6 +62,7 @@ export default function BgpPeerSection({
   stateOf,
 }: BgpPeerSectionProps) {
   const { title, noun, help } = KINDS[kind]
+  const advice = useRoutesAdvice(root)
   const [form, setForm] = useState<{ peer?: Queued<BgpPeer> }>()
   const groupOf = (peer: BgpPeer) => peerGroups.find((group) => group.name === peer.peerGroup)
 
@@ -89,14 +91,14 @@ export default function BgpPeerSection({
     return (
       kind === 'neighbor' &&
       isInternalAs(peer.remoteAs || group?.remoteAs || '', bgp.systemAs) === false &&
-      unfilteredFamilies(peer, group).length > 0
+      unfilteredFamilies(peer, group, bgp.requiresPolicy).length > 0
     )
   }
 
   const membersOf = (group: string) => keptEntries(neighbors).filter((peer) => peer.peerGroup === group)
 
   function deleteWarning(peer: BgpPeer) {
-    if (kind === 'neighbor') return isShutDown(peer, groupOf(peer)) ? undefined : sessionEnds(root)
+    if (kind === 'neighbor') return isShutDown(peer, groupOf(peer)) ? undefined : sessionEnds(advice)
     const { name } = peer
     const users = membersOf(name).map((member) => member.name)
     if (listenGroups.includes(name)) users.push('a listen range')

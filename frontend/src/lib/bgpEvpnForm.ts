@@ -148,6 +148,12 @@ export function bgpEvpnToOps(root: string[], before: BgpEvpn, values: BgpEvpn): 
 export const announcesRoutes = (evpn: BgpEvpn) =>
   evpn.advertiseIpv4 || evpn.advertiseIpv6 || evpn.defaultIpv4 || evpn.defaultIpv6
 
+/** Whether other routers lose networks that this one announces now. */
+export const stopsAnnouncing = (before: BgpEvpn, after: BgpEvpn) =>
+  (['advertiseAll', 'advertiseIpv4', 'advertiseIpv6', 'defaultIpv4', 'defaultIpv6'] as const).some(
+    (key) => before[key] && !after[key],
+  )
+
 // --- what else EVPN needs --------------------------------------------------------
 
 interface Overlay {

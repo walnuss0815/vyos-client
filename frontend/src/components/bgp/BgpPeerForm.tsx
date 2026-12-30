@@ -1,6 +1,7 @@
 import { Alert, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
+import { useRoutesAdvice } from '../../hooks/useRoutesAdvice'
 import {
   bgpPeerPath,
   bgpPeerToOps,
@@ -15,7 +16,7 @@ import {
   RARE_BGP_FAMILIES,
   remoteAsError,
   restartsSession,
-  routesAdvice,
+  LABELED_COUNTERPART,
   sessionEnds,
   unfilteredFamilies,
   vrfOf,
@@ -71,6 +72,7 @@ export default function BgpPeerForm({
   const [nameInput, setNameInput] = useState(peer?.name ?? '')
   const [values, setValues] = useState<BgpPeerValues>(peer ?? blankBgpPeer())
   const interfaceNames = useInterfaceNames()
+  const advice = useRoutesAdvice(root)
 
   /** The rare families that were added in this form. */
   const [added, setAdded] = useState<BgpPeerFamilyKey[]>([])
@@ -134,15 +136,25 @@ export default function BgpPeerForm({
     update({ [key]: { ...values[key], active: true } })
   }
 
+  function labelError(key: BgpPeerFamilyKey) {
+    const other = LABELED_COUNTERPART[key]
+    if (!other || !values[key].active) return
+    const isLabeled = RARE_BGP_FAMILIES.some((family) => family.key === key)
+    if (values[other].active) {
+      // One of the two says it.
+      return isLabeled ? 'Not possible together with the same routes without labels. Switch those off.' : undefined
+    }
+    const kind = `the same routes ${isLabeled ? 'without' : 'with'} labels`
+    if (group?.[other].active) return `Not possible, because ${group.name} has ${kind}.`
+    const users = members.filter((member) => member[other].active)
+    if (users.length > 0) return `Not possible as long as these neighbors have ${kind}: ${namesOf(users)}.`
+  }
+
   function familyErrors({ key }: BgpPeerFamilyInfo) {
     const family: BgpPeerFamily = values[key]
-    const withoutLabels = { ipv4Labeled: values.ipv4, ipv6Labeled: values.ipv6 }[key as string]
     const internalError = internal ? `Not possible for ${isNeighbor ? 'a neighbor' : 'neighbors'} in your own AS.` : undefined
     return {
-      active:
-        family.active && withoutLabels?.active
-          ? 'Not possible together with the same routes without labels. Switch those off.'
-          : undefined,
+      active: labelError(key),
       reflectorClient: family.routeReflectorClient ? reflectorError() : undefined,
       removePrivateAs: family.removePrivateAs ? internalError : undefined,
       asOverride: family.asOverride ? internalError : undefined,
@@ -157,11 +169,11 @@ export default function BgpPeerForm({
     if (!peer || peer.queued === 'new') return
     if (isShutDown(values, group) && !isShutDown(peer, groupNamed(peer.peerGroup))) {
       return isNeighbor
-        ? sessionEnds(root)
-        : `This ends the sessions of all neighbors in the group, and their routes are gone${routesAdvice(root)}`
+        ? sessionEnds(advice)
+        : `This ends the sessions of all neighbors in the group, and their routes are gone${advice}`
     }
     if (restartsSession(peer, values, group)) {
-      return `This restarts ${isNeighbor ? 'the session' : 'the sessions of the group'}. Its routes are gone until the session is up again${routesAdvice(root)}`
+      return `This restarts ${isNeighbor ? 'the session' : 'the sessions of the group'}. Its routes are gone until the session is up again${advice}`
     }
   }
 
@@ -288,7 +300,7 @@ interface UnfilteredNoteProps {
 
 /** What happens to routes from and to another AS without a filter. */
 function UnfilteredNote({ peer, group, requiresPolicy }: UnfilteredNoteProps) {
-  const families = unfilteredFamilies(peer, group)
+  const families = unfilteredFamilies(peer, group, requiresPolicy)
   if (families.length === 0) return null
   const namesOf = (direction: 'in' | 'out') =>
     families
