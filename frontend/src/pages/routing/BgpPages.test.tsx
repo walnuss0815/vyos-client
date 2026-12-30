@@ -496,7 +496,12 @@ describe('BGP and VRFs', () => {
     render('neighbors')
     await screen.findByRole('combobox', { name: 'VRF' })
     await click('Remove BGP')
-    expect(await screen.findByText(/restart the router before you switch all of it on again/)).toBeInTheDocument()
+    expect(within(await screen.findByRole('dialog')).queryByText(/can crash/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    act(() => queueChanges([{ op: 'delete', path: [...root, 'bgp'] }], { kind: 'deleted', text: 'BGP' }))
+    await click('Remove BGP')
+    expect(await screen.findByText(/restart it before you switch BGP on again/)).toBeInTheDocument()
   })
 
   it('changes the BGP of a VRF at its own place', async () => {
@@ -589,6 +594,51 @@ describe('BGP in a VRF', () => {
     await click('Connection')
     await userEvent.click(screen.getByRole('checkbox', { name: 'Shut down' }))
     expect(screen.getByText('This ends the session, and its routes are gone in VRF blue.')).toBeInTheDocument()
+  })
+
+  it('keeps the advice about the access if the router takes over its routes', async () => {
+    const bgp = { ...BGP, 'address-family': { 'ipv4-unicast': { import: { vrf: 'blue' } } } }
+    const blue = { bgp: { 'system-as': '64512', neighbor: { '192.0.2.2': { 'remote-as': '64513' } } } }
+    load({ bgp }, { vrf: vrfs(blue), [root.join(',')]: blue })
+    render('neighbors', 'blue')
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete BGP neighbor 192.0.2.2 in VRF blue' }))
+    expect(await screen.findByText(/gone in VRF blue\. If you need them to reach this app, use Safe apply\./)).toBeInTheDocument()
+  })
+
+  it('says that VyOS still uses it after the removal', async () => {
+    loadVrf({ bgp: { 'system-as': '64512' } })
+    render('neighbors', 'blue')
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove BGP in VRF blue' }))
+    expect(await screen.findByText(/VyOS keeps using what is deleted here until the next commit/)).toBeInTheDocument()
+  })
+
+  it('takes over routes only from other VRFs that exist, and says what is lost', async () => {
+    loadVrf({ bgp: { 'system-as': '64512', 'address-family': { 'ipv4-unicast': { import: { vrf: 'red' } } } } })
+    render('networks', 'blue')
+    const form = within(await screen.findByRole('form', { name: 'BGP VRF and VPN in VRF blue settings' }))
+    await waitFor(() => expect(form.queryByText(/If you need them/)).not.toBeInTheDocument())
+    const sources = form.getByRole('combobox', { name: 'IPv4 routes from' })
+    await userEvent.type(sources, 'nope{Enter}')
+    expect(form.getByText('nope: There is no VRF nope.')).toBeInTheDocument()
+    await userEvent.type(sources, '{Backspace}blue{Enter}')
+    expect(form.getByText('blue: This is where the routes go.')).toBeInTheDocument()
+    await userEvent.type(sources, '{Backspace}{Backspace}')
+    expect(await form.findByText('After the commit, IPv4 routes from VRF red are gone in VRF blue.')).toBeInTheDocument()
+  })
+
+  it('says so if the rest of the configuration can not be loaded', async () => {
+    const blue = { bgp: { 'system-as': '64512' } }
+    server.use(
+      http.get('/api/config/tree', ({ request }) => {
+        const path = new URL(request.url).searchParams.get('path')
+        if (path === 'protocols') return HttpResponse.json({ error: 'unreachable' }, { status: 502 })
+        return HttpResponse.json({ data: path === 'vrf' ? vrfs(blue) : path === root.join(',') ? blue : {} })
+      }),
+    )
+    render('networks', 'blue')
+    expect(await screen.findByText(/not known what EVPN still needs/)).toBeInTheDocument()
+    expect(screen.getByText(/BGP of the other VRFs, so nothing is checked/)).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: /Announce all VXLAN networks/ })).not.toBeInTheDocument()
   })
 
   it('says so if the use of its routes is not known', async () => {
@@ -691,6 +741,48 @@ describe('rare address families', () => {
     ])
   })
 
+  it('do not allow them together with those of the group or its neighbors', async () => {
+    const labeled = { 'ipv4-labeled-unicast': {} }
+    const peers = {
+      neighbor: { ...BGP.neighbor, '192.0.2.10': { 'peer-group': 'UPSTREAM', 'address-family': { 'ipv4-unicast': {} } } },
+      'peer-group': { UPSTREAM: { 'remote-as': '64514' }, PE: { 'address-family': labeled } },
+    }
+    load({ bgp: { ...BGP, ...peers } })
+    const { unmount } = render('neighbors')
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit BGP neighbor 192.0.2.2' }))
+    await userEvent.selectOptions(choice('Peer group'), 'PE')
+    expect(screen.getByText('Not possible, because PE has the same routes with labels.')).toBeInTheDocument()
+    unmount()
+
+    await openForm('peer-groups', 'Edit BGP peer group UPSTREAM')
+    await userEvent.selectOptions(choice('Add other routes'), 'IPv4 labeled')
+    expect(screen.getByText(/as these neighbors have the same routes without labels: 192\.0\.2\.10\./)).toBeInTheDocument()
+    await queue()
+    expect(queuedOps()).toEqual([])
+  })
+
+  it('do not accept a missing route map where VyOS rejects it', async () => {
+    await openForm('neighbors', 'Edit BGP neighbor 192.0.2.2')
+    for (const [name, group, isRejected] of [
+      ['EVPN', 'EVPN routes', true],
+      ['IPv4 VPN', 'IPv4 VPN routes', false],
+    ] as const) {
+      await userEvent.selectOptions(choice('Add other routes'), name)
+      const map = within(screen.getByRole('group', { name: group })).getByRole('combobox', { name: 'Route map for receiving' })
+      await fill(map, 'NOPE')
+      if (isRejected) expect(map).toBeInvalid()
+      else expect(map).not.toBeInvalid()
+    }
+  })
+
+  it('exchange nothing without a filter if the settings require one', async () => {
+    const evpn = { '192.0.2.2': { 'remote-as': '64513', 'address-family': { 'l2vpn-evpn': {} } } }
+    load({ bgp: { ...BGP, neighbor: evpn, parameters: { 'ebgp-requires-policy': {} } } })
+    await openForm('neighbors', 'Edit BGP neighbor 192.0.2.2')
+    expect(screen.getByRole('alert', { name: 'Without a filter' })).toHaveTextContent(/EVPN: nothing is announced/)
+    expect(screen.getByText('No filter')).toBeInTheDocument()
+  })
+
   it('have networks of their own, with a label for VPNs', async () => {
     await openForm('networks', 'Add networks')
     await userEvent.type(choice('Prefixes'), '198.51.100.0/24{Enter}')
@@ -741,12 +833,21 @@ describe('rare address families', () => {
     await userEvent.click(form.getByRole('checkbox', { name: /Announce all VXLAN networks/ }))
     expect(form.queryByText(/Only possible if all VXLAN networks/)).not.toBeInTheDocument()
     expect(await form.findByText(/There is no VXLAN interface yet/)).toBeInTheDocument()
+    expect(form.queryByText(/no longer get networks from here/)).not.toBeInTheDocument()
     await userEvent.click(form.getByRole('button', { name: 'Queue changes' }))
     const evpn = path('address-family', 'l2vpn-evpn')
     expect(queuedOps()).toEqual([
       { op: 'set', path: [...evpn, 'advertise-all-vni'] },
       { op: 'set', path: [...evpn, 'vni', '100', 'rd'], value: '64512:100' },
     ])
+  })
+
+  it('say what others lose without EVPN', async () => {
+    load({ bgp: { ...BGP, 'address-family': { 'l2vpn-evpn': { 'advertise-all-vni': {} } } } })
+    render('networks')
+    const form = within(await screen.findByRole('form', { name: 'BGP EVPN settings' }))
+    await userEvent.click(form.getByRole('checkbox', { name: /Announce all VXLAN networks/ }))
+    expect(form.getByText(/no longer get networks from here with EVPN/)).toBeInTheDocument()
   })
 
   it('knows which interfaces MPLS can use', async () => {

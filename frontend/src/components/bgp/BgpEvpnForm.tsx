@@ -1,15 +1,17 @@
-import { SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { useRoutesAdvice } from '../../hooks/useRoutesAdvice'
 import {
   announcesRoutes,
   bgpEvpnToOps,
   blankEvpnVni,
   missingForEvpn,
   parseBgpEvpn,
+  stopsAnnouncing,
   type BgpEvpn,
 } from '../../lib/bgpEvpnForm'
 import { inVrf, ROUTER_PROTOCOLS, vrfOf } from '../../lib/bgpForm'
-import { routeTargetError } from '../../lib/bgpNetworkForm'
+import { routeTargetError, siteOfOriginError } from '../../lib/bgpNetworkForm'
 import { asString, child } from '../../lib/configTree'
 import { ipAddressError, numberError } from '../../lib/fieldChecks'
 import { fieldOf, updateAll, type FormState } from '../../lib/formFields'
@@ -20,6 +22,7 @@ import EntriesField from '../EntriesField'
 import EntryNameField from '../EntryNameField'
 import FlagSelectField from '../FlagSelectField'
 import ListField from '../ListField'
+import LoadError from '../LoadError'
 import OptionalFieldset from '../OptionalFieldset'
 import PolicyNameField from '../PolicyNameField'
 import SettingsForm from '../SettingsForm'
@@ -50,7 +53,9 @@ export default function BgpEvpnForm({ root, evpn }: BgpEvpnFormProps) {
     ['vrf'],
   )
   const { tree } = interfaces.node((tree) => ({ tree }), ['interfaces'])
-  const isLoaded = protocols.loaded && interfaces.loaded && vrfs.loaded
+  const sources = [protocols, interfaces, vrfs]
+  const isLoaded = sources.every(({ loaded }) => loaded)
+  const advice = useRoutesAdvice(root)
 
   return (
     <SettingsForm<BgpEvpn>
@@ -67,7 +72,10 @@ export default function BgpEvpnForm({ root, evpn }: BgpEvpnFormProps) {
 
         return (
           <Stack gap="sm">
-            {(!vrf || values.advertiseAll || !router.hasBgp) && (
+            {sources.some(({ isError, loaded }) => isError && !loaded) && (
+              <LoadError>Failed to load the rest of the configuration, so it is not known what EVPN still needs.</LoadError>
+            )}
+            {(!vrf || values.advertiseAll || (protocols.loaded && !router.hasBgp)) && (
               <CheckField
                 label="Announce all VXLAN networks of this router"
                 {...field('advertiseAll')}
@@ -155,7 +163,7 @@ export default function BgpEvpnForm({ root, evpn }: BgpEvpnFormProps) {
                   label="Site of origin"
                   placeholder="none"
                   {...field('siteOfOrigin')}
-                  error={routeTargetError(values.siteOfOrigin, false)}
+                  error={siteOfOriginError(values.siteOfOrigin)}
                   hint="The same on all routers of one site, such as 64512:1. They then ignore each other's device addresses."
                 />
               )}
@@ -226,6 +234,12 @@ export default function BgpEvpnForm({ root, evpn }: BgpEvpnFormProps) {
             </OptionGroup>
 
             {!vrf && announcesRoutes(values) && <VrfRoutes {...form} />}
+            {stopsAnnouncing(evpn.committed, values) && (
+              <Alert color="yellow" py="xs">
+                After the commit, other routers no longer get networks from here with EVPN, and their routes to them are
+                gone{advice}
+              </Alert>
+            )}
           </Stack>
         )
       }}

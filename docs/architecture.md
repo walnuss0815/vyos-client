@@ -1847,6 +1847,9 @@ in `bgpForm.ts`: which options each has, and whether a VRF or a peer group can h
 - **EVPN** announces nothing without a VXLAN interface that has a local address and is in
   a bridge, or for the routes of a VRF, without a VNI of the VRF. VyOS doesn't say so.
   If the router itself has BGP, only that can announce all VNIs.
+- With `ebgp-requires-policy`, every family needs a filter, also EVPN.
+- A neighbor can't have the same routes with and without labels, also if one of them
+  comes from its group. VyOS only checks the neighbor itself, the rest is an error of FRR.
 - A neighbor with labeled routes gets the normal networks. Those of
   `ipv4-labeled-unicast` are announced once and are gone when the session restarts.
   Those of `ipv4-multicast` were never announced in tests.

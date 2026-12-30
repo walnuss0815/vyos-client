@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bgpEvpnPath, bgpEvpnToOps, blankBgpEvpn, blankEvpnVni, missingForEvpn, parseBgpEvpn } from './bgpEvpnForm'
+import { bgpEvpnPath, bgpEvpnToOps, blankBgpEvpn, blankEvpnVni, missingForEvpn, parseBgpEvpn, stopsAnnouncing } from './bgpEvpnForm'
 import { ROUTER_PROTOCOLS } from './bgpForm'
 import { applyOp, get } from './queuedRows'
 
@@ -88,4 +88,12 @@ describe('what EVPN needs', () => {
     const vnis = [{ ...blankEvpnVni(), vni: '100' }]
     expect(missing({ vnis }, {}, { root: VRF, routerAdvertises: true })).toEqual([expect.stringMatching(/remove the numbers here/)])
   })
+})
+
+it('knows when other routers lose networks', () => {
+  const blank = blankBgpEvpn()
+  expect(stopsAnnouncing({ ...blank, advertiseAll: true }, blank)).toBe(true)
+  expect(stopsAnnouncing({ ...blank, defaultIpv6: true }, { ...blank, advertiseAll: true })).toBe(true)
+  expect(stopsAnnouncing(blank, { ...blank, advertiseAll: true })).toBe(false)
+  expect(stopsAnnouncing({ ...blank, rd: '64512:1' }, blank)).toBe(false)
 })

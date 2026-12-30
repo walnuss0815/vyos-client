@@ -2,7 +2,8 @@ import { Alert, Anchor, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
 import { Link } from 'react-router-dom'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
-import { asNumberError, BGP_FAMILIES, holdTimeError, inVrf, routesAdvice, timesHint, vrfOf, type BgpPeer } from '../../lib/bgpForm'
+import { useRoutesAdvice } from '../../hooks/useRoutesAdvice'
+import { asNumberError, BGP_FAMILIES, holdTimeError, inVrf, timesHint, vrfOf, type BgpPeer } from '../../lib/bgpForm'
 import {
   bgpSettingsToOps,
   blankBmpTarget,
@@ -73,14 +74,15 @@ export default function BgpSettingsForm({ root, settings, peerGroups }: BgpSetti
 }
 
 function RestartNote({ root, before, after }: { root: string[]; before: BgpSettings; after: BgpSettings }) {
+  const advice = useRoutesAdvice(root)
   const neighbors = restartedNeighbors(before, after)
   const isAll = restartsAllSessions(before, after)
   if (!isAll && neighbors.length === 0) return null
   return (
     <Alert color="yellow" py="xs">
       {isAll && after.shutdown && !before.shutdown
-        ? `The commit ends all sessions, and the routes from the neighbors are gone${routesAdvice(root)}`
-        : `The commit restarts ${isAll ? 'all sessions' : `the sessions with neighbors ${neighbors.join(' and ')}`}. The routes from ${isAll ? 'the neighbors' : 'them'} are gone until the sessions are up again${routesAdvice(root)}`}
+        ? `The commit ends all sessions, and the routes from the neighbors are gone${advice}`
+        : `The commit restarts ${isAll ? 'all sessions' : `the sessions with neighbors ${neighbors.join(' and ')}`}. The routes from ${isAll ? 'the neighbors' : 'them'} are gone until the sessions are up again${advice}`}
     </Alert>
   )
 }

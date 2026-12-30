@@ -1,6 +1,7 @@
 import { BGP_FAMILIES, bgpPath, familyOf, vrfOf, type BgpFamily, type BgpFamilyInfo } from './bgpForm'
 import { fieldOps, readFields, type FieldPaths } from './configOps'
 import { child, childEntries } from './configTree'
+import { ipv4Error } from './fieldChecks'
 import { compareNames } from './sortable'
 import type { ConfigOp } from './vyosApi'
 
@@ -272,6 +273,20 @@ export function leakingConflict(leaking: BgpLeaking): string | undefined {
 export function routeTargetError(input: string, several = true): string | undefined {
   const values = input.trim().split(' ')
   if (input.trim() === '') return
-  if (values.every((value) => /^[\d.]+:\d+$/.test(value)) && (several || values.length === 1)) return
+  const isValid = (value: string) => {
+    const [, first] = /^([\d.]+):\d+$/.exec(value) ?? []
+    return !!first && (/^\d+$/.test(first) || !ipv4Error(first))
+  }
+  if (values.every(isValid) && (several || values.length === 1)) return
   return `Enter a value like 64512:100${several ? ', or several with spaces between them' : ''}.`
+}
+
+/** A site of origin looks like a route target, but VyOS checks its numbers. */
+export function siteOfOriginError(input: string): string | undefined {
+  const error = routeTargetError(input, false)
+  if (error || input.trim() === '') return error
+  const [first, second] = input.trim().split(':')
+  if (first.includes('.')) return Number(second) > 65535 ? 'After an address, enter a number up to 65535.' : undefined
+  if (Number(first) > 65535) return 'Enter a number up to 65535, or an IPv4 address, before the colon.'
+  return Number(second) > 4294967295 ? 'Enter a number up to 4294967295 after the colon.' : undefined
 }

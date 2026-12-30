@@ -726,10 +726,11 @@ export function filtersOf(own: FamilyFilters, group?: FamilyFilters) {
 /** The normal routes, with or without labels. */
 const ROUTE_FAMILIES = PEER_FAMILIES.filter(({ node }) => node.endsWith('unicast'))
 
-/** The families whose routes are exchanged without a filter in one direction
- * or both. */
-export function unfilteredFamilies(peer: PeerFamilies, group?: PeerFamilies) {
-  return ROUTE_FAMILIES.flatMap(({ key, label }) => {
+/** The families that have no filter in one direction or both. If the settings
+ * require one, that matters for all families, otherwise for the normal routes. */
+export function unfilteredFamilies(peer: PeerFamilies, group: PeerFamilies | undefined, requiresPolicy: boolean) {
+  const families = requiresPolicy ? PEER_FAMILIES.filter((family) => familyHas(family, 'routeMapIn')) : ROUTE_FAMILIES
+  return families.flatMap(({ key, label }) => {
     if (!peer[key].active && !group?.[key].active) return []
     const filters = filtersOf(peer[key], group?.[key])
     const missingIn = filters.in.length === 0
@@ -782,12 +783,16 @@ export function restartsSession(before: BgpPeerValues, after: BgpPeerValues, gro
 export const isShutDown = (peer: Pick<BgpPeerValues, 'shutdown'>, group?: Pick<BgpPeerValues, 'shutdown'>) =>
   peer.shutdown || !!group?.shutdown
 
-/** The end of a sentence about lost routes. This app is rarely reached through
- * those of a VRF. */
-export const routesAdvice = (root: string[]) =>
-  `${inVrf(root)}.${vrfOf(root) ? '' : ' If you need them to reach this app, use Safe apply.'}`
+/** `advice` is from useRoutesAdvice. */
+export const sessionEnds = (advice: string) => `This ends the session, and its routes are gone${advice}`
 
-export const sessionEnds = (root: string[]) => `This ends the session, and its routes are gone${routesAdvice(root)}`
+/** The same routes with and without labels, which VyOS doesn't accept together. */
+export const LABELED_COUNTERPART: Partial<Record<BgpPeerFamilyKey, BgpPeerFamilyKey>> = {
+  ipv4: 'ipv4Labeled',
+  ipv6: 'ipv6Labeled',
+  ipv4Labeled: 'ipv4',
+  ipv6Labeled: 'ipv6',
+}
 
 /** The live prefixes of a neighbor: "IPv4: 3 received, 14 sent". */
 export function describePrefixes({ families }: BgpNeighborState): string {
