@@ -1,6 +1,11 @@
-import { useQuery } from '@tanstack/react-query'
+import { queryOptions, useQuery } from '@tanstack/react-query'
 import { clampConfirmSeconds, DEFAULT_CONFIRM_SECONDS } from '../lib/safeApply'
 import { getSystemInfo } from '../lib/vyosApi'
+
+export const systemInfoQuery = queryOptions({
+  queryKey: ['system-info'],
+  queryFn: getSystemInfo,
+})
 
 /**
  * Shared `GET /api/system/info` query (hostname + VyOS version), used
@@ -20,10 +25,7 @@ import { getSystemInfo } from '../lib/vyosApi'
  * own). invalidateConfigQueries refetches it after a config change.
  */
 export function useSystemInfo() {
-  return useQuery({
-    queryKey: ['system-info'],
-    queryFn: getSystemInfo,
-  })
+  return useQuery(systemInfoQuery)
 }
 
 /** Initial value for the "Safe apply" seconds inputs: the backend's

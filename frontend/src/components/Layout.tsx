@@ -6,6 +6,7 @@ import IconSearch from '@tabler/icons-react/icons/IconSearch'
 import { useQueryClient } from '@tanstack/react-query'
 import { Suspense, useEffect, useId, useState } from 'react'
 import { matchPath, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { useRouterOptions } from '../hooks/useRouterOptions'
 import { useSystemInfo } from '../hooks/useSystemInfo'
 import { DEFAULT_DOCUMENT_TITLE } from '../lib/constants'
 import { isSwitchedOn } from '../lib/switchedPages'
@@ -129,6 +130,8 @@ function Menu() {
  * up, and a drawer below it. */
 export default function Layout() {
   const systemInfoQuery = useSystemInfo()
+  // Loads them right after signing in, and keeps them for all pages.
+  useRouterOptions()
   const hostname = systemInfoQuery.data?.hostname ?? DEFAULT_DOCUMENT_TITLE
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
