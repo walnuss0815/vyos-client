@@ -5,6 +5,11 @@ import type { BgpNeighborState, OspfNeighbor } from './vyosApi'
 export const neighborLossWarning = (routers: string) =>
   `The routes from ${routers} are gone. You can lose access to this app, and networks behind this router can become unreachable.`
 
+/** The same before settings change that both sides need. `place` is where the
+ * neighbors are, such as an interface. */
+export const settingsLossWarning = (place: string) =>
+  `The neighbors on ${place} are lost until they have the same settings, and with them their routes. If you reach this app through them, change the other side first.`
+
 const BGP_CONNECTING = ['Idle', 'Connect', 'Active', 'OpenSent', 'OpenConfirm']
 const OSPF_CONNECTING = ['Down', 'Attempt', 'Init', '2-Way', 'ExStart', 'Exchange', 'Loading']
 

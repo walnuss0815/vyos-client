@@ -67,6 +67,18 @@ describe('RIP', () => {
     expect(screen.getByText(/neighbors on eth0 are lost/)).toBeInTheDocument()
   })
 
+  it('adds a key after the others, and warns if it would be used at once', async () => {
+    load({ protocols: { rip: { interface: { eth0: { authentication: { md5: { '2': { password: '••••••••' } } } } } } } })
+    renderWithProviders(<RipPage />)
+    await click('Edit RIP interface eth0')
+    await click('Add key')
+    const id = screen.getAllByRole('textbox', { name: 'Key ID' })[1]
+    expect(id).toHaveValue('3')
+    expect(screen.queryByText(/are lost/)).not.toBeInTheDocument()
+    await fill(id, '1')
+    expect(screen.getByText(/neighbors on eth0 are lost/)).toBeInTheDocument()
+  })
+
   it('rejects a route map that does not exist, like VyOS', async () => {
     load({ protocols: { rip: {} } })
     renderWithProviders(<RipPage />)

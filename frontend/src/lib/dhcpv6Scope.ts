@@ -72,18 +72,22 @@ export function dhcpv6ScopeWarnings(
         places
           .filter((place) => place.vrf === vrf && !place.disabled)
           .filter(({ addresses }) => addresses.some((address) => isInIpv6Network(address, name)))
-          .map((place) => place.name),
+          .map((place) => ({ name: place.name, covers: place.networks.some((network) => isWithin(name, network)) })),
       )
-      .filter((names) => !names.some((name) => chosen.includes(name)))
+      .filter((places) => !places.some(({ name }) => chosen.includes(name)))
+      // An address such as a /128 has no devices of the subnet around it.
+      .map((places) => (places.some(({ covers }) => covers) ? places.filter(({ covers }) => covers) : places))
+      .map((places) => places.map(({ name }) => name))
     const names = [...new Set(near.flat())]
+    const shared = names.filter((name) => near.every((names) => names.length === 0 || names.includes(name)))
     if (names.length === 0) return []
     const missed = `devices directly on ${listOf(names)} get no addresses from it`
     if (chosen.length > 0) {
       return `The interface of the network ${network.name} is ${chosen.join(', ')}, so ${missed}. Each interface needs a network of its own.`
     }
-    return names.length > 1
+    return shared.length === 0
       ? `The network ${network.name} has no interface, so ${missed}. Each interface needs a network of its own, with the interface chosen on its page.`
-      : `The network ${network.name} has no interface, so ${missed}. Choose ${names[0]} on its page.`
+      : `The network ${network.name} has no interface, so ${missed}. Choose ${new Intl.ListFormat('en', { type: 'disjunction' }).format(shared)} on its page.`
   })
   const used = networks.flatMap(interfacesOf)
   const outside = places

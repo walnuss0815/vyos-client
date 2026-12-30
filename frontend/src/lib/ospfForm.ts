@@ -1,3 +1,4 @@
+import { changesPassword } from './authenticationKeys'
 import { entryOps, fieldOps, readFields, type FieldPaths, type Secret } from './configOps'
 import { child, isRecord } from './configTree'
 import { ipAddressError, numberError } from './fieldChecks'
@@ -78,6 +79,11 @@ function parseAuthentication(node: unknown): OspfAuthentication {
     keys: parseNamed(authentication, ['md5', 'key-id'], (id) => ({ id, key: undefined })),
   }
 }
+
+/** Whether the other routers have to change their password too. FRR signs with the
+ * key that was added last, whatever its ID. */
+export const changesOspfPassword = (before: OspfAuthentication, after: OspfAuthentication): boolean =>
+  changesPassword(before, after, () => true)
 
 /** VyOS accepts only one kind of authentication at a time. */
 function authenticationOps(path: string[], before: OspfAuthentication, after: OspfAuthentication): ConfigOp[] {

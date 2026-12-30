@@ -1,5 +1,6 @@
 import { Alert, Fieldset, SimpleGrid, Stack } from '@mantine/core'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
+import { nextKeyId } from '../../lib/authenticationKeys'
 import { numberError } from '../../lib/fieldChecks'
 import { fieldOf, type FormState } from '../../lib/formFields'
 import type { Queued } from '../../lib/queuedRows'
@@ -13,6 +14,7 @@ import {
   type RipInterface,
   type RipVersion,
 } from '../../lib/ripForm'
+import { settingsLossWarning } from '../../lib/routingNeighborState'
 import EntriesField from '../EntriesField'
 import EntryDrawer from '../EntryDrawer'
 import SecretField from '../SecretField'
@@ -124,7 +126,7 @@ function Authentication({ iface, ...form }: FormState<RipInterface> & { iface?: 
             entryName="key"
             entries={values.keys}
             onChange={(keys) => form.update('keys', keys)}
-            blank={() => ({ id: nextId(values.keys), key: undefined })}
+            blank={() => ({ id: nextKeyId(values.keys), key: undefined })}
             error={submitted && values.keys.length === 0 && 'Add at least one key.'}
           >
             {(key, change, isNew) => {
@@ -159,17 +161,10 @@ function Authentication({ iface, ...form }: FormState<RipInterface> & { iface?: 
         )}
         {iface && iface.queued !== 'new' && changesRipPassword(iface, values) && (
           <Alert color="yellow" py="xs">
-            The neighbors on {iface.name} are lost until they have the same settings, and with them their routes. If you
-            reach this app through them, change the other side first.
+            {settingsLossWarning(iface.name)}
           </Alert>
         )}
       </Stack>
     </Fieldset>
   )
-}
-
-function nextId(keys: { id: string }[]): string {
-  let id = 1
-  while (keys.some((key) => Number(key.id) === id)) id++
-  return String(id)
 }

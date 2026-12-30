@@ -15,7 +15,7 @@ import {
   type IsisReroute,
 } from '../../lib/isisForm'
 import type { Queued } from '../../lib/queuedRows'
-import { neighborLossWarning } from '../../lib/routingNeighborState'
+import { neighborLossWarning, settingsLossWarning } from '../../lib/routingNeighborState'
 import OptionGroup from '../bgp/OptionGroup'
 import CheckField from '../CheckField'
 import EntryDrawer from '../EntryDrawer'
@@ -266,8 +266,7 @@ function LostNeighbors({
   return (
     isOther && (
       <Alert color="yellow" py="xs">
-        The neighbors on {iface.name} are lost until they have the same settings, and with them their routes. If you
-        reach this app through them, change the other side first.
+        {settingsLossWarning(iface.name)}
       </Alert>
     )
   )

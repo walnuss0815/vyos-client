@@ -54,7 +54,7 @@ const describeRange = ({ prefix, notAdvertise, cost, substitute }: OspfRange) =>
 
 export default function OspfAreaSection(props: OspfAreaSectionProps) {
   const { base, version, name, place, areas, interfaces } = props
-  const [form, setForm] = useState<{ area?: OspfArea }>()
+  const [form, setForm] = useState<{ area?: Queued<OspfArea> }>()
 
   const columns: Column<OspfArea>[] = [
     { label: 'Area', render: (area) => area.id, compare: (a, b) => compareNames(a.id, b.id), mono: true },
@@ -118,7 +118,7 @@ export default function OspfAreaSection(props: OspfAreaSectionProps) {
 
 interface AreaFormProps extends OspfAreaSectionProps {
   /** undefined = adding a new one. */
-  area?: OspfArea
+  area?: Queued<OspfArea>
   onClose: () => void
 }
 
@@ -355,6 +355,7 @@ function AreaForm({ base, version, name, place, areas, interfaces, area, onClose
                       isNew={isNew}
                       links={values.virtualLinks}
                       saved={area?.virtualLinks.find(({ router }) => !isNew && router === link.router)}
+                      neighborsOn={area?.queued === 'new' ? undefined : `the virtual link to ${link.router}`}
                       path={[...ospfAreaPath(base, version, id), 'virtual-link', link.router.trim()]}
                       backboneMethod={backbone?.authentication ?? ''}
                       submitted={submitted}
@@ -393,6 +394,7 @@ interface VirtualLinkFieldsProps {
   links: OspfVirtualLink[]
   /** As it was when the form opened. */
   saved?: OspfVirtualLink
+  neighborsOn?: string
   path: string[]
   /** The authentication of area 0. */
   backboneMethod: string
@@ -413,6 +415,7 @@ function VirtualLinkFields({
   isNew,
   links,
   saved,
+  neighborsOn,
   path,
   backboneMethod,
   submitted,
@@ -437,6 +440,7 @@ function VirtualLinkFields({
         onChange={update}
         submitted={submitted}
         saved={saved}
+        neighborsOn={neighborsOn}
         path={[...path, 'authentication']}
         empty="As set for area 0"
         hint="Has to be the same on both ends. Null switches it off; older versions of VyOS don't have it."

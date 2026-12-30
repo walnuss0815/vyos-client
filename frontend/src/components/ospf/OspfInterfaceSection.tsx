@@ -286,6 +286,7 @@ function InterfaceForm({
                 onChange={(changed) => setValues((v) => ({ ...v, ...changed }))}
                 submitted={submitted}
                 saved={iface}
+                neighborsOn={iface && iface.queued !== 'new' && !isPassive(iface) ? ifaceName : undefined}
                 path={[...path, 'authentication']}
                 empty="As set for the area"
                 hint="Has to be the same on all routers of the link. Null switches it off for this interface; older versions of VyOS don't have it."

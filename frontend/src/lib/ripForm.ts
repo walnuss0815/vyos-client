@@ -1,3 +1,4 @@
+import { changesPassword } from './authenticationKeys'
 import { entryOps, fieldOps, readEntries, readFields, type FieldPaths, type Secret } from './configOps'
 import { child, childEntries } from './configTree'
 import { parseRouteFilters, routeFiltersToOps, type RouteFilters } from './routeFilterForm'
@@ -225,16 +226,10 @@ function authenticationOps(path: string[], before: RipInterface, after: RipInter
   ]
 }
 
-/** Whether the other routers have to change their password too. A new key alone
- * doesn't matter: they can have both for a while. */
+/** Whether the other routers have to change their password too. FRR signs with the
+ * lowest key, so a higher one alone doesn't matter: they can have both for a while. */
 export const changesRipPassword = (before: RipInterface, after: RipInterface): boolean =>
-  before.authentication !== after.authentication ||
-  (after.authentication === 'plaintext-password' && !!after.password) ||
-  (after.authentication === 'md5' &&
-    before.keys.some(({ id }) => {
-      const kept = after.keys.find((key) => key.id === id)
-      return !kept || !!kept.key
-    }))
+  changesPassword(before, after, (id, oldIds) => id < Math.min(...oldIds))
 
 export function ripPasswordError(password: Secret): string | undefined {
   if (password && !/^[^\s'"]{1,16}$/.test(password)) return 'Up to 16 characters without spaces and quotes.'

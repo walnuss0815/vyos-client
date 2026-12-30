@@ -9,6 +9,8 @@ export interface Place {
   vrf: string
   /** Those of the wanted family that are set, without their length. */
   addresses: string[]
+  /** The same with their length. */
+  networks: string[]
   usesDhcp: boolean
   /** The interface itself, or the one that it is a VLAN of. The servers leave its
    * addresses alone. */
@@ -20,10 +22,12 @@ export function parsePlaces(interfaces: unknown, family: 'ipv4' | 'ipv6'): Place
     const nodes = path.slice(1).map((_, i) => path.slice(1, i + 2).reduce(child, interfaces))
     const node = nodes.at(-1)
     const addresses = asArray(child(node, 'address'))
+    const networks = addresses.filter((address) => address.includes(family === 'ipv4' ? '.' : ':'))
     return {
       name,
       vrf: asString(child(node, 'vrf')) ?? '',
-      addresses: addresses.filter((address) => address.includes(family === 'ipv4' ? '.' : ':')).map((address) => address.split('/')[0]),
+      addresses: networks.map((address) => address.split('/')[0]),
+      networks,
       usesDhcp: addresses.includes('dhcp'),
       disabled: nodes.some((node) => isFlagPresent(node, 'disable')),
     }
