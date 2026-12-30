@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest'
-import { dhcpv6ScopeWarnings } from './dhcpv6Scope'
+import { dhcpv6NetworkProblems, dhcpv6ScopeWarnings } from './dhcpv6Scope'
+import { parseDhcpv6Networks } from './serviceDhcpv6ServerForm'
 
 const NET = '2001:db8::/64'
-const network = (more: object = {}, subnet: object = {}) => ({ LAN: { subnet: { [NET]: subnet }, ...more } })
+const network = (more: object = {}, subnet: object = {}) => ({ LAN: { subnet: { [NET]: { range: { 1: {} }, ...subnet } }, ...more } })
 const server = (networks: object, ...listen: string[]) => ({
   'shared-network-name': networks,
   ...(listen.length > 0 && { 'listen-interface': listen }),
@@ -10,18 +11,43 @@ const server = (networks: object, ...listen: string[]) => ({
 const INTERFACES = {
   ethernet: { eth1: { address: ['192.0.2.1/24', '2001:db8::1/64'], vrf: 'red' }, eth2: { address: '2001:db8::1/64' }, eth3: { vrf: 'blue' } },
 }
-const red = (config: object, servers: object = {}) => dhcpv6ScopeWarnings('red', { '': undefined, ...servers, red: config }, INTERFACES)
+const red = (config: object, servers: object = {}, routes: string[] = []) =>
+  dhcpv6ScopeWarnings('red', { '': undefined, ...servers, red: config }, INTERFACES, routes)
 
 it('needs the interface of a network that is on one', () => {
   expect(red(server(network()))).toEqual([
-    'Devices in the network LAN get no addresses, because it has no interface. Choose eth1 on its page.',
+    'The network LAN has no interface, so devices directly on eth1 get no addresses from it. Choose eth1 on its page.',
   ])
   expect(red(server(network({ interface: 'eth1' })))).toEqual([])
   expect(red(server(network({}, { interface: 'eth1' })))).toEqual([])
-  // Only a relay can ask for this one.
-  expect(red(server({ FAR: { subnet: { '2001:db8:9::/64': {} } } }))).toEqual([])
+  // The next ones work today: a relay asks for the first, and nobody for the second.
+  expect(red(server({ FAR: { subnet: { '2001:db8:9::/64': { range: { 1: {} } } } } }))).toEqual([])
+  expect(red(server({ TRANSIT: { subnet: { [NET]: {} } } }))).toEqual([])
   expect(red(server(network({ disable: {} })))).toEqual([])
   expect(dhcpv6ScopeWarnings('', { '': server(network()) }, INTERFACES)).toEqual([expect.stringContaining('Choose eth2')])
+})
+
+it('needs a network for each interface, because Kea only accepts one', () => {
+  const interfaces = { ethernet: { eth1: { address: '2001:db8:1::1/64' }, eth2: { address: '2001:db8:2::1/64' } } }
+  const range = { range: { 1: {} } }
+  const lan = (own: string, first: object = {}, second: object = {}) => ({
+    LAN: { ...(own && { interface: own }), subnet: { '2001:db8:1::/64': { ...range, ...first }, '2001:db8:2::/64': { ...range, ...second } } },
+  })
+  const warnings = (networks: object, ethernet: object = interfaces.ethernet) => dhcpv6ScopeWarnings('', { '': server(networks) }, { ethernet })
+  expect(warnings(lan(''))).toEqual([
+    'The network LAN has no interface, so devices directly on eth1 and eth2 get no addresses from it. Each interface needs a network of its own, with the interface chosen on its page.',
+  ])
+  const missed = 'The interface of the network LAN is eth1, so devices directly on eth2 get no addresses from it. Each interface needs a network of its own.'
+  expect(warnings(lan('eth1'))).toEqual([missed])
+  expect(warnings(lan('', { interface: 'eth1' }))).toEqual([missed])
+  // Both subnets on the same interface.
+  expect(warnings(lan('eth1'), { eth1: { address: ['2001:db8:1::1/64', '2001:db8:2::1/64'] } })).toEqual([])
+  expect(warnings(lan('eth1'), { ...interfaces.ethernet, eth2: { address: '2001:db8:2::1/64', disable: {} } })).toEqual([])
+
+  const problems = (networks: object) => dhcpv6NetworkProblems(parseDhcpv6Networks(server(networks)))
+  expect(problems(lan('eth1', {}, { interface: 'eth2' }))).toEqual([expect.stringMatching(/^The network LAN has several interfaces: eth1, eth2\./)])
+  expect(problems(lan('eth1', { interface: 'eth1' }))).toEqual([])
+  expect(problems({ LAN: { ...lan('eth1', {}, { interface: 'eth2' }).LAN, disable: {} } })).toEqual([])
 })
 
 it('has no problem with an address that exists twice', () => {
@@ -29,12 +55,14 @@ it('has no problem with an address that exists twice', () => {
   expect(red(server(network({ interface: 'eth1' }), 'eth1'), servers)).toEqual([])
 })
 
-it('names interfaces outside of the VRF, and those that the server does not listen on', () => {
-  expect(red(server(network({ interface: 'eth3' })))).toEqual([
-    'eth3 is in VRF blue, but this server of VRF red gives out addresses there.',
+it('names interfaces of another server, and those that this one does not listen on', () => {
+  const outside = server({ B: { interface: 'eth3', subnet: { '2001:db8:3::/64': {} } } }, 'eth3')
+  // On purpose, one server can serve several VRFs.
+  expect(red(outside)).toEqual([])
+  expect(red(outside, { blue: server({}, 'eth3') })).toEqual([
+    'eth3 is in VRF blue, where the DHCPv6 server of VRF blue runs. This server gives out addresses there too.',
   ])
   expect(red(server(network({ interface: 'eth1' }), 'eth2'))).toEqual([
-    'eth2 is in no VRF, but this server of VRF red gives out addresses there.',
     'eth1 of the network LAN is not one of the listen interfaces, so devices there get no answer.',
   ])
 })
@@ -50,12 +78,16 @@ it('needs listen interfaces if there are several servers', () => {
 })
 
 it('says that the routes to delegated prefixes miss in a VRF', () => {
-  const delegating = network({ interface: 'eth1' }, { 'prefix-delegation': { prefix: { '2001:db8:1::': {} } } })
+  const delegating = network({ interface: 'eth1' }, { 'prefix-delegation': { prefix: { '2001:db8:1::': { 'prefix-length': '48' } } } })
   const reserved = network({ interface: 'eth1' }, { 'static-mapping': { a: { 'ipv6-prefix': '2001:db8:1::/56' } } })
   for (const networks of [delegating, reserved]) {
     expect(red(server(networks))).toEqual([expect.stringMatching(/routes to delegated prefixes outside of the VRF/)])
   }
   expect(red({ ...server(delegating), 'disable-route-autoinstall': {} })).toEqual([])
+  expect(red(server(reserved), {}, ['2001:db8:1::/56'])).toEqual([])
+  expect(red(server(reserved), {}, ['2001:db8:1::/48'])).toEqual([])
+  expect(red(server(delegating), {}, ['2001:db8:1:100::/56'])).toEqual([])
+  expect(red(server(delegating), {}, ['::/0', '2001:db8:7::/48'])).toHaveLength(1)
   const own = network({ interface: 'eth2' }, { 'prefix-delegation': { prefix: { '2001:db8:1::': {} } } })
   expect(dhcpv6ScopeWarnings('', { '': server(own) }, INTERFACES)).toEqual([])
 })

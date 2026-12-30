@@ -39,6 +39,21 @@ it('finds the one reservation of a device by its DUID or MAC address', () => {
   expect(reservationOfLease(lease('2001:db8:1::5', { pool: 'OLD' }), [nas]).reservation).toBeUndefined()
 })
 
+// Its form only accepts addresses of its own subnet.
+it('goes by the subnet for addresses, and by the network for prefixes', () => {
+  const other = { ...blankDhcpv6Reservation(), network: 'LAN', subnet: '2001:db8:2::/64', name: 'nas', duid: '00:03:00:01:02:00:00:00:00:01' }
+  expect(reservationOfLease(lease('2001:db8:1::5'), [other]).reservation).toBeUndefined()
+  expect(reservationOfLease(lease('2001:db8:9::/56'), [other]).reservation).toBe(other)
+})
+
+it('prefers a reservation that stays to one that is queued for deletion', () => {
+  const placed = { ...blankDhcpv6Reservation(), network: 'LAN', subnet: '2001:db8:1::/64', duid: '00:03:00:01:02:00:00:00:00:01', addresses: ['2001:db8:1::5'] }
+  const old = { ...placed, name: 'old', queued: 'deleted' as const }
+  const fresh = { ...placed, name: 'new', queued: 'new' as const }
+  expect(reservationOfLease(lease('2001:db8:1::5'), [old, fresh]).reservation).toBe(fresh)
+  expect(reservationOfLease(lease('2001:db8:1::5'), [old]).reservation).toBe(old)
+})
+
 it('reserves by DUID, and adds to what the device already has', () => {
   const first = reservationFor(lease('2001:db8:1::5', { hostname: 'nas' }))
   expect(first).toMatchObject({ name: 'nas', duid: '00:03:00:01:02:00:00:00:00:01', mac: '', addresses: ['2001:db8:1::5'] })

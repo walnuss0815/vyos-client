@@ -37,6 +37,15 @@ describe('two places with the same address', () => {
   })
 })
 
+it('leaves out disabled interfaces, and VLANs of one', () => {
+  const warnings = (blue: object) =>
+    dhcpScopeWarnings('red', { red: server(NET) }, { ethernet: { eth1: at(OWN, 'red'), eth2: blue } })
+  expect(warnings(at(OWN, 'blue'))).toHaveLength(1)
+  expect(warnings({ ...at(OWN, 'blue'), disable: {} })).toEqual([])
+  expect(warnings({ vif: { '5': at(OWN, 'blue') } })).toHaveLength(1)
+  expect(warnings({ disable: {}, vif: { '5': at(OWN, 'blue') } })).toEqual([])
+})
+
 it('names chosen interfaces that are not in the VRF', () => {
   const interfaces = { ethernet: { eth1: at(OWN, 'red'), eth2: at(OWN, 'blue'), eth3: {} } }
   expect(dhcpScopeWarnings('red', { red: server(NET, listen('eth1', 'eth2', 'eth3', 'eth9')) }, interfaces)).toEqual([

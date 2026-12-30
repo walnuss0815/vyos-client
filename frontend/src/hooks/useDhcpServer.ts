@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { child, childEntries } from '../lib/configTree'
-import { parseDhcpServer } from '../lib/serviceDhcpServerForm'
+import { parseDhcpNetworks, parseDhcpServer, type DhcpSubnet } from '../lib/serviceDhcpServerForm'
 import { parseDhcpv6Server } from '../lib/serviceDhcpv6ServerForm'
 import { useQueuedConfig } from './useQueuedConfig'
 
@@ -54,15 +54,29 @@ export function useDhcpv6Server() {
   return { ...rest, dhcpv6Server }
 }
 
+/** The subnets of the DHCP servers in all other VRFs and of the router itself. A
+ * new one should not have their IDs: VyOS mixes up the names of the devices. */
+export function useOtherDhcpSubnets(): DhcpSubnet[] {
+  const { vrf } = useDhcpScope()
+  const { servers } = useAllDhcpServers('dhcp-server')
+  return Object.entries(servers)
+    .filter(([name]) => name !== vrf)
+    .flatMap(([, server]) => parseDhcpNetworks(server).flatMap(({ subnets }) => subnets))
+}
+
 /** The servers of all VRFs by their name, that of the router itself under '',
  * and the interfaces that they need, after the commit. */
 export function useAllDhcpServers(service: DhcpService) {
-  const router = useQueuedConfig('service').node((services) => ({ server: child(services, service) }), ['service'])
+  const services = useQueuedConfig('service')
+  const interfaceConfig = useQueuedConfig('interfaces')
+  const router = services.node((services) => ({ server: child(services, service) }), ['service'])
   const { vrfs } = useQueuedConfig('vrf').node((tree) => ({ vrfs: childEntries(tree, 'name') }), ['vrf'])
-  const { interfaces } = useQueuedConfig('interfaces').node((interfaces) => ({ interfaces }), ['interfaces'])
+  const { interfaces } = interfaceConfig.node((interfaces) => ({ interfaces }), ['interfaces'])
   const servers: Record<string, unknown> = Object.fromEntries([
     ['', router.server],
     ...vrfs.map(([name, tree]) => [name, child(child(tree, 'service'), service)]),
   ])
-  return { servers, interfaces }
+  // Without the VRFs, VrfScope shows an error.
+  const isUnknown = [services, interfaceConfig].some(({ isError, loaded }) => isError && !loaded)
+  return { servers, interfaces, isUnknown }
 }

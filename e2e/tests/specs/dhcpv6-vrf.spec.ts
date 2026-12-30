@@ -92,7 +92,7 @@ test('gives out addresses and prefixes in a VRF while the DHCPv6 server of the r
   await queueDrawer(drawer)
 
   // Without an interface, the server has no address for the devices.
-  await expect(page.getByText(/^Devices in the network E2E-VRF get no addresses.* Choose veth78/)).toBeVisible()
+  await expect(page.getByText(/^The network E2E-VRF has no interface, .* Choose veth78/)).toBeVisible()
   await expect(page.getByText(/^This server also answers the devices of the other DHCPv6 servers/)).toBeVisible()
   await expect(page.getByText(/^VyOS adds the routes to delegated prefixes outside of the VRF/)).toBeVisible()
   const server = settingsForm(page, NAME)
@@ -104,7 +104,7 @@ test('gives out addresses and prefixes in a VRF while the DHCPv6 server of the r
   await choiceField(network, 'Interface').fill('veth78')
   await textField(network, 'Description').fill('E2E network')
   await queueSettings(network)
-  await expect(page.getByText(/^Devices in the network/)).toHaveCount(0)
+  await expect(page.getByText(/^The network E2E-VRF has no interface/)).toHaveCount(0)
   await commitPendingChanges(page)
   expect(await configValue(...DHCP, 'shared-network-name', 'E2E-VRF', 'interface')).toBe('veth78')
 

@@ -133,6 +133,32 @@ it('switches on the server of a VRF', async () => {
   expect(queuedOps().map(({ path }) => path.slice(0, root.length))).toEqual(Array(3).fill(root))
 })
 
+// Otherwise, VyOS gives the devices the domain of the other network.
+it.each(['networks', 'networks?vrf=red'])('suggests an ID that no other server uses on %s', async (page) => {
+  open(page)
+  await screen.findByRole('row', { name: /leased/ })
+  await click('Add network')
+  expect(field('ID')).toHaveValue('8')
+})
+
+it('does so for another subnet of a network too', async () => {
+  load({ ...CONFIG, service: { 'dhcp-server': network('LAN', '12', '192.0.2') } })
+  open('networks/CAMS?vrf=red')
+  await screen.findByRole('row', { name: /198.51.100.0/ })
+  await userEvent.click(screen.getByRole('button', { name: 'Add subnet' }))
+  expect(field('ID')).toHaveValue('13')
+})
+
+it('says if problems cannot be known', async () => {
+  server.use(
+    http.get('/api/config/tree', ({ request }) => {
+      if (new URL(request.url).searchParams.get('path') === 'interfaces') return HttpResponse.json({ error: 'unreachable' }, { status: 502 })
+    }),
+  )
+  open('networks?vrf=red')
+  expect(await screen.findByText(/^Failed to load the interfaces and the other servers/)).toBeInTheDocument()
+})
+
 it('changes a network, and leads back to those of the VRF', async () => {
   open('networks/CAMS?vrf=red')
   await userEvent.click(await screen.findByRole('checkbox', { name: 'Authoritative' }))

@@ -1,4 +1,4 @@
-import { asArray, asString, child } from './configTree'
+import { asArray, asString, child, isFlagPresent } from './configTree'
 import { parseInterfaceNames } from './interfaceParse'
 import { isInIpv4Network } from './ipv4'
 import { parseDhcpNetworks, parseDhcpServer } from './serviceDhcpServerForm'
@@ -10,17 +10,22 @@ export interface Place {
   /** Those of the wanted family that are set, without their length. */
   addresses: string[]
   usesDhcp: boolean
+  /** The interface itself, or the one that it is a VLAN of. The servers leave its
+   * addresses alone. */
+  disabled: boolean
 }
 
 export function parsePlaces(interfaces: unknown, family: 'ipv4' | 'ipv6'): Place[] {
   return parseInterfaceNames(interfaces).map(({ name, path }) => {
-    const node = path.slice(1).reduce(child, interfaces)
+    const nodes = path.slice(1).map((_, i) => path.slice(1, i + 2).reduce(child, interfaces))
+    const node = nodes.at(-1)
     const addresses = asArray(child(node, 'address'))
     return {
       name,
       vrf: asString(child(node, 'vrf')) ?? '',
       addresses: addresses.filter((address) => address.includes(family === 'ipv4' ? '.' : ':')).map((address) => address.split('/')[0]),
       usesDhcp: addresses.includes('dhcp'),
+      disabled: nodes.some((node) => isFlagPresent(node, 'disable')),
     }
   })
 }
@@ -45,7 +50,7 @@ export function dhcpScopeWarnings(vrf: string, servers: Record<string, unknown>,
 
   const all = parsePlaces(interfaces, 'ipv4')
   const own = all.filter((place) => place.vrf === vrf)
-  const others = all.filter((place) => place.vrf !== vrf)
+  const others = all.filter((place) => place.vrf !== vrf && !place.disabled)
   const subnets = parseDhcpNetworks(servers[vrf])
     .filter((network) => !network.disabled)
     .flatMap((network) => network.subnets)
@@ -76,7 +81,7 @@ export function dhcpScopeWarnings(vrf: string, servers: Record<string, unknown>,
         (!vrf || !twin.vrf) &&
         takes(
           servers[twin.vrf],
-          all.filter((place) => place.vrf === twin.vrf),
+          others.filter((place) => place.vrf === twin.vrf),
           address,
         ),
     )

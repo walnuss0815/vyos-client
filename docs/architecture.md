@@ -633,9 +633,14 @@ server of the router as well:
 - **A network needs its interface.** The server doesn't know which of its subnets a
   device is in, not even if an interface has an address in it. Without the option
   `interface` for the network or one of its subnets, only relays can ask for addresses.
+  All subnets of a network share one interface: Kea rejects a second one, so each
+  interface needs a network of its own.
+- A relay has to send to the group `ff02::1:2`. The server doesn't answer requests to its
+  own address.
 - Without `listen-interface`, the server answers on all interfaces, also on those in
   other VRFs. With several servers, each tells the devices of the others that it has no
   address. One client then needed more than 14 seconds instead of 2.
+- Disabled interfaces don't count, also for DHCP: the servers skip them.
 - A server also gives out addresses on an interface outside of its VRF, if it is chosen.
 - An address that exists twice is no problem, because only the interface counts.
 - **Delegated prefixes:** VyOS adds their routes to the main routing table, also for a

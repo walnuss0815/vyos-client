@@ -157,9 +157,11 @@ export function sectionWarnings(sections: string[]): string[] {
           'Service: the second router also gets this config sync and the keys of the HTTPS API, so other apps can lose their access.',
         ]
       : []),
-    ...(has('service dhcp-server', 'service dhcpv6-server', 'vrf')
+    ...(has('service dhcp-server', 'service dhcpv6-server')
       ? ['DHCP server: both routers would give out the same addresses at the same time.']
-      : []),
+      : has('vrf')
+        ? ['DHCP server: if a VRF has one, both routers would give out the same addresses at the same time.']
+        : []),
     ...(has('protocols static', 'protocols failover', 'vrf')
       ? [
           'Static routes: with load, they replace those of the second router, also its default route. If it has another gateway, you can lose the connection to it.',

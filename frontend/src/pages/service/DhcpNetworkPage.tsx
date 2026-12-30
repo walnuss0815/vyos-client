@@ -15,7 +15,7 @@ import DhcpOptionFields from '../../components/service/DhcpOptionFields'
 import DhcpServerProblems from '../../components/service/DhcpServerProblems'
 import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
-import { useDhcpScope, useDhcpServer } from '../../hooks/useDhcpServer'
+import { useDhcpScope, useDhcpServer, useOtherDhcpSubnets } from '../../hooks/useDhcpServer'
 import { child } from '../../lib/configTree'
 import { nextSubnetId } from '../../lib/dhcpSubnetIds'
 import { descriptionError } from '../../lib/fieldChecks'
@@ -199,9 +199,15 @@ interface SubnetFormProps {
 
 function SubnetForm({ network, subnet, others, onClose }: SubnetFormProps) {
   const { base, inScope } = useDhcpScope()
+  const elsewhere = useOtherDhcpSubnets()
   const [nameInput, setNameInput] = useState(subnet?.name ?? '')
   const [initial] = useState<DhcpSubnetValues>(
-    () => subnet ?? { ...BLANK_DHCP_SUBNET, subnetId: nextSubnetId(others), ranges: [blankDhcpRange([])] },
+    () =>
+      subnet ?? {
+        ...BLANK_DHCP_SUBNET,
+        subnetId: nextSubnetId([...others, ...elsewhere]),
+        ranges: [blankDhcpRange([])],
+      },
   )
   const [values, setValues] = useState(initial)
 

@@ -51,7 +51,8 @@ describe('config sync', () => {
     for (const section of ['protocols static', 'protocols failover', 'vrf', 'protocols']) {
       expect(sectionWarnings([section]).join()).toMatch(/default route/)
     }
-    expect(sectionWarnings(['vrf']).join()).toMatch(/DHCP server/)
+    expect(sectionWarnings(['vrf']).join()).toMatch(/DHCP server: if a VRF has one/)
+    expect(sectionWarnings(['vrf', 'service']).join()).toMatch(/DHCP server: both routers/)
     expect(sectionWarnings(['pki']).join()).toMatch(/HTTPS API or a VPN/)
     expect(sectionWarnings(['protocols mpls']).join()).toMatch(/router IDs/)
   })
