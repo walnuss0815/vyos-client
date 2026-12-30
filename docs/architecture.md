@@ -1586,6 +1586,9 @@ with two routers, one of them in a VRF, on the oldest supported release and on r
   removes the VRF first and tells FRR at the end of the commit, so it depends on whether
   a hello is due in between. The OSPF of the router itself is then gone too, and commits
   fail for a minute or longer.
+- With several MD5 keys, OSPF signs with the one that was added last, whatever its ID (read in
+  the source of FRR 10.2 and later). Neighbors without it refuse the packets, so it has to be
+  on all routers within the dead interval.
 
 The live neighbors of a VRF come from `show ip ospf vrf <name> neighbor json` and the same
 for OSPFv3, which has no JSON.
@@ -1608,6 +1611,8 @@ second router for RIP, RIPng and Babel, and with a small RPKI cache:
   prefix list for accepted routes. FRR filters nothing with a list that doesn't exist.
 - After poison reverse is switched off, FRR runs without split horizon until the next
   commit that changes a routing protocol: RIPng on all versions, RIP on 2025.11.
+- RIP signs with the key that has the lowest ID, so a higher one can be added on each router
+  in turn.
 - RIP counts refused packets, such as those with another password, but keeps the
   neighbor in the list. There is no other sign of a wrong password.
 - FRR treats every interface of Babel as wireless unless the type is wired. VyOS calls

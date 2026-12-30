@@ -1,6 +1,8 @@
-import { Stack } from '@mantine/core'
+import { Alert, Stack } from '@mantine/core'
+import { nextKeyId } from '../../lib/authenticationKeys'
 import { numberError } from '../../lib/fieldChecks'
-import type { OspfAuthentication, OspfKey } from '../../lib/ospfForm'
+import { changesOspfPassword, type OspfAuthentication } from '../../lib/ospfForm'
+import { settingsLossWarning } from '../../lib/routingNeighborState'
 import EntriesField from '../EntriesField'
 import SecretField from '../SecretField'
 import SelectField from '../SelectField'
@@ -12,6 +14,8 @@ interface OspfAuthenticationFieldsProps {
   submitted: boolean
   /** As it was when the form opened. */
   saved?: OspfAuthentication
+  /** Where the neighbors are that a change would lose, if there can be any. */
+  neighborsOn?: string
   /** The path of its `authentication` node. */
   path: string[]
   /** What no method means. */
@@ -25,6 +29,7 @@ export default function OspfAuthenticationFields({
   onChange,
   submitted,
   saved,
+  neighborsOn,
   path,
   empty,
   hint,
@@ -95,12 +100,17 @@ export default function OspfAuthenticationFields({
                     secretError(key.key, 16) ??
                     (submitted && isMissing(key.key, isSet) && 'Enter a key, or remove the entry.')
                   }
-                  hint="Up to 16 characters. To change it without an interruption, first add a new key on all routers, then remove the old one."
+                  hint="Up to 16 characters. The router uses a new key at once. To change it without an interruption, add the new one on all routers within the dead interval, then remove the old one."
                 />
               </Stack>
             )
           }}
         </EntriesField>
+      )}
+      {saved && neighborsOn && changesOspfPassword(saved, values) && (
+        <Alert color="yellow" py="xs">
+          {settingsLossWarning(neighborsOn)}
+        </Alert>
       )}
     </Stack>
   )
@@ -111,9 +121,3 @@ function secretError(secret: string | null | undefined, maxLength: number) {
 }
 
 const isMissing = (secret: string | null | undefined, isSet: boolean) => !secret && !isSet
-
-function nextKeyId(keys: OspfKey[]): string {
-  let id = 1
-  while (keys.some((key) => Number(key.id) === id)) id++
-  return String(id)
-}

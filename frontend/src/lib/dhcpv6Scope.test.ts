@@ -50,6 +50,30 @@ it('needs a network for each interface, because Kea only accepts one', () => {
   expect(problems({ LAN: { ...lan('eth1', {}, { interface: 'eth2' }).LAN, disable: {} } })).toEqual([])
 })
 
+it('names all interfaces to choose from if one is enough', () => {
+  const warnings = (ethernet: object, ...subnets: string[]) =>
+    dhcpv6ScopeWarnings(
+      '',
+      { '': server({ LAN: { subnet: Object.fromEntries(subnets.map((subnet) => [subnet, { range: { 1: {} } }])) } }) },
+      { ethernet, dummy: { dum0: { address: '2001:db8:1::53/128' } } },
+    )
+  const [first, second] = ['2001:db8:1::/64', '2001:db8:2::/64']
+  const eth1 = { address: '2001:db8:1::1/64' }
+  // The dummy interface has no devices of the subnet.
+  expect(warnings({ eth1 }, first)).toEqual([
+    'The network LAN has no interface, so devices directly on eth1 get no addresses from it. Choose eth1 on its page.',
+  ])
+  expect(warnings({ eth1, eth2: { address: '2001:db8:1::2/64' } }, first)).toEqual([expect.stringContaining('Choose eth1 or eth2 on its page.')])
+  expect(warnings({}, first)).toEqual([expect.stringContaining('Choose dum0 on its page.')])
+  const both = { address: ['2001:db8:1::3/64', '2001:db8:2::3/64'] }
+  expect(warnings({ eth1, eth2: both }, first, second)).toEqual([expect.stringContaining('Choose eth2 on its page.')])
+  expect(warnings({ eth1, eth2: { address: '2001:db8:2::1/64' } }, first, second)).toEqual([
+    expect.stringContaining('Each interface needs a network of its own'),
+  ])
+  // Nobody is directly on the second subnet: it is for a relay.
+  expect(warnings({ eth1 }, first, second)).toEqual([expect.stringContaining('Choose eth1 on its page.')])
+})
+
 it('has no problem with an address that exists twice', () => {
   const servers = { '': server(network({ interface: 'eth2' }), 'eth2') }
   expect(red(server(network({ interface: 'eth1' }), 'eth1'), servers)).toEqual([])

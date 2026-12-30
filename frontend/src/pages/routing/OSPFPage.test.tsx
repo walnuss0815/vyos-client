@@ -97,6 +97,8 @@ describe('OSPFPage', () => {
     expect(entry('key 1').getByRole('textbox', { name: 'Key ID' })).toHaveValue('1')
     expect(entry('key 2').getByRole('textbox', { name: 'Key ID' })).toHaveValue('2')
     await click('Add key')
+    // It is passive.
+    expect(screen.queryByText(/are lost until/)).not.toBeInTheDocument()
     expect(entry('key 3').getByRole('textbox', { name: 'Key ID' })).toHaveValue('3')
     await queue()
     expect(screen.getByText('Enter a key, or remove the entry.')).toBeInTheDocument()
@@ -108,6 +110,14 @@ describe('OSPFPage', () => {
       { op: 'delete', path: [...keys, '1'] },
       { op: 'set', path: [...keys, '3', 'md5-key'], value: 'newkey' },
     ])
+  })
+
+  it('warns that a new key is used at once', async () => {
+    load({ ospf: { interface: { eth1: { authentication: { md5: { 'key-id': { '1': { 'md5-key': '•' } } } } } } } })
+    await openForm('Edit OSPF interface eth1')
+    expect(screen.queryByText(/are lost until/)).not.toBeInTheDocument()
+    await click('Add key')
+    expect(screen.getByText(/neighbors on eth1 are lost until/)).toBeInTheDocument()
   })
 
   it('needs a password to switch the method', async () => {
@@ -168,6 +178,17 @@ describe('OSPFPage', () => {
         value: 'secret',
       },
     ])
+  })
+
+  it('warns before the other end of a virtual link is lost', async () => {
+    const authentication = { md5: { 'key-id': { '2': { 'md5-key': '••••••••' } } } }
+    load({ ospf: { area: { '0': {}, '2': { 'virtual-link': { '192.0.2.2': { authentication } } } } } })
+    await openForm('Edit OSPF area 2')
+    const link = entry('virtual link 1')
+    expect(link.queryByText(/are lost until/)).not.toBeInTheDocument()
+    await userEvent.click(link.getByRole('button', { name: 'Add key' }))
+    expect(link.getAllByRole('textbox', { name: 'Key ID' }).at(-1)).toHaveValue('3')
+    expect(link.getByText(/neighbors on the virtual link to 192.0.2.2 are lost until/)).toBeInTheDocument()
   })
 
   it('takes no virtual link in area 0 or a stub area, like VyOS', async () => {
