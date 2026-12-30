@@ -15,6 +15,7 @@ import Dhcpv6ServerProblems from '../../components/service/Dhcpv6ServerProblems'
 import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
 import { useDhcpScope, useDhcpv6Server } from '../../hooks/useDhcpServer'
+import { useOps } from '../../hooks/useOps'
 import { child } from '../../lib/configTree'
 import { nextSubnetId } from '../../lib/dhcpSubnetIds'
 import { descriptionError } from '../../lib/fieldChecks'
@@ -92,7 +93,7 @@ export default function Dhcpv6NetworkPage() {
                 committed={committed}
                 toOps={(before, after) => dhcpv6NetworkToOps(base, name, before, after)}
               >
-                {({ values, update }) => (
+                {({ values, update, hasField }) => (
                   <Stack gap="sm">
                     <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                       <TextField
@@ -111,6 +112,7 @@ export default function Dhcpv6NetworkPage() {
                       of="network"
                       values={values}
                       onChange={updateAll<Dhcpv6NetworkValues>(update)}
+                      hasField={hasField}
                     />
                     <CheckField
                       label="Disable this network"
@@ -194,7 +196,7 @@ function SubnetForm({ network, subnet, others, onClose }: SubnetFormProps) {
   const [values, setValues] = useState(initial)
 
   const name = nameInput.trim()
-  const ops = dhcpv6SubnetToOps(base, network, name, subnet, values)
+  const { ops, hasField } = useOps(() => dhcpv6SubnetToOps(base, network, name, subnet, values))
 
   return (
     <FormDrawer
@@ -215,6 +217,7 @@ function SubnetForm({ network, subnet, others, onClose }: SubnetFormProps) {
             onChange={(changed) => setValues({ ...values, ...changed })}
             submitted={submitted}
             others={others}
+            hasField={hasField}
             autoFocus
           />
         </Stack>

@@ -135,7 +135,7 @@ test('serves PPPoE and IPoE customers', async ({ page }) => {
     await form.getByRole('button', { name: 'Leases and user names' }).click()
     await textField(form, 'Lease (seconds)').fill('120')
     await textField(form, 'End idle session (seconds)').fill('3600')
-  }
+  } else await expect(textField(form, 'Lease (seconds)')).toHaveCount(0)
   await form.getByRole('button', { name: 'Other options', exact: true }).click()
   await choiceField(form, 'Log level').selectOption('4')
   await queueSettings(form)

@@ -50,7 +50,7 @@ export default function StunnelPage() {
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
       <Stack gap="xs" mb="lg">
         <Text size="sm">
-          Encrypts connections with TLS for programs that can&apos;t do it themselves. VyOS 2025.11 does not have it yet.
+          Encrypts connections with TLS for programs that can&apos;t do it themselves.
         </Text>
         <Alert color="yellow" py="xs" title="Certificates are never checked">
           VyOS doesn&apos;t have stunnel check the certificate of the other side, not even with a certificate authority.

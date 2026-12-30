@@ -1,6 +1,10 @@
 import { Alert, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
+import { useDhcpScope } from '../../hooks/useDhcpServer'
 import { useDhcpServerParts } from '../../hooks/useDhcpServerParts'
+import { useIsSince } from '../../hooks/useIsSince'
+import { useRouterOptions } from '../../hooks/useRouterOptions'
+import { dhcpClassPath } from '../../lib/dhcpClassForm'
 import { BLANK_DNS_UPDATE, type DnsUpdateValues } from '../../lib/dhcpDnsUpdateForm'
 import { isAddressInDynamicRange } from '../../lib/dhcpPoolUtilization'
 import { subnetIdError } from '../../lib/dhcpSubnetIds'
@@ -67,11 +71,12 @@ interface ClassFieldProps {
   hint: string
 }
 
-/** Older versions of VyOS have no client classes, so it only shows if there
- * are any. */
+/** Only shows if there are any client classes. */
 function ClassField(props: ClassFieldProps) {
   const { classNames } = useDhcpServerParts()
-  if (classNames.length === 0 && !props.value) return null
+  const { base } = useDhcpScope()
+  const { has } = useRouterOptions()
+  if (!has(dhcpClassPath(base, 'any')) || (classNames.length === 0 && !props.value)) return null
   return <SelectField label="Only for the client class" options={classNames} empty="all devices" {...props} />
 }
 
@@ -226,11 +231,12 @@ export function SubnetFields({
 }
 
 export function PingCheckField(props: { value: boolean; onChange: (value: boolean) => void }) {
+  const works = useIsSince(2026, 2)
   return (
     <CheckField
       label="Check that an address is free"
       {...props}
-      hint="Pings an address before a device gets it, which takes a moment. Older versions of VyOS accept this, but don't do it."
+      hint={`Pings an address before a device gets it, which takes a moment.${works ? '' : " This version of VyOS accepts this, but doesn't do it."}`}
     />
   )
 }

@@ -2,6 +2,9 @@ import { Alert, Anchor, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useDhcpScope } from '../../hooks/useDhcpServer'
+import { useIsSince } from '../../hooks/useIsSince'
+import { useRouterOptions } from '../../hooks/useRouterOptions'
+import { dhcpClassPath } from '../../lib/dhcpClassForm'
 import {
   BLANK_DHCP_OPTIONS,
   bootFileError,
@@ -11,6 +14,7 @@ import {
   type DhcpOptions,
 } from '../../lib/dhcpOptions'
 import { domainError, ipAddressError, numberError, prefixError } from '../../lib/fieldChecks'
+import { fieldOf, type HasField } from '../../lib/formFields'
 import { TIME_ZONES } from '../../lib/timeZones'
 import CheckField from '../CheckField'
 import EntriesField from '../EntriesField'
@@ -36,11 +40,17 @@ interface DhcpOptionFieldsProps {
   values: DhcpOptions
   onChange: (values: Partial<DhcpOptions>) => void
   submitted: boolean
+  /** Only client classes lack some of them on some versions of VyOS. */
+  hasField?: HasField
 }
 
 /** What the DHCP server tells devices. For a range or a reservation, all of it
  * is in one group that starts folded. */
 export default function DhcpOptionFields(props: DhcpOptionFieldsProps) {
+  const { values, hasField } = props
+  const all = Object.keys(BLANK_DHCP_OPTIONS) as (keyof DhcpOptions)[]
+  if (hasField && !all.some((key) => hasField(values, key))) return null
+
   const precedence = PRECEDENCE[props.of] && (
     <Text size="xs" c="dimmed">
       {PRECEDENCE[props.of]}
@@ -48,11 +58,10 @@ export default function DhcpOptionFields(props: DhcpOptionFieldsProps) {
   )
 
   if (props.of === 'range' || props.of === 'reservation') {
-    const all = Object.keys(BLANK_DHCP_OPTIONS) as (keyof DhcpOptions)[]
     return (
       <OptionalFieldset
         legend={props.of === 'range' ? 'Settings for this range' : 'Settings for this device'}
-        empty={isEmpty(props.values, ...all)}
+        empty={isEmpty(values, ...all)}
       >
         <Stack gap="xs">
           {precedence}
@@ -78,12 +87,8 @@ export default function DhcpOptionFields(props: DhcpOptionFieldsProps) {
 const isEmpty = (values: DhcpOptions, ...keys: (keyof DhcpOptions)[]) =>
   keys.every((key) => !values[key] || !values[key].toString())
 
-const fieldsOf = ({ values, onChange }: DhcpOptionFieldsProps) => {
-  return <K extends keyof DhcpOptions>(key: K) => ({
-    value: values[key],
-    onChange: (value: DhcpOptions[K]) => onChange({ [key]: value } as Partial<DhcpOptions>),
-  })
-}
+const fieldsOf = ({ values, onChange, hasField }: DhcpOptionFieldsProps) =>
+  fieldOf<DhcpOptions>({ values, update: (key, value) => onChange({ [key]: value }), hasField })
 
 const Columns = ({ children }: { children: ReactNode }) => (
   <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
@@ -132,6 +137,7 @@ function BasicFields(props: DhcpOptionFieldsProps) {
 /** The options that few networks need, by what they are for. */
 function Groups(props: DhcpOptionFieldsProps) {
   const { values } = props
+  const tellsUnifi = useIsSince(2026, 11)
   const field = fieldsOf(props)
   return (
     <>
@@ -154,7 +160,7 @@ function Groups(props: DhcpOptionFieldsProps) {
             placeholder="none"
             {...field('unifiController')}
             error={ipv4(values.unifiController)}
-            hint="UniFi devices in other networks than their controller find it by this address. Older versions of VyOS store it, but don't tell the devices."
+            hint={`UniFi devices in other networks than their controller find it by this address.${tellsUnifi ? '' : " This version of VyOS stores it, but doesn't tell the devices."}`}
           />
           <TextField
             label="CAPWAP controller"
@@ -280,7 +286,9 @@ function Groups(props: DhcpOptionFieldsProps) {
 function BootFields(props: DhcpOptionFieldsProps) {
   const { of, values } = props
   const field = fieldsOf(props)
-  const { pageOf } = useDhcpScope()
+  const { base, pageOf } = useDhcpScope()
+  const { has } = useRouterOptions()
+  const hasClasses = has([...dhcpClassPath(base, 'any'), 'option', 'bootfile-name'])
   const classes = (
     <Anchor component={Link} to={pageOf('classes')} inherit>
       client class
@@ -291,13 +299,21 @@ function BootFields(props: DhcpOptionFieldsProps) {
     <Stack gap="xs">
       <Text size="xs" c="dimmed">
         {of === 'range' ? (
-          <>VyOS doesn't accept a boot server or boot file for a range. Set them for the subnet, or in a {classes}.</>
+          <>
+            VyOS doesn't accept a boot server or boot file for a range. Set them for the subnet
+            {hasClasses && <>, or in a {classes}</>}.
+          </>
         ) : of === 'class' ? (
           'A boot file of a reservation, subnet or network is sent along with this one, and most devices then use that. Leave it empty there.'
         ) : (
           <>
-            BIOS and UEFI devices need different files. For a network with both, leave the boot file empty here and add a{' '}
-            {classes} for each kind.
+            BIOS and UEFI devices need different files.
+            {hasClasses && (
+              <>
+                {' '}
+                For a network with both, leave the boot file empty here and add a {classes} for each kind.
+              </>
+            )}
           </>
         )}
       </Text>

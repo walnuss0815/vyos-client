@@ -1,4 +1,5 @@
 import { useDhcpInterfaces } from '../../hooks/useDhcpInterfaces'
+import { useIsSince } from '../../hooks/useIsSince'
 import type { Queued } from '../../lib/queuedRows'
 import { compareStrings } from '../../lib/sortable'
 import {
@@ -27,7 +28,7 @@ const KINDS = {
   ppk: {
     title: 'Post-quantum keys',
     noun: 'post-quantum key',
-    help: "An additional key for IKEv2 that also protects against quantum computers. A peer names it by its ID. Older versions of VyOS don't have these keys.",
+    help: "An additional key for IKEv2 that also protects against quantum computers. A peer names it by its ID.",
     idHint: 'The names under which peers ask for the key. Each ID can only be in one key.',
     idPlaceholder: 'offices-2026',
   },
@@ -42,6 +43,7 @@ const columns: Column<SharedKey>[] = [
 export default function SharedKeyList({ kind, keys }: { kind: SharedKeyKind; keys: Queued<SharedKey>[] }) {
   const { title, noun, help, idHint, idPlaceholder } = KINDS[kind]
   const dhcpInterfaces = useDhcpInterfaces()
+  const hasHex = useIsSince(2026, 3)
 
   function idError(id: string, own: string) {
     if (kind === 'psk') return
@@ -103,7 +105,7 @@ export default function SharedKeyList({ kind, keys }: { kind: SharedKeyKind; key
                 )}
                 <SelectField
                   label="Format of the key"
-                  options={['plaintext', 'base64', 'hex']}
+                  options={['plaintext', 'base64', ...(hasHex ? ['hex'] : [])]}
                   empty="Default (plaintext)"
                   {...field('secretType')}
                 />

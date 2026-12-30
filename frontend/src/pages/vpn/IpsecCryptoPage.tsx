@@ -6,6 +6,7 @@ import IkeGroupForm from '../../components/vpn/IkeGroupForm'
 import SharedKeyList from '../../components/vpn/SharedKeyList'
 import EntryList from '../../components/EntryList'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { useRouterOptions } from '../../hooks/useRouterOptions'
 import type { Queued } from '../../lib/queuedRows'
 import { compareStrings } from '../../lib/sortable'
 import {
@@ -25,6 +26,7 @@ import { ipsecPath } from '../../lib/vpnIpsecForm'
 
 export default function IpsecCryptoPage() {
   const { rows, node, loaded, isError } = useQueuedConfig('vpn')
+  const { has } = useRouterOptions()
   const ikeGroups = rows(parseIkeGroups, ({ name }) => cryptoGroupPath('ike-group', name))
   const espGroups = rows(parseEspGroups, ({ name }) => cryptoGroupPath('esp-group', name))
   const { uses } = node((vpn) => ({ uses: parseCryptoGroupUses(vpn) }), ipsecPath())
@@ -93,7 +95,7 @@ export default function IpsecCryptoPage() {
         form={(group, onClose) => <EspGroupForm group={group} groups={espGroups} onClose={onClose} />}
       />
       <SharedKeyList kind="psk" keys={keys('psk')} />
-      <SharedKeyList kind="ppk" keys={keys('ppk')} />
+      {has(ipsecPath('authentication', 'ppk')) && <SharedKeyList kind="ppk" keys={keys('ppk')} />}
     </LoadState>
   )
 }

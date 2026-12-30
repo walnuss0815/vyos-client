@@ -45,8 +45,9 @@ export default function OpenconnectSettingsForm({ server }: { server: QueuedNode
   )
 }
 
-export function SignInModeField({ values, update, submitted }: FormProps) {
+export function SignInModeField({ values, update, submitted, hasField }: FormProps) {
   const mode = signInOf(values)
+  const hasCertificate = hasField(values, 'certificateLogin')
 
   function onChange(mode: string) {
     const fields = signInFields(mode)
@@ -62,12 +63,12 @@ export function SignInModeField({ values, update, submitted }: FormProps) {
     <SelectField
       label="Clients sign in with"
       required
-      options={SIGN_IN_MODES}
+      options={hasCertificate ? SIGN_IN_MODES : SIGN_IN_MODES.filter((other) => other !== 'certificate')}
       empty="Choose a method"
       value={mode}
       onChange={onChange}
       error={submitted && !mode && 'Choose a method.'}
-      hint="otp is a one-time code, and password-otp needs both. These use the users on this router. certificate needs a certificate on each client. Older versions of VyOS don't have certificate."
+      hint={`otp is a one-time code, and password-otp needs both. These use the users on this router.${hasCertificate ? ' certificate needs a certificate on each client.' : ''}`}
     />
   )
 }
@@ -328,13 +329,13 @@ function ScriptFields(form: FormProps) {
           label="After a client connected"
           placeholder="/config/scripts/connect.sh"
           {...field('scriptConnect')}
-          hint="The file has to exist in /config/scripts. Older versions of VyOS don't have this option."
+          hint="The file has to exist in /config/scripts."
         />
         <TextField
           label="After a client disconnected"
           placeholder="/config/scripts/disconnect.sh"
           {...field('scriptDisconnect')}
-          hint="The file has to exist in /config/scripts. Older versions of VyOS don't have this option."
+          hint="The file has to exist in /config/scripts."
         />
       </SimpleGrid>
     </OptionalFieldset>

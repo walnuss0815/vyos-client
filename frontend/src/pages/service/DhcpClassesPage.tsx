@@ -1,12 +1,14 @@
-import { Badge, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Badge, SimpleGrid, Stack, Text } from '@mantine/core'
 import CheckField from '../../components/CheckField'
 import EntryDrawer from '../../components/EntryDrawer'
 import EntryList from '../../components/EntryList'
+import Fieldset from '../../components/Fieldset'
 import LoadState from '../../components/LoadState'
 import DhcpOptionFields from '../../components/service/DhcpOptionFields'
 import DhcpServerNeeded from '../../components/service/DhcpServerNeeded'
 import TextField from '../../components/TextField'
 import { useDhcpServer } from '../../hooks/useDhcpServer'
+import { useRouterOptions } from '../../hooks/useRouterOptions'
 import { child } from '../../lib/configTree'
 import {
   BLANK_DHCP_CLASS,
@@ -40,6 +42,8 @@ function usesOf(service: unknown, name: string): string[] {
 export default function DhcpClassesPage() {
   const { base, area, rows, node, loaded, isError } = useDhcpServer()
   const classes = rows(parseDhcpClasses, ({ name }) => dhcpClassPath(base, name))
+  const { has } = useRouterOptions()
+  const hasOptions = has([...dhcpClassPath(base, 'any'), 'option'])
   const { service } = node((service) => ({ service }), dhcpServerPath(base))
 
   return (
@@ -47,7 +51,11 @@ export default function DhcpClassesPage() {
       <DhcpServerNeeded>
         <EntryList
           title="Client classes"
-          help="A class is for devices that say the same about themselves, such as all UEFI computers. They get settings of their own, or a range of addresses that is only for them. Older versions of VyOS don't have classes."
+          help={
+            hasOptions
+              ? 'A class is for devices that say the same about themselves, such as all UEFI computers. They get settings of their own, or a range of addresses that is only for them.'
+              : 'A class is for devices that are connected to the same place, such as a relay or a port of a switch. They can get a subnet or a range of addresses that is only for them.'
+          }
           noun={NOUN}
           area={area}
           rows={classes}
@@ -55,7 +63,7 @@ export default function DhcpClassesPage() {
           columns={[
             { label: 'Name', render: ({ name }) => name, compare: (a, b) => compareNames(a.name, b.name), mono: true },
             { label: 'Devices', render: (row) => describeDhcpClass(row).join(' and ') },
-            { label: 'Boot file', render: ({ bootFile }) => bootFile, mono: true },
+            ...(hasOptions ? [{ label: 'Boot file', render: ({ bootFile }: DhcpClass) => bootFile, mono: true }] : []),
             { label: 'Only for them', render: ({ name }) => usesOf(service, name).join(', ') },
           ]}
           badges={({ disabled }) => disabled && <Badge color="gray">Disabled</Badge>}
@@ -81,9 +89,11 @@ export default function DhcpClassesPage() {
 }
 
 function ClassFields(form: FormState<DhcpClass>) {
-  const { values, update, submitted } = form
+  const { values, update, submitted, hasField } = form
   const field = fieldOf(form)
-  const matchesNothing = describeDhcpClass(values).length === 0
+  const isMissing = submitted && !values.disabled && describeDhcpClass(values).length === 0
+  const missing = isMissing && 'Enter what the devices have in common.'
+  const hasVendor = hasField(values, 'vendorPart')
   const both = (one: string, other: string) => one.trim() !== '' && other.trim() !== '' && 'Enter only one of the two.'
 
   return (
@@ -91,18 +101,16 @@ function ClassFields(form: FormState<DhcpClass>) {
       <Fieldset legend="Which devices">
         <Stack gap="xs">
           <Text size="xs" c="dimmed">
-            A device has to match everything that you enter. For example, computers that start from the network have a
-            vendor class with PXEClient:Arch:00000 for BIOS, or PXEClient:Arch:00007 for UEFI.
+            A device has to match everything that you enter.
+            {hasVendor &&
+              ' For example, computers that start from the network have a vendor class with PXEClient:Arch:00000 for BIOS, or PXEClient:Arch:00007 for UEFI.'}
           </Text>
           <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Vendor class contains"
               placeholder="PXEClient:Arch:00007"
               {...field('vendorPart')}
-              error={
-                classPartError(values.vendorPart) ??
-                (submitted && !values.disabled && matchesNothing && 'Enter what the devices have in common.')
-              }
+              error={classPartError(values.vendorPart) ?? missing}
               hint="What a device says about its maker or type. Upper and lower case are the same."
             />
             <TextField
@@ -126,7 +134,7 @@ function ClassFields(form: FormState<DhcpClass>) {
             <TextField
               label="Circuit ID of the relay"
               {...field('circuitId')}
-              error={classExactError(values.circuitId)}
+              error={classExactError(values.circuitId) ?? (!hasVendor && missing)}
               hint="Where the device is connected, such as a port or VLAN. DHCP relays and some switches add it (option 82). Text, or bytes like 0x1a2b."
             />
             <TextField
@@ -138,7 +146,13 @@ function ClassFields(form: FormState<DhcpClass>) {
           </SimpleGrid>
         </Stack>
       </Fieldset>
-      <DhcpOptionFields of="class" values={values} onChange={updateAll<DhcpClass>(update)} submitted={submitted} />
+      <DhcpOptionFields
+        of="class"
+        values={values}
+        onChange={updateAll<DhcpClass>(update)}
+        submitted={submitted}
+        hasField={hasField}
+      />
       <CheckField
         label="Disable this class"
         {...field('disabled')}

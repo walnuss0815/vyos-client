@@ -4,6 +4,7 @@ import type { Queued } from '../../lib/queuedRows'
 import { blankVpnUser, USERS_NODE, type RadiusServer } from '../../lib/vpnAuthForm'
 import type { EspGroup, IkeGroup, SharedKey } from '../../lib/vpnCryptoForm'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
+import { useIsSince } from '../../hooks/useIsSince'
 import { fieldOf, missingError, type FormState } from '../../lib/formFields'
 import { anyPrefixError } from '../../lib/vpnFields'
 import {
@@ -151,7 +152,7 @@ function RouterFields(form: FormState<Connection>) {
           <CheckField
             label="Always send the certificate"
             {...field('alwaysSendCertificate')}
-            hint="Also to clients that don't ask for it, such as some older ones. Older versions of VyOS don't have this option."
+            hint="Also to clients that don't ask for it, such as some older ones."
           />
         )}
       </Stack>
@@ -163,6 +164,7 @@ function RareFields(form: FormState<Connection>) {
   const { values } = form
   const field = fieldOf(form)
   const { localPort, vtiInterface, replayWindow, childless } = values
+  const portWorks = useIsSince(2026, 3)
   const vtis = useInterfaceNames().filter((name) => name.startsWith('vti'))
 
   return (
@@ -183,7 +185,7 @@ function RareFields(form: FormState<Connection>) {
           placeholder="all"
           {...field('localPort')}
           error={numberError(localPort, 1, 65535)}
-          hint="Clients only reach this port through the VPN. Older versions of VyOS have a bug and reject the commit with it."
+          hint={`Clients only reach this port through the VPN.${portWorks ? '' : ' This version of VyOS has a bug and rejects the commit with it.'}`}
         />
         <TextField
           label="Replay window (packets)"

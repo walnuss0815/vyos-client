@@ -13,6 +13,7 @@ import {
   PrefixesField,
   type RouterAdvertFieldsProps,
 } from '../../components/service/RouterAdvertFields'
+import { useOps } from '../../hooks/useOps'
 import { useServiceConfig } from '../../hooks/useServiceConfig'
 import { child } from '../../lib/configTree'
 import { newNameError } from '../../lib/fieldChecks'
@@ -89,7 +90,7 @@ function AddInterface({ rows, onClose }: { rows: Queued<RouterAdvertInterface>[]
   const [values, setValues] = useState(BLANK_ROUTER_ADVERT)
 
   const name = nameInput.trim()
-  const ops = routerAdvertToOps(name, undefined, values)
+  const { ops, hasField } = useOps(() => routerAdvertToOps(name, undefined, values))
   const update: RouterAdvertFieldsProps['update'] = (key, value) => setValues((v) => ({ ...v, [key]: value }))
 
   return (
@@ -100,7 +101,7 @@ function AddInterface({ rows, onClose }: { rows: Queued<RouterAdvertInterface>[]
       onClose={onClose}
     >
       {(submitted) => {
-        const fields = { values, update, submitted }
+        const fields = { values, update, submitted, hasField }
         return (
           <Stack gap="sm">
             <InterfaceField

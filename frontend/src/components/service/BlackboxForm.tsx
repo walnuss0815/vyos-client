@@ -1,4 +1,5 @@
 import { Code, SimpleGrid, Stack, Text } from '@mantine/core'
+import { useIsSince } from '../../hooks/useIsSince'
 import { domainError, numberError } from '../../lib/fieldChecks'
 import type { QueuedNode } from '../../lib/queuedRows'
 import {
@@ -26,6 +27,8 @@ interface BlackboxFormProps {
 }
 
 export default function BlackboxForm({ name, config }: BlackboxFormProps) {
+  const pingWorks = useIsSince(2026, 11)
+
   return (
     <SettingsForm<BlackboxValues> target={name} saved={config} committed={config.committed} toOps={blackboxToOps}>
       {({ values, update, submitted }) => {
@@ -61,7 +64,7 @@ export default function BlackboxForm({ name, config }: BlackboxFormProps) {
                       submitted={submitted}
                       placeholder="ping"
                       check={nameError}
-                      hint="VyOS 2025.11 has a bug: checks with a ping always fail there."
+                      hint={pingWorks ? undefined : 'This version of VyOS has a bug: checks with a ping always fail.'}
                     />
                     <ProtocolFields probe={probe} change={change} />
                   </SimpleGrid>

@@ -64,7 +64,7 @@ test('sets options, client classes and DNS updates, and makes a real lease stati
   await page.goto('/service/dhcp-server/networks')
   const server = settingsForm(page, 'DHCP server')
   await server.getByRole('checkbox', { name: 'Names of the devices in DNS' }).check()
-  await server.getByRole('button', { name: 'Where the server answers, and its log' }).click()
+  await server.getByRole('button', { name: /^Where the server answers/ }).click()
   await addToList(server, 'Only on these interfaces', 'veth75')
   await queueSettings(server)
 
@@ -78,6 +78,7 @@ test('sets options, client classes and DNS updates, and makes a real lease stati
       await addToList(drawer, 'Time servers', '100.64.9.3')
     } else {
       await textField(drawer, 'Circuit ID of the relay').fill('e2e-port')
+      await expect(textField(drawer, 'Vendor class contains')).toHaveCount(0)
     }
     await queueDrawer(drawer)
   }

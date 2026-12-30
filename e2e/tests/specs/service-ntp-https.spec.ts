@@ -81,9 +81,11 @@ test('sets options of NTP and tokens of the API through real VyOS commits', asyn
   if (hasPtp || hasTimestamps) await queueSettings(ntp)
 
   const https = settingsForm(page, 'HTTPS API')
+  await page.goto('/service/https')
+  await expect(textField(https, 'Port')).toBeVisible()
+  const tokens = https.getByRole('button', { name: 'Tokens instead of API keys' })
   if (hasTokens) {
-    await page.goto('/service/https')
-    await https.getByRole('button', { name: 'Tokens instead of API keys' }).click()
+    await tokens.click()
     await textField(https, 'OpenID Connect issuer').fill('https://login.example.com/realms/e2e')
     await textField(https, 'Audience').fill('vyos-api')
     await textField(https, 'Address of its keys').fill('https://login.example.com/keys')
@@ -91,7 +93,7 @@ test('sets options of NTP and tokens of the API through real VyOS commits', asyn
     await textField(https, 'Secret of own tokens (bytes)').fill('64')
     await https.getByRole('checkbox', { name: 'Log failed commits in detail' }).check()
     await queueSettings(https)
-  }
+  } else await expect(tokens).toHaveCount(0)
   await commitPendingChanges(page)
 
   // The API key still works.

@@ -1,7 +1,8 @@
 import { SimpleGrid } from '@mantine/core'
+import { useDhGroups } from '../../hooks/useDhGroups'
+import { fieldOf, type HasField } from '../../lib/formFields'
 import { nextRuleNumber } from '../../lib/ruleNumbers'
 import {
-  DH_GROUPS,
   ENCRYPTION_CIPHERS,
   HASH_ALGORITHMS,
   HASHES_WITHOUT_PRF,
@@ -18,10 +19,12 @@ interface ProposalsFieldProps {
   kind: CryptoGroupKind
   value: Proposal[]
   onChange: (value: Proposal[]) => void
+  hasField: HasField
 }
 
-export default function ProposalsField({ kind, value, onChange }: ProposalsFieldProps) {
+export default function ProposalsField({ kind, value, onChange, hasField }: ProposalsFieldProps) {
   const isIke = kind === 'ike-group'
+  const dhGroups = useDhGroups()
 
   function numberError(input: string) {
     const number = input.trim()
@@ -39,10 +42,7 @@ export default function ProposalsField({ kind, value, onChange }: ProposalsField
     >
       {(proposal, update, isNew) => {
         // The first proposal of a new group is there from the start.
-        const field = (key: keyof Proposal) => ({
-          value: proposal[key],
-          onChange: (text: string) => update({ [key]: text }),
-        })
+        const field = fieldOf<Proposal>({ values: proposal, update: (key, text) => update({ [key]: text }), hasField })
         return (
           <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
@@ -65,7 +65,7 @@ export default function ProposalsField({ kind, value, onChange }: ProposalsField
               <>
                 <SelectField
                   label="DH group"
-                  options={DH_GROUPS}
+                  options={dhGroups}
                   empty="Default (2)"
                   {...field('dhGroup')}
                   hint="How strong the key exchange is. Groups below 14 can be broken today."
@@ -87,7 +87,7 @@ export default function ProposalsField({ kind, value, onChange }: ProposalsField
               options={['optional', 'required', 'disabled']}
               empty="Default (disabled)"
               {...field('esn')}
-              hint="Extended sequence numbers (ESN), for very fast tunnels that would run out of numbers for their packets. Older versions of VyOS don't have this option."
+              hint="Extended sequence numbers (ESN), for very fast tunnels that would run out of numbers for their packets."
             />
           </SimpleGrid>
         )

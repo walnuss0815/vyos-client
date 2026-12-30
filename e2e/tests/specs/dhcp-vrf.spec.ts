@@ -96,7 +96,7 @@ test('gives out addresses in a VRF while the DHCP server of the router runs too'
   await expect(page.getByText(/^dum78 in VRF e2e-cli1 has the address 100.64.9.1 too/)).toBeVisible()
   const server = settingsForm(page, NAME)
   await server.getByRole('checkbox', { name: 'Names of the devices in DNS' }).check()
-  await server.getByRole('button', { name: 'Where the server answers, and its log' }).click()
+  await server.getByRole('button', { name: /^Where the server answers/ }).click()
   await addToList(server, 'Only on these interfaces', 'veth78')
   await queueSettings(server)
   await expect(page.getByText(TWICE)).toHaveCount(0)

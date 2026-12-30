@@ -1,6 +1,7 @@
 import { Anchor, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
 import { Link } from 'react-router-dom'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
+import { useIsSince } from '../../hooks/useIsSince'
 import type { PeerChoices } from '../../hooks/useIpsecPeers'
 import { usePkiNames } from '../../hooks/usePkiNames'
 import { descriptionError, ipAddressError, numberError } from '../../lib/fieldChecks'
@@ -319,6 +320,7 @@ export function PeerOptionFields({ ikeGroups, ppks, ...form }: PeerFieldsProps) 
   const field = fieldOf(form)
   const { childless, reauth } = values
   const needsIkev2 = ikev2Error(values, ikeGroups)
+  const trap = useIsSince(2026, 2) ? 'trap' : 'respond'
 
   return (
     <>
@@ -328,10 +330,10 @@ export function PeerOptionFields({ ikeGroups, ppks, ...form }: PeerFieldsProps) 
           <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <SelectField
               label="Who connects"
-              options={['initiate', 'trap', 'none']}
+              options={['initiate', trap, 'none']}
               empty="Default (initiate)"
               {...field('connectionType')}
-              hint="initiate connects at once, trap when there is traffic for the tunnel, and none waits for the other side."
+              hint={`initiate connects at once, ${trap} when there is traffic for the tunnel, and none waits for the other side.`}
             />
             <TextField
               label="Replay window (packets)"
@@ -350,7 +352,7 @@ export function PeerOptionFields({ ikeGroups, ppks, ...form }: PeerFieldsProps) 
               hint="With each new key, which interrupts the tunnel for a moment. inherit takes the setting of the IKE group."
             />
             <ChildlessField {...field('childless')} error={childless && needsIkev2} />
-            <SecondSessionField {...field('unique')} hint="Older versions of VyOS don't have this option." />
+            <SecondSessionField {...field('unique')} />
           </SimpleGrid>
           <ListField
             label="Virtual addresses"

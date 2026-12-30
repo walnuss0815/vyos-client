@@ -1,5 +1,6 @@
 import { SimpleGrid, Stack, Text } from '@mantine/core'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { useRouterOptions } from '../../hooks/useRouterOptions'
 import { numberError } from '../../lib/fieldChecks'
 import { fieldOf } from '../../lib/formFields'
 import {
@@ -31,9 +32,10 @@ const GROUP_LABELS: Record<string, string> = {
  * it without. */
 export default function VppExporter() {
   const { node } = useQueuedConfig('service')
+  const { has } = useRouterOptions()
   const vpp = useQueuedConfig('vpp').node(parseVpp, vppPath())
   const exporter = node(parseVppExporter, vppExporterPath())
-  if (!vpp.enabled && !exporter.enabled && !exporter.queued) return null
+  if (!has(vppExporterPath()) || (!vpp.enabled && !exporter.enabled && !exporter.queued)) return null
 
   return (
     <ServiceSwitch name={NAME} path={vppExporterPath()} service={exporter}>
@@ -45,7 +47,6 @@ export default function VppExporter() {
             <Stack gap="sm">
               <Text size="xs" c="dimmed">
                 Answers on all addresses of the router and has no login: whoever reaches the port can read the values.
-                Needs VyOS 2026.11 or newer.
               </Text>
               <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                 <TextField

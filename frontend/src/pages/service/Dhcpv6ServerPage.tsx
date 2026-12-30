@@ -21,6 +21,7 @@ import { useDhcpv6Leases } from '../../hooks/useDHCPLeases'
 import { useDhcpScope, useDhcpv6Server } from '../../hooks/useDhcpServer'
 import { useInterfaceNamesIn } from '../../hooks/useInterfaceNamesIn'
 import { isNotConfigured } from '../../hooks/useLiveState'
+import { useOps } from '../../hooks/useOps'
 import { child } from '../../lib/configTree'
 import { computeDhcpv6Utilization } from '../../lib/dhcpPoolUtilization'
 import { nextSubnetId } from '../../lib/dhcpSubnetIds'
@@ -178,15 +179,14 @@ function AddNetwork({ networks, onClose }: { networks: Queued<Dhcpv6Network>[]; 
 
   const name = nameInput.trim()
 
+  const { ops, hasField } = useOps(() => [
+    ...dhcpv6NetworkToOps(base, name, BLANK_DHCPV6_NETWORK, network),
+    ...dhcpv6SubnetToOps(base, name, subnetInput.trim(), undefined, subnet),
+  ])
+
   function queue() {
     const description = network.description.trim()
-    queueChanges(
-      [
-        ...dhcpv6NetworkToOps(base, name, BLANK_DHCPV6_NETWORK, network),
-        ...dhcpv6SubnetToOps(base, name, subnetInput.trim(), undefined, subnet),
-      ],
-      { kind: 'new', text: inScope(`DHCPv6 network ${name}${description && `: ${description}`}`) },
-    )
+    queueChanges(ops, { kind: 'new', text: inScope(`DHCPv6 network ${name}${description && `: ${description}`}`) })
   }
 
   return (
@@ -233,6 +233,7 @@ function AddNetwork({ networks, onClose }: { networks: Queued<Dhcpv6Network>[]; 
                 onChange={(values) => setSubnet({ ...subnet, ...values })}
                 submitted={submitted}
                 others={others}
+                hasField={hasField}
               />
             </Stack>
           </Fieldset>
@@ -253,7 +254,7 @@ function ServerSettings({ config }: { config: QueuedNode<Dhcpv6ServerConfig> }) 
       committed={config.committed}
       toOps={(before, after) => dhcpv6ServerToOps(base, before, after)}
     >
-      {({ values, update }) => (
+      {({ values, update, hasField }) => (
         <Stack gap="sm">
           <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <ListField
@@ -287,7 +288,7 @@ function ServerSettings({ config }: { config: QueuedNode<Dhcpv6ServerConfig> }) 
               empty="Default (info)"
               value={values.logLevel}
               onChange={(value) => update('logLevel', value)}
-              hint="Older versions of VyOS don't have this option."
+              hidden={!hasField(values, 'logLevel')}
             />
           </SimpleGrid>
           <CheckField

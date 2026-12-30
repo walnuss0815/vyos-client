@@ -111,7 +111,7 @@ test('creates, changes and deletes a site-to-site peer through real VyOS commits
     await addToList(drawer, 'IDs', 'e2e-id')
     await drawer.locator('input[type=password]').fill(SECRET)
     await queueDrawer(drawer)
-  }
+  } else await expect(page.getByRole('button', { name: 'Add post-quantum key' })).toHaveCount(0)
 
   await tab(page, 'IPsec Site-to-Site')
   drawer = await openDrawer(page, 'Add peer')
@@ -147,6 +147,7 @@ test('creates, changes and deletes a site-to-site peer through real VyOS commits
     await choiceField(form, 'Key ID').fill('e2e-id')
   }
   if (hasChildless) await choiceField(form, 'Childless IKE').selectOption('allow')
+  else await expect(choiceField(form, 'Childless IKE')).toHaveCount(0)
   await queueSettings(form)
   await commitPendingChanges(page)
 
@@ -173,7 +174,7 @@ test('creates, changes and deletes a site-to-site peer through real VyOS commits
   await choiceField(form, 'Certificate').selectOption(CERTIFICATE)
   await addToList(form, 'CA certificates', CA)
   if (hasPpk) await choiceField(form, 'Key ID').fill('')
-  await choiceField(form, 'Childless IKE').selectOption('')
+  if (hasChildless) await choiceField(form, 'Childless IKE').selectOption('')
   await textField(form.getByRole('group', { name: 'tunnel 1' }), 'Remote port').fill('443')
   await queueSettings(form)
   await commitPendingChanges(page)
@@ -185,7 +186,9 @@ test('creates, changes and deletes a site-to-site peer through real VyOS commits
     /^1\s*Down\s*198\.51\.100\.0\/25 ↔ 198\.51\.100\.128\/25\s*$/,
   )
   await expect(form.getByRole('button', { name: `Remove ${CA}` })).toBeVisible()
-  await expect(form.getByRole('button', { name: 'Post-quantum key', exact: true })).toHaveAttribute('aria-expanded', 'false')
+  const quantum = form.getByRole('button', { name: 'Post-quantum key', exact: true })
+  if (hasPpk) await expect(quantum).toHaveAttribute('aria-expanded', 'false')
+  else await expect(quantum).toHaveCount(0)
   await expect(textField(form.getByRole('group', { name: 'tunnel 1' }), 'Remote port')).toHaveValue('443')
 
   // The group is still in use until the peer is gone too.

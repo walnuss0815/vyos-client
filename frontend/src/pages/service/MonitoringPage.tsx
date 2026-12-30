@@ -1,8 +1,9 @@
-import { Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
+import { SimpleGrid, Stack } from '@mantine/core'
 import CheckField from '../../components/CheckField'
 import EntriesField from '../../components/EntriesField'
 import EntryNameField from '../../components/EntryNameField'
 import CommitProblems from '../../components/CommitProblems'
+import Fieldset from '../../components/Fieldset'
 import ListField from '../../components/ListField'
 import LoadState from '../../components/LoadState'
 import OptionalFieldset from '../../components/OptionalFieldset'
@@ -18,6 +19,7 @@ import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
 import { useServiceConfig } from '../../hooks/useServiceConfig'
 import { numberError } from '../../lib/fieldChecks'
+import { fieldOf } from '../../lib/formFields'
 import type { QueuedNode } from '../../lib/queuedRows'
 import { blackboxPath } from '../../lib/serviceBlackboxForm'
 import {
@@ -148,14 +150,11 @@ function FrrExporterForm({ config }: { config: QueuedNode<FrrExporterValues> }) 
       committed={config.committed}
       toOps={frrExporterToOps}
     >
-      {({ values, update }) => (
+      {({ values, update, hasField }) => (
         <Stack gap="sm">
-          <ListenFields values={values} update={update} defaultPort="9342" hint={NO_LOGIN} />
+          <ListenFields values={values} update={update} hasField={hasField} defaultPort="9342" hint={NO_LOGIN} />
           <Fieldset legend="Additional values">
             <Stack gap="xs">
-              <Text size="xs" c="dimmed">
-                Older versions of VyOS don&apos;t have these options.
-              </Text>
               <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                 {FRR_OPTIONS.map(({ key, label, hint }) => (
                   <CheckField
@@ -164,6 +163,7 @@ function FrrExporterForm({ config }: { config: QueuedNode<FrrExporterValues> }) 
                     hint={hint}
                     value={values[key]}
                     onChange={(value) => update(key, value)}
+                    hidden={!hasField(values, key)}
                   />
                 ))}
               </SimpleGrid>
@@ -175,6 +175,7 @@ function FrrExporterForm({ config }: { config: QueuedNode<FrrExporterValues> }) 
                   value={values.bgpPeerDescription}
                   onChange={(value) => update('bgpPeerDescription', value)}
                   hint='json takes the "desc" out of a description in JSON, plain-text takes all of it.'
+                  hidden={!hasField(values, 'bgpPeerDescription')}
                 />
                 <ListField
                   label="OSPF instances"
@@ -182,6 +183,7 @@ function FrrExporterForm({ config }: { config: QueuedNode<FrrExporterValues> }) 
                   value={values.ospfInstances}
                   onChange={(value) => update('ospfInstances', value)}
                   check={(value) => numberError(value, 1, 65535)}
+                  hidden={!hasField(values, 'ospfInstances')}
                 />
               </SimpleGrid>
             </Stack>
@@ -201,11 +203,9 @@ function ZabbixForm({ config, onClose }: { config: QueuedNode<ZabbixAgentValues>
       toOps={zabbixAgentToOps}
       onClose={onClose}
     >
-      {({ values, update, submitted }) => {
-        const field = <K extends keyof ZabbixAgentValues>(key: K) => ({
-          value: values[key],
-          onChange: (value: ZabbixAgentValues[K]) => update(key, value),
-        })
+      {(form) => {
+        const { values, submitted } = form
+        const field = fieldOf(form)
         const { activeServers, pskId, pskSecret, hostName } = values
         const { timeout, bufferFlushInterval, bufferSize, directory, debugLevel, logSize, logRemoteCommands } = values
         const hasSecret = hasZabbixSecret(values)
@@ -233,7 +233,7 @@ function ZabbixForm({ config, onClose }: { config: QueuedNode<ZabbixAgentValues>
                 hint="Has to be the same as the name of this host in Zabbix."
               />
             </SimpleGrid>
-            <ListenFields values={values} update={update} defaultPort="10050" hint="Addresses of the router." />
+            <ListenFields {...form} defaultPort="10050" hint="Addresses of the router." />
             <EntriesField
               legend="Servers for active checks"
               entryName="active server"

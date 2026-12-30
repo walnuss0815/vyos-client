@@ -151,7 +151,7 @@ function FloodFields(form: FormState<IpsecSettings>) {
     <OptionalFieldset legend="Protection against floods" empty={all.every((value) => value === '')}>
       <Text size="xs" c="dimmed" mb="xs">
         Attackers can send many connection attempts that they never finish. These limits decide when the router gets
-        stricter. The defaults are fine for up to a few dozen clients. Older versions of VyOS don't have these options.
+        stricter. The defaults are fine for up to a few dozen clients.
       </Text>
       <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <TextField

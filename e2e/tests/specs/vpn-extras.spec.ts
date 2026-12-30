@@ -216,7 +216,7 @@ test('sets and clears the rare options of the VPN servers', async ({ page }) => 
   if (hasSignatures) {
     await l2tp.getByRole('checkbox', { name: 'Sign the requests' }).check()
     await l2tp.getByRole('checkbox', { name: 'Only accept signed answers' }).check()
-  }
+  } else await expect(l2tp.getByRole('checkbox', { name: 'Sign the requests' })).toHaveCount(0)
   await open('RADIUS: speed limits', l2tp)
   await l2tp.getByRole('checkbox', { name: 'Take the speed limit of each user from RADIUS' }).check()
   await textField(l2tp, 'Attribute').fill('Filter-Id')
@@ -252,7 +252,7 @@ test('sets and clears the rare options of the VPN servers', async ({ page }) => 
     await textField(ipsec, 'Ignore new attempts from').fill('200')
     await textField(ipsec, 'Ignore new attempts from (waiting tasks)').fill('300')
     await expect(ipsec.getByText(/VyOS restarts IPsec/)).toBeVisible()
-  }
+  } else await expect(ipsec.getByRole('button', { name: 'Protection against floods' })).toHaveCount(0)
   await queueSettings(ipsec)
 
   await tab('IPsec Crypto Groups')
@@ -306,7 +306,9 @@ test('sets and clears the rare options of the VPN servers', async ({ page }) => 
   // 2025.11 and 2026.02 crash with it.
   if (hasPpk) await textField(drawer, 'Only to port').fill('443')
   await textField(drawer, 'Replay window (packets)').fill('64')
-  if (hasAlwaysSend) await drawer.getByRole('checkbox', { name: 'Always send the certificate' }).check()
+  const alwaysSend = drawer.getByRole('checkbox', { name: 'Always send the certificate' })
+  if (hasAlwaysSend) await alwaysSend.check()
+  else await expect(alwaysSend).toHaveCount(0)
   if (hasPpk) {
     await choiceField(drawer, 'Childless IKE').selectOption('allow')
     await open('Post-quantum key', drawer)
@@ -363,6 +365,7 @@ test('sets and clears the rare options of the VPN servers', async ({ page }) => 
   await choiceField(peer, 'Local address').fill('192.0.2.1')
   await choiceField(peer, 'Or the address from DHCP on').fill('')
   if (hasUnique) await choiceField(peer, 'Second session').selectOption('replace')
+  else await expect(choiceField(peer, 'Second session')).toHaveCount(0)
   await queueSettings(peer)
   await tab('IPsec Remote Access')
   drawer = await openDrawer(page, 'Edit IPsec connection e2e-staff')

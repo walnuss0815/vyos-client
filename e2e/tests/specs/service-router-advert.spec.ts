@@ -55,12 +55,13 @@ test('creates and changes router advertisements through real VyOS commits', asyn
   await form.getByRole('button', { name: 'IPv4 through NAT64' }).click()
   await textField(await addEntry(form, 'NAT64 prefix'), 'Prefix').fill('64:ff9b::/96')
   if (hasPortal) await textField(form, 'Captive portal').fill('https://portal.example.com/api')
+  else await expect(textField(form, 'Captive portal')).toHaveCount(0)
   if (canStay) {
     await form.getByRole('button', { name: 'When the router stops' }).click()
     await form.getByRole('checkbox', { name: 'Stay the default router' }).check()
     await form.getByRole('checkbox', { name: 'Keep the name servers' }).check()
     await form.getByRole('checkbox', { name: 'Keep the search domains' }).check()
-  }
+  } else await expect(form.getByRole('button', { name: 'When the router stops' })).toHaveCount(0)
   await queueSettings(form)
   await commitPendingChanges(page)
 

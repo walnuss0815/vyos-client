@@ -55,8 +55,7 @@ export default function SuricataPage() {
       <Stack gap="md">
         <Alert color="yellow" py="xs">
           Suricata only watches the traffic and writes what looks like an attack to a log. On VyOS, it blocks nothing.
-          With all rules it needs more than 1 GB of memory, and processor time for each packet. VyOS 2025.11 does not
-          have it yet.
+          With all rules it needs more than 1 GB of memory, and processor time for each packet.
         </Alert>
         <ServiceSwitch
           name={NAME}

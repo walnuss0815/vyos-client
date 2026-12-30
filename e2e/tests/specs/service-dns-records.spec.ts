@@ -52,6 +52,7 @@ test('creates, changes and deletes own DNS records on real VyOS', async ({ page 
   await addToList(settings, 'Devices in', '192.0.2.0/24', '!10.0.0.0/8')
   await textField(settings, 'Bits of IPv4 addresses').fill('20')
   if (await has('minimum-ttl-override')) await textField(settings, 'Remember at least (seconds)').fill('5')
+  else await expect(textField(settings, 'Remember at least (seconds)')).toHaveCount(0)
   if (await has('ttl-percent')) await textField(settings, 'Renew early (percent)').fill('10')
   if (await has('nothing-below-nxdomain')) {
     await choiceField(settings, 'Names below a missing one').selectOption('yes')
@@ -73,7 +74,7 @@ test('creates, changes and deletes own DNS records on real VyOS', async ({ page 
     await textField(zone, 'Load again after (seconds)').fill('7200')
     await textField(zone, 'After an error (seconds)').fill('600')
     await textField(zone, 'Give up after (seconds)').fill('5')
-  }
+  } else await expect(settings.getByRole('button', { name: 'Zones to load completely' })).toHaveCount(0)
   await settings.getByRole('button', { name: 'Queue changes' }).click()
   await expect(settings.getByText('Changes queued')).toBeVisible()
 

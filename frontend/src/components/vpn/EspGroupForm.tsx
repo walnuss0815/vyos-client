@@ -1,7 +1,8 @@
 import { SimpleGrid, Stack } from '@mantine/core'
+import { useDhGroups } from '../../hooks/useDhGroups'
 import { numberError } from '../../lib/fieldChecks'
 import type { Queued } from '../../lib/queuedRows'
-import { DH_GROUPS, espGroupToOps, newEspGroup, type EspGroup } from '../../lib/vpnCryptoForm'
+import { espGroupToOps, newEspGroup, type EspGroup } from '../../lib/vpnCryptoForm'
 import { fieldOf } from '../../lib/formFields'
 import CheckField from '../CheckField'
 import SelectField from '../SelectField'
@@ -9,7 +10,6 @@ import TextField from '../TextField'
 import ProposalsField from './ProposalsField'
 import EntryDrawer from '../EntryDrawer'
 
-const PFS_OPTIONS = ['enable', 'disable', ...DH_GROUPS.map((group) => `dh-group${group}`)]
 const MAX_LIFE = 26843545600000
 
 interface EspGroupFormProps {
@@ -20,6 +20,8 @@ interface EspGroupFormProps {
 }
 
 export default function EspGroupForm({ group, groups, onClose }: EspGroupFormProps) {
+  const pfsOptions = ['enable', 'disable', ...useDhGroups().map((group) => `dh-group${group}`)]
+
   return (
     <EntryDrawer
       noun="ESP group"
@@ -46,7 +48,7 @@ export default function EspGroupForm({ group, groups, onClose }: EspGroupFormPro
               />
               <SelectField
                 label="PFS"
-                options={PFS_OPTIONS}
+                options={pfsOptions}
                 empty="Default (enable)"
                 {...field('pfs')}
                 hint="A new key exchange for each key, so that a stolen key doesn't open older traffic. enable takes the DH group of the IKE group."
@@ -81,7 +83,7 @@ export default function EspGroupForm({ group, groups, onClose }: EspGroupFormPro
                 hint="This router doesn't start the key change. If the other side doesn't either, the tunnel ends after its lifetime."
               />
             </Stack>
-            <ProposalsField kind="esp-group" {...field('proposals')} />
+            <ProposalsField kind="esp-group" {...field('proposals')} hasField={form.hasField} />
           </>
         )
       }}

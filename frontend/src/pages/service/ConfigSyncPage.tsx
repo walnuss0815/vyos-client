@@ -8,6 +8,7 @@ import SecretField from '../../components/SecretField'
 import ServiceSwitch from '../../components/ServiceSwitch'
 import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
+import { useIsSince } from '../../hooks/useIsSince'
 import { useServiceConfig } from '../../hooks/useServiceConfig'
 import { numberError, quotesError, targetError } from '../../lib/fieldChecks'
 import { fieldOf } from '../../lib/formFields'
@@ -63,6 +64,8 @@ const LABELS = {
 const KNOWN = SECTION_GROUPS.flatMap(({ sections }) => sections)
 
 function ConfigSyncForm({ config, onClose }: { config: QueuedNode<ConfigSyncValues>; onClose?: () => void }) {
+  const leavesOutAddresses = useIsSince(2026, 11)
+
   return (
     <SettingsForm<ConfigSyncValues>
       target={NAME}
@@ -72,13 +75,14 @@ function ConfigSyncForm({ config, onClose }: { config: QueuedNode<ConfigSyncValu
       onClose={onClose}
       long
     >
-      {({ values, update, submitted }) => {
-        const field = fieldOf({ values, update })
+      {(form) => {
+        const { values, update, submitted } = form
+        const field = fieldOf(form)
         const { address, mode, port, sections, timeout, excludedPaths } = values
         const choose = (next: string[]) => update('sections', withoutCoveredAreas(next))
         // Areas as a whole, and what newer versions of VyOS may add.
         const others = sections.filter((section) => !KNOWN.includes(section))
-        const warnings = sectionWarnings(sections)
+        const warnings = sectionWarnings(sections, leavesOutAddresses)
         const missingKey = values.key === undefined ? !values.hasKey : !values.key?.trim()
 
         return (
@@ -213,7 +217,7 @@ function ConfigSyncForm({ config, onClose }: { config: QueuedNode<ConfigSyncValu
                     placeholder="interfaces ethernet vif address"
                     {...field('excludedPaths')}
                     check={quotesError}
-                    hint="Paths of the configuration without the names of entries: interfaces ethernet vif address stands for the addresses of all VLANs. VyOS 2025.11 does not have this yet."
+                    hint="Paths of the configuration without the names of entries: interfaces ethernet vif address stands for the addresses of all VLANs."
                   />
                 </OptionalFieldset>
               </Stack>

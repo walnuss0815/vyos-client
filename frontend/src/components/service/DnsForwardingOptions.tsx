@@ -2,7 +2,7 @@ import { Anchor, SimpleGrid, Stack, Text } from '@mantine/core'
 import { Link } from 'react-router-dom'
 import { useNat64Rules } from '../../hooks/useNat64Rules'
 import { cidrError, domainError, networkError, numberError, prefixError } from '../../lib/fieldChecks'
-import { fieldOf, keptEntries, type FormState } from '../../lib/formFields'
+import { fieldOf, keptEntries, type FormState, type HasField } from '../../lib/formFields'
 import { isSamePrefix } from '../../lib/nat64Form'
 import {
   blankCachedZone,
@@ -18,8 +18,6 @@ import ListField from '../ListField'
 import OptionalFieldset from '../OptionalFieldset'
 import SelectField from '../SelectField'
 import TextField from '../TextField'
-
-const OLDER = "Older versions of VyOS don't have this option."
 
 const withoutNot = (value: string) => value.replace(/^!/, '')
 
@@ -52,7 +50,7 @@ function CacheFields(form: FormState<DnsForwardingValues>) {
           placeholder="1"
           {...field('minimumTtl')}
           error={numberError(minimumTtl, 0, 2147483647)}
-          hint={`Also for answers that should be forgotten earlier. With a high number, devices get old addresses. ${OLDER}`}
+          hint="Also for answers that should be forgotten earlier. With a high number, devices get old addresses."
         />
         <TextField
           label="Renew early (percent)"
@@ -60,7 +58,7 @@ function CacheFields(form: FormState<DnsForwardingValues>) {
           placeholder="0"
           {...field('refreshPercent')}
           error={numberError(refreshPercent, 0, 100)}
-          hint={`Asks again when less than this part of the time is left, so that names in use are always answered at once. 0 switches it off. ${OLDER}`}
+          hint="Asks again when less than this part of the time is left, so that names in use are always answered at once. 0 switches it off."
         />
         <TextField
           label="Use expired answers (times 30 seconds)"
@@ -75,7 +73,7 @@ function CacheFields(form: FormState<DnsForwardingValues>) {
           options={NXDOMAIN_MODES}
           empty="Default (dnssec)"
           {...field('belowMissing')}
-          hint={`If example.com doesn't exist, www.example.com doesn't either, and the router needn't ask. dnssec does that only if the answer is signed. ${OLDER}`}
+          hint="If example.com doesn't exist, www.example.com doesn't either, and the router needn't ask. dnssec does that only if the answer is signed."
         />
       </SimpleGrid>
     </OptionalFieldset>
@@ -104,7 +102,7 @@ function ServerFields(form: FormState<DnsForwardingValues>) {
           placeholder="only private networks"
           {...field('neverAsk')}
           check={(value) => networkError(withoutNot(value))}
-          hint={`More servers that the router doesn't ask when it finds an answer on its own. Private networks are always left out. With ! in front, a server is asked anyway: only do that for your own ones. ${OLDER}`}
+          hint="More servers that the router doesn't ask when it finds an answer on its own. Private networks are always left out. With ! in front, a server is asked anyway: only do that for your own ones."
         />
         <ListField
           label="Always try again"
@@ -118,7 +116,7 @@ function ServerFields(form: FormState<DnsForwardingValues>) {
           placeholder="off"
           {...field('securityPollDomain')}
           error={domainError(securityPollDomain)}
-          hint={`Asks there whether the DNS software has known vulnerabilities, for example secpoll.powerdns.com. VyOS repairs some of them without a new version number, so the answer can be wrong. ${OLDER}`}
+          hint="Asks there whether the DNS software has known vulnerabilities, for example secpoll.powerdns.com. VyOS repairs some of them without a new version number, so the answer can be wrong."
         />
       </SimpleGrid>
     </OptionalFieldset>
@@ -189,7 +187,7 @@ function ClientSubnetFields(form: FormState<DnsForwardingValues>) {
   )
 }
 
-function ZonesField({ values, update, submitted }: FormState<DnsForwardingValues>) {
+function ZonesField({ values, update, submitted, hasField }: FormState<DnsForwardingValues>) {
   const { zones } = values
 
   return (
@@ -200,6 +198,7 @@ function ZonesField({ values, update, submitted }: FormState<DnsForwardingValues
         entries={zones}
         onChange={(zones) => update('zones', zones)}
         blank={blankCachedZone}
+        hidden={!hasField(values, 'zones')}
       >
         {(zone, change, isNew) => (
           <ZoneFields
@@ -208,6 +207,7 @@ function ZonesField({ values, update, submitted }: FormState<DnsForwardingValues
             isNew={isNew}
             names={zones.map(({ name }) => name)}
             submitted={submitted}
+            hasField={hasField}
           />
         )}
       </EntriesField>
@@ -221,13 +221,11 @@ interface ZoneFieldsProps {
   isNew: boolean
   names: string[]
   submitted: boolean
+  hasField: HasField
 }
 
-function ZoneFields({ zone, change, isNew, names, submitted }: ZoneFieldsProps) {
-  const field = <K extends keyof CachedZone>(key: K) => ({
-    value: zone[key],
-    onChange: (value: CachedZone[K]) => change({ [key]: value }),
-  })
+function ZoneFields({ zone, change, isNew, names, submitted, hasField }: ZoneFieldsProps) {
+  const field = fieldOf<CachedZone>({ values: zone, update: (key, value) => change({ [key]: value }), hasField })
   const url = zone.url.trim()
   const server = zone.server.trim()
 
@@ -242,7 +240,7 @@ function ZoneFields({ zone, change, isNew, names, submitted }: ZoneFieldsProps) 
           submitted={submitted}
           placeholder="example.org"
           check={domainError}
-          hint={`The router remembers all names of this domain, so it doesn't have to ask for each. ${OLDER}`}
+          hint="The router remembers all names of this domain, so it doesn't have to ask for each."
         />
         <TextField
           label="From a web address"

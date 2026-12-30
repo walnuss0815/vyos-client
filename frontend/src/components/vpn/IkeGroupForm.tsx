@@ -64,7 +64,7 @@ export default function IkeGroupForm({ group, groups, onClose }: IkeGroupFormPro
               />
             </SimpleGrid>
 
-            <ProposalsField kind="ike-group" {...field('proposals')} />
+            <ProposalsField kind="ike-group" {...field('proposals')} hasField={form.hasField} />
 
             <Fieldset legend="Dead peer detection">
               <Stack gap="xs">
