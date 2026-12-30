@@ -183,6 +183,7 @@ const NODES = [
   ['timers'],
   ...['conditional-advertisement', 'tcp-keepalive', 'update-delay', 'default', 'bestpath', 'confederation', 'dampening']
     .map((name) => ['parameters', name]),
+  ['parameters', 'bestpath', 'peer-type'],
 ]
 
 const blankDistances = (): BgpDistances => ({ external: '', internal: '', local: '', prefixes: [] })
@@ -401,3 +402,17 @@ const RESTARTING: (keyof BgpSettings)[] = [
 
 export const restartsAllSessions = (before: BgpSettings, after: BgpSettings) =>
   before.systemAs !== '' && RESTARTING.some((key) => before[key] !== after[key])
+
+/** The neighbors whose sessions a change restarts if it doesn't restart all,
+ * such as "in your own AS". */
+export function restartedNeighbors(before: BgpSettings, after: BgpSettings): string[] {
+  if (before.systemAs === '') return []
+  const [old, now] = [before.confederationPeers, after.confederationPeers]
+  const arePeersChanged = old.length !== now.length || old.some((as) => !now.includes(as))
+  // VyOS takes the whole list back and sets it anew, also what stays in it.
+  const ases = before.confederationId && arePeersChanged ? [...new Set([...old, ...now])] : []
+  return [
+    ...(before.clusterId === after.clusterId ? [] : ['in your own AS']),
+    ...(ases.length > 0 ? [`in AS ${ases.join(', ')}`] : []),
+  ]
+}

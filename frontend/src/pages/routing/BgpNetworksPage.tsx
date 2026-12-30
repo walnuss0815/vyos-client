@@ -37,7 +37,7 @@ export default function BgpNetworksPage() {
           sourceHints={{ static: 'Also the default route, unless a route map leaves it out.' }}
           maxMetric={4294967295}
           routeMaps
-          tables={`VyOS ${family.isIpv6 ? '2026.11 and older' : '2025.11'} can't do this yet.`}
+          tables="Older versions of VyOS can't do this."
         />
       ))}
       <BgpAggregatesSection

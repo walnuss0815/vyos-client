@@ -34,7 +34,7 @@ export default function BgpNetworksSection({ root, networks }: BgpNetworksSectio
   return (
     <Section
       title="Networks"
-      help="The networks that this router announces to its neighbors, even if it has no route to them itself."
+      help="The networks that this router announces to its neighbors. Unless the settings of BGP require a route, also those that it has none to itself."
       action={<Button onClick={() => setForm({})}>Add networks</Button>}
     >
       <DataTable

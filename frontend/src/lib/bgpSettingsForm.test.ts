@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ROUTER_PROTOCOLS } from './bgpForm'
-import { bgpSettingsToOps, blankBgpSettings, parseBgpSettings, restartsAllSessions } from './bgpSettingsForm'
+import { bgpSettingsToOps, blankBgpSettings, parseBgpSettings, restartedNeighbors, restartsAllSessions } from './bgpSettingsForm'
 import { applyOp, get } from './queuedRows'
 
 const VRF = ['vrf', 'name', 'blue', 'protocols']
@@ -103,6 +103,12 @@ it('leaves empty and unknown nodes alone', () => {
   expect(bgpSettingsToOps(VRF, odd, odd)).toEqual([])
 })
 
+it('leaves no empty peer type next to other options of the best path', () => {
+  expect(bgpSettingsToOps(ROUTER_PROTOCOLS, settings, { ...settings, multipathAnyType: false })).toEqual([
+    { op: 'delete', path: ['protocols', 'bgp', 'parameters', 'bestpath', 'peer-type'] },
+  ])
+})
+
 it('keeps the distances of a family together', () => {
   const path = ['protocols', 'bgp', 'address-family', 'ipv4-unicast', 'distance']
   const before = { ...minimal, ipv4: settings.ipv4 }
@@ -115,4 +121,14 @@ it('knows which changes restart all sessions', () => {
   expect(restartsAllSessions(settings, { ...settings, logChanges: false, keepalive: '5' })).toBe(false)
   expect(restartsAllSessions(settings, { ...settings, routerId: '' })).toBe(true)
   expect(restartsAllSessions(blankBgpSettings(), settings)).toBe(false)
+})
+
+it('knows which changes restart some of the sessions', () => {
+  expect(restartedNeighbors(settings, { ...settings, confederationPeers: ['65020', '65010'] })).toEqual([])
+  expect(restartedNeighbors(settings, { ...settings, clusterId: '', confederationPeers: ['65010', '65030'] })).toEqual([
+    'in your own AS',
+    'in AS 65010, 65020, 65030',
+  ])
+  expect(restartedNeighbors(minimal, { ...minimal, confederationPeers: ['65010'] })).toEqual([])
+  expect(restartedNeighbors(blankBgpSettings(), settings)).toEqual([])
 })

@@ -193,7 +193,7 @@ export default function BgpPeerOptions({ kind, name, values, update, group, syst
                 inputMode="numeric"
                 {...text('bfdStrictHoldTime', 'automatic')}
                 error={numberError(values.bfdStrictHoldTime, 1, 4294967295)}
-                hint="VyOS 2025.11 does not have this option."
+                hint="Older versions of VyOS don't have this option."
               />
             )}
           </>
@@ -253,7 +253,7 @@ export default function BgpPeerOptions({ kind, name, values, update, group, syst
         )}
         <CheckField
           {...check('solo', "Don't send back routes to where they came from")}
-          hint="In a peer group, VyOS 2025.11 does not have this option."
+          hint="In a peer group, older versions of VyOS don't have this option."
         />
       </OptionGroup>
 

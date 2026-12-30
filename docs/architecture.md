@@ -1613,13 +1613,17 @@ The pages below Protocols > BGP get the place of the routing protocols from
   `suppress-fib-pending`, `reject-as-sets`, `as-notation` and the confederation
   identifier end all sessions. For a neighbor, these are its addresses, password,
   TTL options, port, own AS, some capabilities and address families.
-  `restartsAllSessions` and `restartsSession` have the lists. Filters and timers
+  `restartsAllSessions` and `restartsSession` have the lists. A new cluster ID only
+  ends the sessions in the own AS, and a change of the `confederation peers` those with
+  every AS in the list, also the ones that stay. Filters and timers
   don't restart anything, and new timers and roles wait for the next start.
 - **Empty nodes:** VyOS rejects an empty `ttl-security` next to `ebgp-multihop`,
-  `conditionally-advertise`, `tcp-keepalive`, `distance` and `bmp`. An empty
+  `conditionally-advertise`, `tcp-keepalive`, `distance` and `bmp`, and FRR an empty
+  `bestpath peer-type`. An empty
   `attribute-unchanged` means all three attributes.
-- **Rejected by FRR:** a hold time of 1 or 2, and only some of the four values of
-  dampening. The message of VyOS then doesn't say why.
+- **Rejected by FRR:** a hold time of 1 or 2, only some of the four values of
+  dampening, `remove-private-as` and `as-override` in the own AS, and a peer group of
+  another AS as `route-reflector-client`. The message of VyOS then doesn't say why.
 - **No effect:** `path-limit` of an IPv6 network never reaches FRR, and the keepalive
   interval does nothing without the hold time. `parameters distance` is the same as
   the distance of IPv4.

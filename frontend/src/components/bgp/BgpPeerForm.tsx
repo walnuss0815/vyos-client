@@ -6,9 +6,14 @@ import {
   bgpPeerPath,
   bgpPeerToOps,
   blankBgpPeer,
+  canBeReflectorClient,
   isInternalAs,
+  isShutDown,
+  neighborNameError,
+  peerPasswordError,
   remoteAsError,
   restartsSession,
+  SESSION_ENDS,
   unfilteredFamilies,
   type Bgp,
   type BgpPeer,
@@ -37,11 +42,26 @@ interface BgpPeerFormProps {
   /** All peers of the kind. */
   peers: Queued<BgpPeer>[]
   peerGroups: Queued<BgpPeer>[]
+  /** The neighbors in the group that is edited. */
+  members?: BgpPeer[]
+  /** Whether a listen range uses the group that is edited. */
+  hasListenRange?: boolean
   bgp: Bgp
   onClose: () => void
 }
 
-export default function BgpPeerForm({ root, kind, noun, peer, peers, peerGroups, bgp, onClose }: BgpPeerFormProps) {
+export default function BgpPeerForm({
+  root,
+  kind,
+  noun,
+  peer,
+  peers,
+  peerGroups,
+  members = [],
+  hasListenRange,
+  bgp,
+  onClose,
+}: BgpPeerFormProps) {
   const [nameInput, setNameInput] = useState(peer?.name ?? '')
   const [values, setValues] = useState<BgpPeerValues>(peer ?? blankBgpPeer())
   const interfaceNames = useInterfaceNames()
@@ -49,9 +69,12 @@ export default function BgpPeerForm({ root, kind, noun, peer, peers, peerGroups,
   const isNeighbor = kind === 'neighbor'
   const name = nameInput.trim()
   const ops = bgpPeerToOps(root, kind, name, peer, values)
-  const group = peerGroups.find((other) => other.name === values.peerGroup)
+  const groupNamed = (groupName?: string) => peerGroups.find((other) => other.name === groupName)
+  const group = groupNamed(values.peerGroup)
   const hasFamily = BGP_FAMILIES.some(({ key }) => values[key].active || group?.[key].active)
-  const internal = isInternalAs(values.remoteAs.trim() || group?.remoteAs || '', bgp.systemAs)
+  const remoteAs = values.remoteAs.trim() || group?.remoteAs || ''
+  const internal = isInternalAs(remoteAs, bgp.systemAs)
+  const canReflect = canBeReflectorClient(remoteAs, bgp.systemAs)
 
   const update = (changed: Partial<BgpPeerValues>) => setValues((v) => ({ ...v, ...changed }))
 
@@ -63,7 +86,7 @@ export default function BgpPeerForm({ root, kind, noun, peer, peers, peerGroups,
     if (peer || (!submitted && !name)) return
     if (!name && isNeighbor) return 'Enter an address or an interface.'
     if (!isNeighbor && name && !/^[-_a-zA-Z0-9]+$/.test(name)) return 'Use only letters, digits, "-" and "_".'
-    return newNameError(name, peers)
+    return (isNeighbor && neighborNameError(name)) || newNameError(name, peers)
   }
 
   function asError(submitted: boolean) {
@@ -72,14 +95,32 @@ export default function BgpPeerForm({ root, kind, noun, peer, peers, peerGroups,
     if (submitted && isNeighbor && !own && !group?.remoteAs) {
       return group ? `Enter the remote AS. ${group.name} has none either.` : 'Enter the remote AS.'
     }
+    const withOwnAs = members.filter((member) => member.remoteAs)
+    if (own && withOwnAs.length > 0) {
+      return `Leave this empty, or first take these neighbors with a remote AS of their own out of the group: ${namesOf(withOwnAs)}.`
+    }
+    const users = [namesOf(members.filter((member) => !member.remoteAs)), hasListenRange && 'a listen range']
+    if (!own && users.some(Boolean)) return `Enter the remote AS. It is needed by ${users.filter(Boolean).join(', ')}.`
     return remoteAsError(own)
   }
 
-  function familyErrors(family: BgpPeerFamily, inherited?: BgpPeerFamily) {
-    const reflects = family.routeReflectorClient || inherited?.routeReflectorClient
+  function groupError() {
+    if (canReflect || !group || !BGP_FAMILIES.some(({ key }) => group[key].routeReflectorClient)) return
+    return `${group.name} makes its neighbors route reflector clients. That is only possible in your own AS.`
+  }
+
+  function reflectorError() {
+    if (!canReflect) return `Only possible for ${isNeighbor ? 'a neighbor' : 'neighbors'} in your own AS.`
+    const others = members.filter((member) => !canBeReflectorClient(member.remoteAs, bgp.systemAs))
+    if (others.length > 0) return `Only possible for neighbors in your own AS, unlike ${namesOf(others)}.`
+  }
+
+  function familyErrors(family: BgpPeerFamily) {
+    const internalError = internal ? `Not possible for ${isNeighbor ? 'a neighbor' : 'neighbors'} in your own AS.` : undefined
     return {
-      reflectorClient:
-        isNeighbor && reflects && internal === false ? 'Only possible for a neighbor in your own AS.' : undefined,
+      reflectorClient: family.routeReflectorClient ? reflectorError() : undefined,
+      removePrivateAs: family.removePrivateAs ? internalError : undefined,
+      asOverride: family.asOverride ? internalError : undefined,
       addpathPerAs:
         family.addpathPerAs && !bgp.deterministicMed
           ? 'Switch on "Compare the MED of each AS on its own" in the settings first.'
@@ -87,15 +128,23 @@ export default function BgpPeerForm({ root, kind, noun, peer, peers, peerGroups,
     }
   }
 
+  function warning() {
+    if (!peer || peer.queued === 'new') return
+    if (isShutDown(values, group) && !isShutDown(peer, groupNamed(peer.peerGroup))) {
+      return isNeighbor
+        ? SESSION_ENDS
+        : 'This ends the sessions of all neighbors in the group, and their routes are gone. If you need them to reach this app, use Safe apply.'
+    }
+    if (restartsSession(peer, values, group)) {
+      return `This restarts ${isNeighbor ? 'the session' : 'the sessions of the group'}. Its routes are gone until the session is up again. If you need them to reach this app, use Safe apply.`
+    }
+  }
+
   return (
     <FormDrawer
       title={peer ? `Edit ${noun} ${name}` : `Add ${noun}`}
       dirty={peer ? ops.length > 0 : name !== '' || ops.length > 1}
-      warning={
-        peer && peer.queued !== 'new' && restartsSession(peer, values, group)
-          ? `This restarts ${isNeighbor ? 'the session' : 'the sessions of the group'}. Its routes are gone until the session is up again. If you need them to reach this app, use Safe apply.`
-          : undefined
-      }
+      warning={warning()}
       onSubmit={() => queueChanges(ops, { kind: peer ? 'changed' : 'new', text: `BGP ${noun} ${name}` })}
       onClose={onClose}
     >
@@ -134,7 +183,7 @@ export default function BgpPeerForm({ root, kind, noun, peer, peers, peerGroups,
               suggestions={['external', 'internal', 'auto']}
               {...field('remoteAs')}
               error={asError(submitted)}
-              hint="The number of the neighbor's network. External accepts any other than your own, internal only your own, and auto takes what the neighbor says."
+              hint="The number of the neighbor's network. External accepts any other than your own, internal only your own, and auto takes what the neighbor says (older versions of VyOS don't have auto)."
             />
             {isNeighbor && (
               <SelectField
@@ -142,6 +191,7 @@ export default function BgpPeerForm({ root, kind, noun, peer, peers, peerGroups,
                 options={keptEntries(peerGroups).map((other) => other.name)}
                 empty="None"
                 {...field('peerGroup')}
+                error={groupError()}
               />
             )}
           </SimpleGrid>
@@ -157,13 +207,13 @@ export default function BgpPeerForm({ root, kind, noun, peer, peers, peerGroups,
             {...field('password')}
             isSet={!!peer?.hasPassword}
             path={[...bgpPeerPath(root, kind, name), 'password']}
-            error={values.password && /\s/.test(values.password) && "Can't contain spaces."}
+            error={peerPasswordError(values.password ?? '')}
             hint="The same on both sides. It protects the session against forged packets."
           />
 
           {!hasFamily && (
             <Alert color="yellow" py="xs">
-              No routes are exchanged as long as neither IPv4 nor IPv6 routes are switched on
+              No IPv4 or IPv6 routes are exchanged as long as neither of them is switched on
               {isNeighbor ? ', here or in the peer group.' : ', here or for the neighbor.'}
             </Alert>
           )}
@@ -173,7 +223,7 @@ export default function BgpPeerForm({ root, kind, noun, peer, peers, peerGroups,
               family={family}
               group={group?.[family.key]}
               {...field(family.key)}
-              errors={familyErrors(values[family.key], group?.[family.key])}
+              errors={familyErrors(values[family.key])}
             />
           ))}
           {internal === false && <UnfilteredNote peer={values} group={group} requiresPolicy={bgp.requiresPolicy} />}
@@ -191,6 +241,8 @@ export default function BgpPeerForm({ root, kind, noun, peer, peers, peerGroups,
     </FormDrawer>
   )
 }
+
+const namesOf = (peers: BgpPeer[]) => peers.map(({ name }) => name).join(', ')
 
 interface UnfilteredNoteProps {
   peer: BgpPeerValues

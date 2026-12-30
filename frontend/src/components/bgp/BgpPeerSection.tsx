@@ -6,6 +6,8 @@ import {
   describePrefixes,
   filtersOf,
   isInternalAs,
+  isShutDown,
+  SESSION_ENDS,
   unfilteredFamilies,
   type Bgp,
   type BgpPeer,
@@ -90,11 +92,12 @@ export default function BgpPeerSection({
     )
   }
 
-  function deleteWarning(name: string) {
-    if (kind === 'neighbor') return
-    const users = keptEntries(neighbors)
-      .filter((peer) => peer.peerGroup === name)
-      .map((peer) => peer.name)
+  const membersOf = (group: string) => keptEntries(neighbors).filter((peer) => peer.peerGroup === group)
+
+  function deleteWarning(peer: BgpPeer) {
+    if (kind === 'neighbor') return isShutDown(peer, groupOf(peer)) ? undefined : SESSION_ENDS
+    const { name } = peer
+    const users = membersOf(name).map((member) => member.name)
     if (listenGroups.includes(name)) users.push('a listen range')
     if (users.length === 0) return
     return `Used by ${users.join(', ')}. VyOS rejects the commit until nothing uses the group.`
@@ -150,7 +153,7 @@ export default function BgpPeerSection({
                 row={peer}
                 path={bgpPeerPath(root, kind, peer.name)}
                 target={target}
-                warning={deleteWarning(peer.name)}
+                warning={deleteWarning(peer)}
               />
             </>
           )
@@ -166,6 +169,8 @@ export default function BgpPeerSection({
           peer={form.peer}
           peers={kind === 'neighbor' ? neighbors : peerGroups}
           peerGroups={peerGroups}
+          members={kind === 'peer-group' && form.peer ? membersOf(form.peer.name) : undefined}
+          hasListenRange={!!form.peer && listenGroups.includes(form.peer.name)}
           onClose={() => setForm(undefined)}
         />
       )}

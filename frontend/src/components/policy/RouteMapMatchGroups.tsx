@@ -168,7 +168,7 @@ export default function RouteMapMatchGroups({ names, ...form }: RouteMapGroupsPr
             placeholder="192.0.2.1"
             {...field('matchSourcePeer')}
             error={/\s/.test(values.matchSourcePeer.trim()) && "Can't contain spaces."}
-            hint="When a route is sent on: the neighbor that it came from. Also takes the name of a peer group or an interface. VyOS 2025.11 does not have this option."
+            hint="When a route is sent on: the neighbor that it came from. Also takes the name of a peer group or an interface. Older versions of VyOS don't have this option."
           />
           <SuggestField
             label="Sender in IPv4 prefix list"
@@ -252,7 +252,7 @@ export default function RouteMapMatchGroups({ names, ...form }: RouteMapGroupsPr
               labels={EVPN_ROUTE_LABELS}
               empty="any"
               {...field('matchEvpnType')}
-              hint="EVPN connects switched networks of several places with VXLAN. VyOS 2025.11 only knows the types 2, 3 and 5."
+              hint="EVPN connects switched networks of several places with VXLAN. Older versions of VyOS only know the types 2, 3 and 5."
             />
             <TextField
               label="VXLAN network (VNI)"

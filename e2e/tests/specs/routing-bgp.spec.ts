@@ -330,6 +330,7 @@ test('commits the rare options of a neighbor and of BGP', async ({ page }) => {
   await textField(form, 'Default local preference').fill('150')
   await form.getByRole('checkbox', { name: 'Compare the MED of each AS on its own' }).check()
   await form.getByRole('checkbox', { name: 'A missing one is the worst' }).check()
+  await form.getByRole('checkbox', { name: 'Use external and internal paths at the same time' }).check()
   await form.getByRole('button', { name: 'Accepting and announcing routes' }).click()
   await form.getByRole('checkbox', { name: 'Require a filter for neighbors in another AS' }).check()
   await form.getByRole('checkbox', { name: 'Only announce routes that are in use' }).check()
@@ -372,6 +373,7 @@ test('commits the rare options of a neighbor and of BGP', async ({ page }) => {
   for (const name of ['Use again below (points)', 'Ignore at most (minutes)', 'AS number to the outside']) {
     await textField(form, name).fill('')
   }
+  await form.getByRole('checkbox', { name: 'Use external and internal paths at the same time' }).uncheck()
   await queueSettings(form)
   await commitPendingChanges(page)
   expect(await configValue(...neighbor, 'ebgp-multihop')).toBe('2')

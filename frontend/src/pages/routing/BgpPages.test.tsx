@@ -134,9 +134,9 @@ describe('the pages of BGP', () => {
     await click('Add neighbor')
     await fill(choice('Address or interface'), '192.0.2.2')
     await fill(choice('Remote AS'), '64513')
-    expect(screen.getByText(/no routes are exchanged/i)).toBeInTheDocument()
+    expect(screen.getByText(/no IPv4 or IPv6 routes are exchanged/i)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('checkbox', { name: 'Exchange IPv4 routes' }))
-    expect(screen.queryByText(/no routes are exchanged/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/routes are exchanged/i)).not.toBeInTheDocument()
     await queue()
     expect(queuedOps().slice(1)).toEqual([
       { op: 'set', path: path('neighbor', '192.0.2.2', 'remote-as'), value: '64513' },
@@ -275,6 +275,45 @@ describe('the form of a neighbor', () => {
     expect(screen.getByText(/this restarts the session/i)).toBeInTheDocument()
   })
 
+  it('warns before the session ends, unless there is none', async () => {
+    render('neighbors')
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit BGP neighbor 192.0.2.10' }))
+    await click('Connection')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Shut down' }))
+    expect(screen.getByText(/this ends the session, and its routes are gone/i)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Shut down' }))
+    expect(screen.queryByText(/this ends the session/i)).not.toBeInTheDocument()
+    await click('Cancel')
+
+    await click('Delete BGP neighbor 192.0.2.10')
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(dialog.getByText(/this ends the session, and its routes are gone/i)).toBeInTheDocument()
+    await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
+    expect(queuedOps()).toEqual([])
+    await click('Delete BGP neighbor 192.0.2.2')
+    expect(queuedOps()).toEqual([{ op: 'delete', path: path('neighbor', '192.0.2.2') }])
+  })
+
+  it('rejects options that only neighbors in another AS can have', async () => {
+    await openForm('neighbors', 'Edit BGP neighbor 192.0.2.2')
+    await click('Next hop and AS path, IPv4')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Remove private AS numbers' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: "Replace the neighbor's AS number" }))
+    expect(screen.queryByText('Not possible for a neighbor in your own AS.')).not.toBeInTheDocument()
+    await fill(choice('Remote AS'), 'internal')
+    expect(screen.getAllByText('Not possible for a neighbor in your own AS.')).toHaveLength(2)
+  })
+
+  it('shows at the peer group that it makes an external neighbor a reflector client', async () => {
+    const REFLECTING = { 'address-family': { 'ipv4-unicast': { 'route-reflector-client': {} } } }
+    load({ bgp: { ...BGP, 'peer-group': { CLIENTS: REFLECTING } } })
+    await openForm('neighbors', 'Edit BGP neighbor 192.0.2.2')
+    await userEvent.selectOptions(choice('Peer group'), 'CLIENTS')
+    expect(screen.getByText(/CLIENTS makes its neighbors route reflector clients/)).toBeInTheDocument()
+    await fill(choice('Remote AS'), '64512')
+    expect(screen.queryByText(/CLIENTS makes its neighbors/)).not.toBeInTheDocument()
+  })
+
   it('rejects what VyOS rejects', async () => {
     await openForm('neighbors', 'Edit BGP neighbor 192.0.2.2')
     await userEvent.click(screen.getByRole('checkbox', { name: /Shut down/ }))
@@ -290,6 +329,36 @@ describe('the form of a neighbor', () => {
     expect(screen.getByText(/no effect without each other/)).toBeInTheDocument()
     await queue()
     expect(queuedOps()).toEqual([])
+  })
+})
+
+describe('the form of a peer group', () => {
+  it('warns before the sessions of its neighbors end', async () => {
+    await openForm('peer-groups', 'Edit BGP peer group UPSTREAM')
+    await click('Connection')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Shut down' }))
+    expect(screen.getByText(/ends the sessions of all neighbors in the group/)).toBeInTheDocument()
+  })
+
+  it('keeps the remote AS that neighbors and listen ranges need', async () => {
+    load({ bgp: { ...BGP, listen: { range: { '192.0.2.128/25': { 'peer-group': 'UPSTREAM' } } } } })
+    await openForm('peer-groups', 'Edit BGP peer group UPSTREAM')
+    await fill(choice('Remote AS'), '')
+    expect(screen.getByText('Enter the remote AS. It is needed by 192.0.2.10, a listen range.')).toBeInTheDocument()
+    await fill(choice('Remote AS'), '64515')
+    expect(screen.queryByText(/It is needed by/)).not.toBeInTheDocument()
+  })
+
+  it('takes no remote AS or reflection that its neighbors rule out', async () => {
+    const neighbor = { '192.0.2.4': { 'remote-as': '64513', 'peer-group': 'EMPTY' } }
+    load({ bgp: { ...BGP, neighbor, 'peer-group': { EMPTY: { 'address-family': { 'ipv4-unicast': {} } } } } })
+    await openForm('peer-groups', 'Edit BGP peer group EMPTY')
+    await click('Reflection, communities and more paths, IPv4')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Route reflector client' }))
+    expect(screen.getByText('Only possible for neighbors in your own AS, unlike 192.0.2.4.')).toBeInTheDocument()
+    await fill(choice('Remote AS'), 'external')
+    expect(screen.getByText('Only possible for neighbors in your own AS.')).toBeInTheDocument()
+    expect(screen.getByText(/^Leave this empty, .* out of the group: 192\.0\.2\.4\.$/)).toBeInTheDocument()
   })
 })
 
@@ -360,6 +429,20 @@ describe('settings', () => {
     expect(queuedOps().map(({ path }) => path.at(-1))).toEqual(['router-id', 'log-neighbor-changes', 'external', 'internal', 'local'])
   })
 
+  it('says which sessions restart, and checks the limits of dampening', async () => {
+    render('settings')
+    await userEvent.click(await screen.findByRole('button', { name: 'Route reflector' }))
+    await fill(field('Cluster ID'), '192.0.2.3')
+    expect(screen.getByText(/restarts the sessions with neighbors in your own AS\./)).toBeInTheDocument()
+
+    await click('Dampening of unstable routes')
+    await fill(field('Ignore above (points)'), '700')
+    await fill(field('Use again below (points)'), '750')
+    expect(screen.getByText('Can\'t be lower than "Use again below".')).toBeInTheDocument()
+    await fill(field('Ignore above (points)'), '750')
+    expect(screen.queryByText(/Can't be lower than/)).not.toBeInTheDocument()
+  })
+
   it('needs a group with a remote AS for a listen range, and protects it from deletion', async () => {
     load({ bgp: { ...BGP, 'peer-group': { UPSTREAM: { 'remote-as': 'external' }, EMPTY: {} } } })
     const { unmount } = render('settings')
@@ -391,6 +474,21 @@ describe('BGP and VRFs', () => {
     expect(await screen.findByText(/as long as a VRF uses BGP: blue\./)).toBeInTheDocument()
   })
 
+  it('says so in general if the VRFs can not be loaded', async () => {
+    server.use(
+      http.get('/api/config/tree', ({ request }) =>
+        new URL(request.url).searchParams.get('path') === 'vrf'
+          ? HttpResponse.json({ error: 'unreachable' }, { status: 502 })
+          : HttpResponse.json({ data: { bgp: BGP } }),
+      ),
+    )
+    render('neighbors')
+    await screen.findByText('192.0.2.2')
+    expect(screen.queryByText(/Failed to load the VRFs/)).not.toBeInTheDocument()
+    act(() => queueChanges([{ op: 'delete', path: path() }], { kind: 'deleted', text: 'BGP' }))
+    expect(await screen.findByText(/Failed to load the VRFs\. .* as long as one of them uses BGP\./)).toBeInTheDocument()
+  })
+
   it('changes the BGP of a VRF at its own place', async () => {
     const root = ['vrf', 'name', 'blue', 'protocols']
     load({ bgp: BGP }, { [root.join(',')]: { bgp: { 'system-as': '64512', neighbor: { '192.0.2.77': { 'remote-as': '1' } } } } })
@@ -398,6 +496,7 @@ describe('BGP and VRFs', () => {
     await screen.findByText('192.0.2.77')
     expect(screen.queryByText('192.0.2.2')).not.toBeInTheDocument()
     await click('Delete BGP neighbor 192.0.2.77')
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }))
     expect(queuedOps()).toEqual([{ op: 'delete', path: [...root, 'bgp', 'neighbor', '192.0.2.77'] }])
     unmount()
 

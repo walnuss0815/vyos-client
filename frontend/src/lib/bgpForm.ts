@@ -1,6 +1,6 @@
 import { fieldOps, readFields, type FieldPaths, type Secret } from './configOps'
 import { child, childEntries, isRecord } from './configTree'
-import { ipAddressError, numberError } from './fieldChecks'
+import { ipAddressError, numberError, quotesError } from './fieldChecks'
 import type { BgpNeighborState, ConfigOp } from './vyosApi'
 
 /** Where the routing protocols of the router itself are. Those of a VRF are at
@@ -23,6 +23,20 @@ export function remoteAsError(input: string): string | undefined {
 /** VyOS accepts 1 and 2, but its routing service doesn't. */
 export function holdTimeError(input: string): string | undefined {
   return ['1', '2'].includes(input.trim()) ? 'Enter 0, or at least 3.' : numberError(input, 0, 65535)
+}
+
+/** An interface that a neighbor is connected to. Which ones exist is only known
+ * on the router. */
+export function neighborNameError(input: string): string | undefined {
+  const name = input.trim()
+  if (!name || !ipAddressError(name) || (/^[a-z][\w-]*(\.\d+){0,2}$/i.test(name) && name.length <= 15)) return
+  return 'Enter an address without a prefix length, or an interface like eth0.'
+}
+
+export function peerPasswordError(password: string): string | undefined {
+  if (/\s/.test(password)) return "Can't contain spaces."
+  // VyOS rejects it anywhere in the configuration of its routing service.
+  return password.includes('!!') ? 'Can\'t contain "!!".' : quotesError(password)
 }
 
 /** The routing service only gets both times together. */
@@ -491,6 +505,11 @@ export function isInternalAs(remoteAs: string, systemAs: string): boolean | unde
   return value === 'internal' || value === systemAs.trim()
 }
 
+/** Whether VyOS accepts it as a route reflector client. It rejects auto, and
+ * looks for an empty one elsewhere. */
+export const canBeReflectorClient = (remoteAs: string, systemAs: string) =>
+  remoteAs.trim() === '' || isInternalAs(remoteAs, systemAs) === true
+
 type FamilyFilters = Pick<
   BgpPeerFamily,
   'active' | 'routeMapIn' | 'routeMapOut' | 'prefixListIn' | 'prefixListOut' | 'asPathListIn' | 'asPathListOut' | 'accessListIn' | 'accessListOut' | 'unsuppressMap'
@@ -558,6 +577,13 @@ export function restartsSession(before: BgpPeerValues, after: BgpPeerValues, gro
     )
   )
 }
+
+/** Whether there is no session, because of the neighbor itself or its group. */
+export const isShutDown = (peer: Pick<BgpPeerValues, 'shutdown'>, group?: Pick<BgpPeerValues, 'shutdown'>) =>
+  peer.shutdown || !!group?.shutdown
+
+export const SESSION_ENDS =
+  'This ends the session, and its routes are gone. If you need them to reach this app, use Safe apply.'
 
 /** The live prefixes of a neighbor: "IPv4: 3 received, 14 sent". */
 export function describePrefixes({ families }: BgpNeighborState): string {

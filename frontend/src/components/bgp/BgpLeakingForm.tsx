@@ -87,7 +87,7 @@ function LeakingFields({ family: { label }, values, onChange }: LeakingFieldsPro
           label="Route map for them"
           node="route-map"
           {...field('importVrfRouteMap')}
-          hint="Decides which routes are taken over. VyOS 2025.11 does not have this option."
+          hint="Decides which routes are taken over. Older versions of VyOS don't have this option."
         />
       </SimpleGrid>
       <CheckField
