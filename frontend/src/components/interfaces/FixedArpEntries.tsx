@@ -1,6 +1,6 @@
 import { Badge, Button, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
-import { useAccessAddresses } from '../../hooks/useAccessAddresses'
+import type { useAccessAddresses } from '../../hooks/useAccessAddresses'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
 import { descriptionError, ipAddressError, macError } from '../../lib/fieldChecks'
 import {
@@ -83,12 +83,12 @@ const targetOf = (entry: FixedArpEntry) => `fixed ARP entry ${entry.address.trim
 
 interface FixedArpFormProps extends ArpForm {
   entries: Queued<FixedArpEntry>[]
+  access: ReturnType<typeof useAccessAddresses>
   onClose: () => void
 }
 
-export function FixedArpForm({ entry, suggested = BLANK_ARP_ENTRY, entries, onClose }: FixedArpFormProps) {
+export function FixedArpForm({ entry, suggested = BLANK_ARP_ENTRY, entries, access, onClose }: FixedArpFormProps) {
   const [values, setValues] = useState(entry ?? suggested)
-  const access = useAccessAddresses()
   const interfaceNames = useInterfaceNames()
 
   const ops = fixedArpToOps(entry, values)

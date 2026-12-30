@@ -13,7 +13,8 @@ import Section from '../../components/Section'
 import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
-import { child, hasOtherKeys } from '../../lib/configTree'
+import { useUsesWarning } from '../../hooks/useUsesWarning'
+import { child, hasOtherKeys, isRecord } from '../../lib/configTree'
 import { descriptionError, numberError } from '../../lib/fieldChecks'
 import { keptEntries } from '../../lib/formFields'
 import { vrfPath } from '../../lib/interfaceParse'
@@ -29,6 +30,7 @@ import {
   type IpFamilyOptions,
   type VrfSettings,
 } from '../../lib/vrfForm'
+import { vrfUses } from '../../lib/vrfUses'
 import { isValidVyOSIdentifier } from '../../lib/vyosIdentifier'
 import { queueChanges } from '../../store/pendingChanges'
 
@@ -45,6 +47,7 @@ const columns: Column<VrfSettings>[] = [
 
 export default function VrfPage() {
   const { data, rows, node, loaded, isError } = useQueuedConfig('vrf')
+  const uses = useUsesWarning()
   const [form, setForm] = useState<{ vrf?: VrfSettings }>()
 
   const vrfs = rows(parseVrfSettings, (vrf) => vrfPath(vrf.name))
@@ -52,9 +55,7 @@ export default function VrfPage() {
 
   function deleteWarning(name: string) {
     const protocols = child(child(child(data?.data, 'name'), name), 'protocols')
-    if (hasOtherKeys(protocols, ['failover'])) {
-      return 'Its routes and routing protocols are deleted too. Older versions of VyOS reject the commit then: delete those first, commit, and then delete the VRF.'
-    }
+    return [uses.warning((config) => vrfUses(config, name)), protocolsWarning(name, protocols)].filter(Boolean).join(' ')
   }
 
   const addButton = <Button onClick={() => setForm({})}>Add VRF</Button>
@@ -74,7 +75,7 @@ export default function VrfPage() {
             return (
               <>
                 {vrf.queued !== 'deleted' && <RowAction kind="edit" target={target} onClick={() => setForm({ vrf })} />}
-                <DeleteAction row={vrf} path={vrfPath(vrf.name)} target={target} warning={deleteWarning(vrf.name)} />
+                <DeleteAction row={vrf} path={vrfPath(vrf.name)} target={target} warning={deleteWarning(vrf.name)} disabled={uses.loading} />
               </>
             )
           }}
@@ -107,6 +108,17 @@ export default function VrfPage() {
       {form && <VrfForm vrf={form.vrf} vrfs={vrfs} onClose={() => setForm(undefined)} />}
     </>
   )
+}
+
+/** What is lost with a VRF, and what older versions of VyOS reject. They also
+ * do so if both are deleted in the same commit. */
+function protocolsWarning(name: string, protocols: unknown) {
+  if (!hasOtherKeys(protocols, ['failover'])) return
+  const { static: routes, failover: _, ...others } = protocols as Record<string, unknown>
+  const isLeftover = isRecord(routes) && Object.keys(routes).length === 0 && Object.keys(others).length === 0
+  return isLeftover
+    ? `It has no routes, but an empty “static” is left over from them. Older versions of VyOS can reject the commit then: delete “vrf name ${name} protocols static” in the Config Tree, commit, and then delete the VRF.`
+    : 'Its routes and routing protocols are deleted too. Older versions of VyOS can reject the commit then: delete those first, commit, and then delete the VRF.'
 }
 
 interface VrfFormProps {

@@ -73,7 +73,7 @@ it('shows the gateways in order with their state, and what comes after them', as
     /In use192\.0\.2\.1 on eth0, ping 192\.0\.2\.1ReadyDHCP gateway on eth1, ping 198\.51\.100\.1Not available203\.0\.113\.1 on eth2, ping 203\.0\.113\.1/,
   )
   expect(await screen.findByText('the default route of eth0')).toBeInTheDocument()
-  expect(row('^10.70.0.0/16')).toHaveTextContent('the static route')
+  expect(row('^10.70.0.0/16')).toHaveTextContent('the static route, which drops the traffic')
   expect(await within(row('^10.70.0.0/16')).findByText('Check needs a route')).toBeInTheDocument()
   expect(within(row('^0.0.0.0/0')).queryByText('Check needs a route')).not.toBeInTheDocument()
 })
@@ -169,4 +169,43 @@ it('stays usable without the live state', async () => {
   expect(await screen.findByText('Failed to load which gateways are in use.')).toBeInTheDocument()
   expect(row('^0.0.0.0/0')).toHaveTextContent('192.0.2.1 on eth0')
   expect(screen.queryByText('Not available')).not.toBeInTheDocument()
+})
+
+it('offers no routes for the checks as long as the networks are unknown', async () => {
+  server.use(http.get('/api/interfaces', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
+  renderWithProviders(<FailoverPage />)
+  expect(await screen.findByText(/Failed to load the networks of the interfaces/)).toBeInTheDocument()
+  expect(screen.queryByText('Check needs a route')).not.toBeInTheDocument()
+  await click('Add failover route')
+  await fill(field('Destination'), '10.80.0.0/16')
+  await click('Remove gateway 2')
+  await fill(gateway(1).getByRole('textbox', { name: 'Address' }), '192.0.2.1')
+  await fill(gateway(1).getByRole('combobox', { name: 'On interface' }), 'eth0')
+  await addTarget(1, '192.0.2.77')
+  expect(screen.queryByRole('checkbox', { name: /Also add static routes/ })).not.toBeInTheDocument()
+  await click('Queue changes')
+  expect(queuedOps().every(({ path }) => path[1] === 'failover')).toBe(true)
+})
+
+it('names the static routes that stay, and the way to the own device', async () => {
+  const over = { 'next-hop': { '192.0.2.70': {} } }
+  mockConfig({
+    ...PROTOCOLS,
+    static: { route: { '10.70.0.0/16': { 'next-hop': { '192.0.2.9': { disable: {} } } }, '10.70.0.1/32': over } },
+  })
+  server.use(
+    http.get('/api/access-addresses', () =>
+      HttpResponse.json({ client: '10.70.3.4', clientRoute: '10.70.0.0/16', clientGateways: [], gateways: [], incomplete: false }),
+    ),
+  )
+  renderWithProviders(<FailoverPage />)
+  await screen.findByText('the default route of eth0')
+  // All paths of the static route are disabled.
+  expect(row('^10.70.0.0/16')).toHaveTextContent('a route to a larger network')
+  await click('Edit failover route 10.70.0.0/16')
+  expect(await screen.findByText(/leads to your own device \(10\.70\.3\.4\)/)).toBeInTheDocument()
+  await click('Cancel')
+  await click('Delete failover route 10.70.0.0/16')
+  const dialog = await screen.findByRole('dialog')
+  expect(dialog).toHaveTextContent(/reaches your own device \(10\.70\.3\.4\).*checks stay: 10\.70\.0\.1\/32\./)
 })

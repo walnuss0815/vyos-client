@@ -310,6 +310,13 @@ describe('taking changes back', () => {
     expect(changesDeleting(changes, RED)).toEqual([changes[0].id, changes[1].id])
   })
 
+  it('takes back only one of several rows whose parent was deleted with the last one', () => {
+    const [a, b] = [vrfPath('red'), vrfPath('mgmt')]
+    const changes = [...action(del(a)), ...action(del(b), del(['vrf', 'name']))]
+    expect(changesDeleting(changes, a)).toEqual([changes[0].id, changes[2].id])
+    expect(changesDeleting(changes, b)).toEqual([changes[1].id, changes[2].id])
+  })
+
   it('drops a new row without its parent or a similar name', () => {
     const changes = action(
       set(vrfPath('guest', 'table'), '300'),

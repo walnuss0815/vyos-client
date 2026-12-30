@@ -195,7 +195,7 @@ export const handlers = [
   }),
 
   http.get('/api/access-addresses', () => {
-    return HttpResponse.json({ client: '', gateways: [] })
+    return HttpResponse.json({ client: '', clientRoute: '', clientGateways: [], gateways: [], incomplete: false })
   }),
 
   http.get('/api/protocols/:protocol/neighbors', () => {

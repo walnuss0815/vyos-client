@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
 import { ipAddressError, newNameError } from '../../lib/fieldChecks'
 import { neighborProxyPath, neighborProxyToOps, type NeighborProxy } from '../../lib/fixedArpForm'
+import { keptEntries } from '../../lib/formFields'
 import type { Queued } from '../../lib/queuedRows'
 import { compareNames } from '../../lib/sortable'
 import { queueChanges } from '../../store/pendingChanges'
@@ -35,6 +36,13 @@ interface NeighborProxiesProps {
 export default function NeighborProxies({ proxies, isNeighbor }: NeighborProxiesProps) {
   const [form, setForm] = useState<{ proxy?: NeighborProxy }>()
 
+  const kept = keptEntries(proxies)
+  const ipv4 = kept.filter(({ address }) => !address.includes(':'))
+  /** VyOS only clears the kernel's list with another IPv4 address, or without
+   * any address. */
+  const staysActive = (address: string) =>
+    kept.length > 1 && ipv4.length === 1 && ipv4[0].address === address
+
   return (
     <Section title="Neighbor proxy" action={<Button onClick={() => setForm({})}>Add address</Button>}>
       <Text size="xs" c="dimmed" mb="xs">
@@ -61,7 +69,16 @@ export default function NeighborProxies({ proxies, isNeighbor }: NeighborProxies
               {proxy.queued !== 'deleted' && (
                 <RowAction kind="edit" target={target} onClick={() => setForm({ proxy })} />
               )}
-              <DeleteAction row={proxy} path={neighborProxyPath(proxy.address)} target={target} />
+              <DeleteAction
+                row={proxy}
+                path={neighborProxyPath(proxy.address)}
+                target={target}
+                warning={
+                  staysActive(proxy.address)
+                    ? 'This is the last IPv4 address here. As long as there are IPv6 addresses, VyOS goes on answering for it until the router restarts or you add another IPv4 address.'
+                    : undefined
+                }
+              />
             </>
           )
         }}

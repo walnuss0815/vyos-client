@@ -13,9 +13,11 @@ import Section from '../../components/Section'
 import SettingsForm from '../../components/SettingsForm'
 import SuggestField from '../../components/SuggestField'
 import TextField from '../../components/TextField'
+import { useAccessAddresses } from '../../hooks/useAccessAddresses'
 import { usePolicyNames } from '../../hooks/usePolicyNames'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useRoutingTables } from '../../hooks/useRoutingTables'
+import { accessDeleteWarning, carriesClient } from '../../lib/accessRoutes'
 import { failoverRoutePath, parseFailoverRoutes } from '../../lib/failoverRouteForm'
 import { descriptionError, numberError } from '../../lib/fieldChecks'
 import { usersOfTable } from '../../lib/policyRoutes'
@@ -81,6 +83,7 @@ interface StaticRoutesProps {
 function StaticRoutes({ base, vrf, table }: StaticRoutesProps) {
   const { rows, loaded, isError } = useQueuedConfig(base.join(' '))
   const { tables, vrfOf } = useRoutingTables()
+  const access = useAccessAddresses()
   const isDeleted = tables.some(({ number, queued }) => number === table && queued === 'deleted')
   const place = vrf ? ` in VRF ${vrf}` : table ? ` in table ${table}` : ''
   const failover = keptEntries(
@@ -110,6 +113,7 @@ function StaticRoutes({ base, vrf, table }: StaticRoutesProps) {
           emptyNode={vrf && isOnly ? [...base, 'static'] : undefined}
           failover={table ? [] : failover}
           isDeleted={isDeleted}
+          clientOf={(destination) => (!vrf && !table && carriesClient(destination, access) ? access.client : '')}
         />
       ))}
       {!table && !vrf && <RouteMapSection />}
@@ -284,14 +288,34 @@ interface RouteSectionProps {
   routes: Queued<StaticRoute>[]
   /** The destinations that have a failover route too. */
   failover: string[]
-  /** What to delete with the last route. In a VRF, VyOS 2025.11 can't delete the
-   * VRF anymore if the empty node stays. */
+  /** What to delete with the last route. VyOS 2025.11 can't delete a VRF with
+   * the empty node as long as there are other VRFs. */
   emptyNode?: string[]
   /** Whether the whole table is queued for deletion. */
   isDeleted: boolean
+  /** The address of the user's device, if the route leads there. */
+  clientOf: (destination: string) => string
 }
 
-function RouteSection({ base, family, place, table, routes, failover, emptyNode, isDeleted }: RouteSectionProps) {
+/** What stops working without a route. */
+function deleteWarning(destination: string, place: string, client: string, table?: string) {
+  if (!isDefaultRoute(destination)) return client ? accessDeleteWarning(client) : undefined
+  return table
+    ? `This is the default route of table ${table}. Without it, the traffic that is sent to this table takes the normal route.`
+    : `This is the default route${place}. Without it, the router can lose its internet access${place}, and you can lose access to this app.`
+}
+
+function RouteSection({
+  base,
+  family,
+  place,
+  table,
+  routes,
+  failover,
+  emptyNode,
+  isDeleted,
+  clientOf,
+}: RouteSectionProps) {
   const { label } = FAMILIES.find((f) => f.family === family)!
   const [form, setForm] = useState<{ route?: StaticRoute }>()
 
@@ -324,13 +348,10 @@ function RouteSection({ base, family, place, table, routes, failover, emptyNode,
               {!isDeleted && (
                 <DeleteAction
                   row={route}
-                  path={
-                    (!route.queued || route.queued === 'changed') && emptyNode
-                      ? emptyNode
-                      : staticRoutePath(base, family, route.destination, table)
-                  }
+                  path={staticRoutePath(base, family, route.destination, table)}
+                  emptyParent={emptyNode}
                   target={target}
-                  warning={isDefaultRoute(route.destination) ? deleteWarning(place, table) : undefined}
+                  warning={deleteWarning(route.destination, place, clientOf(route.destination), table)}
                 />
               )}
             </>
@@ -348,14 +369,10 @@ function RouteSection({ base, family, place, table, routes, failover, emptyNode,
           suggested={table && !routes.some((route) => isDefaultRoute(route.destination)) ? DEFAULT_ROUTES[family] : ''}
           routes={routes}
           failover={failover}
+          clientOf={clientOf}
           onClose={() => setForm(undefined)}
         />
       )}
     </Section>
   )
 }
-
-const deleteWarning = (place: string, table?: string) =>
-  table
-    ? `This is the default route of table ${table}. Without it, the traffic that is sent to this table takes the normal route.`
-    : `This is the default route${place}. Without it, the router can lose its internet access${place}, and you can lose access to this app.`

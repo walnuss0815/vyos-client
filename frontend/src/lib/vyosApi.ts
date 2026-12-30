@@ -537,12 +537,18 @@ export function getNeighbors(family: 'ipv4' | 'ipv6'): Promise<{ neighbors: Neig
   return apiRequest(`/api/neighbors/${family}`)
 }
 
-/** The IPv4 addresses that must stay reachable for this app and the internet. */
+/** What must stay reachable for this app and the internet. */
 export interface AccessAddresses {
   /** Where the browser connects from, unless a proxy or NAT is in between. */
   client: string
-  /** Of the default route. */
+  /** The network of the route that leads there, if it is known. */
+  clientRoute: string
+  /** The IPv4 gateways of that route. */
+  clientGateways: string[]
+  /** The IPv4 gateways of the default route. */
   gateways: string[]
+  /** Whether the router didn't tell a part of it. */
+  incomplete: boolean
 }
 
 export function getAccessAddresses(): Promise<AccessAddresses> {

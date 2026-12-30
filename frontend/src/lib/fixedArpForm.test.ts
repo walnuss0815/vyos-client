@@ -37,11 +37,20 @@ it('reads the entries and queues only what changes', () => {
 })
 
 it('warns about the addresses that must stay reachable', () => {
-  const access = { client: '192.0.2.50', gateways: ['203.0.113.1'], host: '192.0.2.8' }
+  const access = {
+    client: '192.0.2.50',
+    clientGateways: ['192.0.2.9'],
+    gateways: ['203.0.113.1'],
+    host: '192.0.2.8',
+    incomplete: false,
+  }
   expect(arpWarning(' 192.0.2.50', access)).toMatch(/your own device/)
   expect(arpWarning('203.0.113.1', access)).toMatch(/gateway of the default route/)
   expect(arpWarning('192.0.2.8', access)).toMatch(/This app runs at/)
+  expect(arpWarning('192.0.2.9', access)).toMatch(/reaches your own device through this address/)
   expect(arpWarning('192.0.2.51', access)).toBeUndefined()
+  expect(arpWarning('192.0.2.51', { ...access, incomplete: true })).toMatch(/Failed to check/)
+  expect(arpWarning('192.0.2.', { ...access, incomplete: true })).toBeUndefined()
   expect(arpWarning('', { ...access, client: '' })).toBeUndefined()
 })
 

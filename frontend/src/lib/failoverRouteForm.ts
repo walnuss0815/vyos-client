@@ -149,9 +149,10 @@ export interface UnroutedTarget {
   /** Such as "192.0.2.1" or "the DHCP gateway on eth0". */
   gateway: string
   target: string
-  /** Adds a static route that leads there. Undefined if the target already
-   * goes another way. */
+  /** Adds a static route that leads there. */
   op?: ConfigOp
+  /** Why there is no such route. */
+  problem?: string
 }
 
 interface CheckedRoute extends FailoverRoute {
@@ -163,6 +164,33 @@ interface CheckedRoute extends FailoverRoute {
 
 /** Interfaces without neighbors take every packet, so a ping needs no route. */
 const isPointToPoint = (name: string) => /^(pppoe|sstpc|wg|tun|vtun|vti)\d/.test(name)
+
+/** Whether a static route leads over a gateway. */
+function leadsOver(route: StaticRoute, gateway: FailoverGateway) {
+  const [via, name] = [gateway.via.trim(), interfaceOf(gateway)]
+  // Another next hop on the same interface can be another router.
+  const isEnough = gateway.source === 'dhcp-interface' || isPointToPoint(name)
+  return (
+    route.nextHops.some((hop) => !hop.disabled && (hop.via === via || (isEnough && hop.interface === name))) ||
+    route.interfaces.some((path) => !path.disabled && path.via === name) ||
+    route.dhcpInterfaces.includes(name)
+  )
+}
+
+/** The static routes that only the checks of a failover route need, probably.
+ * The form can add them. */
+export function checkRoutes(route: FailoverRoute, routes: FailoverRoute[], staticRoutes: StaticRoute[]): string[] {
+  const isChecked = ({ gateways }: FailoverRoute, { destination }: StaticRoute) =>
+    gateways.some(({ targets }) => targets.some(({ address }) => `${address}/32` === destination))
+  return staticRoutes
+    .filter(
+      (own) =>
+        isChecked(route, own) &&
+        route.gateways.some((gateway) => leadsOver(own, gateway)) &&
+        !routes.some((other) => other.destination !== route.destination && isChecked(other, own)),
+    )
+    .map(({ destination }) => destination)
+}
 
 /**
  * The checks that can't work. As long as a gateway isn't in use, the router
@@ -180,27 +208,34 @@ export function unroutedTargets({ base, destination, gateways, staticRoutes, net
     // DHCP brings a default route, which stays if the failover route is another.
     if (usesDhcp && !destination.endsWith('/0')) continue
 
+    const isNearby = (address: string) => networks[name]?.some((network) => isInIpv4Network(address, network))
     for (const { address, ...options } of gateway.targets) {
-      const isNear = address === via || networks[name]?.some((network) => isInIpv4Network(address, network))
-      if (isNear || options.interface || options.vrf) continue
+      if (address === via || isNearby(address) || options.interface || options.vrf) continue
       const [closest] = staticRoutes
         .filter((route) => route.destination !== destination && isInIpv4Network(address, route.destination))
         .sort((a, b) => Number(b.destination.split('/')[1]) - Number(a.destination.split('/')[1]))
-      const leadsThere =
-        closest?.nextHops.some((hop) => !hop.disabled && (hop.via === via || hop.interface === name)) ||
-        closest?.interfaces.some((path) => !path.disabled && path.via === name) ||
-        closest?.dhcpInterfaces.includes(name)
-      if (leadsThere) continue
+      if (closest && leadsOver(closest, gateway)) continue
 
-      const isTaken =
-        closest?.destination === `${address}/32` || found.some(({ target, op }) => op && target === address)
+      const label = usesDhcp ? `the ${gatewayName(gateway)}` : via
+      const isOutside = !usesDhcp && gateway.onlink && !isPointToPoint(name) && !isNearby(via)
+      const problem =
+        closest?.destination === `${address}/32`
+          ? `The static route ${closest.destination} leads ${address} another way than over ${label}. Change it under Static Routes, or check a different address.`
+          : found.some(({ target, op }) => op && target === address)
+            ? `${address} is reached another way than over ${label}. Check a different address for each gateway.`
+            : isOutside &&
+              `The router has no static route to ${address} over ${label}, so the check can fail or use another line. Because ${label} is outside of the networks of ${name}, VyOS needs two: one to ${label}/32 over the interface ${name}, and one to ${address}/32 with ${label} as the next hop. Add them under Static Routes.`
+      if (problem) {
+        found.push({ gateway: label, target: address, problem })
+        continue
+      }
       const route = [...base, 'static', 'route', `${address}/32`]
       const op: ConfigOp = usesDhcp
         ? { op: 'set', path: [...route, 'dhcp-interface'], value: name, additive: true }
         : isPointToPoint(name)
           ? { op: 'set', path: [...route, 'interface', name] }
           : { op: 'set', path: [...route, 'next-hop', via, 'interface'], value: name }
-      found.push({ gateway: usesDhcp ? `the ${gatewayName(gateway)}` : via, target: address, op: isTaken ? undefined : op })
+      found.push({ gateway: label, target: address, op })
     }
   }
   return found

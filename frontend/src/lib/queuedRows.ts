@@ -91,14 +91,16 @@ export function statusBetween(before: unknown, after: unknown): QueuedStatus | u
 }
 
 /** The queued changes to drop to take back the deletion of the row at
- * `path`, including what was queued together with it. */
+ * `path`, including what was queued together with it. Another row whose
+ * deletion also deleted their common parent stays deleted. */
 export function changesDeleting(changes: PendingChange[], path: string[]): string[] {
   const lastSet = changes.findLastIndex((c) => c.op.op === 'set' && startsWith(fullPath(c.op), path))
-  const groups = changes
-    .slice(lastSet + 1)
-    .filter((c) => c.op.op === 'delete' && startsWith(path, fullPath(c.op)))
-    .map(groupOf)
-  return changes.filter((c) => groups.includes(groupOf(c))).map((c) => c.id)
+  const covering = changes.slice(lastSet + 1).filter((c) => c.op.op === 'delete' && startsWith(path, fullPath(c.op)))
+  const own = covering.filter((c) => fullPath(c.op).length === path.length).map(groupOf)
+  const groups = covering.map(groupOf)
+  const isOther = (c: PendingChange) =>
+    !own.includes(groupOf(c)) && c.op.op === 'delete' && !startsWith(path, fullPath(c.op))
+  return changes.filter((c) => groups.includes(groupOf(c)) && !isOther(c)).map((c) => c.id)
 }
 
 /** The queued changes to drop to get rid of the new row at `path`. Leaves

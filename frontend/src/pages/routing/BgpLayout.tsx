@@ -1,4 +1,5 @@
-import { Outlet } from 'react-router-dom'
+import { Text } from '@mantine/core'
+import { Outlet, useSearchParams } from 'react-router-dom'
 import AreaLayout from '../../components/AreaLayout'
 import BgpStartForm from '../../components/bgp/BgpStartForm'
 import CommitProblems from '../../components/CommitProblems'
@@ -20,6 +21,7 @@ export default function BgpLayout() {
 
 /** The pages of BGP, once it is switched on. */
 export function BgpPages({ root = ROUTER_PROTOCOLS }: { root?: string[] }) {
+  const vrf = useSearchParams()[0].get('vrf')
   const { bgp, node, loaded, isError } = useBgp(root)
   const vrfConfig = useQueuedConfig('vrf')
   const vrfs = keptEntries(
@@ -41,6 +43,7 @@ export function BgpPages({ root = ROUTER_PROTOCOLS }: { root?: string[] }) {
           Failed to load the VRFs. BGP of the router has to stay as long as one of them uses BGP.
         </LoadError>
       )}
+      {vrf && <Text size="sm" mb="md">This is BGP of the router itself, not of the VRF {vrf}.</Text>}
       <CommitProblems
         problems={isBlocked ? [`BGP of the router has to stay as long as a VRF uses BGP: ${vrfs.join(', ')}.`] : []}
       />

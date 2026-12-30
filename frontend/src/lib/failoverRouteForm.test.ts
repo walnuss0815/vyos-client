@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  checkRoutes,
   describeGateway,
   failoverRouteToOps,
   newGateway,
@@ -138,9 +139,44 @@ describe('unroutedTargets', () => {
   })
 
   it('offers no second way to the same target', () => {
-    const taken = [{ gateway: '198.51.100.1', target: '1.1.1.1', op: undefined }]
     const second = gateway('198.51.100.1', '1.1.1.1', { interface: 'eth1' })
-    expect(find([gateway('192.0.2.1', '1.1.1.1'), second]).slice(1)).toEqual(taken)
-    expect(find([second], { '1.1.1.1/32': { 'next-hop': { '192.0.2.1': {} } } })).toEqual(taken)
+    expect(find([gateway('192.0.2.1', '1.1.1.1'), second])[1]).toEqual({
+      gateway: '198.51.100.1',
+      target: '1.1.1.1',
+      problem: expect.stringContaining('a different address for each gateway'),
+    })
   })
+
+  it('points to the static route that leads another way, such as over the last gateway', () => {
+    const old = { 'next-hop': { '192.0.2.1': { interface: 'eth0' } } }
+    const [{ op, problem }] = find([gateway('192.0.2.9', '1.1.1.1')], { '1.1.1.1/32': old })
+    expect(op).toBeUndefined()
+    expect(problem).toMatch(/^The static route 1\.1\.1\.1\/32 leads .* than over 192\.0\.2\.9/)
+  })
+
+  it('offers no route over a gateway outside of the network, because VyOS never uses it', () => {
+    const outside = (changed = {}) => gateway('100.64.0.1', '1.1.1.1', { onlink: true, ...changed })
+    const [{ op, problem }] = find([outside()])
+    expect(op).toBeUndefined()
+    expect(problem).toMatch(/one to 100\.64\.0\.1\/32 over the interface eth0/)
+    expect(find([outside()], { '1.1.1.1/32': { 'next-hop': { '100.64.0.1': {} } } })).toEqual([])
+    expect(find([gateway('192.0.2.1', '1.1.1.1', { onlink: true })])[0].op).toBeDefined()
+    expect(find([outside({ interface: 'pppoe0', type: 'tcp', port: '443' })])[0].op).toBeDefined()
+  })
+})
+
+it('finds the static routes that only the checks of a route need', () => {
+  const route = (destination: string, target: string) => ({
+    destination,
+    gateways: [{ ...newGateway([]), via: '192.0.2.1', interface: 'eth0', targets: withTargets([], [target]) }],
+  })
+  const over = (via: string) => ({ 'next-hop': { [via]: {} } })
+  const staticRoutes = parseStaticRoutes(
+    { static: { route: { '1.1.1.1/32': over('192.0.2.1'), '8.8.8.8/32': over('198.51.100.1'), '10.0.0.0/8': over('192.0.2.1') } } },
+    'ipv4',
+  )
+  const own = route('0.0.0.0/0', '1.1.1.1')
+  expect(checkRoutes(own, [own], staticRoutes)).toEqual(['1.1.1.1/32'])
+  expect(checkRoutes(own, [own, route('10.0.0.0/8', '1.1.1.1')], staticRoutes)).toEqual([])
+  expect(checkRoutes(route('0.0.0.0/0', '8.8.8.8'), [], staticRoutes)).toEqual([])
 })

@@ -9,11 +9,14 @@ import LoadState from '../../components/LoadState'
 import RowAction from '../../components/RowAction'
 import FailoverRouteForm from '../../components/routing/FailoverRouteForm'
 import VrfScope from '../../components/routing/VrfScope'
+import { useAccessAddresses } from '../../hooks/useAccessAddresses'
 import { useInterfaces } from '../../hooks/useInterfaces'
 import { useKernelRoutes } from '../../hooks/useKernelRoutes'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { accessDeleteWarning, carriesClient } from '../../lib/accessRoutes'
 import { asString, child } from '../../lib/configTree'
 import {
+  checkRoutes,
   describeGateway,
   failoverRoutePath,
   interfaceOf,
@@ -26,7 +29,14 @@ import {
 import { keptEntries } from '../../lib/formFields'
 import { defaultRouteInterfaces, interfaceNode } from '../../lib/interfaceParse'
 import { compareNames } from '../../lib/sortable'
-import { DEFAULT_ROUTES, isDefaultRoute, parseStaticRoutes, staticRoutePath } from '../../lib/staticRouteForm'
+import {
+  DEFAULT_ROUTES,
+  hasActiveDiscard,
+  hasActivePath,
+  isDefaultRoute,
+  parseStaticRoutes,
+  staticRoutePath,
+} from '../../lib/staticRouteForm'
 
 export default function FailoverPage() {
   return (
@@ -51,7 +61,8 @@ export default function FailoverPage() {
 function FailoverRoutes({ base, vrf }: { base: string[]; vrf: string }) {
   const { rows, data, loaded, isError } = useQueuedConfig(base.join(' '))
   const interfaces = useQueuedConfig('interfaces')
-  const live = useInterfaces().data
+  const { data: live, isError: isLiveError } = useInterfaces()
+  const access = useAccessAddresses()
   const [form, setForm] = useState<{ route?: FailoverRoute }>()
 
   const routes = rows(parseFailoverRoutes, ({ destination }) => failoverRoutePath(base, destination))
@@ -67,7 +78,10 @@ function FailoverRoutes({ base, vrf }: { base: string[]; vrf: string }) {
       addresses.map(({ address, prefixLen }) => `${address}/${prefixLen}`),
     ]),
   )
-  const unrouted = (route: FailoverRoute) => unroutedTargets({ ...route, base, staticRoutes, networks })
+  // Without the networks, each neighbor would seem to need a route.
+  const unrouted = (route: FailoverRoute) =>
+    live ? unroutedTargets({ ...route, base, staticRoutes, networks }) : []
+  const clientOf = (destination: string) => (!vrf && carriesClient(destination, access) ? access.client : '')
 
   const { names: defaultRoutes } = interfaces.node(
     (tree) => ({
@@ -80,10 +94,28 @@ function FailoverRoutes({ base, vrf }: { base: string[]; vrf: string }) {
 
   /** What the router uses if no gateway answers, if that is certain. */
   function fallback(destination: string) {
-    if (staticRoutes.some((route) => route.destination === destination)) return 'the static route'
+    const own = staticRoutes.find((route) => route.destination === destination)
+    if (own && hasActivePath(own)) return 'the static route'
+    if (own && hasActiveDiscard(own)) return 'the static route, which drops the traffic'
     if (!isDefaultRoute(destination)) return 'a route to a larger network, if there is one'
     if (defaultRoutes.length > 0) return `the default route of ${defaultRoutes.join(', ')}`
     return interfaces.loaded ? 'no default route, unless a routing protocol has one' : ''
+  }
+
+  function deleteWarning(route: FailoverRoute) {
+    const { destination } = route
+    const next = fallback(destination)
+    const client = clientOf(destination)
+    const leftover = checkRoutes(route, keptEntries(routes), staticRoutes)
+    return [
+      isDefaultRoute(destination) &&
+        `This is the default route. ${next ? `Without it, the router uses ${next}. ` : ''}It can lose its internet access, and you can lose access to this app.`,
+      client && accessDeleteWarning(client),
+      leftover.length > 0 &&
+        `These static routes for its checks stay: ${leftover.join(', ')}. If nothing else needs them, delete them under Static Routes.`,
+    ]
+      .filter(Boolean)
+      .join(' ')
   }
 
   const committed = parseFailoverRoutes(data?.data)
@@ -146,6 +178,9 @@ function FailoverRoutes({ base, vrf }: { base: string[]; vrf: string }) {
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load failover routes.">
       <AreaAction>{addButton}</AreaAction>
+      {isLiveError && !live && (
+        <LoadError>Failed to load the networks of the interfaces. This page can&apos;t tell which checks need a route.</LoadError>
+      )}
       {kernel.isError && <LoadError>Failed to load which gateways are in use.</LoadError>}
       <DataTable
         rows={routes}
@@ -154,7 +189,7 @@ function FailoverRoutes({ base, vrf }: { base: string[]; vrf: string }) {
         badges={(route) => (
           <>
             {isDefaultRoute(route.destination) && <Badge color="gray">Default route</Badge>}
-            {live && route.queued !== 'deleted' && unrouted(route).length > 0 && (
+            {route.queued !== 'deleted' && unrouted(route).length > 0 && (
               <Badge color="yellow">Check needs a route</Badge>
             )}
           </>
@@ -170,7 +205,7 @@ function FailoverRoutes({ base, vrf }: { base: string[]; vrf: string }) {
                 row={route}
                 path={failoverRoutePath(base, route.destination)}
                 target={target}
-                warning={isDefaultRoute(route.destination) ? deleteWarning(fallback(route.destination)) : undefined}
+                warning={deleteWarning(route)}
               />
             </>
           )
@@ -187,12 +222,10 @@ function FailoverRoutes({ base, vrf }: { base: string[]; vrf: string }) {
           routes={routes}
           fallback={fallback}
           unrouted={unrouted}
+          clientOf={clientOf}
           onClose={() => setForm(undefined)}
         />
       )}
     </LoadState>
   )
 }
-
-const deleteWarning = (fallback: string) =>
-  `This is the default route. ${fallback ? `Without it, the router uses ${fallback}. ` : ''}It can lose its internet access, and you can lose access to this app.`

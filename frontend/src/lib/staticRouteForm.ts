@@ -102,6 +102,14 @@ export const tablePath = (table: string, ...rest: string[]) => ['protocols', 'st
 export const DEFAULT_ROUTES: Record<RouteFamily, string> = { ipv4: '0.0.0.0/0', ipv6: '::/0' }
 export const isDefaultRoute = (destination: string) => destination.endsWith('/0')
 
+/** Whether the route leads somewhere, unless all its paths are down. */
+export const hasActivePath = (route: StaticRoute) =>
+  route.dhcpInterfaces.length > 0 || [...route.nextHops, ...route.interfaces].some((path) => !path.disabled)
+
+/** Whether the route drops the traffic if no path works. */
+export const hasActiveDiscard = (route: StaticRoute) =>
+  DISCARD_KINDS.some((kind) => route[kind].active && !route[kind].disabled)
+
 /** Each path of a route in short, such as "192.0.2.1 distance 10". */
 export function describePaths(route: StaticRoute): string[] {
   const describe = (path: string, options: Partial<RoutePath & Discard>) =>

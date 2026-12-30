@@ -1,7 +1,7 @@
 import { asString, child, childEntries } from './configTree'
 import { fieldOps } from './configOps'
 import type { StaticRoute } from './staticRouteForm'
-import { DISCARD_KINDS, isDefaultRoute, tablePath } from './staticRouteForm'
+import { hasActiveDiscard, hasActivePath, isDefaultRoute, tablePath } from './staticRouteForm'
 import type { ConfigOp } from './vyosApi'
 
 /** A routing table besides the main one, for the traffic that a policy sends
@@ -35,18 +35,11 @@ export type TableState = 'empty' | 'partial' | 'fallback' | 'complete'
 
 /** `routes` are those of one family in the table. */
 export function tableState(routes: StaticRoute[]): TableState {
-  const discards = (route: StaticRoute) =>
-    DISCARD_KINDS.some((kind) => route[kind].active && !route[kind].disabled)
-  const works = (route: StaticRoute) =>
-    discards(route) ||
-    route.dhcpInterfaces.length > 0 ||
-    [...route.nextHops, ...route.interfaces].some((path) => !path.disabled)
-
-  const working = routes.filter(works)
+  const working = routes.filter((route) => hasActiveDiscard(route) || hasActivePath(route))
   if (working.length === 0) return 'empty'
   const defaultRoute = working.find((route) => isDefaultRoute(route.destination))
   if (!defaultRoute) return 'partial'
-  return discards(defaultRoute) ? 'complete' : 'fallback'
+  return hasActiveDiscard(defaultRoute) ? 'complete' : 'fallback'
 }
 
 export const TABLE_STATES: Record<TableState, string> = {

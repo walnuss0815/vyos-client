@@ -116,7 +116,7 @@ const isLinkLocal = (address: string) => /^fe[89ab][0-9a-f]:/i.test(address.trim
  * is `submitted`. */
 export function bfdPeerErrors(
   peer: BfdPeer,
-  { profiles, vrfs, submitted }: { profiles: string[]; vrfs: string[]; submitted: boolean },
+  { profiles, vrfs, submitted }: { profiles: string[]; vrfs?: string[]; submitted: boolean },
 ) {
   const ipv6 = peer.name.includes(':')
   const needsAddress = ipv6 || peer.multihop
@@ -131,16 +131,23 @@ export function bfdPeerErrors(
       submitted && isLinkLocal(peer.name) && !peer.multihop && !peer.sourceInterface.trim()
         ? 'Enter the interface: addresses with fe80 exist on each.'
         : undefined,
+    multihop:
+      isLinkLocal(peer.name) && peer.multihop
+        ? 'Not possible with an address that starts with fe80: it is only valid in one network.'
+        : undefined,
     profile: missingError(peer.profile.trim(), profiles, 'profile'),
     vrf: missingError(peer.vrf.trim(), vrfs, 'VRF'),
   }
 }
 
 /** After how many milliseconds of silence a neighbor with the same timers
- * counts as gone. The profile fills in what isn't set. */
+ * counts as gone. The profile fills in what isn't set, and also replaces
+ * defaults: the routing service can't tell them from what isn't set. */
 export function bfdDetectionTime(options: BfdOptions, profile?: BfdOptions): number | undefined {
-  const value = (key: keyof typeof BFD_DEFAULTS) =>
-    Number(options[key].trim() || profile?.[key] || BFD_DEFAULTS[key])
+  const value = (key: keyof typeof BFD_DEFAULTS) => {
+    const own = options[key].trim() || BFD_DEFAULTS[key]
+    return Number(Number(own) === Number(BFD_DEFAULTS[key]) ? profile?.[key] || own : own)
+  }
   const time = Math.max(value('receive'), value('transmit')) * value('multiplier')
   return Number.isInteger(time) && time > 0 ? time : undefined
 }
