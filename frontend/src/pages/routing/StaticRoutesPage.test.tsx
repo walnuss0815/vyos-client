@@ -319,12 +319,15 @@ describe('StaticRoutesPage', () => {
       await screen.findByText(first)
       await button('Delete', first)
       await button('Delete', second)
+      expect(screen.getByRole('dialog')).toHaveTextContent(/keeps using what is deleted here until the next commit/)
+      await click('Delete')
       expect(queuedOps()).toHaveLength(3)
 
       await button('Restore', first)
       expect(queuedOps()).toEqual([{ op: 'delete', path: node(second) }])
       // Now this is the last one, and the other one can be restored.
       await button('Delete', first)
+      await click('Delete')
       await button('Restore', second)
       expect(queuedOps()).toEqual([{ op: 'delete', path: node(first) }])
       await button('Restore', first)

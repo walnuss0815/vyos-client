@@ -147,6 +147,7 @@ test('changes to the second line, and creates, changes and deletes routes of a V
   await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
   await page.getByRole('link', { name: 'Static Routes' }).click()
   await page.getByRole('button', { name: 'Delete static route 203.0.113.2/32 in VRF e2efo' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
   await commitPendingChanges(page, 60_000)
   await page.goto('/protocols/failover?vrf=e2efo')
   await expect(page.getByText('No failover routes yet.')).toBeVisible()

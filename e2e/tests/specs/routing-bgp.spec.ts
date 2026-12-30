@@ -147,6 +147,7 @@ test('exchanges filtered routes with a neighbor through real VyOS commits', asyn
   drawer = await openDrawer(page, 'Add neighbor')
   await choiceField(drawer, 'Address or interface').fill('2001:DB8::3')
   await choiceField(drawer, 'Remote AS').fill('65003')
+  await drawer.getByLabel('Password', { exact: true }).fill('e2etest')
   await drawer.getByRole('checkbox', { name: 'Exchange IPv6 routes' }).check()
   await queueDrawer(drawer)
   await expect(tableRow(neighbors, '2001:DB8::3')).not.toContainText('Connecting')

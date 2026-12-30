@@ -1450,6 +1450,11 @@ VyOS 2025.11 can't delete a VRF while there is a `static` node or a routing prot
 it, not even an empty one, if other VRFs stay. Deleting both in the same commit fails too.
 So the page deletes that node with the last static route.
 
+A commit that only deletes whole protocols of a VRF, such as `vrf name red protocols ospf`
+or `static`, never reaches FRR: the routes and sessions stay until the next commit that adds
+or changes something. The pages say so before they delete one. Deleting a part of a protocol
+works.
+
 There is no operational command for failover routes. `GET /api/routes/kernel` reads
 `show ip route kernel`, a text, because VyOS only has JSON for all routes together, which
 can be the whole internet.
@@ -1526,6 +1531,10 @@ with two routers, one of them in a VRF, on the oldest supported release and on r
   option has to go one commit earlier. The same applies to a `global-block` other than
   16000 to 23999 without a `local-block` of its own: it has to be set to these first.
   Even after OSPF is deleted, FRR remembers the block.
+- FRR crashes if a VRF is deleted while its OSPF has a virtual link that is up. VyOS
+  removes the VRF first and tells FRR at the end of the commit, so it depends on whether
+  a hello is due in between. The OSPF of the router itself is then gone too, and commits
+  fail for a minute or longer.
 
 The live neighbors of a VRF come from `show ip ospf vrf <name> neighbor json` and the same
 for OSPFv3, which has no JSON.

@@ -400,6 +400,12 @@ describe('in a VRF', () => {
     expect(screen.getByRole('button', { name: /of the router itself, without a VRF/ })).toBeInTheDocument()
   })
 
+  it('says that a VRF keeps its routes until the next change', async () => {
+    renderWithProviders(<OSPFPage />, { route: '/protocols/ospf?vrf=red' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove OSPF in VRF red' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent(/keeps using what is deleted here until the next commit/)
+  })
+
   it('leaves out what VyOS only has for the router itself', async () => {
     renderWithProviders(<OSPFPage />, { route: '/protocols/ospf?vrf=red' })
     await screen.findByRole('form', { name: 'OSPF in VRF red settings' })
