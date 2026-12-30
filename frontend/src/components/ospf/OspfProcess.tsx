@@ -5,6 +5,7 @@ import {
   OSPF_REDISTRIBUTE_SOURCES,
   ospfAreaPath,
   ospfInterfacePath,
+  ospfLossWarning,
   ospfPath,
   parseOspf,
   parseOspfAreas,
@@ -72,7 +73,7 @@ export default function OspfProcess({ version, base, vrf }: OspfProcessProps) {
         name={name}
         path={path}
         service={ospf}
-        warning={`${areLabelsStuck(settings.committed) ? 'First set the labels of segment routing for all routers to 16000 and 23999 and commit. Otherwise VyOS keeps the old ones, and rejects changes when OSPF is switched on again. ' : ''}The routes from other ${scope.name} routers are gone. You can lose access to this app, and networks behind this router can become unreachable.`}
+        warning={`${areLabelsStuck(settings.committed) ? 'First set the labels of segment routing for all routers to 16000 and 23999 and commit. Otherwise VyOS keeps the old ones, and rejects changes when OSPF is switched on again. ' : ''}${ospfLossWarning(`other ${scope.name} routers`)}`}
       >
         <div>
           {ospf.committed.enabled && <OspfNeighbors version={version} vrf={vrf} name={scope.name} />}
@@ -93,7 +94,11 @@ export default function OspfProcess({ version, base, vrf }: OspfProcessProps) {
             metricTypes
             routeMaps
             needsRouteMaps
-            tables={version === 'ospf' ? 'The number of a table under Static Routes. OSPF announces its static routes.' : undefined}
+            tables={
+              version === 'ospf'
+                ? `The number of a table under Static Routes${vrf && ' of the router itself, without a VRF'}. OSPF announces its static routes.${vrf && ' Older versions of VyOS announce none of them in a VRF.'}`
+                : undefined
+            }
           />
           <Section title="Settings">
             <OspfSettings {...scope} settings={settings} />

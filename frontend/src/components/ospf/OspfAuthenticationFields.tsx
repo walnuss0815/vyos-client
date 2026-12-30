@@ -30,7 +30,7 @@ export default function OspfAuthenticationFields({
   hint,
 }: OspfAuthenticationFieldsProps) {
   const { authentication, password, keys } = values
-  const hasPassword = !!saved?.hasPassword
+  const hasPassword = !!saved?.methods.includes('plaintext-password')
 
   function keyIdError(id: string, index: number) {
     if (!id.trim()) return submitted && 'Enter a number.'

@@ -9,6 +9,7 @@ import {
   extendedCommunityError,
   isBlank,
   largeCommunityValueError,
+  nextHop6Error,
   WELL_KNOWN_COMMUNITIES,
   type RouteMapRuleValues,
 } from '../../lib/routeMapForm'
@@ -57,14 +58,14 @@ export default function RouteMapChangeGroups({ names, ...form }: RouteMapGroupsP
               placeholder="unchanged"
               suggestions={own6}
               {...field('setNextHop6')}
-              error={ipAddressError(values.setNextHop6, 'IPv6')}
+              error={nextHop6Error(values.setNextHop6, false)}
               hint="The global address."
             />
             <TextField
               label="Set link-local next hop"
               placeholder="fe80::1"
               {...field('setNextHop6Local')}
-              error={ipAddressError(values.setNextHop6Local, 'IPv6')}
+              error={nextHop6Error(values.setNextHop6Local, true)}
             />
           </SimpleGrid>
           <CheckField label="Use the neighbor as IPv6 next hop" {...field('setNextHop6Peer')} />

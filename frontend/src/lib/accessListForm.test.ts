@@ -98,9 +98,15 @@ describe('networks with an inverse mask', () => {
   })
 
   it('asks for either a length or a mask', () => {
-    expect(inverseMaskError(network('192.0.2.0/24', '0.0.0.255'))).toMatch(/leave this empty/i)
-    expect(inverseMaskError(network('192.0.2.0', '255'))).toMatch(/0\.0\.0\.255/)
-    expect(inverseMaskError(network('192.0.2.0'))).toBeUndefined()
+    expect(inverseMaskError(network('192.0.2.0/24', '0.0.0.255'), false)).toMatch(/leave this empty/i)
+    expect(inverseMaskError(network('192.0.2.0', '255'), false)).toMatch(/0\.0\.0\.255/)
+    expect(inverseMaskError(network('192.0.2.0'), false)).toBeUndefined()
+  })
+
+  it('needs one of them in an extended list', () => {
+    expect(inverseMaskError(network('192.0.2.0'), true)).toMatch(/^Enter an inverse mask/)
+    expect(inverseMaskError(network('192.0.2.0', '0.0.0.0'), true)).toBeUndefined()
+    expect(inverseMaskError(network('192.0.2.0/24'), true)).toBeUndefined()
   })
 })
 

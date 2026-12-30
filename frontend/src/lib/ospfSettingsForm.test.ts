@@ -5,6 +5,7 @@ import {
   labelBlockErrors,
   ospfSettingsToOps,
   parseOspfSettings,
+  segmentIndexError,
   stuckSegments,
   type OspfSettings,
 } from './ospfSettingsForm'
@@ -158,14 +159,37 @@ it('checks the label ranges like VyOS', () => {
   const check = (globalLow: string, globalHigh: string, localLow = '', localHigh = '') =>
     labelBlockErrors({ ...parse({}), globalLow, globalHigh, localLow, localHigh })
   expect(check('', '')).toEqual({})
+  expect(check('100', '200')).toEqual({})
   expect(check('100', '200', '300', '400')).toEqual({})
+  expect(check('100', '116', '300', '316')).toEqual({})
+  expect(check('100', '115').global).toMatch(/at least 17/)
+  expect(check('100', '200', '300', '315').local).toMatch(/at least 17/)
+  for (const [low, high] of [['14000', '15000'], ['15999', '17000'], ['15100', '15200']]) {
+    expect(check(low, high).global).toMatch(/^15000 to 15999 are only for this router/)
+    expect(check(low, high, '300', '400')).toEqual({})
+  }
   expect(check('100', '')).toEqual({ global: 'Enter both ends.' })
   expect(check('200', '100').global).toMatch(/has to be lower/)
   expect(check('100', '200', '300', '').local).toBe('Enter both ends.')
   expect(check('', '', '300', '400').local).toMatch(/for all routers too/)
-  for (const [low, high] of [['50', '100'], ['150', '160'], ['200', '300'], ['50', '300']]) {
+  for (const [low, high] of [['50', '100'], ['150', '170'], ['200', '300'], ['50', '300']]) {
     expect(check('100', '200', low, high).local).toMatch(/must not be among/)
   }
+})
+
+it('checks the index of a prefix like VyOS', () => {
+  const settings = (indexes: string[], globalLow = '', globalHigh = '') => ({
+    ...parse({}),
+    globalLow,
+    globalHigh,
+    segments: indexes.map((index, i) => ({ prefix: `192.0.2.${i}/32`, index, explicitNull: false, keepLabel: false })),
+  })
+  expect(segmentIndexError('7999', settings(['7999', '1', '']))).toBeUndefined()
+  expect(segmentIndexError('8000', settings(['8000']))).toBe('Enter a number from 0 to 7999.')
+  expect(segmentIndexError('101', settings(['101'], '100', '200'))).toBe('Enter a number from 0 to 100.')
+  expect(segmentIndexError('9000', settings(['9000'], '20000', '30000'))).toBeUndefined()
+  expect(segmentIndexError('5', settings(['5', '05']))).toBe('Another prefix has the index 5 already.')
+  expect(segmentIndexError('', settings(['', '']))).toBeUndefined()
 })
 
 it('knows which labels can not be removed in one step', () => {

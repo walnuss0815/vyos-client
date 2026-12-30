@@ -361,6 +361,8 @@ color the states on the pages, so that a hint and its page never disagree.
   this in memory.
 - Errors of interfaces count from the first answer after the app was opened. The
   recording of the throughput (below) compares them on every page.
+- OSPF neighbors in a VRF are not checked: every page would have to ask for the
+  configuration of the VRFs first, also on routers without any.
 - If a state can't be loaded, its hints disappear, and a line on the
   Dashboard names it. The app never says that everything is fine.
 
@@ -1484,7 +1486,15 @@ with two routers, one of them in a VRF, on the oldest supported release and on r
 
 - The MD5 keys of a virtual link only work if area 0 has the authentication `md5`.
   Otherwise the link comes up without any check. In 2025.11, the same is true for a
-  password and `plaintext-password`.
+  password and `plaintext-password`. The password of an interface needs it for the area too.
+- A `range` with `not-advertise` is announced again as soon as it also has a `cost` or
+  `substitute`.
+- OSPFv2 ignores the area type and `shortcut` in area 0, OSPFv3 doesn't. A
+  `summary-address` of 0.0.0.0/0 is ignored too.
+- `redistribute table` in a VRF takes the tables of the router itself. In 2025.11, it does
+  nothing there.
+- FRR rejects blocks with less than 17 labels, and a `global-block` that contains labels
+  from 15000 to 15999, its default for the `local-block`.
 - FRR rejects a virtual link in area 0 and in a stub area or NSSA. The commit fails, but
   FRR has already taken over a part of it, and neighbors can be lost.
 - A new router ID only applies after a restart, as long as there are neighbors.
@@ -1512,16 +1522,19 @@ rolling:
 
 - An access list only filters routes. Its source is compared with the address of the
   route, and the destination of an extended list (100 to 199, 2000 to 2699) with its
-  **netmask**, not with an address that traffic goes to. A network without an inverse
-  mask stands for one address, and one with bits that the mask ignores, such as
-  192.0.2.7 with 0.0.0.255, never matches.
+  **netmask**, not with an address that traffic goes to. The source says nothing about
+  the length: 192.168.0.0 with 0.0.0.255 also matches 192.168.0.0/16. A network without an
+  inverse mask stands for one address in a standard list, and makes the commit fail in an
+  extended one. One with bits that the mask ignores, such as 192.0.2.7 with 0.0.0.255,
+  never matches.
 - IPv4 access lists need a number: VyOS ends with a Python error for names.
 - If a rule goes on with another one (`on-match` or `continue`), a later rule has to
   match too, or the route is denied. It is accepted if there is no later rule. A jump
   to a missing number ends at the next higher one, and FRR rejects a jump backwards.
 - A route matches either the IPv4 or the IPv6 conditions of a rule, never both.
-- A condition that a protocol doesn't know, such as the length of a prefix in BGP, is
-  missing there without an error, and the rule matches more than it seems to.
+- A condition that a protocol doesn't know, such as the length of a prefix in BGP, or the
+  metric and the source protocol in OSPF, is missing there without an error, and the rule
+  matches more than it seems to.
 - Lists that VyOS doesn't look for, such as access lists and AS path lists, can be
   missing: the rule then never matches. A missing route map in `call` is ignored.
 - `as-path prepend` together with `prepend-last-as` passes the commit, but BGP drops

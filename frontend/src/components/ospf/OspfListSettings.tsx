@@ -37,7 +37,11 @@ export function Summaries(form: Form) {
                 isNew={isNew}
                 submitted={submitted}
                 placeholder="10.0.0.0/8"
-                check={(prefix) => prefixError(prefix, false)}
+                check={(prefix) =>
+                  prefix === '0.0.0.0/0'
+                    ? 'VyOS ignores the default route here. Use “Announce a default route” instead.'
+                    : prefixError(prefix, false)
+                }
                 hint="Announced once instead of all redistributed routes in it, while there is at least one."
               />
               <TextField

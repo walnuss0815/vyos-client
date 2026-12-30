@@ -5,6 +5,7 @@ import {
   areLabelsStuck,
   DEFAULT_LABELS,
   labelBlockErrors,
+  segmentIndexError,
   stuckSegments,
   type OspfSegment,
   type OspfSettings,
@@ -174,6 +175,5 @@ function SegmentRouting({ committed, ...form }: LabelsProps) {
 
 function indexError({ index, explicitNull, keepLabel }: OspfSegment, needed: boolean, settings: OspfSettings) {
   if (!index.trim()) return (needed || explicitNull || keepLabel) && 'Enter a number.'
-  const size = Number(settings.globalHigh) - Number(settings.globalLow)
-  return numberError(index, 0, settings.globalHigh.trim() && size >= 0 ? Math.min(size, 65535) : 65535)
+  return segmentIndexError(index, settings)
 }

@@ -11,6 +11,7 @@ import {
   jumpOf,
   largeCommunityValueError,
   metricError,
+  nextHop6Error,
   parseRouteMapRule,
   routeMapRuleToOps,
   routeMapRuleWarnings,
@@ -251,4 +252,13 @@ describe('routeMapRuleWarnings', () => {
   ])('explains %j', (rule, expected) => {
     expect(warnings(rule)).toEqual([expect.stringMatching(expected)])
   })
+})
+
+it('takes global and link-local next hops in different fields, like VyOS', () => {
+  for (const address of ['', '2001:db8::1', 'fd00::1']) expect(nextHop6Error(address, false)).toBeUndefined()
+  for (const address of ['', 'fe80::1', 'febf::1']) expect(nextHop6Error(address, true)).toBeUndefined()
+  expect(nextHop6Error('fe80::1', false)).toMatch(/Set link-local next hop/)
+  for (const address of ['::', '::1', 'ff02::1']) expect(nextHop6Error(address, false)).toMatch(/global address/)
+  expect(nextHop6Error('2001:db8::1', true)).toMatch(/fe80/)
+  expect(nextHop6Error('192.0.2.1', false)).toBe('Enter an IPv6 address.')
 })

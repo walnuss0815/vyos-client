@@ -188,6 +188,12 @@ describe('RouteMapsPage', () => {
     await open('Move down route map EXPORT rule 10')
     expect(screen.getByText(/rule 10 goes on with rule 30/i)).toBeInTheDocument()
     expect(queuedOps()).toEqual([])
+
+    // The reason goes together with its cause.
+    await click('Edit route map EXPORT rule 10')
+    await fill(field('Continue with rule'), '')
+    await click('Queue changes')
+    expect(screen.queryByText(/goes on with rule 30/i)).not.toBeInTheDocument()
   })
 
   it('moves a rule to another number', async () => {

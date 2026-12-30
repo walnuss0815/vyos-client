@@ -130,7 +130,9 @@ describe('ListsPage', () => {
     await fill(field('Inverse mask'), '0.0.0.255')
     expect(screen.getByText(/enter 192\.0\.2\.0 as the network/)).toBeInTheDocument()
     await fill(field('Network'), '192.0.2.0')
-    expect(screen.getByText(/^This is 192\.0\.2\.0\/24\./)).toBeInTheDocument()
+    expect(
+      screen.getByText('This is 192.0.2.0/24. Matches all routes whose address is in it, whatever their length.'),
+    ).toBeInTheDocument()
     await click('Queue changes')
     const path = ['policy', 'access-list', '20']
     expect(queuedOps()).toEqual([
@@ -151,6 +153,28 @@ describe('ListsPage', () => {
     expect(queuedOps()).toEqual([
       { op: 'set', path: ['policy', 'access-list', '100', 'rule', '10', 'destination', 'host'], value: '255.255.0.0' },
     ])
+  })
+
+  it('needs an inverse mask in an extended list, like VyOS', async () => {
+    await open('Edit IPv4 access list 100 rule 10')
+    const [source, netmask] = ['Network of the route (source)', 'Netmask of the route (destination)'].map((name) =>
+      within(screen.getByRole('group', { name })),
+    )
+    for (const [end, name, value] of [[source, 'Network', '10.0.0.0'], [netmask, 'Netmask', '255.255.0.0']] as const) {
+      await userEvent.selectOptions(end.getByRole('combobox', { name: 'Matches' }), 'network')
+      await fill(end.getByRole('textbox', { name }), value)
+    }
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([])
+    for (const end of [source, netmask]) {
+      const mask = end.getByRole('textbox', { name: 'Inverse mask' })
+      expect(mask).toHaveAccessibleDescription(/^Enter an inverse mask/)
+      await fill(mask, '0.0.255.0')
+    }
+    await fill(source.getByRole('textbox', { name: 'Inverse mask' }), '0.255.255.255')
+    expect(source.getByText(/address is in it, if their length matches below/)).toBeInTheDocument()
+    await click('Queue changes')
+    expect(queuedOps()).toHaveLength(6)
   })
 
   it('changes an IPv6 access list', async () => {

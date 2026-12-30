@@ -10,7 +10,7 @@ func seedBGP(fake *testutil.FakeVyOS) {
 
 	branches := bgp["peer-group"].(object)["BRANCHES"].(object)
 	branches["password"] = "mock-branch-password"
-	branches["bfd"] = object{"profile": "FAST"}
+	branches["bfd"] = object{"profile": "fast"}
 	families := branches["address-family"].(object)
 	families["ipv4-unicast"].(object)["prefix-list"] = object{"import": "BRANCH-NETWORKS"}
 	families["ipv4-unicast"].(object)["default-originate"] = object{}
@@ -30,9 +30,6 @@ func seedBGP(fake *testutil.FakeVyOS) {
 	parameters["bestpath"] = object{"as-path": object{"multipath-relax": object{}}}
 	bgp["listen"].(object)["limit"] = "20"
 
-	fake.Config["protocols"].(object)["bfd"] = object{
-		"profile": object{"FAST": object{"interval": object{"receive": "300", "transmit": "300", "multiplier": "3"}}},
-	}
 	policy := fake.Config["policy"].(object)
 	policy["prefix-list"].(object)["BRANCH-NETWORKS"] = object{
 		"description": "Networks of the branch offices",

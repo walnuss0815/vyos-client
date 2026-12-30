@@ -1,5 +1,6 @@
 import { entryOps, fieldOps, readEntries, readFields, type FieldPaths } from './configOps'
 import { child } from './configTree'
+import { numberError } from './fieldChecks'
 import { ospfPath, type OspfVersion } from './ospfForm'
 import { compareNames } from './sortable'
 import type { ConfigOp } from './vyosApi'
@@ -334,21 +335,41 @@ export function labelBlockErrors(settings: PlainSettings): { global?: string; lo
     settings.localLow,
     settings.localHigh,
   ].map((value) => value.trim())
-  const incomplete = 'Enter both ends.'
-  const swapped = 'The first label has to be lower than the last one.'
+  function rangeError(low: string, high: string) {
+    if (!low && !high) return
+    if (!low || !high) return 'Enter both ends.'
+    if (Number(low) > Number(high)) return 'The first label has to be lower than the last one.'
+    if (Number(high) < Number(low) + 16) return 'Enter a range of at least 17 labels.'
+  }
+  const overlaps = (low: string, high: string) =>
+    globalLow && globalHigh && Number(low) <= Number(globalHigh) && Number(high) >= Number(globalLow)
 
-  const global =
-    !globalLow !== !globalHigh ? incomplete : Number(globalLow) > Number(globalHigh) ? swapped : undefined
-  if (!localLow && !localHigh) return { global }
-  if (!localLow || !localHigh) return { global, local: incomplete }
-  if (Number(localLow) > Number(localHigh)) return { global, local: swapped }
+  const global = rangeError(globalLow, globalHigh)
+  if (!localLow && !localHigh) {
+    const { localLow: low, localHigh: high } = DEFAULT_LABELS
+    const taken = `${low} to ${high} are only for this router. Choose other labels, or set those for this router too.`
+    return { global: global ?? (overlaps(low, high) ? taken : undefined) }
+  }
+  const local = rangeError(localLow, localHigh)
+  if (local) return { global, local }
   if (!globalLow && !globalHigh) return { global, local: 'Enter the labels for all routers too.' }
-  const overlap = Number(localLow) <= Number(globalHigh) && Number(localHigh) >= Number(globalLow)
-  return { global, local: overlap ? 'These labels must not be among those for all routers.' : undefined }
+  return { global, local: overlaps(localLow, localHigh) ? 'These labels must not be among those for all routers.' : undefined }
 }
 
 /** The labels that the routing service uses if none are set. */
 export const DEFAULT_LABELS = { globalLow: '16000', globalHigh: '23999', localLow: '15000', localHigh: '15999' }
+
+/** What VyOS or its routing service rejects about the index of a prefix. */
+export function segmentIndexError(index: string, settings: OspfSettings): string | undefined {
+  const number = index.trim()
+  if (number && settings.segments.filter((other) => other.index.trim() && Number(other.index) === Number(number)).length > 1) {
+    return `Another prefix has the index ${number} already.`
+  }
+  const isSet = settings.globalLow.trim() && settings.globalHigh.trim()
+  const { globalLow, globalHigh } = isSet ? settings : DEFAULT_LABELS
+  const size = Number(globalHigh) - Number(globalLow)
+  return numberError(index, 0, size >= 0 ? Math.min(size, 65535) : 65535)
+}
 
 /** Whether the routing service can't remove the labels for all routers: it only
  * knows how together with labels for this router, and hides its defaults. */
