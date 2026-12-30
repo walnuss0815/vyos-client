@@ -242,6 +242,36 @@ describe('Segment routing', () => {
     expect(queuedOps()).toEqual([])
   })
 
+  it('warns before a required signature outlives its interface', async () => {
+    const srv6 = (hmac?: string) => ({ srv6: hmac ? { hmac } : {} })
+    load({ 'segment-routing': { interface: { eth0: srv6('ignore'), eth1: srv6('drop'), eth2: srv6('drop') } } })
+    renderWithProviders(<SegmentRoutingPage />)
+    await click('Delete SRv6 interface eth0')
+    expect(queuedOps()).toHaveLength(1)
+    await click('Delete SRv6 interface eth1')
+    expect(await screen.findByText(/keeps dropping packets with segments on eth1.*First set.*“Not checked” and commit/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    // Another value in the same commit doesn't help.
+    await click('Edit SRv6 interface eth2')
+    await userEvent.selectOptions(choice('Signature (HMAC)'), 'ignore')
+    await queueDrawer()
+    await click('Delete SRv6 interface eth2')
+    expect(await screen.findByText(/keeps dropping packets with segments on eth2/)).toBeInTheDocument()
+  })
+
+  it('says how to keep out segments from others, as soon as there is a locator', async () => {
+    load({ 'segment-routing': { interface: { eth1: {} } } })
+    const { unmount } = renderWithProviders(<SegmentRoutingPage />)
+    await screen.findByText('eth1')
+    expect(screen.queryByText('Keep out segments from others')).not.toBeInTheDocument()
+    unmount()
+    load({ 'segment-routing': SR })
+    renderWithProviders(<SegmentRoutingPage />)
+    expect(await screen.findByText('Keep out segments from others')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Prerouting' })).toHaveAttribute('href', '/firewall/rulesets/ipv6/raw/prerouting')
+  })
+
   it('says that VyOS has no keys for signatures', async () => {
     load({})
     renderWithProviders(<SegmentRoutingPage />)

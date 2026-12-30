@@ -74,6 +74,7 @@ export default function SegmentRoutingPage() {
   const uses = useUsesWarning()
   const settings = node(parseSegmentRouting, segmentRoutingPath())
   const interfaces = rows(parseSrv6Interfaces, ({ name }) => segmentRoutingPath('interface', name))
+  const { committed } = node((protocols) => ({ interfaces: parseSrv6Interfaces(protocols) }), segmentRoutingPath())
   const locators = rows(parseLocators, ({ name }) => locatorPath(name))
   const lists = rows(parseSegmentLists, ({ name }) => segmentListPath(name))
   const { problems } = node((protocols) => ({ problems: segmentRoutingProblems(protocols) }), segmentRoutingPath())
@@ -98,11 +99,17 @@ export default function SegmentRoutingPage() {
       <LocatorTrap locators={locators} />
       <EntryList
         title="SRv6 interfaces"
-        help="The router handles packets with SRv6 segments that arrive there. Locators need at least one."
+        help="VyOS only accepts locators with at least one interface here, and each has a setting for signatures. Segments also work on interfaces that aren't in the list."
         area="SRv6"
         noun="interface"
         rows={interfaces}
         path={(name) => segmentRoutingPath('interface', name)}
+        // VyOS doesn't reset it, also if another value is queued.
+        warning={({ name }) =>
+          committed.interfaces.some((iface) => iface.name === name && iface.hmac === 'drop')
+            ? `The router keeps dropping packets with segments on ${name}, because the required signature stays after the deletion. First set the signature to “${HMAC.ignore}” and commit, then delete the interface.`
+            : undefined
+        }
         columns={[
           {
             label: 'Interface',
@@ -147,8 +154,8 @@ function LocatorTrap({ locators }: { locators: Queued<Srv6Locator>[] }) {
   if (locators.length === 0 || !data || isSince(data.version, 2026, 11)) return null
   return (
     <Alert color="yellow" py="xs" mb="md" title="A locator can block later commits">
-      With a locator, older versions of VyOS reject every later commit that changes interfaces, routes, policies or
-      routing protocols, also another locator. Commit everything else before the locators or together with them. To
+      With a locator, older versions of VyOS reject every later commit that changes interfaces, the firewall, routes,
+      policies or routing protocols, also another locator. Commit everything else before the locators or together with them. To
       change something later, delete all locators in the same commit, and add them again in the next one.
     </Alert>
   )
@@ -172,7 +179,7 @@ function InterfaceForm({ iface, interfaces, onClose }: InterfaceFormProps) {
       toOps={srv6InterfaceToOps}
       nameLabel="Interface"
       namePlaceholder="eth1"
-      nameHint="One to other routers of the SRv6 network. Don't add those to customers or the internet: others could send packets around your firewall rules."
+      nameHint="One to other routers of the SRv6 network."
       nameSuggestions={interfaceNames}
       onClose={onClose}
     >
@@ -246,6 +253,16 @@ function Locators({ locators, warning, loading, emptyParent }: LocatorsProps) {
         </Anchor>{' '}
         and {isisLink} use a locator by its name, also in VRFs.
       </Text>
+      {locators.length > 0 && (
+        <Alert color="yellow" py="xs" mb="md" title="Keep out segments from others">
+          Whoever can send packets to the prefix of a locator can get into the VRFs behind it, on every interface. Drop
+          these packets on the interfaces to customers and the internet, in the raw IPv6 ruleset{' '}
+          <Anchor component={Link} to="/firewall/rulesets/ipv6/raw/prerouting" inherit>
+            Prerouting
+          </Anchor>
+          , with the prefix as destination. The rulesets Input and Forward don&apos;t see them.
+        </Alert>
+      )}
     </>
   )
 }
