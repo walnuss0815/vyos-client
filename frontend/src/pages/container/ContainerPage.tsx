@@ -13,6 +13,7 @@ import {
 } from '../../components/container/ContainerFields'
 import ContainerImageField from '../../components/container/ContainerImageField'
 import ContainerImageUpdateCheck from '../../components/container/ContainerImageUpdateCheck'
+import ContainerLog from '../../components/container/ContainerLog'
 import ContainerStateBadge from '../../components/container/ContainerStateBadge'
 import EntryPage from '../../components/EntryPage'
 import ListField from '../../components/ListField'
@@ -87,6 +88,8 @@ export default function ContainerPage() {
               </Alert>
             )}
             {updateChecks && row.image && <ContainerImageUpdateCheck container={row} isOwn={isOwn} />}
+            {/* The router only has a log once the container is committed, and keeps it when it stops. */}
+            {row.queued !== 'new' && <ContainerLog key={name} name={name} />}
             <SettingsForm
               target={`container ${name}`}
               long

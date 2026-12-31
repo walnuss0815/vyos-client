@@ -9,6 +9,7 @@ import {
   queueDrawer,
   queueSettings,
   resetConfig,
+  setConfig,
   settingsForm,
   tableRow,
   textField,
@@ -18,6 +19,7 @@ import {
 // VyOS allows 11 characters for a network.
 const NETWORK = 'E2ENET'
 const CONTAINER = 'e2e-web'
+const LOG_CONTAINER = 'e2e-log'
 // Nothing can have pulled this, so VyOS warns and doesn't start the container.
 const IMAGE = 'localhost/e2e/none:1.0'
 
@@ -25,6 +27,7 @@ const IMAGE = 'localhost/e2e/none:1.0'
 test.afterEach(() =>
   resetConfig([
     ['container', 'name', CONTAINER],
+    ['container', 'name', LOG_CONTAINER],
     ['container', 'network', NETWORK],
     ['container', 'network', `${NETWORK}2`],
   ]),
@@ -175,6 +178,39 @@ test('creates, changes and deletes a container and its network through real VyOS
   await commitPendingChanges(page)
   await page.goto('/container/containers')
   await expect(page.getByText('No containers yet.')).toBeVisible()
+})
+
+// The router has a log (at least that it is empty) once the container is
+// committed, whether or not it runs.
+test('shows the log of a container that is not running', async ({ page }) => {
+  await setConfig([
+    ['container', 'name', LOG_CONTAINER, 'image', IMAGE],
+    ['container', 'name', LOG_CONTAINER, 'allow-host-networks'],
+  ])
+  await login(page)
+  await page.goto(`/container/containers/${LOG_CONTAINER}`)
+  const form = settingsForm(page, `container ${LOG_CONTAINER}`)
+  await textField(form, 'Description').fill('typed before the log')
+  const log = page.getByRole('region', { name: 'Log', exact: true })
+  await expect(log).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Show log' }).click()
+  await expect(log).toBeVisible()
+  await expect(page.getByText('Failed to load this log.')).toHaveCount(0)
+  await page.getByRole('textbox', { name: 'Search' }).fill('no line has this text')
+  await expect(log).toHaveText('No line contains this text.')
+  await expect(textField(form, 'Description')).toHaveValue('typed before the log')
+
+  // Not committed yet: nothing to read.
+  await page.goto('/container/containers')
+  const drawer = await openDrawer(page, 'Add container')
+  await textField(drawer, 'Name').fill(`${LOG_CONTAINER}-new`)
+  await choiceField(drawer, 'Image').fill(IMAGE)
+  await drawer.getByRole('checkbox', { name: "Share the router's network" }).check()
+  await queueDrawer(drawer)
+  await page.getByRole('link', { name: `${LOG_CONTAINER}-new` }).click()
+  await expect(page.getByRole('heading', { name: `${LOG_CONTAINER}-new` })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Show log' })).toHaveCount(0)
 })
 
 // VyOS reports a failed pull as a success, with the error in the output.

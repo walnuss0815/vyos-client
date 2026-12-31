@@ -183,9 +183,44 @@ describe('ContainerPage', () => {
     )
     await open('cache')
     expect(screen.getByText('New')).toBeInTheDocument()
+    // The router doesn't have it yet.
+    expect(screen.queryByRole('button', { name: 'Show log' })).not.toBeInTheDocument()
     await fill(field('Description'), 'Cache')
     await click('Queue changes')
     expect(queuedOps().at(-1)).toEqual({ op: 'set', path: ['container', 'name', 'cache', 'description'], value: 'Cache' })
+  })
+
+  it('loads the log only on request, and keeps what was typed', async () => {
+    const requested = vi.fn()
+    server.use(
+      http.get('/api/logs', ({ request }) => {
+        requested(new URL(request.url).searchParams.get('container'))
+        return HttpResponse.json({ lines: ['web started', 'web stopped'], truncated: false })
+      }),
+    )
+    await open()
+    await fill(field('Description'), 'Front')
+    expect(requested).not.toHaveBeenCalled()
+
+    await click('Show log')
+    expect(await screen.findByText(/web stopped/)).toBeInTheDocument()
+    expect(requested).toHaveBeenCalledWith('web')
+    // The button stays where it is, and keeps the focus.
+    expect(screen.getByRole('button', { name: 'Show log' })).toHaveFocus()
+    expect(field('Description')).toHaveValue('Front')
+    await fill(screen.getByRole('textbox', { name: 'Search' }), 'started')
+    expect(screen.queryByText(/web stopped/)).not.toBeInTheDocument()
+    expect(screen.getByText(/web started/)).toBeInTheDocument()
+  })
+
+  it('shows a failed log in its section, and the rest stays usable', async () => {
+    server.use(http.get('/api/logs', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
+    await open()
+    await click('Show log')
+    expect(await screen.findByText('Failed to load this log.')).toBeInTheDocument()
+    expect(field('Check command')).toBeEnabled()
+    await click('Delete container web')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
   it('warns on the page of its own container, and before deleting it', async () => {

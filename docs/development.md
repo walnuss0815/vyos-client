@@ -250,6 +250,9 @@ in `frontend/src/components/` and describe their props themselves.
 - `TextView` shows a long text, such as a log or a file. An area with a
   single page has an `AreaLayout` without `tabs`
   ([example](../frontend/src/pages/LogsPage.tsx)).
+- `LogViewer` is a log of the router with search and new lines every 5
+  seconds. The page of a container shows its log with it, loaded with a button
+  ([ContainerLog](../frontend/src/components/container/ContainerLog.tsx)).
 
 **Live state**
 
