@@ -42,6 +42,11 @@ export const HIDDEN = [
     path: 'area-type normal',
     reason: 'it is the default, and the form sets nothing for it',
   })),
+  ...['protocols ospf', 'vrf name * protocols ospf'].map((base) => ({
+    base,
+    path: 'parameters opaque-lsa',
+    reason: 'the page only reads and removes it, and sets `capability opaque`',
+  })),
   ...[OSPFV3_RANGE, `vrf name * ${OSPFV3_RANGE}`].map((base) => ({
     base,
     path: 'advertise',

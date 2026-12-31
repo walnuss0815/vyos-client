@@ -20,127 +20,237 @@ Many options repeat in several places: for each type of interface and its VLANs,
 
 | Area | Options | Covered | Tested | Left out | No page yet | Undecided |
 | --- | --- | --- | --- | --- | --- | --- |
-| Interfaces | 3426 | 1906 | 247 | 0 | 1520 | 0 |
-| Protocols | 1602 | 239 | 73 | 1 | 1362 | 0 |
+| Interfaces | 3426 | 3416 | 322 | 10 | 0 | 0 |
+| Protocols | 1602 | 1592 | 416 | 10 | 0 | 0 |
 | Load Balancing | 115 | 115 | 36 | 0 | 0 | 0 |
-| QoS | 314 | 314 | 46 | 0 | 0 | 0 |
-| High Availability | 82 | 82 | 29 | 0 | 0 | 0 |
+| QoS | 314 | 314 | 48 | 0 | 0 | 0 |
+| High Availability | 82 | 82 | 30 | 0 | 0 | 0 |
 | Firewall | 1936 | 1892 | 188 | 42 | 2 | 0 |
 | NAT | 141 | 141 | 75 | 0 | 0 | 0 |
 | VPN | 435 | 435 | 152 | 0 | 0 | 0 |
-| Policy | 332 | 248 | 83 | 4 | 80 | 0 |
+| Policy | 332 | 324 | 104 | 4 | 4 | 0 |
 | PKI | 37 | 37 | 24 | 0 | 0 | 0 |
-| Service | 1105 | 1099 | 362 | 6 | 0 | 0 |
+| Service | 1105 | 1099 | 363 | 6 | 0 | 0 |
 | Container | 71 | 71 | 42 | 0 | 0 | 0 |
 | System | 365 | 364 | 100 | 1 | 0 | 0 |
 | VPP | 108 | 108 | 0 | 0 | 0 | 0 |
-| **Total** | 10069 | 7051 | 1457 | 54 | 2964 | 0 |
-| **Total without places** | 5328 | 3874 | 1331 | 9 | 1445 | 0 |
+| **Total** | 10069 | 9990 | 1900 | 73 | 6 | 0 |
+| **Total without places** | 5328 | 5303 | 1716 | 21 | 4 | 0 |
 
 ### 2026.11
 
 | Area | Options | Covered | Tested | Left out | No page yet | Undecided |
 | --- | --- | --- | --- | --- | --- | --- |
-| Interfaces | 3418 | 1904 | 247 | 0 | 1514 | 0 |
-| Protocols | 1581 | 239 | 73 | 1 | 1341 | 0 |
+| Interfaces | 3418 | 3408 | 322 | 10 | 0 | 0 |
+| Protocols | 1581 | 1571 | 407 | 10 | 0 | 0 |
 | Load Balancing | 115 | 115 | 36 | 0 | 0 | 0 |
-| QoS | 312 | 312 | 46 | 0 | 0 | 0 |
-| High Availability | 82 | 82 | 29 | 0 | 0 | 0 |
+| QoS | 312 | 312 | 48 | 0 | 0 | 0 |
+| High Availability | 82 | 82 | 30 | 0 | 0 | 0 |
 | Firewall | 1932 | 1888 | 186 | 42 | 2 | 0 |
 | NAT | 141 | 141 | 75 | 0 | 0 | 0 |
 | VPN | 428 | 428 | 145 | 0 | 0 | 0 |
-| Policy | 332 | 248 | 83 | 4 | 80 | 0 |
+| Policy | 332 | 324 | 104 | 4 | 4 | 0 |
 | PKI | 37 | 37 | 24 | 0 | 0 | 0 |
-| Service | 1051 | 1045 | 317 | 6 | 0 | 0 |
+| Service | 1051 | 1045 | 318 | 6 | 0 | 0 |
 | Container | 71 | 71 | 42 | 0 | 0 | 0 |
 | System | 361 | 360 | 97 | 1 | 0 | 0 |
 | VPP | 108 | 108 | 0 | 0 | 0 | 0 |
-| **Total** | 9969 | 6978 | 1400 | 54 | 2937 | 0 |
-| **Total without places** | 5234 | 3801 | 1274 | 9 | 1424 | 0 |
+| **Total** | 9969 | 9890 | 1834 | 73 | 6 | 0 |
+| **Total without places** | 5234 | 5209 | 1650 | 21 | 4 | 0 |
 
 ### 2026.03
 
 | Area | Options | Covered | Tested | Left out | No page yet | Undecided |
 | --- | --- | --- | --- | --- | --- | --- |
-| Interfaces | 3366 | 1898 | 240 | 2 | 1466 | 0 |
-| Protocols | 1563 | 231 | 72 | 1 | 1331 | 0 |
+| Interfaces | 3366 | 3353 | 315 | 13 | 0 | 0 |
+| Protocols | 1563 | 1552 | 399 | 11 | 0 | 0 |
 | Load Balancing | 110 | 110 | 35 | 0 | 0 | 0 |
-| QoS | 319 | 310 | 46 | 0 | 1 | 8 |
-| High Availability | 79 | 79 | 28 | 0 | 0 | 0 |
+| QoS | 319 | 319 | 49 | 0 | 0 | 0 |
+| High Availability | 79 | 79 | 29 | 0 | 0 | 0 |
 | Firewall | 1817 | 1777 | 180 | 38 | 2 | 0 |
 | NAT | 141 | 141 | 75 | 0 | 0 | 0 |
 | VPN | 414 | 414 | 141 | 0 | 0 | 0 |
-| Policy | 327 | 244 | 83 | 4 | 79 | 0 |
+| Policy | 327 | 319 | 104 | 4 | 4 | 0 |
 | PKI | 37 | 37 | 24 | 0 | 0 | 0 |
-| Service | 967 | 955 | 297 | 6 | 6 | 0 |
+| Service | 967 | 955 | 298 | 6 | 6 | 0 |
 | Container | 68 | 68 | 39 | 0 | 0 | 0 |
 | System | 308 | 307 | 89 | 1 | 0 | 0 |
 | VPP | 107 | 107 | 0 | 0 | 0 | 0 |
-| **Total** | 9623 | 6678 | 1349 | 52 | 2885 | 8 |
-| **Total without places** | 5042 | 3604 | 1227 | 10 | 1420 | 8 |
+| **Total** | 9623 | 9538 | 1777 | 73 | 12 | 0 |
+| **Total without places** | 5042 | 5009 | 1596 | 23 | 10 | 0 |
 
 ### 2026.02
 
 | Area | Options | Covered | Tested | Left out | No page yet | Undecided |
 | --- | --- | --- | --- | --- | --- | --- |
-| Interfaces | 3301 | 1842 | 240 | 2 | 1457 | 0 |
-| Protocols | 1551 | 226 | 72 | 1 | 1324 | 0 |
+| Interfaces | 3301 | 3288 | 315 | 13 | 0 | 0 |
+| Protocols | 1551 | 1540 | 396 | 11 | 0 | 0 |
 | Load Balancing | 110 | 110 | 35 | 0 | 0 | 0 |
-| QoS | 319 | 310 | 46 | 0 | 1 | 8 |
-| High Availability | 79 | 79 | 28 | 0 | 0 | 0 |
+| QoS | 319 | 319 | 49 | 0 | 0 | 0 |
+| High Availability | 79 | 79 | 29 | 0 | 0 | 0 |
 | Firewall | 1817 | 1777 | 180 | 38 | 2 | 0 |
 | NAT | 141 | 141 | 75 | 0 | 0 | 0 |
 | VPN | 404 | 404 | 133 | 0 | 0 | 0 |
-| Policy | 327 | 244 | 83 | 4 | 79 | 0 |
+| Policy | 327 | 319 | 104 | 4 | 4 | 0 |
 | PKI | 37 | 37 | 24 | 0 | 0 | 0 |
-| Service | 956 | 944 | 289 | 6 | 6 | 0 |
+| Service | 956 | 944 | 290 | 6 | 6 | 0 |
 | Container | 68 | 68 | 39 | 0 | 0 | 0 |
 | System | 308 | 307 | 89 | 1 | 0 | 0 |
 | VPP | 179 | 0 | 0 | 0 | 179 | 0 |
-| **Total** | 9597 | 6489 | 1333 | 52 | 3048 | 8 |
-| **Total without places** | 5077 | 3467 | 1211 | 10 | 1592 | 8 |
+| **Total** | 9597 | 9333 | 1758 | 73 | 191 | 0 |
+| **Total without places** | 5077 | 4865 | 1577 | 23 | 189 | 0 |
 
 ### 2025.11
 
 | Area | Options | Covered | Tested | Left out | No page yet | Undecided |
 | --- | --- | --- | --- | --- | --- | --- |
-| Interfaces | 3264 | 1814 | 238 | 2 | 1448 | 0 |
-| Protocols | 1540 | 226 | 72 | 1 | 1313 | 0 |
+| Interfaces | 3264 | 3251 | 311 | 13 | 0 | 0 |
+| Protocols | 1540 | 1529 | 387 | 11 | 0 | 0 |
 | Load Balancing | 110 | 110 | 35 | 0 | 0 | 0 |
-| QoS | 319 | 310 | 46 | 0 | 1 | 8 |
-| High Availability | 79 | 79 | 28 | 0 | 0 | 0 |
+| QoS | 319 | 319 | 49 | 0 | 0 | 0 |
+| High Availability | 79 | 79 | 29 | 0 | 0 | 0 |
 | Firewall | 1813 | 1773 | 176 | 38 | 2 | 0 |
 | NAT | 131 | 131 | 74 | 0 | 0 | 0 |
 | VPN | 402 | 402 | 132 | 0 | 0 | 0 |
-| Policy | 327 | 244 | 83 | 4 | 79 | 0 |
+| Policy | 327 | 319 | 104 | 4 | 4 | 0 |
 | PKI | 37 | 37 | 24 | 0 | 0 | 0 |
-| Service | 948 | 934 | 284 | 6 | 8 | 0 |
+| Service | 948 | 935 | 285 | 6 | 7 | 0 |
 | Container | 64 | 64 | 37 | 0 | 0 | 0 |
 | System | 304 | 303 | 89 | 1 | 0 | 0 |
 | VPP | 174 | 0 | 0 | 0 | 174 | 0 |
-| **Total** | 9512 | 6427 | 1318 | 52 | 3025 | 8 |
-| **Total without places** | 5001 | 3405 | 1196 | 10 | 1578 | 8 |
+| **Total** | 9512 | 9252 | 1732 | 73 | 187 | 0 |
+| **Total without places** | 5001 | 4793 | 1553 | 23 | 185 | 0 |
 
-## Used by the app, but missing in a version
+## Hidden in a version
 
-**Missing in rolling, 2026.11**: Newer versions call it `snmp trap`, and the page sets that.
+The app only shows what the router has. These options have a field, but the version lacks them, so the app hides the field there.
 
-- `high-availability vrrp snmp`
+<details>
 
-**Missing in rolling, 2026.11**: Older versions call it so, newer ones `password`. The page takes the name that the version has.
+<summary>rolling: 14 hidden (15 places)</summary>
+
+**Interfaces**
 
 - `interfaces wireless <v> security wpa passphrase`
 
-**Missing in rolling, 2026.11**: Newer versions have a name and settings for each destination. The page has a form for both.
+**Protocols**
+
+- `protocols ospf parameters rfc1583-compatibility` (2 places)
+
+**QoS**
+
+- `qos policy cake <v> flow-isolation blind`
+- `qos policy cake <v> flow-isolation dst-host`
+- `qos policy cake <v> flow-isolation dual-dst-host`
+- `qos policy cake <v> flow-isolation dual-src-host`
+- `qos policy cake <v> flow-isolation flow`
+- `qos policy cake <v> flow-isolation host`
+- `qos policy cake <v> flow-isolation nat`
+- `qos policy cake <v> flow-isolation src-host`
+- `qos policy cake <v> flow-isolation triple-isolate`
+
+**High Availability**
+
+- `high-availability vrrp snmp`
+
+**Service**
+
+- `service ssh ciphers`
+
+**System**
 
 - `system config-management commit-archive location`
 
-**Missing in 2026.11, 2026.03, 2026.02**: No reason recorded yet: possibly a known problem of the form
+</details>
 
+<details>
+
+<summary>2026.11: 108 hidden (115 places)</summary>
+
+**Interfaces**
+
+- `interfaces ethernet <v> switchdev`
+- `interfaces openvpn <v> ip-version`
+- `interfaces wireless <v> security wpa passphrase`
+
+**Protocols**
+
+- `protocols bgp address-family ipv6-unicast redistribute table <v>` (2 places)
+- `protocols bgp address-family ipv6-unicast redistribute table <v> metric` (2 places)
+- `protocols bgp address-family ipv6-unicast redistribute table <v> route-map` (2 places)
+- `protocols bgp bmp target <v> source-interface` (2 places)
+- `protocols bgp neighbor <v> address-family link-state` (2 places)
+- `protocols bgp peer-group <v> address-family link-state` (2 places)
+- `protocols ospf parameters rfc1583-compatibility` (2 places)
+- `protocols segment-routing traffic-engineering database-import-protocol isis`
+- `protocols segment-routing traffic-engineering database-import-protocol ospf`
+- `protocols segment-routing traffic-engineering segment-list <v>`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v>`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> mpls label`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai adjacency ipv4 destination-identifier`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai adjacency ipv4 source-identifier`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai adjacency ipv6 destination-identifier`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai adjacency ipv6 source-identifier`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv4 prefix-identifier <v>`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv4 prefix-identifier <v> algorithm spf`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv4 prefix-identifier <v> algorithm strict-spf`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv6 prefix-identifier <v>`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv6 prefix-identifier <v> algorithm spf`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv6 prefix-identifier <v> algorithm strict-spf`
+
+**QoS**
+
+- `qos policy cake <v> ack-filter aggressive`
+- `qos policy cake <v> flow-isolation blind`
+- `qos policy cake <v> flow-isolation dst-host`
+- `qos policy cake <v> flow-isolation dual-dst-host`
+- `qos policy cake <v> flow-isolation dual-src-host`
+- `qos policy cake <v> flow-isolation flow`
+- `qos policy cake <v> flow-isolation host`
+- `qos policy cake <v> flow-isolation nat`
+- `qos policy cake <v> flow-isolation src-host`
+- `qos policy cake <v> flow-isolation triple-isolate`
+- `qos policy cake <v> no-split-gso`
+
+**High Availability**
+
+- `high-availability vrrp snmp`
+
+**Firewall**
+
+- `firewall global-options geoip source-address`
+- `firewall global-options geoip vrf`
 - `firewall global-options state-policy offload offload-target`
 - `firewall group remote-group <v> interval`
-- `interfaces ethernet <v> switchdev`
+
+**VPN**
+
+- `vpn ipsec options dos-protection block-threshold`
+- `vpn ipsec options dos-protection cookie-threshold`
+- `vpn ipsec options dos-protection cookie-threshold-per-peer`
+- `vpn ipsec options dos-protection half-open-timeout`
+- `vpn ipsec options dos-protection init-limit-half-open`
+- `vpn ipsec options dos-protection init-limit-job-load`
+- `vpn ipsec options threads`
+
+**Service**
+
 - `service config-sync exclude-path`
+- `service dns forwarding minimum-ttl-override`
+- `service dns forwarding nothing-below-nxdomain`
+- `service dns forwarding ttl-percent`
+- `service https api rest authentication expiration`
+- `service https api rest authentication oidc audience`
+- `service https api rest authentication oidc issuer`
+- `service https api rest authentication oidc jwks-url`
+- `service https api rest authentication secret-length`
+- `service https certificates verify-client`
+- `service monitoring telegraf prometheus input <v>`
+- `service monitoring telegraf prometheus input <v> insecure`
+- `service monitoring telegraf prometheus input <v> password`
+- `service monitoring telegraf prometheus input <v> url`
+- `service monitoring telegraf prometheus input <v> username`
+- `service ssh ciphers`
 - `service stunnel client <v>`
 - `service stunnel client <v> connect address`
 - `service stunnel client <v> connect port`
@@ -181,47 +291,99 @@ Many options repeat in several places: for each type of interface and its VLANs,
 - `service suricata port-group <v> group`
 - `service suricata port-group <v> port`
 
-**Missing in 2026.11, 2026.03, 2026.02, 2025.11**: New in rolling after VyOS 2026.11. The form says that older versions do not have it.
+**System**
 
-- `firewall global-options geoip source-address`
-- `firewall global-options geoip vrf`
-- `interfaces openvpn <v> ip-version`
-- `qos policy cake <v> ack-filter aggressive`
-- `qos policy cake <v> no-split-gso`
-- `service dns forwarding minimum-ttl-override`
-- `service dns forwarding nothing-below-nxdomain`
-- `service dns forwarding ttl-percent`
-- `service https api rest authentication oidc audience`
-- `service https api rest authentication oidc issuer`
-- `service https api rest authentication oidc jwks-url`
-- `service https certificates verify-client`
-- `service monitoring telegraf prometheus input <v>`
-- `service monitoring telegraf prometheus input <v> insecure`
-- `service monitoring telegraf prometheus input <v> password`
-- `service monitoring telegraf prometheus input <v> url`
-- `service monitoring telegraf prometheus input <v> username`
+- `system config-management commit-archive location`
 - `system login operator-group <v>`
 - `system login operator-group <v> command-policy allow`
 - `system login user <v> operator group`
 - `system option fips`
-- `vpn ipsec options dos-protection block-threshold`
-- `vpn ipsec options dos-protection cookie-threshold`
-- `vpn ipsec options dos-protection cookie-threshold-per-peer`
-- `vpn ipsec options dos-protection half-open-timeout`
-- `vpn ipsec options dos-protection init-limit-half-open`
-- `vpn ipsec options dos-protection init-limit-job-load`
-- `vpn ipsec options threads`
 
-**Missing in 2026.11, 2026.03, 2026.02, 2025.11**: No reason recorded yet: possibly a known problem of the form
+</details>
 
-- `service https api rest authentication expiration`
-- `service https api rest authentication secret-length`
+<details>
 
-**Missing in 2026.03**: No reason recorded yet: possibly a known problem of the form
+<summary>2026.03: 318 hidden (467 places)</summary>
 
+**Interfaces**
+
+- `interfaces bridge <v> member interface <v> disable-learning`
+- `interfaces ethernet <v> offload rx`
+- `interfaces ethernet <v> switchdev`
+- `interfaces openvpn <v> ip-version`
+- `interfaces openvpn <v> mtu`
+- `interfaces pseudo-ethernet <v> anycast-gateway`
 - `interfaces vpp loopback <v> mac`
+- `interfaces vxlan <v> gbp`
+- `interfaces wireless <v> security wpa password`
 
-**Missing in 2026.03, 2026.02**: No reason recorded yet: possibly a known problem of the form
+**Protocols**
+
+- `protocols bgp address-family ipv6-unicast redistribute table <v>` (2 places)
+- `protocols bgp address-family ipv6-unicast redistribute table <v> metric` (2 places)
+- `protocols bgp address-family ipv6-unicast redistribute table <v> route-map` (2 places)
+- `protocols bgp address-family ipv6-unicast route-map vrf import` (2 places)
+- `protocols bgp bmp target <v> source-interface` (2 places)
+- `protocols bgp interface <v> mpls l3vpn-multi-domain-switching` (2 places)
+- `protocols bgp neighbor <v> address-family link-state` (2 places)
+- `protocols bgp neighbor <v> bfd strict hold-time` (2 places)
+- `protocols bgp parameters as-notation` (2 places)
+- `protocols bgp parameters input-queue-limit`
+- `protocols bgp parameters output-queue-limit`
+- `protocols bgp parameters update-delay establish-wait` (2 places)
+- `protocols bgp parameters update-delay max-delay` (2 places)
+- `protocols bgp peer-group <v> address-family link-state` (2 places)
+- `protocols bgp peer-group <v> bfd strict hold-time` (2 places)
+- `protocols isis distribute link-state` (2 places)
+- `protocols ospf compatible rfc1583` (2 places)
+- `protocols ospf compatible rfc7474` (2 places)
+- `protocols segment-routing traffic-engineering database-import-protocol isis`
+- `protocols segment-routing traffic-engineering database-import-protocol ospf`
+- `protocols segment-routing traffic-engineering segment-list <v>`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v>`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> mpls label`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai adjacency ipv4 destination-identifier`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai adjacency ipv4 source-identifier`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai adjacency ipv6 destination-identifier`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai adjacency ipv6 source-identifier`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv4 prefix-identifier <v>`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv4 prefix-identifier <v> algorithm spf`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv4 prefix-identifier <v> algorithm strict-spf`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv6 prefix-identifier <v>`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv6 prefix-identifier <v> algorithm spf`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv6 prefix-identifier <v> algorithm strict-spf`
+- `protocols static route <v> blackhole disable` (2 places)
+- `protocols static route <v> reject disable` (2 places)
+- `protocols static route6 <v> blackhole disable` (2 places)
+- `protocols static route6 <v> reject disable` (2 places)
+- `protocols static table <v> route <v> blackhole disable`
+- `protocols static table <v> route <v> reject disable`
+- `protocols static table <v> route6 <v> blackhole disable`
+- `protocols static table <v> route6 <v> reject disable`
+
+**Load Balancing**
+
+- `load-balancing haproxy backend <v> http-server-close`
+- `load-balancing haproxy backend <v> ssl checks-only`
+- `load-balancing haproxy backend <v> timeout tunnel`
+- `load-balancing haproxy timeout tunnel`
+- `load-balancing wan only-default-route`
+
+**QoS**
+
+- `qos policy cake <v> ack-filter aggressive`
+- `qos policy cake <v> flow-isolation`
+- `qos policy cake <v> flow-isolation-nat`
+- `qos policy cake <v> no-split-gso`
+
+**High Availability**
+
+- `high-availability vrrp group <v> health-check timeout`
+- `high-availability vrrp snmp trap`
+- `high-availability vrrp sync-group <v> health-check timeout`
+- `service conntrack-sync purge-timeout`
+
+**Firewall**
 
 - `firewall <v> disable-conntrack` (6 places)
 - `firewall <v> rule <v> destination geoip asn` (12 places)
@@ -231,6 +393,10 @@ Many options repeat in several places: for each type of interface and its VLANs,
 - `firewall <v> rule <v> last-used` (17 places)
 - `firewall <v> rule <v> source geoip asn` (12 places)
 - `firewall <v> rule <v> source mac-address-mask` (15 places)
+- `firewall global-options geoip source-address`
+- `firewall global-options geoip vrf`
+- `firewall global-options state-policy offload offload-target`
+- `firewall group remote-group <v> interval`
 - `firewall ipv6 forward filter rule <v> destination group remote-group`
 - `firewall ipv6 forward filter rule <v> source group remote-group`
 - `firewall ipv6 input filter rule <v> destination group remote-group`
@@ -239,96 +405,98 @@ Many options repeat in several places: for each type of interface and its VLANs,
 - `firewall ipv6 name <v> rule <v> source group remote-group`
 - `firewall ipv6 output filter rule <v> destination group remote-group`
 - `firewall ipv6 output filter rule <v> source group remote-group`
-- `interfaces bridge <v> member interface <v> disable-learning`
-- `interfaces ethernet <v> offload rx`
-- `interfaces pseudo-ethernet <v> anycast-gateway`
-- `interfaces vxlan <v> gbp`
+- `firewall zone <v> default-firewall ipv6-name`
+- `firewall zone <v> default-firewall name`
+
+**VPN**
+
+- `vpn ipsec esp-group <v> proposal <v> esn`
+- `vpn ipsec ike-group <v> proposal <v> esn`
+- `vpn ipsec options dos-protection block-threshold`
+- `vpn ipsec options dos-protection cookie-threshold`
+- `vpn ipsec options dos-protection cookie-threshold-per-peer`
+- `vpn ipsec options dos-protection half-open-timeout`
+- `vpn ipsec options dos-protection init-limit-half-open`
+- `vpn ipsec options dos-protection init-limit-job-load`
+- `vpn ipsec options threads`
+- `vpn ipsec site-to-site peer <v> unique`
+- `vpn l2tp remote-access authentication radius message-authenticator include-access-request`
+- `vpn l2tp remote-access authentication radius message-authenticator require-access-response`
+- `vpn l2tp remote-access ppp-options ipv6-peer-interface-id-secret`
+- `vpn openconnect script connect`
+- `vpn openconnect script disconnect`
+- `vpn pptp remote-access authentication radius message-authenticator include-access-request`
+- `vpn pptp remote-access authentication radius message-authenticator require-access-response`
+- `vpn pptp remote-access ppp-options ipv6-peer-interface-id-secret`
+- `vpn sstp authentication radius message-authenticator include-access-request`
+- `vpn sstp authentication radius message-authenticator require-access-response`
+- `vpn sstp ppp-options ipv6-peer-interface-id-secret`
+
+**Policy**
+
 - `policy route <v> rule <v> destination geoip asn`
 - `policy route <v> rule <v> source geoip asn`
+- `policy route-map <v> rule <v> match source-peer`
 - `policy route6 <v> rule <v> destination geoip asn`
 - `policy route6 <v> rule <v> source geoip asn`
-- `service dhcp-server client-class <v> hostname substring value`
-- `service dhcp-server client-class <v> hostname value`
-- `service dhcp-server client-class <v> option bootfile-name`
-- `service dhcp-server client-class <v> option bootfile-server`
-- `service dhcp-server client-class <v> option bootfile-size`
-- `service dhcp-server client-class <v> option captive-portal`
-- `service dhcp-server client-class <v> option capwap-controller`
-- `service dhcp-server client-class <v> option client-prefix-length`
-- `service dhcp-server client-class <v> option default-router`
-- `service dhcp-server client-class <v> option domain-name`
-- `service dhcp-server client-class <v> option domain-search`
-- `service dhcp-server client-class <v> option interface-mtu`
-- `service dhcp-server client-class <v> option ip-forwarding`
-- `service dhcp-server client-class <v> option ipv6-only-preferred`
-- `service dhcp-server client-class <v> option name-server`
-- `service dhcp-server client-class <v> option ntp-server`
-- `service dhcp-server client-class <v> option pop-server`
-- `service dhcp-server client-class <v> option server-identifier`
-- `service dhcp-server client-class <v> option smtp-server`
-- `service dhcp-server client-class <v> option static-route <v>`
-- `service dhcp-server client-class <v> option static-route <v> next-hop`
-- `service dhcp-server client-class <v> option tftp-server-name`
-- `service dhcp-server client-class <v> option time-offset`
-- `service dhcp-server client-class <v> option time-server`
-- `service dhcp-server client-class <v> option time-zone`
-- `service dhcp-server client-class <v> option vendor-option ubiquiti unifi-controller`
-- `service dhcp-server client-class <v> option wins-server`
-- `service dhcp-server client-class <v> option wpad-url`
-- `service dhcp-server client-class <v> vendor-class-id substring value`
-- `service dhcp-server client-class <v> vendor-class-id value`
+
+**Service**
+
+- `service config-sync exclude-path`
+- `service dhcp-server client-class <v> hostname substring value` (2 places)
+- `service dhcp-server client-class <v> hostname value` (2 places)
+- `service dhcp-server client-class <v> option bootfile-name` (2 places)
+- `service dhcp-server client-class <v> option bootfile-server` (2 places)
+- `service dhcp-server client-class <v> option bootfile-size` (2 places)
+- `service dhcp-server client-class <v> option captive-portal` (2 places)
+- `service dhcp-server client-class <v> option capwap-controller` (2 places)
+- `service dhcp-server client-class <v> option client-prefix-length` (2 places)
+- `service dhcp-server client-class <v> option default-router` (2 places)
+- `service dhcp-server client-class <v> option domain-name` (2 places)
+- `service dhcp-server client-class <v> option domain-search` (2 places)
+- `service dhcp-server client-class <v> option interface-mtu` (2 places)
+- `service dhcp-server client-class <v> option ip-forwarding` (2 places)
+- `service dhcp-server client-class <v> option ipv6-only-preferred` (2 places)
+- `service dhcp-server client-class <v> option name-server` (2 places)
+- `service dhcp-server client-class <v> option ntp-server` (2 places)
+- `service dhcp-server client-class <v> option pop-server` (2 places)
+- `service dhcp-server client-class <v> option server-identifier` (2 places)
+- `service dhcp-server client-class <v> option smtp-server` (2 places)
+- `service dhcp-server client-class <v> option static-route <v>` (2 places)
+- `service dhcp-server client-class <v> option static-route <v> next-hop` (2 places)
+- `service dhcp-server client-class <v> option tftp-server-name` (2 places)
+- `service dhcp-server client-class <v> option time-offset` (2 places)
+- `service dhcp-server client-class <v> option time-server` (2 places)
+- `service dhcp-server client-class <v> option time-zone` (2 places)
+- `service dhcp-server client-class <v> option vendor-option ubiquiti unifi-controller` (2 places)
+- `service dhcp-server client-class <v> option wins-server` (2 places)
+- `service dhcp-server client-class <v> option wpad-url` (2 places)
+- `service dhcp-server client-class <v> vendor-class-id substring value` (2 places)
+- `service dhcp-server client-class <v> vendor-class-id value` (2 places)
+- `service dhcp-server log-level` (2 places)
+- `service dhcpv6-server log-level` (2 places)
+- `service dhcpv6-server shared-network-name <v> option time-zone` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> option time-zone` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option time-zone` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option time-zone` (2 places)
+- `service dns forwarding minimum-ttl-override`
+- `service dns forwarding nothing-below-nxdomain`
+- `service dns forwarding options security-status-poll-domain`
+- `service dns forwarding recursion-exclude-address`
+- `service dns forwarding ttl-percent`
+- `service https api rest authentication expiration`
+- `service https api rest authentication oidc audience`
+- `service https api rest authentication oidc issuer`
+- `service https api rest authentication oidc jwks-url`
+- `service https api rest authentication secret-length`
+- `service https certificates verify-client`
+- `service ipoe-server authentication radius message-authenticator include-access-request`
+- `service ipoe-server authentication radius message-authenticator require-access-response`
 - `service ipoe-server idle-timeout`
 - `service ipoe-server lease-time`
 - `service ipoe-server max-lease-time`
 - `service ipoe-server rebind-time`
 - `service ipoe-server renew-time`
-- `service monitoring telegraf agent collection-jitter`
-- `service monitoring telegraf agent debug`
-- `service monitoring telegraf agent flush-interval`
-- `service monitoring telegraf agent flush-jitter`
-- `service monitoring telegraf agent interval`
-- `service monitoring telegraf frr-metrics`
-- `service monitoring telegraf global-tag <v>`
-- `service monitoring telegraf global-tag <v> value`
-- `service monitoring telegraf influxdb tls ca-certificate`
-- `service monitoring telegraf influxdb tls certificate`
-- `service monitoring telegraf influxdb tls insecure`
-- `service monitoring telegraf influxdb tls server-name`
-
-**Missing in 2026.03, 2026.02, 2025.11**: New in VyOS 2026.11. The form says that older versions do not have it.
-
-- `container name <v> allow-host-cgroups`
-- `container name <v> stop-timeout`
-- `container name <v> tmpfs <v> chown`
-- `firewall zone <v> default-firewall ipv6-name`
-- `firewall zone <v> default-firewall name`
-- `high-availability vrrp group <v> health-check timeout`
-- `high-availability vrrp sync-group <v> health-check timeout`
-- `interfaces openvpn <v> mtu`
-- `load-balancing haproxy backend <v> http-server-close`
-- `load-balancing haproxy backend <v> ssl checks-only`
-- `load-balancing haproxy backend <v> timeout tunnel`
-- `load-balancing haproxy timeout tunnel`
-- `load-balancing wan only-default-route`
-- `protocols static route <v> blackhole disable`
-- `protocols static route <v> reject disable`
-- `protocols static route6 <v> blackhole disable`
-- `protocols static route6 <v> reject disable`
-- `protocols static table <v> route <v> blackhole disable`
-- `protocols static table <v> route <v> reject disable`
-- `protocols static table <v> route6 <v> blackhole disable`
-- `protocols static table <v> route6 <v> reject disable`
-- `service conntrack-sync purge-timeout`
-- `service dhcp-server log-level`
-- `service dhcpv6-server log-level`
-- `service dhcpv6-server shared-network-name <v> option time-zone`
-- `service dhcpv6-server shared-network-name <v> subnet <v> option time-zone`
-- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option time-zone`
-- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option time-zone`
-- `service dns forwarding options security-status-poll-domain`
-- `service dns forwarding recursion-exclude-address`
-- `service ipoe-server authentication radius message-authenticator include-access-request`
-- `service ipoe-server authentication radius message-authenticator require-access-response`
 - `service monitoring prometheus frr-exporter collector bgp accept-filtered-prefixes`
 - `service monitoring prometheus frr-exporter collector bgp advertised-prefixes`
 - `service monitoring prometheus frr-exporter collector bgp peer-description`
@@ -342,12 +510,31 @@ Many options repeat in several places: for each type of interface and its VLANs,
 - `service monitoring prometheus vpp-exporter port`
 - `service monitoring prometheus vpp-exporter stat-group`
 - `service monitoring prometheus vpp-exporter vrf`
+- `service monitoring telegraf agent collection-jitter`
+- `service monitoring telegraf agent debug`
+- `service monitoring telegraf agent flush-interval`
+- `service monitoring telegraf agent flush-jitter`
+- `service monitoring telegraf agent interval`
+- `service monitoring telegraf frr-metrics`
+- `service monitoring telegraf global-tag <v>`
+- `service monitoring telegraf global-tag <v> value`
+- `service monitoring telegraf influxdb tls ca-certificate`
+- `service monitoring telegraf influxdb tls certificate`
+- `service monitoring telegraf influxdb tls insecure`
+- `service monitoring telegraf influxdb tls server-name`
+- `service monitoring telegraf prometheus input <v>`
+- `service monitoring telegraf prometheus input <v> insecure`
+- `service monitoring telegraf prometheus input <v> password`
+- `service monitoring telegraf prometheus input <v> url`
+- `service monitoring telegraf prometheus input <v> username`
+- `service monitoring zabbix-agent vrf`
 - `service ntp local-stratum`
 - `service ntp ptp port`
 - `service ntp server <v> extfield-f323`
 - `service ntp server <v> interleave`
 - `service ntp server <v> maxpoll`
 - `service ntp server <v> minpoll`
+- `service ntp server <v> presend`
 - `service ntp server <v> ptp`
 - `service ntp source-address`
 - `service ntp source-interface`
@@ -360,47 +547,54 @@ Many options repeat in several places: for each type of interface and its VLANs,
 - `service router-advert interface <v> no-flush-dnssl`
 - `service router-advert interface <v> no-flush-name-server`
 - `service router-advert interface <v> no-remove-on-exit`
-- `system config-management commit-archive vrf`
-- `system console device <v> kernel`
-- `system frr watchfrr-timeout`
-- `system option kdump dump-path`
-- `system option kdump memory`
-- `system watchdog module`
-- `system watchdog reboot-timeout`
-- `system watchdog shutdown-timeout`
-- `system watchdog timeout`
-- `vpn ipsec esp-group <v> proposal <v> esn`
-- `vpn ipsec ike-group <v> proposal <v> esn`
-- `vpn ipsec site-to-site peer <v> unique`
-- `vpn l2tp remote-access authentication radius message-authenticator include-access-request`
-- `vpn l2tp remote-access authentication radius message-authenticator require-access-response`
-- `vpn l2tp remote-access ppp-options ipv6-peer-interface-id-secret`
-- `vpn openconnect script connect`
-- `vpn openconnect script disconnect`
-- `vpn pptp remote-access authentication radius message-authenticator include-access-request`
-- `vpn pptp remote-access authentication radius message-authenticator require-access-response`
-- `vpn pptp remote-access ppp-options ipv6-peer-interface-id-secret`
-- `vpn sstp authentication radius message-authenticator include-access-request`
-- `vpn sstp authentication radius message-authenticator require-access-response`
-- `vpn sstp ppp-options ipv6-peer-interface-id-secret`
-- `vpp settings resource-allocation memory stats per-node-counters`
+- `service ssh ciphers`
+- `service stunnel client <v>`
+- `service stunnel client <v> connect address`
+- `service stunnel client <v> connect port`
+- `service stunnel client <v> listen address`
+- `service stunnel client <v> listen port`
+- `service stunnel client <v> options authentication`
+- `service stunnel client <v> options domain`
+- `service stunnel client <v> options host address`
+- `service stunnel client <v> options host port`
+- `service stunnel client <v> options password`
+- `service stunnel client <v> options username`
+- `service stunnel client <v> protocol`
+- `service stunnel client <v> psk <v>`
+- `service stunnel client <v> psk <v> id`
+- `service stunnel client <v> psk <v> secret`
+- `service stunnel client <v> ssl ca-certificate`
+- `service stunnel client <v> ssl certificate`
+- `service stunnel log level`
+- `service stunnel server <v>`
+- `service stunnel server <v> connect address`
+- `service stunnel server <v> connect port`
+- `service stunnel server <v> listen address`
+- `service stunnel server <v> listen port`
+- `service stunnel server <v> protocol`
+- `service stunnel server <v> psk <v>`
+- `service stunnel server <v> psk <v> id`
+- `service stunnel server <v> psk <v> secret`
+- `service stunnel server <v> ssl ca-certificate`
+- `service stunnel server <v> ssl certificate`
+- `service suricata address-group <v>`
+- `service suricata address-group <v> address`
+- `service suricata address-group <v> group`
+- `service suricata interface`
+- `service suricata log eve filename`
+- `service suricata log eve filetype`
+- `service suricata log eve type`
+- `service suricata port-group <v>`
+- `service suricata port-group <v> group`
+- `service suricata port-group <v> port`
 
-**Missing in 2026.03, 2026.02, 2025.11**: Older versions have it under another name, which the page doesn't know. The form says that they don't have it.
+**Container**
 
-- `high-availability vrrp snmp trap`
-- `qos policy cake <v> flow-isolation-nat`
+- `container name <v> allow-host-cgroups`
+- `container name <v> stop-timeout`
+- `container name <v> tmpfs <v> chown`
 
-**Missing in 2026.03, 2026.02, 2025.11**: Older versions call it `passphrase`. The page takes the name that the version has.
-
-- `interfaces wireless <v> security wpa password`
-
-**Missing in 2026.03, 2026.02, 2025.11**: No reason recorded yet: possibly a known problem of the form
-
-- `qos policy cake <v> flow-isolation`
-- `service monitoring zabbix-agent vrf`
-- `service ntp server <v> presend`
-
-**Missing in 2026.03, 2026.02, 2025.11**: Older versions only have an address for each destination. The page then shows a form for that.
+**System**
 
 - `system config-management commit-archive location <v>`
 - `system config-management commit-archive location <v> ftp authentication password`
@@ -447,9 +641,38 @@ Many options repeat in several places: for each type of interface and its VLANs,
 - `system config-management commit-archive location <v> tftp path`
 - `system config-management commit-archive location <v> tftp port`
 - `system config-management commit-archive location <v> tftp server`
+- `system config-management commit-archive vrf`
+- `system console device <v> kernel`
+- `system frr watchfrr-timeout`
+- `system login operator-group <v>`
+- `system login operator-group <v> command-policy allow`
+- `system login user <v> operator group`
+- `system option fips`
+- `system option kdump dump-path`
+- `system option kdump memory`
+- `system watchdog module`
+- `system watchdog reboot-timeout`
+- `system watchdog shutdown-timeout`
+- `system watchdog timeout`
 
-**Missing in 2026.02, 2025.11**: The pages of VPP need VyOS 2026.03 or newer. On older versions they only say so.
+**VPP**
 
+- `vpp settings resource-allocation memory stats per-node-counters`
+
+</details>
+
+<details>
+
+<summary>2026.02: 474 hidden (632 places)</summary>
+
+**Interfaces**
+
+- `interfaces bridge <v> member interface <v> disable-learning`
+- `interfaces ethernet <v> offload rx`
+- `interfaces ethernet <v> switchdev`
+- `interfaces openvpn <v> ip-version`
+- `interfaces openvpn <v> mtu`
+- `interfaces pseudo-ethernet <v> anycast-gateway`
 - `interfaces vpp bonding <v>`
 - `interfaces vpp bonding <v> address`
 - `interfaces vpp bonding <v> description`
@@ -507,6 +730,382 @@ Many options repeat in several places: for each type of interface and its VLANs,
 - `interfaces vpp xconnect <v> description`
 - `interfaces vpp xconnect <v> disable`
 - `interfaces vpp xconnect <v> member interface`
+- `interfaces vxlan <v> gbp`
+- `interfaces wireless <v> security wpa password`
+
+**Protocols**
+
+- `protocols bgp address-family ipv6-unicast redistribute table <v>` (2 places)
+- `protocols bgp address-family ipv6-unicast redistribute table <v> metric` (2 places)
+- `protocols bgp address-family ipv6-unicast redistribute table <v> route-map` (2 places)
+- `protocols bgp address-family ipv6-unicast route-map vrf import` (2 places)
+- `protocols bgp bmp target <v> source-interface` (2 places)
+- `protocols bgp interface <v> mpls l3vpn-multi-domain-switching` (2 places)
+- `protocols bgp neighbor <v> address-family link-state` (2 places)
+- `protocols bgp neighbor <v> bfd strict hold-time` (2 places)
+- `protocols bgp parameters as-notation` (2 places)
+- `protocols bgp parameters input-queue-limit`
+- `protocols bgp parameters output-queue-limit`
+- `protocols bgp parameters update-delay establish-wait` (2 places)
+- `protocols bgp parameters update-delay max-delay` (2 places)
+- `protocols bgp peer-group <v> address-family link-state` (2 places)
+- `protocols bgp peer-group <v> bfd strict hold-time` (2 places)
+- `protocols isis distribute link-state` (2 places)
+- `protocols isis segment-routing srv6 interface` (2 places)
+- `protocols isis segment-routing srv6 node-msd max-end-d` (2 places)
+- `protocols isis segment-routing srv6 node-msd max-end-pop` (2 places)
+- `protocols isis segment-routing srv6 node-msd max-h-encaps` (2 places)
+- `protocols isis segment-routing srv6 node-msd max-segs-left` (2 places)
+- `protocols ospf area <v> virtual-link <v> authentication null` (2 places)
+- `protocols ospf compatible rfc1583` (2 places)
+- `protocols ospf compatible rfc7474` (2 places)
+- `protocols ospf interface <v> authentication null` (2 places)
+- `protocols segment-routing srv6 encapsulation source-address`
+- `protocols segment-routing traffic-engineering database-import-protocol isis`
+- `protocols segment-routing traffic-engineering database-import-protocol ospf`
+- `protocols segment-routing traffic-engineering segment-list <v>`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v>`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> mpls label`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai adjacency ipv4 destination-identifier`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai adjacency ipv4 source-identifier`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai adjacency ipv6 destination-identifier`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai adjacency ipv6 source-identifier`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv4 prefix-identifier <v>`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv4 prefix-identifier <v> algorithm spf`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv4 prefix-identifier <v> algorithm strict-spf`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv6 prefix-identifier <v>`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv6 prefix-identifier <v> algorithm spf`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv6 prefix-identifier <v> algorithm strict-spf`
+- `protocols static route <v> blackhole disable` (2 places)
+- `protocols static route <v> interface <v> segments` (2 places)
+- `protocols static route <v> next-hop <v> segments` (2 places)
+- `protocols static route <v> reject disable` (2 places)
+- `protocols static route6 <v> blackhole disable` (2 places)
+- `protocols static route6 <v> reject disable` (2 places)
+- `protocols static table <v> route <v> blackhole disable`
+- `protocols static table <v> route <v> interface <v> segments`
+- `protocols static table <v> route <v> next-hop <v> segments`
+- `protocols static table <v> route <v> reject disable`
+- `protocols static table <v> route6 <v> blackhole disable`
+- `protocols static table <v> route6 <v> reject disable`
+
+**Load Balancing**
+
+- `load-balancing haproxy backend <v> http-server-close`
+- `load-balancing haproxy backend <v> ssl checks-only`
+- `load-balancing haproxy backend <v> timeout tunnel`
+- `load-balancing haproxy timeout tunnel`
+- `load-balancing wan only-default-route`
+
+**QoS**
+
+- `qos policy cake <v> ack-filter aggressive`
+- `qos policy cake <v> flow-isolation`
+- `qos policy cake <v> flow-isolation-nat`
+- `qos policy cake <v> no-split-gso`
+
+**High Availability**
+
+- `high-availability vrrp group <v> health-check timeout`
+- `high-availability vrrp snmp trap`
+- `high-availability vrrp sync-group <v> health-check timeout`
+- `service conntrack-sync purge-timeout`
+
+**Firewall**
+
+- `firewall <v> disable-conntrack` (6 places)
+- `firewall <v> rule <v> destination geoip asn` (12 places)
+- `firewall <v> rule <v> destination mac-address-mask` (15 places)
+- `firewall <v> rule <v> fib lookup` (12 places)
+- `firewall <v> rule <v> fib match route-type` (12 places)
+- `firewall <v> rule <v> last-used` (17 places)
+- `firewall <v> rule <v> source geoip asn` (12 places)
+- `firewall <v> rule <v> source mac-address-mask` (15 places)
+- `firewall global-options geoip source-address`
+- `firewall global-options geoip vrf`
+- `firewall global-options state-policy offload offload-target`
+- `firewall group remote-group <v> interval`
+- `firewall ipv6 forward filter rule <v> destination group remote-group`
+- `firewall ipv6 forward filter rule <v> source group remote-group`
+- `firewall ipv6 input filter rule <v> destination group remote-group`
+- `firewall ipv6 input filter rule <v> source group remote-group`
+- `firewall ipv6 name <v> rule <v> destination group remote-group`
+- `firewall ipv6 name <v> rule <v> source group remote-group`
+- `firewall ipv6 output filter rule <v> destination group remote-group`
+- `firewall ipv6 output filter rule <v> source group remote-group`
+- `firewall zone <v> default-firewall ipv6-name`
+- `firewall zone <v> default-firewall name`
+
+**VPN**
+
+- `vpn ipsec authentication ppk <v>`
+- `vpn ipsec authentication ppk <v> id`
+- `vpn ipsec authentication ppk <v> secret`
+- `vpn ipsec authentication ppk <v> secret-type`
+- `vpn ipsec esp-group <v> proposal <v> esn`
+- `vpn ipsec ike-group <v> proposal <v> esn`
+- `vpn ipsec options dos-protection block-threshold`
+- `vpn ipsec options dos-protection cookie-threshold`
+- `vpn ipsec options dos-protection cookie-threshold-per-peer`
+- `vpn ipsec options dos-protection half-open-timeout`
+- `vpn ipsec options dos-protection init-limit-half-open`
+- `vpn ipsec options dos-protection init-limit-job-load`
+- `vpn ipsec options threads`
+- `vpn ipsec remote-access connection <v> authentication ppk id`
+- `vpn ipsec remote-access connection <v> authentication ppk required`
+- `vpn ipsec remote-access connection <v> childless`
+- `vpn ipsec site-to-site peer <v> authentication ppk id`
+- `vpn ipsec site-to-site peer <v> authentication ppk required`
+- `vpn ipsec site-to-site peer <v> childless`
+- `vpn ipsec site-to-site peer <v> unique`
+- `vpn l2tp remote-access authentication radius message-authenticator include-access-request`
+- `vpn l2tp remote-access authentication radius message-authenticator require-access-response`
+- `vpn l2tp remote-access ppp-options ipv6-peer-interface-id-secret`
+- `vpn openconnect script connect`
+- `vpn openconnect script disconnect`
+- `vpn pptp remote-access authentication radius message-authenticator include-access-request`
+- `vpn pptp remote-access authentication radius message-authenticator require-access-response`
+- `vpn pptp remote-access ppp-options ipv6-peer-interface-id-secret`
+- `vpn sstp authentication radius message-authenticator include-access-request`
+- `vpn sstp authentication radius message-authenticator require-access-response`
+- `vpn sstp ppp-options ipv6-peer-interface-id-secret`
+
+**Policy**
+
+- `policy route <v> rule <v> destination geoip asn`
+- `policy route <v> rule <v> source geoip asn`
+- `policy route-map <v> rule <v> match source-peer`
+- `policy route6 <v> rule <v> destination geoip asn`
+- `policy route6 <v> rule <v> source geoip asn`
+
+**Service**
+
+- `service config-sync exclude-path`
+- `service dhcp-server client-class <v> hostname substring value` (2 places)
+- `service dhcp-server client-class <v> hostname value` (2 places)
+- `service dhcp-server client-class <v> option bootfile-name` (2 places)
+- `service dhcp-server client-class <v> option bootfile-server` (2 places)
+- `service dhcp-server client-class <v> option bootfile-size` (2 places)
+- `service dhcp-server client-class <v> option captive-portal` (2 places)
+- `service dhcp-server client-class <v> option capwap-controller` (2 places)
+- `service dhcp-server client-class <v> option client-prefix-length` (2 places)
+- `service dhcp-server client-class <v> option default-router` (2 places)
+- `service dhcp-server client-class <v> option domain-name` (2 places)
+- `service dhcp-server client-class <v> option domain-search` (2 places)
+- `service dhcp-server client-class <v> option interface-mtu` (2 places)
+- `service dhcp-server client-class <v> option ip-forwarding` (2 places)
+- `service dhcp-server client-class <v> option ipv6-only-preferred` (2 places)
+- `service dhcp-server client-class <v> option name-server` (2 places)
+- `service dhcp-server client-class <v> option ntp-server` (2 places)
+- `service dhcp-server client-class <v> option pop-server` (2 places)
+- `service dhcp-server client-class <v> option server-identifier` (2 places)
+- `service dhcp-server client-class <v> option smtp-server` (2 places)
+- `service dhcp-server client-class <v> option static-route <v>` (2 places)
+- `service dhcp-server client-class <v> option static-route <v> next-hop` (2 places)
+- `service dhcp-server client-class <v> option tftp-server-name` (2 places)
+- `service dhcp-server client-class <v> option time-offset` (2 places)
+- `service dhcp-server client-class <v> option time-server` (2 places)
+- `service dhcp-server client-class <v> option time-zone` (2 places)
+- `service dhcp-server client-class <v> option vendor-option ubiquiti unifi-controller` (2 places)
+- `service dhcp-server client-class <v> option wins-server` (2 places)
+- `service dhcp-server client-class <v> option wpad-url` (2 places)
+- `service dhcp-server client-class <v> vendor-class-id substring value` (2 places)
+- `service dhcp-server client-class <v> vendor-class-id value` (2 places)
+- `service dhcp-server log-level` (2 places)
+- `service dhcpv6-server log-level` (2 places)
+- `service dhcpv6-server shared-network-name <v> option time-zone` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> option time-zone` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option time-zone` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option time-zone` (2 places)
+- `service dns forwarding minimum-ttl-override`
+- `service dns forwarding nothing-below-nxdomain`
+- `service dns forwarding options security-status-poll-domain`
+- `service dns forwarding recursion-exclude-address`
+- `service dns forwarding ttl-percent`
+- `service dns forwarding zone-cache <v>`
+- `service dns forwarding zone-cache <v> options dnssec`
+- `service dns forwarding zone-cache <v> options max-zone-size`
+- `service dns forwarding zone-cache <v> options refresh interval`
+- `service dns forwarding zone-cache <v> options refresh on-reload`
+- `service dns forwarding zone-cache <v> options retry-interval`
+- `service dns forwarding zone-cache <v> options timeout`
+- `service dns forwarding zone-cache <v> options zonemd`
+- `service dns forwarding zone-cache <v> source axfr`
+- `service dns forwarding zone-cache <v> source url`
+- `service https api rest authentication expiration`
+- `service https api rest authentication oidc audience`
+- `service https api rest authentication oidc issuer`
+- `service https api rest authentication oidc jwks-url`
+- `service https api rest authentication secret-length`
+- `service https certificates verify-client`
+- `service ipoe-server authentication radius message-authenticator include-access-request`
+- `service ipoe-server authentication radius message-authenticator require-access-response`
+- `service ipoe-server idle-timeout`
+- `service ipoe-server lease-time`
+- `service ipoe-server max-lease-time`
+- `service ipoe-server rebind-time`
+- `service ipoe-server renew-time`
+- `service monitoring prometheus frr-exporter collector bgp accept-filtered-prefixes`
+- `service monitoring prometheus frr-exporter collector bgp advertised-prefixes`
+- `service monitoring prometheus frr-exporter collector bgp peer-description`
+- `service monitoring prometheus frr-exporter collector bgp peer-group`
+- `service monitoring prometheus frr-exporter collector bgp peer-hostname`
+- `service monitoring prometheus frr-exporter collector bgp peer-type`
+- `service monitoring prometheus frr-exporter collector bgp-l2-vpn`
+- `service monitoring prometheus frr-exporter collector detailed-routes`
+- `service monitoring prometheus frr-exporter collector ospf-instance`
+- `service monitoring prometheus frr-exporter collector pim`
+- `service monitoring prometheus vpp-exporter port`
+- `service monitoring prometheus vpp-exporter stat-group`
+- `service monitoring prometheus vpp-exporter vrf`
+- `service monitoring telegraf agent collection-jitter`
+- `service monitoring telegraf agent debug`
+- `service monitoring telegraf agent flush-interval`
+- `service monitoring telegraf agent flush-jitter`
+- `service monitoring telegraf agent interval`
+- `service monitoring telegraf frr-metrics`
+- `service monitoring telegraf global-tag <v>`
+- `service monitoring telegraf global-tag <v> value`
+- `service monitoring telegraf influxdb tls ca-certificate`
+- `service monitoring telegraf influxdb tls certificate`
+- `service monitoring telegraf influxdb tls insecure`
+- `service monitoring telegraf influxdb tls server-name`
+- `service monitoring telegraf prometheus input <v>`
+- `service monitoring telegraf prometheus input <v> insecure`
+- `service monitoring telegraf prometheus input <v> password`
+- `service monitoring telegraf prometheus input <v> url`
+- `service monitoring telegraf prometheus input <v> username`
+- `service monitoring zabbix-agent vrf`
+- `service ntp local-stratum`
+- `service ntp ptp port`
+- `service ntp server <v> extfield-f323`
+- `service ntp server <v> interleave`
+- `service ntp server <v> maxpoll`
+- `service ntp server <v> minpoll`
+- `service ntp server <v> presend`
+- `service ntp server <v> ptp`
+- `service ntp source-address`
+- `service ntp source-interface`
+- `service ntp timestamp interface <v>`
+- `service ntp timestamp interface <v> receive-filter`
+- `service pppoe-server authentication any-login`
+- `service pppoe-server authentication radius message-authenticator include-access-request`
+- `service pppoe-server authentication radius message-authenticator require-access-response`
+- `service pppoe-server ppp-options ipv6-peer-interface-id-secret`
+- `service router-advert interface <v> no-flush-dnssl`
+- `service router-advert interface <v> no-flush-name-server`
+- `service router-advert interface <v> no-remove-on-exit`
+- `service router-advert interface <v> prefix <v> base-interface`
+- `service ssh ciphers`
+- `service stunnel client <v>`
+- `service stunnel client <v> connect address`
+- `service stunnel client <v> connect port`
+- `service stunnel client <v> listen address`
+- `service stunnel client <v> listen port`
+- `service stunnel client <v> options authentication`
+- `service stunnel client <v> options domain`
+- `service stunnel client <v> options host address`
+- `service stunnel client <v> options host port`
+- `service stunnel client <v> options password`
+- `service stunnel client <v> options username`
+- `service stunnel client <v> protocol`
+- `service stunnel client <v> psk <v>`
+- `service stunnel client <v> psk <v> id`
+- `service stunnel client <v> psk <v> secret`
+- `service stunnel client <v> ssl ca-certificate`
+- `service stunnel client <v> ssl certificate`
+- `service stunnel log level`
+- `service stunnel server <v>`
+- `service stunnel server <v> connect address`
+- `service stunnel server <v> connect port`
+- `service stunnel server <v> listen address`
+- `service stunnel server <v> listen port`
+- `service stunnel server <v> protocol`
+- `service stunnel server <v> psk <v>`
+- `service stunnel server <v> psk <v> id`
+- `service stunnel server <v> psk <v> secret`
+- `service stunnel server <v> ssl ca-certificate`
+- `service stunnel server <v> ssl certificate`
+- `service suricata address-group <v>`
+- `service suricata address-group <v> address`
+- `service suricata address-group <v> group`
+- `service suricata interface`
+- `service suricata log eve filename`
+- `service suricata log eve filetype`
+- `service suricata log eve type`
+- `service suricata port-group <v>`
+- `service suricata port-group <v> group`
+- `service suricata port-group <v> port`
+
+**Container**
+
+- `container name <v> allow-host-cgroups`
+- `container name <v> stop-timeout`
+- `container name <v> tmpfs <v> chown`
+
+**System**
+
+- `system config-management commit-archive location <v>`
+- `system config-management commit-archive location <v> ftp authentication password`
+- `system config-management commit-archive location <v> ftp authentication username`
+- `system config-management commit-archive location <v> ftp path`
+- `system config-management commit-archive location <v> ftp port`
+- `system config-management commit-archive location <v> ftp server`
+- `system config-management commit-archive location <v> ftps authentication password`
+- `system config-management commit-archive location <v> ftps authentication username`
+- `system config-management commit-archive location <v> ftps path`
+- `system config-management commit-archive location <v> ftps port`
+- `system config-management commit-archive location <v> ftps server`
+- `system config-management commit-archive location <v> git authentication password`
+- `system config-management commit-archive location <v> git authentication username`
+- `system config-management commit-archive location <v> git path`
+- `system config-management commit-archive location <v> git port`
+- `system config-management commit-archive location <v> git server`
+- `system config-management commit-archive location <v> git transport`
+- `system config-management commit-archive location <v> http authentication password`
+- `system config-management commit-archive location <v> http authentication username`
+- `system config-management commit-archive location <v> http path`
+- `system config-management commit-archive location <v> http port`
+- `system config-management commit-archive location <v> http server`
+- `system config-management commit-archive location <v> https authentication password`
+- `system config-management commit-archive location <v> https authentication username`
+- `system config-management commit-archive location <v> https path`
+- `system config-management commit-archive location <v> https port`
+- `system config-management commit-archive location <v> https server`
+- `system config-management commit-archive location <v> scp authentication password`
+- `system config-management commit-archive location <v> scp authentication username`
+- `system config-management commit-archive location <v> scp path`
+- `system config-management commit-archive location <v> scp port`
+- `system config-management commit-archive location <v> scp server`
+- `system config-management commit-archive location <v> sftp authentication password`
+- `system config-management commit-archive location <v> sftp authentication username`
+- `system config-management commit-archive location <v> sftp path`
+- `system config-management commit-archive location <v> sftp port`
+- `system config-management commit-archive location <v> sftp server`
+- `system config-management commit-archive location <v> ssh authentication password`
+- `system config-management commit-archive location <v> ssh authentication username`
+- `system config-management commit-archive location <v> ssh path`
+- `system config-management commit-archive location <v> ssh port`
+- `system config-management commit-archive location <v> ssh server`
+- `system config-management commit-archive location <v> tftp path`
+- `system config-management commit-archive location <v> tftp port`
+- `system config-management commit-archive location <v> tftp server`
+- `system config-management commit-archive vrf`
+- `system console device <v> kernel`
+- `system frr watchfrr-timeout`
+- `system login operator-group <v>`
+- `system login operator-group <v> command-policy allow`
+- `system login user <v> operator group`
+- `system option fips`
+- `system option kdump dump-path`
+- `system option kdump memory`
+- `system watchdog module`
+- `system watchdog reboot-timeout`
+- `system watchdog shutdown-timeout`
+- `system watchdog timeout`
+
+**VPP**
+
 - `vpp acl ip tag-name <v> rule <v> tcp-flags is-not-set`
 - `vpp acl ip tag-name <v> rule <v> tcp-flags is-set`
 - `vpp acl mac interface <v>`
@@ -573,47 +1172,18 @@ Many options repeat in several places: for each type of interface and its VLANs,
 - `vpp settings resource-allocation memory main-heap-size`
 - `vpp settings resource-allocation memory physmem-max-size`
 - `vpp settings resource-allocation memory stats page-size`
+- `vpp settings resource-allocation memory stats per-node-counters`
 - `vpp settings resource-allocation memory stats size`
 
-**Missing in 2026.02, 2025.11**: New in VyOS 2026.03. The form says that older versions do not have it.
+</details>
 
-- `protocols ospf interface <v> authentication null`
-- `protocols static route <v> interface <v> segments`
-- `protocols static route <v> next-hop <v> segments`
-- `protocols static table <v> route <v> interface <v> segments`
-- `protocols static table <v> route <v> next-hop <v> segments`
-- `service dns forwarding zone-cache <v>`
-- `service dns forwarding zone-cache <v> options dnssec`
-- `service dns forwarding zone-cache <v> options max-zone-size`
-- `service dns forwarding zone-cache <v> options refresh interval`
-- `service dns forwarding zone-cache <v> options refresh on-reload`
-- `service dns forwarding zone-cache <v> options retry-interval`
-- `service dns forwarding zone-cache <v> options timeout`
-- `service dns forwarding zone-cache <v> options zonemd`
-- `service dns forwarding zone-cache <v> source axfr`
-- `service dns forwarding zone-cache <v> source url`
-- `service router-advert interface <v> prefix <v> base-interface`
-- `vpn ipsec authentication ppk <v>`
-- `vpn ipsec authentication ppk <v> id`
-- `vpn ipsec authentication ppk <v> secret`
-- `vpn ipsec authentication ppk <v> secret-type`
-- `vpn ipsec remote-access connection <v> authentication ppk id`
-- `vpn ipsec remote-access connection <v> authentication ppk required`
-- `vpn ipsec remote-access connection <v> childless`
-- `vpn ipsec site-to-site peer <v> authentication ppk id`
-- `vpn ipsec site-to-site peer <v> authentication ppk required`
-- `vpn ipsec site-to-site peer <v> childless`
+<details>
 
-**Missing in 2025.11**: New in VyOS 2026.02. The form says that older versions do not have it.
+<summary>2025.11: 558 hidden (725 places)</summary>
 
-- `container name <v> health-check command`
-- `container name <v> health-check interval`
-- `container name <v> health-check retry`
-- `container name <v> health-check timeout`
-- `firewall global-options geoip maxmind-account-id`
-- `firewall global-options geoip maxmind-license-key`
-- `firewall global-options geoip maxmind-lite`
-- `firewall global-options geoip provider`
+**Interfaces**
+
+- `interfaces bridge <v> member interface <v> disable-learning`
 - `interfaces ethernet <v> interrupt-coalescing adaptive-rx`
 - `interfaces ethernet <v> interrupt-coalescing adaptive-tx`
 - `interfaces ethernet <v> interrupt-coalescing cqe-mode-rx`
@@ -641,28 +1211,162 @@ Many options repeat in several places: for each type of interface and its VLANs,
 - `interfaces ethernet <v> interrupt-coalescing tx-usecs-high`
 - `interfaces ethernet <v> interrupt-coalescing tx-usecs-irq`
 - `interfaces ethernet <v> interrupt-coalescing tx-usecs-low`
+- `interfaces ethernet <v> offload rx`
+- `interfaces ethernet <v> switchdev`
 - `interfaces openvpn <v> encryption data-ciphers-fallback`
-- `nat66 destination rule <v> source group address-group`
-- `nat66 destination rule <v> source group domain-group`
-- `nat66 destination rule <v> source group mac-group`
-- `nat66 destination rule <v> source group network-group`
-- `nat66 destination rule <v> source group port-group`
-- `nat66 source rule <v> source group address-group`
-- `nat66 source rule <v> source group domain-group`
-- `nat66 source rule <v> source group mac-group`
-- `nat66 source rule <v> source group network-group`
-- `nat66 source rule <v> source group port-group`
-- `service router-advert interface <v> captive-portal`
-- `service ssh fido pin-required`
-- `service ssh fido touch-required`
-- `system syslog remote <v> tls auth-mode`
-- `system syslog remote <v> tls ca-certificate`
-- `system syslog remote <v> tls certificate`
-- `system syslog remote <v> tls permitted-peer`
-- `vpn ipsec remote-access connection <v> authentication always-send-cert`
-- `vpn openconnect authentication mode certificate user-identifier-field`
+- `interfaces openvpn <v> ip-version`
+- `interfaces openvpn <v> mtu`
+- `interfaces pseudo-ethernet <v> anycast-gateway`
+- `interfaces vpp bonding <v>`
+- `interfaces vpp bonding <v> address`
+- `interfaces vpp bonding <v> description`
+- `interfaces vpp bonding <v> disable`
+- `interfaces vpp bonding <v> hash-policy`
+- `interfaces vpp bonding <v> mac`
+- `interfaces vpp bonding <v> member interface`
+- `interfaces vpp bonding <v> mode`
+- `interfaces vpp bonding <v> mtu`
+- `interfaces vpp bonding <v> vif <v>`
+- `interfaces vpp bonding <v> vif <v> address`
+- `interfaces vpp bonding <v> vif <v> description`
+- `interfaces vpp bonding <v> vif <v> disable`
+- `interfaces vpp bonding <v> vif <v> mtu`
+- `interfaces vpp bridge <v>`
+- `interfaces vpp bridge <v> description`
+- `interfaces vpp bridge <v> member interface <v>`
+- `interfaces vpp bridge <v> member interface <v> bvi`
+- `interfaces vpp gre <v>`
+- `interfaces vpp gre <v> address`
+- `interfaces vpp gre <v> description`
+- `interfaces vpp gre <v> disable`
+- `interfaces vpp gre <v> key`
+- `interfaces vpp gre <v> mtu`
+- `interfaces vpp gre <v> remote`
+- `interfaces vpp gre <v> source-address`
+- `interfaces vpp gre <v> tunnel-type`
+- `interfaces vpp ipip <v>`
+- `interfaces vpp ipip <v> address`
+- `interfaces vpp ipip <v> description`
+- `interfaces vpp ipip <v> disable`
+- `interfaces vpp ipip <v> mtu`
+- `interfaces vpp ipip <v> remote`
+- `interfaces vpp ipip <v> source-address`
+- `interfaces vpp loopback <v>`
+- `interfaces vpp loopback <v> address`
+- `interfaces vpp loopback <v> description`
+- `interfaces vpp loopback <v> disable`
+- `interfaces vpp loopback <v> mac`
+- `interfaces vpp loopback <v> mtu`
+- `interfaces vpp loopback <v> vif <v>`
+- `interfaces vpp loopback <v> vif <v> address`
+- `interfaces vpp loopback <v> vif <v> description`
+- `interfaces vpp loopback <v> vif <v> disable`
+- `interfaces vpp loopback <v> vif <v> mtu`
+- `interfaces vpp vxlan <v>`
+- `interfaces vpp vxlan <v> address`
+- `interfaces vpp vxlan <v> description`
+- `interfaces vpp vxlan <v> disable`
+- `interfaces vpp vxlan <v> mtu`
+- `interfaces vpp vxlan <v> remote`
+- `interfaces vpp vxlan <v> source-address`
+- `interfaces vpp vxlan <v> vni`
+- `interfaces vpp xconnect <v>`
+- `interfaces vpp xconnect <v> description`
+- `interfaces vpp xconnect <v> disable`
+- `interfaces vpp xconnect <v> member interface`
+- `interfaces vxlan <v> gbp`
+- `interfaces wireless <v> security wpa password`
 
-**Missing in 2025.11**: The form says that VyOS 2025.11 does not have it.
+**Protocols**
+
+- `protocols bgp address-family ipv6-unicast redistribute table <v>` (2 places)
+- `protocols bgp address-family ipv6-unicast redistribute table <v> metric` (2 places)
+- `protocols bgp address-family ipv6-unicast redistribute table <v> route-map` (2 places)
+- `protocols bgp address-family ipv6-unicast route-map vrf import` (2 places)
+- `protocols bgp bmp target <v> monitor ipv4-unicast local-rib` (2 places)
+- `protocols bgp bmp target <v> monitor ipv6-unicast local-rib` (2 places)
+- `protocols bgp bmp target <v> source-interface` (2 places)
+- `protocols bgp interface <v> mpls l3vpn-multi-domain-switching` (2 places)
+- `protocols bgp neighbor <v> address-family link-state` (2 places)
+- `protocols bgp neighbor <v> bfd strict hold-time` (2 places)
+- `protocols bgp parameters as-notation` (2 places)
+- `protocols bgp parameters input-queue-limit`
+- `protocols bgp parameters output-queue-limit`
+- `protocols bgp parameters update-delay establish-wait` (2 places)
+- `protocols bgp parameters update-delay max-delay` (2 places)
+- `protocols bgp peer-group <v> address-family link-state` (2 places)
+- `protocols bgp peer-group <v> bfd strict hold-time` (2 places)
+- `protocols isis distribute link-state` (2 places)
+- `protocols isis segment-routing srv6 interface` (2 places)
+- `protocols isis segment-routing srv6 node-msd max-end-d` (2 places)
+- `protocols isis segment-routing srv6 node-msd max-end-pop` (2 places)
+- `protocols isis segment-routing srv6 node-msd max-h-encaps` (2 places)
+- `protocols isis segment-routing srv6 node-msd max-segs-left` (2 places)
+- `protocols isis traffic-engineering export` (2 places)
+- `protocols ospf area <v> virtual-link <v> authentication null` (2 places)
+- `protocols ospf compatible rfc1583` (2 places)
+- `protocols ospf compatible rfc7474` (2 places)
+- `protocols ospf interface <v> authentication null` (2 places)
+- `protocols segment-routing srv6 encapsulation source-address`
+- `protocols segment-routing srv6 locator <v> format`
+- `protocols segment-routing traffic-engineering database-import-protocol isis`
+- `protocols segment-routing traffic-engineering database-import-protocol ospf`
+- `protocols segment-routing traffic-engineering segment-list <v>`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v>`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> mpls label`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai adjacency ipv4 destination-identifier`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai adjacency ipv4 source-identifier`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai adjacency ipv6 destination-identifier`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai adjacency ipv6 source-identifier`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv4 prefix-identifier <v>`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv4 prefix-identifier <v> algorithm spf`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv4 prefix-identifier <v> algorithm strict-spf`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv6 prefix-identifier <v>`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv6 prefix-identifier <v> algorithm spf`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv6 prefix-identifier <v> algorithm strict-spf`
+- `protocols static route <v> blackhole disable` (2 places)
+- `protocols static route <v> interface <v> segments` (2 places)
+- `protocols static route <v> next-hop <v> segments` (2 places)
+- `protocols static route <v> reject disable` (2 places)
+- `protocols static route6 <v> blackhole disable` (2 places)
+- `protocols static route6 <v> reject disable` (2 places)
+- `protocols static table <v> route <v> blackhole disable`
+- `protocols static table <v> route <v> interface <v> segments`
+- `protocols static table <v> route <v> next-hop <v> segments`
+- `protocols static table <v> route <v> reject disable`
+- `protocols static table <v> route6 <v> blackhole disable`
+- `protocols static table <v> route6 <v> reject disable`
+- `protocols traffic-engineering admin-group <v>`
+- `protocols traffic-engineering admin-group <v> bit-position`
+- `protocols traffic-engineering interface <v>`
+- `protocols traffic-engineering interface <v> admin-group`
+- `protocols traffic-engineering interface <v> max-bandwidth`
+- `protocols traffic-engineering interface <v> max-reservable-bandwidth`
+- `protocols traffic-engineering interface <v> metric`
+
+**Load Balancing**
+
+- `load-balancing haproxy backend <v> http-server-close`
+- `load-balancing haproxy backend <v> ssl checks-only`
+- `load-balancing haproxy backend <v> timeout tunnel`
+- `load-balancing haproxy timeout tunnel`
+- `load-balancing wan only-default-route`
+
+**QoS**
+
+- `qos policy cake <v> ack-filter aggressive`
+- `qos policy cake <v> flow-isolation`
+- `qos policy cake <v> flow-isolation-nat`
+- `qos policy cake <v> no-split-gso`
+
+**High Availability**
+
+- `high-availability vrrp group <v> health-check timeout`
+- `high-availability vrrp snmp trap`
+- `high-availability vrrp sync-group <v> health-check timeout`
+- `service conntrack-sync purge-timeout`
+
+**Firewall**
 
 - `firewall <v> disable-conntrack` (6 places)
 - `firewall <v> rule <v> destination geoip asn` (12 places)
@@ -672,6 +1376,12 @@ Many options repeat in several places: for each type of interface and its VLANs,
 - `firewall <v> rule <v> last-used` (17 places)
 - `firewall <v> rule <v> source geoip asn` (12 places)
 - `firewall <v> rule <v> source mac-address-mask` (15 places)
+- `firewall global-options geoip maxmind-account-id`
+- `firewall global-options geoip maxmind-license-key`
+- `firewall global-options geoip maxmind-lite`
+- `firewall global-options geoip provider`
+- `firewall global-options geoip source-address`
+- `firewall global-options geoip vrf`
 - `firewall global-options state-policy offload offload-target`
 - `firewall group remote-group <v> interval`
 - `firewall ipv6 forward filter rule <v> destination group remote-group`
@@ -682,21 +1392,152 @@ Many options repeat in several places: for each type of interface and its VLANs,
 - `firewall ipv6 name <v> rule <v> source group remote-group`
 - `firewall ipv6 output filter rule <v> destination group remote-group`
 - `firewall ipv6 output filter rule <v> source group remote-group`
-- `interfaces bridge <v> member interface <v> disable-learning`
-- `interfaces ethernet <v> offload rx`
-- `interfaces ethernet <v> switchdev`
-- `interfaces pseudo-ethernet <v> anycast-gateway`
-- `interfaces vxlan <v> gbp`
+- `firewall zone <v> default-firewall ipv6-name`
+- `firewall zone <v> default-firewall name`
+
+**NAT**
+
+- `nat66 destination rule <v> source group address-group`
+- `nat66 destination rule <v> source group domain-group`
+- `nat66 destination rule <v> source group mac-group`
+- `nat66 destination rule <v> source group network-group`
+- `nat66 destination rule <v> source group port-group`
+- `nat66 source rule <v> source group address-group`
+- `nat66 source rule <v> source group domain-group`
+- `nat66 source rule <v> source group mac-group`
+- `nat66 source rule <v> source group network-group`
+- `nat66 source rule <v> source group port-group`
+
+**VPN**
+
+- `vpn ipsec authentication ppk <v>`
+- `vpn ipsec authentication ppk <v> id`
+- `vpn ipsec authentication ppk <v> secret`
+- `vpn ipsec authentication ppk <v> secret-type`
+- `vpn ipsec esp-group <v> proposal <v> esn`
+- `vpn ipsec ike-group <v> proposal <v> esn`
+- `vpn ipsec options dos-protection block-threshold`
+- `vpn ipsec options dos-protection cookie-threshold`
+- `vpn ipsec options dos-protection cookie-threshold-per-peer`
+- `vpn ipsec options dos-protection half-open-timeout`
+- `vpn ipsec options dos-protection init-limit-half-open`
+- `vpn ipsec options dos-protection init-limit-job-load`
+- `vpn ipsec options threads`
+- `vpn ipsec remote-access connection <v> authentication always-send-cert`
+- `vpn ipsec remote-access connection <v> authentication ppk id`
+- `vpn ipsec remote-access connection <v> authentication ppk required`
+- `vpn ipsec remote-access connection <v> childless`
+- `vpn ipsec site-to-site peer <v> authentication ppk id`
+- `vpn ipsec site-to-site peer <v> authentication ppk required`
+- `vpn ipsec site-to-site peer <v> childless`
+- `vpn ipsec site-to-site peer <v> unique`
+- `vpn l2tp remote-access authentication radius message-authenticator include-access-request`
+- `vpn l2tp remote-access authentication radius message-authenticator require-access-response`
+- `vpn l2tp remote-access ppp-options ipv6-peer-interface-id-secret`
+- `vpn openconnect authentication mode certificate user-identifier-field`
+- `vpn openconnect script connect`
+- `vpn openconnect script disconnect`
+- `vpn pptp remote-access authentication radius message-authenticator include-access-request`
+- `vpn pptp remote-access authentication radius message-authenticator require-access-response`
+- `vpn pptp remote-access ppp-options ipv6-peer-interface-id-secret`
+- `vpn sstp authentication radius message-authenticator include-access-request`
+- `vpn sstp authentication radius message-authenticator require-access-response`
+- `vpn sstp ppp-options ipv6-peer-interface-id-secret`
+
+**Policy**
+
 - `policy route <v> rule <v> destination geoip asn`
 - `policy route <v> rule <v> source geoip asn`
+- `policy route-map <v> rule <v> match source-peer`
 - `policy route6 <v> rule <v> destination geoip asn`
 - `policy route6 <v> rule <v> source geoip asn`
+
+**Service**
+
 - `service config-sync exclude-path`
+- `service dhcp-server client-class <v>` (2 places)
+- `service dhcp-server client-class <v> disable` (2 places)
+- `service dhcp-server client-class <v> hostname substring value` (2 places)
+- `service dhcp-server client-class <v> hostname value` (2 places)
+- `service dhcp-server client-class <v> option bootfile-name` (2 places)
+- `service dhcp-server client-class <v> option bootfile-server` (2 places)
+- `service dhcp-server client-class <v> option bootfile-size` (2 places)
+- `service dhcp-server client-class <v> option captive-portal` (2 places)
+- `service dhcp-server client-class <v> option capwap-controller` (2 places)
+- `service dhcp-server client-class <v> option client-prefix-length` (2 places)
+- `service dhcp-server client-class <v> option default-router` (2 places)
+- `service dhcp-server client-class <v> option domain-name` (2 places)
+- `service dhcp-server client-class <v> option domain-search` (2 places)
+- `service dhcp-server client-class <v> option interface-mtu` (2 places)
+- `service dhcp-server client-class <v> option ip-forwarding` (2 places)
+- `service dhcp-server client-class <v> option ipv6-only-preferred` (2 places)
+- `service dhcp-server client-class <v> option name-server` (2 places)
+- `service dhcp-server client-class <v> option ntp-server` (2 places)
+- `service dhcp-server client-class <v> option pop-server` (2 places)
+- `service dhcp-server client-class <v> option server-identifier` (2 places)
+- `service dhcp-server client-class <v> option smtp-server` (2 places)
+- `service dhcp-server client-class <v> option static-route <v>` (2 places)
+- `service dhcp-server client-class <v> option static-route <v> next-hop` (2 places)
+- `service dhcp-server client-class <v> option tftp-server-name` (2 places)
+- `service dhcp-server client-class <v> option time-offset` (2 places)
+- `service dhcp-server client-class <v> option time-server` (2 places)
+- `service dhcp-server client-class <v> option time-zone` (2 places)
+- `service dhcp-server client-class <v> option vendor-option ubiquiti unifi-controller` (2 places)
+- `service dhcp-server client-class <v> option wins-server` (2 places)
+- `service dhcp-server client-class <v> option wpad-url` (2 places)
+- `service dhcp-server client-class <v> relay-agent-information circuit-id` (2 places)
+- `service dhcp-server client-class <v> relay-agent-information remote-id` (2 places)
+- `service dhcp-server client-class <v> vendor-class-id substring value` (2 places)
+- `service dhcp-server client-class <v> vendor-class-id value` (2 places)
+- `service dhcp-server log-level` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> client-class` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> range <v> client-class` (2 places)
+- `service dhcpv6-server log-level` (2 places)
+- `service dhcpv6-server shared-network-name <v> option time-zone` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> option time-zone` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option time-zone` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option time-zone` (2 places)
+- `service dns forwarding minimum-ttl-override`
+- `service dns forwarding nothing-below-nxdomain`
+- `service dns forwarding options security-status-poll-domain`
+- `service dns forwarding recursion-exclude-address`
+- `service dns forwarding ttl-percent`
+- `service dns forwarding zone-cache <v>`
+- `service dns forwarding zone-cache <v> options dnssec`
+- `service dns forwarding zone-cache <v> options max-zone-size`
+- `service dns forwarding zone-cache <v> options refresh interval`
+- `service dns forwarding zone-cache <v> options refresh on-reload`
+- `service dns forwarding zone-cache <v> options retry-interval`
+- `service dns forwarding zone-cache <v> options timeout`
+- `service dns forwarding zone-cache <v> options zonemd`
+- `service dns forwarding zone-cache <v> source axfr`
+- `service dns forwarding zone-cache <v> source url`
+- `service https api rest authentication expiration`
+- `service https api rest authentication oidc audience`
+- `service https api rest authentication oidc issuer`
+- `service https api rest authentication oidc jwks-url`
+- `service https api rest authentication secret-length`
+- `service https certificates verify-client`
+- `service ipoe-server authentication radius message-authenticator include-access-request`
+- `service ipoe-server authentication radius message-authenticator require-access-response`
 - `service ipoe-server idle-timeout`
 - `service ipoe-server lease-time`
 - `service ipoe-server max-lease-time`
 - `service ipoe-server rebind-time`
 - `service ipoe-server renew-time`
+- `service monitoring prometheus frr-exporter collector bgp accept-filtered-prefixes`
+- `service monitoring prometheus frr-exporter collector bgp advertised-prefixes`
+- `service monitoring prometheus frr-exporter collector bgp peer-description`
+- `service monitoring prometheus frr-exporter collector bgp peer-group`
+- `service monitoring prometheus frr-exporter collector bgp peer-hostname`
+- `service monitoring prometheus frr-exporter collector bgp peer-type`
+- `service monitoring prometheus frr-exporter collector bgp-l2-vpn`
+- `service monitoring prometheus frr-exporter collector detailed-routes`
+- `service monitoring prometheus frr-exporter collector ospf-instance`
+- `service monitoring prometheus frr-exporter collector pim`
+- `service monitoring prometheus vpp-exporter port`
+- `service monitoring prometheus vpp-exporter stat-group`
+- `service monitoring prometheus vpp-exporter vrf`
 - `service monitoring telegraf agent collection-jitter`
 - `service monitoring telegraf agent debug`
 - `service monitoring telegraf agent flush-interval`
@@ -709,6 +1550,36 @@ Many options repeat in several places: for each type of interface and its VLANs,
 - `service monitoring telegraf influxdb tls certificate`
 - `service monitoring telegraf influxdb tls insecure`
 - `service monitoring telegraf influxdb tls server-name`
+- `service monitoring telegraf prometheus input <v>`
+- `service monitoring telegraf prometheus input <v> insecure`
+- `service monitoring telegraf prometheus input <v> password`
+- `service monitoring telegraf prometheus input <v> url`
+- `service monitoring telegraf prometheus input <v> username`
+- `service monitoring zabbix-agent vrf`
+- `service ntp local-stratum`
+- `service ntp ptp port`
+- `service ntp server <v> extfield-f323`
+- `service ntp server <v> interleave`
+- `service ntp server <v> maxpoll`
+- `service ntp server <v> minpoll`
+- `service ntp server <v> presend`
+- `service ntp server <v> ptp`
+- `service ntp source-address`
+- `service ntp source-interface`
+- `service ntp timestamp interface <v>`
+- `service ntp timestamp interface <v> receive-filter`
+- `service pppoe-server authentication any-login`
+- `service pppoe-server authentication radius message-authenticator include-access-request`
+- `service pppoe-server authentication radius message-authenticator require-access-response`
+- `service pppoe-server ppp-options ipv6-peer-interface-id-secret`
+- `service router-advert interface <v> captive-portal`
+- `service router-advert interface <v> no-flush-dnssl`
+- `service router-advert interface <v> no-flush-name-server`
+- `service router-advert interface <v> no-remove-on-exit`
+- `service router-advert interface <v> prefix <v> base-interface`
+- `service ssh cipher`
+- `service ssh fido pin-required`
+- `service ssh fido touch-required`
 - `service stunnel client <v>`
 - `service stunnel client <v> connect address`
 - `service stunnel client <v> connect port`
@@ -749,54 +1620,95 @@ Many options repeat in several places: for each type of interface and its VLANs,
 - `service suricata port-group <v> group`
 - `service suricata port-group <v> port`
 
-**Missing in 2025.11**: The page says that older versions have no client classes.
+**Container**
 
-- `service dhcp-server client-class <v>`
-- `service dhcp-server client-class <v> disable`
-- `service dhcp-server client-class <v> hostname substring value`
-- `service dhcp-server client-class <v> hostname value`
-- `service dhcp-server client-class <v> option bootfile-name`
-- `service dhcp-server client-class <v> option bootfile-server`
-- `service dhcp-server client-class <v> option bootfile-size`
-- `service dhcp-server client-class <v> option captive-portal`
-- `service dhcp-server client-class <v> option capwap-controller`
-- `service dhcp-server client-class <v> option client-prefix-length`
-- `service dhcp-server client-class <v> option default-router`
-- `service dhcp-server client-class <v> option domain-name`
-- `service dhcp-server client-class <v> option domain-search`
-- `service dhcp-server client-class <v> option interface-mtu`
-- `service dhcp-server client-class <v> option ip-forwarding`
-- `service dhcp-server client-class <v> option ipv6-only-preferred`
-- `service dhcp-server client-class <v> option name-server`
-- `service dhcp-server client-class <v> option ntp-server`
-- `service dhcp-server client-class <v> option pop-server`
-- `service dhcp-server client-class <v> option server-identifier`
-- `service dhcp-server client-class <v> option smtp-server`
-- `service dhcp-server client-class <v> option static-route <v>`
-- `service dhcp-server client-class <v> option static-route <v> next-hop`
-- `service dhcp-server client-class <v> option tftp-server-name`
-- `service dhcp-server client-class <v> option time-offset`
-- `service dhcp-server client-class <v> option time-server`
-- `service dhcp-server client-class <v> option time-zone`
-- `service dhcp-server client-class <v> option vendor-option ubiquiti unifi-controller`
-- `service dhcp-server client-class <v> option wins-server`
-- `service dhcp-server client-class <v> option wpad-url`
-- `service dhcp-server client-class <v> relay-agent-information circuit-id`
-- `service dhcp-server client-class <v> relay-agent-information remote-id`
-- `service dhcp-server client-class <v> vendor-class-id substring value`
-- `service dhcp-server client-class <v> vendor-class-id value`
+- `container name <v> allow-host-cgroups`
+- `container name <v> health-check command`
+- `container name <v> health-check interval`
+- `container name <v> health-check retry`
+- `container name <v> health-check timeout`
+- `container name <v> stop-timeout`
+- `container name <v> tmpfs <v> chown`
 
-**Missing in 2025.11**: The form only shows the field if the router has client classes.
+**System**
 
-- `service dhcp-server shared-network-name <v> subnet <v> client-class`
-- `service dhcp-server shared-network-name <v> subnet <v> range <v> client-class`
+- `system config-management commit-archive location <v>`
+- `system config-management commit-archive location <v> ftp authentication password`
+- `system config-management commit-archive location <v> ftp authentication username`
+- `system config-management commit-archive location <v> ftp path`
+- `system config-management commit-archive location <v> ftp port`
+- `system config-management commit-archive location <v> ftp server`
+- `system config-management commit-archive location <v> ftps authentication password`
+- `system config-management commit-archive location <v> ftps authentication username`
+- `system config-management commit-archive location <v> ftps path`
+- `system config-management commit-archive location <v> ftps port`
+- `system config-management commit-archive location <v> ftps server`
+- `system config-management commit-archive location <v> git authentication password`
+- `system config-management commit-archive location <v> git authentication username`
+- `system config-management commit-archive location <v> git path`
+- `system config-management commit-archive location <v> git port`
+- `system config-management commit-archive location <v> git server`
+- `system config-management commit-archive location <v> git transport`
+- `system config-management commit-archive location <v> http authentication password`
+- `system config-management commit-archive location <v> http authentication username`
+- `system config-management commit-archive location <v> http path`
+- `system config-management commit-archive location <v> http port`
+- `system config-management commit-archive location <v> http server`
+- `system config-management commit-archive location <v> https authentication password`
+- `system config-management commit-archive location <v> https authentication username`
+- `system config-management commit-archive location <v> https path`
+- `system config-management commit-archive location <v> https port`
+- `system config-management commit-archive location <v> https server`
+- `system config-management commit-archive location <v> scp authentication password`
+- `system config-management commit-archive location <v> scp authentication username`
+- `system config-management commit-archive location <v> scp path`
+- `system config-management commit-archive location <v> scp port`
+- `system config-management commit-archive location <v> scp server`
+- `system config-management commit-archive location <v> sftp authentication password`
+- `system config-management commit-archive location <v> sftp authentication username`
+- `system config-management commit-archive location <v> sftp path`
+- `system config-management commit-archive location <v> sftp port`
+- `system config-management commit-archive location <v> sftp server`
+- `system config-management commit-archive location <v> ssh authentication password`
+- `system config-management commit-archive location <v> ssh authentication username`
+- `system config-management commit-archive location <v> ssh path`
+- `system config-management commit-archive location <v> ssh port`
+- `system config-management commit-archive location <v> ssh server`
+- `system config-management commit-archive location <v> tftp path`
+- `system config-management commit-archive location <v> tftp port`
+- `system config-management commit-archive location <v> tftp server`
+- `system config-management commit-archive vrf`
+- `system console device <v> kernel`
+- `system frr watchfrr-timeout`
+- `system login operator-group <v>`
+- `system login operator-group <v> command-policy allow`
+- `system login user <v> operator group`
+- `system option fips`
+- `system option kdump dump-path`
+- `system option kdump memory`
+- `system syslog remote <v> tls auth-mode`
+- `system syslog remote <v> tls ca-certificate`
+- `system syslog remote <v> tls certificate`
+- `system syslog remote <v> tls permitted-peer`
+- `system watchdog module`
+- `system watchdog reboot-timeout`
+- `system watchdog shutdown-timeout`
+- `system watchdog timeout`
 
-**Missing in 2025.11**: Older versions have it under another name, which the page doesn't know. The form says that they don't have it.
+**VPP**
 
-- `service ssh cipher`
-
-**Missing in 2025.11**: The pages of VPP need VyOS 2026.03 or newer. On older versions they only say so.
-
+- `vpp acl ip tag-name <v> rule <v> tcp-flags is-not-set`
+- `vpp acl ip tag-name <v> rule <v> tcp-flags is-set`
+- `vpp acl mac interface <v>`
+- `vpp acl mac interface <v> tag-name`
+- `vpp acl mac tag-name <v>`
+- `vpp acl mac tag-name <v> description`
+- `vpp acl mac tag-name <v> rule <v>`
+- `vpp acl mac tag-name <v> rule <v> action`
+- `vpp acl mac tag-name <v> rule <v> description`
+- `vpp acl mac tag-name <v> rule <v> mac-address`
+- `vpp acl mac tag-name <v> rule <v> mac-mask`
+- `vpp acl mac tag-name <v> rule <v> prefix`
 - `vpp ipfix active-timeout`
 - `vpp ipfix collector <v>`
 - `vpp ipfix collector <v> path-mtu`
@@ -809,6 +1721,64 @@ Many options repeat in several places: for each type of interface and its VLANs,
 - `vpp ipfix interface <v>`
 - `vpp ipfix interface <v> direction`
 - `vpp ipfix interface <v> flow-variant`
+- `vpp nat cgnat exclude rule <v>`
+- `vpp nat cgnat exclude rule <v> description`
+- `vpp nat cgnat exclude rule <v> local-address`
+- `vpp nat cgnat exclude rule <v> local-port`
+- `vpp nat cgnat exclude rule <v> protocol`
+- `vpp nat nat44 address-pool translation address`
+- `vpp nat nat44 address-pool translation interface`
+- `vpp nat nat44 address-pool twice-nat address`
+- `vpp nat nat44 address-pool twice-nat interface`
+- `vpp nat nat44 exclude rule <v>`
+- `vpp nat nat44 exclude rule <v> description`
+- `vpp nat nat44 exclude rule <v> external-interface`
+- `vpp nat nat44 exclude rule <v> local-address`
+- `vpp nat nat44 exclude rule <v> local-port`
+- `vpp nat nat44 exclude rule <v> protocol`
+- `vpp nat nat44 interface inside`
+- `vpp nat nat44 interface outside`
+- `vpp nat nat44 session-limit`
+- `vpp nat nat44 static rule <v>`
+- `vpp nat nat44 static rule <v> description`
+- `vpp nat nat44 static rule <v> external address`
+- `vpp nat nat44 static rule <v> external port`
+- `vpp nat nat44 static rule <v> local address`
+- `vpp nat nat44 static rule <v> local port`
+- `vpp nat nat44 static rule <v> options out-to-in-only`
+- `vpp nat nat44 static rule <v> options self-twice-nat`
+- `vpp nat nat44 static rule <v> options twice-nat`
+- `vpp nat nat44 static rule <v> options twice-nat-address`
+- `vpp nat nat44 static rule <v> protocol`
+- `vpp nat nat44 timeout icmp`
+- `vpp nat nat44 timeout tcp-established`
+- `vpp nat nat44 timeout tcp-transitory`
+- `vpp nat nat44 timeout udp`
+- `vpp settings allow-unsupported-nics`
+- `vpp settings ignore-kernel-routes`
+- `vpp settings interface <v> num-rx-desc`
+- `vpp settings interface <v> num-rx-queues`
+- `vpp settings interface <v> num-tx-desc`
+- `vpp settings interface <v> num-tx-queues`
+- `vpp settings interface-rx-mode`
+- `vpp settings ipsec-acceleration`
+- `vpp settings logging default-level`
+- `vpp settings poll-sleep-usec`
+- `vpp settings resource-allocation buffers buffers-per-numa`
+- `vpp settings resource-allocation buffers data-size`
+- `vpp settings resource-allocation buffers page-size`
+- `vpp settings resource-allocation cpu-cores`
+- `vpp settings resource-allocation ipv6 hash-buckets`
+- `vpp settings resource-allocation ipv6 heap-size`
+- `vpp settings resource-allocation mac-limit`
+- `vpp settings resource-allocation memory main-heap-page-size`
+- `vpp settings resource-allocation memory main-heap-size`
+- `vpp settings resource-allocation memory physmem-max-size`
+- `vpp settings resource-allocation memory stats page-size`
+- `vpp settings resource-allocation memory stats per-node-counters`
+- `vpp settings resource-allocation memory stats size`
+
+</details>
 
 ## Differences between versions
 
@@ -829,27 +1799,27 @@ New:
 
 New:
 
-- `protocols bgp address-family ipv6-unicast redistribute table <v>` (2 places): not covered
-- `protocols bgp address-family ipv6-unicast redistribute table <v> metric` (2 places): not covered
-- `protocols bgp address-family ipv6-unicast redistribute table <v> route-map` (2 places): not covered
-- `protocols bgp bmp target <v> source-interface` (2 places): not covered
-- `protocols bgp neighbor <v> address-family link-state` (2 places): not covered
-- `protocols bgp peer-group <v> address-family link-state` (2 places): not covered
-- `protocols segment-routing traffic-engineering database-import-protocol isis`: not covered
-- `protocols segment-routing traffic-engineering database-import-protocol ospf`: not covered
-- `protocols segment-routing traffic-engineering segment-list <v>`: not covered
-- `protocols segment-routing traffic-engineering segment-list <v> index <v>`: not covered
-- `protocols segment-routing traffic-engineering segment-list <v> index <v> mpls label`: not covered
-- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai adjacency ipv4 destination-identifier`: not covered
-- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai adjacency ipv4 source-identifier`: not covered
-- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai adjacency ipv6 destination-identifier`: not covered
-- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai adjacency ipv6 source-identifier`: not covered
-- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv4 prefix-identifier <v>`: not covered
-- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv4 prefix-identifier <v> algorithm spf`: not covered
-- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv4 prefix-identifier <v> algorithm strict-spf`: not covered
-- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv6 prefix-identifier <v>`: not covered
-- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv6 prefix-identifier <v> algorithm spf`: not covered
-- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv6 prefix-identifier <v> algorithm strict-spf`: not covered
+- `protocols bgp address-family ipv6-unicast redistribute table <v>` (2 places): covered
+- `protocols bgp address-family ipv6-unicast redistribute table <v> metric` (2 places): covered
+- `protocols bgp address-family ipv6-unicast redistribute table <v> route-map` (2 places): covered
+- `protocols bgp bmp target <v> source-interface` (2 places): covered
+- `protocols bgp neighbor <v> address-family link-state` (2 places): covered
+- `protocols bgp peer-group <v> address-family link-state` (2 places): covered
+- `protocols segment-routing traffic-engineering database-import-protocol isis`: covered
+- `protocols segment-routing traffic-engineering database-import-protocol ospf`: covered
+- `protocols segment-routing traffic-engineering segment-list <v>`: covered
+- `protocols segment-routing traffic-engineering segment-list <v> index <v>`: covered
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> mpls label`: covered
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai adjacency ipv4 destination-identifier`: covered
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai adjacency ipv4 source-identifier`: covered
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai adjacency ipv6 destination-identifier`: covered
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai adjacency ipv6 source-identifier`: covered
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv4 prefix-identifier <v>`: covered
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv4 prefix-identifier <v> algorithm spf`: covered
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv4 prefix-identifier <v> algorithm strict-spf`: covered
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv6 prefix-identifier <v>`: covered
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv6 prefix-identifier <v> algorithm spf`: covered
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv6 prefix-identifier <v> algorithm strict-spf`: covered
 
 **QoS**
 
@@ -1001,22 +1971,22 @@ Changed defaults:
 
 New:
 
-- `protocols bgp address-family ipv6-unicast route-map vrf import` (2 places): not covered
-- `protocols bgp interface <v> mpls l3vpn-multi-domain-switching` (2 places): not covered
-- `protocols bgp neighbor <v> bfd strict hold-time` (2 places): not covered
-- `protocols bgp parameters as-notation` (2 places): not covered
-- `protocols bgp parameters input-queue-limit`: not covered
-- `protocols bgp parameters output-queue-limit`: not covered
-- `protocols bgp parameters update-delay establish-wait` (2 places): not covered
-- `protocols bgp parameters update-delay max-delay` (2 places): not covered
-- `protocols bgp peer-group <v> bfd strict hold-time` (2 places): not covered
-- `protocols isis distribute link-state` (2 places): not covered
-- `protocols ospf compatible rfc1583` (2 places): not covered
-- `protocols ospf compatible rfc7474` (2 places): not covered
-- `protocols static route <v> blackhole disable` (2 places): covered in 1
-- `protocols static route <v> reject disable` (2 places): covered in 1
-- `protocols static route6 <v> blackhole disable` (2 places): covered in 1
-- `protocols static route6 <v> reject disable` (2 places): covered in 1
+- `protocols bgp address-family ipv6-unicast route-map vrf import` (2 places): covered
+- `protocols bgp interface <v> mpls l3vpn-multi-domain-switching` (2 places): covered
+- `protocols bgp neighbor <v> bfd strict hold-time` (2 places): covered
+- `protocols bgp parameters as-notation` (2 places): covered
+- `protocols bgp parameters input-queue-limit`: covered
+- `protocols bgp parameters output-queue-limit`: covered
+- `protocols bgp parameters update-delay establish-wait` (2 places): covered
+- `protocols bgp parameters update-delay max-delay` (2 places): covered
+- `protocols bgp peer-group <v> bfd strict hold-time` (2 places): covered
+- `protocols isis distribute link-state` (2 places): covered
+- `protocols ospf compatible rfc1583` (2 places): covered
+- `protocols ospf compatible rfc7474` (2 places): covered
+- `protocols static route <v> blackhole disable` (2 places): covered
+- `protocols static route <v> reject disable` (2 places): covered
+- `protocols static route6 <v> blackhole disable` (2 places): covered
+- `protocols static route6 <v> reject disable` (2 places): covered
 - `protocols static table <v> route <v> blackhole disable`: covered
 - `protocols static table <v> route <v> reject disable`: covered
 - `protocols static table <v> route6 <v> blackhole disable`: covered
@@ -1025,23 +1995,23 @@ New:
 Removed:
 
 - `protocols ospf parameters opaque-lsa` (2 places): not covered
-- `protocols ospf parameters rfc1583-compatibility` (2 places): not covered
+- `protocols ospf parameters rfc1583-compatibility` (2 places): covered
 
 Changed defaults:
 
 | Option | Before | After | App |
 | --- | --- | --- | --- |
-| `protocols bgp parameters default local-pref` (2 places) | none | `100` | not covered |
-| `protocols static mroute <v> interface <v> distance` | none | `1` | not covered |
-| `protocols static mroute <v> next-hop <v> distance` | none | `1` | not covered |
-| `protocols static route <v> blackhole distance` (2 places) | none | `1` | covered in 1 |
-| `protocols static route <v> interface <v> distance` (2 places) | none | `1` | covered in 1 |
-| `protocols static route <v> next-hop <v> distance` (2 places) | none | `1` | covered in 1 |
-| `protocols static route <v> reject distance` (2 places) | none | `1` | covered in 1 |
-| `protocols static route6 <v> blackhole distance` (2 places) | none | `1` | covered in 1 |
-| `protocols static route6 <v> interface <v> distance` (2 places) | none | `1` | covered in 1 |
-| `protocols static route6 <v> next-hop <v> distance` (2 places) | none | `1` | covered in 1 |
-| `protocols static route6 <v> reject distance` (2 places) | none | `1` | covered in 1 |
+| `protocols bgp parameters default local-pref` (2 places) | none | `100` | covered |
+| `protocols static mroute <v> interface <v> distance` | none | `1` | covered |
+| `protocols static mroute <v> next-hop <v> distance` | none | `1` | covered |
+| `protocols static route <v> blackhole distance` (2 places) | none | `1` | covered |
+| `protocols static route <v> interface <v> distance` (2 places) | none | `1` | covered |
+| `protocols static route <v> next-hop <v> distance` (2 places) | none | `1` | covered |
+| `protocols static route <v> reject distance` (2 places) | none | `1` | covered |
+| `protocols static route6 <v> blackhole distance` (2 places) | none | `1` | covered |
+| `protocols static route6 <v> interface <v> distance` (2 places) | none | `1` | covered |
+| `protocols static route6 <v> next-hop <v> distance` (2 places) | none | `1` | covered |
+| `protocols static route6 <v> reject distance` (2 places) | none | `1` | covered |
 | `protocols static table <v> route <v> blackhole distance` | none | `1` | covered |
 | `protocols static table <v> route <v> interface <v> distance` | none | `1` | covered |
 | `protocols static table <v> route <v> next-hop <v> distance` | none | `1` | covered |
@@ -1070,15 +2040,15 @@ New:
 
 Removed:
 
-- `qos policy cake <v> flow-isolation blind`: not covered
-- `qos policy cake <v> flow-isolation dst-host`: not covered
-- `qos policy cake <v> flow-isolation dual-dst-host`: not covered
-- `qos policy cake <v> flow-isolation dual-src-host`: not covered
-- `qos policy cake <v> flow-isolation flow`: not covered
-- `qos policy cake <v> flow-isolation host`: not covered
-- `qos policy cake <v> flow-isolation nat`: not covered
-- `qos policy cake <v> flow-isolation src-host`: not covered
-- `qos policy cake <v> flow-isolation triple-isolate`: not covered
+- `qos policy cake <v> flow-isolation blind`: covered
+- `qos policy cake <v> flow-isolation dst-host`: covered
+- `qos policy cake <v> flow-isolation dual-dst-host`: covered
+- `qos policy cake <v> flow-isolation dual-src-host`: covered
+- `qos policy cake <v> flow-isolation flow`: covered
+- `qos policy cake <v> flow-isolation host`: covered
+- `qos policy cake <v> flow-isolation nat`: covered
+- `qos policy cake <v> flow-isolation src-host`: covered
+- `qos policy cake <v> flow-isolation triple-isolate`: covered
 
 **High Availability**
 
@@ -1148,7 +2118,7 @@ New:
 
 - `policy route <v> rule <v> destination geoip asn`: covered
 - `policy route <v> rule <v> source geoip asn`: covered
-- `policy route-map <v> rule <v> match source-peer`: not covered
+- `policy route-map <v> rule <v> match source-peer`: covered
 - `policy route6 <v> rule <v> destination geoip asn`: covered
 - `policy route6 <v> rule <v> source geoip asn`: covered
 
@@ -1156,42 +2126,42 @@ New:
 
 New:
 
-- `service dhcp-server client-class <v> hostname substring value` (2 places): covered in 1
-- `service dhcp-server client-class <v> hostname value` (2 places): covered in 1
-- `service dhcp-server client-class <v> option bootfile-name` (2 places): covered in 1
-- `service dhcp-server client-class <v> option bootfile-server` (2 places): covered in 1
-- `service dhcp-server client-class <v> option bootfile-size` (2 places): covered in 1
-- `service dhcp-server client-class <v> option captive-portal` (2 places): covered in 1
-- `service dhcp-server client-class <v> option capwap-controller` (2 places): covered in 1
-- `service dhcp-server client-class <v> option client-prefix-length` (2 places): covered in 1
-- `service dhcp-server client-class <v> option default-router` (2 places): covered in 1
-- `service dhcp-server client-class <v> option domain-name` (2 places): covered in 1
-- `service dhcp-server client-class <v> option domain-search` (2 places): covered in 1
-- `service dhcp-server client-class <v> option interface-mtu` (2 places): covered in 1
-- `service dhcp-server client-class <v> option ip-forwarding` (2 places): covered in 1
-- `service dhcp-server client-class <v> option ipv6-only-preferred` (2 places): covered in 1
-- `service dhcp-server client-class <v> option name-server` (2 places): covered in 1
-- `service dhcp-server client-class <v> option ntp-server` (2 places): covered in 1
-- `service dhcp-server client-class <v> option pop-server` (2 places): covered in 1
-- `service dhcp-server client-class <v> option server-identifier` (2 places): covered in 1
-- `service dhcp-server client-class <v> option smtp-server` (2 places): covered in 1
-- `service dhcp-server client-class <v> option static-route <v>` (2 places): covered in 1
-- `service dhcp-server client-class <v> option static-route <v> next-hop` (2 places): covered in 1
-- `service dhcp-server client-class <v> option tftp-server-name` (2 places): covered in 1
-- `service dhcp-server client-class <v> option time-offset` (2 places): covered in 1
-- `service dhcp-server client-class <v> option time-server` (2 places): covered in 1
-- `service dhcp-server client-class <v> option time-zone` (2 places): covered in 1
-- `service dhcp-server client-class <v> option vendor-option ubiquiti unifi-controller` (2 places): covered in 1
-- `service dhcp-server client-class <v> option wins-server` (2 places): covered in 1
-- `service dhcp-server client-class <v> option wpad-url` (2 places): covered in 1
-- `service dhcp-server client-class <v> vendor-class-id substring value` (2 places): covered in 1
-- `service dhcp-server client-class <v> vendor-class-id value` (2 places): covered in 1
-- `service dhcp-server log-level` (2 places): covered in 1
-- `service dhcpv6-server log-level` (2 places): covered in 1
-- `service dhcpv6-server shared-network-name <v> option time-zone` (2 places): covered in 1
-- `service dhcpv6-server shared-network-name <v> subnet <v> option time-zone` (2 places): covered in 1
-- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option time-zone` (2 places): covered in 1
-- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option time-zone` (2 places): covered in 1
+- `service dhcp-server client-class <v> hostname substring value` (2 places): covered
+- `service dhcp-server client-class <v> hostname value` (2 places): covered
+- `service dhcp-server client-class <v> option bootfile-name` (2 places): covered
+- `service dhcp-server client-class <v> option bootfile-server` (2 places): covered
+- `service dhcp-server client-class <v> option bootfile-size` (2 places): covered
+- `service dhcp-server client-class <v> option captive-portal` (2 places): covered
+- `service dhcp-server client-class <v> option capwap-controller` (2 places): covered
+- `service dhcp-server client-class <v> option client-prefix-length` (2 places): covered
+- `service dhcp-server client-class <v> option default-router` (2 places): covered
+- `service dhcp-server client-class <v> option domain-name` (2 places): covered
+- `service dhcp-server client-class <v> option domain-search` (2 places): covered
+- `service dhcp-server client-class <v> option interface-mtu` (2 places): covered
+- `service dhcp-server client-class <v> option ip-forwarding` (2 places): covered
+- `service dhcp-server client-class <v> option ipv6-only-preferred` (2 places): covered
+- `service dhcp-server client-class <v> option name-server` (2 places): covered
+- `service dhcp-server client-class <v> option ntp-server` (2 places): covered
+- `service dhcp-server client-class <v> option pop-server` (2 places): covered
+- `service dhcp-server client-class <v> option server-identifier` (2 places): covered
+- `service dhcp-server client-class <v> option smtp-server` (2 places): covered
+- `service dhcp-server client-class <v> option static-route <v>` (2 places): covered
+- `service dhcp-server client-class <v> option static-route <v> next-hop` (2 places): covered
+- `service dhcp-server client-class <v> option tftp-server-name` (2 places): covered
+- `service dhcp-server client-class <v> option time-offset` (2 places): covered
+- `service dhcp-server client-class <v> option time-server` (2 places): covered
+- `service dhcp-server client-class <v> option time-zone` (2 places): covered
+- `service dhcp-server client-class <v> option vendor-option ubiquiti unifi-controller` (2 places): covered
+- `service dhcp-server client-class <v> option wins-server` (2 places): covered
+- `service dhcp-server client-class <v> option wpad-url` (2 places): covered
+- `service dhcp-server client-class <v> vendor-class-id substring value` (2 places): covered
+- `service dhcp-server client-class <v> vendor-class-id value` (2 places): covered
+- `service dhcp-server log-level` (2 places): covered
+- `service dhcpv6-server log-level` (2 places): covered
+- `service dhcpv6-server shared-network-name <v> option time-zone` (2 places): covered
+- `service dhcpv6-server shared-network-name <v> subnet <v> option time-zone` (2 places): covered
+- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option time-zone` (2 places): covered
+- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option time-zone` (2 places): covered
 - `service dns forwarding options security-status-poll-domain`: covered
 - `service dns forwarding recursion-exclude-address`: covered
 - `service ipoe-server authentication radius message-authenticator include-access-request`: covered
@@ -1404,16 +2374,16 @@ New:
 
 New:
 
-- `protocols isis segment-routing srv6 interface` (2 places): not covered
-- `protocols isis segment-routing srv6 node-msd max-end-d` (2 places): not covered
-- `protocols isis segment-routing srv6 node-msd max-end-pop` (2 places): not covered
-- `protocols isis segment-routing srv6 node-msd max-h-encaps` (2 places): not covered
-- `protocols isis segment-routing srv6 node-msd max-segs-left` (2 places): not covered
-- `protocols ospf area <v> virtual-link <v> authentication null` (2 places): not covered
-- `protocols ospf interface <v> authentication null` (2 places): covered in 1
-- `protocols segment-routing srv6 encapsulation source-address`: not covered
-- `protocols static route <v> interface <v> segments` (2 places): covered in 1
-- `protocols static route <v> next-hop <v> segments` (2 places): covered in 1
+- `protocols isis segment-routing srv6 interface` (2 places): covered
+- `protocols isis segment-routing srv6 node-msd max-end-d` (2 places): covered
+- `protocols isis segment-routing srv6 node-msd max-end-pop` (2 places): covered
+- `protocols isis segment-routing srv6 node-msd max-h-encaps` (2 places): covered
+- `protocols isis segment-routing srv6 node-msd max-segs-left` (2 places): covered
+- `protocols ospf area <v> virtual-link <v> authentication null` (2 places): covered
+- `protocols ospf interface <v> authentication null` (2 places): covered
+- `protocols segment-routing srv6 encapsulation source-address`: covered
+- `protocols static route <v> interface <v> segments` (2 places): covered
+- `protocols static route <v> next-hop <v> segments` (2 places): covered
 - `protocols static table <v> route <v> interface <v> segments`: covered
 - `protocols static table <v> route <v> next-hop <v> segments`: covered
 
@@ -1705,25 +2675,25 @@ New:
 
 New:
 
-- `protocols bgp bmp target <v> monitor ipv4-unicast local-rib` (2 places): not covered
-- `protocols bgp bmp target <v> monitor ipv6-unicast local-rib` (2 places): not covered
-- `protocols isis traffic-engineering export` (2 places): not covered
-- `protocols segment-routing srv6 locator <v> format`: not covered
-- `protocols traffic-engineering admin-group <v>`: not covered
-- `protocols traffic-engineering admin-group <v> bit-position`: not covered
-- `protocols traffic-engineering interface <v>`: not covered
-- `protocols traffic-engineering interface <v> admin-group`: not covered
-- `protocols traffic-engineering interface <v> max-bandwidth`: not covered
-- `protocols traffic-engineering interface <v> max-reservable-bandwidth`: not covered
-- `protocols traffic-engineering interface <v> metric`: not covered
+- `protocols bgp bmp target <v> monitor ipv4-unicast local-rib` (2 places): covered
+- `protocols bgp bmp target <v> monitor ipv6-unicast local-rib` (2 places): covered
+- `protocols isis traffic-engineering export` (2 places): covered
+- `protocols segment-routing srv6 locator <v> format`: covered
+- `protocols traffic-engineering admin-group <v>`: covered
+- `protocols traffic-engineering admin-group <v> bit-position`: covered
+- `protocols traffic-engineering interface <v>`: covered
+- `protocols traffic-engineering interface <v> admin-group`: covered
+- `protocols traffic-engineering interface <v> max-bandwidth`: covered
+- `protocols traffic-engineering interface <v> max-reservable-bandwidth`: covered
+- `protocols traffic-engineering interface <v> metric`: covered
 
 Changed defaults:
 
 | Option | Before | After | App |
 | --- | --- | --- | --- |
-| `protocols isis lsp-gen-interval` (2 places) | none | `30` | not covered |
-| `protocols isis lsp-refresh-interval` (2 places) | none | `900` | not covered |
-| `protocols isis max-lsp-lifetime` (2 places) | none | `1200` | not covered |
+| `protocols isis lsp-gen-interval` (2 places) | none | `30` | covered |
+| `protocols isis lsp-refresh-interval` (2 places) | none | `900` | covered |
+| `protocols isis max-lsp-lifetime` (2 places) | none | `1200` | covered |
 
 **Firewall**
 
@@ -1760,12 +2730,12 @@ New:
 
 New:
 
-- `service dhcp-server client-class <v>` (2 places): covered in 1
-- `service dhcp-server client-class <v> disable` (2 places): covered in 1
-- `service dhcp-server client-class <v> relay-agent-information circuit-id` (2 places): covered in 1
-- `service dhcp-server client-class <v> relay-agent-information remote-id` (2 places): covered in 1
-- `service dhcp-server shared-network-name <v> subnet <v> client-class` (2 places): covered in 1
-- `service dhcp-server shared-network-name <v> subnet <v> range <v> client-class` (2 places): covered in 1
+- `service dhcp-server client-class <v>` (2 places): covered
+- `service dhcp-server client-class <v> disable` (2 places): covered
+- `service dhcp-server client-class <v> relay-agent-information circuit-id` (2 places): covered
+- `service dhcp-server client-class <v> relay-agent-information remote-id` (2 places): covered
+- `service dhcp-server shared-network-name <v> subnet <v> client-class` (2 places): covered
+- `service dhcp-server shared-network-name <v> subnet <v> range <v> client-class` (2 places): covered
 - `service router-advert interface <v> captive-portal`: covered
 - `service ssh cipher`: covered
 - `service ssh fido pin-required`: covered
@@ -1774,7 +2744,7 @@ New:
 Removed:
 
 - `service pppoe-server interface <v> vpp-cp`: not covered
-- `service ssh ciphers`: not covered
+- `service ssh ciphers`: covered
 
 **Container**
 
@@ -2090,136 +3060,1146 @@ These options have a field, but no e2e test has set them on any version. "7 of 2
 
 <details>
 
-<summary>Protocols: 166 never tested</summary>
+<summary>Protocols: 1413 never tested (2346 places)</summary>
 
-- `protocols bgp address-family ipv4-unicast redistribute babel metric`
-- `protocols bgp address-family ipv4-unicast redistribute isis metric`
-- `protocols bgp address-family ipv4-unicast redistribute kernel metric`
-- `protocols bgp address-family ipv4-unicast redistribute nhrp metric`
-- `protocols bgp address-family ipv4-unicast redistribute ospf metric`
-- `protocols bgp address-family ipv4-unicast redistribute rip metric`
-- `protocols bgp address-family ipv4-unicast redistribute static metric`
-- `protocols bgp address-family ipv6-unicast redistribute babel metric`
-- `protocols bgp address-family ipv6-unicast redistribute connected metric`
-- `protocols bgp address-family ipv6-unicast redistribute isis metric`
-- `protocols bgp address-family ipv6-unicast redistribute kernel metric`
-- `protocols bgp address-family ipv6-unicast redistribute nhrp metric`
-- `protocols bgp address-family ipv6-unicast redistribute ospfv3 metric`
-- `protocols bgp address-family ipv6-unicast redistribute ripng metric`
-- `protocols bgp address-family ipv6-unicast redistribute static metric`
-- `protocols bgp neighbor <v> address-family ipv4-unicast maximum-prefix`
-- `protocols bgp neighbor <v> address-family ipv4-unicast soft-reconfiguration inbound`
-- `protocols bgp neighbor <v> address-family ipv6-unicast maximum-prefix`
-- `protocols bgp neighbor <v> address-family ipv6-unicast soft-reconfiguration inbound`
-- `protocols bgp neighbor <v> interface peer-group`
-- `protocols bgp neighbor <v> interface v6only peer-group`
-- `protocols bgp neighbor <v> interface v6only remote-as`
-- `protocols bgp neighbor <v> passive`
-- `protocols bgp neighbor <v> update-source`
-- `protocols bgp peer-group <v> address-family ipv4-unicast maximum-prefix`
-- `protocols bgp peer-group <v> address-family ipv4-unicast soft-reconfiguration inbound`
-- `protocols bgp peer-group <v> address-family ipv6-unicast maximum-prefix`
-- `protocols bgp peer-group <v> address-family ipv6-unicast soft-reconfiguration inbound`
-- `protocols bgp peer-group <v> description`
-- `protocols bgp peer-group <v> ebgp-multihop`
-- `protocols bgp peer-group <v> passive`
-- `protocols bgp peer-group <v> password`
-- `protocols bgp peer-group <v> shutdown`
-- `protocols bgp peer-group <v> update-source`
-- `protocols ospf area <v> area-type nssa default-cost`
-- `protocols ospf area <v> area-type stub default-cost`
-- `protocols ospf area <v> range <v> not-advertise`
-- `protocols ospf area <v> range <v> substitute`
-- `protocols ospf auto-cost reference-bandwidth`
-- `protocols ospf default-information originate always`
-- `protocols ospf default-information originate metric`
-- `protocols ospf default-information originate metric-type`
-- `protocols ospf default-metric`
-- `protocols ospf distance global`
-- `protocols ospf distance ospf inter-area`
-- `protocols ospf distance ospf intra-area`
-- `protocols ospf interface <v> area`
-- `protocols ospf interface <v> authentication null`
-- `protocols ospf interface <v> authentication plaintext-password`
-- `protocols ospf interface <v> dead-interval`
-- `protocols ospf interface <v> hello-interval`
-- `protocols ospf interface <v> mtu-ignore`
-- `protocols ospf interface <v> network`
-- `protocols ospf interface <v> priority`
-- `protocols ospf parameters router-id`
-- `protocols ospf redistribute babel metric`
-- `protocols ospf redistribute babel metric-type`
-- `protocols ospf redistribute bgp metric`
-- `protocols ospf redistribute bgp metric-type`
-- `protocols ospf redistribute connected metric`
-- `protocols ospf redistribute connected metric-type`
-- `protocols ospf redistribute isis metric`
-- `protocols ospf redistribute isis metric-type`
-- `protocols ospf redistribute kernel metric`
-- `protocols ospf redistribute kernel metric-type`
-- `protocols ospf redistribute nhrp metric`
-- `protocols ospf redistribute nhrp metric-type`
-- `protocols ospf redistribute rip metric`
-- `protocols ospf redistribute rip metric-type`
-- `protocols ospf redistribute static metric`
-- `protocols ospfv3 area <v> area-type nssa default-information-originate`
-- `protocols ospfv3 area <v> area-type nssa no-summary`
-- `protocols ospfv3 area <v> area-type stub no-summary`
-- `protocols ospfv3 area <v> range <v> not-advertise`
-- `protocols ospfv3 auto-cost reference-bandwidth`
-- `protocols ospfv3 default-information originate always`
-- `protocols ospfv3 default-information originate metric`
-- `protocols ospfv3 default-information originate metric-type`
-- `protocols ospfv3 distance global`
-- `protocols ospfv3 distance ospfv3 external`
-- `protocols ospfv3 distance ospfv3 inter-area`
-- `protocols ospfv3 distance ospfv3 intra-area`
-- `protocols ospfv3 interface <v> cost`
-- `protocols ospfv3 interface <v> dead-interval`
-- `protocols ospfv3 interface <v> hello-interval`
-- `protocols ospfv3 interface <v> mtu-ignore`
-- `protocols ospfv3 interface <v> network`
-- `protocols ospfv3 interface <v> priority`
-- `protocols ospfv3 parameters router-id`
-- `protocols ospfv3 redistribute babel metric`
-- `protocols ospfv3 redistribute babel metric-type`
-- `protocols ospfv3 redistribute bgp metric`
-- `protocols ospfv3 redistribute bgp metric-type`
-- `protocols ospfv3 redistribute connected metric`
-- `protocols ospfv3 redistribute connected metric-type`
-- `protocols ospfv3 redistribute isis metric`
-- `protocols ospfv3 redistribute isis metric-type`
-- `protocols ospfv3 redistribute kernel metric`
-- `protocols ospfv3 redistribute kernel metric-type`
-- `protocols ospfv3 redistribute ripng metric`
-- `protocols ospfv3 redistribute ripng metric-type`
-- `protocols ospfv3 redistribute static metric`
-- `protocols ospfv3 redistribute static metric-type`
-- `protocols static route <v> blackhole disable`
-- `protocols static route <v> dhcp-interface`
-- `protocols static route <v> interface <v> disable`
-- `protocols static route <v> interface <v> distance`
-- `protocols static route <v> interface <v> segments`
-- `protocols static route <v> interface <v> vrf`
-- `protocols static route <v> next-hop <v> segments`
-- `protocols static route6 <v> blackhole disable`
-- `protocols static route6 <v> blackhole distance`
-- `protocols static route6 <v> blackhole tag`
-- `protocols static route6 <v> description`
-- `protocols static route6 <v> interface <v>`
-- `protocols static route6 <v> interface <v> disable`
-- `protocols static route6 <v> interface <v> distance`
-- `protocols static route6 <v> interface <v> segments`
-- `protocols static route6 <v> interface <v> vrf`
-- `protocols static route6 <v> next-hop <v> bfd multi-hop source-address`
-- `protocols static route6 <v> next-hop <v> bfd profile`
-- `protocols static route6 <v> next-hop <v> disable`
-- `protocols static route6 <v> next-hop <v> distance`
-- `protocols static route6 <v> next-hop <v> segments`
-- `protocols static route6 <v> next-hop <v> vrf`
-- `protocols static route6 <v> reject disable`
-- `protocols static route6 <v> reject distance`
-- `protocols static route6 <v> reject tag`
+- `protocols babel distribute-list ipv4 access-list in`
+- `protocols babel distribute-list ipv4 access-list out`
+- `protocols babel distribute-list ipv4 interface <v>`
+- `protocols babel distribute-list ipv4 interface <v> access-list in`
+- `protocols babel distribute-list ipv4 interface <v> access-list out`
+- `protocols babel distribute-list ipv4 interface <v> prefix-list in`
+- `protocols babel distribute-list ipv4 interface <v> prefix-list out`
+- `protocols babel distribute-list ipv4 prefix-list out`
+- `protocols babel distribute-list ipv6 access-list in`
+- `protocols babel distribute-list ipv6 access-list out`
+- `protocols babel distribute-list ipv6 interface <v>`
+- `protocols babel distribute-list ipv6 interface <v> access-list in`
+- `protocols babel distribute-list ipv6 interface <v> access-list out`
+- `protocols babel distribute-list ipv6 interface <v> prefix-list in`
+- `protocols babel distribute-list ipv6 interface <v> prefix-list out`
+- `protocols babel distribute-list ipv6 prefix-list in`
+- `protocols babel distribute-list ipv6 prefix-list out`
+- `protocols babel interface <v> max-rtt-penalty`
+- `protocols babel interface <v> rtt-decay`
+- `protocols babel interface <v> rtt-max`
+- `protocols babel interface <v> rtt-min`
+- `protocols babel interface <v> split-horizon`
+- `protocols babel interface <v> update-interval`
+- `protocols babel parameters diversity`
+- `protocols babel parameters diversity-factor`
+- `protocols babel parameters resend-delay`
+- `protocols babel parameters smoothing-half-life`
+- `protocols babel redistribute ipv4 bgp`
+- `protocols babel redistribute ipv4 isis`
+- `protocols babel redistribute ipv4 kernel`
+- `protocols babel redistribute ipv4 nhrp`
+- `protocols babel redistribute ipv4 openfabric`
+- `protocols babel redistribute ipv4 ospf`
+- `protocols babel redistribute ipv4 rip`
+- `protocols babel redistribute ipv4 static`
+- `protocols babel redistribute ipv6 bgp`
+- `protocols babel redistribute ipv6 connected`
+- `protocols babel redistribute ipv6 isis`
+- `protocols babel redistribute ipv6 kernel`
+- `protocols babel redistribute ipv6 nhrp`
+- `protocols babel redistribute ipv6 openfabric`
+- `protocols babel redistribute ipv6 ospfv3`
+- `protocols babel redistribute ipv6 ripng`
+- `protocols babel redistribute ipv6 static`
+- `protocols bfd peer <v> interval receive`
+- `protocols bfd peer <v> interval transmit`
+- `protocols bfd profile <v> echo-mode`
+- `protocols bfd profile <v> interval echo-interval`
+- `protocols bfd profile <v> minimum-ttl`
+- `protocols bfd profile <v> passive`
+- `protocols bfd profile <v> shutdown`
+- `protocols bgp address-family ipv4-labeled-unicast aggregate-address <v>` (2 places)
+- `protocols bgp address-family ipv4-labeled-unicast aggregate-address <v> as-set` (2 places)
+- `protocols bgp address-family ipv4-labeled-unicast aggregate-address <v> route-map` (2 places)
+- `protocols bgp address-family ipv4-labeled-unicast aggregate-address <v> summary-only` (2 places)
+- `protocols bgp address-family ipv4-labeled-unicast maximum-paths ibgp` (2 places)
+- `protocols bgp address-family ipv4-labeled-unicast network <v> backdoor` (2 places)
+- `protocols bgp address-family ipv4-labeled-unicast network <v> route-map` (2 places)
+- `protocols bgp address-family ipv4-multicast aggregate-address <v> as-set` (2 places)
+- `protocols bgp address-family ipv4-multicast aggregate-address <v> route-map` (2 places)
+- `protocols bgp address-family ipv4-multicast aggregate-address <v> summary-only` (2 places)
+- `protocols bgp address-family ipv4-multicast distance prefix <v>` (2 places)
+- `protocols bgp address-family ipv4-multicast distance prefix <v> distance` (2 places)
+- `protocols bgp address-family ipv4-multicast network <v>` (2 places)
+- `protocols bgp address-family ipv4-multicast network <v> backdoor` (2 places)
+- `protocols bgp address-family ipv4-multicast network <v> route-map` (2 places)
+- `protocols bgp address-family ipv4-unicast aggregate-address <v> as-set` (2 places)
+- `protocols bgp address-family ipv4-unicast aggregate-address <v> route-map` (2 places)
+- `protocols bgp address-family ipv4-unicast distance prefix <v>` (2 places)
+- `protocols bgp address-family ipv4-unicast distance prefix <v> distance` (2 places)
+- `protocols bgp address-family ipv4-unicast export vpn`
+- `protocols bgp address-family ipv4-unicast import vpn`
+- `protocols bgp address-family ipv4-unicast label vpn allocation-mode per-nexthop` (2 places)
+- `protocols bgp address-family ipv4-unicast label vpn export`
+- `protocols bgp address-family ipv4-unicast maximum-paths ibgp` (2 places)
+- `protocols bgp address-family ipv4-unicast network <v> backdoor` (2 places)
+- `protocols bgp address-family ipv4-unicast network <v> route-map` (2 places)
+- `protocols bgp address-family ipv4-unicast nexthop vpn export` (2 places)
+- `protocols bgp address-family ipv4-unicast rd vpn export`
+- `protocols bgp address-family ipv4-unicast redistribute babel metric` (2 places)
+- `protocols bgp address-family ipv4-unicast redistribute babel route-map` (2 places)
+- `protocols bgp address-family ipv4-unicast redistribute isis metric` (2 places)
+- `protocols bgp address-family ipv4-unicast redistribute isis route-map` (2 places)
+- `protocols bgp address-family ipv4-unicast redistribute kernel metric` (2 places)
+- `protocols bgp address-family ipv4-unicast redistribute kernel route-map` (2 places)
+- `protocols bgp address-family ipv4-unicast redistribute nhrp metric` (2 places)
+- `protocols bgp address-family ipv4-unicast redistribute nhrp route-map` (2 places)
+- `protocols bgp address-family ipv4-unicast redistribute ospf metric` (2 places)
+- `protocols bgp address-family ipv4-unicast redistribute ospf route-map` (2 places)
+- `protocols bgp address-family ipv4-unicast redistribute rip metric` (2 places)
+- `protocols bgp address-family ipv4-unicast redistribute rip route-map` (2 places)
+- `protocols bgp address-family ipv4-unicast redistribute static metric` (2 places)
+- `protocols bgp address-family ipv4-unicast redistribute static route-map` (2 places)
+- `protocols bgp address-family ipv4-unicast redistribute table <v> metric` (2 places)
+- `protocols bgp address-family ipv4-unicast redistribute table <v> route-map` (2 places)
+- `protocols bgp address-family ipv4-unicast route-map vpn export` (2 places)
+- `protocols bgp address-family ipv4-unicast route-map vpn import` (2 places)
+- `protocols bgp address-family ipv4-unicast route-map vrf import` (2 places)
+- `protocols bgp address-family ipv4-unicast route-target vpn both`
+- `protocols bgp address-family ipv4-unicast route-target vpn export` (2 places)
+- `protocols bgp address-family ipv4-unicast route-target vpn import` (2 places)
+- `protocols bgp address-family ipv4-unicast sid vpn export` (2 places)
+- `protocols bgp address-family ipv6-flowspec local-install interface` (2 places)
+- `protocols bgp address-family ipv6-labeled-unicast aggregate-address <v> as-set` (2 places)
+- `protocols bgp address-family ipv6-labeled-unicast aggregate-address <v> route-map` (2 places)
+- `protocols bgp address-family ipv6-labeled-unicast aggregate-address <v> summary-only` (2 places)
+- `protocols bgp address-family ipv6-labeled-unicast network <v>` (2 places)
+- `protocols bgp address-family ipv6-labeled-unicast network <v> route-map` (2 places)
+- `protocols bgp address-family ipv6-multicast distance external` (2 places)
+- `protocols bgp address-family ipv6-multicast distance internal` (2 places)
+- `protocols bgp address-family ipv6-multicast distance local` (2 places)
+- `protocols bgp address-family ipv6-multicast distance prefix <v>` (2 places)
+- `protocols bgp address-family ipv6-multicast distance prefix <v> distance` (2 places)
+- `protocols bgp address-family ipv6-multicast network <v> path-limit` (2 places)
+- `protocols bgp address-family ipv6-multicast network <v> route-map` (2 places)
+- `protocols bgp address-family ipv6-unicast aggregate-address <v>` (2 places)
+- `protocols bgp address-family ipv6-unicast aggregate-address <v> as-set` (2 places)
+- `protocols bgp address-family ipv6-unicast aggregate-address <v> route-map` (2 places)
+- `protocols bgp address-family ipv6-unicast aggregate-address <v> summary-only` (2 places)
+- `protocols bgp address-family ipv6-unicast distance external` (2 places)
+- `protocols bgp address-family ipv6-unicast distance internal` (2 places)
+- `protocols bgp address-family ipv6-unicast distance local` (2 places)
+- `protocols bgp address-family ipv6-unicast distance prefix <v>` (2 places)
+- `protocols bgp address-family ipv6-unicast distance prefix <v> distance` (2 places)
+- `protocols bgp address-family ipv6-unicast export vpn` (2 places)
+- `protocols bgp address-family ipv6-unicast import vpn` (2 places)
+- `protocols bgp address-family ipv6-unicast import vrf` (2 places)
+- `protocols bgp address-family ipv6-unicast label vpn allocation-mode per-nexthop` (2 places)
+- `protocols bgp address-family ipv6-unicast label vpn export` (2 places)
+- `protocols bgp address-family ipv6-unicast maximum-paths ebgp` (2 places)
+- `protocols bgp address-family ipv6-unicast maximum-paths ibgp` (2 places)
+- `protocols bgp address-family ipv6-unicast network <v> path-limit` (2 places)
+- `protocols bgp address-family ipv6-unicast network <v> route-map` (2 places)
+- `protocols bgp address-family ipv6-unicast nexthop vpn export` (2 places)
+- `protocols bgp address-family ipv6-unicast rd vpn export` (2 places)
+- `protocols bgp address-family ipv6-unicast redistribute babel metric` (2 places)
+- `protocols bgp address-family ipv6-unicast redistribute babel route-map` (2 places)
+- `protocols bgp address-family ipv6-unicast redistribute connected metric` (2 places)
+- `protocols bgp address-family ipv6-unicast redistribute connected route-map` (2 places)
+- `protocols bgp address-family ipv6-unicast redistribute isis metric` (2 places)
+- `protocols bgp address-family ipv6-unicast redistribute isis route-map` (2 places)
+- `protocols bgp address-family ipv6-unicast redistribute kernel metric` (2 places)
+- `protocols bgp address-family ipv6-unicast redistribute kernel route-map` (2 places)
+- `protocols bgp address-family ipv6-unicast redistribute nhrp metric` (2 places)
+- `protocols bgp address-family ipv6-unicast redistribute nhrp route-map` (2 places)
+- `protocols bgp address-family ipv6-unicast redistribute ospfv3 metric` (2 places)
+- `protocols bgp address-family ipv6-unicast redistribute ospfv3 route-map` (2 places)
+- `protocols bgp address-family ipv6-unicast redistribute ripng metric` (2 places)
+- `protocols bgp address-family ipv6-unicast redistribute ripng route-map` (2 places)
+- `protocols bgp address-family ipv6-unicast redistribute static metric` (2 places)
+- `protocols bgp address-family ipv6-unicast redistribute static route-map` (2 places)
+- `protocols bgp address-family ipv6-unicast redistribute table <v>` (2 places)
+- `protocols bgp address-family ipv6-unicast redistribute table <v> metric` (2 places)
+- `protocols bgp address-family ipv6-unicast redistribute table <v> route-map` (2 places)
+- `protocols bgp address-family ipv6-unicast route-map vpn export` (2 places)
+- `protocols bgp address-family ipv6-unicast route-map vpn import` (2 places)
+- `protocols bgp address-family ipv6-unicast route-map vrf import` (2 places)
+- `protocols bgp address-family ipv6-unicast route-target vpn both` (2 places)
+- `protocols bgp address-family ipv6-unicast route-target vpn export` (2 places)
+- `protocols bgp address-family ipv6-unicast route-target vpn import` (2 places)
+- `protocols bgp address-family ipv6-unicast sid vpn export` (2 places)
+- `protocols bgp address-family ipv6-vpn network <v>` (2 places)
+- `protocols bgp address-family ipv6-vpn network <v> label` (2 places)
+- `protocols bgp address-family ipv6-vpn network <v> rd` (2 places)
+- `protocols bgp address-family l2vpn-evpn advertise ipv4 unicast route-map` (2 places)
+- `protocols bgp address-family l2vpn-evpn advertise ipv6 unicast route-map` (2 places)
+- `protocols bgp address-family l2vpn-evpn advertise-pip` (2 places)
+- `protocols bgp address-family l2vpn-evpn default-originate ipv4` (2 places)
+- `protocols bgp address-family l2vpn-evpn default-originate ipv6` (2 places)
+- `protocols bgp address-family l2vpn-evpn flooding head-end-replication` (2 places)
+- `protocols bgp address-family l2vpn-evpn route-target export` (2 places)
+- `protocols bgp address-family l2vpn-evpn vni <v> advertise-default-gw` (2 places)
+- `protocols bgp address-family l2vpn-evpn vni <v> advertise-svi-ip` (2 places)
+- `protocols bgp address-family l2vpn-evpn vni <v> rd` (2 places)
+- `protocols bgp address-family l2vpn-evpn vni <v> route-target export` (2 places)
+- `protocols bgp address-family l2vpn-evpn vni <v> route-target import` (2 places)
+- `protocols bgp bmp mirror-buffer-limit` (2 places)
+- `protocols bgp bmp target <v>` (2 places)
+- `protocols bgp bmp target <v> address` (2 places)
+- `protocols bgp bmp target <v> max-retry` (2 places)
+- `protocols bgp bmp target <v> min-retry` (2 places)
+- `protocols bgp bmp target <v> mirror` (2 places)
+- `protocols bgp bmp target <v> monitor ipv4-unicast local-rib` (2 places)
+- `protocols bgp bmp target <v> monitor ipv4-unicast post-policy` (2 places)
+- `protocols bgp bmp target <v> monitor ipv4-unicast pre-policy` (2 places)
+- `protocols bgp bmp target <v> monitor ipv6-unicast local-rib` (2 places)
+- `protocols bgp bmp target <v> monitor ipv6-unicast post-policy` (2 places)
+- `protocols bgp bmp target <v> monitor ipv6-unicast pre-policy` (2 places)
+- `protocols bgp bmp target <v> port` (2 places)
+- `protocols bgp bmp target <v> source-interface` (2 places)
+- `protocols bgp listen limit` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-flowspec filter-list export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-flowspec filter-list import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-flowspec prefix-list export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-flowspec prefix-list import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-flowspec route-map export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-flowspec route-map import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-flowspec route-server-client` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast addpath-tx-all` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast addpath-tx-per-as` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast allowas-in number` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast as-override` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast attribute-unchanged as-path` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast attribute-unchanged med` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast attribute-unchanged next-hop` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast capability orf prefix-list receive` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast capability orf prefix-list send` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast conditionally-advertise advertise-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast conditionally-advertise exist-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast conditionally-advertise non-exist-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast default-originate route-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast disable-send-community extended` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast disable-send-community standard` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast distribute-list export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast distribute-list import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast filter-list export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast filter-list import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast maximum-prefix` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast maximum-prefix-out` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast nexthop-self force` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast prefix-list export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast prefix-list import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast remove-private-as all` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast route-map export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast route-map import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast route-server-client` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-labeled-unicast unsuppress-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast addpath-tx-all` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast addpath-tx-per-as` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast allowas-in number` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast as-override` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast attribute-unchanged as-path` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast attribute-unchanged med` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast attribute-unchanged next-hop` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast capability orf prefix-list receive` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast capability orf prefix-list send` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast conditionally-advertise advertise-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast conditionally-advertise exist-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast conditionally-advertise non-exist-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast default-originate route-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast disable-send-community extended` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast disable-send-community standard` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast distribute-list export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast distribute-list import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast filter-list export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast filter-list import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast maximum-prefix` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast maximum-prefix-out` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast nexthop-self force` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast prefix-list export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast prefix-list import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast remove-private-as all` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast route-map export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast route-map import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast route-server-client` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-multicast unsuppress-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-unicast addpath-tx-per-as` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-unicast allowas-in number` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-unicast as-override` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-unicast attribute-unchanged as-path` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-unicast attribute-unchanged med` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-unicast attribute-unchanged next-hop` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-unicast capability orf prefix-list receive` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-unicast capability orf prefix-list send` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-unicast conditionally-advertise advertise-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-unicast conditionally-advertise exist-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-unicast conditionally-advertise non-exist-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-unicast default-originate route-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-unicast disable-send-community standard` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-unicast distribute-list export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-unicast distribute-list import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-unicast filter-list export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-unicast filter-list import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-unicast maximum-prefix-out` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-unicast nexthop-self force` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-unicast prefix-list export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-unicast prefix-list import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-unicast remove-private-as all` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-unicast route-map import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-unicast route-reflector-client` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-unicast route-server-client` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-unicast soft-reconfiguration inbound` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-unicast unsuppress-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-vpn addpath-tx-all` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-vpn addpath-tx-per-as` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-vpn allowas-in number` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-vpn as-override` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-vpn attribute-unchanged as-path` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-vpn attribute-unchanged med` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-vpn attribute-unchanged next-hop` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-vpn conditionally-advertise advertise-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-vpn conditionally-advertise exist-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-vpn conditionally-advertise non-exist-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-vpn disable-send-community extended` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-vpn disable-send-community standard` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-vpn distribute-list export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-vpn distribute-list import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-vpn filter-list export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-vpn filter-list import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-vpn maximum-prefix` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-vpn maximum-prefix-out` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-vpn nexthop-self force` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-vpn prefix-list export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-vpn prefix-list import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-vpn remove-private-as all` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-vpn route-map export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-vpn route-map import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-vpn route-server-client` (2 places)
+- `protocols bgp neighbor <v> address-family ipv4-vpn unsuppress-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-flowspec filter-list export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-flowspec filter-list import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-flowspec prefix-list export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-flowspec prefix-list import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-flowspec route-map export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-flowspec route-map import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-flowspec route-server-client` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast addpath-tx-all` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast addpath-tx-per-as` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast allowas-in number` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast as-override` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast attribute-unchanged as-path` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast attribute-unchanged med` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast attribute-unchanged next-hop` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast capability orf prefix-list receive` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast capability orf prefix-list send` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast conditionally-advertise advertise-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast conditionally-advertise exist-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast conditionally-advertise non-exist-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast default-originate route-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast disable-send-community extended` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast disable-send-community standard` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast distribute-list export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast distribute-list import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast filter-list export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast filter-list import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast maximum-prefix` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast maximum-prefix-out` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast nexthop-local unchanged` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast nexthop-self force` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast prefix-list export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast prefix-list import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast remove-private-as all` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast route-map export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast route-map import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast route-server-client` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-labeled-unicast unsuppress-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-multicast addpath-tx-all` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-multicast addpath-tx-per-as` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-multicast allowas-in number` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-multicast as-override` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-multicast attribute-unchanged as-path` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-multicast attribute-unchanged med` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-multicast attribute-unchanged next-hop` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-multicast conditionally-advertise advertise-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-multicast conditionally-advertise exist-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-multicast conditionally-advertise non-exist-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-multicast default-originate route-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-multicast disable-send-community extended` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-multicast disable-send-community standard` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-multicast distribute-list export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-multicast distribute-list import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-multicast filter-list export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-multicast filter-list import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-multicast maximum-prefix` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-multicast maximum-prefix-out` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-multicast nexthop-local unchanged` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-multicast nexthop-self force` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-multicast prefix-list export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-multicast prefix-list import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-multicast remove-private-as all` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-multicast route-map export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-multicast route-map import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-multicast route-server-client` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-multicast unsuppress-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast addpath-tx-all` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast addpath-tx-per-as` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast as-override` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast attribute-unchanged as-path` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast attribute-unchanged next-hop` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast capability orf prefix-list receive` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast capability orf prefix-list send` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast conditionally-advertise advertise-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast conditionally-advertise exist-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast conditionally-advertise non-exist-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast default-originate route-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast disable-send-community extended` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast disable-send-community standard` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast distribute-list export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast distribute-list import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast filter-list export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast filter-list import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast maximum-prefix` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast maximum-prefix-out` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast nexthop-self force` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast prefix-list export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast prefix-list import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast remove-private-as all` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast route-map export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast route-map import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast route-reflector-client` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast route-server-client` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast soft-reconfiguration inbound` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast unsuppress-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-unicast weight` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-vpn addpath-tx-all` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-vpn addpath-tx-per-as` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-vpn allowas-in number` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-vpn as-override` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-vpn attribute-unchanged as-path` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-vpn attribute-unchanged med` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-vpn attribute-unchanged next-hop` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-vpn conditionally-advertise advertise-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-vpn conditionally-advertise exist-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-vpn conditionally-advertise non-exist-map` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-vpn disable-send-community extended` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-vpn disable-send-community standard` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-vpn distribute-list export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-vpn distribute-list import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-vpn filter-list export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-vpn filter-list import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-vpn maximum-prefix` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-vpn maximum-prefix-out` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-vpn nexthop-local unchanged` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-vpn nexthop-self force` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-vpn prefix-list export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-vpn prefix-list import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-vpn remove-private-as all` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-vpn route-map export` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-vpn route-map import` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-vpn route-server-client` (2 places)
+- `protocols bgp neighbor <v> address-family ipv6-vpn unsuppress-map` (2 places)
+- `protocols bgp neighbor <v> address-family l2vpn-evpn allowas-in number` (2 places)
+- `protocols bgp neighbor <v> address-family l2vpn-evpn attribute-unchanged as-path` (2 places)
+- `protocols bgp neighbor <v> address-family l2vpn-evpn attribute-unchanged med` (2 places)
+- `protocols bgp neighbor <v> address-family l2vpn-evpn attribute-unchanged next-hop` (2 places)
+- `protocols bgp neighbor <v> address-family l2vpn-evpn nexthop-self force` (2 places)
+- `protocols bgp neighbor <v> address-family l2vpn-evpn route-map export` (2 places)
+- `protocols bgp neighbor <v> address-family l2vpn-evpn route-map import` (2 places)
+- `protocols bgp neighbor <v> address-family l2vpn-evpn route-server-client` (2 places)
+- `protocols bgp neighbor <v> advertisement-interval` (2 places)
+- `protocols bgp neighbor <v> bfd check-control-plane-failure` (2 places)
+- `protocols bgp neighbor <v> bfd profile` (2 places)
+- `protocols bgp neighbor <v> bfd strict hold-time` (2 places)
+- `protocols bgp neighbor <v> capability dynamic` (2 places)
+- `protocols bgp neighbor <v> capability software-version` (2 places)
+- `protocols bgp neighbor <v> disable-capability-negotiation` (2 places)
+- `protocols bgp neighbor <v> disable-connected-check` (2 places)
+- `protocols bgp neighbor <v> enforce-first-as` (2 places)
+- `protocols bgp neighbor <v> interface peer-group` (2 places)
+- `protocols bgp neighbor <v> interface source-interface` (2 places)
+- `protocols bgp neighbor <v> interface v6only peer-group` (2 places)
+- `protocols bgp neighbor <v> interface v6only remote-as` (2 places)
+- `protocols bgp neighbor <v> local-role <v> strict` (2 places)
+- `protocols bgp neighbor <v> override-capability` (2 places)
+- `protocols bgp neighbor <v> passive` (2 places)
+- `protocols bgp neighbor <v> path-attribute treat-as-withdraw` (2 places)
+- `protocols bgp neighbor <v> solo` (2 places)
+- `protocols bgp neighbor <v> strict-capability-match` (2 places)
+- `protocols bgp neighbor <v> update-source` (2 places)
+- `protocols bgp parameters allow-martian-nexthop` (2 places)
+- `protocols bgp parameters always-compare-med` (2 places)
+- `protocols bgp parameters bestpath as-path confed` (2 places)
+- `protocols bgp parameters bestpath as-path ignore` (2 places)
+- `protocols bgp parameters bestpath as-path multipath-relax` (2 places)
+- `protocols bgp parameters bestpath bandwidth` (2 places)
+- `protocols bgp parameters bestpath compare-routerid` (2 places)
+- `protocols bgp parameters conditional-advertisement timer` (2 places)
+- `protocols bgp parameters disable-ebgp-connected-route-check` (2 places)
+- `protocols bgp parameters distance global external` (2 places)
+- `protocols bgp parameters distance global internal` (2 places)
+- `protocols bgp parameters distance global local` (2 places)
+- `protocols bgp parameters distance prefix <v>` (2 places)
+- `protocols bgp parameters distance prefix <v> distance` (2 places)
+- `protocols bgp parameters fast-convergence` (2 places)
+- `protocols bgp parameters graceful-restart stalepath-time` (2 places)
+- `protocols bgp parameters labeled-unicast` (2 places)
+- `protocols bgp parameters network-import-check` (2 places)
+- `protocols bgp parameters no-client-to-client-reflection` (2 places)
+- `protocols bgp parameters no-fast-external-failover` (2 places)
+- `protocols bgp parameters no-hard-administrative-reset` (2 places)
+- `protocols bgp parameters no-suppress-duplicates` (2 places)
+- `protocols bgp parameters output-queue-limit`
+- `protocols bgp parameters reject-as-sets` (2 places)
+- `protocols bgp parameters route-reflector-allow-outbound-policy` (2 places)
+- `protocols bgp parameters shutdown` (2 places)
+- `protocols bgp parameters update-delay establish-wait` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast addpath-tx-all` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast addpath-tx-per-as` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast allowas-in number` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast as-override` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast attribute-unchanged as-path` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast attribute-unchanged med` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast attribute-unchanged next-hop` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast capability orf prefix-list receive` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast capability orf prefix-list send` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast conditionally-advertise advertise-map` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast conditionally-advertise exist-map` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast conditionally-advertise non-exist-map` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast default-originate route-map` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast disable-send-community extended` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast disable-send-community standard` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast distribute-list export` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast distribute-list import` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast filter-list export` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast filter-list import` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast maximum-prefix` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast maximum-prefix-out` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast nexthop-self force` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast prefix-list export` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast prefix-list import` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast remove-private-as all` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast route-map export` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast route-map import` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast route-reflector-client` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast route-server-client` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast soft-reconfiguration inbound` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast unsuppress-map` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-labeled-unicast weight` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast addpath-tx-all` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast addpath-tx-per-as` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast allowas-in number` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast as-override` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast attribute-unchanged as-path` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast attribute-unchanged med` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast attribute-unchanged next-hop` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast capability orf prefix-list receive` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast capability orf prefix-list send` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast conditionally-advertise advertise-map` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast conditionally-advertise exist-map` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast conditionally-advertise non-exist-map` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast default-originate route-map` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast disable-send-community extended` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast disable-send-community standard` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast distribute-list export` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast distribute-list import` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast filter-list export` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast filter-list import` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast maximum-prefix` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast maximum-prefix-out` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast nexthop-self force` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast prefix-list export` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast remove-private-as all` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast route-map export` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast route-map import` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast route-reflector-client` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast route-server-client` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast soft-reconfiguration inbound` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast unsuppress-map` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-unicast weight` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn addpath-tx-all` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn addpath-tx-per-as` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn allowas-in number` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn as-override` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn attribute-unchanged as-path` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn attribute-unchanged med` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn attribute-unchanged next-hop` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn conditionally-advertise advertise-map` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn conditionally-advertise exist-map` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn conditionally-advertise non-exist-map` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn disable-send-community extended` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn disable-send-community standard` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn distribute-list export` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn distribute-list import` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn filter-list export` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn filter-list import` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn maximum-prefix` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn maximum-prefix-out` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn nexthop-self force` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn prefix-list export` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn prefix-list import` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn remove-private-as all` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn route-map export` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn route-map import` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn route-reflector-client` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn route-server-client` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn soft-reconfiguration inbound` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn unsuppress-map` (2 places)
+- `protocols bgp peer-group <v> address-family ipv4-vpn weight` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast addpath-tx-all` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast addpath-tx-per-as` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast allowas-in number` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast as-override` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast attribute-unchanged as-path` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast attribute-unchanged med` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast attribute-unchanged next-hop` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast capability orf prefix-list receive` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast capability orf prefix-list send` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast conditionally-advertise advertise-map` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast conditionally-advertise exist-map` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast conditionally-advertise non-exist-map` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast default-originate route-map` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast disable-send-community extended` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast disable-send-community standard` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast distribute-list export` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast distribute-list import` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast filter-list export` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast filter-list import` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast maximum-prefix` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast maximum-prefix-out` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast nexthop-local unchanged` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast nexthop-self force` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast prefix-list export` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast prefix-list import` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast remove-private-as all` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast route-map export` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast route-map import` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast route-reflector-client` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast route-server-client` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast soft-reconfiguration inbound` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast unsuppress-map` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-labeled-unicast weight` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast addpath-tx-all` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast addpath-tx-per-as` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast allowas-in number` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast as-override` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast attribute-unchanged as-path` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast attribute-unchanged med` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast attribute-unchanged next-hop` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast capability orf prefix-list receive` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast capability orf prefix-list send` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast conditionally-advertise advertise-map` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast conditionally-advertise exist-map` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast conditionally-advertise non-exist-map` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast default-originate route-map` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast disable-send-community extended` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast disable-send-community standard` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast distribute-list export` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast distribute-list import` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast filter-list export` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast filter-list import` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast maximum-prefix` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast maximum-prefix-out` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast nexthop-local unchanged` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast nexthop-self force` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast prefix-list export` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast prefix-list import` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast remove-private-as all` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast route-map export` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast route-map import` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast route-reflector-client` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast route-server-client` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast soft-reconfiguration inbound` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast unsuppress-map` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-unicast weight` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn addpath-tx-all` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn addpath-tx-per-as` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn allowas-in number` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn as-override` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn attribute-unchanged as-path` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn attribute-unchanged med` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn attribute-unchanged next-hop` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn conditionally-advertise advertise-map` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn conditionally-advertise exist-map` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn conditionally-advertise non-exist-map` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn disable-send-community extended` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn disable-send-community standard` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn distribute-list export` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn distribute-list import` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn filter-list export` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn filter-list import` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn maximum-prefix` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn maximum-prefix-out` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn nexthop-local unchanged` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn nexthop-self force` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn prefix-list export` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn prefix-list import` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn remove-private-as all` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn route-map export` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn route-map import` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn route-reflector-client` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn route-server-client` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn soft-reconfiguration inbound` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn unsuppress-map` (2 places)
+- `protocols bgp peer-group <v> address-family ipv6-vpn weight` (2 places)
+- `protocols bgp peer-group <v> address-family l2vpn-evpn allowas-in number` (2 places)
+- `protocols bgp peer-group <v> address-family l2vpn-evpn attribute-unchanged as-path` (2 places)
+- `protocols bgp peer-group <v> address-family l2vpn-evpn attribute-unchanged med` (2 places)
+- `protocols bgp peer-group <v> address-family l2vpn-evpn attribute-unchanged next-hop` (2 places)
+- `protocols bgp peer-group <v> address-family l2vpn-evpn nexthop-self force` (2 places)
+- `protocols bgp peer-group <v> address-family l2vpn-evpn route-map export` (2 places)
+- `protocols bgp peer-group <v> address-family l2vpn-evpn route-map import` (2 places)
+- `protocols bgp peer-group <v> address-family l2vpn-evpn route-reflector-client` (2 places)
+- `protocols bgp peer-group <v> address-family l2vpn-evpn route-server-client` (2 places)
+- `protocols bgp peer-group <v> address-family l2vpn-evpn soft-reconfiguration inbound` (2 places)
+- `protocols bgp peer-group <v> address-family link-state` (2 places)
+- `protocols bgp peer-group <v> bfd check-control-plane-failure` (2 places)
+- `protocols bgp peer-group <v> bfd profile` (2 places)
+- `protocols bgp peer-group <v> bfd strict hold-time` (2 places)
+- `protocols bgp peer-group <v> capability dynamic` (2 places)
+- `protocols bgp peer-group <v> capability extended-nexthop` (2 places)
+- `protocols bgp peer-group <v> capability software-version` (2 places)
+- `protocols bgp peer-group <v> description` (2 places)
+- `protocols bgp peer-group <v> disable-capability-negotiation` (2 places)
+- `protocols bgp peer-group <v> disable-connected-check` (2 places)
+- `protocols bgp peer-group <v> ebgp-multihop` (2 places)
+- `protocols bgp peer-group <v> graceful-restart` (2 places)
+- `protocols bgp peer-group <v> local-as <v>` (2 places)
+- `protocols bgp peer-group <v> local-as <v> no-prepend replace-as` (2 places)
+- `protocols bgp peer-group <v> local-role <v>` (2 places)
+- `protocols bgp peer-group <v> local-role <v> strict` (2 places)
+- `protocols bgp peer-group <v> override-capability` (2 places)
+- `protocols bgp peer-group <v> passive` (2 places)
+- `protocols bgp peer-group <v> path-attribute discard` (2 places)
+- `protocols bgp peer-group <v> path-attribute treat-as-withdraw` (2 places)
+- `protocols bgp peer-group <v> port` (2 places)
+- `protocols bgp peer-group <v> shutdown` (2 places)
+- `protocols bgp peer-group <v> solo` (2 places)
+- `protocols bgp peer-group <v> ttl-security hops` (2 places)
+- `protocols bgp peer-group <v> update-source` (2 places)
+- `protocols failover route <v> dhcp-interface <v> check policy` (2 places)
+- `protocols failover route <v> dhcp-interface <v> check port` (2 places)
+- `protocols failover route <v> dhcp-interface <v> check target <v> interface` (2 places)
+- `protocols failover route <v> dhcp-interface <v> check target <v> vrf` (2 places)
+- `protocols failover route <v> dhcp-interface <v> check timeout` (2 places)
+- `protocols failover route <v> dhcp-interface <v> interface` (2 places)
+- `protocols failover route <v> dhcp-interface <v> onlink` (2 places)
+- `protocols failover route <v> next-hop <v>`
+- `protocols failover route <v> next-hop <v> check policy`
+- `protocols failover route <v> next-hop <v> check port` (2 places)
+- `protocols failover route <v> next-hop <v> check target <v>`
+- `protocols failover route <v> next-hop <v> check target <v> interface` (2 places)
+- `protocols failover route <v> next-hop <v> check target <v> vrf` (2 places)
+- `protocols failover route <v> next-hop <v> check timeout`
+- `protocols failover route <v> next-hop <v> check type`
+- `protocols failover route <v> next-hop <v> interface`
+- `protocols failover route <v> next-hop <v> metric`
+- `protocols failover route <v> next-hop <v> onlink` (2 places)
+- `protocols isis advertise-high-metrics` (2 places)
+- `protocols isis area-password md5` (2 places)
+- `protocols isis area-password plaintext-password` (2 places)
+- `protocols isis default-information originate ipv4 level-1 always` (2 places)
+- `protocols isis default-information originate ipv4 level-1 metric` (2 places)
+- `protocols isis default-information originate ipv4 level-1 route-map` (2 places)
+- `protocols isis default-information originate ipv4 level-2 always` (2 places)
+- `protocols isis default-information originate ipv4 level-2 metric` (2 places)
+- `protocols isis default-information originate ipv4 level-2 route-map` (2 places)
+- `protocols isis default-information originate ipv6 level-1 always` (2 places)
+- `protocols isis default-information originate ipv6 level-1 metric` (2 places)
+- `protocols isis default-information originate ipv6 level-1 route-map` (2 places)
+- `protocols isis default-information originate ipv6 level-2 metric` (2 places)
+- `protocols isis default-information originate ipv6 level-2 route-map` (2 places)
+- `protocols isis distribute link-state` (2 places)
+- `protocols isis domain-password md5` (2 places)
+- `protocols isis dynamic-hostname` (2 places)
+- `protocols isis fast-reroute lfa local load-sharing disable level-1` (2 places)
+- `protocols isis fast-reroute lfa local load-sharing disable level-2` (2 places)
+- `protocols isis fast-reroute lfa local priority-limit critical level-1` (2 places)
+- `protocols isis fast-reroute lfa local priority-limit critical level-2` (2 places)
+- `protocols isis fast-reroute lfa local priority-limit high level-2` (2 places)
+- `protocols isis fast-reroute lfa local priority-limit medium level-1` (2 places)
+- `protocols isis fast-reroute lfa local priority-limit medium level-2` (2 places)
+- `protocols isis fast-reroute lfa local tiebreaker downstream index <v>` (2 places)
+- `protocols isis fast-reroute lfa local tiebreaker downstream index <v> level-1` (2 places)
+- `protocols isis fast-reroute lfa local tiebreaker downstream index <v> level-2` (2 places)
+- `protocols isis fast-reroute lfa local tiebreaker node-protecting index <v>` (2 places)
+- `protocols isis fast-reroute lfa local tiebreaker node-protecting index <v> level-1` (2 places)
+- `protocols isis fast-reroute lfa local tiebreaker node-protecting index <v> level-2` (2 places)
+- `protocols isis fast-reroute lfa remote prefix-list <v> level-1` (2 places)
+- `protocols isis fast-reroute lfa remote prefix-list <v> level-2` (2 places)
+- `protocols isis interface <v> bfd profile` (2 places)
+- `protocols isis interface <v> circuit-type` (2 places)
+- `protocols isis interface <v> fast-reroute lfa level-2 enable` (2 places)
+- `protocols isis interface <v> fast-reroute lfa level-2 exclude interface` (2 places)
+- `protocols isis interface <v> fast-reroute remote-lfa level-1 maximum-metric` (2 places)
+- `protocols isis interface <v> fast-reroute remote-lfa level-2 maximum-metric` (2 places)
+- `protocols isis interface <v> fast-reroute remote-lfa level-2 tunnel mpls-ldp` (2 places)
+- `protocols isis interface <v> fast-reroute ti-lfa level-1 node-protection link-fallback` (2 places)
+- `protocols isis interface <v> fast-reroute ti-lfa level-2 node-protection link-fallback` (2 places)
+- `protocols isis interface <v> hello-multiplier` (2 places)
+- `protocols isis interface <v> hello-padding` (2 places)
+- `protocols isis interface <v> ldp-sync disable` (2 places)
+- `protocols isis interface <v> no-three-way-handshake` (2 places)
+- `protocols isis interface <v> passive` (2 places)
+- `protocols isis interface <v> password plaintext-password` (2 places)
+- `protocols isis interface <v> psnp-interval` (2 places)
+- `protocols isis ldp-sync holddown` (2 places)
+- `protocols isis lsp-gen-interval` (2 places)
+- `protocols isis redistribute ipv4 babel level-1 metric` (2 places)
+- `protocols isis redistribute ipv4 babel level-1 route-map` (2 places)
+- `protocols isis redistribute ipv4 babel level-2 metric` (2 places)
+- `protocols isis redistribute ipv4 babel level-2 route-map` (2 places)
+- `protocols isis redistribute ipv4 bgp level-1 metric` (2 places)
+- `protocols isis redistribute ipv4 bgp level-1 route-map` (2 places)
+- `protocols isis redistribute ipv4 bgp level-2 metric` (2 places)
+- `protocols isis redistribute ipv4 bgp level-2 route-map` (2 places)
+- `protocols isis redistribute ipv4 connected level-1 metric` (2 places)
+- `protocols isis redistribute ipv4 connected level-1 route-map` (2 places)
+- `protocols isis redistribute ipv4 connected level-2 metric` (2 places)
+- `protocols isis redistribute ipv4 connected level-2 route-map` (2 places)
+- `protocols isis redistribute ipv4 kernel level-1 metric` (2 places)
+- `protocols isis redistribute ipv4 kernel level-1 route-map` (2 places)
+- `protocols isis redistribute ipv4 kernel level-2 metric` (2 places)
+- `protocols isis redistribute ipv4 kernel level-2 route-map` (2 places)
+- `protocols isis redistribute ipv4 nhrp level-1 metric` (2 places)
+- `protocols isis redistribute ipv4 nhrp level-1 route-map` (2 places)
+- `protocols isis redistribute ipv4 nhrp level-2 metric` (2 places)
+- `protocols isis redistribute ipv4 nhrp level-2 route-map` (2 places)
+- `protocols isis redistribute ipv4 ospf level-1 metric` (2 places)
+- `protocols isis redistribute ipv4 ospf level-1 route-map` (2 places)
+- `protocols isis redistribute ipv4 ospf level-2 metric` (2 places)
+- `protocols isis redistribute ipv4 ospf level-2 route-map` (2 places)
+- `protocols isis redistribute ipv4 rip level-1 metric` (2 places)
+- `protocols isis redistribute ipv4 rip level-1 route-map` (2 places)
+- `protocols isis redistribute ipv4 rip level-2 metric` (2 places)
+- `protocols isis redistribute ipv4 rip level-2 route-map` (2 places)
+- `protocols isis redistribute ipv4 static level-1 metric` (2 places)
+- `protocols isis redistribute ipv4 static level-1 route-map` (2 places)
+- `protocols isis redistribute ipv6 babel level-1 metric` (2 places)
+- `protocols isis redistribute ipv6 babel level-1 route-map` (2 places)
+- `protocols isis redistribute ipv6 babel level-2 metric` (2 places)
+- `protocols isis redistribute ipv6 babel level-2 route-map` (2 places)
+- `protocols isis redistribute ipv6 bgp level-1 metric` (2 places)
+- `protocols isis redistribute ipv6 bgp level-1 route-map` (2 places)
+- `protocols isis redistribute ipv6 bgp level-2 metric` (2 places)
+- `protocols isis redistribute ipv6 bgp level-2 route-map` (2 places)
+- `protocols isis redistribute ipv6 connected level-1 metric` (2 places)
+- `protocols isis redistribute ipv6 connected level-1 route-map` (2 places)
+- `protocols isis redistribute ipv6 connected level-2 metric` (2 places)
+- `protocols isis redistribute ipv6 connected level-2 route-map` (2 places)
+- `protocols isis redistribute ipv6 kernel level-1 metric` (2 places)
+- `protocols isis redistribute ipv6 kernel level-1 route-map` (2 places)
+- `protocols isis redistribute ipv6 kernel level-2 metric` (2 places)
+- `protocols isis redistribute ipv6 kernel level-2 route-map` (2 places)
+- `protocols isis redistribute ipv6 ospf6 level-1 metric` (2 places)
+- `protocols isis redistribute ipv6 ospf6 level-1 route-map` (2 places)
+- `protocols isis redistribute ipv6 ospf6 level-2 metric` (2 places)
+- `protocols isis redistribute ipv6 ospf6 level-2 route-map` (2 places)
+- `protocols isis redistribute ipv6 ripng level-1 metric` (2 places)
+- `protocols isis redistribute ipv6 ripng level-1 route-map` (2 places)
+- `protocols isis redistribute ipv6 ripng level-2 metric` (2 places)
+- `protocols isis redistribute ipv6 ripng level-2 route-map` (2 places)
+- `protocols isis redistribute ipv6 static level-1 metric` (2 places)
+- `protocols isis redistribute ipv6 static level-1 route-map` (2 places)
+- `protocols isis redistribute ipv6 static level-2 metric` (2 places)
+- `protocols isis redistribute ipv6 static level-2 route-map` (2 places)
+- `protocols isis segment-routing maximum-label-depth` (2 places)
+- `protocols isis segment-routing prefix <v> absolute explicit-null` (2 places)
+- `protocols isis segment-routing prefix <v> index explicit-null` (2 places)
+- `protocols isis segment-routing srv6 locator` (2 places)
+- `protocols isis segment-routing srv6 node-msd max-end-d` (2 places)
+- `protocols isis segment-routing srv6 node-msd max-end-pop` (2 places)
+- `protocols isis segment-routing srv6 node-msd max-h-encaps` (2 places)
+- `protocols isis spf-interval` (2 places)
+- `protocols mpls ldp allocation ipv4 access-list`
+- `protocols mpls ldp allocation ipv6 access-list6`
+- `protocols mpls ldp discovery hello-ipv6-holdtime`
+- `protocols mpls ldp discovery hello-ipv6-interval`
+- `protocols mpls ldp discovery session-ipv4-holdtime`
+- `protocols mpls ldp discovery session-ipv6-holdtime`
+- `protocols mpls ldp discovery transport-ipv6-address`
+- `protocols mpls ldp export ipv4 explicit-null`
+- `protocols mpls ldp export ipv4 export-filter filter-access-list`
+- `protocols mpls ldp export ipv4 export-filter neighbor-access-list`
+- `protocols mpls ldp export ipv6 explicit-null`
+- `protocols mpls ldp export ipv6 export-filter filter-access-list6`
+- `protocols mpls ldp export ipv6 export-filter neighbor-access-list6`
+- `protocols mpls ldp import ipv4 import-filter neighbor-access-list`
+- `protocols mpls ldp import ipv6 import-filter filter-access-list6`
+- `protocols mpls ldp import ipv6 import-filter neighbor-access-list6`
+- `protocols mpls ldp interface <v> disable-establish-hello`
+- `protocols mpls ldp neighbor <v> ttl-security`
+- `protocols mpls ldp parameters cisco-interop-tlv`
+- `protocols mpls ldp parameters transport-prefer-ipv4`
+- `protocols mpls ldp targeted-neighbor ipv4 enable`
+- `protocols mpls ldp targeted-neighbor ipv4 hello-holdtime`
+- `protocols mpls ldp targeted-neighbor ipv4 hello-interval`
+- `protocols mpls ldp targeted-neighbor ipv6 address`
+- `protocols mpls ldp targeted-neighbor ipv6 enable`
+- `protocols mpls ldp targeted-neighbor ipv6 hello-holdtime`
+- `protocols mpls ldp targeted-neighbor ipv6 hello-interval`
+- `protocols mpls parameters no-propagate-ttl`
+- `protocols openfabric domain <v> domain-password md5`
+- `protocols openfabric domain <v> interface <v> hello-multiplier`
+- `protocols openfabric domain <v> interface <v> metric`
+- `protocols openfabric domain <v> interface <v> password md5`
+- `protocols openfabric domain <v> interface <v> psnp-interval`
+- `protocols openfabric domain <v> log-adjacency-changes`
+- `protocols openfabric domain <v> lsp-gen-interval`
+- `protocols openfabric domain <v> lsp-refresh-interval`
+- `protocols openfabric domain <v> max-lsp-lifetime`
+- `protocols openfabric domain <v> purge-originator`
+- `protocols openfabric domain <v> set-overload-bit`
+- `protocols openfabric domain <v> spf-interval`
+- `protocols ospf aggregation timer` (2 places)
+- `protocols ospf area <v> area-type nssa default-cost` (2 places)
+- `protocols ospf area <v> area-type stub default-cost` (2 places)
+- `protocols ospf area <v> export-list` (2 places)
+- `protocols ospf area <v> range <v> not-advertise` (2 places)
+- `protocols ospf area <v> range <v> substitute` (2 places)
+- `protocols ospf area <v> virtual-link <v> authentication null` (2 places)
+- `protocols ospf area <v> virtual-link <v> authentication plaintext-password` (2 places)
+- `protocols ospf area <v> virtual-link <v> retransmit-interval` (2 places)
+- `protocols ospf area <v> virtual-link <v> retransmit-window` (2 places)
+- `protocols ospf area <v> virtual-link <v> transmit-delay` (2 places)
+- `protocols ospf auto-cost reference-bandwidth` (2 places)
+- `protocols ospf compatible rfc7474` (2 places)
+- `protocols ospf default-information originate always` (2 places)
+- `protocols ospf default-information originate metric` (2 places)
+- `protocols ospf default-information originate metric-type` (2 places)
+- `protocols ospf default-information originate route-map` (2 places)
+- `protocols ospf default-metric` (2 places)
+- `protocols ospf distance global` (2 places)
+- `protocols ospf distance ospf inter-area` (2 places)
+- `protocols ospf distance ospf intra-area` (2 places)
+- `protocols ospf graceful-restart grace-period` (2 places)
+- `protocols ospf graceful-restart helper enable router-id` (2 places)
+- `protocols ospf graceful-restart helper no-strict-lsa-checking` (2 places)
+- `protocols ospf graceful-restart helper planned-only` (2 places)
+- `protocols ospf graceful-restart helper supported-grace-time` (2 places)
+- `protocols ospf interface <v> area` (2 places)
+- `protocols ospf interface <v> authentication null` (2 places)
+- `protocols ospf interface <v> authentication plaintext-password` (2 places)
+- `protocols ospf interface <v> bfd profile` (2 places)
+- `protocols ospf interface <v> dead-interval` (2 places)
+- `protocols ospf interface <v> hello-interval` (2 places)
+- `protocols ospf interface <v> ldp-sync holddown` (2 places)
+- `protocols ospf interface <v> mtu-ignore` (2 places)
+- `protocols ospf interface <v> network` (2 places)
+- `protocols ospf interface <v> priority` (2 places)
+- `protocols ospf interface <v> retransmit-window` (2 places)
+- `protocols ospf ldp-sync holddown` (2 places)
+- `protocols ospf max-metric router-lsa administrative` (2 places)
+- `protocols ospf max-metric router-lsa on-shutdown` (2 places)
+- `protocols ospf mpls-te enable` (2 places)
+- `protocols ospf mpls-te router-address` (2 places)
+- `protocols ospf neighbor <v> poll-interval` (2 places)
+- `protocols ospf parameters router-id` (2 places)
+- `protocols ospf redistribute babel metric` (2 places)
+- `protocols ospf redistribute babel metric-type` (2 places)
+- `protocols ospf redistribute babel route-map` (2 places)
+- `protocols ospf redistribute bgp metric` (2 places)
+- `protocols ospf redistribute bgp metric-type` (2 places)
+- `protocols ospf redistribute bgp route-map` (2 places)
+- `protocols ospf redistribute connected metric` (2 places)
+- `protocols ospf redistribute connected metric-type` (2 places)
+- `protocols ospf redistribute connected route-map` (2 places)
+- `protocols ospf redistribute isis metric` (2 places)
+- `protocols ospf redistribute isis metric-type` (2 places)
+- `protocols ospf redistribute isis route-map` (2 places)
+- `protocols ospf redistribute kernel metric` (2 places)
+- `protocols ospf redistribute kernel metric-type` (2 places)
+- `protocols ospf redistribute kernel route-map` (2 places)
+- `protocols ospf redistribute nhrp metric` (2 places)
+- `protocols ospf redistribute nhrp metric-type` (2 places)
+- `protocols ospf redistribute nhrp route-map` (2 places)
+- `protocols ospf redistribute rip metric` (2 places)
+- `protocols ospf redistribute rip metric-type` (2 places)
+- `protocols ospf redistribute rip route-map` (2 places)
+- `protocols ospf redistribute static metric` (2 places)
+- `protocols ospf redistribute table <v>` (2 places)
+- `protocols ospf redistribute table <v> metric` (2 places)
+- `protocols ospf redistribute table <v> metric-type` (2 places)
+- `protocols ospf redistribute table <v> route-map` (2 places)
+- `protocols ospf segment-routing local-block high-label-value` (2 places)
+- `protocols ospf segment-routing local-block low-label-value` (2 places)
+- `protocols ospf segment-routing maximum-label-depth` (2 places)
+- `protocols ospf segment-routing prefix <v> index explicit-null` (2 places)
+- `protocols ospf segment-routing prefix <v> index no-php-flag` (2 places)
+- `protocols ospf summary-address <v> no-advertise` (2 places)
+- `protocols ospf timers throttle spf initial-holdtime` (2 places)
+- `protocols ospf timers throttle spf max-holdtime` (2 places)
+- `protocols ospfv3 area <v> area-type nssa default-information-originate` (2 places)
+- `protocols ospfv3 area <v> area-type nssa no-summary` (2 places)
+- `protocols ospfv3 area <v> area-type stub no-summary` (2 places)
+- `protocols ospfv3 area <v> import-list` (2 places)
+- `protocols ospfv3 area <v> range <v> not-advertise` (2 places)
+- `protocols ospfv3 auto-cost reference-bandwidth` (2 places)
+- `protocols ospfv3 default-information originate always` (2 places)
+- `protocols ospfv3 default-information originate metric` (2 places)
+- `protocols ospfv3 default-information originate metric-type` (2 places)
+- `protocols ospfv3 default-information originate route-map` (2 places)
+- `protocols ospfv3 distance global` (2 places)
+- `protocols ospfv3 distance ospfv3 external` (2 places)
+- `protocols ospfv3 distance ospfv3 inter-area` (2 places)
+- `protocols ospfv3 distance ospfv3 intra-area` (2 places)
+- `protocols ospfv3 graceful-restart grace-period` (2 places)
+- `protocols ospfv3 graceful-restart helper planned-only` (2 places)
+- `protocols ospfv3 graceful-restart helper supported-grace-time` (2 places)
+- `protocols ospfv3 interface <v> bfd profile` (2 places)
+- `protocols ospfv3 interface <v> cost` (2 places)
+- `protocols ospfv3 interface <v> dead-interval` (2 places)
+- `protocols ospfv3 interface <v> hello-interval` (2 places)
+- `protocols ospfv3 interface <v> mtu-ignore` (2 places)
+- `protocols ospfv3 interface <v> network` (2 places)
+- `protocols ospfv3 interface <v> priority` (2 places)
+- `protocols ospfv3 interface <v> retransmit-interval` (2 places)
+- `protocols ospfv3 interface <v> transmit-delay` (2 places)
+- `protocols ospfv3 log-adjacency-changes detail` (2 places)
+- `protocols ospfv3 parameters router-id` (2 places)
+- `protocols ospfv3 redistribute babel metric` (2 places)
+- `protocols ospfv3 redistribute babel metric-type` (2 places)
+- `protocols ospfv3 redistribute babel route-map` (2 places)
+- `protocols ospfv3 redistribute bgp metric` (2 places)
+- `protocols ospfv3 redistribute bgp metric-type` (2 places)
+- `protocols ospfv3 redistribute bgp route-map` (2 places)
+- `protocols ospfv3 redistribute connected metric` (2 places)
+- `protocols ospfv3 redistribute connected metric-type` (2 places)
+- `protocols ospfv3 redistribute connected route-map` (2 places)
+- `protocols ospfv3 redistribute isis metric` (2 places)
+- `protocols ospfv3 redistribute isis metric-type` (2 places)
+- `protocols ospfv3 redistribute isis route-map` (2 places)
+- `protocols ospfv3 redistribute kernel metric` (2 places)
+- `protocols ospfv3 redistribute kernel metric-type` (2 places)
+- `protocols ospfv3 redistribute kernel route-map` (2 places)
+- `protocols ospfv3 redistribute ripng metric` (2 places)
+- `protocols ospfv3 redistribute ripng metric-type` (2 places)
+- `protocols ospfv3 redistribute ripng route-map` (2 places)
+- `protocols ospfv3 redistribute static metric` (2 places)
+- `protocols ospfv3 redistribute static metric-type` (2 places)
+- `protocols ospfv3 redistribute static route-map` (2 places)
+- `protocols pim igmp watermark-warning`
+- `protocols pim interface <v> bfd profile`
+- `protocols pim interface <v> igmp join <v>`
+- `protocols pim interface <v> igmp join <v> source-address`
+- `protocols pim interface <v> igmp query-interval`
+- `protocols pim interface <v> igmp query-max-response-time`
+- `protocols pim interface <v> igmp version`
+- `protocols pim interface <v> no-bsm`
+- `protocols pim interface <v> no-unicast-bsm`
+- `protocols pim interface <v> source-address`
+- `protocols pim keep-alive-timer`
+- `protocols pim no-v6-secondary`
+- `protocols pim packets`
+- `protocols pim register-suppress-time`
+- `protocols pim spt-switchover infinity-and-beyond prefix-list`
+- `protocols pim ssm prefix-list`
+- `protocols pim6 interface <v> mld version`
+- `protocols pim6 interface <v> no-bsm`
+- `protocols pim6 interface <v> no-unicast-bsm`
+- `protocols pim6 join-prune-interval`
+- `protocols pim6 keep-alive-timer`
+- `protocols pim6 packets`
+- `protocols pim6 register-suppress-time`
+- `protocols pim6 rp address <v> prefix-list6`
+- `protocols pim6 rp keep-alive-timer`
+- `protocols rip default-distance`
+- `protocols rip default-information originate`
+- `protocols rip default-metric`
+- `protocols rip distribute-list access-list in`
+- `protocols rip distribute-list access-list out`
+- `protocols rip distribute-list interface <v> access-list in`
+- `protocols rip distribute-list interface <v> access-list out`
+- `protocols rip distribute-list interface <v> prefix-list out`
+- `protocols rip distribute-list prefix-list in`
+- `protocols rip distribute-list prefix-list out`
+- `protocols rip interface <v> authentication plaintext-password`
+- `protocols rip interface <v> send version`
+- `protocols rip interface <v> split-horizon disable`
+- `protocols rip interface <v> split-horizon poison-reverse`
+- `protocols rip neighbor`
+- `protocols rip network`
+- `protocols rip network-distance <v> access-list`
+- `protocols rip redistribute babel metric`
+- `protocols rip redistribute babel route-map`
+- `protocols rip redistribute bgp metric`
+- `protocols rip redistribute bgp route-map`
+- `protocols rip redistribute connected route-map`
+- `protocols rip redistribute isis metric`
+- `protocols rip redistribute isis route-map`
+- `protocols rip redistribute kernel metric`
+- `protocols rip redistribute kernel route-map`
+- `protocols rip redistribute nhrp metric`
+- `protocols rip redistribute nhrp route-map`
+- `protocols rip redistribute ospf metric`
+- `protocols rip redistribute ospf route-map`
+- `protocols rip redistribute static metric`
+- `protocols rip redistribute static route-map`
+- `protocols rip route-map`
+- `protocols rip timers garbage-collection`
+- `protocols rip version`
+- `protocols ripng default-information originate`
+- `protocols ripng default-metric`
+- `protocols ripng distribute-list access-list in`
+- `protocols ripng distribute-list access-list out`
+- `protocols ripng distribute-list interface <v> access-list in`
+- `protocols ripng distribute-list interface <v> access-list out`
+- `protocols ripng distribute-list interface <v> prefix-list out`
+- `protocols ripng distribute-list prefix-list in`
+- `protocols ripng distribute-list prefix-list out`
+- `protocols ripng interface <v> split-horizon disable`
+- `protocols ripng interface <v> split-horizon poison-reverse`
+- `protocols ripng network`
+- `protocols ripng passive-interface`
+- `protocols ripng redistribute babel metric`
+- `protocols ripng redistribute babel route-map`
+- `protocols ripng redistribute bgp metric`
+- `protocols ripng redistribute bgp route-map`
+- `protocols ripng redistribute connected metric`
+- `protocols ripng redistribute connected route-map`
+- `protocols ripng redistribute kernel metric`
+- `protocols ripng redistribute kernel route-map`
+- `protocols ripng redistribute ospfv3 metric`
+- `protocols ripng redistribute ospfv3 route-map`
+- `protocols ripng redistribute static metric`
+- `protocols ripng redistribute static route-map`
+- `protocols ripng route-map`
+- `protocols ripng timers garbage-collection`
+- `protocols ripng timers timeout`
+- `protocols ripng timers update`
+- `protocols rpki cache <v> source-address` (2 places)
+- `protocols rpki retry-interval` (2 places)
+- `protocols segment-routing srv6 locator <v> func-bits`
+- `protocols segment-routing traffic-engineering database-import-protocol isis`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai adjacency ipv6 destination-identifier`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai adjacency ipv6 source-identifier`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv4 prefix-identifier <v> algorithm strict-spf`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv6 prefix-identifier <v>`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv6 prefix-identifier <v> algorithm spf`
+- `protocols segment-routing traffic-engineering segment-list <v> index <v> nai prefix ipv6 prefix-identifier <v> algorithm strict-spf`
+- `protocols static mroute <v> interface <v>`
+- `protocols static mroute <v> interface <v> disable`
+- `protocols static mroute <v> interface <v> distance`
+- `protocols static mroute <v> next-hop <v> disable`
+- `protocols static route <v> blackhole disable` (2 places)
+- `protocols static route <v> dhcp-interface` (2 places)
+- `protocols static route <v> interface <v> disable` (2 places)
+- `protocols static route <v> interface <v> distance` (2 places)
+- `protocols static route <v> interface <v> segments` (2 places)
+- `protocols static route <v> interface <v> vrf` (2 places)
+- `protocols static route <v> next-hop <v> segments` (2 places)
+- `protocols static route6 <v> blackhole disable` (2 places)
+- `protocols static route6 <v> blackhole distance` (2 places)
+- `protocols static route6 <v> blackhole tag` (2 places)
+- `protocols static route6 <v> description` (2 places)
+- `protocols static route6 <v> interface <v>` (2 places)
+- `protocols static route6 <v> interface <v> disable` (2 places)
+- `protocols static route6 <v> interface <v> distance` (2 places)
+- `protocols static route6 <v> interface <v> segments` (2 places)
+- `protocols static route6 <v> interface <v> vrf` (2 places)
+- `protocols static route6 <v> next-hop <v> bfd multi-hop source-address` (2 places)
+- `protocols static route6 <v> next-hop <v> bfd profile` (2 places)
+- `protocols static route6 <v> next-hop <v> disable` (2 places)
+- `protocols static route6 <v> next-hop <v> distance` (2 places)
+- `protocols static route6 <v> next-hop <v> segments` (2 places)
+- `protocols static route6 <v> next-hop <v> vrf` (2 places)
+- `protocols static route6 <v> reject disable` (2 places)
+- `protocols static route6 <v> reject distance` (2 places)
+- `protocols static route6 <v> reject tag` (2 places)
 - `protocols static table <v> route <v> blackhole disable`
 - `protocols static table <v> route <v> blackhole tag`
 - `protocols static table <v> route <v> description`
@@ -2258,6 +4238,243 @@ These options have a field, but no e2e test has set them on any version. "7 of 2
 - `protocols static table <v> route6 <v> reject disable`
 - `protocols static table <v> route6 <v> reject distance`
 - `protocols static table <v> route6 <v> reject tag`
+- `vrf name <v> protocols bgp address-family ipv4-flowspec local-install interface`
+- `vrf name <v> protocols bgp address-family ipv4-labeled-unicast maximum-paths ebgp`
+- `vrf name <v> protocols bgp address-family ipv4-labeled-unicast network <v>`
+- `vrf name <v> protocols bgp address-family ipv4-multicast aggregate-address <v>`
+- `vrf name <v> protocols bgp address-family ipv4-multicast distance external`
+- `vrf name <v> protocols bgp address-family ipv4-multicast distance internal`
+- `vrf name <v> protocols bgp address-family ipv4-multicast distance local`
+- `vrf name <v> protocols bgp address-family ipv4-unicast aggregate-address <v>`
+- `vrf name <v> protocols bgp address-family ipv4-unicast aggregate-address <v> summary-only`
+- `vrf name <v> protocols bgp address-family ipv4-unicast distance external`
+- `vrf name <v> protocols bgp address-family ipv4-unicast distance internal`
+- `vrf name <v> protocols bgp address-family ipv4-unicast distance local`
+- `vrf name <v> protocols bgp address-family ipv4-unicast maximum-paths ebgp`
+- `vrf name <v> protocols bgp address-family ipv4-unicast redistribute connected metric`
+- `vrf name <v> protocols bgp address-family ipv4-unicast redistribute connected route-map`
+- `vrf name <v> protocols bgp address-family ipv4-unicast redistribute table <v>`
+- `vrf name <v> protocols bgp address-family ipv4-vpn network <v>`
+- `vrf name <v> protocols bgp address-family ipv4-vpn network <v> label`
+- `vrf name <v> protocols bgp address-family ipv4-vpn network <v> rd`
+- `vrf name <v> protocols bgp address-family ipv6-labeled-unicast aggregate-address <v>`
+- `vrf name <v> protocols bgp address-family ipv6-multicast network <v>`
+- `vrf name <v> protocols bgp address-family ipv6-unicast network <v>`
+- `vrf name <v> protocols bgp address-family l2vpn-evpn advertise-all-vni`
+- `vrf name <v> protocols bgp address-family l2vpn-evpn advertise-default-gw`
+- `vrf name <v> protocols bgp address-family l2vpn-evpn advertise-svi-ip`
+- `vrf name <v> protocols bgp address-family l2vpn-evpn disable-ead-evi-rx`
+- `vrf name <v> protocols bgp address-family l2vpn-evpn disable-ead-evi-tx`
+- `vrf name <v> protocols bgp address-family l2vpn-evpn ead-es-frag evi-limit`
+- `vrf name <v> protocols bgp address-family l2vpn-evpn ead-es-route-target export`
+- `vrf name <v> protocols bgp address-family l2vpn-evpn flooding disable`
+- `vrf name <v> protocols bgp address-family l2vpn-evpn mac-vrf soo`
+- `vrf name <v> protocols bgp address-family l2vpn-evpn rd`
+- `vrf name <v> protocols bgp address-family l2vpn-evpn route-target both`
+- `vrf name <v> protocols bgp address-family l2vpn-evpn route-target import`
+- `vrf name <v> protocols bgp address-family l2vpn-evpn rt-auto-derive`
+- `vrf name <v> protocols bgp address-family l2vpn-evpn vni <v>`
+- `vrf name <v> protocols bgp address-family l2vpn-evpn vni <v> route-target both`
+- `vrf name <v> protocols bgp interface <v>`
+- `vrf name <v> protocols bgp interface <v> mpls forwarding`
+- `vrf name <v> protocols bgp interface <v> mpls l3vpn-multi-domain-switching`
+- `vrf name <v> protocols bgp listen range <v>`
+- `vrf name <v> protocols bgp listen range <v> peer-group`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv4-flowspec route-reflector-client`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv4-flowspec soft-reconfiguration inbound`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv4-labeled-unicast route-reflector-client`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv4-labeled-unicast soft-reconfiguration inbound`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv4-labeled-unicast weight`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv4-multicast route-reflector-client`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv4-multicast soft-reconfiguration inbound`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv4-multicast weight`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv4-unicast addpath-tx-all`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv4-unicast disable-send-community extended`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv4-unicast maximum-prefix`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv4-unicast route-map export`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv4-unicast weight`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv4-vpn route-reflector-client`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv4-vpn soft-reconfiguration inbound`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv4-vpn weight`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv6-flowspec route-reflector-client`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv6-flowspec soft-reconfiguration inbound`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv6-labeled-unicast route-reflector-client`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv6-labeled-unicast soft-reconfiguration inbound`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv6-labeled-unicast weight`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv6-multicast route-reflector-client`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv6-multicast soft-reconfiguration inbound`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv6-multicast weight`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv6-unicast allowas-in number`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv6-unicast attribute-unchanged med`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv6-unicast nexthop-local unchanged`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv6-vpn route-reflector-client`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv6-vpn soft-reconfiguration inbound`
+- `vrf name <v> protocols bgp neighbor <v> address-family ipv6-vpn weight`
+- `vrf name <v> protocols bgp neighbor <v> address-family l2vpn-evpn route-reflector-client`
+- `vrf name <v> protocols bgp neighbor <v> address-family l2vpn-evpn soft-reconfiguration inbound`
+- `vrf name <v> protocols bgp neighbor <v> address-family link-state`
+- `vrf name <v> protocols bgp neighbor <v> capability extended-nexthop`
+- `vrf name <v> protocols bgp neighbor <v> description`
+- `vrf name <v> protocols bgp neighbor <v> ebgp-multihop`
+- `vrf name <v> protocols bgp neighbor <v> graceful-restart`
+- `vrf name <v> protocols bgp neighbor <v> interface remote-as`
+- `vrf name <v> protocols bgp neighbor <v> local-as <v>`
+- `vrf name <v> protocols bgp neighbor <v> local-as <v> no-prepend replace-as`
+- `vrf name <v> protocols bgp neighbor <v> local-role <v>`
+- `vrf name <v> protocols bgp neighbor <v> password`
+- `vrf name <v> protocols bgp neighbor <v> path-attribute discard`
+- `vrf name <v> protocols bgp neighbor <v> peer-group`
+- `vrf name <v> protocols bgp neighbor <v> port`
+- `vrf name <v> protocols bgp neighbor <v> shutdown`
+- `vrf name <v> protocols bgp neighbor <v> timers holdtime`
+- `vrf name <v> protocols bgp neighbor <v> timers keepalive`
+- `vrf name <v> protocols bgp neighbor <v> ttl-security hops`
+- `vrf name <v> protocols bgp parameters as-notation`
+- `vrf name <v> protocols bgp parameters bestpath med`
+- `vrf name <v> protocols bgp parameters bestpath peer-type multipath-relax`
+- `vrf name <v> protocols bgp parameters cluster-id`
+- `vrf name <v> protocols bgp parameters confederation identifier`
+- `vrf name <v> protocols bgp parameters confederation peers`
+- `vrf name <v> protocols bgp parameters dampening half-life`
+- `vrf name <v> protocols bgp parameters dampening max-suppress-time`
+- `vrf name <v> protocols bgp parameters dampening re-use`
+- `vrf name <v> protocols bgp parameters dampening start-suppress-time`
+- `vrf name <v> protocols bgp parameters default local-pref`
+- `vrf name <v> protocols bgp parameters deterministic-med`
+- `vrf name <v> protocols bgp parameters ebgp-requires-policy`
+- `vrf name <v> protocols bgp parameters graceful-shutdown`
+- `vrf name <v> protocols bgp parameters log-neighbor-changes`
+- `vrf name <v> protocols bgp parameters minimum-holdtime`
+- `vrf name <v> protocols bgp parameters no-ipv6-auto-ra`
+- `vrf name <v> protocols bgp parameters router-id`
+- `vrf name <v> protocols bgp parameters suppress-fib-pending`
+- `vrf name <v> protocols bgp parameters tcp-keepalive idle`
+- `vrf name <v> protocols bgp parameters tcp-keepalive interval`
+- `vrf name <v> protocols bgp parameters tcp-keepalive probes`
+- `vrf name <v> protocols bgp parameters update-delay max-delay`
+- `vrf name <v> protocols bgp peer-group <v>`
+- `vrf name <v> protocols bgp peer-group <v> address-family ipv4-unicast prefix-list import`
+- `vrf name <v> protocols bgp peer-group <v> password`
+- `vrf name <v> protocols bgp peer-group <v> remote-as`
+- `vrf name <v> protocols bgp sid vpn per-vrf export`
+- `vrf name <v> protocols bgp srv6 locator`
+- `vrf name <v> protocols bgp timers holdtime`
+- `vrf name <v> protocols bgp timers keepalive`
+- `vrf name <v> protocols failover route <v> dhcp-interface <v>`
+- `vrf name <v> protocols failover route <v> dhcp-interface <v> check target <v>`
+- `vrf name <v> protocols failover route <v> dhcp-interface <v> check type`
+- `vrf name <v> protocols failover route <v> dhcp-interface <v> metric`
+- `vrf name <v> protocols isis advertise-passive-only`
+- `vrf name <v> protocols isis default-information originate ipv6 level-2 always`
+- `vrf name <v> protocols isis fast-reroute lfa local priority-limit high level-1`
+- `vrf name <v> protocols isis fast-reroute lfa local tiebreaker lowest-backup-metric index <v>`
+- `vrf name <v> protocols isis fast-reroute lfa local tiebreaker lowest-backup-metric index <v> level-1`
+- `vrf name <v> protocols isis fast-reroute lfa local tiebreaker lowest-backup-metric index <v> level-2`
+- `vrf name <v> protocols isis fast-reroute lfa remote prefix-list <v>`
+- `vrf name <v> protocols isis interface <v> fast-reroute lfa level-1 enable`
+- `vrf name <v> protocols isis interface <v> fast-reroute lfa level-1 exclude interface`
+- `vrf name <v> protocols isis interface <v> fast-reroute remote-lfa level-1 tunnel mpls-ldp`
+- `vrf name <v> protocols isis interface <v> ldp-sync holddown`
+- `vrf name <v> protocols isis interface <v> metric`
+- `vrf name <v> protocols isis interface <v> priority`
+- `vrf name <v> protocols isis log-adjacency-changes`
+- `vrf name <v> protocols isis lsp-mtu`
+- `vrf name <v> protocols isis lsp-refresh-interval`
+- `vrf name <v> protocols isis max-lsp-lifetime`
+- `vrf name <v> protocols isis metric-style`
+- `vrf name <v> protocols isis purge-originator`
+- `vrf name <v> protocols isis redistribute ipv4 static level-2 metric`
+- `vrf name <v> protocols isis redistribute ipv4 static level-2 route-map`
+- `vrf name <v> protocols isis segment-routing global-block high-label-value`
+- `vrf name <v> protocols isis segment-routing global-block low-label-value`
+- `vrf name <v> protocols isis segment-routing local-block high-label-value`
+- `vrf name <v> protocols isis segment-routing local-block low-label-value`
+- `vrf name <v> protocols isis segment-routing prefix <v>`
+- `vrf name <v> protocols isis segment-routing prefix <v> absolute no-php-flag`
+- `vrf name <v> protocols isis segment-routing prefix <v> absolute value`
+- `vrf name <v> protocols isis segment-routing prefix <v> index no-php-flag`
+- `vrf name <v> protocols isis segment-routing prefix <v> index value`
+- `vrf name <v> protocols isis segment-routing srv6 interface`
+- `vrf name <v> protocols isis segment-routing srv6 node-msd max-segs-left`
+- `vrf name <v> protocols isis set-overload-bit`
+- `vrf name <v> protocols isis spf-delay-ietf holddown`
+- `vrf name <v> protocols isis spf-delay-ietf init-delay`
+- `vrf name <v> protocols isis spf-delay-ietf long-delay`
+- `vrf name <v> protocols isis spf-delay-ietf short-delay`
+- `vrf name <v> protocols isis spf-delay-ietf time-to-learn`
+- `vrf name <v> protocols isis topology`
+- `vrf name <v> protocols isis traffic-engineering address`
+- `vrf name <v> protocols isis traffic-engineering enable`
+- `vrf name <v> protocols isis traffic-engineering export`
+- `vrf name <v> protocols ospf access-list <v>`
+- `vrf name <v> protocols ospf access-list <v> export`
+- `vrf name <v> protocols ospf area <v> area-type nssa no-summary`
+- `vrf name <v> protocols ospf area <v> area-type nssa translate`
+- `vrf name <v> protocols ospf area <v> area-type stub no-summary`
+- `vrf name <v> protocols ospf area <v> authentication`
+- `vrf name <v> protocols ospf area <v> import-list`
+- `vrf name <v> protocols ospf area <v> network`
+- `vrf name <v> protocols ospf area <v> range <v>`
+- `vrf name <v> protocols ospf area <v> range <v> cost`
+- `vrf name <v> protocols ospf area <v> shortcut`
+- `vrf name <v> protocols ospf capability opaque`
+- `vrf name <v> protocols ospf compatible rfc1583`
+- `vrf name <v> protocols ospf distance ospf external`
+- `vrf name <v> protocols ospf interface <v> authentication md5 key-id <v>`
+- `vrf name <v> protocols ospf interface <v> authentication md5 key-id <v> md5-key`
+- `vrf name <v> protocols ospf interface <v> bandwidth`
+- `vrf name <v> protocols ospf interface <v> cost`
+- `vrf name <v> protocols ospf interface <v> hello-multiplier`
+- `vrf name <v> protocols ospf interface <v> ldp-sync disable`
+- `vrf name <v> protocols ospf interface <v> passive disable`
+- `vrf name <v> protocols ospf interface <v> retransmit-interval`
+- `vrf name <v> protocols ospf interface <v> transmit-delay`
+- `vrf name <v> protocols ospf log-adjacency-changes detail`
+- `vrf name <v> protocols ospf max-metric router-lsa on-startup`
+- `vrf name <v> protocols ospf maximum-paths`
+- `vrf name <v> protocols ospf neighbor <v>`
+- `vrf name <v> protocols ospf neighbor <v> priority`
+- `vrf name <v> protocols ospf parameters abr-type`
+- `vrf name <v> protocols ospf parameters rfc1583-compatibility`
+- `vrf name <v> protocols ospf passive-interface`
+- `vrf name <v> protocols ospf redistribute static metric-type`
+- `vrf name <v> protocols ospf redistribute static route-map`
+- `vrf name <v> protocols ospf refresh timers`
+- `vrf name <v> protocols ospf segment-routing global-block high-label-value`
+- `vrf name <v> protocols ospf segment-routing global-block low-label-value`
+- `vrf name <v> protocols ospf segment-routing prefix <v>`
+- `vrf name <v> protocols ospf segment-routing prefix <v> index value`
+- `vrf name <v> protocols ospf summary-address <v>`
+- `vrf name <v> protocols ospf summary-address <v> tag`
+- `vrf name <v> protocols ospf timers throttle spf delay`
+- `vrf name <v> protocols ospfv3 area <v>`
+- `vrf name <v> protocols ospfv3 area <v> export-list`
+- `vrf name <v> protocols ospfv3 area <v> range <v>`
+- `vrf name <v> protocols ospfv3 graceful-restart helper enable router-id`
+- `vrf name <v> protocols ospfv3 graceful-restart helper lsa-check-disable`
+- `vrf name <v> protocols ospfv3 interface <v>`
+- `vrf name <v> protocols ospfv3 interface <v> area`
+- `vrf name <v> protocols ospfv3 interface <v> ifmtu`
+- `vrf name <v> protocols ospfv3 interface <v> instance-id`
+- `vrf name <v> protocols ospfv3 interface <v> passive`
+- `vrf name <v> protocols rpki cache <v> ssh key`
+- `vrf name <v> protocols rpki cache <v> ssh username`
+- `vrf name <v> protocols rpki expire-interval`
+- `vrf name <v> protocols rpki polling-period`
+- `vrf name <v> protocols static route <v> blackhole distance`
+- `vrf name <v> protocols static route <v> blackhole tag`
+- `vrf name <v> protocols static route <v> description`
+- `vrf name <v> protocols static route <v> interface <v>`
+- `vrf name <v> protocols static route <v> next-hop <v> bfd multi-hop source-address`
+- `vrf name <v> protocols static route <v> next-hop <v> bfd profile`
+- `vrf name <v> protocols static route <v> next-hop <v> disable`
+- `vrf name <v> protocols static route <v> next-hop <v> distance`
+- `vrf name <v> protocols static route <v> next-hop <v> vrf`
+- `vrf name <v> protocols static route <v> reject disable`
+- `vrf name <v> protocols static route <v> reject distance`
+- `vrf name <v> protocols static route <v> reject tag`
+- `vrf name <v> protocols static route6 <v> next-hop <v>`
+- `vrf name <v> protocols static route6 <v> next-hop <v> interface`
 
 </details>
 
@@ -2349,12 +4566,16 @@ These options have a field, but no e2e test has set them on any version. "7 of 2
 
 <details>
 
-<summary>QoS: 268 never tested</summary>
+<summary>QoS: 272 never tested</summary>
 
 - `qos policy cake <v> ack-filter aggressive`
 - `qos policy cake <v> description`
-- `qos policy cake <v> flow-isolation`
-- `qos policy cake <v> flow-isolation-nat`
+- `qos policy cake <v> flow-isolation blind`
+- `qos policy cake <v> flow-isolation dst-host`
+- `qos policy cake <v> flow-isolation dual-dst-host`
+- `qos policy cake <v> flow-isolation host`
+- `qos policy cake <v> flow-isolation src-host`
+- `qos policy cake <v> flow-isolation triple-isolate`
 - `qos policy cake <v> no-split-gso`
 - `qos policy cake <v> rtt`
 - `qos policy drop-tail <v> description`
@@ -2624,7 +4845,7 @@ These options have a field, but no e2e test has set them on any version. "7 of 2
 
 <details>
 
-<summary>High Availability: 54 never tested</summary>
+<summary>High Availability: 52 never tested</summary>
 
 - `high-availability disable`
 - `high-availability virtual-server <v> protocol`
@@ -2658,8 +4879,6 @@ These options have a field, but no e2e test has set them on any version. "7 of 2
 - `high-availability vrrp group <v> transition-script fault`
 - `high-availability vrrp group <v> transition-script master`
 - `high-availability vrrp group <v> transition-script stop`
-- `high-availability vrrp snmp`
-- `high-availability vrrp snmp trap`
 - `high-availability vrrp sync-group <v> health-check failure-count`
 - `high-availability vrrp sync-group <v> health-check interval`
 - `high-availability vrrp sync-group <v> health-check ping`
@@ -3251,8 +5470,16 @@ These options have a field, but no e2e test has set them on any version. "7 of 2
 
 <details>
 
-<summary>Policy: 165 never tested</summary>
+<summary>Policy: 220 never tested</summary>
 
+- `policy access-list <v> description`
+- `policy access-list <v> rule <v> description`
+- `policy access-list <v> rule <v> destination any`
+- `policy access-list <v> rule <v> destination inverse-mask`
+- `policy access-list <v> rule <v> destination network`
+- `policy access-list6 <v> description`
+- `policy access-list6 <v> rule <v> description`
+- `policy access-list6 <v> rule <v> source any`
 - `policy as-path-list <v> description`
 - `policy as-path-list <v> rule <v> description`
 - `policy community-list <v> description`
@@ -3329,22 +5556,69 @@ These options have a field, but no e2e test has set them on any version. "7 of 2
 - `policy route <v> rule <v> time stoptime`
 - `policy route <v> rule <v> ttl eq`
 - `policy route-map <v> description`
-- `policy route-map <v> rule <v> call`
+- `policy route-map <v> rule <v> continue`
 - `policy route-map <v> rule <v> match as-path`
 - `policy route-map <v> rule <v> match community exact-match`
+- `policy route-map <v> rule <v> match evpn default-route`
+- `policy route-map <v> rule <v> match evpn rd`
+- `policy route-map <v> rule <v> match evpn route-type`
+- `policy route-map <v> rule <v> match evpn vni`
+- `policy route-map <v> rule <v> match extcommunity`
+- `policy route-map <v> rule <v> match interface`
+- `policy route-map <v> rule <v> match ip address prefix-len`
+- `policy route-map <v> rule <v> match ip nexthop access-list`
+- `policy route-map <v> rule <v> match ip nexthop address`
+- `policy route-map <v> rule <v> match ip nexthop prefix-len`
+- `policy route-map <v> rule <v> match ip nexthop prefix-list`
+- `policy route-map <v> rule <v> match ip nexthop type`
+- `policy route-map <v> rule <v> match ip route-source access-list`
+- `policy route-map <v> rule <v> match ip route-source prefix-list`
+- `policy route-map <v> rule <v> match ipv6 address access-list`
+- `policy route-map <v> rule <v> match ipv6 address prefix-len`
 - `policy route-map <v> rule <v> match ipv6 address prefix-list`
+- `policy route-map <v> rule <v> match ipv6 nexthop access-list`
+- `policy route-map <v> rule <v> match ipv6 nexthop address`
+- `policy route-map <v> rule <v> match ipv6 nexthop prefix-list`
+- `policy route-map <v> rule <v> match ipv6 nexthop type`
+- `policy route-map <v> rule <v> match large-community large-community-list`
 - `policy route-map <v> rule <v> match local-preference`
 - `policy route-map <v> rule <v> match metric`
+- `policy route-map <v> rule <v> match origin`
 - `policy route-map <v> rule <v> match protocol`
+- `policy route-map <v> rule <v> match rpki`
+- `policy route-map <v> rule <v> match rpki-extcommunity`
+- `policy route-map <v> rule <v> match source-peer`
 - `policy route-map <v> rule <v> match tag`
-- `policy route-map <v> rule <v> on-match goto`
+- `policy route-map <v> rule <v> set aggregator as`
+- `policy route-map <v> rule <v> set aggregator ip`
 - `policy route-map <v> rule <v> set as-path exclude`
 - `policy route-map <v> rule <v> set as-path prepend`
+- `policy route-map <v> rule <v> set as-path prepend-last-as`
+- `policy route-map <v> rule <v> set atomic-aggregate`
 - `policy route-map <v> rule <v> set community delete`
 - `policy route-map <v> rule <v> set community none`
 - `policy route-map <v> rule <v> set community replace`
+- `policy route-map <v> rule <v> set distance`
+- `policy route-map <v> rule <v> set evpn gateway ipv4`
+- `policy route-map <v> rule <v> set evpn gateway ipv6`
+- `policy route-map <v> rule <v> set extcommunity bandwidth`
+- `policy route-map <v> rule <v> set extcommunity bandwidth-non-transitive`
+- `policy route-map <v> rule <v> set extcommunity none`
+- `policy route-map <v> rule <v> set extcommunity soo`
+- `policy route-map <v> rule <v> set ipv6-next-hop global`
+- `policy route-map <v> rule <v> set ipv6-next-hop local`
+- `policy route-map <v> rule <v> set ipv6-next-hop peer-address`
+- `policy route-map <v> rule <v> set ipv6-next-hop prefer-global`
+- `policy route-map <v> rule <v> set l3vpn-nexthop encapsulation gre`
+- `policy route-map <v> rule <v> set large-community delete`
+- `policy route-map <v> rule <v> set large-community none`
+- `policy route-map <v> rule <v> set large-community replace`
 - `policy route-map <v> rule <v> set local-preference`
+- `policy route-map <v> rule <v> set metric-type`
 - `policy route-map <v> rule <v> set origin`
+- `policy route-map <v> rule <v> set originator-id`
+- `policy route-map <v> rule <v> set src`
+- `policy route-map <v> rule <v> set table`
 - `policy route-map <v> rule <v> set tag`
 - `policy route-map <v> rule <v> set weight`
 - `policy route6 <v> default-log`
@@ -3443,7 +5717,7 @@ These options have a field, but no e2e test has set them on any version. "7 of 2
 
 <details>
 
-<summary>Service: 735 never tested</summary>
+<summary>Service: 781 never tested (1000 places)</summary>
 
 - `service broadcast-relay disable`
 - `service broadcast-relay id <v>`
@@ -3520,165 +5794,165 @@ These options have a field, but no e2e test has set them on any version. "7 of 2
 - `service dhcp-relay relay-options relay-agents-packets`
 - `service dhcp-relay server`
 - `service dhcp-relay upstream-interface`
-- `service dhcp-server client-class <v> disable`
-- `service dhcp-server client-class <v> hostname substring value`
-- `service dhcp-server client-class <v> option bootfile-name`
-- `service dhcp-server client-class <v> option bootfile-server`
-- `service dhcp-server client-class <v> option bootfile-size`
-- `service dhcp-server client-class <v> option captive-portal`
-- `service dhcp-server client-class <v> option capwap-controller`
-- `service dhcp-server client-class <v> option client-prefix-length`
-- `service dhcp-server client-class <v> option default-router`
-- `service dhcp-server client-class <v> option domain-name`
-- `service dhcp-server client-class <v> option domain-search`
-- `service dhcp-server client-class <v> option interface-mtu`
-- `service dhcp-server client-class <v> option ip-forwarding`
-- `service dhcp-server client-class <v> option ipv6-only-preferred`
-- `service dhcp-server client-class <v> option name-server`
-- `service dhcp-server client-class <v> option pop-server`
-- `service dhcp-server client-class <v> option server-identifier`
-- `service dhcp-server client-class <v> option smtp-server`
-- `service dhcp-server client-class <v> option static-route <v>`
-- `service dhcp-server client-class <v> option static-route <v> next-hop`
-- `service dhcp-server client-class <v> option tftp-server-name`
-- `service dhcp-server client-class <v> option time-offset`
-- `service dhcp-server client-class <v> option time-server`
-- `service dhcp-server client-class <v> option time-zone`
-- `service dhcp-server client-class <v> option vendor-option ubiquiti unifi-controller`
-- `service dhcp-server client-class <v> option wins-server`
-- `service dhcp-server client-class <v> option wpad-url`
-- `service dhcp-server client-class <v> vendor-class-id value`
-- `service dhcp-server dynamic-dns-update conflict-resolution`
-- `service dhcp-server dynamic-dns-update forward-domain <v> dns-server <v> port`
-- `service dhcp-server dynamic-dns-update generated-prefix`
-- `service dhcp-server dynamic-dns-update hostname-char-replacement`
-- `service dhcp-server dynamic-dns-update hostname-char-set`
-- `service dhcp-server dynamic-dns-update override-client-update`
-- `service dhcp-server dynamic-dns-update override-no-update`
-- `service dhcp-server dynamic-dns-update replace-client-name`
-- `service dhcp-server dynamic-dns-update reverse-domain <v>`
-- `service dhcp-server dynamic-dns-update reverse-domain <v> dns-server <v>`
-- `service dhcp-server dynamic-dns-update reverse-domain <v> dns-server <v> address`
-- `service dhcp-server dynamic-dns-update reverse-domain <v> dns-server <v> port`
-- `service dhcp-server dynamic-dns-update reverse-domain <v> key-name`
-- `service dhcp-server dynamic-dns-update send-updates`
-- `service dhcp-server dynamic-dns-update ttl-percent`
-- `service dhcp-server dynamic-dns-update update-on-renew`
-- `service dhcp-server high-availability ca-certificate`
-- `service dhcp-server high-availability certificate`
-- `service dhcp-server high-availability mode`
-- `service dhcp-server listen-address`
-- `service dhcp-server log-level`
-- `service dhcp-server shared-network-name <v> dynamic-dns-update conflict-resolution`
-- `service dhcp-server shared-network-name <v> dynamic-dns-update generated-prefix`
-- `service dhcp-server shared-network-name <v> dynamic-dns-update hostname-char-replacement`
-- `service dhcp-server shared-network-name <v> dynamic-dns-update hostname-char-set`
-- `service dhcp-server shared-network-name <v> dynamic-dns-update override-client-update`
-- `service dhcp-server shared-network-name <v> dynamic-dns-update override-no-update`
-- `service dhcp-server shared-network-name <v> dynamic-dns-update qualifying-suffix`
-- `service dhcp-server shared-network-name <v> dynamic-dns-update send-updates`
-- `service dhcp-server shared-network-name <v> dynamic-dns-update ttl-percent`
-- `service dhcp-server shared-network-name <v> dynamic-dns-update update-on-renew`
-- `service dhcp-server shared-network-name <v> option bootfile-size`
-- `service dhcp-server shared-network-name <v> option capwap-controller`
-- `service dhcp-server shared-network-name <v> option client-prefix-length`
-- `service dhcp-server shared-network-name <v> option ip-forwarding`
-- `service dhcp-server shared-network-name <v> option ipv6-only-preferred`
-- `service dhcp-server shared-network-name <v> option pop-server`
-- `service dhcp-server shared-network-name <v> option server-identifier`
-- `service dhcp-server shared-network-name <v> option smtp-server`
-- `service dhcp-server shared-network-name <v> option tftp-server-name`
-- `service dhcp-server shared-network-name <v> option time-server`
-- `service dhcp-server shared-network-name <v> option wins-server`
-- `service dhcp-server shared-network-name <v> subnet <v> client-class`
-- `service dhcp-server shared-network-name <v> subnet <v> description`
-- `service dhcp-server shared-network-name <v> subnet <v> disable`
-- `service dhcp-server shared-network-name <v> subnet <v> dynamic-dns-update conflict-resolution`
-- `service dhcp-server shared-network-name <v> subnet <v> dynamic-dns-update generated-prefix`
-- `service dhcp-server shared-network-name <v> subnet <v> dynamic-dns-update hostname-char-replacement`
-- `service dhcp-server shared-network-name <v> subnet <v> dynamic-dns-update hostname-char-set`
-- `service dhcp-server shared-network-name <v> subnet <v> dynamic-dns-update override-client-update`
-- `service dhcp-server shared-network-name <v> subnet <v> dynamic-dns-update override-no-update`
-- `service dhcp-server shared-network-name <v> subnet <v> dynamic-dns-update qualifying-suffix`
-- `service dhcp-server shared-network-name <v> subnet <v> dynamic-dns-update replace-client-name`
-- `service dhcp-server shared-network-name <v> subnet <v> dynamic-dns-update send-updates`
-- `service dhcp-server shared-network-name <v> subnet <v> dynamic-dns-update ttl-percent`
-- `service dhcp-server shared-network-name <v> subnet <v> dynamic-dns-update update-on-renew`
-- `service dhcp-server shared-network-name <v> subnet <v> ignore-client-id`
-- `service dhcp-server shared-network-name <v> subnet <v> option bootfile-name`
-- `service dhcp-server shared-network-name <v> subnet <v> option bootfile-server`
-- `service dhcp-server shared-network-name <v> subnet <v> option bootfile-size`
-- `service dhcp-server shared-network-name <v> subnet <v> option captive-portal`
-- `service dhcp-server shared-network-name <v> subnet <v> option capwap-controller`
-- `service dhcp-server shared-network-name <v> subnet <v> option client-prefix-length`
-- `service dhcp-server shared-network-name <v> subnet <v> option domain-name`
-- `service dhcp-server shared-network-name <v> subnet <v> option domain-search`
-- `service dhcp-server shared-network-name <v> subnet <v> option interface-mtu`
-- `service dhcp-server shared-network-name <v> subnet <v> option ip-forwarding`
-- `service dhcp-server shared-network-name <v> subnet <v> option ipv6-only-preferred`
-- `service dhcp-server shared-network-name <v> subnet <v> option name-server`
-- `service dhcp-server shared-network-name <v> subnet <v> option ntp-server`
-- `service dhcp-server shared-network-name <v> subnet <v> option pop-server`
-- `service dhcp-server shared-network-name <v> subnet <v> option server-identifier`
-- `service dhcp-server shared-network-name <v> subnet <v> option smtp-server`
-- `service dhcp-server shared-network-name <v> subnet <v> option static-route <v>`
-- `service dhcp-server shared-network-name <v> subnet <v> option static-route <v> next-hop`
-- `service dhcp-server shared-network-name <v> subnet <v> option tftp-server-name`
-- `service dhcp-server shared-network-name <v> subnet <v> option time-offset`
-- `service dhcp-server shared-network-name <v> subnet <v> option time-server`
-- `service dhcp-server shared-network-name <v> subnet <v> option time-zone`
-- `service dhcp-server shared-network-name <v> subnet <v> option vendor-option ubiquiti unifi-controller`
-- `service dhcp-server shared-network-name <v> subnet <v> option wins-server`
-- `service dhcp-server shared-network-name <v> subnet <v> option wpad-url`
-- `service dhcp-server shared-network-name <v> subnet <v> ping-check`
-- `service dhcp-server shared-network-name <v> subnet <v> range <v> option bootfile-size`
-- `service dhcp-server shared-network-name <v> subnet <v> range <v> option captive-portal`
-- `service dhcp-server shared-network-name <v> subnet <v> range <v> option capwap-controller`
-- `service dhcp-server shared-network-name <v> subnet <v> range <v> option client-prefix-length`
-- `service dhcp-server shared-network-name <v> subnet <v> range <v> option default-router`
-- `service dhcp-server shared-network-name <v> subnet <v> range <v> option domain-search`
-- `service dhcp-server shared-network-name <v> subnet <v> range <v> option interface-mtu`
-- `service dhcp-server shared-network-name <v> subnet <v> range <v> option ip-forwarding`
-- `service dhcp-server shared-network-name <v> subnet <v> range <v> option ipv6-only-preferred`
-- `service dhcp-server shared-network-name <v> subnet <v> range <v> option name-server`
-- `service dhcp-server shared-network-name <v> subnet <v> range <v> option ntp-server`
-- `service dhcp-server shared-network-name <v> subnet <v> range <v> option pop-server`
-- `service dhcp-server shared-network-name <v> subnet <v> range <v> option server-identifier`
-- `service dhcp-server shared-network-name <v> subnet <v> range <v> option smtp-server`
-- `service dhcp-server shared-network-name <v> subnet <v> range <v> option static-route <v>`
-- `service dhcp-server shared-network-name <v> subnet <v> range <v> option static-route <v> next-hop`
-- `service dhcp-server shared-network-name <v> subnet <v> range <v> option tftp-server-name`
-- `service dhcp-server shared-network-name <v> subnet <v> range <v> option time-offset`
-- `service dhcp-server shared-network-name <v> subnet <v> range <v> option time-server`
-- `service dhcp-server shared-network-name <v> subnet <v> range <v> option time-zone`
-- `service dhcp-server shared-network-name <v> subnet <v> range <v> option vendor-option ubiquiti unifi-controller`
-- `service dhcp-server shared-network-name <v> subnet <v> range <v> option wins-server`
-- `service dhcp-server shared-network-name <v> subnet <v> range <v> option wpad-url`
-- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> description`
-- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option bootfile-server`
-- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option bootfile-size`
-- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option captive-portal`
-- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option capwap-controller`
-- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option client-prefix-length`
-- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option domain-name`
-- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option domain-search`
-- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option interface-mtu`
-- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option ip-forwarding`
-- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option ipv6-only-preferred`
-- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option name-server`
-- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option ntp-server`
-- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option pop-server`
-- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option server-identifier`
-- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option smtp-server`
-- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option static-route <v>`
-- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option static-route <v> next-hop`
-- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option tftp-server-name`
-- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option time-offset`
-- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option time-server`
-- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option time-zone`
-- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option vendor-option ubiquiti unifi-controller`
-- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option wins-server`
-- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option wpad-url`
+- `service dhcp-server client-class <v> disable` (2 places)
+- `service dhcp-server client-class <v> hostname substring value` (2 places)
+- `service dhcp-server client-class <v> option bootfile-name` (2 places)
+- `service dhcp-server client-class <v> option bootfile-server` (2 places)
+- `service dhcp-server client-class <v> option bootfile-size` (2 places)
+- `service dhcp-server client-class <v> option captive-portal` (2 places)
+- `service dhcp-server client-class <v> option capwap-controller` (2 places)
+- `service dhcp-server client-class <v> option client-prefix-length` (2 places)
+- `service dhcp-server client-class <v> option default-router` (2 places)
+- `service dhcp-server client-class <v> option domain-name` (2 places)
+- `service dhcp-server client-class <v> option domain-search` (2 places)
+- `service dhcp-server client-class <v> option interface-mtu` (2 places)
+- `service dhcp-server client-class <v> option ip-forwarding` (2 places)
+- `service dhcp-server client-class <v> option ipv6-only-preferred` (2 places)
+- `service dhcp-server client-class <v> option name-server` (2 places)
+- `service dhcp-server client-class <v> option pop-server` (2 places)
+- `service dhcp-server client-class <v> option server-identifier` (2 places)
+- `service dhcp-server client-class <v> option smtp-server` (2 places)
+- `service dhcp-server client-class <v> option static-route <v>` (2 places)
+- `service dhcp-server client-class <v> option static-route <v> next-hop` (2 places)
+- `service dhcp-server client-class <v> option tftp-server-name` (2 places)
+- `service dhcp-server client-class <v> option time-offset` (2 places)
+- `service dhcp-server client-class <v> option time-server` (2 places)
+- `service dhcp-server client-class <v> option time-zone` (2 places)
+- `service dhcp-server client-class <v> option vendor-option ubiquiti unifi-controller` (2 places)
+- `service dhcp-server client-class <v> option wins-server` (2 places)
+- `service dhcp-server client-class <v> option wpad-url` (2 places)
+- `service dhcp-server client-class <v> vendor-class-id value` (2 places)
+- `service dhcp-server dynamic-dns-update conflict-resolution` (2 places)
+- `service dhcp-server dynamic-dns-update forward-domain <v> dns-server <v> port` (2 places)
+- `service dhcp-server dynamic-dns-update generated-prefix` (2 places)
+- `service dhcp-server dynamic-dns-update hostname-char-replacement` (2 places)
+- `service dhcp-server dynamic-dns-update hostname-char-set` (2 places)
+- `service dhcp-server dynamic-dns-update override-client-update` (2 places)
+- `service dhcp-server dynamic-dns-update override-no-update` (2 places)
+- `service dhcp-server dynamic-dns-update replace-client-name` (2 places)
+- `service dhcp-server dynamic-dns-update reverse-domain <v>` (2 places)
+- `service dhcp-server dynamic-dns-update reverse-domain <v> dns-server <v>` (2 places)
+- `service dhcp-server dynamic-dns-update reverse-domain <v> dns-server <v> address` (2 places)
+- `service dhcp-server dynamic-dns-update reverse-domain <v> dns-server <v> port` (2 places)
+- `service dhcp-server dynamic-dns-update reverse-domain <v> key-name` (2 places)
+- `service dhcp-server dynamic-dns-update send-updates` (2 places)
+- `service dhcp-server dynamic-dns-update ttl-percent` (2 places)
+- `service dhcp-server dynamic-dns-update update-on-renew` (2 places)
+- `service dhcp-server high-availability ca-certificate` (2 places)
+- `service dhcp-server high-availability certificate` (2 places)
+- `service dhcp-server high-availability mode` (2 places)
+- `service dhcp-server listen-address` (2 places)
+- `service dhcp-server log-level` (2 places)
+- `service dhcp-server shared-network-name <v> dynamic-dns-update conflict-resolution` (2 places)
+- `service dhcp-server shared-network-name <v> dynamic-dns-update generated-prefix` (2 places)
+- `service dhcp-server shared-network-name <v> dynamic-dns-update hostname-char-replacement` (2 places)
+- `service dhcp-server shared-network-name <v> dynamic-dns-update hostname-char-set` (2 places)
+- `service dhcp-server shared-network-name <v> dynamic-dns-update override-client-update` (2 places)
+- `service dhcp-server shared-network-name <v> dynamic-dns-update override-no-update` (2 places)
+- `service dhcp-server shared-network-name <v> dynamic-dns-update qualifying-suffix` (2 places)
+- `service dhcp-server shared-network-name <v> dynamic-dns-update send-updates` (2 places)
+- `service dhcp-server shared-network-name <v> dynamic-dns-update ttl-percent` (2 places)
+- `service dhcp-server shared-network-name <v> dynamic-dns-update update-on-renew` (2 places)
+- `service dhcp-server shared-network-name <v> option bootfile-size` (2 places)
+- `service dhcp-server shared-network-name <v> option capwap-controller` (2 places)
+- `service dhcp-server shared-network-name <v> option client-prefix-length` (2 places)
+- `service dhcp-server shared-network-name <v> option ip-forwarding` (2 places)
+- `service dhcp-server shared-network-name <v> option ipv6-only-preferred` (2 places)
+- `service dhcp-server shared-network-name <v> option pop-server` (2 places)
+- `service dhcp-server shared-network-name <v> option server-identifier` (2 places)
+- `service dhcp-server shared-network-name <v> option smtp-server` (2 places)
+- `service dhcp-server shared-network-name <v> option tftp-server-name` (2 places)
+- `service dhcp-server shared-network-name <v> option time-server` (2 places)
+- `service dhcp-server shared-network-name <v> option wins-server` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> client-class` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> description` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> disable` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> dynamic-dns-update conflict-resolution` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> dynamic-dns-update generated-prefix` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> dynamic-dns-update hostname-char-replacement` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> dynamic-dns-update hostname-char-set` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> dynamic-dns-update override-client-update` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> dynamic-dns-update override-no-update` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> dynamic-dns-update qualifying-suffix` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> dynamic-dns-update replace-client-name` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> dynamic-dns-update send-updates` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> dynamic-dns-update ttl-percent` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> dynamic-dns-update update-on-renew` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> ignore-client-id` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> option bootfile-name` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> option bootfile-server` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> option bootfile-size` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> option captive-portal` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> option capwap-controller` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> option client-prefix-length` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> option domain-name` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> option domain-search` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> option interface-mtu` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> option ip-forwarding` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> option ipv6-only-preferred` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> option name-server` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> option ntp-server` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> option pop-server` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> option server-identifier` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> option smtp-server` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> option static-route <v>` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> option static-route <v> next-hop` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> option tftp-server-name` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> option time-offset` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> option time-server` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> option time-zone` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> option vendor-option ubiquiti unifi-controller` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> option wins-server` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> option wpad-url` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> ping-check` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> range <v> option bootfile-size` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> range <v> option captive-portal` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> range <v> option capwap-controller` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> range <v> option client-prefix-length` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> range <v> option default-router` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> range <v> option domain-search` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> range <v> option interface-mtu` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> range <v> option ip-forwarding` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> range <v> option ipv6-only-preferred` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> range <v> option name-server` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> range <v> option ntp-server` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> range <v> option pop-server` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> range <v> option server-identifier` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> range <v> option smtp-server` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> range <v> option static-route <v>` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> range <v> option static-route <v> next-hop` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> range <v> option tftp-server-name` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> range <v> option time-offset` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> range <v> option time-server` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> range <v> option time-zone` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> range <v> option vendor-option ubiquiti unifi-controller` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> range <v> option wins-server` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> range <v> option wpad-url` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> description` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option bootfile-server` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option bootfile-size` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option captive-portal` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option capwap-controller` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option client-prefix-length` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option domain-name` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option domain-search` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option interface-mtu` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option ip-forwarding` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option ipv6-only-preferred` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option name-server` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option ntp-server` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option pop-server` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option server-identifier` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option smtp-server` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option static-route <v>` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option static-route <v> next-hop` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option tftp-server-name` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option time-offset` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option time-server` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option time-zone` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option vendor-option ubiquiti unifi-controller` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option wins-server` (2 places)
+- `service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option wpad-url` (2 places)
 - `service dhcpv6-relay disable`
 - `service dhcpv6-relay listen-interface <v>`
 - `service dhcpv6-relay listen-interface <v> address`
@@ -3686,70 +5960,70 @@ These options have a field, but no e2e test has set them on any version. "7 of 2
 - `service dhcpv6-relay upstream-interface <v>`
 - `service dhcpv6-relay upstream-interface <v> address`
 - `service dhcpv6-relay use-interface-id-option`
-- `service dhcpv6-server disable`
-- `service dhcpv6-server disable-route-autoinstall`
-- `service dhcpv6-server global-parameters name-server`
+- `service dhcpv6-server disable` (2 places)
+- `service dhcpv6-server disable-route-autoinstall` (2 places)
+- `service dhcpv6-server global-parameters name-server` (2 places)
 - `service dhcpv6-server listen-interface`
-- `service dhcpv6-server log-level`
+- `service dhcpv6-server log-level` (2 places)
 - `service dhcpv6-server preference`
-- `service dhcpv6-server shared-network-name <v> disable`
+- `service dhcpv6-server shared-network-name <v> disable` (2 places)
 - `service dhcpv6-server shared-network-name <v> interface`
-- `service dhcpv6-server shared-network-name <v> option capwap-controller`
-- `service dhcpv6-server shared-network-name <v> option domain-search`
-- `service dhcpv6-server shared-network-name <v> option info-refresh-time`
-- `service dhcpv6-server shared-network-name <v> option nis-domain`
-- `service dhcpv6-server shared-network-name <v> option nis-server`
-- `service dhcpv6-server shared-network-name <v> option nisplus-domain`
-- `service dhcpv6-server shared-network-name <v> option nisplus-server`
-- `service dhcpv6-server shared-network-name <v> option sip-server`
-- `service dhcpv6-server shared-network-name <v> option sntp-server`
-- `service dhcpv6-server shared-network-name <v> option time-zone`
-- `service dhcpv6-server shared-network-name <v> option vendor-option cisco tftp-server`
-- `service dhcpv6-server shared-network-name <v> subnet <v> interface`
-- `service dhcpv6-server shared-network-name <v> subnet <v> lease-time default`
-- `service dhcpv6-server shared-network-name <v> subnet <v> lease-time maximum`
-- `service dhcpv6-server shared-network-name <v> subnet <v> lease-time minimum`
-- `service dhcpv6-server shared-network-name <v> subnet <v> option captive-portal`
-- `service dhcpv6-server shared-network-name <v> subnet <v> option capwap-controller`
-- `service dhcpv6-server shared-network-name <v> subnet <v> option domain-search`
-- `service dhcpv6-server shared-network-name <v> subnet <v> option info-refresh-time`
-- `service dhcpv6-server shared-network-name <v> subnet <v> option name-server`
-- `service dhcpv6-server shared-network-name <v> subnet <v> option nis-domain`
-- `service dhcpv6-server shared-network-name <v> subnet <v> option nis-server`
-- `service dhcpv6-server shared-network-name <v> subnet <v> option nisplus-domain`
-- `service dhcpv6-server shared-network-name <v> subnet <v> option nisplus-server`
-- `service dhcpv6-server shared-network-name <v> subnet <v> option sip-server`
-- `service dhcpv6-server shared-network-name <v> subnet <v> option sntp-server`
-- `service dhcpv6-server shared-network-name <v> subnet <v> option time-zone`
-- `service dhcpv6-server shared-network-name <v> subnet <v> prefix-delegation prefix <v> excluded-prefix`
-- `service dhcpv6-server shared-network-name <v> subnet <v> prefix-delegation prefix <v> excluded-prefix-length`
-- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option captive-portal`
-- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option capwap-controller`
-- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option domain-search`
-- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option info-refresh-time`
-- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option name-server`
-- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option nis-domain`
-- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option nis-server`
-- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option nisplus-domain`
-- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option nisplus-server`
-- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option sip-server`
-- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option sntp-server`
-- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option time-zone`
-- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option vendor-option cisco tftp-server`
-- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> disable`
+- `service dhcpv6-server shared-network-name <v> option capwap-controller` (2 places)
+- `service dhcpv6-server shared-network-name <v> option domain-search` (2 places)
+- `service dhcpv6-server shared-network-name <v> option info-refresh-time` (2 places)
+- `service dhcpv6-server shared-network-name <v> option nis-domain` (2 places)
+- `service dhcpv6-server shared-network-name <v> option nis-server` (2 places)
+- `service dhcpv6-server shared-network-name <v> option nisplus-domain` (2 places)
+- `service dhcpv6-server shared-network-name <v> option nisplus-server` (2 places)
+- `service dhcpv6-server shared-network-name <v> option sip-server` (2 places)
+- `service dhcpv6-server shared-network-name <v> option sntp-server` (2 places)
+- `service dhcpv6-server shared-network-name <v> option time-zone` (2 places)
+- `service dhcpv6-server shared-network-name <v> option vendor-option cisco tftp-server` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> interface` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> lease-time default` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> lease-time maximum` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> lease-time minimum` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> option captive-portal` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> option capwap-controller` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> option domain-search` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> option info-refresh-time` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> option name-server` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> option nis-domain` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> option nis-server` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> option nisplus-domain` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> option nisplus-server` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> option sip-server` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> option sntp-server` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> option time-zone` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> prefix-delegation prefix <v> excluded-prefix` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> prefix-delegation prefix <v> excluded-prefix-length` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option captive-portal` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option capwap-controller` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option domain-search` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option info-refresh-time` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option name-server` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option nis-domain` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option nis-server` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option nisplus-domain` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option nisplus-server` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option sip-server` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option sntp-server` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option time-zone` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> range <v> option vendor-option cisco tftp-server` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> disable` (2 places)
 - `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> ipv6-prefix`
-- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option captive-portal`
-- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option capwap-controller`
-- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option domain-search`
-- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option info-refresh-time`
-- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option nis-domain`
-- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option nis-server`
-- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option nisplus-domain`
-- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option nisplus-server`
-- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option sip-server`
-- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option sntp-server`
-- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option time-zone`
-- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option vendor-option cisco tftp-server`
+- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option captive-portal` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option capwap-controller` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option domain-search` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option info-refresh-time` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option nis-domain` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option nis-server` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option nisplus-domain` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option nisplus-server` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option sip-server` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option sntp-server` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option time-zone` (2 places)
+- `service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option vendor-option cisco tftp-server` (2 places)
 - `service dns dynamic interval`
 - `service dns dynamic name <v> address web skip`
 - `service dns dynamic name <v> address web url`
@@ -4100,7 +6374,6 @@ These options have a field, but no e2e test has set them on any version. "7 of 2
 - `service ssh access-control allow user`
 - `service ssh access-control deny group`
 - `service ssh access-control deny user`
-- `service ssh cipher`
 - `service ssh client-keepalive-interval`
 - `service ssh disable-host-validation`
 - `service ssh disable-password-authentication`
@@ -4180,6 +6453,53 @@ These options have a field, but no e2e test has set them on any version. "7 of 2
 - `service webproxy url-filtering squidguard source-group <v> ldap-user-search`
 - `service webproxy url-filtering squidguard source-group <v> user`
 - `service webproxy url-filtering squidguard time-period <v> description`
+- `vrf name <v> service dhcp-server client-class <v> hostname value`
+- `vrf name <v> service dhcp-server client-class <v> option ntp-server`
+- `vrf name <v> service dhcp-server client-class <v> relay-agent-information remote-id`
+- `vrf name <v> service dhcp-server client-class <v> vendor-class-id substring value`
+- `vrf name <v> service dhcp-server disable`
+- `vrf name <v> service dhcp-server dynamic-dns-update forward-domain <v>`
+- `vrf name <v> service dhcp-server dynamic-dns-update forward-domain <v> dns-server <v>`
+- `vrf name <v> service dhcp-server dynamic-dns-update forward-domain <v> dns-server <v> address`
+- `vrf name <v> service dhcp-server dynamic-dns-update forward-domain <v> key-name`
+- `vrf name <v> service dhcp-server dynamic-dns-update qualifying-suffix`
+- `vrf name <v> service dhcp-server high-availability name`
+- `vrf name <v> service dhcp-server high-availability remote`
+- `vrf name <v> service dhcp-server high-availability source-address`
+- `vrf name <v> service dhcp-server high-availability status`
+- `vrf name <v> service dhcp-server shared-network-name <v> authoritative`
+- `vrf name <v> service dhcp-server shared-network-name <v> disable`
+- `vrf name <v> service dhcp-server shared-network-name <v> dynamic-dns-update replace-client-name`
+- `vrf name <v> service dhcp-server shared-network-name <v> option bootfile-name`
+- `vrf name <v> service dhcp-server shared-network-name <v> option bootfile-server`
+- `vrf name <v> service dhcp-server shared-network-name <v> option captive-portal`
+- `vrf name <v> service dhcp-server shared-network-name <v> option default-router`
+- `vrf name <v> service dhcp-server shared-network-name <v> option domain-name`
+- `vrf name <v> service dhcp-server shared-network-name <v> option domain-search`
+- `vrf name <v> service dhcp-server shared-network-name <v> option interface-mtu`
+- `vrf name <v> service dhcp-server shared-network-name <v> option name-server`
+- `vrf name <v> service dhcp-server shared-network-name <v> option ntp-server`
+- `vrf name <v> service dhcp-server shared-network-name <v> option static-route <v>`
+- `vrf name <v> service dhcp-server shared-network-name <v> option static-route <v> next-hop`
+- `vrf name <v> service dhcp-server shared-network-name <v> option time-offset`
+- `vrf name <v> service dhcp-server shared-network-name <v> option time-zone`
+- `vrf name <v> service dhcp-server shared-network-name <v> option vendor-option ubiquiti unifi-controller`
+- `vrf name <v> service dhcp-server shared-network-name <v> option wpad-url`
+- `vrf name <v> service dhcp-server shared-network-name <v> ping-check`
+- `vrf name <v> service dhcp-server shared-network-name <v> subnet <v> exclude`
+- `vrf name <v> service dhcp-server shared-network-name <v> subnet <v> lease`
+- `vrf name <v> service dhcp-server shared-network-name <v> subnet <v> range <v> client-class`
+- `vrf name <v> service dhcp-server shared-network-name <v> subnet <v> range <v> option domain-name`
+- `vrf name <v> service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> disable`
+- `vrf name <v> service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> duid`
+- `vrf name <v> service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option bootfile-name`
+- `vrf name <v> service dhcp-server shared-network-name <v> subnet <v> static-mapping <v> option default-router`
+- `vrf name <v> service dhcpv6-server shared-network-name <v> option captive-portal`
+- `vrf name <v> service dhcpv6-server shared-network-name <v> option name-server`
+- `vrf name <v> service dhcpv6-server shared-network-name <v> subnet <v> option vendor-option cisco tftp-server`
+- `vrf name <v> service dhcpv6-server shared-network-name <v> subnet <v> range <v> prefix`
+- `vrf name <v> service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> mac`
+- `vrf name <v> service dhcpv6-server shared-network-name <v> subnet <v> static-mapping <v> option name-server`
 
 </details>
 
@@ -4625,36 +6945,12 @@ With a reason:
 
 With a reason:
 
-- Left out: `protocols ospf area <v> area-type normal` (1 place). This is the default. The form sets nothing for a normal area.
-- No page yet: `protocols babel **`, `protocols bfd **`, `protocols failover **`, `protocols igmp-proxy **`, `protocols isis **`, `protocols mpls **`, `protocols openfabric **`, `protocols pim **`, `protocols pim6 **`, `protocols rip **`, `protocols ripng **`, `protocols rpki **`, `protocols segment-routing **`, `protocols traffic-engineering **` (507 places). RIP, IS-IS, BFD profiles, multicast, MPLS, RPKI and other protocols have no page.
-- No page yet: `protocols bgp * <v> address-family * addpath-tx-all`, `protocols bgp * <v> address-family * addpath-tx-per-as`, `protocols bgp * <v> address-family * allowas-in **`, `protocols bgp * <v> address-family * as-override`, `protocols bgp * <v> address-family * attribute-unchanged **`, `protocols bgp * <v> address-family * capability **`, `protocols bgp * <v> address-family * conditionally-advertise **`, `protocols bgp * <v> address-family * default-originate **`, `protocols bgp * <v> address-family * disable-send-community **`, `protocols bgp * <v> address-family * distribute-list **`, `protocols bgp * <v> address-family * filter-list **`, `protocols bgp * <v> address-family * maximum-prefix-out`, `protocols bgp * <v> address-family * nexthop-self force`, `protocols bgp * <v> address-family * prefix-list **`, `protocols bgp * <v> address-family * remove-private-as all`, `protocols bgp * <v> address-family * route-map **`, `protocols bgp * <v> address-family * route-reflector-client`, `protocols bgp * <v> address-family * route-server-client`, `protocols bgp * <v> address-family * unsuppress-map`, `protocols bgp * <v> address-family * weight`, `protocols bgp * <v> address-family ipv6-unicast nexthop-local **`, `protocols bgp * <v> bfd **`, `protocols bgp * <v> capability **`, `protocols bgp * <v> disable-capability-negotiation`, `protocols bgp * <v> disable-connected-check`, `protocols bgp * <v> graceful-restart`, `protocols bgp * <v> local-as <v> **`, `protocols bgp * <v> local-role <v> **`, `protocols bgp * <v> override-capability`, `protocols bgp * <v> path-attribute **`, `protocols bgp * <v> port`, `protocols bgp * <v> solo`, `protocols bgp * <v> ttl-security **`, `protocols bgp neighbor <v> advertisement-interval`, `protocols bgp neighbor <v> enforce-first-as`, `protocols bgp neighbor <v> interface source-interface`, `protocols bgp neighbor <v> strict-capability-match`, `protocols bgp neighbor <v> timers **` (487 places). Route maps, prefix lists and less common options of a BGP neighbor or peer group are only in the Config Tree.
-- No page yet: `protocols bgp * <v> address-family ipv4-labeled-unicast **`, `protocols bgp * <v> address-family ipv4-vpn **`, `protocols bgp * <v> address-family ipv6-labeled-unicast **`, `protocols bgp * <v> address-family ipv6-vpn **`, `protocols bgp * <v> address-family l2vpn-evpn **`, `protocols bgp * <v> address-family link-state`, `protocols bgp address-family ipv4-flowspec **`, `protocols bgp address-family ipv4-labeled-unicast **`, `protocols bgp address-family ipv4-multicast **`, `protocols bgp address-family ipv4-vpn **`, `protocols bgp address-family ipv6-flowspec **`, `protocols bgp address-family ipv6-labeled-unicast **`, `protocols bgp address-family ipv6-multicast **`, `protocols bgp address-family ipv6-vpn **`, `protocols bgp address-family l2vpn-evpn **`, `protocols bgp neighbor <v> address-family ipv4-flowspec **`, `protocols bgp neighbor <v> address-family ipv4-multicast **`, `protocols bgp neighbor <v> address-family ipv6-flowspec **`, `protocols bgp neighbor <v> address-family ipv6-multicast **` (426 places). The BGP pages only have the address families IPv4 and IPv6 unicast.
-- No page yet: `protocols bgp address-family * aggregate-address <v> **`, `protocols bgp address-family * distance **`, `protocols bgp address-family * export **`, `protocols bgp address-family * import **`, `protocols bgp address-family * label **`, `protocols bgp address-family * maximum-paths **`, `protocols bgp address-family * network <v> route-map`, `protocols bgp address-family * nexthop **`, `protocols bgp address-family * rd **`, `protocols bgp address-family * redistribute * route-map`, `protocols bgp address-family * redistribute table <v> **`, `protocols bgp address-family * route-map **`, `protocols bgp address-family * route-target **`, `protocols bgp address-family * sid **`, `protocols bgp address-family ipv4-unicast network <v> backdoor`, `protocols bgp address-family ipv6-unicast network <v> path-limit` (112 places). Route maps, summaries, distances and the VPN options of BGP are only in the Config Tree.
-- No page yet: `protocols bgp bmp **`, `protocols bgp interface <v> **`, `protocols bgp listen **`, `protocols bgp parameters allow-martian-nexthop`, `protocols bgp parameters always-compare-med`, `protocols bgp parameters as-notation`, `protocols bgp parameters bestpath **`, `protocols bgp parameters cluster-id`, `protocols bgp parameters conditional-advertisement **`, `protocols bgp parameters confederation **`, `protocols bgp parameters dampening **`, `protocols bgp parameters default **`, `protocols bgp parameters deterministic-med`, `protocols bgp parameters disable-ebgp-connected-route-check`, `protocols bgp parameters distance **`, `protocols bgp parameters ebgp-requires-policy`, `protocols bgp parameters fast-convergence`, `protocols bgp parameters graceful-restart **`, `protocols bgp parameters graceful-shutdown`, `protocols bgp parameters input-queue-limit`, `protocols bgp parameters labeled-unicast`, `protocols bgp parameters log-neighbor-changes`, `protocols bgp parameters minimum-holdtime`, `protocols bgp parameters network-import-check`, `protocols bgp parameters no-client-to-client-reflection`, `protocols bgp parameters no-fast-external-failover`, `protocols bgp parameters no-hard-administrative-reset`, `protocols bgp parameters no-ipv6-auto-ra`, `protocols bgp parameters no-suppress-duplicates`, `protocols bgp parameters output-queue-limit`, `protocols bgp parameters reject-as-sets`, `protocols bgp parameters route-reflector-allow-outbound-policy`, `protocols bgp parameters shutdown`, `protocols bgp parameters suppress-fib-pending`, `protocols bgp parameters tcp-keepalive **`, `protocols bgp parameters update-delay **`, `protocols bgp sid **`, `protocols bgp srv6 **`, `protocols bgp timers **` (74 places). Most global parameters of BGP are only in the Config Tree.
-- No page yet: `protocols ospf access-list <v> **`, `protocols ospf aggregation **`, `protocols ospf area <v> export-list`, `protocols ospf area <v> import-list`, `protocols ospf area <v> shortcut`, `protocols ospf area <v> virtual-link <v> **`, `protocols ospf capability **`, `protocols ospf compatible **`, `protocols ospf default-information originate route-map`, `protocols ospf graceful-restart **`, `protocols ospf interface <v> bandwidth`, `protocols ospf interface <v> bfd profile`, `protocols ospf interface <v> hello-multiplier`, `protocols ospf interface <v> ldp-sync **`, `protocols ospf interface <v> passive disable`, `protocols ospf interface <v> retransmit-interval`, `protocols ospf interface <v> retransmit-window`, `protocols ospf interface <v> transmit-delay`, `protocols ospf ldp-sync **`, `protocols ospf log-adjacency-changes **`, `protocols ospf max-metric **`, `protocols ospf maximum-paths`, `protocols ospf mpls-te **`, `protocols ospf neighbor <v> **`, `protocols ospf parameters abr-type`, `protocols ospf parameters opaque-lsa`, `protocols ospf parameters rfc1583-compatibility`, `protocols ospf passive-interface`, `protocols ospf redistribute * route-map`, `protocols ospf redistribute table <v> **`, `protocols ospf refresh **`, `protocols ospf segment-routing **`, `protocols ospf summary-address <v> **`, `protocols ospf timers **`, `protocols ospfv3 area <v> export-list`, `protocols ospfv3 area <v> import-list`, `protocols ospfv3 area <v> range <v> advertise`, `protocols ospfv3 default-information originate route-map`, `protocols ospfv3 graceful-restart **`, `protocols ospfv3 interface <v> bfd profile`, `protocols ospfv3 interface <v> ifmtu`, `protocols ospfv3 interface <v> instance-id`, `protocols ospfv3 interface <v> retransmit-interval`, `protocols ospfv3 interface <v> transmit-delay`, `protocols ospfv3 log-adjacency-changes **`, `protocols ospfv3 redistribute * route-map` (99 places). Virtual links, route maps, summaries, timers and less common options of OSPF are only in the Config Tree.
-- No page yet: `protocols static arp **`, `protocols static mroute <v> **`, `protocols static neighbor-proxy **` (15 places). Static ARP entries, multicast routes and neighbor proxies are only in the Config Tree.
-- No page yet: `vrf name <v> protocols **` (1219 places). The routes and routing protocols of a VRF are only in the Config Tree.
-
-</details>
-
-<details>
-
-<summary>QoS: 8 undecided</summary>
-
-With a reason:
-
-- No page yet: `qos policy cake <v> flow-isolation nat` (1 place). Older versions have the option to look behind NAT under this name. The page only knows the newer name.
-
-Undecided:
-
-- `qos policy cake <v> flow-isolation blind` (in 2026.03, 2026.02, 2025.11)
-- `qos policy cake <v> flow-isolation dst-host` (in 2026.03, 2026.02, 2025.11)
-- `qos policy cake <v> flow-isolation dual-dst-host` (in 2026.03, 2026.02, 2025.11)
-- `qos policy cake <v> flow-isolation dual-src-host` (in 2026.03, 2026.02, 2025.11)
-- `qos policy cake <v> flow-isolation flow` (in 2026.03, 2026.02, 2025.11)
-- `qos policy cake <v> flow-isolation host` (in 2026.03, 2026.02, 2025.11)
-- `qos policy cake <v> flow-isolation src-host` (in 2026.03, 2026.02, 2025.11)
-- `qos policy cake <v> flow-isolation triple-isolate` (in 2026.03, 2026.02, 2025.11)
+- Left out: `protocols bgp address-family ipv6-labeled-unicast network <v> backdoor`, `protocols bgp address-family ipv6-multicast aggregate-address <v> **`, `vrf name <v> protocols bgp address-family ipv6-labeled-unicast network <v> backdoor`, `vrf name <v> protocols bgp address-family ipv6-multicast aggregate-address <v> **` (10 places). The routing service rejects it for this address family.
+- Left out: `protocols isis set-attached-bit`, `vrf name <v> protocols isis set-attached-bit` (2 places). VyOS rejects every commit with it.
+- Left out: `protocols ospf area <v> area-type normal`, `vrf name <v> protocols ospf area <v> area-type normal` (2 places). This is the default. The form sets nothing for a normal area.
+- Left out: `protocols ospf parameters opaque-lsa`, `vrf name <v> protocols ospf parameters opaque-lsa` (2 places). Another name for `capability opaque`, which all versions have. The page reads both and sets only that one.
+- Left out: `protocols ospfv3 area <v> range <v> advertise`, `vrf name <v> protocols ospfv3 area <v> range <v> advertise` (2 places). This is the default. The form only has the opposite.
+- Left out: `protocols pim6 interface <v> mld last-member-query-interval`, `protocols pim6 interface <v> mld max-response-time` (2 places). VyOS fails with an error in every commit that sets it.
 
 </details>
 
@@ -4680,9 +6976,7 @@ With a reason:
 With a reason:
 
 - Left out: `policy * <v> rule <v> recent **` (4 places). VyOS accepts it in the configuration, but then can't load the rules.
-- No page yet: `policy access-list <v> **`, `policy access-list6 <v> **` (21 places). Access lists are only in the Config Tree.
 - No page yet: `policy route <v> rule <v> time monthdays`, `policy route <v> rule <v> time utc`, `policy route6 <v> rule <v> time monthdays`, `policy route6 <v> rule <v> time utc` (4 places). The days of a month and UTC times are only in the Config Tree.
-- No page yet: `policy route-map <v> rule <v> continue`, `policy route-map <v> rule <v> match evpn **`, `policy route-map <v> rule <v> match extcommunity`, `policy route-map <v> rule <v> match interface`, `policy route-map <v> rule <v> match ip address access-list`, `policy route-map <v> rule <v> match ip address prefix-len`, `policy route-map <v> rule <v> match ip nexthop **`, `policy route-map <v> rule <v> match ip route-source **`, `policy route-map <v> rule <v> match ipv6 address access-list`, `policy route-map <v> rule <v> match ipv6 address prefix-len`, `policy route-map <v> rule <v> match ipv6 nexthop **`, `policy route-map <v> rule <v> match large-community **`, `policy route-map <v> rule <v> match origin`, `policy route-map <v> rule <v> match peer`, `policy route-map <v> rule <v> match rpki`, `policy route-map <v> rule <v> match rpki-extcommunity`, `policy route-map <v> rule <v> match source-peer`, `policy route-map <v> rule <v> match source-vrf`, `policy route-map <v> rule <v> set aggregator **`, `policy route-map <v> rule <v> set as-path prepend-last-as`, `policy route-map <v> rule <v> set atomic-aggregate`, `policy route-map <v> rule <v> set distance`, `policy route-map <v> rule <v> set evpn **`, `policy route-map <v> rule <v> set extcommunity **`, `policy route-map <v> rule <v> set ip-next-hop`, `policy route-map <v> rule <v> set ipv6-next-hop **`, `policy route-map <v> rule <v> set l3vpn-nexthop **`, `policy route-map <v> rule <v> set large-community **`, `policy route-map <v> rule <v> set metric-type`, `policy route-map <v> rule <v> set originator-id`, `policy route-map <v> rule <v> set src`, `policy route-map <v> rule <v> set table` (55 places). Less common matches and changes of route maps are only in the Config Tree.
 
 </details>
 
@@ -4692,12 +6986,10 @@ With a reason:
 
 With a reason:
 
-- Left out: `service dhcp-server shared-network-name <v> subnet <v> range <v> option bootfile-name`, `service dhcp-server shared-network-name <v> subnet <v> range <v> option bootfile-server` (2 places). VyOS rejects it for a range. The form has it for the subnet, the network and client classes.
+- Left out: `service dhcp-server shared-network-name <v> subnet <v> range <v> option bootfile-name`, `service dhcp-server shared-network-name <v> subnet <v> range <v> option bootfile-server`, `vrf name <v> service dhcp-server shared-network-name <v> subnet <v> range <v> option bootfile-name`, `vrf name <v> service dhcp-server shared-network-name <v> subnet <v> range <v> option bootfile-server` (4 places). VyOS rejects it for a range. The form has it for the subnet, the network and client classes.
 - Left out: `service snmp v3 * <v> * encrypted-password` (4 places). VyOS writes the hash itself. The form takes the password.
 - No page yet: `service pppoe-server interface <v> vpp-cp` (1 place). VyOS 2025.11 has this option of the PPPoE server, newer versions do not.
 - No page yet: `service salt-minion **` (6 places). The Salt minion has no page. VyOS 2026.11 has removed it.
-- No page yet: `service ssh ciphers` (1 place). VyOS 2025.11 has the ciphers under this name. The page only knows the newer name.
-- No page yet: `vrf name <v> service **` (303 places). The services in a VRF are only in the Config Tree.
 
 </details>
 
@@ -4717,6 +7009,6 @@ With a reason:
 
 With a reason:
 
-- No page yet: `vpp **` (186 places). On VyOS 2026.02 and 2025.11, the pages of VPP only say that they need VyOS 2026.03 or newer.
+- No page yet: `vpp **` (186 places). Until 2026.02, VyOS had an early VPP with its options in other places. The pages of VPP are hidden there.
 
 </details>
