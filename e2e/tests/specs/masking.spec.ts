@@ -11,7 +11,7 @@ test('masks the real VyOS API key in the Config Tree page', async ({ page }) => 
   // The "Set Commands" page is a single flat text dump of the entire
   // (masked) running config - a real `service https api keys id
   // e2etest key '<value>'` entry exists (added during e2e bootstrap,
-  // see bootstrap.exp), sourced from the actual VyOS VM's config, not
+  // see console.py), sourced from the actual VyOS VM's config, not
   // a fixture.
   const commands = page.locator('pre')
   await expect(commands).toContainText('service https api keys id e2etest key')

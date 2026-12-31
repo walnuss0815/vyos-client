@@ -23,7 +23,7 @@ test('logs in and shows real data from the VyOS VM on the Dashboard', async ({ p
   await expect(versionCard).not.toContainText('…')
 
   // AUTH_MODE=vyos-users specific: the session's identity should be
-  // the real `system login user` account bootstrap.exp created (see
+  // the real `system login user` account the bootstrap created (see
   // helpers.ts), not some hardcoded/static value - proving the whole
   // real-hash-verification pipeline actually determined *who* logged
   // in, not just *that* someone did. Scoped to the sidebar
