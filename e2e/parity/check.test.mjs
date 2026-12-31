@@ -233,6 +233,24 @@ test('run refuses a list that is not complete', () => {
   assert.match(stderr, /committed-rolling\.txt.*not complete/)
 })
 
+test('join makes one list of the halves, complete only if both are', () => {
+  const half = (number, options, end) => writeCommitted(`rolling-${number}`, options, end)
+  rmSync(path('e2e/tests/logs/committed-rolling.txt'))
+  half(1, ['system host-name'])
+  half(2, defaultCommitted)
+  assert.equal(run('join', 'rolling').status, 0)
+  assert.equal(read('e2e/tests/logs/committed-rolling.txt'), 'interfaces ethernet <v>\ninterfaces ethernet <v> mtu\nsystem host-name\ncomplete\n')
+  assert.equal(run('run', 'rolling').status, 0)
+
+  half(2, defaultCommitted, '')
+  assert.match(run('join', 'rolling').stdout, /half 2 failed/)
+  assert.match(run('run', 'rolling').stderr, /committed-rolling\.txt.*not complete/)
+
+  rmSync(path('e2e/tests/logs/committed-rolling-1.txt'))
+  assert.match(run('join', 'rolling').stdout, /half 1 and 2 failed/)
+  assert.doesNotMatch(read('e2e/tests/logs/committed-rolling.txt'), /complete/)
+})
+
 test('a list of another version is refused without printing it', () => {
   writeCommitted('rolling', ['system Secret'])
   for (const args of [['run', 'rolling'], ['update', path('e2e/tests/logs')]]) {

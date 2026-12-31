@@ -24,6 +24,27 @@ source "$script_dir/lib.sh"
 # CI matrix (.github/workflows/e2e.yml) sets this explicitly per job.
 VERSION_KEY="${VYOS_E2E_VERSION_KEY:-rolling}"
 
+# VYOS_E2E_HALF=1 or 2 runs half of the specs, so that e2e.yml can run both at
+# once on two routers. The second half is listed in second-half.txt, the first
+# is all others: a new spec is never left out. Unset, all specs run.
+half="${VYOS_E2E_HALF:-}"
+half_suffix=""
+spec_filters=()
+if [ -n "$half" ]; then
+  case "$half" in 1 | 2) ;; *) echo "ERROR: VYOS_E2E_HALF is '$half', but has to be 1 or 2" >&2; exit 1 ;; esac
+  half_suffix="-$half"
+  second_half="$(grep -v -e '^#' -e '^$' "$script_dir/second-half.txt" || true)"
+  for spec in $second_half; do
+    [ -f "$script_dir/tests/specs/$spec" ] || { echo "ERROR: second-half.txt names $spec, which doesn't exist" >&2; exit 1; }
+  done
+  for spec in $(cd "$script_dir/tests/specs" && ls ./*.spec.ts); do
+    spec="${spec#./}"
+    if printf '%s\n' "$second_half" | grep -qxF "$spec"; then in_second=1; else in_second=0; fi
+    # The filters of Playwright are regular expressions of the path.
+    if [ "$in_second" = "$((half - 1))" ]; then spec_filters+=("specs/$spec\$"); fi
+  done
+fi
+
 API_PORT="${VYOS_E2E_API_PORT:-$(free_port)}"
 UI_PORT="${VYOS_E2E_UI_PORT:-$(free_port)}"
 API_KEY="${VYOS_E2E_API_KEY:-$(openssl rand -hex 24)}"
@@ -60,7 +81,7 @@ cleanup() {
 trap cleanup EXIT
 
 # A run that stops early must not leave the list of an earlier one.
-committed_log="$log_dir/committed-$VERSION_KEY.txt"
+committed_log="$log_dir/committed-$VERSION_KEY$half_suffix.txt"
 rm -f "$committed_log"
 
 echo "--- listing the options of this version ---"
@@ -75,10 +96,10 @@ app_start "$vyos_client_log"
 
 echo "--- running the Playwright suite against https://localhost:$UI_PORT ---"
 export E2E_BASE_URL="https://localhost:$UI_PORT"
+export VYOS_API_URL="https://localhost:$API_PORT"
 export E2E_UI_ADMIN_USER="$LOGIN_USER"
 export E2E_UI_ADMIN_PASSWORD="$LOGIN_PASSWORD"
 export E2E_VYOS_API_KEY="$API_KEY"
-export VYOS_API_URL="https://localhost:$API_PORT"
 cd "$script_dir/tests"
 npm ci
 if [ -n "${PLAYWRIGHT_BROWSERS_PATH:-}" ]; then
@@ -109,7 +130,7 @@ stop_if_silent() {
   done
 }
 suite_status=0
-node_modules/.bin/playwright test &
+node_modules/.bin/playwright test "${spec_filters[@]}" &
 suite_pid=$!
 stop_if_silent "$suite_pid" &
 watch_pid=$!

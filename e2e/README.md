@@ -55,7 +55,7 @@ only two are usable here:
 
 This suite tests against **5 targets**: the current rolling build, plus
 the **last 4 VyOS Stream releases** - one GitHub Actions matrix job per
-target (`.github/workflows/e2e.yml`), so a regression against, say, an
+target and half (`.github/workflows/e2e.yml`, see "Two halves" below), so a regression against, say, an
 older Stream release doesn't get hidden by rolling passing fine.
 
 ### How it works
@@ -121,6 +121,7 @@ older Stream release doesn't get hidden by rolling passing fine.
    loop), starts it pointed at the VM
    (`VYOS_API_URL=https://localhost:<port>`), waits for *it* to become
    reachable, then runs the Playwright suite in `tests/` against it.
+   `VYOS_E2E_HALF=1` or `2` runs only that half of the specs, see "Two halves".
    Always tears down the VyOS Client process and the QEMU VM on exit
    (success or failure), and dumps both processes' logs on failure for
    debugging.
@@ -136,6 +137,22 @@ older Stream release doesn't get hidden by rolling passing fine.
    falls back to `npx playwright install --with-deps chromium`. Bump
    both together if you update one.
 
+### Two halves
+
+A run of all specs takes about an hour, so `e2e.yml` runs each version twice at
+once, on two routers: the specs of `second-half.txt` are half 2, all others are
+half 1 (a new spec runs in half 1 until it is listed). That makes ten jobs, and a
+failing half doesn't stop the others. Locally, `VYOS_E2E_HALF=1 e2e/run.sh` runs
+half 1, and `e2e/run.sh` without it all specs. A half writes
+`tests/logs/committed-<version-key>-<half>.txt`, and the `parity` job of the
+workflow joins both with `check.mjs join <version-key>` into
+`committed-<version-key>.txt`, which is complete only if both halves are.
+
+The specs must not need what another spec leaves behind, because halves run
+apart. To balance the halves, move specs in `second-half.txt` by the times of the
+Playwright report (`e2e-playwright-results-<version-key>-<half>`). The time of a
+run is the time of its slower half.
+
 ### Parity with VyOS versions
 
 [docs/vyos-parity.md](../docs/vyos-parity.md) shows for each pinned version
@@ -145,7 +162,7 @@ which options the app covers. It is generated from:
 |---|---|
 | `.cache/<version-key>/options.json` | all options of a version. `list-options.sh` reads them from the ISO, without a VM. Delete these files after a change of `parity/extract.py`: otherwise the old ones are used |
 | `.cache/form-fields.jsonl` | the fields of all forms. `npm run fields` in `frontend/` collects them while the unit tests run. The names, values and keys in it are invented by these tests |
-| `tests/logs/committed-<version-key>.txt` | what the specs have set from a page. `run.sh` writes it, and ends it with `complete` if all specs passed. Specs that use the Config Tree don't count |
+| `tests/logs/committed-<version-key>.txt` | what the specs have set from a page. `run.sh` without a half writes it, and ends it with `complete` if all specs passed. `e2e.yml` joins the lists of its two halves (`-1`, `-2`) into it. Specs that use the Config Tree don't count |
 | `parity/exceptions.json` | written by hand: options that the app leaves out or that have no page, and options of the app that VyOS has removed or renamed (`missing`), with a reason |
 
 `parity/check.mjs` compares them. It keeps two lists in the repository, which
@@ -191,7 +208,7 @@ date. After an update of a pinned version, start with step 3, or with step 4 if
      [hook.ts](../frontend/src/test/formFields/hook.ts). Otherwise it counts as
      covered.
 3. Push the branch and run `e2e.yml` on it. All five versions have to pass
-   the specs. The comparison after them may fail.
+   the specs, both halves. The comparison after them may fail.
 
    ```sh
    gh workflow run e2e.yml --ref <branch>
