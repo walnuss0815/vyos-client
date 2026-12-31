@@ -366,7 +366,9 @@ changed and paused), `dhcp-options.spec.ts` (network boot, routes, a client clas
 DNS updates with a key and high availability, and the lease of a real client in a VRF,
 made static), `dhcp-vrf.spec.ts` (the DHCP server of a VRF next to that of the router, each with a
 real client, an address that exists twice, a lease made static, and the server removed again),
-`dhcpv6-vrf.spec.ts` (the same for DHCPv6, with an address and a delegated prefix), `qos.spec.ts` (policies of every type, some with classes, matches and a
+`dhcpv6-vrf.spec.ts` (the same for DHCPv6, with an address and a delegated prefix),
+`service-dhcpv6-relay.spec.ts` (a client that gets an address through the relay of VyOS from a
+server in a VRF, only if the relay sends to its link-local address), `qos.spec.ts` (policies of every type, some with classes, matches and a
 match group, assigned to eth1, created, changed and deleted, and the live status of CAKE),
 `policy.spec.ts` (prefix, AS path and community
 lists and a route map, created, changed and deleted),
@@ -610,8 +612,10 @@ for the options that it changes.
 - **What Suricata finds isn't covered**, because its rules come from the internet.
 - **The categories of the URL filter and logins at the web proxy aren't covered**, because
   they need the internet and an LDAP server. They are only configured.
-- **DHCPv6 relays aren't covered**, and neither are the routes that VyOS adds for
-  delegated prefixes.
+- **DHCPv6 relays are only covered with the server on the same router**, in a VRF, and
+  only with the link-local and the global address of the server. The group
+  `ff02::1:2` and a server behind other routers aren't, nor are the routes that VyOS adds
+  for delegated prefixes.
 - **DHCP high availability with a second router isn't covered**, only that VyOS
   accepts the settings, and neither is a DNS server that gets the updates, nor a DHCP
   relay that asks the server of a VRF.
