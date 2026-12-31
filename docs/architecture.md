@@ -167,7 +167,12 @@ off by default.
 *through this app* since the last save (`committedChanges`, not just a
 boolean), appended to on every successful commit and cleared once a
 save (or rollback, below) succeeds, on a sign-out, and when another user signs in
-in the same tab. `PendingChangesBar.tsx` shows a
+(in the same tab or another one: the list is stored with the name of its user, and
+is only shown to that user). A list from an older version has no name, and is kept
+only in a tab that knows the user. Each sign-in reads the list from `localStorage`
+again, because other tabs commit, save and sign in too: its owner there decides, not the
+one this tab remembers. Only this tab's entries with a secret, which are never stored,
+stay in memory, if they are the user's. `PendingChangesBar.tsx` shows a
 persistent "N changes committed but not saved" message, collapsed by
 default (same expand/collapse pattern as the ordinary pending-changes
 list), even with an empty pending-changes cart. This is deliberately

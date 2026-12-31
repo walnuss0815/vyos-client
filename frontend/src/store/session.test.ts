@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiRequest } from '../lib/api'
 import { server } from '../test/mocks/server'
 import { useCommitMessagesStore } from './commitMessages'
@@ -131,6 +131,84 @@ describe('useSessionStore', () => {
 
       await useSessionStore.getState().logout()
       expect(sessionStorage.getItem('vyos-client-last-user')).toBeNull()
+    })
+  })
+
+  // The list is in localStorage, shared by all tabs, while the session of a tab ends.
+  describe('committed-but-unsaved changes in a new tab', () => {
+    const CHANGE = { id: 'c1', op: { op: 'set' as const, path: ['system', 'host-name'], value: 'r1' }, label: 'x' }
+    const ids = () => useUnsavedCommitStore.getState().committedChanges.map((c) => c.id)
+
+    it.each([
+      ['another user', 'alice', undefined, []],
+      ['the same user', 'admin', undefined, ['c1']],
+      ['a list without owner, in a tab of another user', null, 'alice', []],
+      ['a list without owner, in a new tab', null, undefined, []],
+      ['a list without owner, in a tab that knows the user', null, 'admin', ['c1']],
+    ])('after login shows %s the right list', async (_, owner, tabUser, expected) => {
+      useUnsavedCommitStore.setState({ owner, committedChanges: [CHANGE] })
+      if (tabUser) sessionStorage.setItem('vyos-client-last-user', tabUser)
+
+      await useSessionStore.getState().login('admin', 'correct-password')
+
+      expect(ids()).toEqual(expected)
+      expect(useUnsavedCommitStore.getState().owner).toBe('admin')
+    })
+
+    // Each tab has its own modules and its own sessionStorage, but one localStorage.
+    async function openTab() {
+      vi.resetModules()
+      const [{ useSessionStore }, { useUnsavedCommitStore }] = await Promise.all([
+        import('./session'),
+        import('./unsavedCommit'),
+      ])
+      const signIn = async (user: string) => {
+        // The tabs of the test share one sessionStorage: a tab that remembers its user has it in memory.
+        sessionStorage.clear()
+        server.use(http.post('/api/auth/login', () => HttpResponse.json({ user })))
+        await useSessionStore.getState().login(user, 'pw')
+      }
+      return {
+        signIn,
+        committed: useUnsavedCommitStore.getState().markCommitted,
+        list: () => useUnsavedCommitStore.getState().committedChanges.map((c) => c.id),
+      }
+    }
+
+    it('keeps a list that another tab committed, when a tab that still shows the login page signs in', async () => {
+      localStorage.clear()
+      const a = await openTab()
+      const b = await openTab()
+      await a.signIn('alice')
+      a.committed([CHANGE])
+
+      await b.signIn('alice')
+
+      expect(b.list()).toEqual(['c1'])
+      expect((await openTab()).list()).toEqual(['c1'])
+    })
+
+    it('keeps it too when the session of someone else expired in this tab', async () => {
+      localStorage.clear()
+      const a = await openTab()
+      const b = await openTab()
+      await b.signIn('bob')
+      await a.signIn('alice')
+      a.committed([CHANGE])
+
+      await b.signIn('alice')
+
+      expect(b.list()).toEqual(['c1'])
+      expect((await openTab()).list()).toEqual(['c1'])
+    })
+
+    it('does the same when a reload finds the user signed in', async () => {
+      useUnsavedCommitStore.setState({ owner: 'alice', committedChanges: [CHANGE] })
+      server.use(http.get('/api/auth/session', () => HttpResponse.json({ user: 'admin' })))
+
+      await useSessionStore.getState().checkSession()
+
+      expect(ids()).toEqual([])
     })
   })
 

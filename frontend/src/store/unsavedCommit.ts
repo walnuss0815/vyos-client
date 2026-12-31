@@ -11,6 +11,14 @@ interface UnsavedCommitState {
    * unsaved commit" flag rather than keeping a separate boolean in
    * sync with it. */
   committedChanges: PendingChange[]
+  /** The user whose list this is, stored with it: the browser is shared by
+   * all tabs and users, while the session of a tab can end and another user
+   * can sign in. Null for a list that an older version stored. */
+  owner: string | null
+  /** Called when `user` signs in: a list of someone else is dropped, as is
+   * one without an owner unless this tab knows that `user` is the one who
+   * made it (a reload after an update). */
+  claim: (user: string, tabKnowsUser: boolean) => void
   /** Appends changes (typically the exact PendingChange[] that was
    * just committed, captured before usePendingChangesStore.clear())
    * to committedChanges - cumulative across multiple commits made
@@ -60,10 +68,13 @@ interface UnsavedCommitState {
  */
 const STORAGE_KEY = 'vyos-client-unsaved-commit'
 
-/** Entries another tab stored since this tab last read localStorage. */
-function storedChanges(): PendingChange[] {
+/** The list in localStorage, which other tabs may have changed since this tab
+ * read it, if it is the one of `owner` (or has none, and `adoptUnowned`). */
+function storedChanges(owner: string | null, adoptUnowned = false): PendingChange[] {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')?.state?.committedChanges ?? []
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')?.state
+    const storedOwner = stored?.owner ?? null
+    return storedOwner === owner || (storedOwner === null && adoptUnowned) ? (stored?.committedChanges ?? []) : []
   } catch {
     return []
   }
@@ -73,12 +84,27 @@ export const useUnsavedCommitStore = create<UnsavedCommitState>()(
   persist(
     (set) => ({
       committedChanges: [],
+      owner: null,
+      // Other tabs commit, save and sign in too, so what is stored decides, by
+      // its own owner and not by the one in memory, which can be older. Memory
+      // only adds its entries with a secret (never stored), if they are the
+      // user's.
+      claim: (user, tabKnowsUser) =>
+        set((state) => ({
+          owner: user,
+          committedChanges: [
+            ...storedChanges(user, tabKnowsUser),
+            ...(state.owner === user || (state.owner === null && tabKnowsUser)
+              ? state.committedChanges.filter((c) => carriesSecret(c.op))
+              : []),
+          ],
+        })),
       // Merges by id instead of rehydrating: a rehydrate would drop this
       // tab's in-memory secret entries, which partialize never stores.
       markCommitted: (changes) =>
         set((state) => {
           const known = new Set(state.committedChanges.map((c) => c.id))
-          const fromOtherTabs = storedChanges().filter((c) => !known.has(c.id))
+          const fromOtherTabs = storedChanges(state.owner).filter((c) => !known.has(c.id))
           return { committedChanges: [...fromOtherTabs, ...state.committedChanges, ...changes] }
         }),
       markSaved: () => set({ committedChanges: [] }),
@@ -99,6 +125,7 @@ export const useUnsavedCommitStore = create<UnsavedCommitState>()(
       // will undercount after one until re-committed, a safer failure
       // mode than persisting the real secret.
       partialize: (state) => ({
+        owner: state.owner,
         committedChanges: state.committedChanges.filter((c) => !carriesSecret(c.op)),
       }),
     },

@@ -15,8 +15,8 @@ type SessionStatus = 'unknown' | 'authenticated' | 'anonymous'
 // lives too, so a reload can't hand one user's queue to another.
 const LAST_USER_KEY = 'vyos-client-last-user'
 
-/** Records `user` as this tab's user, first clearing the queued and the unsaved
- * changes if they were made by someone else. Returns whether that was the case. */
+/** Records `user` as this tab's user, first clearing the queued changes if they
+ * were made by someone else. Returns whether that was the case. */
 function rememberUser(previous: string | null, user: string) {
   const last = previous ?? sessionStorage.getItem(LAST_USER_KEY)
   const changed = last !== null && last !== user
@@ -25,8 +25,9 @@ function rememberUser(previous: string | null, user: string) {
     useConfirmWindowStore.getState().abandon()
     useAppUpdateStore.getState().close()
     useCommitMessagesStore.getState().clear()
-    useUnsavedCommitStore.getState().markSaved()
   }
+  // Drops the unsaved list of someone else, also from another tab.
+  useUnsavedCommitStore.getState().claim(user, last === user)
   sessionStorage.setItem(LAST_USER_KEY, user)
   return changed
 }
