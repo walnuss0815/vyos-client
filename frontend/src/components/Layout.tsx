@@ -12,6 +12,7 @@ import { useSystemInfo } from '../hooks/useSystemInfo'
 import { DEFAULT_DOCUMENT_TITLE } from '../lib/constants'
 import NotFoundPage from '../pages/NotFoundPage'
 import { useSessionStore } from '../store/session'
+import CommitMessages from './CommitMessages'
 import ConfigWarningsBanner from './ConfigWarningsBanner'
 import ErrorBoundary from './ErrorBoundary'
 import { dashboard, menuGroups, menuItems } from './menu'
@@ -247,6 +248,7 @@ export default function Layout() {
         {/* Below the page, so that it stays where it is when a bar appears. */}
         <NeedsAttention />
         <ConfigWarningsBanner />
+        <CommitMessages />
         <PendingChangesBar />
       </div>
       <LiveChartsRecorder />

@@ -11,6 +11,7 @@ import { groupChanges } from '../../lib/describeChanges'
 import { invalidateConfigQueries } from '../../lib/invalidateConfigQueries'
 import { poweroffSystem, rebootSystem, rollback, save } from '../../lib/vyosApi'
 import { useUnsavedCommitStore } from '../../store/unsavedCommit'
+import { withCommitMessage } from '../../store/withCommitMessage'
 
 // Not configurable, and always on: the saved configuration can be the
 // broken one, see store/unsavedCommit.ts.
@@ -134,7 +135,7 @@ function RollbackCard() {
     setDone(false)
     setError(undefined)
     try {
-      const result = await rollback(ROLLBACK_CONFIRM_SECONDS)
+      const result = await withCommitMessage(rollback(ROLLBACK_CONFIRM_SECONDS))
       if (result.pendingConfirm) {
         confirm.start(result, ROLLBACK_CONFIRM_SECONDS, { kind: 'rollback', changes: [], alsoSave: false })
       } else {

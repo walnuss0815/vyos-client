@@ -12,6 +12,7 @@ import { MASK_PLACEHOLDER } from '../../lib/masking'
 import { importConfig, type ImportMode } from '../../lib/vyosApi'
 import { wholeConfigChange } from '../../lib/wholeConfigChange'
 import { useUnsavedCommitStore } from '../../store/unsavedCommit'
+import { withCommitMessage } from '../../store/withCommitMessage'
 
 /** Applies a configuration file at once. It doesn't use the queue, because
  * VyOS loads the whole file in one step, but it shares Safe apply with the
@@ -61,7 +62,9 @@ export default function ImportPage() {
 
   async function runImport() {
     const imported = wholeConfigChange(`import (${mode})`, `Imported configuration (${mode})`)
-    const result = await importConfig(content, mode, safeApply.enabled ? safeApply.seconds : undefined)
+    const result = await withCommitMessage(
+      importConfig(content, mode, safeApply.enabled ? safeApply.seconds : undefined),
+    )
     // So that the same file isn't imported again by accident.
     setFile(undefined)
     setAcknowledged(false)
