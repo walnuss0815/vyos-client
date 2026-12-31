@@ -16,9 +16,8 @@ import { MAX_CONFIRM_SECONDS, MIN_CONFIRM_SECONDS } from '../lib/safeApply'
 import { canReplaceApp, useAppUpdateStore, type AppUpdate } from '../store/appUpdate'
 import { usePendingChangesStore, type PendingChange } from '../store/pendingChanges'
 import { recordCommitted, useUnsavedCommitStore } from '../store/unsavedCommit'
-import { withCommitMessage } from '../store/withCommitMessage'
 import type { ConfigOp, SelfUpgradeStatus } from '../lib/vyosApi'
-import { useSessionStore } from '../store/session'
+import { watchUser } from '../store/session'
 import AppUpdateBar from './AppUpdateBar'
 import CommitProblems from './CommitProblems'
 import Modal from './Modal'
@@ -169,7 +168,6 @@ export default function PendingChangesBar() {
   const droppedSecretPaths = usePendingChangesStore((s) => s.droppedSecretPaths)
   const dismissDroppedSecrets = usePendingChangesStore((s) => s.dismissDroppedSecrets)
   const committedChanges = useUnsavedCommitStore((s) => s.committedChanges)
-  const markCommitted = useUnsavedCommitStore((s) => s.markCommitted)
   const markSaved = useUnsavedCommitStore((s) => s.markSaved)
   const hasUnsavedCommit = committedChanges.length > 0
   const entries = groupChanges(changes)
@@ -298,42 +296,27 @@ export default function PendingChangesBar() {
     // may already reflect newer, unrelated edits made while this
     // commit-confirm window was open.
     const committing = changes
-    const committedBy = useSessionStore.getState().lastUser
+    const isSameUser = watchUser()
     try {
-      const result = await withCommitMessage(
+      const outcome = await confirm.apply(
         api.commit(
           committing.map((c) => c.op),
           safeApply ? confirmSeconds : undefined,
         ),
+        confirmSeconds,
+        { kind: 'commit', changes: committing, alsoSave },
       )
-      if (result.pendingConfirm) {
-        confirm.start(result, confirmSeconds, { kind: 'commit', changes: committing, alsoSave })
-        return
-      }
-      // Only what was committed - edits queued while the request was in
-      // flight stay pending.
-      removeMany(committing.map((c) => c.id))
-      invalidateConfigQueries(queryClient)
-      // Unconditionally, before knowing whether alsoSave's own save
-      // succeeds - a commit always means "committed, not yet confirmed
-      // saved". saveAfterSuccessfulCommit flips this back off on
-      // success; if it fails instead, this deliberately stays true, so
-      // dismissing that failure's transient error correctly falls
-      // through to the persistent "committed but not saved" bar below
-      // rather than vanishing entirely while the config genuinely
-      // remains unsaved.
-      markCommitted(committing)
-      if (alsoSave) {
-        await saveAfterSuccessfulCommit()
-      }
+      // Recorded as unsaved until then, also if saving fails: once its error
+      // is dismissed, the bar still says "committed but not saved".
+      if (outcome === 'applied' && alsoSave) await saveAfterSuccessfulCommit()
     } catch (err) {
       const ownName = queryClient.getQueryData<SelfUpgradeStatus>(['self-upgrade'])?.containerName
       if (isLostAnswer(err) && !safeApply && canReplaceApp(committing, ownName)) {
         // Someone else can use this tab by now.
-        if (useSessionStore.getState().lastUser === committedBy) {
+        if (isSameUser()) {
           useAppUpdateStore.getState().start(committing, alsoSave)
         }
-      } else if (!confirm.startFailed(err, 'commit')) {
+      } else {
         setError(err instanceof ApiError ? err.message : 'Failed to apply changes.')
       }
     } finally {
@@ -420,17 +403,13 @@ export default function PendingChangesBar() {
         confirmSeconds >= MIN_CONFIRM_SECONDS && confirmSeconds <= MAX_CONFIRM_SECONDS
           ? confirmSeconds
           : defaultConfirmSeconds
-      const result = await withCommitMessage(api.rollback(rollbackConfirmSeconds))
-      if (result.pendingConfirm) {
-        confirm.start(result, rollbackConfirmSeconds, { kind: 'rollback', changes: [], alsoSave: false })
-        return
-      }
-      invalidateConfigQueries(queryClient)
-      markSaved()
+      await confirm.apply(api.rollback(rollbackConfirmSeconds), rollbackConfirmSeconds, {
+        kind: 'rollback',
+        changes: [],
+        alsoSave: false,
+      })
     } catch (err) {
-      if (!confirm.startFailed(err, 'rollback')) {
-        setError(err instanceof ApiError ? err.message : 'Failed to roll back configuration.')
-      }
+      setError(err instanceof ApiError ? err.message : 'Failed to roll back configuration.')
     } finally {
       setBusy(false)
     }

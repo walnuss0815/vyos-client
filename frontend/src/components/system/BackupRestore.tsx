@@ -1,16 +1,12 @@
 import { Alert, Anchor, Button, Group, Paper, Stack, Text } from '@mantine/core'
-import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCommitConfirm, useSafeApplyInput } from '../../hooks/useSafeApply'
 import { useSystemInfo } from '../../hooks/useSystemInfo'
 import { useUndoNotice } from '../../hooks/useUndoNotice'
 import { backupFileError, backupRelease } from '../../lib/backupFile'
-import { invalidateConfigQueries } from '../../lib/invalidateConfigQueries'
 import { importConfig } from '../../lib/vyosApi'
 import { wholeConfigChange } from '../../lib/wholeConfigChange'
-import { useUnsavedCommitStore } from '../../store/unsavedCommit'
-import { withCommitMessage } from '../../store/withCommitMessage'
 import ConfigFileInput, { type ConfigFile } from '../ConfigFileInput'
 import ReplaceWarning from '../ReplaceWarning'
 import SafeApplySettings from '../SafeApplySettings'
@@ -18,7 +14,6 @@ import SafeApplySettings from '../SafeApplySettings'
 /** Replaces the whole configuration with a backup. The commit bar then asks
  * whether to keep it. */
 export default function BackupRestore() {
-  const queryClient = useQueryClient()
   const version = useSystemInfo().data?.version
   const [file, setFile] = useState<ConfigFile>()
   const [restores, setRestores] = useState(0)
@@ -26,7 +21,6 @@ export default function BackupRestore() {
   const safeApply = useSafeApplyInput(true)
   const undoNotice = useUndoNotice('restore')
   const confirm = useCommitConfirm(true)
-  const markCommitted = useUnsavedCommitStore((s) => s.markCommitted)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<{ message: string; partlyApplied: boolean }>()
   const [done, setDone] = useState(false)
@@ -39,21 +33,17 @@ export default function BackupRestore() {
     setError(undefined)
     try {
       const restored = wholeConfigChange('restore', `Restored the backup ${name}`)
-      const result = await withCommitMessage(
+      const outcome = await confirm.apply(
         importConfig(content, 'load', safeApply.enabled ? safeApply.seconds : undefined),
+        safeApply.seconds,
+        { kind: 'restore', changes: [restored], alsoSave: false },
       )
+      if (outcome === 'failed') return
       setFile(undefined)
       setAcknowledged(false)
       setRestores((n) => n + 1)
-      if (result.pendingConfirm) {
-        confirm.start(result, safeApply.seconds, { kind: 'restore', changes: [restored], alsoSave: false })
-        return
-      }
-      setDone(true)
-      markCommitted([restored])
-      invalidateConfigQueries(queryClient)
+      setDone(outcome === 'applied')
     } catch (err) {
-      if (confirm.startFailed(err, 'restore')) return
       const message = err instanceof Error ? err.message : 'Failed to restore the backup.'
       setError({ message, partlyApplied: /Commit failed|rejected this configuration/.test(message) })
     } finally {

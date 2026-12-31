@@ -15,8 +15,8 @@ type SessionStatus = 'unknown' | 'authenticated' | 'anonymous'
 // lives too, so a reload can't hand one user's queue to another.
 const LAST_USER_KEY = 'vyos-client-last-user'
 
-/** Records `user` as this tab's user, first clearing the queued changes
- * if they were made by someone else. Returns whether that was the case. */
+/** Records `user` as this tab's user, first clearing the queued and the unsaved
+ * changes if they were made by someone else. Returns whether that was the case. */
 function rememberUser(previous: string | null, user: string) {
   const last = previous ?? sessionStorage.getItem(LAST_USER_KEY)
   const changed = last !== null && last !== user
@@ -25,9 +25,18 @@ function rememberUser(previous: string | null, user: string) {
     useConfirmWindowStore.getState().abandon()
     useAppUpdateStore.getState().close()
     useCommitMessagesStore.getState().clear()
+    useUnsavedCommitStore.getState().markSaved()
   }
   sessionStorage.setItem(LAST_USER_KEY, user)
   return changed
+}
+
+/** Returns whether the user of this tab is still the same as now. The answer to a
+ * request can arrive after a sign-out, or when someone else is signed in. An
+ * expired session alone doesn't count, because the same user can sign in again. */
+export function watchUser(): () => boolean {
+  const { lastUser } = useSessionStore.getState()
+  return () => useSessionStore.getState().lastUser === lastUser
 }
 
 interface SessionState {

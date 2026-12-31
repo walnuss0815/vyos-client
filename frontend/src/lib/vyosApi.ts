@@ -649,7 +649,7 @@ export interface CommitResponse {
    * seconds that were requested. */
   confirmSeconds?: number
   /** What VyOS says to the change, such as a warning, with secrets masked.
-   * Show it with withCommitMessage. */
+   * useCommitConfirm shows it. */
   message?: string
 }
 

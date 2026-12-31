@@ -5,7 +5,9 @@ import { ApiError } from '../lib/api'
 import { MAX_CONFIRM_SECONDS, MIN_CONFIRM_SECONDS } from '../lib/safeApply'
 import { confirmCommit, type CommitResponse } from '../lib/vyosApi'
 import { useConfirmWindowStore, type ConfirmWindow } from '../store/confirmWindow'
+import { watchUser } from '../store/session'
 import { recordCommitted, useUnsavedCommitStore } from '../store/unsavedCommit'
+import { withCommitMessage } from '../store/withCommitMessage'
 import { useConfirmCountdown } from './useConfirmCountdown'
 import { useDefaultConfirmSeconds } from './useSystemInfo'
 
@@ -30,6 +32,13 @@ export function useSafeApplyInput(initialEnabled: boolean) {
 // VyOS can take this long after the window ended to undo the change. The
 // longest measured was 44 seconds, after a change of `service https`.
 const UNDO_SECONDS = 60
+
+/** Records a change that is certain to be active. */
+function record(change: Pick<ConfirmWindow, 'kind' | 'changes' | 'secretPaths'>) {
+  // After a rollback, the running configuration matches the saved one.
+  if (change.kind === 'rollback') useUnsavedCommitStore.getState().markSaved()
+  else recordCommitted(change)
+}
 
 /**
  * The commit-confirm window shared by commit, import, rollback and restore
@@ -88,36 +97,55 @@ export function useCommitConfirm(inCommitBar = false) {
             : window.failed
               ? 'The last change failed. Decide in the bar below whether VyOS may undo it.'
               : 'Waiting for your confirmation of the last change.',
-    // VyOS rounds the window up to whole minutes, so prefer what it reports.
-    start: (
-      response: CommitResponse,
+    /** Waits for the answer to a change that has just been sent, and opens the
+     * window or records the change as committed. If VyOS rejected the change, but
+     * can undo it anyway, the window opens too, and the commit bar shows the
+     * error. Any other error is thrown.
+     *
+     * If someone else uses this tab by then, they only get to know that commits
+     * are blocked while the timer runs, as after abandon(). */
+    apply: async (
+      change: Promise<CommitResponse>,
       requestedSeconds: number,
-      started: Pick<ConfirmWindow, 'kind' | 'changes' | 'alsoSave'>,
-    ) => {
-      forgetRuleHits(queryClient)
-      useConfirmWindowStore.getState().open({
-        ...started,
-        endsAt: Date.now() + (response.confirmSeconds ?? requestedSeconds) * 1000,
-        // The page may have been left while the request was running.
-        owner: mounted.current ? owner : null,
-      })
-    },
-    /** Opens the window for a change that failed, if VyOS can undo it anyway.
-     * Returns whether it did: the commit bar then shows the error. */
-    startFailed: (error: unknown, kind: ConfirmWindow['kind']): boolean => {
-      if (!(error instanceof ApiError) || !error.undo) return false
-      const { seconds, certain } = error.undo
-      useConfirmWindowStore.getState().open({
-        kind,
-        endsAt: Date.now() + seconds * 1000,
-        changes: [],
-        alsoSave: false,
-        owner: null,
-        failed: { certain, error: error.message },
-      })
-      // Parts of the change can be active.
+      sent: Pick<ConfirmWindow, 'kind' | 'changes' | 'alsoSave'>,
+    ): Promise<'applied' | 'pending' | 'failed' | 'user-left'> => {
+      const isSameUser = watchUser()
+      const open = (opened: Omit<ConfirmWindow, 'kind'>) => {
+        const { open, abandon } = useConfirmWindowStore.getState()
+        if (isSameUser()) open({ ...opened, kind: sent.kind })
+        else abandon({ kind: sent.kind, endsAt: opened.endsAt })
+      }
+      try {
+        const response = await withCommitMessage(change)
+        if (response.pendingConfirm) {
+          forgetRuleHits(queryClient)
+          open({
+            ...sent,
+            // VyOS rounds the window up to whole minutes, so prefer what it reports.
+            endsAt: Date.now() + (response.confirmSeconds ?? requestedSeconds) * 1000,
+            // The page may have been left while the request was running.
+            owner: mounted.current ? owner : null,
+          })
+          return 'pending'
+        }
+      } catch (error) {
+        if (!(error instanceof ApiError) || !error.undo) throw error
+        const { seconds, certain } = error.undo
+        open({
+          endsAt: Date.now() + seconds * 1000,
+          changes: [],
+          alsoSave: false,
+          owner: null,
+          failed: { certain, error: error.message },
+        })
+        // Parts of the change can be active.
+        invalidateConfigQueries(queryClient)
+        return 'failed'
+      }
       invalidateConfigQueries(queryClient)
-      return true
+      if (!isSameUser()) return 'user-left'
+      record(sent)
+      return 'applied'
     },
     /** Stops the timer of a change that failed, which records nothing as
      * committed. Resolves to whether there was one. */
@@ -136,17 +164,13 @@ export function useCommitConfirm(inCommitBar = false) {
     /** Confirms the open window and records what it was started for.
      * Resolves to whether the configuration should be saved now. */
     keep: async (): Promise<boolean> => {
+      const isSameUser = watchUser()
       await confirmCommit()
       const { window: kept, close } = useConfirmWindowStore.getState()
       close()
       invalidateConfigQueries(queryClient)
-      if (kept === null) return false
-      if (kept.kind === 'rollback') {
-        // The running configuration now matches the saved one.
-        useUnsavedCommitStore.getState().markSaved()
-      } else {
-        recordCommitted(kept)
-      }
+      if (kept === null || !isSameUser()) return false
+      record(kept)
       return kept.alsoSave
     },
   }

@@ -39,8 +39,9 @@ interface ConfirmWindowState {
   /** Hands the "Keep" button over to the commit bar when `owner` unmounts. */
   release: (owner: string) => void
   /** For when another user may be the next to use this tab: only blocks
-   * further commits until VyOS has undone the change. */
-  abandon: () => void
+   * further commits until VyOS has undone the change. `late` is the window of a
+   * change whose answer came after its user had left. */
+  abandon: (late?: Pick<ConfirmWindow, 'kind' | 'endsAt'>) => void
 }
 
 /**
@@ -59,8 +60,13 @@ export const useConfirmWindowStore = create<ConfirmWindowState>()(
       close: () => set({ window: null }),
       release: (owner) =>
         set((state) => (state.window?.owner === owner ? { window: { ...state.window, owner: null } } : state)),
-      abandon: () =>
-        set((state) => (state.window ? { window: { ...state.window, changes: [], failed: undefined, abandoned: true } } : state)),
+      abandon: (late) =>
+        set((state) => {
+          const window = late ?? state.window
+          if (!window) return state
+          const { kind, endsAt } = window
+          return { window: { kind, endsAt, changes: [], alsoSave: false, owner: null, abandoned: true } }
+        }),
     }),
     {
       name: 'vyos-client-confirm-window',

@@ -125,7 +125,9 @@ mirrors this exactly rather than inventing its own semantics:
   list of unsaved commits can't show them. After a logout, or if another
   user signs in, the window can't be confirmed in that tab anymore; it
   only blocks further commits until VyOS has undone the change or the
-  page is reloaded.
+  page is reloaded. The same applies if the answer to a change only arrives then:
+  nothing of it is shown, recorded or saved for the next user (`apply` in
+  `useSafeApply.ts`).
 - **A failed change with Safe apply** can be undone too. A commit applies the
   parts that VyOS accepts, even if others fail. With the timer, 2026.12 starts
   it before the commit (`reboot`) or despite the error (`reload`), and it goes on
@@ -164,7 +166,8 @@ off by default.
 `localStorage`-backed list of exactly which changes were committed
 *through this app* since the last save (`committedChanges`, not just a
 boolean), appended to on every successful commit and cleared once a
-save (or rollback, below) succeeds. `PendingChangesBar.tsx` shows a
+save (or rollback, below) succeeds, on a sign-out, and when another user signs in
+in the same tab. `PendingChangesBar.tsx` shows a
 persistent "N changes committed but not saved" message, collapsed by
 default (same expand/collapse pattern as the ordinary pending-changes
 list), even with an empty pending-changes cart. This is deliberately
