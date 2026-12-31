@@ -172,6 +172,14 @@
   },
   {
     "options": [
+      "protocols ospf parameters rfc1583-compatibility",
+      "vrf name <v> protocols ospf parameters rfc1583-compatibility"
+    ],
+    "kind": "missing",
+    "reason": "Newer versions call it `compatible rfc1583`. The page takes the name that the router has."
+  },
+  {
+    "options": [
       "service ssh ciphers"
     ],
     "kind": "missing",
