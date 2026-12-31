@@ -8,6 +8,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -26,6 +27,9 @@ type Server struct {
 	Verifier auth.CredentialVerifier
 	Limiter  *auth.LoginLimiter
 	Logger   *slog.Logger
+
+	// refusalsLogged holds the actions whose refusal by VyOS is in the log.
+	refusalsLogged sync.Map
 
 	// Version is this binary's own release version (see
 	// cmd/vyos-client's `version` var), surfaced via /healthz - not

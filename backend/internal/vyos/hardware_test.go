@@ -2,9 +2,11 @@ package vyos_test
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/walnuss0815/vyos-client/backend/internal/testutil"
 	"github.com/walnuss0815/vyos-client/backend/internal/vyos"
@@ -120,16 +122,39 @@ func TestShowSensors(t *testing.T) {
 	}
 }
 
-// VyOS 2026.02 runs the script for the sensors as root without a user name in
-// the environment, so its own check refuses root, and still answers with
-// success. This is the answer as the API sent it.
-func TestShowSensorsRefused(t *testing.T) {
+// VyOS 2026.02 runs the script for the sensors as root, whom its own check
+// refuses, and still answers with success. This is the answer as the API sent
+// it. Every show command knows it, not only this one.
+func TestShowRefused(t *testing.T) {
 	fake := testutil.New("test-key")
 	t.Cleanup(fake.Close)
 	c := newTestClient(t, fake)
 	fake.ShowOutputs["environment sensors"] = "This account is not authorized to run this command\n"
+	fake.ShowOutputs["system login users"] = "This account is not authorized to run this command\n"
+	if _, err := c.ShowSensors(context.Background()); !errors.Is(err, vyos.ErrRefused) {
+		t.Errorf("sensors: err = %v", err)
+	}
+	if _, err := c.Show(context.Background(), []string{"system", "login", "users"}); !errors.Is(err, vyos.ErrRefused) {
+		t.Errorf("show: err = %v", err)
+	}
+	if _, err := c.ShowWithTimeout(context.Background(), []string{"system", "login", "users"}, time.Minute); !errors.Is(err, vyos.ErrRefused) {
+		t.Errorf("show with timeout: err = %v", err)
+	}
+	// Only the whole output counts.
+	fake.ShowOutputs["system login users"] = "Login  Type\nThis account is not authorized to run this command\n"
+	if _, err := c.Show(context.Background(), []string{"system", "login", "users"}); err != nil {
+		t.Errorf("a longer output is refused: %v", err)
+	}
+}
+
+// An answer that nobody knows is logged with its kind, never with numbers.
+func TestShowSensorsUnknownAnswer(t *testing.T) {
+	fake := testutil.New("test-key")
+	t.Cleanup(fake.Close)
+	c := newTestClient(t, fake)
+	fake.ShowOutputs["environment sensors"] = "Something else\nwent wrong\n"
 	_, err := c.ShowSensors(context.Background())
-	if err == nil || !strings.Contains(err.Error(), `unexpected answer for the sensors (51 bytes, first line "This account is not authorized to run this command")`) {
+	if err == nil || !strings.Contains(err.Error(), `unexpected answer for the sensors (26 bytes, first line "Something else")`) {
 		t.Errorf("err = %v", err)
 	}
 

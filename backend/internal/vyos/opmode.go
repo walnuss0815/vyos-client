@@ -21,6 +21,23 @@ func (c *Client) Show(ctx context.Context, path []string) (string, error) {
 	if err := c.do(ctx, "/show", pathOp{Op: "show", Path: path}, &out); err != nil {
 		return "", err
 	}
+	return checkRefused(path, out)
+}
+
+// ErrRefused is returned if VyOS refuses to run a command for its API. A few
+// commands of 2025.11 to 2026.11 run through vyos-sudo.py, which only lets
+// users of the group sudo pass. The API runs as root, who isn't one, so VyOS
+// answers with a success and the text below. Repeating doesn't help.
+var ErrRefused = errors.New("vyos: this version of VyOS refuses the command for its API")
+
+const refusal = "This account is not authorized to run this command"
+
+// checkRefused is the one place that knows the text. Only the whole output
+// counts, so that a command that prints it among other things isn't refused.
+func checkRefused(path []string, out string) (string, error) {
+	if strings.TrimSpace(out) == refusal {
+		return "", fmt.Errorf("%w: show %s", ErrRefused, strings.Join(path, " "))
+	}
 	return out, nil
 }
 
@@ -65,7 +82,7 @@ func (c *Client) ShowWithTimeout(ctx context.Context, path []string, timeout tim
 	if err := c.doWithClient(ctx, client, "/show", pathOp{Op: "show", Path: path}, &out); err != nil {
 		return "", err
 	}
-	return out, nil
+	return checkRefused(path, out)
 }
 
 // Generate runs an operational-mode "generate ..." command.

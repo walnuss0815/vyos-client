@@ -399,13 +399,22 @@ Some states are never refreshed automatically. The check of the disks only
 runs when the user asks for it, because it can wake up disks. The names of the
 disks come from VyOS, never from the browser. If the router has no sensors, the
 app doesn't ask for them again: VyOS would search the hardware each time.
-On VyOS 2026.02, `show environment sensors` runs through `vyos-sudo.py`, which
-refuses users that aren't in the group `sudo`. The API runs it as root without a
-user name in the environment, so it answers with success and the text "This
-account is not authorized to run this command". The backend logs the kind of
-such an answer (length and first line without numbers). Adding root to that
-group on the router (`sudo usermod -aG sudo root`) makes VyOS answer with the
-sensors.
+
+VyOS 2025.11 to 2026.11 (the four Stream builds that the tests pin) run
+`show environment sensors` and `show system login users ...` through
+`vyos-sudo.py`, which only lets users of the group `sudo` pass. The API runs as
+root, who isn't one, with no user name in its environment, so VyOS answers
+with a success and the text "This account is not authorized to run this
+command". The rolling build of 2026.12.24 runs the sensors directly and isn't
+affected. `show` in `vyos/opmode.go` is the one place that knows the text: it
+returns `vyos.ErrRefused`, which the API turns into 501 "refused by vyos" and
+logs once for each action. The Hardware page then says so, without a retry.
+The app uses no other command with this check. A router that must show the
+sensors anyway can have root in that group, for example with `usermod -aG sudo
+root`. That changes the router outside of its configuration. Whether VyOS keeps
+it through a restart or an update of the image wasn't tested: a script in
+`/config/scripts/vyos-postconfig-bootup.script` runs at each start and stays
+with the configuration.
 
 The check for VyOS updates (`POST /api/system/images/check-update`) only runs
 when the user asks for it: the router contacts the address in `system

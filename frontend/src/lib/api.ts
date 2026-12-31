@@ -164,6 +164,12 @@ export function retryWhileCommitting(failures: number, error: Error): boolean {
   return error instanceof ApiError && error.status === 503 && !error.fromProxy && failures < MAX_BUSY_RETRIES
 }
 
+/** Whether VyOS refuses the command for its API, which trying again doesn't
+ * change. The backend answers with this text, a proxy in between has others. */
+export function isRefusedByVyOS(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 501 && error.message === 'refused by vyos'
+}
+
 /** Whether the app didn't answer, so nobody knows what became of the request. */
 export function isLostAnswer(error: unknown): boolean {
   return !(error instanceof ApiError) || error.fromProxy
