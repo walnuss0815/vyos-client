@@ -1480,6 +1480,10 @@ func seedLogs(fake *testutil.FakeVyOS, elapsed func() time.Duration) {
 	fake.ShowOutputs["log firewall"] = line(1) + "\n" + line(6) + "\n" + line(11) + "\n"
 	fake.ShowOutputs["container log web"] = "192.168.1.50 - - \"GET / HTTP/1.1\" 200 615\n" +
 		"192.168.1.51 - - \"GET /status HTTP/1.1\" 404 153\n"
+	// "sensor" has stopped, but its log stays in the journal.
+	fake.ShowOutputs["container log sensor"] = "Dec 31 08:12:40 vyos systemd[1]: Started VyOS Container sensor.\n" +
+		"Dec 31 08:12:41 vyos sensor[2210]: no device at /dev/ttyUSB0\n" +
+		"Dec 31 08:12:41 vyos systemd[1]: vyos-container-sensor.service: Main process exited, code=exited, status=1/FAILURE\n"
 }
 
 func seedFiles(fake *testutil.FakeVyOS) {

@@ -406,7 +406,7 @@ likewise),
 `high-availability.spec.ts` (VRRP groups, a sync group, a virtual server and conntrack-sync,
 set up in one commit, then changed and removed),
 `container.spec.ts` (networks and a container that never starts, so its
-state is "Not running", created, changed and deleted, and a pull that fails), `pki.spec.ts` (CA,
+state is "Not running", created, changed and deleted, the log of such a container, and a pull that fails), `pki.spec.ts` (CA,
 certificate, key pair, OpenSSH key and DH parameters from real key files, and an ACME
 request up to certbot), `system-users.spec.ts` (a
 password-protected user, confirming the password is never exposed
