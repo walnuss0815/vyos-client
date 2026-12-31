@@ -214,11 +214,12 @@ function Dhcpv6RelayForm({ config, onClose }: { config: QueuedNode<Dhcpv6RelayCo
                   <ListField
                     label="DHCPv6 servers"
                     required
-                    placeholder="2001:db8::10"
+                    placeholder="fe80::10"
                     value={entry.addresses}
                     onChange={(addresses) => change({ addresses })}
                     check={(value) => ipAddressError(value, 'IPv6')}
                     error={isIncomplete(entry.addresses) && 'Enter at least one server.'}
+                    hint="If the server runs VyOS, enter its link-local address (fe80::…): it doesn't answer on its global ones. With the group ff02::1:2, the relay forwards each request several times."
                   />
                 </SimpleGrid>
               )}

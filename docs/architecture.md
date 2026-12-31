@@ -751,8 +751,20 @@ server of the router as well:
   `interface` for the network or one of its subnets, only relays can ask for addresses.
   All subnets of a network share one interface: Kea rejects a second one, so each
   interface needs a network of its own.
-- A relay has to send to the group `ff02::1:2`. The server doesn't answer requests to its
-  own address.
+- **A relay has to send to the link-local address of a VyOS server or to the group
+  `ff02::1:2`.** Measured on rolling and 2025.11 with the relay of VyOS, a client behind
+  it and the server on a second router, in the same network (`dev-vm.sh start --second`):
+  - To a global address of the server, the client got nothing, not even with
+    `listen-interface`. Kea only opens sockets for the link-local address and the group of
+    an interface, so the relay got "port unreachable".
+  - To the link-local address (`fe80::…`), the client got an address, and the relay
+    forwarded each message once.
+  - To the group, the client got an address too, but the relay forwarded each message again
+    and again, `max-hop-count` + 1 times (3 times with a limit of 2, 11 with the default 10).
+    The relay seems to hear its own packets on the upstream interface.
+  - The field for the servers on the DHCPv6 relay page says so. The test is
+    `service-dhcpv6-relay.spec.ts`, on one router with the server in a VRF. Not measured:
+    a server behind other routers.
 - Without `listen-interface`, the server answers on all interfaces, also on those in
   other VRFs. With several servers, each tells the devices of the others that it has no
   address. One client then needed more than 14 seconds instead of 2.

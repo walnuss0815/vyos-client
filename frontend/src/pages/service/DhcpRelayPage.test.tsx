@@ -82,6 +82,13 @@ describe('DhcpRelayPage', () => {
     )
   })
 
+  it('says which address of the DHCPv6 server to enter', async () => {
+    renderWithProviders(<DhcpRelayPage />)
+    await screen.findByRole('group', { name: 'DHCPv6 relay' })
+    const hint = entry('upstream interface 1').getByRole('button', { name: /^If the server runs VyOS, enter its link-local address/ })
+    expect(hint).toBeInTheDocument()
+  })
+
   it('changes the IPv6 relay, in which every upstream interface needs a server', async () => {
     renderWithProviders(<DhcpRelayPage />)
     await screen.findByRole('group', { name: 'DHCPv6 relay' })
