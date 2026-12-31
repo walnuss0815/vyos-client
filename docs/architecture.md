@@ -142,7 +142,14 @@ mirrors this exactly rather than inventing its own semantics:
   locked the user out, the timer is the way back. Stopping records nothing as
   committed. After a page reload the text of the error is missing, because it
   can quote a secret.
-- **Commits on versions that crash:** see [below](#commits-on-versions-that-crash).
+- **What VyOS says** to a commit, import, rollback or restore that succeeds, such as a
+  warning, is the `message` of the answer. `CommitMessages.tsx` shows it below every page
+  until it is dismissed. It is only kept in memory, because it can quote a secret, so a
+  reload of the page loses it. Left out is what VyOS says each time (`commitNoise` in
+  `configure.go`): that a timer was started, that the commit archive was uploaded, and
+  that a change of `service https` is applied in the background. Whatever fails after
+  that is only in the log of the router.
+- **Commits of several users** take turns: see [below](#commits-take-turns).
 - **Save** (`POST /api/config/save`) calls VyOS's `/config-file` with
   `{"op":"save"}`, independent of Commit — useful for persisting changes
   made outside the UI too.
@@ -197,43 +204,53 @@ Rollback there additionally asks for a
 confirmation before the request is even sent, since (unlike the bar's own
 version) there's no committed-changes list to review first.
 
-### Commits on versions that crash
+### Commits take turns
+
+VyOS rejects a commit while another one is running. So the client of the API in the
+backend (`commitGate` in `internal/vyos/commitgate.go`) sends one after the other, for all
+tabs and users together, in the order of their arrival:
+
+- This applies to each commit, save, import, rollback and restore. A restore reads the
+  revision and the list in its own turn, so no other commit of the app comes between the
+  check and the load.
+- One that waits for 25 seconds isn't sent and says so, with a 503. Most commits take less.
+- The confirmation of a Safe apply never waits: losing it would undo the change.
+- VyOS goes on with a commit if the browser goes away, such as for another page. So the
+  backend waits for the answer in any case, but the browser's request ends at once.
+- A change and the reads around it share one limit of 55 seconds (`withChangeTimeout`), so
+  that the browser gets an answer before the server closes the connection.
+- After 2 minutes, others go on during the commit. By then, VyOS runs it in a process of
+  its own.
+
+Commits of others aren't covered: on the command line, by other clients of the API, and what
+VyOS itself does at the end of a Safe apply or after it has answered to a change of
+`service https`.
+
+Reads don't wait for a commit, so live data goes on, except on the versions below.
+
+### Reads on versions that crash
 
 From February to September 2026, VyOS was built with a bug
 ([T9307](https://vyos.dev/T9307)): a commit and a read of the configuration at the same
 time can crash the API, and the commit is lost with a `502 Bad Gateway`. Rarely, the API
 hangs until a restart. Of the Stream releases, 2026.02 and 2026.03 have it.
 
-On these versions, the client of the API in the backend keeps the two apart
-(`commitGate` in `internal/vyos/commitgate.go`), for all tabs and users together:
+On these versions, `commitGate` also keeps reads and commits apart:
 
-- A commit, save, import, rollback or restore starts when the running requests are answered,
-  and all others wait until it has ended. The order is that of their arrival, so neither
-  side can hold up the other for good.
-- A commit waits at most 5 seconds for others. What takes longer, such as a ping, waits
+- A commit starts when the running reads are answered, and all others wait until it has
+  ended. The order is that of their arrival, so neither side can hold up the other for good.
+- A commit waits at most 5 seconds for reads. What takes longer, such as a ping, waits
   for a command on the router, which does no harm.
-- The confirmation of a Safe apply never waits. VyOS handles it one after the other with
-  reads, and losing it would undo the change.
-- A restore reads the revision and the list in its own turn, so no other commit of the app
-  comes between the check and the load.
-- VyOS goes on with a request if the browser goes away, such as for another page. So the
-  backend waits for the answer in any case, but the browser's request ends at once.
-- Others wait 25 seconds at most, longer than most commits take. Then the backend answers
-  with 503. Pages repeat that without an error (`retryWhileCommitting`), and show what
-  they had. So must handlers that otherwise leave out what they can't read. A second commit
-  isn't sent then, and says so.
-- A change and the reads around it share one limit of 55 seconds (`withChangeTimeout`), so
-  that the browser gets an answer before the server closes the connection.
-- After 2 minutes, others go on during the commit. By then, VyOS runs it in a process of
-  its own.
+- The confirmation of a Safe apply doesn't wait for reads either. VyOS handles them one
+  after the other.
+- A commit also waits for reads whose browser has gone away, because VyOS goes on with them.
+- Reads wait 25 seconds at most. Then the backend answers with 503. Pages repeat that
+  without an error (`retryWhileCommitting`), and show what they had. So must handlers that
+  otherwise leave out what they can't read.
 
 The version comes from `/info`: from each answer, and before the first commit if there was
 none. As long as it isn't known, and for versions without a date, such as LTS releases, the
-backend acts as if they had the bug. On all other versions nothing waits, and live data goes
-on during a commit.
-
-Commits of others aren't covered: on the command line, by other clients of the API, and what
-VyOS itself does at the end of a Safe apply.
+backend acts as if they had the bug.
 
 ### One-time codes
 

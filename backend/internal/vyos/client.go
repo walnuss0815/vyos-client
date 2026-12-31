@@ -139,13 +139,14 @@ func (c *Client) doConfig(ctx context.Context, endpoint string, payload any, out
 type commitLimitKey struct{}
 
 // commit runs change, which sends one or more requests to VyOS that change,
-// save or load the configuration. On versions that crash otherwise, nothing
-// else is sent meanwhile, except for the confirmation of a commit: losing that
-// would undo the change, and VyOS doesn't handle it at the same time as a read.
+// save or load the configuration, and returns what VyOS says to it. Others wait
+// meanwhile, on versions that crash otherwise also reads. Only the confirmation
+// of a commit never waits: losing that would undo the change, and VyOS doesn't
+// handle it at the same time as a read.
 //
 // VyOS goes on with a commit if nobody waits for its answer any more, so the
 // requests and the gate do too.
-func (c *Client) commit(ctx context.Context, endpoint string, change func(context.Context) error) error {
+func (c *Client) commit(ctx context.Context, endpoint string, change func(context.Context) (string, error)) (string, error) {
 	started := time.Now()
 	if !c.gate.isVersionKnown() {
 		// If this fails, the gate counts on the bug.
@@ -155,31 +156,33 @@ func (c *Client) commit(ctx context.Context, endpoint string, change func(contex
 	}
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		// Not the error of a timeout, after which the change can be applied.
-		return fmt.Errorf("vyos: calling %s: %w", endpoint, ErrCommitRunning)
-	}
-	if !c.gate.isNeeded() {
-		return change(ctx)
+		return "", fmt.Errorf("vyos: calling %s: %w", endpoint, ErrCommitRunning)
 	}
 	leave, err := c.gate.enter(ctx, true, commitQueueWait)
 	if err != nil {
-		return fmt.Errorf("vyos: calling %s: %w", endpoint, err)
+		return "", fmt.Errorf("vyos: calling %s: %w", endpoint, err)
 	}
-	done := make(chan error, 1)
+	type answer struct {
+		message string
+		err     error
+	}
+	done := make(chan answer, 1)
 	go func() {
 		defer leave()
 		work, cancel := context.WithTimeout(context.WithoutCancel(ctx), maxCommitTime)
 		defer cancel()
-		done <- change(context.WithValue(work, commitLimitKey{}, maxCommitTime))
+		message, err := change(context.WithValue(work, commitLimitKey{}, maxCommitTime))
+		done <- answer{message, err}
 	}()
 	timeout := time.NewTimer(ConfigTimeout - time.Since(started))
 	defer timeout.Stop()
 	select {
-	case err := <-done:
-		return err
+	case a := <-done:
+		return a.message, a.err
 	case <-ctx.Done():
-		return fmt.Errorf("vyos: calling %s: %w", endpoint, ctx.Err())
+		return "", fmt.Errorf("vyos: calling %s: %w", endpoint, ctx.Err())
 	case <-timeout.C:
-		return fmt.Errorf("vyos: calling %s: %w", endpoint, context.DeadlineExceeded)
+		return "", fmt.Errorf("vyos: calling %s: %w", endpoint, context.DeadlineExceeded)
 	}
 }
 
@@ -190,7 +193,7 @@ const versionTimeout = 5 * time.Second
 // otherwise, it waits for a running commit. The time counts for the timeout.
 func (c *Client) sendRead(httpClient *http.Client, req *http.Request, endpoint string) ([]byte, int, error) {
 	_, isPartOfCommit := req.Context().Value(commitLimitKey{}).(time.Duration)
-	if isPartOfCommit || !c.gate.isNeeded() {
+	if isPartOfCommit || !c.gate.readsHaveToWait() {
 		return send(httpClient, req, endpoint)
 	}
 	ctx, started := req.Context(), time.Now()

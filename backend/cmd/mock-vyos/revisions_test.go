@@ -38,7 +38,7 @@ func TestRevisions(t *testing.T) {
 			t.Errorf("revision %d: %d differences, want %d: %v, %v", i, len(lines), want, lines, err)
 		}
 	}
-	if err := c.LoadRevision(ctx, 2, 0, func(string, []vyos.Revision) error { return nil }); err != nil {
+	if _, err := c.LoadRevision(ctx, 2, 0, func(string, []vyos.Revision) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
 	if revisions, err := c.ShowRevisions(ctx); err != nil || len(revisions) != 6 {
@@ -62,10 +62,10 @@ func TestBackupOfTheExample(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := c.LoadRevision(ctx, 2, 0, func(string, []vyos.Revision) error { return nil }); err != nil {
+	if _, err := c.LoadRevision(ctx, 2, 0, func(string, []vyos.Revision) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.ConfigFileLoad(ctx, backup, 0); err != nil {
+	if _, err := c.ConfigFileLoad(ctx, backup, 0); err != nil {
 		t.Fatal(err)
 	}
 	running, err := c.ShowConfig(ctx, nil)
@@ -75,7 +75,7 @@ func TestBackupOfTheExample(t *testing.T) {
 	if same, err := configdiff.Matches(backup, running); err != nil || !same {
 		t.Errorf("the restored configuration is another one: %v", err)
 	}
-	if err := c.ConfigFileLoad(ctx, backup[:len(backup)/2], 0); err == nil {
+	if _, err := c.ConfigFileLoad(ctx, backup[:len(backup)/2], 0); err == nil {
 		t.Error("a cut off backup was loaded")
 	}
 }

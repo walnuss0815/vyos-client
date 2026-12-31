@@ -9,8 +9,9 @@ import (
 	"time"
 )
 
-// Some versions of VyOS crash if the API reads something while it applies a
-// change (https://vyos.dev/T9307). On these, commitGate keeps the two apart.
+// VyOS rejects a commit while another one is running, so commitGate lets them
+// take turns. Some versions also crash if the API reads something while it
+// applies a change (https://vyos.dev/T9307). On these, it keeps the two apart.
 
 const (
 	// commitQueueWait is how long a request waits for a running commit. Most
@@ -48,7 +49,8 @@ func crashesDuringCommit(version string) bool {
 }
 
 // commitGate lets either reads or one commit through, in the order in which
-// they come. So neither can starve the other.
+// they come. So neither can starve the other. Reads only enter it if they have to
+// be kept apart from commits.
 type commitGate struct {
 	mu sync.Mutex
 	// version is that of the router, or empty as long as it isn't known.
@@ -78,7 +80,8 @@ func (g *commitGate) isVersionKnown() bool {
 	return g.version != ""
 }
 
-func (g *commitGate) isNeeded() bool {
+// readsHaveToWait reports whether reads have to enter the gate too.
+func (g *commitGate) readsHaveToWait() bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return crashesDuringCommit(g.version)
@@ -147,7 +150,8 @@ func (g *commitGate) withdraw(ticket *gateTicket) {
 func (g *commitGate) admit() {
 	for len(g.queue) > 0 && !g.committing {
 		next := g.queue[0]
-		if next.isCommit && g.reads > 0 && !next.drained {
+		// Reads from before the version was known don't matter if it is a good one.
+		if next.isCommit && g.reads > 0 && !next.drained && crashesDuringCommit(g.version) {
 			if next.drain == nil {
 				next.drain = time.AfterFunc(commitDrainWait, func() {
 					g.mu.Lock()

@@ -86,8 +86,8 @@ func (e *NotLoadedError) Unwrap() error { return e.Err }
 // It loads that text and not the file of the revision: any commit, such as from
 // the command line, can shift the numbers until VyOS opens the file. The list is
 // read after the text, so if its numbers are still right, the text is too.
-func (c *Client) LoadRevision(ctx context.Context, number, confirmTime int, check func(text string, revisions []Revision) error) error {
-	return c.commit(ctx, "/config-file", func(work context.Context) error {
+func (c *Client) LoadRevision(ctx context.Context, number, confirmTime int, check func(text string, revisions []Revision) error) (string, error) {
+	return c.commit(ctx, "/config-file", func(work context.Context) (string, error) {
 		text, textErr := c.ShowRevision(work, number)
 		revisions, err := c.ShowRevisions(work)
 		if err == nil {
@@ -101,13 +101,13 @@ func (c *Client) LoadRevision(ctx context.Context, number, confirmTime int, chec
 			err = ctx.Err()
 		}
 		if err != nil {
-			return &NotLoadedError{err}
+			return "", &NotLoadedError{err}
 		}
-		err = c.loadOrDiscard(work, configFileOp{Op: "load", String: text, ConfirmTime: confirmTime})
+		message, err := c.loadOrDiscard(work, configFileOp{Op: "load", String: text, ConfirmTime: confirmTime})
 		if IsTooLarge(err) {
 			file := fmt.Sprintf("/config/archive/config.boot.%d.gz", number)
 			return c.loadOrDiscard(work, configFileOp{Op: "load", File: file, ConfirmTime: confirmTime})
 		}
-		return err
+		return message, err
 	})
 }

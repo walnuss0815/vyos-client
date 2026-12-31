@@ -134,7 +134,7 @@ func (s *Server) handleRestoreRevision(w http.ResponseWriter, r *http.Request) {
 	}
 	started := time.Now()
 	var revision string
-	err := s.VyOS.LoadRevision(r.Context(), number, confirmMinutes, func(text string, revisions []vyos.Revision) error {
+	message, err := s.VyOS.LoadRevision(r.Context(), number, confirmMinutes, func(text string, revisions []vyos.Revision) error {
 		if !(listedRevision{number, req.Time, req.Newest}).isIn(revisions) {
 			return errRevisionShifted
 		}
@@ -144,7 +144,7 @@ func (s *Server) handleRestoreRevision(w http.ResponseWriter, r *http.Request) {
 	var notLoaded *vyos.NotLoadedError
 	switch {
 	case err == nil:
-		writeJSON(w, http.StatusOK, newCommitResponse(confirmMinutes))
+		writeJSON(w, http.StatusOK, newCommitResponse(confirmMinutes, redactLoaded(message, revision)))
 	case errors.Is(err, errRevisionShifted):
 		writeRevisionShifted(w)
 	case errors.As(err, &notLoaded):

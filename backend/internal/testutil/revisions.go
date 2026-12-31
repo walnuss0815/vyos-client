@@ -67,7 +67,11 @@ func (f *FakeVyOS) commit(w http.ResponseWriter, former map[string]any, confirmT
 	if confirmTime == 0 {
 		f.archive()
 	}
-	writeSuccess(w, nil)
+	if f.CommitOutput == "" {
+		writeSuccess(w, nil)
+		return
+	}
+	writeSuccess(w, f.CommitOutput)
 }
 
 func (f *FakeVyOS) logTimer(event string) {

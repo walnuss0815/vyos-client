@@ -542,7 +542,7 @@ happened, not a real test failure; just retry once load settles.
 On 2026.02 and 2026.03, the API of VyOS crashes if it is asked for something
 while it applies a change, and nginx answers with `502 Bad Gateway` until it is
 back. Rarely, it hangs for good. The app keeps its own requests apart
-([architecture.md](../docs/architecture.md#commits-on-versions-that-crash)), but
+([architecture.md](../docs/architecture.md#reads-on-versions-that-crash)), but
 `helpers.ts` calls the API past the app, while a page can still be loading. It
 repeats these calls for up to a minute. `run.sh` stops the tests if the API hasn't
 answered for 5 minutes.

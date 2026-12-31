@@ -68,7 +68,7 @@ func TestRestoreRevision_CommitBeforeTheLoad(t *testing.T) {
 			var commitErr error
 			e.interceptVyOS(t, version, 0, func(request string) {
 				if strings.HasPrefix(request, "/config-file") {
-					commitErr = cli.Configure(context.Background(), otherChange, 0)
+					_, commitErr = cli.Configure(context.Background(), otherChange, 0)
 				}
 			})
 			status, body := call(http.MethodPost, "/api/config/revisions/1/restore", map[string]any{"time": times[1], "newest": times[0]})
@@ -82,29 +82,32 @@ func TestRestoreRevision_CommitBeforeTheLoad(t *testing.T) {
 	}
 }
 
-// On versions where commits take turns, that of another user has to wait for
-// the whole restore.
+// The commit of another user has to wait for the whole restore.
 func TestRestoreRevision_ChecksInItsOwnTurn(t *testing.T) {
-	e, times, call := newRevisionEnv(t)
-	e.login(t)
-	other := make(chan error, 1)
-	var once sync.Once
-	var client *vyos.Client
-	client = e.interceptVyOS(t, "2026.03", 0, func(request string) {
-		if strings.HasPrefix(request, "/show") {
-			once.Do(func() {
-				go func() { other <- client.Configure(context.Background(), otherChange, 0) }()
-				time.Sleep(50 * time.Millisecond)
+	for _, version := range []string{"2026.03", "2026.11"} {
+		t.Run(version, func(t *testing.T) {
+			e, times, call := newRevisionEnv(t)
+			e.login(t)
+			other := make(chan error, 1)
+			var once sync.Once
+			var client *vyos.Client
+			client = e.interceptVyOS(t, version, 0, func(request string) {
+				if strings.HasPrefix(request, "/show") {
+					once.Do(func() {
+						go func() { _, err := client.Configure(context.Background(), otherChange, 0); other <- err }()
+						time.Sleep(50 * time.Millisecond)
+					})
+				}
 			})
-		}
-	})
-	status, body := call(http.MethodPost, "/api/config/revisions/1/restore", map[string]any{"time": times[1], "newest": times[0]})
-	if err := <-other; err != nil {
-		t.Fatal(err)
-	}
-	if status != http.StatusOK || e.hostname() != "b" || e.domainName() != "other" {
-		t.Errorf("restore = %d %s, host name = %v, domain name = %v, want the revision and the other change on top",
-			status, body, e.hostname(), e.domainName())
+			status, body := call(http.MethodPost, "/api/config/revisions/1/restore", map[string]any{"time": times[1], "newest": times[0]})
+			if err := <-other; err != nil {
+				t.Fatal(err)
+			}
+			if status != http.StatusOK || e.hostname() != "b" || e.domainName() != "other" {
+				t.Errorf("restore = %d %s, host name = %v, domain name = %v, want the revision and the other change on top",
+					status, body, e.hostname(), e.domainName())
+			}
+		})
 	}
 }
 
@@ -128,7 +131,7 @@ func TestPartialAnswers_FailWhileACommitIsRunning(t *testing.T) {
 			var client *vyos.Client
 			start := func() {
 				once.Do(func() {
-					go func() { other <- client.Configure(context.Background(), otherChange, 0) }()
+					go func() { _, err := client.Configure(context.Background(), otherChange, 0); other <- err }()
 					time.Sleep(50 * time.Millisecond)
 				})
 			}

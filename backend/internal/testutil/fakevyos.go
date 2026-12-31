@@ -71,6 +71,9 @@ type FakeVyOS struct {
 	// yet been confirmed.
 	PendingConfirm bool
 
+	// CommitOutput is what VyOS says to a commit that succeeds.
+	CommitOutput string
+
 	// LoadError, if set, makes a "load" or "merge" fail.
 	LoadError string
 
