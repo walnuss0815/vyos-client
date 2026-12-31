@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
-# Manages a long-lived, real-VyOS VM + vyos-client backend for
-# iterating on individual e2e specs during development - unlike
+# Manages test routers (real VyOS under QEMU) for development - unlike
 # run.sh (which boots a VM, runs the ENTIRE Playwright suite once, and
 # always tears everything down on exit, matching CI's one-shot need),
-# this script's `start` leaves both running in the background so you
-# can run one spec at a time against the same instance, e.g.:
+# `start` leaves a router and the app running in the background, so you
+# can run one spec at a time against the same instance and look at the
+# router in between:
 #
-#   e2e/dev-vm.sh start
-#   cd e2e/tests && npx playwright test specs/firewall.spec.ts
-#   npx playwright test specs/nat.spec.ts   # same VM, no reboot
-#   cd ../.. && e2e/dev-vm.sh stop
+#   e2e/dev-vm.sh start                      # router + app, free ports
+#   e2e/dev-vm.sh test firewall nat          # specs whose path matches
+#   e2e/dev-vm.sh cmd 'sudo sensors'         # a shell command on the router
+#   e2e/dev-vm.sh start --second             # a second router, see below
+#   e2e/dev-vm.sh cmd --second 'ip -br a'
+#   e2e/dev-vm.sh status
+#   e2e/dev-vm.sh stop                       # both routers and the app
 #
 # Set VYOS_E2E_VERSION_KEY (one of: rolling, stream-0, stream-1,
 # stream-2, stream-3 - see vyos-versions.env) before `start` to boot a
@@ -18,184 +21,181 @@
 #
 #   VYOS_E2E_VERSION_KEY=stream-2 e2e/dev-vm.sh start
 #
-# Requires the same tools as run.sh (curl, minisign, expect, qemu, go,
-# node, make, openssl - see flake.nix's dev shell). Needs KVM (/dev/kvm).
+# The state of each worktree is in its own e2e/.cache, and the ports are
+# free ones of the moment (VYOS_E2E_API_PORT and VYOS_E2E_UI_PORT fix
+# them), so each worktree can have its own routers.
+#
+# The second router has no app. It is in the same network as the first,
+# separate from the one of the API: both have a fourth card (eth3), joined
+# by a socket of the host, with 192.168.77.1/24 on the first router and
+# 192.168.77.2/24 on the second. Start the first router before the second.
+# `start --second` boots the version of the first router, or
+# VYOS_E2E_VERSION_KEY if set.
+#
+# Requires the same tools as run.sh (curl, minisign, qemu, go, node, make,
+# openssl, python3 - see flake.nix's dev shell). Needs KVM (/dev/kvm).
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-repo_root="$(cd "$script_dir/.." && pwd)"
+# shellcheck source=lib.sh
+source "$script_dir/lib.sh"
 state_dir="$script_dir/.cache"
-state_file="$state_dir/dev-vm.env"
+first_state="$state_dir/dev-vm.env"
+second_state="$state_dir/dev-vm-second.env"
 bootstrap_log="$state_dir/dev-vm-bootstrap.log"
+second_bootstrap_log="$state_dir/dev-vm-second-bootstrap.log"
 vyos_client_log="$state_dir/dev-vm-vyos-client.log"
 
-cmd="${1:-}"
-
-status() {
-  if [ -f "$state_file" ]; then
+# The value of a variable of a state file.
+state_value() {
+  (
     # shellcheck source=/dev/null
-    source "$state_file"
-    if kill -0 "$QEMU_PID" 2>/dev/null && kill -0 "$VYOS_CLIENT_PID" 2>/dev/null; then
-      echo "running: QEMU pid $QEMU_PID, vyos-client pid $VYOS_CLIENT_PID"
-      echo "  Version: ${VERSION_KEY:-rolling} (see e2e/vyos-versions.env)"
-      echo "  UI:  https://localhost:$UI_PORT (login $LOGIN_USER / $LOGIN_PASSWORD)"
-      echo "  API: https://localhost:$API_PORT (key $API_KEY)"
-      echo "  state file (source this before running specs directly): $state_file"
-      return 0
-    fi
-    echo "stale state file found ($state_file) but process(es) are gone - run 'stop' to clean up, then 'start' again."
+    source "$1"
+    echo "${!2:-}"
+  )
+}
+
+# Is the router of this state file running? Prints what it knows.
+router_status() {
+  local file="$1" name="$2"
+  if [ ! -f "$file" ]; then
+    echo "$name: not running"
     return 1
   fi
-  echo "not running"
+  # shellcheck source=/dev/null
+  source "$file"
+  if kill -0 "$QEMU_PID" 2>/dev/null && { [ -z "$VYOS_CLIENT_PID" ] || kill -0 "$VYOS_CLIENT_PID" 2>/dev/null; }; then
+    echo "$name: running: QEMU pid $QEMU_PID${VYOS_CLIENT_PID:+, vyos-client pid $VYOS_CLIENT_PID}"
+    echo "  Version: $VERSION_KEY (see e2e/vyos-versions.env)"
+    [ -n "$VYOS_CLIENT_PID" ] && echo "  UI:  https://localhost:$UI_PORT (login $LOGIN_USER / $LOGIN_PASSWORD)"
+    echo "  API: https://localhost:$API_PORT (key $API_KEY)"
+    echo "  state file (source this before running specs directly): $file"
+    return 0
+  fi
+  echo "$name: stale state file found ($file) but process(es) are gone - run 'stop' to clean up, then 'start' again."
   return 1
 }
 
+status() {
+  local code=0
+  router_status "$first_state" "router" || code=1
+  [ ! -f "$second_state" ] || router_status "$second_state" "second router" || code=1
+  return $code
+}
+
+# Stops what a state file names, and removes the file.
+stop_router() {
+  local file="$1"
+  [ -f "$file" ] || return 0
+  local qemu app dir
+  qemu="$(state_value "$file" QEMU_PID)"
+  app="$(state_value "$file" VYOS_CLIENT_PID)"
+  dir="$(state_value "$file" RUN_DIR)"
+  kill_process "$app" vyos-client
+  kill_process "$qemu" qemu-system
+  case "$dir" in */vyos-e2e.*) rm -rf "$dir" ;; esac
+  rm -f "$file"
+}
+
 stop() {
-  if [ ! -f "$state_file" ]; then
-    echo "not running (no state file at $state_file)"
+  if [ ! -f "$first_state" ] && [ ! -f "$second_state" ]; then
+    echo "not running (no state file in $state_dir)"
     return 0
   fi
-  # shellcheck source=/dev/null
-  source "$state_file"
-  echo "--- stopping dev VM ---"
-  if [ -n "${VYOS_CLIENT_PID:-}" ] && kill -0 "$VYOS_CLIENT_PID" 2>/dev/null; then
-    kill "$VYOS_CLIENT_PID" 2>/dev/null || true
-  fi
-  if [ -n "${QEMU_PID:-}" ] && kill -0 "$QEMU_PID" 2>/dev/null; then
-    kill "$QEMU_PID" 2>/dev/null || true
-  fi
-  rm -f "$state_file"
+  echo "--- stopping dev VMs ---"
+  stop_router "$second_state"
+  [ "${1:-}" = "--second" ] || stop_router "$first_state"
   echo "stopped."
 }
 
 start() {
-  if status > /dev/null 2>&1; then
+  local second="" log="$bootstrap_log" lan_options lan_addr lan_mac
+  # Not local: the trap below runs when the script ends.
+  file="$first_state"
+  if [ "${1:-}" = "--second" ]; then
+    second=1
+    file="$second_state"
+    log="$second_bootstrap_log"
+    if ! router_status "$first_state" "router" > /dev/null; then
+      echo "start the first router before the second one."
+      exit 1
+    fi
+  fi
+  if router_status "$file" "router" > /dev/null 2>&1; then
     echo "already running - see 'e2e/dev-vm.sh status'. Run 'stop' first if you want a fresh VM."
     exit 1
   fi
-  rm -f "$state_file"
+  # A stale file of processes that are gone.
+  stop_router "$file"
+  # The network card of the second router is joined to the port of the first
+  # one, which is a new one now.
+  if [ -z "$second" ] && [ -f "$second_state" ]; then
+    echo "stopping the second router left over from the first one: its network is gone with it. Start it again with 'start --second'."
+    stop_router "$second_state"
+  fi
   mkdir -p "$state_dir"
-  # $state_dir holds $state_file, which has the plaintext API key and
-  # login password in it (sourced by `status`/`stop`) - lock it down
+  # $state_dir holds the state files, which have the plaintext API key and
+  # login password in them (sourced by `status`/`stop`) - lock it down
   # rather than leaving it at mkdir's default (world-readable) mode,
   # and set umask so every file created under it for the rest of this
-  # function (state file, both logs, the QEMU pid file) inherits
-  # owner-only permissions too, including from the backgrounded
-  # `nohup ... &` processes, which inherit this shell's umask.
+  # function (state file, logs) inherits owner-only permissions too.
   chmod 700 "$state_dir"
   umask 077
 
-  # Populated as each process comes up; read by cleanup_on_failure
-  # below, which fires on any failure for the rest of this function -
-  # an explicit `exit 1`, or any command failing under this script's
-  # `set -e` (e.g. `make build-backend`) - and kills whatever
-  # cleanup_on_failure managed to start rather than leaving it running,
-  # orphaned and disowned, forever. A successful run disarms the trap
-  # just before returning, since the entire point of `start` is to
-  # leave these processes running in the background for later specs to
-  # use - mirroring run.sh's own `trap cleanup EXIT`, which this
-  # lacked despite having the exact same "background process started,
-  # then something later fails" exposure.
-  qemu_pid_file=""
-  vyos_client_pid=""
+  # The console socket needs a short path (about 100 characters at most),
+  # which a deep worktree can't give.
+  RUN_DIR="$(mktemp -d "${TMPDIR:-/tmp}/vyos-e2e.XXXXXX")"
+  QEMU_PID=""
+  APP_PID=""
+  # Fires on any failure for the rest of this function - an explicit
+  # `exit 1`, or any command failing under `set -e` - and stops whatever
+  # was started rather than leaving it running, orphaned, forever. A
+  # successful run disarms the trap just before returning.
   cleanup_on_failure() {
     echo "--- start failed - cleaning up anything it managed to launch ---"
-    if [ -n "$vyos_client_pid" ] && kill -0 "$vyos_client_pid" 2>/dev/null; then
-      kill "$vyos_client_pid" 2>/dev/null || true
-    fi
-    if [ -n "$qemu_pid_file" ] && [ -f "$qemu_pid_file" ]; then
-      qemu_pid="$(cat "$qemu_pid_file")"
-      if kill -0 "$qemu_pid" 2>/dev/null; then
-        kill "$qemu_pid" 2>/dev/null || true
-      fi
-    fi
-    # Not separately killing the bootstrap.exp/expect job itself: once
-    # its QEMU child above is killed, expect's own `expect eof` sees
-    # QEMU exit and returns on its own shortly after - the same
-    # indirect cleanup run.sh's cleanup() relies on.
-    rm -f "$state_file"
+    kill_process "$APP_PID" vyos-client
+    kill_process "$QEMU_PID" qemu-system
+    # The pid file also names QEMU if vm_boot failed before it set QEMU_PID.
+    [ ! -f "$RUN_DIR/qemu.pid" ] || kill_process "$(cat "$RUN_DIR/qemu.pid")" qemu-system
+    rm -rf "$RUN_DIR"
+    rm -f "$file"
   }
   trap cleanup_on_failure EXIT
 
   # Which pinned build to boot - one of: rolling, stream-0 (newest
   # Stream release), stream-1, stream-2, stream-3 (oldest of the 4
-  # kept) - see vyos-versions.env. Defaults to rolling so an
-  # unparameterized `dev-vm.sh start` behaves exactly as it always has.
-  VERSION_KEY="${VYOS_E2E_VERSION_KEY:-rolling}"
+  # kept) - see vyos-versions.env.
+  VERSION_KEY="${VYOS_E2E_VERSION_KEY:-}"
+  if [ -n "$second" ]; then
+    LAN_PORT="$(state_value "$first_state" LAN_PORT)"
+    VERSION_KEY="${VERSION_KEY:-$(state_value "$first_state" VERSION_KEY)}"
+    lan_options="connect=127.0.0.1:$LAN_PORT"
+    lan_addr=192.168.77.2/24
+    lan_mac=52:54:00:77:00:02
+  else
+    LAN_PORT="$(free_port)"
+    VERSION_KEY="${VERSION_KEY:-rolling}"
+    lan_options="listen=127.0.0.1:$LAN_PORT"
+    lan_addr=192.168.77.1/24
+    lan_mac=52:54:00:77:00:01
+  fi
 
-  API_PORT="${VYOS_E2E_API_PORT:-18443}"
-  UI_PORT="${VYOS_E2E_UI_PORT:-18080}"
+  API_PORT="${VYOS_E2E_API_PORT:-$(free_port)}"
+  UI_PORT=""
+  [ -n "$second" ] || UI_PORT="${VYOS_E2E_UI_PORT:-$(free_port)}"
   API_KEY="${VYOS_E2E_API_KEY:-$(openssl rand -hex 24)}"
   LOGIN_USER="${VYOS_E2E_LOGIN_USER:-e2elogin}"
   LOGIN_PASSWORD="${VYOS_E2E_LOGIN_PASSWORD:-$(openssl rand -hex 16)}"
 
-  echo "--- downloading/verifying the pinned VyOS ISO ($VERSION_KEY) ---"
-  "$script_dir/download-vyos-iso.sh" "$VERSION_KEY"
-  iso_path="$script_dir/.cache/$VERSION_KEY/vyos.iso"
-
-  echo "--- booting + bootstrapping VyOS under QEMU (this takes a minute or two) ---"
-  qemu_pid_file="$state_dir/dev-vm-qemu.pid"
-  rm -f "$qemu_pid_file"
-  VYOS_E2E_ISO_PATH="$iso_path" \
-    VYOS_E2E_API_KEY="$API_KEY" \
-    VYOS_E2E_API_PORT="$API_PORT" \
-    VYOS_E2E_LOGIN_USER="$LOGIN_USER" \
-    VYOS_E2E_LOGIN_PASSWORD="$LOGIN_PASSWORD" \
-    VYOS_E2E_QEMU_PID_FILE="$qemu_pid_file" \
-    nohup expect "$script_dir/bootstrap.exp" > "$bootstrap_log" 2>&1 &
-  bootstrap_job=$!
-  disown
-
-  echo "--- waiting for the VyOS REST API to become reachable on :$API_PORT ---"
-  vyos_ready=""
-  for _ in $(seq 1 60); do
-    if curl -skf --max-time 3 "https://localhost:$API_PORT/info" > /dev/null 2>&1; then
-      vyos_ready=1
-      break
-    fi
-    if ! kill -0 "$bootstrap_job" 2>/dev/null; then
-      echo "bootstrap process exited early - see $bootstrap_log"
-      exit 1
-    fi
-    sleep 5
-  done
-  if [ -z "$vyos_ready" ]; then
-    echo "timed out waiting for the VyOS REST API - see $bootstrap_log"
-    exit 1
-  fi
-  echo "VyOS is up: $(curl -sk "https://localhost:$API_PORT/info")"
-  qemu_pid="$(cat "$qemu_pid_file")"
-
-  echo "--- building vyos-client (the real production build) ---"
-  make -C "$repo_root" build-backend
-
-  echo "--- starting vyos-client on :$UI_PORT ---"
-  VYOS_API_URL="https://localhost:$API_PORT" \
-    VYOS_API_KEY="$API_KEY" \
-    VYOS_API_INSECURE_SKIP_VERIFY=true \
-    SESSION_SECRET="$(openssl rand -hex 32)" \
-    FILE_BROWSER_ENABLED=true \
-    LISTEN_ADDR=":$UI_PORT" \
-    nohup "$repo_root/backend/bin/vyos-client" > "$vyos_client_log" 2>&1 &
-  vyos_client_pid=$!
-  disown
-
-  echo "--- waiting for vyos-client to become reachable ---"
-  ui_ready=""
-  for _ in $(seq 1 30); do
-    if curl -skf --max-time 3 "https://localhost:$UI_PORT/healthz" > /dev/null 2>&1; then
-      ui_ready=1
-      break
-    fi
-    if ! kill -0 "$vyos_client_pid" 2>/dev/null; then
-      echo "vyos-client exited early - see $vyos_client_log"
-      exit 1
-    fi
-    sleep 2
-  done
-  if [ -z "$ui_ready" ]; then
-    echo "timed out waiting for vyos-client - see $vyos_client_log"
-    exit 1
+  # The card of the network between the routers. Its own MAC address,
+  # because two cards with the same one can't share a network.
+  export VYOS_E2E_LAN_ADDR="$lan_addr"
+  vm_boot "$RUN_DIR" "$log" \
+    -netdev "socket,id=lan,$lan_options" \
+    -device "virtio-net-pci,netdev=lan,mac=$lan_mac"
+  if [ -z "$second" ]; then
+    app_build
+    app_start "$vyos_client_log"
   fi
 
   # Everything is up - disarm cleanup_on_failure so the normal exit at
@@ -203,9 +203,28 @@ start() {
   # processes `start` exists to leave running.
   trap - EXIT
 
-  cat > "$state_file" <<EOF
-QEMU_PID=$qemu_pid
-VYOS_CLIENT_PID=$vyos_client_pid
+  if [ -n "$second" ]; then
+    cat > "$file" <<EOF
+QEMU_PID=$QEMU_PID
+VYOS_CLIENT_PID=
+RUN_DIR=$RUN_DIR
+CONSOLE_SOCKET=$CONSOLE_SOCKET
+VERSION_KEY=$VERSION_KEY
+API_PORT=$API_PORT
+UI_PORT=
+API_KEY=$API_KEY
+LOGIN_USER=$LOGIN_USER
+LOGIN_PASSWORD=$LOGIN_PASSWORD
+export E2E_SECOND_VYOS_API_URL="https://localhost:$API_PORT"
+export E2E_SECOND_VYOS_API_KEY="$API_KEY"
+EOF
+  else
+    cat > "$file" <<EOF
+QEMU_PID=$QEMU_PID
+VYOS_CLIENT_PID=$APP_PID
+RUN_DIR=$RUN_DIR
+CONSOLE_SOCKET=$CONSOLE_SOCKET
+LAN_PORT=$LAN_PORT
 VERSION_KEY=$VERSION_KEY
 API_PORT=$API_PORT
 UI_PORT=$UI_PORT
@@ -218,20 +237,53 @@ export E2E_UI_ADMIN_PASSWORD="$LOGIN_PASSWORD"
 export E2E_VYOS_API_KEY="$API_KEY"
 export VYOS_API_URL="https://localhost:$API_PORT"
 EOF
+  fi
 
   echo "--- dev VM ready ---"
-  status
-  echo ""
-  echo "Run a single spec with:"
-  echo "  source $state_file && cd $script_dir/tests && npx playwright test specs/<name>.spec.ts"
+  status || true
 }
 
-case "$cmd" in
-  start) start ;;
-  stop) stop ;;
+# Playwright against the first router. The second one adds
+# E2E_SECOND_VYOS_API_URL and E2E_SECOND_VYOS_API_KEY.
+run_tests() {
+  router_status "$first_state" "router" > /dev/null || {
+    echo "no router running - start one first."
+    exit 1
+  }
+  [ -d "$script_dir/tests/node_modules" ] || {
+    echo "run 'npm ci' in e2e/tests first."
+    exit 1
+  }
+  # shellcheck source=/dev/null
+  [ ! -f "$second_state" ] || source "$second_state"
+  # shellcheck source=/dev/null
+  source "$first_state"
+  cd "$script_dir/tests"
+  exec npx playwright test "$@"
+}
+
+# A shell command on a router, over its console. See console.py.
+run_cmd() {
+  local file="$first_state"
+  if [ "${1:-}" = "--second" ]; then
+    file="$second_state"
+    shift
+  fi
+  [ -f "$file" ] || {
+    echo "not running (no state file at $file)"
+    exit 1
+  }
+  exec python3 "$script_dir/console.py" cmd "$(state_value "$file" CONSOLE_SOCKET)" "$@"
+}
+
+case "${1:-}" in
+  start) shift; start "$@" ;;
+  stop) shift; stop "$@" ;;
   status) status ;;
+  test) shift; run_tests "$@" ;;
+  cmd) shift; run_cmd "$@" ;;
   *)
-    echo "usage: $0 {start|stop|status}" >&2
+    echo "usage: $0 {start [--second]|stop [--second]|status|test <spec...>|cmd [--second] [command]}" >&2
     exit 1
     ;;
 esac
