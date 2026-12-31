@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.11.1](https://github.com/walnuss0815/vyos-client/compare/v2.11.0...v2.11.1) (2026-12-31)
+
+
+### Documentation
+
+* make it easier for new users to get started ([e65ec71](https://github.com/walnuss0815/vyos-client/commit/e65ec71b3e669cbdc77dd6bc00d1595865c2b878))
+* use a version number for the image ([1dc25f6](https://github.com/walnuss0815/vyos-client/commit/1dc25f6c8db2f3d6bb35aa39eb2b824a99b39cd1))
+* use the real repository name in .env.example ([681628b](https://github.com/walnuss0815/vyos-client/commit/681628b1c6f4ae15901dc42caaa8ed2822518928))
+
 ## [2.11.0](https://github.com/walnuss0815/vyos-client/compare/v2.10.0...v2.11.0) (2026-12-31)
 
 
