@@ -89,6 +89,25 @@ func TestShowSensors(t *testing.T) {
 				{Chip: "nct6775-isa-0290", Name: "AUXTIN", Value: "+76.0°C"},
 			},
 		},
+		// A sensor that VyOS can't read has no value or the one of absolute zero.
+		"missing sensors": {
+			"iwlwifi_1-virtual-0\ntemp1:            N/A  \n\n" +
+				"acpitz-acpi-0\ntemp1:       -273.3°C  \ntemp2:        +27.8°C  \n\n" +
+				"coretemp-isa-0000\n" +
+				"Package id 0:  +38.0°C  (high = +105.0°C, crit = +105.0°C)\n" +
+				"Core 0:        +38.0°C  (high = +105.0°C, crit = +105.0°C)\n" +
+				"Core 1:        +38.0°C  (high = +105.0°C, crit = +105.0°C)\n" +
+				"Core 2:        +38.0°C  (high = +105.0°C, crit = +105.0°C)\n" +
+				"Core 3:        +38.0°C  (high = +105.0°C, crit = +105.0°C)\n",
+			[]vyos.Sensor{
+				{Chip: "acpitz-acpi-0", Name: "temp2", Value: "+27.8°C"},
+				{Chip: "coretemp-isa-0000", Name: "Package id 0", Value: "+38.0°C"},
+				{Chip: "coretemp-isa-0000", Name: "Core 0", Value: "+38.0°C"},
+				{Chip: "coretemp-isa-0000", Name: "Core 1", Value: "+38.0°C"},
+				{Chip: "coretemp-isa-0000", Name: "Core 2", Value: "+38.0°C"},
+				{Chip: "coretemp-isa-0000", Name: "Core 3", Value: "+38.0°C"},
+			},
+		},
 		"without a degree sign": {
 			"k10temp-pci-00c3\nTctl:         +97.5 C  (high = +95.0 C)\n",
 			[]vyos.Sensor{{Chip: "k10temp-pci-00c3", Name: "Tctl", Value: "+97.5 C", TooHot: true}},
@@ -98,6 +117,26 @@ func TestShowSensors(t *testing.T) {
 		if got, err := c.ShowSensors(context.Background()); err != nil || !reflect.DeepEqual(got, test.want) {
 			t.Errorf("%s = %+v, %v, want %+v", name, got, err, test.want)
 		}
+	}
+}
+
+// VyOS 2026.02 runs the script for the sensors as root without a user name in
+// the environment, so its own check refuses root, and still answers with
+// success. This is the answer as the API sent it.
+func TestShowSensorsRefused(t *testing.T) {
+	fake := testutil.New("test-key")
+	t.Cleanup(fake.Close)
+	c := newTestClient(t, fake)
+	fake.ShowOutputs["environment sensors"] = "This account is not authorized to run this command\n"
+	_, err := c.ShowSensors(context.Background())
+	if err == nil || !strings.Contains(err.Error(), `unexpected answer for the sensors (51 bytes, first line "This account is not authorized to run this command")`) {
+		t.Errorf("err = %v", err)
+	}
+
+	// Numbers and long lines don't get into the log.
+	fake.ShowOutputs["environment sensors"] = "temp1: +45.0°C " + strings.Repeat("x", 100) + "\n"
+	if _, err = c.ShowSensors(context.Background()); err == nil || strings.Contains(err.Error(), "45") || strings.Contains(err.Error(), strings.Repeat("x", 100)) {
+		t.Errorf("err = %v", err)
 	}
 }
 
