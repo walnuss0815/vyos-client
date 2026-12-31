@@ -1,5 +1,4 @@
 import { Alert, Anchor, Button, Group, Paper, Radio, Stack } from '@mantine/core'
-import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import ConfigFileInput, { type ConfigFile } from '../../components/ConfigFileInput'
@@ -7,25 +6,20 @@ import ReplaceWarning from '../../components/ReplaceWarning'
 import SafeApplySettings from '../../components/SafeApplySettings'
 import { useCommitConfirm, useSafeApplyInput } from '../../hooks/useSafeApply'
 import { useUndoNotice } from '../../hooks/useUndoNotice'
-import { invalidateConfigQueries } from '../../lib/invalidateConfigQueries'
 import { MASK_PLACEHOLDER } from '../../lib/masking'
 import { importConfig, type ImportMode } from '../../lib/vyosApi'
 import { wholeConfigChange } from '../../lib/wholeConfigChange'
-import { useUnsavedCommitStore } from '../../store/unsavedCommit'
-import { withCommitMessage } from '../../store/withCommitMessage'
 
 /** Applies a configuration file at once. It doesn't use the queue, because
  * VyOS loads the whole file in one step, but it shares Safe apply with the
  * commit bar: VyOS has a single timer for both. */
 export default function ImportPage() {
-  const queryClient = useQueryClient()
   const [file, setFile] = useState<ConfigFile>()
   const content = file?.content ?? ''
   const [mode, setMode] = useState<ImportMode>('merge')
   const [acknowledged, setAcknowledged] = useState(false)
   const [imports, setImports] = useState(0)
   const safeApply = useSafeApplyInput(true)
-  const markCommitted = useUnsavedCommitStore((s) => s.markCommitted)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const [done, setDone] = useState(false)
@@ -54,7 +48,7 @@ export default function ImportPage() {
     try {
       await action()
     } catch (err) {
-      if (!confirm.startFailed(err, 'import')) setError(err instanceof Error ? err.message : failure)
+      setError(err instanceof Error ? err.message : failure)
     } finally {
       setBusy(false)
     }
@@ -62,20 +56,17 @@ export default function ImportPage() {
 
   async function runImport() {
     const imported = wholeConfigChange(`import (${mode})`, `Imported configuration (${mode})`)
-    const result = await withCommitMessage(
+    const outcome = await confirm.apply(
       importConfig(content, mode, safeApply.enabled ? safeApply.seconds : undefined),
+      safeApply.seconds,
+      { kind: 'import', changes: [imported], alsoSave: false },
     )
+    if (outcome === 'failed') return
     // So that the same file isn't imported again by accident.
     setFile(undefined)
     setAcknowledged(false)
     setImports((n) => n + 1)
-    if (result.pendingConfirm) {
-      confirm.start(result, safeApply.seconds, { kind: 'import', changes: [imported], alsoSave: false })
-      return
-    }
-    setDone(true)
-    markCommitted([imported])
-    invalidateConfigQueries(queryClient)
+    setDone(outcome === 'applied')
   }
 
   async function keep() {

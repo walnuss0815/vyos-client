@@ -4,11 +4,8 @@ import { useState } from 'react'
 import { useQueuedChangeCount } from '../../hooks/useQueuedChangeCount'
 import { useCommitConfirm, useSafeApplyInput } from '../../hooks/useSafeApply'
 import { useUndoNotice } from '../../hooks/useUndoNotice'
-import { invalidateConfigQueries } from '../../lib/invalidateConfigQueries'
 import { getRevisionDiff, restoreRevision, type ListedRevision } from '../../lib/vyosApi'
 import { wholeConfigChange } from '../../lib/wholeConfigChange'
-import { useUnsavedCommitStore } from '../../store/unsavedCommit'
-import { withCommitMessage } from '../../store/withCommitMessage'
 import LoadState from '../LoadState'
 import Modal from '../Modal'
 import QueuedChangesNote from '../QueuedChangesNote'
@@ -65,7 +62,6 @@ export function RestoreRevisionDialog({ revision, onClose }: RevisionDialogProps
   const safeApply = useSafeApplyInput(true)
   const undoNotice = useUndoNotice('restore')
   const confirm = useCommitConfirm(true)
-  const markCommitted = useUnsavedCommitStore((s) => s.markCommitted)
   const queuedChanges = useQueuedChangeCount()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
@@ -77,20 +73,15 @@ export function RestoreRevisionDialog({ revision, onClose }: RevisionDialogProps
     setError(undefined)
     try {
       const restored = wholeConfigChange('restore', `Restored the configuration of ${revision.time}`)
-      const result = await withCommitMessage(
+      await confirm.apply(
         restoreRevision(revision, safeApply.enabled ? safeApply.seconds : undefined),
+        safeApply.seconds,
+        { kind: 'restore', changes: [restored], alsoSave: false },
       )
-      if (result.pendingConfirm) {
-        confirm.start(result, safeApply.seconds, { kind: 'restore', changes: [restored], alsoSave: false })
-      } else {
-        markCommitted([restored])
-        invalidateConfigQueries(queryClient)
-      }
+      // Also if it failed and VyOS will undo it: the dialog would cover the commit bar.
       onClose()
     } catch (err) {
-      // The dialog would cover the commit bar.
-      if (confirm.startFailed(err, 'restore')) onClose()
-      else setError(err instanceof Error ? err.message : 'Failed to restore the configuration.')
+      setError(err instanceof Error ? err.message : 'Failed to restore the configuration.')
       // The list can be outdated.
       void queryClient.invalidateQueries({ queryKey: ['revisions'], exact: true })
     } finally {

@@ -1,5 +1,4 @@
 import { Alert, Anchor, Button, Group, Paper, Stack, Text, Title } from '@mantine/core'
-import { useQueryClient } from '@tanstack/react-query'
 import { useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import InstantAction from '../../components/InstantAction'
@@ -8,10 +7,8 @@ import { useCommitConfirm } from '../../hooks/useSafeApply'
 import { useSystemInfo } from '../../hooks/useSystemInfo'
 import { useUndoNotice } from '../../hooks/useUndoNotice'
 import { groupChanges } from '../../lib/describeChanges'
-import { invalidateConfigQueries } from '../../lib/invalidateConfigQueries'
 import { poweroffSystem, rebootSystem, rollback, save } from '../../lib/vyosApi'
 import { useUnsavedCommitStore } from '../../store/unsavedCommit'
-import { withCommitMessage } from '../../store/withCommitMessage'
 
 // Not configurable, and always on: the saved configuration can be the
 // broken one, see store/unsavedCommit.ts.
@@ -123,8 +120,6 @@ function SaveCard() {
 }
 
 function RollbackCard() {
-  const queryClient = useQueryClient()
-  const markSaved = useUnsavedCommitStore((s) => s.markSaved)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const [done, setDone] = useState(false)
@@ -134,19 +129,12 @@ function RollbackCard() {
   async function runRollback() {
     setDone(false)
     setError(undefined)
-    try {
-      const result = await withCommitMessage(rollback(ROLLBACK_CONFIRM_SECONDS))
-      if (result.pendingConfirm) {
-        confirm.start(result, ROLLBACK_CONFIRM_SECONDS, { kind: 'rollback', changes: [], alsoSave: false })
-      } else {
-        markSaved()
-        invalidateConfigQueries(queryClient)
-        setDone(true)
-      }
-    } catch (err) {
-      // The dialog that shows other errors would cover the commit bar.
-      if (!confirm.startFailed(err, 'rollback')) throw err
-    }
+    const outcome = await confirm.apply(rollback(ROLLBACK_CONFIRM_SECONDS), ROLLBACK_CONFIRM_SECONDS, {
+      kind: 'rollback',
+      changes: [],
+      alsoSave: false,
+    })
+    setDone(outcome === 'applied')
   }
 
   async function handleKeep() {
