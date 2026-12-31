@@ -1,4 +1,4 @@
-import { Badge, Paper, SimpleGrid, Text } from '@mantine/core'
+import { Alert, Badge, Code, Paper, SimpleGrid, Text } from '@mantine/core'
 import DataTable, { type Column } from '../../components/DataTable'
 import Fact from '../../components/Fact'
 import LoadButton from '../../components/LoadButton'
@@ -6,6 +6,7 @@ import LoadError from '../../components/LoadError'
 import LoadState from '../../components/LoadState'
 import Section from '../../components/Section'
 import { useDiskCheck, useHardware, useSensors } from '../../hooks/useHardware'
+import { isRefusedByVyOS } from '../../lib/api'
 import { isWornOut } from '../../lib/diskState'
 import { compareNames } from '../../lib/sortable'
 import type { Disk, Sensor } from '../../lib/vyosApi'
@@ -63,28 +64,36 @@ const sensorColumns: Column<SensorRow>[] = [
 ]
 
 function Sensors() {
-  const { data, isError } = useSensors()
+  const { data, isError, error } = useSensors()
 
   return (
     <Section
       title="Temperatures and fans"
       help="Too hot means that the value is above a limit of the sensor itself. A fan with 0 RPM is often just not connected."
     >
-      <LoadState loaded={data !== undefined} isError={isError} error="Failed to load the temperatures and fans.">
-        {data?.length === 0 ? (
-          <Text size="sm" c="dimmed">
-            VyOS reports no temperatures or fans. Virtual machines usually have none.
-          </Text>
-        ) : (
-          <DataTable
-            rows={data?.map((sensor, index) => ({ ...sensor, index })) ?? []}
-            rowKey={({ index }) => String(index)}
-            columns={sensorColumns}
-            badges={({ tooHot }) => tooHot && <Badge color="red">Too hot</Badge>}
-            empty=""
-          />
-        )}
-      </LoadState>
+      {isRefusedByVyOS(error) ? (
+        <Alert color="yellow" py="xs">
+          This version of VyOS refuses this command for its API. That is a bug of VyOS, and the app can't get around it.
+          Running <Code>sudo usermod -aG sudo root</Code> on the router makes it answer, but that changes the router
+          outside of its configuration.
+        </Alert>
+      ) : (
+        <LoadState loaded={data !== undefined} isError={isError} error="Failed to load the temperatures and fans.">
+          {data?.length === 0 ? (
+            <Text size="sm" c="dimmed">
+              VyOS reports no temperatures or fans. Virtual machines usually have none.
+            </Text>
+          ) : (
+            <DataTable
+              rows={data?.map((sensor, index) => ({ ...sensor, index })) ?? []}
+              rowKey={({ index }) => String(index)}
+              columns={sensorColumns}
+              badges={({ tooHot }) => tooHot && <Badge color="red">Too hot</Badge>}
+              empty=""
+            />
+          )}
+        </LoadState>
+      )}
     </Section>
   )
 }

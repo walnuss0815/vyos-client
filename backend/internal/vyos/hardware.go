@@ -140,8 +140,7 @@ func (c *Client) ShowSensors(ctx context.Context) ([]Sensor, error) {
 		}
 	}
 	if chip == "" {
-		// VyOS 2026.02 refuses the API here, with success. Say what came, so
-		// that the next case needs no guessing.
+		// Say what came, so that the next case needs no guessing.
 		first, _, _ := strings.Cut(strings.TrimSpace(out), "\n")
 		first = sensorNumber.ReplaceAllString(first, "#")
 		if len(first) > 80 {

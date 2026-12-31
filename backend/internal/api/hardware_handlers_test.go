@@ -132,3 +132,24 @@ func TestRoutes_VRF(t *testing.T) {
 		}
 	}
 }
+
+// VyOS 2026.02 answers a refused command with a success. The page can't help,
+// and each refresh would say the same, so it is logged once.
+func TestSensors_RefusedByVyOS(t *testing.T) {
+	e := newTestEnv(t)
+	var log bytes.Buffer
+	e.apiServer.Logger = slog.New(slog.NewTextHandler(&log, nil))
+	e.login(t)
+	e.fakeVyOS.ShowOutputs["environment sensors"] = "This account is not authorized to run this command\n"
+	for range 3 {
+		resp := e.doJSON(t, http.MethodGet, "/api/system/sensors", nil)
+		b, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if got := strings.TrimSpace(string(b)); resp.StatusCode != http.StatusNotImplemented || got != `{"error":"refused by vyos"}` {
+			t.Errorf("sensors = %d %s", resp.StatusCode, got)
+		}
+	}
+	if n := strings.Count(log.String(), "level=WARN"); n != 1 || strings.Contains(log.String(), "level=ERROR") {
+		t.Errorf("log has %d lines about it, want 1 and no error:\n%s", n, log.String())
+	}
+}

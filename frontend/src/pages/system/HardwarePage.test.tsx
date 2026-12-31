@@ -105,6 +105,17 @@ describe('temperatures and fans', () => {
       await screen.findByText('Real hardware')
       expect(count()).toBe(1)
     })
+
+    it('says that VyOS refuses it, and never asks again', async () => {
+      answer('sensors', { error: 'refused by vyos' }, 501)
+      renderWithProviders(<HardwarePage />)
+      await screen.findByText(/refuses this command for its API/)
+      expect(region('Temperatures and fans').getByText(/usermod -aG sudo root/)).toBeInTheDocument()
+      expect(screen.queryByText('Failed to load the temperatures and fans.')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+      await act(() => vi.advanceTimersByTimeAsync(120_000))
+      expect(count()).toBe(1)
+    })
   })
 })
 

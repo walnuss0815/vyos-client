@@ -549,6 +549,14 @@ func (s *Server) vyosError(action string, err error) (status int, message string
 		// The frontend looks for this text, see useLiveState.ts.
 		return http.StatusNotFound, "not configured"
 	}
+	if errors.Is(err, vyos.ErrRefused) {
+		// The frontend looks for this text, see isRefusedByVyOS in api.ts.
+		// Each refresh would say the same, so only the first is logged.
+		if _, logged := s.refusalsLogged.LoadOrStore(action, true); !logged {
+			s.Logger.Warn("vyos refuses the command for its API", "action", action, "error", err)
+		}
+		return http.StatusNotImplemented, "refused by vyos"
+	}
 	if errors.Is(err, vyos.ErrCommitRunning) {
 		s.Logger.Warn("vyos is busy with a commit", "action", action)
 		if configWriteActions[action] {
