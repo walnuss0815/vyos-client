@@ -2,17 +2,18 @@ name: E2E (real VyOS)
 
 # Runs the real-VyOS end-to-end suite (see e2e/README.md) against every
 # pinned VyOS build - the current rolling release plus the last 4 VyOS
-# Stream releases (e2e/vyos-versions.env) - one matrix job per build:
-# boots it under QEMU, bootstraps it over the serial console, and
-# drives the actual production vyos-client build against it with
-# Playwright. Deliberately NOT run on every push/PR (see ci.yml for
+# Stream releases (e2e/vyos-versions.env) - two matrix jobs per build, each
+# with half of the specs (e2e/second-half.txt): boots it under QEMU,
+# bootstraps it over the serial console, and drives the actual
+# production vyos-client build against it with Playwright. Deliberately NOT run on every push/PR (see ci.yml for
 # that) - booting 5 VMs is much slower than the unit/integration suite,
 # and this is meant to catch drift against real VyOS instances over
 # time, not gate every commit. Runs weekly and on demand only, not on
 # release tags: tags created with GITHUB_TOKEN do not start workflows.
-# Also compares the options that the tests set with earlier runs, and
-# collects the fields of the forms in the `fields` job, see "Parity with
-# VyOS versions" in e2e/README.md.
+# The `parity` job joins the options that both halves set, and compares
+# them with earlier runs. The `fields` job collects the fields of the forms
+# and compares them with the options that the suites covered, see "Parity
+# with VyOS versions" in e2e/README.md.
 
 on:
   schedule:
@@ -33,17 +34,19 @@ permissions:
 
 jobs:
   e2e:
-    name: Real-VyOS end-to-end (${{ matrix.version_key }})
+    name: Real-VyOS end-to-end (${{ matrix.version_key }}, half ${{ matrix.half }})
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     strategy:
       # No fail-fast: each pinned build is an independent, equally
       # interesting data point (e.g. "broken against stream-2 but fine
       # everywhere else" is exactly the kind of drift this suite exists
-      # to catch) - one failing shouldn't hide the others' results.
+      # to catch) - one failing shouldn't hide the others' results. The
+      # same goes for the halves of one build.
       fail-fast: false
       matrix:
         version_key: [rolling, stream-0, stream-1, stream-2, stream-3]
+        half: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -60,10 +63,10 @@ jobs:
             frontend/package-lock.json
             e2e/tests/package-lock.json
 
-      - name: Install QEMU, minisign, expect, 7z, unsquashfs
+      - name: Install QEMU, minisign, 7z, unsquashfs
         run: |
           sudo apt-get update
-          sudo apt-get install -y qemu-system-x86 qemu-utils minisign expect 7zip squashfs-tools
+          sudo apt-get install -y qemu-system-x86 qemu-utils minisign 7zip squashfs-tools
 
       - name: Ensure KVM is accessible
         run: |
@@ -77,6 +80,7 @@ jobs:
       - name: Run end-to-end suite
         env:
           VYOS_E2E_VERSION_KEY: ${{ matrix.version_key }}
+          VYOS_E2E_HALF: ${{ matrix.half }}
         run: e2e/run.sh
 
       # `overwrite` in all uploads, because a repeated job has the same names.
@@ -84,7 +88,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: e2e-playwright-results-${{ matrix.version_key }}
+          name: e2e-playwright-results-${{ matrix.version_key }}-${{ matrix.half }}
           path: |
             e2e/tests/playwright-report/
             e2e/tests/test-results/
@@ -92,6 +96,50 @@ jobs:
           retention-days: 14
           overwrite: true
           if-no-files-found: ignore
+
+      # What the `parity` job needs, with the paths below e2e/. The name
+      # doesn't start with `parity-`: the `fields` job downloads those.
+      - name: Upload the options of this half
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: halves-${{ matrix.version_key }}-${{ matrix.half }}
+          path: |
+            e2e/tests/logs/committed-${{ matrix.version_key }}-${{ matrix.half }}.txt
+            e2e/.cache/${{ matrix.version_key }}/options.json
+          include-hidden-files: true
+          retention-days: 14
+          overwrite: true
+          if-no-files-found: ignore
+
+  parity:
+    name: Tested options (${{ matrix.version_key }})
+    needs: e2e
+    # Also after a failed half: the list then says that it isn't complete.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        version_key: [rolling, stream-0, stream-1, stream-2, stream-3]
+    env:
+      VERSION_KEY: ${{ matrix.version_key }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 26
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: halves-${{ matrix.version_key }}-*
+          merge-multiple: true
+          path: e2e
+
+      - name: Join the lists of the halves
+        run: node e2e/parity/check.mjs join "$VERSION_KEY" >> "$GITHUB_STEP_SUMMARY"
 
       # What `check.mjs update` needs, with the paths below e2e/.
       - name: Upload the options of this version
@@ -108,13 +156,11 @@ jobs:
           if-no-files-found: ignore
 
       - name: Compare the tested options with earlier runs
-        env:
-          VERSION_KEY: ${{ matrix.version_key }}
         run: node e2e/parity/check.mjs run "$VERSION_KEY" >> "$GITHUB_STEP_SUMMARY"
 
   fields:
     name: Fields of the forms
-    needs: e2e
+    needs: parity
     # Also after a failed suite: it only needs the options of the versions.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest

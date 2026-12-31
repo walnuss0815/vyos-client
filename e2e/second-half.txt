@@ -1,0 +1,43 @@
+# The specs of the second half of the e2e run (VYOS_E2E_HALF=2 in run.sh), one
+# file name per line. The first half is all other specs, so that a new spec
+# is never left out. Keep both halves about equally long: the time of the
+# slowest of them is the time of the run. Move specs by the times in the
+# Playwright report of a run, not by count.
+container.spec.ts
+dashboard-hints.spec.ts
+dhcp-options.spec.ts
+diagnostics.spec.ts
+failover-routes.spec.ts
+firewall-chains.spec.ts
+high-availability.spec.ts
+interfaces-ports.spec.ts
+interfaces-pppoe.spec.ts
+interfaces.spec.ts
+interfaces-vrf.spec.ts
+load-balancing.spec.ts
+login.spec.ts
+masking.spec.ts
+missing-options.spec.ts
+nat-cgnat.spec.ts
+nat-options.spec.ts
+nat.spec.ts
+policy-routes.spec.ts
+policy.spec.ts
+routing-bgp-vrf.spec.ts
+routing-mpls.spec.ts
+routing-ospf.spec.ts
+safe-apply.spec.ts
+service-console-server.spec.ts
+service-dns-records.spec.ts
+service-mdns.spec.ts
+service-ntp-https.spec.ts
+service-ssh.spec.ts
+service-status.spec.ts
+service-webproxy.spec.ts
+static-routes.spec.ts
+system-more.spec.ts
+system-network.spec.ts
+system.spec.ts
+system-users.spec.ts
+vpn.spec.ts
+vpp.spec.ts

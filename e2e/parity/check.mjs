@@ -6,6 +6,10 @@
 //     Lists what changed since the previous version. Fails if that still
 //     had an option that the app has a field for: the app hides what the
 //     router lacks, so a function would disappear without a word.
+//   check.mjs join <key>
+//     Joins committed-<key>-1.txt and committed-<key>-2.txt, the lists of the
+//     two halves of the e2e specs, into committed-<key>.txt. That is complete
+//     only if both halves are.
 //   check.mjs run <key>
 //     Fails if the e2e run didn't commit an option that was tested on this
 //     version before.
@@ -27,7 +31,7 @@
 // each with the versions, because some tests skip steps on older ones: the tag
 // of a Stream release, or `rolling`, whose tag changes with each update.
 
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
@@ -458,6 +462,28 @@ function version(key, previousPath) {
   return { report: page(blocks), failed: lost.length > 0 }
 }
 
+/** The two halves of a run, written by `run.sh` with VYOS_E2E_HALF. A half that
+ * is absent or didn't finish makes the joined list incomplete. */
+function joinHalves(key) {
+  const directory = join(root, 'e2e/tests/logs')
+  mkdirSync(directory, { recursive: true })
+  const halves = [1, 2].map((half) => {
+    const file = join(directory, `committed-${key}-${half}.txt`)
+    const lines = existsSync(file) ? readLines(file) : []
+    return { half, complete: lines.at(-1) === 'complete', options: lines.filter((line) => line !== 'complete') }
+  })
+  const unfinished = halves.filter(({ complete }) => !complete)
+  const options = [...new Set(halves.flatMap(({ options }) => options))].sort()
+  writeFileSync(
+    join(directory, `committed-${key}.txt`),
+    [...options, ...(unfinished.length ? [] : ['complete'])].map((line) => `${line}\n`).join(''),
+  )
+  const text = unfinished.length
+    ? `The list isn't complete: half ${unfinished.map(({ half }) => half).join(' and ')} failed or stopped before its end, or left no list. Run it again on ${key}.`
+    : `Both halves are complete: ${options.length} options.`
+  return { report: page([`# Halves of the e2e tests on ${key}`, text]), failed: false }
+}
+
 function run(key) {
   const current = readVersion(key)
   const committed = readCommitted(join(root, 'e2e/tests/logs'), current)
@@ -587,6 +613,7 @@ function update(directory) {
 }
 
 const usage = `usage: check.mjs version <key> [previous-options.json]
+       check.mjs join <key>
        check.mjs run <key>
        check.mjs fields
        check.mjs changed <old vyos-versions.env>
@@ -595,6 +622,7 @@ const usage = `usage: check.mjs version <key> [previous-options.json]
 
 function main([command, target, previousPath]) {
   if (command === 'version' && keys.includes(target)) return version(target, previousPath)
+  if (command === 'join' && keys.includes(target)) return joinHalves(target)
   if (command === 'run' && keys.includes(target)) return run(target)
   if (command === 'fields') return fields()
   if (command === 'changed' && target) return changed(target)
