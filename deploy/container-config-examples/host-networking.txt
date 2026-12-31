@@ -14,9 +14,11 @@ set service https api rest
 set service https api keys id vyos-client key '<GENERATE-A-LONG-RANDOM-KEY>'
 
 # 2. Configure the container.
+# x-release-please-start-version
 #    VyOS doesn't pull the image on commit. Pull it first, in operational mode:
-#      add container image ghcr.io/walnuss0815/vyos-client:latest
-set container name vyos-client image 'ghcr.io/walnuss0815/vyos-client:latest'
+#      add container image ghcr.io/walnuss0815/vyos-client:2.11.0
+set container name vyos-client image 'ghcr.io/walnuss0815/vyos-client:2.11.0'
+# x-release-please-end
 set container name vyos-client allow-host-networks
 set container name vyos-client restart 'always'
 set container name vyos-client memory '256'

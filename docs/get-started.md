@@ -69,13 +69,12 @@ Each release is published as a container image at
 download. VyOS doesn't pull images on commit, so pull it first, in
 operational mode:
 
+<!-- x-release-please-start-version -->
 ```
-add container image ghcr.io/walnuss0815/vyos-client:latest
+add container image ghcr.io/walnuss0815/vyos-client:2.11.0
 show container image
 ```
-
-Use the tag `latest`, as here and in the examples below. It is always the
-newest release, and [an upgrade](#upgrade) then takes two commands.
+<!-- x-release-please-end -->
 
 ### Configure it
 
@@ -341,29 +340,15 @@ the history afterwards. VyOS accepts files of up to 1 MB by default.
 
 ## Upgrade
 
-Pull the newest release and restart the container, in operational mode:
-
-```
-update container image vyos-client
-restart container vyos-client
-```
-
-Here, `vyos-client` is the name of the container in the configuration. VyOS
-never does this by itself: until you run these commands, it keeps the image it
-has, also after a reboot. The
-[releases page](https://github.com/walnuss0815/vyos-client/releases) says what
-is new.
-
-### Go back to an older version
-
-If a new release causes problems, pull an older one by its number, without the
-`v` of the release:
+The [releases page](https://github.com/walnuss0815/vyos-client/releases) lists
+the versions and says what is new. Pull the new version by its number, without
+the `v` of the release, in operational mode:
 
 ```
 add container image ghcr.io/walnuss0815/vyos-client:<version>
 ```
 
-Then switch to it:
+Then set it as the image:
 
 ```
 configure
@@ -372,8 +357,8 @@ commit
 save
 ```
 
-The container stays on this version until you set the tag back to `latest` in
-the same way. Pull `latest` again before you do.
+If a new version causes problems, go back to the older one in the same way,
+with its number.
 
 ### Upgrade in the app
 
@@ -388,9 +373,7 @@ commit
 save
 ```
 
-The app restarts, so log in again. An upgrade on this page replaces `latest` in
-the configuration with the number of the new version, so the two commands above
-no longer find newer releases. Use one way or the other.
+The app restarts, so reload the page.
 
 ## Troubleshooting
 

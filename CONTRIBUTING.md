@@ -44,8 +44,10 @@ GitHub Release and the `CHANGELOG.md` entry, and the amd64 container
 image is built and pushed to GHCR with that version.
 
 The release PR is opened with the workflow token, so CI does not run
-on it. It only changes `CHANGELOG.md` and
-`.release-please-manifest.json`, and `main` gets CI after the merge.
+on it. It only changes `CHANGELOG.md`, `.release-please-manifest.json` and
+the version of the image in `docs/get-started.md` and in
+`host-networking.txt` and `bridge-networking.txt` in
+`deploy/container-config-examples/`, and `main` gets CI after the merge.
 
 ## Dependency updates
 
