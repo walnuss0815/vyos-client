@@ -73,12 +73,12 @@ func seedWireless(fake *testutil.FakeVyOS, elapsed func() time.Duration) {
 	}
 	fake.ShowFuncs["interfaces wireless wlan0 stations"] = func() string {
 		return stations(
-			[]string{"52:54:00:70:00:11", "-48", bytes(182.4e6, 900), "201443", bytes(2.1e9, 12000), "1610331"},
+			[]string{"3c:22:fb:70:00:11", "-48", bytes(182.4e6, 900), "201443", bytes(2.1e9, 12000), "1610331"},
 			[]string{"52:54:00:70:00:12", "-71", bytes(9.2e6, 40), "30118", bytes(44.8e6, 200), "51200"},
 		)
 	}
 	fake.ShowFuncs["interfaces wireless wlan1 stations"] = func() string {
-		return stations([]string{"52:54:00:90:00:21", "-79", bytes(1.2e6, 10), "4021", bytes(8.1e6, 60), "9120"})
+		return stations([]string{"d4:6e:0e:90:00:21", "-79", bytes(1.2e6, 10), "4021", bytes(8.1e6, 60), "9120"})
 	}
 
 	boot := time.Now().UTC().Add(-uptimeAtStart)

@@ -107,6 +107,20 @@ describe('WirelessPage', () => {
     expect(screen.queryByText(/shows no Wi-Fi interface/)).not.toBeInTheDocument()
   })
 
+  it('shows the vendor below the address of a device', async () => {
+    server.use(
+      http.get('/api/interfaces/wireless', () =>
+        HttpResponse.json({
+          interfaces: [
+            { name: 'wlan0', devices: [{ mac: 'b8:27:eb:00:00:01', vendor: 'Raspberry Pi Foundation', received: 1, sent: 2 }] },
+          ],
+        }),
+      ),
+    )
+    renderWithProviders(<WirelessPage />)
+    expect(await screen.findByRole('cell', { name: 'b8:27:eb:00:00:01 Raspberry Pi Foundation' })).toBeInTheDocument()
+  })
+
   it('claims nothing if the live state fails to load', async () => {
     server.use(http.get('/api/interfaces', () => HttpResponse.json({ error: 'x' }, { status: 502 })))
     renderWithProviders(<WirelessPage />)

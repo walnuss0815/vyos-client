@@ -14,7 +14,7 @@ func seedNeighbors(fake *testutil.FakeVyOS) {
 	fake.ShowOutputs["arp"] = formatTabulateTable(headers, [][]string{
 		{"192.168.1.50", "eth1", "52:54:00:11:22:33", "REACHABLE"},
 		{"192.168.1.77", "eth1", "", "FAILED"},
-		{"203.0.113.1", "eth0", "52:54:00:99:00:01", "REACHABLE"},
+		{"203.0.113.1", "eth0", "f0:9f:c2:99:00:01", "REACHABLE"},
 		{"192.168.1.10", "eth1", "02:00:00:12:34:57", "PERMANENT"},
 		{"172.20.0.2", "pod-web", "8e:3f:11:00:00:02", "STALE"},
 		{"192.168.1.20", "eth1", "02:00:00:12:34:56", "DELAY"},
@@ -54,17 +54,17 @@ func seedDHCPv6Leases(fake *testutil.FakeVyOS, elapsed func() time.Duration) {
 		const (
 			nas      = "00:01:00:01:2a:bc:de:f0:02:00:00:12:34:57"
 			laptop   = "00:01:00:01:2b:11:22:33:52:54:00:11:22:33"
-			hamburg  = "00:01:00:01:2c:44:55:66:52:54:00:30:01:01"
+			hamburg  = "00:01:00:01:2c:44:55:66:f0:9f:c2:30:01:01"
 			bremen   = "00:03:00:01:52:54:00:30:01:02"
 			wildcard = "00:04:5a:1c:77:20:91:3e:4f:00:8d:21:6b:0c:55:e1:32:09"
 		)
 		return table(
 			lease("fd00:1234:5678::10", "02:00:00:12:34:57", "LAN", "nas", "IA_NA", nas, 12*time.Minute),
 			lease("fd00:1234:5678::100", "52:54:00:11:22:33", "LAN", "laptop-anna", "IA_NA", laptop, 31*time.Minute),
-			lease("fd00:1234:5678::1a0", "52:54:00:44:55:66", "LAN", "-", "IA_NA", wildcard, 44*time.Minute),
+			lease("fd00:1234:5678::1a0", "d4:6e:0e:44:55:66", "LAN", "-", "IA_NA", wildcard, 44*time.Minute),
 			lease("fd00:1234:5678:50::9c1", "52:54:00:50:00:00", "GUESTS", "guest-1", "IA_NA", "00:03:00:01:52:54:00:50:00:00", 3*time.Minute),
-			lease("fd00:1234:5678:30::1000", "52:54:00:30:01:01", "ROUTERS", "hamburg", "IA_NA", hamburg, 20*time.Minute),
-			lease("fd00:1234:9000::/56", "52:54:00:30:01:01", "ROUTERS", "hamburg", "IA_PD", hamburg, 20*time.Minute),
+			lease("fd00:1234:5678:30::1000", "f0:9f:c2:30:01:01", "ROUTERS", "hamburg", "IA_NA", hamburg, 20*time.Minute),
+			lease("fd00:1234:9000::/56", "f0:9f:c2:30:01:01", "ROUTERS", "hamburg", "IA_PD", hamburg, 20*time.Minute),
 			lease("fd00:1234:9000:100::/56", "-", "ROUTERS", "-", "IA_PD", bremen, 55*time.Minute),
 		)
 	}

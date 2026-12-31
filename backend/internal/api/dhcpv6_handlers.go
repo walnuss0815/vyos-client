@@ -23,5 +23,9 @@ func (s *Server) handleDHCPv6Leases(w http.ResponseWriter, r *http.Request) {
 		s.handleVyOSError(w, "fetching the DHCPv6 leases", err)
 		return
 	}
+	for i := range leases {
+		// A DUID has no vendor, Lookup only knows MAC addresses.
+		leases[i].Vendor = s.Options.Vendor(leases[i].Device)
+	}
 	writeJSON(w, http.StatusOK, dhcpv6LeasesResponse{Leases: leases})
 }

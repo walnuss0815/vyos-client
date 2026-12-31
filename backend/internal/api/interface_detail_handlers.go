@@ -69,6 +69,9 @@ func (s *Server) handleBridgeMACs(w http.ResponseWriter, r *http.Request) {
 			s.handleVyOSError(w, "fetching the MAC addresses of the bridges", err)
 			return
 		}
+		for i := range found {
+			found[i].Vendor = s.Options.Vendor(found[i].MACAddress)
+		}
 		macs = append(macs, found...)
 	}
 	writeJSON(w, http.StatusOK, bridgeMACsResponse{MACs: macs})
@@ -138,6 +141,9 @@ func (s *Server) handleWireless(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			s.handleVyOSError(w, "fetching the Wi-Fi devices", err)
 			return
+		}
+		for i := range devices {
+			devices[i].Vendor = s.Options.Vendor(devices[i].MAC)
 		}
 		networks = append(networks, vyos.WirelessNetwork{Name: iface.Name, Devices: devices})
 	}

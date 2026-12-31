@@ -5,6 +5,7 @@ import type { Column } from '../../components/DataTable'
 import FormDrawer from '../../components/FormDrawer'
 import LoadError from '../../components/LoadError'
 import LoadState from '../../components/LoadState'
+import MacAddress from '../../components/MacAddress'
 import QueuedBadge from '../../components/QueuedBadge'
 import RefreshControl from '../../components/RefreshControl'
 import RowAction from '../../components/RowAction'
@@ -50,7 +51,7 @@ const columns: Column<DHCPLease>[] = [
   },
   {
     label: 'MAC address',
-    render: (lease) => lease.macAddress,
+    render: (lease) => lease.macAddress && <MacAddress mac={lease.macAddress} vendor={lease.vendor} />,
     compare: (a, b) => compareStrings(a.macAddress, b.macAddress),
     mono: true,
   },
@@ -158,8 +159,8 @@ export default function DhcpLeasesPage() {
           columns={columns}
           badges={badges}
           actions={actions}
-          filterBy={({ ipAddress, hostname, macAddress }) => [ipAddress, hostname, macAddress]}
-          filterPlaceholder="Part of an address, host name or MAC address"
+          filterBy={({ ipAddress, hostname, macAddress, vendor }) => [ipAddress, hostname, macAddress, vendor ?? '']}
+          filterPlaceholder="Part of an address, host name, MAC address or vendor"
           empty={isRunning ? 'No leases yet.' : `The DHCP server${vrf && ` of VRF ${vrf}`} is not running.`}
         />
       </LoadState>

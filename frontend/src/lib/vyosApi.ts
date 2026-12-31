@@ -441,6 +441,8 @@ export function getDhcpClientLeases(): Promise<{ leases: DhcpClientLease[] }> {
 /** A device behind a port of a bridge. */
 export interface BridgeMac {
   macAddress: string
+  /** Absent if unknown, or "Private address" if the device chose the address itself. */
+  vendor?: string
   port: string
   bridge: string
 }
@@ -493,6 +495,8 @@ export function getKernelRoutes(vrf: string): Promise<{ routes: KernelRoute[] }>
 export interface DHCPLease {
   ipAddress: string
   macAddress: string
+  /** See BridgeMac. */
+  vendor?: string
   state: string
   leaseStart: string
   leaseEnd: string
@@ -528,6 +532,8 @@ export interface Dhcpv6Lease {
   hostname: string
   /** The MAC address, or the DUID if VyOS doesn't know it. */
   device: string
+  /** Of the MAC address, see BridgeMac. Absent for a DUID. */
+  vendor?: string
   duid: string
   state: string
   remaining: string
@@ -543,6 +549,8 @@ export interface Neighbor {
   interface: string
   /** Empty if the device doesn't answer. */
   macAddress: string
+  /** See BridgeMac. */
+  vendor?: string
   /** As the kernel calls it, such as "STALE", or several with commas. */
   state: string
 }
@@ -838,6 +846,8 @@ export function getWireguardStatus(): Promise<{ interfaces: WireguardStatus[] }>
  * the numbers are as the router sees it, in bytes. */
 export interface WirelessDevice {
   mac: string
+  /** See BridgeMac. */
+  vendor?: string
   /** In dBm. Absent if the card doesn't tell. */
   signal?: number
   received: number

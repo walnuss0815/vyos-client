@@ -7,6 +7,7 @@ import FixedArpEntries, { FixedArpForm, type ArpForm } from '../../components/in
 import NeighborProxies from '../../components/interfaces/NeighborProxies'
 import LoadError from '../../components/LoadError'
 import LoadState from '../../components/LoadState'
+import MacAddress from '../../components/MacAddress'
 import RefreshControl from '../../components/RefreshControl'
 import QueuedBadge from '../../components/QueuedBadge'
 import RowAction from '../../components/RowAction'
@@ -56,7 +57,7 @@ const columns: Column<Row>[] = [
   },
   {
     label: 'MAC address',
-    render: ({ macAddress }) => macAddress,
+    render: ({ macAddress, vendor }) => macAddress && <MacAddress mac={macAddress} vendor={vendor} />,
     compare: (a, b) => compareStrings(a.macAddress, b.macAddress),
     mono: true,
   },
@@ -70,7 +71,7 @@ const columns: Column<Row>[] = [
 const macColumns: Column<BridgeMac>[] = [
   {
     label: 'MAC address',
-    render: ({ macAddress }) => macAddress,
+    render: ({ macAddress, vendor }) => <MacAddress mac={macAddress} vendor={vendor} />,
     compare: (a, b) => compareStrings(a.macAddress, b.macAddress),
     mono: true,
   },
@@ -180,9 +181,9 @@ export default function NeighborsPage() {
             rows={rows}
             rowKey={(neighbor) => `${neighbor.address} ${neighbor.interface}`}
             columns={columns}
-            texts={(neighbor) => [neighbor.address, neighbor.macAddress, neighbor.interface]}
+            texts={(neighbor) => [neighbor.address, neighbor.macAddress, neighbor.vendor ?? '', neighbor.interface]}
             kind={['neighbor', 'neighbors']}
-            placeholder="Part of an address, MAC address or interface"
+            placeholder="Part of an address, MAC address, vendor or interface"
             badges={(neighbor) => {
               const queued = fixedOf(neighbor)?.queued
               return (
@@ -221,9 +222,9 @@ function BridgeDevices() {
           rows={data?.macs ?? []}
           rowKey={({ macAddress, port }) => `${macAddress} ${port}`}
           columns={macColumns}
-          texts={({ macAddress, port, bridge }) => [macAddress, port, bridge]}
+          texts={({ macAddress, vendor, port, bridge }) => [macAddress, vendor ?? '', port, bridge]}
           kind={['device', 'devices']}
-          placeholder="Part of a MAC address, port or bridge"
+          placeholder="Part of a MAC address, vendor, port or bridge"
         />
       </LoadState>
     </Section>

@@ -17,6 +17,8 @@ type DHCPv6Lease struct {
 	Hostname string `json:"hostname"`
 	// Device is the MAC address, or the DUID if VyOS doesn't know it.
 	Device string `json:"device"`
+	// Vendor is set by the API from the list of vendors, only for a MAC address.
+	Vendor string `json:"vendor,omitempty"`
 	// DUID identifies the device in a reservation, unlike the MAC address also
 	// if it uses several network cards.
 	DUID      string `json:"duid"`

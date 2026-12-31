@@ -12,6 +12,7 @@ import (
 type dhcpLeaseResponse struct {
 	IPAddress  string `json:"ipAddress"`
 	MACAddress string `json:"macAddress"`
+	Vendor     string `json:"vendor,omitempty"`
 	State      string `json:"state"`
 	LeaseStart string `json:"leaseStart"`
 	LeaseEnd   string `json:"leaseEnd"`
@@ -64,6 +65,7 @@ func (s *Server) handleDHCPLeases(w http.ResponseWriter, r *http.Request) {
 		out = append(out, dhcpLeaseResponse{
 			IPAddress:  l.IPAddress,
 			MACAddress: l.MACAddress,
+			Vendor:     s.Options.Vendor(l.MACAddress),
 			State:      l.State,
 			LeaseStart: l.LeaseStart,
 			LeaseEnd:   l.LeaseEnd,

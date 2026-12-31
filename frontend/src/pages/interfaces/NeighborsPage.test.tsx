@@ -68,6 +68,29 @@ it('shows the first 200, and finds the others by address, MAC address or interfa
   expect(screen.getByText('No neighbor matches the filter.')).toBeInTheDocument()
 })
 
+it('shows the vendor below the MAC address as text, and finds it with the filter', async () => {
+  load(
+    'ipv4',
+    neighbor('192.0.2.1', 'REACHABLE', { macAddress: 'b8:27:eb:00:00:01', vendor: 'Raspberry <b>Pi</b>' }),
+    neighbor('192.0.2.2', 'REACHABLE', { vendor: 'Private address' }),
+    neighbor('192.0.2.3'),
+    neighbor('192.0.2.4', 'FAILED', { macAddress: '' }),
+  )
+  renderWithProviders(<NeighborsPage />)
+  await screen.findByText('4 neighbors')
+  expect(rows()).toEqual([
+    '192.0.2.1 eth1 b8:27:eb:00:00:01Raspberry <b>Pi</b> Reachable',
+    '192.0.2.2 eth1 52:54:00:00:02:01Private address Reachable',
+    '192.0.2.3 eth1 52:54:00:00:02:01 Reachable',
+    '192.0.2.4 eth1  No answer',
+  ])
+  expect(document.querySelector('b')).toBeNull()
+  await fill(filter(), 'raspberry')
+  expect(rows()).toEqual(['192.0.2.1 eth1 b8:27:eb:00:00:01Raspberry <b>Pi</b> Reachable'])
+  await fill(filter(), 'private')
+  expect(rows()).toEqual(['192.0.2.2 eth1 52:54:00:00:02:01Private address Reachable'])
+})
+
 it.each([
   ['ipv4', 'IPv4', '2001:db8::1'],
   ['ipv6', 'IPv6', '192.0.2.1'],
@@ -116,6 +139,27 @@ describe('devices behind bridge ports', () => {
     expect(shown()).toEqual(['52:54:00:00:02:01eth1br0', '52:54:00:00:02:02eth2br0'])
     await fill(devices.getByRole('searchbox', { name: 'Filter' }), 'eth2')
     expect(shown()).toEqual(['52:54:00:00:02:02eth2br0'])
+  })
+
+  it('shows the vendor of a device, and finds it', async () => {
+    loadInterfaces('br0')
+    server.use(
+      http.get('/api/bridges/macs', () =>
+        HttpResponse.json({
+          macs: [
+            { macAddress: 'b8:27:eb:00:00:01', vendor: 'Raspberry Pi Foundation', port: 'eth1', bridge: 'br0' },
+            { macAddress: '52:54:00:00:02:02', port: 'eth2', bridge: 'br0' },
+          ],
+        }),
+      ),
+    )
+    renderWithProviders(<NeighborsPage />)
+    const devices = within(await section())
+    await devices.findByText('2 devices')
+    const shown = () => devices.getAllByRole('row').slice(1).map((row) => row.textContent)
+    expect(shown()).toEqual(['52:54:00:00:02:02eth2br0', 'b8:27:eb:00:00:01Raspberry Pi Foundationeth1br0'])
+    await fill(devices.getByRole('searchbox', { name: 'Filter' }), 'raspberry')
+    expect(shown()).toEqual(['b8:27:eb:00:00:01Raspberry Pi Foundationeth1br0'])
   })
 
   it('is not there without one, also not for networks of containers', async () => {

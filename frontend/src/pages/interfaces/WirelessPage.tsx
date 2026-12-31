@@ -8,6 +8,7 @@ import InterfaceCards, { type InterfaceType } from '../../components/interfaces/
 import { WirelessFields, WirelessOptions } from '../../components/interfaces/WirelessFields'
 import LoadError from '../../components/LoadError'
 import LoadState from '../../components/LoadState'
+import MacAddress from '../../components/MacAddress'
 import SelectField from '../../components/SelectField'
 import SettingsForm from '../../components/SettingsForm'
 import { useInterfaces } from '../../hooks/useInterfaces'
@@ -35,7 +36,7 @@ import {
 } from '../../lib/wirelessForm'
 
 const deviceColumns: Column<WirelessDevice>[] = [
-  { label: 'Connected device', render: ({ mac }) => mac, mono: true },
+  { label: 'Connected device', render: ({ mac, vendor }) => <MacAddress mac={mac} vendor={vendor} />, mono: true },
   { label: 'Signal', render: ({ signal }) => signal !== undefined && `${signal} dBm, ${signalQuality(signal)}` },
   { label: 'Received', render: ({ received }) => formatBytes(received), mono: true },
   { label: 'Sent', render: ({ sent }) => formatBytes(sent), mono: true },
