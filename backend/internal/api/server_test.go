@@ -236,6 +236,10 @@ func TestLogin_WrongPassword(t *testing.T) {
 func TestLogin_RateLimitedAfterMaxFailedAttempts(t *testing.T) {
 	e := newTestEnv(t)
 	body, _ := json.Marshal(map[string]string{"username": "admin", "password": "wrong"})
+	// The lock stays for the whole test, however slow the machine is: the
+	// default 1 s can end before the next request. MaxAttempts stays 5.
+	e.apiServer.Limiter.BaseDelay = time.Hour
+	e.apiServer.Limiter.MaxDelay = time.Hour
 
 	// LoginLimiter's default MaxAttempts is 5; the 6th failed attempt
 	// from the same source should be rate-limited rather than
