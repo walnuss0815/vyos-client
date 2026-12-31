@@ -33,12 +33,11 @@
             # --- Real-VyOS end-to-end testing (see e2e/README.md) ---
             qemu
             minisign # verify VyOS nightly build signatures
-            expect # serial console automation for VM bootstrap
             openssl # random API key/password for the VM, test certificates
             playwright-driver # e2e/tests' browser - see PLAYWRIGHT_BROWSERS_PATH below
             p7zip # e2e/list-options.sh: reads the ISO
             squashfsTools # e2e/list-options.sh: reads the image inside it
-            python3 # e2e/parity/extract.py
+            python3 # e2e/console.py, e2e/parity/extract.py
 
             # --- Misc ---
             jq

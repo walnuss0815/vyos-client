@@ -89,9 +89,13 @@ older Stream release doesn't get hidden by rolling passing fine.
    version-key's verified ISO separately under `e2e/.cache/<version-key>/`
    (gitignored) and skips re-downloading on a subsequent run for the
    same pinned tag.
-3. **`bootstrap.exp`** boots the verified ISO under QEMU in live mode
-   (no install-to-disk needed for an ephemeral test VM) and drives the
-   **serial console** with `expect` - not SSH, matching this app's own
+3. **`lib.sh`** and **`console.py`**: `lib.sh` (sourced by `run.sh` and
+   `dev-vm.sh`) boots the verified ISO under QEMU in live mode
+   (no install-to-disk needed for an ephemeral test VM) as a daemon
+   with its serial port on a unix socket, and `console.py` drives the
+   **serial console** over that socket - plain Python sockets, no
+   pseudo-terminal (`expect` needs one, and some sandboxes deny
+   `/dev/ptmx`) - not SSH, matching this app's own
    REST-only/no-SSH design constraint, and it's also simply how you
    have to interact with a VM that has no network access configured
    yet. It logs in with the live-ISO's default `vyos`/`vyos`
@@ -107,7 +111,7 @@ older Stream release doesn't get hidden by rolling passing fine.
    history for the transcript) — the ~20s boot time, the
    `vyos@vyos:~$ ` / `vyos@vyos# ` prompts, and the DHCP-provided
    `10.0.2.15` address are all real observed behavior, not assumptions.
-4. **`run.sh`** orchestrates the whole run: calls the two scripts
+4. **`run.sh`** orchestrates the whole run, on free ports of the host: calls the two scripts
    above (defaulting to `rolling`, or whichever `VYOS_E2E_VERSION_KEY`
    is set to - the CI matrix sets this explicitly per job), waits for
    the VyOS REST API to become reachable, builds VyOS Client's real
@@ -248,7 +252,7 @@ pipeline itself:
 - **`AUTH_MODE=vyos-users` login against a real VyOS-hashed password**
   (`login.spec.ts`): the app under test runs with `AUTH_MODE` left at
   its default (`vyos-users`, not `static`) - login succeeds with the
-  real `system login user` account bootstrap.exp created, whose
+  real `system login user` account `console.py bootstrap` created, whose
   password VyOS itself hashed into a real `$6$...` `encrypted-password`
   on commit (not a value this project's own code produced), verified
   end to end through the backend's `github.com/GehirnInc/crypt`-based
@@ -468,21 +472,51 @@ nix develop
 e2e/run.sh
 ```
 
-For iterating on one spec at a time against a single long-lived VM
-(much faster than rebooting per spec - `dev-vm.sh` builds and starts
-VyOS Client once, leaves both running in the background):
+For iterating, `dev-vm.sh` is the one tool for test routers. `start` boots a
+router, builds and starts the app against it and leaves both running (much
+faster than rebooting per spec). Everything is per worktree: the state is in
+`e2e/.cache/dev-vm.env` (mode 600, it has the API key and the password), and
+the ports are free ones of the moment, so each worktree can have its own
+routers at the same time.
 
 ```sh
 nix develop
 e2e/dev-vm.sh start
-source e2e/.cache/dev-vm.env && cd e2e/tests && npx playwright test specs/firewall.spec.ts
-npx playwright test specs/nat.spec.ts   # same VM, no reboot
-cd ../.. && e2e/dev-vm.sh stop
+e2e/dev-vm.sh test firewall nat        # Playwright, for specs whose path matches
+e2e/dev-vm.sh cmd 'ip -br a'           # a shell command on the router
+e2e/dev-vm.sh status
+e2e/dev-vm.sh stop                     # stops the routers and the app, also after a failed start
 ```
 
-Both default to the pinned `rolling` build; set `VYOS_E2E_VERSION_KEY`
-to `stream-0` .. `stream-3` to run against one of the pinned Stream
-releases instead (e.g. to reproduce a CI matrix failure locally):
+- `test <spec...>` runs `playwright test` with the arguments, with the
+  variables of the state file set. Run `npm ci` in `e2e/tests` once.
+- `cmd <command>` runs the command (or the script on stdin) on the router
+  as the user `vyos`, which has `sudo`, over the serial console. It prints the
+  output and ends with the exit status of the command. Operational commands
+  need `/opt/vyatta/bin/vyatta-op-cmd-wrapper show ...`. Calls take turns.
+  Output of the console, such as kernel messages, can show up in it. A
+  command that runs longer than `VYOS_E2E_CMD_TIMEOUT` seconds (default 120),
+  or that you interrupt with Ctrl-C, is stopped on the router. `cmd` prints
+  the output so far and ends with 124 (timeout) or 130 (interrupted).
+- `start --second` boots a second router, `cmd --second` runs a command on
+  it, `stop --second` stops only that one. Start the first router first. Both
+  have a fourth network card (`eth3`), joined by a socket of the host and
+  separate from the one of the API: `192.168.77.1/24` on the first,
+  `192.168.77.2/24` on the second, so they reach each other at once. The second
+  router has no app. It boots the version of the first, or
+  `VYOS_E2E_VERSION_KEY` if set, so the routers can run different versions.
+  After `start --second`, the state of the second router is in
+  `e2e/.cache/dev-vm-second.env`, which sets `E2E_SECOND_VYOS_API_URL` and
+  `E2E_SECOND_VYOS_API_KEY` for `test` (the spec can't open the app of the
+  second router).
+- The routers have two more cards for specs: `eth1` and `eth2` (nothing
+  connected) next to `eth0`, which carries the API. Only `dev-vm.sh` adds
+  `eth3`.
+
+Both `run.sh` and `dev-vm.sh` default to the pinned `rolling` build; set
+`VYOS_E2E_VERSION_KEY` to `stream-0` .. `stream-3` to run against one of the
+pinned Stream releases instead (e.g. to reproduce a CI matrix failure
+locally):
 
 ```sh
 VYOS_E2E_VERSION_KEY=stream-2 e2e/dev-vm.sh start
@@ -492,7 +526,12 @@ Both need `/dev/kvm` (present on GitHub-hosted Actions runners and most
 Linux dev machines with virtualization enabled in firmware; not
 available in a container without `--device /dev/kvm` or similar, and
 not available at all on non-Linux hosts without a nested-virtualization
-setup this repo doesn't attempt to support). On a memory-constrained
+setup this repo doesn't attempt to support). `VYOS_E2E_QEMU_ACCEL=tcg`
+boots without KVM, many times slower: raise `VYOS_E2E_CONSOLE_TIMEOUT` (seconds
+for each step of the setup, default 180) to 900 or more. The same applies on a
+host with a high load. A host that sets `LD_LIBRARY_PATH` can keep the
+dev shell's QEMU from starting: run the script with `env -u LD_LIBRARY_PATH`.
+On a memory-constrained
 host running many other things at once, QEMU can be OOM-killed
 mid-suite - if a run dies with `connection refused` errors partway
 through with no VyOS-side error message, that's almost certainly what

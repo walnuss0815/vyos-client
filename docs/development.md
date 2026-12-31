@@ -3,7 +3,7 @@
 ## Prerequisites
 
 The repository ships a [Nix flake](../flake.nix) with everything needed:
-Go, Node.js, `golangci-lint`, `qemu`/`minisign`/`expect`/
+Go, Node.js, `golangci-lint`, `qemu`/`minisign`/
 `playwright-driver` (for the real-VyOS end-to-end suite, see
 [../e2e/README.md](../e2e/README.md)), `actionlint`, and `shellcheck`.
 
