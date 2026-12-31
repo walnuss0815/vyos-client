@@ -3,7 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { expect, request, test, type Locator, type Page } from '@playwright/test'
 
 /** The app allows 50 commits per user in 5 minutes. The specs share them
- * between the two users that bootstrap.exp creates. */
+ * between the two users that the bootstrap creates. */
 function specUser(): string {
   const user = process.env.E2E_UI_ADMIN_USER ?? 'e2elogin'
   const sum = [...path.basename(test.info().file)].reduce((acc, c) => acc + c.charCodeAt(0), 0)
@@ -12,7 +12,7 @@ function specUser(): string {
 
 /** Logs in with the credentials run.sh configured
  * (E2E_UI_ADMIN_USER/E2E_UI_ADMIN_PASSWORD - a real `system login
- * user` account bootstrap.exp creates on the VM itself, with a
+ * user` account the bootstrap creates on the VM itself, with a
  * genuinely VyOS-hashed password, exercising AUTH_MODE=vyos-users
  * end to end), waiting for the redirect to the Dashboard that
  * confirms success. */
