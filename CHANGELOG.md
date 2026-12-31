@@ -1,5 +1,64 @@
 # Changelog
 
+## [2.11.0](https://github.com/walnuss0815/vyos-client/compare/v2.10.0...v2.11.0) (2026-12-31)
+
+
+### Features
+
+* **api:** list the options of the router ([474e116](https://github.com/walnuss0815/vyos-client/commit/474e1169bfc6871951de21bb2f2c014ef6867c65))
+* **policy:** add access lists and more matches ([14f7d81](https://github.com/walnuss0815/vyos-client/commit/14f7d813d10cf4c2845d2cce59e706e3a3f7dbe9))
+* **routing:** add all options of BGP ([dfd0a1d](https://github.com/walnuss0815/vyos-client/commit/dfd0a1df3f0837c7333cc5d2cf8673fa483820dc))
+* **routing:** add all options of OSPF ([0e2b67f](https://github.com/walnuss0815/vyos-client/commit/0e2b67f8e28f74961f6933dd69362336cec3151a))
+* **routing:** add BFD, fixed ARP and IGMP proxy ([c478595](https://github.com/walnuss0815/vyos-client/commit/c478595247ece5ff929c153b0779c818b3aebc63))
+* **routing:** add BGP of VRFs and other families ([7ef3585](https://github.com/walnuss0815/vyos-client/commit/7ef35853623e8e3cb7c6fe658c078f222a60d506))
+* **routing:** add failover and routes of a VRF ([b4b0aca](https://github.com/walnuss0815/vyos-client/commit/b4b0aca0f2b528731941db5535b4f3ae97d74cb5))
+* **routing:** add IS-IS and OpenFabric ([863bdde](https://github.com/walnuss0815/vyos-client/commit/863bddeccedb6faaeaa2119d34822f3629e99c6a))
+* **routing:** add MPLS and segment routing ([c5a4dd1](https://github.com/walnuss0815/vyos-client/commit/c5a4dd113c9835c23ed319f11840ec16f1b7d797))
+* **routing:** add PIM for IPv4 and IPv6 ([5cbccc9](https://github.com/walnuss0815/vyos-client/commit/5cbccc9689a381ff38994cb9e0af2aaada6e0a1f))
+* **routing:** add RIP, Babel and RPKI ([037760d](https://github.com/walnuss0815/vyos-client/commit/037760d474e3ffb886af0eebc5a01134cd71bd70))
+* **service:** add the DHCP server of a VRF ([ac82500](https://github.com/walnuss0815/vyos-client/commit/ac825003710397148e3e51104b3608d973e7fd67))
+* **service:** add the DHCPv6 server of a VRF ([888b86f](https://github.com/walnuss0815/vyos-client/commit/888b86f068e9ae7c7f693c049544f38594062962))
+* **ui:** hide fields that the router lacks ([cfdb001](https://github.com/walnuss0815/vyos-client/commit/cfdb001f8821352cae8c38fcf7f006d3fbf70606))
+* **ui:** hide pages that the router lacks ([69c2b4e](https://github.com/walnuss0815/vyos-client/commit/69c2b4ea7e72903057c48935adfad47f283dbea6))
+* **ui:** hide what the router lacks in routing ([cd1106d](https://github.com/walnuss0815/vyos-client/commit/cd1106d1be14d7f40509ea3376ca5e312b0f83ae))
+* **ui:** hide what the router lacks in services ([d3fd3c9](https://github.com/walnuss0815/vyos-client/commit/d3fd3c94b6c97f895d0f47f84b74a78c0d541383))
+* **ui:** hide what the router lacks in traffic ([0bf06f5](https://github.com/walnuss0815/vyos-client/commit/0bf06f5e1e3ffc342bb5b9f82d64540e637ffb51))
+* **ui:** know the options of the router ([b6f15aa](https://github.com/walnuss0815/vyos-client/commit/b6f15aab1d461f5ae13e38bb1fb3dda586aa4e9c))
+
+
+### Bug Fixes
+
+* **api:** restore the revision that was chosen ([d371988](https://github.com/walnuss0815/vyos-client/commit/d371988c11749072dd846fb33034144e0e40a165))
+* **api:** send no reads while a commit runs ([e96d5d8](https://github.com/walnuss0815/vyos-client/commit/e96d5d885b36f8350980b4336ff1d6e08dc20b0a))
+* **e2e:** drop the old option list before a run ([82cb884](https://github.com/walnuss0815/vyos-client/commit/82cb88418ee1ca0419e42008c726b25ee4a48b56))
+* **e2e:** list VRF options under their area ([95de62d](https://github.com/walnuss0815/vyos-client/commit/95de62dfef4d9e5cba426e3e37117efe1ae78c1a))
+* **e2e:** name tested versions by their release ([3396e9e](https://github.com/walnuss0815/vyos-client/commit/3396e9ed546e813645f8b3cbdae537a2f2dc8806))
+* **routing:** check and warn more in BGP ([953a759](https://github.com/walnuss0815/vyos-client/commit/953a7598839bec1d2e03ad81ad36faedf9fb90cc))
+* **routing:** check and warn more in OSPF ([c46b6d5](https://github.com/walnuss0815/vyos-client/commit/c46b6d586501855e761ccce48facad870ed214d3))
+* **routing:** check BGP families and VRFs better ([336cb4b](https://github.com/walnuss0815/vyos-client/commit/336cb4b6ccf90205c3e67176dcc0864423beb1fe))
+* **routing:** name all changes that end LDP ([e3d5c00](https://github.com/walnuss0815/vyos-client/commit/e3d5c00a6946ec318316fd1458ab37e744dab19c))
+* **routing:** say how to protect SRv6 segments ([a16492e](https://github.com/walnuss0815/vyos-client/commit/a16492e74eb459c991bba5cd0ef012da4d4d2b4f))
+* **routing:** say what stays active in a VRF ([ebbce35](https://github.com/walnuss0815/vyos-client/commit/ebbce359b3a175c2c1d64cce3f826eee423eefd1))
+* **routing:** warn about labels of VPN networks ([d851618](https://github.com/walnuss0815/vyos-client/commit/d851618a0dd365ca065b1b4a6da5f11df43f61f6))
+* **routing:** warn about the password of an area ([7bab1c9](https://github.com/walnuss0815/vyos-client/commit/7bab1c94178ef6563ebcd87f159f3c49fc8f1564))
+* **routing:** warn and read more reliably ([3f4ce9a](https://github.com/walnuss0815/vyos-client/commit/3f4ce9a203320ecce791de35423193e03f6d6979))
+* **routing:** warn before access is lost ([1c75cc1](https://github.com/walnuss0815/vyos-client/commit/1c75cc173aa30342f4b3021fa8225b0ae0e16059))
+* **routing:** warn before keys cut off neighbors ([6268c3f](https://github.com/walnuss0815/vyos-client/commit/6268c3fe20425e3e698ef2422617aed82e4d7133))
+* **routing:** warn before LDP sessions end ([58ed7b3](https://github.com/walnuss0815/vyos-client/commit/58ed7b340ecd0bdff1064419e9cc11c51b0520bf))
+* **routing:** warn only when something is lost ([4f4020f](https://github.com/walnuss0815/vyos-client/commit/4f4020f78c4b1245e896f8194168bd98f9b92ab6))
+* **service:** give better advice on DHCPv6 ([a2ba5f7](https://github.com/walnuss0815/vyos-client/commit/a2ba5f75c080c5278c94f186a38ec21f2883dd33))
+* **ui:** forget the input of fields that vanish ([fbc007f](https://github.com/walnuss0815/vyos-client/commit/fbc007f85ff1d9511568ef8843c2daa45960473f))
+* **ui:** use the names that the router knows ([b1c41e1](https://github.com/walnuss0815/vyos-client/commit/b1c41e12fa868175afe600de2aa4dbfd82375c16))
+
+
+### Documentation
+
+* correct two notes on tests and VPN ([357131f](https://github.com/walnuss0815/vyos-client/commit/357131fd498e6c8a1b3ce111fa7ae14adb214581))
+* explain the parity with VyOS versions ([d87829b](https://github.com/walnuss0815/vyos-client/commit/d87829bb80daf5227cf76d7cc1301d38bee4c90a))
+* say what the parity page really lists ([ec5ef23](https://github.com/walnuss0815/vyos-client/commit/ec5ef23319988e9a62f290dcbab0dbdbecb7d39c))
+* show the parity with VyOS versions ([24b588b](https://github.com/walnuss0815/vyos-client/commit/24b588bbf703e142f1551cc0ae267fa36e6a8490))
+* update the parity with VyOS versions ([f7e28fc](https://github.com/walnuss0815/vyos-client/commit/f7e28fcf7ab516e24ac9d1a517b624c99fd97dbd))
+
 ## [2.10.0](https://github.com/walnuss0815/vyos-client/compare/v2.9.1...v2.10.0) (2026-12-29)
 
 
