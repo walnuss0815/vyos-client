@@ -54,6 +54,7 @@ var (
 	sensorValuePattern = regexp.MustCompile(`^([^:]+):\s+([+-]?\d+(?:\.\d+)?\s*(?:[^\w\s]{0,2}C|RPM))\b(.*)$`)
 	sensorLimitPattern = regexp.MustCompile(`\b(?:high|max|crit|emerg)\s*=\s*([+-]?\d+(?:\.\d+)?)`)
 	leadingNumber      = regexp.MustCompile(`^[+-]?\d+(?:\.\d+)?`)
+	sensorNumber       = regexp.MustCompile(`[+-]?\d+(?:\.\d+)?`)
 
 	diskNamePattern = regexp.MustCompile(`^(sd[a-z]{1,3}|nvme\d{1,3}n\d{1,3})$`)
 	// SATA and NVMe disks have the first line, SAS disks the second one.
@@ -133,15 +134,29 @@ func (c *Client) ShowSensors(ctx context.Context) ([]Sensor, error) {
 			continue
 		}
 		match := sensorValuePattern.FindStringSubmatch(line)
-		open = match != nil && chip != ""
+		open = match != nil && chip != "" && !belowAbsoluteZero(match[2])
 		if open {
 			sensors = append(sensors, Sensor{Chip: chip, Name: match[1], Value: match[2], TooHot: isAboveLimit(match[2], match[3])})
 		}
 	}
 	if chip == "" {
-		return nil, errUnknownSensors
+		// VyOS 2026.02 refuses the API here, with success. Say what came, so
+		// that the next case needs no guessing.
+		first, _, _ := strings.Cut(strings.TrimSpace(out), "\n")
+		first = sensorNumber.ReplaceAllString(first, "#")
+		if len(first) > 80 {
+			first = first[:80] + "..."
+		}
+		return nil, fmt.Errorf("%w (%d bytes, first line %q)", errUnknownSensors, len(out), first)
 	}
 	return sensors, nil
+}
+
+// belowAbsoluteZero is how VyOS shows a sensor that it can't read, such as
+// -273.3°C. It isn't a temperature.
+func belowAbsoluteZero(value string) bool {
+	temperature, err := strconv.ParseFloat(leadingNumber.FindString(value), 64)
+	return err == nil && strings.HasSuffix(value, "C") && temperature <= -273.15
 }
 
 func isAboveLimit(value, limits string) bool {

@@ -399,6 +399,13 @@ Some states are never refreshed automatically. The check of the disks only
 runs when the user asks for it, because it can wake up disks. The names of the
 disks come from VyOS, never from the browser. If the router has no sensors, the
 app doesn't ask for them again: VyOS would search the hardware each time.
+On VyOS 2026.02, `show environment sensors` runs through `vyos-sudo.py`, which
+refuses users that aren't in the group `sudo`. The API runs it as root without a
+user name in the environment, so it answers with success and the text "This
+account is not authorized to run this command". The backend logs the kind of
+such an answer (length and first line without numbers). Adding root to that
+group on the router (`sudo usermod -aG sudo root`) makes VyOS answer with the
+sensors.
 
 The check for VyOS updates (`POST /api/system/images/check-update`) only runs
 when the user asks for it: the router contacts the address in `system
