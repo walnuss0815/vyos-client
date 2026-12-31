@@ -32,7 +32,7 @@ func TestConfigure_SingleOp(t *testing.T) {
 	defer fake.Close()
 	c := newTestClient(t, fake)
 
-	err := c.Configure(context.Background(), []vyos.ConfigOp{
+	_, err := c.Configure(context.Background(), []vyos.ConfigOp{
 		{Op: vyos.OpSet, Path: []string{"system", "host-name"}, Value: "router1"},
 	}, 0)
 	if err != nil {
@@ -69,7 +69,7 @@ func TestConfigure_BatchIsAtomicShape(t *testing.T) {
 	defer fake.Close()
 	c := newTestClient(t, fake)
 
-	err := c.Configure(context.Background(), []vyos.ConfigOp{
+	_, err := c.Configure(context.Background(), []vyos.ConfigOp{
 		{Op: vyos.OpSet, Path: []string{"interfaces", "ethernet", "eth0", "address"}, Value: "192.0.2.1/24"},
 		{Op: vyos.OpSet, Path: []string{"interfaces", "ethernet", "eth0", "description"}, Value: "WAN"},
 	}, 0)
@@ -96,7 +96,7 @@ func TestConfigure_ConfirmTimeIsTopLevel(t *testing.T) {
 	defer fake.Close()
 	c := newTestClient(t, fake)
 
-	err := c.Configure(context.Background(), []vyos.ConfigOp{
+	_, err := c.Configure(context.Background(), []vyos.ConfigOp{
 		{Op: vyos.OpSet, Path: []string{"firewall", "ipv4", "name", "WAN-IN", "default-action"}, Value: "drop"},
 	}, 90)
 	if err != nil {
@@ -163,7 +163,7 @@ func TestConfigure_RepairsSession(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = c.Configure(context.Background(), []vyos.ConfigOp{{Op: vyos.OpSet, Path: []string{"a"}}}, 0)
+			_, err = c.Configure(context.Background(), []vyos.ConfigOp{{Op: vyos.OpSet, Path: []string{"a"}}}, 0)
 			if (err != nil) != tc.wantFail || strings.Join(ops, " ") != strings.Join(tc.wantOps, " ") {
 				t.Errorf("err = %v, ops = %v, want fail = %v, ops = %v", err, ops, tc.wantFail, tc.wantOps)
 			}
@@ -176,7 +176,7 @@ func TestConfigure_RejectsEmptyOps(t *testing.T) {
 	defer fake.Close()
 	c := newTestClient(t, fake)
 
-	if err := c.Configure(context.Background(), nil, 0); err == nil {
+	if _, err := c.Configure(context.Background(), nil, 0); err == nil {
 		t.Fatal("expected error for empty ops")
 	}
 }
@@ -187,14 +187,14 @@ func TestDelete(t *testing.T) {
 	c := newTestClient(t, fake)
 	ctx := context.Background()
 
-	must(t, c.Configure(ctx, []vyos.ConfigOp{{Op: vyos.OpSet, Path: []string{"system", "host-name"}, Value: "router1"}}, 0))
+	mustCommit(t)(c.Configure(ctx, []vyos.ConfigOp{{Op: vyos.OpSet, Path: []string{"system", "host-name"}, Value: "router1"}}, 0))
 
 	exists, err := c.Exists(ctx, []string{"system", "host-name"})
 	if err != nil || !exists {
 		t.Fatalf("expected host-name to exist, exists=%v err=%v", exists, err)
 	}
 
-	must(t, c.Configure(ctx, []vyos.ConfigOp{{Op: vyos.OpDelete, Path: []string{"system", "host-name"}}}, 0))
+	mustCommit(t)(c.Configure(ctx, []vyos.ConfigOp{{Op: vyos.OpDelete, Path: []string{"system", "host-name"}}}, 0))
 
 	exists, err = c.Exists(ctx, []string{"system", "host-name"})
 	if err != nil || exists {
@@ -225,7 +225,7 @@ func TestShowConfig_ScopedPathUnwrapsLeafValue(t *testing.T) {
 	c := newTestClient(t, fake)
 	ctx := context.Background()
 
-	must(t, c.Configure(ctx, []vyos.ConfigOp{
+	mustCommit(t)(c.Configure(ctx, []vyos.ConfigOp{
 		{Op: vyos.OpSet, Path: []string{"system", "host-name"}, Value: "router1"},
 	}, 0))
 
@@ -250,7 +250,7 @@ func TestShowConfig_ScopedContainerPathUnwrapsSubtree(t *testing.T) {
 	c := newTestClient(t, fake)
 	ctx := context.Background()
 
-	must(t, c.Configure(ctx, []vyos.ConfigOp{
+	mustCommit(t)(c.Configure(ctx, []vyos.ConfigOp{
 		{Op: vyos.OpSet, Path: []string{"system", "host-name"}, Value: "router1"},
 	}, 0))
 
@@ -298,7 +298,7 @@ func TestShowConfig_NilPathFetchesWholeConfig(t *testing.T) {
 	c := newTestClient(t, fake)
 	ctx := context.Background()
 
-	must(t, c.Configure(ctx, []vyos.ConfigOp{
+	mustCommit(t)(c.Configure(ctx, []vyos.ConfigOp{
 		{Op: vyos.OpSet, Path: []string{"system", "host-name"}, Value: "router1"},
 	}, 0))
 
@@ -382,7 +382,7 @@ func TestConfigFile_SaveAndConfirm(t *testing.T) {
 		t.Fatalf("ConfigFileSave: %v", err)
 	}
 
-	if err := c.ConfigFileMerge(ctx, "interfaces {\n}\n", 60); err != nil {
+	if _, err := c.ConfigFileMerge(ctx, "interfaces {\n}\n", 60); err != nil {
 		t.Fatalf("ConfigFileMerge: %v", err)
 	}
 	if !fake.PendingConfirm {
@@ -415,7 +415,7 @@ func TestConfigFile_LoadFile(t *testing.T) {
 	// Simulate further commits made after the save, not yet saved.
 	fake.Config["system"] = map[string]any{"host-name": "uncommitted-name"}
 
-	if err := c.ConfigFileLoadFile(ctx, "/config/config.boot", 0); err != nil {
+	if _, err := c.ConfigFileLoadFile(ctx, "/config/config.boot", 0); err != nil {
 		t.Fatalf("ConfigFileLoadFile: %v", err)
 	}
 	if fake.PendingConfirm {
@@ -441,7 +441,7 @@ func TestConfigFile_LoadFile(t *testing.T) {
 		t.Errorf("expected no string field for a file-based load, got: %s", last.Data)
 	}
 
-	if err := c.ConfigFileLoadFile(ctx, "/config/config.boot", 60); err != nil {
+	if _, err := c.ConfigFileLoadFile(ctx, "/config/config.boot", 60); err != nil {
 		t.Fatalf("ConfigFileLoadFile with confirm_time: %v", err)
 	}
 	if !fake.PendingConfirm {
@@ -458,7 +458,7 @@ func TestConfigFile_Load(t *testing.T) {
 	c := newTestClient(t, fake)
 	ctx := context.Background()
 
-	if err := c.ConfigFileLoad(ctx, "interfaces {\n}\n", 0); err != nil {
+	if _, err := c.ConfigFileLoad(ctx, "interfaces {\n}\n", 0); err != nil {
 		t.Fatalf("ConfigFileLoad: %v", err)
 	}
 	if fake.PendingConfirm {
@@ -473,7 +473,7 @@ func TestConfigFile_Load(t *testing.T) {
 		t.Errorf("expected the request to carry op=load, got: %s", last.Data)
 	}
 
-	if err := c.ConfigFileLoad(ctx, "interfaces {\n}\n", 60); err != nil {
+	if _, err := c.ConfigFileLoad(ctx, "interfaces {\n}\n", 60); err != nil {
 		t.Fatalf("ConfigFileLoad with confirm_time: %v", err)
 	}
 	if !fake.PendingConfirm {
@@ -656,10 +656,12 @@ func TestDecodeEnvelope_ExplicitNullDataIsANoOpNotAnError(t *testing.T) {
 	}
 }
 
-func must(t *testing.T, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+func mustCommit(t *testing.T) func(message string, err error) {
+	return func(_ string, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
 	}
 }
 

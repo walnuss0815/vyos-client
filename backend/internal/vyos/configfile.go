@@ -13,9 +13,10 @@ var ErrNothingToConfirm = errors.New("vyos: nothing to confirm")
 // If file is empty, VyOS saves to /config/config.boot. This is the
 // app's "Save" action.
 func (c *Client) ConfigFileSave(ctx context.Context, file string) error {
-	return c.commit(ctx, "/config-file", func(ctx context.Context) error {
-		return c.doConfig(ctx, "/config-file", configFileOp{Op: "save", File: file}, nil)
+	_, err := c.commit(ctx, "/config-file", func(ctx context.Context) (string, error) {
+		return "", c.doConfig(ctx, "/config-file", configFileOp{Op: "save", File: file}, nil)
 	})
+	return err
 }
 
 // ConfigFileMerge merges the given configuration text into the running
@@ -27,8 +28,9 @@ func (c *Client) ConfigFileSave(ctx context.Context, file string) error {
 // would also remove those - is deliberately not exposed here; see
 // ConfigFileLoad for a full-replace alternative).
 //
-// If confirmTime > 0, a commit-confirm timer is started (see Configure).
-func (c *Client) ConfigFileMerge(ctx context.Context, configText string, confirmTime int) error {
+// If confirmTime > 0, a commit-confirm timer is started (see Configure, also
+// for the returned text).
+func (c *Client) ConfigFileMerge(ctx context.Context, configText string, confirmTime int) (string, error) {
 	return c.loadConfig(ctx, configFileOp{Op: "merge", String: configText, ConfirmTime: confirmTime})
 }
 
@@ -44,7 +46,7 @@ func (c *Client) ConfigFileMerge(ctx context.Context, configText string, confirm
 // If confirmTime > 0, a commit-confirm timer is started (see Configure)
 // - strongly recommended here given the lockout risk above, since it
 // gives an operator a window to notice and let VyOS auto-revert.
-func (c *Client) ConfigFileLoad(ctx context.Context, configText string, confirmTime int) error {
+func (c *Client) ConfigFileLoad(ctx context.Context, configText string, confirmTime int) (string, error) {
 	return c.loadConfig(ctx, configFileOp{Op: "load", String: configText, ConfirmTime: confirmTime})
 }
 
@@ -80,7 +82,7 @@ func (c *Client) ConfigFileConfirm(ctx context.Context) error {
 // being rolled back to isn't automatically risk-free just because it
 // was saved before (it may be exactly what an operator committed a
 // fix over), so the same auto-revert safety net applies.
-func (c *Client) ConfigFileLoadFile(ctx context.Context, file string, confirmTime int) error {
+func (c *Client) ConfigFileLoadFile(ctx context.Context, file string, confirmTime int) (string, error) {
 	return c.loadConfig(ctx, configFileOp{Op: "load", File: file, ConfirmTime: confirmTime})
 }
 
@@ -88,18 +90,18 @@ func (c *Client) ConfigFileLoadFile(ctx context.Context, file string, confirmTim
 // configuration in the session that all requests share, and the next commit
 // would apply it. /configure has no way to discard it, but does so when it
 // gets an operation that it doesn't know.
-func (c *Client) loadConfig(ctx context.Context, op configFileOp) error {
-	return c.commit(ctx, "/config-file", func(ctx context.Context) error {
+func (c *Client) loadConfig(ctx context.Context, op configFileOp) (string, error) {
+	return c.commit(ctx, "/config-file", func(ctx context.Context) (string, error) {
 		return c.loadOrDiscard(ctx, op)
 	})
 }
 
 // loadOrDiscard is loadConfig for the inside of a commit.
-func (c *Client) loadOrDiscard(ctx context.Context, op configFileOp) error {
-	err := c.doConfig(ctx, "/config-file", op, nil)
+func (c *Client) loadOrDiscard(ctx context.Context, op configFileOp) (string, error) {
+	message, err := c.sendChange(ctx, "/config-file", op)
 	var apiErr *APIError
 	if errors.As(err, &apiErr) {
 		_ = c.doConfig(ctx, "/configure", configureSingle{Op: "discard", Path: []string{"system"}}, nil)
 	}
-	return err
+	return message, err
 }

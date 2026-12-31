@@ -83,7 +83,7 @@ func TestLoadRevision_DiscardsWhatVyOSRejects(t *testing.T) {
 		fake.LoadError = message
 
 		var apiErr *vyos.APIError
-		err := c.LoadRevision(context.Background(), 1, 2, func(string, []vyos.Revision) error { return nil })
+		_, err := c.LoadRevision(context.Background(), 1, 2, func(string, []vyos.Revision) error { return nil })
 		if !errors.As(err, &apiErr) || apiErr.Message != message {
 			t.Errorf("err = %v, want %q", err, message)
 		}
@@ -115,7 +115,7 @@ func TestLoadRevision_StopsBeforeTheLoad(t *testing.T) {
 		fake.ShowOutputs["system commit"] = "0  2026-12-28 12:00:00  by root  via cli\n"
 		fake.ShowOutputs["system commit file 1"] = tt.text
 		var notLoaded *vyos.NotLoadedError
-		err := c.LoadRevision(context.Background(), 1, 0, func(string, []vyos.Revision) error { return tt.check })
+		_, err := c.LoadRevision(context.Background(), 1, 0, func(string, []vyos.Revision) error { return tt.check })
 		if !errors.As(err, &notLoaded) || (tt.check != nil && !errors.Is(err, tt.check)) {
 			t.Errorf("%s: err = %v, want a NotLoadedError", name, err)
 		}

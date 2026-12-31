@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -96,7 +97,8 @@ func (s *slowVyOS) neverYet(t *testing.T, event string) {
 func commit(ctx context.Context, c *vyos.Client) chan error {
 	done := make(chan error, 1)
 	go func() {
-		done <- c.Configure(ctx, []vyos.ConfigOp{{Op: vyos.OpSet, Path: []string{"system", "host-name"}, Value: "a"}}, 1)
+		_, err := c.Configure(ctx, []vyos.ConfigOp{{Op: vyos.OpSet, Path: []string{"system", "host-name"}, Value: "a"}}, 1)
+		done <- err
 	}()
 	return done
 }
@@ -157,6 +159,74 @@ func TestCommit_LeavesReadsAloneOnOtherVersions(t *testing.T) {
 	}
 	if err := errors.Join(<-first, <-committed); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestCommit_WaitsForAnotherOneOnAllVersions(t *testing.T) {
+	s, c := newSlowVyOS(t, "2026.12.24-0014-rolling")
+	ctx := context.Background()
+	first := commit(ctx, c)
+	s.waitFor(t, "/configure")
+	second := make(chan error, 1)
+	go func() { second <- c.ConfigFileSave(ctx, "") }()
+	s.neverYet(t, "/config-file")
+
+	// Neither the running commit nor the waiting one holds these up.
+	s.release("/retrieve")
+	if _, err := c.Exists(ctx, []string{"service"}); err != nil {
+		t.Fatal(err)
+	}
+	s.release("confirm")
+	if err := c.ConfigFileConfirm(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if s.has("/configure done") || s.has("/config-file") {
+		t.Fatalf("the commits went on too early: %v", s.events)
+	}
+
+	s.release("/configure")
+	s.waitFor(t, "/config-file")
+	s.release("/config-file")
+	if err := errors.Join(<-first, <-second); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// VyOS rejects a commit while another one is running.
+func TestCommit_SessionsDoNotRejectEachOther(t *testing.T) {
+	var committing atomic.Bool
+	var commits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/info" {
+			_, _ = fmt.Fprint(w, `{"success":true,"data":{"version":"2026.12.24-0014-rolling"}}`)
+			return
+		}
+		if !committing.CompareAndSwap(false, true) {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = fmt.Fprint(w, `{"success":false,"error":"Configuration system temporarily locked due to another commit in progress"}`)
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+		commits.Add(1)
+		committing.Store(false)
+		_, _ = fmt.Fprint(w, `{"success":true,"data":null}`)
+	}))
+	defer srv.Close()
+	c, err := vyos.New(vyos.Config{BaseURL: srv.URL, APIKey: "key"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var waiting []chan error
+	for range 30 {
+		waiting = append(waiting, commit(context.Background(), c))
+	}
+	for _, done := range waiting {
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	}
+	if commits.Load() != 30 {
+		t.Errorf("%d commits, want 30", commits.Load())
 	}
 }
 
@@ -240,28 +310,32 @@ func TestRead_WaitsOnlyAsLongAsItsOwnTimeout(t *testing.T) {
 
 // Otherwise the app would say that the change may have been applied.
 func TestCommit_ThatWasNeverSentIsNotATimeout(t *testing.T) {
-	s, c := newSlowVyOS(t, "2026.03")
-	first := commit(context.Background(), c)
-	s.waitFor(t, "/configure")
-	short, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
-	defer cancel()
-	for _, when := range []string{"while it waits", "before"} {
-		if err := <-commit(short, c); !errors.Is(err, vyos.ErrCommitRunning) {
-			t.Errorf("deadline %s: err = %v, want ErrCommitRunning", when, err)
-		}
-	}
-	s.release("/configure")
-	if err := <-first; err != nil {
-		t.Error(err)
+	for _, version := range []string{"2026.03", "2026.11"} {
+		t.Run(version, func(t *testing.T) {
+			s, c := newSlowVyOS(t, version)
+			first := commit(context.Background(), c)
+			s.waitFor(t, "/configure")
+			short, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
+			defer cancel()
+			for _, when := range []string{"while it waits", "before"} {
+				if err := <-commit(short, c); !errors.Is(err, vyos.ErrCommitRunning) {
+					t.Errorf("deadline %s: err = %v, want ErrCommitRunning", when, err)
+				}
+			}
+			s.release("/configure")
+			if err := <-first; err != nil {
+				t.Error(err)
+			}
+		})
 	}
 }
 
 func TestSaveAndLoad_AreCommitsToo(t *testing.T) {
 	for name, change := range map[string]func(*vyos.Client) error{
 		"save":  func(c *vyos.Client) error { return c.ConfigFileSave(context.Background(), "") },
-		"load":  func(c *vyos.Client) error { return c.ConfigFileLoad(context.Background(), "x", 0) },
-		"merge": func(c *vyos.Client) error { return c.ConfigFileMerge(context.Background(), "x", 0) },
-		"file":  func(c *vyos.Client) error { return c.ConfigFileLoadFile(context.Background(), "x", 0) },
+		"load":  func(c *vyos.Client) error { _, err := c.ConfigFileLoad(context.Background(), "x", 0); return err },
+		"merge": func(c *vyos.Client) error { _, err := c.ConfigFileMerge(context.Background(), "x", 0); return err },
+		"file":  func(c *vyos.Client) error { _, err := c.ConfigFileLoadFile(context.Background(), "x", 0); return err },
 	} {
 		t.Run(name, func(t *testing.T) {
 			s, c := newSlowVyOS(t, "2026.02")

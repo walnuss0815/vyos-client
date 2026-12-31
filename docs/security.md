@@ -184,7 +184,7 @@ it, such as `scp://user:password@host/dir`. Of these (`sensitiveUrlPaths`),
 only the login is masked, so that they can be told apart. To delete one, the
 browser sends the masked URL, and the backend looks up the real one on the
 router. VyOS repeats the URLs in its answer to a commit, so logins in URLs are
-also masked in its error messages and in the logs. The same applies to the
+also masked in its messages and in the logs. The same applies to the
 addresses of a remote firewall group and of Telegraf. A key in another part of an address, such as
 `?token=`, is not masked.
 
@@ -202,14 +202,15 @@ is answered with 403 and doesn't end the session. The answer may not be cached,
 and each download is logged at `Warn` with the user name, never with content.
 Store the file like the keys in it. If VyOS rejects a file that replaces the
 configuration, the secrets of the file and of the router are masked in its
-message.
+message. If VyOS accepts it with a message, those of the file are masked.
 
 Old revisions of the configuration also contain every secret in plain text.
 The backend compares them itself and returns only the differences, masked
 with the same rules (`mask.Words`). A changed secret is still listed, without
 its value. Text that can't be read reliably is an error, which names the line
 but never quotes it. If VyOS rejects a revision, the secrets of both
-configurations are masked in its message. A restore names a revision, and
+configurations are masked in its message, and those of the revision in what
+VyOS says to a restore that succeeds. A restore names a revision, and
 the backend sends its text back to VyOS, never to the browser. Comments in the
 configuration are never shown.
 

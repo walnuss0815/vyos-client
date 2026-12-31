@@ -96,10 +96,29 @@ type commitResponse struct {
 	// ConfirmSeconds is the confirm window VyOS actually started
 	// (whole minutes), so the UI can count down the real deadline.
 	ConfirmSeconds int `json:"confirmSeconds,omitempty"`
+	// Message is what VyOS says to a commit that succeeded, such as a warning.
+	Message string `json:"message,omitempty"`
 }
 
-func newCommitResponse(confirmMinutes int) commitResponse {
-	return commitResponse{PendingConfirm: confirmMinutes > 0, ConfirmSeconds: confirmMinutes * 60}
+func newCommitResponse(confirmMinutes int, message string) commitResponse {
+	return commitResponse{
+		PendingConfirm: confirmMinutes > 0,
+		ConfirmSeconds: confirmMinutes * 60,
+		Message:        withoutTraceback(mask.RedactLog(message)),
+	}
+}
+
+// redactLoaded masks the secrets of a loaded configuration in what VyOS says to
+// it: unlike in a commit, the user didn't enter them.
+func redactLoaded(message, config string) string {
+	if message == "" {
+		return ""
+	}
+	redacted, err := configdiff.Redact(message, config)
+	if err != nil {
+		return "VyOS has loaded the configuration, but with a message. It can contain secrets, so it isn't shown."
+	}
+	return redacted
 }
 
 // confirmMinutesFromSeconds validates a request's confirmSeconds and
@@ -183,12 +202,13 @@ func (s *Server) handleCommit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	started := time.Now()
-	if err := s.VyOS.Configure(r.Context(), ops, confirmMinutes); err != nil {
+	message, err := s.VyOS.Configure(r.Context(), ops, confirmMinutes)
+	if err != nil {
 		s.handleChangeError(w, r, "applying configuration", err, confirmMinutes, started)
 		return
 	}
 
-	writeJSON(w, http.StatusOK, newCommitResponse(confirmMinutes))
+	writeJSON(w, http.StatusOK, newCommitResponse(confirmMinutes, message))
 }
 
 var errNothingToKeep = errors.New("api: no certificate to add to the PKI")
@@ -331,11 +351,13 @@ func (s *Server) handleImportConfig(w http.ResponseWriter, r *http.Request) {
 	}
 
 	started := time.Now()
+	var message string
 	var err error
 	if req.Mode == "load" {
-		err = s.VyOS.ConfigFileLoad(r.Context(), req.Content, confirmMinutes)
+		message, err = s.VyOS.ConfigFileLoad(r.Context(), req.Content, confirmMinutes)
+		message = redactLoaded(message, req.Content)
 	} else {
-		err = s.VyOS.ConfigFileMerge(r.Context(), req.Content, confirmMinutes)
+		message, err = s.VyOS.ConfigFileMerge(r.Context(), req.Content, confirmMinutes)
 	}
 	if vyos.IsTooLarge(err) {
 		writeError(w, http.StatusRequestEntityTooLarge, "The file is larger than VyOS accepts, by default 1 MB.")
@@ -356,7 +378,7 @@ func (s *Server) handleImportConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, newCommitResponse(confirmMinutes))
+	writeJSON(w, http.StatusOK, newCommitResponse(confirmMinutes, message))
 }
 
 // savedConfigFile is where VyOS's own Save action persists to when no
@@ -398,12 +420,13 @@ func (s *Server) handleRollback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	started := time.Now()
-	if err := s.VyOS.ConfigFileLoadFile(r.Context(), savedConfigFile, confirmMinutes); err != nil {
+	message, err := s.VyOS.ConfigFileLoadFile(r.Context(), savedConfigFile, confirmMinutes)
+	if err != nil {
 		s.handleChangeError(w, r, "rolling back configuration", err, confirmMinutes, started)
 		return
 	}
 
-	writeJSON(w, http.StatusOK, newCommitResponse(confirmMinutes))
+	writeJSON(w, http.StatusOK, newCommitResponse(confirmMinutes, message))
 }
 
 type saveRequest struct {
