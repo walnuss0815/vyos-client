@@ -12,6 +12,8 @@ type Neighbor struct {
 	Interface string `json:"interface"`
 	// MACAddress is empty if the device doesn't answer.
 	MACAddress string `json:"macAddress"`
+	// Vendor is set by the API from the list of vendors, see Vendors.Lookup.
+	Vendor string `json:"vendor,omitempty"`
 	// State is as the kernel calls it, such as "STALE". There can be several,
 	// separated by commas.
 	State string `json:"state"`

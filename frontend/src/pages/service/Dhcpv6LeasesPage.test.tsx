@@ -54,6 +54,21 @@ it('has a table for each network, with addresses and delegated prefixes', async 
   expect(screen.getAllByRole('row')).toHaveLength(2)
 })
 
+it('shows the vendor below a MAC address, and finds it with the filter', async () => {
+  loadLeases(
+    lease('2001:db8::100', { device: 'b8:27:eb:00:00:01', vendor: 'Raspberry Pi Foundation' }),
+    lease('2001:db8::101', { device: '00:03:00:01:aa' }),
+  )
+  renderWithProviders(<Dhcpv6LeasesPage />)
+  const lan = within(await screen.findByRole('region', { name: 'LAN (2)' }))
+  expect(lan.getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell')[2].textContent)).toEqual([
+    'b8:27:eb:00:00:01Raspberry Pi Foundation',
+    '00:03:00:01:aa',
+  ])
+  await fill(screen.getByRole('searchbox', { name: 'Filter' }), 'raspberry')
+  expect(screen.getAllByRole('row')).toHaveLength(2)
+})
+
 // VyOS accepts only one reservation for each device in a subnet.
 it('makes an address and a prefix of the same device static in one reservation', async () => {
   const subnet = { 'subnet-id': '1', 'prefix-delegation': { prefix: { '2001:db8:9::': { 'prefix-length': '48' } } } }

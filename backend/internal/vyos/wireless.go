@@ -18,6 +18,8 @@ type WirelessNetwork struct {
 // log it.
 type WirelessDevice struct {
 	MAC string `json:"mac"`
+	// Vendor is set by the API from the list of vendors, see Vendors.Lookup.
+	Vendor string `json:"vendor,omitempty"`
 	// Signal is in dBm. Nil if the card doesn't tell.
 	Signal   *int  `json:"signal,omitempty"`
 	Received int64 `json:"received"`

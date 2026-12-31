@@ -5,6 +5,7 @@ import type { Column } from '../../components/DataTable'
 import FormDrawer from '../../components/FormDrawer'
 import LoadError from '../../components/LoadError'
 import LoadState from '../../components/LoadState'
+import MacAddress from '../../components/MacAddress'
 import QueuedBadge from '../../components/QueuedBadge'
 import RefreshControl from '../../components/RefreshControl'
 import RowAction from '../../components/RowAction'
@@ -52,7 +53,7 @@ const columns: Column<Row>[] = [
   },
   {
     label: 'MAC address or DUID',
-    render: ({ device }) => device,
+    render: ({ device, vendor }) => device && <MacAddress mac={device} vendor={vendor} />,
     compare: (a, b) => compareStrings(a.device, b.device),
     mono: true,
   },
@@ -167,8 +168,8 @@ export default function Dhcpv6LeasesPage() {
               )}
             </>
           )}
-          filterBy={({ address, hostname, device }) => [address, hostname, device]}
-          filterPlaceholder="Part of an address, host name, MAC address or DUID"
+          filterBy={({ address, hostname, device, vendor }) => [address, hostname, device, vendor ?? '']}
+          filterPlaceholder="Part of an address, host name, MAC address, vendor or DUID"
           empty={isOff ? `The DHCPv6 server${vrf && ` of VRF ${vrf}`} is not running.` : 'No leases yet.'}
         />
       </LoadState>

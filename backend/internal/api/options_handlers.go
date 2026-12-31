@@ -26,6 +26,7 @@ const (
 type optionsSource interface {
 	Info(ctx context.Context) (*vyos.InfoResponse, error)
 	ShowOptions(ctx context.Context) (vyos.OptionTree, error)
+	ShowVendors(ctx context.Context) (*vyos.Vendors, error)
 }
 
 // versionOptions are the options of one version of VyOS.
@@ -33,6 +34,10 @@ type versionOptions struct {
 	version string
 	// tree is an OptionTree as JSON, or nil. RouterOptions.mu guards it.
 	tree json.RawMessage
+	// vendors is nil until they are read, guarded by RouterOptions.mu too.
+	vendors *vyos.Vendors
+	// vendorsWarned is only for Run.
+	vendorsWarned bool
 	// tried is closed after the first attempt to read the tree.
 	tried chan struct{}
 	// replaced is closed when the router has another version.
@@ -43,8 +48,8 @@ func newVersionOptions(version string) *versionOptions {
 	return &versionOptions{version: version, tried: make(chan struct{}), replaced: make(chan struct{})}
 }
 
-// RouterOptions keeps the configuration options of the router in memory. Its
-// methods are safe for concurrent use.
+// RouterOptions keeps the configuration options of the router and the list of
+// vendors of devices in memory. Its methods are safe for concurrent use.
 type RouterOptions struct {
 	router optionsSource
 	logger *slog.Logger
@@ -58,8 +63,8 @@ func NewRouterOptions(router optionsSource, logger *slog.Logger) *RouterOptions 
 	return &RouterOptions{router: router, logger: logger, current: newVersionOptions("")}
 }
 
-// Run reads the options as soon as VyOS answers, and again when saw gets
-// another version, until ctx is done.
+// Run reads the options and then the vendors as soon as VyOS answers, and again
+// when saw gets another version, until ctx is done.
 func (o *RouterOptions) Run(ctx context.Context) {
 	waiting := false
 	var last *versionOptions
@@ -81,28 +86,47 @@ func (o *RouterOptions) Run(ctx context.Context) {
 			last, failures = current, 0
 		}
 
-		tree, err := o.router.ShowOptions(ctx)
-		if ctx.Err() != nil {
-			return
+		if !o.hasTree(current) {
+			tree, err := o.router.ShowOptions(ctx)
+			if ctx.Err() != nil {
+				return
+			}
+			var encoded json.RawMessage
+			if err == nil {
+				encoded, err = json.Marshal(tree)
+			}
+			o.mu.Lock()
+			current.tree = encoded
+			o.mu.Unlock()
+			if err == nil {
+				o.logger.Info("read the configuration options of VyOS", "version", info.Version, "options", tree.Len())
+			} else if failures == 0 {
+				o.logger.Warn("can't read the configuration options of VyOS, so the app doesn't know which ones this version lacks",
+					"version", info.Version, "error", err)
+			}
 		}
-		var encoded json.RawMessage
-		if err == nil {
-			encoded, err = json.Marshal(tree)
-		}
-		o.mu.Lock()
-		current.tree = encoded
-		o.mu.Unlock()
 		if failures == 0 {
 			close(current.tried)
 		}
-		if err == nil {
-			o.logger.Info("read the configuration options of VyOS", "version", info.Version, "options", tree.Len())
+		// After the options, which the pages wait for: the list is large.
+		if !o.hasVendors(current) {
+			vendors, err := o.router.ShowVendors(ctx)
+			if ctx.Err() != nil {
+				return
+			}
+			o.mu.Lock()
+			current.vendors = vendors
+			o.mu.Unlock()
+			if err == nil {
+				o.logger.Info("read the list of vendors of VyOS", "version", info.Version, "vendors", vendors.Len())
+			} else if !current.vendorsWarned {
+				current.vendorsWarned = true
+				o.logger.Warn("can't read the list of vendors of VyOS, so devices show no vendor", "version", info.Version, "error", err)
+			}
+		}
+		if o.hasTree(current) && o.hasVendors(current) {
 			o.wait(ctx, current, 0)
 			continue
-		}
-		if failures == 0 {
-			o.logger.Warn("can't read the configuration options of VyOS, so the app doesn't know which ones this version lacks",
-				"version", info.Version, "error", err)
 		}
 		failures++
 		if failures <= maxOptionsFileRetries {
@@ -125,6 +149,30 @@ func (o *RouterOptions) wait(ctx context.Context, current *versionOptions, d tim
 	case <-current.replaced:
 	case <-timeout:
 	}
+}
+
+func (o *RouterOptions) hasTree(v *versionOptions) bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return v.tree != nil
+}
+
+func (o *RouterOptions) hasVendors(v *versionOptions) bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return v.vendors != nil
+}
+
+// Vendor is that of a MAC address, see vyos.Vendors.Lookup. It never waits, and
+// is empty as long as the list isn't read, or if the router has none.
+func (o *RouterOptions) Vendor(mac string) string {
+	if o == nil {
+		return ""
+	}
+	o.mu.Lock()
+	vendors := o.current.vendors
+	o.mu.Unlock()
+	return vendors.Lookup(mac)
 }
 
 func (o *RouterOptions) now() *versionOptions {

@@ -466,6 +466,24 @@ makes the whole commit fail. So the app asks the router for its own list,
   break something. Deletions and changes from the Config Tree aren't checked, and
   import, history and backup don't use the queue.
 
+### Vendors of devices
+
+The neighbors, the devices behind bridge ports, the DHCP and DHCPv6 leases and the
+Wi-Fi devices have an optional `vendor` next to each MAC address.
+
+- **Source:** `/usr/lib/udev/hwdb.d/20-OUI.hwdb`, the list of the IEEE as systemd
+  ships it (about 3 MB, 49,310 usable entries on rolling and 2026.02). `RouterOptions` reads it
+  with `show file` right after the options, in the same loop: again after an update
+  of VyOS, and again every minute (10 times) if it failed. It takes 0.45 s on a test
+  router, and the list needs about 4 MB in memory. Pages never wait for it. `vendor`
+  is absent until it is read, and if the router has none the log has one warning.
+- **Lookup:** the longest prefix of 9, 7 or 6 hex digits wins. Entries of the
+  "IEEE Registration Authority" don't count, because they stand for a block that has
+  been split. An address with the "locally administered" bit shows "Private address",
+  because phones make them up. Group addresses, DUIDs and anything else that isn't a
+  MAC address get none. The names are text, the pages never show them as HTML.
+- **Not for** the addresses of the router's own interfaces and of containers.
+
 ### Problems below every page
 
 The red bar "… need attention" (`NeedsAttention.tsx`, `useHints.ts`) is part of

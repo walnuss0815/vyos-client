@@ -10,6 +10,8 @@ import (
 // is personal data: don't log it.
 type BridgeMAC struct {
 	MACAddress string `json:"macAddress"`
+	// Vendor is set by the API from the list of vendors, see Vendors.Lookup.
+	Vendor string `json:"vendor,omitempty"`
 	// Port is the member of the bridge.
 	Port   string `json:"port"`
 	Bridge string `json:"bridge"`

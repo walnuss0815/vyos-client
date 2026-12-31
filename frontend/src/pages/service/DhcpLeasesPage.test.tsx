@@ -59,6 +59,23 @@ describe('DhcpLeasesPage', () => {
     ])
   })
 
+  it('shows the vendor below the MAC address, and finds it with the filter', async () => {
+    loadLeases(
+      makeLease(20, { macAddress: 'b8:27:eb:00:00:01', vendor: 'Raspberry Pi Foundation' }),
+      makeLease(21, { vendor: 'Private address' }),
+      makeLease(22),
+    )
+    renderWithProviders(<DhcpLeasesPage />)
+    const lan = within(await screen.findByRole('region', { name: 'LAN (3)' }))
+    expect(lan.getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell')[2].textContent)).toEqual([
+      'b8:27:eb:00:00:01Raspberry Pi Foundation',
+      '02:00:00:00:00:15Private address',
+      '02:00:00:00:00:16',
+    ])
+    await fill(screen.getByRole('searchbox', { name: 'Filter' }), 'raspberry')
+    expect(screen.getAllByRole('row')).toHaveLength(2)
+  })
+
   it('shows an error message when the leases fail', async () => {
     server.use(http.get('/api/dhcp/leases', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
     renderWithProviders(<DhcpLeasesPage />)

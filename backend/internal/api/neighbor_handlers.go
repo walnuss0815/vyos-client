@@ -24,6 +24,9 @@ func (s *Server) handleNeighbors(w http.ResponseWriter, r *http.Request) {
 		s.handleVyOSError(w, "fetching the neighbors", err)
 		return
 	}
+	for i := range neighbors {
+		neighbors[i].Vendor = s.Options.Vendor(neighbors[i].MACAddress)
+	}
 	writeJSON(w, http.StatusOK, neighborsResponse{Neighbors: neighbors})
 }
 

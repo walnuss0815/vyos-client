@@ -75,9 +75,9 @@ func seedInterfaceDetails(fake *testutil.FakeVyOS, elapsed func() time.Duration)
 
 	fake.ShowOutputs["bridge br0 fdb"] = formatTabulateTable([]string{"Interface", "Mac address", "State", "Flags"}, [][]string{
 		{"eth4", "52:54:00:70:00:01", "", ""},
-		{"eth4", "52:54:00:70:00:15", "", ""},
-		{"eth4", "52:54:00:70:00:15", "", ""},
-		{"eth4", "52:54:00:70:00:16", "", ""},
+		{"eth4", "70:b3:d5:12:3a:bc", "", ""},
+		{"eth4", "70:b3:d5:12:3a:bc", "", ""},
+		{"eth4", "70:b3:d5:99:9a:bc", "", ""},
 		{"eth4", "52:54:00:11:00:04", "permanent", ""},
 		{"eth4", "33:33:00:00:00:01", "permanent", "self"},
 		{"eth7", "52:54:00:11:00:07", "permanent", ""},

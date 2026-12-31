@@ -1180,6 +1180,7 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 	seedOSPF(fake)
 	seedBGPFamilies(fake)
 	seedNeighbors(fake)
+	seedVendors(fake)
 	seedRareProtocols(fake)
 	seedPIM(fake)
 	seedRIPBabelRPKI(fake)
@@ -1386,8 +1387,8 @@ func dhcpLeases(start time.Time, elapsed time.Duration) [][]string {
 		lease("192.168.1.10", "02:00:00:12:34:57", day, 165*time.Minute, "LAN", "nas"),
 		lease("192.168.1.20", "02:00:00:12:34:56", day, 515*time.Minute, "LAN", "printer"),
 		lease("192.168.1.50", "52:54:00:11:22:33", day, 45*time.Minute, "LAN", "laptop-anna"),
-		lease("192.168.1.51", "52:54:00:44:55:66", day, 640*time.Minute, "LAN", "-"),
-		lease("192.168.1.52", "52:54:00:77:88:99", day, 212*time.Minute, "LAN", "workstation-3.lan.example.com"),
+		lease("192.168.1.51", "d4:6e:0e:44:55:66", day, 640*time.Minute, "LAN", "-"),
+		lease("192.168.1.52", "3c:22:fb:77:88:99", day, 212*time.Minute, "LAN", "workstation-3.lan.example.com"),
 	}
 	for i := range 38 {
 		leases = append(leases, lease(fmt.Sprintf("192.168.50.%d", 100+i), fmt.Sprintf("52:54:00:50:00:%02x", i),

@@ -28,7 +28,22 @@ type optionsRouter struct {
 	showTime time.Duration
 	infos    int
 	shows    int
+
+	vendorsErr  error
+	vendorsTime time.Duration
+	vendorShows int
 }
+
+// testVendors has one entry, and is what a router without problems returns.
+var testVendors = func() *vyos.Vendors {
+	vendors, err := vyos.ParseVendors("OUI:B827EB*\n ID_OUI_FROM_DATABASE=Raspberry Pi Foundation\n")
+	if err != nil {
+		panic(err)
+	}
+	return vendors
+}()
+
+const pi = "b8:27:eb:00:00:01"
 
 func (r *optionsRouter) Info(context.Context) (*vyos.InfoResponse, error) {
 	r.mu.Lock()
@@ -47,6 +62,22 @@ func (r *optionsRouter) ShowOptions(ctx context.Context) (vyos.OptionTree, error
 		return nil, ctx.Err()
 	case <-time.After(wait):
 		return tree, err
+	}
+}
+
+func (r *optionsRouter) ShowVendors(ctx context.Context) (*vyos.Vendors, error) {
+	r.mu.Lock()
+	r.vendorShows++
+	err, wait := r.vendorsErr, r.vendorsTime
+	r.mu.Unlock()
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-time.After(wait):
+		if err != nil {
+			return nil, err
+		}
+		return testVendors, nil
 	}
 }
 
@@ -238,4 +269,70 @@ func TestRouterOptions_StopWithTheApp(t *testing.T) {
 			})
 		})
 	}
+}
+
+// The pages wait for the options only, not for the list of vendors after them.
+func TestRouterOptions_VendorsComeAfterTheOptions(t *testing.T) {
+	router := &optionsRouter{version: "2025.11", tree: treeWith("old"), showTime: 2 * time.Second, vendorsTime: 30 * time.Second}
+	startOptions(t, router, func(t *testing.T, o optionsTest) {
+		o.expectAnswer(t, oldOptions, 2*time.Second)
+		if got := o.server.Options.Vendor(pi); got != "" {
+			t.Errorf("vendor before the list is read: %q", got)
+		}
+		time.Sleep(30 * time.Second)
+		synctest.Wait()
+		if got := o.server.Options.Vendor(pi); got != "Raspberry Pi Foundation" {
+			t.Errorf("vendor = %q", got)
+		}
+		time.Sleep(48 * time.Hour)
+		o.expect(t, 1, 1)
+		if router.vendorShows != 1 {
+			t.Errorf("read the vendors %d times", router.vendorShows)
+		}
+	})
+}
+
+func TestRouterOptions_VendorsFailOnce(t *testing.T) {
+	router := &optionsRouter{version: "2025.11", tree: treeWith("old"), vendorsErr: errNoAnswer}
+	startOptions(t, router, func(t *testing.T, o optionsTest) {
+		o.expectAnswer(t, oldOptions, 0)
+		time.Sleep(48 * time.Hour)
+		// Only the vendors are read again, and not for ever.
+		o.expect(t, 11, 1)
+		if router.vendorShows != 11 || o.server.Options.Vendor(pi) != "" {
+			t.Errorf("read the vendors %d times, vendor %q", router.vendorShows, o.server.Options.Vendor(pi))
+		}
+		if warnings := strings.Count(o.log.String(), "level=WARN"); warnings != 1 || !strings.Contains(o.log.String(), "no vendor") {
+			t.Errorf("%d warnings: %s", warnings, o.log)
+		}
+
+		// Another version, with a list.
+		router.set(func() { router.version, router.vendorsErr = "2026.11", nil })
+		o.server.Options.saw("2026.11")
+		o.expect(t, 12, 2)
+		if got := o.server.Options.Vendor(pi); got != "Raspberry Pi Foundation" {
+			t.Errorf("vendor = %q", got)
+		}
+	})
+}
+
+func TestRouterOptions_VendorsOfTheFormerVersionAreNotUsed(t *testing.T) {
+	router := &optionsRouter{version: "2025.11", tree: treeWith("old"), vendorsTime: 4 * time.Second}
+	startOptions(t, router, func(t *testing.T, o optionsTest) {
+		time.Sleep(4 * time.Second)
+		synctest.Wait()
+		if got := o.server.Options.Vendor(pi); got == "" {
+			t.Fatal("no vendor")
+		}
+		router.set(func() { router.version = "2026.11" })
+		o.server.Options.saw("2026.11")
+		if got := o.server.Options.Vendor(pi); got != "" {
+			t.Errorf("vendor of the former version: %q", got)
+		}
+		time.Sleep(4 * time.Second)
+		synctest.Wait()
+		if got := o.server.Options.Vendor(pi); got == "" {
+			t.Error("no vendor of the new version")
+		}
+	})
 }
