@@ -20,7 +20,12 @@
   "packages": {
     ".": {
       "package-name": "vyos-client",
-      "changelog-path": "CHANGELOG.md"
+      "changelog-path": "CHANGELOG.md",
+      "extra-files": [
+        "docs/get-started.md",
+        "deploy/container-config-examples/host-networking.txt",
+        "deploy/container-config-examples/bridge-networking.txt"
+      ]
     }
   }
 }
