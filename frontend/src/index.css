@@ -104,6 +104,17 @@ body {
   display: none;
 }
 
+/* A shadow at the edge of a scroll box that has more behind it. The covers scroll
+ * with the text and hide the shadows at the ends. */
+.scroll-shadow {
+  --scroll-shadow: color-mix(in srgb, var(--color-warning-500) 55%, transparent);
+  background:
+    linear-gradient(var(--color-surface-900) 30%, transparent) top / 100% 2rem no-repeat local,
+    linear-gradient(transparent, var(--color-surface-900) 70%) bottom / 100% 2rem no-repeat local,
+    radial-gradient(farthest-side at 50% 0, var(--scroll-shadow), transparent) top / 100% 0.75rem no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, var(--scroll-shadow), transparent) bottom / 100% 0.75rem no-repeat scroll;
+}
+
 @layer base {
   html,
   body,

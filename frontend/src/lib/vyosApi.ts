@@ -648,6 +648,9 @@ export interface CommitResponse {
    * confirm is pending - the countdown must follow this, not the
    * seconds that were requested. */
   confirmSeconds?: number
+  /** What VyOS says to the change, such as a warning, with secrets masked.
+   * Show it with withCommitMessage. */
+  message?: string
 }
 
 /** Applies a batch of set/delete/comment operations as a single atomic

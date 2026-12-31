@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { commitPendingChanges, login, openDrawer, queueDrawer, resetConfig, textField } from './helpers'
+import { commitPendingChanges, login, openDrawer, queueDrawer, resetConfig, showOutput, textField } from './helpers'
 
 test.use({ recordOptions: false })
 
@@ -91,4 +91,31 @@ test('imports a file, keeps it, and refuses a masked one', async ({ page }) => {
 
   await openTree(page, 'system', 'static-host-mapping', 'host-name', 'e2e-import')
   await expect(page.getByText('192.0.2.12', { exact: true })).toBeVisible()
+})
+
+test('shows a warning of VyOS after "Commit & Save", and still saves', async ({ page }) => {
+  const saved = () => showOutput('file', '/config/config.boot')
+  const message = page.getByRole('status').filter({ hasText: 'Message from VyOS' })
+  await login(page)
+  await openTree(page)
+  try {
+    await add(page, 'Add node', 'protocols bgp system-as', '65000')
+    await add(page, 'Add node', 'protocols bgp neighbor 192.0.2.7 remote-as', '65001')
+    await button(page, 'Commit & Save').click()
+    await expect(message).toContainText('WARNING: BGP neighbor "192.0.2.7" requires address-family!')
+    await expect(page.getByText(/changes? (queued|committed)/)).toHaveCount(0)
+    expect(await saved()).toContain('192.0.2.7')
+
+    await page.getByRole('link', { name: 'Dashboard' }).click()
+    await expect(message).toBeVisible()
+    await message.getByRole('button', { name: 'Dismiss' }).click()
+    await expect(message).toHaveCount(0)
+  } finally {
+    // Other specs roll back to the saved configuration.
+    await resetConfig([['protocols', 'bgp']])
+    await page.goto('/system/power')
+    await button(page, 'Save now').click()
+    await expect(page.getByText('Configuration saved.')).toBeVisible()
+  }
+  expect(await saved()).not.toContain('192.0.2.7')
 })

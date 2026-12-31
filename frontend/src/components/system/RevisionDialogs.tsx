@@ -8,6 +8,7 @@ import { invalidateConfigQueries } from '../../lib/invalidateConfigQueries'
 import { getRevisionDiff, restoreRevision, type ListedRevision } from '../../lib/vyosApi'
 import { wholeConfigChange } from '../../lib/wholeConfigChange'
 import { useUnsavedCommitStore } from '../../store/unsavedCommit'
+import { withCommitMessage } from '../../store/withCommitMessage'
 import LoadState from '../LoadState'
 import Modal from '../Modal'
 import QueuedChangesNote from '../QueuedChangesNote'
@@ -76,7 +77,9 @@ export function RestoreRevisionDialog({ revision, onClose }: RevisionDialogProps
     setError(undefined)
     try {
       const restored = wholeConfigChange('restore', `Restored the configuration of ${revision.time}`)
-      const result = await restoreRevision(revision, safeApply.enabled ? safeApply.seconds : undefined)
+      const result = await withCommitMessage(
+        restoreRevision(revision, safeApply.enabled ? safeApply.seconds : undefined),
+      )
       if (result.pendingConfirm) {
         confirm.start(result, safeApply.seconds, { kind: 'restore', changes: [restored], alsoSave: false })
       } else {

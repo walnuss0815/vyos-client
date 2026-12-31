@@ -10,6 +10,7 @@ import { invalidateConfigQueries } from '../../lib/invalidateConfigQueries'
 import { importConfig } from '../../lib/vyosApi'
 import { wholeConfigChange } from '../../lib/wholeConfigChange'
 import { useUnsavedCommitStore } from '../../store/unsavedCommit'
+import { withCommitMessage } from '../../store/withCommitMessage'
 import ConfigFileInput, { type ConfigFile } from '../ConfigFileInput'
 import ReplaceWarning from '../ReplaceWarning'
 import SafeApplySettings from '../SafeApplySettings'
@@ -38,7 +39,9 @@ export default function BackupRestore() {
     setError(undefined)
     try {
       const restored = wholeConfigChange('restore', `Restored the backup ${name}`)
-      const result = await importConfig(content, 'load', safeApply.enabled ? safeApply.seconds : undefined)
+      const result = await withCommitMessage(
+        importConfig(content, 'load', safeApply.enabled ? safeApply.seconds : undefined),
+      )
       setFile(undefined)
       setAcknowledged(false)
       setRestores((n) => n + 1)

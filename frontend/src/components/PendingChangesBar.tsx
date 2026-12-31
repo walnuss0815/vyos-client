@@ -16,6 +16,7 @@ import { MAX_CONFIRM_SECONDS, MIN_CONFIRM_SECONDS } from '../lib/safeApply'
 import { canReplaceApp, useAppUpdateStore, type AppUpdate } from '../store/appUpdate'
 import { usePendingChangesStore, type PendingChange } from '../store/pendingChanges'
 import { recordCommitted, useUnsavedCommitStore } from '../store/unsavedCommit'
+import { withCommitMessage } from '../store/withCommitMessage'
 import type { ConfigOp, SelfUpgradeStatus } from '../lib/vyosApi'
 import { useSessionStore } from '../store/session'
 import AppUpdateBar from './AppUpdateBar'
@@ -299,9 +300,11 @@ export default function PendingChangesBar() {
     const committing = changes
     const committedBy = useSessionStore.getState().lastUser
     try {
-      const result = await api.commit(
-        committing.map((c) => c.op),
-        safeApply ? confirmSeconds : undefined,
+      const result = await withCommitMessage(
+        api.commit(
+          committing.map((c) => c.op),
+          safeApply ? confirmSeconds : undefined,
+        ),
       )
       if (result.pendingConfirm) {
         confirm.start(result, confirmSeconds, { kind: 'commit', changes: committing, alsoSave })
@@ -417,7 +420,7 @@ export default function PendingChangesBar() {
         confirmSeconds >= MIN_CONFIRM_SECONDS && confirmSeconds <= MAX_CONFIRM_SECONDS
           ? confirmSeconds
           : defaultConfirmSeconds
-      const result = await api.rollback(rollbackConfirmSeconds)
+      const result = await withCommitMessage(api.rollback(rollbackConfirmSeconds))
       if (result.pendingConfirm) {
         confirm.start(result, rollbackConfirmSeconds, { kind: 'rollback', changes: [], alsoSave: false })
         return

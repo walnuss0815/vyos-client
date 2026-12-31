@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { apiRequest } from '../lib/api'
 import { server } from '../test/mocks/server'
+import { useCommitMessagesStore } from './commitMessages'
 import { useConfirmWindowStore } from './confirmWindow'
 import { useLiveChartsStore } from './liveCharts'
 import { usePendingChangesStore } from './pendingChanges'
@@ -60,6 +61,19 @@ describe('useSessionStore', () => {
     await useSessionStore.getState().logout()
 
     expect(useLiveChartsStore.getState().throughput).toEqual({})
+  })
+
+  it('shows messages of VyOS only to the user who made the commit', async () => {
+    const { add } = useCommitMessagesStore.getState()
+    const messages = () => useCommitMessagesStore.getState().messages
+    await useSessionStore.getState().login('admin', 'correct-password')
+    add('a')
+    useSessionStore.getState().handleUnauthorized(useSessionStore.getState().generation)
+    await useSessionStore.getState().login('admin', 'correct-password')
+    expect(messages()).toEqual(['a'])
+
+    await useSessionStore.getState().logout()
+    expect(messages()).toEqual([])
   })
 
   describe('last user across a page reload', () => {
