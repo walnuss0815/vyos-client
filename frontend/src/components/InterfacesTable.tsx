@@ -1,15 +1,13 @@
 import { Badge, Text } from '@mantine/core'
 import { Fragment } from 'react'
 import { formatBytes, formatLinkSpeed, formatThroughput } from '../lib/formatBytes'
-import { errorCount, formatValidity } from '../lib/interfaceState'
+import { describeInterfaceState, errorCount, formatValidity } from '../lib/interfaceState'
 import { isEthernetInterface } from '../lib/interfaceType'
 import { compareNames, compareNumbers, compareStrings } from '../lib/sortable'
 import type { InterfaceLink, NetworkInterface } from '../lib/vyosApi'
 import { useLiveChartsStore } from '../store/liveCharts'
 import DataTable, { type Column } from './DataTable'
 import InfoTooltip from './InfoTooltip'
-
-const STATE_COLORS: Record<string, string> = { up: 'green', down: 'red' }
 
 interface InterfacesTableProps {
   interfaces: NetworkInterface[]
@@ -40,7 +38,7 @@ export default function InterfacesTable({ interfaces, links, linksLoading }: Int
 
   const columns: Column<NetworkInterface>[] = [
     { label: 'Interface', render: (iface) => iface.name, compare: (a, b) => compareNames(a.name, b.name), mono: true },
-    { label: 'State', render: describeState, compare: (a, b) => compareStrings(a.operState, b.operState) },
+    { label: 'State', render: describeState, compare: (a, b) => compareStrings(describeInterfaceState(a).label, describeInterfaceState(b).label) },
     { label: 'MAC', render: (iface) => iface.mac, compare: (a, b) => compareStrings(a.mac ?? '', b.mac ?? ''), mono: true },
     { label: 'Addresses', render: describeAddresses, mono: true },
     { label: 'MTU', render: (iface) => iface.mtu, compare: (a, b) => compareNumbers(a.mtu, b.mtu), mono: true },
@@ -101,12 +99,14 @@ function describeState(iface: NetworkInterface) {
   const { operState, adminState, rxDropped = 0, txDropped = 0 } = iface
   const errors = errorCount(iface)
   const dropped = rxDropped + txDropped
+  const { label, color } = describeInterfaceState(iface)
   return (
     <>
-      <Badge color={STATE_COLORS[operState] ?? 'gray'} miw="max-content">
-        {operState}
+      <Badge color={color} miw="max-content">
+        {label}
       </Badge>
-      {adminState !== operState && (
+      {/* Not where the label replaces the kernel's state: "unknown" is up. */}
+      {adminState !== operState && label === operState && (
         <>
           {' '}
           <Text span size="xs" c="dimmed" className="whitespace-nowrap">

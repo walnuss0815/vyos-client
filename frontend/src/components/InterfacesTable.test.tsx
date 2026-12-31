@@ -83,6 +83,22 @@ describe('InterfacesTable', () => {
     expect(screen.getByText('fe80::1/64 (link)')).toBeInTheDocument()
   })
 
+  it('shows a tunnel as up and a mobile connection by its address, without the admin state', () => {
+    const global = { family: 'inet', address: '10.64.0.2', prefixLen: 30, scope: 'global' }
+    render(
+      <InterfacesTable
+        interfaces={[
+          { ...eth0, name: 'wg0', operState: 'unknown', addresses: [] },
+          { ...eth0, name: 'wwan0', operState: 'unknown', addresses: [global] },
+          { ...eth0, name: 'wwan1', operState: 'unknown', addresses: [] },
+          { ...eth1, name: 'wwan2', operState: 'unknown', addresses: [] },
+        ]}
+      />,
+    )
+    const states = screen.getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell')[1].textContent)
+    expect(states).toEqual(['up', 'up', 'not connected', 'down'])
+  })
+
   it('marks an address with a time limit and says for how long it is valid', () => {
     const [ipv4, ipv6] = eth0.addresses
     render(<InterfacesTable interfaces={[{ ...eth0, addresses: [{ ...ipv4, validSeconds: 82800 }, ipv6] }]} />)
