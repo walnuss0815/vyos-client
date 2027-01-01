@@ -11,7 +11,7 @@
 #
 #   docker buildx build -f deploy/Dockerfile \
 #     --platform linux/amd64 \
-#     -t ghcr.io/<org>/vyos-client:latest --push .
+#     -t ghcr.io/walnuss0815/vyos-client:latest --push .
 #
 # Deliberately no `# syntax=docker/dockerfile:1` pragma: that directive
 # only matters if this file used a Dockerfile syntax feature newer than
