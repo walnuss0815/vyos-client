@@ -669,8 +669,13 @@ export interface CommitResponse {
  * or VyOS undoes the change (see hooks/useUndoNotice.ts). */
 export function commit(ops: ConfigOp[], confirmSeconds?: number): Promise<CommitResponse> {
   return apiRequest<CommitResponse>('/api/config/commit', {
-    // The backend rejects unknown fields.
-    body: { ops: ops.map(({ op, path, value }) => ({ op, path, value })), confirmSeconds: confirmSeconds || undefined },
+    body: {
+      // The backend rejects unknown fields, and VyOS takes an empty value only as a word of the path.
+      ops: ops.map(({ op, path, value }) =>
+        op === 'set' && value === '' ? { op, path: [...path, ''] } : { op, path, value },
+      ),
+      confirmSeconds: confirmSeconds || undefined,
+    },
   })
 }
 
