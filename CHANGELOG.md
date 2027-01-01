@@ -1,5 +1,31 @@
 # Changelog
 
+## [3.1.0](https://github.com/walnuss0815/vyos-client/compare/v3.0.0...v3.1.0) (2027-01-01)
+
+
+### Features
+
+* **api:** export a certificate with its key ([9f1cb5e](https://github.com/walnuss0815/vyos-client/commit/9f1cb5e7a0a00c86a90402537bf5d85adec1c85f))
+* **api:** generate key pairs and OpenSSH keys ([64b730a](https://github.com/walnuss0815/vyos-client/commit/64b730aea9dfb1c0ce07698ca28b0c7c1c88346b))
+* generate certificates and revocation lists ([15de187](https://github.com/walnuss0815/vyos-client/commit/15de18753b2a1c1eae7233ac6ea77ba968d20a3d))
+* renumber firewall and NAT rules ([1e46a81](https://github.com/walnuss0815/vyos-client/commit/1e46a81b76f9e3c6b344c36b864b4a652d85cb4a))
+* **ui:** download a certificate with its key ([8f4dfa9](https://github.com/walnuss0815/vyos-client/commit/8f4dfa9e5e41386524b3f4b14c2928baa84fd6b8))
+* **ui:** generate CAs and certificates ([852346d](https://github.com/walnuss0815/vyos-client/commit/852346dcee928e355bbd3c961d9623bd61448e0b))
+* **ui:** generate keys and pre-shared secrets ([a13abc1](https://github.com/walnuss0815/vyos-client/commit/a13abc1240df8a35f0bc364755bb420fe01c93be))
+* **vpn:** create files for VPN clients ([8e1749f](https://github.com/walnuss0815/vyos-client/commit/8e1749f1bcba005b823dbaab790954c0032b2280))
+
+
+### Bug Fixes
+
+* **ui:** commit rules with an empty description ([f87298d](https://github.com/walnuss0815/vyos-client/commit/f87298d3f5096b31875924a9e1c03d91afd663e7))
+* **ui:** lock rules until their numbers are loaded ([c232b8b](https://github.com/walnuss0815/vyos-client/commit/c232b8b1ca2d5c22df97b7258c5679d67993ba1e))
+* **ui:** warn about a CA whose issuer isn't chosen ([bf5b768](https://github.com/walnuss0815/vyos-client/commit/bf5b76819944bccef0bd01ee324461c756eb8bba))
+
+
+### Performance Improvements
+
+* **ui:** store queued changes of one action once ([cd0e273](https://github.com/walnuss0815/vyos-client/commit/cd0e2731b3fbb96e2482dd56068e495ac2268101))
+
 ## [3.0.0](https://github.com/walnuss0815/vyos-client/compare/v2.12.0...v3.0.0) (2027-01-01)
 
 
