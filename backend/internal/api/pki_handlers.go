@@ -27,6 +27,9 @@ type pkiExpiryEntry struct {
 	CantSign string `json:"cantSign,omitempty"`
 	// SignsCAs reports whether a CA can also sign other CAs.
 	SignsCAs bool `json:"signsCAs,omitempty"`
+	// IssuedBy is only for a CA: the CAs on the router that have signed it.
+	// Empty for a self-signed one, and if the issuer isn't on the router.
+	IssuedBy []string `json:"issuedBy,omitempty"`
 }
 
 type pkiExpiryResponse struct {
@@ -51,7 +54,15 @@ func (s *Server) handlePKIExpiry(w http.ResponseWriter, r *http.Request) {
 	}
 
 	cas := parsePKIExpiryEntries(root["ca"])
+	certificates := map[string]string{}
+	caNodes, _ := root["ca"].(map[string]any)
+	for name, raw := range caNodes {
+		entry, _ := raw.(map[string]any)
+		certificates[name], _ = entry["certificate"].(string)
+	}
+	issuers := pkigen.IssuersOf(certificates)
 	for i := range cas {
+		cas[i].IssuedBy = issuers[cas[i].Name]
 		issuer, err := pkiIssuer(root, cas[i].Name)
 		if err != nil {
 			cas[i].CantSign = err.Error()
