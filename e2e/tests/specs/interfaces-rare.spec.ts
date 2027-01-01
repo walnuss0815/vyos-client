@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto'
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import {
@@ -97,14 +96,22 @@ test('creates, changes and deletes the rare types of interfaces, and VLANs in VL
   await textField(drawer, 'Name').fill('e2e-ns')
   await queueDrawer(drawer)
 
-  const key = randomBytes(32).toString('hex')
+  const generated = { name: '', key: '' }
   await openType(page, 'MACsec')
   for (const end of ['1', '2']) {
     drawer = await openDrawer(page, 'Add MACsec interface')
     await textField(drawer, 'Name').fill(`macsec${Number(end) + 6}`)
     await choiceField(drawer, 'Interface').fill(`veth7${Number(end) - 1}`)
-    await textField(drawer, 'Key name (CKN)').fill('e2e0')
-    await drawer.getByLabel('Key (CAK)').fill(key)
+    const [name, key] = [textField(drawer, 'Key name (CKN)'), drawer.getByLabel(/^Key \(CAK\)/)]
+    if (end === '1') {
+      await drawer.getByRole('button', { name: 'Generate Key name (CKN)' }).click()
+      await drawer.getByRole('button', { name: 'Generate Key (CAK)' }).click()
+      Object.assign(generated, { name: await name.inputValue(), key: await key.inputValue() })
+      await expect(drawer.getByText(generated.key, { exact: true })).toBeVisible()
+    } else {
+      await name.fill(generated.name)
+      await key.fill(generated.key)
+    }
     await addToList(drawer, 'Addresses', `10.96.1.${end}/30`)
     if (end === '2') await choiceField(drawer, 'VRF').fill('e2e-rare')
     await queueDrawer(drawer)
@@ -202,8 +209,8 @@ test('creates, changes and deletes the rare types of interfaces, and VLANs in VL
   expect(await configValue('interfaces', 'pseudo-ethernet', 'peth7', 'mode')).toBe('bridge')
   expect(await configValue('interfaces', 'ethernet', 'eth1', 'vif-s', '700', 'protocol')).toBe('802.1q')
   await page.goto('/config-tree/set-commands')
-  await expect(page.locator('pre')).toContainText("macsec7 security mka ckn 'e2e0'")
-  await expect(page.locator('pre')).not.toContainText(key)
+  await expect(page.locator('pre')).toContainText(`macsec7 security mka ckn '${generated.name}'`)
+  await expect(page.locator('pre')).not.toContainText(generated.key)
   await page.goto('/qos/policies')
   await expect(page.getByRole('region', { name: 'Live status' })).toContainText('ifb7')
   await traceTo(page, '10.96.0.2')
