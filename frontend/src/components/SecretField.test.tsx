@@ -6,7 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Secret } from '../lib/configOps'
 import { queueChanges, usePendingChangesStore } from '../store/pendingChanges'
 import { server } from '../test/mocks/server'
-import { renderWithProviders } from '../test/testUtils'
+import { enterPassword, renderWithProviders } from '../test/testUtils'
+import FormDrawer from './FormDrawer'
 import SecretField from './SecretField'
 
 const PATH = ['system', 'login', 'user', 'bob', 'authentication', 'plaintext-password']
@@ -75,7 +76,7 @@ describe('SecretField', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('reveals the current value only on request', async () => {
+  it('reveals the current value only with the password, each time', async () => {
     const reveal = vi.fn()
     server.use(
       http.post('/api/config/reveal', async ({ request }) => {
@@ -86,19 +87,53 @@ describe('SecretField', () => {
     renderWithProviders(<Form revealable />)
     expect(reveal).not.toHaveBeenCalled()
     await click('Reveal Password')
+    expect(reveal).not.toHaveBeenCalled()
+    await enterPassword()
     expect(await screen.findByText('hunter2')).toBeInTheDocument()
-    expect(reveal).toHaveBeenCalledExactlyOnceWith({ path: PATH })
+    expect(reveal).toHaveBeenCalledExactlyOnceWith({ path: PATH, password: 'pw' })
     expect(changed).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Hide Password' })).toHaveFocus()
 
     await click('Hide Password')
     expect(screen.queryByText('hunter2')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await click('Reveal Password')
+    expect(screen.getByLabelText('Your login password')).toHaveValue('')
+    expect(screen.queryByText('hunter2')).not.toBeInTheDocument()
+    expect(reveal).toHaveBeenCalledOnce()
   })
 
   it('shows why the value can not be revealed', async () => {
     server.use(http.post('/api/config/reveal', () => HttpResponse.json({ error: 'not found' }, { status: 404 })))
     renderWithProviders(<Form revealable />)
     await click('Reveal Password')
+    await enterPassword()
     expect(await screen.findByText('not found')).toBeInTheDocument()
+  })
+
+  it('leaves the form around it alone', async () => {
+    server.use(http.post('/api/config/reveal', () => HttpResponse.json({ value: 'hunter2' })))
+    const submitted = vi.fn()
+    const closed = vi.fn()
+    renderWithProviders(
+      <FormDrawer title="Edit user bob" dirty={false} onSubmit={submitted} onClose={closed}>
+        {() => <Form revealable />}
+      </FormDrawer>,
+    )
+    await click('Reveal Password')
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByLabelText('Your login password')).not.toBeInTheDocument()
+    expect(closed).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Reveal Password' })).toHaveFocus()
+
+    await click('Reveal Password')
+    await enterPassword()
+    expect(await screen.findByText('hunter2')).toBeInTheDocument()
+    expect(submitted).not.toHaveBeenCalled()
+
+    await userEvent.keyboard('{Escape}')
+    expect(closed).toHaveBeenCalledOnce()
   })
 
   it('says that a new value is queued', () => {

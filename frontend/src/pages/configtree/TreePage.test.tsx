@@ -7,7 +7,7 @@ import { treeAddress } from '../../lib/configTreeLink'
 import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
 import { useSessionStore } from '../../store/session'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { enterPassword, fill, renderWithProviders } from '../../test/testUtils'
 import TreePage from './TreePage'
 
 const MASK = '••••••••'
@@ -367,9 +367,15 @@ describe('secrets', () => {
     await openKey()
     expect(screen.getByText(MASK)).toBeVisible()
     await click(`Reveal ${KEY}`)
+    expect(body).toBeUndefined()
+    await enterPassword()
     expect(await screen.findByText('REAL')).toBeVisible()
-    expect(body).toEqual({ path: KEY.split(' ') })
+    expect(body).toEqual({ path: KEY.split(' '), password: 'pw' })
+    expect(screen.getByRole('button', { name: `Hide ${KEY}` })).toHaveFocus()
     await click(`Hide ${KEY}`)
+    expect(screen.queryByText('REAL')).not.toBeInTheDocument()
+    await click(`Reveal ${KEY}`)
+    expect(screen.getByLabelText('Your login password')).toHaveValue('')
     expect(screen.queryByText('REAL')).not.toBeInTheDocument()
   })
 
@@ -378,6 +384,7 @@ describe('secrets', () => {
     await renderTree()
     await openKey()
     await click(`Reveal ${KEY}`)
+    await enterPassword()
     expect(await screen.findByText('not allowed')).toBeVisible()
     expect(screen.getByText(MASK)).toBeVisible()
   })
@@ -387,6 +394,7 @@ describe('secrets', () => {
     await renderTree()
     await openKey()
     await click(`Reveal ${KEY}`)
+    await enterPassword()
     await screen.findByText('OLD')
     await click(`Edit ${KEY}`)
     await fill(screen.getByLabelText(/^Value/, { selector: 'input' }), 'NEW')

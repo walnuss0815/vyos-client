@@ -459,7 +459,8 @@ func (s *Server) handleSave(w http.ResponseWriter, r *http.Request) {
 }
 
 type revealRequest struct {
-	Path []string `json:"path"`
+	Path     []string `json:"path"`
+	Password string   `json:"password"`
 }
 
 type revealResponse struct {
@@ -486,13 +487,22 @@ type revealResponse struct {
 // own returnValue op is documented as single-value only, and every
 // sensitive leaf this app has encountered in practice (API keys,
 // PSKs, passwords) is single-valued anyway - see docs/security.md for
-// this and the other scope decisions (no step-up re-authentication in
-// v1; relies on the same session+CSRF gate as every other
-// authenticated endpoint).
+// this and the other scope decisions.
+//
+// Asks for the password of the login each time, like handleBackup, and
+// before anything about the path, so that the answer to a wrong one
+// doesn't tell whether the path exists or is a secret.
 func (s *Server) handleReveal(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	var req revealRequest
 	if err := decodeJSON(w, r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, "malformed request")
+		return
+	}
+	user, _ := auth.UserFromContext(r.Context())
+	// Not 401, which the frontend takes for the end of the session.
+	if !s.verifyPassword(w, r, user, req.Password, http.StatusForbidden, "Wrong password.") {
+		s.Logger.Warn("reveal refused", "user", user, "path", strings.Join(req.Path, " "))
 		return
 	}
 	if len(req.Path) == 0 {
@@ -512,11 +522,10 @@ func (s *Server) handleReveal(w http.ResponseWriter, r *http.Request) {
 
 	// Every successful reveal is logged at Warn (not Info) so it's
 	// easy to grep/alert on separately from ordinary request traffic -
-	// this is the audit trail. A failed attempt (bad path, VyOS
+	// this is the audit trail. A later failure (bad path, VyOS
 	// unreachable, ...) is already covered by the generic request
 	// logger and handleVyOSError's own error-level logging; it isn't
 	// a security event worth a second log line.
-	user, _ := auth.UserFromContext(r.Context())
 	s.Logger.Warn("sensitive value revealed", "user", user, "path", strings.Join(req.Path, " "))
 
 	writeJSON(w, http.StatusOK, revealResponse{Value: value})

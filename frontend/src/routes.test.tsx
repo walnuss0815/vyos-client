@@ -43,7 +43,7 @@ const asksOnUnload = () => !window.dispatchEvent(new Event('beforeunload', { can
 beforeEach(() => {
   sessionStorage.clear()
   usePendingChangesStore.setState({ changes: [] })
-  useUnqueuedInputStore.setState({ forms: [], asking: false })
+  useUnqueuedInputStore.setState({ forms: [] })
   useSessionStore.setState({
     user: 'admin',
     lastUser: 'admin',

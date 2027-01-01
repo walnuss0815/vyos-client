@@ -49,7 +49,8 @@ risky changes.
   the complete configuration as a file that can be restored.
 - **Secret masking** — API keys, PSKs, RADIUS/TACACS+ secrets, and
   similar are masked everywhere config is shown, server-side. Only a backup
-  contains them, and it needs the login password again.
+  and revealing a single value show them, and both ask for the login
+  password again.
 - **Runs on the router** — ships as a small (~17MB), distroless,
   non-root container you deploy with `set container ...`, same as any
   other VyOS container workload.

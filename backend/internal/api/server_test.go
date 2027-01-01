@@ -634,7 +634,7 @@ func TestCommit_MasksSensitiveValueOnReadBack(t *testing.T) {
 
 func TestReveal_RequiresAuth(t *testing.T) {
 	e := newTestEnv(t)
-	body := map[string]any{"path": []string{"service", "https", "api", "keys", "id", "ui", "key"}}
+	body := map[string]any{"path": []string{"service", "https", "api", "keys", "id", "ui", "key"}, "password": "s3cret-password"}
 	respBody, _ := json.Marshal(body)
 	resp, err := e.client.Post(e.server.URL+"/api/config/reveal", "application/json", bytes.NewReader(respBody))
 	if err != nil {
@@ -661,7 +661,7 @@ func TestReveal_ReturnsRealValueForSensitivePath(t *testing.T) {
 		t.Fatalf("commit: status=%d", commitResp.StatusCode)
 	}
 
-	revealBody := map[string]any{"path": []string{"service", "https", "api", "keys", "id", "ui", "key"}}
+	revealBody := map[string]any{"path": []string{"service", "https", "api", "keys", "id", "ui", "key"}, "password": "s3cret-password"}
 	resp := e.doJSON(t, http.MethodPost, "/api/config/reveal", revealBody)
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
@@ -698,7 +698,7 @@ func TestReveal_ReturnsRealValueForSensitiveIdentifierValueLeaf(t *testing.T) {
 		t.Fatalf("commit: status=%d", commitResp.StatusCode)
 	}
 
-	revealBody := map[string]any{"path": []string{"container", "name", "web", "environment", "DB_PASSWORD", "value"}}
+	revealBody := map[string]any{"path": []string{"container", "name", "web", "environment", "DB_PASSWORD", "value"}, "password": "s3cret-password"}
 	resp := e.doJSON(t, http.MethodPost, "/api/config/reveal", revealBody)
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
@@ -733,7 +733,7 @@ func TestReveal_RejectsNonSensitiveIdentifierValueLeaf(t *testing.T) {
 	_ = commitResp.Body.Close()
 
 	resp := e.doJSON(t, http.MethodPost, "/api/config/reveal",
-		map[string]any{"path": []string{"container", "name", "web", "environment", "TZ", "value"}})
+		map[string]any{"path": []string{"container", "name", "web", "environment", "TZ", "value"}, "password": "s3cret-password"})
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Errorf("status = %d, want 400", resp.StatusCode)
@@ -755,7 +755,7 @@ func TestReveal_RejectsNonSensitivePath(t *testing.T) {
 	commitResp := e.doJSON(t, http.MethodPost, "/api/config/commit", commitBody)
 	_ = commitResp.Body.Close()
 
-	resp := e.doJSON(t, http.MethodPost, "/api/config/reveal", map[string]any{"path": []string{"system", "host-name"}})
+	resp := e.doJSON(t, http.MethodPost, "/api/config/reveal", map[string]any{"path": []string{"system", "host-name"}, "password": "s3cret-password"})
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Errorf("status = %d, want 400", resp.StatusCode)
@@ -766,7 +766,7 @@ func TestReveal_RejectsEmptyPath(t *testing.T) {
 	e := newTestEnv(t)
 	e.login(t)
 
-	resp := e.doJSON(t, http.MethodPost, "/api/config/reveal", map[string]any{"path": []string{}})
+	resp := e.doJSON(t, http.MethodPost, "/api/config/reveal", map[string]any{"path": []string{}, "password": "s3cret-password"})
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Errorf("status = %d, want 400", resp.StatusCode)
@@ -777,7 +777,7 @@ func TestReveal_WithoutCSRFTokenRejected(t *testing.T) {
 	e := newTestEnv(t)
 	e.login(t)
 
-	body, _ := json.Marshal(map[string]any{"path": []string{"service", "https", "api", "keys", "id", "ui", "key"}})
+	body, _ := json.Marshal(map[string]any{"path": []string{"service", "https", "api", "keys", "id", "ui", "key"}, "password": "s3cret-password"})
 	req, _ := http.NewRequest(http.MethodPost, e.server.URL+"/api/config/reveal", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	// Deliberately omit the CSRF header, even though the cookie jar
@@ -797,7 +797,7 @@ func TestReveal_NonexistentPathReturnsError(t *testing.T) {
 	e.login(t)
 
 	resp := e.doJSON(t, http.MethodPost, "/api/config/reveal", map[string]any{
-		"path": []string{"service", "https", "api", "keys", "id", "does-not-exist", "key"},
+		"path": []string{"service", "https", "api", "keys", "id", "does-not-exist", "key"}, "password": "s3cret-password",
 	})
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 400 {

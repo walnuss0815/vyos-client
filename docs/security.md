@@ -271,14 +271,16 @@ Design choices worth being explicit about:
 - **Every successful reveal is logged** at `Warn` level (path +
   authenticated username), independent of the generic per-request
   logger, so it's easy to grep/alert on separately from ordinary
-  traffic.
-- **No step-up re-authentication in v1** — revealing a value requires
-  only the same active session + CSRF token every other authenticated
-  action does, not a fresh password prompt. This is a real trade-off
-  (a hijacked or left-open browser session can reveal secrets, not
-  just edit them), accepted for now, one value at a time; worth
-  revisiting if it proves too permissive in practice. Only a backup, which
-  has all of them, asks for the password again.
+  traffic. So is a refused one, without the password.
+- **Each reveal asks for the password of the signed-in user**, also the
+  second one of the same value, so that a left-open browser doesn't show
+  secrets. A session can still change the configuration, so it isn't a
+  protection against someone who adds a user or a commit archive of their
+  own, which shows up in the history. It is checked like for a backup: a wrong one
+  counts toward the limit of failed logins, is answered with 403 and doesn't
+  end the session. The check comes before anything about the path, so the
+  answer to a wrong password doesn't tell whether a path exists or is a
+  secret. The answer may not be cached.
 - **Single-value leaves only** — VyOS's own `returnValue` op (which
   the endpoint calls directly, bypassing masking on purpose) is
   documented as single-value only. A sensitive *multi-value* array

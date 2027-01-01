@@ -26,6 +26,12 @@ export async function login(page: Page, username = specUser()): Promise<void> {
   await page.waitForURL('/')
 }
 
+/** Answers the dialog that asks for the password before it shows secrets. */
+export async function enterPassword(page: Page, password = process.env.E2E_UI_ADMIN_PASSWORD ?? 'admin'): Promise<void> {
+  await page.getByLabel('Your login password').fill(password)
+  await page.getByLabel('Your login password').press('Enter')
+}
+
 /**
  * Ensures "Safe apply" is off (so Commit applies immediately, no
  * commit-confirm "Keep changes" step to wait through) and commits the

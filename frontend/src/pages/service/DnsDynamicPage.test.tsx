@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { enterPassword, fill, renderWithProviders } from '../../test/testUtils'
 import DnsDynamicPage from './DnsDynamicPage'
 
 const SERVICE = {
@@ -95,6 +95,7 @@ describe('DnsDynamicPage', () => {
     expect(screen.queryByLabelText(/^Password or token/)).not.toBeInTheDocument()
     expect(field('Key file')).toHaveAttribute('type', 'text')
     await click('Reveal Key file')
+    await enterPassword()
     expect(await screen.findByText('/config/auth/old.key')).toBeInTheDocument()
     await fill(field('Key file'), '/config/auth/new.key')
     await queueDrawer()

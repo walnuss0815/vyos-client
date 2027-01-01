@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { enterPassword, fill, renderWithProviders } from '../../test/testUtils'
 import EventHandlerPage from './EventHandlerPage'
 
 const SERVICE = {
@@ -85,6 +85,7 @@ describe('EventHandlerPage', () => {
     await screen.findByText('link-down')
     await click('Edit event link-down')
     await click('Reveal Value')
+    await enterPassword()
     expect(await screen.findByText('abc123')).toBeInTheDocument()
     await fill(screen.getByLabelText(/^Value/), 'new')
     await click('Queue changes')

@@ -65,9 +65,10 @@ export interface RevealResponse {
  * single-value leaves only). Deliberately not cached via TanStack
  * Query - callers should keep the revealed value in local component
  * state that's cleared on toggle-off/unmount, not in a shared cache a
- * different component could read back. */
-export function revealValue(path: string[]): Promise<RevealResponse> {
-  return apiRequest<RevealResponse>('/api/config/reveal', { body: { path } })
+ * different component could read back. Fails with 403 if it isn't the
+ * password of the login. */
+export function revealValue(path: string[], password: string): Promise<RevealResponse> {
+  return apiRequest<RevealResponse>('/api/config/reveal', { body: { path, password } })
 }
 
 export interface SystemInfo {

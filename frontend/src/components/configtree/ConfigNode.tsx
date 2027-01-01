@@ -5,11 +5,11 @@ import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'reac
 import { asArray, isRecord } from '../../lib/configTree'
 import { isMaskedPath, maskValue } from '../../lib/masking'
 import { changesAt, get, startsWith, statusBetween, type QueuedStatus } from '../../lib/queuedRows'
-import { revealValue } from '../../lib/vyosApi'
 import { queueChanges, toggleDeletion, usePendingChangesStore } from '../../store/pendingChanges'
 import { useSessionStore } from '../../store/session'
 import DeleteAction from '../DeleteAction'
 import QueuedBadge from '../QueuedBadge'
+import RevealDialog from '../RevealDialog'
 import RowAction from '../RowAction'
 import AddNodeDrawer from './AddNodeDrawer'
 import EditValueDrawer from './EditValueDrawer'
@@ -133,8 +133,8 @@ function Branch({ path, before, after, within, target }: ConfigNodesProps) {
 
 function Leaf({ path, before, after, within }: ConfigNodesProps) {
   const [editing, setEditing] = useState(false)
-  const [revealed, setRevealed] = useState<{ value?: string; error?: string }>()
-  const [revealing, setRevealing] = useState(false)
+  const [revealed, setRevealed] = useState<string>()
+  const [asking, setAsking] = useState(false)
   const status = statusBetween(before, after)
   const target = path.join(' ')
   const masked = isMaskedPath(path)
@@ -142,29 +142,18 @@ function Leaf({ path, before, after, within }: ConfigNodesProps) {
   const canReveal = masked && (status === undefined || status === 'deleted')
   const current = canReveal ? revealed : undefined
 
-  async function reveal() {
-    setRevealing(true)
-    try {
-      setRevealed(await revealValue(path))
-    } catch (err) {
-      setRevealed({ error: err instanceof Error ? err.message : 'Failed to reveal value.' })
-    } finally {
-      setRevealing(false)
-    }
-  }
-
   return (
     <li>
       <Row
         path={path}
         status={status}
         within={within}
-        value={current?.value ?? maskValue(path, String(after === undefined ? before : after))}
+        value={current ?? maskValue(path, String(after === undefined ? before : after))}
         actions={
           <>
             {canReveal &&
-              (current?.value === undefined ? (
-                <RowAction kind="reveal" target={target} loading={revealing} onClick={() => void reveal()} />
+              (current === undefined ? (
+                <RowAction kind="reveal" target={target} onClick={() => setAsking(true)} />
               ) : (
                 <RowAction kind="hide" target={target} onClick={() => setRevealed(undefined)} />
               ))}
@@ -173,11 +162,7 @@ function Leaf({ path, before, after, within }: ConfigNodesProps) {
           </>
         }
       />
-      {current?.error && (
-        <Text size="xs" role="alert" c="var(--mantine-color-error)" pl={18}>
-          {current.error}
-        </Text>
-      )}
+      {asking && <RevealDialog path={path} onRevealed={setRevealed} onClose={() => setAsking(false)} />}
       {editing && (
         <EditValueDrawer
           path={path}

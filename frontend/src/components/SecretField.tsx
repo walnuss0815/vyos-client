@@ -1,8 +1,8 @@
 import { Button, Group, Text } from '@mantine/core'
 import { useState } from 'react'
 import type { Secret } from '../lib/configOps'
-import { revealValue } from '../lib/vyosApi'
 import { hasPendingSet, usePendingChangesStore } from '../store/pendingChanges'
+import RevealDialog from './RevealDialog'
 import TextField, { type TextFieldProps } from './TextField'
 
 interface SecretFieldProps extends Omit<TextFieldProps, 'value' | 'onChange' | 'type'> {
@@ -13,7 +13,8 @@ interface SecretFieldProps extends Omit<TextFieldProps, 'value' | 'onChange' | '
   isSet: boolean
   /** The full config path of the value. */
   path: string[]
-  /** Offers to show the current value. The backend writes that to its log. */
+  /** Offers to show the current value, after asking for the password. The
+   * backend writes that to its log. */
   revealable?: boolean
   /** Shows what is typed. For a value that is no secret, and is only masked
    * because of its name in the configuration. */
@@ -35,21 +36,10 @@ export default function SecretField({
   ...props
 }: SecretFieldProps) {
   const queued = usePendingChangesStore((s) => hasPendingSet(s.changes, path))
-  const [revealed, setRevealed] = useState<{ value?: string; error?: string }>()
-  const [revealing, setRevealing] = useState(false)
+  const [revealed, setRevealed] = useState<string>()
+  const [asking, setAsking] = useState(false)
   const removed = value === null
   if (hidden) return null
-
-  async function reveal() {
-    setRevealing(true)
-    try {
-      setRevealed(await revealValue(path))
-    } catch (err) {
-      setRevealed({ error: err instanceof Error ? err.message : 'Failed to load the value.' })
-    } finally {
-      setRevealing(false)
-    }
-  }
 
   function currentState() {
     if (removed) return 'Will be removed'
@@ -89,27 +79,23 @@ export default function SecretField({
             <Button
               variant="subtle"
               size="compact-xs"
-              aria-label={`${revealed ? 'Hide' : 'Reveal'} ${props.label}`}
-              loading={revealing}
-              onClick={() => (revealed ? setRevealed(undefined) : void reveal())}
+              aria-label={`${revealed === undefined ? 'Reveal' : 'Hide'} ${props.label}`}
+              onClick={() => (revealed === undefined ? setAsking(true) : setRevealed(undefined))}
             >
-              {revealed ? 'Hide' : 'Reveal'}
+              {revealed === undefined ? 'Reveal' : 'Hide'}
             </Button>
           )}
         </Group>
       )}
-      {revealed && (
-        <Text size="xs" role="status" c={revealed.error ? 'var(--mantine-color-error)' : 'dimmed'}>
-          {revealed.error ?? (
-            <>
-              On the router:{' '}
-              <Text span inherit ff="monospace" style={{ overflowWrap: 'anywhere' }}>
-                {revealed.value}
-              </Text>
-            </>
-          )}
+      {revealed !== undefined && (
+        <Text size="xs" role="status" c="dimmed">
+          On the router:{' '}
+          <Text span inherit ff="monospace" style={{ overflowWrap: 'anywhere' }}>
+            {revealed}
+          </Text>
         </Text>
       )}
+      {asking && <RevealDialog path={path} onRevealed={setRevealed} onClose={() => setAsking(false)} />}
     </div>
   )
 }

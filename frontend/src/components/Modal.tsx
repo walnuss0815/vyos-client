@@ -1,6 +1,7 @@
 import { Group, Modal as MantineModal } from '@mantine/core'
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { useReturnFocus } from '../hooks/useReturnFocus'
+import { useUnqueuedInputStore } from '../store/unqueuedInput'
 
 interface ModalProps {
   title: string
@@ -18,6 +19,10 @@ interface ModalProps {
  * element with `data-autofocus`, otherwise on the close button. */
 export default function Modal({ title, onClose, children, footer, size = 512, persistent }: ModalProps) {
   useReturnFocus()
+  useEffect(() => {
+    useUnqueuedInputStore.setState(({ dialogs }) => ({ dialogs: dialogs + 1 }))
+    return () => useUnqueuedInputStore.setState(({ dialogs }) => ({ dialogs: dialogs - 1 }))
+  }, [])
 
   return (
     <MantineModal
@@ -30,7 +35,7 @@ export default function Modal({ title, onClose, children, footer, size = 512, pe
       size={size}
       transitionProps={{ duration: 0 }}
       closeButtonProps={{ 'aria-label': 'Close' }}
-      styles={{ title: { fontWeight: 600 }, body: { fontSize: 'var(--mantine-font-size-sm)' } }}
+      styles={{ title: { fontWeight: 600, overflowWrap: 'anywhere' }, body: { fontSize: 'var(--mantine-font-size-sm)' } }}
     >
       {children}
       {footer && (

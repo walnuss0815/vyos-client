@@ -3,13 +3,12 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, expect, it, vi } from 'vitest'
 import PendingChangesBar from '../../components/PendingChangesBar'
-import { setUnauthorizedHandler } from '../../lib/api'
 import { downloadTextFile } from '../../lib/downloadFile'
 import { useConfirmWindowStore } from '../../store/confirmWindow'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { useUnsavedCommitStore } from '../../store/unsavedCommit'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { enterPassword, renderWithProviders } from '../../test/testUtils'
 import BackupPage from './BackupPage'
 
 vi.mock('../../lib/downloadFile')
@@ -19,7 +18,6 @@ const backup = (version = '1.5-rolling') =>
   `system {\n}\n\n// Warning: Do not remove the following line.\n// vyos-config-version: "system@33"\n// Release version: ${version}\n`
 
 const button = (name: string) => screen.getByRole('button', { name })
-const password = () => screen.getByLabelText('Your login password')
 const acknowledge = () => screen.getByRole('checkbox', { name: /I understand that this replaces everything/ })
 
 async function choose(content: string) {
@@ -57,29 +55,22 @@ it('downloads a backup with the password of the login and forgets it', async () 
   )
   renderWithProviders(<BackupPage />)
   expect(screen.getByText('The file contains all passwords and keys in plain text')).toBeInTheDocument()
-  expect(password()).toHaveAttribute('autocomplete', 'current-password')
-  expect(button('Download backup')).toBeDisabled()
-  await fill(password(), 'pw')
   await userEvent.click(button('Download backup'))
+  await enterPassword()
   expect(await screen.findByText('Downloaded r1-2026-12-28.boot.')).toBeInTheDocument()
   expect(body).toEqual({ password: 'pw' })
   expect(downloadTextFile).toHaveBeenCalledExactlyOnceWith('r1-2026-12-28.boot', 'secret text')
-  expect(password()).toHaveValue('')
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(document.body).not.toHaveTextContent('secret text')
 })
 
-it('stays signed in after a wrong password', async () => {
-  const unauthorized = vi.fn()
-  setUnauthorizedHandler(unauthorized)
+it('downloads nothing after a wrong password', async () => {
   server.use(http.post('/api/config/backup', () => HttpResponse.json({ error: 'Wrong password.' }, { status: 403 })))
   renderWithProviders(<BackupPage />)
-  await fill(password(), 'pw')
   await userEvent.click(button('Download backup'))
+  await enterPassword()
   expect(await screen.findByText('Wrong password.')).toBeInTheDocument()
-  expect(password()).toHaveValue('')
-  expect(unauthorized).not.toHaveBeenCalled()
   expect(downloadTextFile).not.toHaveBeenCalled()
-  setUnauthorizedHandler(null)
 })
 
 it('restores a backup with Safe apply and leaves the confirmation to the commit bar', async () => {
@@ -108,7 +99,6 @@ it('restores a backup with Safe apply and leaves the confirmation to the commit 
   expect(bodies).toEqual([{ content: backup(), mode: 'load', confirmSeconds: 90 }])
   expect(screen.getByLabelText('Configuration file')).toHaveValue('')
   // The newest revision isn't the running configuration until then.
-  await fill(password(), 'pw')
   expect(button('Download backup')).toBeDisabled()
   await userEvent.click(button('Keep changes'))
   await waitFor(() => expect(button('Download backup')).toBeEnabled())

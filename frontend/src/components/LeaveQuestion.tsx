@@ -15,7 +15,6 @@ const losesInput: BlockerFunction = ({ currentLocation, nextLocation }) =>
 export default function LeaveQuestion() {
   const hasInput = useUnqueuedInputStore((s) => s.forms.length > 0)
   const blocker = useBlocker(losesInput)
-  const asking = blocker.state === 'blocked'
 
   useEffect(() => {
     if (!hasInput) return
@@ -24,9 +23,7 @@ export default function LeaveQuestion() {
     return () => window.removeEventListener('beforeunload', ask)
   }, [hasInput])
 
-  useEffect(() => useUnqueuedInputStore.setState({ asking }), [asking])
-
-  if (!asking) return null
+  if (blocker.state !== 'blocked') return null
   return (
     <DiscardDialog
       onKeep={blocker.reset}
