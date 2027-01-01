@@ -42,6 +42,10 @@ func (c *Client) ConfirmTimerStarted(ctx context.Context, within time.Duration) 
 		if newest.IsZero() {
 			newest = at
 		}
+		// The log has no year, so December looks later than January.
+		if at.Sub(newest) > 180*24*time.Hour {
+			at = at.AddDate(-1, 0, 0)
+		}
 		// The log has only whole seconds.
 		if newest.Sub(at) > within+2*time.Second {
 			return false, nil
