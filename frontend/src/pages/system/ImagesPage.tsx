@@ -149,8 +149,11 @@ function InstallAction({ label = 'Install image', address = '', onInstalled }: I
           placeholder="https://example.com/vyos-rolling-latest.iso"
           value={url}
           onChange={setUrl}
-          hint="Installing neither switches to the image nor reboots."
         />
+        <Alert color="yellow" py="xs">
+          The router starts the new version at its next reboot, even an unplanned one or one after a Safe apply expires.
+          Changes you save after the install are missing in the new version.
+        </Alert>
         <Alert color="red" py="xs">
           Downloading and installing a VyOS release can take many minutes, without showing any progress. If it fails
           halfway, you may need the router's console to recover.

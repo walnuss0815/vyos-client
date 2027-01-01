@@ -119,6 +119,16 @@ describe('ImagesPage (System)', () => {
     expect(requested).toEqual({ url: ISO })
   })
 
+  it('warns in the dialog that the next reboot starts the new version', async () => {
+    renderWithProviders(<ImagesPage />)
+    await click('Install image')
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent(/starts the new version at its next reboot/)
+    expect(dialog).toHaveTextContent(/unplanned one/)
+    expect(dialog).toHaveTextContent(/Safe apply expires/)
+    expect(dialog).toHaveTextContent(/Changes you save after the install are missing in the new version/)
+  })
+
   it('keeps the input when installing fails', async () => {
     server.use(
       http.post('/api/system/images', () => HttpResponse.json({ error: 'not enough disk space' }, { status: 502 })),

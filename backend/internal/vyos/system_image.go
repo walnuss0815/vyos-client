@@ -74,9 +74,10 @@ func (c *Client) ShowSystemImages(ctx context.Context) ([]SystemImage, error) {
 // describes, just for a full VyOS ISO (hundreds of MB) instead of a
 // single container image layer.
 //
-// Installing a new image does not itself make it the default boot
-// image or reboot into it - see ShowSystemImages/IsDefaultBoot and
-// SetDefaultSystemImage plus a manual reboot.
+// The installer runs with --no-prompt, which makes the new image the
+// default boot image. It doesn't reboot: the router starts the image at
+// its next reboot, even an unplanned one. See ShowSystemImages/
+// IsDefaultBoot and SetDefaultSystemImage for the way back.
 func (c *Client) AddSystemImage(ctx context.Context, url string) (string, error) {
 	client := c.withTimeout(systemImageAddTimeout)
 	var out string
