@@ -1,4 +1,4 @@
-import { Badge, Button, Checkbox, Group, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, Badge, Button, Checkbox, Group, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import { AreaAction } from '../../components/AreaLayout'
 import DataTable, { type Column } from '../../components/DataTable'
@@ -8,6 +8,7 @@ import InfoTooltip from '../../components/InfoTooltip'
 import ListField from '../../components/ListField'
 import LoadState from '../../components/LoadState'
 import OptionalFieldset from '../../components/OptionalFieldset'
+import CertificateDownload, { type DownloadNotice } from '../../components/pki/CertificateDownload'
 import ExpiryBadge from '../../components/pki/ExpiryBadge'
 import GenerateForm from '../../components/pki/GenerateForm'
 import PemField from '../../components/pki/PemField'
@@ -25,6 +26,7 @@ import {
   certificateToFormValues,
   type PKICertificateFormValues,
 } from '../../lib/pkiCertificateForm'
+import { downloadProblem } from '../../lib/pkiDownload'
 import { parsePKIConfig, pkiCertificatePath, pkiNameError } from '../../lib/pkiParse'
 import { PKI_ACME_RSA_KEY_SIZES, type PKICertificate } from '../../lib/pkiTypes'
 import type { Queued } from '../../lib/queuedRows'
@@ -40,6 +42,10 @@ export default function CertificatesPage() {
   const { certificates: expiry } = usePKIExpiry()
   const [form, setForm] = useState<{ certificate?: PKICertificate }>()
   const [generating, setGenerating] = useState(false)
+  const [notice, setNotice] = useState<DownloadNotice>()
+  // From the current row, so that it goes away once it is no longer true.
+  const noticeRow = certificates.find(({ name }) => name === notice?.name)
+  const noticeText = notice?.saved ?? (noticeRow && downloadProblem(noticeRow))
 
   const columns: Column<PKICertificate>[] = [
     { label: 'Name', render: (cert) => cert.name, compare: (a, b) => compareStrings(a.name, b.name), mono: true },
@@ -64,6 +70,11 @@ export default function CertificatesPage() {
       <AreaAction>{addButtons}</AreaAction>
 
       <LoadState loaded={loaded} isError={isError} error="Failed to load PKI configuration.">
+        {noticeText && (
+          <Alert color={notice?.saved ? 'green' : 'yellow'} py="xs" mb="sm" role="status">
+            {noticeText}
+          </Alert>
+        )}
         <DataTable
           rows={certificates}
           rowKey={(cert) => cert.name}
@@ -79,7 +90,10 @@ export default function CertificatesPage() {
             return (
               <>
                 {certificate.queued !== 'deleted' && (
-                  <RowAction kind="edit" target={target} onClick={() => setForm({ certificate })} />
+                  <>
+                    <CertificateDownload certificate={certificate} onNotice={setNotice} />
+                    <RowAction kind="edit" target={target} onClick={() => setForm({ certificate })} />
+                  </>
                 )}
                 <DeleteAction row={certificate} path={pkiCertificatePath(certificate.name)} target={target} />
               </>

@@ -48,9 +48,9 @@ risky changes.
 - **History and backup** — what each commit has changed, a way back to it, and
   the complete configuration as a file that can be restored.
 - **Secret masking** — API keys, PSKs, RADIUS/TACACS+ secrets, and
-  similar are masked everywhere config is shown, server-side. Only a backup
-  and revealing a single value show them, and both ask for the login
-  password again.
+  similar are masked everywhere config is shown, server-side. Only a backup,
+  the download of a certificate and revealing a single value show them, and
+  all of them ask for the login password again.
 - **Runs on the router** — ships as a small (~17MB), distroless,
   non-root container you deploy with `set container ...`, same as any
   other VyOS container workload.

@@ -20,6 +20,7 @@ const KINDS = {
   enable: { label: 'Enable', icon: IconPlayerPlay },
   undo: { label: 'Restore', icon: IconArrowBackUp },
   pull: { label: 'Pull', icon: IconDownload },
+  download: { label: 'Download', icon: IconDownload },
   default: { label: 'Set as default', icon: IconStar },
   reveal: { label: 'Reveal', icon: IconEye },
   up: { label: 'Move up', icon: IconArrowUp },
