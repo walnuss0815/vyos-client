@@ -299,6 +299,11 @@ in `frontend/src/components/` and describe their props themselves.
 
 - `FormDrawer` holds the form of a list entry. Render it only while it is
   open, and keep the row it edits in the state as it was when it opened.
+- After a commit, a list shows the old state until the new one is loaded. If its
+  entries have numbers that the app can change, as with moving and renumbering
+  rules, lock its buttons while `useQueuedConfig` has a `lockReason`
+  ([useRuleLock](../frontend/src/hooks/useRuleLock.ts)), and mark the
+  `FormDrawer` of an entry as `numbered`.
 - `SettingsForm` is a form on the page. It keeps only what was edited, so
   don't copy its values into a state of your own.
 - Show all fields at once, no tabs. Group many fields with

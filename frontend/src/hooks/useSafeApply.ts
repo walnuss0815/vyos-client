@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
 import { forgetRuleHits, invalidateConfigQueries } from '../lib/invalidateConfigQueries'
-import { ApiError } from '../lib/api'
+import { ApiError, canHaveWorked } from '../lib/api'
 import { MAX_CONFIRM_SECONDS, MIN_CONFIRM_SECONDS } from '../lib/safeApply'
 import { confirmCommit, type CommitResponse } from '../lib/vyosApi'
 import { useConfirmWindowStore, type ConfirmWindow } from '../store/confirmWindow'
@@ -118,7 +118,9 @@ export function useCommitConfirm(inCommitBar = false) {
       try {
         const response = await withCommitMessage(change)
         if (response.pendingConfirm) {
-          forgetRuleHits(queryClient)
+          // The queue still shows a commit, but nothing shows the other changes.
+          if (sent.kind === 'commit') forgetRuleHits(queryClient)
+          else invalidateConfigQueries(queryClient)
           open({
             ...sent,
             // VyOS rounds the window up to whole minutes, so prefer what it reports.
@@ -129,7 +131,10 @@ export function useCommitConfirm(inCommitBar = false) {
           return 'pending'
         }
       } catch (error) {
-        if (!(error instanceof ApiError) || !error.undo) throw error
+        if (!(error instanceof ApiError) || !error.undo) {
+          if (canHaveWorked(error)) invalidateConfigQueries(queryClient)
+          throw error
+        }
         const { seconds, certain } = error.undo
         open({
           endsAt: Date.now() + seconds * 1000,

@@ -33,7 +33,7 @@ function summarizePool({ address, port, tcp, udp, icmp, disabled }: Nat64Pool) {
 export default function Nat64Page() {
   const { rules: queuedRules, loaded, isError } = useNat64Rules()
   const lock = useRuleLock(['nat64', 'source', 'rule'])
-  const { moved } = lock
+  const { moved, locked } = lock
   const rules = moved ? renumberedRows(queuedRules) : queuedRules
   const acceptsSeveral = !useIsSince(2026, 11)
   // See NATRuleList.
@@ -41,7 +41,11 @@ export default function Nat64Page() {
 
   const kept = keptEntries(rules)
   // There can only be one.
-  const addButton = kept.length === 0 && <Button onClick={() => setForm({})}>Add rule</Button>
+  const addButton = kept.length === 0 && (
+    <Button disabled={locked} onClick={() => setForm({})}>
+      Add rule
+    </Button>
+  )
   const active = kept.find((rule) => !rule.disabled)
 
   return (
@@ -88,10 +92,10 @@ export default function Nat64Page() {
             return (
               <>
                 {rule.queued !== 'deleted' && (
-                  <RowAction kind="edit" target={target} disabled={moved} onClick={() => setForm({ rule })} />
+                  <RowAction kind="edit" target={target} disabled={locked} onClick={() => setForm({ rule })} />
                 )}
-                <DisableAction row={rule} path={path} target={target} locked={moved} />
-                <DeleteAction row={rule} path={path} target={target} disabled={moved} />
+                <DisableAction row={rule} path={path} target={target} locked={locked} />
+                <DeleteAction row={rule} path={path} target={target} disabled={locked} />
               </>
             )
           }}

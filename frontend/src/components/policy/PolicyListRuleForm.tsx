@@ -75,6 +75,7 @@ export default function PolicyListRuleForm({
     <FormDrawer
       title={rule ? `Edit ${target}` : `Add rule to ${kind} ${list}`}
       dirty={ops.length > 0}
+      numbered
       onSubmit={() => queueChanges(ops, { kind: rule ? 'changed' : 'new', text: target })}
       onClose={onClose}
     >

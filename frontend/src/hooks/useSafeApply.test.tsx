@@ -7,6 +7,7 @@ import PendingChangesBar from '../components/PendingChangesBar'
 import BackupRestore from '../components/system/BackupRestore'
 import { RestoreRevisionDialog } from '../components/system/RevisionDialogs'
 import PowerPage from '../pages/system/PowerPage'
+import { useConfigVersionStore } from '../store/configVersion'
 import { useConfirmWindowStore, type ConfirmWindow } from '../store/confirmWindow'
 import { usePendingChangesStore } from '../store/pendingChanges'
 import { useUnsavedCommitStore } from '../store/unsavedCommit'
@@ -102,6 +103,17 @@ const REBOOT =
 const RELOAD = "If you don't confirm, VyOS restores the previous configuration without a reboot."
 const UNKNOWN =
   "If you don't confirm, VyOS undoes the change. Unless configured otherwise, the router reboots for this."
+
+it.each([
+  { action: 'a commit, which the queue still shows', start: startCommit, loads: 0 },
+  { action: 'an import', start: startImport, loads: 1 },
+  { action: 'a rollback', start: startRollback, loads: 1 },
+])('loads the configuration again as soon as $action waits for a confirmation: $loads', async ({ start, loads }) => {
+  const before = useConfigVersionStore.getState().version
+  await start()
+  await waitFor(() => expect(useConfirmWindowStore.getState().window).not.toBeNull())
+  expect(useConfigVersionStore.getState().version - before).toBe(loads)
+})
 
 describe('what happens without a confirmation', () => {
   const settings = [

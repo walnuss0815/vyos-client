@@ -45,24 +45,24 @@ export default function NATRuleList({ kind }: { kind: NATRuleKind }) {
   const { isIpv6, root, side, name } = natKind(kind)
   const { rules: queuedRules, loaded, isError } = useNATRules(kind)
   const lock = useRuleLock([root, side, 'rule'])
-  const { moved } = lock
+  const { moved, locked } = lock
   const rules = moved ? renumberedRows(queuedRules) : queuedRules
   const hits = useRuleHits(['nat-hits', kind], () => getNATHits(root, side))
   // VyOS only counts for what is committed.
   const canCount = rules.some((rule) => rule.queued !== 'new')
-  const ruleHits = canCount && !moved ? hits.data?.rules : undefined
+  const ruleHits = canCount && !locked ? hits.data?.rules : undefined
   // The rule as it was when the form opened: a refresh in between must not
   // change what the input is compared with.
   const [form, setForm] = useState<{ rule?: NATRule }>()
 
   const addButton = (
-    <Button disabled={moved} onClick={() => setForm({})}>
+    <Button disabled={locked} onClick={() => setForm({})}>
       {isIpv6 ? `Add ${side} rule` : 'Add rule'}
     </Button>
   )
   const buttons = (
     <Group gap="xs">
-      {canCount && <HitsButton query={hits} disabled={moved} />}
+      {canCount && <HitsButton query={hits} disabled={locked} />}
       <RenumberButton lock={lock} rules={`${name}s`} label={isIpv6 ? `Renumber ${side} rules` : undefined} />
       {addButton}
     </Group>
@@ -82,9 +82,9 @@ export default function NATRuleList({ kind }: { kind: NATRuleKind }) {
             return (
               <>
                 {rule.queued !== 'deleted' && (
-                  <RowAction kind="edit" target={target} disabled={moved} onClick={() => setForm({ rule })} />
+                  <RowAction kind="edit" target={target} disabled={locked} onClick={() => setForm({ rule })} />
                 )}
-                <DeleteAction row={rule} path={natRulePath(kind, rule.number)} target={target} disabled={moved} />
+                <DeleteAction row={rule} path={natRulePath(kind, rule.number)} target={target} disabled={locked} />
               </>
             )
           }}

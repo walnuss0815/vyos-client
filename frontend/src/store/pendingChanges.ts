@@ -20,6 +20,8 @@ export interface PendingChange {
   /** Queued in the Config Tree, which takes any path: it isn't compared with
    * the options that the router has. */
   anyPath?: true
+  /** A commit with it failed in a way that it can still be active. */
+  unsure?: true
 }
 
 type NewChange = Omit<PendingChange, 'id' | 'group'>

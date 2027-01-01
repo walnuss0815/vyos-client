@@ -216,6 +216,26 @@ describe('PolicyRoutePage', () => {
     ])
   })
 
+  it('only speaks of moving rules, and only if there are several', async () => {
+    await open('/policy/routes/ipv4/LAN')
+    await click('Delete IPv4 policy route LAN rule 10')
+    expect(screen.getByText('Commit or discard the queued rule changes before you move rules.')).toBeInTheDocument()
+    await click('Restore IPv4 policy route LAN rule 10')
+    await click('Move up IPv4 policy route LAN rule 30')
+    expect(screen.getByText(/^The rules have new numbers/)).toHaveTextContent(
+      'Commit or discard that before you add, edit, delete or move rules. Comments that were added to them on the command line get lost.',
+    )
+  })
+
+  it('says nothing about moving a single rule', async () => {
+    await open('/policy/routes/ipv6/LAN6')
+    await click('Edit IPv6 policy route LAN6 rule 10')
+    await fill(field('Description'), 'changed')
+    await click('Queue changes')
+    expect(queuedOps()).toHaveLength(1)
+    expect(screen.queryByText(/before you/)).not.toBeInTheDocument()
+  })
+
   it('names the interface that the user is connected through', async () => {
     server.use(
       http.get('/api/interfaces', () =>

@@ -48,7 +48,7 @@ export default function EditValueDrawer({ path, before, after, onClose }: EditVa
   }
 
   return (
-    <FormDrawer title={`Edit ${target}`} dirty={value !== saved} onSubmit={submit} onClose={onClose}>
+    <FormDrawer title={`Edit ${target}`} dirty={value !== saved} numbered onSubmit={submit} onClose={onClose}>
       {(submitted) =>
         masked ? (
           <SecretField

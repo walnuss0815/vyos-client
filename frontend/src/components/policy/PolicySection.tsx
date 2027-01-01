@@ -78,7 +78,7 @@ export default function PolicySection<R extends { action: string; description: s
   describeNumber,
   RuleForm,
 }: PolicySectionProps<R>) {
-  const { rows } = useQueuedConfig('policy')
+  const { rows, lockReason } = useQueuedConfig('policy')
   const uses = usePolicyUses(node)
   const [entryForm, setEntryForm] = useState<{ entry?: PolicyEntry }>()
   const [ruleForm, setRuleForm] = useState<{ list: string; rule?: RawRule<R> }>()
@@ -103,7 +103,7 @@ export default function PolicySection<R extends { action: string; description: s
       details={(entry) => [describeNumber?.(entry.name), entry.description].filter(Boolean).join(' · ')}
       rowName="rule"
       rowCount={(entry) => keptEntries(rulesOf(entry.name)).length}
-      isLocked={(entry) => isRuleMoveQueued([...policyPath(node, entry.name), 'rule'], changes)}
+      isLocked={(entry) => lockReason !== undefined || isRuleMoveQueued([...policyPath(node, entry.name), 'rule'], changes)}
       onAddRow={(entry) => setRuleForm({ list: entry.name })}
       actions={(entry) => {
         const target = `${kind} ${entry.name}`
@@ -191,7 +191,7 @@ function RuleTable<R extends { action: string; description: string }>({
   checkMove,
   onEdit,
 }: RuleTableProps<R>) {
-  const { isFetching } = useQueuedConfig('policy')
+  const { lockReason, isFetching } = useQueuedConfig('policy')
   const changes = usePendingChangesStore((s) => s.changes)
   const notice = useRef<HTMLDivElement>(null)
   const [moveRefused, setMoveRefused] = useState(false)
@@ -201,10 +201,11 @@ function RuleTable<R extends { action: string; description: string }>({
   // rule.
   const moved = isRuleMoveQueued(path, changes)
   const shown = moved ? renumberedRows(rules) : rules
+  const locked = moved || lockReason !== undefined
   const moveError = moveRefused ? checkMove?.(shown) : undefined
   if (moveRefused && !moveError) setMoveRefused(false)
   // After a commit, the old numbers are shown until the new ones are loaded.
-  const canMove = !isFetching && !changes.some((change) => startsWith(change.op.path, path))
+  const canMove = !locked && !isFetching && !changes.some((change) => startsWith(change.op.path, path))
 
   function move(from: number, to: number) {
     if (checkMove?.(shown)) return setMoveRefused(true)
@@ -221,7 +222,13 @@ function RuleTable<R extends { action: string; description: string }>({
       {moved && (
         <Alert ref={notice} tabIndex={-1} color="yellow" py="xs" radius={0}>
           The order of the rules has changed. Commit or discard that before you add, edit, delete or move rules.
+          Comments that were added to the moved rules on the command line get lost.
         </Alert>
+      )}
+      {lockReason && !moved && (
+        <Text size="xs" c="dimmed" px="xs" py={6}>
+          {lockReason}
+        </Text>
       )}
       {moveError && (
         <Alert color="red" py="xs" radius={0}>
@@ -260,15 +267,15 @@ function RuleTable<R extends { action: string; description: string }>({
                 </>
               )}
               {rule.queued !== 'deleted' && (
-                <RowAction kind="edit" target={target} disabled={moved} onClick={() => onEdit(rule)} />
+                <RowAction kind="edit" target={target} disabled={locked} onClick={() => onEdit(rule)} />
               )}
-              <DeleteAction row={rule} path={policyRulePath(node, rule)} target={target} disabled={moved} />
+              <DeleteAction row={rule} path={policyRulePath(node, rule)} target={target} disabled={locked} />
             </>
           )
         }}
         empty="No rules yet."
       />
-      {!canMove && !moved && !isFetching && shown.length > 1 && (
+      {!canMove && !locked && !isFetching && shown.length > 1 && (
         <Text size="xs" c="dimmed" px="xs" py={6}>
           Commit or discard the queued rule changes before you move rules.
         </Text>

@@ -64,6 +64,7 @@ export default function Nat64RuleForm({ rule, rules, onClose }: Nat64RuleFormPro
       title={rule ? `Edit NAT64 rule ${number}` : 'Add NAT64 rule'}
       dirty={ops.length > 0 && JSON.stringify(values) !== JSON.stringify(rule ?? blankNat64Rule())}
       warning={warnings.length > 0 && warnings.map((warning) => <div key={warning}>{warning}</div>)}
+      numbered
       onSubmit={queue}
       onClose={onClose}
     >

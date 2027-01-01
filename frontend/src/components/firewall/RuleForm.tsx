@@ -131,6 +131,7 @@ export default function RuleForm({ rulesetRef, rule, rules, warning, onClose }: 
     <FormDrawer
       title={rule ? `Edit rule ${number}` : 'Add rule'}
       dirty={ops.length > 0}
+      numbered
       onSubmit={queue}
       onClose={onClose}
     >

@@ -103,6 +103,7 @@ export default function NATRuleForm({ kind, rule, rules, onClose }: NATRuleFormP
       title={rule ? `Edit ${name} ${number}` : `Add ${name}`}
       dirty={ops.length > 0}
       warning={warnings.length > 0 && warnings.map((warning) => <div key={warning}>{warning}</div>)}
+      numbered
       onSubmit={queue}
       onClose={onClose}
     >

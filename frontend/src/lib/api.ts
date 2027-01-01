@@ -183,3 +183,9 @@ export function requestErrorText(error: unknown): string {
 export function isLostAnswer(error: unknown): boolean {
   return !(error instanceof ApiError) || error.fromProxy
 }
+
+/** Whether a change that failed like this can still be active on the router:
+ * the answer of the app was lost, or that of VyOS (502 and 504). */
+export function canHaveWorked(error: unknown): boolean {
+  return isLostAnswer(error) || (error instanceof ApiError && [502, 504].includes(error.status))
+}

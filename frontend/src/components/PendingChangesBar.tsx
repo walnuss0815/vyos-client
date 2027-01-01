@@ -3,11 +3,11 @@ import IconChevronDown from '@tabler/icons-react/icons/IconChevronDown'
 import IconChevronUp from '@tabler/icons-react/icons/IconChevronUp'
 import IconX from '@tabler/icons-react/icons/IconX'
 import { useQueryClient } from '@tanstack/react-query'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useRouterOptions } from '../hooks/useRouterOptions'
 import { useCommitConfirm, useSafeApplyInput } from '../hooks/useSafeApply'
 import { useUndoNotice } from '../hooks/useUndoNotice'
-import { ApiError, isLostAnswer } from '../lib/api'
+import { ApiError, canHaveWorked, isLostAnswer } from '../lib/api'
 import { commandOf, describeEntry, groupChanges } from '../lib/describeChanges'
 import { invalidateConfigQueries } from '../lib/invalidateConfigQueries'
 import { reloadPage } from '../lib/reloadPage'
@@ -174,6 +174,15 @@ export default function PendingChangesBar() {
   const committedEntries = groupChanges(committedChanges)
   const queryClient = useQueryClient()
 
+  // If a commit failed but can have worked, the reload after it can have come too
+  // early. Only the queue hid that.
+  const previous = useRef(changes)
+  useEffect(() => {
+    const left = new Set(changes.map((c) => c.id))
+    if (previous.current.some((c) => c.unsure && !left.has(c.id))) invalidateConfigQueries(queryClient)
+    previous.current = changes
+  }, [changes, queryClient])
+
   const [expanded, setExpanded] = useState(false)
   const [asking, setAsking] = useState<'discard' | 'saved' | null>(null)
   const safeApplyInput = useSafeApplyInput(false)
@@ -278,6 +287,7 @@ export default function PendingChangesBar() {
       invalidateConfigQueries(queryClient)
       return
     }
+    invalidateConfigQueries(queryClient)
     recordCommitted(update)
     setBusy(true)
     const alsoSave = update.alsoSave && Date.now() - update.since < MAX_SAVE_DELAY_MS
@@ -285,7 +295,6 @@ export default function PendingChangesBar() {
     setBusy(false)
     // The new version has other files than the ones this page was built from.
     if (outdated && !failedToSave) reloadPage()
-    else invalidateConfigQueries(queryClient)
   }
 
   async function runCommit(alsoSave: boolean) {
@@ -310,6 +319,12 @@ export default function PendingChangesBar() {
       // is dismissed, the bar still says "committed but not saved".
       if (outcome === 'applied' && alsoSave) await saveAfterSuccessfulCommit()
     } catch (err) {
+      if (canHaveWorked(err)) {
+        const ids = new Set(committing.map((c) => c.id))
+        usePendingChangesStore.setState((state) => ({
+          changes: state.changes.map((c) => (ids.has(c.id) ? { ...c, unsure: true } : c)),
+        }))
+      }
       const ownName = queryClient.getQueryData<SelfUpgradeStatus>(['self-upgrade'])?.containerName
       if (isLostAnswer(err) && !safeApply && canReplaceApp(committing, ownName)) {
         // Someone else can use this tab by now.
