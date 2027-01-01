@@ -15,6 +15,14 @@ import (
 // desired.
 var ErrInvalidCredentials = errors.New("auth: invalid credentials")
 
+// What a CredentialVerifier's VerifyLogin returns if the password is right, but
+// the one-time code isn't. Callers may tell the user, who knows the password.
+var (
+	ErrOTPRequired = errors.New("auth: one-time code required")
+	ErrOTPWrong    = errors.New("auth: wrong one-time code")
+	ErrOTPUsed     = errors.New("auth: one-time code already used")
+)
+
 // CredentialVerifier checks a submitted username/password and reports
 // whether they're valid, honoring per-source rate limiting. sourceKey
 // should uniquely identify the caller for rate-limiting purposes
@@ -25,6 +33,9 @@ var ErrInvalidCredentials = errors.New("auth: invalid credentials")
 // against a real VyOS local user's own password).
 type CredentialVerifier interface {
 	Verify(ctx context.Context, sourceKey, username, password string) error
+	// VerifyLogin is Verify for a login: users who have a one-time code need
+	// it too. otpCode is empty if none was entered.
+	VerifyLogin(ctx context.Context, sourceKey, username, password, otpCode string) error
 }
 
 // StaticVerifier checks submitted credentials against the single
@@ -67,4 +78,9 @@ func (v *StaticVerifier) Verify(_ context.Context, sourceKey, username, password
 
 	v.limiter.RecordSuccess(sourceKey)
 	return nil
+}
+
+// VerifyLogin is the same as Verify: the shared account has no one-time code.
+func (v *StaticVerifier) VerifyLogin(ctx context.Context, sourceKey, username, password, _ string) error {
+	return v.Verify(ctx, sourceKey, username, password)
 }

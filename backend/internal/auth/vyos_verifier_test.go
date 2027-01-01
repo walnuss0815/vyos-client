@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -35,8 +36,15 @@ const (
 // path segments.
 type fakeConfigReader struct {
 	values  map[string]string
-	err     error    // if set, every call fails with this error
+	err     error // if set, every call fails with this error
+	mu      sync.Mutex
 	lookups []string // the paths asked for
+}
+
+func (f *fakeConfigReader) record(path []string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.lookups = append(f.lookups, f.key(path))
 }
 
 func (f *fakeConfigReader) key(path []string) string {
@@ -44,7 +52,7 @@ func (f *fakeConfigReader) key(path []string) string {
 }
 
 func (f *fakeConfigReader) Exists(_ context.Context, path []string) (bool, error) {
-	f.lookups = append(f.lookups, f.key(path))
+	f.record(path)
 	if f.err != nil {
 		return false, f.err
 	}
@@ -53,7 +61,7 @@ func (f *fakeConfigReader) Exists(_ context.Context, path []string) (bool, error
 }
 
 func (f *fakeConfigReader) ReturnValue(_ context.Context, path []string) (string, error) {
-	f.lookups = append(f.lookups, f.key(path))
+	f.record(path)
 	if f.err != nil {
 		return "", f.err
 	}

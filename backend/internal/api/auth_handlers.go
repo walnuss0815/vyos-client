@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net"
 	"net/http"
@@ -12,6 +13,8 @@ import (
 type loginRequest struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
+	// OTPCode is empty in the first step, see errorBody.OTPRequired.
+	OTPCode string `json:"otpCode"`
 }
 
 // Upper bounds on login input, far above any real account's
@@ -60,7 +63,10 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "malformed request")
 		return
 	}
-	if !s.verifyPassword(w, r, req.Username, req.Password, http.StatusUnauthorized, "invalid credentials") {
+	verify := func(ctx context.Context, sourceKey, username, password string) error {
+		return s.Verifier.VerifyLogin(ctx, sourceKey, username, password, req.OTPCode)
+	}
+	if !s.verifyCredentials(w, r, req.Username, req.Password, http.StatusUnauthorized, "invalid credentials", verify) {
 		return
 	}
 
@@ -82,8 +88,22 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 // verifyPassword checks a password with everything that protects the login:
 // limits on length, concurrent checks and failed attempts, which all callers
 // share. If it isn't right, it writes an error, with the given status and
-// message if the password is wrong, and returns false.
+// message if the password is wrong, and returns false. It never asks for a
+// one-time code, because each code only works once.
 func (s *Server) verifyPassword(w http.ResponseWriter, r *http.Request, username, password string, wrongStatus int, wrongMessage string) bool {
+	return s.verifyCredentials(w, r, username, password, wrongStatus, wrongMessage, s.Verifier.Verify)
+}
+
+var otpMessages = map[error]string{
+	auth.ErrOTPRequired: "Enter the one-time code that your authenticator app shows now.",
+	auth.ErrOTPWrong:    "This one-time code is wrong. Enter the one that the app shows now. If that doesn't help, the clock of your phone or of the router may be wrong.",
+	auth.ErrOTPUsed:     "This one-time code was already used. Wait until the app shows the next one.",
+}
+
+// verifyCredentials is verifyPassword with the check to use.
+func (s *Server) verifyCredentials(w http.ResponseWriter, r *http.Request, username, password string, wrongStatus int, wrongMessage string,
+	verify func(ctx context.Context, sourceKey, username, password string) error,
+) bool {
 	if username == "" || password == "" {
 		writeError(w, http.StatusBadRequest, "username and password are required")
 		return false
@@ -111,7 +131,7 @@ func (s *Server) verifyPassword(w http.ResponseWriter, r *http.Request, username
 		return false
 	}
 
-	if err := s.Verifier.Verify(r.Context(), key, username, password); err != nil {
+	if err := verify(r.Context(), key, username, password); err != nil {
 		if errors.Is(err, auth.ErrAuthBackendUnavailable) {
 			// Distinct from "invalid credentials" - the user likely
 			// didn't mistype anything, VyOS's API itself couldn't be
@@ -119,6 +139,10 @@ func (s *Server) verifyPassword(w http.ResponseWriter, r *http.Request, username
 			// the client only gets a generic-but-honest message.
 			s.Logger.Error("auth backend unavailable during login", "error", err)
 			writeError(w, http.StatusServiceUnavailable, "unable to verify credentials right now, try again shortly")
+			return false
+		}
+		if message, ok := otpMessages[err]; ok {
+			writeJSON(w, http.StatusUnauthorized, errorBody{Error: message, OTPRequired: true})
 			return false
 		}
 		writeError(w, wrongStatus, wrongMessage)

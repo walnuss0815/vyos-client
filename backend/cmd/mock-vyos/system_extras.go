@@ -56,7 +56,9 @@ func seedSystemExtras(fake *testutil.FakeVyOS) {
 	}
 	users := at(login, "user")
 	at(users, "contractor")["operator"] = map[string]any{"group": "helpdesk"}
-	at(users, "admin", "authentication")["otp"] = map[string]any{"key": "MOCKMOCKMOCKMOCKMOCKMOCKMOCKMOCK"}
+	// The same password as the one of admin.
+	at(users, "backup", "authentication")["encrypted-password"] = at(users, "admin", "authentication")["encrypted-password"]
+	at(users, "backup", "authentication")["otp"] = map[string]any{"key": "MOCKMOCKMOCKMOCKMOCKMOCKMOCKMOCK"}
 
 	system["option"] = map[string]any{
 		"keyboard-layout":           "de",

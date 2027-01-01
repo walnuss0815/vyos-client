@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
+	"strconv"
+	"time"
 
 	"github.com/walnuss0815/vyos-client/backend/internal/vyos"
 )
@@ -40,6 +43,7 @@ type ConfigReader interface {
 type VyOSUserVerifier struct {
 	config  ConfigReader
 	limiter *LoginLimiter
+	used    usedOTPCodes
 }
 
 // NewVyOSUserVerifier constructs a VyOSUserVerifier. config is
@@ -51,12 +55,32 @@ func NewVyOSUserVerifier(config ConfigReader, limiter *LoginLimiter) *VyOSUserVe
 // Verify checks username/password against VyOS's system login user
 // tree, honoring per-source rate limiting exactly like StaticVerifier.
 func (v *VyOSUserVerifier) Verify(ctx context.Context, sourceKey, username, password string) error {
+	return v.limited(sourceKey, func() error {
+		return v.checkPassword(ctx, username, password)
+	})
+}
+
+// VerifyLogin is Verify, and then asks for the one-time code of users who have
+// one. A wrong code counts as a failed attempt. A right password without a code
+// neither counts nor clears the ones before, or whoever knows the password
+// could guess codes without a limit.
+func (v *VyOSUserVerifier) VerifyLogin(ctx context.Context, sourceKey, username, password, otpCode string) error {
+	return v.limited(sourceKey, func() error {
+		if err := v.checkPassword(ctx, username, password); err != nil {
+			return err
+		}
+		return v.checkOTP(ctx, username, otpCode)
+	})
+}
+
+// limited runs check with the limit for failed attempts.
+func (v *VyOSUserVerifier) limited(sourceKey string, check func() error) error {
 	if allowed, _ := v.limiter.Reserve(sourceKey); !allowed {
 		return ErrInvalidCredentials
 	}
 
-	ok, err := v.check(ctx, username, password)
-	if err != nil {
+	err := check()
+	if errors.Is(err, ErrAuthBackendUnavailable) || errors.Is(err, ErrOTPRequired) {
 		// Refunded rather than counted as a failed attempt: it isn't the
 		// caller's fault their attempt didn't verify, and counting it
 		// would let VyOS API flakiness alone burn through a
@@ -64,14 +88,77 @@ func (v *VyOSUserVerifier) Verify(ctx context.Context, sourceKey, username, pass
 		v.limiter.Refund(sourceKey)
 		return err
 	}
-	if !ok {
+	if err != nil {
 		// Already counted as a failure by Reserve.
-		return ErrInvalidCredentials
+		return err
 	}
 
 	v.limiter.RecordSuccess(sourceKey)
 	return nil
 }
+
+func (v *VyOSUserVerifier) checkPassword(ctx context.Context, username, password string) error {
+	ok, err := v.check(ctx, username, password)
+	if err == nil && !ok {
+		return ErrInvalidCredentials
+	}
+	return err
+}
+
+// checkOTP checks the one-time code of a user whose password is right. Only
+// then, so that its requests to VyOS don't tell anybody else which users have
+// one. Whatever can't be read is an error: nobody gets in without the code
+// because a request failed.
+func (v *VyOSUserVerifier) checkOTP(ctx context.Context, username, code string) error {
+	keyPath := userPath(username, "authentication", "otp", "key")
+	// Asked separately, because VyOS returns an empty value for a missing node.
+	exists, err := v.config.Exists(ctx, keyPath)
+	if err != nil {
+		return fmt.Errorf("%w: checking for a one-time code: %w", ErrAuthBackendUnavailable, err)
+	}
+	if !exists {
+		return nil
+	}
+
+	text, err := v.config.ReturnValue(ctx, keyPath)
+	if err != nil {
+		return fmt.Errorf("%w: reading the key for one-time codes: %w", ErrAuthBackendUnavailable, err)
+	}
+	key, ok := decodeOTPKey(text)
+	if !ok {
+		return fmt.Errorf("%w: the key for one-time codes of user %s isn't valid base32", ErrAuthBackendUnavailable, username)
+	}
+
+	window := defaultOTPWindow
+	size, err := v.config.ReturnValue(ctx, userPath(username, "authentication", "otp", "window-size"))
+	if err != nil && !vyos.IsEmptyPath(err) {
+		return fmt.Errorf("%w: reading the window size for one-time codes: %w", ErrAuthBackendUnavailable, err)
+	}
+	if size != "" {
+		window, err = strconv.Atoi(size)
+		if err != nil || window < 1 || window > maxOTPWindow {
+			return fmt.Errorf("%w: the window size for one-time codes of user %s isn't valid: %q", ErrAuthBackendUnavailable, username, size)
+		}
+	}
+
+	if code == "" {
+		return ErrOTPRequired
+	}
+	now := time.Now()
+	step, ok := matchingOTPStep(key, code, window, now)
+	if !ok {
+		return ErrOTPWrong
+	}
+	if !v.used.claim(username, step, now.Unix()/otpStepSeconds) {
+		return ErrOTPUsed
+	}
+	return nil
+}
+
+// usernamePattern is VyOS's own rule for names. Its API ignores blanks around
+// the words of a path, so "alice " would sign in as another user than "alice",
+// whose one-time codes aren't used yet.
+var usernamePattern = regexp.MustCompile(`^[-_a-zA-Z0-9.]{1,100}$`)
 
 // dummyHashForTiming is a syntactically valid sha512-crypt hash with
 // no correspondence to any real password (generated once via
@@ -90,8 +177,8 @@ const dummyHashForTiming = "$6$rounds=656000$Xk3mQ9vTz2LpRw7B$FOVqmY5Cqecii9m4Vr
 // Once VyOS has loaded its configuration, this always performs the
 // same five VyOS lookups and exactly one crypt(3) verification,
 // regardless of whether the username exists, is disabled, or has no
-// password configured (an empty username only gets the first lookup
-// and the crypt(3) verification) - only the final boolean
+// password configured (a username that VyOS doesn't allow only gets the
+// first lookup and the crypt(3) verification) - only the final boolean
 // result differs based on what those lookups actually found. This is
 // deliberate: sha512-crypt verification is the dominant, most
 // reliably-measurable cost in this whole check (VyOS API round-trips
@@ -118,7 +205,7 @@ func (v *VyOSUserVerifier) check(ctx context.Context, username, password string)
 		return false, fmt.Errorf("%w: VyOS hasn't loaded its configuration yet", ErrAuthBackendUnavailable)
 	}
 
-	if username == "" {
+	if !usernamePattern.MatchString(username) {
 		verifyUnixCrypt(dummyHashForTiming, password)
 		return false, nil
 	}

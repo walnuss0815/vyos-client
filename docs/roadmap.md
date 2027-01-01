@@ -43,7 +43,6 @@ Not decided. Candidates are the services in the table above.
   access, also VyOS users with an `operator` group.
 - Sign-in for RADIUS and TACACS+ users: they have no password on the router
   to check against, see [security.md](security.md#why-not-vyos-login-credentials).
-- Asking for the one-time code of a VyOS user when signing in to this app.
 - A record of who changed what. All changes reach VyOS with the same API key.
 - Generating certificates. The app stores certificates and keys that exist
   already, or has VyOS request them with ACME.

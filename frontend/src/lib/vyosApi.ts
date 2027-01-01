@@ -9,8 +9,9 @@ export interface LoginResponse {
   staticLogin?: boolean
 }
 
-export function login(username: string, password: string): Promise<LoginResponse> {
-  return apiRequest<LoginResponse>('/api/auth/login', { body: { username, password } })
+/** Fails with `otpRequired` if the user needs a one-time code. */
+export function login(username: string, password: string, otpCode?: string): Promise<LoginResponse> {
+  return apiRequest<LoginResponse>('/api/auth/login', { body: { username, password, otpCode } })
 }
 
 export function logout(): Promise<void> {

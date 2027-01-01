@@ -70,6 +70,9 @@ export class ApiError extends Error {
   undo?: PendingUndo
   /** A proxy in front of the app answered, because the app didn't. */
   fromProxy = false
+  /** The password was right, but the user also needs a one-time code. The
+   * message says if the one that was sent was wrong or already used. */
+  otpRequired = false
 
   constructor(status: number, message: string, undo?: PendingUndo) {
     super(message)
@@ -148,6 +151,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     const error = new ApiError(response.status, message, payload?.undo)
     // The app itself always sends JSON.
     error.fromProxy = payload === undefined && [502, 503, 504].includes(response.status)
+    error.otpRequired = payload?.otpRequired === true
     throw error
   }
 
