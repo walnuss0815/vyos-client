@@ -189,7 +189,7 @@ that is down, a red bar below every page says so. It opens to a list with links.
 **Security**
 
 - **Firewall** — zones with a table of the traffic between them, rulesets
-  whose rules you can move, groups with what uses them, and global options.
+  whose rules you can move and renumber, groups with what uses them, and global options.
   A default ruleset in a zone saves you one for each pair of zones.
   A rule can match the connection state, interfaces, addresses, limits, times
   and much more: the list shows everything it matches.
@@ -201,7 +201,7 @@ that is down, a red bar below every page says so. It opens to a list with links.
   Under Rulesets, there are also raw rulesets, which drop traffic early or leave it
   untracked, and bridge rulesets, which filter between the ports of a bridge.
   Flowtables make known connections faster, if a rule offloads them there.
-- **NAT** — source, destination and static rules. A button shows the hits of
+- **NAT** — source, destination and static rules, which you can renumber. A button shows the hits of
   source and destination rules, and of those in rulesets. A rule can spread
   connections over several servers or addresses, and match domain names and groups
   of interfaces and devices. NAT66 has the same

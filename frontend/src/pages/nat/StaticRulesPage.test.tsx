@@ -90,3 +90,18 @@ it('deletes a rule', async () => {
   await click('Delete static NAT rule 10')
   expect(queuedOps()).toEqual([{ op: 'delete', path: rulePath('10') }])
 })
+
+it('renumbers the rules', async () => {
+  const user = await click('Renumber rules')
+  await fill(field('First number'), '100')
+  await user.click(screen.getByRole('button', { name: 'Queue changes' }))
+  expect(queuedOps()).toEqual([
+    { op: 'delete', path: rulePath('10') },
+    { op: 'set', path: rulePath('100', 'description'), value: 'Mail server' },
+    { op: 'set', path: rulePath('100', 'destination', 'address'), value: '192.0.2.30' },
+    { op: 'set', path: rulePath('100', 'inbound-interface'), value: 'eth1' },
+    { op: 'set', path: rulePath('100', 'translation', 'address'), value: '192.168.1.10' },
+  ])
+  expect(screen.getByRole('button', { name: 'Add rule' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Edit static NAT rule 100' })).toHaveAttribute('aria-disabled', 'true')
+})

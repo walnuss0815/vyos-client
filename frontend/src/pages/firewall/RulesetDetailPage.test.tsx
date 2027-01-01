@@ -661,7 +661,7 @@ describe('moving rules', () => {
       ['25', 'acceptChanged'],
       ['30', 'offloadto flowtable FTDisabled'],
     ])
-    expect(screen.getByText(/^The order of the rules has changed/).closest('[role="alert"]')).toHaveFocus()
+    expect(screen.getByText(/^The rules have new numbers/).closest('[role="alert"]')).toHaveFocus()
 
     for (const kind of ['Move up', 'Move down', 'Edit', 'Delete']) expect(isLocked(`${kind} ${FORWARD_RULE} 25`)).toBe(true)
     expect(button('Add rule')).toBeDisabled()
@@ -691,7 +691,7 @@ describe('moving rules', () => {
     await open()
     await click(`Delete ${FORWARD_RULE} 20`)
     expect(isLocked(`Move down ${FORWARD_RULE} 10`)).toBe(true)
-    expect(screen.getByText(/before you move rules/)).toBeInTheDocument()
+    expect(screen.getByText(/before you move or renumber rules/)).toBeInTheDocument()
     expect(isLocked(`Edit ${FORWARD_RULE} 10`)).toBe(false)
     expect(isLocked(`Restore ${FORWARD_RULE} 20`)).toBe(false)
   })
@@ -708,6 +708,135 @@ describe('moving rules', () => {
     await click(`Move down ${FORWARD_RULE} 10`)
     expect(queuedOps()).toEqual([])
     expect(screen.getByText(/hidden value/)).toBeInTheDocument()
+  })
+})
+
+describe('renumbering rules', () => {
+  const SPARSE = {
+    ipv4: {
+      forward: {
+        filter: {
+          rule: {
+            '5': { action: 'accept', description: 'first', 'something-new': { deep: 'x' } },
+            '10': { action: 'drop', description: 'second' },
+            '30': { action: 'accept', description: 'third' },
+          },
+        },
+      },
+      input: { filter: { rule: { '5': { action: 'accept' } } } },
+      output: { filter: { rule: { '10': { action: 'accept', gre: { key: MASK_PLACEHOLDER } } } } },
+    },
+  }
+  const numbers = () => rows().map(([number]) => number)
+  const isLocked = (name: string) => button(name).getAttribute('aria-disabled') === 'true'
+
+  it('shows the new numbers, queues them and locks the list', async () => {
+    load(SPARSE)
+    await open()
+    await click('Renumber rules')
+    const table = () => drawer().getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))
+    expect(table()).toEqual([
+      ['5', '10', 'first'],
+      ['10', '20', 'second'],
+    ])
+    await fill(field('First number'), '100')
+    await fill(field('Step'), '5')
+    expect(table()).toEqual([
+      ['5', '100', 'first'],
+      ['10', '105', 'second'],
+      ['30', '110', 'third'],
+    ])
+    await fill(field('First number'), '10')
+    await fill(field('Step'), '10')
+    expect(drawer().queryByRole('checkbox')).not.toBeInTheDocument()
+    await click('Queue changes')
+
+    expect(queuedOps()).toEqual([
+      { op: 'delete', path: rulePath('5') },
+      { op: 'delete', path: rulePath('10') },
+      { op: 'set', path: rulePath('10', 'action'), value: 'accept' },
+      { op: 'set', path: rulePath('10', 'description'), value: 'first' },
+      { op: 'set', path: rulePath('10', 'something-new', 'deep'), value: 'x' },
+      { op: 'set', path: rulePath('20', 'action'), value: 'drop' },
+      { op: 'set', path: rulePath('20', 'description'), value: 'second' },
+    ])
+    const { changes, remove } = usePendingChangesStore.getState()
+    expect(describeEntry(changes)).toEqual({ kind: 'changed', text: 'new numbers for the rules of IPv4 ruleset forward' })
+    expect(numbers()).toEqual(['10', '20', '30'])
+    expect(screen.getByRole('alert')).toHaveTextContent(/new numbers.*Commit or discard/)
+    for (const name of ['Renumber rules', `Edit ${FORWARD_RULE} 10`, `Delete ${FORWARD_RULE} 30`, `Move down ${FORWARD_RULE} 10`]) {
+      expect(isLocked(name)).toBe(true)
+    }
+    expect(button('Add rule')).toBeDisabled()
+    await click('Renumber rules')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    act(() => remove(changes[3].id))
+    expect(queuedOps()).toEqual([])
+    expect(numbers()).toEqual(['5', '10', '30'])
+    expect(isLocked('Renumber rules')).toBe(false)
+  })
+
+  it('queues nothing if all numbers are right', async () => {
+    await open()
+    await click('Renumber rules')
+    expect(drawer().getByText('All rules already have these numbers.')).toBeInTheDocument()
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([])
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('refuses numbers that are missing, wrong or too high', async () => {
+    load(SPARSE)
+    await open()
+    await click('Renumber rules')
+    await fill(field('First number'), '0')
+    expect(field('First number')).toHaveAccessibleDescription('Enter a number from 1 to 999999.')
+    await fill(field('First number'), '')
+    await click('Queue changes')
+    expect(field('First number')).toHaveAccessibleDescription('Enter a number from 1 to 999999.')
+    await fill(field('First number'), '999979')
+    expect(field('Step')).toHaveAccessibleDescription('')
+    await fill(field('First number'), '999980')
+    expect(field('Step')).toHaveAccessibleDescription('The last rule would get the number 1000000. The highest possible is 999999.')
+    expect(drawer().queryByRole('table')).not.toBeInTheDocument()
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([])
+  })
+
+  it('refuses to write a hidden value back, and says why', async () => {
+    load(SPARSE)
+    await open('ipv4/base/output')
+    await click('Renumber rules')
+    // As long as the rule keeps its number, nothing is in the way.
+    expect(field('Step')).toBeValid()
+    await fill(field('First number'), '20')
+    expect(field('Step')).toHaveAccessibleDescription(/^Rule 10 has a hidden value/)
+    await userEvent.click(drawer().getByRole('checkbox'))
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([])
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('asks for a confirmation if the access to the router depends on the ruleset', async () => {
+    load(SPARSE)
+    await open('ipv4/base/input')
+    await click('Renumber rules')
+    expect(drawer().getByRole('alert')).toHaveTextContent(/reach the router.*Use Safe apply/)
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([])
+    const confirm = drawer().getByRole('checkbox')
+    expect(confirm).toBeInvalid()
+    await userEvent.click(confirm)
+    await click('Queue changes')
+    expect(queuedOps()).toHaveLength(2)
+  })
+
+  it('waits until other changes to the rules are committed', async () => {
+    await open()
+    await click(`Delete ${FORWARD_RULE} 20`)
+    expect(isLocked('Renumber rules')).toBe(true)
+    expect(screen.getByText(/before you move or renumber rules/)).toBeInTheDocument()
   })
 })
 

@@ -376,7 +376,8 @@ members and rulesets of both families, likewise),
 and deleted, the hits of a destination rule, and the state and traffic of an active
 translation), `nat-options.spec.ts` (load balancing,
 mappings, domain names, interface and MAC groups of NAT rules, likewise), `nat-ipv6.spec.ts` (NAT66 rules
-and a NAT64 rule with pools, likewise, and DNS64), `nat-cgnat.spec.ts` (pools and rules,
+and a NAT64 rule with pools, likewise, and DNS64), `rule-numbers.spec.ts` (rulesets and rules of
+all kinds of NAT with as many options as possible, of which only the numbers change), `nat-cgnat.spec.ts` (pools and rules,
 likewise, with the address and port that a server behind a virtual cable sees), `dhcp.spec.ts` (the server switched on
 from the list of services with two networks, ranges and reservations, then
 changed and paused), `dhcp-options.spec.ts` (network boot, routes, a client class,

@@ -16,7 +16,7 @@ import {
   type PolicyRule,
 } from '../../lib/policyParse'
 import { startsWith, type Queued } from '../../lib/queuedRows'
-import { isRuleMoveQueued, moveRuleOps } from '../../lib/ruleOrder'
+import { isRuleMoveQueued, moveRuleOps, renumberedRows } from '../../lib/ruleOrder'
 import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
 import { AreaAction } from '../AreaLayout'
 import DataTable, { type Column } from '../DataTable'
@@ -200,9 +200,7 @@ function RuleTable<R extends { action: string; description: string }>({
   // A moved rule gets a new number, which would look like a deleted and a new
   // rule.
   const moved = isRuleMoveQueued(path, changes)
-  const shown = moved
-    ? keptEntries(rules).map((rule): Queued<RawRule<R>> => (rule.queued ? { ...rule, queued: 'changed' } : rule))
-    : rules
+  const shown = moved ? renumberedRows(rules) : rules
   const moveError = moveRefused ? checkMove?.(shown) : undefined
   if (moveRefused && !moveError) setMoveRefused(false)
   // After a commit, the old numbers are shown until the new ones are loaded.

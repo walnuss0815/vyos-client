@@ -1,14 +1,23 @@
 import type { PendingChange } from '../store/pendingChanges'
-import { groupOf, startsWith } from './queuedRows'
+import { groupOf, startsWith, type Queued } from './queuedRows'
 import type { ConfigOp } from './vyosApi'
 
 // Moving numbered rules. VyOS checks them by number and can't move them, so a
 // moved rule is deleted and set again with another number.
 
-interface NumberedRule {
+/** The highest number of a firewall or NAT rule. */
+export const MAX_RULE_NUMBER = 999999
+
+export interface NumberedRule {
   number: string
   /** Everything below the rule's node. */
   raw: unknown
+}
+
+/** A rule and the number it gets. */
+export interface NewRuleNumber {
+  rule: NumberedRule
+  number: string
 }
 
 /** A number between those of the new neighbors, so that only the moved rule
@@ -36,7 +45,7 @@ export function moveRuleOps(
   rules: readonly NumberedRule[],
   from: number,
   to: number,
-  max = 999999,
+  max = MAX_RULE_NUMBER,
 ): ConfigOp[] {
   if (from === to || !rules[from] || !rules[to]) return []
 
@@ -48,10 +57,21 @@ export function moveRuleOps(
   const changes =
     free !== undefined
       ? [{ rule: rules[from], number: String(free) }]
-      : reordered
-          .map((rule, i) => ({ rule, number: String((i + 1) * 10) }))
-          .filter(({ rule, number }) => rule.number !== number)
+      : newRuleNumbers(reordered, 10, 10)
+  return renumberOps(path, changes)
+}
 
+/** The rules that don't have the right number yet, if the first of `rules` gets
+ * the number `start` and each other one `step` more than the one before. */
+export function newRuleNumbers(rules: readonly NumberedRule[], start: number, step: number): NewRuleNumber[] {
+  return rules
+    .map((rule, i) => ({ rule, number: String(start + i * step) }))
+    .filter(({ rule, number }) => rule.number !== number)
+}
+
+/** What to queue to give rules other numbers. `path` is that of the rules,
+ * without a number. */
+export function renumberOps(path: string[], changes: NewRuleNumber[]): ConfigOp[] {
   return [
     // First, because a new number can be the old one of another rule.
     ...changes.map(({ rule }): ConfigOp => ({ op: 'delete', path: [...path, rule.number] })),
@@ -59,8 +79,16 @@ export function moveRuleOps(
   ]
 }
 
-/** Whether a move is queued for the rules at `path`. VyOS has none, so it is
- * the only thing a user does that deletes a rule and sets another one at once. */
+/** The rows of a list with a queued move or new numbers, which would
+ * otherwise look like deleted and new rules. */
+export const renumberedRows = <T>(rows: Queued<T>[]): Queued<T>[] =>
+  rows
+    .filter((row) => row.queued !== 'deleted')
+    .map((row): Queued<T> => (row.queued ? { ...row, queued: 'changed' } : row))
+
+/** Whether a move or new numbers are queued for the rules at `path`. VyOS can't
+ * do that itself, so it is the only thing a user does that deletes a rule and
+ * sets another one at once. */
 export function isRuleMoveQueued(path: string[], changes: PendingChange[]): boolean {
   const numberOf = ({ op }: PendingChange) => op.path[path.length] ?? op.value
   const ofRules = changes.filter((change) => startsWith(change.op.path, path))

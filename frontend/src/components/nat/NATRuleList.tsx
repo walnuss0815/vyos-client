@@ -2,14 +2,17 @@ import { Badge, Button, Group } from '@mantine/core'
 import { useState } from 'react'
 import { useNATRules } from '../../hooks/useNATConfig'
 import { hitsColumn, useRuleHits } from '../../hooks/useRuleHits'
+import { useRuleLock } from '../../hooks/useRuleLock'
 import { natKind, natRulePath } from '../../lib/natParse'
 import type { NATRule, NATRuleKind } from '../../lib/natTypes'
+import { renumberedRows } from '../../lib/ruleOrder'
 import { OTHER_CONDITIONS, summarizeMatch } from '../../lib/ruleSummary'
 import { getNATHits } from '../../lib/vyosApi'
 import { AreaAction } from '../AreaLayout'
 import DataTable, { type Column } from '../DataTable'
 import DeleteAction from '../DeleteAction'
 import LoadState from '../LoadState'
+import { RenumberButton, RuleLockNotice } from '../RenumberRules'
 import RowAction from '../RowAction'
 import { HitsButton, HitsNote } from '../RuleHits'
 import Section from '../Section'
@@ -40,19 +43,27 @@ const NAT66_TEXTS = {
  * them. Those of NAT66 share a page, so they are a section of it. */
 export default function NATRuleList({ kind }: { kind: NATRuleKind }) {
   const { isIpv6, root, side, name } = natKind(kind)
-  const { rules, loaded, isError } = useNATRules(kind)
+  const { rules: queuedRules, loaded, isError } = useNATRules(kind)
+  const lock = useRuleLock([root, side, 'rule'])
+  const { moved } = lock
+  const rules = moved ? renumberedRows(queuedRules) : queuedRules
   const hits = useRuleHits(['nat-hits', kind], () => getNATHits(root, side))
   // VyOS only counts for what is committed.
   const canCount = rules.some((rule) => rule.queued !== 'new')
-  const ruleHits = canCount ? hits.data?.rules : undefined
+  const ruleHits = canCount && !moved ? hits.data?.rules : undefined
   // The rule as it was when the form opened: a refresh in between must not
   // change what the input is compared with.
   const [form, setForm] = useState<{ rule?: NATRule }>()
 
-  const addButton = <Button onClick={() => setForm({})}>{isIpv6 ? `Add ${side} rule` : 'Add rule'}</Button>
+  const addButton = (
+    <Button disabled={moved} onClick={() => setForm({})}>
+      {isIpv6 ? `Add ${side} rule` : 'Add rule'}
+    </Button>
+  )
   const buttons = (
     <Group gap="xs">
-      {canCount && <HitsButton query={hits} />}
+      {canCount && <HitsButton query={hits} disabled={moved} />}
+      <RenumberButton lock={lock} rules={`${name}s`} label={isIpv6 ? `Renumber ${side} rules` : undefined} />
       {addButton}
     </Group>
   )
@@ -60,6 +71,7 @@ export default function NATRuleList({ kind }: { kind: NATRuleKind }) {
   const list = (
     <>
       <LoadState loaded={loaded} isError={isError} error="Failed to load NAT configuration.">
+        <RuleLockNotice lock={lock} />
         <DataTable
           rows={rules}
           rowKey={(rule) => rule.number}
@@ -69,8 +81,10 @@ export default function NATRuleList({ kind }: { kind: NATRuleKind }) {
             const target = `${name} ${rule.number}`
             return (
               <>
-                {rule.queued !== 'deleted' && <RowAction kind="edit" target={target} onClick={() => setForm({ rule })} />}
-                <DeleteAction row={rule} path={natRulePath(kind, rule.number)} target={target} />
+                {rule.queued !== 'deleted' && (
+                  <RowAction kind="edit" target={target} disabled={moved} onClick={() => setForm({ rule })} />
+                )}
+                <DeleteAction row={rule} path={natRulePath(kind, rule.number)} target={target} disabled={moved} />
               </>
             )
           }}

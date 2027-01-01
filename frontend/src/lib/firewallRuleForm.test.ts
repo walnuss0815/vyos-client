@@ -3,12 +3,11 @@ import type { FirewallRule } from './firewallTypes'
 import type { PendingChange } from '../store/pendingChanges'
 import { MASK_PLACEHOLDER } from './masking'
 import { applyOp } from './queuedRows'
-import { parseRulesets, rulePath, type RulesetRef } from './firewallParse'
+import { parseRulesets, rulePath, rulesetPath, type RulesetRef } from './firewallParse'
 import {
   blankRuleFormValues,
   bridgeConflict,
   hasOtherRuleConditions,
-  isMoveQueued,
   readRule,
   reorderRuleOps,
   ruleAbilities,
@@ -16,7 +15,7 @@ import {
   ruleToFormValues,
   weekdaysOf,
 } from './firewallRuleForm'
-import { subtreeToSetOps } from './ruleOrder'
+import { isRuleMoveQueued, subtreeToSetOps } from './ruleOrder'
 
 const ref = { id: 'forward', kind: 'base' as const, family: 'ipv4' as const }
 
@@ -294,7 +293,8 @@ describe('ruleFormToOps - with the raw configuration of the rule', () => {
   })
 })
 
-describe('isMoveQueued', () => {
+describe('isRuleMoveQueued', () => {
+  const isMoveQueued = (of: typeof ref, changes: PendingChange[]) => isRuleMoveQueued(rulesetPath(of, 'rule'), changes)
   const queue = (group: string, ops: PendingChange['op'][]) => ops.map((op, i): PendingChange => ({ id: `${group}${i}`, label: '', group, op }))
   const rules = ['10', '20', '30'].map((number) => emptyRule({ number, action: 'accept' }))
   const [first] = rules

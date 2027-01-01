@@ -3,9 +3,8 @@ import { child, isRecord } from './configTree'
 import { BLANK_MATCH, hasOtherOptions, matchPaths, rulePath, rulesetPath, type RulesetRef } from './firewallParse'
 import type { FirewallRule, MatchFormValues, RuleFamily } from './firewallTypes'
 import { applyOp, get, startsWith } from './queuedRows'
-import { isRuleMoveQueued, moveRuleOps } from './ruleOrder'
+import { moveRuleOps } from './ruleOrder'
 import type { ConfigOp } from './vyosApi'
-import type { PendingChange } from '../store/pendingChanges'
 
 // --- what a rule can have ---------------------------------------------
 
@@ -702,7 +701,3 @@ export function weekdaysOf(value: string): string[] {
 /** See moveRuleOps. */
 export const reorderRuleOps = (ref: RulesetRef, rules: readonly FirewallRule[], from: number, to: number) =>
   moveRuleOps(rulesetPath(ref, 'rule'), rules, from, to)
-
-/** Whether a move is queued. */
-export const isMoveQueued = (ref: RulesetRef, changes: PendingChange[]) =>
-  isRuleMoveQueued(rulesetPath(ref, 'rule'), changes)
