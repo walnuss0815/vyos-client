@@ -32,7 +32,7 @@ export default function FormDrawer({ title, dirty, warning, onSubmit, onClose, c
   const [asking, setAsking] = useState(false)
   useReturnFocus()
   useUnqueuedInput(dirty)
-  const leaving = useUnqueuedInputStore((s) => s.asking)
+  const covered = useUnqueuedInputStore((s) => s.dialogs > 0)
 
   // The warning must not cover the field that caused it.
   const hasWarning = !!warning
@@ -50,7 +50,8 @@ export default function FormDrawer({ title, dirty, warning, onSubmit, onClose, c
       <Drawer
         opened
         onClose={close}
-        closeOnEscape={!asking && !leaving}
+        // Escape is for a dialog on top of it.
+        closeOnEscape={!covered}
         position="right"
         size={520}
         title={title}

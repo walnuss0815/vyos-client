@@ -56,7 +56,7 @@ beforeEach(() => {
   sessionStorage.clear()
   requests = []
   usePendingChangesStore.setState({ changes: [] })
-  useUnqueuedInputStore.setState({ forms: [], asking: false })
+  useUnqueuedInputStore.setState({ forms: [] })
   useSessionStore.setState({ user: 'admin', lastUser: 'admin', status: 'authenticated', signedOut: false })
   server.use(
     http.get('/api/config/tree', ({ request }) => {

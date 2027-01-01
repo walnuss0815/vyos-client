@@ -4,6 +4,7 @@ import {
   addToList,
   choiceField,
   commitPendingChanges,
+  enterPassword,
   login,
   openDrawer,
   queueDrawer,
@@ -142,6 +143,7 @@ test('creates, changes and deletes a container and its network through real VyOS
   const secret = form.getByRole('group', { name: 'variable 1' })
   await expect(secret.locator('input[type=password]')).toHaveValue('')
   await secret.getByRole('button', { name: 'Reveal Value' }).click()
+  await enterPassword(page)
   await expect(secret.getByText('e2e-secret')).toBeVisible()
 
   // Another network with DNS servers, no health check, and one entry less.

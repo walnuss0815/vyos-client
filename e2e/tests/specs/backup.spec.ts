@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from './fixtures'
-import { configValue, login, resetConfig, setConfig } from './helpers'
+import { configValue, enterPassword, login, resetConfig, setConfig } from './helpers'
 
 const PSK = ['vpn', 'ipsec', 'authentication', 'psk', 'E2EBACKUP']
 const DOMAIN = ['system', 'domain-name']
@@ -22,15 +22,13 @@ test('downloads a backup of a real router and restores it', async ({ page }) => 
 
   await login(page)
   await page.goto('/system/backup')
-  const password = page.getByLabel('Your login password')
   const downloadButton = page.getByRole('button', { name: 'Download backup' })
-  await password.fill('wrong')
   await downloadButton.click()
+  await enterPassword(page, 'wrong')
   await expect(page.getByText('Wrong password.')).toBeVisible()
-  await expect(password).toHaveValue('')
+  await expect(page.getByLabel('Your login password')).toHaveValue('')
 
-  await password.fill(process.env.E2E_UI_ADMIN_PASSWORD ?? 'admin')
-  const [download] = await Promise.all([page.waitForEvent('download'), downloadButton.click()])
+  const [download] = await Promise.all([page.waitForEvent('download'), enterPassword(page)])
   expect(download.suggestedFilename()).toMatch(/^vyos-\d{4}-\d\d-\d\dT[\d-]+\.boot$/)
   const buffer = await readFile(await download.path())
   await download.delete()
@@ -47,7 +45,6 @@ test('downloads a backup of a real router and restores it', async ({ page }) => 
   await page.getByRole('button', { name: 'Restore backup' }).click()
   await expect(page.getByText('Keep the restored configuration?')).toBeVisible({ timeout: 60_000 })
   // Nothing in VyOS's history is the running configuration now.
-  await password.fill('x')
   await expect(downloadButton).toBeDisabled()
   await page.getByRole('button', { name: 'Keep changes' }).click()
   await expect(page.getByText(/committed but not saved/)).toBeVisible()

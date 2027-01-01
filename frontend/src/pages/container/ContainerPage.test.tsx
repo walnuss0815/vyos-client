@@ -5,7 +5,7 @@ import { Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
+import { enterPassword, fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import ContainerPage from './ContainerPage'
 
 const CONTAINER = {
@@ -142,6 +142,7 @@ describe('ContainerPage', () => {
     expect(secret.getByLabelText(/^Value/)).toHaveValue('')
     expect(secret.queryByRole('button', { name: 'Remove Value' })).not.toBeInTheDocument()
     await userEvent.click(secret.getByRole('button', { name: 'Reveal Value' }))
+    await enterPassword()
     expect(await secret.findByText('hunter2')).toBeInTheDocument()
 
     await fill(secret.getByLabelText(/^Value/), 'new-secret')

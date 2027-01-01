@@ -1,6 +1,6 @@
 import { MantineProvider } from '@mantine/core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, type RenderOptions } from '@testing-library/react'
+import { render, screen, type RenderOptions } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import type { ReactElement, ReactNode } from 'react'
@@ -55,6 +55,12 @@ export function optionTree(paths: string[]): OptionTree {
 export function routerHas(paths: string[] | null) {
   const options = paths && optionTree(paths)
   server.use(http.get('/api/config/options', () => HttpResponse.json({ version: '1.5-rolling', options })))
+}
+
+/** Answers the PasswordDialog. */
+export async function enterPassword(password = 'pw') {
+  await fill(screen.getByLabelText('Your login password'), password)
+  await userEvent.keyboard('{Enter}')
 }
 
 /** Replaces the text of a field in one step. Typing renders the whole form

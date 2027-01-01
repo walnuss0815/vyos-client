@@ -2394,8 +2394,8 @@ sensitive leaf can be revealed on demand via a dedicated,
 explicitly-audited endpoint (`POST /api/config/reveal`) rather than
 being masked unconditionally forever — see
 [security.md](security.md#masking) for the full design (why POST over
-GET, why it's scoped to sensitive leaves only, why there's no step-up
-re-authentication in v1, and why multi-value array leaves aren't
+GET, why it's scoped to sensitive leaves only, why it asks for the
+password each time, and why multi-value array leaves aren't
 supported).
 
 ## Tested against
