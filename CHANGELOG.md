@@ -1,5 +1,28 @@
 # Changelog
 
+## [2.12.0](https://github.com/walnuss0815/vyos-client/compare/v2.11.1...v2.12.0) (2027-01-01)
+
+
+### Features
+
+* **api:** let commits of several users take turns ([3647b7a](https://github.com/walnuss0815/vyos-client/commit/3647b7a41ff4f35b046d0646bfa7e90167f10549))
+* **dhcp-relay:** tell which DHCPv6 server address to use ([1cb6019](https://github.com/walnuss0815/vyos-client/commit/1cb6019c2790bf23b1f9ff18831cdcb0387dded1))
+* **hardware:** say when VyOS refuses the sensors ([3ec6626](https://github.com/walnuss0815/vyos-client/commit/3ec66260da100aa2df96a34e69b98d5900095775))
+* **ui:** show what VyOS says to a change ([f8a977f](https://github.com/walnuss0815/vyos-client/commit/f8a977fada32ab7ced28ca9b0957fcf6dd773ad4))
+
+
+### Bug Fixes
+
+* **interfaces:** show a real state for mobile and tunnels ([8d837e6](https://github.com/walnuss0815/vyos-client/commit/8d837e68fa305f9780c8bfa5c3bf5cff9504cb25))
+* **ui:** hide late answers from the next user ([6ee7b64](https://github.com/walnuss0815/vyos-client/commit/6ee7b64b8384f2faedcd18729845ee661d92e92a))
+* **ui:** keep unsaved commits to their user ([d73c988](https://github.com/walnuss0815/vyos-client/commit/d73c9887f537aa1e67495b9b64bc89469954ec8a))
+* **vyos:** name the answer when sensors are refused ([7c6d73a](https://github.com/walnuss0815/vyos-client/commit/7c6d73a9756e56e40dfe7766a0a078ab9e726ee1))
+
+
+### Documentation
+
+* **e2e:** drop mentions of bootstrap.exp ([5b2fc3d](https://github.com/walnuss0815/vyos-client/commit/5b2fc3d46a71af418d03e66ff136bd68921bac55))
+
 ## [2.11.1](https://github.com/walnuss0815/vyos-client/compare/v2.11.0...v2.11.1) (2026-12-31)
 
 

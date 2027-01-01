@@ -71,7 +71,7 @@ operational mode:
 
 <!-- x-release-please-start-version -->
 ```
-add container image ghcr.io/walnuss0815/vyos-client:2.11.1
+add container image ghcr.io/walnuss0815/vyos-client:2.12.0
 show container image
 ```
 <!-- x-release-please-end -->
