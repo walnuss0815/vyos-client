@@ -1,13 +1,15 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import {
   addEntry,
   addToList,
   choiceField,
   commitPendingChanges,
+  configTree,
   login,
   openDrawer,
   queueDrawer,
@@ -23,12 +25,19 @@ const CERTIFICATE = 'e2e-cert'
 const KEY_PAIR = 'e2e-pair'
 const DH = 'e2e-dh'
 const OPENSSH = 'e2e-ssh'
+const ROOT = 'e2e-root'
+const SUB = 'e2e-sub'
+const SERVER = 'e2e-server'
+const CLIENT = 'e2e-client'
+const SELF_SIGNED = 'e2e-self'
 
 // Leave nothing behind on the shared VM (see resetConfig).
 test.afterEach(() =>
   resetConfig([
     ['pki', 'ca', CA],
     ['pki', 'certificate', CERTIFICATE],
+    ...[ROOT, SUB].map((name) => ['pki', 'ca', name]),
+    ...[SERVER, CLIENT, SELF_SIGNED].map((name) => ['pki', 'certificate', name]),
     ['pki', 'key-pair', KEY_PAIR],
     ['pki', 'dh', DH],
     ['service', 'ssh'],
@@ -186,6 +195,108 @@ test('stores, changes and deletes certificates and keys through real VyOS commit
   await expect(page.getByText('No key pairs yet.')).toBeVisible()
   await expect(page.getByText('No OpenSSH keys yet.')).toBeVisible()
   await expect(page.getByText('No Diffie-Hellman parameters yet.')).toBeVisible()
+})
+
+/** Fills in and queues the form that generates a CA or a certificate. */
+async function generate(
+  page: Page,
+  target: 'CA' | 'certificate',
+  name: string,
+  { signedBy, key, client }: { signedBy?: string; key?: string; client?: true } = {},
+) {
+  await page.goto(target === 'CA' ? '/pki/cas' : '/pki/certificates')
+  const drawer = await openDrawer(page, `Generate ${target}`)
+  await textField(drawer, 'Name').fill(name)
+  if (client) await choiceField(drawer, 'For').selectOption('client')
+  if (signedBy) await choiceField(drawer, 'Signed by').selectOption(signedBy)
+  await textField(drawer, 'Common name').fill(`${name}.example.com`)
+  if (target === 'certificate' && !client) await addToList(drawer, 'Alternative names', '192.0.2.1')
+  if (key) await choiceField(drawer, 'Key').selectOption(key)
+  await drawer.getByRole('button', { name: 'Queue changes' }).click()
+  // An RSA key of 4096 bits takes a while.
+  await expect(drawer).toHaveCount(0, { timeout: 45_000 })
+}
+
+/** Runs openssl with files that are deleted again. Returns what it prints, also
+ * if it fails. */
+function opensslWith(files: Record<string, string>, ...args: string[]): string {
+  const dir = mkdtempSync(join(tmpdir(), 'vyos-client-pki-'))
+  try {
+    for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)
+    const { stdout, stderr } = spawnSync('openssl', args, { cwd: dir, encoding: 'utf8' })
+    return stdout + stderr
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+type Entry = { certificate: string; private: { key: string }; crl?: string | string[] }
+const pkiOnRouter = async () =>
+  (await configTree('pki')) as { ca: Record<string, Entry>; certificate: Record<string, Entry> }
+
+/** Everything comes back from the router, so VyOS has accepted it. */
+test('generates CAs, certificates and a revocation list that openssl accepts', async ({ page }) => {
+  await login(page)
+  await generate(page, 'CA', ROOT)
+  await commitPendingChanges(page)
+  // Reloading a page drops queued keys, so each is committed on its own.
+  await generate(page, 'CA', SUB, { signedBy: ROOT })
+  await commitPendingChanges(page)
+  await generate(page, 'certificate', SERVER, { signedBy: SUB })
+  await commitPendingChanges(page)
+  await generate(page, 'certificate', CLIENT, { signedBy: ROOT, client: true, key: 'rsa-4096' })
+  await commitPendingChanges(page)
+  await generate(page, 'certificate', SELF_SIGNED, { key: 'rsa-2048' })
+  await commitPendingChanges(page)
+
+  const pki = await pkiOnRouter()
+  const armor = (kind: string, text: string) =>
+    `-----BEGIN ${kind}-----\n${text.match(/.{1,64}/g)!.join('\n')}\n-----END ${kind}-----\n`
+  const files: Record<string, string> = {}
+  for (const [name, entry] of Object.entries({ ...pki.ca, ...pki.certificate })) {
+    if (!name.startsWith('e2e-')) continue
+    files[`${name}.pem`] = armor('CERTIFICATE', entry.certificate)
+    files[`${name}.key`] = armor('PRIVATE KEY', entry.private.key)
+    expect(opensslWith(files, 'pkey', '-in', `${name}.key`, '-pubout')).toBe(
+      opensslWith(files, 'x509', '-in', `${name}.pem`, '-noout', '-pubkey'),
+    )
+  }
+  const verify = (name: string, root: string, purpose: string, ...more: string[]) =>
+    // prettier-ignore
+    opensslWith(files, 'verify', '-x509_strict', '-CAfile', `${root}.pem`, '-untrusted', `${SUB}.pem`,
+      '-purpose', purpose, ...more, `${name}.pem`)
+  const isServer = (name: string) => ['-verify_hostname', `${name}.example.com`]
+  expect(verify(ROOT, ROOT, 'any')).toBe(`${ROOT}.pem: OK\n`)
+  expect(verify(SUB, ROOT, 'any')).toBe(`${SUB}.pem: OK\n`)
+  expect(verify(SERVER, ROOT, 'sslserver', ...isServer(SERVER))).toBe(`${SERVER}.pem: OK\n`)
+  expect(verify(SERVER, ROOT, 'sslserver', '-verify_ip', '192.0.2.1')).toBe(`${SERVER}.pem: OK\n`)
+  expect(verify(CLIENT, ROOT, 'sslclient')).toBe(`${CLIENT}.pem: OK\n`)
+  expect(verify(SELF_SIGNED, SELF_SIGNED, 'sslserver', ...isServer(SELF_SIGNED))).toBe(`${SELF_SIGNED}.pem: OK\n`)
+  expect(verify(CLIENT, ROOT, 'sslserver')).toContain('unsuitable certificate purpose')
+
+  await page.goto('/pki/certificates')
+  let drawer = await openDrawer(page, `Edit certificate ${CLIENT}`)
+  await drawer.getByRole('checkbox', { name: 'Revoked' }).check()
+  await queueDrawer(drawer)
+  await commitPendingChanges(page)
+
+  await page.goto('/pki/cas')
+  drawer = await openDrawer(page, `Edit CA ${SUB}`)
+  await drawer.getByRole('button', { name: 'Create from revoked certificates' }).click()
+  await expect(drawer.getByRole('alert')).toContainText('No certificate of this CA is marked as revoked')
+  await drawer.getByRole('button', { name: 'Cancel' }).click()
+  // The second list replaces the first.
+  for (let i = 0; i < 2; i++) {
+    drawer = await openDrawer(page, `Edit CA ${ROOT}`)
+    await drawer.getByRole('button', { name: 'Create from revoked certificates' }).click()
+    await expect(drawer.getByText('Created. It replaces')).toBeVisible()
+    await queueDrawer(drawer)
+    await commitPendingChanges(page)
+  }
+  // With a second list, this would be an array.
+  files['crl.pem'] = armor('X509 CRL', (await pkiOnRouter()).ca[ROOT].crl as string)
+  expect(verify(CLIENT, ROOT, 'sslclient', '-crl_check', '-CRLfile', 'crl.pem')).toContain('certificate revoked')
+  expect(verify(SUB, ROOT, 'any', '-crl_check', '-CRLfile', 'crl.pem')).toBe(`${SUB}.pem: OK\n`)
 })
 
 /**
