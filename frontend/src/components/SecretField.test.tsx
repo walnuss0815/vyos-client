@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { useState } from 'react'
@@ -110,6 +110,22 @@ describe('SecretField', () => {
     await click('Reveal Password')
     await enterPassword()
     expect(await screen.findByText('not found')).toBeInTheDocument()
+  })
+
+  it('forgets the value when the configuration is fetched again, not with live data', async () => {
+    server.use(http.post('/api/config/reveal', () => HttpResponse.json({ value: 'hunter2' })))
+    const { queryClient } = renderWithProviders(<Form revealable />)
+    await click('Reveal Password')
+    await enterPassword()
+    await screen.findByText('hunter2')
+    const fetched = (...queryKey: string[]) =>
+      act(() => queryClient.fetchQuery({ queryKey, queryFn: () => ({ data: {} }) }))
+    await fetched('interfaces')
+    await fetched('config-tree', 'vpn')
+    expect(screen.getByText('hunter2')).toBeInTheDocument()
+    await fetched('config-tree', PATH[0])
+    expect(screen.queryByText('hunter2')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reveal Password' })).toBeInTheDocument()
   })
 
   it('leaves the form around it alone', async () => {

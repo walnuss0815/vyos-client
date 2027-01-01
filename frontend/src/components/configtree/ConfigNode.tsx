@@ -2,6 +2,7 @@ import { Button, Group, Text, UnstyledButton } from '@mantine/core'
 import IconChevronDown from '@tabler/icons-react/icons/IconChevronDown'
 import IconChevronRight from '@tabler/icons-react/icons/IconChevronRight'
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useRevealed } from '../../hooks/useRevealed'
 import { asArray, isRecord } from '../../lib/configTree'
 import { isMaskedPath, maskValue } from '../../lib/masking'
 import { changesAt, get, startsWith, statusBetween, type QueuedStatus } from '../../lib/queuedRows'
@@ -133,7 +134,7 @@ function Branch({ path, before, after, within, target }: ConfigNodesProps) {
 
 function Leaf({ path, before, after, within }: ConfigNodesProps) {
   const [editing, setEditing] = useState(false)
-  const [revealed, setRevealed] = useState<string>()
+  const { revealed, setRevealed } = useRevealed(path)
   const [asking, setAsking] = useState(false)
   const status = statusBetween(before, after)
   const target = path.join(' ')
@@ -168,7 +169,6 @@ function Leaf({ path, before, after, within }: ConfigNodesProps) {
           path={path}
           before={before}
           after={after}
-          onQueued={() => setRevealed(undefined)}
           onClose={() => setEditing(false)}
         />
       )}

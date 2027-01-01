@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { Link } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { treeAddress } from '../../lib/configTreeLink'
+import { invalidateConfigQueries } from '../../lib/invalidateConfigQueries'
 import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
 import { useSessionStore } from '../../store/session'
 import { server } from '../../test/mocks/server'
@@ -30,7 +31,7 @@ const row = (name: string) => button(name).closest('li')!
 
 async function renderTree(data: unknown = TREE, route?: string) {
   server.use(http.get('/api/config/tree', () => HttpResponse.json({ data })))
-  renderWithProviders(
+  const { queryClient } = renderWithProviders(
     <>
       <TreePage />
       <Link to={treeAddress(['service', 'snmp'])}>SNMP</Link>
@@ -39,6 +40,7 @@ async function renderTree(data: unknown = TREE, route?: string) {
     { route },
   )
   await screen.findByRole('list', { name: 'Configuration' })
+  return queryClient
 }
 
 async function expand(...names: string[]) {
@@ -404,6 +406,77 @@ describe('secrets', () => {
     act(() => usePendingChangesStore.setState({ changes: [] }))
     expect(screen.queryByText('OLD')).not.toBeInTheDocument()
     expect(screen.queryByText('NEW')).not.toBeInTheDocument()
+  })
+
+  async function revealKey(value: string) {
+    server.use(http.post('/api/config/reveal', () => HttpResponse.json({ value })))
+    await click(`Reveal ${KEY}`)
+    await enterPassword()
+    await screen.findByText(value)
+  }
+
+  it('do not come back as the current value after they were deleted and added again', async () => {
+    const queryClient = await renderTree()
+    await openKey()
+    await revealKey('OLD')
+    await click(`Delete ${KEY}`)
+    await click('Delete')
+    // The row stays in the page all the time.
+    const keyRow = row(`Reveal ${KEY}`)
+    await click('Add to service https api keys id ui')
+    await fill(screen.getByLabelText(/^Node/), 'key')
+    await fill(screen.getByLabelText(/^Value/, { selector: 'input' }), 'NEW')
+    await submit()
+    expect(ops().map(({ op, value }) => [op, value])).toEqual([['delete', undefined], ['set', 'NEW']])
+    act(() => {
+      usePendingChangesStore.setState({ changes: [] })
+      invalidateConfigQueries(queryClient)
+    })
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    expect(row(`Reveal ${KEY}`)).toBe(keyRow)
+    expect(within(keyRow).getByText(MASK)).toBeVisible()
+    expect(screen.queryByText('OLD')).not.toBeInTheDocument()
+  })
+
+  it('are masked again when something above them is queued, but not for other changes', async () => {
+    await renderTree()
+    await openKey()
+    await revealKey('OLD')
+    const queue = (...path: string[]) =>
+      act(() => queueChanges([{ op: 'delete', path }], { kind: 'deleted', text: 'x' }))
+    queue('service', 'snmp')
+    expect(screen.getByText('OLD')).toBeVisible()
+    queue('service', 'https')
+    expect(screen.queryByText('OLD')).not.toBeInTheDocument()
+    // It is still on the router.
+    await revealKey('OLD')
+    act(() => usePendingChangesStore.setState({ changes: [] }))
+    expect(screen.queryByText('OLD')).not.toBeInTheDocument()
+  })
+
+  it('are masked again when the configuration is fetched again', async () => {
+    const queryClient = await renderTree()
+    await openKey()
+    await revealKey('OLD')
+    await act(() => queryClient.refetchQueries({ queryKey: ['config-tree'] }))
+    expect(screen.queryByText('OLD')).not.toBeInTheDocument()
+  })
+
+  it('stay when a request ends that was already running', async () => {
+    const queryClient = await renderTree()
+    await openKey()
+    let answer = () => {}
+    server.use(
+      http.get('/api/config/tree', async () => {
+        await new Promise<void>((resolve) => (answer = resolve))
+        return HttpResponse.json({ data: TREE })
+      }),
+    )
+    act(() => invalidateConfigQueries(queryClient))
+    await revealKey('CURRENT')
+    answer()
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    expect(screen.getByText('CURRENT')).toBeVisible()
   })
 
   it('in a list can only be deleted together', async () => {

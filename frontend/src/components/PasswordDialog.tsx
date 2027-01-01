@@ -1,5 +1,5 @@
 import { Alert, Button, Stack, TextInput } from '@mantine/core'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ApiError } from '../lib/api'
 import { onEnter } from '../lib/onEnter'
 import { useSessionStore } from '../store/session'
@@ -34,6 +34,13 @@ export default function PasswordDialog<T>({
   const [error, setError] = useState<string>()
   const field = useRef<HTMLInputElement>(null)
   const closed = useRef(false)
+  // Also closed by leaving the page.
+  useEffect(() => {
+    closed.current = false
+    return () => {
+      closed.current = true
+    }
+  }, [])
 
   async function confirm() {
     if (password === '' || busy) return

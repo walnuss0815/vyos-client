@@ -1,5 +1,6 @@
 import { Button, Group, Text } from '@mantine/core'
 import { useState } from 'react'
+import { useRevealed } from '../hooks/useRevealed'
 import type { Secret } from '../lib/configOps'
 import { hasPendingSet, usePendingChangesStore } from '../store/pendingChanges'
 import RevealDialog from './RevealDialog'
@@ -36,7 +37,7 @@ export default function SecretField({
   ...props
 }: SecretFieldProps) {
   const queued = usePendingChangesStore((s) => hasPendingSet(s.changes, path))
-  const [revealed, setRevealed] = useState<string>()
+  const { revealed, setRevealed } = useRevealed(path)
   const [asking, setAsking] = useState(false)
   const removed = value === null
   if (hidden) return null

@@ -14,12 +14,11 @@ interface EditValueDrawerProps {
   before: unknown
   /** The value after the commit. */
   after: unknown
-  onQueued: () => void
   onClose: () => void
 }
 
 /** Replaces the value of a single node. */
-export default function EditValueDrawer({ path, before, after, onQueued, onClose }: EditValueDrawerProps) {
+export default function EditValueDrawer({ path, before, after, onClose }: EditValueDrawerProps) {
   const masked = isMaskedPath(path)
   const saved = masked ? '' : String(after)
   const [value, setValue] = useState(saved)
@@ -46,7 +45,6 @@ export default function EditValueDrawer({ path, before, after, onQueued, onClose
       { kind: before === undefined ? 'new' : 'changed', text: `${target}: ${maskValue(path, value)}` },
       { anyPath: true },
     )
-    onQueued()
   }
 
   return (
