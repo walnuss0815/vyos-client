@@ -17,7 +17,8 @@ import TextField from '../../components/TextField'
 import { usePKIExpiry } from '../../hooks/usePKIExpiry'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { descriptionError, newNameError } from '../../lib/fieldChecks'
-import { pemError } from '../../lib/pem'
+import { downloadTextFile } from '../../lib/downloadFile'
+import { certificateFile, pemError } from '../../lib/pem'
 import { blankCAFormValues, caFormToOps, caToFormValues, type PKICAFormValues } from '../../lib/pkiCAForm'
 import { parsePKIConfig, pkiCAPath, pkiNameError } from '../../lib/pkiParse'
 import type { PKICertificateAuthority } from '../../lib/pkiTypes'
@@ -67,8 +68,19 @@ export default function CAsPage() {
           )}
           actions={(ca) => {
             const target = `CA ${ca.name}`
+            const { certificate } = ca
             return (
               <>
+                {ca.queued !== 'deleted' && certificate && (
+                  // Only the certificate, which isn't secret, so without a password.
+                  <RowAction
+                    kind="download"
+                    target={`certificate of ${target}`}
+                    onClick={() =>
+                      downloadTextFile(`${ca.name}.crt`, certificateFile(certificate), 'application/x-x509-ca-cert')
+                    }
+                  />
+                )}
                 {ca.queued !== 'deleted' && <RowAction kind="edit" target={target} onClick={() => setForm({ ca })} />}
                 <DeleteAction row={ca} path={pkiCAPath(ca.name)} target={target} />
               </>

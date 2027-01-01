@@ -30,6 +30,14 @@ func (f *FakeVyOS) KeepRevisions(revisions ...Revision) {
 	f.revisions = revisions
 }
 
+// Change runs change while no request reads the fake server, for tests in which
+// something still reads it in the background.
+func (f *FakeVyOS) Change(change func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	change()
+}
+
 // checkConfirm answers like VyOS if a commit-confirm is already pending.
 // Callers of this and the functions below must hold f.mu.
 func (f *FakeVyOS) checkConfirm(w http.ResponseWriter, confirmTime int) bool {

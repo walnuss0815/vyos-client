@@ -1,11 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { downloadTextFile } from '../../lib/downloadFile'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
 import { fill, renderWithProviders } from '../../test/testUtils'
 import CAsPage from './CAsPage'
+
+vi.mock('../../lib/downloadFile')
 
 const PKI = {
   ca: {
@@ -60,6 +63,24 @@ describe('CAsPage', () => {
       ['oldRevoked', '', 'none', expect.stringMatching(/^Expired .*2000/)],
       ['rootPrivate key', 'Root CA', '2', ''],
     ])
+  })
+
+  it('downloads the certificate of a CA, without its key and a password', async () => {
+    const body = 'MIIB'.repeat(20)
+    server.use(
+      http.get('/api/config/tree', () =>
+        HttpResponse.json({ data: { ca: { root: { ...PKI.ca.root, certificate: body }, empty: { description: 'x' } } } }),
+      ),
+    )
+    renderWithProviders(<CAsPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Download certificate of CA root' }))
+    expect(downloadTextFile).toHaveBeenCalledExactlyOnceWith(
+      'root.crt',
+      `-----BEGIN CERTIFICATE-----\n${body.slice(0, 64)}\n${body.slice(64)}\n-----END CERTIFICATE-----\n`,
+      'application/x-x509-ca-cert',
+    )
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Download certificate of CA empty' })).not.toBeInTheDocument()
   })
 
   it('shows an error message when the query fails', async () => {

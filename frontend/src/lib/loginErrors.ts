@@ -12,8 +12,8 @@ const UNVERIFIABLE = "Unable to verify credentials right now — the router's AP
  * other error. The login page and the password dialog show the same. */
 export function passwordCheckMessage(err: unknown): string | undefined {
   if (!(err instanceof ApiError)) return
-  if (err.status === 429) return TOO_MANY
-  // A 503 can also mean that a commit runs, which has its own text. The text
-  // here is that of verifyCredentials in auth_handlers.go.
+  // Both can also be about commits, which have their own texts. These here are
+  // those of verifyCredentials in auth_handlers.go.
+  if (err.status === 429 && err.message.startsWith('too many failed login attempts')) return TOO_MANY
   if (err.status === 503 && err.message.startsWith('unable to verify credentials')) return UNVERIFIABLE
 }

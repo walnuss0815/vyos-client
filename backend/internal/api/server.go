@@ -141,8 +141,9 @@ func (s *Server) Routes() http.Handler {
 	}
 	// Same as authed, plus a per-user rate limit (s.CommitLimiter) -
 	// used only for the routes that trigger a real VyOS commit
-	// (commit, commit-confirm, import, rollback, restore), which is a
-	// comparatively expensive operation VyOS itself has no rate limit of its own on.
+	// (commit, commit-confirm, import, rollback, restore, and the files for
+	// VPN clients, after which VyOS commits), which is a comparatively
+	// expensive operation VyOS itself has no rate limit of its own on.
 	// Deliberately NOT applied to every authenticated route - e.g.
 	// handleSave and handleFiles are already bounded by request/
 	// response size caps (see decodeJSON/maxFileViewContentBytes)
@@ -190,6 +191,8 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /api/interfaces/wireless", authed(s.handleWireless))
 	mux.Handle("GET /api/interfaces/wwan", authed(s.handleModems))
 	mux.Handle("GET /api/interfaces/openvpn", authed(s.handleOpenVPN))
+	mux.Handle("GET /api/interfaces/openvpn/{name}/client-certificates", authed(s.handleOpenVPNClients))
+	mux.Handle("POST /api/interfaces/openvpn/{name}/client-file", rateLimited(s.handleOpenVPNClientFile))
 	mux.Handle("GET /api/bridges/macs", authed(s.handleBridgeMACs))
 	mux.Handle("GET /api/routes", authed(s.handleRoutes))
 	mux.Handle("GET /api/routes/kernel", authed(s.handleKernelRoutes))
@@ -264,6 +267,8 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /api/vpp/status", authed(s.handleVPPStatus))
 
 	mux.Handle("GET /api/vpn/ipsec/tunnels", authed(s.handleIPsecTunnels))
+	mux.Handle("GET /api/vpn/ipsec/profile/{connection}", authed(s.handleIPsecProfileInfo))
+	mux.Handle("POST /api/vpn/ipsec/profile", rateLimited(s.handleIPsecProfile))
 	mux.Handle("GET /api/vpn/dmvpn/peers", authed(s.handleDMVPNPeers))
 	mux.Handle("GET /api/vpn/users/{server}", authed(s.handleVPNUsers))
 

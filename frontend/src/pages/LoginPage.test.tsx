@@ -113,7 +113,7 @@ describe('LoginPage', () => {
   it('shows a rate-limit specific message on 429', async () => {
     server.use(
       http.post('/api/auth/login', () =>
-        HttpResponse.json({ error: 'too many attempts' }, { status: 429 }),
+        HttpResponse.json({ error: 'too many failed login attempts, try again later' }, { status: 429 }),
       ),
     )
     const user = userEvent.setup()

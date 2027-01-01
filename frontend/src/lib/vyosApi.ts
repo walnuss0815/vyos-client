@@ -35,11 +35,22 @@ export function getConfigTree(path: string[] = [], signal?: AbortSignal): Promis
   })
 }
 
+/** Which files for VPN clients VyOS can create on this router. */
+export interface GenerateCommands {
+  openvpnClient: boolean
+  /** Also for servers with a tls-crypt or tls-auth key. */
+  openvpnClientTlsKey: boolean
+  ipsecProfileIos: boolean
+  ipsecProfileWindows: boolean
+}
+
 export interface RouterOptionsResponse {
   /** Of VyOS, or empty if the backend doesn't know it yet. */
   version: string
   /** Null if VyOS has no list that the backend can read. */
   options: OptionTree | null
+  /** Missing as long as the backend doesn't know it. */
+  generate?: GenerateCommands
 }
 
 /** All configuration options that this version of VyOS has. */
@@ -727,7 +738,7 @@ export function importConfig(
 /** The running configuration with all secrets, for a backup file that
  * importConfig() can load. Fails with 403 if it isn't the password of the
  * login. Don't keep the result. */
-export function getBackup(password: string): Promise<{ fileName: string; content: string }> {
+export function getBackup(password: string): Promise<SavedFile> {
   return apiRequest('/api/config/backup', { body: { password } })
 }
 
@@ -1695,6 +1706,56 @@ export function createRevocationList(ca: string): Promise<GeneratedCrl> {
 /** A certificate of the router as a PEM file, with its chain and its private
  * key. Fails with 403 if it isn't the password of the login. Don't keep the
  * result. */
-export function exportCertificate(name: string, password: string): Promise<{ fileName: string; content: string }> {
+export function exportCertificate(name: string, password: string): Promise<SavedFile> {
   return apiRequest('/api/pki/export', { body: { name, password } })
+}
+
+/** A file that the browser saves. */
+interface SavedFile {
+  fileName: string
+  content: string
+}
+
+export interface OpenvpnClientCertificates {
+  /** Why there is no file for any client of this server. */
+  problem?: string
+  /** All of the router, with the reason if a client can't use one. */
+  certificates: { name: string; problem?: string }[]
+}
+
+export function getOpenvpnClientCertificates(name: string): Promise<OpenvpnClientCertificates> {
+  return apiRequest(`/api/interfaces/openvpn/${encodeURIComponent(name)}/client-certificates`)
+}
+
+/** The file with which a client connects to an OpenVPN server of the router,
+ * with its private key. */
+export function createOpenvpnClientFile(
+  name: string,
+  request: { certificate: string; address: string; password: string },
+): Promise<SavedFile> {
+  return apiRequest(`/api/interfaces/openvpn/${encodeURIComponent(name)}/client-file`, { body: request })
+}
+
+/** "ios" is for all Apple devices. */
+export type ProfileSystem = 'ios' | 'windows'
+
+export interface IpsecProfileInfo {
+  /** Why there is no profile for a system. */
+  problems: Partial<Record<ProfileSystem, string>>
+  /** Those in the certificate of the router. Windows accepts no others. */
+  windowsAddresses: string[]
+}
+
+/** For which systems a connection on the router can have a profile. */
+export function getIpsecProfileInfo(connection: string): Promise<IpsecProfileInfo> {
+  return apiRequest(`/api/vpn/ipsec/profile/${encodeURIComponent(connection)}`)
+}
+
+/** The settings of an IPsec connection for the VPN client of a system. */
+export function createIpsecProfile(request: {
+  connection: string
+  system: ProfileSystem
+  address: string
+}): Promise<SavedFile> {
+  return apiRequest('/api/vpn/ipsec/profile', { body: request })
 }

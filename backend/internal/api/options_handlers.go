@@ -27,6 +27,7 @@ type optionsSource interface {
 	Info(ctx context.Context) (*vyos.InfoResponse, error)
 	ShowOptions(ctx context.Context) (vyos.OptionTree, error)
 	ShowVendors(ctx context.Context) (*vyos.Vendors, error)
+	ShowGenerateCommands(ctx context.Context) (*vyos.GenerateCommands, error)
 }
 
 // versionOptions are the options of one version of VyOS.
@@ -36,8 +37,10 @@ type versionOptions struct {
 	tree json.RawMessage
 	// vendors is nil until they are read, guarded by RouterOptions.mu too.
 	vendors *vyos.Vendors
-	// vendorsWarned is only for Run.
-	vendorsWarned bool
+	// generate is nil until it is read, guarded by RouterOptions.mu too.
+	generate *vyos.GenerateCommands
+	// vendorsWarned and generateWarned are only for Run.
+	vendorsWarned, generateWarned bool
 	// tried is closed after the first attempt to read the tree.
 	tried chan struct{}
 	// replaced is closed when the router has another version.
@@ -48,8 +51,9 @@ func newVersionOptions(version string) *versionOptions {
 	return &versionOptions{version: version, tried: make(chan struct{}), replaced: make(chan struct{})}
 }
 
-// RouterOptions keeps the configuration options of the router and the list of
-// vendors of devices in memory. Its methods are safe for concurrent use.
+// RouterOptions keeps the configuration options of the router, what it can
+// generate and the list of vendors of devices in memory. Its methods are safe for
+// concurrent use.
 type RouterOptions struct {
 	router optionsSource
 	logger *slog.Logger
@@ -63,7 +67,7 @@ func NewRouterOptions(router optionsSource, logger *slog.Logger) *RouterOptions 
 	return &RouterOptions{router: router, logger: logger, current: newVersionOptions("")}
 }
 
-// Run reads the options and then the vendors as soon as VyOS answers, and again
+// Run reads the options and then the rest as soon as VyOS answers, and again
 // when saw gets another version, until ctx is done.
 func (o *RouterOptions) Run(ctx context.Context) {
 	waiting := false
@@ -108,7 +112,22 @@ func (o *RouterOptions) Run(ctx context.Context) {
 		if failures == 0 {
 			close(current.tried)
 		}
-		// After the options, which the pages wait for: the list is large.
+		// After the options, which the pages wait for.
+		if o.generateCommands(current) == nil {
+			commands, err := o.router.ShowGenerateCommands(ctx)
+			if ctx.Err() != nil {
+				return
+			}
+			if err == nil {
+				o.mu.Lock()
+				current.generate = commands
+				o.mu.Unlock()
+			} else if !current.generateWarned {
+				current.generateWarned = true
+				o.logger.Warn("can't tell if VyOS can create files for VPN clients, so the app doesn't offer them", "version", info.Version, "error", err)
+			}
+		}
+		// At last, because the list is large.
 		if !o.hasVendors(current) {
 			vendors, err := o.router.ShowVendors(ctx)
 			if ctx.Err() != nil {
@@ -124,7 +143,7 @@ func (o *RouterOptions) Run(ctx context.Context) {
 				o.logger.Warn("can't read the list of vendors of VyOS, so devices show no vendor", "version", info.Version, "error", err)
 			}
 		}
-		if o.hasTree(current) && o.hasVendors(current) {
+		if o.hasTree(current) && o.hasVendors(current) && o.generateCommands(current) != nil {
 			o.wait(ctx, current, 0)
 			continue
 		}
@@ -163,6 +182,24 @@ func (o *RouterOptions) hasVendors(v *versionOptions) bool {
 	return v.vendors != nil
 }
 
+func (o *RouterOptions) generateCommands(v *versionOptions) *vyos.GenerateCommands {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return v.generate
+}
+
+// GenerateCommands says what the router can generate. That is nothing as long as
+// it isn't known.
+func (o *RouterOptions) GenerateCommands() vyos.GenerateCommands {
+	if o == nil {
+		return vyos.GenerateCommands{}
+	}
+	if commands := o.generateCommands(o.now()); commands != nil {
+		return *commands
+	}
+	return vyos.GenerateCommands{}
+}
+
 // Vendor is that of a MAC address, see vyos.Vendors.Lookup. It never waits, and
 // is empty as long as the list isn't read, or if the router has none.
 func (o *RouterOptions) Vendor(mac string) string {
@@ -194,7 +231,7 @@ func (o *RouterOptions) saw(version string) *versionOptions {
 }
 
 // get waits for the first attempt to read the options, but not longer than ctx.
-func (o *RouterOptions) get(ctx context.Context) (version string, tree json.RawMessage) {
+func (o *RouterOptions) get(ctx context.Context) configOptionsResponse {
 	for {
 		current := o.now()
 		select {
@@ -205,7 +242,7 @@ func (o *RouterOptions) get(ctx context.Context) (version string, tree json.RawM
 		}
 		o.mu.Lock()
 		defer o.mu.Unlock()
-		return current.version, current.tree
+		return configOptionsResponse{Version: current.version, Options: current.tree, Generate: current.generate}
 	}
 }
 
@@ -214,6 +251,8 @@ type configOptionsResponse struct {
 	Version string `json:"version"`
 	// Options is a vyos.OptionTree, or null if VyOS has no usable list.
 	Options json.RawMessage `json:"options"`
+	// Generate is missing as long as it isn't known.
+	Generate *vyos.GenerateCommands `json:"generate,omitempty"`
 }
 
 // handleConfigOptions answers from memory. It never makes the app read the
@@ -223,7 +262,7 @@ func (s *Server) handleConfigOptions(w http.ResponseWriter, r *http.Request) {
 	if s.Options != nil {
 		ctx, cancel := context.WithTimeout(r.Context(), maxOptionsWait)
 		defer cancel()
-		response.Version, response.Options = s.Options.get(ctx)
+		response = s.Options.get(ctx)
 	}
 	writeJSON(w, http.StatusOK, response)
 }

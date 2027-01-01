@@ -1,4 +1,5 @@
-import { Badge, SimpleGrid } from '@mantine/core'
+import { Alert, Badge, SimpleGrid } from '@mantine/core'
+import { useState, type ReactNode } from 'react'
 import type { Column } from '../../components/DataTable'
 import InterfaceField from '../../components/InterfaceField'
 import LoadState from '../../components/LoadState'
@@ -7,6 +8,7 @@ import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
 import ConnectedUsers from '../../components/vpn/ConnectedUsers'
 import ConnectionForm from '../../components/vpn/ConnectionForm'
+import ProfileDownload from '../../components/vpn/ProfileDownload'
 import RadiusServerList from '../../components/vpn/RadiusServerList'
 import RemoteAccessPoolList from '../../components/vpn/RemoteAccessPoolList'
 import EntryList from '../../components/EntryList'
@@ -56,6 +58,7 @@ const WARNING =
 
 export default function IpsecRemoteAccessPage() {
   const { rows, node, loaded, isError } = useQueuedConfig('vpn')
+  const [notice, setNotice] = useState<ReactNode>()
   const radiusPath = remoteAccessPath('radius', 'server')
 
   const connections = rows(parseConnections, ({ name }) => connectionPath(name))
@@ -79,6 +82,11 @@ export default function IpsecRemoteAccessPage() {
           'Clients that sign in with only a certificate (x509) are not listed.'
         }
       />
+      {notice && (
+        <Alert color="green" py="xs" mb="sm" role="status">
+          {notice}
+        </Alert>
+      )}
       <EntryList
         title="Connections"
         help="Ways in for phones and computers with an IKEv2 client."
@@ -88,6 +96,7 @@ export default function IpsecRemoteAccessPage() {
         path={connectionPath}
         columns={columns}
         badges={(connection) => connection.disabled && <Badge color="gray">Disabled</Badge>}
+        actions={(connection) => <ProfileDownload connection={connection} onNotice={setNotice} />}
         warning={() => WARNING}
         form={(connection, onClose) => (
           <ConnectionForm

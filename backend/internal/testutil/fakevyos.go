@@ -159,6 +159,10 @@ type FakeVyOS struct {
 	Ping       func(host string, count int) (output, errMsg string)
 	Traceroute func(host string) (output, errMsg string)
 
+	// Generate answers POST /generate, with the path joined with single spaces.
+	// Called with the server's lock held.
+	Generate func(path string) string
+
 	Server *httptest.Server
 }
 
@@ -207,7 +211,7 @@ func NewHandler(keys ...string) (*FakeVyOS, http.Handler) {
 	mux.HandleFunc("/reboot", f.handleSimpleOK)
 	mux.HandleFunc("/poweroff", f.handleSimpleOK)
 	mux.HandleFunc("/reset", f.handleSimpleOK)
-	mux.HandleFunc("/generate", f.handleSimpleOK)
+	mux.HandleFunc("/generate", f.handleGenerate)
 	mux.HandleFunc("/container-image", f.handleContainerImage)
 	mux.HandleFunc("/image", f.handleSystemImage)
 	mux.HandleFunc("/ping", f.handlePing)
@@ -347,6 +351,27 @@ func (f *FakeVyOS) handleSimpleOK(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeSuccess(w, "")
+}
+
+// handleGenerate answers like VyOS: its scripts print their errors, too, and the
+// API calls it a success.
+func (f *FakeVyOS) handleGenerate(w http.ResponseWriter, r *http.Request) {
+	raw, ok := f.parseForm(w, r)
+	if !ok || !requirePathField(w, raw) {
+		return
+	}
+	var p showPayload
+	if err := json.Unmarshal(raw, &p); err != nil {
+		writeError(w, 400, "malformed request")
+		return
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.Generate == nil {
+		writeSuccess(w, "")
+		return
+	}
+	writeSuccess(w, f.Generate(strings.Join(p.Path, " ")))
 }
 
 type showPayload struct {
