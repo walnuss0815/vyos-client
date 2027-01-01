@@ -17,7 +17,8 @@ type backupRequest struct {
 	Password string `json:"password"`
 }
 
-type backupResponse struct {
+// downloadResponse is a file that the browser saves.
+type downloadResponse struct {
 	FileName string `json:"fileName"`
 	Content  string `json:"content"`
 }
@@ -67,7 +68,7 @@ var notInHostname = regexp.MustCompile(`[^A-Za-z0-9.-]+`)
 // readBackup returns the newest revision, if it is complete and the running
 // configuration. It isn't while a commit waits for its confirmation, for
 // example. Its errors don't contain anything of the configuration.
-func (s *Server) readBackup(ctx context.Context) (*backupResponse, error) {
+func (s *Server) readBackup(ctx context.Context) (*downloadResponse, error) {
 	if _, err := s.VyOS.ShowRevisions(ctx); err != nil {
 		return nil, err
 	}
@@ -102,7 +103,7 @@ func (s *Server) readBackup(ctx context.Context) (*backupResponse, error) {
 			}
 		}
 	}
-	return &backupResponse{
+	return &downloadResponse{
 		FileName: fmt.Sprintf("%s-%s.boot", hostname, time.Now().UTC().Format("2006-01-02T15-04-05")),
 		Content:  content,
 	}, nil
