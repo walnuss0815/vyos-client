@@ -1645,6 +1645,8 @@ export interface PKIExpiryEntry {
   cantSign?: string
   /** Whether a CA can also sign other CAs. */
   signsCAs?: boolean
+  /** Only for a CA: those on the router that signed it. Not for a self-signed one. */
+  issuedBy?: string[]
 }
 
 export interface PKIExpiryResponse {

@@ -6,6 +6,7 @@ import {
   pkiDHPath,
   pkiKeyPairPath,
   pkiX509DefaultsPath,
+  unchosenIssuers,
 } from './pkiParse'
 
 describe('parsePKIConfig - empty', () => {
@@ -185,5 +186,22 @@ describe('path builders', () => {
 
   it('builds the x509 defaults path', () => {
     expect(pkiX509DefaultsPath('country')).toEqual(['pki', 'x509', 'default', 'country'])
+  })
+})
+
+describe('unchosenIssuers', () => {
+  const issuedBy = { root: [], sub: ['root'], renewed: ['old', 'root'], orphan: ['gone', 'lost'] }
+  const expiry = new Map(Object.entries(issuedBy).map(([name, issuedBy]) => [name, { name, issuedBy }]))
+
+  it.each([
+    ['a self-signed CA', ['root'], []],
+    ['a CA below a chosen one', ['sub', 'root'], []],
+    ['a CA below one that is not chosen', ['sub'], ['root']],
+    ['a CA below one of several issuers that is chosen', ['renewed', 'root'], []],
+    ['a CA below none of several issuers', ['orphan'], ['gone', 'lost']],
+    ['a CA that only is queued', ['queued'], []],
+    ['the same issuer twice', ['sub', 'sub'], ['root']],
+  ])('%s', (_, chosen, missing) => {
+    expect(unchosenIssuers(chosen, expiry)).toEqual(missing)
   })
 })

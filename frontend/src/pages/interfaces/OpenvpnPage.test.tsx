@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { beforeEach, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { get } from '../../lib/queuedRows'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
@@ -40,7 +40,7 @@ const CONFIG = {
     },
   },
   pki: {
-    ca: { office: { certificate: 'x' } },
+    ca: { office: { certificate: 'x' }, root: { certificate: 'x' } },
     certificate: {
       router: { certificate: 'x', private: { key: '••••••••' } },
       locked: { certificate: 'x', private: { key: '••••••••', 'password-protected': {} } },
@@ -307,4 +307,28 @@ it.each([
   await userEvent.type(choice('Allowed ciphers'), 'a')
   expect(await screen.findByRole('option', { name: 'aes256gcm' })).toBeInTheDocument()
   expect(screen.queryAllByRole('option', { name: 'chacha20poly1305' })).toHaveLength(count)
+})
+
+describe('a chosen CA that a CA above it signed', () => {
+  const note = /which is not chosen/
+  const expiry = (cas: object[]) => server.use(http.get('/api/pki/expiry', () => HttpResponse.json({ certificates: [], cas })))
+
+  it.each(['vtun0', 'vtun1'])('is noted on %s until that CA is chosen too', async (name) => {
+    expiry([{ name: 'office', issuedBy: ['root'] }, { name: 'root' }])
+    renderWithProviders(<OpenvpnPage />)
+    await cell(name)
+    await click(`Edit OpenVPN interface ${name}`)
+    expect(await screen.findByText(note)).toHaveTextContent('signed by root, which is not chosen')
+    await userEvent.type(choice('CA certificates'), 'root{Enter}')
+    expect(screen.queryByText(note)).not.toBeInTheDocument()
+  })
+
+  it('is not noted for a CA that is not below another, or only queued', async () => {
+    expiry([{ name: 'office' }])
+    renderWithProviders(<OpenvpnPage />)
+    await cell('vtun1')
+    await click('Edit OpenVPN interface vtun1')
+    await screen.findByRole('combobox', { name: 'CA certificates' })
+    expect(screen.queryByText(note)).not.toBeInTheDocument()
+  })
 })

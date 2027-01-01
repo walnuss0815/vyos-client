@@ -390,3 +390,23 @@ func TestRevocationList_NotAllowed(t *testing.T) {
 		t.Errorf("error = %v", err)
 	}
 }
+
+func TestIssuersOf(t *testing.T) {
+	root := generate(t, pkigen.Request{Kind: pkigen.CA, CommonName: "Root"}, nil)
+	other := generate(t, pkigen.Request{Kind: pkigen.CA, CommonName: "Other"}, nil)
+	sub := generate(t, pkigen.Request{Kind: pkigen.CA, CommonName: "Sub"}, root.issuer(t))
+	got := pkigen.IssuersOf(map[string]string{
+		"root": root.certificate, "other": other.certificate, "sub": sub.certificate,
+		"copy": root.certificate, "empty": "", "broken": "x",
+	})
+	want := map[string][]string{"sub": {"root", "copy"}}
+	if len(got) != len(want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+	for name, issuers := range want {
+		slices.Sort(issuers)
+		if !slices.Equal(got[name], issuers) {
+			t.Errorf("%s: got %v, want %v", name, got[name], issuers)
+		}
+	}
+}

@@ -172,8 +172,34 @@ func (i *Issuer) RevocationList(certificates []Certificate, previous []string, n
 
 // hasSigned goes by names and key IDs, because Go refuses to check old
 // signatures (SHA-1), and a revoked certificate must not be left out.
-func (i *Issuer) hasSigned(cert *x509.Certificate) bool {
-	sameKey := len(cert.AuthorityKeyId) == 0 || len(i.cert.SubjectKeyId) == 0 ||
-		bytes.Equal(cert.AuthorityKeyId, i.cert.SubjectKeyId)
-	return sameKey && bytes.Equal(cert.RawIssuer, i.cert.RawSubject) && !cert.Equal(i.cert)
+func (i *Issuer) hasSigned(cert *x509.Certificate) bool { return signedBy(cert, i.cert) }
+
+func signedBy(cert, issuer *x509.Certificate) bool {
+	sameKey := len(cert.AuthorityKeyId) == 0 || len(issuer.SubjectKeyId) == 0 ||
+		bytes.Equal(cert.AuthorityKeyId, issuer.SubjectKeyId)
+	return sameKey && bytes.Equal(cert.RawIssuer, issuer.RawSubject) && !cert.Equal(issuer)
+}
+
+// IssuersOf returns, for each certificate that isn't self-signed, the names of
+// the others that are its issuer. Unreadable ones are left out.
+func IssuersOf(certificates map[string]string) map[string][]string {
+	parsed := map[string]*x509.Certificate{}
+	for name, text := range certificates {
+		if cert, err := parseCertificate(text); err == nil {
+			parsed[name] = cert
+		}
+	}
+	issuers := map[string][]string{}
+	for name, cert := range parsed {
+		if bytes.Equal(cert.RawIssuer, cert.RawSubject) {
+			continue
+		}
+		for other, candidate := range parsed {
+			if signedBy(cert, candidate) {
+				issuers[name] = append(issuers[name], other)
+			}
+		}
+		slices.Sort(issuers[name])
+	}
+	return issuers
 }

@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -196,6 +197,33 @@ func TestPKI_WhichCAsCanSign(t *testing.T) {
 	for _, key := range []string{"SECRETKEY", ok.PrivateKey, expired.PrivateKey} {
 		if strings.Contains(all+logs.String(), key) {
 			t.Error("a key is in an answer or the log")
+		}
+	}
+}
+
+func TestPKIExpiry_SaysWhichCAsSignedACA(t *testing.T) {
+	root := newCA(t, "Root", 30)
+	e, _ := pkiEnv(t, map[string]any{"root": root.entry(nil), "other": newCA(t, "Other", 30).entry(nil)}, nil)
+	var sub pkiPair
+	if _, answer := e.post(t, "/api/pki/generate", generateBody("ca", "Sub", "root")); json.Unmarshal([]byte(answer), &sub) != nil {
+		t.Fatal(answer)
+	}
+	e.fakeVyOS.Config["pki"].(map[string]any)["ca"].(map[string]any)["sub"] = map[string]any{"certificate": sub.Certificate}
+
+	resp := e.doJSON(t, http.MethodGet, "/api/pki/expiry", nil)
+	defer func() { _ = resp.Body.Close() }()
+	var out struct {
+		CAs []struct {
+			Name     string
+			IssuedBy []string
+		}
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		t.Fatal(err)
+	}
+	for _, ca := range out.CAs {
+		if want := map[string][]string{"sub": {"root"}}[ca.Name]; !slices.Equal(ca.IssuedBy, want) {
+			t.Errorf("%s: issued by %v, want %v", ca.Name, ca.IssuedBy, want)
 		}
 	}
 }

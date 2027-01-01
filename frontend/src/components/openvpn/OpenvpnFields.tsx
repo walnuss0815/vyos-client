@@ -3,11 +3,13 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useDataCiphers } from '../../hooks/useDataCiphers'
 import { useIsSince } from '../../hooks/useIsSince'
+import { usePKIExpiry } from '../../hooks/usePKIExpiry'
 import { usePkiNames } from '../../hooks/usePkiNames'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { domainError, ipAddressError, numberError } from '../../lib/fieldChecks'
 import { keptEntries, missingError } from '../../lib/formFields'
 import { parseInterfaces } from '../../lib/interfaceParse'
+import { unchosenIssuers } from '../../lib/pkiParse'
 import {
   DATA_CIPHERS,
   fingerprintError,
@@ -318,8 +320,10 @@ function CertificateFields(props: Props) {
   const { mode } = values
   const field = useOpenvpnFields(props)
   const { certificates, cas } = usePkiNames()
+  const { cas: expiry } = usePKIExpiry()
   const isSite = mode === 'site-to-site'
   const certificate = field('certificate')
+  const missingCAs = unchosenIssuers(values.cas, expiry)
 
   return (
     <>
@@ -362,6 +366,12 @@ function CertificateFields(props: Props) {
         )}
         {isSite && <FallbackCipher {...props} />}
       </SimpleGrid>
+      {missingCAs.length > 0 && (
+        <Alert color="yellow" py="xs">
+          A chosen CA was signed by {missingCAs.join(' or ')}, which is not chosen. VyOS accepts that, but then the
+          tunnel refuses every connection (&quot;unable to get issuer certificate&quot;). Choose it too.
+        </Alert>
+      )}
       {isSite && <Fingerprints {...props} />}
     </>
   )

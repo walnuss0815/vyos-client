@@ -129,6 +129,17 @@ export function pkiNameError(name: string): string | undefined {
   if (!/^[-_a-zA-Z0-9][-\w.+]*$/.test(name)) return 'Use only letters, digits, dots, -, _ and +.'
 }
 
+/** The CAs on the router that a service also needs, because they signed a chosen
+ * CA and none of its issuers is chosen. Nothing for a CA that the router doesn't
+ * know yet (it is only queued), because the app can't tell who signed it. */
+export function unchosenIssuers(chosen: string[], expiry: Map<string, { issuedBy?: string[] }>): string[] {
+  const missing = chosen.flatMap((name) => {
+    const issuers = expiry.get(name)?.issuedBy ?? []
+    return issuers.some((issuer) => chosen.includes(issuer)) ? [] : issuers
+  })
+  return [...new Set(missing)]
+}
+
 // --- path builders -----------------------------------------------------
 
 export function pkiCAPath(name: string, ...rest: string[]): string[] {
