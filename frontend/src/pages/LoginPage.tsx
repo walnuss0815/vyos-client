@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useSystemInfo } from '../hooks/useSystemInfo'
 import { ApiError } from '../lib/api'
 import { DEFAULT_DOCUMENT_TITLE } from '../lib/constants'
+import { passwordCheckMessage } from '../lib/loginErrors'
 import { loginTarget } from '../lib/loginTarget'
 import { useSessionStore } from '../store/session'
 
@@ -40,8 +41,9 @@ export default function LoginPage() {
       if (userChanged) queryClient.clear()
       navigate(userChanged ? '/' : loginTarget(state), { replace: true })
     } catch (err) {
-      if (err instanceof ApiError && err.status === 429) {
-        setError('Too many failed attempts. Please wait before trying again.')
+      const refused = passwordCheckMessage(err)
+      if (refused) {
+        setError(refused)
       } else if (err instanceof ApiError && err.otpRequired) {
         if (code !== undefined) setError(err.message)
         setOtpCode('')
@@ -49,13 +51,6 @@ export default function LoginPage() {
       } else if (err instanceof ApiError && err.status === 401) {
         setOtpCode(undefined)
         setError('Invalid username or password.')
-      } else if (err instanceof ApiError && err.status === 503) {
-        // Distinct from "wrong credentials": the backend was reached,
-        // but (when AUTH_MODE=vyos-users) it couldn't reach VyOS's own
-        // API to verify them. Telling someone their password is wrong
-        // when the real problem is VyOS being unreachable would send
-        // them down the wrong troubleshooting path.
-        setError("Unable to verify credentials right now — the router's API might be unreachable. Please try again shortly.")
       } else if (err instanceof ApiError) {
         // The backend was reached and responded, but with something
         // other than "wrong credentials" or "rate limited" (e.g. a

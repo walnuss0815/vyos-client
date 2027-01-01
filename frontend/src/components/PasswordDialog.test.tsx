@@ -58,17 +58,23 @@ it('hands over the answer and closes, and keeps the password nowhere', async () 
 })
 
 it.each([
-  [403, 'Wrong password.'],
-  [429, 'too many failed login attempts, try again later'],
-  [503, 'unable to verify credentials right now, try again shortly'],
-])('stays open with the message of a %i, for another try', async (status, error) => {
+  [403, 'Wrong password.', 'Wrong password.'],
+  [409, 'Nothing to back up.', 'Nothing to back up.'],
+  [429, 'too many failed login attempts, try again later', 'Too many failed attempts. Please wait before trying again.'],
+  [
+    503,
+    'unable to verify credentials right now, try again shortly',
+    "Unable to verify credentials right now — the router's API might be unreachable. Please try again shortly.",
+  ],
+  [503, 'VyOS is still applying a change. Try again in a moment.', 'VyOS is still applying a change. Try again in a moment.'],
+])('stays open with the message for a %i, for another try', async (status, error, shown) => {
   const unauthorized = vi.fn()
   setUnauthorizedHandler(unauthorized)
   server.use(http.post('/api/config/reveal', () => HttpResponse.json({ error }, { status })))
   renderDialog()
   await userEvent.type(password(), 'pw')
   await userEvent.click(screen.getByRole('button', { name: 'Reveal' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent(error)
+  expect(await screen.findByRole('alert')).toHaveTextContent(shown)
   await waitFor(() => expect(password()).toHaveFocus())
   expect(password()).toHaveValue('')
   expect(unauthorized).not.toHaveBeenCalled()
