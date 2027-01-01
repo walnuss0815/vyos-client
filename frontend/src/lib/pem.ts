@@ -42,6 +42,10 @@ export function pemError(text: string, kind: PemKind): string | undefined {
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(pemBody(text, kind))) return 'This is incomplete or not in PEM format.'
 }
 
+/** The file of a public key, from what VyOS stores. */
+export const publicKeyFile = (body: string) =>
+  ['-----BEGIN PUBLIC KEY-----', ...(body.match(/.{1,64}/g) ?? []), '-----END PUBLIC KEY-----', ''].join('\n')
+
 export interface PrivateKeyValues {
   privateKey: Secret
   passwordProtected: boolean

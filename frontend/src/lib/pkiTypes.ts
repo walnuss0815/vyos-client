@@ -7,7 +7,7 @@
  *
  * The commands of VyOS that generate certificates and keys (`generate
  * pki ...`) ask questions, so they can't be used over the API. The
- * backend creates CAs, certificates and revocation lists itself
+ * backend creates CAs, certificates, revocation lists and key pairs itself
  * (internal/pkigen), and they are queued like pasted ones.
  *
  * Confirmed against docs.vyos.io and vyos-1x's own interface-

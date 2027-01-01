@@ -219,9 +219,12 @@ that is down, a red bar below every page says so. It opens to a list with links.
   conditions and changes, local routes and policy routes, which send some devices
   through a VPN or a second line. The rules of a list can be moved.
 - **PKI** — certificate authorities, certificates (also requested with
-  ACME), key material and defaults. CAs, server and client certificates and
-  revocation lists can be generated, or you enter those that you already have.
-  A certificate can be downloaded with its chain and its key.
+  ACME), key material and defaults. CAs, server and client certificates,
+  revocation lists and keys can be generated, or you enter those that you already
+  have. A certificate can be downloaded with its chain and its key. Pre-shared
+  keys of IPsec and keys of MACsec have a button for generating too. What the
+  other side needs is shown only while the form is open: copy it there. After
+  the commit, you can reveal it in the Config Tree with your password.
 
 **Services**
 

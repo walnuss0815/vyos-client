@@ -201,6 +201,56 @@ describe('MACsec', () => {
     expect(document.body).not.toHaveTextContent(key)
   })
 
+  it('generates a key for the cipher and a name for it', async () => {
+    renderWithProviders(<MacsecPage />)
+    await row('macsec0')
+    await click('Add MACsec interface')
+    await fill(choice('Interface'), 'eth3')
+    const key = () => screen.getByLabelText<HTMLInputElement>(/^Key \(CAK\)/)
+    await click('Generate Key (CAK)')
+    expect(key().value).toMatch(/^[\da-f]{64}$/)
+    expect(screen.getByRole('status')).toHaveTextContent(key().value)
+    await userEvent.selectOptions(choice('Cipher'), 'gcm-aes-128')
+    await click('Generate Key (CAK)')
+    await click('Replace Key (CAK)')
+    expect(key().value).toMatch(/^[\da-f]{32}$/)
+    const cak = key().value
+    await click('Generate Key name (CKN)')
+    const ckn = (field('Key name (CKN)') as HTMLInputElement).value
+    expect(ckn).toMatch(/^[\da-f]{64}$/)
+    await click('Generate Key name (CKN)')
+    expect(field('Key name (CKN)')).toHaveValue(ckn)
+    await click('Queue changes')
+    const mka = ['interfaces', 'macsec', 'macsec1', 'security', 'mka']
+    expect(queuedOps()).toContainEqual({ op: 'set', path: [...mka, 'cak'], value: cak })
+    expect(queuedOps()).toContainEqual({ op: 'set', path: [...mka, 'ckn'], value: ckn })
+    expect(sessionStorage.getItem('vyos-client-pending-changes')).not.toContain(cak)
+  })
+
+  it('still shows the generated key after another choice and back', async () => {
+    renderWithProviders(<MacsecPage />)
+    await row('macsec0')
+    await click('Add MACsec interface')
+    await click('Generate Key (CAK)')
+    const key = screen.getByLabelText<HTMLInputElement>(/^Key \(CAK\)/).value
+    await userEvent.selectOptions(choice('Keys'), 'static')
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    await userEvent.selectOptions(choice('Keys'), '')
+    expect(screen.getByLabelText(/^Key \(CAK\)/)).toHaveValue(key)
+    expect(screen.getByRole('status')).toHaveTextContent(key)
+    expect(screen.getByRole('button', { name: 'Copy Key (CAK)' })).toBeInTheDocument()
+  })
+
+  it('doesn’t replace the key on the router without a second click', async () => {
+    renderWithProviders(<MacsecPage />)
+    await row('macsec0')
+    await click('Edit MACsec interface macsec0')
+    await click('Generate Key (CAK)')
+    await click('Generate Key name (CKN)')
+    expect(screen.getByLabelText(/^Key \(CAK\)/)).toHaveValue('')
+    expect(field('Key name (CKN)')).toHaveValue('01')
+  })
+
   it('switches to fixed keys', async () => {
     renderWithProviders(<MacsecPage />)
     await row('macsec0')

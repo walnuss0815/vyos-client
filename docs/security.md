@@ -305,13 +305,13 @@ Design choices worth being explicit about:
   before; the Config Tree UI simply doesn't offer a Reveal control for
   individual array items.
 
-## Generated certificates
+## Generated certificates and keys
 
-The backend creates CAs, certificates, their keys and revocation lists itself
-(`backend/internal/pkigen`), with the random source of the operating system.
-It stores nothing: the browser gets the new certificate with its key and
-queues both like pasted ones. The key is left out of `sessionStorage`, so it is
-gone if you reload the page before the commit.
+The backend creates CAs, certificates, key pairs, OpenSSH keys and revocation
+lists itself (`backend/internal/pkigen`), with the random source of the operating
+system. It stores nothing: the browser gets a new certificate or public key with
+its private key and queues both like pasted ones. The key is left out of
+`sessionStorage`, so it is gone if you reload the page before the commit.
 
 - To sign, the backend reads the key of the CA from the router for each
   request. It is never part of an answer, an error or the log. If VyOS fails to
@@ -321,6 +321,10 @@ gone if you reload the page before the commit.
   password.
 - Whoever can sign in can sign with each CA that has its key on the router. Keep
   the key of an important CA somewhere else.
+- OpenVPN keys, MACsec keys and pre-shared keys of IPsec are random values from
+  the browser itself (`crypto.getRandomValues`). The form shows them in plain
+  text until it is closed, because the other side needs them too. Of a key pair,
+  it only shows the public key.
 - A revocation list is valid as long as its CA, because nobody renews it and
   services refuse everyone once it has expired. VyOS's own command makes lists
   that expire after a day. It keeps certificates that were

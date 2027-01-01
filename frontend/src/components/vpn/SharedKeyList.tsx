@@ -1,6 +1,7 @@
 import { useDhcpInterfaces } from '../../hooks/useDhcpInterfaces'
 import { useIsSince } from '../../hooks/useIsSince'
 import type { Queued } from '../../lib/queuedRows'
+import { randomHex } from '../../lib/randomKeys'
 import { compareStrings } from '../../lib/sortable'
 import {
   blankSharedKey,
@@ -12,7 +13,7 @@ import {
 import { fieldOf } from '../../lib/formFields'
 import type { Column } from '../DataTable'
 import ListField from '../ListField'
-import SecretField from '../SecretField'
+import GeneratedSecretField from '../GeneratedSecretField'
 import SelectField from '../SelectField'
 import EntryDrawer from '../EntryDrawer'
 import EntryList from '../EntryList'
@@ -85,9 +86,10 @@ export default function SharedKeyList({ kind, keys }: { kind: SharedKeyKind; key
                   error={submitted && values.ids.length === 0 && 'Enter at least one ID.'}
                   hint={idHint}
                 />
-                <SecretField
+                <GeneratedSecretField
                   label="Key"
                   required
+                  generate={() => randomHex(32)}
                   {...field('secret')}
                   isSet={values.isSet.secret}
                   path={[...sharedKeyPath(kind, values.name.trim()), 'secret']}

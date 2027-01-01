@@ -7,6 +7,7 @@ import { requestErrorText } from '../lib/api'
 import { useConfigVersionStore } from '../store/configVersion'
 import { inputIsKept, useUnqueuedInputStore } from '../store/unqueuedInput'
 import DiscardDialog from './DiscardDialog'
+import { GeneratedSecrets } from './generatedSecrets'
 
 interface FormDrawerProps {
   title: string
@@ -49,6 +50,7 @@ export default function FormDrawer({
   const version = useConfigVersionStore((s) => s.version)
   const [openedAt] = useState(version)
   const outdated = numbered && version !== openedAt
+  const [generated] = useState(() => new Set<string>())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const closed = useRef(false)
@@ -121,7 +123,7 @@ export default function FormDrawer({
       >
         <form noValidate onSubmit={submit} className="flex grow flex-col">
           <div className="grow" inert={busy}>
-            {children(submitted)}
+            <GeneratedSecrets value={generated}>{children(submitted)}</GeneratedSecrets>
           </div>
           <Box
             pos="sticky"
