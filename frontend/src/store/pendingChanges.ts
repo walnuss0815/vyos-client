@@ -22,9 +22,13 @@ export interface PendingChange {
   anyPath?: true
 }
 
+type NewChange = Omit<PendingChange, 'id' | 'group'>
+
 interface PendingChangesState {
   changes: PendingChange[]
-  add: (change: Omit<PendingChange, 'id' | 'group'>) => void
+  add: (change: NewChange) => void
+  /** Like `add` for each of them, but stored only once: many are slow otherwise. */
+  addAll: (changes: NewChange[]) => void
   /** Drops the change and everything queued together with it. */
   remove: (id: string) => void
   /** Drops just these changes, leaving anything queued since untouched. */
@@ -99,54 +103,59 @@ function currentGroup(): string {
   return group
 }
 
+/** The state with one more change.
+ *
+ * Append-only apart from two narrow cases. A blanket "one entry
+ * per path" dedup would be actively wrong for VyOS's multi-value
+ * leaves (e.g. `service ssh port`),
+ * where repeated `set path value` calls with different values
+ * are cumulative, not replacing - deduping by path alone would
+ * silently drop everything but the last value added. So:
+ * - an op identical (op, path, value) to the immediately
+ *   previous entry is ignored (a double click); older entries are
+ *   never compared, so `delete, set, delete` stays three entries.
+ * - a valueless `set <path>` (an "Enable X" click) whose latest
+ *   queued op for that exact path is a valueless `delete` cancels
+ *   that delete instead: `delete service ssh; set service ssh`
+ *   would reset a committed service to defaults while the form
+ *   still shows the old values.
+ * Any reader needing "what does this path currently resolve to,
+ * given possibly-conflicting queued ops" should look at the LAST
+ * matching entry, not just whether one exists - see
+ * latestPendingOp/hasPendingSet above. */
+function withChange(state: PendingChangesState, change: NewChange): PendingChangesState {
+  const { op } = change
+  const prev = state.changes.at(-1)?.op
+  if (
+    prev &&
+    prev.op === op.op &&
+    prev.value === op.value &&
+    prev.path.join(' ') === op.path.join(' ')
+  ) {
+    return state
+  }
+  if (op.op === 'set' && op.value === undefined) {
+    const target = op.path.join(' ')
+    const i = state.changes.findLastIndex((c) => c.op.path.join(' ') === target)
+    const latest = state.changes[i]?.op
+    if (latest?.op === 'delete' && latest.value === undefined) {
+      return { ...state, changes: state.changes.filter((_, j) => j !== i) }
+    }
+  }
+  const target = op.path.join(' ')
+  return {
+    ...state,
+    changes: [...state.changes, { ...change, id: crypto.randomUUID(), group: currentGroup() }],
+    droppedSecretPaths: op.value ? state.droppedSecretPaths.filter((p) => p !== target) : state.droppedSecretPaths,
+  }
+}
+
 export const usePendingChangesStore = create<PendingChangesState>()(
   persist(
     (set) => ({
       changes: [],
-      // Append-only apart from two narrow cases. A blanket "one entry
-      // per path" dedup would be actively wrong for VyOS's multi-value
-      // leaves (e.g. `service ssh port`),
-      // where repeated `set path value` calls with different values
-      // are cumulative, not replacing - deduping by path alone would
-      // silently drop everything but the last value added. So:
-      // - an op identical (op, path, value) to the immediately
-      //   previous entry is ignored (a double click); older entries are
-      //   never compared, so `delete, set, delete` stays three entries.
-      // - a valueless `set <path>` (an "Enable X" click) whose latest
-      //   queued op for that exact path is a valueless `delete` cancels
-      //   that delete instead: `delete service ssh; set service ssh`
-      //   would reset a committed service to defaults while the form
-      //   still shows the old values.
-      // Any reader needing "what does this path currently resolve to,
-      // given possibly-conflicting queued ops" should look at the LAST
-      // matching entry, not just whether one exists - see
-      // latestPendingOp/hasPendingSet above.
-      add: (change) =>
-        set((state) => {
-          const { op } = change
-          const prev = state.changes.at(-1)?.op
-          if (
-            prev &&
-            prev.op === op.op &&
-            prev.value === op.value &&
-            prev.path.join(' ') === op.path.join(' ')
-          ) {
-            return state
-          }
-          if (op.op === 'set' && op.value === undefined) {
-            const target = op.path.join(' ')
-            const i = state.changes.findLastIndex((c) => c.op.path.join(' ') === target)
-            const latest = state.changes[i]?.op
-            if (latest?.op === 'delete' && latest.value === undefined) {
-              return { changes: state.changes.filter((_, j) => j !== i) }
-            }
-          }
-          const target = op.path.join(' ')
-          return {
-            changes: [...state.changes, { ...change, id: crypto.randomUUID(), group: currentGroup() }],
-            droppedSecretPaths: op.value ? state.droppedSecretPaths.filter((p) => p !== target) : state.droppedSecretPaths,
-          }
-        }),
+      add: (change) => set((state) => withChange(state, change)),
+      addAll: (changes) => set((state) => changes.reduce(withChange, state)),
       remove: (id) =>
         set((state) => {
           const target = state.changes.find((c) => c.id === id)
@@ -196,10 +205,9 @@ export function queueChanges(
   { kind, text }: NonNullable<PendingChange['summary']>,
   options?: Pick<PendingChange, 'anyPath'>,
 ) {
-  const { add } = usePendingChangesStore.getState()
   // Before it is stored: the summary outlives the secret, see partialize.
   const summary = { kind, text: maskSecrets(text, ops) }
-  for (const op of ops) add({ op, label: commandOf(op), summary, ...options })
+  usePendingChangesStore.getState().addAll(ops.map((op) => ({ op, label: commandOf(op), summary, ...options })))
 }
 
 /** Queues the deletion of the node at `path`, called `target` in the commit
