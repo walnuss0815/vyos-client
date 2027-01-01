@@ -10,11 +10,13 @@ import {
   choiceField,
   commitPendingChanges,
   configTree,
+  enterPassword,
   login,
   openDrawer,
   queueDrawer,
   queueSettings,
   resetConfig,
+  setConfig,
   settingsForm,
   tableRow,
   textField,
@@ -275,6 +277,23 @@ test('generates CAs, certificates and a revocation list that openssl accepts', a
   expect(verify(CLIENT, ROOT, 'sslserver')).toContain('unsuitable certificate purpose')
 
   await page.goto('/pki/certificates')
+  await page.getByRole('button', { name: `Download certificate ${SERVER}` }).click()
+  await enterPassword(page, 'wrong')
+  await expect(page.getByText('Wrong password.')).toBeVisible()
+  const file = await downloaded(page, `${SERVER}.pem`)
+  // Only with what is in the file, except for the root.
+  const exported = { 'file.pem': file, 'root.pem': files[`${ROOT}.pem`] }
+  expect(
+    // prettier-ignore
+    opensslWith(exported, 'verify', '-x509_strict', '-CAfile', 'root.pem', '-untrusted', 'file.pem',
+      '-purpose', 'sslserver', ...isServer(SERVER), 'file.pem'),
+  ).toBe('file.pem: OK\n')
+  expect(opensslWith(exported, 'pkey', '-in', 'file.pem', '-pubout')).toBe(
+    opensslWith(exported, 'x509', '-in', 'file.pem', '-noout', '-pubkey'),
+  )
+  expect(file.match(/BEGIN CERTIFICATE/g)).toHaveLength(3)
+  expect([ROOT, SUB].some((ca) => body(file).includes(pki.ca[ca].private.key))).toBe(false)
+
   let drawer = await openDrawer(page, `Edit certificate ${CLIENT}`)
   await drawer.getByRole('checkbox', { name: 'Revoked' }).check()
   await queueDrawer(drawer)
@@ -297,6 +316,35 @@ test('generates CAs, certificates and a revocation list that openssl accepts', a
   files['crl.pem'] = armor('X509 CRL', (await pkiOnRouter()).ca[ROOT].crl as string)
   expect(verify(CLIENT, ROOT, 'sslclient', '-crl_check', '-CRLfile', 'crl.pem')).toContain('certificate revoked')
   expect(verify(SUB, ROOT, 'any', '-crl_check', '-CRLfile', 'crl.pem')).toBe(`${SUB}.pem: OK\n`)
+})
+
+/** Answers the password dialog and returns the text of the file. */
+async function downloaded(page: Page, name: string): Promise<string> {
+  const [download] = await Promise.all([page.waitForEvent('download'), enterPassword(page)])
+  expect(download.suggestedFilename()).toBe(name)
+  const text = readFileSync(await download.path(), 'utf8')
+  await download.delete()
+  return text
+}
+
+test('downloads a key with its password, and nothing without a key', async ({ page }) => {
+  await setConfig([
+    ['pki', 'certificate', CERTIFICATE, 'certificate', body(pem.certificate)],
+    ['pki', 'certificate', CERTIFICATE, 'private', 'key', body(pem.encryptedKey)],
+    ['pki', 'certificate', CERTIFICATE, 'private', 'password-protected'],
+    ['pki', 'certificate', CLIENT, 'certificate', body(pem.certificate)],
+  ])
+  await login(page)
+  await page.goto('/pki/certificates')
+  await page.getByRole('button', { name: `Download certificate ${CERTIFICATE}` }).click()
+  const files = { 'file.pem': await downloaded(page, `${CERTIFICATE}.pem`) }
+  await expect(page.getByText(/still protected with its own password/)).toBeVisible()
+  expect(opensslWith(files, 'pkey', '-in', 'file.pem', '-passin', 'pass:e2e', '-pubout')).toBe(pem.publicKey)
+  expect(opensslWith(files, 'pkey', '-in', 'file.pem', '-passin', 'pass:wrong', '-pubout')).not.toContain('PUBLIC KEY')
+
+  await page.getByRole('button', { name: `Download certificate ${CLIENT}` }).click()
+  await expect(page.getByText(`${CLIENT} has no private key on the router`)).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
 /**
