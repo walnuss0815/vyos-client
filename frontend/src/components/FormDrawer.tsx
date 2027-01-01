@@ -1,20 +1,28 @@
 import { Alert, Box, Button, Drawer, Group } from '@mantine/core'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useCheckedSubmit } from '../hooks/useCheckedSubmit'
 import { useReturnFocus } from '../hooks/useReturnFocus'
 import { useUnqueuedInput } from '../hooks/useUnqueuedInput'
-import { useUnqueuedInputStore } from '../store/unqueuedInput'
+import { requestErrorText } from '../lib/api'
+import { inputIsKept, useUnqueuedInputStore } from '../store/unqueuedInput'
 import DiscardDialog from './DiscardDialog'
 
 interface FormDrawerProps {
   title: string
   /** Whether closing would lose input. */
   dirty: boolean
+  /** While a part of the form is still loading: it can't be submitted without
+   * that, and closing would lose it. */
+  waiting?: boolean
   /** A warning about what was entered, always in view above the buttons. */
   warning?: ReactNode
   /** Queues the changes; the drawer closes afterwards. Not called while a
-   * field shows an `error`: the first of them gets the focus instead. */
-  onSubmit: () => void
+   * field shows an `error`: the first of them gets the focus instead. If it
+   * has to ask the backend first, it returns a promise of what queues them: the
+   * drawer waits, shows the error if it fails, and queues nothing if it was
+   * closed in the meantime. While a dialog asks about closing it, the answer
+   * is held. */
+  onSubmit: () => void | Promise<() => void>
   /** Has to stop rendering the drawer. */
   onClose: () => void
   /** The fields. `submitted` turns true with the first attempt to submit:
@@ -24,14 +32,43 @@ interface FormDrawerProps {
 
 /** A form in a drawer on the right, open for as long as it is rendered.
  * The focus starts on the field with `data-autofocus`. */
-export default function FormDrawer({ title, dirty, warning, onSubmit, onClose, children }: FormDrawerProps) {
+export default function FormDrawer({ title, dirty, waiting = false, warning, onSubmit, onClose, children }: FormDrawerProps) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  const closed = useRef(false)
+  useEffect(() => {
+    closed.current = false
+    return () => {
+      closed.current = true
+    }
+  }, [])
+
   const { submitted, onSubmit: submit } = useCheckedSubmit(() => {
-    onSubmit()
-    onClose()
+    if (busy || waiting) return
+    const result = onSubmit()
+    if (result) void waitFor(result)
+    else onClose()
   })
+
+  async function waitFor(result: Promise<() => void>) {
+    setBusy(true)
+    setError(undefined)
+    try {
+      const queue = await result
+      if (!(await inputIsKept()) || closed.current) return
+      queue()
+      onClose()
+    } catch (err) {
+      setError(requestErrorText(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const [asking, setAsking] = useState(false)
   useReturnFocus()
-  useUnqueuedInput(dirty)
+  const losesInput = dirty || busy || waiting
+  useUnqueuedInput(losesInput)
   const covered = useUnqueuedInputStore((s) => s.dialogs > 0)
 
   // The warning must not cover the field that caused it.
@@ -41,7 +78,7 @@ export default function FormDrawer({ title, dirty, warning, onSubmit, onClose, c
   }, [hasWarning])
 
   function close() {
-    if (dirty) setAsking(true)
+    if (losesInput) setAsking(true)
     else onClose()
   }
 
@@ -67,7 +104,9 @@ export default function FormDrawer({ title, dirty, warning, onSubmit, onClose, c
         styles={{ title: { fontWeight: 600 }, body: { paddingBottom: 0 } }}
       >
         <form noValidate onSubmit={submit} className="flex grow flex-col">
-          <div className="grow">{children(submitted)}</div>
+          <div className="grow" inert={busy}>
+            {children(submitted)}
+          </div>
           <Box
             pos="sticky"
             bottom={0}
@@ -83,11 +122,18 @@ export default function FormDrawer({ title, dirty, warning, onSubmit, onClose, c
                 {warning}
               </Alert>
             )}
+            {error && (
+              <Alert color="red" py="xs" mb="sm" role="alert">
+                {error}
+              </Alert>
+            )}
             <Group justify="flex-end" gap="xs">
               <Button variant="default" onClick={close}>
                 Cancel
               </Button>
-              <Button type="submit">Queue changes</Button>
+              <Button type="submit" loading={busy || waiting}>
+                Queue changes
+              </Button>
             </Group>
           </Box>
         </form>

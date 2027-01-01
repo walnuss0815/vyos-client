@@ -9,6 +9,7 @@ import ListField from '../../components/ListField'
 import LoadState from '../../components/LoadState'
 import OptionalFieldset from '../../components/OptionalFieldset'
 import ExpiryBadge from '../../components/pki/ExpiryBadge'
+import GenerateForm from '../../components/pki/GenerateForm'
 import PemField from '../../components/pki/PemField'
 import PrivateKeyFields from '../../components/pki/PrivateKeyFields'
 import RowAction from '../../components/RowAction'
@@ -38,6 +39,7 @@ export default function CertificatesPage() {
   )
   const { certificates: expiry } = usePKIExpiry()
   const [form, setForm] = useState<{ certificate?: PKICertificate }>()
+  const [generating, setGenerating] = useState(false)
 
   const columns: Column<PKICertificate>[] = [
     { label: 'Name', render: (cert) => cert.name, compare: (a, b) => compareStrings(a.name, b.name), mono: true },
@@ -48,11 +50,18 @@ export default function CertificatesPage() {
       render: (cert) => expiry.get(cert.name)?.notAfter && <ExpiryBadge entry={expiry.get(cert.name)} />,
     },
   ]
-  const addButton = <Button onClick={() => setForm({})}>Add certificate</Button>
+  const addButtons = (
+    <Group gap="xs">
+      <Button variant="default" onClick={() => setGenerating(true)}>
+        Generate certificate
+      </Button>
+      <Button onClick={() => setForm({})}>Add certificate</Button>
+    </Group>
+  )
 
   return (
     <>
-      <AreaAction>{addButton}</AreaAction>
+      <AreaAction>{addButtons}</AreaAction>
 
       <LoadState loaded={loaded} isError={isError} error="Failed to load PKI configuration.">
         <DataTable
@@ -77,7 +86,7 @@ export default function CertificatesPage() {
             )
           }}
           empty="No certificates yet."
-          emptyAction={addButton}
+          emptyAction={addButtons}
         />
       </LoadState>
 
@@ -87,6 +96,9 @@ export default function CertificatesPage() {
           certificates={certificates}
           onClose={() => setForm(undefined)}
         />
+      )}
+      {generating && (
+        <GenerateForm target="certificate" entries={certificates} onClose={() => setGenerating(false)} />
       )}
     </>
   )
@@ -161,7 +173,7 @@ function CertificateForm({ certificate, certificates, onClose }: CertificateForm
           />
           <Group gap={4}>
             <Checkbox label="Revoked" checked={values.revoked} onChange={(e) => update({ revoked: e.target.checked })} />
-            <InfoTooltip text="Only marks it on this router. It does not tell anyone else." />
+            <InfoTooltip text="Only a mark on this router. Services learn about it from the revocation list of the CA that signed it: create a new one there after the commit." />
           </Group>
 
           <OptionalFieldset legend="Request it automatically (ACME)" empty={!usesAcme}>

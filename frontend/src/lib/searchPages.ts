@@ -81,7 +81,8 @@ export const OTHER_WORDS: Record<string, string> = {
   '/high-availability/virtual-servers': 'load balancer keepalived ipvs lvs',
   '/load-balancing/wan': 'multi-wan failover',
   '/load-balancing/haproxy': 'reverse proxy',
-  '/pki/certificates': 'ssl tls acme lets encrypt',
+  '/pki/cas': 'generate create revocation list crl',
+  '/pki/certificates': 'generate create self-signed ssl tls acme lets encrypt',
   '/service/dhcp-server/networks':
     'reservations static mappings network boot pxe tftp unifi wpad static routes high availability failover names in dns vrf',
   '/service/dhcp-server/classes': 'option 82 circuit id',

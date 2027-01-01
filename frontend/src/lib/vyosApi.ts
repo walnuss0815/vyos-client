@@ -1625,6 +1625,10 @@ export interface PKIExpiryEntry {
   notBefore?: string
   notAfter?: string
   error?: string
+  /** Only for a CA: why it can't sign anything. */
+  cantSign?: string
+  /** Whether a CA can also sign other CAs. */
+  signsCAs?: boolean
 }
 
 export interface PKIExpiryResponse {
@@ -1639,4 +1643,39 @@ export interface PKIExpiryResponse {
  * expiry needs real X.509 parsing the frontend doesn't do itself. */
 export function getPKIExpiry(): Promise<PKIExpiryResponse> {
   return apiRequest<PKIExpiryResponse>('/api/pki/expiry')
+}
+
+export type PKICertificateKind = 'ca' | 'server' | 'client'
+export type PKIKeyType = 'ec-p256' | 'rsa-2048' | 'rsa-4096'
+
+/** As VyOS stores them, without the BEGIN and END lines. */
+export interface GeneratedCertificate {
+  certificate: string
+  privateKey: string
+}
+
+/** Creates a certificate and its key. Changes nothing on the router. Without
+ * `signWith`, the name of a CA on the router, it is self-signed. It expires
+ * with that CA at the latest. */
+export function generateCertificate(request: {
+  kind: PKICertificateKind
+  commonName: string
+  altNames: string[]
+  days: number
+  keyType: PKIKeyType
+  signWith?: string
+}): Promise<GeneratedCertificate> {
+  return apiRequest('/api/pki/generate', { body: request })
+}
+
+export interface GeneratedCrl {
+  crl: string
+  /** The lists on the router that are from the same CA. */
+  replaces: string[]
+}
+
+/** Creates a revocation list from the certificates that are marked as revoked
+ * on the router. Changes nothing there. */
+export function createRevocationList(ca: string): Promise<GeneratedCrl> {
+  return apiRequest('/api/pki/crl', { body: { ca } })
 }

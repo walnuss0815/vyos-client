@@ -7,7 +7,9 @@ import EntriesField from '../../components/EntriesField'
 import FormDrawer from '../../components/FormDrawer'
 import InfoTooltip from '../../components/InfoTooltip'
 import LoadState from '../../components/LoadState'
+import CreateCrl from '../../components/pki/CreateCrl'
 import ExpiryBadge from '../../components/pki/ExpiryBadge'
+import GenerateForm from '../../components/pki/GenerateForm'
 import PemField from '../../components/pki/PemField'
 import PrivateKeyFields from '../../components/pki/PrivateKeyFields'
 import RowAction from '../../components/RowAction'
@@ -30,7 +32,8 @@ export default function CAsPage() {
     (ca) => pkiCAPath(ca.name),
   )
   const { cas: expiry } = usePKIExpiry()
-  const [form, setForm] = useState<{ ca?: PKICertificateAuthority }>()
+  const [form, setForm] = useState<{ ca?: Queued<PKICertificateAuthority> }>()
+  const [generating, setGenerating] = useState(false)
 
   const columns: Column<PKICertificateAuthority>[] = [
     { label: 'Name', render: (ca) => ca.name, compare: (a, b) => compareStrings(a.name, b.name), mono: true },
@@ -38,11 +41,18 @@ export default function CAsPage() {
     { label: 'Revocation lists', render: (ca) => ca.crls.length || 'none' },
     { label: 'Expires', render: (ca) => expiry.get(ca.name)?.notAfter && <ExpiryBadge entry={expiry.get(ca.name)} /> },
   ]
-  const addButton = <Button onClick={() => setForm({})}>Add CA</Button>
+  const addButtons = (
+    <Group gap="xs">
+      <Button variant="default" onClick={() => setGenerating(true)}>
+        Generate CA
+      </Button>
+      <Button onClick={() => setForm({})}>Add CA</Button>
+    </Group>
+  )
 
   return (
     <>
-      <AreaAction>{addButton}</AreaAction>
+      <AreaAction>{addButtons}</AreaAction>
 
       <LoadState loaded={loaded} isError={isError} error="Failed to load PKI configuration.">
         <DataTable
@@ -65,18 +75,19 @@ export default function CAsPage() {
             )
           }}
           empty="No certificate authorities yet."
-          emptyAction={addButton}
+          emptyAction={addButtons}
         />
       </LoadState>
 
       {form && <CAForm ca={form.ca} cas={cas} onClose={() => setForm(undefined)} />}
+      {generating && <GenerateForm target="CA" entries={cas} onClose={() => setGenerating(false)} />}
     </>
   )
 }
 
 interface CAFormProps {
   /** undefined = adding a new CA. */
-  ca?: PKICertificateAuthority
+  ca?: Queued<PKICertificateAuthority>
   cas: Queued<PKICertificateAuthority>[]
   onClose: () => void
 }
@@ -85,8 +96,14 @@ function CAForm({ ca, cas, onClose }: CAFormProps) {
   const [nameInput, setNameInput] = useState(ca?.name ?? '')
   const [values, setValues] = useState(ca ? caToFormValues(ca) : blankCAFormValues())
 
+  // Those that a new list replaces. `ca` can lack them if it is from before the
+  // last commit, and the router would then keep both.
+  const [replaced, setReplaced] = useState<string[]>([])
+  const [creatingList, setCreatingList] = useState(false)
+
   const name = nameInput.trim()
-  const ops = caFormToOps(name, ca, values)
+  const before = ca && { ...ca, crls: [...new Set([...ca.crls, ...replaced])] }
+  const ops = caFormToOps(name, before, values)
 
   const update = (changed: Partial<PKICAFormValues>) => setValues((v) => ({ ...v, ...changed }))
 
@@ -94,6 +111,7 @@ function CAForm({ ca, cas, onClose }: CAFormProps) {
     <FormDrawer
       title={ca ? `Edit CA ${name}` : 'Add CA'}
       dirty={ca ? ops.length > 0 : name !== '' || ops[0].path.length > 3 || values.crls.length > 0}
+      waiting={creatingList}
       onSubmit={() => queueChanges(ops, { kind: ca ? 'changed' : 'new', text: `CA ${name}` })}
       onClose={onClose}
     >
@@ -145,6 +163,17 @@ function CAForm({ ca, cas, onClose }: CAFormProps) {
               />
             )}
           </EntriesField>
+          {ca && (
+            <CreateCrl
+              ca={ca}
+              busy={creatingList}
+              onBusy={setCreatingList}
+              onCreated={({ crl, replaces }) => {
+                setReplaced(replaces)
+                setValues((v) => ({ ...v, crls: [...v.crls.filter((old) => !replaces.includes(old)), crl] }))
+              }}
+            />
+          )}
           <Group gap={4}>
             <Checkbox
               label="Trusted by the whole router"
@@ -155,7 +184,7 @@ function CAForm({ ca, cas, onClose }: CAFormProps) {
           </Group>
           <Group gap={4}>
             <Checkbox label="Revoked" checked={values.revoked} onChange={(e) => update({ revoked: e.target.checked })} />
-            <InfoTooltip text="Only marks it on this router. It does not tell anyone else." />
+            <InfoTooltip text="Only a mark on this router. Services learn about it from the revocation list of the CA that signed it: create a new one there after the commit." />
           </Group>
         </Stack>
       )}
