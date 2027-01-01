@@ -1,5 +1,33 @@
 # Changelog
 
+## [3.0.0](https://github.com/walnuss0815/vyos-client/compare/v2.12.0...v3.0.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **auth:** Users of VyOS with a one-time code can't sign in with the password alone any more. Without the phone, sign in as another user and remove the code under System > Users, or run `delete system login user <name> authentication otp`, `commit` and `save` on the command line, for example over SSH with a key. AUTH_MODE=static never asks for a code.
+
+### Features
+
+* ask for the password to reveal a secret ([4f6cb6f](https://github.com/walnuss0815/vyos-client/commit/4f6cb6f10ffdc3e146874d21444b8317d229ecc5))
+* **auth:** ask for one-time codes at the login ([78284d0](https://github.com/walnuss0815/vyos-client/commit/78284d0353a85cdc8a5d8c540f8269d0cd634bca))
+* **ui:** show the log on the page of a container ([a5bcb81](https://github.com/walnuss0815/vyos-client/commit/a5bcb81932c8a8e396849c5a9f49787affc8d7b7))
+* **ui:** show the vendor of devices by MAC address ([bcb6283](https://github.com/walnuss0815/vyos-client/commit/bcb62838f7fb2abad72e70c3eba33dda4eaccabf))
+
+
+### Bug Fixes
+
+* **ui:** forget revealed secrets that can be old ([26de732](https://github.com/walnuss0815/vyos-client/commit/26de732f393113605f39ccbacffe215b90d3dc1c))
+* **ui:** keep a cleared log cleared while polling ([627d364](https://github.com/walnuss0815/vyos-client/commit/627d36415228a7f60a6f79a7283604995da73216))
+* **ui:** say that an install sets the default image ([4ad24da](https://github.com/walnuss0815/vyos-client/commit/4ad24da0d8acdcd53cf13e247b3ef8cecdac3d61))
+* **ui:** use the login texts in the password dialog ([f1fd0da](https://github.com/walnuss0815/vyos-client/commit/f1fd0dadf437bd4bf002083dd5336989f2e3ef1b))
+* **vyos:** read the log right after New Year ([2fcdedc](https://github.com/walnuss0815/vyos-client/commit/2fcdedc1344d0b073fafa866c0a6e42672c7c25e))
+
+
+### Documentation
+
+* fix two placeholders in the examples ([339ad23](https://github.com/walnuss0815/vyos-client/commit/339ad2394b94bb6e328f78a9720a6ab057528a6f))
+
 ## [2.12.0](https://github.com/walnuss0815/vyos-client/compare/v2.11.1...v2.12.0) (2027-01-01)
 
 
