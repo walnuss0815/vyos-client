@@ -121,12 +121,17 @@ type pkiGenerateResponse struct {
 
 // handlePKIGenerate returns a new certificate with its key, which the browser
 // queues like pasted ones. Nothing changes on the router. The key of the CA that
-// signs it stays in the backend.
+// signs it stays in the backend. Keys without a certificate only need a kind and
+// a type.
 func (s *Server) handlePKIGenerate(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	var req pkiGenerateRequest
 	if err := decodeJSON(w, r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, "malformed request")
+		return
+	}
+	if req.Kind == pkigen.KeyPair || req.Kind == pkigen.SSH {
+		s.generateKeyPair(w, r, req.Kind, req.KeyType)
 		return
 	}
 	var issuer *pkigen.Issuer
