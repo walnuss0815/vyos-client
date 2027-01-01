@@ -5,6 +5,7 @@ import { numberError } from '../../lib/fieldChecks'
 import { fieldOf, type FormState } from '../../lib/formFields'
 import { canCheckOtp, isOtpCode, newOtpSecret, otpAuthUrl } from '../../lib/otp'
 import type { SystemUserFormValues } from '../../lib/systemUserForm'
+import { useSessionStore } from '../../store/session'
 import OptionalFieldset from '../OptionalFieldset'
 import QrCode from '../QrCode'
 import TextField from '../TextField'
@@ -22,6 +23,8 @@ interface OtpFieldsProps extends FormState<SystemUserFormValues> {
 export default function OtpFields({ user, isSet, values, update, submitted, hasField }: OtpFieldsProps) {
   const { otpKey, otpWindow, otpRateLimit, otpRateTime } = values
   const field = fieldOf({ values, update, hasField })
+  // With its own login, the app never asks for the code.
+  const staticLogin = useSessionStore((s) => s.staticLogin)
   const hasOptions = [otpWindow, otpRateLimit, otpRateTime].some((value) => value !== '')
   const isUsed = otpKey ? true : isSet && otpKey === undefined
 
@@ -68,8 +71,9 @@ export default function OtpFields({ user, isSet, values, update, submitted, hasF
         {isUsed && (
           <Alert color="yellow" py="xs">
             SSH and the console ask for the code in the same line as the password: type it right behind the password,
-            without a space. This app doesn&apos;t ask for it, and neither does SSH for a login with a key. The clock
-            of the router has to be right, or no code is accepted.
+            without a space. {!staticLogin && 'This app asks for it after the password. '}Only a login with an SSH key
+            needs no code. The clock of the router has to be right, or no code is accepted. If the phone is lost,
+            another user can remove the code, or you over SSH with a key.
           </Alert>
         )}
         {(isUsed || hasOptions) && (
@@ -88,7 +92,7 @@ export default function OtpFields({ user, isSet, values, update, submitted, hasF
               placeholder="3"
               {...field('otpRateLimit')}
               error={numberError(otpRateLimit, 1, 10)}
-              hint="How many logins are possible in the time next to it."
+              hint={`How many logins over SSH and the console are possible in the time next to it.${staticLogin ? '' : ' This app has its own limit for failed logins.'}`}
             />
             <TextField
               label="Within (seconds)"

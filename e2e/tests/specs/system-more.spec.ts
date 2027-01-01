@@ -49,11 +49,12 @@ test.afterEach(async () => {
   ])
 })
 
-/** The code that an authenticator app shows for `secret` now. */
-function otpCode(secret: string): string {
+/** The code that an authenticator app shows for `secret` now, or `offset` codes
+ * later. */
+function otpCode(secret: string, offset = 0): string {
   const bits = [...secret].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('')
   const counter = Buffer.alloc(8)
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)))
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + offset))
   const hash = createHmac('sha1', Buffer.from(bits.match(/.{8}/g)!.map((byte) => parseInt(byte, 2))))
     .update(counter)
     .digest()
@@ -323,9 +324,7 @@ test('sets up tasks, archive, logins and options through real VyOS commits', asy
   }
 })
 
-/** This app knows the hash of the password, but doesn't ask for the code: the
- * page of the user says so. */
-test('lets a user with a one-time code sign in to this app without it', async ({ page }) => {
+test('asks a user with a one-time code for it, and takes each code once', async ({ page }) => {
   await login(page)
   await page.goto('/system/users')
   const drawer = await openDrawer(page, 'Add user')
@@ -333,13 +332,40 @@ test('lets a user with a one-time code sign in to this app without it', async ({
   await drawer.getByLabel('Password', { exact: true }).fill(process.env.E2E_UI_ADMIN_PASSWORD ?? 'admin')
   await drawer.getByRole('button', { name: 'One-time code', exact: true }).click()
   await drawer.getByRole('button', { name: 'Set up one-time code' }).click()
-  await expect(drawer.getByText(/This app doesn't ask for it/)).toBeVisible()
+  await expect(drawer.getByText(/This app asks for it after the password/)).toBeVisible()
   const secret = (await drawer.getByText(/^[A-Z2-7]{32}$/).textContent())!
   await textField(drawer, 'Code from the app').fill(otpCode(secret))
   await expect(drawer.getByText('The code is right.')).toBeVisible()
   await queueDrawer(drawer)
   await commitPendingChanges(page)
 
-  await page.context().clearCookies()
-  await login(page, USER)
+  const code = page.getByLabel('One-time code')
+  const signIn = page.getByRole('button', { name: 'Sign in' })
+  const openSecondStep = async () => {
+    await page.context().clearCookies()
+    await page.goto('/login')
+    await page.getByLabel('Username').fill(USER)
+    await page.getByLabel('Password').fill(process.env.E2E_UI_ADMIN_PASSWORD ?? 'admin')
+    await signIn.click()
+    await expect(code).toBeFocused()
+  }
+
+  await openSecondStep()
+  await code.fill(otpCode(secret, 100))
+  await signIn.click()
+  await expect(page.getByRole('alert')).toContainText('This one-time code is wrong')
+  const right = otpCode(secret)
+  await code.fill(`${right.slice(0, 3)} ${right.slice(3)}`)
+  await code.press('Enter')
+  await page.waitForURL('/')
+  await expect(page.getByRole('complementary').getByText(USER, { exact: true })).toBeVisible()
+
+  await openSecondStep()
+  await code.fill(right)
+  await signIn.click()
+  await expect(page.getByRole('alert')).toContainText('already used')
+  // The next one is already valid.
+  await code.fill(otpCode(secret, 1))
+  await signIn.click()
+  await page.waitForURL('/')
 })

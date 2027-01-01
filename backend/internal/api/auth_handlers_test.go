@@ -59,6 +59,10 @@ func (f funcVerifier) Verify(ctx context.Context, sourceKey, username, password 
 	return f(ctx, sourceKey, username, password)
 }
 
+func (f funcVerifier) VerifyLogin(ctx context.Context, sourceKey, username, password, _ string) error {
+	return f(ctx, sourceKey, username, password)
+}
+
 func newLoginTestServer(v auth.CredentialVerifier) *Server {
 	return &Server{
 		Sessions: auth.NewSessionManager([]byte("test-session-secret")),

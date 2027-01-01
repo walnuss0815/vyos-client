@@ -14,6 +14,9 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 type errorBody struct {
 	Error string       `json:"error"`
 	Undo  *pendingUndo `json:"undo,omitempty"`
+	// OTPRequired tells the login page that the password was right, but the
+	// user needs a one-time code too.
+	OTPRequired bool `json:"otpRequired,omitempty"`
 }
 
 // pendingUndo tells the frontend that VyOS will undo a change that failed, or

@@ -64,7 +64,7 @@ interface SessionState {
   generation: number
   checkSession: () => Promise<void>
   /** Resolves to whether someone else used this tab before. */
-  login: (username: string, password: string) => Promise<boolean>
+  login: (username: string, password: string, otpCode?: string) => Promise<boolean>
   logout: () => Promise<void>
   /** Invoked by lib/api.ts's global 401 handler with the session
    * generation that was active when the *failing request* was issued
@@ -114,8 +114,8 @@ export const useSessionStore = create<SessionState>((set, get) => {
       }
     },
 
-    login: async (username, password) => {
-      const res = await api.login(username, password)
+    login: async (username, password, otpCode) => {
+      const res = await api.login(username, password, otpCode)
       // Changes queued by someone else must not be committed (or seen)
       // by this user.
       const userChanged = rememberUser(get().lastUser, res.user)

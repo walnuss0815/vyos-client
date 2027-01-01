@@ -52,7 +52,8 @@ expected) and log in with `admin` / `admin` — `mock-vyos` is pre-seeded
 with a real, working `system login user admin` account (see
 `backend/cmd/mock-vyos/main.go`) for this default `AUTH_MODE=vyos-users`
 flow to work out of the box, the same way it would against a real
-router's own local users.
+router's own local users. The user `backup` with the same password also needs
+a one-time code, for the key `MOCKMOCKMOCKMOCKMOCKMOCKMOCKMOCK`.
 
 **If you opt into `AUTH_MODE=static` instead** (see `.env.example`):
 bcrypt hashes contain `$` characters, which Docker Compose treats as

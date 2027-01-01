@@ -273,8 +273,7 @@ that is down, a red bar below every page says so. It opens to a list with links.
   what it forwards between its network cards: it has ACLs and NAT of its own.
   First reserve CPUs and memory for it under System options, and restart the router.
   One-time codes are
-  set up for each user under Users. SSH and the console ask for them, this app
-  doesn't.
+  set up for each user under Users. SSH, the console and this app ask for them.
 - **Diagnostics** — ping, traceroute, the connections of an address, also
   behind NAT, and the processes with the most memory. Ping needs VyOS 2026.11
   or newer.

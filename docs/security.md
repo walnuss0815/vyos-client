@@ -58,9 +58,23 @@ VyOS Client supports two login modes, selected by `AUTH_MODE`
     via PAM against a remote server, not a local `encrypted-password`
     leaf, so there's nothing to verify against locally. Only local
     `system login user` accounts work.
-  - **One-time codes are not asked for.** A user with `authentication otp` needs
-    the code for SSH and the console, but signs in to this app with the
-    password alone. The form of the user says so.
+  - **One-time codes.** A user with `authentication otp key` also needs the
+    code, in a second step after the right password. The rules are those of
+    VyOS: 6 digits, `window-size` codes at a time (3 by default), and each code
+    works once. The app can't see which codes were used for SSH or the console,
+    and forgets its own when it restarts. A wrong code counts as a failed
+    attempt, a right password without a code doesn't. If VyOS doesn't tell
+    whether there is a code, or its key can't be read, the login fails with 503,
+    never without the code. The clock of the router has to be right.
+  - **A login without the phone** needs another user, who can remove the code
+    under System > Users, or the command line, for example over SSH with a key:
+    `delete system login user <name> authentication otp`, then `commit` and
+    `save`. There is no setting that switches the codes off for this app, and
+    no backup code. `AUTH_MODE=static` never asks for one.
+  - `rate-limit` and `rate-time` of the code only apply to SSH and the console.
+    This app has its own limit for failed logins, see below.
+  - A backup and revealing a secret need only the password again, also from users with a one-time code,
+    because each code works only once.
   - A disabled account (`system login user <name> disable`) or one
     with no password set (`encrypted-password` defaults to `!`, VyOS's
     "locked" sentinel) is correctly rejected, same as VyOS's own login

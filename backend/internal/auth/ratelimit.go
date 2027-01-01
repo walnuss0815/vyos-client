@@ -127,7 +127,8 @@ func (l *LoginLimiter) Reserve(key string) (bool, time.Duration) {
 }
 
 // Refund undoes one Reserve for key, for attempts that failed through
-// no fault of the caller (e.g. VyOS's API being unreachable).
+// no fault of the caller (e.g. VyOS's API being unreachable). That includes
+// the block: Reserve only allowed the attempt because the one before was over.
 func (l *LoginLimiter) Refund(key string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -141,9 +142,7 @@ func (l *LoginLimiter) Refund(key string) {
 		delete(l.attempts, key)
 		return
 	}
-	if s.failures < l.MaxAttempts {
-		s.blockedTill = time.Time{}
-	}
+	s.blockedTill = time.Time{}
 }
 
 // RecordSuccess clears key's failure history after a successful login.

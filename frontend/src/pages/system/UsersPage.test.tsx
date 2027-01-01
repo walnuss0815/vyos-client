@@ -155,7 +155,8 @@ describe('UsersPage', () => {
       await click('Set up one-time code')
       const secret = screen.getByText(/^[A-Z2-7]{32}$/).textContent!
       expect(screen.getByRole('img', { name: 'QR code for the authenticator app' })).toBeInTheDocument()
-      expect(screen.getByText(/This app doesn't ask for it/)).toBeInTheDocument()
+      expect(screen.getByText(/This app asks for it after the password/)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /How many logins over SSH.*This app has its own limit/ })).toBeInTheDocument()
 
       await click('Queue changes')
       expect(field('Code from the app')).toHaveAccessibleDescription(/Enter the code/)
@@ -178,6 +179,15 @@ describe('UsersPage', () => {
       await click('Remove one-time code')
       await click('Queue changes')
       expect(queuedOps().at(-1)).toEqual({ op: 'delete', path: key.slice(0, -1) })
+    })
+
+    it('are not asked for by this app if it has its own login', async () => {
+      useSessionStore.setState({ staticLogin: true })
+      await openForm('Edit user admin')
+      await click('One-time code')
+      await click('Set up one-time code')
+      expect(screen.getByText(/SSH and the console ask for the code/)).not.toHaveTextContent(/This app/)
+      expect(screen.getByRole('button', { name: /How many logins over SSH.*next to it\.$/ })).toBeInTheDocument()
     })
   })
 

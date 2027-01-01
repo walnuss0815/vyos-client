@@ -30,6 +30,13 @@ describe('LoginPage', () => {
     expect(useSessionStore.getState().user).toBe('admin')
   })
 
+  it('ignores the blank that a phone adds after the name', async () => {
+    renderLoginPage()
+    await userEvent.type(screen.getByLabelText('Username'), 'admin ')
+    await userEvent.type(screen.getByLabelText('Password'), 'correct-password{Enter}')
+    await waitFor(() => expect(useSessionStore.getState().user).toBe('admin'))
+  })
+
   it('shows an error for wrong credentials', async () => {
     const user = userEvent.setup()
     renderLoginPage()
@@ -159,6 +166,81 @@ describe('LoginPage', () => {
 
     await waitFor(() => {
       expect(useSessionStore.getState().sessionExpired).toBe(false)
+    })
+  })
+
+  describe('one-time codes', () => {
+    const WRONG = 'This one-time code is wrong.'
+    let requests: unknown[]
+
+    /** Signs in as alice, who needs the code 123456, up to the second step. */
+    async function openSecondStep() {
+      requests = []
+      server.use(
+        http.post('/api/auth/login', async ({ request }) => {
+          const body = (await request.json()) as { password: string; otpCode?: string }
+          requests.push(body)
+          if (body.password !== 'pw') return HttpResponse.json({ error: 'invalid credentials' }, { status: 401 })
+          if (body.otpCode === '123456') return HttpResponse.json({ user: 'alice' })
+          return HttpResponse.json({ error: body.otpCode ? WRONG : 'Enter the code.', otpRequired: true }, { status: 401 })
+        }),
+      )
+      renderLoginPage()
+      await userEvent.type(screen.getByLabelText('Username'), 'alice')
+      await userEvent.type(screen.getByLabelText('Password'), 'pw{Enter}')
+      return screen.findByLabelText('One-time code')
+    }
+
+    it('are asked for after the right password', async () => {
+      const code = await openSecondStep()
+      expect(requests).toEqual([{ username: 'alice', password: 'pw' }])
+      expect(code).toHaveFocus()
+      expect(code).toHaveAttribute('inputmode', 'numeric')
+      expect(code).toHaveAttribute('autocomplete', 'one-time-code')
+      expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+      await userEvent.type(code, '123 456{Enter}')
+      await waitFor(() => expect(useSessionStore.getState().user).toBe('alice'))
+      expect(requests.at(-1)).toEqual({ username: 'alice', password: 'pw', otpCode: '123456' })
+    })
+
+    it('can be entered again after a wrong one', async () => {
+      const code = await openSecondStep()
+      await userEvent.type(code, '654321')
+      await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(WRONG)
+      expect(code).toHaveValue('')
+      await waitFor(() => expect(code).toHaveFocus())
+      await userEvent.keyboard('123456{Enter}')
+      await waitFor(() => expect(useSessionStore.getState().user).toBe('alice'))
+    })
+
+    it('are only sent if they are complete, because wrong ones count as failed logins', async () => {
+      const code = await openSecondStep()
+      await userEvent.type(code, '12345{Enter}')
+      expect(await screen.findByRole('alert')).toHaveTextContent('The code has 6 digits.')
+      expect(requests).toHaveLength(1)
+    })
+
+    it('have a way back to the name and the password', async () => {
+      const code = await openSecondStep()
+      await userEvent.type(code, '654321{Enter}')
+      await screen.findByRole('alert')
+      await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+      expect(screen.getByLabelText('Username')).toHaveFocus()
+      expect(screen.getByLabelText('Username')).toHaveValue('alice')
+      expect(screen.getByLabelText('Password')).toHaveValue('')
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('One-time code')).not.toBeInTheDocument()
+    })
+
+    it('go back to the first step if the password is no longer right', async () => {
+      const code = await openSecondStep()
+      server.use(http.post('/api/auth/login', () => HttpResponse.json({ error: 'invalid credentials' }, { status: 401 })))
+      await userEvent.type(code, '123456{Enter}')
+      expect(await screen.findByRole('alert')).toHaveTextContent('Invalid username or password.')
+      expect(screen.getByLabelText('Password')).toBeInTheDocument()
     })
   })
 })

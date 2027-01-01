@@ -268,6 +268,14 @@ never stored in the browser. It can only be queued after a code from the
 authenticator app was entered, which the browser checks itself. For this, it
 needs the page over HTTPS.
 
+The login checks codes in the backend (`auth/otp.go`), after the password: only
+who knows it can see that a user has a code. `/retrieve` answers
+`returnValue` for a missing node with success and `null`, so `exists` decides
+whether a user has a key. It also ignores blanks around the words of a path:
+`"alice "` finds the user `alice`. The app therefore refuses names that VyOS
+doesn't allow, or a used code would work again under such a name. Used codes are
+kept in memory for as long as they could be valid.
+
 ### History
 
 VyOS archives the configuration after each commit, numbered from 0, the

@@ -413,7 +413,7 @@ password-protected user, confirming the password is never exposed
 anywhere including the Config Tree, then changed and deleted),
 `system-more.spec.ts` (scheduled tasks, the commit archive, banners, operators,
 RADIUS, one-time codes, system options and rare options of syslog, likewise, and
-that their secrets are masked), `system-network.spec.ts` (connection tracking
+that their secrets are masked, and a login with a wrong, a right and a used one-time code), `system-network.spec.ts` (connection tracking
 with its rules, NetFlow, sFlow and the IP options, likewise),
 `system.spec.ts` (settings, static host names and syslog, created, changed
 and deleted), `service-snmp.spec.ts` (settings, a
