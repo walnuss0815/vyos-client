@@ -8,6 +8,8 @@ import (
 	"encoding/base64"
 	"math/big"
 	"time"
+
+	"github.com/walnuss0815/vyos-client/backend/internal/pkigen"
 )
 
 // pkiConfig returns example CAs and certificates. They are created on start,
@@ -16,12 +18,20 @@ func pkiConfig(now time.Time) map[string]any {
 	const day = 24 * time.Hour
 	mockKey := map[string]any{"key": base64.StdEncoding.EncodeToString([]byte("not a real key"))}
 
+	// A real one, so that it can sign certificates.
+	rootCertificate, rootKey, err := pkigen.Generate(pkigen.Request{
+		Kind: pkigen.CA, CommonName: "Example Root CA", Days: 3650, KeyType: pkigen.ECP256,
+	}, nil, now)
+	if err != nil {
+		panic(err)
+	}
+
 	return map[string]any{
 		"ca": map[string]any{
 			"example-root": map[string]any{
 				"description":    "Internal root CA",
-				"certificate":    mockCertificate("Example Root CA", true, now.Add(3650*day)),
-				"private":        mockKey,
+				"certificate":    rootCertificate,
+				"private":        map[string]any{"key": rootKey},
 				"system-install": map[string]any{},
 			},
 			"example-old": map[string]any{
