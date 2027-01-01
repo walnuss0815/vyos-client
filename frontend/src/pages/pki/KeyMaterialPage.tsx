@@ -1,20 +1,24 @@
-import { Button, Stack } from '@mantine/core'
+import { Alert, Button, Stack } from '@mantine/core'
 import { useState } from 'react'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
 import EntryDrawer from '../../components/EntryDrawer'
 import FormDrawer from '../../components/FormDrawer'
+import GenerateButton from '../../components/GenerateButton'
+import GeneratedSecretField from '../../components/GeneratedSecretField'
 import LoadState from '../../components/LoadState'
 import PemField from '../../components/pki/PemField'
 import PrivateKeyFields from '../../components/pki/PrivateKeyFields'
 import RowAction from '../../components/RowAction'
 import SecretField from '../../components/SecretField'
 import Section from '../../components/Section'
+import ShownOnce from '../../components/ShownOnce'
 import TextField from '../../components/TextField'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { requestErrorText } from '../../lib/api'
 import type { Secret } from '../../lib/configOps'
 import { newNameError } from '../../lib/fieldChecks'
-import { pemError, privateKeyError, type PrivateKeyValues } from '../../lib/pem'
+import { pemError, privateKeyError, publicKeyFile, type PrivateKeyValues } from '../../lib/pem'
 import {
   blankKeyPairFormValues,
   dhFormToOps,
@@ -35,8 +39,9 @@ import {
 import { parsePKIConfig, pkiDHPath, pkiKeyPairPath, pkiNameError, pkiOpensshPath } from '../../lib/pkiParse'
 import type { PKIDHParams, PKIKeyPair, PKIOpensshKey } from '../../lib/pkiTypes'
 import type { Queued } from '../../lib/queuedRows'
+import { createOpenvpnKey } from '../../lib/randomKeys'
 import { compareStrings } from '../../lib/sortable'
-import type { ConfigOp } from '../../lib/vyosApi'
+import { generateKeyPair, type ConfigOp } from '../../lib/vyosApi'
 import { queueChanges } from '../../store/pendingChanges'
 
 const keyPairColumns: Column<PKIKeyPair>[] = [
@@ -86,6 +91,8 @@ interface KeyKind<K extends PKIKeyPair> {
   noun: string
   path: (name: string, ...rest: string[]) => string[]
   toOps: (name: string, before: K | undefined, values: PKIKeyPairFormValues) => ConfigOp[]
+  /** Creates a new one, with the public key as the other side needs it. */
+  generate: () => Promise<{ publicKey: string; privateKey: string }>
   publicKeyHint: string
   checkPublicKey: (text: Secret) => string | undefined
   checkPrivateKey: (values: PrivateKeyValues) => string | undefined
@@ -97,6 +104,10 @@ const KEY_PAIRS: KeyKind<PKIKeyPair> = {
   noun: 'key pair',
   path: pkiKeyPairPath,
   toOps: keyPairFormToOps,
+  generate: async () => {
+    const { publicKey, privateKey } = await generateKeyPair('key-pair')
+    return { publicKey: publicKeyFile(publicKey), privateKey }
+  },
   publicKeyHint: 'Paste the whole text of the key file. The BEGIN and END lines can stay.',
   checkPublicKey: (text) => pemError(text ?? '', 'publicKey'),
   checkPrivateKey: privateKeyError,
@@ -108,6 +119,7 @@ const OPENSSH_KEYS: KeyKind<PKIOpensshKey> = {
   noun: 'OpenSSH key',
   path: pkiOpensshPath,
   toOps: opensshFormToOps,
+  generate: () => generateKeyPair('ssh'),
   publicKeyHint: 'Paste the line of the .pub file. VyOS only accepts RSA keys here.',
   checkPublicKey: opensshPublicKeyError,
   checkPrivateKey: opensshPrivateKeyError,
@@ -155,14 +167,27 @@ function KeyPairForm<K extends PKIKeyPair>({ kind, pair, pairs, onClose }: KeyPa
   const { noun, path } = kind
   const [nameInput, setNameInput] = useState(pair?.name ?? '')
   const [values, setValues] = useState(pair ? keyPairToFormValues(pair) : blankKeyPairFormValues())
+  const [generated, setGenerated] = useState<{ busy?: true; publicKey?: string; error?: string }>({})
 
   const name = nameInput.trim()
   const ops = kind.toOps(name, pair, values)
 
   const update = (changed: Partial<PKIKeyPairFormValues>) => setValues((v) => ({ ...v, ...changed }))
 
+  async function generate() {
+    setGenerated({ busy: true })
+    try {
+      const keys = await kind.generate()
+      update({ ...keys, passwordProtected: false })
+      setGenerated({ publicKey: keys.publicKey })
+    } catch (err) {
+      setGenerated({ error: requestErrorText(err) })
+    }
+  }
+
   return (
     <FormDrawer
+      waiting={generated.busy}
       title={pair ? `Edit ${noun} ${name}` : `Add ${noun}`}
       dirty={pair ? ops.length > 0 : name !== '' || ops[0].path.length > 3}
       onSubmit={() => queueChanges(ops, { kind: pair ? 'changed' : 'new', text: `${noun} ${name}` })}
@@ -183,24 +208,43 @@ function KeyPairForm<K extends PKIKeyPair>({ kind, pair, pairs, onClose }: KeyPa
               (newNameError(name, pairs) ?? (/\s/.test(name) ? "Can't contain spaces." : undefined))
             }
           />
-          <SecretField
-            label="Public key"
-            data-autofocus={pair ? true : undefined}
-            placeholder="none"
-            value={values.publicKey}
-            onChange={(publicKey) => update({ publicKey })}
-            isSet={!!pair?.hasPublicKey}
-            path={path(name, 'public', 'key')}
-            error={kind.checkPublicKey(values.publicKey)}
-            hint={kind.publicKeyHint}
-          />
-          <PrivateKeyFields
-            values={values}
-            onChange={update}
-            isSet={!!pair?.hasPrivateKey}
-            path={path(name, 'private', 'key')}
-            check={kind.checkPrivateKey}
-          />
+          <div>
+            <GenerateButton
+              target={noun}
+              exists={!!(pair?.hasPublicKey || pair?.hasPrivateKey || values.publicKey || values.privateKey)}
+              loading={generated.busy}
+              onGenerate={() => void generate()}
+            />
+            {generated.error && (
+              <Alert color="red" py="xs" mt="xs" role="alert">
+                {generated.error}
+              </Alert>
+            )}
+            {generated.publicKey && values.publicKey === generated.publicKey && (
+              <ShownOnce target="Public key" text={generated.publicKey} />
+            )}
+          </div>
+          {/* So that nothing is typed that the new key would replace. */}
+          <Stack gap="sm" inert={generated.busy}>
+            <SecretField
+              label="Public key"
+              data-autofocus={pair ? true : undefined}
+              placeholder="none"
+              value={values.publicKey}
+              onChange={(publicKey) => update({ publicKey })}
+              isSet={!!pair?.hasPublicKey}
+              path={path(name, 'public', 'key')}
+              error={kind.checkPublicKey(values.publicKey)}
+              hint={kind.publicKeyHint}
+            />
+            <PrivateKeyFields
+              values={values}
+              onChange={update}
+              isSet={!!pair?.hasPrivateKey}
+              path={path(name, 'private', 'key')}
+              check={kind.checkPrivateKey}
+            />
+          </Stack>
         </Stack>
       )}
     </FormDrawer>
@@ -322,15 +366,19 @@ function OpenvpnKeys({ keys }: { keys: Queued<OpenvpnKey>[] }) {
         >
           {({ values, update, submitted }) => (
             <>
-              <SecretField
+              <GeneratedSecretField
                 label="Key"
                 required
+                generate={() => {
+                  update('version', '1')
+                  return createOpenvpnKey()
+                }}
                 value={values.key}
                 onChange={(key) => update('key', key)}
                 isSet={values.hasKey}
                 path={openvpnKeyPath(values.name.trim(), 'key')}
-                error={openvpnKeyError(values.key ?? '') ?? (submitted && !values.key && !values.hasKey && 'Paste the key.')}
-                hint='Paste the whole file. "openvpn --genkey secret office.key" creates one on a computer, and "generate pki openvpn shared-secret" on the router.'
+                error={openvpnKeyError(values.key ?? '') ?? (submitted && !values.key && !values.hasKey && 'Generate a key, or paste one.')}
+                hint="Paste the whole file if the other side already has one."
               />
               <TextField
                 label="Version"

@@ -1,6 +1,7 @@
 import { Alert, Fieldset, SimpleGrid, Stack } from '@mantine/core'
 import { descriptionError, newNameError, numberError } from '../../lib/fieldChecks'
 import type { Queued } from '../../lib/queuedRows'
+import { randomHex } from '../../lib/randomKeys'
 import { blankVpnUser, USERS_NODE, type RadiusServer } from '../../lib/vpnAuthForm'
 import type { EspGroup, IkeGroup, SharedKey } from '../../lib/vpnCryptoForm'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
@@ -18,9 +19,9 @@ import {
 } from '../../lib/vpnRemoteAccessForm'
 import CheckField from '../CheckField'
 import EntriesField from '../EntriesField'
+import GeneratedSecretField from '../GeneratedSecretField'
 import ListField from '../ListField'
 import OptionalFieldset from '../OptionalFieldset'
-import SecretField from '../SecretField'
 import SelectField from '../SelectField'
 import SuggestField from '../SuggestField'
 import TextField from '../TextField'
@@ -128,9 +129,10 @@ function RouterFields(form: FormState<Connection>) {
           hint="The ID that the clients expect. It has to be a name in the certificate, usually the address that they connect to, like vpn.example.com."
         />
         {usesSecret(values) && (
-          <SecretField
+          <GeneratedSecretField
             label="Pre-shared secret"
             required
+            generate={() => randomHex(32)}
             {...field('preSharedSecret')}
             isSet={values.isSet.preSharedSecret}
             path={[...path, 'pre-shared-secret']}

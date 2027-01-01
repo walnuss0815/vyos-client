@@ -141,6 +141,36 @@ describe('IpsecCryptoPage', () => {
     expect(document.documentElement.innerHTML).not.toContain('super-secret')
   })
 
+  it('generates a pre-shared key and shows it once', async () => {
+    userEvent.setup() // has a clipboard
+    renderWithProviders(<IpsecCryptoPage />)
+    await openDrawer('Add pre-shared key')
+    await fill(field('Name'), 'office')
+    await userEvent.type(choice('IDs'), '192.0.2.1{Enter}')
+    await click('Generate Key')
+    await click('Copy Key')
+    const key = await navigator.clipboard.readText()
+    // Like "generate psk random".
+    expect(key).toMatch(/^[\da-f]{64}$/)
+    expect(screen.getByRole('status')).toHaveTextContent(new RegExp(`shows it only now.*reveal it in the Config Tree.*${key}`))
+    await queueDrawer()
+    expect(queuedOps()[1]).toEqual({ op: 'set', path: path('authentication', 'psk', 'office', 'secret'), value: key })
+    expect(storedQueue()).not.toContain(key)
+    expect(document.documentElement.innerHTML).not.toContain(key)
+  })
+
+  it('doesn’t replace a pre-shared key without a second click, and hides it when it is changed', async () => {
+    renderWithProviders(<IpsecCryptoPage />)
+    await openDrawer('Edit IPsec pre-shared key branch')
+    await click('Generate Key')
+    expect(screen.getByLabelText(/^Key/)).toHaveValue('')
+    await click('Replace Key')
+    expect(screen.getByLabelText(/^Key/)).not.toHaveValue('')
+    expect(screen.getByRole('status')).toBeInTheDocument()
+    await fill(screen.getByLabelText(/^Key/), 'own')
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
   it('edits a pre-shared key and leaves its value alone', async () => {
     renderWithProviders(<IpsecCryptoPage />)
     await openDrawer('Edit IPsec pre-shared key branch')

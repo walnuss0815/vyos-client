@@ -6,7 +6,7 @@ import { hasPendingSet, usePendingChangesStore } from '../store/pendingChanges'
 import RevealDialog from './RevealDialog'
 import TextField, { type TextFieldProps } from './TextField'
 
-interface SecretFieldProps extends Omit<TextFieldProps, 'value' | 'onChange' | 'type'> {
+export interface SecretFieldProps extends Omit<TextFieldProps, 'value' | 'onChange' | 'type'> {
   label: string
   value: Secret
   onChange: (value: Secret) => void

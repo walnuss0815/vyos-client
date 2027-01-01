@@ -61,7 +61,7 @@ describe('KeyMaterialPage', () => {
     await open('Add OpenVPN key')
     await fill(field('Name'), 'office')
     await click('Queue changes')
-    expect(screen.getByText('Paste the key.')).toBeInTheDocument()
+    expect(screen.getByText('Generate a key, or paste one.')).toBeInTheDocument()
     await fill(screen.getByLabelText(/^Key( \*)?$/), `-----BEGIN OpenVPN Static key V1-----${hex}-----END OpenVPN Static key V1-----`)
     await click('Queue changes')
     await click('Edit OpenVPN key start')
@@ -80,6 +80,125 @@ describe('KeyMaterialPage', () => {
     await fill(screen.getByLabelText('Private key'), 'MIIE')
     await click('Queue changes')
     expect(queuedOps()).toEqual([{ op: 'set', path: ['pki', 'key-pair', 'office', 'private', 'key'], value: 'MIIE' }])
+  })
+
+  describe('Generate', () => {
+    let requests: unknown[] = []
+    const answerWith = (keys: { publicKey: string; privateKey: string }, wait = Promise.resolve()) =>
+      server.use(
+        http.post('/api/pki/generate', async ({ request }) => {
+          requests.push(await request.json())
+          await wait
+          return HttpResponse.json(keys)
+        }),
+      )
+    beforeEach(() => {
+      requests = []
+    })
+
+    it('creates a key pair, and shows only its public key, once', async () => {
+      userEvent.setup() // has a clipboard
+      answerWith({ publicKey: 'MIIBnew', privateKey: 'MIIEgenerated' })
+      await open('Add key pair')
+      await fill(field('Name'), 'branch')
+      await click('Generate key pair')
+      expect(await screen.findByRole('status')).toHaveTextContent(/shows it only now.*reveal it in the Config Tree.*-----BEGIN PUBLIC KEY----- MIIBnew/)
+      await click('Copy Public key')
+      expect(await navigator.clipboard.readText()).toBe('-----BEGIN PUBLIC KEY-----\nMIIBnew\n-----END PUBLIC KEY-----\n')
+      expect(document.body).not.toHaveTextContent('MIIEgenerated')
+      await click('Queue changes')
+      expect(requests).toEqual([{ kind: 'key-pair', keyType: 'rsa-2048' }])
+      expect(queuedOps()).toEqual([
+        { op: 'set', path: ['pki', 'key-pair', 'branch', 'public', 'key'], value: 'MIIBnew' },
+        { op: 'set', path: ['pki', 'key-pair', 'branch', 'private', 'key'], value: 'MIIEgenerated' },
+      ])
+      expect(JSON.stringify({ ...sessionStorage })).not.toMatch(/MIIEgenerated|MIIBnew/)
+      expect(document.documentElement.innerHTML).not.toMatch(/MIIEgenerated|MIIBnew/)
+    })
+
+    it('creates an OpenSSH key', async () => {
+      answerWith({ publicKey: 'ssh-rsa AAAAB3NzaC1yc2EAAA==', privateKey: 'b3BlbnNz' })
+      await open('Add OpenSSH key')
+      await fill(field('Name'), 'cache')
+      await click('Generate OpenSSH key')
+      expect(await screen.findByRole('status')).toHaveTextContent('ssh-rsa AAAAB3NzaC1yc2EAAA==')
+      await click('Queue changes')
+      expect(requests).toEqual([{ kind: 'ssh', keyType: 'rsa-2048' }])
+      const path = ['pki', 'openssh', 'cache']
+      expect(queuedOps()).toEqual([
+        { op: 'set', path: [...path, 'public', 'type'], value: 'ssh-rsa' },
+        { op: 'set', path: [...path, 'public', 'key'], value: 'AAAAB3NzaC1yc2EAAA==' },
+        { op: 'set', path: [...path, 'private', 'key'], value: 'b3BlbnNz' },
+      ])
+    })
+
+    it('replaces an existing key only after a second click', async () => {
+      answerWith({ publicKey: 'MIIBnew', privateKey: 'MIIEgenerated' })
+      await open('Edit key pair office')
+      await click('Generate key pair')
+      expect(requests).toEqual([])
+      expect(screen.getByText(/needs the new one too/)).toBeInTheDocument()
+      await click('Replace key pair')
+      await screen.findByRole('status')
+      expect(screen.queryByText(/needs the new one too/)).not.toBeInTheDocument()
+      await click('Queue changes')
+      expect(queuedOps()).toHaveLength(2)
+    })
+
+    it('also asks before it replaces what was typed', async () => {
+      await open('Add key pair')
+      await fill(screen.getByLabelText('Private key'), 'MIIE')
+      await click('Generate key pair')
+      expect(screen.getByLabelText('Private key')).toHaveValue('MIIE')
+      expect(screen.getByRole('button', { name: 'Replace key pair' })).toBeInTheDocument()
+    })
+
+    it('can’t be queued without the key while it is created', async () => {
+      let answer = () => {}
+      answerWith({ publicKey: 'MIIBnew', privateKey: 'MIIE' }, new Promise<void>((resolve) => (answer = resolve)))
+      await open('Add key pair')
+      await fill(field('Name'), 'branch')
+      await click('Generate key pair')
+      expect(screen.getByRole('button', { name: 'Queue changes' })).toBeDisabled()
+      answer()
+      await screen.findByRole('status')
+      await click('Queue changes')
+      expect(queuedOps()).toHaveLength(2)
+    })
+
+    it('says if it fails', async () => {
+      server.use(http.post('/api/pki/generate', () => HttpResponse.json({ error: 'No luck.' }, { status: 500 })))
+      await open('Add key pair')
+      await click('Generate key pair')
+      expect(await screen.findByRole('alert')).toHaveTextContent('No luck.')
+      expect(screen.getByLabelText('Private key')).toHaveValue('')
+    })
+
+    it('creates an OpenVPN key, and shows it as a file, once', async () => {
+      userEvent.setup() // has a clipboard
+      await open('Add OpenVPN key')
+      await fill(field('Name'), 'office')
+      await click('Generate Key')
+      await click('Copy Key')
+      const file = await navigator.clipboard.readText()
+      expect(file).toMatch(/^-----BEGIN OpenVPN Static key V1-----\n/)
+      expect(screen.getByRole('status')).toHaveTextContent(file.trim().replaceAll('\n', ' '))
+      await click('Queue changes')
+      const hex = file.replace(/-----.*?-----|\n/g, '')
+      const path = ['pki', 'openvpn', 'shared-secret', 'office']
+      expect(queuedOps()).toEqual([
+        { op: 'set', path: [...path, 'key'], value: hex },
+        { op: 'set', path: [...path, 'version'], value: '1' },
+      ])
+      expect(JSON.stringify({ ...sessionStorage })).not.toContain(hex)
+      expect(document.documentElement.innerHTML).not.toContain(hex.slice(0, 32))
+      await click('Edit OpenVPN key office')
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+      await click('Generate Key')
+      expect(screen.getByLabelText(/^Key( \*)?$/)).toHaveValue('')
+      await click('Replace Key')
+      expect(screen.getByRole('status')).toBeInTheDocument()
+    })
   })
 
   it('takes an OpenSSH key apart and only accepts RSA', async () => {

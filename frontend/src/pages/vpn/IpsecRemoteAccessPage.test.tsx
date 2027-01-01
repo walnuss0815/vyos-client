@@ -96,6 +96,38 @@ describe('IpsecRemoteAccessPage', () => {
     expect(document.documentElement.innerHTML).not.toContain('super-secret')
   })
 
+  it('generates a pre-shared secret and shows it once', async () => {
+    renderWithProviders(<IpsecRemoteAccessPage />)
+    await openDrawer('Edit IPsec connection staff')
+    await userEvent.selectOptions(choice('Proves who it is with'), 'pre-shared-secret')
+    await click('Generate Pre-shared secret')
+    const secret = screen.getByLabelText<HTMLInputElement>(/^Pre-shared secret/).value
+    expect(secret).toMatch(/^[\da-f]{64}$/)
+    expect(screen.getByRole('status')).toHaveTextContent(secret)
+    await queueDrawer()
+    expect(queuedOps()).toContainEqual({
+      op: 'set',
+      path: connection('staff', 'authentication', 'pre-shared-secret'),
+      value: secret,
+    })
+    expect(storedQueue()).not.toContain(secret)
+    expect(document.documentElement.innerHTML).not.toContain(secret)
+  })
+
+  it('still shows the generated secret after another choice and back', async () => {
+    renderWithProviders(<IpsecRemoteAccessPage />)
+    await openDrawer('Edit IPsec connection staff')
+    await userEvent.selectOptions(choice('Proves who it is with'), 'pre-shared-secret')
+    await click('Generate Pre-shared secret')
+    const secret = screen.getByLabelText<HTMLInputElement>(/^Pre-shared secret/).value
+    await userEvent.selectOptions(choice('Proves who it is with'), 'x509')
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    await userEvent.selectOptions(choice('Proves who it is with'), 'pre-shared-secret')
+    expect(screen.getByLabelText(/^Pre-shared secret/)).toHaveValue(secret)
+    expect(screen.getByRole('status')).toHaveTextContent(secret)
+    expect(screen.getByRole('button', { name: 'Copy Pre-shared secret' })).toBeInTheDocument()
+  })
+
   it('checks pools against what the connection can use', async () => {
     renderWithProviders(<IpsecRemoteAccessPage />)
     await openDrawer('Edit IPsec connection staff')

@@ -1673,6 +1673,13 @@ export function generateCertificate(request: {
   return apiRequest('/api/pki/generate', { body: request })
 }
 
+/** Creates a key pair without a certificate. Changes nothing on the router. The
+ * public key of `ssh` is a line with its type in front. */
+export function generateKeyPair(kind: 'key-pair' | 'ssh'): Promise<{ publicKey: string; privateKey: string }> {
+  // The type and size that VyOS suggests. OpenSSH keys can have no other type.
+  return apiRequest('/api/pki/generate', { body: { kind, keyType: 'rsa-2048' } })
+}
+
 export interface GeneratedCrl {
   crl: string
   /** The lists on the router that are from the same CA. */

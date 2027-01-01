@@ -13,11 +13,14 @@ import {
   type MacsecValues,
 } from '../../lib/macsecForm'
 import { interfacePath } from '../../lib/interfaceParse'
+import { randomHex } from '../../lib/randomKeys'
 import { sourceUserError } from '../../lib/overlayForm'
 import { sourceError } from '../../lib/pppoeForm'
 import CheckField from '../CheckField'
 import EntriesField from '../EntriesField'
 import EntryNameField from '../EntryNameField'
+import GenerateButton from '../GenerateButton'
+import GeneratedSecretField from '../GeneratedSecretField'
 import InterfaceField from '../InterfaceField'
 import OptionalFieldset from '../OptionalFieldset'
 import SecretField from '../SecretField'
@@ -58,7 +61,8 @@ export function MacsecFields(props: Props) {
     },
   )
   const digits = KEY_DIGITS[cipher] ?? 64
-  const keyHint = `${digits} hexadecimal digits. "openssl rand -hex ${digits / 2}" makes such a key.`
+  const keyHint = `${digits} hexadecimal digits.`
+  const staticKeyHint = `${keyHint} "openssl rand -hex ${digits / 2}" makes such a key.`
 
   return (
     <>
@@ -101,15 +105,23 @@ export function MacsecFields(props: Props) {
       />
       {keys === 'mka' ? (
         <SimpleGrid cols={2} spacing="xs">
-          <TextField
-            label="Key name (CKN)"
-            required={encrypt}
-            placeholder="01"
-            {...field('keyName')}
-            hint="Hexadecimal digits. The same on all devices. No secret: the devices send it unencrypted."
-          />
-          <SecretField
+          <div>
+            <TextField
+              label="Key name (CKN)"
+              required={encrypt}
+              placeholder="01"
+              {...field('keyName')}
+              hint="Hexadecimal digits. The same on all devices. No secret: the devices send it unencrypted."
+            />
+            <GenerateButton
+              target="Key name (CKN)"
+              exists={!!values.keyName.trim()}
+              onGenerate={() => update({ keyName: randomHex(32) })}
+            />
+          </div>
+          <GeneratedSecretField
             label="Key (CAK)"
+            generate={() => randomHex(digits / 2)}
             required={encrypt}
             {...field('mkaKey')}
             error={keyError(values.mkaKey, isSet.mkaKey)}
@@ -127,7 +139,7 @@ export function MacsecFields(props: Props) {
             error={keyError(values.staticKey, isSet.staticKey)}
             isSet={isSet.staticKey}
             path={[...security, 'static', 'key']}
-            hint={`For what this router sends. The other devices enter it as the key of this one. ${keyHint}`}
+            hint={`For what this router sends. The other devices enter it as the key of this one. ${staticKeyHint}`}
           />
           <EntriesField
             legend="Other devices"
