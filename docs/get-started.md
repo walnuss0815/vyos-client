@@ -221,6 +221,7 @@ that is down, a red bar below every page says so. It opens to a list with links.
 - **PKI** — certificate authorities, certificates (also requested with
   ACME), key material and defaults. CAs, server and client certificates and
   revocation lists can be generated, or you enter those that you already have.
+  A certificate can be downloaded with its chain and its key.
 
 **Services**
 

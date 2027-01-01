@@ -1684,3 +1684,10 @@ export interface GeneratedCrl {
 export function createRevocationList(ca: string): Promise<GeneratedCrl> {
   return apiRequest('/api/pki/crl', { body: { ca } })
 }
+
+/** A certificate of the router as a PEM file, with its chain and its private
+ * key. Fails with 403 if it isn't the password of the login. Don't keep the
+ * result. */
+export function exportCertificate(name: string, password: string): Promise<{ fileName: string; content: string }> {
+  return apiRequest('/api/pki/export', { body: { name, password } })
+}

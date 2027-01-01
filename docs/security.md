@@ -73,8 +73,8 @@ VyOS Client supports two login modes, selected by `AUTH_MODE`
     no backup code. `AUTH_MODE=static` never asks for one.
   - `rate-limit` and `rate-time` of the code only apply to SSH and the console.
     This app has its own limit for failed logins, see below.
-  - A backup and revealing a secret need only the password again, also from users with a one-time code,
-    because each code works only once.
+  - A backup, the download of a certificate and revealing a secret need only the password
+    again, also from users with a one-time code, because each code works only once.
   - A disabled account (`system login user <name> disable`) or one
     with no password set (`encrypted-password` defaults to `!`, VyOS's
     "locked" sentinel) is correctly rejected, same as VyOS's own login
@@ -208,7 +208,7 @@ below `/var/log` mask the values of the same names there (`mask.RedactLog`).
 This covers only names and values in the form that VyOS's scripts print;
 other programs and containers can log secrets in any form.
 
-The one exception is a backup (`POST /api/config/backup`): it is the whole
+One exception is a backup (`POST /api/config/backup`): it is the whole
 configuration in plain text, because VyOS couldn't load a masked one. It
 therefore needs the password of the signed-in user again, which is checked like
 at the login and counts toward the same limit of failed attempts. A wrong one
@@ -217,6 +217,9 @@ and each download is logged at `Warn` with the user name, never with content.
 Store the file like the keys in it. If VyOS rejects a file that replaces the
 configuration, the secrets of the file and of the router are masked in its
 message. If VyOS accepts it with a message, those of the file are masked.
+
+The other one is the download of a certificate (`POST /api/pki/export`), see
+[Downloading a certificate](#downloading-a-certificate).
 
 Old revisions of the configuration also contain every secret in plain text.
 The backend compares them itself and returns only the differences, masked
@@ -322,6 +325,21 @@ gone if you reload the page before the commit.
   services refuse everyone once it has expired. VyOS's own command makes lists
   that expire after a day. It keeps certificates that were
   revoked before and deleted since.
+
+### Downloading a certificate
+
+PKI > Certificates downloads a certificate of the router as a PEM file with the
+CAs above it, as far as they are on the router, and its private key.
+
+- It needs the password of the signed-in user again, under the same rules as a
+  backup. The check comes before anything about the certificate, so the answer to a wrong
+  password doesn't tell whether it exists or has a key.
+- The answer may not be cached, and each download is logged at `Warn` with
+  the names of the user and the certificate, never with content.
+- A key with a password stays encrypted. Any other is in the file in plain text.
+- The keys of the CAs are never in the file, and a CA can't be downloaded.
+- The key of an ACME certificate isn't in the configuration of VyOS, so it can't be
+  downloaded.
 
 ## TLS
 
