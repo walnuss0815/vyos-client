@@ -206,6 +206,7 @@ describe('PolicyRoutePage', () => {
 
   it('moves a rule with everything that the form does not know', async () => {
     await open('/policy/routes/ipv4/LAN')
+    expect(screen.queryByRole('button', { name: 'Renumber rules' })).not.toBeInTheDocument()
     await click('Move up IPv4 policy route LAN rule 30')
     expect(queuedOps()).toEqual([
       { op: 'delete', path: path('rule', '30') },

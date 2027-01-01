@@ -169,3 +169,21 @@ it('has no groups for the source on a router without them', async () => {
   expect(group('Source').queryByRole('combobox')).not.toBeInTheDocument()
   expect(group('Destination').getAllByRole('combobox')).toHaveLength(5)
 })
+
+it('renumbers one of the two lists', async () => {
+  await open('Renumber destination rules')
+  await fill(field('First number'), '5')
+  await click('Queue changes')
+  expect(queuedOps()).toEqual([
+    { op: 'delete', path: rulePath('destination', '10') },
+    { op: 'set', path: rulePath('destination', '5', 'description'), value: 'Web server' },
+    { op: 'set', path: rulePath('destination', '5', 'protocol'), value: 'tcp' },
+    { op: 'set', path: rulePath('destination', '5', 'destination', 'address'), value: '2001:db8::80' },
+    { op: 'set', path: rulePath('destination', '5', 'destination', 'port'), value: '443' },
+    { op: 'set', path: rulePath('destination', '5', 'translation', 'address'), value: 'fd00:1::80' },
+    { op: 'set', path: rulePath('destination', '5', 'translation', 'port'), value: '8443' },
+  ])
+  expect(screen.getByRole('button', { name: 'Add destination rule' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Add source rule' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Renumber source rules' })).not.toHaveAttribute('aria-disabled')
+})

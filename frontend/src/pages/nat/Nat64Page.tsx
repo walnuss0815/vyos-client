@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Button } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Group } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AreaAction } from '../../components/AreaLayout'
@@ -7,12 +7,15 @@ import DeleteAction from '../../components/DeleteAction'
 import DisableAction from '../../components/DisableAction'
 import LoadState from '../../components/LoadState'
 import Nat64RuleForm from '../../components/nat/Nat64RuleForm'
+import { RenumberButton, RuleLockNotice } from '../../components/RenumberRules'
 import RowAction from '../../components/RowAction'
 import { useIsSince } from '../../hooks/useIsSince'
 import { useNat64Rules } from '../../hooks/useNat64Rules'
+import { useRuleLock } from '../../hooks/useRuleLock'
 import { useServiceConfig } from '../../hooks/useServiceConfig'
 import { keptEntries } from '../../lib/formFields'
 import { isSamePrefix, nat64RulePath, type Nat64Pool, type Nat64Rule } from '../../lib/nat64Form'
+import { renumberedRows } from '../../lib/ruleOrder'
 
 const columns: Column<Nat64Rule>[] = [
   { label: '#', render: (rule) => rule.number, mono: true, fixed: true },
@@ -28,7 +31,10 @@ function summarizePool({ address, port, tcp, udp, icmp, disabled }: Nat64Pool) {
 }
 
 export default function Nat64Page() {
-  const { rules, loaded, isError } = useNat64Rules()
+  const { rules: queuedRules, loaded, isError } = useNat64Rules()
+  const lock = useRuleLock(['nat64', 'source', 'rule'])
+  const { moved } = lock
+  const rules = moved ? renumberedRows(queuedRules) : queuedRules
   const acceptsSeveral = !useIsSince(2026, 11)
   // See NATRuleList.
   const [form, setForm] = useState<{ rule?: Nat64Rule }>()
@@ -40,9 +46,19 @@ export default function Nat64Page() {
 
   return (
     <>
-      <AreaAction>{addButton}</AreaAction>
+      <AreaAction>
+        <Group gap="xs">
+          <RenumberButton
+            lock={lock}
+            rules="NAT64 rules"
+            warning={active && 'All connections through NAT64 end, because the router starts it again with the new number.'}
+          />
+          {addButton}
+        </Group>
+      </AreaAction>
 
       <LoadState loaded={loaded} isError={isError} error="Failed to load NAT64 configuration.">
+        <RuleLockNotice lock={lock} />
         {kept.length > 1 && (
           <Alert color="yellow" py="xs" mb="md">
             The router can only run one NAT64 rule, even if the others are disabled.{' '}
@@ -71,9 +87,11 @@ export default function Nat64Page() {
             const path = nat64RulePath(rule.number)
             return (
               <>
-                {rule.queued !== 'deleted' && <RowAction kind="edit" target={target} onClick={() => setForm({ rule })} />}
-                <DisableAction row={rule} path={path} target={target} />
-                <DeleteAction row={rule} path={path} target={target} />
+                {rule.queued !== 'deleted' && (
+                  <RowAction kind="edit" target={target} disabled={moved} onClick={() => setForm({ rule })} />
+                )}
+                <DisableAction row={rule} path={path} target={target} locked={moved} />
+                <DeleteAction row={rule} path={path} target={target} disabled={moved} />
               </>
             )
           }}

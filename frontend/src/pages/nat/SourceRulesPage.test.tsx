@@ -281,3 +281,75 @@ describe('editing', () => {
     expect(queuedOps()).toEqual([{ op: 'set', path: rulePath('10', 'description'), value: 'Redirected' }])
   })
 })
+
+it('gives the rules new numbers, and locks the list until the commit', async () => {
+  const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+  server.use(http.get('/api/nat/source/hits', () => HttpResponse.json({ rules: { '20': { packets: 7, bytes: 7 } } })))
+  renderWithProviders(<SourceRulesPage />)
+  await screen.findByText('LAN to WAN')
+  await click('Show hits')
+  expect(await screen.findByRole('columnheader', { name: 'Hits' })).toBeInTheDocument()
+  await click('Renumber rules')
+  expect(screen.getByRole('dialog', { name: 'Renumber source NAT rules' })).toBeInTheDocument()
+  await queueForm()
+
+  expect(queuedOps()).toEqual([
+    { op: 'delete', path: rulePath('20') },
+    { op: 'delete', path: rulePath('100') },
+    { op: 'set', path: rulePath('10', 'description'), value: 'To the branch office' },
+    { op: 'set', path: rulePath('10', 'destination', 'group', 'network-group'), value: 'BRANCH' },
+    { op: 'set', path: rulePath('10', 'exclude') },
+    { op: 'set', path: rulePath('10', 'disable') },
+    { op: 'set', path: rulePath('20', 'description'), value: 'LAN to WAN' },
+    { op: 'set', path: rulePath('20', 'outbound-interface', 'name'), value: 'eth0' },
+    { op: 'set', path: rulePath('20', 'source', 'address'), value: '192.168.0.0/24' },
+    { op: 'set', path: rulePath('20', 'translation', 'address'), value: 'masquerade' },
+  ])
+  expect(cells().map(([number, description]) => [number, description])).toEqual([
+    ['10', 'To the branch officeDisabledChanged'],
+    ['20', 'LAN to WANChanged'],
+  ])
+  expect(screen.getByRole('alert')).toHaveTextContent(/before you add, edit, delete or renumber rules/)
+  expect(screen.queryByRole('columnheader', { name: 'Hits' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Add rule' })).toBeDisabled()
+  for (const name of ['Edit source NAT rule 10', 'Delete source NAT rule 20', 'Renumber rules']) {
+    expect(screen.getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true')
+  }
+  act(() => usePendingChangesStore.getState().remove(usePendingChangesStore.getState().changes[0].id))
+  expect(cells().map(([number]) => number)).toEqual(['20', '100'])
+})
+
+it('does not offer new numbers while a rule is changed or there is none', async () => {
+  const renumber = () => screen.queryByRole('button', { name: 'Renumber rules' })
+  renderWithProviders(<SourceRulesPage />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete source NAT rule 20' }))
+  expect(renumber()).toHaveAttribute('aria-disabled', 'true')
+  expect(screen.getByText('Commit or discard the queued rule changes before you renumber rules.')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Delete source NAT rule 100' }))
+  expect(renumber()).not.toBeInTheDocument()
+})
+
+describe('renumbering many rules', () => {
+  const warning = /can take longer than the app waits/
+  const rules = (count: number, number: (index: number) => number) =>
+    server.use(
+      http.get('/api/config/tree', () =>
+        HttpResponse.json({
+          data: { source: { rule: Object.fromEntries(Array.from({ length: count }, (_, i) => [number(i), {}])) } },
+        }),
+      ),
+    )
+
+  it.each([
+    ['99 rules that change', 99, (i: number) => i + 1, false],
+    ['100 rules that change', 100, (i: number) => i + 1, true],
+    ['100 rules, of which only some change', 100, (i: number) => (i < 50 ? (i + 1) * 10 : i + 1000), false],
+  ])('warns with %s: %s', async (_, count, number, warns) => {
+    rules(count, number)
+    renderWithProviders(<SourceRulesPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Renumber rules' }))
+    expect(await screen.findByRole('dialog', { name: 'Renumber source NAT rules' })).toBeInTheDocument()
+    if (warns) expect(screen.getByText(warning)).toHaveTextContent(/VyOS still goes on.*reload the page/)
+    else expect(screen.queryByText(warning)).not.toBeInTheDocument()
+  })
+})

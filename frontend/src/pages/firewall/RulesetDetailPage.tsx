@@ -26,6 +26,7 @@ const LOCKOUT = {
   edit: 'This rule can decide whether you reach the router, including this app. Use Safe apply for the commit.',
   delete:
     'You can lose access to the router, including this app, if this rule lets you in. Use Safe apply for the commit.',
+  renumber: 'These rules can decide whether you reach the router, including this app. Use Safe apply for the commit.',
 }
 
 /** What the ruleset has to do with the user's access to the router. */

@@ -1,14 +1,17 @@
-import { Button } from '@mantine/core'
+import { Button, Group } from '@mantine/core'
 import { useState } from 'react'
 import { AreaAction } from '../../components/AreaLayout'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
 import LoadState from '../../components/LoadState'
 import NATStaticRuleForm from '../../components/nat/NATStaticRuleForm'
+import { RenumberButton, RuleLockNotice } from '../../components/RenumberRules'
 import RowAction from '../../components/RowAction'
 import { useStaticNATRules } from '../../hooks/useNATConfig'
+import { useRuleLock } from '../../hooks/useRuleLock'
 import { natStaticRulePath } from '../../lib/natParse'
 import type { NATStaticRule } from '../../lib/natTypes'
+import { renumberedRows } from '../../lib/ruleOrder'
 
 const columns: Column<NATStaticRule>[] = [
   { label: '#', render: (rule) => rule.number, mono: true, fixed: true },
@@ -19,17 +22,30 @@ const columns: Column<NATStaticRule>[] = [
 ]
 
 export default function StaticRulesPage() {
-  const { rules, loaded, isError } = useStaticNATRules()
+  const { rules: queuedRules, loaded, isError } = useStaticNATRules()
+  const lock = useRuleLock(['nat', 'static', 'rule'])
+  const { moved } = lock
+  const rules = moved ? renumberedRows(queuedRules) : queuedRules
   // See NATRuleList.
   const [form, setForm] = useState<{ rule?: NATStaticRule }>()
 
-  const addButton = <Button onClick={() => setForm({})}>Add rule</Button>
+  const addButton = (
+    <Button disabled={moved} onClick={() => setForm({})}>
+      Add rule
+    </Button>
+  )
 
   return (
     <>
-      <AreaAction>{addButton}</AreaAction>
+      <AreaAction>
+        <Group gap="xs">
+          <RenumberButton lock={lock} rules="static NAT rules" />
+          {addButton}
+        </Group>
+      </AreaAction>
 
       <LoadState loaded={loaded} isError={isError} error="Failed to load NAT configuration.">
+        <RuleLockNotice lock={lock} />
         <DataTable
           rows={rules}
           rowKey={(rule) => rule.number}
@@ -38,8 +54,10 @@ export default function StaticRulesPage() {
             const target = `static NAT rule ${rule.number}`
             return (
               <>
-                {rule.queued !== 'deleted' && <RowAction kind="edit" target={target} onClick={() => setForm({ rule })} />}
-                <DeleteAction row={rule} path={natStaticRulePath(rule.number)} target={target} />
+                {rule.queued !== 'deleted' && (
+                  <RowAction kind="edit" target={target} disabled={moved} onClick={() => setForm({ rule })} />
+                )}
+                <DeleteAction row={rule} path={natStaticRulePath(rule.number)} target={target} disabled={moved} />
               </>
             )
           }}

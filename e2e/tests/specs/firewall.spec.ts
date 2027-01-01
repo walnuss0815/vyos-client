@@ -176,7 +176,7 @@ test('creates, changes, moves and deletes rulesets, rules, a group and options t
 
   await page.getByRole('button', { name: `Move down IPv4 ruleset ${CHAIN} rule 10` }).click()
   expect(await ruleNumbers(page)).toEqual(['20', '25', '30'])
-  await expect(page.getByText(/^The order of the rules has changed/)).toBeVisible()
+  await expect(page.getByText(/^The rules have new numbers/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Add rule' })).toBeDisabled()
   await commitPendingChanges(page)
 

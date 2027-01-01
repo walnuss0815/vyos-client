@@ -4,18 +4,20 @@ import { useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react
 import { flushSync } from 'react-dom'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { hitsColumn, useRuleHits } from '../../hooks/useRuleHits'
+import { useRuleLock } from '../../hooks/useRuleLock'
 import { child } from '../../lib/configTree'
 import { parseRules, parseRulesets, rulePath, rulesetPath, rulesetTitle, type RulesetRef } from '../../lib/firewallParse'
-import { isMoveQueued, reorderRuleOps, ruleAbilities } from '../../lib/firewallRuleForm'
+import { reorderRuleOps, ruleAbilities } from '../../lib/firewallRuleForm'
 import { defaultActionOf } from '../../lib/firewallRulesetForm'
 import type { FirewallRule } from '../../lib/firewallTypes'
 import { MASK_PLACEHOLDER } from '../../lib/masking'
-import { startsWith, type Queued } from '../../lib/queuedRows'
+import { renumberedRows } from '../../lib/ruleOrder'
 import { summarizeConditions, summarizeDestination, summarizeEffects, summarizeSource } from '../../lib/ruleSummary'
 import { getFirewallHits } from '../../lib/vyosApi'
-import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
+import { queueChanges } from '../../store/pendingChanges'
 import DataTable, { type Column } from '../DataTable'
 import DeleteAction from '../DeleteAction'
+import { RenumberButton, RuleLockNotice } from '../RenumberRules'
 import RowAction from '../RowAction'
 import { HitsButton, HitsNote } from '../RuleHits'
 import Section from '../Section'
@@ -63,16 +65,15 @@ interface RuleListProps {
   /** Whether the whole ruleset is queued for deletion. */
   deleted: boolean
   /** Warnings if changing or deleting a rule can cut off the access to this app. */
-  lockout?: { edit: string; delete: string }
+  lockout?: { edit: string; delete: string; renumber?: string }
   /** For policy routes: where a rule sends the traffic, if anywhere. */
   describeTarget?: (rule: FirewallRule) => ReactNode
 }
 
 /** The rules of a ruleset or a policy route in the order VyOS checks them. */
 export default function RuleList({ rulesetRef, deleted, lockout, describeTarget }: RuleListProps) {
-  const { rows, node, isFetching } = useQueuedConfig(rulesetPath(rulesetRef)[0])
+  const { rows, node } = useQueuedConfig(rulesetPath(rulesetRef)[0])
   const hits = useRuleHits(['firewall-hits'], getFirewallHits)
-  const changes = usePendingChangesStore((s) => s.changes)
   const [form, setForm] = useState<{ rule?: FirewallRule }>()
   const [moveError, setMoveError] = useState<string>()
   const [dragged, setDragged] = useState<number>()
@@ -100,14 +101,9 @@ export default function RuleList({ rulesetRef, deleted, lockout, describeTarget 
     }
   }, [rows, node, family, kind, id])
 
-  // A moved rule gets a new number, which would look like a deleted and a new
-  // rule.
-  const moved = isMoveQueued(rulesetRef, changes)
-  const shown = moved
-    ? rules
-        .filter((rule) => rule.queued !== 'deleted')
-        .map((rule): Queued<FirewallRule> => (rule.queued ? { ...rule, queued: 'changed' } : rule))
-    : rules
+  const lock = useRuleLock(rulesetPath(rulesetRef, 'rule'))
+  const { moved } = lock
+  const shown = moved ? renumberedRows(rules) : rules
   const indexes = new Map(shown.map((rule, index) => [rule.number, index]))
   const indexOf = (rule: FirewallRule) => indexes.get(rule.number) ?? 0
 
@@ -135,9 +131,7 @@ export default function RuleList({ rulesetRef, deleted, lockout, describeTarget 
       ]
     : []
 
-  const isEdited = changes.some((change) => startsWith(change.op.path, rulesetPath(rulesetRef, 'rule')))
-  // After a commit, the old numbers are shown until the new ones are loaded.
-  const canMove = !isEdited && !isFetching && !deleted
+  const canMove = lock.canMove && !deleted
 
   function move(from: number, to: number) {
     if (!canMove) return
@@ -224,20 +218,15 @@ export default function RuleList({ rulesetRef, deleted, lockout, describeTarget 
       action={
         <Group gap="xs">
           {canCount && <HitsButton query={hits} disabled={moved} />}
+          {/* Policy routes are neither firewall nor NAT rules. */}
+          {kind !== 'policy' && (
+            <RenumberButton lock={lock} rules={`rules of ${name}`} warning={lockout?.renumber} />
+          )}
           {addButton}
         </Group>
       }
     >
-      {moved && (
-        <Alert ref={notice} tabIndex={-1} color="yellow" mb="xs" py="xs">
-          The order of the rules has changed. Commit or discard that before you add, edit, delete or move rules.
-        </Alert>
-      )}
-      {!moved && isEdited && shown.length > 1 && (
-        <Text size="xs" c="dimmed" mb="xs">
-          Commit or discard the queued rule changes before you move rules.
-        </Text>
-      )}
+      <RuleLockNotice lock={lock} canMove ref={notice} />
       {moveError && (
         <Alert color="red" mb="xs" py="xs">
           {moveError}

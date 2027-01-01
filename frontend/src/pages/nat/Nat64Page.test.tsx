@@ -103,3 +103,28 @@ it('says that only one rule can run', async () => {
   renderWithProviders(<Nat64Page />)
   expect(await screen.findByText(/can only run one NAT64 rule/)).toBeInTheDocument()
 })
+
+it('renumbers the rule after a confirmation, because its connections end', async () => {
+  load({ '5': RULE }, '64:ff9b::/96')
+  renderWithProviders(<Nat64Page />)
+  await screen.findByText('Phones')
+  await click('Renumber rules')
+  expect(screen.getByText(/All connections through NAT64 end/)).toBeInTheDocument()
+  await click('Queue changes')
+  expect(queuedOps()).toEqual([])
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Renumber the rules anyway' }))
+  await click('Queue changes')
+  expect(queuedOps()).toEqual([
+    { op: 'delete', path: ['nat64', 'source', 'rule', '5'] },
+    { op: 'set', path: [...PATH, 'description'], value: 'Phones' },
+    { op: 'set', path: [...PATH, 'source', 'prefix'], value: '64:ff9b::/96' },
+    { op: 'set', path: [...PATH, 'translation', 'pool', '1', 'address'], value: '192.0.2.10' },
+    { op: 'set', path: [...PATH, 'translation', 'pool', '1', 'port'], value: '61001-65535' },
+    { op: 'set', path: [...PATH, 'translation', 'pool', '1', 'protocol', 'tcp'] },
+  ])
+  expect(screen.queryByText(/can only run one NAT64 rule/)).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Add rule' })).not.toBeInTheDocument()
+  for (const kind of ['Edit', 'Disable', 'Delete']) {
+    expect(screen.getByRole('button', { name: `${kind} NAT64 rule 10` })).toHaveAttribute('aria-disabled', 'true')
+  }
+})
