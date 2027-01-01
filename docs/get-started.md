@@ -219,8 +219,8 @@ that is down, a red bar below every page says so. It opens to a list with links.
   conditions and changes, local routes and policy routes, which send some devices
   through a VPN or a second line. The rules of a list can be moved.
 - **PKI** — certificate authorities, certificates (also requested with
-  ACME), key material and defaults. It stores certificates and keys that you
-  already have, and doesn't generate any.
+  ACME), key material and defaults. CAs, server and client certificates and
+  revocation lists can be generated, or you enter those that you already have.
 
 **Services**
 

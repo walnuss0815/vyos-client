@@ -123,6 +123,34 @@ describe('unqueued input', () => {
     expect(question()).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['Keep editing', 2],
+    ['Discard', 0],
+  ])('that the backend answers during the question is held until %s', async (choice, queued) => {
+    let answer = () => {}
+    const waiting = new Promise<void>((resolve) => (answer = resolve))
+    server.use(
+      http.post('/api/pki/generate', async () => {
+        await waiting
+        return HttpResponse.json({ certificate: 'MIIB', privateKey: 'MIIE' })
+      }),
+    )
+    const { address, go } = renderRoutes('/logs', '/pki/cas')
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Generate CA' }))[0])
+    await fill(screen.getByRole('textbox', { name: 'Name' }), 'home')
+    await fill(screen.getByRole('textbox', { name: 'Common name' }), 'Home CA')
+    await queueDrawer()
+    await go(-1)
+    await waitFor(() => expect(question()).toBeInTheDocument())
+    answer()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(usePendingChangesStore.getState().changes).toHaveLength(0)
+    await click(choice)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(usePendingChangesStore.getState().changes).toHaveLength(queued)
+    expect(address()).toBe(queued ? '/pki/cas' : '/logs')
+  })
+
   it('in a drawer survives Escape on the question', async () => {
     const { address, go } = renderRoutes('/logs', '/system/general')
     await domainName()

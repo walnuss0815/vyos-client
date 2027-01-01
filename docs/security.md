@@ -302,6 +302,27 @@ Design choices worth being explicit about:
   before; the Config Tree UI simply doesn't offer a Reveal control for
   individual array items.
 
+## Generated certificates
+
+The backend creates CAs, certificates, their keys and revocation lists itself
+(`backend/internal/pkigen`), with the random source of the operating system.
+It stores nothing: the browser gets the new certificate with its key and
+queues both like pasted ones. The key is left out of `sessionStorage`, so it is
+gone if you reload the page before the commit.
+
+- To sign, the backend reads the key of the CA from the router for each
+  request. It is never part of an answer, an error or the log. If VyOS fails to
+  return its PKI, its message is dropped, because it can quote the
+  configuration.
+- CAs whose key has a password can't sign. The app never asks for that
+  password.
+- Whoever can sign in can sign with each CA that has its key on the router. Keep
+  the key of an important CA somewhere else.
+- A revocation list is valid as long as its CA, because nobody renews it and
+  services refuse everyone once it has expired. VyOS's own command makes lists
+  that expire after a day. It keeps certificates that were
+  revoked before and deleted since.
+
 ## TLS
 
 The backend uses the first certificate it finds

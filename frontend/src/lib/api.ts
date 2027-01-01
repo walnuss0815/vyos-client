@@ -174,6 +174,11 @@ export function isRefusedByVyOS(error: unknown): boolean {
   return error instanceof ApiError && error.status === 501 && error.message === 'refused by vyos'
 }
 
+/** What to tell the user about a failed request. */
+export function requestErrorText(error: unknown): string {
+  return error instanceof ApiError ? error.message : 'Unable to reach the server. Check your connection and try again.'
+}
+
 /** Whether the app didn't answer, so nobody knows what became of the request. */
 export function isLostAnswer(error: unknown): boolean {
   return !(error instanceof ApiError) || error.fromProxy

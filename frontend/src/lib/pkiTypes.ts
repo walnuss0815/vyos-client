@@ -5,21 +5,10 @@
  * into these shapes, and back into ConfigOp path arrays for the
  * pending-changes cart.
  *
- * PKI is architecturally different from every other area this app
- * covers: real certificate/key *generation* in VyOS (creating a new
- * CA, signing a certificate, generating DH parameters) happens via
- * interactive op-mode commands (`generate pki ca`, `generate pki
- * certificate sign ...`), not the /configure REST endpoint this app
- * uses everywhere else - the CLI prompts for key type/bits/subject
- * fields, prints the result, and only THEN does the resulting PEM
- * material get pasted into the regular config tree via `set`. This
- * app's v1, per explicit product decision made before implementation,
- * is deliberately **storage-only**: pasting in already-obtained PEM
- * certificates/keys (from a CA, ACME, VyOS's own `generate` CLI
- * commands, or elsewhere) and managing their metadata - not a
- * certificate-generation workflow, which would require new backend
- * work wrapping VyOS's op-mode API and complex multi-step UX, unlike
- * every prior area's zero-backend-changes pattern.
+ * The commands of VyOS that generate certificates and keys (`generate
+ * pki ...`) ask questions, so they can't be used over the API. The
+ * backend creates CAs, certificates and revocation lists itself
+ * (internal/pkigen), and they are queued like pasted ones.
  *
  * Confirmed against docs.vyos.io and vyos-1x's own interface-
  * definition XML source (`interface-definitions/pki.xml.in`).

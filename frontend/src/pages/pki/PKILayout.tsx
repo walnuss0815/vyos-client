@@ -5,7 +5,7 @@ export default function PKILayout() {
   return (
     <AreaLayout
       title="PKI"
-      help="Stores certificates and keys that you already have. It does not generate new ones."
+      help="Stores certificates and keys on the router. CAs and certificates can also be generated here."
       tabs={AREA_TABS.pki}
     />
   )

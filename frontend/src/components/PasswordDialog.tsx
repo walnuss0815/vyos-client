@@ -1,6 +1,6 @@
 import { Alert, Button, Stack, TextInput } from '@mantine/core'
 import { useEffect, useRef, useState } from 'react'
-import { ApiError } from '../lib/api'
+import { requestErrorText } from '../lib/api'
 import { passwordCheckMessage } from '../lib/loginErrors'
 import { onEnter } from '../lib/onEnter'
 import { useSessionStore } from '../store/session'
@@ -53,10 +53,7 @@ export default function PasswordDialog<T>({
       onDone(answer)
       onClose()
     } catch (err) {
-      setError(
-        passwordCheckMessage(err) ??
-          (err instanceof ApiError ? err.message : 'Unable to reach the server. Check your connection and try again.'),
-      )
+      setError(passwordCheckMessage(err) ?? requestErrorText(err))
       field.current?.focus()
     } finally {
       setPassword('')
