@@ -56,33 +56,48 @@ export function useLogs(options: UseLogsOptions) {
   })
 
   const command = JSON.stringify(queryKey)
-  const [shown, setShown] = useState<{ command: string; updatedAt: number; lines: string[] }>({
+  // `all` is what the router has shown so far, `cleared` how many of its first
+  // lines "Clear" has hidden. A poll merges against `all`, so that the same
+  // line coming again later is a new one and shows.
+  const [shown, setShown] = useState<{ command: string; updatedAt: number; all: string[]; cleared: number }>({
     command,
     updatedAt: 0,
-    lines: [],
+    all: [],
+    cleared: 0,
   })
 
   // During the render, not in an effect: that would show the lines of the
   // previous log for a moment. `dataUpdatedAt` changes with every poll, even
   // if it returns the same lines.
   if (shown.command !== command || shown.updatedAt !== query.dataUpdatedAt) {
-    const previous = shown.command === command ? shown.lines : []
+    const same = shown.command === command
+    const previous = same ? shown.all : []
+    const merged = query.data ? mergeLogLines(previous, query.data.lines) : previous
+    // mergeLogLines gives back the new lines themselves if nothing overlaps:
+    // then nothing of what was cleared is left.
+    const kept = same && merged !== query.data?.lines ? shown.cleared : 0
+    const dropped = Math.max(0, merged.length - MAX_DISPLAY_LINES)
     setShown({
       command,
       updatedAt: query.dataUpdatedAt,
-      lines: query.data ? mergeLogLines(previous, query.data.lines).slice(-MAX_DISPLAY_LINES) : previous,
+      all: merged.slice(dropped),
+      cleared: Math.max(0, kept - dropped),
     })
   }
 
   return {
-    lines: shown.lines,
+    lines: shown.all.slice(shown.cleared),
     truncated: query.data?.truncated ?? false,
     loaded: query.data !== undefined,
     isError: query.isError,
     /** What VyOS or the backend says about the log itself. */
     error: query.error instanceof ApiError && query.error.status === 422 ? query.error.message : undefined,
     isFetching: query.isFetching,
-    refetch: query.refetch,
-    clear: () => setShown({ ...shown, lines: [] }),
+    /** Shows what was cleared again. */
+    refetch: () => {
+      setShown((current) => ({ ...current, cleared: 0 }))
+      return query.refetch()
+    },
+    clear: () => setShown((current) => ({ ...current, cleared: current.all.length })),
   }
 }
