@@ -11,13 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"golang.org/x/crypto/bcrypt"
-
 	"github.com/walnuss0815/vyos-client/backend/internal/api"
-	"github.com/walnuss0815/vyos-client/backend/internal/auth"
 	"github.com/walnuss0815/vyos-client/backend/internal/pkigen"
 	"github.com/walnuss0815/vyos-client/backend/internal/testutil"
-	"github.com/walnuss0815/vyos-client/backend/internal/vyos"
 )
 
 const (
@@ -68,23 +64,12 @@ func newClientFileEnv(t *testing.T, withTLSKeys bool) *clientFileEnv {
 		"root": root, "vpn": below(root, pkigen.Server, "vpn.example.com"),
 		"alice": below(root, pkigen.Client, "alice"), "bob": below(other, pkigen.Client, "bob"),
 	}
-	// These tests check the password often, which is slow at the usual cost.
-	hash, err := bcrypt.GenerateFromPassword([]byte(backupPassword), bcrypt.MinCost)
-	if err != nil {
-		t.Fatal(err)
-	}
-	base := newTestEnvWithVerifier(t, func(_ *vyos.Client, limiter *auth.LoginLimiter) auth.CredentialVerifier {
-		return auth.NewStaticVerifier("admin", string(hash), limiter)
-	})
-	logs := &bytes.Buffer{}
-	base.apiServer.Logger = slog.New(slog.NewTextHandler(logs, nil))
-	base.fakeVyOS.Config["pki"] = map[string]any{"ca": map[string]any{"root": root.entry(nil)}, "certificate": map[string]any{
+	base, logs := pkiEnv(t, map[string]any{"root": root.entry(nil)}, map[string]any{
 		"vpn": keys["vpn"].entry(nil), "alice": keys["alice"].entry(nil), "bob": keys["bob"].entry(nil),
 		"gone": keys["alice"].entry(map[string]any{"revoke": map[string]any{}}),
 		"x;id": keys["alice"].entry(nil),
 		"acme": map[string]any{"acme": map[string]any{"email": "a@example.com"}},
-	}}
-	base.login(t)
+	})
 	e := &clientFileEnv{testEnv: base, logs: logs, keys: keys}
 	e.fakeVyOS.Config["interfaces"] = map[string]any{"openvpn": map[string]any{
 		"vtun10": map[string]any{
