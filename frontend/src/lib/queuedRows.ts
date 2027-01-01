@@ -124,7 +124,7 @@ export function groupOf(change: PendingChange): string {
   return change.group ?? change.id
 }
 
-function fullPath({ path, value }: ConfigOp): string[] {
+export function fullPath({ path, value }: ConfigOp): string[] {
   return value === undefined ? path : [...path, value]
 }
 

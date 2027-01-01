@@ -1,6 +1,7 @@
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
+import { StrictMode } from 'react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { setUnauthorizedHandler } from '../lib/api'
 import { revealValue } from '../lib/vyosApi'
@@ -99,4 +100,23 @@ it('drops an answer that arrives after it was closed', async () => {
   await waitFor(() => expect(screen.getByRole('button', { name: 'Reveal' })).not.toHaveAttribute('data-loading'))
   expect(onDone).not.toHaveBeenCalled()
   expect(onClose).toHaveBeenCalledOnce()
+})
+
+it('drops an answer that arrives after the page was left', async () => {
+  let answer: (value: object) => void = () => {}
+  const request = () => new Promise<object>((resolve) => (answer = resolve))
+  const dialog = (
+    <PasswordDialog title="Download?" confirmLabel="Download" note="" request={request} onDone={onDone} onClose={onClose} />
+  )
+  const { unmount } = renderWithProviders(<StrictMode>{dialog}</StrictMode>)
+  await enterPassword()
+  unmount()
+  await act(async () => answer({}))
+  expect(onDone).not.toHaveBeenCalled()
+
+  // StrictMode mounts twice: the dialog still has to work.
+  renderWithProviders(<StrictMode>{dialog}</StrictMode>)
+  await enterPassword()
+  await act(async () => answer({}))
+  expect(onDone).toHaveBeenCalledOnce()
 })

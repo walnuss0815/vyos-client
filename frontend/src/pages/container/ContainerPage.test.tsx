@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { Route, Routes } from 'react-router-dom'
@@ -34,7 +34,7 @@ beforeEach(() => {
 })
 
 async function open(name = 'web') {
-  renderWithProviders(
+  const rendered = renderWithProviders(
     <Routes>
       <Route path="/container/containers" element="The list" />
       <Route path="/container/containers/:name" element={<ContainerPage />} />
@@ -42,6 +42,7 @@ async function open(name = 'web') {
     { route: `/container/containers/${name}` },
   )
   await screen.findByRole('link', { name: 'Containers' })
+  return rendered
 }
 
 describe('ContainerPage', () => {
@@ -149,6 +150,22 @@ describe('ContainerPage', () => {
     await click('Queue changes')
     expect(queuedOps()).toEqual([{ op: 'set', path: path('environment', 'DB_PASSWORD', 'value'), value: 'new-secret' }])
     expect(document.body.innerHTML + JSON.stringify({ ...sessionStorage })).not.toContain('new-secret')
+  })
+
+  it('hides a revealed variable when the configuration is fetched again or its container deleted', async () => {
+    server.use(http.post('/api/config/reveal', () => HttpResponse.json({ value: 'hunter2' })))
+    const { queryClient } = await open()
+    const reveal = async () => {
+      await userEvent.click(entry('variable 1').getByRole('button', { name: 'Reveal Value' }))
+      await enterPassword()
+      await screen.findByText('hunter2')
+    }
+    await reveal()
+    await act(() => queryClient.refetchQueries({ queryKey: ['config-tree', 'container'] }))
+    expect(screen.queryByText('hunter2')).not.toBeInTheDocument()
+    await reveal()
+    act(() => queueChanges([{ op: 'delete', path: path() }], { kind: 'deleted', text: 'web' }))
+    expect(screen.queryByText('hunter2')).not.toBeInTheDocument()
   })
 
   it('says what an upgrade of VyOS deletes, and what gives access to the router', async () => {
