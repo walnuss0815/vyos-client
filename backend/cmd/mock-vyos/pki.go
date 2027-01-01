@@ -16,6 +16,9 @@ import (
 // so that their expiry is always the same number of days away.
 func pkiConfig(now time.Time) map[string]any {
 	const day = 24 * time.Hour
+	logs, logsKey := mockCertificate("logs.example.com", false, now.Add(12*day))
+	vpn, vpnKey := mockCertificate("vpn.example.com", false, now.Add(400*day))
+	oldCA, _ := mockCertificate("Example Old CA", true, now.Add(-40*day))
 	mockKey := map[string]any{"key": base64.StdEncoding.EncodeToString([]byte("not a real key"))}
 
 	// A real one, so that it can sign certificates.
@@ -36,7 +39,7 @@ func pkiConfig(now time.Time) map[string]any {
 			},
 			"example-old": map[string]any{
 				"description": "Replaced by example-root",
-				"certificate": mockCertificate("Example Old CA", true, now.Add(-40*day)),
+				"certificate": oldCA,
 				"revoke":      map[string]any{},
 				"crl":         base64.StdEncoding.EncodeToString([]byte("not a real revocation list")),
 			},
@@ -51,12 +54,12 @@ func pkiConfig(now time.Time) map[string]any {
 			},
 			"syslog": map[string]any{
 				"description": "Encrypted logs",
-				"certificate": mockCertificate("logs.example.com", false, now.Add(12*day)),
-				"private":     mockKey,
+				"certificate": logs,
+				"private":     map[string]any{"key": logsKey},
 			},
 			"openconnect": map[string]any{
-				"certificate": mockCertificate("vpn.example.com", false, now.Add(400*day)),
-				"private":     mockKey,
+				"certificate": vpn,
+				"private":     map[string]any{"key": vpnKey},
 			},
 		},
 		"key-pair": map[string]any{
@@ -72,8 +75,8 @@ func pkiConfig(now time.Time) map[string]any {
 	}
 }
 
-// mockCertificate returns a self-signed certificate as VyOS stores it.
-func mockCertificate(name string, isCA bool, notAfter time.Time) string {
+// mockCertificate returns a self-signed certificate and its key as VyOS stores them.
+func mockCertificate(name string, isCA bool, notAfter time.Time) (certificate, key string) {
 	public, private, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		panic(err)
@@ -90,5 +93,9 @@ func mockCertificate(name string, isCA bool, notAfter time.Time) string {
 	if err != nil {
 		panic(err)
 	}
-	return base64.StdEncoding.EncodeToString(der)
+	pkcs8, err := x509.MarshalPKCS8PrivateKey(private)
+	if err != nil {
+		panic(err)
+	}
+	return base64.StdEncoding.EncodeToString(der), base64.StdEncoding.EncodeToString(pkcs8)
 }

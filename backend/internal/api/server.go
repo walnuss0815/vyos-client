@@ -259,6 +259,7 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /api/pki/expiry", authed(s.handlePKIExpiry))
 	mux.Handle("POST /api/pki/generate", authed(s.handlePKIGenerate))
 	mux.Handle("POST /api/pki/crl", authed(s.handlePKICRL))
+	mux.Handle("POST /api/pki/export", authed(s.handlePKIExport))
 
 	mux.Handle("GET /api/vpp/status", authed(s.handleVPPStatus))
 
