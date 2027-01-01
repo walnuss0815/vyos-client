@@ -21,6 +21,8 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/crypto/bcrypt"
+
 	"github.com/walnuss0815/vyos-client/backend/internal/api"
 	"github.com/walnuss0815/vyos-client/backend/internal/auth"
 	"github.com/walnuss0815/vyos-client/backend/internal/mask"
@@ -86,12 +88,13 @@ func newTestEnvWithVerifier(t *testing.T, buildVerifier func(vyosClient *vyos.Cl
 
 func newTestEnv(t *testing.T) *testEnv {
 	t.Helper()
-	hash, err := auth.HashPassword("s3cret-password")
+	// The usual cost makes each test slow, above all with the race detector.
+	hash, err := bcrypt.GenerateFromPassword([]byte("s3cret-password"), bcrypt.MinCost)
 	if err != nil {
-		t.Fatalf("HashPassword: %v", err)
+		t.Fatalf("hashing the password: %v", err)
 	}
 	return newTestEnvWithVerifier(t, func(_ *vyos.Client, limiter *auth.LoginLimiter) auth.CredentialVerifier {
-		return auth.NewStaticVerifier("admin", hash, limiter)
+		return auth.NewStaticVerifier("admin", string(hash), limiter)
 	})
 }
 
