@@ -27,6 +27,12 @@ func TestConfirmTimerStarted(t *testing.T) {
 		"timer of someone else": {[]string{request, "-- Boot 1 --", earlier}, false, false},
 		"log too short":         {[]string{request, "Dec 28 16:26:12 vyos sshd[7]: x"}, false, true},
 		"no log":                {nil, false, true},
+		"timer of last year": {[]string{
+			"Jan  1 11:20:00 vyos vyos-http-api[2823]: processing form data",
+			"Dec 31 16:26:12 vyos systemd[1]: Started /usr/bin/sg vyattacfg /usr/bin/config-mgmt revert."}, false, false},
+		"started before midnight on New Year's Eve": {[]string{
+			"Jan  1 00:00:01 vyos vyos-http-api[2823]: processing form data",
+			"Dec 31 23:59:59 vyos systemd[1]: Started /usr/bin/sg vyattacfg /usr/bin/config-mgmt revert."}, true, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			fake := testutil.New("test-key")
