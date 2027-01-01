@@ -25,6 +25,8 @@ interface DeleteActionProps {
  * queue, and a row queued for deletion gets an undo button instead. */
 export default function DeleteAction({ row, path, emptyParent, target, warning, warnNew, disabled }: DeleteActionProps) {
   const [asking, setAsking] = useState(false)
+  // What the question was about can have another number afterwards.
+  if (asking && disabled) setAsking(false)
   const asksFirst = warning && row.queued !== 'deleted' && (warnNew || row.queued !== 'new')
 
   function toggle() {

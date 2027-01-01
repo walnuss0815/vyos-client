@@ -70,6 +70,7 @@ export default function RouteMapRuleForm({ kind, list, rule, rules, onClose }: P
       title={rule ? `Edit ${target}` : `Add rule to ${kind} ${list}`}
       dirty={ops.length > 0}
       warning={warnings.length > 0 && warnings.map((warning) => <div key={warning}>{warning}</div>)}
+      numbered
       onSubmit={() => queueChanges(ops, { kind: rule ? 'changed' : 'new', text: target })}
       onClose={onClose}
     >

@@ -24,13 +24,13 @@ const columns: Column<NATStaticRule>[] = [
 export default function StaticRulesPage() {
   const { rules: queuedRules, loaded, isError } = useStaticNATRules()
   const lock = useRuleLock(['nat', 'static', 'rule'])
-  const { moved } = lock
+  const { moved, locked } = lock
   const rules = moved ? renumberedRows(queuedRules) : queuedRules
   // See NATRuleList.
   const [form, setForm] = useState<{ rule?: NATStaticRule }>()
 
   const addButton = (
-    <Button disabled={moved} onClick={() => setForm({})}>
+    <Button disabled={locked} onClick={() => setForm({})}>
       Add rule
     </Button>
   )
@@ -55,9 +55,9 @@ export default function StaticRulesPage() {
             return (
               <>
                 {rule.queued !== 'deleted' && (
-                  <RowAction kind="edit" target={target} disabled={moved} onClick={() => setForm({ rule })} />
+                  <RowAction kind="edit" target={target} disabled={locked} onClick={() => setForm({ rule })} />
                 )}
-                <DeleteAction row={rule} path={natStaticRulePath(rule.number)} target={target} disabled={moved} />
+                <DeleteAction row={rule} path={natStaticRulePath(rule.number)} target={target} disabled={locked} />
               </>
             )
           }}

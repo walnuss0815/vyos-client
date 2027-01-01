@@ -47,6 +47,7 @@ export default function NATStaticRuleForm({ rule, rules, onClose }: NATStaticRul
     <FormDrawer
       title={rule ? `Edit static NAT rule ${number}` : 'Add static NAT rule'}
       dirty={ops.length > 0}
+      numbered
       onSubmit={queue}
       onClose={onClose}
     >

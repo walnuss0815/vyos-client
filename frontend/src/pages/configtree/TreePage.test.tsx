@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { treeAddress } from '../../lib/configTreeLink'
 import { invalidateConfigQueries } from '../../lib/invalidateConfigQueries'
+import { useConfirmWindowStore } from '../../store/confirmWindow'
 import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
 import { useSessionStore } from '../../store/session'
 import { server } from '../../test/mocks/server'
@@ -53,8 +54,83 @@ async function submit() {
 
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
+  useConfirmWindowStore.setState({ window: null })
   useSessionStore.setState({ user: 'admin' })
   sessionStorage.clear()
+})
+
+describe('after a commit', () => {
+  /** Holds back the next configuration until the returned function is called. */
+  function holdBack(data: unknown) {
+    let release = () => {}
+    const released = new Promise<void>((resolve) => (release = resolve))
+    server.use(
+      http.get('/api/config/tree', async () => {
+        await released
+        return HttpResponse.json({ data })
+      }),
+    )
+    return () => act(async () => release())
+  }
+  const RULES = { rule: { '5': { action: 'accept' }, '10': { action: 'drop' } }, port: ['1', '2'], key: [MASK, MASK] }
+  const CHANGES = /^(Add|Edit|Delete|Restore|Clear)/
+  const unlocked = () =>
+    screen
+      .getAllByRole('button', { name: CHANGES })
+      .filter((element) => !(element as HTMLButtonElement).disabled && element.getAttribute('aria-disabled') !== 'true')
+
+  it('nothing can be changed until the new configuration is loaded', async () => {
+    const queryClient = await renderTree(RULES)
+    await expand('rule', '5', '10')
+    expect(unlocked()).toHaveLength(screen.getAllByRole('button', { name: CHANGES }).length)
+    const release = holdBack({ ...RULES, rule: { '10': { action: 'accept' }, '20': { action: 'drop' } } })
+    act(() => invalidateConfigQueries(queryClient))
+    expect(unlocked()).toEqual([])
+    expect(screen.getByText(/^The router has a newer configuration/)).toBeInTheDocument()
+    await click('Delete rule 10')
+    await click('Edit rule 10 action')
+    expect(ops()).toEqual([])
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await release()
+    await screen.findByText('20')
+    await waitFor(() => expect(unlocked()).toHaveLength(screen.getAllByRole('button', { name: CHANGES }).length))
+    expect(screen.queryByText(/^The router has a newer configuration/)).not.toBeInTheDocument()
+  })
+
+  it('is unlocked too if nothing has changed', async () => {
+    const queryClient = await renderTree(RULES)
+    act(() => invalidateConfigQueries(queryClient))
+    expect(unlocked()).toEqual([])
+    await waitFor(() => expect(unlocked()).not.toEqual([]))
+  })
+
+  it('is locked when a change of the commit that is not confirmed leaves the queue', async () => {
+    await renderTree(RULES)
+    await expand('rule')
+    act(() => {
+      queueChanges([{ op: 'delete', path: ['rule', '10'] }], { kind: 'deleted', text: 'rule 10' })
+      const { changes } = usePendingChangesStore.getState()
+      useConfirmWindowStore
+        .getState()
+        .open({ kind: 'commit', endsAt: Date.now() + 60_000, changes, alsoSave: false, owner: null })
+    })
+    expect(unlocked()).not.toEqual([])
+    await click('Restore rule 10')
+    expect(ops()).toEqual([])
+    expect(unlocked()).toEqual([])
+    expect(screen.getByText(/^The last change is not confirmed yet/)).toBeInTheDocument()
+  })
+
+  it.each(['Edit rule 10 action', 'Add to rule 10'])('the form of "%s" queues nothing anymore', async (open) => {
+    const queryClient = await renderTree(RULES)
+    await expand('rule', '10')
+    await click(open)
+    act(() => invalidateConfigQueries(queryClient))
+    const drawer = within(screen.getByRole('dialog'))
+    expect(drawer.getByText(/changed after you opened this form/)).toBeInTheDocument()
+    expect(drawer.getByRole('button', { name: 'Queue changes' })).toBeDisabled()
+  })
 })
 
 describe('the tree', () => {

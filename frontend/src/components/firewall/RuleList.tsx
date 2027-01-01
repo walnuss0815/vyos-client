@@ -102,7 +102,7 @@ export default function RuleList({ rulesetRef, deleted, lockout, describeTarget 
   }, [rows, node, family, kind, id])
 
   const lock = useRuleLock(rulesetPath(rulesetRef, 'rule'))
-  const { moved } = lock
+  const { moved, locked } = lock
   const shown = moved ? renumberedRows(rules) : rules
   const indexes = new Map(shown.map((rule, index) => [rule.number, index]))
   const indexOf = (rule: FirewallRule) => indexes.get(rule.number) ?? 0
@@ -110,7 +110,7 @@ export default function RuleList({ rulesetRef, deleted, lockout, describeTarget 
   // VyOS only counts for what is committed. There is no ruleset for a policy
   // route: VyOS counts its hits, but looks for them in the wrong place.
   const canCount = committed.ruleset !== undefined && !deleted
-  const showsHits = canCount && !moved && hits.data !== undefined
+  const showsHits = canCount && !locked && hits.data !== undefined
   const rulesetHits = showsHits ? hits.data?.rulesets[rulesetPath(rulesetRef).slice(1).join(' ')] : undefined
   const showsDefault =
     rulesetHits?.default &&
@@ -204,7 +204,7 @@ export default function RuleList({ rulesetRef, deleted, lockout, describeTarget 
   if (rulesetHits) shownColumns.push(hitsColumn(rulesetHits))
 
   const addButton = (
-    <Button disabled={moved} onClick={() => setForm({})}>
+    <Button disabled={locked} onClick={() => setForm({})}>
       Add rule
     </Button>
   )
@@ -217,7 +217,7 @@ export default function RuleList({ rulesetRef, deleted, lockout, describeTarget 
       }`}
       action={
         <Group gap="xs">
-          {canCount && <HitsButton query={hits} disabled={moved} />}
+          {canCount && <HitsButton query={hits} disabled={locked} />}
           {/* Policy routes are neither firewall nor NAT rules. */}
           {kind !== 'policy' && (
             <RenumberButton lock={lock} rules={`rules of ${name}`} warning={lockout?.renumber} />
@@ -226,7 +226,11 @@ export default function RuleList({ rulesetRef, deleted, lockout, describeTarget 
         </Group>
       }
     >
-      <RuleLockNotice lock={lock} canMove ref={notice} />
+      <RuleLockNotice
+        lock={lock}
+        offers={[...(shown.length > 1 ? ['move' as const] : []), ...(kind === 'policy' ? [] : ['renumber' as const])]}
+        ref={notice}
+      />
       {moveError && (
         <Alert color="red" mb="xs" py="xs">
           {moveError}
@@ -261,13 +265,13 @@ export default function RuleList({ rulesetRef, deleted, lockout, describeTarget 
                 </>
               )}
               {rule.queued !== 'deleted' && (
-                <RowAction kind="edit" target={target} disabled={moved} onClick={() => setForm({ rule })} />
+                <RowAction kind="edit" target={target} disabled={locked} onClick={() => setForm({ rule })} />
               )}
               <DeleteAction
                 row={rule}
                 path={rulePath(rulesetRef, rule.number)}
                 target={target}
-                disabled={moved}
+                disabled={locked}
                 warning={lockout?.delete}
               />
             </>

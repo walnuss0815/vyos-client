@@ -63,6 +63,7 @@ export default function AddNodeDrawer({ path, node, onAdded, onClose }: AddNodeD
     <FormDrawer
       title={isList ? `Add value to ${path.join(' ')}` : path.length > 0 ? `Add to ${path.join(' ')}` : 'Add node'}
       dirty={name !== '' || value !== ''}
+      numbered
       onSubmit={() => {
         queueChanges(
           [{ op: 'set', path: target, value: value || undefined, ...(isLeaf && { additive: true }) }],

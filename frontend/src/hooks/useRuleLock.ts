@@ -4,10 +4,10 @@ import { isRuleMoveQueued } from '../lib/ruleOrder'
 import { usePendingChangesStore } from '../store/pendingChanges'
 import { useQueuedConfig } from './useQueuedConfig'
 
-/** What the queue means for moving and renumbering the rules at `path`, which
- * ends with `rule`. */
+/** Whether the rules at `path`, which ends with `rule`, can be changed, moved and
+ * renumbered now. */
 export function useRuleLock(path: string[]) {
-  const { node, isFetching } = useQueuedConfig(path[0])
+  const { node, lockReason, isFetching } = useQueuedConfig(path[0])
   const changes = usePendingChangesStore((s) => s.changes)
   const { rules } = node(
     (tree) => ({
@@ -19,15 +19,20 @@ export function useRuleLock(path: string[]) {
     ({ op }) => startsWith(op.path, path) || (op.op === 'delete' && startsWith(path, fullPath(op))),
   )
 
+  const moved = isRuleMoveQueued(path, changes)
+
   return {
     path,
     /** The rules with everything below their nodes, in their order. */
     rules,
-    /** They have new numbers in the queue, so they can't be changed until the commit. */
-    moved: isRuleMoveQueued(path, changes),
+    /** They have new numbers in the queue. */
+    moved,
+    lockReason,
+    /** No rule can be added, changed or deleted: its number can be wrong. */
+    locked: moved || lockReason !== undefined,
     isEdited,
-    // After a commit, the old numbers are shown until the new ones are loaded.
-    canMove: !isEdited && !isFetching,
+    // These write whole rules, so not while newer ones can be on their way.
+    canMove: !isEdited && !lockReason && !isFetching,
   }
 }
 

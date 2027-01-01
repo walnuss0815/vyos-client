@@ -41,20 +41,36 @@ export function RenumberButton({ label = 'Renumber rules', ...props }: RenumberR
   )
 }
 
+interface RuleLockNoticeProps {
+  lock: RuleLock
+  /** What the list offers besides adding, editing and deleting. */
+  offers?: ('move' | 'renumber')[]
+  ref?: Ref<HTMLDivElement>
+}
+
+const orList = (words: string[]) => [words.slice(0, -1).join(', '), ...words.slice(-1)].filter(Boolean).join(' or ')
+
 /** Says why the rules can't be changed or renumbered at the moment. */
-export function RuleLockNotice({ lock, canMove, ref }: { lock: RuleLock; canMove?: boolean; ref?: Ref<HTMLDivElement> }) {
+export function RuleLockNotice({ lock, offers = ['renumber'], ref }: RuleLockNoticeProps) {
   if (lock.moved) {
     return (
       <Alert ref={ref} tabIndex={-1} color="yellow" mb="xs" py="xs">
-        The rules have new numbers. Commit or discard that before you add, edit, delete{canMove && ', move'} or renumber
-        rules.
+        The rules have new numbers. Commit or discard that before you {orList(['add', 'edit', 'delete', ...offers])}{' '}
+        rules. Comments that were added to them on the command line get lost.
       </Alert>
     )
   }
-  if (!lock.isEdited || lock.rules.length === 0) return null
+  if (lock.lockReason) {
+    return (
+      <Text size="xs" c="dimmed" mb="xs">
+        {lock.lockReason}
+      </Text>
+    )
+  }
+  if (!lock.isEdited || lock.rules.length === 0 || offers.length === 0) return null
   return (
     <Text size="xs" c="dimmed" mb="xs">
-      Commit or discard the queued rule changes before you {canMove && 'move or '}renumber rules.
+      Commit or discard the queued rule changes before you {orList(offers)} rules.
     </Text>
   )
 }
@@ -93,6 +109,7 @@ function RenumberForm({ lock: { path, rules }, rules: target, warning, onClose }
     <FormDrawer
       title={`Renumber ${target}`}
       dirty={false}
+      numbered
       warning={changes.length > 0 && warning}
       onSubmit={() => queueChanges(renumberOps(path, changes), { kind: 'changed', text: `new numbers for the ${target}` })}
       onClose={onClose}

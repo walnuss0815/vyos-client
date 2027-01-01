@@ -1,7 +1,7 @@
 import { Button, Group, Text, UnstyledButton } from '@mantine/core'
 import IconChevronDown from '@tabler/icons-react/icons/IconChevronDown'
 import IconChevronRight from '@tabler/icons-react/icons/IconChevronRight'
-import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { memo, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useRevealed } from '../../hooks/useRevealed'
 import { asArray, isRecord } from '../../lib/configTree'
 import { isMaskedPath, maskValue } from '../../lib/masking'
@@ -14,6 +14,7 @@ import RevealDialog from '../RevealDialog'
 import RowAction from '../RowAction'
 import AddNodeDrawer from './AddNodeDrawer'
 import EditValueDrawer from './EditValueDrawer'
+import { TreeLocked } from './treeLocked'
 
 // Every row has several buttons, so thousands at once would be slow.
 const MAX_SHOWN = 200
@@ -103,6 +104,7 @@ const ConfigNode = memo(function ConfigNode({ parent, name, ...states }: ConfigN
 function Branch({ path, before, after, within, target }: ConfigNodesProps) {
   const [expanded, setExpanded] = useState(target !== undefined)
   const [adding, setAdding] = useState(false)
+  const locked = useContext(TreeLocked)
   const status = statusBetween(before, after)
   const isEmpty = Object.keys({ ...(before as object), ...(after as object) }).length === 0
 
@@ -116,7 +118,9 @@ function Branch({ path, before, after, within, target }: ConfigNodesProps) {
         onToggle={() => setExpanded(!expanded)}
         isTarget={target?.length === 0}
         actions={
-          status !== 'deleted' && <RowAction kind="add" target={path.join(' ')} onClick={() => setAdding(true)} />
+          status !== 'deleted' && (
+            <RowAction kind="add" target={path.join(' ')} disabled={locked} onClick={() => setAdding(true)} />
+          )
         }
       />
       {expanded && !isEmpty && <ConfigNodes path={path} before={before} after={after} within={status} target={target} />}
@@ -134,6 +138,7 @@ function Branch({ path, before, after, within, target }: ConfigNodesProps) {
 
 function Leaf({ path, before, after, within }: ConfigNodesProps) {
   const [editing, setEditing] = useState(false)
+  const locked = useContext(TreeLocked)
   const { revealed, setRevealed } = useRevealed(path)
   const [asking, setAsking] = useState(false)
   const status = statusBetween(before, after)
@@ -159,7 +164,9 @@ function Leaf({ path, before, after, within }: ConfigNodesProps) {
                 <RowAction kind="hide" target={target} onClick={() => setRevealed(undefined)} />
               ))}
             {status === 'changed' && <UndoAction path={path} />}
-            {status !== 'deleted' && <RowAction kind="edit" target={target} onClick={() => setEditing(true)} />}
+            {status !== 'deleted' && (
+              <RowAction kind="edit" target={target} disabled={locked} onClick={() => setEditing(true)} />
+            )}
           </>
         }
       />
@@ -178,6 +185,7 @@ function Leaf({ path, before, after, within }: ConfigNodesProps) {
 
 function ListLeaf({ path, before, after, within }: ConfigNodesProps) {
   const [adding, setAdding] = useState(false)
+  const locked = useContext(TreeLocked)
   const [limit, setLimit] = useState(MAX_SHOWN)
   const status = statusBetween(before, after)
   const target = path.join(' ')
@@ -207,7 +215,9 @@ function ListLeaf({ path, before, after, within }: ConfigNodesProps) {
         actions={
           <>
             {status === 'changed' && <UndoAction path={path} />}
-            {status !== 'deleted' && <RowAction kind="add" target={target} onClick={() => setAdding(true)} />}
+            {status !== 'deleted' && (
+              <RowAction kind="add" target={target} disabled={locked} onClick={() => setAdding(true)} />
+            )}
           </>
         }
       />
@@ -225,6 +235,7 @@ function ListLeaf({ path, before, after, within }: ConfigNodesProps) {
                   <RowAction
                     kind={item.status === 'deleted' ? 'undo' : 'delete'}
                     target={`${target} ${maskValue(path, item.value)}`}
+                    disabled={locked}
                     onClick={() => toggle(item.value, item.status)}
                   />
                 )
@@ -260,6 +271,7 @@ interface RowProps {
 /** The row of a node: name, value, marker and buttons. */
 function Row({ path, status, within, expanded, onToggle, value, isList, isTarget, actions }: RowProps) {
   const user = useSessionStore((s) => s.user)
+  const locked = useContext(TreeLocked)
   const target = path.join(' ')
   const name = path[path.length - 1]
   const deleted = status === 'deleted'
@@ -276,13 +288,22 @@ function Row({ path, status, within, expanded, onToggle, value, isList, isTarget
           color="gray"
           size="compact-xs"
           aria-label={`Clear all values of ${target}`}
+          disabled={locked}
           onClick={() => toggleDeletion(status, path, target)}
         >
           Clear all values
         </Button>
       )
     }
-    return <DeleteAction row={{ queued: status }} path={path} target={target} warning={lockoutWarning(path, user)} />
+    return (
+      <DeleteAction
+        row={{ queued: status }}
+        path={path}
+        target={target}
+        warning={lockoutWarning(path, user)}
+        disabled={locked}
+      />
+    )
   }
 
   return (
@@ -385,10 +406,12 @@ function Value({ deleted, masked, indented, children }: ValueProps) {
 
 /** Drops all queued changes of a value or a list. */
 function UndoAction({ path }: { path: string[] }) {
+  const locked = useContext(TreeLocked)
   return (
     <RowAction
       kind="undo"
       target={path.join(' ')}
+      disabled={locked}
       onClick={() => {
         const { changes, removeMany } = usePendingChangesStore.getState()
         removeMany(changesAt(changes, path))
