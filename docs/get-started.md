@@ -146,8 +146,8 @@ that is down, a red bar below every page says so. It opens to a list with links.
   It works after the commit, if the firewall lets the port in.
   OpenVPN can be a server, a client or one side of a site-to-site tunnel. Add the
   certificates under PKI first. A server has a table of its clients: who is
-  connected, fixed addresses and the networks behind them. VyOS creates the file for
-  a new client only on the command line.
+  connected, fixed addresses and the networks behind them. “Create client file” downloads
+  the file for a new client, with its private key.
   A bridge works like a managed switch if you switch on "VLAN-aware": each member gets
   its untagged and tagged VLANs. The addresses of the bridge itself are in VLAN 1, so
   at least one member has to carry it. Otherwise you can't reach them anymore.
@@ -214,7 +214,9 @@ that is down, a red bar below every page says so. It opens to a list with links.
 - **VPN** — IPsec (crypto groups, site-to-site, remote access, settings), DMVPN
   with its hubs and spokes, L2TP, PPTP, SSTP and OpenConnect. Certificates and
   keys come from PKI, also those that are only queued yet. Shows which tunnels are up and who is
-  connected, also for WireGuard and OpenVPN.
+  connected, also for WireGuard and OpenVPN. For IPsec remote access with user names and
+  passwords, a profile sets up the VPN client of an iPhone, iPad, Mac or Windows PC.
+  Windows also needs the CA of the router, which can be downloaded under PKI.
 - **Policy** — prefix lists, other lists, also access lists, route maps with all
   conditions and changes, local routes and policy routes, which send some devices
   through a VPN or a second line. The rules of a list can be moved.

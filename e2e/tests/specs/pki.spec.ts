@@ -304,6 +304,12 @@ test('generates CAs, certificates and a revocation list that openssl accepts', a
   await drawer.getByRole('button', { name: 'Create from revoked certificates' }).click()
   await expect(drawer.getByRole('alert')).toContainText('No certificate of this CA is marked as revoked')
   await drawer.getByRole('button', { name: 'Cancel' }).click()
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: `Download certificate of CA ${ROOT}` }).click(),
+  ])
+  expect(download.suggestedFilename()).toBe(`${ROOT}.crt`)
+  expect(readFileSync(await download.path(), 'utf8')).toBe(files[`${ROOT}.pem`])
   // The second list replaces the first.
   for (let i = 0; i < 2; i++) {
     drawer = await openDrawer(page, `Edit CA ${ROOT}`)

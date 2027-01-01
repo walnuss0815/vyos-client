@@ -17,7 +17,6 @@ import (
 func pkiConfig(now time.Time) map[string]any {
 	const day = 24 * time.Hour
 	logs, logsKey := mockCertificate("logs.example.com", false, now.Add(12*day))
-	vpn, vpnKey := mockCertificate("vpn.example.com", false, now.Add(400*day))
 	oldCA, _ := mockCertificate("Example Old CA", true, now.Add(-40*day))
 	mockKey := map[string]any{"key": base64.StdEncoding.EncodeToString([]byte("not a real key"))}
 
@@ -27,6 +26,17 @@ func pkiConfig(now time.Time) map[string]any {
 	}, nil, now)
 	if err != nil {
 		panic(err)
+	}
+	root, err := pkigen.ParseIssuer(rootCertificate, rootKey, now)
+	if err != nil {
+		panic(err)
+	}
+	signed := func(kind pkigen.Kind, name string) map[string]any {
+		certificate, key, err := pkigen.Generate(pkigen.Request{Kind: kind, CommonName: name, AltNames: []string{name}, Days: 400, KeyType: pkigen.ECP256}, root, now)
+		if err != nil {
+			panic(err)
+		}
+		return map[string]any{"certificate": certificate, "private": map[string]any{"key": key}}
 	}
 
 	return map[string]any{
@@ -57,10 +67,8 @@ func pkiConfig(now time.Time) map[string]any {
 				"certificate": logs,
 				"private":     map[string]any{"key": logsKey},
 			},
-			"openconnect": map[string]any{
-				"certificate": vpn,
-				"private":     map[string]any{"key": vpnKey},
-			},
+			"openconnect":  signed(pkigen.Server, "vpn.example.com"),
+			"alice-laptop": signed(pkigen.Client, "alice-laptop"),
 		},
 		"key-pair": map[string]any{
 			"office": map[string]any{"public": mockKey, "private": mockKey},

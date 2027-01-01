@@ -85,15 +85,6 @@ func (c *Client) ShowWithTimeout(ctx context.Context, path []string, timeout tim
 	return checkRefused(path, out)
 }
 
-// Generate runs an operational-mode "generate ..." command.
-func (c *Client) Generate(ctx context.Context, path []string) (string, error) {
-	var out string
-	if err := c.do(ctx, "/generate", pathOp{Op: "generate", Path: path}, &out); err != nil {
-		return "", err
-	}
-	return out, nil
-}
-
 // Reset runs an operational-mode "reset ..." command.
 func (c *Client) Reset(ctx context.Context, path []string) (string, error) {
 	var out string

@@ -468,6 +468,10 @@ makes the whole commit fail. So the app asks the router for its own list,
 - **Pages** for an option that the router lacks don't exist (`usePageExists`). While
   the list is loading, menus and the search leave them out, so that nothing
   disappears again.
+- **Files for VPN clients:** `generate` in the same answer says which ones the router can
+  create. The app looks whether the files of the commands are there, and whether the
+  script for OpenVPN knows `tls-crypt`, not at the version. While that isn't known, it is
+  missing, and nothing of these files shows.
 - **Before a commit**, the bar names queued changes that set an option the router
   lacks, such as those from before an update of VyOS, and can discard them. Each is
   discarded with all that was queued in the same step, because half of a form could
@@ -685,6 +689,11 @@ never at the live-chart cadence.
   IPv4. The form warns.
 - Without a MAC address, so with `device-type tun`, some options of IPv6 addresses make
   the commit crash. The form doesn't offer them there.
+- The file for a client comes from `generate openvpn client-config`. Versions before 2026.11
+  leave the key for tls-crypt or tls-auth out, so the button is hidden then. All
+  versions write several ciphers after `cipher`, and OpenVPN doesn't start with that: the
+  app removes the line, `data-ciphers` has the same ones. `pkigen.VPNServer` refuses
+  certificates with which the client couldn't connect, with the reason.
 - 2025.11 has no `mtu`, `ip-version` and `data-ciphers-fallback`. Later versions need the
   last one for a site-to-site tunnel with certificates.
 
@@ -940,6 +949,28 @@ server of the router as well:
 - PPPoE and IPoE servers run on the same daemon as L2TP, PPTP and SSTP, see the next section.
 - What VyOS calls the maximum of concurrent sessions only limits how many are signing in
   at the same moment (`max-starting` of accel-ppp).
+- Profiles for IPsec clients come from `generate ipsec profile`. The scripts print their errors with exit code 0,
+  and the API calls that a success, so the app looks at the text. VyOS always writes a
+  certificate for the router and a user name and password for the client, so there is no profile for
+  other login methods. If several proposals fit, the script asks which one to take, which
+  doesn't work over the API: the page then says what to change.
+- The commands for Windows mix up the settings of IKE and ESP, and have names that Windows
+  doesn't know for ciphers without GCM and for SHA-1. They only work if both use the same
+  cipher, `aes128gcm128` or `aes256gcm128`, with `sha256`. The app refuses all others.
+- The profile for Apple devices has the DH group of IKE for ESP too. The router wants that of
+  `pfs`, and with `enable` that of its first IKE proposal. A connection with the wrong one
+  fails at the first change of the ESP keys, so the app corrects it. For Windows it refuses
+  the commands if `enable` means another group than theirs.
+- Apple devices compare the name of the router (`local-id`) with the alternative names of its
+  certificate, and Windows the address, also with the common name (`pkigen.ServerNames`).
+  The app refuses others. The name that VyOS writes as `ServerCertificateCommonName` is
+  replaced by `local-id`, because Apple devices ignore common names since iOS 13.
+- The profile for Apple devices has the CAs of the connection (`ca-certificate`) and those
+  above them. If a CA under PKI signed the certificate of the router and isn't among
+  these, the app refuses (`pkigen.CheckTrust`). Any other CA can be a public one, which the
+  devices know.
+- VyOS leaves the `prf` of an IKE proposal out of both, so the app refuses a proposal whose
+  `prf` isn't that of its hash.
 
 ### PPPoE and IPoE servers
 

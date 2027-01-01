@@ -39,5 +39,6 @@ system-more.spec.ts
 system-network.spec.ts
 system.spec.ts
 system-users.spec.ts
+vpn-client-files.spec.ts
 vpn.spec.ts
 vpp.spec.ts

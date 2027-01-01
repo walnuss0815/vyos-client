@@ -1,5 +1,5 @@
 import { Alert, Button, Stack, TextInput } from '@mantine/core'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { requestErrorText } from '../lib/api'
 import { passwordCheckMessage } from '../lib/loginErrors'
 import { onEnter } from '../lib/onEnter'
@@ -12,6 +12,10 @@ interface PasswordDialogProps<T> {
   confirmLabel: string
   /** What the app logs about it. */
   note: string
+  /** What else it has to ask for, above the password. */
+  children?: ReactNode
+  /** Whether that is complete. It shows what is missing. */
+  check?: () => boolean
   /** Asks the backend, which checks the password. If it fails, the dialog shows
    * the message of the error and asks again. */
   request: (password: string) => Promise<T>
@@ -25,6 +29,8 @@ export default function PasswordDialog<T>({
   title,
   confirmLabel,
   note,
+  children,
+  check,
   request,
   onDone,
   onClose,
@@ -44,7 +50,7 @@ export default function PasswordDialog<T>({
   }, [])
 
   async function confirm() {
-    if (password === '' || busy) return
+    if (password === '' || busy || check?.() === false) return
     setBusy(true)
     setError(undefined)
     try {
@@ -82,11 +88,16 @@ export default function PasswordDialog<T>({
       }
     >
       <Stack gap="sm">
+        {children && (
+          <Stack gap="sm" inert={busy}>
+            {children}
+          </Stack>
+        )}
         {/* Without a form: the dialog can be inside of one, and React would
             submit that too. */}
         <TextInput
           ref={field}
-          data-autofocus
+          data-autofocus={children ? undefined : true}
           type="password"
           name="password"
           autoComplete="current-password"

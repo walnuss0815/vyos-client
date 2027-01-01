@@ -13,11 +13,13 @@ import { useSystemInfo } from './useSystemInfo'
 // What the router has, and what was asked, in this order.
 let version: string
 let trees: Record<string, object | null>
+let generate: object | undefined
 let asked: string[]
 
 beforeEach(() => {
   version = '2025.11'
   trees = { '2025.11': { old: {} }, '2026.11': { new: {} } }
+  generate = {}
   asked = []
   // Like the backend, which only notices another version in the system info.
   let known = version
@@ -29,7 +31,7 @@ beforeEach(() => {
     }),
     http.get('/api/config/options', () => {
       asked.push('options')
-      return HttpResponse.json({ version: known, options: trees[known] })
+      return HttpResponse.json({ version: known, options: trees[known], generate })
     }),
   )
 })
@@ -124,7 +126,7 @@ describe('useRouterOptions', () => {
     expect(asked).toEqual([])
   })
 
-  it('asks again for a missing list, but not for one that is there', async () => {
+  it('asks again while something is missing, but not for what is there', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     function Pages() {
       const [count, setCount] = useState(0)
@@ -137,12 +139,22 @@ describe('useRouterOptions', () => {
       )
     }
     trees['2025.11'] = null
+    generate = undefined
     renderWithProviders(<Pages />)
     await screen.findByText('loaded old new')
     trees['2025.11'] = { old: {} }
     await act(() => vi.advanceTimersByTimeAsync(11_000))
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
     await waitFor(() => expect(screen.getAllByText('loaded old')).toHaveLength(2))
+
+    // Without what the router can generate, which the backend reads later.
+    const incomplete = asked.length
+    generate = {}
+    await act(() => vi.advanceTimersByTimeAsync(11_000))
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+    await waitFor(() => expect(asked.length).toBeGreaterThan(incomplete))
+
+    await act(() => vi.advanceTimersByTimeAsync(1000))
     const before = asked.length
     await act(() => vi.advanceTimersByTimeAsync(3_600_000))
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }))

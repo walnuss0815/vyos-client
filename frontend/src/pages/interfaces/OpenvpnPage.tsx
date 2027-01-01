@@ -88,13 +88,13 @@ export default function OpenvpnPage() {
         {states.query.isError && <LoadError>Failed to load the connected clients.</LoadError>}
         {interfaces
           .filter(({ mode }) => mode === 'server')
-          .map(({ name }) => (
+          .map((iface) => (
             <ServerClients
-              key={name}
-              server={name}
-              clients={clients.filter(({ server }) => server === name)}
-              connections={states.connectionsOf(name)}
-              warning={warning(name)}
+              key={iface.name}
+              iface={iface}
+              clients={clients.filter(({ server }) => server === iface.name)}
+              connections={states.connectionsOf(iface.name)}
+              warning={warning(iface.name)}
             />
           ))}
       </div>

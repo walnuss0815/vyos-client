@@ -68,19 +68,7 @@ func (s *Server) handlePKIExpiry(w http.ResponseWriter, r *http.Request) {
 // readPKI returns the whole PKI with its private keys, or nil if it is empty.
 // Its errors leave out what VyOS answered, because that can contain a key.
 func (s *Server) readPKI(ctx context.Context) (map[string]any, error) {
-	tree, err := s.VyOS.ShowConfig(ctx, []string{"pki"})
-	if vyos.IsEmptyPath(err) {
-		return nil, nil
-	}
-	var apiErr *vyos.APIError
-	if errors.As(err, &apiErr) {
-		return nil, &vyos.APIError{StatusCode: apiErr.StatusCode, Message: "VyOS can't show its certificates"}
-	}
-	if err != nil {
-		return nil, err
-	}
-	root, _ := tree.(map[string]any)
-	return root, nil
+	return s.readSecretNode(ctx, []string{"pki"}, "its certificates")
 }
 
 // pkiIssuer returns a CA of the router with its key. The error says why it
@@ -187,18 +175,7 @@ func (s *Server) handlePKICRL(w http.ResponseWriter, r *http.Request) {
 			certificates = append(certificates, pkigen.Certificate{Name: name, Certificate: certificate, Revoked: isRevoked})
 		}
 	}
-	// VyOS returns a list with one value like a single value.
-	var previous []string
-	stored := root["ca"].(map[string]any)[req.CA].(map[string]any)["crl"]
-	values, isList := stored.([]any)
-	if !isList {
-		values = []any{stored}
-	}
-	for _, value := range values {
-		if text, ok := value.(string); ok {
-			previous = append(previous, text)
-		}
-	}
+	previous := configValues(root["ca"].(map[string]any)[req.CA].(map[string]any)["crl"])
 
 	crl, replaces, err := issuer.RevocationList(certificates, previous, time.Now())
 	if errors.Is(err, pkigen.ErrNothingRevoked) && len(replaces) > 0 {

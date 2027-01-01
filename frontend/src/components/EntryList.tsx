@@ -19,6 +19,8 @@ interface EntryListProps<T> {
   path: (name: string) => string[]
   columns: Column<T>[]
   badges?: (row: Queued<T>) => ReactNode
+  /** More buttons for a row, before "Edit". */
+  actions?: (row: Queued<T>) => ReactNode
   /** What stops working without the row. */
   warning?: (row: T) => string | undefined
   /** Whether `warning` still waits for data. */
@@ -40,6 +42,7 @@ export default function EntryList<T extends { name: string }>({
   path,
   columns,
   badges,
+  actions,
   warning,
   loading,
   emptyParent,
@@ -58,6 +61,7 @@ export default function EntryList<T extends { name: string }>({
           const target = [area, noun, row.name].filter(Boolean).join(' ')
           return (
             <>
+              {actions?.(row)}
               {row.queued !== 'deleted' && (
                 <RowAction kind="edit" target={target} onClick={() => setOpen({ entry: row })} />
               )}

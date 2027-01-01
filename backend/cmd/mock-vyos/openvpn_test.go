@@ -24,4 +24,7 @@ func TestOpenVPN(t *testing.T) {
 	if err != nil || len(servers) != 1 || len(servers[0].Clients) != 3 {
 		t.Errorf("servers = %+v, %v, want one with 3 clients", servers, err)
 	}
+	if can, err := c.ShowGenerateCommands(context.Background()); err != nil || !can.OpenVPNClientTLSKey || !can.IPsecProfileIOS {
+		t.Errorf("generate commands = %+v, %v", can, err)
+	}
 }

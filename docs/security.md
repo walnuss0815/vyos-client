@@ -73,8 +73,9 @@ VyOS Client supports two login modes, selected by `AUTH_MODE`
     no backup code. `AUTH_MODE=static` never asks for one.
   - `rate-limit` and `rate-time` of the code only apply to SSH and the console.
     This app has its own limit for failed logins, see below.
-  - A backup, the download of a certificate and revealing a secret need only the password
-    again, also from users with a one-time code, because each code works only once.
+  - A backup, the download of a certificate or of a file for an OpenVPN client, and
+    revealing a secret need only the password again, also from users with a
+    one-time code, because each code works only once.
   - A disabled account (`system login user <name> disable`) or one
     with no password set (`encrypted-password` defaults to `!`, VyOS's
     "locked" sentinel) is correctly rejected, same as VyOS's own login
@@ -218,8 +219,9 @@ Store the file like the keys in it. If VyOS rejects a file that replaces the
 configuration, the secrets of the file and of the router are masked in its
 message. If VyOS accepts it with a message, those of the file are masked.
 
-The other one is the download of a certificate (`POST /api/pki/export`), see
-[Downloading a certificate](#downloading-a-certificate).
+The others are the download of a certificate (`POST /api/pki/export`), see
+[Downloading a certificate](#downloading-a-certificate), and of a file for an OpenVPN
+client, see [Files for VPN clients](#files-for-vpn-clients).
 
 Old revisions of the configuration also contain every secret in plain text.
 The backend compares them itself and returns only the differences, masked
@@ -344,6 +346,27 @@ CAs above it, as far as they are on the router, and its private key.
 - The keys of the CAs are never in the file, and a CA can't be downloaded.
 - The key of an ACME certificate isn't in the configuration of VyOS, so it can't be
   downloaded.
+
+### Files for VPN clients
+
+VyOS creates them with its `generate` commands (`client_file_handlers.go`).
+
+- The file for an OpenVPN client has the private key of the client, and the tls-crypt or
+  tls-auth key of the server. It needs the password and is logged like a certificate
+  above. What VyOS answers is never in the log or in an error.
+- A profile for IPsec has the CA, but no key and no password, so it only needs the
+  session.
+- VyOS builds a shell line from the words of such a command. So the app only passes on
+  names that are in the configuration and consist of letters, digits, `.`, `_` and `-`.
+  The address of the router has to be an IP address or a host name. For OpenVPN, the app
+  puts it into the file itself.
+- VyOS commits after most of these commands. They take their turn with other commits and count
+  toward the same limit per user.
+- The app refuses them if the running configuration isn't the newest one in VyOS's history,
+  because the change can still wait for its confirmation. Without the history, it only
+  finds a confirmation that the last 3,000 lines of the log show, started in the last 10
+  minutes. One that it misses is still undone in time, and doesn't get into the history:
+  the commit after the command changes nothing.
 
 ## TLS
 

@@ -400,7 +400,9 @@ peers with a pre-shared key, a certificate and a key pair, IKEv2 remote
 access, L2TP and OpenConnect, created, changed and deleted, with a tunnel that
 is down and empty lists of connected users), `vpn-extras.spec.ts` (a DMVPN hub and a
 spoke on the same router that signs in to it, and the rare options of all VPN servers, set
-and cleared), `load-balancing.spec.ts` (HAProxy
+and cleared), `vpn-client-files.spec.ts` (a file for an
+OpenVPN client, with and without a tls-crypt key, with which a client on the router really
+connects, and the profiles for Apple devices and Windows), `load-balancing.spec.ts` (HAProxy
 services, backends and rules, created, changed and removed),
 `load-balancing-wan.spec.ts` (an interface with failing checks and rules,
 likewise),

@@ -32,6 +32,11 @@ type optionsRouter struct {
 	vendorsErr  error
 	vendorsTime time.Duration
 	vendorShows int
+
+	generate     *vyos.GenerateCommands
+	generateErr  error
+	generateTime time.Duration
+	generates    int
 }
 
 // testVendors has one entry, and is what a router without problems returns.
@@ -81,6 +86,22 @@ func (r *optionsRouter) ShowVendors(ctx context.Context) (*vyos.Vendors, error) 
 	}
 }
 
+func (r *optionsRouter) ShowGenerateCommands(ctx context.Context) (*vyos.GenerateCommands, error) {
+	r.mu.Lock()
+	r.generates++
+	commands, err, wait := r.generate, r.generateErr, r.generateTime
+	if commands == nil {
+		commands = &vyos.GenerateCommands{}
+	}
+	r.mu.Unlock()
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-time.After(wait):
+		return commands, err
+	}
+}
+
 func (r *optionsRouter) set(change func()) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -121,7 +142,9 @@ func (o optionsTest) get(t *testing.T) string {
 	t.Helper()
 	rec := httptest.NewRecorder()
 	o.server.handleConfigOptions(rec, httptest.NewRequestWithContext(t.Context(), "GET", "/api/config/options", nil))
-	return strings.TrimSpace(rec.Body.String())
+	// Most tests don't care about it, and can't know whether it is there yet.
+	const nothing = `,"generate":{"openvpnClient":false,"openvpnClientTlsKey":false,"ipsecProfileIos":false,"ipsecProfileWindows":false}`
+	return strings.Replace(strings.TrimSpace(rec.Body.String()), nothing, "", 1)
 }
 
 func (o optionsTest) expectAnswer(t *testing.T, want string, after time.Duration) {
@@ -333,6 +356,55 @@ func TestRouterOptions_VendorsOfTheFormerVersionAreNotUsed(t *testing.T) {
 		synctest.Wait()
 		if got := o.server.Options.Vendor(pi); got == "" {
 			t.Error("no vendor of the new version")
+		}
+	})
+}
+
+// What the router can generate comes after the options too, and is left out of
+// the answer until it is known.
+func TestRouterOptions_GenerateCommands(t *testing.T) {
+	const withCommands = `{"version":"2025.11","options":{"old":{}},"generate":{"openvpnClient":true,"openvpnClientTlsKey":false,"ipsecProfileIos":true,"ipsecProfileWindows":false}}`
+	router := &optionsRouter{version: "2025.11", tree: treeWith("old"), generateTime: 4 * time.Second,
+		generate: &vyos.GenerateCommands{OpenVPNClient: true, IPsecProfileIOS: true}}
+	startOptions(t, router, func(t *testing.T, o optionsTest) {
+		o.expectAnswer(t, oldOptions, 0)
+		if got := o.server.Options.GenerateCommands(); got != (vyos.GenerateCommands{}) {
+			t.Errorf("commands before they are known: %+v", got)
+		}
+		time.Sleep(4 * time.Second)
+		synctest.Wait()
+		o.expectAnswer(t, withCommands, 0)
+		if got := o.server.Options.GenerateCommands(); got != *router.generate {
+			t.Errorf("commands = %+v", got)
+		}
+		time.Sleep(48 * time.Hour)
+		if router.generates != 1 {
+			t.Errorf("read %d times", router.generates)
+		}
+
+		// Another version can have others.
+		router.set(func() { router.version, router.tree = "2026.11", treeWith("new") })
+		o.server.Options.saw("2026.11")
+		o.expectAnswer(t, newOptions, 0)
+	})
+}
+
+func TestRouterOptions_GenerateCommandsFail(t *testing.T) {
+	router := &optionsRouter{version: "2025.11", tree: treeWith("old"), generateErr: errNoAnswer, generate: &vyos.GenerateCommands{OpenVPNClient: true}}
+	startOptions(t, router, func(t *testing.T, o optionsTest) {
+		time.Sleep(3*time.Minute + time.Second)
+		o.expectAnswer(t, oldOptions, 0)
+		if warnings := strings.Count(o.log.String(), "level=WARN"); warnings != 1 || !strings.Contains(o.log.String(), "files for VPN clients") {
+			t.Errorf("%d warnings: %s", warnings, o.log)
+		}
+		router.set(func() { router.generateErr = nil })
+		time.Sleep(time.Minute)
+		if got := o.get(t); !strings.Contains(got, `"generate":{`) {
+			t.Errorf("options = %s", got)
+		}
+		// Neither the options nor the vendors are read again.
+		if router.shows != 1 || router.vendorShows != 1 || router.generates != 5 {
+			t.Errorf("read the options %d, the vendors %d and the commands %d times", router.shows, router.vendorShows, router.generates)
 		}
 	})
 }

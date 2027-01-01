@@ -1,7 +1,7 @@
 import { type QueryClient, queryOptions, useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect } from 'react'
 import { hasOption, missingOption, type OptionTree } from '../lib/routerOptions'
-import { getRouterOptions, type ConfigOp, type SystemInfo } from '../lib/vyosApi'
+import { getRouterOptions, type ConfigOp, type GenerateCommands, type SystemInfo } from '../lib/vyosApi'
 import { systemInfoQuery } from './useSystemInfo'
 
 /** How long pages wait for the options. The backend has them in memory. */
@@ -15,6 +15,7 @@ interface KnownOptions {
   /** The version of VyOS that the list belongs to. */
   version: string | undefined
   options: OptionTree | null
+  generate?: GenerateCommands
 }
 
 /** Never fails: without a list, the app shows every option. */
@@ -26,8 +27,8 @@ async function loadOptions(client: QueryClient): Promise<KnownOptions> {
     // First, because only this tells the backend about an update of VyOS. Until
     // then, it answers with the list of the former version.
     const { version } = await client.fetchQuery({ ...systemInfoQuery, staleTime: FRESH_VERSION_MS })
-    const { options } = await getRouterOptions(limit.signal)
-    return { version, options }
+    const { options, generate } = await getRouterOptions(limit.signal)
+    return { version, options, generate }
   }
   try {
     return await Promise.race([load(), tooLate])
@@ -41,7 +42,7 @@ async function loadOptions(client: QueryClient): Promise<KnownOptions> {
 const routerOptionsQuery = queryOptions({
   queryKey: ['router-options'],
   queryFn: ({ client }) => loadOptions(client),
-  staleTime: ({ state }) => (state.data?.options ? Infinity : RETRY_AFTER_MS),
+  staleTime: ({ state }) => (state.data?.options && state.data.generate ? Infinity : RETRY_AFTER_MS),
 })
 
 /**
@@ -52,12 +53,16 @@ const routerOptionsQuery = queryOptions({
  *
  * `missingIn` finds the option of a `set` that the router lacks.
  *
+ * `generate` says which files for VPN clients VyOS can create. It is undefined
+ * while that isn't known, and then nothing of them should show.
+ *
  * They only change with an update of VyOS, so they are loaded again if there is
  * another version in the system info that the app gets anyway.
  */
 export function useRouterOptions(): {
   has: (path: string[]) => boolean
   missingIn: (op: ConfigOp) => string[] | undefined
+  generate: GenerateCommands | undefined
   loaded: boolean
   isCurrent: boolean
 } {
@@ -73,5 +78,6 @@ export function useRouterOptions(): {
   const options = isOutdated ? null : data?.options
   const has = useCallback((path: string[]) => hasOption(options, path), [options])
   const missingIn = useCallback((op: ConfigOp) => missingOption(options, op), [options])
-  return { has, missingIn, loaded: data !== undefined, isCurrent: data !== undefined && !isOutdated }
+  const generate = isOutdated ? undefined : data?.generate
+  return { has, missingIn, generate, loaded: data !== undefined, isCurrent: data !== undefined && !isOutdated }
 }

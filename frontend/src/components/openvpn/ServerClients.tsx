@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Button, Stack, Text } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Group, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ipAddressError } from '../../lib/fieldChecks'
@@ -10,6 +10,7 @@ import {
   openvpnClientOps,
   openvpnClientPath,
   type OpenvpnClient,
+  type OpenvpnValues,
   type ServerClient,
 } from '../../lib/openvpnForm'
 import type { Queued } from '../../lib/queuedRows'
@@ -23,10 +24,11 @@ import ListField from '../ListField'
 import RowAction from '../RowAction'
 import Section from '../Section'
 import TextField from '../TextField'
+import ClientFile from './ClientFile'
 import { connectionColumns } from './ConnectionColumns'
 
 interface ServerClientsProps {
-  server: string
+  iface: Queued<OpenvpnValues & { name: string }>
   /** The clients with settings of their own. */
   clients: Queued<ServerClient>[]
   /** Who is connected, if that is known. */
@@ -38,7 +40,9 @@ interface ServerClientsProps {
 type Row = Queued<OpenvpnClient> & { isConfigured: boolean }
 
 /** Everyone who is connected to a server or has settings of their own there. */
-export default function ServerClients({ server, clients, connections, warning }: ServerClientsProps) {
+export default function ServerClients({ iface, clients, connections, warning }: ServerClientsProps) {
+  const server = iface.name
+  const [savedFile, setSavedFile] = useState<string>()
   const [form, setForm] = useState<{ client?: Queued<OpenvpnClient>; name?: string }>()
 
   const others = [...new Set(connections?.map(({ name }) => name))].filter(
@@ -63,8 +67,19 @@ export default function ServerClients({ server, clients, connections, warning }:
     <Section
       title={`Clients of ${server}`}
       help="Everyone who is connected or has settings of their own here. A client with a certificate from the right CA can also connect without any settings. OpenVPN renews this list every 30 seconds."
-      action={<Button onClick={() => setForm({})}>Add client settings</Button>}
+      action={
+        <Group gap="xs">
+          <ClientFile server={iface} onSaved={setSavedFile} />
+          <Button onClick={() => setForm({})}>Add client settings</Button>
+        </Group>
+      }
     >
+      {savedFile && (
+        <Alert color="green" py="xs" mb="sm" role="status">
+          Downloaded {savedFile}. It contains the private key in plain text, so store it safely and don't send it
+          unencrypted.
+        </Alert>
+      )}
       <DataTable
         rows={rows}
         rowKey={({ name }) => name}
