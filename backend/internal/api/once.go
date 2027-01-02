@@ -152,7 +152,8 @@ func (s *Server) once(h http.HandlerFunc) http.HandlerFunc {
 }
 
 func (s *Server) repeatAnswer(w http.ResponseWriter, r *http.Request, result *onceResult) {
-	s.Logger.Warn("request came again, it gets the first answer", "method", r.Method, "path", r.URL.Path)
+	user, _ := auth.UserFromContext(r.Context())
+	s.Logger.Warn("request came again, it gets the first answer", "method", r.Method, "path", r.URL.Path, "address", clientAddress(r), "user", user)
 	// The first one can be an install that takes many minutes.
 	if err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(systemImageAddWriteDeadline)); err != nil {
 		s.Logger.Warn("could not extend write deadline for a repeated request", "error", err)

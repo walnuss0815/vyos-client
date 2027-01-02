@@ -2324,6 +2324,18 @@ func TestReboot_WithoutCSRFTokenRejected(t *testing.T) {
 	}
 }
 
+// makeVyOSUnreachable points the app at a server that drops every request. Not at a
+// closed port: a test in another process can take it over at once, and answer.
+func (e *testEnv) makeVyOSUnreachable(t *testing.T) {
+	t.Helper()
+	down := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }))
+	t.Cleanup(down.Close)
+	var err error
+	if e.apiServer.VyOS, err = vyos.New(vyos.Config{BaseURL: down.URL, APIKey: "test-api-key"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // TestReboot_PropagatesVyOSError confirms a downstream failure (the
 // router unreachable, in this case) surfaces as an error response
 // rather than a false-positive 204 - important here specifically
@@ -2332,7 +2344,7 @@ func TestReboot_WithoutCSRFTokenRejected(t *testing.T) {
 func TestReboot_PropagatesVyOSError(t *testing.T) {
 	e := newTestEnv(t)
 	e.login(t)
-	e.fakeVyOS.Close()
+	e.makeVyOSUnreachable(t)
 
 	resp := e.doJSON(t, http.MethodPost, "/api/system/reboot", nil)
 	defer func() { _ = resp.Body.Close() }()
@@ -2380,7 +2392,7 @@ func TestPoweroff_WithoutCSRFTokenRejected(t *testing.T) {
 func TestPoweroff_PropagatesVyOSError(t *testing.T) {
 	e := newTestEnv(t)
 	e.login(t)
-	e.fakeVyOS.Close()
+	e.makeVyOSUnreachable(t)
 
 	resp := e.doJSON(t, http.MethodPost, "/api/system/poweroff", nil)
 	defer func() { _ = resp.Body.Close() }()

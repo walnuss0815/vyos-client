@@ -205,7 +205,7 @@ The app masks by the path that it has asked VyOS for. VyOS takes a word that
 starts with `-` for an option and then reads another path, so the app never asks
 for such a path and answers with 400. Names like that are possible, for example
 of a container. They are read, and masked, together with the level above, and
-can be changed. Such a user can't sign in.
+can be changed.
 
 A few names are only a secret in one place, such as `authentication` of an
 NHRP tunnel and the user name of an OpenVPN client. The same file lists those as `sensitivePaths`.
