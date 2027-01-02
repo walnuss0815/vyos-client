@@ -126,7 +126,9 @@ mirrors this exactly rather than inventing its own semantics:
   `frontend/src/store/confirmWindow.ts` holds the open window for the
   whole tab: commit, save, import, rollback and restore stay disabled until it is
   confirmed, or until 60 seconds after it ran out, because VyOS can take
-  that long to undo the change. It is kept in `sessionStorage`, so the
+  that long to undo the change. Other browsers don't know about it, so the
+  backend also refuses a save with 409 while VyOS has a timer
+  (`vyos.Client.ConfirmPending`). It is kept in `sessionStorage`, so the
   countdown goes on after a page reload. Changes with secrets are not
   stored: after a reload, "Keep changes" still confirms them, but the
   list of unsaved commits can't show them. After a logout, or if another
@@ -1357,7 +1359,8 @@ the background, so it doesn't need the browser. The running image stays the defa
   watching, because a slow install can still finish.
 - The name in the answer is that of the image that the install has made the default. If
   somebody else installs an image at the same time and the name isn't certain, the answer is an error.
-- During an install, setting the default and deleting images are refused with 409. So are changes
+- During an install, rebooting and powering off are refused with 409, unless the installer hangs.
+  Setting the default and deleting images are always refused. So are changes
   with Safe apply, which could reboot the router, and the app's own update: the download of
   its image, and a commit that changes its container. Other commits go on.
 - `install` of `GET /api/system/images` has the state and the result of the last install, for a page
