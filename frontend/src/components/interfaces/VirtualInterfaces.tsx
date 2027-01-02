@@ -61,6 +61,8 @@ interface VirtualInterfacesProps<V extends InterfaceOptions> {
   type: VirtualInterfaceType<V>
   /** Shown between the state and the addresses. */
   columns?: Column<Named<V>>[]
+  /** What "Up" means for this type, if it says little. */
+  stateHelp?: string
   /** The colors of "Up" and "Down", if they aren't green and red. */
   stateColor?: (name: string, up: boolean) => string
   /** What the state means for this type, if "Up" and "Down" don't say it.
@@ -75,6 +77,7 @@ interface VirtualInterfacesProps<V extends InterfaceOptions> {
 export default function VirtualInterfaces<V extends InterfaceOptions>({
   type,
   columns = [],
+  stateHelp,
   stateColor = (_, up) => (up ? 'green' : 'red'),
   describeState = ({ name }, up) => ({ label: up ? 'Up' : 'Down', color: stateColor(name, up) }),
   missingState,
@@ -135,6 +138,7 @@ export default function VirtualInterfaces<V extends InterfaceOptions>({
     // Those that only connect others inside VPP aren't in the live state.
     (has('addresses') || !noTraffic) && {
       label: 'State',
+      help: stateHelp,
       render: ({ name }: Named<V>) => {
         const iface = liveOf(name)
         const isMissing = !iface && live.data && !isOutdated && isActive(name)
@@ -168,7 +172,6 @@ export default function VirtualInterfaces<V extends InterfaceOptions>({
       },
       mono: true,
     },
-    !only && has('vrf') && { label: 'VRF', render: ({ vrf }: Named<V>) => vrf, mono: true },
     { label: 'Description', render: ({ description }: Named<V>) => description },
   ].filter((column) => column !== false)
 
@@ -186,7 +189,16 @@ export default function VirtualInterfaces<V extends InterfaceOptions>({
           rows={interfaces}
           rowKey={({ name }) => name}
           columns={allColumns}
-          badges={({ disabled }) => disabled && <Badge color="gray">Disabled</Badge>}
+          badges={({ disabled, vrf }) => (
+            <>
+              {disabled && <Badge color="gray">Disabled</Badge>}
+              {!only && has('vrf') && vrf && (
+                <Badge color="gray" variant="outline" tt="none">
+                  VRF {vrf}
+                </Badge>
+              )}
+            </>
+          )}
           actions={(iface) => (
             <>
               {iface.queued !== 'deleted' && (

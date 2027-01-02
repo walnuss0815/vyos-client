@@ -25,7 +25,7 @@ const CONFIG = {
         description: 'Branch',
         parameters: { ip: { key: '••••••••' } },
       },
-      tun1: { encapsulation: 'sit', 'source-address': '192.0.2.1', remote: '198.51.100.2', disable: {} },
+      tun1: { encapsulation: 'sit', 'source-address': '192.0.2.1', remote: '198.51.100.2', vrf: 'red', disable: {} },
     },
     vti: { vti0: { address: '10.1.0.1/30' }, vti1: {} },
     loopback: { lo: {} },
@@ -90,6 +90,12 @@ it('shows tunnels with their state, and says that they are not encrypted', async
   expect(await row('tun1')).not.toHaveTextContent(/Down/)
   expect(screen.getByText(/Nothing in these tunnels is encrypted/)).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'WireGuard' })).toHaveAttribute('href', '/interfaces/wireguard')
+})
+
+it('shows the VRF of an interface next to its name', async () => {
+  renderWithProviders(<TunnelsPage />)
+  await waitFor(async () => expect(await row('tun1')).toHaveTextContent('tun1DisabledVRF red'))
+  expect(await row('tun0')).not.toHaveTextContent('VRF')
 })
 
 it('adds the tunnel of a broker', async () => {

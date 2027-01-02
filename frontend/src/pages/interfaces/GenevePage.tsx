@@ -32,12 +32,11 @@ const GENEVE: VirtualInterfaceType<GeneveValues> = {
 export default function GenevePage() {
   return (
     <>
-      <AreaHelp
-        text={`GENEVE joins networks like VXLAN. Use it if the other side, such as a hypervisor or a cloud, asks for it. ${TUNNEL_STATE_HELP}`}
-      />
+      <AreaHelp text="GENEVE joins networks like VXLAN. Use it if the other side, such as a hypervisor or a cloud, asks for it." />
       <UnencryptedWarning />
       <VirtualInterfaces
         type={GENEVE}
+        stateHelp={TUNNEL_STATE_HELP}
         columns={[
           { label: 'Network', render: ({ vni }) => vni, mono: true },
           { label: 'To', render: ({ remote }) => remote, mono: true },

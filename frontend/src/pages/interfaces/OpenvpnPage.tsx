@@ -1,4 +1,4 @@
-import { AreaHelp } from '../../components/AreaLayout'
+import { Text } from '@mantine/core'
 import VirtualInterfaces, { type VirtualInterfaceType } from '../../components/interfaces/VirtualInterfaces'
 import LoadError from '../../components/LoadError'
 import { OpenvpnFields, OpenvpnOptions } from '../../components/openvpn/OpenvpnFields'
@@ -51,12 +51,22 @@ export default function OpenvpnPage() {
 
   return (
     <>
-      <AreaHelp text="A client notices a lost server only after the keepalive time, by default 10 minutes, and says “Connected” until then. For a site-to-site tunnel, ping the other side." />
       <VirtualInterfaces
         type={OPENVPN}
+        stateHelp="A client notices a lost server only after the keepalive time, by default 10 minutes, and says “Connected” until then. For a site-to-site tunnel, ping the other side."
         columns={[
-          { label: 'Mode', render: ({ mode }) => OPENVPN_MODES[mode]?.label ?? mode },
-          { label: 'Connects', render: describe, mono: true },
+          {
+            label: 'Mode',
+            help: 'Below it what it connects: the networks and port of a server, or the servers of a client.',
+            render: (iface) => (
+              <>
+                {OPENVPN_MODES[iface.mode]?.label ?? iface.mode}
+                <Text span inherit c="dimmed" ff="monospace" fz="xs" className="block">
+                  {describe(iface)}
+                </Text>
+              </>
+            ),
+          },
         ]}
         describeState={openvpnState}
       />

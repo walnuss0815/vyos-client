@@ -1,15 +1,15 @@
-import { Badge, Button } from '@mantine/core'
+import { Badge, Button, Text } from '@mantine/core'
 import { useState, type ReactNode } from 'react'
 import { useRoutesAdvice } from '../../hooks/useRoutesAdvice'
 import {
   bgpPeerPath,
-  describePrefixes,
   filtersOf,
   inVrf,
   isInternalAs,
   isShutDown,
   shutdownEnds,
   PEER_FAMILIES,
+  prefixLines,
   sessionEnds,
   unfilteredFamilies,
   type Bgp,
@@ -71,12 +71,33 @@ export default function BgpPeerSection({
 
   function describeRemoteAs(peer: BgpPeer) {
     const inherited = groupOf(peer)?.remoteAs
-    return peer.remoteAs || (inherited ? `${inherited} (from the group)` : 'none')
+    return (
+      <>
+        {peer.remoteAs || (inherited ? `${inherited} (from the group)` : 'none')}
+        {peer.peerGroup && (
+          <Text span inherit c="dimmed" ff="monospace" fz="xs" className="block">
+            Group {peer.peerGroup}
+          </Text>
+        )}
+      </>
+    )
   }
 
+  /** The families, and below them what the neighbor has sent and got. */
   function describeFamilies(peer: BgpPeer) {
     const active = PEER_FAMILIES.filter(({ key }) => peer[key].active || groupOf(peer)?.[key].active)
-    return active.map(({ label }) => label).join(', ') || 'none'
+    const state = stateOf?.(peer.name)
+    return (
+      <>
+        {active.map(({ label }) => label).join(', ') || 'none'}
+        {state &&
+          prefixLines(state).map((line) => (
+            <Text key={line} span inherit c="dimmed" className="block">
+              {line}
+            </Text>
+          ))}
+      </>
+    )
   }
 
   function describeFilters(peer: BgpPeer) {
@@ -132,12 +153,12 @@ export default function BgpPeerSection({
     },
     ...(stateOf ? [liveColumn('State', (state) => <BgpNeighborState neighbor={state} />)] : []),
     { label: 'Remote AS', render: describeRemoteAs },
-    ...(kind === 'neighbor'
-      ? [{ label: 'Peer group', render: (peer: BgpPeer) => peer.peerGroup, mono: true } satisfies Column<BgpPeer>]
-      : []),
-    { label: 'Routes', render: describeFamilies },
+    {
+      label: 'Routes',
+      render: describeFamilies,
+      help: stateOf ? 'Below the families: the prefixes that the neighbor sent and got.' : undefined,
+    },
     { label: 'Filters', render: describeFilters, mono: true },
-    ...(stateOf ? [liveColumn('Prefixes', describePrefixes)] : []),
     { label: 'Description', render: (peer) => peer.description },
   ]
 

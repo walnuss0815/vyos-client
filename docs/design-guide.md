@@ -112,7 +112,11 @@ sources, then the list of servers, then "Settings".
 - The first column is the name. A name never breaks into two lines.
 - If a table needs more than 1536 px, it gets fewer or shorter columns.
   Example: put the MTU in the column "Link", and the peer group in
-  "Remote AS".
+  "Remote AS". Test with long values, such as IPv6 addresses and
+  descriptions, not with those of the mock router.
+- What a merged or hard column means goes into its `help`, and the value
+  that sits below another one is dimmed. Don't explain columns in the
+  help of the page.
 - Errors and drops of an interface are a badge or small text next to the
   state, not columns.
 - A table switches to the compact layout by its own width, and only where

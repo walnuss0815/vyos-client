@@ -34,12 +34,11 @@ const L2TPV3: VirtualInterfaceType<L2tpv3Values> = {
 export default function L2tpv3Page() {
   return (
     <>
-      <AreaHelp
-        text={`L2TPv3 connects two networks as if with a long cable, also to routers of other vendors. Add the interface to a bridge for that. ${TUNNEL_STATE_HELP}`}
-      />
+      <AreaHelp text="L2TPv3 connects two networks as if with a long cable, also to routers of other vendors. Add the interface to a bridge for that." />
       <UnencryptedWarning />
       <VirtualInterfaces
         type={L2TPV3}
+        stateHelp={TUNNEL_STATE_HELP}
         columns={[
           { label: 'From and to', render: ({ source, remote }) => `${source} → ${remote}`, mono: true },
           {

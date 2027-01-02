@@ -1,6 +1,6 @@
 import { Badge, Button } from '@mantine/core'
 import { useState } from 'react'
-import { AreaAction, AreaHelp } from '../../components/AreaLayout'
+import { AreaAction } from '../../components/AreaLayout'
 import CommitProblems from '../../components/CommitProblems'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
@@ -41,7 +41,12 @@ export default function InterfacesPage() {
 
   const columns: Column<QosInterface>[] = [
     { label: 'Interface', render: ({ name }) => name, compare: (a, b) => compareNames(a.name, b.name), mono: true },
-    { label: 'Incoming', render: ({ ingress }) => renderPolicy(ingress), mono: true },
+    {
+      label: 'Incoming',
+      help: 'Incoming traffic only has limiters, which drop what is too much. To shape it, redirect it to an input interface (under Interfaces) and give that one a policy.',
+      render: ({ ingress }) => renderPolicy(ingress),
+      mono: true,
+    },
     { label: 'Outgoing', render: ({ egress }) => renderPolicy(egress), mono: true },
   ]
   const addButton = <Button onClick={() => setForm({})}>Add QoS interface</Button>
@@ -49,7 +54,6 @@ export default function InterfacesPage() {
   return (
     <>
       <AreaAction>{addButton}</AreaAction>
-      <AreaHelp text="Incoming traffic only has limiters, which drop what is too much. To shape it, redirect it to an input interface (under Interfaces) and give that one a policy." />
 
       <LoadState loaded={loaded} isError={isError} error="Failed to load QoS configuration.">
         <CommitProblems problems={problems} />

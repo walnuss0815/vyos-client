@@ -26,9 +26,10 @@ export default function VtiPage() {
 
   return (
     <>
-      <AreaHelp text="Gives an IPsec tunnel an interface of its own, so that routes decide what goes through it. Add one here, then choose it in the IPsec peer. It is only up while the peer is connected." />
+      <AreaHelp text="Gives an IPsec tunnel an interface of its own, so that routes decide what goes through it. Add one here, then choose it in the IPsec peer." />
       <VirtualInterfaces
         type={VTI}
+        stateHelp="It is only up while the peer is connected."
         columns={[
           {
             label: 'Used by',
