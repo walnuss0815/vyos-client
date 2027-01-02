@@ -2,10 +2,15 @@ package api_test
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
+	"strings"
 	"testing"
+
+	"github.com/walnuss0815/vyos-client/backend/internal/vyos"
 )
 
 // accessAddresses asks as a client with this address, and these headers.
@@ -131,4 +136,59 @@ func TestAccessAddressesSaysThatTheRequestWasProxied(t *testing.T) {
 			t.Errorf("%s: clientInterface is there: %v, want it there only without a proxy", name, has)
 		}
 	}
+}
+
+// Rules of the firewall can also cut off the app from VyOS.
+func TestAccessAddressesSaysWhereTheAPIIs(t *testing.T) {
+	for apiURL, want := range map[string]struct {
+		reach string
+		port  float64
+	}{
+		"https://127.0.0.1":             {"local", 443},
+		"http://localhost:8443/":        {"local", 8443},
+		"https://[::1]:4443":            {"local", 4443},
+		"https://198.51.100.1":          {"routed", 443},
+		"http://router.example.net":     {"routed", 80},
+		"https://user:secret@192.0.2.9": {"routed", 443},
+	} {
+		e := newTestEnv(t)
+		e.login(t)
+		client, err := vyos.New(vyos.Config{BaseURL: apiURL, APIKey: "k", HTTPClient: &http.Client{Transport: refusingTransport{}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.apiServer.VyOS = client
+		body := e.accessAddresses(t, "192.0.2.7:1", nil)
+		if body["apiReach"] != want.reach || body["apiPort"] != want.port {
+			t.Errorf("%s: %v %v, want %v", apiURL, body["apiReach"], body["apiPort"], want)
+		}
+		if text, _ := json.Marshal(body); strings.Contains(string(text), "secret") || strings.Contains(string(text), "example") {
+			t.Errorf("%s: the answer has more of the URL: %s", apiURL, text)
+		}
+	}
+}
+
+func TestAccessAddressesSaysWhereTheAppListens(t *testing.T) {
+	e := newTestEnv(t)
+	e.login(t)
+	resp, err := e.client.Get(e.server.URL + "/api/access-addresses")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var body struct {
+		AppPort int `json:"appPort"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(e.server.URL, ":"+strconv.Itoa(body.AppPort)) {
+		t.Errorf("appPort = %d, want that of %s", body.AppPort, e.server.URL)
+	}
+}
+
+type refusingTransport struct{}
+
+func (refusingTransport) RoundTrip(*http.Request) (*http.Response, error) {
+	return nil, errors.New("no router in this test")
 }

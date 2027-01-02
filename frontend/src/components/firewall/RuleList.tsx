@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { hitsColumn, useRuleHits } from '../../hooks/useRuleHits'
 import { useRuleLock } from '../../hooks/useRuleLock'
+import { accessRule, type AccessRule } from '../../lib/appConnection'
 import { child } from '../../lib/configTree'
 import { parseRules, parseRulesets, rulePath, rulesetPath, rulesetTitle, type RulesetRef } from '../../lib/firewallParse'
 import { reorderRuleOps, ruleAbilities } from '../../lib/firewallRuleForm'
@@ -71,8 +72,9 @@ interface RuleListProps {
   rulesetRef: RulesetRef
   /** Whether the whole ruleset is queued for deletion. */
   deleted: boolean
-  /** Warnings if changing or deleting a rule can cut off the access to this app. */
-  lockout?: { edit: string; delete: string; renumber?: string }
+  /** Warnings if changing or deleting a rule can cut off the access to this app. `canMatch` is whether a rule can
+   * do that, if not all of them can. */
+  lockout?: { edit: string; delete: string; renumber?: string; canMatch?: (rule: AccessRule) => boolean }
   /** For policy routes: where a rule sends the traffic, if anywhere. */
   describeTarget?: (rule: FirewallRule) => ReactNode
   /** Whether what `lockout` depends on is still loading. */
@@ -265,6 +267,7 @@ export default function RuleList({ rulesetRef, deleted, lockout, describeTarget,
           if (rule.number === 'default') return
           const index = indexOf(rule)
           const target = `${name} rule ${rule.number}`
+          const warnings = lockout?.canMatch?.(accessRule(rule.raw)) === false ? undefined : lockout
           return (
             <>
               {shown.length > 1 && (
@@ -290,9 +293,9 @@ export default function RuleList({ rulesetRef, deleted, lockout, describeTarget,
                 row={rule}
                 path={rulePath(rulesetRef, rule.number)}
                 target={target}
-                warning={lockout?.delete}
+                warning={warnings?.delete}
                 // A rule that accepts can't lock anybody out, unless a policy route sends the traffic to a table or VRF.
-                enableWarning={rule.action === 'accept' && !sendsElsewhere(rule) ? undefined : lockout?.edit}
+                enableWarning={rule.action === 'accept' && !sendsElsewhere(rule) ? undefined : warnings?.edit}
                 locked={locked}
               />
               <DeleteAction
@@ -300,7 +303,7 @@ export default function RuleList({ rulesetRef, deleted, lockout, describeTarget,
                 path={rulePath(rulesetRef, rule.number)}
                 target={target}
                 disabled={locked}
-                warning={lockout?.delete}
+                warning={warnings?.delete}
               />
             </>
           )
@@ -316,6 +319,7 @@ export default function RuleList({ rulesetRef, deleted, lockout, describeTarget,
           rule={form.rule}
           rules={rules}
           warning={lockout?.edit}
+          canMatch={lockout?.canMatch}
           onClose={() => setForm(undefined)}
         />
       )}

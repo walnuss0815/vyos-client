@@ -220,6 +220,8 @@ export const handlers = [
       clientRoute: '198.18.255.0/24',
       clientGateways: [],
       clientInterface: 'mgmt0',
+      apiReach: 'local',
+      apiPort: 443,
       gateways: [],
       incomplete: false,
       proxied: false,

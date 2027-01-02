@@ -1,4 +1,4 @@
-import { Alert, Anchor, Button, Group, SimpleGrid, Stack } from '@mantine/core'
+import { Alert, Box, Anchor, Button, Group, SimpleGrid, Stack } from '@mantine/core'
 import { Link } from 'react-router-dom'
 import { AreaHelp } from '../../components/AreaLayout'
 import CheckField from '../../components/CheckField'
@@ -86,13 +86,11 @@ export default function MplsPage() {
           again, so restart the router after the commit.
         </Alert>
       )}
-      <Section
-        title="LDP"
-        help="The Label Distribution Protocol. If your firewall blocks by default, accept TCP and UDP port 646 in the ruleset input."
-      >
+      <Box mb="lg">
         <CommitProblems problems={problems} />
         <ServiceSwitch
           name="LDP"
+          help="The Label Distribution Protocol. If your firewall blocks by default, accept TCP and UDP port 646 in the ruleset input."
           path={ldpPath()}
           service={ldp}
           start={(onClose) => <LdpStartForm withMpls={mpls.interfaces} onClose={onClose} />}
@@ -176,7 +174,7 @@ export default function MplsPage() {
             </Section>
           </div>
         </ServiceSwitch>
-      </Section>
+      </Box>
       <Section title="Settings">
         <Settings mpls={mpls} />
       </Section>

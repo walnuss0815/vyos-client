@@ -29,8 +29,10 @@ export function useSafeApplyInput(initialEnabled: boolean) {
   return { enabled, setEnabled, seconds, setSeconds, valid, defaultSeconds }
 }
 
-/** The app answers after a minute at the latest, and most changes take a few seconds. */
-const LOST_AFTER_MS = 30_000
+/** Most changes take a few seconds. But the backend waits for other commits, and answers after a minute at the
+ * latest. */
+const WAITING_AFTER_MS = 30_000
+const LOST_AFTER_MS = 60_000
 
 /** Records a change that is certain to be active. */
 function record(change: Pick<ConfirmWindow, 'kind' | 'changes' | 'secretPaths'>) {
@@ -85,7 +87,7 @@ export function useCommitConfirm(inCommitBar = false) {
     undoing: owned && timeUp,
     failed: owned ? window.failed : undefined,
     secondsLeft,
-    /** Set while `apply` with Safe apply waits for so long that the connection is probably lost. */
+    /** What to say while `apply` with Safe apply waits for long: the connection can be lost. */
     unanswered,
     blockedReason:
       window === null
@@ -114,9 +116,9 @@ export function useCommitConfirm(inCommitBar = false) {
     ): Promise<'applied' | 'pending' | 'failed' | 'user-left'> => {
       const isSameUser = watchUser()
       const sentAt = Date.now()
-      const waiting =
-        requestedSeconds &&
-        setTimeout(() => setUnanswered(lostAnswerText(sentAt, requestedSeconds, false)), LOST_AFTER_MS)
+      const say = (state: 'waiting' | 'lost', after: number) =>
+        setTimeout(() => setUnanswered(lostAnswerText(sentAt, requestedSeconds ?? 0, state)), after)
+      const timers = requestedSeconds ? [say('waiting', WAITING_AFTER_MS), say('lost', LOST_AFTER_MS)] : []
       const open = (opened: Omit<ConfirmWindow, 'kind'>) => {
         const { open, abandon } = useConfirmWindowStore.getState()
         if (isSameUser()) open({ ...opened, kind: sent.kind })
@@ -141,7 +143,7 @@ export function useCommitConfirm(inCommitBar = false) {
         if (!(error instanceof ApiError) || !error.undo) {
           if (canHaveWorked(error)) invalidateConfigQueries(queryClient)
           if (!requestedSeconds || !isLostAnswer(error)) throw error
-          const lost = new ApiError(0, lostAnswerText(sentAt, requestedSeconds, true))
+          const lost = new ApiError(0, lostAnswerText(sentAt, requestedSeconds, 'failed'))
           lost.fromProxy = true
           throw lost
         }
@@ -157,7 +159,7 @@ export function useCommitConfirm(inCommitBar = false) {
         invalidateConfigQueries(queryClient)
         return 'failed'
       } finally {
-        if (waiting) clearTimeout(waiting)
+        timers.forEach(clearTimeout)
         setUnanswered(undefined)
       }
       invalidateConfigQueries(queryClient)

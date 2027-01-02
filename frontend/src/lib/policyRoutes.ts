@@ -1,3 +1,4 @@
+import { matchesInterface } from './appConnection'
 import { fieldOps } from './configOps'
 import { asArray, asString, child, childEntries, isFlagPresent } from './configTree'
 import { parseRules, rulesetPath, type RulesetRef } from './firewallParse'
@@ -82,9 +83,7 @@ export function usersOfTable(policy: unknown, table: string): string[] {
 /** Whether the interfaces of a policy (`eth1.*` stands for all VLANs of eth1) cover traffic that comes in through
  * `name`, or through what runs over it. */
 export function policyCovers(patterns: string[], name: string, interfaces: unknown): boolean {
-  const matches = (pattern: string, other: string) =>
-    pattern.endsWith('*') ? other.startsWith(pattern.slice(0, -1)) : pattern === other
-  return interfacesUnder(name, interfaces).some((other) => patterns.some((pattern) => matches(pattern, other)))
+  return interfacesUnder(name, interfaces).some((other) => patterns.some((pattern) => matchesInterface(pattern, other)))
 }
 
 export function deletePolicyWarning({ rules }: PolicyRoute): string | undefined {

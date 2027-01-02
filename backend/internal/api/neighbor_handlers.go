@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"net"
 	"net/http"
 	"net/netip"
 	"regexp"
@@ -48,6 +49,37 @@ type accessAddressesResponse struct {
 	// Proxied is whether the request says that it passed a proxy. Then the
 	// client is the proxy, and its route says nothing about the user.
 	Proxied bool `json:"proxied"`
+	// AppPort is where this app listens, which can be another port than in the
+	// address bar.
+	AppPort int `json:"appPort,omitempty"`
+	// APIReach and APIPort are where the API of VyOS is for this app, without its
+	// host: see reachOf.
+	APIReach string `json:"apiReach"`
+	APIPort  int    `json:"apiPort"`
+}
+
+const (
+	// reachLocal is this host: with the network of the host, the router itself.
+	reachLocal = "local"
+	// reachLink is a network of this host, such as that of a container. No other
+	// router is in between.
+	reachLink = "link"
+	// reachRouted is anywhere else, or not known, such as for a name.
+	reachRouted = "routed"
+)
+
+// reachOf tells how this app gets to a host, from the addresses of its own.
+func reachOf(host string, own []net.Addr) string {
+	ip := net.ParseIP(host)
+	if host == "localhost" || ip.IsLoopback() {
+		return reachLocal
+	}
+	for _, address := range own {
+		if network, ok := address.(*net.IPNet); ok && ip != nil && network.Contains(ip) {
+			return reachLink
+		}
+	}
+	return reachRouted
 }
 
 // isProxied tells whether a proxy has touched the request. Only that the
@@ -65,6 +97,13 @@ func isProxied(r *http.Request) bool {
 // user loses this app or the router its internet access.
 func (s *Server) handleAccessAddresses(w http.ResponseWriter, r *http.Request) {
 	res := accessAddressesResponse{ClientGateways: []string{}, Gateways: []string{}, Proxied: isProxied(r)}
+	apiHost, apiPort := s.VyOS.Endpoint()
+	// Without them, the API counts as far away.
+	own, _ := net.InterfaceAddrs()
+	res.APIReach, res.APIPort = reachOf(apiHost, own), apiPort
+	if local, ok := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr); ok {
+		res.AppPort = local.Port
+	}
 	var wg sync.WaitGroup
 	var gatewaysErr, routeErr error
 	wg.Go(func() {

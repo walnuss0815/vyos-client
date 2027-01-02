@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useIsSince } from '../../hooks/useIsSince'
 import { useRouterOptions } from '../../hooks/useRouterOptions'
 import { useRulesetNames } from '../../hooks/useRulesetNames'
+import { accessRule, type AccessRule } from '../../lib/appConnection'
 import { descriptionError, domainError, ipAddressError, ipv4Error, macError, portListError } from '../../lib/fieldChecks'
 import { isIpv6Match, isMacAddress } from '../../lib/firewallGroupForm'
 import { rulePath, rulesetTitle, type RulesetRef } from '../../lib/firewallParse'
@@ -63,11 +64,13 @@ interface RuleFormProps {
   rules: Queued<FirewallRule>[]
   /** Warns that the rule can cut off the access to this app. */
   warning?: string
+  /** Whether a rule can do that, before or after the change. Without it, all of them can. */
+  canMatch?: (rule: AccessRule) => boolean
   onClose: () => void
 }
 
 /** The drawer to add or edit a rule of the firewall or of a policy route. */
-export default function RuleForm({ rulesetRef, rule, rules, warning, onClose }: RuleFormProps) {
+export default function RuleForm({ rulesetRef, rule, rules, warning, canMatch, onClose }: RuleFormProps) {
   const [ruleNumber, setRuleNumber] = useState(rule?.number ?? nextRuleNumber(rules))
   const [values, setValues] = useState(rule ? ruleToFormValues(rule) : blankRuleFormValues())
   const jumpTargets = useRulesetNames(rulesetRef.family).filter(
@@ -76,6 +79,7 @@ export default function RuleForm({ rulesetRef, rule, rules, warning, onClose }: 
 
   const { family } = rulesetRef
   const number = ruleNumber.trim()
+  const warns = !canMatch || canMatch(values) || (!!rule && canMatch(accessRule(rule.raw)))
   const name = `${rulesetTitle(rulesetRef)} rule ${number}`
   const path = rulePath(rulesetRef, number)
   const ops = ruleFormToOps(path, family, rule?.raw, values)
@@ -139,7 +143,7 @@ export default function RuleForm({ rulesetRef, rule, rules, warning, onClose }: 
     >
       {(submitted) => (
         <Stack gap="sm">
-          {warning && (
+          {warning && warns && (
             <Alert color="yellow" py="xs">
               {warning}
             </Alert>

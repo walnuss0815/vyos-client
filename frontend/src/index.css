@@ -110,6 +110,12 @@ body {
   display: none;
 }
 
+/* A badge would cut off its text before the table gets too wide, and DataTable measures
+ * that to find its layout. */
+td .mantine-Badge-root {
+  min-width: max-content;
+}
+
 /* Borders of fields have 3:1 against their surroundings. The states that carry meaning
  * (error, checked, disabled) keep their own. */
 .mantine-Input-wrapper[data-variant='default']:not([data-error], [data-success]) {

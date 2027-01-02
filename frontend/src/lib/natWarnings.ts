@@ -1,9 +1,15 @@
 import { addressBar } from './addressBar'
+import type { AppConnection } from './appConnection'
 import { isInIpv4Network, isIpv4InRange } from './ipv4'
 import { isInIpv6Network } from './ipv6'
 import { natKind } from './natParse'
 import { ruleToFormValues, type NATRuleFormValues } from './natRuleForm'
 import type { NATRule, NATRuleKind } from './natTypes'
+
+/** `comesThrough` is missing if it isn't known which interface the user comes in through, and `ports` if only
+ * the one of the address bar is known. */
+type AppLocation = Pick<Location, 'hostname' | 'port'> &
+  Partial<Pick<Location, 'protocol'> & Pick<AppConnection, 'comesThrough' | 'ports'>>
 
 /** What a rule would do that is hardly meant, although VyOS accepts it.
  * `location` is the address of this app in the browser, and `isOld` whether VyOS
@@ -11,7 +17,7 @@ import type { NATRule, NATRuleKind } from './natTypes'
 export function natWarnings(
   kind: NATRuleKind,
   values: NATRuleFormValues,
-  location: Pick<Location, 'hostname' | 'port'>,
+  location: AppLocation,
   isOld: boolean,
 ): string[] {
   const { source, destination, disabled, exclude, interfaceName } = values
@@ -55,7 +61,7 @@ const LOCKOUTS = ['If you reach this app over', 'Without an outbound interface',
 export const isNatLockout = (warning: string) => LOCKOUTS.some((start) => warning.startsWith(start))
 
 /** Whether the rule sends the connection to this app somewhere, or keeps it away from the rules after it. */
-export function carriesApp(kind: NATRuleKind, values: NATRuleFormValues, location: Pick<Location, 'hostname' | 'port'>) {
+export function carriesApp(kind: NATRuleKind, values: NATRuleFormValues, location: AppLocation) {
   const { isIpv6, side } = natKind(kind)
   return (
     side === 'destination' && !values.disabled && (values.exclude || translates(values)) && canCatchApp(isIpv6, values, location)
@@ -64,7 +70,12 @@ export function carriesApp(kind: NATRuleKind, values: NATRuleFormValues, locatio
 
 /** Whether the external address of a static rule is the one that the user reached this app with. With a name
  * or a tunnel, it can be any of them. */
-export function staticCarriesApp(destinationAddress: string | undefined, location: Pick<Location, 'hostname'>) {
+export function staticCarriesApp(
+  destinationAddress: string | undefined,
+  location: Omit<AppLocation, 'port'>,
+  interfaceName = '',
+) {
+  if (location.comesThrough?.(interfaceName, '') === false) return false
   const bar = addressBar(location.hostname)
   if (bar.kind !== 'address') return true
   if (bar.address.includes(':')) return false
@@ -80,7 +91,7 @@ export const cutsWarning = (verb: string, exclude: boolean) =>
 
 /** What the buttons of a row ask before they queue something. The form asks the
  * same, see natWarnings. */
-export function natQuestions(kind: NATRuleKind, rule: NATRule, location: Pick<Location, 'hostname' | 'port'>) {
+export function natQuestions(kind: NATRuleKind, rule: NATRule, location: AppLocation) {
   const values = ruleToFormValues(rule)
   const cuts = (verb: string) => (carriesApp(kind, values, location) ? cutsWarning(verb, values.exclude) : undefined)
   return {
@@ -110,17 +121,20 @@ function balanceWarning(values: NATRuleFormValues, isOld: boolean) {
 
 /** The port of this app in the browser.
  * shortcut: a tunnel can use another port on the router, ask about all ports if that locks somebody out. */
-export const appPort = ({ port }: Pick<Location, 'port'>) => Number(port || 443)
+export const appPort = ({ port, protocol }: Pick<Location, 'port'> & Partial<Pick<Location, 'protocol'>>) =>
+  Number(port || (protocol === 'http:' ? 80 : 443))
 
 /** Whether a destination rule can match the connection to this app. Groups
  * and names of hosts can stand for any address, so they count. */
 function canCatchApp(
   isIpv6: boolean,
-  { protocol, destination }: NATRuleFormValues,
-  location: Pick<Location, 'hostname' | 'port'>,
+  { protocol, destination, interfaceName, interfaceGroup }: NATRuleFormValues,
+  location: AppLocation,
 ) {
+  if (location.comesThrough?.(interfaceName, interfaceGroup) === false) return false
   if (!['', 'all', 'tcp', 'tcp_udp', '6'].includes(protocol.trim())) return false
-  if (destination.port.trim() && !matchesPort(destination.port.trim(), appPort(location))) return false
+  const ports = (location.ports ?? [appPort(location)]).map((port): PortRange => [port, port])
+  if (destination.port.trim() && !matchesPorts(destination.port.trim(), ports)) return false
 
   const bar = addressBar(location.hostname)
   if (bar.kind !== 'address') return true
@@ -135,18 +149,25 @@ function canCatchApp(
   return (end ? isIpv4InRange(host, start, end) : isInNetwork(host, network)) !== address.startsWith('!')
 }
 
-/** Whether a list of ports as VyOS writes it contains `port`. The numbers of
- * other names than these are only known on the router. */
-function matchesPort(list: string, port: number): boolean {
+/** From and to, both included. */
+export type PortRange = [number, number]
+
+/** Whether a list of ports as VyOS writes it has at least one port of `ranges`. The numbers of
+ * other names than these are only known on the router, so they count. */
+export function matchesPorts(list: string, ranges: PortRange[]): boolean {
   const names: Record<string, number> = { http: 80, https: 443 }
-  const isListed = list
+  const toNumber = (text: string) => names[text] ?? Number(text)
+  const parts = list
     .replace(/^!/, '')
     .split(',')
-    .some((part) => {
-      const [from, to = from] = part.split('-').map((end) => names[end] ?? Number(end))
-      return port >= from && port <= to
-    })
-  return isListed !== list.startsWith('!')
+    // A name can contain a hyphen too.
+    .map((part) => (/^\d+-\d+$/.test(part) ? part.split('-').map(Number) : [toNumber(part), toNumber(part)]))
+  if (parts.flat().some(Number.isNaN)) return true
+  return ranges.some(([first, last]) =>
+    list.startsWith('!')
+      ? !parts.some(([from, to]) => from <= first && to >= last)
+      : parts.some(([from, to]) => from <= last && to >= first),
+  )
 }
 
 function prefixLength(text: string): number | undefined {

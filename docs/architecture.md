@@ -242,8 +242,9 @@ image. The answers are in memory for 15 minutes, at most 1000 of them. Without a
 as from a script, each request counts. A change with an ID also goes on if the browser goes
 away while it waits for another commit.
 
-If no answer to a change with Safe apply comes for 30 seconds, the page says that the
-connection is probably lost, and when VyOS undoes the change.
+If no answer to a change with Safe apply comes for 30 seconds, the page says so, and when VyOS
+undoes the change. After a minute, which is longer than the backend takes, it says that the
+connection is probably lost.
 
 Commits of others aren't covered: on the command line, by other clients of the API, and what
 VyOS itself does at the end of a Safe apply or after it has answered to a change of
@@ -1775,6 +1776,25 @@ either. The frontend uses both the interface that the address bar names (if the 
 and `clientInterface`: the first is the way to the router, the second the way back. If
 `clientInterface` is missing, the buttons to disable or delete any interface that the address bar doesn't
 name ask a general question, and forms have a yellow line.
+
+Rules of the firewall and of NAT only ask if they can see the connection of the user
+(`frontend/src/lib/appConnection.ts`): by protocol, port and inbound interface. They only ask nothing if
+it is certain that the rule can't matter, and no other condition is a reason for that. For the
+firewall, this counts too:
+
+- The connection of this app to VyOS. `apiReach` says where that is: `local` for a loopback
+  address, so only rules for `lo` can cut it off; `link` for an address in a network of the app's host,
+  such as that of a container; `routed` for all else. The last two can come through any interface.
+- Routing protocols, ICMP, VRRP and tunnels if other routers can be between the router and the user,
+  which `clientGateways` tells for IPv4, or between the app and VyOS.
+- VRRP if the address in the address bar can be one of a group: without it, two routers
+  have that address.
+- DHCP on the interface of the user, and for IPv6 neighbor discovery and DHCPv6 on all of them.
+- DNS if the address bar has a name.
+
+If the user comes through a VPN, or it isn't known through what, every rule asks. Groups of interfaces
+count as they are on the router and as they are in the queue. `appPort` is the port that the app
+listens on, which a NAT rule can lead another one to.
 
 ## OSPF: what FRR does with the options
 

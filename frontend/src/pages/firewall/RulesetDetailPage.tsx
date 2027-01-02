@@ -7,7 +7,9 @@ import RulesetFields from '../../components/firewall/RulesetFields'
 import LoadState from '../../components/LoadState'
 import Section from '../../components/Section'
 import SettingsForm from '../../components/SettingsForm'
+import { useAppConnection } from '../../hooks/useAppConnection'
 import { parseRulesetRows, useFirewallConfig } from '../../hooks/useFirewallConfig'
+import { canAffectAccess } from '../../lib/appConnection'
 import { missingGroupProblems } from '../../lib/firewallGroupUses'
 import { RULESET_KINDS, rulesetPath, rulesetTitle, type RulesetRef } from '../../lib/firewallParse'
 import {
@@ -67,6 +69,7 @@ function RulesetPage({ rulesetRef }: { rulesetRef: RulesetRef }) {
   const { committed } = node((firewall) => ({ ruleset: parseRulesetRows(firewall).find(isThis) }), rulesetPath(rulesetRef))
   const users = kind === 'custom' ? rulesetUsers(after, rulesetRef) : []
   const guards = guardsRouter(after, rulesetRef)
+  const { app, loading } = useAppConnection()
   const untracked = untrackedStates(after, rulesetRef)
   // VyOS always has the base chains, so there is only something to restore.
   const hasOwnNode = kind === 'custom' || ruleset?.queued === 'deleted'
@@ -109,7 +112,7 @@ function RulesetPage({ rulesetRef }: { rulesetRef: RulesetRef }) {
                 this point: invalid matches all traffic, and the other states none.
               </Alert>
             )}
-            <RuleList rulesetRef={rulesetRef} deleted={row.queued === 'deleted'} lockout={guards ? LOCKOUT : undefined} />
+            <RuleList rulesetRef={rulesetRef} deleted={row.queued === 'deleted'} lockout={guards ? { ...LOCKOUT, canMatch: (rule) => canAffectAccess(rule, rulesetRef, app) } : undefined} loading={guards && loading} />
             <Section title="Settings">
               <SettingsForm
                 target={rulesetTitle(rulesetRef)}
