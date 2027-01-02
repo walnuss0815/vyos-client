@@ -240,10 +240,10 @@ tabs and users together, in the order of their arrival:
   backend waits for the answer in any case, but the browser's request ends at once.
 - A change and the reads around it share one limit of 55 seconds (`withChangeTimeout`), so
   that the browser gets an answer before the server closes the connection.
-  Every GET, the login and the POSTs that only read (`readingPosts`) have the same
-  limit (`withReadTimeout`), because a read of several requests, each with up to 30
-  seconds, would end in a closed connection. Installs, pulls, ping and traceroute
-  have limits of their own.
+  Every GET, the login and the POSTs that read with several requests (`readingPosts`, such
+  as a backup or the reveal of a secret) have the same limit (`withReadTimeout`), because
+  these requests, each with up to 30 seconds, would end in a closed connection. Installs,
+  pulls, ping and traceroute have limits of their own.
 - After 2 minutes, others go on during the commit. By then, VyOS runs it in a process of
   its own.
 
@@ -263,8 +263,9 @@ connection is probably lost.
 
 While a change waits for its confirmation, the backend refuses every other commit, import,
 rollback and restore, and a new default image, with a 409 that says what to wait for
-(`RefuseUnconfirmed` in `confirmtimer.go`). The queue of the page stays as it is. VyOS itself
-only rejects a second commit with a timer, after applying it on 2025.11 to 2026.03. Any other
+(`RefuseUnconfirmed` in `confirmtimer.go`). The same applies to a save, which would make the
+unconfirmed change permanent. The queue of the page stays as it is. VyOS itself only
+rejects a second commit with a timer, after applying it on 2025.11 to 2026.03. Any other
 commit is accepted, and when the time is up:
 
 - With `reboot`, both are lost, or neither if the second user has saved.
@@ -280,7 +281,8 @@ How the check works:
 - After a change of `service https` with a timer, VyOS commits in the background, and the file
   comes later. Until it does, or for 2 minutes, the app remembers that.
 - If VyOS can't show the file, or not within 10 seconds, the change goes on. Otherwise such a
-  router could never be changed again.
+  router could never be changed again. A save fails instead, because
+  it could make an unconfirmed change permanent.
 - Confirming never waits and is open to every user, as before.
 
 Commits of others aren't covered: on the command line, by other clients of the API, and what

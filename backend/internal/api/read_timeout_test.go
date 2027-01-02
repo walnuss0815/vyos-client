@@ -26,6 +26,19 @@ func TestReads_EndWithAnErrorInTime(t *testing.T) {
 	}
 }
 
+// Some reads are a POST, because they need the password.
+func TestBackup_EndsWithAnErrorInTime(t *testing.T) {
+	e, _ := newBackupEnv(t)
+	e.interceptVyOS(t, "2026.11", 0, func(string) { time.Sleep(200 * time.Millisecond) })
+	t.Cleanup(api.SetChangeTimeout(400 * time.Millisecond))
+
+	started := time.Now()
+	resp, _ := e.backup(t, backupPassword)
+	if resp.StatusCode != http.StatusBadGateway || time.Since(started) > 550*time.Millisecond {
+		t.Errorf("status %d after %s, want 502 after 400ms", resp.StatusCode, time.Since(started))
+	}
+}
+
 // Those that wait for longer have their own limits.
 func TestDiagnostics_KeepTheirOwnLimit(t *testing.T) {
 	t.Cleanup(api.SetChangeTimeout(200 * time.Millisecond))

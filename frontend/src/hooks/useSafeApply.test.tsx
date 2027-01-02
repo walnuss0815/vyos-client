@@ -9,6 +9,7 @@ import { RestoreRevisionDialog } from '../components/system/RevisionDialogs'
 import PowerPage from '../pages/system/PowerPage'
 import { useConfigVersionStore } from '../store/configVersion'
 import { useConfirmWindowStore, type ConfirmWindow } from '../store/confirmWindow'
+import { useLostChangeStore } from '../store/lostChange'
 import { usePendingChangesStore } from '../store/pendingChanges'
 import { useUnsavedCommitStore } from '../store/unsavedCommit'
 import { server } from '../test/mocks/server'
@@ -27,6 +28,7 @@ beforeEach(() => {
   usePendingChangesStore.setState({ changes: [], droppedSecretPaths: [] })
   useUnsavedCommitStore.setState({ committedChanges: [] })
   useConfirmWindowStore.setState({ window: null })
+  useLostChangeStore.setState({ lost: null })
   sessionStorage.clear()
   localStorage.clear()
   const pending = () => HttpResponse.json({ pendingConfirm: true, confirmSeconds: 60 })

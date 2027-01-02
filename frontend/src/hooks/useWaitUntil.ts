@@ -5,9 +5,9 @@ const POLL_MS = 2_000
 const REQUEST_TIMEOUT_MS = 10_000
 
 /** Gives a request a time limit: while something restarts, one can hang. */
-export async function withTimeLimit<T>(request: (signal: AbortSignal) => Promise<T>): Promise<T> {
+export async function withTimeLimit<T>(request: (signal: AbortSignal) => Promise<T>, limitMs = REQUEST_TIMEOUT_MS): Promise<T> {
   const limit = new AbortController()
-  const timeout = setTimeout(() => limit.abort(), REQUEST_TIMEOUT_MS)
+  const timeout = setTimeout(() => limit.abort(), limitMs)
   try {
     return await request(limit.signal)
   } finally {

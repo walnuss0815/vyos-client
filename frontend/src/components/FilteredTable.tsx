@@ -1,5 +1,6 @@
 import { Stack, Text, type TableTrProps } from '@mantine/core'
 import { useState, type ReactNode } from 'react'
+import { onEnter } from '../lib/onEnter'
 import type { Queued } from '../lib/queuedRows'
 import DataTable, { type Column } from './DataTable'
 import TextField from './TextField'
@@ -40,6 +41,8 @@ export default function FilteredTable<T>({ rows, filterBy, filterPlaceholder, fi
           placeholder={filterPlaceholder}
           value={filter}
           onChange={setFilter}
+          // In a form, Enter would submit that.
+          onKeyDown={onEnter(() => {})}
           maw={400}
         />
       )}

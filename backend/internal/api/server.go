@@ -330,10 +330,17 @@ func withChangeTimeout(h http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// readingPosts are the requests that only read, or sign in, and aren't GET.
-// The others, such as installs, pulls, ping and traceroute, have limits of
-// their own.
-var readingPosts = []string{"/api/auth/login", "/api/diagnostics/connections", "/api/nat/translations"}
+// readingPosts are the requests that aren't GET, but sign in or only read, and
+// ask VyOS several times for that. The others have limits of their own, such as
+// installs, pulls, ping and traceroute, or ask only once.
+var readingPosts = []string{
+	"/api/auth/login",
+	"/api/config/backup",
+	"/api/config/reveal",
+	"/api/diagnostics/connections",
+	"/api/nat/translations",
+	"/api/pki/export",
+}
 
 // withReadTimeout gives a read one limit for everything that it asks VyOS for,
 // as changeTimeout does for a change. Otherwise several requests in a row, each

@@ -505,7 +505,7 @@ func (s *Server) handleSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	err := s.VyOS.ConfigFileSave(r.Context(), "")
-	if errors.Is(err, vyos.ErrConfirmPending) {
+	if errors.Is(err, vyos.ErrUnconfirmed) {
 		writeError(w, http.StatusConflict, "A change with Safe apply waits for its confirmation, so nothing was saved. Confirm it, or wait until VyOS has undone it. Then save.")
 		return
 	}
@@ -644,11 +644,7 @@ func (s *Server) vyosError(action string, err error) (status int, message string
 	if !ok {
 		if timedOut(err) && configWriteActions[action] {
 			s.Logger.Warn("vyos api call timed out", "action", action, "error", err)
-			msg := "VyOS did not answer in time; the change may still have been applied. Reload before retrying, then Save."
-			if action == "saving configuration" {
-				msg = "VyOS did not answer in time; the configuration may still have been saved. Reload before retrying."
-			}
-			return http.StatusGatewayTimeout, msg
+			return http.StatusGatewayTimeout, "VyOS did not answer in time, but " + afterTimeout(action)
 		}
 		s.Logger.Error("vyos api call failed", "action", action, "error", err)
 		return http.StatusBadGateway, "failed " + action
@@ -672,6 +668,22 @@ func (s *Server) vyosError(action string, err error) (status int, message string
 	default:
 		s.Logger.Error("vyos api call failed", "action", action, "error", answer, "status", apiErr.StatusCode)
 		return http.StatusBadGateway, "failed " + action
+	}
+}
+
+// afterTimeout says what can have happened, and what to do. Nothing but the page
+// knows that a change may still come, so a reload would unlock the lists of rules.
+func afterTimeout(action string) string {
+	switch action {
+	case "applying configuration":
+		// The page only waits for a change that has left the queue, see useLostChange.ts.
+		return "the change may still be applied. Don't commit it again: discard it from the queue, and the page shows what the router has once VyOS is done, after 3 minutes at the latest. Don't reload the page until then. If the change is missing, make it again. Then save."
+	case "confirming configuration":
+		return "the change may still have been confirmed. Try again before the time is up."
+	case "saving configuration":
+		return "the configuration may still have been saved. Save again to be sure."
+	default:
+		return "the change may still be applied. The page shows it once VyOS is done, after 3 minutes at the latest. Don't reload the page or try again until then. Then save."
 	}
 }
 
