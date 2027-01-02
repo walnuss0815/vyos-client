@@ -148,7 +148,7 @@ func (s *Server) Routes() http.Handler {
 	// Authenticated (session cookie required); state-changing methods
 	// additionally require a matching CSRF token.
 	authed := func(h http.HandlerFunc) http.Handler {
-		return auth.RequireSession(s.Sessions, s.CookiesSecure)(auth.RequireCSRF(h))
+		return auth.RequireSession(s.Sessions, s.CookiesSecure)(noteUser(auth.RequireCSRF(h)))
 	}
 	// Same as authed, plus a per-user rate limit (s.CommitLimiter) -
 	// used only for the routes that trigger a real VyOS commit
@@ -346,18 +346,36 @@ func withReadTimeout(next http.Handler) http.Handler {
 	})
 }
 
+type loggedUserKey struct{}
+
+// noteUser tells requestLogger who is signed in.
+func noteUser(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if user, ok := r.Context().Value(loggedUserKey{}).(*string); ok {
+			*user, _ = auth.UserFromContext(r.Context())
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// requestLogger logs each request, and who it is from unless it only reads.
 func requestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
 			rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
-			next.ServeHTTP(rec, r)
-			logger.Info("request",
+			var user string
+			next.ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), loggedUserKey{}, &user)))
+			attrs := []any{
 				"method", r.Method,
 				"path", r.URL.Path,
 				"status", rec.status,
 				"duration_ms", time.Since(start).Milliseconds(),
-			)
+			}
+			if r.Method != http.MethodGet {
+				attrs = append(attrs, "address", clientAddress(r), "user", user)
+			}
+			logger.Info("request", attrs...)
 		})
 	}
 }

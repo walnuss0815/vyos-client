@@ -36,6 +36,16 @@ type loginResponse struct {
 	StaticLogin bool `json:"staticLogin,omitempty"`
 }
 
+// clientAddress is the address of the connecting peer for the log, which can be
+// a proxy, see sourceKey.
+func clientAddress(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
 // sourceKey extracts a rate-limiting key for the request, preferring
 // the connecting peer's address. In host-networking deployments (this
 // app's recommended default) the peer address is the real client, not
@@ -44,10 +54,7 @@ type loginResponse struct {
 // addresses are reduced to their /64, since a single host typically
 // controls a whole /64 and could otherwise rotate through addresses.
 func sourceKey(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
+	host := clientAddress(r)
 	ip := net.ParseIP(host)
 	if ip == nil {
 		return host
@@ -61,13 +68,17 @@ func sourceKey(r *http.Request) string {
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	var req loginRequest
 	if err := decodeJSONUpTo(maxLoginBodyBytes, w, r, &req); err != nil {
+		s.logFailedLogin(r, "", nil)
 		writeError(w, http.StatusBadRequest, "malformed request")
 		return
 	}
+	var result error
 	verify := func(ctx context.Context, sourceKey, username, password string) error {
-		return s.Verifier.VerifyLogin(ctx, sourceKey, username, password, req.OTPCode)
+		result = s.Verifier.VerifyLogin(ctx, sourceKey, username, password, req.OTPCode)
+		return result
 	}
 	if !s.verifyCredentials(w, r, req.Username, req.Password, http.StatusUnauthorized, "invalid credentials", verify) {
+		s.logFailedLogin(r, req.Username, result)
 		return
 	}
 
@@ -83,7 +94,30 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	s.Logger.Info("signed in", "address", clientAddress(r), "user", req.Username)
 	writeJSON(w, http.StatusOK, loginResponse{User: req.Username, StaticLogin: s.StaticLogin})
+}
+
+// logFailedLogin only logs the name if the password was right. Otherwise, it
+// can be a password that was typed into the wrong field. Without an error, the
+// password wasn't checked: there were too many failed logins before, or
+// something is missing. The status in the log of requests tells which.
+func (s *Server) logFailedLogin(r *http.Request, username string, err error) {
+	address := clientAddress(r)
+	switch {
+	case errors.Is(err, auth.ErrOTPRequired):
+		s.Logger.Info("login waits for the one-time code", "address", address, "user", username)
+	case errors.Is(err, auth.ErrOTPWrong):
+		s.Logger.Warn("login failed", "address", address, "user", username, "reason", "wrong one-time code")
+	case errors.Is(err, auth.ErrOTPUsed):
+		s.Logger.Warn("login failed", "address", address, "user", username, "reason", "one-time code already used")
+	case errors.Is(err, auth.ErrInvalidCredentials):
+		s.Logger.Warn("login failed", "address", address, "reason", "wrong user name or password")
+	case errors.Is(err, auth.ErrAuthBackendUnavailable):
+		s.Logger.Warn("login failed", "address", address, "reason", "VyOS can't be asked")
+	default:
+		s.Logger.Warn("login failed", "address", address, "reason", "not checked")
+	}
 }
 
 // verifyPassword checks a password with everything that protects the login:
