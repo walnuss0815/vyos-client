@@ -1,5 +1,79 @@
 # Changelog
 
+## [3.2.0](https://github.com/walnuss0815/vyos-client/compare/v3.1.0...v3.2.0) (2027-01-02)
+
+
+### Features
+
+* add a version file for VyOS Stream ([33653ad](https://github.com/walnuss0815/vyos-client/commit/33653ad1ad7346353d372eda23b0a4805b20d3e9))
+* keep the running VyOS after an install ([fa71b5d](https://github.com/walnuss0815/vyos-client/commit/fa71b5dc7728ea7bd9c9b32b6af0d2ccf008f345))
+* **ui:** choose Rolling, Stream or an own file ([b989768](https://github.com/walnuss0815/vyos-client/commit/b989768f95c07f8932a35b6cb7fb98d08fe41476))
+* **ui:** follow the design guide in shared parts ([696d084](https://github.com/walnuss0815/vyos-client/commit/696d084ed6087e61a93ae5c14cfe80c42776f084))
+* **ui:** lead through an update of VyOS ([ac59965](https://github.com/walnuss0815/vyos-client/commit/ac59965ac80c456db801447730abf44b608751e4))
+* **ui:** let tables pick their layout by width ([12fb4b0](https://github.com/walnuss0815/vyos-client/commit/12fb4b0261bb0c91b8d594859a4d9f300cfd2657))
+* **ui:** merge columns of the widest tables ([565f0b8](https://github.com/walnuss0815/vyos-client/commit/565f0b8b4e36ceab7d6b2185a7e7b5d0a3e18626))
+* **ui:** scroll from the search to a policy list ([72b16cf](https://github.com/walnuss0815/vyos-client/commit/72b16cf6af875487ae04d34fed81403b53e2362d))
+* **ui:** show all pages of an area as tabs ([6e9e483](https://github.com/walnuss0815/vyos-client/commit/6e9e483626fd939020a2915d603c00307e33bc91))
+* **ui:** show interfaces by the design guide ([1f8dd55](https://github.com/walnuss0815/vyos-client/commit/1f8dd55e88b42bc9a78614637e7a807de3762fac))
+* **ui:** show protocols by the design guide ([974c869](https://github.com/walnuss0815/vyos-client/commit/974c869333a1a0f2c5c5c41df97ebc0e295262c4))
+* **ui:** show security pages by the design guide ([5dc72b9](https://github.com/walnuss0815/vyos-client/commit/5dc72b9a49e41885bc9c186da337e16805281044))
+* **ui:** show services by the design guide ([0c72ee8](https://github.com/walnuss0815/vyos-client/commit/0c72ee841768da5dad384a2adac25351f5f8820c))
+* **ui:** show system pages by the design guide ([7ec38ab](https://github.com/walnuss0815/vyos-client/commit/7ec38abc51cd09cc1812ca5ff7dfcaf80399080b))
+
+
+### Bug Fixes
+
+* a change can't run again after a restart ([8eee8d5](https://github.com/walnuss0815/vyos-client/commit/8eee8d5827da400a8f567461a108821a58b91142))
+* a small file without a version can be merged ([6f6a8a3](https://github.com/walnuss0815/vyos-client/commit/6f6a8a3a1046ccf508fd2d48963fa31faf8a9863))
+* an old tab can't act as another user ([790ce25](https://github.com/walnuss0815/vyos-client/commit/790ce259839e17d36187a60f221f3f17a6ec4801))
+* answer a slow read before the server closes ([6e393a4](https://github.com/walnuss0815/vyos-client/commit/6e393a4a427b3ed6667e2cc1f2286ae08ea58d7d))
+* bind bridge example's UI port to the LAN ([a92cde7](https://github.com/walnuss0815/vyos-client/commit/a92cde7faa7066950ea20ba39dcba5f2361238c5))
+* check in the backend before save and reboot ([bcac11e](https://github.com/walnuss0815/vyos-client/commit/bcac11e5960649bdb18b76c3582acd950c031cc3))
+* close gaps around changes without an answer ([7eaf337](https://github.com/walnuss0815/vyos-client/commit/7eaf3377809b019369a204ac9856587bca551c39))
+* cut a log to its last lines before masking ([82fb204](https://github.com/walnuss0815/vyos-client/commit/82fb20471cf19d9f33d5df0601fc9332b49c3dcb))
+* don't ask VyOS for each system info ([7f84b56](https://github.com/walnuss0815/vyos-client/commit/7f84b5648577bf7ee7b527680c79f34ec64998b2))
+* don't limit how often a commit is confirmed ([575fd04](https://github.com/walnuss0815/vyos-client/commit/575fd0466e60d7eeb7eab792b34998dd7d85acf0))
+* don't take a busy router for a wrong password ([2f626d8](https://github.com/walnuss0815/vyos-client/commit/2f626d826e837f33edfd918e14a255d090b88aa2))
+* keep a queue that the browser can't store ([e8f919b](https://github.com/walnuss0815/vyos-client/commit/e8f919bb99a334107735140060d1e2c0b2f2ed10))
+* keep the focus when a new row is deleted ([9870da0](https://github.com/walnuss0815/vyos-client/commit/9870da0ede0e394c69f289b9392111dfec96c6f4))
+* limit what a request without a login can send ([ff4daee](https://github.com/walnuss0815/vyos-client/commit/ff4daee86bca51c5dff4ec5e358ab27debd40dde))
+* log who changes something and who signs in ([628e110](https://github.com/walnuss0815/vyos-client/commit/628e11016c3c860cc5043e11bb7ff0acde716b4e))
+* mask logins in four more addresses ([5672853](https://github.com/walnuss0815/vyos-client/commit/5672853ac46f3aa738edd6ea25f85071a485ec8a))
+* mask secrets in rollbacks and binary logs ([b657d43](https://github.com/walnuss0815/vyos-client/commit/b657d43fcafc0b4fb41d7d7a3acdfaf1512fbb29))
+* move a rule without writing all the others ([1a132e7](https://github.com/walnuss0815/vyos-client/commit/1a132e75f98b5f5bf571b9925340164f02e88b7f))
+* queue changes without HTTPS too ([c65ce09](https://github.com/walnuss0815/vyos-client/commit/c65ce09400f2f8d96305eb34e1849057ce457ca0))
+* read a big routing table with less memory ([341e7a9](https://github.com/walnuss0815/vyos-client/commit/341e7a9d51e291b05b54eee8b2a140c13c12a2cb))
+* refuse changes while another is unconfirmed ([9af1f04](https://github.com/walnuss0815/vyos-client/commit/9af1f047ac7c06b80ed88a1fd93c9ff4cee1ba3e))
+* refuse options in configuration paths ([479ae6d](https://github.com/walnuss0815/vyos-client/commit/479ae6d2b873e6d8b7f16e7b99248f031166a9b7))
+* run a change once if the browser repeats it ([cba1825](https://github.com/walnuss0815/vyos-client/commit/cba1825b371abada0a6f94473ec1082546a88ffc))
+* say what to do when a commit is too large ([43c83ee](https://github.com/walnuss0815/vyos-client/commit/43c83ee3eb309b3b7a12ee14de764762163b359e))
+* say where else the issuer of a CA is missing ([507e55f](https://github.com/walnuss0815/vyos-client/commit/507e55ffc4b3731fae26bba28bb27d00418cfa2b))
+* show the time left to keep a change ([046c909](https://github.com/walnuss0815/vyos-client/commit/046c909d7836ab620be7fb0ec0d20e2440e86254))
+* take as long for users with a locked password ([d749432](https://github.com/walnuss0815/vyos-client/commit/d7494325dd896165d4d4eb03f3ea9c28389afd75))
+* **ui:** ask about access in four more cases ([e3c36ae](https://github.com/walnuss0815/vyos-client/commit/e3c36ae27042874ac2c8af39776a721b40dbfa94))
+* **ui:** ask only where a rule can cost the access ([2f3564a](https://github.com/walnuss0815/vyos-client/commit/2f3564a90499765cabfbfa10ce43ae678793211f))
+* **ui:** hide a revealed secret after two minutes ([36a663e](https://github.com/walnuss0815/vyos-client/commit/36a663e83664651ae90a694501117398db16a499))
+* **ui:** judge the way to the user the same ([b453d22](https://github.com/walnuss0815/vyos-client/commit/b453d224450f8283ad8c672335b9de1c9e53139e))
+* **ui:** keep a secret that nothing has changed ([f728778](https://github.com/walnuss0815/vyos-client/commit/f728778de833e12e76cbb67740dd84516fb07868))
+* **ui:** keep the search alive in newer browsers ([1aecce1](https://github.com/walnuss0815/vyos-client/commit/1aecce150756e8ae93c86db3d803e838a6fcf0ee))
+* **ui:** name a lost connection at "Keep changes" ([a1ce168](https://github.com/walnuss0815/vyos-client/commit/a1ce16884dcd3f094a2ec2f3c0d310761c0706a2))
+* **ui:** say early that a live system can't update ([dea552d](https://github.com/walnuss0815/vyos-client/commit/dea552d1a130d504cee25d170f498c763c628273))
+* **ui:** say what happens if a change cuts you off ([ad0b8ed](https://github.com/walnuss0815/vyos-client/commit/ad0b8ed069622dacc21442b76d523f260c21fbcf))
+* wait for a change whose answer was lost ([dae62cd](https://github.com/walnuss0815/vyos-client/commit/dae62cd1cdc63358dcbebe71fba0a988df01ffcb))
+* warn before renumbering destination NAT ([10a537f](https://github.com/walnuss0815/vyos-client/commit/10a537f048bd9f142ebcd9ecb6603eed168340fd))
+
+
+### Performance Improvements
+
+* queue thousands of changes at once ([51ac20f](https://github.com/walnuss0815/vyos-client/commit/51ac20fb88b59ed22571373bf877edf5f43fdf40))
+* show long rule and interface lists in part ([9c4adc0](https://github.com/walnuss0815/vyos-client/commit/9c4adc0817f00552a05708ad620fd1d5913151e8))
+
+
+### Documentation
+
+* add a design guide for pages ([76c79b9](https://github.com/walnuss0815/vyos-client/commit/76c79b9ca032eca83837c3b1f8e18a75f7c13a83))
+* describe security as the code works ([756cc1e](https://github.com/walnuss0815/vyos-client/commit/756cc1e2d6888bb6b3b1bef9aa0510deb0654c15))
+
 ## [3.1.0](https://github.com/walnuss0815/vyos-client/compare/v3.0.0...v3.1.0) (2027-01-01)
 
 
