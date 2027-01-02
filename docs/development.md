@@ -149,16 +149,9 @@ See the [Makefile](../Makefile) for all available targets.
 
 ## How to build a page
 
-Follow this for every page that lists and edits configuration. Every page
-is one of these kinds:
-
-| Kind | For | Example |
-|---|---|---|
-| Table and drawer | lists of simple things | [NAT rules](../frontend/src/components/nat/NATRuleList.tsx), [Console server](../frontend/src/pages/service/ConsoleServerPage.tsx) |
-| Cards with a small table | entries with one list each, to compare | [Prefix lists](../frontend/src/components/policy/PolicySection.tsx) |
-| Table and a page per entry | entries with lists of their own | [Containers](../frontend/src/pages/container/ContainersPage.tsx) and [one container](../frontend/src/pages/container/ContainerPage.tsx) |
-| Settings form | single settings | [mDNS](../frontend/src/pages/service/MdnsPage.tsx), [TFTP](../frontend/src/pages/service/TftpPage.tsx) |
-| Live data and actions | what happens at once, without the queue | [Container images](../frontend/src/pages/container/ImagesPage.tsx) |
+This is the technical part: which parts to use and how. What a page looks
+like (kinds of pages, tabs, width, wording, warnings, states) is in the
+[design guide](design-guide.md). Read it first.
 
 A small page is one file. A bigger one is split like NAT:
 [list](../frontend/src/components/nat/NATRuleList.tsx),
@@ -180,17 +173,12 @@ in `frontend/src/components/` and describe their props themselves.
   them too. If a page shows entries of the configuration, add their paths to
   the table in [searchEntries.ts](../frontend/src/lib/searchEntries.ts):
   otherwise the search opens them in the Config Tree.
-- An area with many rare pages has a tab "More" with a `UsageList` of them.
-  They are in `MORE_PAGES` in [areaTabs.ts](../frontend/src/pages/areaTabs.ts),
-  and `MoreLayout` gives each a title and the way back
-  ([example](../frontend/src/pages/system/MorePage.tsx)).
 - `LoadState` shows the loader or the error until there is data. Don't
   return early on an error: that would throw away what is being typed.
-- `DataTable` shows the list. The first column is the name. Put a short
-  column that must come before it, like a rule number, first and mark it
-  `fixed`. States like "Disabled" are `badges`. Set a `limit` and offer a
-  filter if there can be thousands of rows
-  ([example](../frontend/src/components/RoutesTable.tsx)).
+- `DataTable` shows the list. Put a short column that must come before the
+  name, like a rule number, first and mark it `fixed`. States like "Disabled"
+  are `badges`. Set a `limit` and offer a filter if there can be thousands of
+  rows ([example](../frontend/src/components/RoutesTable.tsx)).
 - `RowAction` and `DeleteAction` are the buttons of a row. A row queued
   for deletion has no edit button. `DisableAction` disables or enables a row. If deleting it can lock the user out,
   pass a `warning` to `DeleteAction` and `EntryPage`: they then ask first.
@@ -206,9 +194,7 @@ in `frontend/src/components/` and describe their props themselves.
   delete button. Its route is below the list's, such as
   `containers/:name`. Link to it with `encodeURIComponent(name)`. Give it
   the entry's row from `rows`, or undefined if there is none. The drawer
-  that adds an entry has what VyOS needs and what most people set at once,
-  the page has everything. Both use the same components for their common
-  fields. Put the page's fields into one `SettingsForm`: with several, it
+  and the page use the same components for their common fields. Put the page's fields into one `SettingsForm`: with several, it
   is easy to queue one and forget the others. `long` keeps its buttons in
   view.
 - `ServiceSwitch` switches a service on, pauses and removes it. If VyOS
@@ -228,8 +214,7 @@ in `frontend/src/components/` and describe their props themselves.
   entries of a VRF a row of their own in
   [searchEntries.ts](../frontend/src/lib/searchEntries.ts), and name the VRF in the
   summary of what is queued.
-- `StatusPanel` shows the live state of a service, with a refresh button,
-  above its settings
+- `StatusPanel` shows the live state of a service, with a refresh button
   ([example](../frontend/src/pages/highavailability/VrrpPage.tsx)). Say in
   `notRunning` why there is nothing to show, and don't send the request if
   VyOS has no status then. See "Live state" below.
@@ -257,11 +242,10 @@ in `frontend/src/components/` and describe their props themselves.
 
 **Live state**
 
-- The live state stands next to the configuration it belongs to: as a column
-  and at the top of the entry's page
+- Where the live state goes is in the design guide. Show it as a column
+  or at the top of the entry's page
   ([example](../frontend/src/hooks/useContainerStates.ts)), or in a
-  `StatusPanel`. It never replaces the configuration. If it can't be loaded, a
-  `LoadError` says so and everything else stays usable.
+  `StatusPanel`. If it can't be loaded, a `LoadError` says so.
 - Fetch it with [useLiveState](../frontend/src/hooks/useLiveState.ts) instead
   of `useQuery`. It then refreshes with the interval that the user has chosen,
   and after each commit, rollback and import. Only what is on the screen is
@@ -306,7 +290,7 @@ in `frontend/src/components/` and describe their props themselves.
   `FormDrawer` of an entry as `numbered`.
 - `SettingsForm` is a form on the page. It keeps only what was edited, so
   don't copy its values into a state of your own.
-- Show all fields at once, no tabs. Group many fields with
+- Group many fields with
   [Fieldset](../frontend/src/components/Fieldset.tsx). Use `OptionalFieldset`
   for a group that is often empty: it starts folded.
 
@@ -365,18 +349,6 @@ version lacks one.
 - Test it with `routerHas([...])` from `testUtils.tsx`. Without it, tests see all
   fields.
 
-**Wording**
-
-- Buttons: "Add rule", "Queue changes", "Cancel". Titles: "Add source NAT
-  rule", "Edit source NAT rule 10".
-- Empty list: "No source NAT rules yet."
-- Explain only what the label doesn't say, in one or two short sentences:
-  in `hint` for a field, in the `help` of the area or section for the
-  rest. No paragraphs on the page, except for warnings about lockout, data
-  loss and security: those stay visible. Use your own words, not VyOS's
-  help texts.
-- Errors say what to do: "Enter a name."
-
 **Checks**
 
 - Checks are in [fieldChecks.ts](../frontend/src/lib/fieldChecks.ts) and
@@ -431,8 +403,8 @@ version lacks one.
   commits in 5 minutes, and all specs share them.
 - Update the lists of covered and tested options, see
   [Parity with VyOS versions](../e2e/README.md#parity-with-vyos-versions).
-- Look at the page with the demo router in light, dark and at phone width.
-  Add example data in `backend/cmd/mock-vyos/main.go`.
+- Add example data for the page in `backend/cmd/mock-vyos/main.go`, and look
+  at it as the [design guide](design-guide.md#before-you-finish) says.
 
 ## Testing
 
