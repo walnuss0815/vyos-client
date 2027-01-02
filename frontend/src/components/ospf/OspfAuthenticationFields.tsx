@@ -102,7 +102,7 @@ export default function OspfAuthenticationFields({
                     secretError(key.key, 16) ??
                     (submitted && isMissing(key.key, isSet) && 'Enter a key, or remove the entry.')
                   }
-                  hint="Up to 16 characters. The router uses a new key at once. To change it without an interruption, add the new one on all routers within the dead interval, then remove the old one."
+                  hint="Up to 16 characters. The router signs with the newest key at once: to change it without an interruption, add the new one on all routers within the dead interval, then remove the old one."
                 />
               </Stack>
             )

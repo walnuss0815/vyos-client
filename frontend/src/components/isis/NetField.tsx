@@ -1,4 +1,4 @@
-import { Button, Stack, Text } from '@mantine/core'
+import { Button, Stack } from '@mantine/core'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { identifyingAddress, netError, netFrom } from '../../lib/isisForm'
 import TextField from '../TextField'
@@ -29,11 +29,8 @@ export default function NetField({ value, onChange, submitted, base = ['protocol
         value={value}
         onChange={onChange}
         error={netError(value) ?? (submitted && !value.trim() && 'Enter a NET.')}
+        hint="Identifies this router, such as 49.0001.1920.0000.2001.00. 49.0001 is the area, the next three groups have to be unique, and 00 is always the end."
       />
-      <Text size="xs" c="dimmed">
-        It identifies this router, but is no IP address. In 49.0001.1920.0000.2001.00, 49.0001 is the area, and the next
-        three groups are the ID of the router, which no other one in the network may have. 00 is always the end.
-      </Text>
       {suggestion && !value.trim() && (
         <Button variant="default" size="compact-xs" className="self-start" onClick={() => onChange(suggestion)}>
           Use {suggestion}, made from {address}

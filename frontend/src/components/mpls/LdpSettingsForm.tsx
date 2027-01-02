@@ -156,7 +156,7 @@ function Family({ family, values: all, update: updateAll, hasField }: FormState<
             ifMissing="Until there is one, the router creates no labels."
             {...field('allocate')}
             error={numberError(values.allocate, 1, 2699) && 'Enter the number of a list, from 1 to 2699.'}
-            hint="An access list with networks. Without it, only single addresses get a label, such as the transport addresses. That is enough for VPNs."
+            hint="An access list with networks. Without it, only single addresses get a label, which is enough for VPNs."
           />
         </SimpleGrid>
         <CheckField

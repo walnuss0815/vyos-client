@@ -1,5 +1,6 @@
-import { Badge, Button, Stack, Text } from '@mantine/core'
+import { Badge, Button, Stack } from '@mantine/core'
 import { useState } from 'react'
+import { AreaAction, AreaHelp } from '../../components/AreaLayout'
 import OptionGroup from '../../components/bgp/OptionGroup'
 import CommitProblems from '../../components/CommitProblems'
 import DataTable from '../../components/DataTable'
@@ -77,10 +78,7 @@ export default function OpenfabricPage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load the OpenFabric configuration.">
-      <Text size="sm" mb="md">
-        A variant of IS-IS for data centers, where each switch at the racks (leaf) is connected to all central ones
-        (spine). A home network doesn&apos;t need it.
-      </Text>
+      <AreaHelp text="A variant of IS-IS for data centers, where each switch at the racks is connected to all central ones." />
       {openfabric.enabled && <CommitProblems problems={problems} />}
       <ServiceSwitch
         name="OpenFabric"
@@ -105,10 +103,10 @@ export default function OpenfabricPage() {
       >
         <div>
           {openfabric.committed.enabled && <IsisNeighbors protocol="openfabric" name="OpenFabric" />}
+          <AreaAction>{addButton}</AreaAction>
           <Section
             title="Domains"
-            help="Usually one is enough. Each has its own interfaces, and exchanges nothing with the others. OpenFabric speaks directly over Ethernet, not over IP, so it needs no rule in the firewall."
-            action={addButton}
+            help="Usually one is enough. Each has its own interfaces, and exchanges nothing with the others."
           >
             <EntryCards
               entries={domains}

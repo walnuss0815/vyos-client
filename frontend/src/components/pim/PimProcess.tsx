@@ -1,5 +1,5 @@
-import { Alert, Anchor, Text } from '@mantine/core'
-import { Link } from 'react-router-dom'
+import { Alert } from '@mantine/core'
+import { AreaHelp } from '../AreaLayout'
 import { useLiveState } from '../../hooks/useLiveState'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { igmpProxyConflict } from '../../lib/igmpProxyForm'
@@ -55,27 +55,9 @@ export default function PimProcess({ version }: { version: PimVersion }) {
 
   return (
     <LoadState loaded={loaded} isError={isError} error={`Failed to load the ${name} configuration.`}>
-      <Text size="sm" mb="md">
-        Carries IPv{ipv6 ? 6 : 4} multicast, such as a video that many devices watch at once, between several networks of
-        your own with several routers.{' '}
-        {ipv6 ? (
-          <>
-            IPv4 has{' '}
-            <Anchor component={Link} to="/protocols/pim" inherit>
-              a page of its own
-            </Anchor>
-            .
-          </>
-        ) : (
-          <>
-            For the TV channels of your provider (IPTV), use the{' '}
-            <Anchor component={Link} to="/protocols/igmp-proxy" inherit>
-              IGMP proxy
-            </Anchor>{' '}
-            instead: VyOS runs only one of them.
-          </>
-        )}
-      </Text>
+      <AreaHelp
+        text={`Carries IPv${ipv6 ? 6 : 4} multicast, such as a video that many devices watch at once, between networks with several routers.${ipv6 ? '' : ' For the TV channels of your provider, use the IGMP proxy.'}`}
+      />
       <CommitProblems problems={problems} />
       <ServiceSwitch
         name={name}
@@ -125,6 +107,7 @@ export default function PimProcess({ version }: { version: PimVersion }) {
               <PimInterfaceForm version={version} iface={iface} interfaces={interfaces} onClose={onClose} />
             )}
           />
+          {!ipv6 && <MulticastRoutes />}
           <Section
             title="Settings"
             help="At the rendezvous point, the senders and the receivers of a group find each other. Enter the same one on all routers: the address of one of them that all others can reach."
@@ -133,8 +116,8 @@ export default function PimProcess({ version }: { version: PimVersion }) {
           </Section>
         </div>
       </ServiceSwitch>
-      {!ipv6 && (pim.enabled || hasRoutes) && (
-        <div className={pim.enabled ? undefined : 'mt-6'}>
+      {!ipv6 && !pim.enabled && hasRoutes && (
+        <div className="mt-6">
           <MulticastRoutes />
         </div>
       )}

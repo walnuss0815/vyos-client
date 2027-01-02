@@ -101,7 +101,7 @@ test('exchanges filtered routes with a neighbor through real VyOS commits', asyn
   const groups = page.getByRole('region', { name: 'Peer groups' })
   const networks = page.getByRole('region', { name: 'Networks' })
   const summaries = page.getByRole('region', { name: 'Summaries' })
-  const redistribution = page.getByRole('region', { name: 'Redistribution, IPv4' })
+  const redistribution = page.getByRole('region', { name: 'IPv4 redistribution' })
   const form = settingsForm(page, 'BGP')
 
   await login(page)
@@ -153,10 +153,10 @@ test('exchanges filtered routes with a neighbor through real VyOS commits', asyn
   await expect(tableRow(neighbors, '2001:DB8::3')).not.toContainText('Connecting')
 
   await open(page, 'Networks')
-  drawer = await openDrawer(page, 'Add networks')
+  drawer = await openDrawer(page, 'Add network')
   await addToList(drawer, 'Prefixes', '100.64.61.0/24', '100.64.62.0/24', '2001:db8:a::/48')
   await queueDrawer(drawer)
-  drawer = await openDrawer(page, 'Add source to Redistribution, IPv4')
+  drawer = await openDrawer(page, 'Add source to IPv4 redistribution')
   const otherTable = choiceField(drawer, 'Source').getByRole('option', { name: 'another routing table' })
   await expect(otherTable).toHaveCount(hasTables ? 1 : 0)
   await choiceField(drawer, 'Source').selectOption('connected')
@@ -164,7 +164,7 @@ test('exchanges filtered routes with a neighbor through real VyOS commits', asyn
   await choiceField(drawer, 'Route map').fill('E2EMAP')
   await queueDrawer(drawer)
   if (hasTables) {
-    drawer = await openDrawer(page, 'Add source to Redistribution, IPv4')
+    drawer = await openDrawer(page, 'Add source to IPv4 redistribution')
     await choiceField(drawer, 'Source').selectOption('another routing table')
     await textField(drawer, 'Table').fill('61')
     await queueDrawer(drawer)

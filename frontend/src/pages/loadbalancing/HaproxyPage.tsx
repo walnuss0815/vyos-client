@@ -8,6 +8,7 @@ import EntryDrawer from '../../components/EntryDrawer'
 import LoadState from '../../components/LoadState'
 import Section from '../../components/Section'
 import StatusPanel from '../../components/StatusPanel'
+import { HaproxyStateBadge } from '../../components/loadbalancing/HaproxyState'
 import { HaproxyBackendMainFields } from '../../components/loadbalancing/HaproxyBackendFields'
 import { HaproxyServiceMainFields } from '../../components/loadbalancing/HaproxyServiceFields'
 import HaproxySettings from '../../components/loadbalancing/HaproxySettings'
@@ -32,12 +33,10 @@ import { compareNames } from '../../lib/sortable'
 import type { HAProxyStatusRow } from '../../lib/vyosApi'
 import { toggleDeletion } from '../../store/pendingChanges'
 
-const STATE_COLORS: Record<string, string> = { UP: 'green', OPEN: 'green', DOWN: 'red' }
-
 const statusColumns: Column<HAProxyStatusRow>[] = [
   { label: 'Name', render: (row) => row.proxyName, mono: true },
   { label: 'Part', render: (row) => PARTS[row.role] ?? `server ${row.role}` },
-  { label: 'State', render: ({ status }) => <Badge color={STATE_COLORS[status] ?? 'gray'}>{status}</Badge> },
+  { label: 'State', render: ({ status }) => <HaproxyStateBadge status={status} /> },
   { label: 'Requests per second', render: (row) => row.reqRate },
   { label: 'Response time', render: (row) => row.respTime },
   { label: 'Last change', render: (row) => row.lastChange && `${row.lastChange} ago` },
@@ -198,6 +197,7 @@ export default function HaproxyPage() {
           rows={services}
           toOps={haproxyServiceToOps}
           namePlaceholder="web"
+          nameHint="All other settings are on the page of the service, also before you commit it."
           checkName={haproxyNameError}
           onClose={close}
         >
@@ -215,6 +215,7 @@ export default function HaproxyPage() {
           rows={backends}
           toOps={haproxyBackendToOps}
           namePlaceholder="webservers"
+          nameHint="All other settings are on the page of the backend, also before you commit it."
           checkName={haproxyNameError}
           onClose={close}
         >

@@ -8,14 +8,6 @@ import TextField from './TextField'
 /** Routers can have many thousand routes. */
 const MAX_ROWS = 100
 
-const PROTOCOL_COLORS: Record<string, string> = {
-  connected: 'green',
-  static: 'blue',
-  bgp: 'yellow',
-  ospf: 'yellow',
-  ospf6: 'yellow',
-  rip: 'yellow',
-}
 
 /** A prefix can have several routes, so its place in the list is the key. */
 type Row = Route & { index: number }
@@ -34,7 +26,7 @@ const columns: Column<Row>[] = [
   },
   {
     label: 'Protocol',
-    render: ({ protocol }) => <Badge color={PROTOCOL_COLORS[protocol] ?? 'gray'}>{protocol}</Badge>,
+    render: ({ protocol }) => <Badge color="gray">{protocol}</Badge>,
     compare: (a, b) => compareStrings(a.protocol, b.protocol),
   },
   {

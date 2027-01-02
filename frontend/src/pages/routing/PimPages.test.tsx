@@ -44,7 +44,7 @@ beforeEach(() => {
 it('is switched on with an interface, and explains the rendezvous point', async () => {
   load({})
   renderWithProviders(<PimPage />)
-  expect(await screen.findByRole('link', { name: 'IGMP proxy' })).toHaveAttribute('href', '/protocols/igmp-proxy')
+  expect(await screen.findByLabelText(/use the IGMP proxy/)).toBeInTheDocument()
   expect(screen.queryByText(/There is no rendezvous point/)).not.toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Static multicast routes' })).not.toBeInTheDocument()
   await click('Switch on PIM')

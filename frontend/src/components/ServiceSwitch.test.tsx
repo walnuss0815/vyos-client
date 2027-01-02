@@ -11,7 +11,19 @@ import ServiceSwitch from './ServiceSwitch'
 const PATH = ['service', 'relay']
 const DISABLE = [...PATH, 'disable']
 
-function Page({ relay, pausable = true, needsSettings = false }: { relay?: unknown; pausable?: boolean; needsSettings?: boolean }) {
+function Page({
+  relay,
+  pausable = true,
+  needsSettings = false,
+  pauseNote,
+  pauseWarning,
+}: {
+  relay?: unknown
+  pausable?: boolean
+  needsSettings?: boolean
+  pauseNote?: string
+  pauseWarning?: string
+}) {
   const changes = usePendingChangesStore((s) => s.changes)
   const service = queuedConfig({ root: ['service'], tree: { relay }, changes }).node((tree) => {
     const node = child(tree, 'relay')
@@ -23,6 +35,8 @@ function Page({ relay, pausable = true, needsSettings = false }: { relay?: unkno
       path={PATH}
       service={service}
       warning="Clients lose their addresses."
+      pauseNote={pauseNote}
+      pauseWarning={pauseWarning}
       start={needsSettings ? (onClose) => <button onClick={onClose}>Done</button> : undefined}
     >
       Settings
@@ -77,6 +91,36 @@ describe('ServiceSwitch', () => {
       { op: 'set', path: DISABLE },
       { op: 'delete', path: DISABLE },
     ])
+  })
+
+  it('asks before it pauses if something else stops, but not before it resumes', async () => {
+    renderWithProviders(<Page relay={{}} pauseNote="The pool stops too." />)
+    await click('Pause relay')
+    const dialog = within(screen.getByRole('dialog', { name: 'Pause relay?' }))
+    expect(dialog.getByText('The pool stops too.')).toBeInTheDocument()
+    expect(dialog.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    expect(queuedOps()).toEqual([])
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Pause' }))
+    expect(queuedOps()).toEqual([{ op: 'set', path: DISABLE }])
+    expect(state().getByText('Paused')).toBeInTheDocument()
+
+    await click('Resume relay')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: DISABLE },
+      { op: 'delete', path: DISABLE },
+    ])
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('asks with a red warning before a pause that costs access, and only for that', async () => {
+    renderWithProviders(<Page relay={{}} pauseWarning="You lose access to this app." />)
+    await click('Pause relay')
+    const dialog = within(screen.getByRole('dialog', { name: 'Pause relay?' }))
+    expect(dialog.getByRole('alert')).toHaveTextContent('You lose access to this app.')
+    expect(queuedOps()).toEqual([])
+    await userEvent.click(dialog.getByRole('button', { name: 'Pause' }))
+    expect(queuedOps()).toEqual([{ op: 'set', path: DISABLE }])
   })
 
   it('offers no pause without the option', () => {

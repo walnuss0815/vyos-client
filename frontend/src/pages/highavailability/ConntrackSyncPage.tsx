@@ -1,10 +1,13 @@
-import { Paper, SimpleGrid, Stack, Table } from '@mantine/core'
+import { Paper, SimpleGrid, Stack } from '@mantine/core'
+import { AreaHelp } from '../../components/AreaLayout'
 import CheckField from '../../components/CheckField'
 import EntriesField from '../../components/EntriesField'
+import Fact from '../../components/Fact'
 import Fieldset from '../../components/Fieldset'
 import InterfaceField from '../../components/InterfaceField'
 import ListField from '../../components/ListField'
 import LoadState from '../../components/LoadState'
+import Section from '../../components/Section'
 import SelectField from '../../components/SelectField'
 import ServiceSwitch from '../../components/ServiceSwitch'
 import SettingsForm from '../../components/SettingsForm'
@@ -47,44 +50,44 @@ export default function ConntrackSyncPage() {
       isError={service.isError || ha.isError}
       error="Failed to load the high availability configuration."
     >
-      <StatusPanel
-        query={status}
-        error="Failed to load the conntrack-sync status."
-        notRunning={!isCommitted && 'Conntrack-sync is off on the router.'}
-      >
-        {(status) => <StatusTable status={status} />}
-      </StatusPanel>
+      <AreaHelp text="Copies the open connections to the other router, so that they survive if it takes over." />
       <ServiceSwitch
         name={NAME}
         path={conntrackSyncPath()}
         service={conntrackSync}
         start={(onClose) => <ConntrackSyncForm config={conntrackSync} syncGroups={syncGroups} onClose={onClose} />}
       >
-        <ConntrackSyncForm config={conntrackSync} syncGroups={syncGroups} />
+        {isCommitted && (
+          <StatusPanel query={status} error="Failed to load the conntrack-sync status.">
+            {(status) => <StatusFacts status={status} />}
+          </StatusPanel>
+        )}
+        <Section title="Settings">
+          <ConntrackSyncForm config={conntrackSync} syncGroups={syncGroups} />
+        </Section>
       </ServiceSwitch>
     </LoadState>
   )
 }
 
-function StatusTable({ status }: { status: ConntrackSyncStatus }) {
-  const rows = [
-    ['Interfaces', status.syncInterfaces.join(', ') || 'none'],
-    ['Failover', `${status.failoverMechanism}${status.syncGroup && `, sync group ${status.syncGroup}`}`],
-    ['Last change', status.lastTransition],
-    ['Expected connections', status.expectSyncProtocols.join(', ') || 'not synchronized'],
-  ]
+function StatusFacts({ status }: { status: ConntrackSyncStatus }) {
+  const query = { data: status, isError: false }
   return (
-    <Paper withBorder>
-      <Table variant="vertical" verticalSpacing={6} horizontalSpacing="sm">
-        <Table.Tbody>
-          {rows.map(([label, value]) => (
-            <Table.Tr key={label}>
-              <Table.Th w={200}>{label}</Table.Th>
-              <Table.Td>{value}</Table.Td>
-            </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
+    <Paper withBorder px="md" py="sm">
+      <SimpleGrid component="dl" cols={{ base: 1, xs: 2, md: 4 }} spacing="md" verticalSpacing="xs">
+        <Fact label="Interfaces" query={query} value={status.syncInterfaces.join(', ') || 'none'} />
+        <Fact
+          label="Failover"
+          query={query}
+          value={`${status.failoverMechanism}${status.syncGroup && `, sync group ${status.syncGroup}`}`}
+        />
+        <Fact label="Last change" query={query} value={status.lastTransition} />
+        <Fact
+          label="Expected connections"
+          query={query}
+          value={status.expectSyncProtocols.join(', ') || 'not synchronized'}
+        />
+      </SimpleGrid>
     </Paper>
   )
 }

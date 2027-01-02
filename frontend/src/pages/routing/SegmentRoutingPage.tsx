@@ -1,5 +1,6 @@
-import { Alert, Anchor, Button, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, Anchor, Button, SimpleGrid, Stack } from '@mantine/core'
 import { Link } from 'react-router-dom'
+import { AreaHelp } from '../../components/AreaLayout'
 import CheckField from '../../components/CheckField'
 import CommitProblems from '../../components/CommitProblems'
 import EntriesField from '../../components/EntriesField'
@@ -65,12 +66,6 @@ const HMAC = { drop: 'Required', ignore: 'Not checked' }
 const nameError = (name: string) =>
   /^[-_a-zA-Z0-9]+$/.test(name) ? undefined : 'Use only letters, digits, - and _.'
 
-const isisLink = (
-  <Anchor component={Link} to="/protocols/isis" inherit>
-    IS-IS
-  </Anchor>
-)
-
 export default function SegmentRoutingPage() {
   // Not only segment routing: VyOS answers for an empty node as if there was none.
   const { rows, node, loaded, isError } = useQueuedConfig('protocols')
@@ -87,19 +82,7 @@ export default function SegmentRoutingPage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load the configuration of segment routing.">
-      <Text size="sm" mb="md">
-        The first router writes the way of a packet into it, as a list of segments. Only for networks of providers and
-        data centers, a home network doesn&apos;t need it. This page has the variant with IPv6 addresses (SRv6). For the
-        one with{' '}
-        <Anchor component={Link} to="/protocols/mpls" inherit>
-          MPLS
-        </Anchor>{' '}
-        labels, add the prefixes under{' '}
-        <Anchor component={Link} to="/protocols/ospf" inherit>
-          OSPF
-        </Anchor>{' '}
-        or {isisLink}.
-      </Text>
+      <AreaHelp text="The first router writes the way of a packet into it, as a list of segments (SRv6). For the variant with MPLS labels, add the prefixes under OSPF or IS-IS." />
       <CommitProblems problems={problems} />
       <LocatorTrap locators={locators} />
       <EntryList
@@ -141,7 +124,7 @@ export default function SegmentRoutingPage() {
           rows={lists}
           path={segmentListPath}
           columns={[
-            { label: 'Name', render: ({ name }) => name, compare: (a, b) => compareNames(a.name, b.name) },
+            { label: 'Name', render: ({ name }) => name, compare: (a, b) => compareNames(a.name, b.name), mono: true },
             { label: 'Way', render: describeSegments, mono: true },
           ]}
           form={(list, onClose) => <SegmentListForm list={list} lists={lists} onClose={onClose} />}
@@ -239,7 +222,7 @@ function Locators({ locators, warning, loading, emptyParent }: LocatorsProps) {
       {query.isError && <LoadError>Failed to load the state of the locators.</LoadError>}
       <EntryList
         title="Locators"
-        help="Each router has an IPv6 network of its own for its segments. OSPF, IS-IS or a static route has to lead there."
+        help="Each router has an IPv6 network of its own for its segments, which OSPF, IS-IS or a static route has to lead to. BGP and IS-IS use a locator by its name, also in VRFs."
         area="SRv6"
         noun="locator"
         rows={locators}
@@ -251,19 +234,13 @@ function Locators({ locators, warning, loading, emptyParent }: LocatorsProps) {
         warning={warning}
         loading={loading}
         columns={[
-          { label: 'Name', render: ({ name }) => name, compare: (a, b) => compareNames(a.name, b.name) },
+          { label: 'Name', render: ({ name }) => name, compare: (a, b) => compareNames(a.name, b.name), mono: true },
           ...(isRunning ? [{ label: 'State', render: stateOf }] : []),
           { label: 'Prefix', render: ({ prefix }) => prefix, mono: true },
           { label: 'Options', render: describeLocator },
         ]}
         form={(locator, onClose) => <LocatorForm locator={locator} locators={locators} onClose={onClose} />}
       />
-      <Text size="xs" c="dimmed" mt={-16} mb="md">
-        <Anchor component={Link} to="/protocols/bgp/networks" inherit>
-          BGP
-        </Anchor>{' '}
-        and {isisLink} use a locator by its name, also in VRFs.
-      </Text>
       {(firewall.loaded || firewall.isError) && open.length > 0 && (
         <Alert color="yellow" py="xs" mb="md" title="Keep out segments from others">
           Whoever can send packets to {open.join(' or ')} can get into the VRFs behind the locator, on every interface.
@@ -329,7 +306,7 @@ function LocatorFields(form: FormState<Srv6Locator>) {
         placeholder="2001:db8:a::/48"
         {...field('prefix')}
         error={(submitted && !values.prefix.trim() && 'Enter a prefix.') || prefixError(values.prefix, true)}
-        hint="All routers share the first part, the block. The rest is the number of this router, the node. Common are /48 and /64."
+        hint="All routers share the first part, and the rest is the number of this router. Common are /48 and /64."
       />
       <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs">
         <TextField

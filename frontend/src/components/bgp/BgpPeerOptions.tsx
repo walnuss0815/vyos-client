@@ -113,7 +113,7 @@ export default function BgpPeerOptions({
             inputMode="numeric"
             {...text('ttlSecurity', 'not checked')}
             error={numberError(values.ttlSecurity, 1, 254)}
-            hint="TTL security: drops packets from farther away, which protects against forged ones. 1 for a direct neighbor. Both sides need it."
+            hint="Drops packets from farther away, which protects against forged ones. Use 1 for a direct neighbor, on both sides."
           />
           <TextField
             label="Port"
@@ -160,7 +160,7 @@ export default function BgpPeerOptions({
               inputMode="numeric"
               {...text('holdtime', 'as in the settings')}
               error={holdTimeError(values.holdtime)}
-              hint="The session ends if nothing arrives for this long. Usually three times the keepalive interval. New times apply when the session starts the next time."
+              hint="The session ends if nothing arrives for this long, usually three times the keepalive interval. Applies from the next start of the session."
             />
             <TextField
               label="Connect again after (seconds)"

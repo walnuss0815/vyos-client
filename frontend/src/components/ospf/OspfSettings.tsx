@@ -1,4 +1,4 @@
-import { Alert, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, SimpleGrid, Stack } from '@mantine/core'
 import { ipAddressError, numberError } from '../../lib/fieldChecks'
 import { fieldOf, type FormState } from '../../lib/formFields'
 import {
@@ -115,7 +115,7 @@ function General({ isIpv4, wasPassive, ...form }: Form & { isIpv4: boolean; wasP
           placeholder="automatic"
           {...field('routerId')}
           error={ipAddressError(values.routerId, 'IPv4')}
-          hint="Identifies this router, so it has to be unique in the network. It looks like an IPv4 address, but doesn't have to be one of the router. While there are neighbors, a new one only applies after the router has restarted."
+          hint="Identifies this router, so it has to be unique in the network. While there are neighbors, a new one only applies after a restart."
         />
         <TextField
           label="Reference bandwidth (Mbit/s)"
@@ -290,12 +290,10 @@ function Avoid(form: Form) {
   return (
     <OptionGroup
       legend="Keep traffic away from this router"
+      help="Other routers then only send traffic through this one if there is no other way. Its own networks stay reachable."
       values={values}
       keys={['avoid', 'avoidAfterStart', 'avoidBeforeStop']}
     >
-      <Text size="xs" c="dimmed">
-        Other routers then only send traffic through this one if there is no other way. Its own networks stay reachable.
-      </Text>
       <CheckField label="Always" {...field('avoid')} hint="For maintenance, or for a router that is only a reserve." />
       <SimpleGrid cols={COLUMNS} spacing="xs">
         <TextField
@@ -378,7 +376,7 @@ function Compatibility({ vrf, saved, ...form }: Form & { vrf: string; saved: Que
         labels={{ ibm: 'IBM', cisco: 'Cisco', shortcut: 'Shortcut', standard: 'Standard' }}
         empty="Default (Cisco)"
         {...field('abrType')}
-        hint="For a router in several areas. Cisco and IBM only announce other areas while there is a link to area 0. Standard always does."
+        hint="For a router in several areas. Cisco and IBM only announce other areas while there is a link to area 0."
       />
       <CheckField
         label="Choose external routes like old routers (RFC 1583)"

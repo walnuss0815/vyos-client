@@ -58,7 +58,7 @@ export function OverloadField(form: Form) {
     <CheckField
       label="Send no traffic through this router"
       {...checkOf(form)('overload')}
-      hint="Other routers then take another way (overload bit). Its own networks stay reachable. For maintenance, or for a router that is only connected, but not on the way."
+      hint="Other routers then take another way, for example during maintenance. Its own networks stay reachable."
     />
   )
 }

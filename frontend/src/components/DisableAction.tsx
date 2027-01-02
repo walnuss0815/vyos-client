@@ -15,6 +15,8 @@ interface DisableActionProps {
   target: string
   /** What stops working while it is disabled, such as access to this app. Asks first. */
   warning?: string
+  /** What stops working once it is enabled, such as by a rule that blocks. Asks first. */
+  enableWarning?: string
   /** See RowAction. */
   locked?: boolean
 }
@@ -26,36 +28,39 @@ export default function DisableAction({
   option = 'disable',
   target,
   warning,
+  enableWarning,
   locked,
 }: DisableActionProps) {
-  const [asking, setAsking] = useState(false)
+  const kind = disabled ? 'enable' : 'disable'
+  const question = disabled ? enableWarning : warning
+  const [asking, setAsking] = useState<typeof kind>()
   // What the question was about can have another number afterwards.
-  if (asking && (locked || disabled || queued === 'deleted')) setAsking(false)
+  if (asking && (locked || asking !== kind || queued === 'deleted')) setAsking(undefined)
   if (queued === 'deleted') return null
 
   function toggle() {
-    setAsking(false)
+    setAsking(undefined)
     queueChanges([{ op: disabled ? 'delete' : 'set', path: [...path, option] }], {
       kind: 'changed',
-      text: `${target}: ${disabled ? 'enable' : 'disable'}`,
+      text: `${target}: ${kind}`,
     })
   }
 
   return (
     <>
       <RowAction
-        kind={disabled ? 'enable' : 'disable'}
+        kind={kind}
         target={target}
         disabled={locked}
-        onClick={warning && !disabled && queued !== 'new' ? () => setAsking(true) : toggle}
+        onClick={question && queued !== 'new' ? () => setAsking(kind) : toggle}
       />
-      {asking && warning && (
+      {asking && question && (
         <ConfirmDialog
-          action="Disable"
+          action={disabled ? 'Enable' : 'Disable'}
           target={target}
-          warning={warning}
+          warning={question}
           onConfirm={toggle}
-          onClose={() => setAsking(false)}
+          onClose={() => setAsking(undefined)}
         />
       )}
     </>

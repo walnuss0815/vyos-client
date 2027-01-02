@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { Route, Routes } from 'react-router-dom'
@@ -86,11 +86,6 @@ async function open(page: string, button?: string) {
   await screen.findAllByRole('table')
   if (button) await click(button)
 }
-
-it('shows the way to shape incoming traffic', async () => {
-  await open('interfaces')
-  expect(screen.getByRole('link', { name: 'input interface' })).toHaveAttribute('href', '/interfaces/input')
-})
 
 describe('PoliciesPage', () => {
   it('lists the policies of all types in one table', async () => {
@@ -218,6 +213,16 @@ describe('PoliciesPage', () => {
 })
 
 describe('PolicyPage', () => {
+  it('says which interfaces use the policy, or that none does', async () => {
+    await open('policies/shaper/WAN-OUT')
+    expect(screen.getByText('eth0')).toBeInTheDocument()
+    expect(screen.queryByText('Not used')).not.toBeInTheDocument()
+    cleanup()
+
+    await open('policies/priority-queue/LAB')
+    expect(screen.getByText('Not used')).toBeInTheDocument()
+  })
+
   it('shows classes with all conditions of their matches', async () => {
     await open('policies/shaper/WAN-OUT')
     expect(cells(region('Classes'))[0].slice(0, -1)).toEqual([

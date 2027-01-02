@@ -149,7 +149,7 @@ export default function IsisInterfaceForm({
                 submitted={submitted}
                 saved={iface}
                 path={[...path(values.name.trim()), 'password']}
-                hint="Has to be the same on all routers of the link. Without one, every device there can become a neighbor and change routes. Devices on the link can read a password that isn't encrypted."
+                hint="The same on all routers of the link. Without one, every device there can become a neighbor and change routes."
               />
             </Fieldset>
 
@@ -318,7 +318,7 @@ function RerouteFields({ level, vrf, value, onChange }: RerouteFieldsProps) {
         values={{ lfa: value.lfa, tiLfa: value.tiLfa }}
         onChange={(method) => onChange(withRerouteMethod(value, method))}
         empty="Calculate a new way then"
-        hint="Traffic changes over at once instead of after a calculation. LFA only finds a way if a neighbor has one that doesn't lead back here. TI-LFA nearly always does, but needs segment routing in the settings."
+        hint="Traffic changes over at once if a link fails. TI-LFA nearly always finds a way, but needs segment routing in the settings."
       />
       {(value.lfa || value.exclude.length > 0) && (
         <ListField

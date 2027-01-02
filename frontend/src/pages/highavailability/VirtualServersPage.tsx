@@ -1,5 +1,5 @@
-import { Alert, Anchor, Badge, SimpleGrid, Stack } from '@mantine/core'
-import { Link } from 'react-router-dom'
+import { Badge, SimpleGrid, Stack } from '@mantine/core'
+import { AreaAction, AreaHelp } from '../../components/AreaLayout'
 import type { Column } from '../../components/DataTable'
 import EntriesField from '../../components/EntriesField'
 import EntryDrawer from '../../components/EntryDrawer'
@@ -54,20 +54,21 @@ export default function VirtualServersPage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load the high availability configuration.">
-      <Alert color="blue" py="xs" mb="md">
-        Virtual servers spread connections over several servers inside the kernel.{' '}
-        <Anchor component={Link} to="/load-balancing/haproxy" inherit>
-          HAProxy
-        </Anchor>{' '}
-        is the easier choice for most: it can encrypt, choose by domain or path, and shows its state.
-      </Alert>
+      <AreaHelp
+        text={`Spreads connections over several servers inside the kernel. HAProxy, under Load Balancing, is easier for most and shows its state.${disabled ? ' Resume high availability on the VRRP page.' : ''}`}
+      />
+      {disabled && (
+        <AreaAction>
+          <Badge color="yellow" mr="xs">
+            High availability is paused
+          </Badge>
+        </AreaAction>
+      )}
       <EntryList
-        title="Virtual servers"
         noun="virtual server"
         rows={servers}
         path={virtualServerPath}
         columns={columns}
-        badges={() => disabled && <Badge color="gray">High availability is off</Badge>}
         form={(entry, onClose) => (
           <EntryDrawer
             noun="virtual server"

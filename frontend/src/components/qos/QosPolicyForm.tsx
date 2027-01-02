@@ -1,9 +1,10 @@
-import { NativeSelect, Text } from '@mantine/core'
+import { Combobox, Group, NativeSelect } from '@mantine/core'
 import { BLANK_QOS_POLICY, QOS_POLICY_TYPES, type QosPolicy, type QosPolicyValues } from '../../lib/qosPolicyForm'
 import type { Queued } from '../../lib/queuedRows'
 import type { ConfigOp } from '../../lib/vyosApi'
 import EntryDrawer from '../EntryDrawer'
 import Fieldset from '../Fieldset'
+import InfoTooltip from '../InfoTooltip'
 import TextField from '../TextField'
 import QosOptionFields from './QosOptionFields'
 import QosPrecedenceFields from './QosPrecedenceFields'
@@ -51,8 +52,7 @@ export default function QosPolicyForm({ policy, policies, isChecked, toOps, onCl
                 label="Type"
                 value={QOS_POLICY_TYPES[values.type].label}
                 onChange={() => {}}
-                description={help}
-                inputWrapperOrder={['label', 'input', 'description', 'error']}
+                hint={help}
                 locked
               />
             ) : (
@@ -62,8 +62,15 @@ export default function QosPolicyForm({ policy, policies, isChecked, toOps, onCl
                 value={values.type}
                 onChange={(e) => update('type', e.target.value)}
                 data={Object.entries(QOS_POLICY_TYPES).map(([value, type]) => ({ value, label: type.label }))}
-                description={help}
-                inputWrapperOrder={['label', 'input', 'description', 'error']}
+                rightSectionWidth={48}
+                rightSection={
+                  <Group gap={4} wrap="nowrap">
+                    <span className="pointer-events-auto flex">
+                      <InfoTooltip text={classes ? `${help} Add the classes on the page of the policy.` : help} />
+                    </span>
+                    <Combobox.Chevron size="xs" />
+                  </Group>
+                }
               />
             )}
             <QosOptionFields
@@ -93,11 +100,6 @@ export default function QosPolicyForm({ policy, policies, isChecked, toOps, onCl
                   only={['bandwidth', 'ceiling', 'linkshareM2']}
                 />
               </Fieldset>
-            )}
-            {classes && (
-              <Text size="xs" c="dimmed">
-                Without classes, all traffic is treated the same.
-              </Text>
             )}
           </>
         )

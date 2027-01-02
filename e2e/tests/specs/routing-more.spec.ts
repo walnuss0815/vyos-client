@@ -75,7 +75,7 @@ test('drops a route when BFD notices a loss, and keeps fixed ARP entries', async
   await login(page)
 
   await page.goto('/protocols/bfd')
-  await expect(page.getByText('No neighbors are watched.')).toBeVisible()
+  await expect(page.getByText('No BFD sessions found.')).toBeVisible()
   let drawer = await openDrawer(page, 'Add profile')
   await textField(drawer, 'Name').fill('e2e')
   await textField(drawer, 'Send every (ms)').fill('200')
@@ -98,7 +98,7 @@ test('drops a route when BFD notices a loss, and keeps fixed ARP entries', async
   await hop.getByRole('button', { name: 'More options' }).click()
   await hop.getByRole('checkbox', { name: 'Watch the next hop with BFD' }).check()
   await choiceField(hop, 'BFD profile').fill('e2e')
-  await expect(hop.getByRole('link', { name: 'Protocols › BFD' })).toBeVisible()
+  await expect(hop.getByLabel(/Add profiles on the BFD page/)).toBeVisible()
   await queueDrawer(drawer)
   await commitPendingChanges(page)
 

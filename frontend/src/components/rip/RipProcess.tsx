@@ -1,4 +1,4 @@
-import { Text } from '@mantine/core'
+import { AreaHelp } from '../AreaLayout'
 import { useLiveState } from '../../hooks/useLiveState'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import {
@@ -24,9 +24,9 @@ import RipInterfaceForm from './RipInterfaceForm'
 import RipSettings from './RipSettings'
 
 const ABOUT: Record<RipVersion, string> = {
-  rip: 'Exchanges IPv4 routes with old or very simple routers that know no other protocol. A home network rarely needs it: between newer routers, OSPF notices failures faster.',
+  rip: 'Exchanges IPv4 routes with simple routers that know no other protocol. Between newer routers, OSPF notices failures faster.',
   ripng:
-    'RIP for IPv6: exchanges routes with simple routers that know no other protocol. A home network rarely needs it: between newer routers, OSPFv3 notices failures faster.',
+    'RIP for IPv6, for simple routers that know no other protocol. Between newer routers, OSPFv3 notices failures faster.',
 }
 
 /** The page of RIP or RIPng. */
@@ -43,9 +43,7 @@ export default function RipProcess({ version }: { version: RipVersion }) {
 
   return (
     <LoadState loaded={loaded} isError={isError} error={`Failed to load the ${name} configuration.`}>
-      <Text size="sm" mb="md">
-        {ABOUT[version]}
-      </Text>
+      <AreaHelp text={ABOUT[version]} />
       <ServiceSwitch
         name={name}
         path={ripPath(version)}

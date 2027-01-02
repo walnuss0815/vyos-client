@@ -1,9 +1,11 @@
-import { Badge, Button, Group, NativeSelect, Stack, Text } from '@mantine/core'
+import { Badge, Button, Group, NativeSelect, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
 import FormDrawer from '../../components/FormDrawer'
+import InfoTooltip from '../../components/InfoTooltip'
+import LoadError from '../../components/LoadError'
 import LoadState from '../../components/LoadState'
 import PolicyNameField from '../../components/PolicyNameField'
 import QueuedBadge from '../../components/QueuedBadge'
@@ -16,7 +18,7 @@ import TextField from '../../components/TextField'
 import { useAccessAddresses } from '../../hooks/useAccessAddresses'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useRoutingTables } from '../../hooks/useRoutingTables'
-import { accessDeleteWarning, carriesClient, clientRouteAfter } from '../../lib/accessRoutes'
+import { ACCESS_UNKNOWN, accessDeleteWarning, carriesClient, clientRouteAfter, mayCarryClient } from '../../lib/accessRoutes'
 import { failoverRoutePath, parseFailoverRoutes } from '../../lib/failoverRouteForm'
 import { descriptionError, numberError } from '../../lib/fieldChecks'
 import { usersOfTable } from '../../lib/policyRoutes'
@@ -120,6 +122,8 @@ function StaticRoutes({ base, vrf, table }: StaticRoutesProps) {
           isDeleted={isDeleted}
           hasDeleted={routes.some(({ queued }) => queued === 'deleted')}
           clientRoute={clientRoute}
+          accessUnknown={(destination) => !vrf && !table && mayCarryClient(destination, access)}
+          accessLoading={!vrf && !table && access.loading}
           clientOf={(destination) =>
             !vrf && !table && carriesClient(destination, { ...access, clientRoute }) ? access.client : ''
           }
@@ -136,7 +140,7 @@ function RouteMapSection() {
   const { committed, ...saved } = node(parseStaticSettings, ['protocols', 'static'])
 
   return (
-    <Section title="Settings for all static routes">
+    <Section title="Settings">
       <SettingsForm target="static routes" saved={saved} committed={committed} toOps={staticSettingsToOps}>
         {({ values, update }) => (
           <PolicyNameField
@@ -163,11 +167,15 @@ interface TableChoiceProps {
  * the tables besides the main one. */
 function TableChoice({ table, tables, vrfOf }: TableChoiceProps) {
   const navigate = useNavigate()
-  const policy = useQueuedConfig('policy').node((policy) => ({ policy }), ['policy']).policy
+  const policyConfig = useQueuedConfig('policy')
+  const policy = policyConfig.node((policy) => ({ policy }), ['policy']).policy
   const [form, setForm] = useState<{ table?: RoutingTable }>()
 
   const row = tables.find(({ number }) => number === table)
   const users = table ? usersOfTable(policy, table) : []
+  // A new try after a failure is no loading: the question would close.
+  const isFailed = !policyConfig.loaded && (policyConfig.isError || policyConfig.errorUpdateCount > 0)
+  const isLoading = !policyConfig.loaded && !isFailed
   const open = (number: string) =>
     void navigate(number ? `/protocols/static/${encodeURIComponent(number)}` : '/protocols/static')
 
@@ -194,20 +202,35 @@ function TableChoice({ table, tables, vrfOf }: TableChoiceProps) {
               row={row}
               path={tablePath(row.number)}
               target={`table ${row.number}`}
-              warning={`All its routes are deleted too.${users.length > 0 ? ` These send traffic to it, which then takes the normal route: ${users.join(', ')}.` : ''}`}
+              disabled={isLoading}
+              warning={`All its routes are deleted too.${
+                users.length > 0
+                  ? ` These send traffic to it, which then takes the normal route: ${users.join(', ')}.`
+                  : isFailed
+                    ? ' It is not known which rules under Policy send traffic to it, because they could not be loaded.'
+                    : ''
+              }`}
             />
           </Group>
         )}
         <Button variant="default" onClick={() => setForm({})}>
           Add table
         </Button>
+        {table && (
+          <Group gap={6} h={30}>
+            {policyConfig.loaded && users.length === 0 && <Badge color="gray">Not used</Badge>}
+            <InfoTooltip
+              text={
+                users.length > 0
+                  ? `Only for the traffic that these send here: ${users.join(', ')}.`
+                  : 'Rules under Policy, Policy Routes and Local Route can send traffic here.'
+              }
+            />
+          </Group>
+        )}
       </Group>
-      {table && (
-        <Text size="xs" c="dimmed">
-          {users.length > 0
-            ? `Only for the traffic that these send here: ${users.join(', ')}.`
-            : 'Nothing sends traffic to this table yet. Rules under Policy, Policy Routes and Local Route can do that.'}
-        </Text>
+      {table && isFailed && (
+        <LoadError>Failed to load which rules under Policy send traffic to this table.</LoadError>
       )}
       {form && (
         <TableForm
@@ -305,11 +328,17 @@ interface RouteSectionProps {
   clientRoute: string
   /** The address of the user's device, if the route leads there. */
   clientOf: (destination: string) => string
+  /** Whether it isn't known which route leads to the user's device. */
+  accessUnknown: (destination: string) => boolean
+  /** Whether the addresses for that are still loading. */
+  accessLoading: boolean
 }
 
 /** What stops working without a route. */
-function deleteWarning(destination: string, place: string, client: string, table?: string) {
-  if (!isDefaultRoute(destination)) return client ? accessDeleteWarning(client) : undefined
+function deleteWarning(destination: string, place: string, client: string, accessUnknown: boolean, table?: string) {
+  if (!isDefaultRoute(destination)) {
+    return client ? accessDeleteWarning(client) : accessUnknown ? ACCESS_UNKNOWN : undefined
+  }
   return table
     ? `This is the default route of table ${table}. Without it, the traffic that is sent to this table takes the normal route.`
     : `This is the default route${place}. Without it, the router can lose its internet access${place}, and you can lose access to this app.`
@@ -327,6 +356,8 @@ function RouteSection({
   hasDeleted,
   clientRoute,
   clientOf,
+  accessUnknown,
+  accessLoading,
 }: RouteSectionProps) {
   const { label } = FAMILIES.find((f) => f.family === family)!
   const [form, setForm] = useState<{ route?: StaticRoute }>()
@@ -366,11 +397,13 @@ function RouteSection({
                   // Without a deleted route, a new one is all there is.
                   emptyParent={route.queued !== 'new' || hasDeleted ? emptyNode : undefined}
                   target={target}
+                  disabled={accessLoading}
                   warning={[
                     deleteWarning(
                       route.destination,
                       place,
                       route.destination === clientRoute ? clientOf(route.destination) : '',
+                      accessUnknown(route.destination),
                       table,
                     ),
                     emptyNode && VRF_ROUTING_STAYS,
@@ -396,6 +429,7 @@ function RouteSection({
           routes={routes}
           failover={failover}
           clientOf={clientOf}
+          accessUnknown={accessUnknown}
           onClose={() => setForm(undefined)}
         />
       )}

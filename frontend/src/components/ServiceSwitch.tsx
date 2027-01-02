@@ -25,6 +25,10 @@ interface ServiceSwitchProps {
   warning?: string
   /** What else to know before removing it, if it is no reason for a warning. */
   note?: string
+  /** What can cost access or data while it is paused, such as access to this app. Red, and pausing then asks first. */
+  pauseWarning?: string
+  /** What else stops while it is paused. Pausing then asks first. */
+  pauseNote?: string
   /** What to show below while the service is on or paused. */
   children?: ReactNode
 }
@@ -40,10 +44,13 @@ export default function ServiceSwitch({
   start,
   warning,
   note,
+  pauseNote,
+  pauseWarning,
   children,
 }: ServiceSwitchProps) {
   const [starting, setStarting] = useState(false)
   const [asking, setAsking] = useState(false)
+  const [pausing, setPausing] = useState(false)
 
   const panel = useRef<HTMLDivElement>(null)
   const { hash } = useLocation()
@@ -67,6 +74,16 @@ export default function ServiceSwitch({
     used.current = true
     if (start) setStarting(true)
     else queueChanges([{ op: 'set', path }], { kind: 'new', text: name })
+  }
+
+  /** Pauses it, or resumes it. */
+  function onPause() {
+    used.current = true
+    setPausing(false)
+    queueChanges([{ op: disabled ? 'delete' : 'set', path: disablePath }], {
+      kind: 'changed',
+      text: `${name}: ${disabled ? 'resume' : 'pause'}`,
+    })
   }
 
   /** Removes it, or restores it. */
@@ -93,12 +110,7 @@ export default function ServiceSwitch({
               <Button
                 variant="default"
                 aria-label={`${disabled ? 'Resume' : 'Pause'} ${name}`}
-                onClick={() =>
-                  queueChanges([{ op: disabled ? 'delete' : 'set', path: disablePath }], {
-                    kind: 'changed',
-                    text: `${name}: ${disabled ? 'resume' : 'pause'}`,
-                  })
-                }
+                onClick={() => ((pauseNote || pauseWarning) && !disabled ? setPausing(true) : onPause())}
               >
                 {disabled ? 'Resume' : 'Pause'}
               </Button>
@@ -127,6 +139,28 @@ export default function ServiceSwitch({
       </Paper>
 
       {enabled ? children : starting && start?.(() => setStarting(false))}
+
+      {pausing && (
+        <Modal
+          title={`Pause ${name}?`}
+          onClose={() => setPausing(false)}
+          footer={
+            <>
+              <Button variant="default" data-autofocus onClick={() => setPausing(false)}>
+                Cancel
+              </Button>
+              <Button color={pauseWarning ? 'red' : undefined} onClick={onPause}>
+                Pause
+              </Button>
+            </>
+          }
+        >
+          <Stack gap="xs">
+            {pauseWarning && <Alert color="red">{pauseWarning}</Alert>}
+            {pauseNote && <span>{pauseNote}</span>}
+          </Stack>
+        </Modal>
+      )}
 
       {asking && (
         <Modal

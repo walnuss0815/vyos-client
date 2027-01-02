@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import { Route, Routes } from 'react-router-dom'
@@ -249,6 +249,70 @@ describe('StaticRoutesPage', () => {
     expect(queuedOps()).toEqual([{ op: 'delete', path: path('10.10.0.0/16') }])
   })
 
+  it('asks in general if the addresses of the own device could not be loaded', async () => {
+    server.use(http.get('/api/access-addresses', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
+    await openForm('Edit static route 10.10.0.0/16')
+    expect(await screen.findByText(/not known whether the router reaches your own device/)).toBeInTheDocument()
+    await click('Cancel')
+    await click('Delete static route 10.10.0.0/16')
+    expect(await screen.findByText(/not known whether the router reaches your own device/)).toBeInTheDocument()
+    expect(queuedOps()).toEqual([])
+  })
+
+  it('asks only about the routes that can contain the own device if only part of the addresses is known', async () => {
+    server.use(
+      http.get('/api/access-addresses', () =>
+        HttpResponse.json({ client: '10.9.0.7', clientRoute: '10.9.0.0/24', clientGateways: [], gateways: [], incomplete: true }),
+      ),
+    )
+    renderWithProviders(<StaticRoutesPage />)
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Delete static route 10.9.0.0/16' }))[0])
+    expect(await screen.findByText(/not known whether the router reaches your own device/)).toBeInTheDocument()
+    await click('Cancel')
+    await click('Delete static route 10.10.0.0/16')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(queuedOps()).toEqual([{ op: 'delete', path: path('10.10.0.0/16') }])
+  })
+
+  it('keeps the question open while a new try to load the addresses is on its way and fails too', async () => {
+    let fail: () => void = () => {}
+    let tries = 0
+    server.use(
+      http.get('/api/access-addresses', async () => {
+        if (++tries > 1) await new Promise<void>((resolve) => (fail = resolve))
+        return HttpResponse.json({ error: 'unreachable' }, { status: 502 })
+      }),
+    )
+    const { queryClient } = renderWithProviders(<StaticRoutesPage />)
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Delete static route 10.10.0.0/16' }))[0])
+    expect(await screen.findByText(/not known whether the router reaches your own device/)).toBeInTheDocument()
+    const retry = queryClient.refetchQueries({ queryKey: ['access-addresses'] })
+    await waitFor(() => expect(tries).toBe(2))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    fail()
+    await act(() => retry)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByText(/not known whether the router reaches your own device/)).toBeInTheDocument()
+  })
+
+  it('locks the delete button while the addresses of the own device load', async () => {
+    let answer: () => void = () => {}
+    const loading = new Promise<void>((resolve) => (answer = resolve))
+    server.use(
+      http.get('/api/access-addresses', async () => {
+        await loading
+        return HttpResponse.json({ client: '10.9.0.7', clientRoute: '10.9.0.0/16', clientGateways: [], gateways: [], incomplete: false })
+      }),
+    )
+    renderWithProviders(<StaticRoutesPage />)
+    const button = (await screen.findAllByRole('button', { name: 'Delete static route 10.9.0.0/16' }))[0]
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    answer()
+    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled', 'true'))
+    await userEvent.click(button)
+    expect(await screen.findByText(/reaches your own device \(10\.9\.0\.7\)/)).toBeInTheDocument()
+  })
+
   it('warns about the next route to the own device, but not about an unused one', async () => {
     const over = (options = {}) => ({ 'next-hop': { '192.0.2.1': options } })
     const route = { '10.0.0.0/8': over(), '10.20.0.0/16': over(), '10.20.0.0/24': over({ disable: {} }) }
@@ -418,6 +482,21 @@ describe('StaticRoutesPage', () => {
       await screen.findByRole('region', { name: 'IPv4 routes' })
     }
 
+    it('does not say "Not used" if the rules could not be loaded, and asks before its deletion', async () => {
+      server.use(
+        http.get('/api/config/tree', ({ request }) =>
+          new URL(request.url).searchParams.get('path') === 'policy'
+            ? HttpResponse.json({ error: 'unreachable' }, { status: 502 })
+            : HttpResponse.json({ data: { protocols: PROTOCOLS, vrf: { name: { red: { table: '160' } } } }[new URL(request.url).searchParams.get('path') ?? ''] ?? {} }),
+        ),
+      )
+      await openTable('/protocols/static/100')
+      expect(await screen.findByText(/Failed to load which rules under Policy send traffic/)).toBeInTheDocument()
+      expect(screen.queryByText('Not used')).not.toBeInTheDocument()
+      await click('Delete table 100')
+      expect(await screen.findByText(/not known which rules under Policy send traffic to it/)).toBeInTheDocument()
+    })
+
     it('shows the routes of the chosen table and what uses it', async () => {
       await openTable('/protocols/static')
       const select = choice('Routing table')
@@ -428,7 +507,10 @@ describe('StaticRoutesPage', () => {
       ])
       await userEvent.selectOptions(select, '100')
       expect(cells('IPv4 routes')).toEqual([['0.0.0.0/0Default route', 'wg0', '']])
-      expect(await screen.findByText(/traffic that these send here: IPv4 policy route LAN\./)).toBeInTheDocument()
+      expect(await screen.findByLabelText(/traffic that these send here: IPv4 policy route LAN\./)).toBeInTheDocument()
+      expect(screen.queryByText('Not used')).not.toBeInTheDocument()
+      await userEvent.selectOptions(select, '20')
+      expect(await screen.findByText('Not used')).toBeInTheDocument()
     })
 
     it('adds, edits and deletes routes in it with the same form', async () => {

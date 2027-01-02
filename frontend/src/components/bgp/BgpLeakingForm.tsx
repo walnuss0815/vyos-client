@@ -1,4 +1,4 @@
-import { Alert, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, SimpleGrid, Stack } from '@mantine/core'
 import { useBgpByVrf } from '../../hooks/useBgpByVrf'
 import { useIsSince } from '../../hooks/useIsSince'
 import { useRoutesAdvice } from '../../hooks/useRoutesAdvice'
@@ -20,7 +20,7 @@ import Fieldset from '../Fieldset'
 import ListField from '../ListField'
 import LoadError from '../LoadError'
 import PolicyNameField from '../PolicyNameField'
-import LocatorField, { LocatorNote } from '../routing/LocatorField'
+import LocatorField from '../routing/LocatorField'
 import SettingsForm from '../SettingsForm'
 import SuggestField from '../SuggestField'
 import TextField from '../TextField'
@@ -71,14 +71,11 @@ export default function BgpLeakingForm({ root, leakings }: BgpLeakingFormProps) 
               <LoadError>Failed to load the BGP of the other VRFs, so nothing is checked against it.</LoadError>
             )}
             {(sources.length > 0 || BGP_FAMILIES.some(({ key }) => hasImport(values[key]))) && (
-              <Fieldset legend="Routes from other VRFs">
+              <Fieldset
+                legend="Routes from other VRFs"
+                help="Connects VRFs, which otherwise can't reach each other. Both sides take over each other's routes, and redistribute “connected” into BGP. The firewall still decides what may pass."
+              >
                 <Stack gap="xs">
-                  <Text size="xs" c="dimmed">
-                    Devices in different VRFs can&apos;t reach each other. To connect{' '}
-                    {vrf ? `VRF ${vrf} and another one` : 'a VRF and the networks outside of it'}, both sides have to
-                    take over the BGP routes of the other one. Each side brings its networks into BGP with the source
-                    &quot;connected&quot; under Redistribution. The firewall still decides what may pass.
-                  </Text>
                   {BGP_FAMILIES.map(({ key }) => (
                     <ImportFields
                       key={key}
@@ -128,7 +125,6 @@ export default function BgpLeakingForm({ root, leakings }: BgpLeakingFormProps) 
                   hint="One segment for IPv4 and IPv6 together."
                 />
               </SimpleGrid>
-              <LocatorNote />
             </OptionGroup>
             {lost.length > 0 && (
               <Alert color="red" py="xs">
@@ -217,11 +213,12 @@ function VpnFields({ family: { label }, importedError, hasOwnSid, ...props }: Vp
   const both = values.targetsBoth.trim()
 
   return (
-    <OptionGroup legend={`VPNs, ${label}`} values={values} keys={VPN_KEYS}>
-      <Text size="xs" c="dimmed">
-        For routers of a provider, whose customers each have a VRF. Set it up in the BGP of the VRF. The neighbors that
-        get the routes are in the BGP of the router itself, with {label} VPN routes.
-      </Text>
+    <OptionGroup
+      legend={`VPNs, ${label}`}
+      help="For providers whose customers each have a VRF. The neighbors that get the routes are in the BGP of the router itself."
+      values={values}
+      keys={VPN_KEYS}
+    >
       <CheckField
         label="Accept routes from VPNs"
         {...field('importVpn')}

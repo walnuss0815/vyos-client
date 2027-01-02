@@ -30,7 +30,7 @@ export default function BgpNetworksPage() {
       {BGP_FAMILIES.map((family) => (
         <RedistributionSection
           key={family.key}
-          title={`Redistribution, ${family.label}`}
+          title={`${family.label} redistribution`}
           protocol={`BGP${inVrf(root)} ${family.label}`}
           root={root}
           path={bgpRedistributePath(root, family)}
@@ -54,7 +54,7 @@ export default function BgpNetworksPage() {
       </Section>
       <Section
         title="EVPN"
-        help="Connects networks in several places as if they were on one switch, over VXLAN. For data centers. It also needs neighbors with EVPN routes."
+        help="Connects networks in several places as if they were on one switch, over VXLAN. It also needs neighbors with EVPN routes."
       >
         <BgpEvpnForm root={root} evpn={node(parseBgpEvpn, bgpEvpnPath(root))} />
       </Section>

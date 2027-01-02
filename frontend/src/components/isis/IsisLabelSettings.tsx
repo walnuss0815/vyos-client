@@ -16,9 +16,10 @@ import EntriesField from '../EntriesField'
 import EntryNameField from '../EntryNameField'
 import FlagSelectField from '../FlagSelectField'
 import OptionalFieldset from '../OptionalFieldset'
-import { LabelBlockFields, LinksNote, MplsNote } from '../ospf/OspfLabelSettings'
+import { LabelBlockFields } from '../ospf/OspfLabelSettings'
+import { MPLS_HELP, useLinksHelp } from '../ospf/labelHelp'
 import PolicyNameField from '../PolicyNameField'
-import LocatorField, { LocatorNote } from '../routing/LocatorField'
+import LocatorField from '../routing/LocatorField'
 import SelectField from '../SelectField'
 import SuggestField from '../SuggestField'
 import TextField from '../TextField'
@@ -33,6 +34,7 @@ export function Labels({ committed, ...form }: Form & { committed: IsisSettings 
   return (
     <OptionGroup
       legend="Segment routing (MPLS)"
+      help={MPLS_HELP}
       values={values}
       keys={['labelDepth', 'globalLow', 'globalHigh', 'localLow', 'localHigh', 'segments']}
     >
@@ -98,7 +100,6 @@ export function Labels({ committed, ...form }: Form & { committed: IsisSettings 
           </Stack>
         )}
       </EntriesField>
-      <MplsNote />
     </OptionGroup>
   )
 }
@@ -140,7 +141,6 @@ export function Srv6({ vrf, ...form }: Form & { vrf: string }) {
           />
         ))}
       </SimpleGrid>
-      <LocatorNote />
     </OptionGroup>
   )
 }
@@ -148,10 +148,12 @@ export function Srv6({ vrf, ...form }: Form & { vrf: string }) {
 export function TrafficEngineering({ vrf, ...form }: Form & { vrf: string }) {
   const { values } = form
   const field = fieldOf(form)
+  const linksHelp = useLinksHelp()
   const isOn = values.trafficEngineering || !!values.trafficEngineeringAddress.trim() || values.trafficEngineeringExport
   return (
     <OptionGroup
       legend="Traffic engineering and LDP (MPLS)"
+      help={linksHelp}
       values={values}
       keys={['trafficEngineering', 'trafficEngineeringAddress', 'trafficEngineeringExport', 'linkState', 'ldpSync']}
     >
@@ -160,7 +162,6 @@ export function TrafficEngineering({ vrf, ...form }: Form & { vrf: string }) {
         {...field('trafficEngineering')}
         hint="Such as the bandwidth of the links, for programs that choose paths. After you switch it off, it ends with the next commit that changes a routing protocol."
       />
-      <LinksNote />
       <TextField
         label="Address of this router for it"
         placeholder="none"

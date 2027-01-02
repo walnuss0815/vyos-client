@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  accessLoss,
+  accessLostByEdit,
+  accessThrough,
   blankVrrpGroup,
   blankVrrpSyncGroup,
   parseVrrpGroups,
@@ -203,5 +206,53 @@ describe('vrrpSyncGroupToOps', () => {
       { op: 'delete', path: [...SYNC_GROUP, 'member'], value: 'OUTSIDE' },
       { op: 'delete', path: [...SYNC_GROUP, 'health-check'] },
     ])
+  })
+})
+
+describe('access through a group', () => {
+  const group = (address: string, disabled = false) => ({
+    disabled,
+    addresses: [{ address, interface: '' }],
+    excludedAddresses: [],
+  })
+
+  it('compares IPv4 as text and IPv6 by value, with or without brackets and prefix', () => {
+    expect(accessThrough(group('192.0.2.254/24'), '192.0.2.254')).toBe('yes')
+    expect(accessThrough(group('192.0.2.254/24'), '192.0.2.253')).toBe('no')
+    expect(accessThrough(group('2001:db8::1/64'), '[2001:db8:0:0:0:0:0:1]')).toBe('yes')
+    expect(accessThrough(group('2001:DB8::1'), '2001:db8::1')).toBe('yes')
+    expect(accessThrough(group('2001:db8::1/64'), '[2001:db8::2]')).toBe('no')
+  })
+
+  it('does not know with a name, and a disabled group carries nothing', () => {
+    expect(accessThrough(group('192.0.2.254/24'), 'router.example.net')).toBe('maybe')
+    expect(accessThrough(group('192.0.2.254/24', true), '192.0.2.254')).toBe('no')
+    expect(accessThrough({ disabled: false, addresses: [], excludedAddresses: [] }, 'router.example.net')).toBe('no')
+  })
+
+  it('never asks for a tunnel or the router itself', () => {
+    for (const host of ['localhost', '127.0.0.1', '127.1.2.3', '[::1]', '[0:0:0:0:0:0:0:1]']) {
+      expect(accessThrough(group('192.0.2.254/24'), host)).toBe('no')
+    }
+  })
+
+  it('sees the loss of any address of a group when the app is reached by a name', () => {
+    const two = { disabled: false, addresses: [{ address: '192.0.2.254/24', interface: '' }, { address: '192.0.2.253/24', interface: '' }], excludedAddresses: [] }
+    const name = 'router.example.net'
+    expect(accessLostByEdit(two, two, name)).toBe('no')
+    expect(accessLostByEdit(two, group('192.0.2.253/24'), name)).toBe('maybe')
+    expect(accessLostByEdit(two, group('192.0.2.252/24'), name)).toBe('maybe')
+    expect(accessLostByEdit(two, { ...two, disabled: true }, name)).toBe('maybe')
+    // With an address, only the one that the app is reached through matters.
+    expect(accessLostByEdit(two, group('192.0.2.254/24'), '192.0.2.254')).toBe('no')
+    expect(accessLostByEdit(two, group('192.0.2.253/24'), '192.0.2.254')).toBe('yes')
+  })
+
+  it('names the groups in the warning, and says nothing if there are none', () => {
+    expect(accessLoss([['A', 'yes'], ['B', 'no']])).toBe(
+      'You lose access to this app: you reach it through the virtual address of A.',
+    )
+    expect(accessLoss([['A', 'maybe']])).toMatch(/can lose access/)
+    expect(accessLoss([['A', 'no']])).toBe('')
   })
 })

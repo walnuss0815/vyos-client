@@ -113,7 +113,7 @@ describe('the pages of BGP', () => {
     const networks = render('networks')
     await screen.findByText('198.51.100.0/24')
     expect(cells('Networks')).toEqual([['198.51.100.0/24', '', '']])
-    expect(cells('Redistribution, IPv4')).toEqual([['static', '100', '']])
+    expect(cells('IPv4 redistribution')).toEqual([['static', '100', '']])
     networks.unmount()
 
     render('settings')
@@ -196,7 +196,7 @@ describe('the pages of BGP', () => {
   })
 
   it('adds networks of both families and deletes one', async () => {
-    await openForm('networks', 'Add networks')
+    await openForm('networks', 'Add network')
     await userEvent.type(choice('Prefixes'), '198.51.100.0/24{Enter}')
     expect(screen.getByText('198.51.100.0/24: 198.51.100.0/24 already exists. Enter another one.')).toBeInTheDocument()
     await userEvent.type(choice('Prefixes'), '{Backspace}203.0.113.0/24{Enter}2001:db8::/32{Enter}')
@@ -211,7 +211,7 @@ describe('the pages of BGP', () => {
   })
 
   it('redistributes a source that the family has', async () => {
-    await openForm('networks', 'Add source to Redistribution, IPv6')
+    await openForm('networks', 'Add source to IPv6 redistribution')
     expect(within(choice('Source')).queryByRole('option', { name: 'ospf' })).not.toBeInTheDocument()
     await queue()
     expect(screen.getByText('Choose a source.')).toBeInTheDocument()
@@ -236,7 +236,7 @@ describe('the pages of BGP', () => {
   })
 
   it('does not add a source twice', async () => {
-    await openForm('networks', 'Add source to Redistribution, IPv4')
+    await openForm('networks', 'Add source to IPv4 redistribution')
     await userEvent.selectOptions(choice('Source'), 'static')
     expect(screen.getByText('static is already redistributed.')).toBeInTheDocument()
   })
@@ -303,6 +303,41 @@ describe('the form of a neighbor', () => {
     expect(queuedOps()).toEqual([])
     await click('Delete BGP neighbor 192.0.2.2')
     expect(queuedOps()).toEqual([{ op: 'delete', path: path('neighbor', '192.0.2.2') }])
+  })
+
+  it('shuts a neighbor down from its row, and asks first unless it is down already', async () => {
+    render('neighbors')
+    await userEvent.click(await screen.findByRole('button', { name: 'Disable BGP neighbor 192.0.2.10' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Disable BGP neighbor 192.0.2.10?' }))
+    expect(dialog.getByText(/this ends the session, and its routes are gone/i)).toBeInTheDocument()
+    expect(queuedOps()).toEqual([])
+    await userEvent.click(dialog.getByRole('button', { name: 'Disable' }))
+    expect(queuedOps()).toEqual([{ op: 'set', path: path('neighbor', '192.0.2.10', 'shutdown') }])
+
+    // It has "shutdown" already, so enabling needs no question.
+    await click('Enable BGP neighbor 192.0.2.2')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: path('neighbor', '192.0.2.10', 'shutdown') },
+      { op: 'delete', path: path('neighbor', '192.0.2.2', 'shutdown') },
+    ])
+  })
+
+  it('asks before the sessions of a whole group end, but not if the group is down already', async () => {
+    const { unmount } = render('peer-groups')
+    await userEvent.click(await screen.findByRole('button', { name: 'Disable BGP peer group UPSTREAM' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Disable BGP peer group UPSTREAM?' }))
+    expect(dialog.getByText(/ends the sessions of all neighbors in the group, and their routes are gone/)).toBeInTheDocument()
+    await userEvent.click(dialog.getByRole('button', { name: 'Disable' }))
+    expect(queuedOps()).toEqual([{ op: 'set', path: path('peer-group', 'UPSTREAM', 'shutdown') }])
+    unmount()
+
+    usePendingChangesStore.setState({ changes: [] })
+    load({ bgp: { ...BGP, 'peer-group': { UPSTREAM: { 'remote-as': '64514', shutdown: {} } } } })
+    render('neighbors')
+    await userEvent.click(await screen.findByRole('button', { name: 'Disable BGP neighbor 192.0.2.10' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(queuedOps()).toEqual([{ op: 'set', path: path('neighbor', '192.0.2.10', 'shutdown') }])
   })
 
   it('rejects options that only neighbors in another AS can have', async () => {
@@ -375,7 +410,7 @@ describe('the form of a peer group', () => {
 
 describe('networks', () => {
   it('takes over the routes of another table with a route map', async () => {
-    await openForm('networks', 'Add source to Redistribution, IPv4')
+    await openForm('networks', 'Add source to IPv4 redistribution')
     await userEvent.selectOptions(choice('Source'), 'another routing table')
     await queue()
     expect(screen.getByText('Enter the number of the table.')).toBeInTheDocument()
@@ -432,7 +467,7 @@ describe('settings', () => {
 
     await click('Distances')
     await fill(field('Other ASes, IPv4'), '30')
-    expect(screen.getAllByText('VyOS needs all three.')).toHaveLength(2)
+    expect(screen.getAllByText('Enter all three, or none.')).toHaveLength(2)
     await click('Queue changes')
     expect(queuedOps()).toEqual([])
     await fill(field('Own AS, IPv4'), '200')
@@ -473,6 +508,63 @@ describe('settings', () => {
     render('peer-groups')
     await userEvent.click(await screen.findByRole('button', { name: 'Delete BGP peer group UPSTREAM' }))
     expect(await screen.findByText(/a listen range\. VyOS rejects/)).toBeInTheDocument()
+  })
+})
+
+describe('flowspec, which VyOS accepts without applying it', () => {
+  it('says so in yellow as soon as the family is used for a neighbor', async () => {
+    await openForm('neighbors', 'Edit BGP neighbor 192.0.2.2')
+    expect(screen.queryByText(/did not apply them/)).not.toBeInTheDocument()
+    await userEvent.selectOptions(choice('Add other routes'), 'IPv4 flowspec')
+    expect(screen.getByText(/did not apply them/)).toBeInTheDocument()
+  })
+
+  it('says so in the settings while interfaces are set', async () => {
+    load({ bgp: BGP })
+    const { unmount } = render('settings')
+    await userEvent.click(await screen.findByRole('button', { name: 'Flowspec' }))
+    expect(screen.queryByText(/did not apply them/)).not.toBeInTheDocument()
+    unmount()
+
+    load({ bgp: { ...BGP, 'address-family': { ...BGP['address-family'], 'ipv4-flowspec': { 'local-install': { interface: 'eth1' } } } } })
+    render('settings')
+    expect(await screen.findByText(/did not apply them/)).toBeInTheDocument()
+  })
+})
+
+describe('BGP settings that need a step elsewhere or a password', () => {
+  it('warns about a listen range whose group has no password', async () => {
+    load({
+      bgp: {
+        ...BGP,
+        'peer-group': { OPEN: { 'remote-as': 'external' }, SAFE: { 'remote-as': 'external', password: '••••' } },
+        listen: { range: { '192.0.2.0/24': { 'peer-group': 'OPEN' }, '198.51.100.0/24': { 'peer-group': 'SAFE' } } },
+      },
+    })
+    render('settings')
+    const alert = await screen.findByText(/Without a password in the group OPEN, every router in these networks/)
+    expect(alert).not.toHaveTextContent('SAFE')
+  })
+
+  it('names the steps for BMP until a station is committed', async () => {
+    load({ bgp: BGP })
+    const { unmount } = render('settings')
+    await userEvent.click(await screen.findByRole('button', { name: 'Monitoring stations (BMP)' }))
+    expect(await screen.findByText(/First load BMP in the/)).toBeInTheDocument()
+    unmount()
+
+    load({ bgp: BGP }, { 'system,frr': { bmp: {} } })
+    const second = render('settings')
+    await userEvent.click(await screen.findByRole('button', { name: 'Monitoring stations (BMP)' }))
+    expect(screen.queryByText(/First load BMP in the/)).not.toBeInTheDocument()
+    expect(screen.getByText(/restart it before you add a station/)).toBeInTheDocument()
+    second.unmount()
+
+    // Once a station is committed, the routing service has started with BMP.
+    load({ bgp: { ...BGP, bmp: { target: { a: { address: '192.0.2.9' } } } } }, { 'system,frr': { bmp: {} } })
+    render('settings')
+    await screen.findByText('Stations')
+    expect(screen.queryByText(/restart it before you add a station/)).not.toBeInTheDocument()
   })
 })
 
@@ -723,7 +815,6 @@ describe('rare address families', () => {
     await userEvent.selectOptions(choice('Add other routes'), 'EVPN')
     const evpn = within(screen.getByRole('group', { name: 'EVPN routes' }))
     expect(evpn.getByRole('checkbox', { name: 'Exchange EVPN routes' })).toBeChecked()
-    expect(evpn.getByRole('link', { name: 'VXLAN' })).toHaveAttribute('href', '/interfaces/vxlan')
     expect(evpn.queryByRole('combobox', { name: 'Prefix list for receiving' })).not.toBeInTheDocument()
     expect(evpn.queryByRole('button', { name: /^Default route/ })).not.toBeInTheDocument()
     await fill(evpn.getByRole('combobox', { name: 'Route map for receiving' }), 'IN')
@@ -842,7 +933,7 @@ describe('rare address families', () => {
   })
 
   it('have networks of their own, with a label for VPNs', async () => {
-    await openForm('networks', 'Add networks')
+    await openForm('networks', 'Add network')
     await userEvent.type(choice('Prefixes'), '198.51.100.0/24{Enter}')
     expect(screen.getByText(/already exists/)).toBeInTheDocument()
     await click('Another address family')
@@ -863,6 +954,18 @@ describe('rare address families', () => {
       ['198.51.100.0/24', 'normal', '', ''],
       ['198.51.100.0/24New', 'VPN', '', 'route distinguisher 64512:1, label 100'],
     ])
+  })
+
+  it('say in the open what the labeled and multicast kinds do not do', async () => {
+    await openForm('networks', 'Add network')
+    await click('Another address family')
+    await userEvent.selectOptions(choice('Kind of routes'), 'multicast')
+    expect(screen.getByText('In our tests, VyOS accepted these networks, but did not announce them.')).toBeInTheDocument()
+    await userEvent.selectOptions(choice('Kind of routes'), 'labeled-unicast')
+    expect(screen.getByText(/VyOS forgets the labeled ones when a session restarts/)).toBeInTheDocument()
+    expect(screen.queryByText(/did not announce/)).not.toBeInTheDocument()
+    await userEvent.selectOptions(choice('Kind of routes'), '')
+    expect(screen.queryByText(/VyOS forgets/)).not.toBeInTheDocument()
   })
 
   it('have summaries, but not multicast ones for IPv6', async () => {
@@ -1080,10 +1183,10 @@ describe('BGP on a router that lacks options', () => {
     expect(await screen.findByRole('combobox', { name: 'Route map for IPv4' })).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Route map for IPv6' })).not.toBeInTheDocument()
     expect(choice('IPv6 routes from')).toBeInTheDocument()
-    await click('Add source to Redistribution, IPv6')
+    await click('Add source to IPv6 redistribution')
     expect(screen.queryByRole('option', { name: 'another routing table' })).not.toBeInTheDocument()
     await click('Cancel')
-    await click('Add source to Redistribution, IPv4')
+    await click('Add source to IPv4 redistribution')
     expect(screen.getByRole('option', { name: 'another routing table' })).toBeInTheDocument()
   })
 })

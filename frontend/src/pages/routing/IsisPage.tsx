@@ -1,4 +1,5 @@
-import { Badge, Text } from '@mantine/core'
+import { Badge } from '@mantine/core'
+import { AreaHelp } from '../../components/AreaLayout'
 import CommitProblems from '../../components/CommitProblems'
 import EntryList from '../../components/EntryList'
 import IsisInterfaceForm from '../../components/isis/IsisInterfaceForm'
@@ -29,10 +30,7 @@ import { VRF_ROUTING_STAYS } from '../../lib/vrfForm'
 export default function IsisPage() {
   return (
     <>
-      <Text size="sm" mb="md">
-        Finds the best ways through the network of a provider or a large company, for IPv4 and IPv6 at once. A home network
-        doesn&apos;t need it: OSPF does the same and is easier to set up.
-      </Text>
+      <AreaHelp text="Finds the best ways through the network of a provider or a large company. For smaller networks, OSPF is easier to set up." />
       <VrfScope>{(base, vrf) => <IsisOf base={base} vrf={vrf} />}</VrfScope>
     </>
   )

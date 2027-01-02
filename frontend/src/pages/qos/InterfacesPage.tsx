@@ -1,7 +1,6 @@
-import { Anchor, Badge, Button, Text } from '@mantine/core'
+import { Badge, Button } from '@mantine/core'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { AreaAction } from '../../components/AreaLayout'
+import { AreaAction, AreaHelp } from '../../components/AreaLayout'
 import CommitProblems from '../../components/CommitProblems'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
@@ -50,6 +49,7 @@ export default function InterfacesPage() {
   return (
     <>
       <AreaAction>{addButton}</AreaAction>
+      <AreaHelp text="Incoming traffic only has limiters, which drop what is too much. To shape it, redirect it to an input interface (under Interfaces) and give that one a policy." />
 
       <LoadState loaded={loaded} isError={isError} error="Failed to load QoS configuration.">
         <CommitProblems problems={problems} />
@@ -68,17 +68,9 @@ export default function InterfacesPage() {
               </>
             )
           }}
-          empty="No interface has a QoS policy yet."
+          empty="No QoS interfaces yet."
           emptyAction={addButton}
         />
-        <Text size="xs" c="dimmed" mt="xs">
-          For incoming traffic, there are only limiters, which drop what is too much. To shape it with the other types,
-          redirect it to an{' '}
-          <Anchor component={Link} to="/interfaces/input" inherit>
-            input interface
-          </Anchor>{' '}
-          and give that one a policy for outgoing traffic.
-        </Text>
       </LoadState>
 
       {form && (

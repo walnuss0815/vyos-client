@@ -8,6 +8,7 @@ import {
   blankOspfRange,
   blankOspfVirtualLink,
   hasNeighborsByAreaMethod,
+  hasNeighborsInArea,
   isSameOspfArea,
   ospfAreaIdError,
   ospfAreaPath,
@@ -191,11 +192,12 @@ function AreaForm({
 
   const isBackbone = (id: string) => isSameOspfArea(id, '0')
 
-  /** VyOS accepts these options in area 0, but the routing service of OSPFv2
-   * ignores them. */
+  /** VyOS accepts these options in area 0. The routing service of OSPFv2 ignores
+   * them, and that of OSPFv3 rejects a stub area there. */
   function backboneError(key: 'type' | 'shortcut') {
     const value = values[key]
-    if (!ipv6 && isBackbone(id) && value && value !== 'normal' && value !== area?.[key]) return 'Not possible in area 0.'
+    const isRejected = ipv6 ? value === 'stub' : !!value && value !== 'normal'
+    if (isBackbone(id) && isRejected && value !== area?.[key]) return 'Not possible in area 0.'
   }
 
   function linksError() {
@@ -267,8 +269,15 @@ function AreaForm({
                 empty="Normal"
                 {...field('type')}
                 error={backboneError('type')}
-                hint="A stub area gets a default route instead of external routes. An NSSA is like it, but can have external routes of its own. Area 0 has to be normal. Set the same on all routers of the area, or they are no longer neighbors."
+                hint="A stub area gets a default route instead of external routes; an NSSA can also have external routes of its own. Set the same on all routers of the area."
               />
+              {committed &&
+                (committed.type || 'normal') !== (values.type || 'normal') &&
+                hasNeighborsInArea(committed, committedAreas, interfaces, passiveByDefault) && (
+                  <Alert color="red" py="xs">
+                    {settingsLossWarning(`the links of area ${id}`)}
+                  </Alert>
+                )}
               {['stub', 'nssa'].includes(values.type) && (
                 <>
                   <CheckField

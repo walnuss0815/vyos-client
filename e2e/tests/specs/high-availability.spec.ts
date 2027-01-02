@@ -41,7 +41,8 @@ test('sets up VRRP and conntrack-sync through real VyOS commits', async ({ page 
   const groups = page.getByRole('region', { name: 'Groups', exact: true })
   const syncGroups = page.getByRole('region', { name: 'Sync groups' })
   const status = page.getByRole('region', { name: 'Live status' })
-  await expect(status).toContainText('Not running')
+  await serviceSwitch(page, 'High availability').getByRole('button', { name: 'Switch on High availability' }).click()
+  await expect(status).toHaveCount(0)
 
   let drawer = await openDrawer(page, 'Add group')
   await textField(drawer, 'Name').fill('E2ETEST')
@@ -117,7 +118,7 @@ test('sets up VRRP and conntrack-sync through real VyOS commits', async ({ page 
   await expect(tableRow(syncGroups, 'E2ESYNC')).toContainText('E2ETEST')
   await expect(async () => {
     await status.getByRole('button', { name: 'Refresh' }).click()
-    await expect(tableRow(status, 'E2ETEST')).toContainText(/MASTER|BACKUP|FAULT/, { timeout: 8_000 })
+    await expect(tableRow(status, 'E2ETEST')).toContainText(/Master|Backup|Fault/, { timeout: 8_000 })
   }).toPass({ timeout: 90_000 })
 
   await page.goto('/high-availability/virtual-servers')
@@ -149,7 +150,7 @@ test('sets up VRRP and conntrack-sync through real VyOS commits', async ({ page 
 
   await page.goto('/high-availability/conntrack-sync')
   await expect(service).toContainText('Off')
-  await expect(status).toContainText('Not running')
+  await expect(status).toHaveCount(0)
   await page.goto('/high-availability/virtual-servers')
   await expect(tableRow(page, 'e2e-web')).toContainText('mark 7')
   await page.goto('/high-availability/vrrp')

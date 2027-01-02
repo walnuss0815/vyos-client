@@ -70,7 +70,7 @@ describe('ConntrackSyncPage', () => {
   it('is switched on in one go', async () => {
     load({})
     await open()
-    expect(screen.getByText('Not running')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Live status' })).not.toBeInTheDocument()
     expect(statusRequest).not.toHaveBeenCalled()
 
     await click('Switch on Conntrack-sync')

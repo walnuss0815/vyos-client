@@ -102,7 +102,7 @@ export default function PimSettings({ version, pim }: { version: PimVersion; pim
                     placeholder={sourceSpecific}
                     {...field('ssmList')}
                     ifMissing="No group is source-specific then."
-                    hint="A prefix list with the groups for which devices always name the sender (source-specific multicast). They need no rendezvous point. The list replaces the usual range."
+                    hint="A prefix list with the groups for which devices always name the sender, so that they need no rendezvous point. It replaces the usual range."
                   />
                   <PolicyNameField
                     node="prefix-list"

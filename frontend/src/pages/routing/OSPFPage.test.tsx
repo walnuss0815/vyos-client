@@ -241,6 +241,20 @@ describe('OSPFPage', () => {
     ])
   })
 
+  it('warns in red when the type of an area with links changes, and not for one without', async () => {
+    load({ ospf: { area: { '0': {}, '1': {}, '2': {} }, interface: { eth2: { area: '1' } } } })
+    await openForm('Edit OSPF area 1')
+    expect(screen.queryByText(/are lost until/)).not.toBeInTheDocument()
+    await userEvent.selectOptions(choice('Area type'), 'stub')
+    expect(screen.getByText(/neighbors on the links of area 1 are lost until/)).toBeInTheDocument()
+    await userEvent.selectOptions(choice('Area type'), '')
+    expect(screen.queryByText(/are lost until/)).not.toBeInTheDocument()
+    await click('Cancel')
+    await click('Edit OSPF area 2')
+    await userEvent.selectOptions(choice('Area type'), 'stub')
+    expect(screen.queryByText(/are lost until/)).not.toBeInTheDocument()
+  })
+
   it('offers no type for area 0, but keeps one that is set', async () => {
     load({ ospf: { area: { '0.0.0.0': { 'area-type': { stub: {} } } } } })
     await openForm('Edit OSPF area 0.0.0.0')
@@ -479,6 +493,12 @@ describe('OSPFv3Page', () => {
     expect(screen.queryByRole('textbox', { name: 'Default metric' })).not.toBeInTheDocument()
   })
 
+
+  it('takes no stub area as area 0, which the routing service of OSPFv3 rejects', async () => {
+    await openForm('Edit OSPFv3 area 0', OSPFv3Page)
+    await userEvent.selectOptions(choice('Area type'), 'stub')
+    expect(choice('Area type')).toHaveAccessibleDescription('Not possible in area 0.')
+  })
   it('has no networks, authentication or cost of the default route', async () => {
     await openForm('Edit OSPFv3 area 0', OSPFv3Page)
     await userEvent.selectOptions(choice('Area type'), 'nssa')

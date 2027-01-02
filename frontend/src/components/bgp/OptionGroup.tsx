@@ -4,6 +4,8 @@ import OptionalFieldset from '../OptionalFieldset'
 
 interface OptionGroupProps<V> {
   legend: string
+  /** See Fieldset. */
+  help?: string
   values: V
   /** The fields in the group. */
   keys: (keyof V)[]
@@ -13,10 +15,11 @@ interface OptionGroupProps<V> {
 }
 
 /** A group of rare options, folded unless one of them is set. */
-export default function OptionGroup<V>({ legend, values, keys, group, children }: OptionGroupProps<V>) {
+export default function OptionGroup<V>({ legend, help, values, keys, group, children }: OptionGroupProps<V>) {
   return (
     <OptionalFieldset
       legend={legend}
+      help={help}
       empty={!hasAny(values, keys)}
       folded={group && hasAny(group, keys) ? 'Set in the peer group' : undefined}
     >

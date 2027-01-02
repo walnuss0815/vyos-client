@@ -1,5 +1,5 @@
-import { Anchor, SimpleGrid, Stack, Text } from '@mantine/core'
-import { Link } from 'react-router-dom'
+import { SimpleGrid, Stack, Text } from '@mantine/core'
+import { AreaHelp } from '../../components/AreaLayout'
 import DataTable, { type Column } from '../../components/DataTable'
 import EntryDrawer from '../../components/EntryDrawer'
 import EntryList from '../../components/EntryList'
@@ -15,7 +15,7 @@ import VrfField from '../../components/VrfField'
 import { useLiveState } from '../../hooks/useLiveState'
 import { useOwnAddresses } from '../../hooks/useOwnAddresses'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
-import { useUsesWarning } from '../../hooks/useUsesWarning'
+import { useBfdProfileUses } from '../../hooks/useBfdProfileUses'
 import { useVrfChoices } from '../../hooks/useVrfNames'
 import {
   BFD_DEFAULTS,
@@ -24,7 +24,6 @@ import {
   bfdPeerErrors,
   bfdPeerToOps,
   bfdProfileToOps,
-  bfdProfileUses,
   BLANK_BFD_PEER,
   BLANK_BFD_PROFILE,
   parseBfdPeers,
@@ -43,7 +42,7 @@ const milliseconds = (time?: number) => (time ? `${time} ms` : '')
 
 export default function BfdPage() {
   const { rows, loaded, isError } = useQueuedConfig('protocols')
-  const uses = useUsesWarning()
+  const uses = useBfdProfileUses()
 
   const profiles = rows(parseBfdProfiles, ({ name }) => bfdPath('profile', name))
   const peers = rows(parseBfdPeers, ({ name }) => bfdPath('peer', name))
@@ -51,21 +50,7 @@ export default function BfdPage() {
 
   return (
     <>
-      <Text size="sm" mb="md">
-        Notices within a second that a neighbor is gone.{' '}
-        <Anchor component={Link} to="/protocols/static" inherit>
-          Static routes
-        </Anchor>
-        ,{' '}
-        <Anchor component={Link} to="/protocols/bgp" inherit>
-          BGP
-        </Anchor>{' '}
-        and{' '}
-        <Anchor component={Link} to="/protocols/ospf" inherit>
-          OSPF
-        </Anchor>{' '}
-        then switch over at once, if BFD is switched on there. The neighbor needs BFD too.
-      </Text>
+      <AreaHelp text="Notices within a second that a neighbor is gone. Static routes, BGP and OSPF can use it, and the neighbor needs BFD too." />
       <Sessions />
       <LoadState loaded={loaded} isError={isError} error="Failed to load the BFD configuration.">
         <EntryList
@@ -82,9 +67,17 @@ export default function BfdPage() {
           ]}
           isDisabled={({ shutdown }) => shutdown}
           disableOption="shutdown"
-          warning={({ name }) => uses.warning((config) => bfdProfileUses(config, name))}
+          warning={({ name }) => uses.warning(name, 'delete')}
+          disableWarning={({ name }) => uses.warning(name, 'shut down')}
           loading={uses.loading}
-          form={(profile, onClose) => <ProfileForm profile={profile} profiles={profiles} onClose={onClose} />}
+          form={(profile, onClose) => (
+            <ProfileForm
+              profile={profile}
+              profiles={profiles}
+              shutDownWarning={(name) => uses.warning(name, 'shut down')}
+              onClose={onClose}
+            />
+          )}
         />
         <EntryList
           title="Peers"
@@ -95,7 +88,7 @@ export default function BfdPage() {
           path={(name) => bfdPath('peer', name)}
           columns={[
             nameColumn('Address'),
-            { label: 'Profile', render: ({ profile }) => profile || 'none' },
+            { label: 'Profile', render: ({ profile }) => profile || 'none', mono: true },
             { label: 'VRF', render: ({ vrf }) => vrf || 'default' },
             {
               label: 'Loss noticed after',
@@ -183,7 +176,7 @@ function Sessions() {
           columns={sessionColumns.filter(
             (column) => column !== DETECTION_COLUMN || sessions.some(({ detectionTime }) => detectionTime),
           )}
-          empty="No neighbors are watched."
+          empty="No BFD sessions found."
         />
       )}
     </StatusPanel>
@@ -193,10 +186,12 @@ function Sessions() {
 interface ProfileFormProps {
   profile?: BfdProfile
   profiles: Queued<BfdProfile>[]
+  /** What shutting it down costs, if the rest of the configuration uses it. */
+  shutDownWarning: (name: string) => string | undefined
   onClose: () => void
 }
 
-function ProfileForm({ profile, profiles, onClose }: ProfileFormProps) {
+function ProfileForm({ profile, profiles, shutDownWarning, onClose }: ProfileFormProps) {
   return (
     <EntryDrawer
       noun="profile"
@@ -206,6 +201,8 @@ function ProfileForm({ profile, profiles, onClose }: ProfileFormProps) {
       rows={profiles}
       toOps={bfdProfileToOps}
       namePlaceholder="fast"
+      danger
+      warning={({ shutdown }) => (profile && !profile.shutdown && shutdown ? shutDownWarning(profile.name) : undefined)}
       checkName={(name) =>
         /^[-_a-zA-Z0-9]{1,32}$/.test(name) ? undefined : 'Use up to 32 letters, digits, - and _.'
       }
@@ -313,13 +310,17 @@ function Timers<V extends BfdOptions>({ profile, ...form }: OptionsForm<V> & { p
   return (
     <Stack gap={4}>
       <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs">
-        <TextField label="Send every (ms)" {...timer('transmit', 10, 60000)} />
+        <TextField
+          label="Send every (ms)"
+          {...timer('transmit', 10, 60000)}
+          hint="The slower side decides how often both send. Very short times can report a loss on a busy router that isn't one."
+        />
         <TextField label="Receive every (ms)" {...timer('receive', 10, 60000)} />
         <TextField label="Lost packets" {...timer('multiplier', 2, 255)} hint="How many in a row may be missing." />
       </SimpleGrid>
       <Text size="xs" c="dimmed">
         {time
-          ? `If the neighbor uses the same, a loss is noticed after ${time} ms. The slower side decides how often both send. Very short times can report a loss on a busy router that isn't one.`
+          ? `With the same times on the neighbor, a loss is noticed after ${time} ms.`
           : 'Enter whole numbers.'}
       </Text>
     </Stack>

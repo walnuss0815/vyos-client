@@ -1,4 +1,4 @@
-import { Alert, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, SimpleGrid, Stack } from '@mantine/core'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useRoutesAdvice } from '../../hooks/useRoutesAdvice'
 import {
@@ -191,6 +191,7 @@ export default function BgpEvpnForm({ root, evpn }: BgpEvpnFormProps) {
 
             <OptionGroup
               legend="Broadcasts and devices on two routers"
+              help="For devices that are connected to two routers at the same time (multihoming)."
               values={values}
               keys={[
                 'floodingOff',
@@ -208,9 +209,6 @@ export default function BgpEvpnForm({ root, evpn }: BgpEvpnFormProps) {
                 onChange={updateAll(update)}
                 empty="Default (a copy to each router)"
               />
-              <Text size="xs" c="dimmed">
-                For devices that are connected to two routers at the same time (multihoming):
-              </Text>
               <CheckField
                 label="Use a router before it has announced the single network"
                 {...field('noEadReceive')}
@@ -255,12 +253,10 @@ function VrfRoutes(form: FormState<BgpEvpn>) {
   return (
     <OptionGroup
       legend="Routes of this VRF"
+      help="Other routers can then reach the networks of this VRF through a VXLAN of its own."
       values={values}
       keys={['advertiseIpv4', 'advertiseIpv6', 'defaultIpv4', 'defaultIpv6']}
     >
-      <Text size="xs" c="dimmed">
-        Other routers can then reach the networks of this VRF through a VXLAN of its own.
-      </Text>
       {(
         [
           ['IPv4', 'advertiseIpv4', 'advertiseIpv4RouteMap', 'defaultIpv4'],

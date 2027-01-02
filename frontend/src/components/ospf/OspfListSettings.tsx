@@ -1,4 +1,4 @@
-import { Alert, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, SimpleGrid, Stack } from '@mantine/core'
 import { ipAddressError, numberError, prefixError } from '../../lib/fieldChecks'
 import { fieldOf, type FormState } from '../../lib/formFields'
 import type { OspfSettings } from '../../lib/ospfSettingsForm'
@@ -93,10 +93,12 @@ export function RouteFilters({ values, update, submitted }: Form) {
   }
 
   return (
-    <OptionGroup legend="Filters for redistributed routes" values={values} keys={['filters']}>
-      <Text size="xs" c="dimmed">
-        A route map under Redistribution can do the same and more.
-      </Text>
+    <OptionGroup
+      legend="Filters for redistributed routes"
+      help="A route map under Redistribution can do the same and more."
+      values={values}
+      keys={['filters']}
+    >
       <EntriesField
         legend="Filters"
         entryName="filter"
@@ -138,10 +140,12 @@ export function RouteFilters({ values, update, submitted }: Form) {
 /** Neighbors that OSPF can't find on its own. */
 export function FixedNeighbors({ values, update, submitted }: Form) {
   return (
-    <OptionGroup legend="Neighbors with a fixed address" values={values} keys={['neighbors']}>
-      <Text size="xs" c="dimmed">
-        For interfaces with the network type non-broadcast, on which routers can&apos;t find each other.
-      </Text>
+    <OptionGroup
+      legend="Neighbors with a fixed address"
+      help="For interfaces with the network type non-broadcast, on which routers can't find each other."
+      values={values}
+      keys={['neighbors']}
+    >
       <EntriesField
         legend="Neighbors"
         entryName="neighbor"

@@ -1,4 +1,5 @@
-import { Alert, Anchor, SimpleGrid, Text } from '@mantine/core'
+import { Alert, Anchor, SimpleGrid } from '@mantine/core'
+import { AreaHelp } from '../../components/AreaLayout'
 import { Link } from 'react-router-dom'
 import CommitProblems from '../../components/CommitProblems'
 import EntryDrawer from '../../components/EntryDrawer'
@@ -52,11 +53,7 @@ export default function TrafficEngineeringPage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load the configuration of traffic engineering.">
-      <Text size="sm" mb="md">
-        Describes the links of this router: how much bandwidth they have and what they cost. {ospfLink} or {isisLink} tells
-        all routers, and programs that choose paths through the network use it. The router itself neither limits nor
-        reserves anything. Only for networks of providers, a home network doesn&apos;t need it.
-      </Text>
+      <AreaHelp text="Describes the links of this router for programs that choose paths through the network of a provider. The router itself limits and reserves nothing." />
       <CommitProblems problems={problems} />
       {!announced && vrfs.loaded && !announcedInVrf && keptEntries(interfaces).length > 0 && (
         <Alert color="yellow" py="xs" mb="md">
@@ -98,12 +95,12 @@ export default function TrafficEngineeringPage() {
       />
       <EntryList
         title="Admin groups"
-        help="Mark links with something in common, such as a slow line or a certain provider. Paths can then use or avoid them. All routers have to use the same bits."
+        help="Mark links with something in common, such as a slow line, so that paths can use or avoid them. All routers have to use the same bits."
         noun="admin group"
         rows={groups}
         path={(name) => trafficEngineeringPath('admin-group', name)}
         columns={[
-          { label: 'Name', render: ({ name }) => name, compare: (a, b) => compareNames(a.name, b.name) },
+          { label: 'Name', render: ({ name }) => name, compare: (a, b) => compareNames(a.name, b.name), mono: true },
           {
             label: 'Bit',
             render: ({ bit }) => bit,
