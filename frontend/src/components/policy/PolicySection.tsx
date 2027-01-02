@@ -101,6 +101,7 @@ export default function PolicySection<R extends { action: string; description: s
   const cards = (
     <EntryCards
       entries={entries}
+      anchor={node}
       name={(entry) => entry.name}
       kind={kind}
       badges={(entry) => numberBadge && <Badge color="gray">{numberBadge(entry.name)}</Badge>}

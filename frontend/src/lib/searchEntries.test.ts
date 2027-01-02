@@ -185,7 +185,7 @@ describe('searchEntries', () => {
     ['192.0.2.97', 'Protocols: VRF red OSPF virtual link 192.0.2.97 -> /protocols/ospf?vrf=red'],
     ['web container', 'Container: Container web -> /container/containers/web'],
     ['my cert', 'PKI: Certificate my cert -> /pki/certificates'],
-    ['198.51.100.0/24', 'Policy: Prefix list OWN rule 10 -> /policy/prefix-lists'],
+    ['198.51.100.0/24', 'Policy: Prefix list OWN rule 10 -> /policy/prefix-lists#prefix-list-OWN'],
     ['second line', 'Protocols: Routing table 100 -> /protocols/static/100'],
     ['10.99.0.0', 'Protocols: Table 100 route 10.99.0.0/16 -> /protocols/static/100'],
     ['192.0.2.88', 'Protocols: Table 100 route 10.99.0.0/16 -> /protocols/static/100'],
