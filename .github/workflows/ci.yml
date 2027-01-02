@@ -24,7 +24,10 @@ jobs:
 
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
         with:
-          go-version-file: backend/go.mod
+          # The newest 1.27.x, like the image (golang:1.27-alpine). go.mod
+          # stays at go 1.27.0, so the Go of the flake's dev shell works.
+          go-version: '1.27'
+          check-latest: true
           cache-dependency-path: backend/go.sum
 
       - name: Verify sensitive-fields.json is in sync
@@ -73,6 +76,11 @@ jobs:
 
       - name: Test
         run: npm run test
+
+      # Also run by vyos-stream.yml, which isn't a required check.
+      - name: Test the version file of VyOS Stream
+        run: node --test 'vyos-stream/*.test.mjs' '.github/scripts/*.test.mjs'
+        working-directory: .
 
   trivy-fs:
     name: Vulnerability scan (Trivy, filesystem)
