@@ -11,23 +11,41 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/walnuss0815/vyos-client/backend/internal/mask"
 	"github.com/walnuss0815/vyos-client/backend/internal/vyos"
 )
 
-// The times of an install. Vars only so tests can shorten them (export_test.go).
+// atomicDuration is a time that tests shorten while the goroutine of an earlier install
+// can still read it.
+type atomicDuration struct{ ns atomic.Int64 }
+
+func duration(d time.Duration) *atomicDuration {
+	v := new(atomicDuration)
+	v.ns.Store(int64(d))
+	return v
+}
+
+func (v *atomicDuration) Get() time.Duration { return time.Duration(v.ns.Load()) }
+
+// Swap sets the time and returns the one before.
+func (v *atomicDuration) Swap(d time.Duration) time.Duration {
+	return time.Duration(v.ns.Swap(int64(d)))
+}
+
+// The times of an install. Only so tests can shorten them (export_test.go).
 var (
-	imageInstallPoll = 3 * time.Second
+	imageInstallPoll = duration(3 * time.Second)
 	// maxImageInstallSilence is how long VyOS may take to answer after the
 	// installer has ended.
-	maxImageInstallSilence = 30 * time.Second
+	maxImageInstallSilence = duration(30 * time.Second)
 	// maxImageInstallAnswer is when the app says that the install takes too long.
-	maxImageInstallAnswer = 30 * time.Minute
+	maxImageInstallAnswer = duration(30 * time.Minute)
 	// maxImageRestore is how long the app tries to make the old image the
 	// default again. It is enough for a restart of the API or the router.
-	maxImageRestore = 5 * time.Minute
+	maxImageRestore = duration(5 * time.Minute)
 )
 
 const (
@@ -177,7 +195,7 @@ func (s *Server) WatchImageInstall(ctx context.Context) {
 			break
 		}
 		for s.isRunning(attempt) {
-			if !sleep(ctx, imageInstallPoll) {
+			if !sleep(ctx, imageInstallPoll.Get()) {
 				return
 			}
 		}
@@ -237,7 +255,7 @@ func (s *Server) waitForInstallers(ctx context.Context) (isRunning, ok bool) {
 		if err == nil {
 			return installers.API > 0, true
 		}
-		if !sleep(ctx, imageInstallPoll) {
+		if !sleep(ctx, imageInstallPoll.Get()) {
 			return false, false
 		}
 	}
@@ -249,7 +267,7 @@ func (s *Server) waitForImages(ctx context.Context) (images imagesBefore, ok boo
 		if err == nil {
 			return images, true
 		}
-		if !sleep(ctx, imageInstallPoll) {
+		if !sleep(ctx, imageInstallPoll.Get()) {
 			return images, false
 		}
 	}
@@ -313,7 +331,7 @@ type installerAnswer struct {
 // watchImageInstaller returns when the installer has ended, which can be long
 // after it has reported that it hangs. Without answers, nobody is connected to it.
 func (s *Server) watchImageInstaller(ctx context.Context, install *imageInstall, before imagesBefore, address string, answers <-chan installerAnswer) imageInstallOutcome {
-	ticker := time.NewTicker(imageInstallPoll)
+	ticker := time.NewTicker(imageInstallPoll.Get())
 	defer ticker.Stop()
 	cut, hangs, gone, memoryBefore := answers == nil, false, 0, int64(0)
 	lastSeen := time.Now()
@@ -339,7 +357,7 @@ func (s *Server) watchImageInstaller(ctx context.Context, install *imageInstall,
 				// What can't be read is 0, and then the time has to do.
 				memory, _ := s.VyOS.APIMemory(ctx)
 				memoryBefore = cmp.Or(memoryBefore, memory)
-				if memory-memoryBefore > maxAPIGrowth || time.Since(install.since) >= maxImageInstallAnswer {
+				if memory-memoryBefore > maxAPIGrowth || time.Since(install.since) >= maxImageInstallAnswer.Get() {
 					hangs = true
 					s.Logger.Error("the installer of VyOS hangs or is very slow", "since", install.since, "api_memory", memory)
 					s.reportImageInstall(install, imageInstallOutcome{status: http.StatusGatewayTimeout, err: imageInstallHangs}, true)
@@ -353,7 +371,7 @@ func (s *Server) watchImageInstaller(ctx context.Context, install *imageInstall,
 			others = others || othersAtEnd
 			if installers.API > 0 {
 				gone, lastSeen = 0, time.Now()
-			} else if gone++; cut && gone > 1 || time.Since(lastSeen) > maxImageInstallSilence {
+			} else if gone++; cut && gone > 1 || time.Since(lastSeen) > maxImageInstallSilence.Get() {
 				// Without a cut, the router has rebooted, or something between
 				// has dropped the connection without a word.
 				return s.finishImageInstall(ctx, before, "", errImageInstallCut, others)
@@ -567,7 +585,7 @@ type imagesAfter struct {
 // changed that. The error is that of the list of images, if the last attempt
 // couldn't read it.
 func (s *Server) restoreDefaultImage(ctx context.Context, before imagesBefore, installed bool) (after imagesAfter, err error) {
-	for deadline := time.Now().Add(maxImageRestore); ; time.Sleep(imageInstallPoll) {
+	for deadline := time.Now().Add(maxImageRestore.Get()); ; time.Sleep(imageInstallPoll.Get()) {
 		for range 2 { // The second time checks what the first has changed.
 			var images []vyos.SystemImage
 			if images, err = s.VyOS.ShowSystemImages(ctx); err == nil && len(images) == 0 {

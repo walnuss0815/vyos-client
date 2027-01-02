@@ -145,9 +145,8 @@ func (v *VyOSUserVerifier) checkOTP(user map[string]any, username, code string) 
 
 // usernamePattern is VyOS's own rule for names. Its API ignores blanks around
 // the words of a path, so "alice " would sign in as another user than "alice",
-// whose one-time codes aren't used yet. A name that starts with "-" is allowed in
-// VyOS, but can't be read, see vyos.ErrOptionInPath.
-var usernamePattern = regexp.MustCompile(`^[_a-zA-Z0-9.][-_a-zA-Z0-9.]{0,99}$`)
+// whose one-time codes aren't used yet.
+var usernamePattern = regexp.MustCompile(`^[-_a-zA-Z0-9.]{1,100}$`)
 
 // dummyHashForTiming is a syntactically valid sha512-crypt hash with
 // no correspondence to any real password (generated once via

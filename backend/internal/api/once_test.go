@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -172,5 +173,27 @@ func TestOnce_ForgetsARequestThatDidNotArrive(t *testing.T) {
 		if want := []int{http.StatusBadRequest, http.StatusOK}[i]; rec.Code != want {
 			t.Errorf("request %d: %d %s, want %d", i, rec.Code, rec.Body, want)
 		}
+	}
+}
+
+// The log must not look as if somebody had committed twice.
+func TestOnce_RepeatIsLoggedWithUserAndAddress(t *testing.T) {
+	e, _, _ := newRevisionEnv(t)
+	logs := &syncBuffer{}
+	e.apiServer.Logger = slog.New(slog.NewTextHandler(logs, nil))
+	e.login(t)
+	for range 2 {
+		if _, _, err := e.send(context.Background(), t, "/api/config/save", "a", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var line string
+	for _, l := range strings.Split(logs.String(), "\n") {
+		if strings.Contains(l, "came again") {
+			line = l
+		}
+	}
+	if !strings.Contains(line, "user=admin") || !strings.Contains(line, "address=127.0.0.1") {
+		t.Errorf("log line = %q, want the user and the address", line)
 	}
 }

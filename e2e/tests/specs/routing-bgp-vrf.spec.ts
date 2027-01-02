@@ -68,6 +68,23 @@ async function learned(vrf?: string): Promise<string[]> {
   return [...table.matchAll(/^B>\* +(\S+)/gm)].map(([, network]) => network).sort()
 }
 
+/** The IPv4 networks of eth3, if the test router has addresses there (dev-vm.sh gives it one, CI doesn't): they
+ * are connected routes like those of the interfaces of the test. */
+async function networksOfEth3(): Promise<string[]> {
+  const addresses = [(await configValue('interfaces', 'ethernet', 'eth3', 'address')) ?? []].flat() as string[]
+  return addresses
+    .filter((address) => !address.includes(':'))
+    .map((address) => {
+      const [ip, length] = address.split('/')
+      const mask = (0xffffffff << (32 - Number(length))) >>> 0
+      const network = (ip.split('.').reduce((sum, octet) => sum * 256 + Number(octet), 0) & mask) >>> 0
+      return `${[24, 16, 8, 0].map((shift) => (network >>> shift) & 255).join('.')}/${length}`
+    })
+}
+
+/** The connected networks of the test, and those of eth3. */
+const withEth3 = async (...networks: string[]) => [...networks, ...(await networksOfEth3())].sort()
+
 // Loading the page anew would drop a queued password.
 const open = (page: Page, tab: string) =>
   page.getByRole('navigation', { name: 'BGP' }).getByRole('link', { name: tab, exact: true }).click()
@@ -434,7 +451,7 @@ test('connects VRFs with each other and with the router', async ({ page }) => {
   await commitPendingChanges(page)
 
   // The routes of the router are its interfaces.
-  await expect.poll(() => learned(RED), { timeout: 60_000 }).toEqual(['10.0.2.0/24', '198.51.100.128/25', '203.0.113.0/25'])
+  await expect.poll(() => learned(RED), { timeout: 60_000 }).toEqual(await withEth3('10.0.2.0/24', '198.51.100.128/25', '203.0.113.0/25'))
   await expect.poll(() => learned(), { timeout: 30_000 }).toContain('198.51.100.0/25')
   expect(await learned(BLUE)).toEqual([])
 
@@ -483,10 +500,10 @@ test('connects VRFs with each other and with the router', async ({ page }) => {
   await expect(page.getByText('Better use two commits')).toBeVisible()
   await page.getByRole('button', { name: `Restore BGP in VRF ${BLUE}` }).click()
   await commitPendingChanges(page)
-  await expect.poll(() => learned(RED), { timeout: 30_000 }).toEqual(['10.0.2.0/24', '203.0.113.0/25'])
+  await expect.poll(() => learned(RED), { timeout: 30_000 }).toEqual(await withEth3('10.0.2.0/24', '203.0.113.0/25'))
   await removeService(page, `BGP in VRF ${BLUE}`)
   await expect(page.getByText('Better use two commits')).toHaveCount(0)
   await commitPendingChanges(page)
   expect(await configValue(...bgpOf(BLUE), 'system-as')).toBeUndefined()
-  expect(await learned(RED)).toEqual(['10.0.2.0/24', '203.0.113.0/25'])
+  expect(await learned(RED)).toEqual(await withEth3('10.0.2.0/24', '203.0.113.0/25'))
 })

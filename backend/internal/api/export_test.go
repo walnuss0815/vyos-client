@@ -26,16 +26,18 @@ func (s *Server) HandleDiagnosticsError(w http.ResponseWriter, action string, er
 
 // SetImageInstallSilence shortens the time that an answer of VyOS may take.
 func SetImageInstallSilence(d time.Duration) (reset func()) {
-	prev := maxImageInstallSilence
-	maxImageInstallSilence = d
-	return func() { maxImageInstallSilence = prev }
+	prev := maxImageInstallSilence.Swap(d)
+	return func() { maxImageInstallSilence.Swap(prev) }
 }
 
 // SetImageInstallTimes shortens the times of an install of VyOS.
 func SetImageInstallTimes(poll, answer, restore time.Duration) (reset func()) {
-	a, b, c := imageInstallPoll, maxImageInstallAnswer, maxImageRestore
-	imageInstallPoll, maxImageInstallAnswer, maxImageRestore = poll, answer, restore
-	return func() { imageInstallPoll, maxImageInstallAnswer, maxImageRestore = a, b, c }
+	a, b, c := imageInstallPoll.Swap(poll), maxImageInstallAnswer.Swap(answer), maxImageRestore.Swap(restore)
+	return func() {
+		imageInstallPoll.Swap(a)
+		maxImageInstallAnswer.Swap(b)
+		maxImageRestore.Swap(c)
+	}
 }
 
 // SetSystemInfoAge shortens how old the answer of handleSystemInfo may be.

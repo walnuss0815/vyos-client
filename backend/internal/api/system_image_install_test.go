@@ -87,6 +87,36 @@ func newImageEnv(t *testing.T, install testutil.Install) (*testEnv, *syncBuffer)
 	return e, logs
 }
 
+// installerStarted waits until the fake router has got an installer of the app. Tests that
+// need something to happen during the download can't count on a time after the start of
+// the test: under load, it starts late.
+func (e *testEnv) installerStarted() bool {
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+		if e.fakeVyOS.InstallersStarted() > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// waitForInstaller returns when the installer is running.
+func (e *testEnv) waitForInstaller() {
+	e.t.Helper()
+	if !e.installerStarted() {
+		e.t.Fatal("no installer has started")
+	}
+}
+
+// afterInstallerStarts runs change a while after the installer has started.
+func (e *testEnv) afterInstallerStarts(after time.Duration, change func()) {
+	go func() {
+		if e.installerStarted() {
+			time.Sleep(after)
+			change()
+		}
+	}()
+}
+
 func (e *testEnv) call(t *testing.T, method, path string, body, answer any) int {
 	t.Helper()
 	resp := e.doJSON(t, method, path, body)
@@ -335,7 +365,7 @@ func TestInstallImage_ReplacesADeletedOne(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			tt.install.Name, tt.install.Takes = "2025.11", 300*time.Millisecond
 			e, _ := newImageEnv(t, tt.install)
-			time.AfterFunc(200*time.Millisecond, func() { e.fakeVyOS.DeleteOnCLI("2025.11") })
+			e.afterInstallerStarts(200*time.Millisecond, func() { e.fakeVyOS.DeleteOnCLI("2025.11") })
 			status, answer := e.install(t)
 			if status != tt.status || status == http.StatusOK && (answer.Name != "2025.11" || *answer.IsDefaultBoot) {
 				t.Errorf("install = %d %+v", status, answer)
@@ -361,8 +391,8 @@ func TestInstallImage_AnotherOneOnTheCommandLine(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			tt.install.Takes = 500 * time.Millisecond
 			e, _ := newImageEnv(t, tt.install)
-			time.AfterFunc(200*time.Millisecond, func() { e.fakeVyOS.RunInstallerOnCLI(true) })
-			time.AfterFunc(400*time.Millisecond, func() { e.fakeVyOS.RunInstallerOnCLI(false); e.fakeVyOS.InstallOnCLI("2026.03") })
+			e.afterInstallerStarts(200*time.Millisecond, func() { e.fakeVyOS.RunInstallerOnCLI(true) })
+			e.afterInstallerStarts(400*time.Millisecond, func() { e.fakeVyOS.RunInstallerOnCLI(false); e.fakeVyOS.InstallOnCLI("2026.03") })
 			status, answer := e.install(t)
 			if status != tt.status || answer.Name != tt.named {
 				t.Errorf("install = %d %+v", status, answer)
@@ -378,7 +408,7 @@ func TestInstallImage_AnotherOneOnTheCommandLine(t *testing.T) {
 // Both end at about the same time, so the default can be from either.
 func TestInstallImage_AnotherOneEndsAtTheSameTime(t *testing.T) {
 	e, _ := newImageEnv(t, testutil.Install{Name: newImage, Output: testutil.SignedOutput, Takes: 300 * time.Millisecond})
-	time.AfterFunc(100*time.Millisecond, func() { e.fakeVyOS.RunInstallerOnCLI(true); e.fakeVyOS.InstallOnCLI("2026.03") })
+	e.afterInstallerStarts(100*time.Millisecond, func() { e.fakeVyOS.RunInstallerOnCLI(true); e.fakeVyOS.InstallOnCLI("2026.03") })
 	if status, answer := e.install(t); status != http.StatusBadGateway || answer.Name != "" {
 		t.Errorf("install = %d %+v", status, answer)
 	}
@@ -388,7 +418,7 @@ func TestInstallImage_AnotherOneEndsAtTheSameTime(t *testing.T) {
 // VyOS says that it worked, but nothing tells which image it was.
 func TestInstallImage_UnknownName(t *testing.T) {
 	e, _ := newImageEnv(t, testutil.Install{Name: newImage, Output: testutil.SignedOutput, Takes: 200 * time.Millisecond})
-	time.AfterFunc(100*time.Millisecond, func() { e.fakeVyOS.InstallOnCLI("2026.03") })
+	e.afterInstallerStarts(100*time.Millisecond, func() { e.fakeVyOS.InstallOnCLI("2026.03") })
 	e.fakeVyOS.Locked(func() { e.fakeVyOS.KeepDefault = true })
 	if status, answer := e.install(t); status != http.StatusBadGateway || answer.Name != "" || !strings.Contains(answer.Error, "which") {
 		t.Errorf("install = %d %+v", status, answer)
@@ -442,7 +472,7 @@ func TestWatchImageInstall_NameOfTheRunningImage(t *testing.T) {
 		return testutil.Install{Name: newImage, Output: testutil.SignedOutput, Takes: 300 * time.Millisecond}
 	}, testutil.Image{Name: "-mine"})
 	go func() { _, _ = e.apiServer.VyOS.AddSystemImage(context.Background(), imageURL) }()
-	time.Sleep(100 * time.Millisecond)
+	e.waitForInstaller()
 	e.apiServer.WatchImageInstall(context.Background())
 	if got := e.images(t); !installEnded(got) || !strings.Contains(got.Install.Error, `"-mine"`) {
 		t.Errorf("install = %+v", got.Install)
@@ -515,7 +545,7 @@ func TestInstallImage_RefusesWhatLosesChanges(t *testing.T) {
 		}, http.StatusConflict, "Safe apply"},
 		"another installer": {func(e *testEnv) {
 			go func() { _, _ = e.apiServer.VyOS.AddSystemImage(context.Background(), "http://h/a.iso") }()
-			time.Sleep(50 * time.Millisecond)
+			e.waitForInstaller()
 		}, http.StatusConflict, "already installing"},
 		"a saved file that can't be read": {func(e *testEnv) { e.fakeVyOS.ShowErrors["file /config/config.boot"] = "hunter4" }, http.StatusUnprocessableEntity, "could not show"},
 		"a timer that can't be read": {func(e *testEnv) {
@@ -597,8 +627,8 @@ func TestWatchImageInstall(t *testing.T) {
 			tt.install.Takes = 1500 * time.Millisecond
 			e, _ := newImageEnv(t, tt.install)
 			go func() { _, _ = e.apiServer.VyOS.AddSystemImage(context.Background(), imageURL) }()
-			time.Sleep(100 * time.Millisecond)
-			go e.apiServer.WatchImageInstall(context.Background())
+			e.waitForInstaller()
+			go e.apiServer.WatchImageInstall(t.Context())
 			got := e.waitForImages(t, func(a imagesAnswer) bool { return a.Install != nil })
 			if !got.Install.Running || got.Install.Result != nil || got.Install.Error != "" {
 				t.Errorf("install = %+v", got.Install)
@@ -640,7 +670,7 @@ func TestWatchImageInstall_RefusedAttempt(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			e, _ := newImageEnv(t, testutil.Install{Name: newImage, Output: testutil.SignedOutput, Takes: tt.takes})
 			go func() { _, _ = e.apiServer.VyOS.AddSystemImage(context.Background(), imageURL) }()
-			time.Sleep(50 * time.Millisecond)
+			e.waitForInstaller()
 			tt.attempt(e)
 			if got := e.images(t); !installEnded(got) || got.Install.Result == nil || got.Install.Result.Name != newImage {
 				t.Errorf("install = %+v", got.Install)
@@ -668,7 +698,7 @@ func TestWatchImageInstall_AnotherDefaultAtTheFirstLook(t *testing.T) {
 	e, _ := newImageEnv(t, testutil.Install{Dies: true, Takes: 400 * time.Millisecond})
 	e.fakeVyOS.InstallOnCLI(newImage)
 	go func() { _, _ = e.apiServer.VyOS.AddSystemImage(context.Background(), imageURL) }()
-	time.Sleep(50 * time.Millisecond)
+	e.waitForInstaller()
 	e.apiServer.WatchImageInstall(context.Background())
 	got := e.images(t)
 	if !installEnded(got) || !strings.Contains(got.Install.Error, "The next reboot starts "+newImage) ||

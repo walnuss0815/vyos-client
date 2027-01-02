@@ -57,6 +57,16 @@ async function expectNeighbor(page: Page, address: string, text: RegExp, isThere
   }).toPass({ timeout: 90_000 })
 }
 
+/** Takes the NET that the page suggests, and checks that it is made from an address of the router. */
+async function useSuggestedNet(page: Page, address?: string) {
+  const button = page.getByRole('button', { name: /^Use 49\.0001\.[\d.]+, made from \d+\.\d+\.\d+\.\d+$/ })
+  const [, net, from] = (await button.textContent())!.match(/^Use (\S+), made from (\S+)$/)!
+  const digits = from.split('.').map((octet) => octet.padStart(3, '0')).join('')
+  expect(net).toBe(`49.0001.${digits.slice(0, 4)}.${digits.slice(4, 8)}.${digits.slice(8)}.00`)
+  if (address) expect(from).toBe(address)
+  await button.click()
+}
+
 /**
  * Two IS-IS routers in one: the router itself and a VRF, over a pair of virtual
  * Ethernet interfaces.
@@ -81,9 +91,11 @@ test('connects the router and a VRF with passwords, and announces a filtered rou
     ['protocols', 'static', 'route', '198.18.2.0/24', 'blackhole'],
   ])
 
-  async function setUp(name: string, iface: string, address: string, net: string) {
+  /** `address` is the one that the suggestion is made from, if it is known: in the default VRF, the first
+   * address of the router counts, which can be one on eth3 (dev-vm.sh gives it one). */
+  async function setUp(name: string, iface: string, address?: string) {
     await page.getByRole('button', { name: `Switch on ${name}`, exact: true }).click()
-    await page.getByRole('button', { name: `Use ${net}, made from ${address}`, exact: true }).click()
+    await useSuggestedNet(page, address)
     await choiceField(page, 'First interface').fill(iface)
     await queueSettings(settingsForm(page, name))
     const drawer = await openDrawer(page, `Edit ${name} interface ${iface}`)
@@ -103,14 +115,14 @@ test('connects the router and a VRF with passwords, and announces a filtered rou
 
   await login(page)
   await page.goto(ISIS)
-  await setUp('IS-IS', 'veth61', '192.0.2.1', '49.0001.1920.0000.2001.00')
+  await setUp('IS-IS', 'veth61')
   let drawer = await openDrawer(page, 'Add source to IPv4 redistribution')
   await choiceField(drawer, 'Source').selectOption('static')
   await check(drawer, 'Announce in level 2')
   await choiceField(drawer, 'Route map, level 2').fill('E2EISIS')
   await queueDrawer(drawer)
   await choiceField(page, 'VRF').selectOption('E2EISIS')
-  await setUp('IS-IS in VRF E2EISIS', 'veth62', '192.0.2.2', '49.0001.1920.0000.2002.00')
+  await setUp('IS-IS in VRF E2EISIS', 'veth62', '192.0.2.2')
   await expect(page.getByText('VyOS will reject the next commit')).toHaveCount(0)
   await commitPendingChanges(page, 60_000)
 

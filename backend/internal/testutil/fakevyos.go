@@ -159,6 +159,7 @@ type FakeVyOS struct {
 	defaultImage, runningImage string
 	install                    func(url string) Install
 	installers, apiMemory      int
+	installersStarted          int
 	flooding, cliInstaller     bool
 	endInstaller               chan struct{}
 	downUntil                  time.Time

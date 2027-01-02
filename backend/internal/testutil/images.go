@@ -70,6 +70,8 @@ var (
 // KeepImages makes the fake server install, start and delete images of VyOS, as
 // a router that was installed to a disk. The first one runs and is the default.
 func (f *FakeVyOS) KeepImages(install func(url string) Install, images ...Image) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.install = install
 	f.images = images
 	f.defaultImage, f.runningImage = images[0].Name, images[0].Name
@@ -89,6 +91,13 @@ func (f *FakeVyOS) DefaultImage() string {
 
 // RunFromLiveSystem makes no image the running one.
 func (f *FakeVyOS) RunFromLiveSystem() { f.runningImage, f.images[0].Name = "", "other" }
+
+// InstallersStarted is how many installers of the app have started, also those that have ended.
+func (f *FakeVyOS) InstallersStarted() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.installersStarted
+}
 
 // EndInstaller kills an installer that hangs.
 func (f *FakeVyOS) EndInstaller() { close(f.endInstaller) }
@@ -135,6 +144,7 @@ func (f *FakeVyOS) addImage(w http.ResponseWriter, r *http.Request, url string) 
 	install := f.install(url)
 	f.mu.Lock()
 	f.installers++
+	f.installersStarted++
 	f.flooding = install.Floods
 	f.mu.Unlock()
 	done := make(chan string, 1)
