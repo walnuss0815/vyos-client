@@ -86,6 +86,7 @@ testing — see [docs/development.md](docs/development.md) for details.
 - [Configuration reference](docs/configuration-reference.md)
 - [Security](docs/security.md)
 - [Development](docs/development.md)
+- [Design guide](docs/design-guide.md) for the pages of the app
 - [Roadmap](docs/roadmap.md)
 
 See the roadmap for what has a page and what only the Config Tree can edit.

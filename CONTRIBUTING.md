@@ -74,6 +74,11 @@ updates always get opened as a regular PR for manual review.
   bookkeeping are the only exceptions, and both are already accounted
   for). If a feature seems to need a database, that's a signal to
   reconsider the design, not to add one.
+- **Every page follows the [design guide](docs/design-guide.md).** Read
+  it before you build or change a page: it says what goes where, when to
+  use a tooltip or visible text, and how tables, forms, warnings and
+  states look. If a page needs an exception, add it to the guide in the
+  same PR.
 - **Every new endpoint/component gets a test.** The existing test suites
   (fake-VyOS-backed Go tests, MSW-backed frontend tests) are the pattern
   to follow — avoid mocking your own code; mock at the HTTP boundary.

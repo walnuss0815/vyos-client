@@ -2329,8 +2329,8 @@ Icons come from `@tabler/icons-react`. Import each one by its own path
 all of its thousands of icons in tests and in the dev server.
 
 Pages are built from shared parts in `frontend/src/components`, see
-[How to build a page](development.md#how-to-build-a-page). How the main
-ones behave:
+[How to build a page](development.md#how-to-build-a-page). What a page looks
+like is in the [design guide](design-guide.md). How the main ones behave:
 
 - `Layout`: the menu and the page, with `PendingChangesBar` below the
   page, not on top of it. So the bar can be of any height without covering
