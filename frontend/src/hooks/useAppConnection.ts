@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { isLoopbackAddress } from '../lib/addressBar'
 import { appConnection } from '../lib/appConnection'
-import { parseVrrpGroups } from '../lib/haVrrpForm'
+import { parseVrrpGroups, parseVrrpSyncGroups } from '../lib/haVrrpForm'
 import { interfaceWithAddress } from '../lib/interfaceType'
 import { isFirstTry } from '../lib/queryState'
 import { usePendingChangesStore } from '../store/pendingChanges'
@@ -51,6 +51,7 @@ export function useAppConnection() {
         firewalls: firewall.both ?? [undefined],
         https: https.both ?? [undefined],
         vrrpGroups: ha.both?.flatMap(parseVrrpGroups),
+        vrrpSyncGroups: ha.both?.flatMap(parseVrrpSyncGroups) ?? [],
       }),
     [client, clientInterface, gateways, apiReach, apiPort, appPort, location, namedInterface, interfaces.data, movesInterfaces, firewall.both, https.both, ha.both],
   )
