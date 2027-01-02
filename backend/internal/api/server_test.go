@@ -3559,3 +3559,28 @@ func TestLogin_RefusesLargeBodies(t *testing.T) {
 		t.Errorf("login with the longest name and password = %d, want 401", got)
 	}
 }
+
+// Logs can contain secrets, and nothing finds them in a hex dump.
+func TestFiles_BinaryLogs(t *testing.T) {
+	e := newTestEnv(t)
+	e.apiServer.FileBrowserEnabled = true
+	e.login(t)
+	show := func(path, fileType, content string) (out struct{ Type, Content, Hidden string }) {
+		e.fakeVyOS.ShowOutputs["file "+path] = "########## FILE INFO ##########\nType:\t\t" + fileType + "\n\n########## FILE DATA ##########\n" + content
+		e.call(t, http.MethodGet, "/api/files?path="+path, nil, &out)
+		return out
+	}
+	const dump = "00000000  70 77 3d 68 75 6e 74 65  72 32 0a |pw=hunter2.|"
+	if out := show("/var/log/app.log", "data", dump); out.Content != "" || out.Type != "data" || !strings.Contains(out.Hidden, "passwords") {
+		t.Errorf("binary log = %+v", out)
+	}
+	if out := show("/var/log/new.log", "empty", ""); out.Hidden != "" {
+		t.Errorf("empty log = %+v", out)
+	}
+	if out := show("/var/log/messages", "ASCII text", "x"); out.Content != "x" || out.Hidden != "" {
+		t.Errorf("text log = %+v", out)
+	}
+	if out := show("/config/logo.png", "PNG image data", "00000000  89"); out.Content != "00000000  89" || out.Hidden != "" {
+		t.Errorf("binary file elsewhere = %+v", out)
+	}
+}

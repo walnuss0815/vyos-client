@@ -129,6 +129,8 @@ type fileBrowserResponse struct {
 	IsBinary    bool   `json:"isBinary,omitempty"`
 	Content     string `json:"content,omitempty"`
 	Truncated   bool   `json:"truncated,omitempty"`
+	// Hidden says why there is no Content.
+	Hidden string `json:"hidden,omitempty"`
 }
 
 // handleFiles serves GET /api/files?path=... - view a file or list a
@@ -179,8 +181,11 @@ func (s *Server) handleFiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	content := file.Content
+	content, hidden := file.Content, ""
 	if strings.HasPrefix(file.Path, "/var/log/") {
+		if file.IsBinary && content != "" {
+			content, hidden = "", "This log is a binary file. It can contain passwords, which the app can't find and hide in it. Read it on the command line of the router."
+		}
 		content = mask.RedactLog(content)
 	}
 	writeJSON(w, http.StatusOK, fileBrowserResponse{
@@ -193,6 +198,7 @@ func (s *Server) handleFiles(w http.ResponseWriter, r *http.Request) {
 		Modified:    file.Modified,
 		IsBinary:    file.IsBinary,
 		Content:     content,
-		Truncated:   file.Truncated,
+		Truncated:   file.Truncated && hidden == "",
+		Hidden:      hidden,
 	})
 }

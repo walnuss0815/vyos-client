@@ -215,3 +215,32 @@ func TestRestoreRevision_RateLimited(t *testing.T) {
 		t.Errorf("second = %d, want 429", status)
 	}
 }
+
+// saveSecret puts a secret into the file that a rollback loads.
+func (e *testEnv) saveSecret(secret string) {
+	e.fakeVyOS.ShowOutputs["file /config/config.boot"] = "########## FILE INFO ##########\nType:\t\tASCII text\n\n" +
+		"########## FILE DATA ##########\n" + testutil.ConfigText(revisionConfig("b", secret))
+}
+
+func TestRollback_MessagesHaveNoSecrets(t *testing.T) {
+	e, _, call := newRevisionEnv(t)
+	e.login(t)
+	rollback := func() (int, string) { return call(http.MethodPost, "/api/config/rollback", map[string]any{}) }
+
+	// One is saved, the other one is running.
+	e.saveSecret("hunter2-b")
+	e.fakeVyOS.LoadError = "Values hunter2-b and hunter2-c are invalid"
+	if status, body := rollback(); status != http.StatusUnprocessableEntity || !strings.Contains(body, "Values •••••••• and •••••••• are invalid") {
+		t.Errorf("rejected = %d %s", status, body)
+	}
+
+	// Nobody knows what is secret if the file can't be read.
+	delete(e.fakeVyOS.ShowOutputs, "file /config/config.boot")
+	if status, body := rollback(); status != http.StatusUnprocessableEntity || !strings.Contains(body, "VyOS rejected this configuration.") {
+		t.Errorf("rejected, unreadable file = %d %s", status, body)
+	}
+	e.fakeVyOS.LoadError, e.fakeVyOS.CommitOutput = "", "WARNING: hunter2-b is weak"
+	if status, body := rollback(); status != http.StatusOK || !strings.Contains(body, "It can contain secrets") {
+		t.Errorf("message, unreadable file = %d %s", status, body)
+	}
+}

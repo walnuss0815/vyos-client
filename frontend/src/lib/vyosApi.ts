@@ -1680,6 +1680,8 @@ export interface FileBrowserResult {
    * all, so a pathologically large file's full content/hexdump was
    * still generated server-side before being truncated down here. */
   truncated?: boolean
+  /** Why there is no content. */
+  hidden?: string
 }
 
 /** Views a file or lists a directory under one of the browsable roots

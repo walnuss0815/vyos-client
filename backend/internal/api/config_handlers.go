@@ -115,10 +115,12 @@ func redactLoaded(message, config string) string {
 	}
 	redacted, err := configdiff.Redact(message, config)
 	if err != nil {
-		return "VyOS has loaded the configuration, but with a message. It can contain secrets, so it isn't shown."
+		return hiddenLoadMessage
 	}
 	return redacted
 }
+
+const hiddenLoadMessage = "VyOS has loaded the configuration, but with a message. It can contain secrets, so it isn't shown."
 
 // confirmMinutesFromSeconds validates a request's confirmSeconds and
 // converts it to the minutes VyOS's confirm_time expects, rounding up
@@ -447,8 +449,23 @@ func (s *Server) handleRollback(w http.ResponseWriter, r *http.Request) {
 	started := time.Now()
 	message, err := s.VyOS.ConfigFileLoadFile(r.Context(), savedConfigFile, confirmMinutes)
 	if err != nil {
+		err = s.withoutSecrets(err, func() ([]string, error) {
+			saved, err := s.VyOS.ShowTextFile(r.Context(), savedConfigFile)
+			if err != nil {
+				return nil, err
+			}
+			current, err := s.VyOS.ShowRevision(r.Context(), 0)
+			return []string{current, saved}, err
+		})
 		s.handleChangeError(w, r, "rolling back configuration", err, change, confirmMinutes, started)
 		return
+	}
+	if message != "" {
+		if saved, err := s.VyOS.ShowTextFile(r.Context(), savedConfigFile); err != nil {
+			message = hiddenLoadMessage
+		} else {
+			message = redactLoaded(message, saved)
+		}
 	}
 
 	writeJSON(w, http.StatusOK, newCommitResponse(confirmMinutes, message))

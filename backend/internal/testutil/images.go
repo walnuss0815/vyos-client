@@ -239,6 +239,9 @@ func (f *FakeVyOS) reboot() {
 // that belong to them.
 func (f *FakeVyOS) showImages(key string) (string, bool) {
 	if f.images == nil {
+		if key == "file /config/config.boot" && f.SavedConfig != nil {
+			return textFile("/config/config.boot", configText(f.SavedConfig, "")), true
+		}
 		return "", false
 	}
 	image := f.image(f.runningImage)
