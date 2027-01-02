@@ -1,4 +1,4 @@
-import { Alert, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, SimpleGrid, Stack } from '@mantine/core'
 import CheckField from '../../components/CheckField'
 import type { Column } from '../../components/DataTable'
 import EntryDrawer from '../../components/EntryDrawer'
@@ -6,6 +6,7 @@ import EntryList from '../../components/EntryList'
 import FlagSelectField from '../../components/FlagSelectField'
 import ListField from '../../components/ListField'
 import OptionalFieldset from '../../components/OptionalFieldset'
+import Section from '../../components/Section'
 import SelectField from '../../components/SelectField'
 import ServiceSwitch from '../../components/ServiceSwitch'
 import SettingsForm from '../../components/SettingsForm'
@@ -13,6 +14,7 @@ import { OptionGroup } from '../../components/system/OptionGroup'
 import TextField from '../../components/TextField'
 import { ExclusionList, NatSidesFields, NatTimeoutFields } from '../../components/vpp/NatFields'
 import { nextNumber, numberColumn, PROTOCOLS, ruleNumberProps, withPort } from '../../components/vpp/natRows'
+import { useConnectionKnown } from '../../hooks/useConnectionKnown'
 import { useConnectionWarnings } from '../../hooks/useConnectionWarnings'
 import { useInterfaces } from '../../hooks/useInterfaces'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
@@ -51,7 +53,11 @@ const ruleColumns: Column<Nat44Rule>[] = [
 /** Which interfaces an exclusion keeps open for this app, and how the browser is
  * connected through one. */
 function useAppAccess() {
-  const { connection } = useConnectionWarnings(useQueuedConfig('interfaces').data?.data)
+  const { connection: known } = useConnectionWarnings(useQueuedConfig('interfaces').data?.data)
+  const isConnectionKnown = useConnectionKnown()
+  // Without a known connection, any interface can be the one.
+  const connection = (name: string) =>
+    known(name) ?? (isConnectionKnown ? undefined : `You may be connected to this app through ${name}.`)
   const interfaces = useInterfaces().data ?? []
   const { hostname } = window.location
 
@@ -60,11 +66,11 @@ function useAppAccess() {
     const own = interfaces.find((iface) => iface.name === name)?.addresses.map((other) => other.address) ?? []
     const isMeant = address
       ? // Another address of the router doesn't help the browser.
-        (connection(name) ? [hostname] : own).includes(address)
+        (!isConnectionKnown ? [hostname, ...own] : connection(name) ? [hostname] : own).includes(address)
       : exclusion.externalInterface === name
     return isMeant && coversPort(exclusion, appPort(window.location))
   }
-  return { connection, isOpen }
+  return { connection, isOpen, isConnectionKnown }
 }
 
 export default function VppNat44Page() {
@@ -92,13 +98,13 @@ export default function VppNat44Page() {
 
   return (
     <Stack gap="lg">
-      <Text size="sm">
-        Lets devices on inside interfaces reach the outside with a shared IPv4 address, for traffic between cards of VPP.
-        The rules under NAT don&apos;t apply to it.
-      </Text>
-      <ServiceSwitch name="NAT44" path={nat44Path()} service={nat44} start={form}>
-        {form()}
-      </ServiceSwitch>
+      <ServiceSwitch
+        name="NAT44"
+        help="Lets devices on inside interfaces reach the outside with a shared IPv4 address. The rules under NAT don't apply between cards of VPP."
+        path={nat44Path()}
+        service={nat44}
+        start={form}
+      />
       <div>
         <EntryList
           title="Static rules"
@@ -112,6 +118,7 @@ export default function VppNat44Page() {
         />
         <ExclusionList area="NAT44" rows={exclusions} path={nat44Path('exclude', 'rule')} withInterface warning={exclusionWarning} />
       </div>
+      {nat44.enabled && <Section title="Settings">{form()}</Section>}
     </Stack>
   )
 }
@@ -125,7 +132,7 @@ interface Nat44FormProps {
 
 function Nat44Form({ nat44, hasRules, exclusions, onClose }: Nat44FormProps) {
   const { names } = useVpp()
-  const { connection, isOpen } = useAppAccess()
+  const { connection, isOpen, isConnectionKnown } = useAppAccess()
   const notInVpp = useVppInterfaceError()
   const poolInterfaces = names.filter((name) => !wholeInterfaceError(name))
   const checkPool = (name: string) => wholeInterfaceError(name) ?? notInVpp(name)
@@ -148,10 +155,10 @@ function Nat44Form({ nat44, hasRules, exclusions, onClose }: Nat44FormProps) {
         return (
           <Stack gap="sm">
             {closed.length > 0 && (
-              <Alert color={own ? 'red' : 'yellow'} py="xs" title={own ? 'You will lose access' : undefined}>
+              <Alert color="red" py="xs" title={own ? (isConnectionKnown ? 'You will lose access' : 'You can lose access') : undefined}>
                 {own && `${own} `}
                 From outside, the router itself can&apos;t be reached through{' '}
-                {new Intl.ListFormat('en').format(closed)} anymore: no VPN, SSH or this app. Add an exclusion below for
+                {new Intl.ListFormat('en').format(closed)} anymore: no VPN, SSH or this app. Add an exclusion on this page for
                 each service that has to stay reachable, with the interface, the protocol and the port
                 {own ? ', and use Safe apply.' : '.'}
               </Alert>
@@ -185,10 +192,6 @@ function Nat44Form({ nat44, hasRules, exclusions, onClose }: Nat44FormProps) {
               legend="Limit and second translation"
               values={[values.sessionLimit, values.twicePoolInterfaces, values.twicePoolAddresses]}
             >
-              <Text size="xs" c="dimmed">
-                Static rules can also translate the source of what comes from outside (twice NAT). It then gets an address
-                from here, so that the device inside answers through this router.
-              </Text>
               <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                 <ListField
                   label="Second address of"
@@ -196,6 +199,7 @@ function Nat44Form({ nat44, hasRules, exclusions, onClose }: Nat44FormProps) {
                   suggestions={poolInterfaces}
                   {...field('twicePoolInterfaces')}
                   check={checkPool}
+                  hint="For static rules that also translate the source of what comes from outside (twice NAT). The device inside then answers through this router."
                 />
                 <ListField
                   label="Or these second addresses"

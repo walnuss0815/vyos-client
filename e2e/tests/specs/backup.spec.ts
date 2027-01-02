@@ -40,7 +40,7 @@ test('downloads a backup of a real router and restores it', async ({ page }) => 
 
   await page.getByLabel('Configuration file').setInputFiles({ name: 'vyos.boot', mimeType: 'text/plain', buffer })
   await expect(page.getByRole('checkbox', { name: 'Safe apply' })).toBeChecked()
-  await expect(page.getByText('The backup is from another version of VyOS')).toHaveCount(0)
+  await expect(page.getByText(/^It is from .*, and the router runs/)).toHaveCount(0)
   await page.getByRole('checkbox', { name: /^I understand that this replaces everything/ }).check()
   await page.getByRole('button', { name: 'Restore backup' }).click()
   await expect(page.getByText('Keep the restored configuration?')).toBeVisible({ timeout: 60_000 })

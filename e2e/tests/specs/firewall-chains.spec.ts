@@ -50,7 +50,7 @@ async function expectAnswer(page: Page, address: string, answers: boolean) {
   await text(page, 'Target').fill(address)
   await page.getByRole('button', { name: 'Trace route' }).click()
   if (answers) await expect(tableRow(page, address)).toContainText(/^1.*[\d.]+ ms$/, { timeout: 40_000 })
-  else await expect(page.getByText(/^Nothing answered/)).toBeVisible({ timeout: 40_000 })
+  else await expect(page.getByText(/^No answer from the target/)).toBeVisible({ timeout: 40_000 })
 }
 
 /** How many entries the connection of a traced route has: one of the router, and

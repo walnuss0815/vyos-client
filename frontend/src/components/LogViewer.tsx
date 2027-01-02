@@ -27,11 +27,14 @@ interface LogViewerProps {
   buttonsInArea?: boolean
   /** Of the text, which scrolls in itself. */
   height?: string
+  /** Shows only `children` until the log is asked for: with `instead`, the
+   * other fields and buttons would be disabled. */
+  bare?: boolean
 }
 
 /** A log of the router with search, a choice of the number of lines, and new
  * lines every 5 seconds. */
-export default function LogViewer({ log, instead, children, buttonsInArea, height = '28rem' }: LogViewerProps) {
+export default function LogViewer({ log, instead, children, buttonsInArea, height = '28rem', bare }: LogViewerProps) {
   const [lineCount, setLineCount] = useState('500')
   const [autoPoll, setAutoPoll] = useState(false)
   const [search, setSearch] = useState('')
@@ -78,17 +81,21 @@ export default function LogViewer({ log, instead, children, buttonsInArea, heigh
         <Paper withBorder p="md">
           <Group align="flex-end" gap="sm">
             {children}
-            <NativeSelect
-              label="Lines"
-              value={lineCount}
-              onChange={(e) => setLineCount(e.target.value)}
-              data={LINE_COUNTS}
-            />
-            <TextField label="Search" placeholder="in the lines below" value={search} onChange={setSearch} />
-            <Group h={30}>
-              <CheckField label="Load new lines every 5 seconds" value={autoPoll} onChange={setAutoPoll} />
-            </Group>
-            {!buttonsInArea && buttons}
+            {!bare && (
+              <>
+                <NativeSelect
+                  label="Lines"
+                  value={lineCount}
+                  onChange={(e) => setLineCount(e.target.value)}
+                  data={LINE_COUNTS}
+                />
+                <TextField label="Filter" placeholder="Part of a line" value={search} onChange={setSearch} />
+                <Group h={30}>
+                  <CheckField label="Load new lines every 5 seconds" value={autoPoll} onChange={setAutoPoll} />
+                </Group>
+                {!buttonsInArea && buttons}
+              </>
+            )}
           </Group>
         </Paper>
 

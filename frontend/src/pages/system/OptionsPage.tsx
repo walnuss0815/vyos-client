@@ -1,5 +1,4 @@
-import { Anchor, SimpleGrid, Stack, Text } from '@mantine/core'
-import { Link } from 'react-router-dom'
+import { Alert, SimpleGrid, Stack } from '@mantine/core'
 import CheckField from '../../components/CheckField'
 import EntriesField from '../../components/EntriesField'
 import EntryNameField from '../../components/EntryNameField'
@@ -8,6 +7,7 @@ import ListField from '../../components/ListField'
 import LoadState from '../../components/LoadState'
 import NameValuesField from '../../components/NameValuesField'
 import SecretField from '../../components/SecretField'
+import Section from '../../components/Section'
 import SelectField from '../../components/SelectField'
 import SettingsForm from '../../components/SettingsForm'
 import SuggestField from '../../components/SuggestField'
@@ -30,21 +30,17 @@ import {
   type SystemOptions,
 } from '../../lib/systemOptionsForm'
 
-const RESTART = 'These options only work after a restart. Save the configuration before.'
+const RESTART = 'Only works after a restart. Save the configuration before.'
+const KERNEL_RESTART = 'Only works after a restart, except the WireGuard messages. Save the configuration before.'
 
 export default function OptionsPage() {
   const { node, loaded, isError } = useQueuedConfig('system')
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load system configuration.">
-      <Text size="sm" c="dimmed" mb="md">
-        Most routers don&apos;t need any of these. Where VyOS looks for new versions is set at{' '}
-        <Anchor component={Link} to="/system/images" inherit>
-          Images
-        </Anchor>
-        .
-      </Text>
-      <Options options={node(parseSystemOptions, ['system'])} />
+      <Section title="Settings" help="Most routers don't need any of these.">
+        <Options options={node(parseSystemOptions, ['system'])} />
+      </Section>
     </LoadState>
   )
 }
@@ -63,11 +59,11 @@ function Options({ options }: { options: QueuedNode<SystemOptions> }) {
           <GeneralFields {...form} />
           <FailureFields {...form} />
           <ConnectionFields {...form} />
-          <ConsoleFields {...form} />
+          <ConsoleFields {...form} committedConsoles={options.committed.consoleDevices.map(({ name }) => name)} />
           <LogFields {...form} />
           <PerformanceFields {...form} />
-          <KernelFields {...form} />
-          <CpuFields {...form} />
+          <KernelFields {...form} saved={options} />
+          <CpuFields {...form} saved={options} />
           <SysctlFields {...form} />
         </Stack>
       )}
@@ -119,7 +115,7 @@ function GeneralFields({ values, update, hasField }: Form) {
         hint="For virtual machines. VyOS checks it each time it starts."
       />
       {resizeRoot && (
-        <Risk>
+        <Risk danger>
           At each start, VyOS can change the partitions of the disk: if that is interrupted, the router may not start
           any more. Have a backup of the configuration.
         </Risk>
@@ -293,7 +289,7 @@ function ConnectionFields({ values, update, hasField }: Form) {
   )
 }
 
-function ConsoleFields({ values, update, submitted, hasField }: Form) {
+function ConsoleFields({ values, update, submitted, hasField, committedConsoles }: Form & { committedConsoles: string[] }) {
   const field = fieldOf({ values, update, hasField })
   const { consoleDevices, consolePowersave, lcdModel, lcdDevice } = values
   const kernelDevices = consoleDevices.filter((device) => device.kernel).length
@@ -317,6 +313,7 @@ function ConsoleFields({ values, update, submitted, hasField }: Form) {
                 isNew={isNew}
                 submitted={submitted}
                 placeholder="ttyS0"
+                hint="You can sign in here without a network. A change ends the sessions."
                 check={(name) =>
                   !/^(ttyS\d+|ttyAMA\d+|hvc\d+|usb\d+b.*)$/.test(name) && 'Enter a port like ttyS0, hvc0 or usb0b1.2p1.0.'
                 }
@@ -342,10 +339,11 @@ function ConsoleFields({ values, update, submitted, hasField }: Form) {
           </Stack>
         )}
       </EntriesField>
-      <Text size="xs" c="dimmed">
-        You can sign in at these ports without a network. Keep the one that you would need if the network fails. A
-        change ends the sessions there.
-      </Text>
+      {committedConsoles.some((name) => !consoleDevices.some((device) => device.name === name)) && (
+        <Alert color="red" py="xs">
+          You removed a serial console. Keep the one that you would need if the network fails.
+        </Alert>
+      )}
       <CheckField label="Switch the screen off after 15 minutes" {...field('consolePowersave')} />
       <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <SelectField
@@ -435,7 +433,7 @@ function PerformanceFields({ values, update, hasField }: Form) {
           options={['active', 'passive', 'guided']}
           empty="Default"
           {...field('amdPstate')}
-          hint="Who decides about it: the CPU (active), the system (passive) or both. Only for Ryzen and Epyc. Works after a restart."
+          hint="Who decides about it: the CPU (active), the system (passive) or both. Only for Ryzen and Epyc, after a restart."
         />
         <TextField
           label="Shared memory (bytes)"
@@ -456,17 +454,28 @@ function PerformanceFields({ values, update, hasField }: Form) {
   )
 }
 
-function KernelFields({ values, update, hasField }: Form) {
+function KernelFields({ values, update, hasField, saved }: Form & { saved: SystemOptions }) {
   const field = fieldOf({ values, update, hasField })
   const { noMitigations, fips, noMce, noSoftlockup, noNmiWatchdog, noHpet, quiet, debugWireguard } = values
   return (
     <OptionGroup
       legend="Kernel"
+      help={KERNEL_RESTART}
       values={[noMitigations, fips, noMce, noSoftlockup, noNmiWatchdog, noHpet, quiet, debugWireguard]}
+      restart={{
+        text: KERNEL_RESTART,
+        saved: [
+          saved.noMitigations,
+          saved.fips,
+          saved.noMce,
+          saved.noSoftlockup,
+          saved.noNmiWatchdog,
+          saved.noHpet,
+          saved.quiet,
+          saved.debugWireguard,
+        ],
+      }}
     >
-      <Text size="xs" c="dimmed">
-        {RESTART} Only the WireGuard messages start at once.
-      </Text>
       <CheckField
         label="No protection against flaws of the CPU"
         {...field('noMitigations')}
@@ -483,7 +492,7 @@ function KernelFields({ values, update, hasField }: Form) {
         hint="For authorities that need it."
       />
       {fips && (
-        <Risk>
+        <Risk danger>
           VyOS calls this incomplete: VPNs, SSH or this app can stop working if they need another encryption.
         </Risk>
       )}
@@ -513,7 +522,7 @@ function KernelFields({ values, update, hasField }: Form) {
   )
 }
 
-function CpuFields({ values, update, hasField }: Form) {
+function CpuFields({ values, update, hasField, saved }: Form & { saved: SystemOptions }) {
   const field = fieldOf({ values, update, hasField })
   const { isolateCpus, nohzFull, rcuNoCbs, noNumaBalancing, pageSize, pages2M, pages1G } = values
   const cpus = (label: string, key: 'isolateCpus' | 'nohzFull' | 'rcuNoCbs', hint: string) => (
@@ -532,11 +541,21 @@ function CpuFields({ values, update, hasField }: Form) {
   return (
     <OptionGroup
       legend="Reserved CPUs and memory"
+      help={RESTART}
       values={[isolateCpus, nohzFull, rcuNoCbs, noNumaBalancing, pageSize, pages2M, pages1G]}
+      restart={{
+        text: RESTART,
+        saved: [
+          saved.isolateCpus,
+          saved.nohzFull,
+          saved.rcuNoCbs,
+          saved.noNumaBalancing,
+          saved.pageSize,
+          saved.pages2M,
+          saved.pages1G,
+        ],
+      }}
     >
-      <Text size="xs" c="dimmed">
-        {RESTART}
-      </Text>
       <Columns>
         {cpus('Reserved CPUs', 'isolateCpus', 'Such as 2-3. Only programs that ask for them run there. At least two have to be left for the system.')}
         {cpus('CPUs without a tick', 'nohzFull', 'Not interrupted by the clock while only one program runs there.')}
@@ -562,9 +581,9 @@ function CpuFields({ values, update, hasField }: Form) {
 function SysctlFields({ values, update, submitted }: Form) {
   return (
     <OptionGroup legend="Kernel parameters (sysctl)" values={[values.sysctl]}>
-      <Risk>
-        These have priority over the settings of VyOS, and a wrong value can cut the network. A removed parameter keeps
-        its value until the next restart.
+      <Risk danger>
+        They win over the settings of VyOS, and a wrong value can cut the network. A removed parameter keeps its value
+        until the next restart.
       </Risk>
       <NameValuesField
         legend="Parameters"

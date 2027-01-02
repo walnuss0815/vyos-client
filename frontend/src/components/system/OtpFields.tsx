@@ -29,7 +29,10 @@ export default function OtpFields({ user, isSet, values, update, submitted, hasF
   const isUsed = otpKey ? true : isSet && otpKey === undefined
 
   return (
-    <OptionalFieldset legend="One-time code" empty={!isSet && !otpKey && !hasOptions}>
+    <OptionalFieldset
+      legend="One-time code"
+      help="A login with an SSH key needs no code. If the phone is lost, another user can remove the code."
+      empty={!isSet && !otpKey && !hasOptions}>
       <Stack gap="xs">
         {otpKey ? (
           <OtpSetup
@@ -57,7 +60,7 @@ export default function OtpFields({ user, isSet, values, update, submitted, hasF
               </Button>
             )}
             {isSet && otpKey === undefined && (
-              <Button variant="subtle" size="compact-xs" onClick={() => update('otpKey', null)}>
+              <Button variant="default" size="compact-xs" onClick={() => update('otpKey', null)}>
                 Remove one-time code
               </Button>
             )}
@@ -70,10 +73,9 @@ export default function OtpFields({ user, isSet, values, update, submitted, hasF
         )}
         {isUsed && (
           <Alert color="yellow" py="xs">
-            SSH and the console ask for the code in the same line as the password: type it right behind the password,
-            without a space. {!staticLogin && 'This app asks for it after the password. '}Only a login with an SSH key
-            needs no code. The clock of the router has to be right, or no code is accepted. If the phone is lost,
-            another user can remove the code, or you over SSH with a key.
+            Over SSH and at the console, type the code right behind the password, without a space.
+            {!staticLogin && ' This app asks for it separately.'} Without the right time on the router, no code is
+            accepted.
           </Alert>
         )}
         {(isUsed || hasOptions) && (

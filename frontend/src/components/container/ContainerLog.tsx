@@ -1,4 +1,4 @@
-import { Button, Text } from '@mantine/core'
+import { Button } from '@mantine/core'
 import { useState } from 'react'
 import LogViewer from '../LogViewer'
 import Section from '../Section'
@@ -13,13 +13,8 @@ export default function ContainerLog({ name }: { name: string }) {
       <LogViewer
         height="16rem"
         log={{ source: 'container', container: name }}
-        instead={
-          shown ? undefined : (
-            <Text size="sm" c="dimmed">
-              The router reads the log when you ask for it.
-            </Text>
-          )
-        }
+        bare={!shown}
+        instead={shown ? undefined : <></>}
       >
         {/* Not `disabled` once pressed: the button would lose the focus. */}
         <Button variant="default" aria-disabled={shown} data-disabled={shown || undefined} onClick={() => setShown(true)}>

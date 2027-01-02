@@ -46,7 +46,7 @@ export default function TraceroutePage() {
             rows={result.hops}
             rowKey={({ number }) => String(number)}
             columns={columns}
-            empty="Nothing answered, neither the target nor a router on the way to it."
+            empty="No answer from the target or any router on the way."
           />
           {result.hops.at(-1)?.host === '' && (
             <Text size="sm" c="dimmed" mt="xs">

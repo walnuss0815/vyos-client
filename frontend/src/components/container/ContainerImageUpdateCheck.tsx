@@ -86,7 +86,7 @@ export default function ContainerImageUpdateCheck({ container, isOwn }: Containe
           </div>
           <Group gap="xs">
             <Button variant="default" loading={checking} onClick={() => void lookUp()}>
-              {result ? 'Check again' : 'Check for update'}
+              {error ? 'Try again' : result ? 'Refresh' : 'Check for update'}
             </Button>
             {result?.recognized && result.updateAvailable && (
               <InstantAction

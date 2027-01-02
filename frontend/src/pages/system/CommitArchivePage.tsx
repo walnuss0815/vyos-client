@@ -1,4 +1,4 @@
-import { Alert, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, SimpleGrid, Stack } from '@mantine/core'
 import type { Column } from '../../components/DataTable'
 import EntriesField from '../../components/EntriesField'
 import EntryDrawer from '../../components/EntryDrawer'
@@ -34,7 +34,8 @@ import {
 } from '../../lib/systemArchiveForm'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 
-const HELP = 'Servers that get a copy of the configuration after each commit.'
+const HELP =
+  "Servers that get a copy of the configuration after each commit. If an upload fails, the commit is still applied, and this app doesn't notice it."
 
 const columns: Column<ArchiveLocation>[] = [
   { label: 'Name', render: (location) => location.name, compare: (a, b) => compareNames(a.name, b.name), mono: true },
@@ -56,17 +57,9 @@ export default function CommitArchivePage() {
       isError={isError}
       error="Failed to load system configuration."
     >
-      <Stack gap="xs" mb="md">
-        <Alert color="yellow" py="xs">
-          A copy contains the whole configuration, also all keys and passwords. Only send it to a server that you
-          trust.
-        </Alert>
-        <Text size="sm" c="dimmed">
-          Each commit waits for the upload, about 10 seconds for a server that doesn&apos;t answer. If the upload
-          fails, the commit is still applied, and this app doesn&apos;t notice it: check on the server that a new file
-          has arrived.
-        </Text>
-      </Stack>
+      <Alert color="yellow" py="xs" mb="md">
+        A copy contains the whole configuration, also all keys and passwords. Only send it to a server that you trust.
+      </Alert>
 
       {hasNamedLocations(system, hasNames) ? (
         <Locations locations={rows(parseLocations, (location) => archivePath('location', location.name))} />
@@ -203,7 +196,7 @@ function Settings({ settings }: { settings: QueuedNode<ArchiveConfig> }) {
                   numberError(revisions, 1, 65535) ??
                   (!revisions &&
                     settings.needsRevisions &&
-                    'Needed, because System > General is set to reload if a change is not confirmed.')
+                    'Enter a number: System > General is set to reload if a change is not confirmed.')
                 }
                 hint="One for each commit, for System > History and for backups. Without a number, VyOS keeps none."
               />
@@ -217,9 +210,8 @@ function Settings({ settings }: { settings: QueuedNode<ArchiveConfig> }) {
               <VrfField {...field('vrf')} />
             </SimpleGrid>
             {revisions !== '' && isLower && (
-              <Alert color="yellow" py="xs">
-                Older versions than these can't be restored any more. If you raise the number again later, the old
-                entries in the history can show the changes of other commits.
+              <Alert color="red" py="xs">
+                Older versions than these can't be restored any more.
               </Alert>
             )}
           </Stack>

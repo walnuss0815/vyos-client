@@ -1,6 +1,5 @@
-import { Anchor, Button, Group, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Button, Group, Paper, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import CheckField from '../../components/CheckField'
 import CheckGroupField from '../../components/CheckGroupField'
 import DataTable, { type Column } from '../../components/DataTable'
@@ -11,6 +10,7 @@ import RowAction from '../../components/RowAction'
 import Section from '../../components/Section'
 import SelectField from '../../components/SelectField'
 import SettingsForm from '../../components/SettingsForm'
+import StatusPanel from '../../components/StatusPanel'
 import TextField from '../../components/TextField'
 import IgnoreRuleForm from '../../components/system/IgnoreRuleForm'
 import { Columns, OptionGroup, Risk } from '../../components/system/OptionGroup'
@@ -46,22 +46,27 @@ const TINY_TABLE = 1000
 
 export default function ConntrackPage() {
   const { node, rows, loaded, isError } = useQueuedConfig('system')
+  const connections = useConnections()
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load system configuration.">
-      <Text size="sm" c="dimmed" mb="md">
-        The router remembers each connection. NAT needs that, and so do firewall rules that look at the connection
-        state. How long it remembers them is set in{' '}
-        <Anchor component={Link} to="/firewall/global-options" inherit>
-          Firewall &gt; Global Options
-        </Anchor>
-        .
-      </Text>
-      <Settings settings={node(parseConntrackSettings, conntrackPath())} />
-      <div className="mt-6">
-        <TimeoutRules rules={rows<TimeoutRule>(parseTimeoutRules, timeoutRulePath)} />
-        <IgnoreRules rules={rows<IgnoreRule>(parseIgnoreRules, ignoreRulePath)} />
-      </div>
+      <StatusPanel query={connections} title="Connections" error="Failed to load the number of connections.">
+        {({ count }) => (
+          <Paper withBorder px="md" py="xs">
+            <Text size="sm">
+              {count.toLocaleString('en')} of at most {connections.maximum?.toLocaleString('en') ?? '…'}
+            </Text>
+          </Paper>
+        )}
+      </StatusPanel>
+      <TimeoutRules rules={rows<TimeoutRule>(parseTimeoutRules, timeoutRulePath)} />
+      <IgnoreRules rules={rows<IgnoreRule>(parseIgnoreRules, ignoreRulePath)} />
+      <Section
+        title="Settings"
+        help="The router remembers each connection, for NAT and for rules that look at the connection state. How long is set in Firewall > Global Options."
+      >
+        <Settings settings={node(parseConntrackSettings, conntrackPath())} />
+      </Section>
     </LoadState>
   )
 }
@@ -90,24 +95,13 @@ type Form = FormState<ConntrackSettings>
 
 function TableFields({ values, update, hasField }: Form) {
   const field = fieldOf({ values, update, hasField })
-  const { data, isError } = useConnections()
+  const { data } = useConnections()
   const size = values.tableSize.trim() && Number(values.tableSize)
   const isListed = useIsSince(2026, 2)
 
   return (
     <Fieldset legend="Table of connections">
       <Stack gap="xs">
-        <Text size="sm">
-          Connections right now: {data ? data.count.toLocaleString('en') : isError ? 'unknown' : '…'}, also on the{' '}
-          <Anchor component={Link} to="/" inherit>
-            Dashboard
-          </Anchor>
-          . Those of one device are in{' '}
-          <Anchor component={Link} to="/diagnostics/connections" inherit>
-            Diagnostics &gt; Connections
-          </Anchor>
-          .
-        </Text>
         <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <TextField
             label="Connections at most"
@@ -119,7 +113,7 @@ function TableFields({ values, update, hasField }: Form) {
           />
         </SimpleGrid>
         {size && size <= Math.max(data?.count ?? 0, TINY_TABLE) ? (
-          <Risk>
+          <Risk danger>
             {data && size <= data.count
               ? 'The router has more connections than that right now.'
               : 'A few devices already need more than that.'}{' '}
@@ -146,7 +140,7 @@ function ModuleFields({ values, update }: Form) {
           labels={CONNTRACK_MODULES}
           value={values.modules}
           onChange={(modules) => update('modules', modules)}
-          hint="These protocols agree on further connections or addresses inside the first one. With the helper, the firewall treats those as related, and NAT translates them. Only works at the usual ports, and without encryption."
+          hint="With the helper, the firewall and NAT understand the further connections that these protocols open. Only works at the usual ports and without encryption."
         />
         {values.modules.includes('sip') && (
           <Risk>
@@ -235,20 +229,14 @@ function LogFields({ values, update, hasField }: Form) {
       legend="Log connections"
       values={[logNew, logUpdate, logDestroy, logTimestamp, logLevel, logQueueSize]}
     >
-      <Text size="xs" c="dimmed">
-        The lines are in the system log, see{' '}
-        <Anchor component={Link} to="/logs" inherit>
-          Logs
-        </Anchor>
-        . To log only certain traffic, use a firewall rule instead.
-      </Text>
-      {LOG_EVENTS.map(({ key, label }) => (
+      {LOG_EVENTS.map(({ key, label }, index) => (
         <CheckGroupField
           key={key}
           label={label}
           options={Object.keys(LOG_PROTOCOLS)}
           labels={LOG_PROTOCOLS}
           {...field(key)}
+          hint={index === 0 ? 'The lines are in the system log. To log only certain traffic, use a firewall rule.' : undefined}
         />
       ))}
       {hasEvents && (
@@ -337,12 +325,13 @@ const timeoutColumns: Column<TimeoutRule>[] = [
 function TimeoutRules({ rules }: { rules: Queued<TimeoutRule>[] }) {
   const hasEffect = useIsSince(2026, 3)
   const [form, setForm] = useState<{ family: FirewallFamily; rule?: TimeoutRule }>()
+  const addButtons = <AddButtons noun="timeout rule" onAdd={(family) => setForm({ family })} />
 
   return (
     <Section
       title="Timeouts for certain connections"
       help="How long the router remembers a connection without traffic, instead of the timeouts in Firewall > Global Options. The first rule that matches counts, and only for new connections."
-      action={<AddButtons noun="timeout rule" onAdd={(family) => setForm({ family })} />}
+      action={addButtons}
     >
       {!hasEffect && (
         <Text size="sm" c="dimmed" mb="xs">
@@ -364,6 +353,7 @@ function TimeoutRules({ rules }: { rules: Queued<TimeoutRule>[] }) {
           )
         }}
         empty="No timeout rules yet."
+        emptyAction={addButtons}
       />
       {form && (
         <TimeoutRuleForm
@@ -389,28 +379,17 @@ const ignoreColumns: Column<IgnoreRule>[] = [
 function IgnoreRules({ rules }: { rules: Queued<IgnoreRule>[] }) {
   const [form, setForm] = useState<{ family: FirewallFamily; rule?: IgnoreRule }>()
   const matchesAll = rules.filter((rule) => rule.queued !== 'deleted' && ignoresEverything(readIgnoreRule(rule)))
+  const addButtons = <AddButtons noun="exception" onAdd={(family) => setForm({ family })} />
 
   return (
     <Section
       title="Traffic that isn't tracked"
-      help="For very much traffic that needs neither NAT nor connection states, such as that of a busy DNS server."
-      action={<AddButtons noun="exception" onAdd={(family) => setForm({ family })} />}
+      help="For very much traffic that needs neither NAT nor connection states. The answers need an exception of their own, and a firewall rule with the action notrack in raw prerouting is recommended."
+      action={addButtons}
     >
-      <Text size="sm" c="dimmed" mb="xs">
-        VyOS recommends another place for new exceptions: a rule with the action notrack in the raw ruleset
-        prerouting, for{' '}
-        <Anchor component={Link} to="/firewall/rulesets/ipv4/raw/prerouting" inherit>
-          IPv4
-        </Anchor>{' '}
-        or{' '}
-        <Anchor component={Link} to="/firewall/rulesets/ipv6/raw/prerouting" inherit>
-          IPv6
-        </Anchor>
-        . The rules here keep working.
-      </Text>
       {matchesAll.map((rule) => (
         <div key={ruleKey(rule)} className="mb-2">
-          <Risk>
+          <Risk danger>
             {FAMILY_LABELS[rule.family]} exception {rule.number} matches everything: NAT and rules for connection states
             don&apos;t work.
           </Risk>
@@ -430,6 +409,7 @@ function IgnoreRules({ rules }: { rules: Queued<IgnoreRule>[] }) {
           )
         }}
         empty="No exceptions yet."
+        emptyAction={addButtons}
       />
       {form && (
         <IgnoreRuleForm

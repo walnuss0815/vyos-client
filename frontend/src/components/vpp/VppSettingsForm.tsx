@@ -1,4 +1,4 @@
-import { Alert, Anchor, List, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, Anchor, List, SimpleGrid, Stack } from '@mantine/core'
 import { Link } from 'react-router-dom'
 import { useConnectionWarnings } from '../../hooks/useConnectionWarnings'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
@@ -28,6 +28,7 @@ import {
 } from '../../lib/vppForm'
 import CheckField from '../CheckField'
 import EntriesField from '../EntriesField'
+import FirewallBlind from './FirewallBlind'
 import OptionalFieldset from '../OptionalFieldset'
 import SelectField from '../SelectField'
 import SettingsForm from '../SettingsForm'
@@ -91,6 +92,12 @@ export default function VppSettingsForm({ vpp: { settings, trees, cards }, onClo
 
         return (
           <Stack gap="sm">
+            {onClose && <FirewallBlind />}
+            {changed && (
+              <Alert color="yellow" py="xs">
+                Every change restarts VPP. Its cards pass no traffic for about 15 seconds.
+              </Alert>
+            )}
             {changed && own.length > 0 && (
               <Alert color="red" title="You can lose access">
                 {own[0]} It stops for about 15 seconds while VPP starts, and for good if VPP can&apos;t use the card. Use
@@ -140,9 +147,9 @@ export default function VppSettingsForm({ vpp: { settings, trees, cards }, onClo
                       error={isNew && nameError(card)}
                     />
                     {lost.length > 0 && (
-                      <Text size="xs" c="yellow">
+                      <Alert color="yellow" py="xs">
                         No longer applies to what VPP forwards between its cards: {lost.join(', ')}.
-                      </Text>
+                      </Alert>
                     )}
                     <OptionalFieldset
                       legend="Queues"
@@ -198,7 +205,7 @@ export default function VppSettingsForm({ vpp: { settings, trees, cards }, onClo
                 placeholder="1"
                 {...field('cores')}
                 error={numberError(values.cores, 1, 512)}
-                hint="Busy all the time, also without traffic. They have to be reserved first, and two more are left for the router."
+                hint="Busy all the time, also without traffic. They have to be reserved first, and two more are left for the router. With several NUMA nodes, it needs more."
               />
               <TextField
                 label="Main memory"
@@ -208,15 +215,6 @@ export default function VppSettingsForm({ vpp: { settings, trees, cards }, onClo
                 hint="Mostly for routes: about 2 million IPv4 routes for each gigabyte. At least 1G."
               />
             </SimpleGrid>
-            <Text size="xs" c="dimmed">
-              With these settings, VPP needs{' '}
-              {new Intl.ListFormat('en').format([
-                needs.cores === 1 ? '1 reserved CPU' : `${needs.cores} reserved CPUs`,
-                ...(needs.pages2M > 0 ? [`${needs.pages2M} memory pages of 2 MB`] : []),
-                ...(needs.pages1G > 0 ? [`${needs.pages1G} memory pages of 1 GB`] : []),
-              ])}
-              . With several NUMA nodes, it needs more.
-            </Text>
 
             <OptionGroup
               legend="Load and special functions"

@@ -443,7 +443,7 @@ test('connects VRFs with each other and with the router', async ({ page }) => {
   await textField(page, 'Target').fill('198.51.100.1')
   await page.getByRole('button', { name: 'Ping', exact: true }).click()
   await expect(
-    page.getByText(/3 received, 0% packet loss|The API of this router has no ping/).first(),
+    page.getByText(/3 received, 0% packet loss|This router has no ping for the app/).first(),
   ).toBeVisible({ timeout: 40_000 })
 
   // Nobody answers yet: the router has no such neighbor.

@@ -1,4 +1,4 @@
-import { Alert, Text } from '@mantine/core'
+import { Alert } from '@mantine/core'
 import type { Column } from '../../components/DataTable'
 import EntryDrawer from '../../components/EntryDrawer'
 import EntryList from '../../components/EntryList'
@@ -6,6 +6,7 @@ import ListField from '../../components/ListField'
 import SuggestField from '../../components/SuggestField'
 import { IpRuleForm, MacRuleForm } from '../../components/vpp/AclRuleForms'
 import AclSection from '../../components/vpp/AclSection'
+import { useConnectionKnown } from '../../hooks/useConnectionKnown'
 import { useConnectionWarnings } from '../../hooks/useConnectionWarnings'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useVpp, useVppInterfaceError } from '../../hooks/useVpp'
@@ -70,6 +71,7 @@ export default function VppAclsPage() {
   const { rows, names } = useVpp()
   const { connection } = useConnectionWarnings(useQueuedConfig('interfaces').data?.data)
   const notInVpp = useVppInterfaceError()
+  const isConnectionKnown = useConnectionKnown()
 
   const ipInterfaces = rows(parseIpAclInterfaces, ({ name }) => aclPath('ip', 'interface', name))
   const macInterfaces = rows(parseMacAclInterfaces, ({ name }) => aclPath('mac', 'interface', name))
@@ -84,13 +86,18 @@ export default function VppAclsPage() {
   const macAcls = namesOf('mac')
 
   /** Shown in the drawer of the interface with the connection to this app. */
-  const ownWarning = (name: string) =>
-    connection(name) && (
-      <Alert color="red" py="xs" title="You can lose access">
-        {connection(name)} An ACL drops everything that it doesn&apos;t permit, also connections to the router itself. Make
-        sure that a rule permits yours, and use Safe apply.
-      </Alert>
+  const ownWarning = (name: string) => {
+    // Without a known connection, any interface can be the one.
+    const reason = connection(name) ?? (!isConnectionKnown && name ? 'You may be connected to this app through this interface.' : undefined)
+    return (
+      reason && (
+        <Alert color="red" py="xs" title="You can lose access">
+          {reason} An ACL drops everything that it doesn&apos;t permit, also connections to the router itself. Make sure
+          that a rule permits yours, and use Safe apply.
+        </Alert>
+      )
     )
+  }
   const nameProps = {
     nameLabel: 'Interface',
     namePlaceholder: 'eth1',
@@ -100,16 +107,10 @@ export default function VppAclsPage() {
 
   return (
     <>
-      <Text size="sm" mb="md">
-        The firewall for the traffic that VPP forwards. An interface without an ACL lets everything pass. With one, only
-        what a rule permits passes, also to the router itself. Other than the firewall, ACLs don&apos;t know connections:
-        the answers need a rule too, or the action that permits them.
-      </Text>
-
       <AclSection
         type="ip"
         title="IP ACLs"
-        help="They look at addresses, protocols and ports."
+        help="The firewall for the traffic that VPP forwards, by address, protocol and port. An interface without an ACL lets everything pass."
         format={ipRuleFormat}
         columns={ipColumns}
         RuleForm={IpRuleForm}

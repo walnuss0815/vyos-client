@@ -35,7 +35,7 @@ it('warns clearly that the router stops routing', async () => {
   await open()
   await click('Forwarding')
   await userEvent.click(box("Don't forward IPv4"))
-  expect(screen.getByRole('alert')).toHaveTextContent(/stops being a router for IPv4:.*Use Safe apply/)
+  expect(screen.getByRole('alert')).toHaveTextContent(/passes nothing on for IPv4:.*use Safe apply/)
   await click('Queue changes')
   expect(queuedOps()).toEqual([{ op: 'set', path: ['system', 'ip', 'disable-forwarding'] }])
 })
@@ -83,8 +83,10 @@ it('takes any route map while their list is loading', async () => {
 it('says that options of the routing service need a restart', async () => {
   await open()
   await click('Routing service (FRR)')
-  expect(screen.getByRole('link', { name: 'Power' })).toHaveAttribute('href', '/system/power')
+  expect(screen.getByLabelText(/^Only works after a restart/)).toBeInTheDocument()
+  expect(screen.queryByText(/^Only works after a restart/)).not.toBeInTheDocument()
   await userEvent.click(box('OSPFv3'))
+  expect(screen.getByText(/^Only works after a restart\. Save the configuration before\./)).toBeInTheDocument()
   await userEvent.click(box('Share IPv4 connections by address and port'))
   await click('Queue changes')
   expect(queuedOps()).toEqual([

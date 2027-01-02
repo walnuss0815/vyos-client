@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -12,12 +12,6 @@ beforeEach(() => {
   localStorage.clear()
   useUnsavedCommitStore.setState({ committedChanges: [] })
   useConfirmWindowStore.setState({ window: null })
-})
-
-it("doesn't suggest an export for restoring the router", () => {
-  renderWithProviders(<PowerPage />)
-  expect(screen.getByText(/can't be used to restore the router/)).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'full backup' })).toHaveAttribute('href', '/system/backup')
 })
 
 describe('PowerPage - reboot', () => {
@@ -52,11 +46,16 @@ describe('PowerPage - reboot', () => {
     expect(await screen.findByText(/unreachable/i)).toBeInTheDocument()
   })
 
-  it('warns about committed changes that are not saved', () => {
+  it('warns about committed changes that are not saved, on the page only at Save and again in the question', async () => {
     const c = (id: string) => ({ id, op: { op: 'set' as const, path: ['system', 'host-name'], value: id }, label: id })
     useUnsavedCommitStore.setState({ committedChanges: [c('a'), c('b')] })
     renderWithProviders(<PowerPage />)
-    expect(screen.getAllByText(/2 committed changes aren't saved and will be lost/i)).toHaveLength(2)
+    const warning = /2 committed changes aren't saved and will be lost/i
+    expect(screen.getAllByText(warning)).toHaveLength(1)
+    expect(screen.getByRole('alert')).toHaveTextContent(warning)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Reboot' }))
+    expect(within(screen.getByRole('dialog')).getByText(warning)).toBeInTheDocument()
   })
 
   it('does not warn when nothing committed is unsaved', () => {
@@ -194,11 +193,11 @@ describe('PowerPage - rollback', () => {
     )
     renderWithProviders(<PowerPage />)
 
-    await user.click(screen.getByRole('button', { name: 'Rollback' }))
-    expect(screen.getByRole('button', { name: 'Roll back' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Roll back' }))
+    expect(screen.getByRole('dialog', { name: 'Roll back to the saved configuration?' })).toBeInTheDocument()
     expect(requestedConfirmSeconds).toBeUndefined()
 
-    await user.click(screen.getByRole('button', { name: 'Roll back' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Roll back' }))
     expect(await screen.findByText(/rolled back to the last saved configuration/i)).toBeInTheDocument()
     expect(requestedConfirmSeconds).toBeGreaterThan(0)
   })
@@ -210,8 +209,8 @@ describe('PowerPage - rollback', () => {
     const user = userEvent.setup()
     renderWithProviders(<PowerPage />, { queryClient })
 
-    await user.click(screen.getByRole('button', { name: 'Rollback' }))
     await user.click(screen.getByRole('button', { name: 'Roll back' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Roll back' }))
     await user.click(await screen.findByRole('button', { name: /keep this rollback/i }))
     await screen.findByText(/rolled back to the last saved configuration/i)
 
@@ -225,8 +224,8 @@ describe('PowerPage - rollback', () => {
     const user = userEvent.setup()
     renderWithProviders(<PowerPage />, { queryClient })
 
-    await user.click(screen.getByRole('button', { name: 'Rollback' }))
     await user.click(screen.getByRole('button', { name: 'Roll back' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Roll back' }))
     await screen.findByText(/rolled back to the last saved configuration/i)
 
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['config-tree'] })
@@ -240,8 +239,8 @@ describe('PowerPage - rollback', () => {
     const user = userEvent.setup()
     renderWithProviders(<PowerPage />)
 
-    await user.click(screen.getByRole('button', { name: 'Rollback' }))
     await user.click(screen.getByRole('button', { name: 'Roll back' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Roll back' }))
 
     await waitFor(() => {
       expect(useUnsavedCommitStore.getState().committedChanges).toHaveLength(0)
@@ -256,8 +255,8 @@ describe('PowerPage - rollback', () => {
     const user = userEvent.setup()
     renderWithProviders(<PowerPage />)
 
-    await user.click(screen.getByRole('button', { name: 'Rollback' }))
     await user.click(screen.getByRole('button', { name: 'Roll back' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Roll back' }))
 
     const keepButton = await screen.findByRole('button', { name: /keep this rollback/i })
     await user.click(keepButton)
@@ -274,8 +273,8 @@ describe('PowerPage - rollback', () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       renderWithProviders(<PowerPage />)
 
-      await user.click(screen.getByRole('button', { name: 'Rollback' }))
       await user.click(screen.getByRole('button', { name: 'Roll back' }))
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Roll back' }))
       await screen.findByRole('button', { name: /keep this rollback/i })
       expect(screen.getByText(/\ds left/)).toBeInTheDocument()
 
@@ -289,13 +288,13 @@ describe('PowerPage - rollback', () => {
       })
       expect(screen.queryByRole('button', { name: /keep this rollback/i })).not.toBeInTheDocument()
       expect(screen.getAllByText('Time is up. VyOS is undoing the change.')).not.toHaveLength(0)
-      expect(screen.getByRole('button', { name: 'Rollback' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Roll back' })).toBeDisabled()
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(60_000)
       })
       expect(screen.queryByText(/time is up/i)).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Rollback' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Roll back' })).toBeEnabled()
     } finally {
       vi.useRealTimers()
     }
@@ -306,8 +305,8 @@ describe('PowerPage - rollback', () => {
     server.use(http.post('/api/config/rollback', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
     renderWithProviders(<PowerPage />)
 
-    await user.click(screen.getByRole('button', { name: 'Rollback' }))
     await user.click(screen.getByRole('button', { name: 'Roll back' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Roll back' }))
 
     expect(await screen.findByText(/unreachable/i)).toBeInTheDocument()
   })

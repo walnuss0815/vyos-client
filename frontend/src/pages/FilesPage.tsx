@@ -53,7 +53,7 @@ function PathView({ path, roots }: { path: string; roots: string[] }) {
         return (
           <>
             {blocked ? (
-              <Text span size="xs" ff="monospace" c="dimmed" className="inline-flex items-center gap-1.5">
+              <Text span c="dimmed" className="inline-flex items-center gap-1.5">
                 {label} <Badge color="gray">Not shown</Badge>
               </Text>
             ) : (
@@ -61,7 +61,6 @@ function PathView({ path, roots }: { path: string; roots: string[] }) {
                 component={Link}
                 to={fileAddress(`${path}/${name}`)}
                 inherit
-                fz="xs"
                 className="inline-flex items-center gap-1.5"
               >
                 {label}
@@ -70,7 +69,7 @@ function PathView({ path, roots }: { path: string; roots: string[] }) {
             {linkTarget && (
               <>
                 {' '}
-                <Text span size="xs" ff="monospace" c="dimmed">
+                <Text span c="dimmed">
                   → {linkTarget}
                 </Text>
               </>
@@ -103,7 +102,7 @@ function PathView({ path, roots }: { path: string; roots: string[] }) {
       </nav>
 
       {refused ? (
-        <Alert color="yellow">
+        <Alert color="gray">
           {isConfigFile(path) ? (
             <>
               This app doesn't show {path}, because it contains passwords and keys in plain text. See{' '}
@@ -114,8 +113,8 @@ function PathView({ path, roots }: { path: string; roots: string[] }) {
             </>
           ) : (
             <>
-              This app doesn't show {path}. It only opens files below {roots.join(' and ')}, but none that can contain
-              unmasked passwords or keys, and none with unusual characters in the name.
+              This app doesn't show {path}. It only opens files below {roots.join(' and ')} that can't contain
+              passwords or keys, and have no spaces or special characters in the name.
             </>
           )}
         </Alert>
@@ -162,8 +161,8 @@ function FileView({ path, file }: { path: string; file: FileBrowserResult }) {
         <Text size="sm">Binary file, shown as a hex dump.</Text>
       )}
       {file.truncated && (
-        <Alert color="yellow" py="xs">
-          Content truncated: the file is too large. The download is incomplete too.
+        <Alert color="red" py="xs">
+          The file is too large and cut off here. The download is incomplete too.
         </Alert>
       )}
       <TextView

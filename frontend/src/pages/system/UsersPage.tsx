@@ -36,6 +36,37 @@ import { queueChanges } from '../../store/pendingChanges'
 import { useSessionStore } from '../../store/session'
 
 const canUsePassword = (user: SystemUser) => user.hasPassword || user.hasPlaintextPassword
+const canSignIn = (user: SystemUser) => canUsePassword(user) || user.publicKeys.length > 0
+
+const OWN_DISABLED =
+  "This is your own user. Once it is disabled, you can't sign in any more, neither to this app nor over SSH."
+const OWN_DELETED =
+  "This is your own user. After the commit, you can't sign in with it any more, neither to this app nor over SSH."
+
+/** What disabling, deleting and enabling a user means for the logins. The same wherever the
+ * user can do it: in the table and in the form. With its own login, this app doesn't need the users of the
+ * router, but SSH and the console still do. */
+function userWarnings(users: Queued<SystemUser>[], ownName: string | null, staticLogin: boolean) {
+  const isLast = (user: SystemUser) =>
+    staticLogin &&
+    canSignIn(user) &&
+    !user.disabled &&
+    !users.some((other) => other.username !== user.username && other.queued !== 'deleted' && !other.disabled && canSignIn(other))
+  const last = (user: SystemUser, action: string) =>
+    isLast(user)
+      ? `${user.username} is the last user who can sign in to the router, over SSH and at the console. After ${action}, nobody can until another user is added. This app still works with its own login, so you can add one here.`
+      : undefined
+  return {
+    disable: (user: SystemUser) => (user.username === ownName ? OWN_DISABLED : last(user, 'it is disabled')),
+    delete: (user: SystemUser) => (user.username === ownName ? OWN_DELETED : last(user, 'it is deleted')),
+    /** Without a password and a key, the user can't sign in any more. */
+    loseLogin: (user: SystemUser) => last(user, 'its password and SSH keys are removed'),
+    enable: (user: SystemUser) =>
+      canSignIn(user)
+        ? `${user.username} can sign in again, with its password or SSH keys, also at the console.`
+        : undefined,
+  }
+}
 
 const columns: Column<SystemUser>[] = [
   { label: 'Name', render: (user) => user.username, compare: (a, b) => compareStrings(a.username, b.username), mono: true },
@@ -55,6 +86,7 @@ export default function UsersPage() {
   const staticLogin = useSessionStore((s) => s.staticLogin)
   const ownName = useSessionStore((s) => (s.staticLogin ? null : s.user))
   const [form, setForm] = useState<{ user?: Queued<SystemUser> }>()
+  const warnings = userWarnings(users, ownName, staticLogin)
 
   const addButton = <Button onClick={() => setForm({})}>Add user</Button>
 
@@ -65,10 +97,9 @@ export default function UsersPage() {
       <LoadState loaded={loaded} isError={isError} error="Failed to load system configuration.">
         <Stack gap="md">
           {!staticLogin && (
-            <Alert color="yellow" py="xs">
+            <Alert color="red" py="xs">
               These are also the logins for this app. If your own user is deleted, disabled or loses its password, you
-              are locked out. Use Safe apply for such a change, and check in another browser that you can still sign in
-              before you keep it.
+              are locked out: use Safe apply, and try to sign in before you keep the change.
             </Alert>
           )}
           <DataTable
@@ -94,17 +125,14 @@ export default function UsersPage() {
                     row={user}
                     path={userPath(user.username)}
                     target={target}
-                    warning={user.username === ownName ? OWN_DISABLED : undefined}
+                    warning={warnings.disable(user)}
+                    enableWarning={warnings.enable(user)}
                   />
                   <DeleteAction
                     row={user}
                     path={userPath(user.username)}
                     target={target}
-                    warning={
-                      user.username === ownName
-                        ? "This is your own user. After the commit, you can't sign in with it any more, neither to this app nor over SSH."
-                        : undefined
-                    }
+                    warning={warnings.delete(user)}
                   />
                 </>
               )
@@ -121,15 +149,13 @@ export default function UsersPage() {
           users={users}
           groups={groups.map((group) => group.name)}
           isOwn={form.user !== undefined && form.user.username === ownName}
+          warnings={warnings}
           onClose={() => setForm(undefined)}
         />
       )}
     </>
   )
 }
-
-const OWN_DISABLED =
-  "This is your own user. Once it is disabled, you can't sign in any more, neither to this app nor over SSH."
 
 /** What a change to one's own user means for the next login. */
 function ownUserWarning({ disabled, password, operatorGroups }: SystemUserFormValues, wasDisabled: boolean) {
@@ -152,10 +178,11 @@ interface UserFormProps {
   /** The names of the operator groups. */
   groups: string[]
   isOwn: boolean
+  warnings: ReturnType<typeof userWarnings>
   onClose: () => void
 }
 
-function UserForm({ user, users, groups, isOwn, onClose }: UserFormProps) {
+function UserForm({ user, users, groups, isOwn, warnings, onClose }: UserFormProps) {
   const [nameInput, setNameInput] = useState(user?.username ?? '')
   const [values, setValues] = useState(user ? userToFormValues(user) : blankUserFormValues())
 
@@ -164,7 +191,16 @@ function UserForm({ user, users, groups, isOwn, onClose }: UserFormProps) {
     () => userFormToOps(name, user, values),
     (clean) => setValues((v) => clean(v, user && userToFormValues(user))),
   )
-  const warning = isOwn && ownUserWarning(values, !!user?.disabled)
+  const changesDisabled = user !== undefined && values.disabled !== user.disabled
+  const willUsePassword = values.password === null ? false : !!values.password || (!!user && canUsePassword(user))
+  const losesLogin = user !== undefined && !willUsePassword && values.publicKeys.length === 0
+  const warning = [
+    isOwn && ownUserWarning(values, !!user?.disabled),
+    changesDisabled && (values.disabled ? warnings.disable(user) : warnings.enable(user)),
+    losesLogin && warnings.loseLogin(user),
+  ]
+    .filter((text, index, all) => text && all.indexOf(text) === index)
+    .join(' ')
 
   function update<K extends keyof SystemUserFormValues>(key: K, value: SystemUserFormValues[K]) {
     setValues((v) => ({ ...v, [key]: value }))
@@ -259,7 +295,7 @@ function UserForm({ user, users, groups, isOwn, onClose }: UserFormProps) {
                   {user &&
                     user.queued !== 'new' &&
                     user.operatorGroups.length === 0 &&
-                    ' And VyOS leaves this user its administrator rights on the router. To take them away, delete the user, commit, and add it again as an operator.'}
+                    ' VyOS leaves this user its administrator rights: delete it, commit, and add it again.'}
                 </Alert>
               )}
             </Stack>

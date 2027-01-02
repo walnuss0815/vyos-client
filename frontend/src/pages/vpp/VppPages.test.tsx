@@ -107,8 +107,7 @@ it('switches VPP on, and says what is missing and what stops working', async () 
   }
   server.use(http.get('/api/vpp/status', () => HttpResponse.json({ error: 'not configured' }, { status: 404 })))
   open('overview')
-  expect(await screen.findByText('VPP is not set up on the router.')).toBeInTheDocument()
-  await click('Switch on VPP dataplane')
+  await userEvent.click(await screen.findByRole('button', { name: 'Switch on VPP dataplane' }))
   expect(screen.getByText('Reserved CPUs: at least 1, now 0.')).toBeInTheDocument()
   expect(screen.getByText('Memory pages of 2 MB: at least 1616, now 0.')).toBeInTheDocument()
 
@@ -130,6 +129,28 @@ it('switches VPP on, and says what is missing and what stops working', async () 
     { op: 'set', path: ['vpp', 'settings', 'resource-allocation', 'memory', 'main-heap-size'], value: '2G' },
     { op: 'set', path: ['vpp', 'settings', 'interface', 'eth1'] },
   ])
+})
+
+const BLIND = "The firewall doesn't see traffic between cards of VPP"
+const RESTARTS = 'Every change restarts VPP. Its cards pass no traffic for about 15 seconds.'
+
+it('warns in the form that switches VPP on, and about the restart once something is changed', async () => {
+  config = { interfaces: INTERFACES, system: READY, service: {} }
+  open('overview')
+  await userEvent.click(await screen.findByRole('button', { name: 'Switch on VPP dataplane' }))
+  expect(screen.getByText(BLIND)).toBeInTheDocument()
+  expect(screen.queryByText(RESTARTS)).not.toBeInTheDocument()
+  await fill(field('Main memory'), '2G')
+  expect(screen.getByText(RESTARTS)).toBeInTheDocument()
+})
+
+it('warns about the restart above the form of a running VPP only once something is changed', async () => {
+  open('overview')
+  await screen.findByText(BLIND)
+  await screen.findByRole('form', { name: 'VPP dataplane settings' })
+  expect(screen.queryByText(RESTARTS)).not.toBeInTheDocument()
+  await fill(field('Main memory'), '2G')
+  expect(screen.getByText(RESTARTS)).toBeInTheDocument()
 })
 
 it('shows the state, and keeps a card that VPP still uses', async () => {
@@ -253,6 +274,27 @@ it.each([
   expect(queuedOps()).toEqual([])
 })
 
+it('asks before the last exclusion of an interface goes if the connection is not known', async () => {
+  const port = (name: string, address: string) => ({ name, mtu: 1500, operState: 'up', adminState: 'up', addresses: [{ family: 'inet', address, prefixLen: 24, scope: 'global' }] })
+  server.use(http.get('/api/interfaces', () => HttpResponse.json({ interfaces: [port('eth1', '192.0.2.1'), port('eth2', '192.0.2.2')] })))
+  config.vpp = nat44With({ '10': { 'external-interface': 'eth1' } })
+  open('nat44')
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete NAT44 exclusion 10' }))
+  expect(screen.getByRole('dialog')).toHaveTextContent(/You may be connected to this app through eth1\. Without this exclusion/)
+  expect(queuedOps()).toEqual([])
+})
+
+it('says that access can be lost, not that it will, if the connection is not known', async () => {
+  const port = (name: string) => ({ name, mtu: 1500, operState: 'up', adminState: 'up', addresses: [] })
+  server.use(http.get('/api/interfaces', () => HttpResponse.json({ interfaces: [port('eth1'), port('eth2')] })))
+  open('nat44')
+  await userEvent.click(await screen.findByRole('button', { name: 'Switch on NAT44' }))
+  await add('Inside interfaces', 'eth2')
+  await add('Outside interfaces', 'eth1')
+  expect(await screen.findByText('You can lose access')).toBeInTheDocument()
+  expect(screen.queryByText('You will lose access')).not.toBeInTheDocument()
+})
+
 it('deletes an exclusion without asking if another one keeps this app reachable', async () => {
   config.vpp = nat44With({ '10': { 'external-interface': 'eth1' }, '20': { 'local-address': 'localhost' } })
   open('nat44')
@@ -271,7 +313,6 @@ it('checks whether the addresses of CGNAT rules fit', async () => {
   expect(screen.getByText(/at least as many inside as outside addresses/)).toBeInTheDocument()
   expect(screen.queryByText('Little main memory is left')).not.toBeInTheDocument()
   await fill(field('Inside addresses'), '100.65.0.0/16')
-  expect(screen.getByText(/reserves 1.46 GB/)).toBeInTheDocument()
   expect(screen.getByText(/All rules together need 2.93 GB of 3.00 GB/)).toBeInTheDocument()
   await fill(field('Inside addresses'), '100.66.0.0/15')
   expect(screen.getByText(/^Needs 2.93 GB, and the other rules 1.46 GB, but VPP only has 3.00 GB/)).toBeInTheDocument()
@@ -340,6 +381,21 @@ it('warns before an ACL stops permitting the own connection', async () => {
   await click('Delete IP ACL web rule 10')
   expect(screen.getByText(warning)).toBeInTheDocument()
   expect(queuedOps()).toHaveLength(1)
+})
+
+it('warns in general if it is not known which interface the connection uses', async () => {
+  // The browser is connected by a name, not by an address of an interface.
+  const port = (name: string) => ({ name, mtu: 1500, operState: 'up', adminState: 'up', addresses: [] })
+  server.use(http.get('/api/interfaces', () => HttpResponse.json({ interfaces: [port('eth1'), port('eth2')] })))
+  open('acls')
+  await userEvent.click(await screen.findByRole('button', { name: 'Edit IP ACLs of interface eth1' }))
+  expect(screen.getByText('You can lose access')).toBeInTheDocument()
+  expect(screen.getByText(/You may be connected to this app through this interface\. An ACL drops everything that it doesn't permit/)).toBeInTheDocument()
+  await click('Cancel')
+
+  await click('Delete IP ACL web rule 10')
+  expect(screen.getByText(/You may be connected to this app through eth1\. If no other rule permits your connection, you lose access/)).toBeInTheDocument()
+  expect(queuedOps()).toEqual([])
 })
 
 it('does not warn about an ACL of another interface', async () => {

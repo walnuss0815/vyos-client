@@ -55,7 +55,7 @@ it('says why ping is unavailable', async () => {
   renderWithProviders(<PingPage />)
   await fill(field('Target'), 'example.com')
   await click('Ping')
-  expect(await screen.findByRole('alert')).toHaveTextContent('The API of this router has no ping.')
+  expect(await screen.findByText(/^This router has no ping for the app./)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Ping' })).not.toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Traceroute' })).toHaveAttribute('href', '/diagnostics/traceroute')
 })
@@ -91,7 +91,7 @@ it('blocks the button while it runs, also after leaving the page', async () => {
   expect(screen.getByRole('button', { name: 'Trace route' })).toBeDisabled()
 
   finish()
-  expect(await screen.findByText(/^Nothing answered/)).toBeInTheDocument()
+  expect(await screen.findByText(/^No answer from the target/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Trace route' })).toBeEnabled()
   expect(screen.queryByText(/^Tracing the route/)).not.toBeInTheDocument()
 })
@@ -120,8 +120,8 @@ it('shows errors, and forgets them with the next try', async () => {
   await click('Trace route')
   expect(await screen.findByRole('alert')).toHaveTextContent("The router can't find this name.")
   answer('traceroute', { hops: [] })
-  await click('Trace route')
-  expect(await screen.findByText(/^Nothing answered/)).toBeInTheDocument()
+  await click('Try again')
+  expect(await screen.findByText(/^No answer from the target/)).toBeInTheDocument()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 

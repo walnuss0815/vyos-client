@@ -34,15 +34,15 @@ async function open(button?: string) {
 }
 
 describe('TasksPage', () => {
-  it('lists the tasks and warns that they have full rights', async () => {
+  it('lists the tasks', async () => {
     await open()
     expect(screen.getByRole('row', { name: /^backup 30 3 \* \* \* \/config\/b\.sh -x/ })).toBeInTheDocument()
     expect(screen.getByRole('row', { name: /^check every 2 hours \/config\/c\.sh/ })).toBeInTheDocument()
-    expect(screen.getByText(/as root and with full rights/)).toBeInTheDocument()
   })
 
   it('adds a task with an interval', async () => {
     await open('Add task')
+    expect(screen.getByText(/The program runs as root with full rights/)).toBeInTheDocument()
     await click('Queue changes')
     expect(field('Name')).toHaveAccessibleDescription('Enter a name.')
     expect(field('Program')).toHaveAccessibleDescription('Enter a program.')

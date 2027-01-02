@@ -131,6 +131,21 @@ it('refuses other files and warns about another version', async () => {
   expect(await screen.findByText(/It is from 2025.11, and the router runs 1.5-rolling/)).toBeInTheDocument()
 })
 
+const CUTS_OFF = /Restoring it cuts this app off/
+const OTHER_KEY = /with another API key than this app uses, it stays cut off too/
+const withService = (inside: string) => backup().replace('system {', `service {\n${inside}}\nsystem {`)
+
+it.each([
+  ['no service https', backup(), CUTS_OFF, OTHER_KEY],
+  ['service https without the API', withService('    https {\n    }\n'), CUTS_OFF, OTHER_KEY],
+  ['service https api', withService('    https {\n        api {\n        }\n    }\n'), OTHER_KEY, CUTS_OFF],
+])('warns that a restore can cut this app off, with %s in the file', async (_name, content, shown, hidden) => {
+  renderWithProviders(<BackupPage />)
+  await choose(content)
+  expect(await screen.findByText(shown)).toBeInTheDocument()
+  expect(screen.queryByText(hidden)).not.toBeInTheDocument()
+})
+
 it('says that parts can be applied if VyOS rejects the backup in the commit', async () => {
   renderWithProviders(<BackupPage />)
   await choose(backup())

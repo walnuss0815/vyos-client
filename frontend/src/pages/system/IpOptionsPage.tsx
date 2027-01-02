@@ -1,5 +1,4 @@
-import { Alert, Anchor, SimpleGrid, Stack, Text } from '@mantine/core'
-import { Link } from 'react-router-dom'
+import { Alert, SimpleGrid, Stack } from '@mantine/core'
 import CheckField from '../../components/CheckField'
 import CheckGroupField from '../../components/CheckGroupField'
 import EntriesField from '../../components/EntriesField'
@@ -8,6 +7,7 @@ import Fieldset from '../../components/Fieldset'
 import LoadState from '../../components/LoadState'
 import PolicyNameField from '../../components/PolicyNameField'
 import RouteMapsField from '../../components/RouteMapsField'
+import Section from '../../components/Section'
 import SelectField from '../../components/SelectField'
 import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
@@ -31,11 +31,9 @@ export default function IpOptionsPage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load system configuration.">
-      <Text size="sm" c="dimmed" mb="md">
-        For the whole router. Most routers don&apos;t need any of these. An interface has more options of its own, and
-        so does a VRF.
-      </Text>
-      <Options options={node(parseSystemIp, ['system'])} />
+      <Section title="Settings" help="For the whole router. Interfaces and VRFs have more options of their own.">
+        <Options options={node(parseSystemIp, ['system'])} />
+      </Section>
     </LoadState>
   )
 }
@@ -56,7 +54,7 @@ function Options({ options }: { options: QueuedNode<SystemIpOptions> }) {
           <ForwardingFields {...form} />
           <MssFields {...form} />
           <RouteFields {...form} />
-          <FrrFields {...form} />
+          <FrrFields {...form} saved={options} />
         </Stack>
       )}
     </SettingsForm>
@@ -64,6 +62,8 @@ function Options({ options }: { options: QueuedNode<SystemIpOptions> }) {
 }
 
 type Form = FormState<SystemIpOptions>
+
+const RESTART = 'Only works after a restart. Save the configuration before.'
 
 function MultipathFields({ values, update, hasField }: Form) {
   const field = fieldOf({ values, update, hasField })
@@ -73,7 +73,7 @@ function MultipathFields({ values, update, hasField }: Form) {
         <CheckField
           label="Share IPv4 connections by address and port"
           {...field('hashPorts')}
-          hint="The router spreads traffic over routes that are equally good. Normally, all traffic between two addresses takes the same one. With this, each connection can take another one."
+          hint="Normally, all traffic between two addresses takes the same route. With this, each connection can take another one."
         />
         <CheckField label="Share IPv6 connections by address and port" {...field('hashPortsIpv6')} />
         <CheckField
@@ -105,7 +105,7 @@ function NeighborFields({ values, update, hasField }: Form) {
         <CheckField
           label="Stop IPv6 on an interface if its address is taken"
           {...field('strictDad')}
-          hint="Strict duplicate address detection: if another device has the same link-local address, the router doesn't use IPv6 there at all. An interface returns to its own setting when it changes and at each start, so better set it there."
+          hint="If another device has the same link-local address, the router doesn't use IPv6 there. An interface returns to its own setting when it changes, so better set it there."
         />
       </Stack>
     </Fieldset>
@@ -126,10 +126,8 @@ function ForwardingFields({ values, update }: Form) {
       ))}
       {off.length > 0 && (
         <Alert color="red" py="xs">
-          The router then stops being a router for {off.map((family) => FAMILY_LABELS[family]).join(' and ')}: it
-          passes nothing on between its networks, so devices behind it lose the internet, and VPNs and containers with a
-          network of their own stop working. If this app runs in such a container, you lose access to it. Use Safe apply
-          for the commit.
+          The router then passes nothing on for {off.map((family) => FAMILY_LABELS[family]).join(' and ')}: devices lose
+          the internet, and VPNs and containers stop working. You can lose access to this app, so use Safe apply.
         </Alert>
       )}
     </OptionGroup>
@@ -141,10 +139,6 @@ function MssFields({ values, update, hasField }: Form) {
   const { mssProbing, mssBase, mssFloor } = values
   return (
     <OptionGroup legend="TCP connections of the router itself" values={[mssProbing, mssBase, mssFloor]}>
-      <Text size="xs" c="dimmed">
-        If big packets get lost on the way without a message, connections start and then hang. The router can try
-        smaller ones for its own connections, such as downloads. For devices behind it, set the MSS of the interface.
-      </Text>
       <Columns>
         <SelectField
           label="Try smaller packets"
@@ -152,6 +146,7 @@ function MssFields({ values, update, hasField }: Form) {
           labels={{ 'on-icmp-black-hole': 'when packets get lost', force: 'always' }}
           empty="Default (never)"
           {...field('mssProbing')}
+          hint="Helps if connections of the router itself start and then hang. For devices behind it, set the MSS of the interface."
         />
         <TextField
           label="Start with (bytes)"
@@ -241,21 +236,19 @@ function RouteFields({ values, update, submitted }: Form) {
   )
 }
 
-function FrrFields({ values, update, hasField }: Form) {
+function FrrFields({ values, update, hasField, saved }: Form & { saved: SystemIpOptions }) {
   const field = fieldOf({ values, update, hasField })
   const { frrProfile, frrDescriptors, frrTimeout, frrBmp, frrIrdp, frrSnmp } = values
   return (
     <OptionGroup
       legend="Routing service (FRR)"
+      help={RESTART}
       values={[frrProfile, frrDescriptors, frrTimeout, frrBmp, frrIrdp, frrSnmp]}
+      restart={{
+        text: RESTART,
+        saved: [saved.frrProfile, saved.frrDescriptors, saved.frrTimeout, saved.frrBmp, saved.frrIrdp, saved.frrSnmp],
+      }}
     >
-      <Text size="xs" c="dimmed">
-        These options only work after a restart of the router, see{' '}
-        <Anchor component={Link} to="/system/power" inherit>
-          Power
-        </Anchor>
-        . Save the configuration before.
-      </Text>
       <Columns>
         <SelectField
           label="Defaults for"

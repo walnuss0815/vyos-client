@@ -38,14 +38,14 @@ beforeEach(async () => {
   )
   renderWithProviders(<ConntrackPage />)
   // The first of these tests also loads the page, which takes longer.
-  await screen.findByText(/Connections right now: 1,843/, {}, { timeout: 10_000 })
+  await screen.findByText(/^1,843 of at most/, {}, { timeout: 10_000 })
 })
 
-it('links to where the connections and the other timeouts are', () => {
-  const to = (name: string) => screen.getAllByRole('link', { name })[0].getAttribute('href')
-  expect(to('Dashboard')).toBe('/')
-  expect(to('Diagnostics > Connections')).toBe('/diagnostics/connections')
-  expect(to('Firewall > Global Options')).toBe('/firewall/global-options')
+it('shows the connections above the settings, with the size of the table', () => {
+  const panel = screen.getByRole('region', { name: 'Connections' })
+  expect(panel).toHaveTextContent('1,843 of at most 262,144')
+  expect(panel.compareDocumentPosition(settings()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(within(settings()).queryByText(/Connections right now/)).not.toBeInTheDocument()
 })
 
 it('warns about a table that is too small', async () => {

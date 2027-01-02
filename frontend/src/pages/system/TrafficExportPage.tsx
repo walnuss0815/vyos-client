@@ -1,4 +1,4 @@
-import { SimpleGrid, Stack, Text } from '@mantine/core'
+import { SimpleGrid, Stack } from '@mantine/core'
 import CheckField from '../../components/CheckField'
 import EntriesField from '../../components/EntriesField'
 import EntryNameField from '../../components/EntryNameField'
@@ -41,18 +41,11 @@ export default function TrafficExportPage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load system configuration.">
-      <Text size="sm" c="dimmed" mb="md">
-        Tells another computer who uses how much of the network. That computer needs a program that collects and shows
-        the data, a collector. The router itself shows nothing of it here.
-      </Text>
       <Stack gap="lg">
         <Stack gap="xs">
-          <Text size="sm">
-            NetFlow lists every connection with its addresses, packets and bytes, for example to see who used the
-            bandwidth last night. The router looks at every packet for it, which takes time on fast lines.
-          </Text>
           <ServiceSwitch
             name="NetFlow"
+            help="Sends a list of all connections to a collector, a program on another computer. The router looks at every packet for it, which takes time on fast lines."
             path={netflowPath()}
             service={netflow}
             start={(onClose) => <NetflowForm config={netflow} onClose={onClose} />}
@@ -61,12 +54,9 @@ export default function TrafficExportPage() {
           </ServiceSwitch>
         </Stack>
         <Stack gap="xs">
-          <Text size="sm">
-            sFlow sends only a few of the packets and the counters of the interfaces, for an estimate with little load,
-            also on fast lines.
-          </Text>
           <ServiceSwitch
             name="sFlow"
+            help="Sends a few of the packets and the counters of the interfaces to a collector. An estimate with little load, also on fast lines."
             path={sflowPath()}
             service={sflow}
             start={(onClose) => <SflowForm config={sflow} onClose={onClose} />}

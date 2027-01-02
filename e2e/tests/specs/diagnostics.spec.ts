@@ -20,7 +20,7 @@ test('pings the gateway, or says that this version of VyOS has no ping', async (
   await page.getByRole('button', { name: 'Ping', exact: true }).click()
 
   if (version < '2026.11') {
-    await expect(page.getByRole('main').getByRole('alert')).toContainText('The API of this router has no ping.')
+    await expect(page.getByText('This router has no ping for the app.')).toBeVisible()
     return
   }
   await expect(page.getByRole('region', { name: 'Result' })).toContainText('3 packets transmitted, 3 received, 0% packet loss', { timeout: 40_000 })
@@ -31,7 +31,7 @@ test('pings the gateway, or says that this version of VyOS has no ping', async (
 
   await textField(page, 'Target').fill(UNREACHABLE)
   await textField(page, 'Packets').fill('1')
-  await page.getByRole('button', { name: 'Ping', exact: true }).click()
+  await page.getByRole('button', { name: 'Try again' }).click()
   await expect(page.getByText(`Pinging ${UNREACHABLE}.`)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Ping', exact: true })).toBeDisabled()
   await expect(page.getByRole('region', { name: 'Result' })).toContainText('1 packets transmitted, 0 received', { timeout: 40_000 })
@@ -53,7 +53,8 @@ test('traces routes, and finds connections by their address after NAT', async ({
   }
   const trace = async (target: string) => {
     await textField(page, 'Target').fill(target)
-    await page.getByRole('button', { name: 'Trace route' }).click()
+    // After a failed try, the button offers to try again.
+    await page.getByRole('button', { name: /^(Trace route|Try again)$/ }).click()
   }
 
   await page.goto('/diagnostics/traceroute')
@@ -62,7 +63,7 @@ test('traces routes, and finds connections by their address after NAT', async ({
   await trace('no-such-name.invalid')
   await expect(page.getByRole('main').getByRole('alert')).toContainText("The router can't find this name.", { timeout: 40_000 })
   await trace(UNREACHABLE)
-  await expect(page.getByText(/^Nothing answered/)).toBeVisible({ timeout: 40_000 })
+  await expect(page.getByText(/^No answer from the target/)).toBeVisible({ timeout: 40_000 })
 
   await showConnections(TRANSLATED)
   const translated = tableRow(page, UNREACHABLE).first()

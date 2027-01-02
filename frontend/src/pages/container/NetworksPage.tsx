@@ -12,6 +12,7 @@ import RowAction from '../../components/RowAction'
 import SelectField from '../../components/SelectField'
 import TextField from '../../components/TextField'
 import VrfField from '../../components/VrfField'
+import { useOwnContainer } from '../../hooks/useOwnContainer'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import {
   blankContainerNetworkFormValues,
@@ -19,7 +20,12 @@ import {
   containerNetworkToFormValues,
   type ContainerNetworkFormValues,
 } from '../../lib/containerNetworkForm'
-import { containerNetworkPath, parseContainerNetworks } from '../../lib/containerParse'
+import {
+  containerNamePath,
+  containerNetworkPath,
+  parseContainerNetworks,
+  parseContainers,
+} from '../../lib/containerParse'
 import { CONTAINER_MACVLAN_MODES, type ContainerNetwork } from '../../lib/containerTypes'
 import {
   descriptionError,
@@ -47,9 +53,16 @@ const columns: Column<ContainerNetwork>[] = [
 export default function NetworksPage() {
   const { rows, loaded, isError } = useQueuedConfig('container')
   const networks = rows(parseContainerNetworks, (network) => containerNetworkPath(network.name))
+  const containers = rows(parseContainers, (container) => containerNamePath(container.name))
+  const { loading } = useOwnContainer()
   const [form, setForm] = useState<{ network?: ContainerNetwork }>()
 
   const addButton = <Button onClick={() => setForm({})}>Add network</Button>
+  /** The containers that will use the network after the commit. */
+  const usersOf = (network: string) =>
+    containers
+      .filter(({ queued, networks }) => queued !== 'deleted' && networks.some(({ networkName }) => networkName === network))
+      .map(({ name }) => name)
 
   return (
     <>
@@ -67,7 +80,17 @@ export default function NetworksPage() {
                 {network.queued !== 'deleted' && (
                   <RowAction kind="edit" target={target} onClick={() => setForm({ network })} />
                 )}
-                <DeleteAction row={network} path={containerNetworkPath(network.name)} target={target} />
+                <DeleteAction
+                  row={network}
+                  path={containerNetworkPath(network.name)}
+                  target={target}
+                  warning={
+                    usersOf(network.name).length > 0
+                      ? `Used by ${new Intl.ListFormat('en').format(usersOf(network.name))}. VyOS rejects the commit until they use another network.`
+                      : undefined
+                  }
+                  disabled={loading}
+                />
               </>
             )
           }}
@@ -76,7 +99,14 @@ export default function NetworksPage() {
         />
       </LoadState>
 
-      {form && <NetworkForm network={form.network} networks={networks} onClose={() => setForm(undefined)} />}
+      {form && (
+        <NetworkForm
+          network={form.network}
+          networks={networks}
+          users={form.network ? usersOf(form.network.name) : []}
+          onClose={() => setForm(undefined)}
+        />
+      )}
     </>
   )
 }
@@ -97,10 +127,13 @@ interface NetworkFormProps {
   /** undefined = adding a new network. */
   network?: ContainerNetwork
   networks: Queued<ContainerNetwork>[]
+  /** The containers that use the network. */
+  users: string[]
   onClose: () => void
 }
 
-function NetworkForm({ network, networks, onClose }: NetworkFormProps) {
+function NetworkForm({ network, networks, users, onClose }: NetworkFormProps) {
+  const { networkVrfWarning } = useOwnContainer()
   const [nameInput, setNameInput] = useState(network?.name ?? '')
   const [values, setValues] = useState(
     network ? containerNetworkToFormValues(network) : blankContainerNetworkFormValues(),
@@ -145,6 +178,8 @@ function NetworkForm({ network, networks, onClose }: NetworkFormProps) {
     <FormDrawer
       title={network ? `Edit network ${name}` : 'Add network'}
       dirty={ops.length > 0 || (!network && name !== '')}
+      danger
+      warning={network && values.vrf.trim() !== (network.vrf ?? '') ? networkVrfWarning(users) : undefined}
       onSubmit={() => queueChanges(ops, { kind: network ? 'changed' : 'new', text: `container network ${name}` })}
       onClose={onClose}
     >
@@ -204,7 +239,7 @@ function NetworkForm({ network, networks, onClose }: NetworkFormProps) {
                 empty="Choose a mode"
                 {...field('macvlanMode')}
                 error={submitted && !macvlanMode && 'Choose a mode.'}
-                hint="bridge: the containers reach each other. private: they don't. vepa: only if the switch sends the traffic back."
+                hint="bridge lets the containers reach each other, private doesn't. vepa is for a switch that sends the traffic back."
               />
             </SimpleGrid>
           )}

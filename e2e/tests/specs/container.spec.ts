@@ -199,7 +199,7 @@ test('shows the log of a container that is not running', async ({ page }) => {
   await page.getByRole('button', { name: 'Show log' }).click()
   await expect(log).toBeVisible()
   await expect(page.getByText('Failed to load this log.')).toHaveCount(0)
-  await page.getByRole('textbox', { name: 'Search' }).fill('no line has this text')
+  await page.getByRole('textbox', { name: 'Filter' }).fill('no line has this text')
   await expect(log).toHaveText('No line contains this text.')
   await expect(textField(form, 'Description')).toHaveValue('typed before the log')
 
@@ -220,7 +220,7 @@ test('shows that an image could not be pulled', async ({ page }) => {
   await login(page)
   await page.goto('/container/images')
   await expect(page.getByText('No images yet.')).toBeVisible()
-  await page.getByRole('button', { name: 'Pull image' }).click()
+  await page.getByRole('button', { name: 'Pull image' }).first().click()
   const dialog = page.getByRole('dialog')
   await textField(dialog, 'Image').fill('localhost:1/e2e/none:1.0')
   await dialog.getByRole('button', { name: 'Pull', exact: true }).click()

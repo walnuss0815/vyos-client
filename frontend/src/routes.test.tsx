@@ -154,7 +154,7 @@ describe('unqueued input', () => {
   it('in a drawer survives Escape on the question', async () => {
     const { address, go } = renderRoutes('/logs', '/system/general')
     await domainName()
-    await click('Add host name')
+    await userEvent.click(screen.getAllByRole('button', { name: 'Add host name' })[0])
     const drawer = within(screen.getByRole('dialog', { name: 'Add host name' }))
     await fill(drawer.getByRole('textbox', { name: 'Host name' }), 'nas')
     await go(-1)

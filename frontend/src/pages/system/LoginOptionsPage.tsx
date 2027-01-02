@@ -1,9 +1,9 @@
-import { Anchor, SimpleGrid, Stack, Text, Textarea } from '@mantine/core'
-import { Link } from 'react-router-dom'
+import { Alert, SimpleGrid, Stack, Textarea } from '@mantine/core'
 import CommitProblems from '../../components/CommitProblems'
 import EntryDrawer from '../../components/EntryDrawer'
 import EntryList from '../../components/EntryList'
 import Fieldset from '../../components/Fieldset'
+import InfoTooltip from '../../components/InfoTooltip'
 import ListField from '../../components/ListField'
 import LoadState from '../../components/LoadState'
 import Section from '../../components/Section'
@@ -37,23 +37,19 @@ export default function LoginOptionsPage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load system configuration.">
-      <Text size="sm" c="dimmed" mb="md">
-        These are for logins with SSH and at the console, not for this app. One-time codes and SSH keys belong to each{' '}
-        <Anchor component={Link} to="/system/users" inherit>
-          user
-        </Anchor>
-        .
-      </Text>
       <CommitProblems
         problems={missingOperatorGroups(
           users,
           keptEntries(groups).map((group) => group.name),
         )}
       />
-      <Section title="Settings">
+      {has(operatorGroupPath('')) && <OperatorGroups groups={groups} />}
+      <Section
+        title="Settings"
+        help="For logins with SSH and at the console, not for this app. One-time codes and SSH keys belong to each user, under System > Users."
+      >
         <Options options={node(parseLoginOptions, ['system', 'login'])} />
       </Section>
-      {has(operatorGroupPath('')) && <OperatorGroups groups={groups} />}
     </LoadState>
   )
 }
@@ -82,7 +78,7 @@ function Options({ options }: { options: QueuedNode<LoginOptions> }) {
                     (submitted &&
                       values.maxSessions.trim() &&
                       !values.timeout.trim() &&
-                      'Needed together with a number of sessions.')
+                      'Enter the seconds too.')
                   }
                   hint="Ends sessions in which nothing is typed for this long."
                 />
@@ -92,16 +88,21 @@ function Options({ options }: { options: QueuedNode<LoginOptions> }) {
                   placeholder="unlimited"
                   {...field('maxSessions')}
                   error={numberError(values.maxSessions, 1, 65536)}
-                  hint="Of all users together. When there are this many, nobody else can sign in, also not an administrator."
+                  hint="Of all users together."
                 />
               </SimpleGrid>
+              {values.maxSessions.trim() && (
+                <Alert color="red" py="xs" mt="xs">
+                  When there are this many, nobody else can sign in, also not an administrator.
+                </Alert>
+              )}
             </Fieldset>
             <Fieldset legend="Banners">
               <Stack gap="xs">
                 <BannerField
                   label="Before the login"
                   {...field('beforeLogin')}
-                  description="Everybody who reaches the login can read it."
+                  hint="Everybody who reaches the login can read it."
                 />
                 <BannerField label="After the login" {...field('afterLogin')} />
               </Stack>
@@ -115,14 +116,16 @@ function Options({ options }: { options: QueuedNode<LoginOptions> }) {
 
 interface BannerFieldProps {
   label: string
-  description?: string
+  hint?: string
   value: string
   onChange: (value: string) => void
 }
 
-function BannerField({ value, onChange, ...props }: BannerFieldProps) {
+function BannerField({ value, onChange, hint, ...props }: BannerFieldProps) {
   return (
     <Textarea
+      rightSection={hint && <InfoTooltip text={hint} />}
+      rightSectionPointerEvents="all"
       {...noExtensionInputProps}
       size="xs"
       autosize
@@ -143,6 +146,7 @@ function OperatorGroups({ groups }: { groups: Queued<OperatorGroup>[] }) {
   return (
     <EntryList
       title="Operator groups"
+      main
       help="What operators may do on the command line. You make a user an operator at System > Users."
       noun="operator group"
       rows={groups}

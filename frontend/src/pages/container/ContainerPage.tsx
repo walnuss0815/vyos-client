@@ -11,6 +11,7 @@ import {
   VolumesField,
   type ContainerFieldsProps,
 } from '../../components/container/ContainerFields'
+import CheckField from '../../components/CheckField'
 import ContainerImageField from '../../components/container/ContainerImageField'
 import ContainerImageUpdateCheck from '../../components/container/ContainerImageUpdateCheck'
 import ContainerLog from '../../components/container/ContainerLog'
@@ -20,6 +21,7 @@ import ListField from '../../components/ListField'
 import LoadError from '../../components/LoadError'
 import LoadState from '../../components/LoadState'
 import OptionalFieldset from '../../components/OptionalFieldset'
+import Section from '../../components/Section'
 import SelectField from '../../components/SelectField'
 import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
@@ -54,7 +56,7 @@ export default function ContainerPage() {
     (tree) => parseContainers(tree).find((row) => row.name === name) ?? { name, ...blankContainerDefinition() },
     path,
   )
-  const { ownName, lossWarning } = useOwnContainer()
+  const { ownName, lossWarning, enableWarning } = useOwnContainer()
   const isOwn = name === ownName
   const { stateOf, isError: isStateError } = useContainerStates()
   const state = stateOf(name)
@@ -82,51 +84,62 @@ export default function ContainerPage() {
           <>
             {isStateError && <LoadError>Failed to load the state of the container.</LoadError>}
             {isOwn && (
-              <Alert color="yellow" mb="md" py="xs">
-                This app runs in this container. Each change restarts it, so you can't reach the app for a moment after
-                the commit. With a wrong setting it stays unreachable, and you need the command line of VyOS to go back.
+              <Alert color="red" mb="md" py="xs">
+                This app runs in this container, and each change restarts it. With a wrong setting it stays
+                unreachable, and you need the command line of VyOS to go back.
               </Alert>
             )}
             {updateChecks && row.image && <ContainerImageUpdateCheck container={row} isOwn={isOwn} />}
             {/* The router only has a log once the container is committed, and keeps it when it stops. */}
             {row.queued !== 'new' && <ContainerLog key={name} name={name} />}
-            <SettingsForm
-              target={`container ${name}`}
-              long
-              saved={containerToFormValues(row)}
-              committed={containerToFormValues(committed)}
-              toOps={(before, after) => containerFormToOps(name, before, after)}
-            >
-              {(form) => (
-                <Stack gap="sm">
-                  <GeneralFields {...form} />
-                  <NetworkFields {...form} networks={networks}>
-                    <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
-                      <MacField {...form} />
-                      <ListField
-                        label="DNS servers"
-                        placeholder="automatic"
-                        value={form.values.nameServers}
-                        onChange={(value) => form.update('nameServers', value)}
-                        check={ipAddressError}
-                        hint="Only possible if the DNS plugin of the network is disabled, or with the router's network."
-                      />
-                    </SimpleGrid>
-                  </NetworkFields>
-                  <PortsField {...form} />
-                  <VolumesField {...form} />
-                  <EnvironmentField {...form} path={path} />
-                  <ProgramFields {...form} />
-                  <LimitFields {...form} />
-                  <HealthCheckFields {...form} />
-                  <TmpfsField {...form} />
-                  <LabelsField {...form} path={path} />
-                  <SysctlField {...form} path={path} />
-                  <AccessFields {...form} />
-                  <DevicesField {...form} />
-                </Stack>
-              )}
-            </SettingsForm>
+            <Section title="Settings">
+              <SettingsForm
+                target={`container ${name}`}
+                long
+                saved={containerToFormValues(row)}
+                committed={containerToFormValues(committed)}
+                toOps={(before, after) => containerFormToOps(name, before, after)}
+              >
+                {(form) => (
+                  <Stack gap="sm">
+                    <GeneralFields
+                      {...form}
+                      notice={
+                        form.values.disabled === row.disabled
+                          ? undefined
+                          : form.values.disabled
+                            ? lossWarning(name)
+                            : enableWarning(name, form.values.allowHostNetworks)
+                      }
+                    />
+                    <NetworkFields {...form} networks={networks}>
+                      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+                        <MacField {...form} />
+                        <ListField
+                          label="DNS servers"
+                          placeholder="automatic"
+                          value={form.values.nameServers}
+                          onChange={(value) => form.update('nameServers', value)}
+                          check={ipAddressError}
+                          hint="Only possible if the DNS plugin of the network is disabled, or with the router's network."
+                        />
+                      </SimpleGrid>
+                    </NetworkFields>
+                    <PortsField {...form} />
+                    <VolumesField {...form} />
+                    <EnvironmentField {...form} path={path} />
+                    <ProgramFields {...form} />
+                    <LimitFields {...form} />
+                    <HealthCheckFields {...form} />
+                    <TmpfsField {...form} />
+                    <LabelsField {...form} path={path} />
+                    <SysctlField {...form} path={path} />
+                    <AccessFields {...form} />
+                    <DevicesField {...form} />
+                  </Stack>
+                )}
+              </SettingsForm>
+            </Section>
           </>
         )}
       </EntryPage>
@@ -134,7 +147,7 @@ export default function ContainerPage() {
   )
 }
 
-function GeneralFields({ values, update, submitted }: ContainerFieldsProps) {
+function GeneralFields({ values, update, submitted, notice }: ContainerFieldsProps & { notice?: string }) {
   return (
     <Fieldset legend="General">
       <Stack gap="xs">
@@ -160,6 +173,11 @@ function GeneralFields({ values, update, submitted }: ContainerFieldsProps) {
           checked={values.disabled}
           onChange={(e) => update('disabled', e.target.checked)}
         />
+        {notice && (
+          <Alert color="red" py="xs">
+            {notice}
+          </Alert>
+        )}
       </Stack>
     </Fieldset>
   )
@@ -374,17 +392,16 @@ function AccessFields({ values, update, hasField }: ContainerFieldsProps) {
           checked={values.allowHostPid}
           onChange={(e) => update('allowHostPid', e.target.checked)}
         />
-        {hasField(values, 'allowHostCgroups') && (
-          <Checkbox
-            label="Share the router's control groups"
-            description="The container sees how the router divides its resources between programs. Some monitoring tools and containers that run systemd need it."
-            checked={values.allowHostCgroups}
-            onChange={(e) => update('allowHostCgroups', e.target.checked)}
-          />
-        )}
+        <CheckField
+          label="Share the router's control groups"
+          hint="The container sees how the router divides its resources. Some monitoring tools and containers with systemd need it."
+          value={values.allowHostCgroups}
+          onChange={(value) => update('allowHostCgroups', value)}
+          hidden={!hasField(values, 'allowHostCgroups')}
+        />
         <Checkbox.Group
           label="Capabilities"
-          description={`Each one gives the container more power over the router. ${capabilities.includes('sys-rawio') ? 'sys-admin, sys-module and sys-rawio' : 'sys-admin and sys-module'} come close to privileged. Devices below give it direct access to hardware.`}
+          description={`Each one gives the container more power over the router. ${capabilities.includes('sys-rawio') ? 'sys-admin, sys-module and sys-rawio' : 'sys-admin and sys-module'} come close to privileged.`}
           value={values.capabilities}
           onChange={(value) => update('capabilities', value)}
         >

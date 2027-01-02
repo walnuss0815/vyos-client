@@ -40,10 +40,6 @@ export default function TasksPage() {
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load system configuration.">
       <AreaHelp text="VyOS doesn't report whether a task was successful. That it was started is in the log of the authorization." />
-      <Alert color="yellow" py="xs" mb="md">
-        A task runs a program that is already on the router, as root and with full rights. Only enter programs that you
-        trust, and that nobody else can change.
-      </Alert>
       <EntryList
         noun="task"
         rows={tasks}
@@ -74,6 +70,9 @@ function TaskFields({ values, update, submitted, hasField }: FormState<SystemTas
 
   return (
     <>
+      <Alert color="yellow" py="xs">
+        The program runs as root with full rights. Only enter one that you trust, and that nobody else can change.
+      </Alert>
       <TextField
         label="Program"
         required

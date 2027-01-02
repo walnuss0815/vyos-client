@@ -75,6 +75,8 @@ describe('temperatures and fans', () => {
   it('marks what is too hot', async () => {
     renderWithProviders(<HardwarePage />)
     await screen.findByText('Core 0')
+    // Only while VyOS refuses them.
+    expect(screen.queryByLabelText(/sudo usermod/)).not.toBeInTheDocument()
     expect(region('Temperatures and fans').getAllByRole('row').slice(1).map(cells)).toEqual([
       ['Core 0', '+45.0°C', 'coretemp-isa-0000'],
       ['CompositeToo hot', '+90.0°C', 'nvme-pci-0100'],
@@ -96,12 +98,14 @@ describe('temperatures and fans', () => {
     it('never asks again if there are none', async () => {
       answer('sensors', { sensors: [] })
       const { queryClient, unmount } = renderWithProviders(<HardwarePage />)
-      await screen.findByText(/reports no temperatures or fans/)
+      await screen.findByText('No temperatures or fans found.')
+      // There is no sensor to show: no right would help.
+      expect(screen.queryByLabelText(/sudo usermod/)).not.toBeInTheDocument()
       await act(() => vi.advanceTimersByTimeAsync(120_000))
       act(() => invalidateConfigQueries(queryClient))
       unmount()
       renderWithProviders(<HardwarePage />, { queryClient })
-      await screen.findByText(/reports no temperatures or fans/)
+      await screen.findByText('No temperatures or fans found.')
       await screen.findByText('Real hardware')
       expect(count()).toBe(1)
     })
@@ -109,8 +113,8 @@ describe('temperatures and fans', () => {
     it('says that VyOS refuses it, and never asks again', async () => {
       answer('sensors', { error: 'refused by vyos' }, 501)
       renderWithProviders(<HardwarePage />)
-      await screen.findByText(/refuses this command for its API/)
-      expect(region('Temperatures and fans').getByText(/usermod -aG sudo root/)).toBeInTheDocument()
+      await screen.findByText("This version of VyOS doesn't give the app these values.")
+      expect(screen.getByLabelText(/sudo usermod -aG sudo root/)).toBeInTheDocument()
       expect(screen.queryByText('Failed to load the temperatures and fans.')).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
       await act(() => vi.advanceTimersByTimeAsync(120_000))
@@ -142,7 +146,7 @@ describe('disks', () => {
     answer('disks', { disks: [] })
     renderWithProviders(<HardwarePage />)
     await userEvent.click(screen.getByRole('button', { name: 'Check disks' }))
-    expect(await screen.findByText(/lists no SATA, SAS, USB or NVMe disks/)).toBeInTheDocument()
+    expect(await screen.findByText('No disks found.')).toBeInTheDocument()
   })
 })
 

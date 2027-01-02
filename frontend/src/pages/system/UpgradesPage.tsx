@@ -2,6 +2,7 @@ import { Alert, Anchor, Button, Group, Paper, Stack, Text, Title, Typography } f
 import { useQueryClient } from '@tanstack/react-query'
 import { useState, type ComponentPropsWithoutRef } from 'react'
 import ReactMarkdown, { type ExtraProps } from 'react-markdown'
+import { AreaAction } from '../../components/AreaLayout'
 import InstantAction from '../../components/InstantAction'
 import LoadState from '../../components/LoadState'
 import { useSelfUpgrade } from '../../hooks/useSelfUpgrade'
@@ -42,7 +43,6 @@ function Releases({ status }: { status: SelfUpgradeStatus }) {
   const imagePath = containerNamePath(status.containerName, 'image')
   const isQueued = usePendingChangesStore((s) => hasPendingSet(s.changes, imagePath))
   const certificatePath = status.certificateToKeep && ['pki', 'certificate', status.certificateToKeep]
-  const keepsCertificate = usePendingChangesStore((s) => !!certificatePath && hasPendingSet(s.changes, certificatePath))
   const [refreshing, setRefreshing] = useState(false)
   const [refreshError, setRefreshError] = useState<string>()
 
@@ -78,28 +78,27 @@ function Releases({ status }: { status: SelfUpgradeStatus }) {
 
   return (
     <Stack gap="md">
+      <AreaAction>
+        <Button variant="default" loading={refreshing} onClick={() => void refresh()}>
+          {refreshError ? 'Try again' : 'Refresh'}
+        </Button>
+      </AreaAction>
+
       <Paper withBorder p="md">
-        <Group justify="space-between">
-          <div>
-            <Text size="sm">
-              Current version:{' '}
-              <Text span inherit fw={600} ff="monospace">
-                {status.currentVersion || 'unknown'}
-              </Text>
+        <Text size="sm">
+          Current version:{' '}
+          <Text span inherit fw={600} ff="monospace">
+            {status.currentVersion || 'unknown'}
+          </Text>
+        </Text>
+        {status.latestVersion && (
+          <Text size="sm" c="dimmed">
+            Latest release:{' '}
+            <Text span inherit ff="monospace">
+              {status.latestVersion}
             </Text>
-            {status.latestVersion && (
-              <Text size="sm" c="dimmed">
-                Latest release:{' '}
-                <Text span inherit ff="monospace">
-                  {status.latestVersion}
-                </Text>
-              </Text>
-            )}
-          </div>
-          <Button variant="default" loading={refreshing} onClick={() => void refresh()}>
-            Refresh
-          </Button>
-        </Group>
+          </Text>
+        )}
       </Paper>
 
       {refreshError && <Alert color="red">{refreshError}</Alert>}
@@ -114,23 +113,10 @@ function Releases({ status }: { status: SelfUpgradeStatus }) {
         </Alert>
       )}
       {isQueued && (
-        <Alert color="yellow" title="The upgrade is queued">
-          <Stack gap="xs">
-            <span>
-              Commit it below. This app is not reachable while its container is replaced, and this page then continues by
-              itself. If the new version doesn't start, you need the command line of VyOS to go back.
-            </span>
-            {keepsCertificate && (
-              <span>
-                It also adds this app's current certificate and its key to the PKI of VyOS, so that your browser doesn't
-                have to accept a new one after every restart.
-              </span>
-            )}
-            <span>
-              Leave Safe apply off. It can't protect this commit, because only the new version can confirm it. If that
-              takes longer than the countdown, even a working upgrade is undone. {undoNotice?.text}
-            </span>
-          </Stack>
+        <Alert color="red" title="The upgrade is queued">
+          Commit it below and leave Safe apply off: only the new version could confirm it, and a working upgrade that is
+          too slow would be undone. The app is away for a moment, and if the new version doesn't start, you need the
+          command line of VyOS to go back. {undoNotice?.text}
         </Alert>
       )}
 

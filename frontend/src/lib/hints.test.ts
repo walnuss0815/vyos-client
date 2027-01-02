@@ -22,12 +22,15 @@ it('has hints for containers that do not run or are unhealthy', () => {
     fine: container({ health: 'healthy' }),
     starting: container({ health: 'starting' }),
     odd: container({ state: '' }),
+    failed: container({ state: 'exited', exitCode: 1 }),
+    stopped: container({ state: 'exited', exitCode: 143 }),
     queued: undefined,
   }
   expect(containerHints(Object.keys(states), (name) => states[name])).toEqual([
     { text: 'Container gone is not running', to: '/container/containers/gone', severity: 'red' },
     { text: 'Container sick is unhealthy', to: '/container/containers/sick', severity: 'red' },
     { text: 'Container loop is restarting', to: '/container/containers/loop', severity: 'yellow' },
+    { text: 'Container failed is exited, exit code 1', to: '/container/containers/failed', severity: 'red' },
   ])
 })
 

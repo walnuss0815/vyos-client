@@ -560,7 +560,7 @@ describe('secrets', () => {
     await expand('service', 'snmp')
     expect(screen.getAllByText(MASK)).toHaveLength(2)
     expect(screen.queryByRole('button', { name: /^(Delete|Reveal) service snmp community/ })).not.toBeInTheDocument()
-    await click('Clear all values of service snmp community')
+    await click('Delete all values service snmp community')
     expect(ops()).toEqual([{ op: 'delete', path: ['service', 'snmp', 'community'] }])
     await click('Restore service snmp community')
     expect(ops()).toEqual([])

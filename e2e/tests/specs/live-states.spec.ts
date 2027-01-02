@@ -23,7 +23,7 @@ test('shows the hardware of the VM', async ({ page }) => {
   await expect(device).toContainText(/TypeVirtual machine \(.+\)/)
   await expect(device).toContainText(/ModelStandard PC/)
   await expect(device).toContainText('Started fromLive image, not installed')
-  await expect(page.getByText(/^VyOS reports no temperatures or fans\./)).toBeVisible()
+  await expect(page.getByText('No temperatures or fans found.')).toBeVisible()
 
   await page.getByRole('button', { name: 'Check disks' }).click()
   const disks = page.getByRole('region', { name: 'Disks' })

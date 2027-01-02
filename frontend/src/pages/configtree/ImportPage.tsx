@@ -2,6 +2,7 @@ import { Alert, Anchor, Button, Group, Paper, Radio, Stack } from '@mantine/core
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import ConfigFileInput, { type ConfigFile } from '../../components/ConfigFileInput'
+import InstantAction from '../../components/InstantAction'
 import ReplaceWarning from '../../components/ReplaceWarning'
 import SafeApplySettings from '../../components/SafeApplySettings'
 import { useCommitConfirm, useSafeApplyInput } from '../../hooks/useSafeApply'
@@ -30,6 +31,7 @@ export default function ImportPage() {
   const canImport =
     content.trim() !== '' &&
     !isMasked &&
+    !busy &&
     safeApply.valid &&
     (mode === 'merge' || acknowledged) &&
     confirm.blockedReason === null
@@ -103,6 +105,7 @@ export default function ImportPage() {
           key={imports}
           file={file}
           onChange={chooseFile}
+          disabled={busy}
           error={
             isMasked && (
               <>
@@ -128,11 +131,12 @@ export default function ImportPage() {
           <Stack gap="xs" mt={4}>
             <Radio
               size="xs"
+              disabled={busy}
               value="merge"
               label="Merge"
               description="Adds the file to the current configuration. Nothing is removed."
             />
-            <Radio size="xs" value="load" label="Full replace" description="Removes everything that is not in the file." />
+            <Radio size="xs" disabled={busy} value="load" label="Full replace" description="Removes everything that is not in the file." />
           </Stack>
         </Radio.Group>
 
@@ -160,13 +164,29 @@ export default function ImportPage() {
         {errorAlert}
 
         <Group justify="flex-end">
-          <Button
-            disabled={!canImport}
-            loading={busy}
-            onClick={() => void run(runImport, 'Failed to import configuration.')}
-          >
-            Import configuration
-          </Button>
+          {mode === 'merge' ? (
+            <InstantAction
+              title="Import the configuration?"
+              confirmLabel="Import now"
+              run={() => run(runImport, 'Failed to import configuration.')}
+              trigger={(props) => (
+                <Button disabled={!canImport} {...props}>
+                  Import configuration
+                </Button>
+              )}
+            >
+              The file is added to the running configuration at once. It can cut off your access: keep Safe apply on.
+            </InstantAction>
+          ) : (
+            <Button
+              color="red"
+              disabled={!canImport}
+              loading={busy}
+              onClick={() => void run(runImport, 'Failed to import configuration.')}
+            >
+              Import configuration
+            </Button>
+          )}
         </Group>
       </Stack>
     </Paper>

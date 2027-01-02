@@ -1399,7 +1399,7 @@ throw away a result the operator already paid the registry round-trip
 for. A cached result is only shown while it still matches the
 container's *current* image (an edited image invalidates it), is
 always shown with a "Checked at ..." timestamp so its age is never
-ambiguous, and a "Check again" button is always available alongside it.
+ambiguous, and a "Refresh" button is always available alongside it.
 The list of containers marks those with a remembered update.
 Nothing here changes the "manual and on-demand only" rule above: no
 code path ever performs a check on its own.

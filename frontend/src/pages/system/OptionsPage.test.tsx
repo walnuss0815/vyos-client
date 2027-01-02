@@ -28,12 +28,11 @@ async function open() {
   await screen.findByRole('form', { name: 'System options settings' })
 }
 
-it('only opens the groups that are used, and links to the update check', async () => {
+it('only opens the groups that are used', async () => {
   await open()
   expect(screen.getByRole('combobox', { name: 'Keyboard layout' })).toHaveValue('de')
   expect(field('Port')).toHaveValue('ttyS0')
   expect(screen.queryByRole('checkbox', { name: /flaws of the CPU/ })).not.toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Images' })).toHaveAttribute('href', '/system/images')
 })
 
 it('says what the risk of an option is', async () => {
@@ -48,6 +47,22 @@ it('says what the risk of an option is', async () => {
   await click('After a failure')
   await userEvent.click(box(/system hangs/))
   expect(screen.getByText(/only busy restarts/)).toBeInTheDocument()
+})
+
+it('says that a group only works after a restart once one of its values changed', async () => {
+  await open()
+  await click('Kernel')
+  const kernel = /^Only works after a restart, except the WireGuard messages/
+  expect(screen.queryByText(kernel)).not.toBeInTheDocument()
+  await userEvent.click(box(/Fewer messages/))
+  expect(screen.getByText(kernel)).toBeInTheDocument()
+  await userEvent.click(box(/Fewer messages/))
+  expect(screen.queryByText(kernel)).not.toBeInTheDocument()
+
+  await click('Reserved CPUs and memory')
+  expect(screen.queryByText(/^Only works after a restart\. Save/)).not.toBeInTheDocument()
+  await userEvent.click(box(/Don't move memory between CPUs/))
+  expect(screen.getByText(/^Only works after a restart\. Save/)).toBeInTheDocument()
 })
 
 it('queues options of several groups together', async () => {

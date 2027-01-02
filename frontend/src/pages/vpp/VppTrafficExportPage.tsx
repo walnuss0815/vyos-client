@@ -1,4 +1,4 @@
-import { Alert, Anchor, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, Anchor, SimpleGrid, Stack } from '@mantine/core'
 import { Link } from 'react-router-dom'
 import CheckField from '../../components/CheckField'
 import CheckGroupField from '../../components/CheckGroupField'
@@ -42,14 +42,10 @@ export default function VppTrafficExportPage() {
 
   return (
     <Stack gap="lg">
-      <Text size="sm" c="dimmed">
-        Tells another computer who uses how much of the network. That computer needs a program that collects and shows the
-        data, a collector. NetFlow and sFlow of the router itself don&apos;t see what VPP forwards.
-      </Text>
       <Stack gap="xs">
-        <Text size="sm">IPFIX lists every connection with its addresses, packets and bytes. It is the successor of NetFlow.</Text>
         <ServiceSwitch
           name="IPFIX"
+          help="Sends a list of all connections between cards of VPP to a collector, a program on another computer. It is the successor of NetFlow."
           path={ipfixPath()}
           service={ipfix}
           start={(onClose) => <IpfixForm config={ipfix} onClose={onClose} />}
@@ -58,16 +54,9 @@ export default function VppTrafficExportPage() {
         </ServiceSwitch>
       </Stack>
       <Stack gap="xs">
-        <Text size="sm">
-          sFlow sends only a few of the packets, for an estimate with little load. Its collectors and how many packets it
-          takes are the same as for the router itself:{' '}
-          <Anchor component={Link} to="/system/traffic-export" inherit>
-            Traffic Export
-          </Anchor>
-          .
-        </Text>
         <ServiceSwitch
           name={SFLOW}
+          help="Sends a few of the packets, for an estimate with little load. It uses the collectors of System > Traffic Export."
           path={vppSflowPath()}
           service={vppSflow}
           start={(onClose) => (

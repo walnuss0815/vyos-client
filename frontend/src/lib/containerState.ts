@@ -12,5 +12,7 @@ export function describeContainerState(container: ContainerState | 'missing'): {
   }
   if (state === 'restarting') return { label: 'Restarting', color: 'yellow' }
   const label = state ? state[0].toUpperCase() + state.slice(1) : 'Unknown'
-  return { label: exitCode === 0 ? label : `${label}, exit code ${exitCode}`, color: 'gray' }
+  if (exitCode === 0) return { label, color: 'gray' }
+  // 137 and 143 are the codes of a stop with SIGKILL and SIGTERM, such as by `stop`.
+  return { label: `${label}, exit code ${exitCode}`, color: [137, 143].includes(exitCode) ? 'gray' : 'red' }
 }

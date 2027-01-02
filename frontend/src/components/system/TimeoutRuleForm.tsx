@@ -1,4 +1,4 @@
-import { Group, Radio, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Group, Radio, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { BLANK_TIMEOUT_RULE, noNegationError, timeoutRuleToOps, type TimeoutRule } from '../../lib/conntrackForm'
 import { descriptionError, numberError } from '../../lib/fieldChecks'
@@ -117,7 +117,7 @@ export default function TimeoutRuleForm({ family, rule, rules, onClose }: Timeou
                 </Group>
               </Radio.Group>
               <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
-                {(values.tcp ? TCP_TIMEOUTS : UDP_TIMEOUTS).map(({ key, label, standard }) => (
+                {(values.tcp ? TCP_TIMEOUTS : UDP_TIMEOUTS).map(({ key, label, standard }, index) => (
                   <TextField
                     key={key}
                     label={label}
@@ -125,12 +125,14 @@ export default function TimeoutRuleForm({ family, rule, rules, onClose }: Timeou
                     placeholder={`Default (${standard})`}
                     {...field(key)}
                     error={numberError(values[key], 1, 21474836)}
+                    hint={
+                      index === 0
+                        ? "If it is empty, the default of VyOS counts, not the value from Firewall > Global Options."
+                        : undefined
+                    }
                   />
                 ))}
               </SimpleGrid>
-              <Text size="xs" c="dimmed">
-                What is empty gets the default of VyOS, not the value from Firewall &gt; Global Options.
-              </Text>
               {values.tcp && open && Number(open) < SHORT && (
                 <Risk>
                   The router forgets connections that are quiet for longer than this, and the firewall can then block

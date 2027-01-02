@@ -54,8 +54,8 @@ export const changeFlows: [string, ComponentType | null, () => Promise<void>][] 
     'a rollback',
     PowerPage,
     async () => {
-      await click('Rollback')
       await click('Roll back')
+      await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Roll back' }))
     },
   ],
   [
@@ -65,6 +65,7 @@ export const changeFlows: [string, ComponentType | null, () => Promise<void>][] 
       await choose('system {\n}\n')
       await waitFor(() => expect(screen.getByRole('button', { name: 'Import configuration' })).toBeEnabled())
       await click('Import configuration')
+      await click('Import now')
     },
   ],
   [

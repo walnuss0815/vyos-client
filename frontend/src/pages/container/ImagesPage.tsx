@@ -118,7 +118,7 @@ export default function ImagesPage() {
                 run={deleteAll}
                 trigger={(props) => (
                   <Button variant="default" {...props}>
-                    Clean up
+                    Delete unused images
                   </Button>
                 )}
               >
@@ -158,6 +158,7 @@ export default function ImagesPage() {
               )
             }}
             empty="No images yet."
+            emptyAction={<PullAction onPulled={setPulled} />}
           />
         </Stack>
       </LoadState>
@@ -184,7 +185,7 @@ function PullAction({ onPulled }: { onPulled: (name: string) => void }) {
 
   return (
     <InstantAction
-      title="Pull image"
+      title="Pull an image?"
       confirmLabel="Pull"
       hasField
       disabled={input.trim() === ''}

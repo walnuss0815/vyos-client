@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { useCommitConfirm, useSafeApplyInput } from '../../hooks/useSafeApply'
 import { useSystemInfo } from '../../hooks/useSystemInfo'
 import { useUndoNotice } from '../../hooks/useUndoNotice'
-import { backupFileError, backupRelease } from '../../lib/backupFile'
+import { backupFileError, backupHttpsApi, backupRelease } from '../../lib/backupFile'
 import { importConfig } from '../../lib/vyosApi'
 import { wholeConfigChange } from '../../lib/wholeConfigChange'
 import ConfigFileInput, { type ConfigFile } from '../ConfigFileInput'
@@ -68,13 +68,13 @@ export default function BackupRestore() {
         {file && !fileError && (
           <>
             {version && release !== version && (
-              <Alert color="yellow" title="The backup is from another version of VyOS">
-                It is from {release}, and the router runs {version}. VyOS converts the file, but leaves out settings
-                that this version doesn't know, without a message. After restoring, look at the changes in the{' '}
+              <Alert color="red" py="xs">
+                It is from {release}, and the router runs {version}. VyOS leaves out settings that this version doesn't
+                know, without a message: look at the changes in the{' '}
                 <Anchor component={Link} to="/system/history" inherit>
                   history
-                </Anchor>
-                .
+                </Anchor>{' '}
+                afterwards.
               </Alert>
             )}
             <ReplaceWarning
@@ -84,10 +84,20 @@ export default function BackupRestore() {
               onAcknowledgedChange={setAcknowledged}
             />
             <SafeApplySettings safeApply={safeApply} notice={undoNotice?.short} />
-            <Text size="sm">
-              If <code>service https</code> is different in the file, the router can be unreachable for half a minute.
-              You can confirm the restore after that. A restore isn't saved by itself.
-            </Text>
+            <Alert color="red" py="xs" title="You can lose access to this app">
+              {backupHttpsApi(file.content) === 'api' ? (
+                <>
+                  The file has <code>service https api</code>, which this app needs to reach the router. If its settings
+                  are different, the router can be unreachable for half a minute, and with another API key than this
+                  app uses, it stays cut off too. Keep Safe apply on, and confirm the restore after that.
+                </>
+              ) : (
+                <>
+                  The file has no <code>service https api</code>, which this app needs to reach the router. Restoring it
+                  cuts this app off: add it to the file first.
+                </>
+              )}
+            </Alert>
           </>
         )}
         {done && (

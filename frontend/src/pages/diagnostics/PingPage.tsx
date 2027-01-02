@@ -1,6 +1,7 @@
-import { Alert, Anchor, Text } from '@mantine/core'
+import { Anchor, Text } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import EmptyState from '../../components/EmptyState'
 import TextField from '../../components/TextField'
 import TextView from '../../components/TextView'
 import DiagnosisForm from '../../components/diagnostics/DiagnosisForm'
@@ -17,13 +18,13 @@ export default function PingPage() {
 
   if (result?.available === false) {
     return (
-      <Alert color="yellow" title="Ping isn't available">
-        The API of this router has no ping.{' '}
+      <EmptyState>
+        This router has no ping for the app. Use{' '}
         <Anchor component={Link} to="/diagnostics/traceroute" inherit>
           Traceroute
         </Anchor>{' '}
-        also shows whether a target answers.
-      </Alert>
+        instead.
+      </EmptyState>
     )
   }
 

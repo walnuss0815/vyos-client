@@ -1,4 +1,4 @@
-import { Checkbox, Fieldset, SimpleGrid, Stack } from '@mantine/core'
+import { Alert, Checkbox, Fieldset, SimpleGrid, Stack } from '@mantine/core'
 import {
   blankDevice,
   blankPort,
@@ -181,20 +181,22 @@ export function VolumesField({ values, update, submitted }: ContainerFieldsProps
                 hint="With ro, the container can only read."
               />
             </SimpleGrid>
-            <TextField
-              label="Path on the router"
-              required
-              placeholder="/config/my-app/data"
-              value={volume.source}
-              onChange={(value) => updateVolume({ source: value })}
-              error={submitted && !source && 'Enter a path.'}
-              description={
-                source.startsWith('/') && !/^\/config(\/|$)/.test(source)
-                  ? 'Only what is below /config survives an upgrade of VyOS.'
-                  : undefined
-              }
-              hint="Has to exist already. Only what is below /config survives an upgrade of VyOS."
-            />
+            <div>
+              <TextField
+                label="Path on the router"
+                required
+                placeholder="/config/my-app/data"
+                value={volume.source}
+                onChange={(value) => updateVolume({ source: value })}
+                error={submitted && !source && 'Enter a path.'}
+                hint="Has to exist already."
+              />
+              {source.startsWith('/') && !/^\/config(\/|$)/.test(source) && (
+                <Alert color="yellow" mt="xs" py="xs">
+                  Only what is below /config survives an upgrade of VyOS.
+                </Alert>
+              )}
+            </div>
             <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <TextField
                 label="Path in the container"
@@ -277,6 +279,7 @@ export function DevicesField({ values, update, submitted }: ContainerFieldsProps
   return (
     <EntriesField
       legend="Devices"
+      help="A device gives the container direct access to hardware of the router."
       entryName="device"
       entries={values.devices}
       onChange={(devices) => update('devices', devices)}

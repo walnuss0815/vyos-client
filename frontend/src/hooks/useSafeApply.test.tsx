@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -81,6 +81,7 @@ async function clickImport() {
   const button = screen.getByRole('button', { name: /import configuration/i })
   await waitFor(() => expect(button).toBeEnabled())
   await user.click(button)
+  await user.click(screen.getByRole('button', { name: 'Import now' }))
 }
 
 async function startImport() {
@@ -89,8 +90,8 @@ async function startImport() {
 }
 
 async function clickRollback() {
-  await user.click(screen.getByRole('button', { name: 'Rollback' }))
   await user.click(screen.getByRole('button', { name: 'Roll back' }))
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Roll back' }))
 }
 
 async function startRollback() {
@@ -139,7 +140,7 @@ describe('what happens without a confirmation', () => {
     )
     await start()
 
-    await screen.findByRole('button', { name: /^keep/i })
+    await screen.findByRole('button', { name: /^keep (changes|this rollback)/i })
     expect(await screen.findByText((content) => content.includes(text) && /\(\d+s left\)$/.test(content))).toBeInTheDocument()
     expect(path).toBe('system,config-management,commit-confirm,action')
   })
@@ -198,7 +199,7 @@ describe('one confirm window at a time', () => {
     renderWithProviders(<PowerPage />)
     openWindow()
 
-    expect(screen.getByRole('button', { name: 'Rollback' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Roll back' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Save now' })).toBeDisabled()
     expect(screen.getAllByText(WAITING)).toHaveLength(2)
   })
@@ -239,7 +240,7 @@ describe('after the countdown', () => {
     await advance(61_000)
     expect(screen.getAllByText(TIME_UP)).toHaveLength(3)
     expect(screen.getByRole('button', { name: 'Commit' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Rollback' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Roll back' })).toBeDisabled()
 
     await advance(57_000)
     expect(screen.getByRole('button', { name: 'Commit' })).toBeDisabled()
@@ -248,7 +249,7 @@ describe('after the countdown', () => {
     await advance(3_000)
     expect(screen.queryByText(TIME_UP)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Commit' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Rollback' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Roll back' })).toBeEnabled()
     expect(invalidateSpy.mock.calls.filter(([f]) => f?.queryKey?.[0] === 'config-tree')).toHaveLength(1)
   })
 
@@ -566,7 +567,7 @@ describe('a change that failed, but that VyOS will undo', () => {
     await startCommit()
     await stopButton()
     expect(screen.getByRole('button', { name: 'Save now' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Rollback' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Roll back' })).toBeDisabled()
 
     await advance(119_000)
     expect(screen.queryByRole('button', { name: 'Stop the reboot' })).not.toBeInTheDocument()
