@@ -19,6 +19,7 @@ import {
   tableRow,
   textField,
   vyosHas,
+  vyosVersion,
 } from './helpers'
 
 const [RED, BLUE, CUSTOMER] = ['E2ERED', 'E2EBLUE', 'E2ECUST']
@@ -280,8 +281,7 @@ test('exchanges VPN, labeled, flowspec and EVPN routes', async ({ page }) => {
     await switchOn(page, 'BGP', '65001')
     // Older versions can't remove a VPN network, and then no later commit that
     // changes routes works, also those of the specs after this one.
-    const { version } = await (await page.request.get('/api/system/info')).json()
-    const hasVpnNetwork = version >= '2026.11'
+    const hasVpnNetwork = (await vyosVersion(page)) >= '2026.11'
     let drawer = await openDrawer(page, 'Add neighbor')
     await choiceField(drawer, 'Address or interface').fill('10.0.2.2')
     await choiceField(drawer, 'Remote AS').fill('65011')
