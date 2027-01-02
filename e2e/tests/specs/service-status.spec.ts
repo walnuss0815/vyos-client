@@ -98,7 +98,7 @@ test('shows the live state of services on real VyOS', async ({ page }) => {
   await page.getByRole('button', { name: 'Cancel' }).click()
   status = 404
   await check.click()
-  await expect(page.getByText('The update address answered with the HTTP error 404.')).toBeVisible({ timeout: 40_000 })
+  await expect(page.getByText('There is no file at the update address (HTTP error 404). Check the address, or try again later.')).toBeVisible({ timeout: 40_000 })
   updates.close()
   updates.closeAllConnections()
   await page.getByRole('button', { name: 'Try again' }).click()
