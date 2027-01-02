@@ -857,6 +857,8 @@ func TestCommit_WithoutCSRFTokenRejected(t *testing.T) {
 
 func TestCommit_ConfirmFlow(t *testing.T) {
 	e := newTestEnv(t)
+	// Its timer starts after the commit, so the answer has the whole window.
+	e.fakeVyOS.Info["version"] = "2026.03"
 	e.login(t)
 
 	commitBody := map[string]any{

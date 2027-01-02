@@ -28,3 +28,18 @@ func TestConfigure_GoesOnIfTheCheckForATimerHangs(t *testing.T) {
 		t.Errorf("took %s", took)
 	}
 }
+
+func TestStartsTimerEarly(t *testing.T) {
+	for version, want := range map[string]bool{
+		"2025.11": false, "2026.02": false, "2026.03": false, "2026.01.15-0020-rolling": false,
+		"2026.11": true, "2026.12.24-0014-rolling": true,
+		// Not known, so on the safe side.
+		"2026.03.20-0020-rolling": true, "1.5.0": true, "": true,
+	} {
+		c := &Client{}
+		c.gate.setVersion(version)
+		if got := c.StartsTimerEarly(); got != want {
+			t.Errorf("%q = %v, want %v", version, got, want)
+		}
+	}
+}

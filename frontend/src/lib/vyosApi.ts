@@ -728,8 +728,8 @@ export interface ConfigOp {
 
 export interface CommitResponse {
   pendingConfirm: boolean
-  /** The commit-confirm window VyOS really uses (it rounds the
-   * requested seconds up to whole minutes). Only present while a
+  /** What is left of the commit-confirm window VyOS really uses (it rounds
+   * the requested seconds up to whole minutes). Only present while a
    * confirm is pending - the countdown must follow this, not the
    * seconds that were requested. */
   confirmSeconds?: number

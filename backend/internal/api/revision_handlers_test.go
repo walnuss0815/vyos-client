@@ -74,6 +74,8 @@ func TestRevisions(t *testing.T) {
 			t.Errorf("%s without a session: status = %d, want 401", path, status)
 		}
 	}
+	// Its timer starts after the commit, so the answer has the whole window.
+	e.fakeVyOS.Info["version"] = "2026.03"
 	e.login(t)
 
 	want := `{"revisions":[{"number":0,"time":"` + times[0] + `","user":"root","via":"cli"},` +
