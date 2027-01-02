@@ -256,6 +256,28 @@ If no answer to a change with Safe apply comes for 30 seconds, the page says so,
 undoes the change. After a minute, which is longer than the backend takes, it says that the
 connection is probably lost.
 
+While a change waits for its confirmation, the backend refuses every other commit, import,
+rollback and restore, and a new default image, with a 409 that says what to wait for
+(`RefuseUnconfirmed` in `confirmtimer.go`). The queue of the page stays as it is. VyOS itself
+only rejects a second commit with a timer, after applying it on 2025.11 to 2026.03. Any other
+commit is accepted, and when the time is up:
+
+- With `reboot`, both are lost, or neither if the second user has saved.
+- With `reload`, VyOS goes back to the newest revision. A normal commit has put both changes
+  into that, so nothing is undone, and the first user isn't protected any more.
+
+How the check works:
+
+- It looks for the file of the timer (see [below](#how-the-app-installs-an-image)),
+  in the turn of the change, so that a Safe apply just before counts too. The file is there
+  until VyOS has undone the change, no matter who has started the timer: another user, the
+  command line, or the app before a restart.
+- After a change of `service https` with a timer, VyOS commits in the background, and the file
+  comes later. Until it does, or for 2 minutes, the app remembers that.
+- If VyOS can't show the file, or not within 10 seconds, the change goes on. Otherwise such a
+  router could never be changed again.
+- Confirming never waits and is open to every user, as before.
+
 Commits of others aren't covered: on the command line, by other clients of the API, and what
 VyOS itself does at the end of a Safe apply or after it has answered to a change of
 `service https`.

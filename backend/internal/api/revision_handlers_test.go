@@ -138,7 +138,7 @@ func TestRevisions(t *testing.T) {
 		t.Errorf("restore = %d %s, host name = %v", status, body, e.hostname())
 	}
 	if status, body := call(http.MethodPost, "/api/config/revisions/2/restore",
-		map[string]any{"time": times[2], "newest": times[0], "confirmSeconds": 90}); status != http.StatusUnprocessableEntity || !strings.Contains(body, "Another confirm is pending") {
+		map[string]any{"time": times[2], "newest": times[0], "confirmSeconds": 90}); status != http.StatusConflict || !strings.Contains(body, "waits for its confirmation") {
 		t.Errorf("a second restore = %d %s", status, body)
 	}
 	if status, _ := call(http.MethodPost, "/api/config/commit/confirm", nil); status != http.StatusNoContent {

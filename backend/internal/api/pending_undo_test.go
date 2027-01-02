@@ -85,9 +85,8 @@ func TestFailedChange_SaysIfVyOSWillUndoIt(t *testing.T) {
 			}
 
 			// The timer that runs now is not from the next change.
-			if _, answer := change(90); !strings.Contains(answer.Error, "Another confirm is pending") {
-				t.Errorf("second change = %+v", answer)
-			}
+			status, answer = change(90)
+			wantUnconfirmed(t, status, answer)
 			applied := e.fakeVyOS.Config
 			if status, _ := e.change(t, "/api/config/commit/confirm", nil); status != http.StatusNoContent || e.fakeVyOS.PendingConfirm {
 				t.Errorf("stop = %d, pending %v", status, e.fakeVyOS.PendingConfirm)

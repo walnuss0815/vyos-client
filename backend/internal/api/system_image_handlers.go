@@ -196,6 +196,12 @@ func (s *Server) handleSetDefaultSystemImage(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// Otherwise the reboot that undoes a change would start the other version.
+	if err := s.VyOS.BetweenCommits(r.Context(), s.VyOS.RefuseUnconfirmed); err != nil {
+		s.handleVyOSError(w, "setting the default system image", err)
+		return
+	}
+
 	message, err := s.VyOS.SetDefaultSystemImage(r.Context(), body.Name)
 	if err != nil {
 		s.handleVyOSError(w, "setting the default system image", err)

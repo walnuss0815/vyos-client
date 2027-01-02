@@ -17,7 +17,8 @@ import (
 )
 
 // slowVyOS notes when requests start and end. Each one lasts until it is
-// released, except for /info.
+// released, except for /info. It doesn't note the check of each commit for a
+// timer.
 type slowVyOS struct {
 	*httptest.Server
 	version string
@@ -25,6 +26,12 @@ type slowVyOS struct {
 	mu       sync.Mutex
 	events   []string
 	released map[string]chan struct{}
+}
+
+const noTimer = `{"success":true,"data":"File or directory /run/systemd/transient/commit-confirm.timer not found."}`
+
+func isTimerCheck(r *http.Request) bool {
+	return strings.Contains(r.FormValue("data"), "commit-confirm.timer")
 }
 
 func newSlowVyOS(t *testing.T, version string) (*slowVyOS, *vyos.Client) {
@@ -38,6 +45,10 @@ func newSlowVyOS(t *testing.T, version string) (*slowVyOS, *vyos.Client) {
 		}
 		// Like VyOS, it goes on if the client goes away.
 		name := r.URL.Path
+		if isTimerCheck(r) {
+			_, _ = fmt.Fprint(w, noTimer)
+			return
+		}
 		if strings.Contains(r.FormValue("data"), `"confirm"`) {
 			name = "confirm"
 		}
@@ -204,6 +215,10 @@ func TestCommit_SessionsDoNotRejectEachOther(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/info" {
 			_, _ = fmt.Fprint(w, `{"success":true,"data":{"version":"2026.12.24-0014-rolling"}}`)
+			return
+		}
+		if isTimerCheck(r) {
+			_, _ = fmt.Fprint(w, noTimer)
 			return
 		}
 		if !committing.CompareAndSwap(false, true) {

@@ -315,7 +315,8 @@ earlier unsaved commits are lost too. With `reload` as the setting under
 System > General > Safe apply, it restores the previous configuration without
 a reboot. The app shows which of the two applies. Until you confirm, or until
 60 seconds after the time is up, you can queue changes but not commit, save,
-import, restore or roll back.
+import, restore or roll back. Changes of other users are refused meanwhile and
+stay queued.
 
 A commit that fails can still have applied some parts. Newer versions of VyOS
 then undo them when the time is up, also with a reboot. The app says so, with

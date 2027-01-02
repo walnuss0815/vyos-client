@@ -87,7 +87,7 @@ func (e *NotLoadedError) Unwrap() error { return e.Err }
 // the command line, can shift the numbers until VyOS opens the file. The list is
 // read after the text, so if its numbers are still right, the text is too.
 func (c *Client) LoadRevision(ctx context.Context, number, confirmTime int, check func(text string, revisions []Revision) error) (string, error) {
-	return c.commit(ctx, "/config-file", func(work context.Context) (string, error) {
+	return c.commitChange(ctx, "/config-file", func(work context.Context) (string, error) {
 		text, textErr := c.ShowRevision(work, number)
 		revisions, err := c.ShowRevisions(work)
 		if err == nil {

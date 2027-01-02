@@ -77,6 +77,7 @@ func (c *Client) ConfigFileConfirm(ctx context.Context) error {
 	if strings.Contains(out, "No confirm pending") {
 		return ErrNothingToConfirm
 	}
+	c.timerDueUntil.Store(0)
 	return nil
 }
 
@@ -104,14 +105,14 @@ func (c *Client) ConfigFileLoadFile(ctx context.Context, file string, confirmTim
 // would apply it. /configure has no way to discard it, but does so when it
 // gets an operation that it doesn't know.
 func (c *Client) loadConfig(ctx context.Context, op configFileOp) (string, error) {
-	return c.commit(ctx, "/config-file", func(ctx context.Context) (string, error) {
+	return c.commitChange(ctx, "/config-file", func(ctx context.Context) (string, error) {
 		return c.loadOrDiscard(ctx, op)
 	})
 }
 
 // loadOrDiscard is loadConfig for the inside of a commit.
 func (c *Client) loadOrDiscard(ctx context.Context, op configFileOp) (string, error) {
-	message, err := c.sendChange(ctx, "/config-file", op)
+	message, err := c.sendChange(ctx, "/config-file", op, op.ConfirmTime)
 	var apiErr *APIError
 	if errors.As(err, &apiErr) {
 		_ = c.doConfig(ctx, "/configure", configureSingle{Op: "discard", Path: []string{"system"}}, nil)

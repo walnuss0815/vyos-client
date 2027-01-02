@@ -589,6 +589,9 @@ var configWriteActions = map[string]bool{
 	"saving configuration":       true,
 }
 
+const unconfirmedMessage = "Nothing was changed, because another change on this router still waits for its confirmation. It was made with Safe apply, or with commit-confirm on the command line. " +
+	"Wait until it is confirmed or VyOS has undone it, then try again."
+
 // handleVyOSError maps a vyos.APIError to an appropriate HTTP status
 // and a message safe to show the user. A 401 from VyOS means our own
 // stored VYOS_API_KEY is wrong or was revoked — that's a deployment
@@ -622,6 +625,9 @@ func (s *Server) vyosError(action string, err error) (status int, message string
 			return http.StatusServiceUnavailable, "VyOS is still busy with another change, so nothing was sent. Try again in a moment."
 		}
 		return http.StatusServiceUnavailable, "VyOS is still applying a change. Try again in a moment."
+	}
+	if errors.Is(err, vyos.ErrUnconfirmed) {
+		return http.StatusConflict, unconfirmedMessage
 	}
 	apiErr, ok := err.(*vyos.APIError)
 	if !ok {
