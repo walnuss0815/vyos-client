@@ -540,9 +540,10 @@ export interface RoutesResponse {
   ipv6: Route[]
 }
 
-/** The routes of a VRF, or with '' those outside of any VRF. */
+/** The routes of a VRF, or with '' those outside of any VRF. A full BGP table
+ * is a lot for the backend to hold, so open tabs share a reading of two seconds. */
 export function getRoutes(vrf: string): Promise<RoutesResponse> {
-  return apiRequest<RoutesResponse>('/api/routes', { query: { vrf: vrf || undefined } })
+  return apiRequest<RoutesResponse>('/api/routes', { query: { vrf: vrf || undefined, maxAge: String(maxAge(2500)) } })
 }
 
 /** An IPv4 route from elsewhere than the routing service. */

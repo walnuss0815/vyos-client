@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/netip"
 	"regexp"
 	"slices"
@@ -128,33 +129,58 @@ func (c *Client) ShowRoutes(ctx context.Context, family RouteFamily, vrf string)
 		}
 		path = []string{familyWord, "route", "vrf", vrf, "json"}
 	}
-	text, err := c.Show(ctx, path)
+	var out []Route
+	err := c.showStream(ctx, path, func(text io.Reader) (err error) {
+		out, err = decodeRoutes(text)
+		if err != nil {
+			err = fmt.Errorf("vyos: decoding %s routes: %w", familyWord, err)
+		}
+		return err
+	})
+	return out, err
+}
+
+// decodeRoutes reads one route at a time, because a router can have 100,000
+// of them.
+func decodeRoutes(text io.Reader) ([]Route, error) {
+	dec := json.NewDecoder(text)
+	start, err := dec.Token()
 	if err != nil {
 		return nil, err
 	}
-
-	var asArray []routeEntryJSON
-	if err := json.Unmarshal([]byte(text), &asArray); err == nil {
-		out := make([]Route, 0, len(asArray))
-		for _, e := range asArray {
+	out := []Route{}
+	switch start {
+	case json.Delim('['):
+		for dec.More() {
+			var e routeEntryJSON
+			if err := dec.Decode(&e); err != nil {
+				return nil, err
+			}
 			out = append(out, e.toRoute())
 		}
-		return out, nil
-	}
-
-	var asMap map[string][]routeEntryJSON
-	if err := json.Unmarshal([]byte(text), &asMap); err != nil {
-		return nil, fmt.Errorf("vyos: decoding %s routes: %w", familyWord, err)
-	}
-	out := make([]Route, 0, len(asMap))
-	for prefix, entries := range asMap {
-		for _, e := range entries {
-			r := e.toRoute()
-			if r.Prefix == "" {
-				r.Prefix = prefix
+	case json.Delim('{'):
+		for dec.More() {
+			prefix, err := dec.Token()
+			if err != nil {
+				return nil, err
 			}
-			out = append(out, r)
+			var entries []routeEntryJSON
+			if err := dec.Decode(&entries); err != nil {
+				return nil, err
+			}
+			for _, e := range entries {
+				r := e.toRoute()
+				if r.Prefix == "" {
+					r.Prefix = prefix.(string)
+				}
+				out = append(out, r)
+			}
 		}
+	default:
+		return nil, fmt.Errorf("unexpected %v", start)
+	}
+	if _, err := dec.Token(); err != nil {
+		return nil, err
 	}
 	return out, nil
 }

@@ -584,6 +584,21 @@ can change something makes the last reading too old, so a commit shows
 at once. Rates are calculated with the time of the reading
 (`measuredAt`), not with that of the answer.
 
+The routing table is the big one: 50,000 BGP routes are 28 MB of JSON, and
+the router sends them as one JSON string inside another. Reading that into a
+string, copying it for the decoder and decoding it into a map needed 130 MB
+for one request (45 MB now), and every request at the same time needed as much again. So
+`vyos.ShowRoutes` reads the answer as a stream (`stream.go`): it unescapes the
+string while the decoder reads it, and decodes one route at a time. An answer
+that doesn't start with `{"success": true, "data": "`, such as an error, is read
+as usual. For each VRF, `/api/routes` has a reading of its own that open tabs
+share, and requests at the same time wait for it (the frontend asks for two
+seconds). The example configurations give the container 256 MB, so the image
+sets `GOMEMLIMIT=192MiB`, which a container can override. The page shows 100
+routes, but filters all of them in the browser. Filtering and cutting in the
+backend would cut the rest, 11 MB for the routes that a reading keeps, but
+needs a request for every letter of the filter.
+
 This was chosen over having the backend collect in the background, which would keep the
 router busy when nobody is looking and end the backend's statelessness.
 The trade-off: a page reload, a new tab, or the first visit starts
