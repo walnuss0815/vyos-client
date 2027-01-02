@@ -302,7 +302,8 @@ leaf (the vast majority in practice — API keys, PSKs, passwords) can
 still be revealed **on demand**, one value at a time, via a dedicated
 `POST /api/config/reveal` endpoint
 (`backend/internal/api/config_handlers.go`'s `handleReveal`) — the
-Config Tree's "Reveal"/"Hide" toggle on a sensitive leaf calls it.
+Config Tree's "Reveal"/"Hide" toggle on a sensitive leaf calls it. The page
+hides the value again after two minutes.
 Design choices worth being explicit about:
 
 - **POST with a JSON body, not a GET query parameter** — the target
