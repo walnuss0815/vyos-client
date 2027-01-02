@@ -36,7 +36,7 @@ func newUnconfirmedEnv(t *testing.T, version string) (*testEnv, map[string]chang
 	}
 }
 
-func (e *testEnv) send(t *testing.T, r changeRequest) (int, undoAnswer) {
+func (e *testEnv) sendChange(t *testing.T, r changeRequest) (int, undoAnswer) {
 	t.Helper()
 	resp := e.doJSON(t, r.method, r.path, r.body)
 	defer func() { _ = resp.Body.Close() }()
@@ -68,11 +68,11 @@ func TestChanges_RefusedWhileAnotherWaitsForItsConfirmation(t *testing.T) {
 					return len(e.fakeVyOS.RequestsTo("/configure")) + len(e.fakeVyOS.RequestsTo("/config-file")) + len(e.fakeVyOS.RequestsTo("/image"))
 				}
 				sentBefore := sent()
-				status, answer := e.send(t, change)
+				status, answer := e.sendChange(t, change)
 				wantUnconfirmed(t, status, answer)
 				if name != "default image" {
 					change.body["confirmSeconds"] = 60
-					status, answer = e.send(t, change)
+					status, answer = e.sendChange(t, change)
 					wantUnconfirmed(t, status, answer)
 					delete(change.body, "confirmSeconds")
 				}
@@ -82,7 +82,7 @@ func TestChanges_RefusedWhileAnotherWaitsForItsConfirmation(t *testing.T) {
 
 				// VyOS has undone it.
 				e.fakeVyOS.Change(func() { e.fakeVyOS.PendingConfirm = false })
-				if status, answer := e.send(t, change); status != http.StatusOK {
+				if status, answer := e.sendChange(t, change); status != http.StatusOK {
 					t.Errorf("afterwards = %d %+v", status, answer)
 				}
 			})
@@ -94,15 +94,15 @@ func TestChanges_GoOnAfterTheConfirmation(t *testing.T) {
 	e, changes := newUnconfirmedEnv(t, "2026.11")
 	first := changeRequest{http.MethodPost, "/api/config/commit", map[string]any{"confirmSeconds": 60,
 		"ops": []map[string]any{{"op": "set", "path": []string{"system", "domain-name"}, "value": "first"}}}}
-	if status, answer := e.send(t, first); status != http.StatusOK {
+	if status, answer := e.sendChange(t, first); status != http.StatusOK {
 		t.Fatalf("first = %d %+v", status, answer)
 	}
-	status, answer := e.send(t, changes["commit"])
+	status, answer := e.sendChange(t, changes["commit"])
 	wantUnconfirmed(t, status, answer)
 	if status, _ := e.change(t, "/api/config/commit/confirm", nil); status != http.StatusNoContent {
 		t.Fatalf("confirm = %d", status)
 	}
-	if status, answer := e.send(t, changes["commit"]); status != http.StatusOK || e.hostname() != "d" || e.domainName() != "first" {
+	if status, answer := e.sendChange(t, changes["commit"]); status != http.StatusOK || e.hostname() != "d" || e.domainName() != "first" {
 		t.Errorf("second = %d %+v, config %v", status, answer, e.fakeVyOS.Config["system"])
 	}
 }
@@ -122,14 +122,14 @@ func TestChanges_RefusedAfterWaitingForASafeApply(t *testing.T) {
 			e.interceptVyOS(t, version, 0, func(request string) {
 				if strings.HasPrefix(request, "/configure") {
 					once.Do(func() {
-						go func() { status, answer := e.send(t, changes["commit"]); second <- result{status, answer} }()
+						go func() { status, answer := e.sendChange(t, changes["commit"]); second <- result{status, answer} }()
 						time.Sleep(100 * time.Millisecond)
 					})
 				}
 			})
 			first := changeRequest{http.MethodPost, "/api/config/commit", map[string]any{"confirmSeconds": 60,
 				"ops": []map[string]any{{"op": "set", "path": []string{"system", "domain-name"}, "value": "first"}}}}
-			if status, answer := e.send(t, first); status != http.StatusOK {
+			if status, answer := e.sendChange(t, first); status != http.StatusOK {
 				t.Fatalf("first = %d %+v", status, answer)
 			}
 			got := <-second
@@ -148,21 +148,29 @@ func TestChanges_RefusedBeforeTheTimerShows(t *testing.T) {
 	e.fakeVyOS.CommitOutput = "Requested HTTP API server configuration change; commit will be called in the background"
 	change := changes["commit"]
 	change.body["confirmSeconds"] = 60
-	if status, answer := e.send(t, change); status != http.StatusOK {
+	if status, answer := e.sendChange(t, change); status != http.StatusOK {
 		t.Fatalf("first = %d %+v", status, answer)
 	}
 	e.fakeVyOS.Change(func() { e.fakeVyOS.PendingConfirm = false; e.fakeVyOS.CommitOutput = "" })
 	delete(change.body, "confirmSeconds")
-	status, answer := e.send(t, change)
+	status, answer := e.sendChange(t, change)
 	wantUnconfirmed(t, status, answer)
+	saved := e.fakeVyOS.SavedConfig
+	save := changeRequest{http.MethodPost, "/api/config/save", nil}
+	if status, answer := e.sendChange(t, save); status != http.StatusConflict || !strings.Contains(answer.Error, "nothing was saved") || !reflect.DeepEqual(e.fakeVyOS.SavedConfig, saved) {
+		t.Errorf("save = %d %+v, want 409", status, answer)
+	}
 
 	e.fakeVyOS.Change(func() { e.fakeVyOS.PendingConfirm = true })
-	status, answer = e.send(t, change)
+	status, answer = e.sendChange(t, change)
 	wantUnconfirmed(t, status, answer)
 	// From now on, the timer itself counts: here, the time is up.
 	e.fakeVyOS.Change(func() { e.fakeVyOS.PendingConfirm = false })
-	if status, answer := e.send(t, change); status != http.StatusOK {
+	if status, answer := e.sendChange(t, change); status != http.StatusOK {
 		t.Errorf("after the timer = %d %+v", status, answer)
+	}
+	if status, answer := e.sendChange(t, save); status != http.StatusNoContent {
+		t.Errorf("save after the timer = %d %+v", status, answer)
 	}
 }
 
@@ -174,7 +182,7 @@ func TestChanges_GoOnIfTheTimerCantBeRead(t *testing.T) {
 		if name == "restore" {
 			continue // Its number shifts with the others.
 		}
-		if status, answer := e.send(t, change); status != http.StatusOK {
+		if status, answer := e.sendChange(t, change); status != http.StatusOK {
 			t.Errorf("%s = %d %+v", name, status, answer)
 		}
 	}

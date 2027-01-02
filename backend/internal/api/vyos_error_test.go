@@ -20,23 +20,21 @@ func TestHandleVyOSError_TimeoutOnConfigWrite(t *testing.T) {
 	s := &Server{Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	err := fmt.Errorf("vyos: calling /configure: %w", context.DeadlineExceeded)
 
-	for _, action := range []string{
-		"applying configuration",
-		"confirming configuration",
-		"importing configuration",
-		"rolling back configuration",
-		"saving configuration",
+	// A reload would unlock the lists of rules too early, so nothing may advise it.
+	for action, want := range map[string]string{
+		"applying configuration":     "discard it from the queue",
+		"confirming configuration":   "Try again",
+		"importing configuration":    "Don't reload the page",
+		"rolling back configuration": "Don't reload the page",
+		"restoring configuration":    "Don't reload the page",
+		"saving configuration":       "Save again",
 	} {
 		rec := httptest.NewRecorder()
 		s.handleVyOSError(rec, action, err)
 		if rec.Code != http.StatusGatewayTimeout {
 			t.Errorf("%s: status = %d, want 504", action, rec.Code)
 		}
-		want := "may still have been applied"
-		if action == "saving configuration" {
-			want = "may still have been saved"
-		}
-		if !strings.Contains(rec.Body.String(), want) {
+		if !strings.Contains(rec.Body.String(), want) || strings.Contains(rec.Body.String(), "Reload") {
 			t.Errorf("%s: body = %q, want it to contain %q", action, rec.Body.String(), want)
 		}
 	}

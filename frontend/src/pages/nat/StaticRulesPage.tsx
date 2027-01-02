@@ -11,7 +11,7 @@ import { useStaticNATRules } from '../../hooks/useNATConfig'
 import { useRuleLock } from '../../hooks/useRuleLock'
 import { useAppConnection } from '../../hooks/useAppConnection'
 import { natStaticRulePath } from '../../lib/natParse'
-import { cutsWarning, staticCarriesApp } from '../../lib/natWarnings'
+import { cutsWarning, staticCarriesApp, staticRenumberWarning } from '../../lib/natWarnings'
 import type { NATStaticRule } from '../../lib/natTypes'
 import { renumberedRows } from '../../lib/ruleOrder'
 
@@ -43,7 +43,12 @@ export default function StaticRulesPage() {
       <AreaHelp text="Ties an external IPv4 address to an internal one, in both directions and for all protocols." />
       <AreaAction>
         <Group gap="xs">
-          <RenumberButton lock={lock} rules="static NAT rules" />
+          <RenumberButton
+            lock={lock}
+            rules="static NAT rules"
+            warning={staticRenumberWarning(rules, window.location)}
+            danger
+          />
           {addButton}
         </Group>
       </AreaAction>

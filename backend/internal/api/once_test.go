@@ -42,10 +42,10 @@ const hostNameCommit = `{"ops":[{"op":"set","path":["system","host-name"],"value
 
 func TestOnce_RepeatGetsTheFirstAnswer(t *testing.T) {
 	for path, test := range map[string]struct{ body, endpoint string }{
-		"/api/config/commit":              {hostNameCommit, "/configure"},
+		"/api/config/commit":              {strings.Replace(hostNameCommit, "60", "0", 1), "/configure"},
 		"/api/config/commit/confirm":      {"", "/config-file"},
 		"/api/config/save":                {"", "/config-file"},
-		"/api/config/rollback":            {`{"confirmSeconds":60}`, "/config-file"},
+		"/api/config/rollback":            {"{}", "/config-file"},
 		"/api/config/import":              {`{"content":"system { host-name x }","mode":"merge"}`, "/config-file"},
 		"/api/config/revisions/1/restore": {"", "/config-file"},
 		"/api/system/reboot":              {"", "/reboot"},

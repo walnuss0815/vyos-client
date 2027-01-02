@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// ErrUnconfirmed is returned for a change that wasn't sent, because another one
-// waits for its confirmation.
+// ErrUnconfirmed is returned for a change or a save that wasn't sent, because
+// another change waits for its confirmation.
 var ErrUnconfirmed = errors.New("vyos: another change waits for its confirmation")
 
 // backgroundCommitTime is how long VyOS can take to start the timer after it has
@@ -30,12 +30,7 @@ var confirmCheckTimeout = 10 * time.Second
 func (c *Client) RefuseUnconfirmed(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, confirmCheckTimeout)
 	defer cancel()
-	pending, _ := c.ConfirmPending(ctx)
-	if pending {
-		// From now on, the file tells.
-		c.timerDueUntil.Store(0)
-	}
-	if pending || time.Now().UnixNano() < c.timerDueUntil.Load() {
+	if pending, _ := c.ConfirmPending(ctx); pending {
 		return ErrUnconfirmed
 	}
 	return nil

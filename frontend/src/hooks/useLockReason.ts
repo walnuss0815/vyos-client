@@ -9,7 +9,7 @@ const OUTDATED =
 const UNCONFIRMED =
   'The last change is not confirmed yet, and VyOS can still undo it. You can make changes here once that is decided.'
 const STILL_BUSY =
-  'The router may still be applying your last change, and then the numbers here change. You can make changes once it is done, after 2 minutes at the latest.'
+  "The router may still be applying your last change, and then the numbers here change. You can make changes once it is done, after 3 minutes at the latest. Don't reload the page until then."
 
 /** Why nothing that is addressed by a number may be changed now, if so: the
  * number can be that of another entry. `queryKey` is that of the configuration

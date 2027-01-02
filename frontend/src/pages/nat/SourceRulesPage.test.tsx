@@ -353,6 +353,16 @@ describe('renumbering many rules', () => {
       ),
     )
 
+  it('queues nothing when Enter is pressed in the filter', async () => {
+    rules(20, (i) => i + 1)
+    renderWithProviders(<SourceRulesPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Renumber rules' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Renumber source NAT rules' })
+    await userEvent.type(within(dialog).getByRole('searchbox', { name: 'Filter' }), '19{Enter}')
+    expect(queuedOps()).toEqual([])
+    expect(dialog).toBeInTheDocument()
+  })
+
   it.each([
     ['99 rules that change', 99, (i: number) => i + 1, false],
     ['100 rules that change', 100, (i: number) => i + 1, true],
@@ -362,7 +372,7 @@ describe('renumbering many rules', () => {
     renderWithProviders(<SourceRulesPage />)
     await userEvent.click(await screen.findByRole('button', { name: 'Renumber rules' }))
     expect(await screen.findByRole('dialog', { name: 'Renumber source NAT rules' })).toBeInTheDocument()
-    if (warns) expect(screen.getByText(warning)).toHaveTextContent(/VyOS still goes on.*reload the page/)
+    if (warns) expect(screen.getByText(warning)).toHaveTextContent(/VyOS still goes on.*discard.*Don't reload the page/)
     else expect(screen.queryByText(warning)).not.toBeInTheDocument()
   })
 })

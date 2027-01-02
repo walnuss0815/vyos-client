@@ -144,6 +144,32 @@ describe('a rule whose external address may be that of this app', () => {
     }
   })
 
+  it.each([
+    ['192.0.2.30', true],
+    ['192.0.2.31', false],
+  ])('asks before new numbers if it is, with %s in the address bar', async (host, asks) => {
+    reachedAs(host)
+    try {
+      await click('Renumber rules')
+      await fill(field('First number'), '100')
+      const queue = () => userEvent.click(screen.getByRole('button', { name: 'Queue changes' }))
+      if (asks) {
+        const alert = screen.getByRole('alert')
+        expect(alert).toHaveTextContent(/carry your connection to this app.*Safe apply/)
+        expect(alert.getAttribute('style')).toContain('--mantine-color-red-')
+        await queue()
+        expect(queuedOps()).toEqual([])
+        await userEvent.click(screen.getByRole('checkbox', { name: 'Renumber the rules anyway' }))
+      } else {
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      }
+      await queue()
+      expect(queuedOps()).toHaveLength(5)
+    } finally {
+      unstub()
+    }
+  })
+
   it('warns in red in the form if the address of the rule is changed', async () => {
     reachedAs('192.0.2.30')
     try {
@@ -162,6 +188,7 @@ describe('a rule whose external address may be that of this app', () => {
 it('renumbers the rules', async () => {
   const user = await click('Renumber rules')
   await fill(field('First number'), '100')
+  await user.click(screen.getByRole('checkbox', { name: 'Renumber the rules anyway' }))
   await user.click(screen.getByRole('button', { name: 'Queue changes' }))
   expect(queuedOps()).toEqual([
     { op: 'delete', path: rulePath('10') },

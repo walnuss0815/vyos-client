@@ -15,7 +15,7 @@ import TextField from './TextField'
 /** 200 rules took 71 s on a busy router, and the app waits 55 s for a commit. */
 const SLOW_COMMIT = 100
 const SLOW_COMMIT_NOTE =
-  'The commit can take longer than the app waits for it. VyOS still goes on, and applies the new numbers. If the app then says that the commit may have been applied, reload the page before you commit again.'
+  "The commit can take longer than the app waits for it. VyOS still goes on. If the app then says that VyOS did not answer in time, discard the queued changes instead of committing them again: the page shows the new numbers once VyOS is done. Don't reload the page until then."
 
 interface RenumberRulesProps {
   lock: RuleLock

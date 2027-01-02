@@ -7,6 +7,7 @@ import (
 	"math"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // ErrNoFile is returned if the router has no such file, or no such image.
@@ -43,13 +44,22 @@ func (c *Client) ShowTextFile(ctx context.Context, path string) (string, error) 
 // matter who has started it. Nothing else tells without stopping the timer.
 const confirmTimerFile = "/run/systemd/transient/commit-confirm.timer"
 
-// ConfirmPending reports whether a commit waits for its confirmation.
+// ConfirmPending reports whether a commit waits for its confirmation, or will
+// once VyOS has committed it in the background.
 func (c *Client) ConfirmPending(ctx context.Context) (bool, error) {
 	_, err := c.ShowTextFile(ctx, confirmTimerFile)
+	if err == nil {
+		// From now on, the file tells.
+		c.timerDueUntil.Store(0)
+		return true, nil
+	}
+	if time.Now().UnixNano() < c.timerDueUntil.Load() {
+		return true, nil
+	}
 	if errors.Is(err, ErrNoFile) {
 		return false, nil
 	}
-	return err == nil, err
+	return false, err
 }
 
 // BetweenCommits runs check while no commit of the app is running, and returns

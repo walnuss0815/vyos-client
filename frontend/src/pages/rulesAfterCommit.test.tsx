@@ -159,6 +159,8 @@ async function commitNewNumbers({ page, route, change, target, before }: (typeof
   expect(numbers()).toEqual(before)
   await click(change)
   const dialog = screen.queryByRole('dialog')
+  const anyway = screen.queryByRole('checkbox', { name: 'Renumber the rules anyway' })
+  if (anyway) await userEvent.click(anyway)
   if (dialog) await userEvent.click(within(dialog).getByRole('button', { name: 'Queue changes' }))
   held()
   await click('Commit')
@@ -372,7 +374,7 @@ describe.each([lists[0], lists[1], lists[6]])('$list', (list) => {
 })
 
 describe('a change that VyOS can still be working on', () => {
-  const STILL_BUSY = /^The router may still be applying your last change/
+  const STILL_BUSY = /^The router may still be applying your last change.*Don't reload the page/
   const target = 'source NAT rule'
 
   function Import() {
