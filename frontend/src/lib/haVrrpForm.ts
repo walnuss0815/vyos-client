@@ -1,5 +1,6 @@
 import { entryOps, fieldOps, readFields, type FieldPaths, type Secret } from './configOps'
 import { asString, child, isRecord } from './configTree'
+import { ipv6ToInt } from './ipv6'
 import { compareStrings } from './sortable'
 import type { ConfigOp } from './vyosApi'
 
@@ -263,4 +264,63 @@ export function vrrpSyncGroupToOps(
   const old = before ?? blankVrrpSyncGroup()
   const ops = fieldOps<VrrpSyncGroupValues>(path, old, after, SYNC_GROUP_PATHS, OWN_NODES)
   return orBareNode(ops, !before, path)
+}
+
+// --- access to this app ---------------------------------------------------
+
+export type AccessThrough = 'yes' | 'maybe' | 'no'
+
+const isIpAddress = (host: string) => /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(':')
+
+/** The address bar of a tunnel or of the router itself, which no virtual address of the router carries. */
+const isLoopback = (host: string) => host === 'localhost' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host) || ipv6ToInt(host) === 1n
+
+const sameAddress = (a: string, b: string) => a === b || (ipv6ToInt(a) !== undefined && ipv6ToInt(a) === ipv6ToInt(b))
+
+/** Whether the user reaches this app through a virtual address of an active
+ * group, for `host` of the address bar. With a name, that isn't known. */
+export function accessThrough(
+  group: Pick<VrrpGroupValues, 'disabled' | 'addresses' | 'excludedAddresses'>,
+  host: string,
+): AccessThrough {
+  const addresses = [...group.addresses, ...group.excludedAddresses]
+    .map(({ address }) => address.split('/')[0].trim())
+    .filter(Boolean)
+  if (group.disabled || addresses.length === 0) return 'no'
+  const bare = host.replace(/^\[|\]$/g, '')
+  if (isLoopback(bare)) return 'no'
+  if (!isIpAddress(bare)) return 'maybe'
+  return addresses.some((address) => sameAddress(address, bare)) ? 'yes' : 'no'
+}
+
+/** What to say before groups stop that the user may reach this app through. */
+export function accessLoss(groups: [name: string, through: AccessThrough][]): string {
+  const named = (through: AccessThrough) =>
+    groups
+      .filter(([, state]) => state === through)
+      .map(([name]) => name)
+      .join(', ')
+  if (named('yes')) return `You lose access to this app: you reach it through the virtual address of ${named('yes')}.`
+  if (named('maybe')) {
+    return `You can lose access to this app if you reach it through a virtual address of ${named('maybe')}.`
+  }
+  return ''
+}
+
+/** What an edit of a group costs in access: the group no longer carries the
+ * address of this app, or with a name in the address bar, where that isn't
+ * known, any of its addresses is gone. */
+export function accessLostByEdit(
+  saved: Pick<VrrpGroupValues, 'disabled' | 'addresses' | 'excludedAddresses'>,
+  edited: Pick<VrrpGroupValues, 'disabled' | 'addresses' | 'excludedAddresses'>,
+  host: string,
+): AccessThrough {
+  const was = accessThrough(saved, host)
+  if (was === 'no') return 'no'
+  if (accessThrough(edited, host) === 'no') return was
+  if (was === 'yes') return 'no'
+  const bare = (group: typeof saved) =>
+    [...group.addresses, ...group.excludedAddresses].map(({ address }) => address.split('/')[0].trim())
+  const kept = bare(edited)
+  return bare(saved).some((address) => address && !kept.some((other) => sameAddress(address, other))) ? was : 'no'
 }

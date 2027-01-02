@@ -1,5 +1,3 @@
-import { Anchor, Stack, Text } from '@mantine/core'
-import { Link } from 'react-router-dom'
 import { useBfdProfiles } from '../../hooks/useBfdProfiles'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import SuggestField from '../SuggestField'
@@ -17,24 +15,19 @@ export default function BfdProfileField({ value, onChange, placeholder = 'defaul
   const name = value.trim()
 
   return (
-    <Stack gap={4}>
-      <SuggestField
-        label="BFD profile"
-        placeholder={placeholder}
-        suggestions={profiles}
-        value={value}
-        onChange={onChange}
-        hint="How fast BFD notices a loss. Without a profile, after about a second."
-      />
-      <Text size="xs" c="dimmed">
-        {loaded && name && !profiles.includes(name)
-          ? `There is no profile ${name}: the default settings apply until you add it under `
-          : 'Profiles are under '}
-        <Anchor component={Link} to="/protocols/bfd" inherit>
-          Protocols › BFD
-        </Anchor>
-        .
-      </Text>
-    </Stack>
+    <SuggestField
+      label="BFD profile"
+      placeholder={placeholder}
+      suggestions={profiles}
+      value={value}
+      onChange={onChange}
+      hint="How fast BFD notices a loss, without a profile after about a second. Add profiles on the BFD page."
+      description={
+        loaded && name && !profiles.includes(name)
+          ? `There is no profile ${name}, so the default settings apply. Add it on the BFD page, or choose another one.`
+          : undefined
+      }
+      inputWrapperOrder={['label', 'input', 'description', 'error']}
+    />
   )
 }

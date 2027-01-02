@@ -5,6 +5,8 @@ import { useOps } from '../../hooks/useOps'
 import { descriptionError, hostAddressError, ipAddressError, newNameError, numberError } from '../../lib/fieldChecks'
 import { fieldOf } from '../../lib/formFields'
 import {
+  accessLoss,
+  accessLostByEdit,
   blankVrrpGroup,
   vrrpGroupPath,
   vrrpGroupToOps,
@@ -30,18 +32,20 @@ import VrrpScriptFields from './VrrpScriptFields'
 
 interface VrrpGroupFormProps {
   /** undefined = adding a new group. */
-  group?: VrrpGroup
+  group?: Queued<VrrpGroup>
   groups: Queued<VrrpGroup>[]
   syncGroups: Queued<VrrpSyncGroup>[]
   /** VyOS doesn't check the groups while high availability is off. */
   unchecked: boolean
+  /** Of the address bar, to see whether the group carries the address of this app. */
+  host: string
   onClose: () => void
 }
 
 const isIpv6 = (address: string) => address.includes(':')
 
 /** The drawer to add or edit a VRRP group. */
-export default function VrrpGroupForm({ group, groups, syncGroups, unchecked, onClose }: VrrpGroupFormProps) {
+export default function VrrpGroupForm({ group, groups, syncGroups, unchecked, host, onClose }: VrrpGroupFormProps) {
   const [nameInput, setNameInput] = useState(group?.name ?? '')
   const [initial] = useState<VrrpGroupValues>(group ?? blankVrrpGroup())
   const [values, setValues] = useState(initial)
@@ -55,6 +59,8 @@ export default function VrrpGroupForm({ group, groups, syncGroups, unchecked, on
   const { addresses, authType, password } = values
   const addressFamily = addresses[0]?.address.trim() ? isIpv6(addresses[0].address) : undefined
   const willHavePassword = password === undefined ? !!group?.hasPassword : !!password?.trim()
+  const lost = group && group.queued !== 'new' ? accessLostByEdit(group, values, host) : 'no'
+  const loss = accessLoss([[name, lost]])
   const syncGroup = syncGroups.find((other) => other.queued !== 'deleted' && other.members.includes(name))
 
   function update(changed: Partial<VrrpGroupValues>) {
@@ -138,6 +144,8 @@ export default function VrrpGroupForm({ group, groups, syncGroups, unchecked, on
     <FormDrawer
       title={group ? `Edit VRRP group ${name}` : 'Add VRRP group'}
       dirty={group ? ops.length > 0 : name !== '' || values !== initial}
+      danger
+      warning={loss || undefined}
       onSubmit={queue}
       onClose={onClose}
     >

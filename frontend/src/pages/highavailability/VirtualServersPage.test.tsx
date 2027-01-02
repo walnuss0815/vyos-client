@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, expect, it } from 'vitest'
-import { usePendingChangesStore } from '../../store/pendingChanges'
+import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
 import { fill, renderWithProviders } from '../../test/testUtils'
 import VirtualServersPage from './VirtualServersPage'
@@ -30,12 +30,18 @@ async function open(button?: string) {
   if (button) await click(button)
 }
 
-it('lists the virtual servers and points to HAProxy', async () => {
+it('lists the virtual servers', async () => {
   await open()
   const rows = screen.getAllByRole('row').slice(1)
   expect(rows[0]).toHaveTextContent('sipmark 510.0.0.3 port 5060round-robin')
   expect(rows[1]).toHaveTextContent('web192.0.2.80:80 tcp10.0.0.1 port 808010.0.0.2 port 80least-connection')
-  expect(screen.getByRole('link', { name: 'HAProxy' })).toHaveAttribute('href', '/load-balancing/haproxy')
+  expect(screen.queryByText('High availability is paused')).not.toBeInTheDocument()
+})
+
+it('says once that high availability is paused, also while the pause is only queued', async () => {
+  server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { ...HA, disable: {} } })))
+  await open()
+  expect(screen.getAllByText('High availability is paused')).toHaveLength(1)
 })
 
 it('shows an error message when the query fails', async () => {
@@ -80,4 +86,11 @@ it('takes either a mark or a port', async () => {
     { op: 'set', path: path('web', 'fwmark'), value: '7' },
     { op: 'delete', path: path('web', 'real-server', '10.0.0.2') },
   ])
+})
+
+it('shows the queued pause at once', async () => {
+  await open()
+  expect(screen.queryByText('High availability is paused')).not.toBeInTheDocument()
+  queueChanges([{ op: 'set', path: ['high-availability', 'disable'] }], { kind: 'changed', text: 'pause' })
+  expect(await screen.findByText('High availability is paused')).toBeInTheDocument()
 })

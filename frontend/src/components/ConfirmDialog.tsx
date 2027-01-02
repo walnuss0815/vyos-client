@@ -2,7 +2,7 @@ import { Alert, Button } from '@mantine/core'
 import Modal from './Modal'
 
 interface ConfirmDialogProps {
-  action: 'Delete' | 'Disable'
+  action: 'Delete' | 'Disable' | 'Enable'
   /** What it is about, such as "VRF mgmt". */
   target: string
   /** What stops working without it. */

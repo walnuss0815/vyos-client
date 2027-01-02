@@ -38,3 +38,19 @@ export function carriesClient(
 
 export const accessDeleteWarning = (client: string) =>
   `The router reaches your own device (${client}) over this route. Without it, you can lose access to this app.`
+
+/** What to ask if the addresses of the user's device couldn't be loaded, so that
+ * it isn't known whether the route leads there. */
+export const ACCESS_UNKNOWN =
+  'It is not known whether the router reaches your own device over this route, because the addresses could not be loaded. If it does, you can lose access to this app.'
+
+/** Whether the route to `destination` could lead to the user's device, although
+ * some of the addresses for that could not be loaded. A route that can't contain
+ * the address of the device is no question. The default route has warnings of
+ * its own. */
+export function mayCarryClient(
+  destination: string,
+  { client, incomplete }: Pick<AccessAddresses, 'client'> & { incomplete: boolean },
+): boolean {
+  return incomplete && !isDefaultRoute(destination) && (!client || isInNetwork(client, destination))
+}

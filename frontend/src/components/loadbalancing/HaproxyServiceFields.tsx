@@ -102,7 +102,7 @@ export function HaproxyServiceMainFields(props: HaproxyServiceFieldsProps) {
             placeholder="none, not encrypted"
             suggestions={certificates}
             {...field('certificates')}
-            hint="From PKI. Only certificates with their private key are listed. With one, the service uses HTTPS."
+            hint="With one, the service uses HTTPS. Only certificates from PKI with their private key are listed."
           />
           <CheckField
             label="Redirect HTTP to HTTPS"

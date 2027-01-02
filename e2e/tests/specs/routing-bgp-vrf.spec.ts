@@ -81,7 +81,7 @@ async function switchOn(page: Page, name: string, as: string) {
 }
 
 async function redistributeConnected(page: Page) {
-  const drawer = await openDrawer(page, 'Add source to Redistribution, IPv4')
+  const drawer = await openDrawer(page, 'Add source to IPv4 redistribution')
   await choiceField(drawer, 'Source').selectOption('connected')
   await queueDrawer(drawer)
 }
@@ -135,7 +135,7 @@ test('commits the rare options of the address families', async ({ page }) => {
 
   await open(page, 'Networks')
   for (const [kind, prefix] of [['labeled', '100.64.73.0/24'], ['multicast', '2001:db8:73::/48']]) {
-    drawer = await openDrawer(page, 'Add networks')
+    drawer = await openDrawer(page, 'Add network')
     await addToList(drawer, 'Prefixes', prefix)
     await drawer.getByRole('button', { name: 'Another address family' }).click()
     await choiceField(drawer, 'Kind of routes').selectOption(kind)
@@ -279,7 +279,7 @@ test('exchanges VPN, labeled, flowspec and EVPN routes', async ({ page }) => {
 
     await open(page, 'Networks')
     if (hasVpnNetwork) {
-      drawer = await openDrawer(page, 'Add networks')
+      drawer = await openDrawer(page, 'Add network')
       await addToList(drawer, 'Prefixes', '100.64.71.0/24')
       await drawer.getByRole('button', { name: 'Another address family' }).click()
       await choiceField(drawer, 'Kind of routes').selectOption('VPN')
@@ -287,7 +287,7 @@ test('exchanges VPN, labeled, flowspec and EVPN routes', async ({ page }) => {
       await textField(drawer, 'MPLS label').fill('100')
       await queueDrawer(drawer)
     }
-    drawer = await openDrawer(page, 'Add networks')
+    drawer = await openDrawer(page, 'Add network')
     await addToList(drawer, 'Prefixes', '100.64.72.0/24')
     await queueDrawer(drawer)
 
@@ -309,7 +309,7 @@ test('exchanges VPN, labeled, flowspec and EVPN routes', async ({ page }) => {
     await chooseVrf(page, CUSTOMER)
     await switchOn(page, `BGP in VRF ${CUSTOMER}`, '65001')
     await open(page, 'Networks')
-    drawer = await openDrawer(page, 'Add networks')
+    drawer = await openDrawer(page, 'Add network')
     await addToList(drawer, 'Prefixes', '198.51.100.0/24')
     await queueDrawer(drawer)
     const vpn = settingsForm(page, `BGP VRF and VPN in VRF ${CUSTOMER}`)

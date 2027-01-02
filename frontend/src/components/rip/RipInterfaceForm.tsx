@@ -57,7 +57,7 @@ export default function RipInterfaceForm({ version, iface, interfaces, onClose }
               labels={{ 'poison-reverse': 'On, with poison reverse', disable: 'Off' }}
               empty="On"
               {...field('splitHorizon')}
-              hint="Doesn't announce a route back to where it came from, which prevents loops. Poison reverse announces it there as unreachable, so that loops end faster. Off is for networks whose routers don't all hear each other."
+              hint="Doesn't announce a route back to where it came from, which prevents loops. Poison reverse announces it there as unreachable, so loops end faster."
             />
             {iface?.splitHorizon === 'poison-reverse' && !form.values.splitHorizon && (
               <Alert color="yellow" py="xs">
@@ -104,7 +104,7 @@ function Authentication({ iface, ...form }: FormState<RipInterface> & { iface?: 
           labels={{ md5: 'MD5 keys', 'plaintext-password': 'Password, not encrypted' }}
           empty="None"
           {...field('authentication')}
-          hint="Has to be the same on all routers of the network. Without it, every device there can announce routes. RIP version 1 has none."
+          hint="The same on all routers of the network; RIP version 1 has none. Without it, every device there can announce routes."
         />
         {values.authentication === 'plaintext-password' && (
           <SecretField

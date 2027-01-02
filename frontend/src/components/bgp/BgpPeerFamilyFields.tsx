@@ -1,7 +1,6 @@
-import { Anchor, Group, SimpleGrid, Stack, Text } from '@mantine/core'
-import { Fragment, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
-import { familyHas, type BgpPeerFamily, type BgpPeerFamilyInfo } from '../../lib/bgpForm'
+import { Alert, Group, SimpleGrid, Stack } from '@mantine/core'
+import type { ReactNode } from 'react'
+import { familyHas, FLOWSPEC_NOT_APPLIED, type BgpPeerFamily, type BgpPeerFamilyInfo } from '../../lib/bgpForm'
 import { numberError } from '../../lib/fieldChecks'
 import CheckField from '../CheckField'
 import Fieldset from '../Fieldset'
@@ -41,7 +40,7 @@ export default function BgpPeerFamilyFields({
   onChange,
   errors,
 }: BgpPeerFamilyFieldsProps) {
-  const { label, isIpv6, node, about, links = [] } = family
+  const { label, isIpv6, node, about } = family
   const has = (option: keyof BgpPeerFamily) => familyHas(family, option)
   // VyOS checks some lists and route maps only for some families.
   const missingMap = node.endsWith('-vpn') ? NOTHING_PASSES : undefined
@@ -61,22 +60,8 @@ export default function BgpPeerFamilyFields({
   const groupOf = { family, hasOption, values: value, group }
 
   return (
-    <Fieldset legend={`${label} routes`}>
+    <Fieldset legend={`${label} routes`} help={about}>
       <Stack gap="xs">
-        {about && (
-          <Text size="xs" c="dimmed">
-            {about}
-            {links.map(({ to, label }, i) => (
-              <Fragment key={to}>
-                {i === 0 ? ' Open ' : ' or '}
-                <Anchor component={Link} to={to} inherit>
-                  {label}
-                </Anchor>
-                {i === links.length - 1 && '.'}
-              </Fragment>
-            ))}
-          </Text>
-        )}
         <CheckField
           label={inherited ? `Own settings for ${label} routes` : `Exchange ${label} routes`}
           value={value.active}
@@ -88,6 +73,11 @@ export default function BgpPeerFamilyFields({
               : 'Switching this off removes all options of these routes.'
           }
         />
+        {(value.active || inherited) && node.endsWith('flowspec') && (
+          <Alert color="yellow" py="xs">
+            {FLOWSPEC_NOT_APPLIED}
+          </Alert>
+        )}
         {value.active && has('routeMapIn') && (
           <>
             <SimpleGrid cols={COLUMNS} spacing="xs">
@@ -220,7 +210,7 @@ export default function BgpPeerFamilyFields({
               )}
               <CheckField
                 {...check('unchanged', 'Pass on attributes unchanged')}
-                hint="The routes look as if they came from the original router. For route servers. Without a choice below, it applies to all three."
+                hint="For route servers: the routes look as if they came from the original router. Without a choice below, it applies to all three."
               />
               {value.unchanged && (
                 <Group gap="md">
@@ -331,15 +321,13 @@ export default function BgpPeerFamilyFields({
                 />
               )}
               {has('orfSend') && (
-                <>
-                  <Text size="xs" c="dimmed">
-                    Exchange prefix lists, so that the other side doesn&apos;t send what is filtered anyway:
-                  </Text>
-                  <Group gap="md">
-                    <CheckField {...check('orfSend', 'Send own list')} />
-                    <CheckField {...check('orfReceive', "Use the neighbor's list")} />
-                  </Group>
-                </>
+                <Group gap="md">
+                  <CheckField
+                    {...check('orfSend', 'Send own list')}
+                    hint="Exchanges prefix lists, so that the other side doesn't send what is filtered anyway."
+                  />
+                  <CheckField {...check('orfReceive', "Use the neighbor's list")} />
+                </Group>
               )}
             </Options>
 

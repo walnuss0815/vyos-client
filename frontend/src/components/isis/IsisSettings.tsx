@@ -107,7 +107,7 @@ function General({ base, vrf, committed, ...form }: Form & { base: string[]; vrf
         labels={ISIS_LEVEL_NAMES}
         empty="Default (levels 1 and 2)"
         {...field('level')}
-        hint="Routers in level 1 know their own area, and those in level 2 connect the areas. In a network with one area, use level 2 everywhere. Neighbors need a level in common, and for level 1 the same area."
+        hint="Level 1 is inside of an area, level 2 connects the areas; neighbors need a level in common. In a network with one area, use level 2 everywhere."
       />
       {losesLevel && (
         <Alert color="red" py="xs">

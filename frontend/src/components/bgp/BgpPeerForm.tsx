@@ -14,6 +14,7 @@ import {
   inVrf,
   isInternalAs,
   isShutDown,
+  shutdownEnds,
   neighborNameError,
   PEER_FAMILIES,
   peerPasswordError,
@@ -21,7 +22,6 @@ import {
   remoteAsError,
   restartsSession,
   LABELED_COUNTERPART,
-  sessionEnds,
   unfilteredFamilies,
   vrfOf,
   type Bgp,
@@ -178,9 +178,7 @@ export default function BgpPeerForm({
   function warning() {
     if (!peer || peer.queued === 'new') return
     if (isShutDown(values, group) && !isShutDown(peer, groupNamed(peer.peerGroup))) {
-      return isNeighbor
-        ? sessionEnds(advice)
-        : `This ends the sessions of all neighbors in the group, and their routes are gone${advice}`
+      return shutdownEnds(kind, advice)
     }
     if (restartsSession(peer, values, group)) {
       return `This restarts ${isNeighbor ? 'the session' : 'the sessions of the group'}. Its routes are gone until the session is up again${advice}`

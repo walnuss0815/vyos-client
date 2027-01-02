@@ -1,4 +1,4 @@
-import { Text } from '@mantine/core'
+import { Alert } from '@mantine/core'
 import type { ReactNode } from 'react'
 import { useIsSince } from '../../hooks/useIsSince'
 import { KIND_LABELS, type BgpNetworkKind } from '../../lib/bgpNetworkForm'
@@ -6,9 +6,13 @@ import OptionalFieldset from '../OptionalFieldset'
 import SelectField from '../SelectField'
 
 const NOTES: Partial<Record<BgpNetworkKind, string>> = {
+  vpn: 'Goes directly to neighbors with VPN routes, with a fixed label. For the networks of a VRF, use the BGP of the VRF instead.',
+}
+
+/** What makes the kind do nothing or lose the network. */
+const WARNINGS: Partial<Record<BgpNetworkKind, string>> = {
   'labeled-unicast':
     'Neighbors with labeled routes already get the normal networks. VyOS forgets the labeled ones when a session restarts, so a normal one is the better choice.',
-  vpn: 'Goes directly to neighbors with VPN routes, with a fixed label. For the networks of a VRF, use the BGP of the VRF instead.',
   multicast: 'In our tests, VyOS accepted these networks, but did not announce them.',
 }
 
@@ -36,13 +40,17 @@ export default function NetworkKindField({ value, onChange, kinds, error, childr
         onChange={(kind) => onChange?.((kind || 'unicast') as BgpNetworkKind)}
         disabled={!onChange}
         error={error}
-        hint="For the neighbors that exchange this kind of routes. Most networks only need the normal ones."
+        hint={NOTES[value] ?? 'For the neighbors that exchange this kind of routes. Most networks only need the normal ones.'}
       />
-      {NOTES[value] && (
-        <Text size="xs" c="dimmed" mt="xs">
-          {NOTES[value]}
-          {isStuck && ' This version of VyOS can only change or remove such a network together with all of BGP.'}
-        </Text>
+      {WARNINGS[value] && (
+        <Alert color="yellow" py="xs" mt="xs">
+          {WARNINGS[value]}
+        </Alert>
+      )}
+      {isStuck && (
+        <Alert color="yellow" py="xs" mt="xs">
+          This version of VyOS can only change or remove such a network together with all of BGP.
+        </Alert>
       )}
       {children}
     </OptionalFieldset>

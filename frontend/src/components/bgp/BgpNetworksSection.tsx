@@ -40,7 +40,7 @@ interface BgpNetworksSectionProps {
 export default function BgpNetworksSection({ root, networks }: BgpNetworksSectionProps) {
   const [form, setForm] = useState<{ network?: BgpNetwork }>()
 
-  const addButton = <Button onClick={() => setForm({})}>Add networks</Button>
+  const addButton = <Button onClick={() => setForm({})}>Add network</Button>
 
   return (
     <Section
@@ -135,7 +135,7 @@ function NetworkForm({ root, network, networks, onClose }: NetworkFormProps) {
 
   return (
     <FormDrawer
-      title={(network ? `Edit network ${describePrefix(network)}` : 'Add networks') + inVrf(root)}
+      title={(network ? `Edit network ${describePrefix(network)}` : 'Add network') + inVrf(root)}
       dirty={ops.length > 0 || (!network && (values.routeMap !== '' || kind !== 'unicast'))}
       onSubmit={() =>
         queueChanges(ops, {

@@ -1,4 +1,5 @@
-import { SimpleGrid, Stack, Text } from '@mantine/core'
+import { SimpleGrid, Stack } from '@mantine/core'
+import { AreaHelp } from '../../components/AreaLayout'
 import CheckField from '../../components/CheckField'
 import DataTable, { type Column } from '../../components/DataTable'
 import EntryDrawer from '../../components/EntryDrawer'
@@ -45,10 +46,7 @@ export default function BabelPage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load the Babel configuration.">
-      <Text size="sm" mb="md">
-        Finds the best way through networks with wireless or changing links, such as a mesh of several routers, for IPv4
-        and IPv6 at once. A home network rarely needs it.
-      </Text>
+      <AreaHelp text="Finds the best way through networks with wireless or changing links, such as a mesh of several routers, for IPv4 and IPv6 at once." />
       <ServiceSwitch
         name="Babel"
         path={babelPath()}
@@ -59,7 +57,7 @@ export default function BabelPage() {
           {babel.committed.enabled && <Neighbors />}
           <EntryList
             title="Interfaces"
-            help="Babel runs on these interfaces. It announces only what is under Redistribution, such as connected for the own networks. If your firewall blocks by default, accept UDP port 6696 over IPv6 in the ruleset input."
+            help="Babel runs on these interfaces, and announces what is under Redistribution. The firewall has to accept UDP port 6696 over IPv6."
             area="Babel"
             noun="interface"
             rows={interfaces}
@@ -193,7 +191,7 @@ function InterfaceForm({ iface, interfaces, onClose }: InterfaceFormProps) {
                 options={['wired', 'wireless']}
                 empty="Automatic (as wireless)"
                 {...field('type')}
-                hint="Choose wired for a cable: then two lost packets mean that the link is gone. On wireless links, some loss is normal and only raises the cost. VyOS doesn't detect the type itself."
+                hint="Choose wired for a cable, where lost packets mean that the link is gone. VyOS doesn't detect the type itself."
               />
               <TextField
                 label="Cost"

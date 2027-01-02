@@ -1,5 +1,5 @@
-import { Alert, Anchor, Badge, SimpleGrid, Stack, Text } from '@mantine/core'
-import { Link } from 'react-router-dom'
+import { Alert, Badge, SimpleGrid, Stack } from '@mantine/core'
+import { AreaHelp } from '../../components/AreaLayout'
 import CheckField from '../../components/CheckField'
 import CommitProblems from '../../components/CommitProblems'
 import DataTable from '../../components/DataTable'
@@ -8,6 +8,7 @@ import InterfaceField from '../../components/InterfaceField'
 import ListField from '../../components/ListField'
 import LoadState from '../../components/LoadState'
 import OptionalFieldset from '../../components/OptionalFieldset'
+import Section from '../../components/Section'
 import MulticastFirewallNote from '../../components/routing/MulticastFirewallNote'
 import MulticastGroups from '../../components/routing/MulticastGroups'
 import SelectField from '../../components/SelectField'
@@ -38,8 +39,8 @@ import { getIgmpProxyStatus, type IgmpProxyStatus } from '../../lib/vyosApi'
 const NAME = 'IGMP proxy'
 
 const ROLES: Record<string, string> = {
-  upstream: 'To the provider (upstream)',
-  downstream: 'Devices watch here (downstream)',
+  upstream: 'Upstream',
+  downstream: 'Downstream',
   disabled: 'Not used',
 }
 
@@ -50,14 +51,7 @@ export default function IgmpProxyPage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load the configuration of the IGMP proxy.">
-      <Text size="sm" mb="md">
-        Brings the TV channels of your provider (IPTV) into your networks, each while a device watches it. Only for
-        IPv4. For multicast between several routers of your own, use{' '}
-        <Anchor component={Link} to="/protocols/pim" inherit>
-          PIM
-        </Anchor>{' '}
-        instead: VyOS runs only one of them.
-      </Text>
+      <AreaHelp text="Brings the TV channels of your provider (IPTV) into your networks, over IPv4. VyOS runs either this or PIM." />
       <CommitProblems problems={problems} />
       <ServiceSwitch
         name={NAME}
@@ -67,7 +61,9 @@ export default function IgmpProxyPage() {
       >
         <div>
           <Status proxy={proxy.committed} />
-          <ProxyForm proxy={proxy} />
+          <Section title="Settings">
+            <ProxyForm proxy={proxy} />
+          </Section>
         </div>
       </ServiceSwitch>
     </LoadState>
@@ -86,7 +82,7 @@ function Status({ proxy }: { proxy: IgmpProxy }) {
     <StatusPanel
       query={query}
       error="Failed to load the status of the IGMP proxy."
-      help="The traffic since the proxy was started. Each change here starts it again. What is sent also counts if the firewall then blocks it."
+      help="The traffic since the proxy was started, and each change starts it again. What the firewall blocks is counted too."
       notRunning={
         !proxy.enabled ? 'It starts with the next commit.' : proxy.disabled && 'The IGMP proxy is paused.'
       }
@@ -171,7 +167,7 @@ function ProxyForm({ proxy, onClose }: { proxy: QueuedNode<IgmpProxy>; onClose?:
             label="Leave channels slowly"
             value={values.noQuickleave}
             onChange={(noQuickleave) => update('noQuickleave', noQuickleave)}
-            hint="Normally the proxy tells the provider at once when the last device leaves a channel, so that old channels don't fill the line. Only switch this on if the picture stops when one of several devices changes the channel."
+            hint="Only switch this on if the picture stops when one of several devices changes the channel. Old channels then use the line for longer."
           />
         </Stack>
       )}
@@ -233,7 +229,7 @@ function InterfaceFields({ entry, change, isNew, names, submitted }: InterfaceFi
           empty={ROLES.downstream}
           value={entry.role}
           onChange={(role) => change({ role })}
-          hint="One interface leads to the provider, often a VLAN of its own for TV."
+          hint="Upstream is the side of the provider, downstream are the networks with devices that watch."
         />
       </SimpleGrid>
       {isUpstream && senders}

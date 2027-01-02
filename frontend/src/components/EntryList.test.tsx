@@ -102,6 +102,24 @@ it('has no button to disable rows unless they can be disabled', () => {
   expect(screen.queryByRole('button', { name: /Disable/ })).not.toBeInTheDocument()
 })
 
+it('asks before enabling only if there is a warning for that', async () => {
+  open(
+    { carol: { disable: {} }, dave: { disable: {} } },
+    {
+      isDisabled: ({ disabled }) => disabled,
+      disableWarning: () => 'You lose access.',
+      enableWarning: ({ name }) => (name === 'dave' ? 'It blocks you.' : undefined),
+    },
+  )
+  await click('Enable VPN user carol')
+  expect(queuedOps()).toEqual([{ op: 'delete', path: ['users', 'carol', 'disable'] }])
+  await click('Enable VPN user dave')
+  expect(screen.getByRole('dialog', { name: 'Enable VPN user dave?' })).toHaveTextContent('It blocks you.')
+  expect(queuedOps()).toHaveLength(1)
+  await click('Enable')
+  expect(queuedOps()[1]).toEqual({ op: 'delete', path: ['users', 'dave', 'disable'] })
+})
+
 it('disables and enables rows, and asks first if there is a warning', async () => {
   open(
     { alice: {}, bob: {}, carol: { shutdown: {} } },

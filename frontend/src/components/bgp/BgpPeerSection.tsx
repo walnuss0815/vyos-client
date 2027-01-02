@@ -8,6 +8,7 @@ import {
   inVrf,
   isInternalAs,
   isShutDown,
+  shutdownEnds,
   PEER_FAMILIES,
   sessionEnds,
   unfilteredFamilies,
@@ -19,8 +20,10 @@ import { keptEntries } from '../../lib/formFields'
 import type { Queued } from '../../lib/queuedRows'
 import { compareNames } from '../../lib/sortable'
 import type { BgpNeighborState as State } from '../../lib/vyosApi'
+import { AreaAction } from '../AreaLayout'
 import DataTable, { type Column } from '../DataTable'
 import DeleteAction from '../DeleteAction'
+import DisableAction from '../DisableAction'
 import RowAction from '../RowAction'
 import Section from '../Section'
 import BgpNeighborState from './BgpNeighborState'
@@ -106,6 +109,12 @@ export default function BgpPeerSection({
     return `Used by ${users.join(', ')}. VyOS rejects the commit until nothing uses the group.`
   }
 
+  /** Like the form of the peer: nothing ends that a group already shuts down. */
+  function disableWarning(peer: BgpPeer) {
+    if (isShutDown({ shutdown: false }, groupOf(peer))) return
+    return shutdownEnds(kind, advice)
+  }
+
   const liveColumn = (label: string, render: (state: State) => ReactNode): Column<BgpPeer> => ({
     label,
     render: (peer) => {
@@ -127,7 +136,7 @@ export default function BgpPeerSection({
       ? [{ label: 'Peer group', render: (peer: BgpPeer) => peer.peerGroup, mono: true } satisfies Column<BgpPeer>]
       : []),
     { label: 'Routes', render: describeFamilies },
-    { label: 'Filters', render: describeFilters },
+    { label: 'Filters', render: describeFilters, mono: true },
     ...(stateOf ? [liveColumn('Prefixes', describePrefixes)] : []),
     { label: 'Description', render: (peer) => peer.description },
   ]
@@ -135,7 +144,8 @@ export default function BgpPeerSection({
   const addButton = <Button onClick={() => setForm({})}>Add {noun}</Button>
 
   return (
-    <Section title={title} help={help} action={addButton}>
+    <Section title={title} help={help}>
+      <AreaAction>{addButton}</AreaAction>
       <DataTable
         rows={kind === 'neighbor' ? neighbors : peerGroups}
         rowKey={(peer) => peer.name}
@@ -154,6 +164,13 @@ export default function BgpPeerSection({
               {peer.queued !== 'deleted' && (
                 <RowAction kind="edit" target={target} onClick={() => setForm({ peer })} />
               )}
+              <DisableAction
+                row={{ disabled: peer.shutdown, queued: peer.queued }}
+                path={bgpPeerPath(root, kind, peer.name)}
+                option="shutdown"
+                target={target}
+                warning={disableWarning(peer)}
+              />
               <DeleteAction
                 row={peer}
                 path={bgpPeerPath(root, kind, peer.name)}

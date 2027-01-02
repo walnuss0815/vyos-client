@@ -1,6 +1,7 @@
 import { Anchor, Badge, Button } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { AreaAction } from '../../components/AreaLayout'
 import CommitProblems from '../../components/CommitProblems'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
@@ -90,7 +91,8 @@ export default function PoliciesPage() {
         )}
       </StatusPanel>
 
-      <Section title="Policies" action={addButton}>
+      <AreaAction>{addButton}</AreaAction>
+      <Section title="Policies">
         <DataTable
           rows={policies.filter(({ type }) => type in QOS_POLICY_TYPES)}
           rowKey={({ type, name }) => `${type} ${name}`}

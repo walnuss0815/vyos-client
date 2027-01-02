@@ -1,6 +1,6 @@
-import { Anchor, Badge, Button, Text } from '@mantine/core'
+import { Badge, Button } from '@mantine/core'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { AreaHelp } from '../../components/AreaLayout'
 import CommitProblems from '../../components/CommitProblems'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
@@ -111,14 +111,7 @@ export default function WanPage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load the load balancing configuration.">
-      <Text size="sm" mb="md">
-        Spreads connections over several lines, and leaves out those that fail. To use a second line only when the first
-        one fails, a{' '}
-        <Anchor component={Link} to="/protocols/failover" inherit>
-          failover route
-        </Anchor>{' '}
-        is simpler.
-      </Text>
+      <AreaHelp text="Spreads connections over several lines, and leaves out those that fail. To use a second line only when the first one fails, a failover route (under Protocols) is simpler." />
       <CommitProblems problems={problems}>
         <Button
           variant="default"
@@ -188,8 +181,8 @@ export default function WanPage() {
           columns={ruleColumns}
           badges={(rule) => (
             <>
-              {rule.failover && <Badge color="blue">Failover</Badge>}
-              {rule.perPacket && <Badge color="yellow">Per packet</Badge>}
+              {rule.failover && <Badge color="gray">Failover</Badge>}
+              {rule.perPacket && <Badge color="gray">Per packet</Badge>}
               {rule.limited && <Badge color="gray">Rate limit</Badge>}
             </>
           )}

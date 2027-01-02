@@ -194,6 +194,19 @@ it('offers no routes for the checks as long as the networks are unknown', async 
   expect(queuedOps().every(({ path }) => path[1] === 'failover')).toBe(true)
 })
 
+it('asks in general if the addresses of the own device could not be loaded', async () => {
+  mockConfig({ ...PROTOCOLS, static: { route: { '10.70.0.0/16': { 'next-hop': { '192.0.2.9': {} } } } } })
+  server.use(http.get('/api/access-addresses', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
+  renderWithProviders(<FailoverPage />)
+  await screen.findByText('the default route of eth0')
+  await click('Edit failover route 10.70.0.0/16')
+  expect(await screen.findByText(/not known whether the router reaches your own device/)).toBeInTheDocument()
+  await click('Cancel')
+  await click('Delete failover route 10.70.0.0/16')
+  expect(await screen.findByRole('dialog')).toHaveTextContent(/not known whether the router reaches your own device/)
+  expect(queuedOps()).toEqual([])
+})
+
 it('names the static routes that stay, and the way to the own device', async () => {
   const over = { 'next-hop': { '192.0.2.70': {} } }
   mockConfig({

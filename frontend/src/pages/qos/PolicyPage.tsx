@@ -1,4 +1,4 @@
-import { Badge, Button, Fieldset, Stack } from '@mantine/core'
+import { Badge, Button, Fieldset, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import CommitProblems from '../../components/CommitProblems'
@@ -74,6 +74,7 @@ export default function PolicyPage() {
     ({ number }) => qosClassPath({ type, name }, number),
   )
   const [form, setForm] = useState<{ entry?: QosClass }>()
+  const users = qos.usersOfPolicy(name)
 
   const addButton = <Button onClick={() => setForm({})}>Add class</Button>
 
@@ -86,7 +87,21 @@ export default function PolicyPage() {
         row={policy}
         path={path}
         warning={qos.policyWarning(name)}
-        badges={<Badge color="gray">{QOS_POLICY_TYPES[type]?.label}</Badge>}
+        badges={
+          <>
+            <Badge color="gray">{QOS_POLICY_TYPES[type]?.label}</Badge>
+            {users ? (
+              <Text size="sm">
+                Used by{' '}
+                <Text span inherit ff="monospace">
+                  {users}
+                </Text>
+              </Text>
+            ) : (
+              <Badge color="gray">Not used</Badge>
+            )}
+          </>
+        }
       >
         {(row) => (
           <>

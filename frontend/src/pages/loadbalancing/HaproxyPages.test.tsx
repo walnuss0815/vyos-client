@@ -97,8 +97,8 @@ describe('HaproxyPage', () => {
     await open()
     await waitFor(() =>
       expect(cells('Live status')).toEqual([
-        ['web', 'service', 'OPEN', '3', '', ''],
-        ['app', 'server a', 'DOWN', '', '2 ms', '5s ago'],
+        ['web', 'service', 'Open', '3', '', ''],
+        ['app', 'server a', 'Down', '', '2 ms', '5s ago'],
       ]),
     )
   })
@@ -160,6 +160,17 @@ describe('HaproxyPage', () => {
 })
 
 describe('HaproxyServicePage', () => {
+  it('says so if the state of the service cannot be loaded', async () => {
+    server.use(http.get('/api/load-balancing/haproxy/status', () => HttpResponse.json({ error: 'x' }, { status: 502 })))
+    await open('/services/web')
+    expect(await screen.findByText(/Failed to load the HAProxy status/)).toBeInTheDocument()
+  })
+
+  it('shows the state of the service next to its name', async () => {
+    await open('/services/web')
+    expect(await screen.findByText('Open')).toBeInTheDocument()
+  })
+
   it('changes rules and removes the last log', async () => {
     await open('/services/web')
     await click('Remove log 1')
@@ -197,6 +208,11 @@ describe('HaproxyServicePage', () => {
 })
 
 describe('HaproxyBackendPage', () => {
+  it('shows the state of its servers', async () => {
+    await open('/backends/app')
+    await waitFor(() => expect(cells('Servers')).toEqual([['a', 'Down', '2 ms', '5s ago']]))
+  })
+
   it('edits a server and the health check', async () => {
     await open('/backends/app')
     await userEvent.click(screen.getByRole('checkbox', { name: 'Check the server' }))

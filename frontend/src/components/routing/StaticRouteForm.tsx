@@ -1,8 +1,9 @@
-import { Alert, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
 import { useRouterOptions } from '../../hooks/useRouterOptions'
 import { useVrfChoices } from '../../hooks/useVrfNames'
+import { ACCESS_UNKNOWN } from '../../lib/accessRoutes'
 import { descriptionError, ipAddressError, newNameError, numberError, prefixError } from '../../lib/fieldChecks'
 import { missingError } from '../../lib/formFields'
 import type { Queued } from '../../lib/queuedRows'
@@ -58,6 +59,8 @@ interface StaticRouteFormProps {
   failover: string[]
   /** The address of the user's device, if a route to `destination` leads there. */
   clientOf?: (destination: string) => string
+  /** Whether it isn't known which route leads to the user's device. */
+  accessUnknown?: (destination: string) => boolean
   onClose: () => void
 }
 
@@ -72,6 +75,7 @@ export default function StaticRouteForm({
   routes,
   failover,
   clientOf,
+  accessUnknown,
   onClose,
 }: StaticRouteFormProps) {
   const { label, prefix, nextHop } = FAMILIES.find((f) => f.family === family)!
@@ -226,6 +230,11 @@ export default function StaticRouteForm({
               app. Use Safe apply for such a change.
             </Alert>
           )}
+          {!client && accessUnknown?.(destination) && !table && (
+            <Alert color="red" py="xs">
+              {ACCESS_UNKNOWN} Use Safe apply for such a change.
+            </Alert>
+          )}
           {failover.includes(destination) && (
             <Alert color="yellow" py="xs">
               There is also a failover route to this destination. The router only uses this static route while none of its
@@ -322,14 +331,11 @@ export default function StaticRouteForm({
             />
           )}
 
-          <Fieldset legend="Drop the traffic">
+          <Fieldset
+            legend="Drop the traffic"
+            help={table ? 'If no path works, the traffic takes the normal route. To drop it instead, choose blackhole with the distance 254.' : undefined}
+          >
             <Stack gap="xs">
-              {table && (
-                <Text size="xs" c="dimmed">
-                  If no path of this route works, the traffic takes the normal route. To drop it then instead, choose
-                  blackhole with the distance 254.
-                </Text>
-              )}
               <SelectField
                 label="Drop"
                 options={DISCARD_KINDS}

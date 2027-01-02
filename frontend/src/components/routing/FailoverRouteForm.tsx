@@ -15,6 +15,7 @@ import {
   type GatewaySource,
   type UnroutedTarget,
 } from '../../lib/failoverRouteForm'
+import { ACCESS_UNKNOWN } from '../../lib/accessRoutes'
 import { ipAddressError, newNameError, numberError, prefixError } from '../../lib/fieldChecks'
 import type { Queued } from '../../lib/queuedRows'
 import { DEFAULT_ROUTES, isDefaultRoute } from '../../lib/staticRouteForm'
@@ -43,6 +44,8 @@ interface FailoverRouteFormProps {
   unrouted: (route: FailoverRoute) => UnroutedTarget[]
   /** The address of the user's device, if a route to `destination` leads there. */
   clientOf: (destination: string) => string
+  /** Whether it isn't known which route leads to the user's device. */
+  accessUnknown?: (destination: string) => boolean
   onClose: () => void
 }
 
@@ -56,6 +59,7 @@ export default function FailoverRouteForm({
   fallback,
   unrouted,
   clientOf,
+  accessUnknown,
   onClose,
 }: FailoverRouteFormProps) {
   const [destinationInput, setDestination] = useState(route?.destination ?? suggested)
@@ -102,11 +106,13 @@ export default function FailoverRouteForm({
     >
       {(submitted) => (
         <Stack gap="sm">
-          {(isDefault || client) && (
+          {(isDefault || client || accessUnknown?.(destination)) && (
             <Alert color="red" py="xs">
               {isDefault
                 ? 'This is the default route. If its checks fail, the router can lose its internet access, and you can lose access to this app. '
-                : `This route leads to your own device (${client}). If its checks fail, you can lose access to this app. `}
+                : client
+                  ? `This route leads to your own device (${client}). If its checks fail, you can lose access to this app. `
+                  : `${ACCESS_UNKNOWN} `}
               {route && 'After a change, VyOS removes the route until its checks have succeeded again. '}
               Use Safe apply for such a change.
             </Alert>
@@ -148,11 +154,11 @@ export default function FailoverRouteForm({
             )}
           </EntriesField>
 
-          <Text size="xs" c="dimmed">
-            VyOS checks one gateway after the other, so with two gateways and without a pause of your own, it takes up to
-            about 25 seconds to notice a failure. Open connections break then, and programs have to connect again.
-            {destination && ending && ` If no gateway answers, the router uses ${ending}.`}
-          </Text>
+          {destination && ending && (
+            <Text size="xs" c="dimmed">
+              If no gateway answers, the router uses {ending}.
+            </Text>
+          )}
 
           {problems.length > 0 && (
             <Alert color="yellow" py="xs">
@@ -294,7 +300,7 @@ function GatewayFields({ gateway, update, isNew, submitted, gateways, dhcpInterf
         onChange={(addresses) => update({ targets: withTargets(targets, addresses) })}
         check={(address) => ipAddressError(address, 'IPv4')}
         error={submitted && targets.length === 0 && 'Enter an address.'}
-        hint="The gateway is used while they answer. The gateway itself can still answer when the line behind it is down. An address on the internet notices that too: choose a different one for each gateway."
+        hint="The gateway is used while they answer. Choose a different address on the internet for each gateway, which also notices a failure behind it."
       />
       <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <SelectField
@@ -338,7 +344,7 @@ function GatewayFields({ gateway, update, isNew, submitted, gateways, dhcpInterf
               placeholder="10"
               {...field('timeout')}
               error={numberError(gateway.timeout, 1, 255)}
-              hint="How long VyOS waits after this check. It checks the gateways of all failover routes one after the other, so all their pauses add up."
+              hint="How long VyOS waits after this check. All checks run one after the other, so with two gateways and the default, it takes up to about 25 seconds to notice a failure. Open connections then break."
             />
             <SelectField
               label="Succeeds if"

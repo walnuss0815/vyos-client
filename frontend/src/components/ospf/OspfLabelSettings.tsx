@@ -1,6 +1,5 @@
-import { Anchor, SimpleGrid, Stack, Text } from '@mantine/core'
-import { Link } from 'react-router-dom'
-import { useRouterOptions } from '../../hooks/useRouterOptions'
+import { SimpleGrid, Stack } from '@mantine/core'
+import { useLinksHelp, MPLS_HELP } from './labelHelp'
 import { ipAddressError, numberError, prefixError } from '../../lib/fieldChecks'
 import { fieldOf, type FormState, type PartialForm } from '../../lib/formFields'
 import {
@@ -40,9 +39,10 @@ export function Labels({ committed, ...form }: LabelsProps) {
   const { values } = form
   const field = fieldOf(form)
   const isStuck = areLabelsStuck(committed) && !values.segmentRouting
+  const linksHelp = useLinksHelp()
   return (
     <>
-      <OptionGroup legend="Segment routing (MPLS)" values={values} keys={['segmentRouting']}>
+      <OptionGroup legend="Segment routing (MPLS)" help={MPLS_HELP} values={values} keys={['segmentRouting']}>
         <CheckField
           label="Announce labels with OSPF"
           {...field('segmentRouting')}
@@ -50,10 +50,10 @@ export function Labels({ committed, ...form }: LabelsProps) {
           hint="Routers find their way with labels, without LDP. MPLS also has to be on for the interfaces."
         />
         {values.segmentRouting && <SegmentRouting {...form} committed={committed} />}
-        <MplsNote />
       </OptionGroup>
       <OptionGroup
         legend="Traffic engineering and LDP (MPLS)"
+        help={linksHelp}
         values={values}
         keys={['trafficEngineering', 'trafficEngineeringAddress', 'ldpSync']}
       >
@@ -62,7 +62,6 @@ export function Labels({ committed, ...form }: LabelsProps) {
           {...field('trafficEngineering')}
           hint="Such as the bandwidth of the links, for programs that choose paths."
         />
-        <LinksNote />
         <TextField
           label="Address of this router for it"
           placeholder="0.0.0.0"
@@ -193,42 +192,4 @@ function SegmentRouting({ committed, ...form }: LabelsProps) {
 function indexError({ index, explicitNull, keepLabel }: OspfSegment, needed: boolean, settings: OspfSettings) {
   if (!index.trim()) return (needed || explicitNull || keepLabel) && 'Enter a number.'
   return segmentIndexError(index, settings)
-}
-
-/** Also for IS-IS, like LinksNote. */
-export function MplsNote() {
-  const { has } = useRouterOptions()
-  return (
-    <Text size="xs" c="dimmed">
-      Switch MPLS on under{' '}
-      <Anchor component={Link} to="/protocols/mpls" inherit>
-        Protocols › MPLS
-      </Anchor>
-      .
-      {has(['protocols', 'segment-routing', 'traffic-engineering']) && (
-        <>
-          {' '}
-          Lists of labels for a certain way are under{' '}
-          <Anchor component={Link} to="/protocols/segment-routing" inherit>
-            Protocols › Segment Routing
-          </Anchor>
-          .
-        </>
-      )}
-    </Text>
-  )
-}
-
-export function LinksNote() {
-  const { has } = useRouterOptions()
-  if (!has(['protocols', 'traffic-engineering'])) return null
-  return (
-    <Text size="xs" c="dimmed">
-      Describe the links under{' '}
-      <Anchor component={Link} to="/protocols/traffic-engineering" inherit>
-        Protocols › Traffic Engineering
-      </Anchor>
-      .
-    </Text>
-  )
 }

@@ -111,8 +111,6 @@ export interface BgpPeerFamilyInfo {
   live: string
   /** What it is for, and what else it needs. Not for IPv4 and IPv6. */
   about?: string
-  /** Where to set up what it needs. */
-  links?: { to: string; label: string }[]
   /** Whether a VRF or a peer group can have it. */
   inVrf: boolean
   inGroup: boolean
@@ -182,10 +180,6 @@ export const RARE_BGP_FAMILIES: BgpPeerFamilyInfo[] = [
     live: 'l2VpnEvpn',
     about:
       'Connects networks in several places as if they were on one switch, over VXLAN. It needs a VXLAN interface in a bridge, and EVPN switched on under Networks.',
-    links: [
-      { to: '/interfaces/vxlan', label: 'VXLAN' },
-      { to: '/protocols/bgp/networks', label: 'Networks' },
-    ],
     inVrf: true,
     inGroup: true,
     only: EVPN_OPTIONS,
@@ -197,12 +191,7 @@ export const RARE_BGP_FAMILIES: BgpPeerFamilyInfo[] = [
     node: 'vpn',
     live: 'Vpn',
     about:
-      'Carries the separate networks of customers through the network of a provider. It needs MPLS or SRv6 between the routers, and a VRF for each customer whose Networks page says what it exchanges with VPNs.',
-    links: [
-      { to: '/protocols/mpls', label: 'MPLS' },
-      { to: '/protocols/segment-routing', label: 'Segment Routing' },
-      { to: '/protocols/bgp/networks', label: 'Networks' },
-    ],
+      'Carries the separate networks of customers through the network of a provider. It needs MPLS or SRv6 between the routers, and a VRF for each customer.',
     inVrf: false,
     inGroup: true,
     without: [...ORF, 'defaultOriginate', 'defaultOriginateRouteMap'],
@@ -213,11 +202,7 @@ export const RARE_BGP_FAMILIES: BgpPeerFamilyInfo[] = [
     node: 'labeled-unicast',
     live: 'LabeledUnicast',
     about:
-      'The normal routes together with MPLS labels, for the networks of providers. The neighbor gets the same networks and redistributed routes as without labels. It needs MPLS on the interfaces.',
-    links: [
-      { to: '/protocols/mpls', label: 'MPLS' },
-      { to: '/protocols/bgp/settings', label: 'Settings' },
-    ],
+      'The normal routes together with MPLS labels, for the networks of providers. It needs MPLS on the interfaces.',
     inVrf: false,
     inGroup: true,
   }),
@@ -227,7 +212,7 @@ export const RARE_BGP_FAMILIES: BgpPeerFamilyInfo[] = [
     node: 'flowspec',
     live: 'Flowspec',
     about:
-      'Firewall rules sent by BGP, for example to stop an attack at all routers at once. This router can receive and pass them on, but not create any. In our tests, VyOS did not apply them itself: check it with "show bgp ipv4 flowspec detail".',
+      'Firewall rules sent by BGP, for example to stop an attack at all routers at once. This router can receive and pass them on, but not create any.',
     inVrf: false,
     inGroup: false,
     only: FLOWSPEC_OPTIONS,
@@ -819,3 +804,14 @@ export function describePrefixes({ families }: BgpNeighborState): string {
     })
     .join('; ')
 }
+
+/** What ends when a neighbor or a peer group is shut down, for the button of its
+ * row and for its form. `advice` is from useRoutesAdvice. */
+export const shutdownEnds = (kind: BgpPeerKind, advice: string) =>
+  kind === 'neighbor'
+    ? sessionEnds(advice)
+    : `This ends the sessions of all neighbors in the group, and their routes are gone${advice}`
+
+/** For flowspec, which VyOS accepts without applying it. */
+export const FLOWSPEC_NOT_APPLIED =
+  'In our tests, VyOS received flowspec rules, but did not apply them. Check with “show bgp ipv4 flowspec detail”.'

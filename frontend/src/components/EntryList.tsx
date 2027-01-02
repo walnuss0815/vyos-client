@@ -35,6 +35,8 @@ interface EntryListProps<T> {
   isDisabled?: (row: T) => boolean
   /** What stops working while the row is disabled. Asks first. */
   disableWarning?: (row: T) => string | undefined
+  /** The same before a row is enabled. */
+  enableWarning?: (row: T) => string | undefined
   /** The option that disables a row, if it isn't `disable`. */
   disableOption?: string
   /** Whether `warning` or `disableWarning` still waits for data. */
@@ -63,6 +65,7 @@ export default function EntryList<T extends { name: string }>({
   warning,
   isDisabled,
   disableWarning,
+  enableWarning,
   disableOption,
   loading,
   emptyParent,
@@ -100,6 +103,7 @@ export default function EntryList<T extends { name: string }>({
                   option={disableOption}
                   target={target}
                   warning={disableWarning?.(row)}
+                  enableWarning={enableWarning?.(row)}
                   locked={loading}
                 />
               )}

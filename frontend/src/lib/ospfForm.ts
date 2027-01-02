@@ -371,13 +371,15 @@ export interface OspfInterface extends OspfInterfaceValues {
   name: string
 }
 
-/** Whether a change of the authentication of `area` can lose neighbors. `area` and
- * `areas` are the committed ones. */
-export function hasNeighborsByAreaMethod(
+/** Whether `area` has links with neighbors, so that a change that both sides need
+ * loses them. `area` and `areas` are the committed ones. `isAffected` narrows it
+ * to the interfaces that the change is about. */
+export function hasNeighborsInArea(
   area: OspfArea,
   areas: OspfArea[],
   interfaces: Queued<OspfInterface>[],
   passiveByDefault: boolean,
+  isAffected: (iface: OspfInterface) => boolean = () => true,
 ): boolean {
   const hasNetworks = area.networks.length > 0
   if (hasNetworks && !passiveByDefault) return true
@@ -387,12 +389,21 @@ export function hasNeighborsByAreaMethod(
     (iface) =>
       iface.queued !== 'new' &&
       iface.name !== 'lo' &&
-      !iface.authentication &&
+      isAffected(iface) &&
       !iface.passive &&
       (!passiveByDefault || iface.neverPassive) &&
       (iface.area ? isSameOspfArea(iface.area, area.id) : hasNetworks),
   )
 }
+
+/** Whether a change of the authentication of `area` can lose neighbors: those of the
+ * interfaces that have no authentication of their own. */
+export const hasNeighborsByAreaMethod = (
+  area: OspfArea,
+  areas: OspfArea[],
+  interfaces: Queued<OspfInterface>[],
+  passiveByDefault: boolean,
+) => hasNeighborsInArea(area, areas, interfaces, passiveByDefault, (iface) => !iface.authentication)
 
 /** What to know before the entry of an interface is deleted. Without an area of
  * its own, it only changes how OSPF works there, if it does at all. */

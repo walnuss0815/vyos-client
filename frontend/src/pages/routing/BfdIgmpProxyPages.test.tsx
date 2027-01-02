@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -74,6 +74,62 @@ describe('BFD', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent(
       'Still used by Protocols: BFD peer 192.0.2.2 and Protocols: Static route 203.0.113.0/24.',
     )
+    expect(queuedOps()).toEqual([])
+  })
+
+  it('asks before a used profile is shut down, and not for a peer', async () => {
+    renderWithProviders(<BfdPage />)
+    await screen.findByRole('button', { name: 'Disable BFD profile fast' })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Disable BFD profile fast' })).not.toHaveAttribute('aria-disabled'))
+    await click('Disable BFD profile fast')
+    expect(screen.getByRole('dialog')).toHaveTextContent('Still used by Protocols: BFD peer 192.0.2.2')
+    expect(queuedOps()).toEqual([])
+    await click('Disable')
+    expect(queuedOps()).toEqual([{ op: 'set', path: ['protocols', 'bfd', 'profile', 'fast', 'shutdown'] }])
+
+    // A peer has nothing that uses it, and Delete and its form do not warn either.
+    await click('Disable BFD peer 192.0.2.2')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(queuedOps()[1]).toEqual({ op: 'set', path: ['protocols', 'bfd', 'peer', '192.0.2.2', 'shutdown'] })
+  })
+
+  it('warns in the form of a used profile when it is disabled there, too', async () => {
+    renderWithProviders(<BfdPage />)
+    await screen.findByRole('button', { name: 'Edit BFD profile fast' })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Delete BFD profile fast' })).not.toHaveAttribute('aria-disabled'))
+    await click('Edit BFD profile fast')
+    const dialog = within(screen.getByRole('dialog'))
+    await userEvent.click(dialog.getByRole('button', { name: 'More options' }))
+    expect(dialog.queryByRole('alert')).not.toBeInTheDocument()
+    await userEvent.click(dialog.getByRole('checkbox', { name: 'Disabled' }))
+    expect(dialog.getByRole('alert')).toHaveTextContent(/Still used by Protocols: BFD peer 192\.0\.2\.2.*their sessions stay down/)
+    await userEvent.click(dialog.getByRole('checkbox', { name: 'Disabled' }))
+    expect(dialog.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('asks in general, and keeps the question open, if the configuration of the users cannot be loaded', async () => {
+    let fail: () => void = () => {}
+    let tries = 0
+    server.use(
+      http.get('/api/config/tree', async ({ request }) => {
+        const path = new URL(request.url).searchParams.get('path')
+        if (path) return HttpResponse.json({ data: (({ protocols: PROTOCOLS, interfaces: INTERFACES }) as Record<string, unknown>)[path] ?? null })
+        if (++tries > 1) await new Promise<void>((resolve) => (fail = resolve))
+        return HttpResponse.json({ error: 'unreachable' }, { status: 502 })
+      }),
+    )
+    const { queryClient } = renderWithProviders(<BfdPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Disable BFD profile fast' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('It is not known what still uses this profile')
+    const retry = queryClient.refetchQueries({ queryKey: ['config-tree'], exact: true })
+    await waitFor(() => expect(tries).toBe(2))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    fail()
+    await act(() => retry)
+    expect(screen.getByRole('dialog')).toHaveTextContent('It is not known what still uses this profile')
+    await click('Cancel')
+    await click('Delete BFD profile fast')
+    expect(screen.getByRole('dialog')).toHaveTextContent('It is not known what still uses this profile')
     expect(queuedOps()).toEqual([])
   })
 

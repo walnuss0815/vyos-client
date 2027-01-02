@@ -1,4 +1,5 @@
-import { Alert, Anchor, SimpleGrid, Text } from '@mantine/core'
+import { Alert, Anchor, SimpleGrid } from '@mantine/core'
+import { AreaHelp } from '../../components/AreaLayout'
 import { Link } from 'react-router-dom'
 import type { Column } from '../../components/DataTable'
 import EntryDrawer from '../../components/EntryDrawer'
@@ -50,16 +51,7 @@ const NO_DATA =
 export default function RpkiPage() {
   return (
     <>
-      <Text size="sm" mb="md">
-        Checks whether a provider may announce a network, so that BGP can refuse hijacked ones. Only for routers that
-        take routes from the internet over BGP, a home network doesn't need it. The caches only deliver the data: for
-        an effect, a route map has to match the RPKI state, such as deny with the state invalid. Add one under{' '}
-        {routeMaps} and choose it for the accepted routes of your{' '}
-        <Anchor component={Link} to="/protocols/bgp/neighbors" inherit>
-          BGP neighbors
-        </Anchor>
-        .
-      </Text>
+      <AreaHelp text="Checks whether a provider may announce a network, so that BGP can refuse hijacked ones. For an effect, a route map has to match the RPKI state." />
       <VrfScope>{(base, vrf) => <RpkiOf base={base} vrf={vrf} />}</VrfScope>
     </>
   )
@@ -113,6 +105,7 @@ function RpkiOf({ base, vrf }: { base: string[]; vrf: string }) {
           {query.isError && <LoadError>Failed to load which caches are connected.</LoadError>}
           <EntryList
             title="Caches"
+            main
             help="Servers that check the published data and hand it to this router, such as Routinator. The router uses the one with the lowest preference that answers."
             area={area}
             noun="cache"
@@ -226,16 +219,9 @@ function CacheForm({ base, area, cache, caches, onClose }: CacheFormProps) {
                       required(values.key, 'Choose a key.') ||
                       (pki.loaded && missingError(values.key.trim(), opensshKeyPairs, 'OpenSSH key with both parts'))
                     }
-                    hint="An OpenSSH key with its public and private part."
+                    hint="An OpenSSH key with its public and private part. Add keys under PKI, Key Material."
                   />
                 </SimpleGrid>
-                <Text size="xs" c="dimmed">
-                  Add keys under{' '}
-                  <Anchor component={Link} to="/pki/key-material" inherit>
-                    PKI › Key Material
-                  </Anchor>
-                  .
-                </Text>
                 <Alert color="yellow" py="xs">
                   With VyOS so far, SSH doesn't connect: it hands the public part of your key to its routing service as if
                   it were the key of the server. Check the state after the commit, and use TCP if it isn't connected.

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useRoutesAdvice } from '../../hooks/useRoutesAdvice'
-import { asNumberError, BGP_FAMILIES, holdTimeError, inVrf, timesHint, vrfOf, type BgpPeer } from '../../lib/bgpForm'
+import { asNumberError, BGP_FAMILIES, FLOWSPEC_NOT_APPLIED, holdTimeError, inVrf, timesHint, vrfOf, type BgpPeer } from '../../lib/bgpForm'
 import {
   bgpSettingsToOps,
   blankBmpTarget,
@@ -66,7 +66,7 @@ export default function BgpSettingsForm({ root, settings, peerGroups }: BgpSetti
           {isRouter && <Flowspec {...form} />}
           <Dampening {...form} />
           <ListenRanges {...form} peerGroups={peerGroups} />
-          <Monitoring {...form} />
+          <Monitoring {...form} committed={settings.committed} />
           <RestartNote root={root} before={settings.committed} after={form.values} />
         </Stack>
       )}
@@ -156,7 +156,7 @@ function Timers(form: Form) {
   const hint = timesHint(values.keepalive, values.holdtime)
   const tcp = [values.tcpIdle, values.tcpInterval, values.tcpProbes]
   const tcpError = (value: string, to: number) =>
-    !value.trim() && tcp.some((other) => other.trim()) ? 'VyOS needs all three.' : numberError(value, 1, to)
+    !value.trim() && tcp.some((other) => other.trim()) ? 'Enter all three, or none.' : numberError(value, 1, to)
   const waitError = () => {
     if (!values.establishWait.trim()) return
     if (!values.maxDelay.trim()) return 'Enter the maximum wait too.'
@@ -234,15 +234,13 @@ function Timers(form: Form) {
           {hint}
         </Text>
       )}
-      <Text size="xs" c="dimmed">
-        Notice dead connections with TCP keepalive:
-      </Text>
       <SimpleGrid cols={THREE_COLUMNS} spacing="xs">
         <TextField
           label="First after (seconds)"
           inputMode="numeric"
           placeholder="off"
           {...field('tcpIdle')}
+          hint="Notices dead connections with TCP keepalive. It needs all three values."
           error={tcpError(values.tcpIdle, 65535)}
         />
         <TextField
@@ -340,6 +338,7 @@ function Policy(form: Form) {
   return (
     <OptionGroup
       legend="Accepting and announcing routes"
+      help="Neighbors marked with “No filter” exchange no routes in that direction."
       values={values}
       keys={[
         'requiresPolicy',
@@ -357,11 +356,6 @@ function Policy(form: Form) {
         {...field('requiresPolicy')}
         hint="Without a route map or list, nothing is accepted from them or announced to them. This prevents that a forgotten filter leaks routes."
       />
-      {values.requiresPolicy && (
-        <Text size="xs" c="dimmed">
-          Neighbors marked with &quot;No filter&quot; exchange no routes in that direction.
-        </Text>
-      )}
       <CheckField
         label="Only announce networks that this router has a route to"
         {...field('networkImportCheck')}
@@ -496,7 +490,7 @@ function Reflection(form: Form) {
           placeholder="the router ID"
           {...field('clusterId')}
           error={ipAddressError(values.clusterId, 'IPv4')}
-          hint="The same on all route reflectors for the same clients. Looks like an IPv4 address. A change restarts the sessions in your own AS."
+          hint="The same on all route reflectors for the same clients. A change restarts the sessions in your own AS."
         />
         <CheckField
           label="Don't pass on routes between clients"
@@ -538,10 +532,12 @@ function Distances({ values, update, submitted }: Form) {
   const multicast = hasDistances(values.ipv4Multicast) || hasDistances(values.ipv6Multicast)
   const keys = { distances: all, ipv4, ipv6, multicast }
   return (
-    <OptionGroup legend="Distances" values={keys} keys={['distances', 'ipv4', 'ipv6', 'multicast']}>
-      <Text size="xs" c="dimmed">
-        If several protocols know the same network, the router uses the route with the lowest distance.
-      </Text>
+    <OptionGroup
+      legend="Distances"
+      help="If several protocols know the same network, the router uses the route with the lowest distance."
+      values={keys}
+      keys={['distances', 'ipv4', 'ipv6', 'multicast']}
+    >
       {BGP_FAMILIES.map(({ key, label, isIpv6 }) => (
         <DistanceFields
           key={key}
@@ -602,17 +598,10 @@ function Mpls({ root, ...form }: Form & { root: string[] }) {
   return (
     <OptionGroup
       legend="MPLS"
+      help="For neighbors that exchange labeled or VPN routes, in networks of providers. The interfaces to them also need MPLS."
       values={values}
       keys={['mplsInterfaces', 'labeledPathsExternal', 'labeledPathsInternal']}
     >
-      <Text size="xs" c="dimmed">
-        For neighbors that exchange labeled or VPN routes. These are for the networks of providers. MPLS also has to be on
-        for the interfaces to them, under{' '}
-        <Anchor component={Link} to="/protocols/mpls" inherit>
-          Protocols › MPLS
-        </Anchor>
-        .
-      </Text>
       <EntriesField
         legend="Interfaces to such neighbors in another AS"
         entryName="interface"
@@ -675,11 +664,12 @@ function Flowspec(form: Form) {
   const interfaceNames = useInterfaceNames()
   const field = fieldOf(form)
   return (
-    <OptionGroup legend="Flowspec" values={values} keys={['flowspecIpv4', 'flowspecIpv6']}>
-      <Text size="xs" c="dimmed">
-        Firewall rules that neighbors send with BGP only apply to packets from these interfaces. In our tests, VyOS
-        received the rules, but did not apply them: check it with &quot;show bgp ipv4 flowspec detail&quot;.
-      </Text>
+    <OptionGroup
+      legend="Flowspec"
+      help="Rules that neighbors send only apply to packets from these interfaces."
+      values={values}
+      keys={['flowspecIpv4', 'flowspecIpv6']}
+    >
       <SimpleGrid cols={COLUMNS} spacing="xs">
         {(['flowspecIpv4', 'flowspecIpv6'] as const).map((key) => (
           <ListField
@@ -691,6 +681,11 @@ function Flowspec(form: Form) {
           />
         ))}
       </SimpleGrid>
+      {(values.flowspecIpv4.length > 0 || values.flowspecIpv6.length > 0) && (
+        <Alert color="yellow" py="xs">
+          {FLOWSPEC_NOT_APPLIED}
+        </Alert>
+      )}
     </OptionGroup>
   )
 }
@@ -713,7 +708,7 @@ function DistanceFields({ label, isIpv6, values, needsAll, submitted, onChange }
       placeholder={placeholder}
       value={values[key]}
       onChange={(value) => onChange({ [key]: value })}
-      error={needsAll && !values[key].trim() ? 'VyOS needs all three.' : numberError(values[key], 1, 255)}
+      error={needsAll && !values[key].trim() ? 'Enter all three, or none.' : numberError(values[key], 1, 255)}
     />
   )
   return (
@@ -770,12 +765,10 @@ function Dampening(form: Form) {
   return (
     <OptionGroup
       legend="Dampening of unstable routes"
+      help="Ignores IPv4 routes that come and go too often. Each time costs a route 1000 points."
       values={values}
       keys={['dampeningHalfLife', 'dampeningReuse', 'dampeningSuppress', 'dampeningMaximum']}
     >
-      <Text size="xs" c="dimmed">
-        Ignores IPv4 routes that come and go too often. Each time costs a route 1000 points.
-      </Text>
       <SimpleGrid cols={COLUMNS} spacing="xs">
         <TextField
           label="Half-life (minutes)"
@@ -819,6 +812,9 @@ function ListenRanges({ peerGroups, ...form }: Form & { peerGroups: Queued<BgpPe
   const { values, update, submitted } = form
   const field = fieldOf(form)
   const groups = keptEntries(peerGroups)
+  const unprotected = [...new Set(values.listenRanges.map(({ peerGroup }) => peerGroup))].filter((name) =>
+    groups.some((group) => group.name === name && !group.hasPassword),
+  )
 
   function groupError(name: string) {
     if (!name) return submitted && 'Choose a peer group.'
@@ -828,11 +824,12 @@ function ListenRanges({ peerGroups, ...form }: Form & { peerGroups: Queued<BgpPe
   }
 
   return (
-    <OptionGroup legend="Neighbors without an entry" values={values} keys={['listenLimit', 'listenRanges']}>
-      <Text size="xs" c="dimmed">
-        Every router in these networks can connect and gets the settings of the group. A password in the group keeps
-        others out.
-      </Text>
+    <OptionGroup
+      legend="Neighbors without an entry"
+      help="Every router in these networks can connect and gets the settings of the group."
+      values={values}
+      keys={['listenLimit', 'listenRanges']}
+    >
       <EntriesField
         legend="Listen ranges"
         entryName="listen range"
@@ -863,6 +860,11 @@ function ListenRanges({ peerGroups, ...form }: Form & { peerGroups: Queued<BgpPe
           </SimpleGrid>
         )}
       </EntriesField>
+      {unprotected.length > 0 && (
+        <Alert color="yellow" py="xs">
+          Without a password in the group {unprotected.join(', ')}, every router in these networks can connect.
+        </Alert>
+      )}
       <TextField
         label="At most (neighbors)"
         inputMode="numeric"
@@ -880,18 +882,35 @@ const REPORTS = [
   ['Table', 'chosen routes'],
 ] as const
 
-function Monitoring(form: Form) {
+function Monitoring({ committed: onRouter, ...form }: Form & { committed: BgpSettings }) {
   const { values, update, submitted, hasField } = form
   const field = fieldOf(form)
+  const { committed } = useQueuedConfig('system frr').node(
+    (frr) => ({ hasBmp: child(frr, 'bmp') !== undefined }),
+    ['system', 'frr'],
+  )
   return (
-    <OptionGroup legend="Monitoring stations (BMP)" values={values} keys={['bmpBuffer', 'bmpTargets']}>
-      <Text size="xs" c="dimmed">
-        Reports sessions and routes to a program such as OpenBMP, without encryption. First load BMP in the{' '}
-        <Anchor component={Link} to="/system/ip" inherit>
-          IP Options
-        </Anchor>
-        , commit and restart the router. VyOS rejects a station before that.
-      </Text>
+    <OptionGroup
+      legend="Monitoring stations (BMP)"
+      help="Reports sessions and routes to a program such as OpenBMP, without encryption."
+      values={values}
+      keys={['bmpBuffer', 'bmpTargets']}
+    >
+      {!committed.hasBmp && (
+        <Text size="xs" c="dimmed">
+          First load BMP in the{' '}
+          <Anchor component={Link} to="/system/ip" inherit>
+            IP Options
+          </Anchor>
+          , commit and restart the router. VyOS rejects a station before that.
+        </Text>
+      )}
+      {committed.hasBmp && onRouter.bmpTargets.length === 0 && (
+        <Text size="xs" c="dimmed">
+          BMP is switched on. If the router has not restarted since, restart it before you add a station: VyOS rejects one
+          until the routing service has started with BMP.
+        </Text>
+      )}
       <EntriesField
         legend="Stations"
         entryName="station"

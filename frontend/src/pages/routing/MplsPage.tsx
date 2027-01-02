@@ -1,5 +1,6 @@
-import { Alert, Anchor, Button, Group, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, Anchor, Button, Group, SimpleGrid, Stack } from '@mantine/core'
 import { Link } from 'react-router-dom'
+import { AreaHelp } from '../../components/AreaLayout'
 import CheckField from '../../components/CheckField'
 import CommitProblems from '../../components/CommitProblems'
 import EntryDrawer from '../../components/EntryDrawer'
@@ -78,24 +79,13 @@ export default function MplsPage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load the MPLS configuration.">
-      <Text size="sm" mb="md">
-        Forwards packets by labels instead of addresses. Only for networks of providers with several routers, a home
-        network doesn&apos;t need it. First switch it on for the interfaces to the other routers, then let LDP exchange
-        the labels with them. Instead of LDP, {ospfLink} or {isisLink} can announce labels too, with{' '}
-        <Anchor component={Link} to="/protocols/segment-routing" inherit>
-          segment routing
-        </Anchor>
-        .
-      </Text>
+      <AreaHelp text="Forwards packets by labels instead of addresses, for networks of providers. Switch it on for the interfaces to the other routers, then let LDP exchange the labels." />
       {startsLate && (
         <Alert color="yellow" py="xs" mb="md">
           LDP has been running without MPLS on any interface. Its labels are only used after the routes are learned
           again, so restart the router after the commit.
         </Alert>
       )}
-      <Section title="Interfaces">
-        <Settings mpls={mpls} />
-      </Section>
       <Section
         title="LDP"
         help="The Label Distribution Protocol. If your firewall blocks by default, accept TCP and UDP port 646 in the ruleset input."
@@ -186,6 +176,9 @@ export default function MplsPage() {
             </Section>
           </div>
         </ServiceSwitch>
+      </Section>
+      <Section title="Settings">
+        <Settings mpls={mpls} />
       </Section>
     </LoadState>
   )

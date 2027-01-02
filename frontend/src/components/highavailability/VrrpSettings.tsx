@@ -25,11 +25,6 @@ export default function VrrpSettings({ settings, hasTrapNode }: VrrpSettingsProp
         const field = fieldOf(form)
         return (
           <Stack gap="sm">
-            <CheckField
-              label="Switch off high availability"
-              {...field('disabled')}
-              hint="Stops all VRRP groups and also the virtual servers. To stop a single group, disable that group."
-            />
             <CheckField label="Send SNMP traps" {...field('snmpTraps')} />
             <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <TextField

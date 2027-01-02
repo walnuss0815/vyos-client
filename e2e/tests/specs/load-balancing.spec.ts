@@ -70,7 +70,7 @@ test('sets up HAProxy services and backends through real VyOS commits', async ({
   await commitPendingChanges(page)
 
   await page.goto('/load-balancing/haproxy')
-  await expect(tableRow(page, /^e2e-web\s*service/)).toContainText('OPEN')
+  await expect(tableRow(page, /^e2e-web\s*service/)).toContainText('Open')
   await expect(tableRow(page, '/images*')).toHaveText(/e2e-web\s*8443\s*http\s*e2e-app\s*\/images\* → e2e-images/)
   await expect(tableRow(page, 'app1 192.0.2.1:8080')).toContainText('service e2e-web')
 

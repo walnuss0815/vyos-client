@@ -1,7 +1,6 @@
-import { Anchor, Badge, Button, Group, Stack, Text } from '@mantine/core'
+import { Badge, Button, Group, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { AreaAction } from '../../components/AreaLayout'
+import { AreaAction, AreaHelp } from '../../components/AreaLayout'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
 import LoadError from '../../components/LoadError'
@@ -13,7 +12,7 @@ import { useAccessAddresses } from '../../hooks/useAccessAddresses'
 import { useInterfaces } from '../../hooks/useInterfaces'
 import { useKernelRoutes } from '../../hooks/useKernelRoutes'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
-import { accessDeleteWarning, carriesClient, clientRouteAfter } from '../../lib/accessRoutes'
+import { ACCESS_UNKNOWN, accessDeleteWarning, carriesClient, clientRouteAfter, mayCarryClient } from '../../lib/accessRoutes'
 import { asString, child } from '../../lib/configTree'
 import {
   checkRoutes,
@@ -42,18 +41,7 @@ import {
 export default function FailoverPage() {
   return (
     <>
-      <Text size="sm" mb="md">
-        Sends everything over the first gateway whose check succeeds, and over the next one when it fails. To use several
-        lines at the same time, use{' '}
-        <Anchor component={Link} to="/load-balancing/wan" inherit>
-          WAN load balancing
-        </Anchor>{' '}
-        instead. Each line to the internet also needs its own{' '}
-        <Anchor component={Link} to="/nat/source" inherit>
-          source NAT rule
-        </Anchor>
-        .
-      </Text>
+      <AreaHelp text="Sends everything over the first gateway whose check succeeds. Each line to the internet also needs its own source NAT rule." />
       <VrfScope>{(base, vrf) => <FailoverRoutes base={base} vrf={vrf} />}</VrfScope>
     </>
   )
@@ -87,6 +75,7 @@ function FailoverRoutes({ base, vrf }: { base: string[]; vrf: string }) {
   ])
   const clientOf = (destination: string) =>
     !vrf && carriesClient(destination, { ...access, clientRoute }) ? access.client : ''
+  const accessUnknown = (destination: string) => !vrf && mayCarryClient(destination, access)
 
   const { names: defaultRoutes } = interfaces.node(
     (tree) => ({
@@ -118,6 +107,7 @@ function FailoverRoutes({ base, vrf }: { base: string[]; vrf: string }) {
         isDefaultRoute(destination) &&
         `This is the default route. ${next ? `Without it, the router uses ${next}. ` : ''}It can lose its internet access, and you can lose access to this app.`,
       isOnRouter && client && accessDeleteWarning(client),
+      isOnRouter && !client && accessUnknown(destination) && ACCESS_UNKNOWN,
       leftover.length > 0 &&
         `These static routes for its checks stay: ${leftover.join(', ')}. If nothing else needs them, delete them under Static Routes.`,
     ]
@@ -214,6 +204,7 @@ function FailoverRoutes({ base, vrf }: { base: string[]; vrf: string }) {
                 target={target}
                 warning={deleteWarning(route)}
                 warnNew
+                disabled={!vrf && access.loading}
               />
             </>
           )
@@ -231,6 +222,7 @@ function FailoverRoutes({ base, vrf }: { base: string[]; vrf: string }) {
           fallback={fallback}
           unrouted={unrouted}
           clientOf={clientOf}
+          accessUnknown={accessUnknown}
           onClose={() => setForm(undefined)}
         />
       )}
