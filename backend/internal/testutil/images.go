@@ -17,6 +17,7 @@ type Image struct {
 	// IsNew is true until the first boot, which migrates the configuration.
 	IsNew bool
 	// migrated is the configuration before that, and when it was migrated.
+	// migratedFrom is the version that has written it.
 	migrated     map[string]any
 	migratedFrom string
 	migratedAt   time.Time
@@ -94,7 +95,7 @@ func (f *FakeVyOS) EndInstaller() { close(f.endInstaller) }
 
 // installedImage is called with f.mu held.
 func (f *FakeVyOS) installedImage(name string) {
-	f.images = slices.Insert(f.images, 0, Image{Name: name, Saved: deepCopyMap(f.SavedConfig), IsNew: true})
+	f.images = slices.Insert(f.images, 0, Image{Name: name, Saved: deepCopyMap(f.SavedConfig), IsNew: true, migratedFrom: f.runningImage})
 	if !f.KeepDefault {
 		f.defaultImage = name
 	}
@@ -305,7 +306,11 @@ func (f *FakeVyOS) showImages(key string) (string, bool) {
 		case image == nil:
 			return fmt.Sprintf("Image %s not found.\n", name), true
 		case rest == "opt/vyatta/etc/config/config.boot":
-			return textFile(path, configText(image.Saved, image.Name)), true
+			version := image.Name
+			if image.IsNew {
+				version = image.migratedFrom
+			}
+			return textFile(path, configText(image.Saved, version)), true
 		}
 	}
 	_, isOutput := f.ShowOutputs[key]

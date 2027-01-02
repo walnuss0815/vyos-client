@@ -27,6 +27,7 @@ const (
 
 type installAnswer struct {
 	Message        string
+	Warning        string
 	Name           string
 	SignatureValid *bool
 	IsDefaultBoot  *bool
@@ -175,14 +176,14 @@ func TestInstallImage_RunningOneBecomesTheDefault(t *testing.T) {
 	e, _ := newImageEnv(t, testutil.Install{Name: newImage, Output: testutil.SignedOutput})
 	_ = e.call(t, http.MethodPut, "/api/system/images/default", map[string]string{"name": "2025.11"}, &installAnswer{})
 	status, answer := e.install(t)
-	if status != http.StatusOK || !*answer.SignatureValid || !strings.Contains(answer.Message, "2025.11 was the default boot image before. Now it is "+oldImage) {
+	if status != http.StatusOK || !*answer.SignatureValid || answer.Message != testutil.SignedOutput || !strings.Contains(answer.Warning, "2025.11 was the default boot image before. Now it is "+oldImage) {
 		t.Errorf("install = %d %+v", status, answer)
 	}
 	e.wantDefault(t, oldImage)
 
 	// Without such a choice, there is nothing to say.
 	_ = e.call(t, http.MethodDelete, "/api/system/images?name="+newImage, nil, &installAnswer{})
-	if status, answer := e.install(t); status != http.StatusOK || strings.Contains(answer.Message, "was the default") {
+	if status, answer := e.install(t); status != http.StatusOK || answer.Warning != "" {
 		t.Errorf("again = %d %+v", status, answer)
 	}
 }
@@ -315,7 +316,7 @@ func TestInstallImage_DefaultCannotBeRestored(t *testing.T) {
 	e, _ := newImageEnv(t, testutil.Install{Name: newImage, Output: testutil.SignedOutput})
 	e.fakeVyOS.SystemImageDefaultErrors[oldImage] = "no space left"
 	status, answer := e.install(t)
-	if status != http.StatusOK || !*answer.IsDefaultBoot || !strings.Contains(answer.Message, "next reboot starts "+newImage) {
+	if status != http.StatusOK || !*answer.IsDefaultBoot || !strings.Contains(answer.Warning, "next reboot starts "+newImage) {
 		t.Errorf("install = %d %+v", status, answer)
 	}
 	e.wantDefault(t, newImage)
@@ -912,6 +913,7 @@ type changesAnswer struct {
 		Words []string
 	}
 	UnsavedChanges *bool
+	OtherVersion   *bool
 	Error          string
 }
 
@@ -922,7 +924,7 @@ func TestImageChanges(t *testing.T) {
 		var answer changesAnswer
 		return e.call(t, http.MethodGet, "/api/system/images/changes?name="+name, nil, &answer), answer
 	}
-	if status, got := changes(newImage); status != http.StatusOK || got.Lines == nil || len(got.Lines) != 0 || *got.UnsavedChanges {
+	if status, got := changes(newImage); status != http.StatusOK || got.Lines == nil || len(got.Lines) != 0 || *got.UnsavedChanges || got.OtherVersion == nil || *got.OtherVersion {
 		t.Errorf("right after the install = %d %+v", status, got)
 	}
 
@@ -942,7 +944,7 @@ func TestImageChanges(t *testing.T) {
 		lines = append(lines, map[bool]string{true: "+", false: "-"}[line.Added]+strings.Join(line.Words, " "))
 	}
 	want := "-service https api keys id app key ••••••••\n+service https api keys id app key ••••••••\n-system host-name r1\n+system host-name r2"
-	if status != http.StatusOK || strings.Join(lines, "\n") != want || *got.UnsavedChanges {
+	if status != http.StatusOK || strings.Join(lines, "\n") != want || *got.UnsavedChanges || *got.OtherVersion {
 		t.Errorf("saved = %d %s", status, strings.Join(lines, "\n"))
 	}
 
@@ -972,6 +974,24 @@ func TestImageChanges(t *testing.T) {
 	e.fakeVyOS.ShowErrors["file /config/config.boot"] = "hunter4"
 	if status, _ := changes(newImage); status != http.StatusUnprocessableEntity {
 		t.Errorf("unreadable = %d", status)
+	}
+}
+
+// After a start of the new version, what it has converted differs too.
+func TestImageChanges_OtherVersion(t *testing.T) {
+	e, _ := newImageEnv(t, testutil.Install{Name: newImage, Output: testutil.SignedOutput})
+	e.fakeVyOS.Migrate = func(config map[string]any) { config["system"].(map[string]any)["name"] = "r1" }
+	_, _ = e.install(t)
+	for _, tt := range []struct{ start, other string }{{newImage, oldImage}, {oldImage, newImage}} {
+		_ = e.call(t, http.MethodPut, "/api/system/images/default", map[string]string{"name": tt.start}, &installAnswer{})
+		if resp := e.doJSON(t, http.MethodPost, "/api/system/reboot", nil); resp.StatusCode != http.StatusNoContent {
+			t.Fatalf("reboot = %d", resp.StatusCode)
+		}
+		var got changesAnswer
+		status := e.call(t, http.MethodGet, "/api/system/images/changes?name="+tt.other, nil, &got)
+		if status != http.StatusOK || got.OtherVersion == nil || !*got.OtherVersion || len(got.Lines) != 1 {
+			t.Errorf("%s runs: %s = %d %+v", tt.start, tt.other, status, got)
+		}
 	}
 }
 

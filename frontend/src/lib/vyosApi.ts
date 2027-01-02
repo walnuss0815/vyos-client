@@ -221,13 +221,65 @@ export interface SystemImage {
   isRunning: boolean
 }
 
+export interface InstalledImage {
+  /** Whatever text VyOS's own installer printed. */
+  message: string
+  /** What the app says about the default image. */
+  warning?: string
+  name: string
+  /** Only true if VyOS has said so. */
+  signatureValid: boolean
+  isDefaultBoot: boolean
+}
+
+/** The last install since the app has started. */
+export interface ImageInstall {
+  since: string
+  running: boolean
+  result?: InstalledImage
+  /** Also there while it is running: then it hangs. */
+  error?: string
+}
+
 export interface SystemImagesResponse {
   images: SystemImage[]
+  install: ImageInstall | null
 }
 
 /** Every VyOS release installed on this router. */
-export function getSystemImages(): Promise<SystemImagesResponse> {
-  return apiRequest<SystemImagesResponse>('/api/system/images')
+export function getSystemImages(signal?: AbortSignal): Promise<SystemImagesResponse> {
+  return apiRequest<SystemImagesResponse>('/api/system/images', { signal })
+}
+
+/** What the configuration of the router has more or less than the copy in an
+ * image: what was changed since its install. */
+export interface SystemImageChanges {
+  lines: RevisionDiffLine[]
+  /** The running configuration has more changes, which any reboot loses. */
+  unsavedChanges: boolean
+  /** Another version of VyOS has written the one in the image, so that `lines` can
+   * also come from a conversion. */
+  otherVersion: boolean
+}
+
+export function getSystemImageChanges(name: string): Promise<SystemImageChanges> {
+  return apiRequest('/api/system/images/changes', { query: { name } })
+}
+
+/** What VyOS has changed in the configuration for a new version. */
+export interface SystemImageMigration {
+  time?: string
+  /** Tell whether it belongs to the last update: an install also copies what
+   * older ones have left behind. */
+  fromVersion?: string
+  toVersion?: string
+  lines: RevisionDiffLine[]
+  /** Whether VyOS has loaded all of it, or null if that isn't known (yet). */
+  configLoaded: boolean | null
+}
+
+export function getSystemImageMigration(): Promise<SystemImageMigration> {
+  return apiRequest('/api/system/images/migration')
 }
 
 export interface SystemImageActionResponse {
@@ -241,8 +293,8 @@ export interface SystemImageActionResponse {
  * no progress reporting mid-flight, just a single request that
  * resolves once the install finishes or fails. The running image stays
  * the default boot image, and the install goes on if the page is closed. */
-export function addSystemImage(url: string): Promise<SystemImageActionResponse> {
-  return apiRequest<SystemImageActionResponse>('/api/system/images', { body: { url } })
+export function addSystemImage(url: string): Promise<InstalledImage> {
+  return apiRequest<InstalledImage>('/api/system/images', { body: { url } })
 }
 
 /** Deletes an installed-but-unused VyOS release - `delete system
@@ -307,8 +359,8 @@ export interface SystemResources {
 /** Live uptime, CPU, memory, and disk usage - distinct from
  * getSystemInfo (hostname/version, which can't change without a
  * commit+reboot). */
-export function getSystemResources(pollMs: number): Promise<SystemResources> {
-  return apiRequest<SystemResources>(`/api/system/resources?maxAge=${maxAge(pollMs)}`)
+export function getSystemResources(pollMs: number, signal?: AbortSignal): Promise<SystemResources> {
+  return apiRequest<SystemResources>(`/api/system/resources?maxAge=${maxAge(pollMs)}`, { signal })
 }
 
 /** Lets the backend answer with what another tab has just loaded, so that more

@@ -46,6 +46,57 @@ describe('PowerPage - reboot', () => {
     expect(await screen.findByText(/unreachable/i)).toBeInTheDocument()
   })
 
+  it('says if the next start brings another version of VyOS', async () => {
+    const user = userEvent.setup()
+    const image = (name: string, isRunning: boolean) => ({ name, isRunning, isDefaultBoot: !isRunning })
+    server.use(
+      http.get('/api/system/images', () =>
+        HttpResponse.json({ images: [image('2026.02', true), image('2026.11', false)], install: null }),
+      ),
+    )
+    renderWithProviders(<PowerPage />)
+    for (const name of ['Reboot', 'Power off']) {
+      await user.click(screen.getByRole('button', { name }))
+      expect(await screen.findByText(/runs 2026\.02 now, and starts 2026\.11 next/)).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    }
+  })
+
+  it.each([
+    ['waits for an install of VyOS', undefined],
+    ['allows a restart if the installer hangs', 'The installer of VyOS hangs'],
+  ])('%s', async (_, error) => {
+    const user = userEvent.setup()
+    let install: object | null = { since: '2027-01-02T10:00:00Z', running: true, error }
+    server.use(
+      http.get('/api/system/info', () => HttpResponse.json({ hostname: 'router1', version: '2026.02' })),
+      http.get('/api/system/images', () =>
+        HttpResponse.json({ images: [{ name: '2026.02', isRunning: true, isDefaultBoot: true }], install }),
+      ),
+    )
+    renderWithProviders(<PowerPage />)
+    for (const [name, now] of [['Reboot', 'Reboot now'], ['Power off', 'Power off now']]) {
+      await user.click(screen.getByRole('button', { name }))
+      const field = screen.queryByLabelText(/host name of the router/i)
+      if (field) await user.type(field, 'router1')
+      const button = screen.getByRole('button', { name: now })
+      if (error) {
+        await waitFor(() => expect(button).toBeEnabled())
+        expect(screen.queryByText(/is installing an image/)).not.toBeInTheDocument()
+      } else {
+        expect(await screen.findByText(/is installing an image/)).toBeInTheDocument()
+        expect(button).toBeDisabled()
+      }
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    }
+    if (error) return
+    // It is over while the question is open.
+    await user.click(screen.getByRole('button', { name: 'Reboot' }))
+    expect(screen.getByRole('button', { name: 'Reboot now' })).toBeDisabled()
+    install = null
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reboot now' })).toBeEnabled(), { timeout: 5_000 })
+  })
+
   it('warns about committed changes that are not saved, on the page only at Save and again in the question', async () => {
     const c = (id: string) => ({ id, op: { op: 'set' as const, path: ['system', 'host-name'], value: id }, label: id })
     useUnsavedCommitStore.setState({ committedChanges: [c('a'), c('b')] })

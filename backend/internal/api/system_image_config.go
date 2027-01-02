@@ -20,6 +20,9 @@ type systemImageChangesResponse struct {
 	// UnsavedChanges is true if the running configuration has more changes, which
 	// any reboot loses.
 	UnsavedChanges bool `json:"unsavedChanges"`
+	// OtherVersion is true if another version of VyOS has written the one in the
+	// image. Then Lines can also come from a conversion.
+	OtherVersion bool `json:"otherVersion"`
 }
 
 // notInImage are the words that "show file" doesn't take for the name of an image
@@ -67,7 +70,11 @@ func (s *Server) handleSystemImageChanges(w http.ResponseWriter, r *http.Request
 		s.handleVyOSError(w, action, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, systemImageChangesResponse{Lines: lines, UnsavedChanges: !isSaved})
+	writeJSON(w, http.StatusOK, systemImageChangesResponse{
+		Lines:          lines,
+		UnsavedChanges: !isSaved,
+		OtherVersion:   releaseVersion(inImage) != releaseVersion(saved),
+	})
 }
 
 type systemImageMigrationResponse struct {

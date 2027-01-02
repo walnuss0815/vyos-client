@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/walnuss0815/vyos-client/backend/internal/auth"
+	"github.com/walnuss0815/vyos-client/backend/internal/testutil"
 )
 
 // send posts body with the ID that the frontend gives each click.
@@ -56,6 +57,9 @@ func TestOnce_RepeatGetsTheFirstAnswer(t *testing.T) {
 			e.login(t)
 			if strings.HasSuffix(path, "/restore") {
 				test.body = fmt.Sprintf(`{"time":%q,"newest":%q}`, times[1], times[0])
+			}
+			if path == "/api/system/images" {
+				e.fakeVyOS.KeepImages(func(string) testutil.Install { return testutil.Install{Name: newImage, Output: testutil.SignedOutput} }, testutil.Image{Name: oldImage})
 			}
 			var calls atomic.Int32
 			e.interceptVyOS(t, "2026.11", 0, func(request string) {

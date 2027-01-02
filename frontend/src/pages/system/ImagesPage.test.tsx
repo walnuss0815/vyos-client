@@ -2,17 +2,18 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { SystemImage } from '../../lib/vyosApi'
+import type { ImageInstall, SystemImage, SystemImageChanges } from '../../lib/vyosApi'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { renderWithProviders } from '../../test/testUtils'
 import ImagesPage from './ImagesPage'
 
-const URL_FIELD = 'Address of the ISO file'
-const ISO = 'https://example.com/vyos.iso'
 let images: SystemImage[]
+let install: ImageInstall | null
+let changes: SystemImageChanges
 
 const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+const trust = async () => userEvent.click(await screen.findByRole('checkbox', { name: /trust/ }))
 const confirm = async (name: string) =>
   userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }))
 
@@ -22,7 +23,12 @@ beforeEach(() => {
     { name: '1.5', isDefaultBoot: true, isRunning: true },
     { name: '1.4', isDefaultBoot: false, isRunning: false },
   ]
-  server.use(http.get('/api/system/images', () => HttpResponse.json({ images })))
+  install = null
+  changes = { lines: [], unsavedChanges: false, otherVersion: false }
+  server.use(
+    http.get('/api/system/images', () => HttpResponse.json({ images, install })),
+    http.get('/api/system/images/changes', () => HttpResponse.json(changes)),
+  )
 })
 
 describe('ImagesPage (System)', () => {
@@ -58,6 +64,7 @@ describe('ImagesPage (System)', () => {
     await click('Set as default boot image 1.4')
     expect(await screen.findByRole('dialog')).toHaveTextContent(/its own saved configuration/)
     expect(requested).toBeUndefined()
+    await trust()
     await confirm('Set as default boot')
 
     expect(await screen.findByText(/still runs 1\.5\. It starts 1\.4 with the next reboot/)).toBeInTheDocument()
@@ -75,8 +82,104 @@ describe('ImagesPage (System)', () => {
     renderWithProviders(<ImagesPage />)
     await screen.findByText('1.4')
     await click('Set as default boot image 1.4')
+    await trust()
     await confirm('Set as default boot')
     expect(await screen.findByText('cannot be found')).toBeInTheDocument()
+  })
+
+  describe('before another image becomes the default', () => {
+    let requested: string[]
+    const button = () => screen.getByRole('button', { name: 'Set as default boot' })
+    beforeEach(() => {
+      requested = []
+      server.use(
+        http.put('/api/system/images/default', async ({ request }) => {
+          requested.push(((await request.json()) as { name: string }).name)
+          return HttpResponse.json({ message: '' })
+        }),
+      )
+    })
+    const open = async (name = '1.4') => {
+      renderWithProviders(<ImagesPage />)
+      await screen.findByText(name)
+      await click(`Set as default boot image ${name}`)
+    }
+
+    it('shows what gets lost, and asks for trust without a known signature', async () => {
+      changes = { lines: [{ added: true, words: ['system', 'domain-name', 'new.example'] }], unsavedChanges: true, otherVersion: false }
+      await open()
+      expect(await screen.findByText(/system domain-name new\.example/)).toBeInTheDocument()
+      expect(screen.getByText(/These changes are missing in 1\.4/)).toBeInTheDocument()
+      expect(screen.getByText(/changes that aren't saved/)).toBeInTheDocument()
+      expect(button()).toBeDisabled()
+      await trust()
+      await confirm('Set as default boot')
+      await waitFor(() => expect(requested).toEqual(['1.4']))
+    })
+
+    it('says if the differences can come from a conversion', async () => {
+      changes = { lines: [{ added: false, words: ['system', 'name', 'r1'] }], unsavedChanges: false, otherVersion: true }
+      await open()
+      expect(await screen.findByText(/in 1\.4 was written by another version of VyOS/)).toBeInTheDocument()
+      expect(screen.getByText(/system name r1/)).toBeInTheDocument()
+      expect(screen.queryByText(/are missing|Installing again/)).not.toBeInTheDocument()
+    })
+
+    it('asks for no trust if the signature is valid', async () => {
+      install = {
+        since: '2027-01-02T10:00:00Z',
+        running: false,
+        result: { name: '1.4', message: '', signatureValid: true, isDefaultBoot: false },
+      }
+      await open()
+      expect(await within(screen.getByRole('dialog')).findByText(/has all saved changes/)).toBeInTheDocument()
+      await waitFor(() => expect(button()).toBeEnabled())
+      expect(screen.queryByRole('checkbox', { name: /trust/ })).not.toBeInTheDocument()
+    })
+
+    it('waits for the comparison', async () => {
+      let compare = () => {}
+      server.use(
+        http.get('/api/system/images/changes', async () => {
+          await new Promise<void>((resolve) => (compare = resolve))
+          return HttpResponse.json(changes)
+        }),
+      )
+      await open()
+      await trust()
+      expect(button()).toBeDisabled()
+      compare()
+      await waitFor(() => expect(button()).toBeEnabled())
+    })
+
+    it('warns if nothing can be compared, but allows it', async () => {
+      server.use(
+        http.get('/api/system/images/changes', () => HttpResponse.json({ error: 'It may be encrypted.' }, { status: 404 })),
+      )
+      await open()
+      expect(await screen.findByText(/Can't compare.*It may be encrypted/)).toBeInTheDocument()
+      await trust()
+      await confirm('Set as default boot')
+      await waitFor(() => expect(requested).toEqual(['1.4']))
+    })
+
+    it('stops if the configuration has changed since it was compared', async () => {
+      await open()
+      await screen.findByText(/has all saved changes/)
+      await trust()
+      changes = { lines: [{ added: true, words: ['system', 'domain-name', 'new.example'] }], unsavedChanges: false, otherVersion: false }
+      await confirm('Set as default boot')
+      expect(await screen.findByText(/changed in the meantime/)).toBeInTheDocument()
+      expect(requested).toEqual([])
+    })
+
+    it('asks nothing more for the running image', async () => {
+      images = images.map((image) => ({ ...image, isDefaultBoot: !image.isDefaultBoot }))
+      await open('1.5')
+      expect(screen.queryByRole('checkbox', { name: /trust/ })).not.toBeInTheDocument()
+      await confirm('Set as default boot')
+      await waitFor(() => expect(requested).toEqual(['1.5']))
+    })
   })
 
   it('deletes an image after a confirmation', async () => {
@@ -95,49 +198,5 @@ describe('ImagesPage (System)', () => {
     await confirm('Delete')
     await waitFor(() => expect(screen.queryByText('1.4')).not.toBeInTheDocument())
     expect(deleted).toBe('1.4')
-  })
-
-  it('installs an image once the risk is acknowledged', async () => {
-    let requested: unknown
-    server.use(
-      http.post('/api/system/images', async ({ request }) => {
-        requested = await request.json()
-        images = [...images, { name: '1.6', isDefaultBoot: false, isRunning: false }]
-        return HttpResponse.json({ message: 'installed successfully' })
-      }),
-    )
-    renderWithProviders(<ImagesPage />)
-    await screen.findByText('1.4')
-    await click('Install image')
-    await fill(await screen.findByRole('textbox', { name: URL_FIELD }), ISO)
-    expect(screen.getByRole('button', { name: 'Install' })).toBeDisabled()
-    await userEvent.click(screen.getByRole('checkbox', { name: /console/ }))
-    await confirm('Install')
-
-    expect(await screen.findByText('installed successfully')).toBeInTheDocument()
-    expect(await screen.findByText('1.6')).toBeInTheDocument()
-    expect(requested).toEqual({ url: ISO })
-  })
-
-  it('says in the dialog which version the next reboot starts', async () => {
-    renderWithProviders(<ImagesPage />)
-    await click('Install image')
-    const dialog = await screen.findByRole('dialog')
-    expect(dialog).toHaveTextContent(/A reboot still starts the version that runs now/)
-    expect(dialog).toHaveTextContent(/set it as default boot afterwards/)
-    expect(dialog).toHaveTextContent(/Changes you save after the install are missing in the new version/)
-  })
-
-  it('keeps the input when installing fails', async () => {
-    server.use(
-      http.post('/api/system/images', () => HttpResponse.json({ error: 'not enough disk space' }, { status: 502 })),
-    )
-    renderWithProviders(<ImagesPage />)
-    await click('Install image')
-    await fill(await screen.findByRole('textbox', { name: URL_FIELD }), ISO)
-    await userEvent.click(screen.getByRole('checkbox', { name: /console/ }))
-    await confirm('Install')
-    expect(await screen.findByText('not enough disk space')).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: URL_FIELD })).toHaveValue(ISO)
   })
 })

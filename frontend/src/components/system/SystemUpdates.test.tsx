@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -51,13 +51,11 @@ describe('SystemUpdates', () => {
     await click('Check for updates')
     expect(await screen.findByText('VyOS offers version 2026.12.24-0014-rolling')).toBeInTheDocument()
     expect(screen.getByText('Installed: 2025.11')).toBeInTheDocument()
-    expect(screen.getByText(/only compares whether the versions differ/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /only compares whether the versions differ/ })).toBeInTheDocument()
     expect(checks).toBe(1)
 
     await click('Install this version')
-    const dialog = within(await screen.findByRole('dialog'))
-    expect(dialog.getByRole('textbox')).toHaveValue(ISO)
-    expect(dialog.getByRole('button', { name: 'Install' })).toBeDisabled()
+    expect(await screen.findByRole('textbox', { name: 'Address of the ISO file' })).toHaveValue(ISO)
   })
 
   it('says if the offered version is the installed one', async () => {
@@ -89,7 +87,7 @@ describe('SystemUpdates', () => {
   it('needs an address, which can be queued here', async () => {
     load(undefined)
     renderWithProviders(<ImagesPage />)
-    expect(await screen.findByText(/set the address and commit it/)).toBeInTheDocument()
+    expect(await screen.findByText(/choose an update source below and commit it/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Check for updates' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('checkbox', { name: 'Check automatically' }))
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Update source' }), 'Own address')
@@ -161,7 +159,7 @@ describe('the source of the update file', () => {
   it('shows the error of an empty address at the choice', async () => {
     load(undefined)
     renderWithProviders(<ImagesPage />)
-    await screen.findByText(/set the address and commit it/)
+    await screen.findByText(/choose an update source below and commit it/)
     await userEvent.click(screen.getByRole('checkbox', { name: 'Check automatically' }))
     expect(source()).toHaveAccessibleDescription(/Enter an address/)
   })

@@ -66,6 +66,8 @@ export const handlers = [
     return HttpResponse.json({ hostname: 'test-router', version: '1.5-rolling', loginBanner: '' })
   }),
 
+  http.get('/api/system/images', () => HttpResponse.json({ images: [], install: null })),
+
   http.get('/api/system/resources', () => {
     return HttpResponse.json({
       uptime: { uptime: '1d 2h 3m', load1: 5, load5: 3, load15: 1 },
