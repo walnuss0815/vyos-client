@@ -422,6 +422,24 @@ func TestCommit_RateLimited(t *testing.T) {
 	}
 }
 
+// Without the confirmation, the router would undo the last change that the limit
+// has let through.
+func TestCommitConfirm_NotRateLimited(t *testing.T) {
+	e := newTestEnv(t)
+	e.apiServer.CommitLimiter = auth.NewRequestLimiter(1, time.Minute)
+	e.login(t)
+	body := map[string]any{"confirmSeconds": 60, "ops": []map[string]any{{"op": "set", "path": []string{"system", "host-name"}, "value": "r1"}}}
+	if status, answer := e.change(t, "/api/config/commit", body); status != http.StatusOK {
+		t.Fatalf("commit = %d %+v", status, answer)
+	}
+	if status, answer := e.change(t, "/api/config/commit/confirm", nil); status != http.StatusNoContent {
+		t.Errorf("confirm = %d %+v, want 204", status, answer)
+	}
+	if status, _ := e.change(t, "/api/config/commit", body); status != http.StatusTooManyRequests {
+		t.Errorf("another commit = %d, want 429", status)
+	}
+}
+
 // TestCommit_RateLimitIsPerUser guards against one user's quota
 // affecting another's - the limiter is keyed by the authenticated
 // username (auth.UserFromContext), not e.g. a shared/global counter.

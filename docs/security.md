@@ -582,10 +582,11 @@ stay `'self'` with no exception at all.
   root/admin credentials on the router itself — because, functionally,
   it is one.
 - **Rate limiting exists on login (always) and on every route that
-  triggers a real VyOS commit — commit, commit/confirm, import,
-  rollback, restoring a revision, and creating a file for an OpenVPN client or a
-  profile for IPsec, after which VyOS commits (per authenticated user)**, but not on every authenticated
-  route.
+  triggers a real VyOS commit — commit, import, rollback, restoring a
+  revision, and creating a file for an OpenVPN client or a profile for
+  IPsec, after which VyOS commits (per authenticated user)**, but not on
+  every authenticated route. Confirming a commit isn't limited: without it,
+  VyOS would undo the change.
   `POST /api/config/save` and the file browser
   (`GET /api/files`, when `FILE_BROWSER_ENABLED=true`) are bounded by
   request/response size caps instead (`maxRequestBodyBytes`,

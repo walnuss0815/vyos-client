@@ -154,13 +154,14 @@ func (s *Server) Routes() http.Handler {
 	}
 	// Same as authed, plus a per-user rate limit (s.CommitLimiter) -
 	// used only for the routes that trigger a real VyOS commit
-	// (commit, commit-confirm, import, rollback, restore, and the files for
+	// (commit, import, rollback, restore, and the files for
 	// VPN clients, after which VyOS commits), which is a comparatively
 	// expensive operation VyOS itself has no rate limit of its own on.
 	// Deliberately NOT applied to every authenticated route - e.g.
 	// handleSave and handleFiles are already bounded by request/
 	// response size caps (see decodeJSON/maxFileViewContentBytes)
-	// rather than being "expensive per call" the way a commit is.
+	// rather than being "expensive per call" the way a commit is. Nor to
+	// the confirmation of a commit: without it, VyOS undoes the change.
 	rateLimited := func(h http.HandlerFunc) http.Handler {
 		return authed(s.commitRateLimited(withChangeTimeout(h)))
 	}
@@ -178,7 +179,7 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /api/config/options", authed(s.handleConfigOptions))
 	mux.Handle("POST /api/config/reveal", authed(s.handleReveal))
 	mux.Handle("POST /api/config/commit", onceLimited(s.handleCommit))
-	mux.Handle("POST /api/config/commit/confirm", onceLimited(s.handleCommitConfirm))
+	mux.Handle("POST /api/config/commit/confirm", authed(s.once(withChangeTimeout(s.handleCommitConfirm))))
 	mux.Handle("POST /api/config/save", authed(s.once(s.handleSave)))
 	mux.Handle("POST /api/config/rollback", onceLimited(s.handleRollback))
 	mux.Handle("POST /api/config/import", onceLimited(s.handleImportConfig))
