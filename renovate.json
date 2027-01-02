@@ -57,7 +57,7 @@
       "pinDigests": true
     },
     {
-      "description": "Base images in deploy/Dockerfile and deploy/mock-vyos.Dockerfile (node, golang, gcr.io/distroless/static-debian12) grouped into one PR per update type.",
+      "description": "Base images in deploy/Dockerfile and deploy/mock-vyos.Dockerfile (node, golang, gcr.io/distroless/static-debian13) grouped into one PR per update type.",
       "matchManagers": ["dockerfile"],
       "groupName": "Docker base images",
       "pinDigests": true
