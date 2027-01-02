@@ -131,6 +131,6 @@ test('creates, changes and deletes interfaces through real VyOS commits', async 
   await expect(tableRow(page, 'bond7')).toHaveCount(0)
 
   await page.getByRole('link', { name: 'Neighbors' }).click()
-  await expect(tableRow(page, /^10\.0\.2\.2\s*eth0/)).toContainText(/([0-9a-f]{2}:){5}[0-9a-f]{2}\s*(Reachable|Idle|Checking)/)
+  await expect(tableRow(page, /^10\.0\.2\.2\s*eth0/)).toContainText(/([0-9a-f]{2}:){5}[0-9a-f]{2}\s*Private address\s*(Reachable|Idle|Checking)/)
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
