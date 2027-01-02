@@ -30,6 +30,11 @@ beforeEach(() => {
   sessionStorage.clear()
   checks = 0
   load({ url: ADDRESS })
+  server.use(
+    http.get('/api/config/options', () =>
+      HttpResponse.json({ version: '2026.11', options: null, updateCheckSafe: true }),
+    ),
+  )
   answer({ installed: '2025.11', offered: '2026.12.24-0014-rolling', url: ISO })
   server.use(
     http.get('/api/system/images', () =>
@@ -87,6 +92,7 @@ describe('SystemUpdates', () => {
     expect(await screen.findByText(/set the address and commit it/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Check for updates' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('checkbox', { name: 'Check automatically' }))
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Update source' }), 'Own address')
     expect(field('Update address')).toHaveAccessibleDescription(/Enter an address/)
     await fill(field('Update address'), ADDRESS)
     await click('Queue changes')
@@ -108,5 +114,81 @@ describe('SystemUpdates', () => {
     await click('Queue changes')
     expect(queuedOps()).toEqual([{ op: 'set', path: [...PATH, 'url'], value: ADDRESS }])
     await waitFor(() => expect(field('Update address')).toHaveValue(ADDRESS))
+  })
+})
+
+describe('the source of the update file', () => {
+  const ROLLING = 'https://raw.githubusercontent.com/vyos/vyos-nightly-build/current/version.json'
+  const STREAM = 'https://raw.githubusercontent.com/walnuss0815/vyos-client/main/vyos-stream/version.json'
+  const source = () => screen.getByRole('combobox', { name: 'Update source' })
+
+  it('shows each known address as its choice, and any other as an own address', async () => {
+    for (const [url, choice] of [
+      [ROLLING, 'rolling'],
+      ['https://raw.githubusercontent.com/vyos/vyos-nightly-build/refs/heads/rolling/version.json', 'rolling'],
+      [STREAM, 'stream'],
+      [ADDRESS, 'own'],
+    ]) {
+      load({ url })
+      const { unmount } = renderWithProviders(<ImagesPage />)
+      await screen.findByRole('button', { name: 'Check for updates' })
+      expect(source()).toHaveValue(choice)
+      expect(screen.queryByRole('textbox', { name: 'Update address' }) !== null).toBe(choice === 'own')
+      unmount()
+    }
+  })
+
+  it('only queues the address of the choice', async () => {
+    renderWithProviders(<ImagesPage />)
+    await screen.findByRole('button', { name: 'Check for updates' })
+    await userEvent.selectOptions(source(), 'Stream')
+    expect(screen.queryByRole('textbox', { name: 'Update address' })).not.toBeInTheDocument()
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([{ op: 'set', path: [...PATH, 'url'], value: STREAM }])
+  })
+
+  it('keeps the address when it changes to an own one, and asks for one if there is none', async () => {
+    load({ url: ROLLING })
+    renderWithProviders(<ImagesPage />)
+    await screen.findByRole('button', { name: 'Check for updates' })
+    await userEvent.selectOptions(source(), 'Own address')
+    expect(field('Update address')).toHaveValue(ROLLING)
+    await fill(field('Update address'), ADDRESS)
+    await click('Queue changes')
+    expect(queuedOps()).toEqual([{ op: 'set', path: [...PATH, 'url'], value: ADDRESS }])
+  })
+
+  it('shows the error of an empty address at the choice', async () => {
+    load(undefined)
+    renderWithProviders(<ImagesPage />)
+    await screen.findByText(/set the address and commit it/)
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Check automatically' }))
+    expect(source()).toHaveAccessibleDescription(/Enter an address/)
+  })
+})
+
+describe('the warning about the automatic check', () => {
+  const options = (updateCheckSafe?: boolean) =>
+    server.use(
+      http.get('/api/config/options', () => HttpResponse.json({ version: '2026.11', options: null, updateCheckSafe })),
+    )
+  const warning = () => screen.queryByText(/may run text from the update file as a command/)
+
+  it('shows for a router whose script runs the text, or which is unknown', async () => {
+    for (const updateCheckSafe of [false, undefined]) {
+      options(updateCheckSafe)
+      const { unmount } = renderWithProviders(<ImagesPage />)
+      await screen.findByRole('button', { name: 'Check for updates' })
+      expect(warning()).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'T8497' })).toHaveAttribute('href', 'https://vyos.dev/T8497')
+      unmount()
+    }
+  })
+
+  it('is left out for a router whose script is safe', async () => {
+    options(true)
+    renderWithProviders(<ImagesPage />)
+    await screen.findByRole('button', { name: 'Check for updates' })
+    expect(warning()).not.toBeInTheDocument()
   })
 })

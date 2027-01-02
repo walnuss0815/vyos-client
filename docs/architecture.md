@@ -492,6 +492,20 @@ makes the whole commit fail. So the app asks the router for its own list,
   break something. Deletions and changes from the Config Tree aren't checked, and
   import, history and backup don't use the queue.
 
+### The script of the update check
+
+Some versions of VyOS run text from the update file as a command with the
+automatic update check ([security.md](security.md#the-automatic-update-check-of-vyos)).
+`RouterOptions` also reads the script of that check
+(`vyos.UpdateCheckIsSafe`, `show file`), for each version of VyOS, and answers
+`updateCheckSafe` in `GET /api/config/options`. It is true only if the script
+contains `call(['wall'` (the name is an argument) and not `call(f'wall` (the
+name is in a shell command). Otherwise, or if the script can't be read, it is
+false, and the page shows its warning. The script is read before the first
+answer for a version, so a page doesn't show the warning by mistake. If that
+read fails, it is tried again like the vendors, but `useRouterOptions` keeps its
+answer until the next version: reload the page after that.
+
 ### Vendors of devices
 
 The neighbors, the devices behind bridge ports, the DHCP and DHCPv6 leases and the

@@ -28,6 +28,7 @@ type optionsSource interface {
 	ShowOptions(ctx context.Context) (vyos.OptionTree, error)
 	ShowVendors(ctx context.Context) (*vyos.Vendors, error)
 	ShowGenerateCommands(ctx context.Context) (*vyos.GenerateCommands, error)
+	UpdateCheckIsSafe(ctx context.Context) (bool, error)
 }
 
 // versionOptions are the options of one version of VyOS.
@@ -39,8 +40,11 @@ type versionOptions struct {
 	vendors *vyos.Vendors
 	// generate is nil until it is read, guarded by RouterOptions.mu too.
 	generate *vyos.GenerateCommands
-	// vendorsWarned and generateWarned are only for Run.
-	vendorsWarned, generateWarned bool
+	// updateCheckSafe is nil until the script of the update check is read,
+	// guarded by RouterOptions.mu too.
+	updateCheckSafe *bool
+	// vendorsWarned, generateWarned and updateCheckWarned are only for Run.
+	vendorsWarned, generateWarned, updateCheckWarned bool
 	// tried is closed after the first attempt to read the tree.
 	tried chan struct{}
 	// replaced is closed when the router has another version.
@@ -109,6 +113,22 @@ func (o *RouterOptions) Run(ctx context.Context) {
 					"version", info.Version, "error", err)
 			}
 		}
+		// Before the pages are answered: without it, they would show the warning.
+		if !o.hasUpdateCheck(current) {
+			safe, err := o.router.UpdateCheckIsSafe(ctx)
+			if ctx.Err() != nil {
+				return
+			}
+			if err == nil {
+				o.mu.Lock()
+				current.updateCheckSafe = &safe
+				o.mu.Unlock()
+			} else if !current.updateCheckWarned {
+				current.updateCheckWarned = true
+				o.logger.Warn("can't read the script of the update check of VyOS, so the app warns about its automatic check",
+					"version", info.Version, "error", err)
+			}
+		}
 		if failures == 0 {
 			close(current.tried)
 		}
@@ -143,7 +163,7 @@ func (o *RouterOptions) Run(ctx context.Context) {
 				o.logger.Warn("can't read the list of vendors of VyOS, so devices show no vendor", "version", info.Version, "error", err)
 			}
 		}
-		if o.hasTree(current) && o.hasVendors(current) && o.generateCommands(current) != nil {
+		if o.hasTree(current) && o.hasVendors(current) && o.generateCommands(current) != nil && o.hasUpdateCheck(current) {
 			o.wait(ctx, current, 0)
 			continue
 		}
@@ -200,6 +220,12 @@ func (o *RouterOptions) GenerateCommands() vyos.GenerateCommands {
 	return vyos.GenerateCommands{}
 }
 
+func (o *RouterOptions) hasUpdateCheck(v *versionOptions) bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return v.updateCheckSafe != nil
+}
+
 // Vendor is that of a MAC address, see vyos.Vendors.Lookup. It never waits, and
 // is empty as long as the list isn't read, or if the router has none.
 func (o *RouterOptions) Vendor(mac string) string {
@@ -242,7 +268,10 @@ func (o *RouterOptions) get(ctx context.Context) configOptionsResponse {
 		}
 		o.mu.Lock()
 		defer o.mu.Unlock()
-		return configOptionsResponse{Version: current.version, Options: current.tree, Generate: current.generate}
+		return configOptionsResponse{
+			Version: current.version, Options: current.tree, Generate: current.generate,
+			UpdateCheckSafe: current.updateCheckSafe != nil && *current.updateCheckSafe,
+		}
 	}
 }
 
@@ -253,6 +282,9 @@ type configOptionsResponse struct {
 	Options json.RawMessage `json:"options"`
 	// Generate is missing as long as it isn't known.
 	Generate *vyos.GenerateCommands `json:"generate,omitempty"`
+	// UpdateCheckSafe is true only if the script of the automatic update check
+	// is read and doesn't run text of the update file as a command.
+	UpdateCheckSafe bool `json:"updateCheckSafe"`
 }
 
 // handleConfigOptions answers from memory. It never makes the app read the

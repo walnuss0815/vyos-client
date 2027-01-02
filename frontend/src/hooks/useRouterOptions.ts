@@ -16,6 +16,7 @@ interface KnownOptions {
   version: string | undefined
   options: OptionTree | null
   generate?: GenerateCommands
+  updateCheckSafe: boolean
 }
 
 /** Never fails: without a list, the app shows every option. */
@@ -27,13 +28,17 @@ async function loadOptions(client: QueryClient): Promise<KnownOptions> {
     // First, because only this tells the backend about an update of VyOS. Until
     // then, it answers with the list of the former version.
     const { version } = await client.fetchQuery({ ...systemInfoQuery, staleTime: FRESH_VERSION_MS })
-    const { options, generate } = await getRouterOptions(limit.signal)
-    return { version, options, generate }
+    const { options, generate, updateCheckSafe = false } = await getRouterOptions(limit.signal)
+    return { version, options, generate, updateCheckSafe }
   }
   try {
     return await Promise.race([load(), tooLate])
   } catch {
-    return { version: client.getQueryData<SystemInfo>(systemInfoQuery.queryKey)?.version, options: null }
+    return {
+      version: client.getQueryData<SystemInfo>(systemInfoQuery.queryKey)?.version,
+      options: null,
+      updateCheckSafe: false,
+    }
   } finally {
     clearTimeout(timer)
   }
@@ -56,6 +61,10 @@ const routerOptionsQuery = queryOptions({
  * `generate` says which files for VPN clients VyOS can create. It is undefined
  * while that isn't known, and then nothing of them should show.
  *
+ * `updateCheckSafe` is false unless the router's script for the automatic update
+ * check is known to pass the update file's version as an argument, not as text
+ * for a shell.
+ *
  * They only change with an update of VyOS, so they are loaded again if there is
  * another version in the system info that the app gets anyway.
  */
@@ -65,6 +74,7 @@ export function useRouterOptions(): {
   generate: GenerateCommands | undefined
   loaded: boolean
   isCurrent: boolean
+  updateCheckSafe: boolean
 } {
   const { data, dataUpdatedAt, refetch } = useQuery(routerOptionsQuery)
   // Only watches it.
@@ -78,6 +88,12 @@ export function useRouterOptions(): {
   const options = isOutdated ? null : data?.options
   const has = useCallback((path: string[]) => hasOption(options, path), [options])
   const missingIn = useCallback((op: ConfigOp) => missingOption(options, op), [options])
-  const generate = isOutdated ? undefined : data?.generate
-  return { has, missingIn, generate, loaded: data !== undefined, isCurrent: data !== undefined && !isOutdated }
+  return {
+    has,
+    missingIn,
+    generate: isOutdated ? undefined : data?.generate,
+    loaded: data !== undefined,
+    isCurrent: data !== undefined && !isOutdated,
+    updateCheckSafe: !isOutdated && data?.updateCheckSafe === true,
+  }
 }

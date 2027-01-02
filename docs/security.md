@@ -596,6 +596,38 @@ stay `'self'` with no exception at all.
   they contain unmasked secrets (the file browser shows raw file contents,
   not the masked config view).
 
+### The automatic update check of VyOS
+
+`set system update-check auto-check` makes VyOS fetch the update file (the
+address in `system update-check url`) every 12 hours, and print the version
+that it names to all users. On the versions that have
+[T8497](https://vyos.dev/T8497) (2025.11, 2026.02 and 2026.03 when this was
+written), the script builds a shell command from the version name in the file
+and runs it as root. Whoever controls the file, or the connection to it, then
+controls the router. Fixed versions (2026.11 and the rolling builds since) pass
+the name as an argument instead.
+
+The app doesn't go by the version number. It reads the script of the router
+(`/usr/libexec/vyos/system/vyos-system-update-check.py`, once for each version
+of VyOS) and calls it fixed only if it passes the name as an argument. Until
+then, and if the script can't be read, System > Images shows a warning next to
+"Check automatically".
+
+The choice in "Updates" only sets the address. Whom you trust with each one:
+
+| Choice | Address | You trust |
+|---|---|---|
+| Rolling | `vyos/vyos-nightly-build` on GitHub | VyOS and GitHub |
+| Stream | `vyos-stream/version.json` of this repository | the maintainer of this repository, who merges each change to the file, and GitHub |
+| Own address | what you enter | whoever runs that server |
+
+The file of Stream is made by a daily job of this repository. It takes only
+version names that match a strict pattern (letters, digits, `.` and `-`) from
+<https://vyos.net/get/stream/> and builds the addresses itself, so text of that
+page can't get into the file. Each change is a pull request that the maintainer
+merges. On a version with T8497, leave "Check automatically" off unless you
+accept that trust, or use an address on your own server over HTTPS.
+
 ### Restricting access to LAN clients only
 
 With host networking (the recommended default), this app's listener

@@ -51,6 +51,9 @@ export interface RouterOptionsResponse {
   options: OptionTree | null
   /** Missing as long as the backend doesn't know it. */
   generate?: GenerateCommands
+  /** True only if the router's script for the automatic update check is read and
+   * doesn't run text of the update file as a command. */
+  updateCheckSafe?: boolean
 }
 
 /** All configuration options that this version of VyOS has. */

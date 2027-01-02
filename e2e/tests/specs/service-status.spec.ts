@@ -63,6 +63,7 @@ test('shows the live state of services on real VyOS', async ({ page }) => {
   const updateCheck = settingsForm(page, 'Update check')
   // QEMU's address for the computer that this test runs on.
   const address = `http://10.0.2.2:${(updates.address() as AddressInfo).port}/version.json`
+  await choiceField(updateCheck, 'Update source').selectOption('own')
   await textField(updateCheck, 'Update address').fill(address)
   await queueSettings(updateCheck)
 
