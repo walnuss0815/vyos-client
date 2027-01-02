@@ -54,9 +54,11 @@ the version of the image in `docs/get-started.md` and in
 
 Renovate (`renovate.json`) keeps every dependency ecosystem in this repo
 current — npm (`frontend/`, and `e2e/tests/`'s separate project), Go
-modules, GitHub Actions, and Docker base images — grouped into one PR per
-update type. Minor/patch/digest updates auto-merge once CI passes; major
-updates always get opened as a regular PR for manual review.
+modules, GitHub Actions, Docker base images and `flake.lock` — grouped into
+one PR per update type. Minor/patch/digest updates auto-merge once CI passes;
+major updates always get opened as a regular PR for manual review, and so
+do all updates of `flake.lock` and `@playwright/test` (it must match the
+version in nixpkgs).
 
 ## Versions of VyOS Stream
 

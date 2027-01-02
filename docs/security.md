@@ -537,7 +537,25 @@ stay `'self'` with no exception at all.
   gcr.io/distroless/static-debian13:nonroot` — no shell, no package
   manager, runs as a non-root user. The Dockerfile's `HEALTHCHECK` uses a
   subcommand of the app binary itself (`vyos-client healthcheck`) rather
-  than `curl`/shell, since neither is present in the final image.
+  than `curl`/shell, since neither is present in the final image. VyOS
+  doesn't run it: it starts containers with `--no-healthcheck` (always on
+  2025.11, and from 2026.02 unless `health-check` is configured for the
+  container), so the image's check doesn't run.
+- Each release image is published with a signed build provenance
+  attestation (from the first release after it was added). To check that
+  an image was built from this repository by its release workflow:
+
+  ```
+  gh attestation verify oci://ghcr.io/walnuss0815/vyos-client:<version> \
+    --repo walnuss0815/vyos-client \
+    --signer-workflow walnuss0815/vyos-client/.github/workflows/release.yml
+  ```
+
+  The attestation is made in a job of its own after the image is pushed.
+  If that job fails, the release and the image are complete and usable,
+  but that image has no attestation until the job is re-run
+  ("Re-run failed jobs" attests the digest that was pushed, it doesn't
+  build again). `gh attestation verify` fails for such an image.
 - `VYOS_API_KEY` grants full, unscoped configuration access to VyOS.
   Treat the container's environment configuration with the same care as
   root/admin credentials on the router itself — because, functionally,
