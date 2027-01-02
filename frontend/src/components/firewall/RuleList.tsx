@@ -17,9 +17,10 @@ import { summarizeConditions, summarizeDestination, summarizeEffects, summarizeS
 import { getFirewallHits } from '../../lib/vyosApi'
 import { ruleTarget } from '../../lib/policyRoutes'
 import { queueChanges } from '../../store/pendingChanges'
-import DataTable, { type Column } from '../DataTable'
+import type { Column } from '../DataTable'
 import DeleteAction from '../DeleteAction'
 import DisableAction from '../DisableAction'
+import FilteredTable from '../FilteredTable'
 import { RenumberButton, RuleLockNotice } from '../RenumberRules'
 import RowAction from '../RowAction'
 import { HitsButton, NoHitsNote } from '../RuleHits'
@@ -67,6 +68,16 @@ const columns: Column<FirewallRule>[] = [
   { label: 'Destination', render: summarizeDestination, mono: true },
   { label: 'Conditions', render: summarizeConditions },
 ]
+
+/** What the filter looks at: everything that the list shows. */
+function filterValues(rule: FirewallRule): string[] {
+  const { table, vrf } = ruleTarget(rule)
+  const { number, description, action, jumpTarget, protocol } = rule
+  return [
+    ...[number, description, action, jumpTarget, protocol, table, vrf].filter((value) => value !== undefined),
+    ...[summarizeEffects, summarizeSource, summarizeDestination, summarizeConditions].map((summarize) => summarize(rule)),
+  ]
+}
 
 interface RuleListProps {
   rulesetRef: RulesetRef
@@ -162,22 +173,26 @@ export default function RuleList({ rulesetRef, deleted, lockout, describeTarget,
     notice.current?.focus()
   }
 
-  const rowProps = (index: number) => ({
-    onDragOver: (e: DragEvent) => {
-      if (dragged === undefined || index >= shown.length) return
-      e.preventDefault()
-      setTarget(index)
-    },
-    onDrop: (e: DragEvent) => {
-      e.preventDefault()
-      if (dragged !== undefined) move(dragged, index)
-      endDrag()
-    },
-    style:
-      dragged !== undefined && target === index && dragged !== index
-        ? { [dragged < index ? 'borderBottom' : 'borderTop']: '2px solid var(--mantine-primary-color-filled)' }
-        : undefined,
-  })
+  function rowProps(rule: FirewallRule) {
+    if (rule.number === 'default') return {}
+    const index = indexOf(rule)
+    return {
+      onDragOver: (e: DragEvent) => {
+        if (dragged === undefined) return
+        e.preventDefault()
+        setTarget(index)
+      },
+      onDrop: (e: DragEvent) => {
+        e.preventDefault()
+        if (dragged !== undefined) move(dragged, index)
+        endDrag()
+      },
+      style:
+        dragged !== undefined && target === index && dragged !== index
+          ? { [dragged < index ? 'borderBottom' : 'borderTop']: '2px solid var(--mantine-primary-color-filled)' }
+          : undefined,
+    }
+  }
 
   function endDrag() {
     setDragged(undefined)
@@ -257,10 +272,13 @@ export default function RuleList({ rulesetRef, deleted, lockout, describeTarget,
           {moveError}
         </Alert>
       )}
-      <DataTable
+      <FilteredTable
         rows={[...shown, ...defaultRow]}
         rowKey={(rule) => rule.number}
         columns={shownColumns}
+        filterBy={filterValues}
+        filterPlaceholder="Part of a number, description, address or port"
+        filterNote={canMove && shown.length > 1 && 'The arrows move a rule by one place in the whole list, also past rules that the filter hides.'}
         badges={(rule) => rule.disabled && <Badge color="gray">Disabled</Badge>}
         rowProps={rowProps}
         actions={(rule) => {

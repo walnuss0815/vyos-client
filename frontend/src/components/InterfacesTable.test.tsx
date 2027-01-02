@@ -52,6 +52,15 @@ describe('InterfacesTable', () => {
     expect(screen.getByText('Up')).toBeInTheDocument()
   })
 
+  it('shows a part of hundreds, and finds the others', async () => {
+    const many = Array.from({ length: 250 }, (_, i) => ({ ...eth1, name: `eth${i}`, description: i === 240 ? 'Printer' : undefined }))
+    render(<InterfacesTable interfaces={many} />)
+    expect(renderedNames()).toHaveLength(200)
+    expect(screen.getByRole('status')).toHaveTextContent('Only the first 200 of 250 are shown.')
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Filter' }), 'print')
+    expect(renderedNames()).toEqual(['eth240'])
+  })
+
   it('leaves empty what an interface does not have', () => {
     render(<InterfacesTable interfaces={[eth1]} />)
     expect(screen.getAllByRole('cell').map((cell) => cell.textContent)).toEqual([

@@ -11,9 +11,10 @@ import { renumberedRows } from '../../lib/ruleOrder'
 import { OTHER_CONDITIONS, summarizeMatch } from '../../lib/ruleSummary'
 import { getNATHits } from '../../lib/vyosApi'
 import { AreaAction } from '../AreaLayout'
-import DataTable, { type Column } from '../DataTable'
+import type { Column } from '../DataTable'
 import DeleteAction from '../DeleteAction'
 import DisableAction from '../DisableAction'
+import FilteredTable from '../FilteredTable'
 import LoadState from '../LoadState'
 import { RenumberButton, RuleLockNotice } from '../RenumberRules'
 import RowAction from '../RowAction'
@@ -29,6 +30,17 @@ const columns: Column<NATRule>[] = [
   { label: 'Source', render: (rule) => summarizeMatch(rule.source), mono: true },
   { label: 'Destination', render: (rule) => summarizeMatch(rule.destination), mono: true },
   { label: 'Translation', render: summarizeTranslation, mono: true },
+]
+
+/** What the filter looks at: everything that the list shows. */
+const filterValues = (rule: NATRule) => [
+  rule.number,
+  rule.description ?? '',
+  rule.protocol ?? '',
+  summarizeConditions(rule),
+  summarizeMatch(rule.source),
+  summarizeMatch(rule.destination),
+  summarizeTranslation(rule),
 ]
 
 const NAT66_TEXTS = {
@@ -77,10 +89,12 @@ export default function NATRuleList({ kind }: { kind: NATRuleKind }) {
     <>
       <LoadState loaded={loaded} isError={isError} error="Failed to load NAT configuration.">
         <RuleLockNotice lock={lock} />
-        <DataTable
+        <FilteredTable
           rows={rules}
           rowKey={(rule) => rule.number}
           columns={ruleHits ? [...columns, hitsColumn(ruleHits)] : columns}
+          filterBy={filterValues}
+          filterPlaceholder="Part of a number, description, address or port"
           badges={(rule) => rule.disabled && <Badge color="gray">Disabled</Badge>}
           actions={(rule) => {
             const target = `${name} ${rule.number}`

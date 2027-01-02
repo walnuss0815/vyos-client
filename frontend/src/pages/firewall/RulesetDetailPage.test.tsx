@@ -73,14 +73,17 @@ beforeEach(() => {
   load(FIREWALL)
 })
 
-async function open(ruleset = 'ipv4/base/forward') {
-  const result = renderWithProviders(
+const show = (ruleset: string) =>
+  renderWithProviders(
     <Routes>
       <Route path="/firewall/rulesets" element="the list" />
       <Route path="/firewall/rulesets/:family/:kind/:id" element={<RulesetDetailPage />} />
     </Routes>,
     { route: `/firewall/rulesets/${ruleset}` },
   )
+
+async function open(ruleset = 'ipv4/base/forward') {
+  const result = show(ruleset)
   await screen.findByRole('link', { name: 'Rulesets' })
   return result
 }
@@ -913,6 +916,65 @@ describe('moving rules', () => {
     await click(`Move down ${FORWARD_RULE} 10`)
     expect(queuedOps()).toEqual([])
     expect(screen.getByText(/hidden value/)).toBeInTheDocument()
+  })
+})
+
+describe('a long list of rules', () => {
+  const RULES: Record<string, unknown> = Object.fromEntries(
+    Array.from({ length: 250 }, (_, i) => [String((i + 1) * 10), { action: 'accept', description: i % 100 === 99 ? 'every hundredth' : 'x' }]),
+  )
+  RULES['70'] = { action: 'drop', source: { address: '192.0.2.7' } }
+  // Looking for roles in such a long table takes seconds.
+  const tableRows = () => [...document.querySelectorAll('tbody tr')]
+  const numbers = () => tableRows().map((row) => row.querySelector('td')?.textContent)
+  const filterBy = (text: string) =>
+    fireEvent.change(screen.getByPlaceholderText(/^Part of a number/), { target: { value: text } })
+  const clickLabel = (label: string) => fireEvent.click(screen.getByLabelText(label))
+
+  async function openLong() {
+    load({ ipv4: { forward: { filter: { rule: RULES } } } })
+    show('ipv4/base/forward')
+    await waitFor(() => expect(numbers()).toHaveLength(200))
+  }
+
+  it('shows a part, and moves a rule across its edge', async () => {
+    await openLong()
+    expect(screen.getByText('Only the first 200 of 250 are shown. Use the filter to find the others.')).toBeInTheDocument()
+    clickLabel(`Move down ${FORWARD_RULE} 2000`)
+    expect(queuedOps().slice(0, 2)).toEqual([
+      { op: 'delete', path: rulePath('2000') },
+      { op: 'set', path: rulePath('2015', 'action'), value: 'accept' },
+    ])
+    expect(numbers().slice(-2)).toEqual(['1990', '2010'])
+  })
+
+  it('moves by one place in the whole list with a filter, and says so', async () => {
+    await openLong()
+    expect(screen.queryByText(/that the filter hides/)).not.toBeInTheDocument()
+    filterBy('hundredth')
+    expect(numbers()).toEqual(['1000', '2000'])
+    expect(screen.getByText(/one place in the whole list, also past rules that the filter hides/)).toBeInTheDocument()
+    clickLabel(`Move up ${FORWARD_RULE} 2000`)
+    expect(queuedOps()[1]).toEqual({ op: 'set', path: rulePath('1985', 'action'), value: 'accept' })
+    expect(numbers()).toEqual(['1000', '1985'])
+  })
+
+  it('drops a dragged rule at the place that the other one has in the whole list', async () => {
+    await openLong()
+    filterBy('hundredth')
+    const [first, second] = tableRows()
+    const dataTransfer = { setData: () => {}, setDragImage: () => {} }
+    fireEvent.dragStart(second.querySelector('[draggable]')!, { dataTransfer })
+    fireEvent.drop(first, { dataTransfer })
+    expect(queuedOps()[1]).toEqual({ op: 'set', path: rulePath('995', 'action'), value: 'accept' })
+  })
+
+  it('finds rules by what they match', async () => {
+    await openLong()
+    filterBy('192.0.2')
+    expect(numbers()).toEqual(['70'])
+    filterBy('nothing like this')
+    expect(screen.getByText('Nothing matches the filter.')).toBeInTheDocument()
   })
 })
 

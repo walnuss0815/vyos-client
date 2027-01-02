@@ -7,7 +7,8 @@ import { MASK_PLACEHOLDER } from '../lib/masking'
 import { MAX_RULE_NUMBER, newRuleNumbers, renumberOps, type NewRuleNumber } from '../lib/ruleOrder'
 import { queueChanges } from '../store/pendingChanges'
 import CheckField from './CheckField'
-import DataTable, { type Column } from './DataTable'
+import type { Column } from './DataTable'
+import FilteredTable from './FilteredTable'
 import FormDrawer from './FormDrawer'
 import TextField from './TextField'
 
@@ -138,10 +139,12 @@ function RenumberForm({ lock: { path, rules }, rules: target, warning, danger, o
             <TextField label="Step" inputMode="numeric" value={step} onChange={setStep} error={stepError()} />
           </SimpleGrid>
           {isValid && (
-            <DataTable
+            <FilteredTable
               rows={changes}
               rowKey={({ rule }) => rule.number}
               columns={columns}
+              filterBy={({ rule, number }) => [rule.number, number, asString(child(rule.raw, 'description')) ?? '']}
+              filterPlaceholder="Part of a number or description"
               empty="All rules already have these numbers."
             />
           )}

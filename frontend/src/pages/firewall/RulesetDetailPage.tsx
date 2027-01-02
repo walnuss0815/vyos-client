@@ -1,4 +1,5 @@
 import { Alert, Badge } from '@mantine/core'
+import { useMemo } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import CommitProblems from '../../components/CommitProblems'
 import EntryPage from '../../components/EntryPage'
@@ -67,10 +68,17 @@ function RulesetPage({ rulesetRef }: { rulesetRef: RulesetRef }) {
     ruleset.kind === kind && ruleset.family === family && ruleset.id === id
   const ruleset = rulesets.find(isThis)
   const { committed } = node((firewall) => ({ ruleset: parseRulesetRows(firewall).find(isThis) }), rulesetPath(rulesetRef))
-  const users = kind === 'custom' ? rulesetUsers(after, rulesetRef) : []
-  const guards = guardsRouter(after, rulesetRef)
   const { app, loading } = useAppConnection()
-  const untracked = untrackedStates(after, rulesetRef)
+  // With thousands of rules, this is too slow for each render.
+  const { users, guards, untracked, problems } = useMemo(() => {
+    const ref = { family, kind, id }
+    return {
+      users: kind === 'custom' ? rulesetUsers(after, ref) : [],
+      guards: guardsRouter(after, ref),
+      untracked: untrackedStates(after, ref),
+      problems: [...conntrackProblems(after, ref), ...targetProblems(after, ref), ...missingGroupProblems(after, ref)],
+    }
+  }, [after, family, kind, id])
   // VyOS always has the base chains, so there is only something to restore.
   const hasOwnNode = kind === 'custom' || ruleset?.queued === 'deleted'
 
@@ -93,13 +101,7 @@ function RulesetPage({ rulesetRef }: { rulesetRef: RulesetRef }) {
       >
         {(row) => (
           <>
-            <CommitProblems
-              problems={[
-                ...conntrackProblems(after, rulesetRef),
-                ...targetProblems(after, rulesetRef),
-                ...missingGroupProblems(after, rulesetRef),
-              ]}
-            />
+            <CommitProblems problems={problems} />
             {guards && (
               <Alert color="yellow" mb="md" py="xs">
                 {describeAccess(rulesetRef)} If you drop by default, or delete, disable, change or move a rule, you can

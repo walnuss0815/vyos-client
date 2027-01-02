@@ -6,7 +6,8 @@ import { isEthernetInterface } from '../lib/interfaceType'
 import { compareNames, compareNumbers, compareStrings } from '../lib/sortable'
 import type { InterfaceLink, NetworkInterface } from '../lib/vyosApi'
 import { useLiveChartsStore } from '../store/liveCharts'
-import DataTable, { type Column } from './DataTable'
+import type { Column } from './DataTable'
+import FilteredTable from './FilteredTable'
 import InfoTooltip from './InfoTooltip'
 
 interface InterfacesTableProps {
@@ -89,10 +90,12 @@ export default function InterfacesTable({ interfaces, links, linksLoading }: Int
   ]
 
   return (
-    <DataTable
+    <FilteredTable
       rows={interfaces}
       rowKey={(iface) => iface.name}
       columns={columns}
+      filterBy={({ name, mac, description, addresses }) => [name, mac ?? '', description ?? '', ...addresses.map(({ address }) => address)]}
+      filterPlaceholder="Part of a name, MAC address, address or description"
       empty="No interfaces found."
     />
   )

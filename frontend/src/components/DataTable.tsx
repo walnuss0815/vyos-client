@@ -47,9 +47,8 @@ interface DataTableProps<T> {
   /** Shows only the first rows in the chosen order, because thousands of
    * rows make the page unusable. Tell the user about it. */
   limit?: number
-  /** Attributes of a row, for example to drop something on it. `index` is its
-   * place in the table. */
-  rowProps?: (index: number) => TableTrProps
+  /** Attributes of a row, for example to drop something on it. */
+  rowProps?: (row: Queued<T>) => TableTrProps
 }
 
 /** A table that moves the columns after the name below it when they don't fit
@@ -107,11 +106,11 @@ export default function DataTable<T>({
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
-          {sorted.slice(0, limit).map((row, index) => (
+          {sorted.slice(0, limit).map((row) => (
             <Table.Tr
               key={rowKey(row)}
               c={row.queued === 'deleted' ? 'dimmed' : undefined}
-              {...(isProbe ? undefined : rowProps?.(index))}
+              {...(isProbe ? undefined : rowProps?.(row))}
             >
               {fixed.map((column) => (
                 <ValueCell key={column.label} column={column} row={row} />

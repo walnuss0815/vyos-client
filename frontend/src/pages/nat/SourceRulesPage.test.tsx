@@ -329,6 +329,19 @@ it('does not offer new numbers while a rule is changed or there is none', async 
   expect(renumber()).not.toBeInTheDocument()
 })
 
+it('shows a part of many rules, and finds the others', async () => {
+  const rule = Object.fromEntries(
+    Array.from({ length: 250 }, (_, i) => [String(i + 1), { 'outbound-interface': { name: i === 240 ? 'eth9' : 'eth0' }, translation: { address: 'masquerade' } }]),
+  )
+  server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { source: { rule } } })))
+  renderWithProviders(<SourceRulesPage />)
+  await screen.findAllByText('masquerade')
+  expect(screen.getAllByRole('row')).toHaveLength(201)
+  await fill(screen.getByRole('searchbox', { name: 'Filter' }), 'eth9')
+  expect(screen.getAllByRole('row')).toHaveLength(2)
+  expect(screen.getByRole('button', { name: /^Edit .* 241$/ })).toBeInTheDocument()
+})
+
 describe('renumbering many rules', () => {
   const warning = /can take longer than the app waits/
   const rules = (count: number, number: (index: number) => number) =>

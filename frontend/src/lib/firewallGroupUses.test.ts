@@ -37,6 +37,16 @@ describe('parseFirewallGroupUses', () => {
     ])
   })
 
+  // It took 5 seconds when each use was compared with all others.
+  it('copes with thousands of rules, and names each use once', () => {
+    const uses = { ...from({ 'address-group': 'A', 'port-group': 'P' }), destination: { group: { 'address-group': 'A' } } }
+    const rules = { rule: Object.fromEntries(Array.from({ length: 10_000 }, (_, i) => [String(i + 1), uses])) }
+    const start = performance.now()
+    const found = parseFirewallGroupUses({ firewall: { ipv4: { forward: { filter: rules } } } })
+    expect(performance.now() - start).toBeLessThan(2000)
+    expect(found).toHaveLength(20_000)
+  })
+
   it('keeps the groups of both families apart', () => {
     const uses = from({ 'address-group': 'A', 'port-group': 'P' })
     const config = {
