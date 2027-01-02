@@ -9,6 +9,7 @@
 #   e2e/dev-vm.sh start                      # router + app, free ports
 #   e2e/dev-vm.sh test firewall nat          # specs whose path matches
 #   e2e/dev-vm.sh cmd 'sudo sensors'         # a shell command on the router
+#   e2e/dev-vm.sh start --installed          # installed to a disk of its own, see below
 #   e2e/dev-vm.sh start --second             # a second router, see below
 #   e2e/dev-vm.sh cmd --second 'ip -br a'
 #   e2e/dev-vm.sh status
@@ -31,6 +32,12 @@
 # 192.168.77.2/24 on the second. Start the first router before the second.
 # `start --second` boots the version of the first router, or
 # VYOS_E2E_VERSION_KEY if set.
+#
+# `start --installed` installs the pinned ISO to a sparse disk of 10 GB (about
+# 600 MB is used at first), as the image installer does by default, and boots
+# from it: the router can reboot, keeps its saved configuration and has
+# `add system image`. The disk is in the temporary directory of the router
+# and `stop` removes it. It works with --second too.
 #
 # Requires the same tools as run.sh (curl, minisign, qemu, go, node, make,
 # openssl, python3 - see flake.nix's dev shell). Needs KVM (/dev/kvm).
@@ -66,7 +73,7 @@ router_status() {
   source "$file"
   if kill -0 "$QEMU_PID" 2>/dev/null && { [ -z "$VYOS_CLIENT_PID" ] || kill -0 "$VYOS_CLIENT_PID" 2>/dev/null; }; then
     echo "$name: running: QEMU pid $QEMU_PID${VYOS_CLIENT_PID:+, vyos-client pid $VYOS_CLIENT_PID}"
-    echo "  Version: $VERSION_KEY (see e2e/vyos-versions.env)"
+    echo "  Version: $VERSION_KEY (see e2e/vyos-versions.env)${INSTALLED:+, installed to a disk}"
     [ -n "$VYOS_CLIENT_PID" ] && echo "  UI:  https://localhost:$UI_PORT (login $LOGIN_USER / $LOGIN_PASSWORD)"
     echo "  API: https://localhost:$API_PORT (key $API_KEY)"
     echo "  state file (source this before running specs directly): $file"
@@ -109,11 +116,20 @@ stop() {
 }
 
 start() {
-  local second="" log="$bootstrap_log" lan_options lan_addr lan_mac
+  local second="" installed="" arg log="$bootstrap_log" lan_options lan_addr lan_mac
   # Not local: the trap below runs when the script ends.
   file="$first_state"
-  if [ "${1:-}" = "--second" ]; then
-    second=1
+  for arg in "$@"; do
+    case "$arg" in
+      --second) second=1 ;;
+      --installed) installed=1 ;;
+      *)
+        echo "unknown option: $arg"
+        exit 1
+        ;;
+    esac
+  done
+  if [ -n "$second" ]; then
     file="$second_state"
     log="$second_bootstrap_log"
     if ! router_status "$first_state" "router" > /dev/null; then
@@ -190,6 +206,7 @@ start() {
   # The card of the network between the routers. Its own MAC address,
   # because two cards with the same one can't share a network.
   export VYOS_E2E_LAN_ADDR="$lan_addr"
+  export VYOS_E2E_INSTALLED="$installed"
   vm_boot "$RUN_DIR" "$log" \
     -netdev "socket,id=lan,$lan_options" \
     -device "virtio-net-pci,netdev=lan,mac=$lan_mac"
@@ -210,6 +227,7 @@ VYOS_CLIENT_PID=
 RUN_DIR=$RUN_DIR
 CONSOLE_SOCKET=$CONSOLE_SOCKET
 VERSION_KEY=$VERSION_KEY
+INSTALLED=$installed
 API_PORT=$API_PORT
 UI_PORT=
 API_KEY=$API_KEY
@@ -226,6 +244,7 @@ RUN_DIR=$RUN_DIR
 CONSOLE_SOCKET=$CONSOLE_SOCKET
 LAN_PORT=$LAN_PORT
 VERSION_KEY=$VERSION_KEY
+INSTALLED=$installed
 API_PORT=$API_PORT
 UI_PORT=$UI_PORT
 API_KEY=$API_KEY
@@ -283,7 +302,7 @@ case "${1:-}" in
   test) shift; run_tests "$@" ;;
   cmd) shift; run_cmd "$@" ;;
   *)
-    echo "usage: $0 {start [--second]|stop [--second]|status|test <spec...>|cmd [--second] [command]}" >&2
+    echo "usage: $0 {start [--second] [--installed]|stop [--second]|status|test <spec...>|cmd [--second] [command]}" >&2
     exit 1
     ;;
 esac

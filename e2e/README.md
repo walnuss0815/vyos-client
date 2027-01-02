@@ -534,6 +534,17 @@ e2e/dev-vm.sh stop                     # stops the routers and the app, also aft
   `e2e/.cache/dev-vm-second.env`, which sets `E2E_SECOND_VYOS_API_URL` and
   `E2E_SECOND_VYOS_API_KEY` for `test` (the spec can't open the app of the
   second router).
+- `start --installed` installs the pinned ISO to a sparse disk (10 GB, about 600 MB
+  used at first) of its own and boots from it, with the same setup. Only such a router
+  has `add system image`, survives a reboot (`POST /reboot`) and keeps its saved
+  configuration. Its password for the console is `vyos`. `stop` removes the disk. The
+  file grows with every image that is installed and never shrinks (5 GB after a
+  day of installs), so use one router at a time and stop it when done. To install a
+  second ISO on it, serve the ISOs of `.cache` with `.minisig` files next to them
+  from the host, and use `http://10.0.2.2:<port>/<file>` as the address, which is the
+  host for the router. Don't change its host name: `cmd` looks for the prompt
+  `vyos@vyos`. What the routers do is in
+  [architecture.md](../docs/architecture.md#installing-a-vyos-image-what-the-router-really-does).
 - The routers have two more cards for specs: `eth1` and `eth2` (nothing
   connected) next to `eth0`, which carries the API. Only `dev-vm.sh` adds
   `eth3`.
