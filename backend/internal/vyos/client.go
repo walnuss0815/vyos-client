@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -43,6 +44,9 @@ type Client struct {
 	apiKey     string
 	httpClient *http.Client
 	gate       commitGate
+	// timerDueUntil is set after a change with a timer that VyOS commits in the
+	// background, as Unix time in nanoseconds: nothing shows the timer yet.
+	timerDueUntil atomic.Int64
 }
 
 // New constructs a Client from cfg.

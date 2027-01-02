@@ -8,6 +8,50 @@ import (
 	"time"
 )
 
+// ErrUnconfirmed is returned for a change that wasn't sent, because another one
+// waits for its confirmation.
+var ErrUnconfirmed = errors.New("vyos: another change waits for its confirmation")
+
+// backgroundCommitTime is how long VyOS can take to start the timer after it has
+// answered, if it commits in the background. Measured were about 40 seconds.
+const backgroundCommitTime = 2 * time.Minute
+
+// confirmCheckTimeout is long, because some versions crash if they get a commit
+// while they still read. A var only so tests can shorten it.
+var confirmCheckTimeout = 10 * time.Second
+
+// RefuseUnconfirmed returns ErrUnconfirmed while a commit-confirm is pending, no
+// matter who has started it, and until VyOS has undone it. VyOS accepts other
+// commits meanwhile. But if the time is up, its reboot loses them, and a reload
+// goes back to the newest revision, which then has the unconfirmed change in it.
+//
+// If VyOS can't tell, this returns nil: otherwise, a router that can't show the
+// file could never be changed again.
+func (c *Client) RefuseUnconfirmed(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, confirmCheckTimeout)
+	defer cancel()
+	pending, _ := c.ConfirmPending(ctx)
+	if pending {
+		// From now on, the file tells.
+		c.timerDueUntil.Store(0)
+	}
+	if pending || time.Now().UnixNano() < c.timerDueUntil.Load() {
+		return ErrUnconfirmed
+	}
+	return nil
+}
+
+// commitChange is commit for what must not run while another change waits for its
+// confirmation. It checks that when its turn has come.
+func (c *Client) commitChange(ctx context.Context, endpoint string, change func(context.Context) (string, error)) (string, error) {
+	return c.commit(ctx, endpoint, func(ctx context.Context) (string, error) {
+		if err := c.RefuseUnconfirmed(ctx); err != nil {
+			return "", err
+		}
+		return change(ctx)
+	})
+}
+
 const (
 	timerLogLines   = 3000
 	timerLogTimeout = 3 * time.Second

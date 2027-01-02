@@ -5,6 +5,7 @@ import (
 	"errors"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // Configure applies a batch of set/delete/comment operations to the
@@ -26,7 +27,7 @@ func (c *Client) Configure(ctx context.Context, ops []ConfigOp, confirmTime int)
 		return "", &APIError{StatusCode: 400, Message: "no operations to apply"}
 	}
 
-	return c.commit(ctx, "/configure", func(ctx context.Context) (string, error) {
+	return c.commitChange(ctx, "/configure", func(ctx context.Context) (string, error) {
 		return c.configureRepairing(ctx, ops, confirmTime)
 	})
 }
@@ -54,11 +55,11 @@ func (c *Client) configure(ctx context.Context, ops []ConfigOp, confirmTime int)
 			Value:       ops[0].Value,
 			ConfirmTime: confirmTime,
 		}
-		return c.sendChange(ctx, "/configure", payload)
+		return c.sendChange(ctx, "/configure", payload, confirmTime)
 	}
 
 	payload := configureList{Commands: ops, ConfirmTime: confirmTime}
-	return c.sendChange(ctx, "/configure", payload)
+	return c.sendChange(ctx, "/configure", payload, confirmTime)
 }
 
 // commitNoise is what VyOS says to every commit of some kind: that a timer was
@@ -69,13 +70,18 @@ func (c *Client) configure(ctx context.Context, ops []ConfigOp, confirmTime int)
 var commitNoise = regexp.MustCompile(
 	`(?m)^Initialized commit-confirm; \d+ minutes to confirm before (reload|reboot)$|` +
 		`(?m)^Archiving config\.\.\.\n(?:(?:  \S+: \S+ OK\n)+|(?:  \S+ )+$)|` +
-		`Requested HTTP API server configuration change; commit will be called in the background`)
+		backgroundCommit)
+
+const backgroundCommit = `Requested HTTP API server configuration change; commit will be called in the background`
 
 // sendChange is doConfig for a request with a commit. It returns what VyOS says
 // to it.
-func (c *Client) sendChange(ctx context.Context, endpoint string, payload any) (string, error) {
+func (c *Client) sendChange(ctx context.Context, endpoint string, payload any, confirmTime int) (string, error) {
 	var message string
 	err := c.doConfig(ctx, endpoint, payload, &message)
+	if confirmTime > 0 && strings.Contains(message, backgroundCommit) {
+		c.timerDueUntil.Store(time.Now().Add(backgroundCommitTime).UnixNano())
+	}
 	return strings.TrimSpace(commitNoise.ReplaceAllString(message, "")), err
 }
 

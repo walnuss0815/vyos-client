@@ -1,16 +1,25 @@
+import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { configValue, login, openDrawer, queueDrawer, resetConfig, stopTimer, textField } from './helpers'
+import { commitPendingChanges, configValue, login, openDrawer, queueDrawer, resetConfig, stopTimer, textField } from './helpers'
 
 test.use({ recordOptions: false })
 
 const VRF_NAME = 'E2EKEEP'
 const DOMAIN = ['system', 'domain-name']
+const HOST = ['system', 'static-host-mapping', 'host-name', 'e2e-second']
+
+async function queueNode(page: Page, node: string, value: string): Promise<void> {
+  const drawer = await openDrawer(page, 'Add node')
+  await textField(drawer, 'Node').fill(node)
+  await textField(drawer, 'Value').fill(value)
+  await queueDrawer(drawer)
+}
 
 // Leave nothing behind on the shared VM (see resetConfig).
 test.afterEach(async () => {
   // It would reboot the VM.
   await stopTimer()
-  await resetConfig([['vrf', 'name', VRF_NAME], DOMAIN, ['container', 'name', 'e2e-failing']])
+  await resetConfig([['vrf', 'name', VRF_NAME], DOMAIN, HOST, ['container', 'name', 'e2e-failing']])
 })
 
 /**
@@ -54,15 +63,8 @@ test('goes on with the Safe apply countdown after a page reload', async ({ page 
 test('offers to stop the reboot after a failed commit if the timer runs', async ({ page }) => {
   await login(page)
   await page.goto('/config-tree')
-  for (const [node, value] of [
-    [DOMAIN.join(' '), 'failed.example.com'],
-    ['container name e2e-failing description', 'without an image'],
-  ]) {
-    const drawer = await openDrawer(page, 'Add node')
-    await textField(drawer, 'Node').fill(node)
-    await textField(drawer, 'Value').fill(value)
-    await queueDrawer(drawer)
-  }
+  await queueNode(page, DOMAIN.join(' '), 'failed.example.com')
+  await queueNode(page, 'container name e2e-failing description', 'without an image')
   await page.getByLabel('Safe apply').check()
   await page.getByRole('button', { name: 'Commit', exact: true }).click()
   await expect(page.getByText(/image .* is mandatory/)).toBeVisible({ timeout: 30_000 })
@@ -80,4 +82,34 @@ test('offers to stop the reboot after a failed commit if the timer runs', async 
   await expect(page.getByText('2 changes queued')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Commit', exact: true })).toBeEnabled()
   expect(await configValue(...DOMAIN)).toBe('failed.example.com')
+})
+
+/** VyOS itself accepts the second commit. But if nobody confirms the first one, its
+ * reboot loses both. */
+test('refuses the commit of another user during the countdown', async ({ page, browser }) => {
+  const user = process.env.E2E_UI_ADMIN_USER ?? 'e2elogin'
+  await login(page, user)
+  await page.goto('/config-tree')
+  await queueNode(page, DOMAIN.join(' '), 'first.example.com')
+  await page.getByLabel('Safe apply').check()
+  await page.getByRole('button', { name: 'Commit', exact: true }).click()
+  const keep = page.getByRole('button', { name: 'Keep changes' })
+  await expect(keep).toBeVisible({ timeout: 30_000 })
+
+  const context = await browser.newContext()
+  const second = await context.newPage()
+  await login(second, `${user}2`)
+  await second.goto('/config-tree')
+  await queueNode(second, `${HOST.join(' ')} inet`, '192.0.2.7')
+  await second.getByRole('button', { name: 'Commit', exact: true }).click()
+  await expect(second.getByText(/another change on this router still waits for its confirmation/)).toBeVisible({ timeout: 30_000 })
+  await expect(second.getByText('1 change queued')).toBeVisible()
+  expect(await configValue(...HOST, 'inet')).toBeUndefined()
+
+  await keep.click()
+  await expect(page.getByText(/committed but not saved/)).toBeVisible()
+  await commitPendingChanges(second)
+  expect(await configValue(...DOMAIN)).toBe('first.example.com')
+  expect(await configValue(...HOST, 'inet')).toBe('192.0.2.7')
+  await context.close()
 })

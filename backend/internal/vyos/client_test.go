@@ -149,6 +149,10 @@ func TestConfigure_RepairsSession(t *testing.T) {
 					_, _ = io.WriteString(w, `{"success":true,"data":{"version":"2026.03"}}`)
 					return
 				}
+				if isTimerCheck(r) {
+					_, _ = io.WriteString(w, noTimer)
+					return
+				}
 				var op struct{ Op string }
 				_ = json.Unmarshal([]byte(r.FormValue("data")), &op)
 				ops = append(ops, op.Op)

@@ -683,6 +683,21 @@ describe('PendingChangesBar', () => {
     expect(usePendingChangesStore.getState().changes).toHaveLength(0)
   })
 
+  it('says that the change of someone else waits for its confirmation, and keeps the queue', async () => {
+    const error = 'Nothing was changed, because another change on this router still waits for its confirmation.'
+    server.use(http.post('/api/config/commit', () => HttpResponse.json({ error }, { status: 409 })))
+    usePendingChangesStore
+      .getState()
+      .add({ op: { op: 'set', path: ['system', 'host-name'], value: 'x' }, label: 'host name' })
+    const user = userEvent.setup()
+    renderWithProviders(<PendingChangesBar />)
+    await user.click(screen.getByRole('button', { name: 'Commit' }))
+    expect(await screen.findByText(error)).toBeInTheDocument()
+    expect(screen.getByText('1 change queued')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Commit' })).toBeEnabled()
+    expect(useUnsavedCommitStore.getState().committedChanges).toEqual([])
+  })
+
   it('shows an error message when commit fails', async () => {
     server.use(
       http.post('/api/config/commit', () =>
