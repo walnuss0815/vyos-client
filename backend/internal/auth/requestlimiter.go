@@ -7,7 +7,7 @@ import (
 
 // RequestLimiter throttles a set of expensive, already-authenticated
 // operations (see cmd/vyos-client/serve.go's wiring of one around
-// config commit/commit-confirm/import) to a fixed number of requests
+// config commit/import) to a fixed number of requests
 // per rolling window, per key - typically the authenticated username,
 // since these routes only exist behind auth.RequireSession. Unlike
 // LoginLimiter, there's no exponential backoff here, just a flat cap:
