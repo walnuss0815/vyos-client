@@ -534,8 +534,29 @@ func TestCommit_RejectsOversizedBody(t *testing.T) {
 	}
 	resp := e.doJSON(t, http.MethodPost, "/api/config/commit", commitBody)
 	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusBadRequest {
-		t.Errorf("status = %d, want %d for an oversized request body", resp.StatusCode, http.StatusBadRequest)
+	var body struct{ Error string }
+	_ = json.NewDecoder(resp.Body).Decode(&body)
+	if resp.StatusCode != http.StatusRequestEntityTooLarge || body.Error != "The changes are too large: this app accepts about 2 MB at once. Commit fewer changes at once." {
+		t.Errorf("= %d %q for an oversized request body", resp.StatusCode, body.Error)
+	}
+}
+
+// VyOS accepts about 1 MB for a commit, and says so differently with each
+// version.
+func TestCommit_TooLargeForVyOS(t *testing.T) {
+	e := newTestEnv(t)
+	e.login(t)
+	e.fakeVyOS.Verify = map[string]func(any) string{"system": func(any) string { return "Part exceeded maximum size of 1024KB." }}
+	for _, confirmSeconds := range []int{0, 60} {
+		resp := e.doJSON(t, http.MethodPost, "/api/config/commit", map[string]any{"confirmSeconds": confirmSeconds, "ops": []map[string]any{{
+			"op": "set", "path": []string{"system", "host-name"}, "value": "a",
+		}}})
+		var body struct{ Error string }
+		_ = json.NewDecoder(resp.Body).Decode(&body)
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusRequestEntityTooLarge || body.Error != "The changes are larger than VyOS accepts at once, by default 1 MB. Commit fewer changes at once." {
+			t.Errorf("confirmSeconds %d: %d %q", confirmSeconds, resp.StatusCode, body.Error)
+		}
 	}
 }
 

@@ -158,6 +158,11 @@ func (s *Server) confirmMinutesFromSeconds(w http.ResponseWriter, seconds int) (
 func (s *Server) handleCommit(w http.ResponseWriter, r *http.Request) {
 	var req commitRequest
 	if err := decodeJSON(w, r, &req); err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			writeError(w, http.StatusRequestEntityTooLarge, "The changes are too large: this app accepts about 2 MB at once. Commit fewer changes at once.")
+			return
+		}
 		writeError(w, http.StatusBadRequest, "malformed request")
 		return
 	}
@@ -217,6 +222,11 @@ func (s *Server) handleCommit(w http.ResponseWriter, r *http.Request) {
 	}
 	started := time.Now()
 	message, err := s.VyOS.Configure(r.Context(), ops, confirmMinutes)
+	if vyos.IsTooLarge(err) {
+		s.dropSafeApply(change)
+		writeError(w, http.StatusRequestEntityTooLarge, "The changes are larger than VyOS accepts at once, by default 1 MB. Commit fewer changes at once.")
+		return
+	}
 	if err != nil {
 		s.handleChangeError(w, r, "applying configuration", err, change, confirmMinutes, started)
 		return
