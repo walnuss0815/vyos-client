@@ -8,6 +8,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -289,7 +290,7 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /api/vpn/dmvpn/peers", authed(s.handleDMVPNPeers))
 	mux.Handle("GET /api/vpn/users/{server}", authed(s.handleVPNUsers))
 
-	return requestLogger(s.Logger)(s.countChanges(mux))
+	return requestLogger(s.Logger)(s.countChanges(withReadTimeout(mux)))
 }
 
 // commitRateLimited wraps h with s.CommitLimiter, keyed by the
@@ -324,6 +325,25 @@ func withChangeTimeout(h http.HandlerFunc) http.HandlerFunc {
 		defer cancel()
 		h(w, r.WithContext(ctx))
 	}
+}
+
+// readingPosts are the requests that only read, or sign in, and aren't GET.
+// The others, such as installs, pulls, ping and traceroute, have limits of
+// their own.
+var readingPosts = []string{"/api/auth/login", "/api/diagnostics/connections", "/api/nat/translations"}
+
+// withReadTimeout gives a read one limit for everything that it asks VyOS for,
+// as changeTimeout does for a change. Otherwise several requests in a row, each
+// with up to 30 s, end in a connection that the server closes after 60 s.
+func withReadTimeout(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet || slices.Contains(readingPosts, r.URL.Path) {
+			ctx, cancel := context.WithTimeout(r.Context(), changeTimeout)
+			defer cancel()
+			r = r.WithContext(ctx)
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func requestLogger(logger *slog.Logger) func(http.Handler) http.Handler {

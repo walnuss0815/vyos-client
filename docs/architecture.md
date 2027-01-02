@@ -231,6 +231,10 @@ tabs and users together, in the order of their arrival:
   backend waits for the answer in any case, but the browser's request ends at once.
 - A change and the reads around it share one limit of 55 seconds (`withChangeTimeout`), so
   that the browser gets an answer before the server closes the connection.
+  Every GET, the login and the POSTs that only read (`readingPosts`) have the same
+  limit (`withReadTimeout`), because a read of several requests, each with up to 30
+  seconds, would end in a closed connection. Installs, pulls, ping and traceroute
+  have limits of their own.
 - After 2 minutes, others go on during the commit. By then, VyOS runs it in a process of
   its own.
 
