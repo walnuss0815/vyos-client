@@ -12,7 +12,6 @@ import {
   openDrawer,
   queueDrawer,
   queueSettings,
-  removeService,
   resetConfig,
   serviceSwitch,
   setConfig,
@@ -149,8 +148,9 @@ test('configures the web proxy through real VyOS commits', async ({ page }) => {
   await page.goto('/service/webproxy/url-filter')
   await expect(page.getByText('No times yet.')).toBeVisible()
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
-  await removeService(page, 'Web proxy')
-  await expect(page.getByText(/about half a minute/)).toBeVisible()
+  await page.getByRole('button', { name: 'Remove Web proxy', exact: true }).click()
+  await expect(page.getByRole('dialog')).toContainText('about half a minute')
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click()
   await commitPendingChanges(page, 60_000)
   await page.goto('/service/webproxy/settings')
   await expect(serviceSwitch(page, 'Web proxy')).toContainText('Off')

@@ -78,7 +78,7 @@ test('copies parts to a second router through real VyOS commits', async ({ page 
   await textField(settings, 'Give up after (seconds)').fill('5')
   await settings.getByRole('radio', { name: /\(load\)/ }).check()
   await settings.getByRole('button', { name: 'Choose for a VRRP pair' }).click()
-  await settings.getByRole('button', { name: 'Interfaces' }).click()
+  await settings.getByRole('button', { name: 'Interfaces', exact: true }).click()
   await settings.getByRole('checkbox', { name: 'dummy' }).check()
   await expect(settings.getByText(/the second router gets the same addresses/)).toBeVisible()
   if (canExclude) {
@@ -121,5 +121,5 @@ test('copies parts to a second router through real VyOS commits', async ({ page 
 
   await page.goto('/service/config-sync')
   await expect(settings.getByRole('checkbox', { name: 'firewall' })).toBeChecked()
-  await expect(settings.getByRole('button', { name: 'Interfaces' })).toBeVisible()
+  await expect(settings.getByRole('button', { name: 'Interfaces', exact: true })).toBeVisible()
 })

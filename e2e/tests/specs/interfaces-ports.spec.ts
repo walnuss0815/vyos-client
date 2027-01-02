@@ -112,7 +112,7 @@ test('carries the VLANs of bridge ports through real VyOS commits', async ({ pag
   await expect(tableRow(card, /^eth1/)).toContainText(/Access port\s*80\s*priority 10, BPDU guard/)
   await expect(card).not.toContainText('No member carries')
   drawer = await openDrawer(page, 'Edit bridge br8')
-  member = drawer.getByRole('group', { name: /^member/ }).filter({ hasText: 'Trunk' })
+  member = drawer.getByRole('group', { name: /^member/ }).filter({ hasText: '90-95' })
   await textField(member, 'Untagged VLAN').fill('90')
   await expect(drawer.getByRole('alert')).toContainText('The addresses of the bridge itself are in VLAN 1.')
   await member.getByRole('checkbox', { name: 'Isolated' }).uncheck()

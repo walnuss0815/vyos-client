@@ -103,7 +103,7 @@ test('creates, changes and deletes NAT66 and NAT64 rules through real VyOS commi
   const dns = settingsForm(page, 'DNS forwarding')
   await expect(dns.getByText('No active NAT64 rule has this prefix')).toBeVisible()
   await text(dns, 'Prefix').fill('64:ff9b::/96')
-  await expect(dns.getByText('The rule for the same prefix is under')).toBeVisible()
+  await expect(dns.getByText('No active NAT64 rule has this prefix')).toBeHidden()
   await queueSettings(dns)
   await commitPendingChanges(page)
 

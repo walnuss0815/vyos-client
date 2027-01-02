@@ -3,7 +3,7 @@ import { login, resetConfig, setConfig, tableRow } from './helpers'
 
 const SUBNET = ['service', 'dhcp-server', 'shared-network-name', 'E2E-SEARCH', 'subnet', '192.0.2.0/24']
 const RESERVATION = [...SUBNET, 'static-mapping', 'searched-host']
-const ACCESS_LIST = ['policy', 'access-list', '177']
+const UPDATE_CHECK = ['system', 'update-check']
 const RULE = ['firewall', 'ipv4', 'name', 'E2E-SEARCH', 'rule', '40']
 
 // Leave nothing behind on the shared VM (see resetConfig).
@@ -12,7 +12,7 @@ test.afterEach(() =>
     ['service', 'dhcp-server'],
     ['firewall', 'ipv4', 'name', 'E2E-SEARCH'],
     ['interfaces', 'dummy', 'dum77'],
-    ACCESS_LIST,
+    UPDATE_CHECK,
   ]),
 )
 
@@ -20,7 +20,7 @@ test('finds a rule, an interface and a reservation, and opens them', async ({ pa
   // VyOS needs an interface with an address in one of the subnets.
   await setConfig([
     ['interfaces', 'dummy', 'dum77', 'address', '192.0.2.1/24'],
-    [...ACCESS_LIST, 'description', 'Search target'],
+    [...UPDATE_CHECK, 'url', 'https://updates.example.com/search-target.json'],
     [...RULE, 'action', 'accept'],
     [...RULE, 'description', 'Media server for guests'],
     [...SUBNET, 'subnet-id', '1'],
@@ -55,10 +55,10 @@ test('finds a rule, an interface and a reservation, and opens them', async ({ pa
   await expect(page.getByText('192.0.2.0/24').first()).toBeVisible()
 
   // Without a page of its own.
-  await search('177 target')
+  await search('system update-check')
   await field.press('Enter')
-  await expect(page.getByRole('button', { name: '177', expanded: true })).toBeInViewport()
-  await expect(page.getByText('Search target')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'update-check', expanded: true })).toBeInViewport()
+  await expect(page.getByText('https://updates.example.com/search-target.json')).toBeVisible()
 
   // The key of the API is in the configuration.
   await search(process.env.E2E_VYOS_API_KEY!)
