@@ -19,7 +19,7 @@ import TextField from '../../components/TextField'
 import VrfField from '../../components/VrfField'
 import { useServiceConfig } from '../../hooks/useServiceConfig'
 import { child } from '../../lib/configTree'
-import { descriptionError, newNameError, numberError } from '../../lib/fieldChecks'
+import { descriptionError, hiddenLoginError, newNameError, numberError } from '../../lib/fieldChecks'
 import type { Queued } from '../../lib/queuedRows'
 import {
   BLANK_DYNAMIC_DNS,
@@ -261,7 +261,7 @@ function EntryForm({ entry, entries, onClose }: EntryFormProps) {
                     required={!!values.webSkip.trim()}
                     placeholder="automatic"
                     {...field('webUrl')}
-                    error={webUrlError(values, submitted)}
+                    error={hiddenLoginError(values.webUrl, entry?.webUrl) ?? webUrlError(values, submitted)}
                     hint="It has to answer with the address that the request came from."
                   />
                   <TextField

@@ -115,6 +115,19 @@ describe('SystemUpdates', () => {
   })
 })
 
+it('keeps the hidden login of the address when something else changes', async () => {
+  load({ url: 'https://••••••••@example.com/version.json' })
+  renderWithProviders(<ImagesPage />)
+  expect(await screen.findByLabelText('Update address')).toHaveValue('')
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Check automatically' }))
+  await click('Queue changes')
+  expect(queuedOps()).toEqual([{ op: 'set', path: [...PATH, 'auto-check'] }])
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Update source' }), 'Stream')
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Update source' }), 'Own address')
+  await click('Queue changes')
+  expect(queuedOps()).toHaveLength(1)
+})
+
 describe('the source of the update file', () => {
   const ROLLING = 'https://raw.githubusercontent.com/vyos/vyos-nightly-build/current/version.json'
   const STREAM = 'https://raw.githubusercontent.com/walnuss0815/vyos-client/main/vyos-stream/version.json'

@@ -313,7 +313,7 @@ function ForwardingForm({ config, onClose }: { config: QueuedNode<DnsForwardingC
                 />
               </Stack>
             </Fieldset>
-            <DnsForwardingOptions {...form} />
+            <DnsForwardingOptions {...form} savedZones={config.zones} />
           </Stack>
         )
       }}

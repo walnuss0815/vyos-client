@@ -1,8 +1,7 @@
 import { fieldOps } from './configOps'
-import { hostAddressError, ipv4Error, portError, prefixError, quotesError } from './fieldChecks'
+import { hiddenLoginError, hostAddressError, ipv4Error, portError, prefixError, quotesError } from './fieldChecks'
 import { groupPath } from './firewallParse'
 import { GROUP_MEMBER_LEAF, isDynamicType, type FirewallGroup, type GroupType } from './firewallTypes'
-import { MASK_PLACEHOLDER } from './masking'
 import type { ConfigOp } from './vyosApi'
 
 export type GroupValues = Omit<FirewallGroup, 'type' | 'name'>
@@ -61,9 +60,8 @@ export function includeError(
 
 export function urlError(input: string): string | undefined {
   const url = input.trim()
-  if (url.includes(MASK_PLACEHOLDER)) return 'Enter the user name and password again, or remove them with the @.'
   if (url && !/^https?:\/\/./i.test(url)) return 'Enter an address like https://example.com/list.txt.'
-  return quotesError(url)
+  return hiddenLoginError(url) ?? quotesError(url)
 }
 
 const UNIT_SECONDS: Record<string, number> = { s: 1, m: 60, h: 3600, d: 86400, w: 604800 }

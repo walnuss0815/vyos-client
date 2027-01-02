@@ -2920,7 +2920,7 @@ func TestQosShaperStatus_MissingInterfaceReturns400(t *testing.T) {
 func TestQosShaperStatus_RejectsInvalidInterfaceName(t *testing.T) {
 	e := newTestEnv(t)
 	e.login(t)
-	for _, name := range []string{"eth0 foo", "eth0;ls", "a/b", strings.Repeat("a", 33)} {
+	for _, name := range []string{"eth0 foo", "eth0;ls", "a/b", "-eth0", "--help", strings.Repeat("a", 33)} {
 		before := len(e.fakeVyOS.Requests)
 		resp := e.doJSON(t, http.MethodGet, "/api/qos/shaper-status?interface="+url.QueryEscape(name), nil)
 		_ = resp.Body.Close()

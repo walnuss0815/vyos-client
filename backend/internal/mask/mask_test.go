@@ -291,7 +291,9 @@ func TestIsMaskedPath_SensitivePaths(t *testing.T) {
 		"nhrp tunnel tun0 authentication":                          true,
 		"system config-management commit-archive location":         true,
 		"firewall group remote-group BLOCK url":                    true,
-		"system update-check url":                                  false,
+		"system update-check url":                                  true,
+		"system proxy url":                                         true,
+		"service web proxy url":                                    false,
 		"protocols ospf area 0 authentication":                     false,
 		"interfaces tunnel tun0 authentication":                    false,
 		"tunnel tun0 authentication":                               false,
@@ -636,6 +638,10 @@ func TestMonitoringAndSyncSecretsAreMasked(t *testing.T) {
 		telegraf + "loki url":                                         "http://bob:hunter2@192.0.2.1",
 		telegraf + "influxdb url":                                     "http://bob:hunter2@192.0.2.1",
 		"service config-sync secondary key":                           "hunter2",
+		"system update-check url":                                     "https://bob:hunter2@192.0.2.1/version.json",
+		"system proxy url":                                            "http://bob:hunter2@192.0.2.1",
+		"service dns dynamic name home address web url":               "https://bob:hunter2@192.0.2.1/ip",
+		"service dns forwarding zone-cache example.org source url":    "https://bob:hunter2@192.0.2.1/zone",
 	} {
 		words := strings.Fields(path)
 		var tree any = value

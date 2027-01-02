@@ -1,4 +1,5 @@
 import { ipv4ToInt } from './ipv4'
+import { MASK_PLACEHOLDER } from './masking'
 import type { Queued } from './queuedRows'
 
 // Checks for the text of a form field. They return the error to show, or
@@ -150,6 +151,13 @@ export function descriptionError(input: string): string | undefined {
   // VyOS counts bytes, so an umlaut counts twice.
   if (new TextEncoder().encode(input.trim()).length > 255) return 'Enter at most 255 characters.'
   if (input.includes("'")) return "Leave out the single quote (')."
+}
+
+/** For an address whose login is hidden. The form may only keep it unchanged,
+ * because nobody knows the login here: `saved` is the address as it was. */
+export function hiddenLoginError(input: string, saved = ''): string | undefined {
+  if (input.includes(MASK_PLACEHOLDER) && input.trim() !== saved)
+    return 'Enter the user name and password again, or remove them with the @.'
 }
 
 /** VyOS doesn't accept quotes in any value. */

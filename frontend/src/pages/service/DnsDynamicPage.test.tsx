@@ -120,6 +120,25 @@ describe('DnsDynamicPage', () => {
     ])
   })
 
+  it('keeps the hidden login of a website when something else changes', async () => {
+    const url = 'https://••••••••@example.com/ip'
+    const own = { protocol: 'nsupdate', address: { web: { url } }, 'host-name': 'a.example.org', server: 'ns1', key: 'x' }
+    load({ dns: { dynamic: { name: { own } } } })
+    renderWithProviders(<DnsDynamicPage />)
+    await screen.findByText('a.example.org')
+    await click('Edit dynamic DNS own')
+    expect(field('Website')).toHaveValue(url)
+    await fill(field('Server'), 'ns2')
+    await queueDrawer()
+    expect(queuedOps()).toEqual([{ op: 'set', path: [...PATH, 'name', 'own', 'server'], value: 'ns2' }])
+
+    await click('Edit dynamic DNS own')
+    await fill(field('Website'), `${url}/b`)
+    await queueDrawer()
+    expect(field('Website')).toHaveAccessibleDescription(/^Enter the user name and password again/)
+    expect(queuedOps()).toHaveLength(1)
+  })
+
   it('deletes an entry and changes the settings', async () => {
     await open()
     await click('Delete dynamic DNS own')

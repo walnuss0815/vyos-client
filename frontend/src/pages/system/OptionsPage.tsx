@@ -58,7 +58,7 @@ function Options({ options }: { options: QueuedNode<SystemOptions> }) {
         <Stack gap="sm">
           <GeneralFields {...form} />
           <FailureFields {...form} />
-          <ConnectionFields {...form} />
+          <ConnectionFields {...form} saved={options} />
           <ConsoleFields {...form} committedConsoles={options.committed.consoleDevices.map(({ name }) => name)} />
           <LogFields {...form} />
           <PerformanceFields {...form} />
@@ -216,11 +216,11 @@ function FailureFields({ values, update, hasField }: Form) {
   )
 }
 
-function ConnectionFields({ values, update, hasField }: Form) {
+function ConnectionFields({ values, update, hasField, saved }: Form & { saved: SystemOptions }) {
   const field = fieldOf({ values, update, hasField })
   const { proxyUrl, proxyPort, proxyUsername, proxyPassword, httpAddress, httpInterface, sshAddress, sshInterface, isSet } =
     values
-  const errors = proxyErrors(values)
+  const errors = proxyErrors(values, saved.proxyUrl)
   return (
     <OptionGroup
       legend="Connections of the router itself"

@@ -180,6 +180,23 @@ describe('DnsForwardingPage', () => {
     ])
   })
 
+  it('keeps the hidden login of a zone when something else changes', async () => {
+    const url = 'https://••••••••@example.org/zone'
+    const required = { 'listen-address': '192.0.2.1', 'allow-from': '192.0.2.0/24' }
+    load({ dns: { forwarding: { ...required, 'zone-cache': { 'example.org': { source: { url } } } } } })
+    renderWithProviders(<DnsForwardingPage />)
+    expect(await screen.findByRole('textbox', { name: 'From a web address' })).toHaveValue(url)
+    await fill(field('Largest size in MB'), '5')
+    await click('Queue changes')
+    const size = { op: 'set', path: [...PATH, 'zone-cache', 'example.org', 'options', 'max-zone-size'], value: '5' }
+    expect(queuedOps()).toEqual([size])
+
+    await fill(field('From a web address'), `${url}/b`)
+    await click('Queue changes')
+    expect(field('From a web address')).toHaveAccessibleDescription(/^Enter the user name and password again/)
+    expect(queuedOps()).toEqual([size])
+  })
+
   it('shows how full the cache is', async () => {
     server.use(
       http.get('/api/service/dns/forwarding/status', () =>

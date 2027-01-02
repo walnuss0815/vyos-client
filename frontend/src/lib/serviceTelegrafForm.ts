@@ -1,8 +1,7 @@
 import { entryOps, fieldOps, readEntries, readFields, type FieldPaths, type Secret } from './configOps'
 import { asString, child, childEntries } from './configTree'
 import { isSecretName, type NameValueFormValues } from './containerForm'
-import { quotesError } from './fieldChecks'
-import { MASK_PLACEHOLDER } from './masking'
+import { hiddenLoginError, quotesError } from './fieldChecks'
 import type { ConfigOp } from './vyosApi'
 
 export const telegrafPath = (...rest: string[]) => ['service', 'monitoring', 'telegraf', ...rest]
@@ -313,9 +312,8 @@ export function frrMetricsProblem(
 
 export function webAddressError(input: string): string | undefined {
   const url = input.trim()
-  if (url.includes(MASK_PLACEHOLDER)) return 'Enter the user name and password again, or remove them with the @.'
   if (url && !/^https?:\/\/[^/\s]+\S*$/i.test(url)) return 'Enter an address like https://metrics.example.com.'
-  return quotesError(url)
+  return hiddenLoginError(url) ?? quotesError(url)
 }
 
 /** For an address that VyOS puts a port behind. `path` tells whether there
