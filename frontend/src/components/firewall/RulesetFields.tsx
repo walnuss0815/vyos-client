@@ -48,8 +48,8 @@ export default function RulesetFields({ rulesetRef, guardsRouter, committed, ...
           labels={{
             ...ACTION_LABELS,
             reject: `${ACTION_LABELS.reject}${family === 'bridge' && isCustom ? ' (input and prerouting only)' : ''}`,
-            return: 'return: go back to where the ruleset was used',
-            continue: 'continue: go back to where the ruleset was used',
+            return: 'return: back to where it was used',
+            continue: 'continue: back to where it was used',
           }}
           hint={`What happens to traffic that no rule matches.${family === 'bridge' ? ' drop also discards ARP, so accept that in a rule.' : ''}`}
         />

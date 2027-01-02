@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { setSessionGenerationGetter, setUnauthorizedHandler } from '../lib/api'
+import { setPageUser, setSessionGenerationGetter, setUnauthorizedHandler } from '../lib/api'
 import * as api from '../lib/vyosApi'
 import { useAppUpdateStore } from './appUpdate'
 import { useCommitMessagesStore } from './commitMessages'
@@ -57,6 +57,10 @@ interface SessionState {
    * reads this to show "Your session expired" instead of a bare
    * login form. Cleared on the next successful login. */
   sessionExpired: boolean
+  /** Set when somebody else has signed in with this browser, in another tab.
+   * The cookies are theirs, so this tab stops, but keeps what `lastUser` has
+   * queued: LoginPage.tsx asks how to go on. */
+  otherUser: boolean
   /** Set by logout: the next login starts on the dashboard instead of
    * the page that was open. */
   signedOut: boolean
@@ -64,7 +68,9 @@ interface SessionState {
    * "authenticated" session (checkSession's first successful probe,
    * or a successful login) - see handleUnauthorized for why. */
   generation: number
-  checkSession: () => Promise<void>
+  /** If somebody else is signed in, it only drops what the last user has queued
+   * with `goOnAsOther`. Otherwise it sets `otherUser`. */
+  checkSession: (goOnAsOther?: boolean) => Promise<void>
   /** Resolves to whether someone else used this tab before. */
   login: (username: string, password: string, otpCode?: string) => Promise<boolean>
   logout: () => Promise<void>
@@ -88,6 +94,12 @@ interface SessionState {
 export const useSessionStore = create<SessionState>((set, get) => {
   setUnauthorizedHandler((requestGeneration) => get().handleUnauthorized(requestGeneration))
   setSessionGenerationGetter(() => get().generation)
+  setPageUser(
+    () => get().lastUser,
+    (requestGeneration) => {
+      if (requestGeneration === get().generation) set({ user: null, status: 'anonymous', otherUser: true })
+    },
+  )
 
   return {
     user: null,
@@ -95,20 +107,29 @@ export const useSessionStore = create<SessionState>((set, get) => {
     lastUser: null,
     status: 'unknown',
     sessionExpired: false,
+    otherUser: false,
     signedOut: false,
     generation: 0,
 
-    checkSession: async () => {
+    checkSession: async (goOnAsOther = false) => {
       try {
         const res = await api.getSession()
         // The cookie is shared between tabs, so a reload can find
-        // another user signed in.
+        // another user signed in. Ask before that drops queued changes.
+        const last = get().lastUser ?? sessionStorage.getItem(LAST_USER_KEY)
+        if (!goOnAsOther && last !== null && last !== res.user && usePendingChangesStore.getState().changes.length > 0) {
+          set({ user: null, lastUser: last, status: 'anonymous', otherUser: true })
+          return
+        }
         rememberUser(get().lastUser, res.user)
         set((state) => ({
           user: res.user,
           staticLogin: res.staticLogin ?? false,
           lastUser: res.user,
           status: 'authenticated',
+          sessionExpired: false,
+          otherUser: false,
+          signedOut: false,
           generation: state.generation + 1,
         }))
       } catch {
@@ -127,6 +148,7 @@ export const useSessionStore = create<SessionState>((set, get) => {
         lastUser: res.user,
         status: 'authenticated',
         sessionExpired: false,
+        otherUser: false,
         signedOut: false,
         generation: state.generation + 1,
       }))

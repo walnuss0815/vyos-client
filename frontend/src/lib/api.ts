@@ -5,6 +5,8 @@
  * - Attaches the CSRF header (read from the non-HttpOnly CSRF cookie)
  *   on every mutating request, matching the backend's double-submit
  *   CSRF check (see backend/internal/auth/middleware.go).
+ * - Says which user the page shows, so that the backend refuses requests of
+ *   a tab in which somebody else has signed in from another tab.
  * - Throws ApiError with the server's message on non-2xx responses, so
  *   callers can show it directly (VyOS's own commit-validation errors
  *   are meaningful to end users).
@@ -17,6 +19,7 @@ const CSRF_HEADER_NAME = 'X-CSRF-Token'
 // If the connection dies, browsers send a request again by themselves. The backend runs a change only once for
 // each ID, see backend/internal/api/once.go.
 const REQUEST_ID_HEADER = 'Idempotency-Key'
+const PAGE_USER_HEADER = 'X-Page-User'
 
 // Paths where a 401 means "wrong credentials" (login) or "not logged
 // in yet, expected on first load" (the initial session probe) rather
@@ -24,11 +27,13 @@ const REQUEST_ID_HEADER = 'Idempotency-Key'
 // below must not fire for these, since LoginPage.tsx already handles
 // login's 401 locally, and firing it for the initial checkSession()
 // probe would show a bogus "session expired" message to someone who
-// was never logged in.
-const UNAUTHORIZED_HANDLER_EXEMPT_PATHS = ['/api/auth/login', '/api/auth/session']
+// was never logged in. Both also ask who the user is, so they name none.
+const SESSION_PATHS = ['/api/auth/login', '/api/auth/session']
 
 let unauthorizedHandler: ((requestGeneration: number) => void) | null = null
 let sessionGenerationGetter: () => number = () => 0
+let pageUserGetter: () => string | null = () => null
+let otherUserHandler: ((requestGeneration: number) => void) | null = null
 
 /**
  * Registers a single global callback invoked whenever any apiRequest
@@ -63,6 +68,15 @@ export function setSessionGenerationGetter(getter: () => number): void {
   sessionGenerationGetter = getter
 }
 
+/** Registers where to find the user that the page shows, or showed until the
+ * session ended, because an action can still be running then, and what to do once
+ * the backend refuses a request because somebody else has signed in. The handler
+ * gets the generation like that of setUnauthorizedHandler. */
+export function setPageUser(getter: () => string | null, onOtherUser: (requestGeneration: number) => void): void {
+  pageUserGetter = getter
+  otherUserHandler = onOtherUser
+}
+
 /** VyOS will undo a change although it failed, or can do so if it isn't
  * `certain`. */
 export interface PendingUndo {
@@ -78,6 +92,8 @@ export class ApiError extends Error {
   /** The password was right, but the user also needs a one-time code. The
    * message says if the one that was sent was wrong or already used. */
   otpRequired = false
+  /** Nothing was done, because somebody else has signed in with this browser. */
+  otherUser = false
 
   constructor(status: number, message: string, undo?: PendingUndo) {
     super(message)
@@ -114,6 +130,8 @@ function buildUrl(path: string, query?: Record<string, string | undefined>): str
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const method = options.method ?? (options.body ? 'POST' : 'GET')
   const headers: Record<string, string> = {}
+  const pageUser = SESSION_PATHS.includes(path) ? null : pageUserGetter()
+  if (pageUser !== null) headers[PAGE_USER_HEADER] = encodeURIComponent(pageUser)
 
   if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json'
@@ -156,13 +174,15 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       payload && typeof payload === 'object' && 'error' in payload
         ? String((payload as { error: unknown }).error)
         : `request failed with status ${response.status}`
-    if (response.status === 401 && !UNAUTHORIZED_HANDLER_EXEMPT_PATHS.includes(path)) {
+    if (response.status === 401 && !SESSION_PATHS.includes(path)) {
       unauthorizedHandler?.(requestGeneration)
     }
     const error = new ApiError(response.status, message, payload?.undo)
     // The app itself always sends JSON.
     error.fromProxy = payload === undefined && [502, 503, 504].includes(response.status)
     error.otpRequired = payload?.otpRequired === true
+    error.otherUser = payload?.otherUser === true
+    if (error.otherUser) otherUserHandler?.(requestGeneration)
     throw error
   }
 

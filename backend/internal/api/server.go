@@ -150,7 +150,7 @@ func (s *Server) Routes() http.Handler {
 	// Authenticated (session cookie required); state-changing methods
 	// additionally require a matching CSRF token.
 	authed := func(h http.HandlerFunc) http.Handler {
-		return auth.RequireSession(s.Sessions, s.CookiesSecure)(noteUser(auth.RequireCSRF(s.countChanges(h))))
+		return auth.RequireSession(s.Sessions, s.CookiesSecure)(auth.RequirePageUser(noteUser(auth.RequireCSRF(s.countChanges(h)))))
 	}
 	// Same as authed, plus a per-user rate limit (s.CommitLimiter) -
 	// used only for the routes that trigger a real VyOS commit

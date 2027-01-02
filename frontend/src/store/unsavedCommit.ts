@@ -81,9 +81,20 @@ function storedChanges(owner: string | null, adoptUnowned = false): PendingChang
   }
 }
 
+/** What is stored, if it is the list of somebody other than `owner`. */
+function storedByOther(owner: string | null): string | null {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY)
+    const storedOwner = JSON.parse(stored ?? 'null')?.state?.owner ?? null
+    return storedOwner !== null && storedOwner !== owner ? stored : null
+  } catch {
+    return null
+  }
+}
+
 export const useUnsavedCommitStore = create<UnsavedCommitState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       committedChanges: [],
       owner: null,
       // Other tabs commit, save and sign in too, so what is stored decides, by
@@ -108,7 +119,12 @@ export const useUnsavedCommitStore = create<UnsavedCommitState>()(
           const fromOtherTabs = storedChanges(state.owner).filter((c) => !known.has(c.id))
           return { committedChanges: [...fromOtherTabs, ...state.committedChanges, ...changes] }
         }),
-      markSaved: () => set({ committedChanges: [] }),
+      markSaved: () => {
+        // Somebody else can have signed in in another tab: their list stays.
+        const others = storedByOther(get().owner)
+        set({ committedChanges: [] })
+        if (others !== null) localStorage.setItem(STORAGE_KEY, others)
+      },
     }),
     {
       name: STORAGE_KEY,

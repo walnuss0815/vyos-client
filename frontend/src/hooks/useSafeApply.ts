@@ -180,7 +180,7 @@ export function useCommitConfirm(inCommitBar = false) {
       try {
         await confirmCommit()
       } catch (error) {
-        if (!(error instanceof ApiError && error.status === 409)) throw error
+        if (!(error instanceof ApiError && error.status === 409 && !error.otherUser)) throw error
         stopped = false
       }
       useConfirmWindowStore.getState().close()

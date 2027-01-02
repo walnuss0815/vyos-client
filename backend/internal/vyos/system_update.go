@@ -44,6 +44,9 @@ func (c *Client) CheckSystemUpdate(ctx context.Context) (*SystemUpdate, error) {
 	}
 
 	if match := updateHTTPErrorPattern.FindStringSubmatch(out); match != nil {
+		if match[1] == "404" {
+			return nil, updateError("There is no file at the update address (HTTP error 404). Check the address, or try again later.")
+		}
 		return nil, updateError("The update address answered with the HTTP error " + match[1] + ".")
 	}
 	if updateNoAnswerPattern.MatchString(out) {

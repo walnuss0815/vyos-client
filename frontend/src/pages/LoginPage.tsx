@@ -8,11 +8,16 @@ import { ApiError, requestErrorText } from '../lib/api'
 import { DEFAULT_DOCUMENT_TITLE } from '../lib/constants'
 import { passwordCheckMessage } from '../lib/loginErrors'
 import { loginTarget } from '../lib/loginTarget'
+import { usePendingChangesStore } from '../store/pendingChanges'
 import { useSessionStore } from '../store/session'
 
 export default function LoginPage() {
   const login = useSessionStore((s) => s.login)
   const sessionExpired = useSessionStore((s) => s.sessionExpired)
+  const otherUser = useSessionStore((s) => s.otherUser)
+  const lastUser = useSessionStore((s) => s.lastUser)
+  const checkSession = useSessionStore((s) => s.checkSession)
+  const queued = usePendingChangesStore((s) => s.changes.length)
   const navigate = useNavigate()
   const { state } = useLocation()
   const queryClient = useQueryClient()
@@ -73,6 +78,19 @@ export default function LoginPage() {
     }
   }
 
+  async function goOnAsOtherUser() {
+    setError(null)
+    setSubmitting(true)
+    await checkSession(true)
+    setSubmitting(false)
+    if (useSessionStore.getState().status === 'authenticated') {
+      queryClient.clear()
+      navigate('/', { replace: true })
+    } else {
+      setError("The other user isn't signed in anymore, or the app doesn't answer. Sign in.")
+    }
+  }
+
   function goBack() {
     setOtpCode(undefined)
     setPassword('')
@@ -93,7 +111,22 @@ export default function LoginPage() {
           </Text>
         </div>
 
-        {sessionExpired && (
+        {otherUser && (
+          <Alert color="yellow" mb="md" py="xs">
+            <Stack gap="xs" align="flex-start">
+              <Text size="sm">
+                Somebody else has signed in with this browser.{' '}
+                {lastUser === null ? 'Sign in' : `Sign in as ${lastUser} to go on here`}, or go on as the other user.
+                {queued > 0 &&
+                  ` The ${queued === 1 ? 'queued change is' : `${queued} queued changes are`} only kept if you sign in as ${lastUser}.`}
+              </Text>
+              <BusyButton variant="default" size="xs" loading={submitting} onClick={() => void goOnAsOtherUser()}>
+                Go on as the other user
+              </BusyButton>
+            </Stack>
+          </Alert>
+        )}
+        {sessionExpired && !otherUser && (
           <Alert color="blue" mb="md" py="xs">
             Your session expired. Sign in again.
           </Alert>

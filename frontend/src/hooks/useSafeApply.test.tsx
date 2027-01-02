@@ -590,9 +590,12 @@ describe('a change that failed, but that VyOS will undo', () => {
     expect(queued()).toHaveLength(1)
   })
 
-  it('stays open if stopping fails', async () => {
+  it.each([
+    ['fails', 502, {}],
+    ['is refused because somebody else has signed in', 409, { otherUser: true }],
+  ])('stays open if stopping %s', async (_, status, reason) => {
     fail(running)
-    answerStop(502)
+    server.use(http.post('/api/config/commit/confirm', () => HttpResponse.json({ error: 'x', ...reason }, { status })))
     await startCommit()
     await user.click(await stopButton())
     expect(await screen.findByText('x')).toBeInTheDocument()

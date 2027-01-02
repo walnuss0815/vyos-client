@@ -183,6 +183,14 @@ CSRF protection uses the double-submit cookie pattern: a non-HttpOnly
 CSRF cookie whose value must be echoed back in an `X-CSRF-Token` header
 on every mutating request.
 
+All tabs of a browser share these cookies. If somebody else signs in in
+another tab, an old tab would go on with their session, and its changes would
+be logged with their name. So each request of the web UI names the user that
+its page shows (`X-Page-User`), and the backend answers 409 and does nothing if
+that isn't the user of the session. The old tab then shows the login page and
+keeps its queued changes, which only the first user gets back. Requests without
+the header, such as those of scripts, aren't checked.
+
 ## Masking
 
 Config leaves whose name matches
@@ -364,7 +372,8 @@ CAs above it, as far as they are on the router, and its private key.
 - The answer may not be cached, and each download is logged at `Warn` with
   the names of the user and the certificate, never with content.
 - A key with a password stays encrypted. Any other is in the file in plain text.
-- The keys of the CAs are never in the file, and a CA can't be downloaded.
+- The keys of CAs are never in a file. The certificate of a CA isn't secret: PKI > CAs
+  downloads it without a password.
 - The key of an ACME certificate isn't in the configuration of VyOS, so it can't be
   downloaded.
 

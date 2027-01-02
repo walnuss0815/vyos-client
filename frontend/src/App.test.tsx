@@ -4,7 +4,10 @@ import { http, HttpResponse } from 'msw'
 import { useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import App from './App'
+import { apiRequest } from './lib/api'
+import { usePendingChangesStore } from './store/pendingChanges'
 import { useSessionStore } from './store/session'
+import { useUnsavedCommitStore } from './store/unsavedCommit'
 import { server } from './test/mocks/server'
 import { createTestQueryClient, renderWithProviders, routerHas } from './test/testUtils'
 
@@ -27,11 +30,14 @@ const address = () => screen.getByTestId('address').textContent
 
 beforeEach(() => {
   sessionStorage.clear()
+  usePendingChangesStore.setState({ changes: [] })
+  useUnsavedCommitStore.setState({ committedChanges: [] })
   useSessionStore.setState({
     user: 'admin',
     lastUser: 'admin',
     status: 'authenticated',
     sessionExpired: false,
+    otherUser: false,
     signedOut: false,
   })
   server.use(http.get('/api/*', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
@@ -179,6 +185,76 @@ describe('the page after signing in', () => {
     await signIn('bob')
     expect(address()).toBe('/')
     expect(queryClient.getQueryData(['private'])).toBeUndefined()
+  })
+
+  describe('if somebody else has signed in in another tab', () => {
+    const changes = () => usePendingChangesStore.getState().changes
+
+    async function openOldTab() {
+      renderApp('/nat/destination')
+      await screen.findByRole('complementary')
+      act(() => usePendingChangesStore.getState().add({ op: { op: 'set', path: ['a'], value: '1' }, label: 'a' }))
+      server.use(
+        http.post('/api/config/commit', () => HttpResponse.json({ error: 'x', otherUser: true }, { status: 409 })),
+        http.get('/api/auth/session', () => HttpResponse.json({ user: 'bob' })),
+      )
+      await userEvent.click(await screen.findByRole('button', { name: 'Commit' }))
+      expect(await screen.findByText(/Somebody else has signed in with this browser/)).toHaveTextContent(
+        'Sign in as admin to go on here, or go on as the other user. The queued change is only kept if you sign in as admin.',
+      )
+      expect(changes()).toHaveLength(1)
+    }
+
+    it('is the last one, with the queue, for the same user', async () => {
+      await openOldTab()
+      await signIn()
+      expect(address()).toBe('/nat/destination')
+      expect(changes()).toHaveLength(1)
+    })
+
+    it('is the dashboard, without the queue, for the other user', async () => {
+      await openOldTab()
+      await userEvent.click(screen.getByRole('button', { name: 'Go on as the other user' }))
+      await screen.findByRole('complementary')
+      expect(address()).toBe('/')
+      expect(useSessionStore.getState().user).toBe('bob')
+      expect(changes()).toHaveLength(0)
+    })
+
+    // The backend compares the header with the cookies, which are bob's by then.
+    it('sends the rest of a running action for the same user', async () => {
+      const saves: (string | null)[] = []
+      const refuse = () => HttpResponse.json({ error: 'x', otherUser: true }, { status: 409 })
+      server.use(
+        http.post('/api/config/commit', async () => {
+          server.use(http.get('/api/interfaces', refuse))
+          await expect(apiRequest('/api/interfaces')).rejects.toThrow()
+          return HttpResponse.json({ pendingConfirm: false })
+        }),
+        http.post('/api/config/save', ({ request }) => {
+          saves.push(request.headers.get('X-Page-User'))
+          return refuse()
+        }),
+      )
+      renderApp('/nat/destination')
+      await screen.findByRole('complementary')
+      act(() => usePendingChangesStore.getState().add({ op: { op: 'set', path: ['a'], value: '1' }, label: 'a' }))
+      const safeApply = await screen.findByRole('checkbox', { name: /safe apply/i })
+      if ((safeApply as HTMLInputElement).checked) await userEvent.click(safeApply)
+      await userEvent.click(screen.getByRole('button', { name: 'Commit & Save' }))
+
+      await waitFor(() => expect(saves).toEqual(['admin']))
+      expect(useSessionStore.getState()).toMatchObject({ status: 'anonymous', otherUser: true })
+      expect(useUnsavedCommitStore.getState().committedChanges).toHaveLength(1)
+    })
+
+    it('stays the login page if nobody is signed in anymore', async () => {
+      await openOldTab()
+      server.use(http.get('/api/auth/session', () => HttpResponse.json({ error: 'x' }, { status: 401 })))
+      await userEvent.click(screen.getByRole('button', { name: 'Go on as the other user' }))
+      expect(await screen.findByText(/isn't signed in anymore/)).toBeInTheDocument()
+      expect(changes()).toHaveLength(1)
+    })
   })
 
   it('is the dashboard after signing out', async () => {
