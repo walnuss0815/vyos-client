@@ -11,7 +11,8 @@ import LoadState from '../LoadState'
 interface UpdateCheckProps {
   /** What the button for the offered version says. */
   label?: string
-  onInstall: (url: string, version: string) => void
+  /** Without it, there is no such button. */
+  onInstall?: (url: string, version: string) => void
 }
 
 /** Asks for the version that VyOS offers. */
@@ -62,7 +63,7 @@ export default function UpdateCheck({ label = 'Install this version', onInstall 
             <BusyButton variant="default" loading={isFetching} onClick={() => void refetch()}>
               {error ? 'Try again' : 'Check for updates'}
             </BusyButton>
-            {data?.url && !error && !isSame && (
+            {onInstall && data?.url && !error && !isSame && (
               <BusyButton onClick={() => onInstall(data.url ?? '', data.offered)}>{label}</BusyButton>
             )}
           </Group>

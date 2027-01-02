@@ -40,7 +40,7 @@ export interface UpdateTarget {
 interface UpdatePrepareProps {
   target: UpdateTarget
   images: SystemImage[]
-  running: string | undefined
+  running: string
   /** Why the last install has failed. */
   problem?: string
   /** Starts the install, after everything here is done. */
@@ -50,7 +50,7 @@ interface UpdatePrepareProps {
 
 /** What has to be settled before the install. Nothing here changes what the
  * next reboot starts. */
-export default function UpdatePrepare({ target, images, running = '', problem, onInstall, onCancel }: UpdatePrepareProps) {
+export default function UpdatePrepare({ target, images, running, problem, onInstall, onCancel }: UpdatePrepareProps) {
   const queryClient = useQueryClient()
   const markSaved = useUnsavedCommitStore((s) => s.markSaved)
   const { blockedReason } = useCommitConfirm(true)
@@ -61,7 +61,7 @@ export default function UpdatePrepare({ target, images, running = '', problem, o
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const { minutes, loaded, isError, canBeSet } = useUpgradeFailureMinutes()
-  const { data: changes } = useQuery({ ...systemImageChangesQuery(running), enabled: running !== '' })
+  const { data: changes } = useQuery(systemImageChangesQuery(running))
   const isUnsaved = changes?.unsavedChanges === true
   // VyOS can't install the same version twice.
   const version = address === known.address ? known.version : undefined
@@ -95,7 +95,7 @@ export default function UpdatePrepare({ target, images, running = '', problem, o
   async function install() {
     // Again, because saving the way back would also save what somebody else has
     // committed in the meantime.
-    if (running && (await queryClient.fetchQuery({ ...systemImageChangesQuery(running), staleTime: 0 })).unsavedChanges) {
+    if ((await queryClient.fetchQuery({ ...systemImageChangesQuery(running), staleTime: 0 })).unsavedChanges) {
       setError(UNSAVED)
       return
     }

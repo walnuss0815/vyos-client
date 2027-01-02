@@ -136,7 +136,7 @@ export default function VyosUpdate({ images, install, refused, onRefused }: Vyos
             ))}
           </Stack>
         )}
-        {step === 2 && target && (
+        {step === 2 && target && running && (
           <UpdatePrepare
             target={target}
             images={images}
