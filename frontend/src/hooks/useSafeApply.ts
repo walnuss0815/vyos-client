@@ -5,6 +5,7 @@ import { ApiError, canHaveWorked, isLostAnswer } from '../lib/api'
 import { DEFAULT_CONFIRM_SECONDS, lostAnswerText, MAX_CONFIRM_SECONDS, MIN_CONFIRM_SECONDS, UNDO_SECONDS } from '../lib/safeApply'
 import { confirmCommit, type CommitResponse } from '../lib/vyosApi'
 import { useConfirmWindowStore, type ConfirmWindow } from '../store/confirmWindow'
+import { MAX_COMMIT_MS, useLostChangeStore } from '../store/lostChange'
 import { watchUser } from '../store/session'
 import { recordCommitted, useUnsavedCommitStore } from '../store/unsavedCommit'
 import { withCommitMessage } from '../store/withCommitMessage'
@@ -119,6 +120,7 @@ export function useCommitConfirm(inCommitBar = false) {
       const say = (state: 'waiting' | 'lost', after: number) =>
         setTimeout(() => setUnanswered(lostAnswerText(sentAt, requestedSeconds ?? 0, state)), after)
       const timers = requestedSeconds ? [say('waiting', WAITING_AFTER_MS), say('lost', LOST_AFTER_MS)] : []
+      const until = Date.now() + MAX_COMMIT_MS
       const open = (opened: Omit<ConfirmWindow, 'kind'>) => {
         const { open, abandon } = useConfirmWindowStore.getState()
         if (isSameUser()) open({ ...opened, kind: sent.kind })
@@ -141,7 +143,11 @@ export function useCommitConfirm(inCommitBar = false) {
         }
       } catch (error) {
         if (!(error instanceof ApiError) || !error.undo) {
-          if (canHaveWorked(error)) invalidateConfigQueries(queryClient)
+          if (canHaveWorked(error)) {
+            invalidateConfigQueries(queryClient)
+            // The queue still shows a commit, see PendingChangesBar.
+            if (sent.kind !== 'commit') useLostChangeStore.getState().wait({ until, changes: [] })
+          }
           if (!requestedSeconds || !isLostAnswer(error)) throw error
           const lost = new ApiError(0, lostAnswerText(sentAt, requestedSeconds, 'failed'))
           lost.fromProxy = true

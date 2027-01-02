@@ -20,6 +20,8 @@ interface WaitUntilOptions<T> {
   check: () => Promise<T | undefined>
   onDone: (result: T) => void
   giveUpAfterMs: number
+  /** The time between two checks. The first one comes sooner. */
+  pollMs?: number
   /** Gets the error of the last check, if it had one. */
   onTooLate: (error: unknown) => void
   /** After each check without any answer of the app. */
@@ -27,15 +29,16 @@ interface WaitUntilOptions<T> {
 }
 
 /** Looks again and again while the app or the router restarts. Starts again
- * with another `key`. */
+ * with another `key`, and does nothing while it is null. */
 export function useWaitUntil<T>(key: unknown, options: WaitUntilOptions<T>) {
   const check = useEffectEvent(options.check)
   const done = useEffectEvent(options.onDone)
   const tooLate = useEffectEvent(options.onTooLate)
   const unreachable = useEffectEvent(() => options.onUnreachable?.())
-  const { giveUpAfterMs } = options
+  const { giveUpAfterMs, pollMs = POLL_MS } = options
 
   useEffect(() => {
+    if (key === null) return
     // Not the time of the restart: a login or a certificate that has to be
     // accepted can take the user a while.
     const started = Date.now()
@@ -59,7 +62,7 @@ export function useWaitUntil<T>(key: unknown, options: WaitUntilOptions<T>) {
         tooLate(error)
         return
       }
-      timer = setTimeout(() => void poll(), POLL_MS)
+      timer = setTimeout(() => void poll(), pollMs)
       if (error !== undefined && !(error instanceof ApiError)) unreachable()
     }
 
@@ -68,5 +71,5 @@ export function useWaitUntil<T>(key: unknown, options: WaitUntilOptions<T>) {
       stopped = true
       clearTimeout(timer)
     }
-  }, [key, giveUpAfterMs])
+  }, [key, giveUpAfterMs, pollMs])
 }
