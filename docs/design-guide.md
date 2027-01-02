@@ -104,7 +104,8 @@ sources, then the list of servers, then "Settings".
 - A page is at most 1536 px wide. The same width on every page, so the
   layout does not jump when you change tabs.
 - A form is at most 976 px wide.
-- A line of text is at most about 80 characters.
+- A line of text is at most about 80 characters, and the box of a warning is
+  only as wide as that.
 
 ## Tables
 

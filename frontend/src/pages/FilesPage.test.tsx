@@ -69,6 +69,29 @@ describe('FilesPage', () => {
     expect(screen.getByRole('link', { name: 'scripts/' })).toBeInTheDocument()
   })
 
+  it('shows where a link points, after a space', async () => {
+    server.use(
+      http.get('/api/files', () =>
+        HttpResponse.json({
+          path: '/config',
+          isDirectory: true,
+          entries: [
+            {
+              name: 'latest',
+              isDir: false,
+              linkTarget: '/config/v2',
+              permissions: 'lrwxrwxrwx',
+              size: '9',
+              modified: 'Jan  1 00:00',
+            },
+          ],
+        }),
+      ),
+    )
+    renderFiles()
+    expect((await screen.findByRole('link', { name: 'latest' })).closest('td')).toHaveTextContent('latest → /config/v2')
+  })
+
   it('shows a placeholder for an empty directory', async () => {
     server.use(
       http.get('/api/files', () => HttpResponse.json({ path: '/config', isDirectory: true, entries: [] })),

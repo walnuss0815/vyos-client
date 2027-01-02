@@ -114,6 +114,9 @@ export default function CgnatPage() {
     names.length > 0
       ? `Used by rule ${new Intl.ListFormat('en').format(names)}. VyOS rejects the commit until nothing uses it.`
       : undefined
+  // Also for a pool that no rule uses: deleting it is a change below `pool` too.
+  const deleteWarning = (names: string[]) =>
+    usedBy(names) ?? (cgnat.committed.enabled ? 'VyOS ends all connections of the customers.' : undefined)
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load NAT configuration.">
@@ -215,7 +218,7 @@ export default function CgnatPage() {
                 { label: 'Addresses', render: ({ ranges }) => ranges.join(', ') || 'none', mono: true },
                 { label: 'Customers', render: ({ ranges }) => String(addressCount(ranges)) },
               ]}
-              warning={(pool) => usedBy(kept.rules.filter((rule) => rule.customers === pool.name).map(({ name }) => name))}
+              warning={(pool) => deleteWarning(kept.rules.filter((rule) => rule.customers === pool.name).map(({ name }) => name))}
               form={(pool, onClose) => (
                 <EntryDrawer
                   noun="customer pool"
@@ -262,7 +265,9 @@ export default function CgnatPage() {
                 },
                 { label: 'Room for', render: (pool) => `${capacityOf(pool)} customers` },
               ]}
-              warning={(pool) => usedBy(kept.rules.filter((rule) => rule.publicPool === pool.name).map(({ name }) => name))}
+              warning={(pool) =>
+                deleteWarning(kept.rules.filter((rule) => rule.publicPool === pool.name).map(({ name }) => name))
+              }
               form={(pool, onClose) => (
                 <EntryDrawer
                   noun="public pool"

@@ -123,6 +123,16 @@ it('asks before a pool in use is deleted, and logs on request', async () => {
   expect(queuedOps()).toEqual([{ op: 'set', path: cgnat('log-allocation') }])
 })
 
+it('says that deleting a pool that no rule uses cuts the customers off', async () => {
+  loadNat({
+    cgnat: { ...CGNAT, pool: { ...CGNAT.pool, internal: { ...CGNAT.pool.internal, spare: { range: '100.65.0.0/24' } } } },
+  })
+  renderWithProviders(<CgnatPage />)
+  const dialog = await openDrawer('Delete CGNAT customer pool spare')
+  expect(dialog.getByText('VyOS ends all connections of the customers.')).toBeInTheDocument()
+  expect(dialog.queryByText(/used by rule/i)).not.toBeInTheDocument()
+})
+
 it('warns about source rules for the same customers', async () => {
   loadNat({
     cgnat: CGNAT,
