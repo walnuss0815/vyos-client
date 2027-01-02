@@ -31,6 +31,11 @@ func newSlowVyOS(t *testing.T, version string) (*slowVyOS, *vyos.Client) {
 	t.Helper()
 	s := &slowVyOS{version: version, released: map[string]chan struct{}{}}
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// A save asks for this inside of its turn, so nothing has to wait for it.
+		if strings.Contains(r.FormValue("data"), "commit-confirm.timer") {
+			_, _ = fmt.Fprint(w, `{"success":true,"data":"File or directory x not found.\n"}`)
+			return
+		}
 		// Like VyOS, it goes on if the client goes away.
 		name := r.URL.Path
 		if strings.Contains(r.FormValue("data"), `"confirm"`) {

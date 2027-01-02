@@ -14,6 +14,9 @@ import "net/http"
 // authenticated session itself is the security boundary; the extra
 // confirmation step exists purely to catch an accidental click.
 func (s *Server) handleReboot(w http.ResponseWriter, r *http.Request) {
+	if s.refuseDuringImageInstall(w) {
+		return
+	}
 	if err := s.VyOS.Reboot(r.Context(), []string{"now"}); err != nil {
 		s.handleVyOSError(w, "rebooting system", err)
 		return
@@ -26,9 +29,23 @@ func (s *Server) handleReboot(w http.ResponseWriter, r *http.Request) {
 // frontend-only confirmation model (poweroff's stronger
 // type-the-hostname confirmation lives entirely in the UI).
 func (s *Server) handlePoweroff(w http.ResponseWriter, r *http.Request) {
+	if s.refuseDuringImageInstall(w) {
+		return
+	}
 	if err := s.VyOS.Poweroff(r.Context(), []string{"now"}); err != nil {
 		s.handleVyOSError(w, "powering off system", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// refuseDuringImageInstall answers with a 409 while VyOS installs an image, and
+// returns true. An installer that hangs never ends, and a reboot is the way out.
+func (s *Server) refuseDuringImageInstall(w http.ResponseWriter) bool {
+	install := s.lastImageInstall()
+	if install == nil || !install.Running || install.Error != "" {
+		return false
+	}
+	writeError(w, http.StatusConflict, "An image of VyOS is being installed. Wait until the install is finished.")
+	return true
 }

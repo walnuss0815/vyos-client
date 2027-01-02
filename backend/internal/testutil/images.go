@@ -235,9 +235,17 @@ func (f *FakeVyOS) reboot() {
 	f.archiveBy("vyos-boot-config-loader")
 }
 
+const confirmTimerFile = "/run/systemd/transient/commit-confirm.timer"
+
 // showImages answers what "show" says about images, the installer and the files
 // that belong to them.
 func (f *FakeVyOS) showImages(key string) (string, bool) {
+	if key == "file "+confirmTimerFile {
+		if !f.PendingConfirm {
+			return "File or directory " + confirmTimerFile + " not found.\n", true
+		}
+		return textFile(confirmTimerFile, "[Timer]\nOnActiveSec=2min\nRemainAfterElapse=no\n"), true
+	}
 	if f.images == nil {
 		if key == "file /config/config.boot" && f.SavedConfig != nil {
 			return textFile("/config/config.boot", configText(f.SavedConfig, "")), true
@@ -289,8 +297,6 @@ func (f *FakeVyOS) showImages(key string) (string, bool) {
 		return textFile(path, configText(f.SavedConfig, f.runningImage)), true
 	case path == "/tmp/vyos-config-status":
 		return textFile(path, map[bool]string{false: "0\n", true: "1\n"}[f.LoadIncomplete]), true
-	case path == "/run/systemd/transient/commit-confirm.timer" && f.PendingConfirm:
-		return textFile(path, "[Timer]\nOnActiveSec=2min\nRemainAfterElapse=no\n"), true
 	case path == "/config":
 		listing := f.ShowOutputs[key]
 		if listing == "" {
