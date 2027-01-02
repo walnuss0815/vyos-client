@@ -106,7 +106,10 @@ function currentGroup(): string {
   return group
 }
 
-/** The state with one more change.
+const pathOf = ({ op }: NewChange) => op.path.join(' ')
+const isDeletion = ({ op }: NewChange) => op.op === 'delete' && op.value === undefined
+
+/** The state with more changes.
  *
  * Append-only apart from two narrow cases. A blanket "one entry
  * per path" dedup would be actively wrong for VyOS's multi-value
@@ -126,46 +129,46 @@ function currentGroup(): string {
  * given possibly-conflicting queued ops" should look at the LAST
  * matching entry, not just whether one exists - see
  * latestPendingOp/hasPendingSet above. */
-function withChange(state: PendingChangesState, change: NewChange): PendingChangesState {
-  const { op } = change
-  const prev = state.changes.at(-1)?.op
-  if (
-    prev &&
-    prev.op === op.op &&
-    prev.value === op.value &&
-    prev.path.join(' ') === op.path.join(' ')
-  ) {
-    return state
-  }
-  if (op.op === 'set' && op.value === undefined) {
-    const target = op.path.join(' ')
-    const i = state.changes.findLastIndex((c) => c.op.path.join(' ') === target)
-    const latest = state.changes[i]?.op
-    if (latest?.op === 'delete' && latest.value === undefined) {
-      return { ...state, changes: state.changes.filter((_, j) => j !== i) }
+function withChanges(state: PendingChangesState, added: NewChange[]): Partial<PendingChangesState> {
+  const changes = [...state.changes]
+  // Searching the whole queue for each change is slow if there are thousands.
+  const deleted = new Set(changes.filter(isDeletion).map(pathOf))
+  const entered = new Set<string>()
+  for (const change of added) {
+    const { op } = change
+    const target = pathOf(change)
+    const prev = changes.at(-1)
+    if (prev && prev.op.op === op.op && prev.op.value === op.value && pathOf(prev) === target) continue
+    if (op.op === 'set' && op.value === undefined && deleted.has(target)) {
+      const i = changes.findLastIndex((c) => pathOf(c) === target)
+      if (i !== -1 && isDeletion(changes[i])) {
+        changes.splice(i, 1)
+        continue
+      }
     }
+    changes.push({ ...change, id: randomHex(16), group: currentGroup() })
+    if (isDeletion(change)) deleted.add(target)
+    if (op.value) entered.add(target)
   }
-  const target = op.path.join(' ')
-  return {
-    ...state,
-    changes: [...state.changes, { ...change, id: randomHex(16), group: currentGroup() }],
-    droppedSecretPaths: op.value ? state.droppedSecretPaths.filter((p) => p !== target) : state.droppedSecretPaths,
-  }
+  return { changes, droppedSecretPaths: state.droppedSecretPaths.filter((p) => !entered.has(p)) }
 }
 
 export const usePendingChangesStore = create<PendingChangesState>()(
   persist(
     (set) => ({
       changes: [],
-      add: (change) => set((state) => withChange(state, change)),
-      addAll: (changes) => set((state) => changes.reduce(withChange, state)),
+      add: (change) => set((state) => withChanges(state, [change])),
+      addAll: (changes) => set((state) => withChanges(state, changes)),
       remove: (id) =>
         set((state) => {
           const target = state.changes.find((c) => c.id === id)
           return { changes: state.changes.filter((c) => !target || groupOf(c) !== groupOf(target)) }
         }),
       removeMany: (ids) =>
-        set((state) => ({ changes: state.changes.filter((c) => !ids.includes(c.id)) })),
+        set((state) => {
+          const removed = new Set(ids)
+          return { changes: state.changes.filter((c) => !removed.has(c.id)) }
+        }),
       clear: () => set({ changes: [], droppedSecretPaths: [] }),
       droppedSecretPaths: [],
       dismissDroppedSecrets: () => set({ droppedSecretPaths: [] }),

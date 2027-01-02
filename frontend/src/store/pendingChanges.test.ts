@@ -69,6 +69,34 @@ describe('usePendingChangesStore', () => {
     })
   })
 
+  // It took 16 seconds when each change was compared with the whole queue.
+  it('queues and removes the changes of 2,000 rules at once', () => {
+    const { addAll, removeMany } = usePendingChangesStore.getState()
+    const path = (i: number, ...rest: string[]) => ['nat', 'source', 'rule', String(i), ...rest]
+    const start = performance.now()
+    addAll(Array.from({ length: 2000 }, (_, i) => ({ op: { op: 'delete' as const, path: path(i) }, label: '' })))
+    addAll(
+      Array.from({ length: 16_000 }, (_, i) => ({ op: { op: 'set' as const, path: path(i % 2000, `o${i}`) }, label: '' })),
+    )
+    const { changes } = usePendingChangesStore.getState()
+    expect(changes).toHaveLength(18_000)
+    removeMany(changes.map(({ id }) => id))
+    expect(usePendingChangesStore.getState().changes).toHaveLength(0)
+    expect(performance.now() - start).toBeLessThan(4000)
+  })
+
+  it('compares changes that are queued at once with each other', () => {
+    const change = (op: 'set' | 'delete', value?: string) => ({ op: { op, path: ['a'], value }, label: '' })
+    usePendingChangesStore
+      .getState()
+      .addAll([change('set', '1'), change('set', '1'), change('delete'), change('set'), change('set'), change('delete')])
+    expect(usePendingChangesStore.getState().changes.map(({ op }) => [op.op, op.value])).toEqual([
+      ['set', '1'],
+      ['set', undefined],
+      ['delete', undefined],
+    ])
+  })
+
   it('removes a change by id', () => {
     usePendingChangesStore.getState().add({ op: { op: 'set', path: ['a'], value: '1' }, label: 'a' })
     const id = usePendingChangesStore.getState().changes[0].id

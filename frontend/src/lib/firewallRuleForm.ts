@@ -2,7 +2,7 @@ import { fieldOps, multiValueDiffOps, readFields, type FieldPaths, type Secret }
 import { child, isRecord } from './configTree'
 import { BLANK_MATCH, hasOtherOptions, matchPaths, rulePath, rulesetPath, type RulesetRef } from './firewallParse'
 import type { FirewallRule, MatchFormValues, RuleFamily } from './firewallTypes'
-import { applyOp, get, startsWith } from './queuedRows'
+import { applyOps, get, startsWith } from './queuedRows'
 import { moveRuleOps } from './ruleOrder'
 import type { ConfigOp } from './vyosApi'
 
@@ -591,7 +591,7 @@ function withoutEmptyNodes(raw: unknown, ops: ConfigOp[]): ConfigOp[] {
   return NODES.reduce((ops, node) => {
     const inside = (op: ConfigOp) => startsWith(op.path, node)
     if (!ops.some(inside)) return ops
-    const after = get(ops.reduce(applyOp, raw), node)
+    const after = get(applyOps(raw, ops), node)
     if (!isRecord(after) || Object.keys(after).length > 0) return ops
     return [...ops.filter((op) => !inside(op)), { op: 'delete', path: node }]
   }, ops)
