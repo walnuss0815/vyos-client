@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { commandOf, maskSecrets } from '../lib/describeChanges'
 import { carriesSecret } from '../lib/masking'
+import { randomHex } from '../lib/randomKeys'
 import { changesBelow, changesDeleting, groupOf, type QueuedStatus } from '../lib/queuedRows'
 import type { ConfigOp } from '../lib/vyosApi'
 
@@ -97,7 +98,7 @@ let group: string | null = null
  * from the same user action. */
 function currentGroup(): string {
   if (group === null) {
-    group = crypto.randomUUID()
+    group = randomHex(16)
     queueMicrotask(() => {
       group = null
     })
@@ -147,7 +148,7 @@ function withChange(state: PendingChangesState, change: NewChange): PendingChang
   const target = op.path.join(' ')
   return {
     ...state,
-    changes: [...state.changes, { ...change, id: crypto.randomUUID(), group: currentGroup() }],
+    changes: [...state.changes, { ...change, id: randomHex(16), group: currentGroup() }],
     droppedSecretPaths: op.value ? state.droppedSecretPaths.filter((p) => p !== target) : state.droppedSecretPaths,
   }
 }

@@ -4,6 +4,7 @@ import IconX from '@tabler/icons-react/icons/IconX'
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { onEnter } from '../lib/onEnter'
+import { randomHex } from '../lib/randomKeys'
 import Fieldset from './Fieldset'
 
 interface EntriesFieldProps<E> {
@@ -123,4 +124,4 @@ export default function EntriesField<E extends object>({
   )
 }
 
-const newRow = (isNew: boolean) => ({ id: crypto.randomUUID(), isNew })
+const newRow = (isNew: boolean) => ({ id: randomHex(16), isNew })

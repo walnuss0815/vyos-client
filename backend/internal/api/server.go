@@ -128,7 +128,7 @@ type Server struct {
 	onceResults onceResults
 	// routes has one for each VRF, by name.
 	routes sync.Map
-	info       sharedReading[*vyos.InfoResponse]
+	info   sharedReading[*vyos.InfoResponse]
 	// changes counts the requests of signed-in users that can have changed
 	// something.
 	changes atomic.Uint64
