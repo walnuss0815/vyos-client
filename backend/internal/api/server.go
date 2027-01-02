@@ -128,7 +128,9 @@ type Server struct {
 	onceResults onceResults
 	// routes has one for each VRF, by name.
 	routes sync.Map
-	// changes counts the requests that can have changed something.
+	info       sharedReading[*vyos.InfoResponse]
+	// changes counts the requests of signed-in users that can have changed
+	// something.
 	changes atomic.Uint64
 }
 
@@ -148,7 +150,7 @@ func (s *Server) Routes() http.Handler {
 	// Authenticated (session cookie required); state-changing methods
 	// additionally require a matching CSRF token.
 	authed := func(h http.HandlerFunc) http.Handler {
-		return auth.RequireSession(s.Sessions, s.CookiesSecure)(noteUser(auth.RequireCSRF(h)))
+		return auth.RequireSession(s.Sessions, s.CookiesSecure)(noteUser(auth.RequireCSRF(s.countChanges(h))))
 	}
 	// Same as authed, plus a per-user rate limit (s.CommitLimiter) -
 	// used only for the routes that trigger a real VyOS commit
@@ -290,7 +292,7 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /api/vpn/dmvpn/peers", authed(s.handleDMVPNPeers))
 	mux.Handle("GET /api/vpn/users/{server}", authed(s.handleVPNUsers))
 
-	return requestLogger(s.Logger)(s.countChanges(withReadTimeout(mux)))
+	return requestLogger(s.Logger)(withReadTimeout(mux))
 }
 
 // commitRateLimited wraps h with s.CommitLimiter, keyed by the

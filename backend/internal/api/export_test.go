@@ -37,3 +37,10 @@ func SetImageInstallTimes(poll, answer, restore time.Duration) (reset func()) {
 	imageInstallPoll, maxImageInstallAnswer, maxImageRestore = poll, answer, restore
 	return func() { imageInstallPoll, maxImageInstallAnswer, maxImageRestore = a, b, c }
 }
+
+// SetSystemInfoAge shortens how old the answer of handleSystemInfo may be.
+func SetSystemInfoAge(d time.Duration) (reset func()) {
+	prev := systemInfoAge
+	systemInfoAge = d
+	return func() { systemInfoAge = prev }
+}
