@@ -60,7 +60,7 @@ export default function ImportPage() {
     const imported = wholeConfigChange(`import (${mode})`, `Imported configuration (${mode})`)
     const outcome = await confirm.apply(
       importConfig(content, mode, safeApply.enabled ? safeApply.seconds : undefined),
-      safeApply.seconds,
+      safeApply.enabled ? safeApply.seconds : undefined,
       { kind: 'import', changes: [imported], alsoSave: false },
     )
     if (outcome === 'failed') return
@@ -154,6 +154,11 @@ export default function ImportPage() {
         {confirm.blockedReason && (
           <Alert color="yellow" py="xs">
             {confirm.blockedReason}
+          </Alert>
+        )}
+        {confirm.unanswered && (
+          <Alert color="yellow" py="xs">
+            {confirm.unanswered}
           </Alert>
         )}
         {done && (

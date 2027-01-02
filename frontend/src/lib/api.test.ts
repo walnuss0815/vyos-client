@@ -23,6 +23,31 @@ describe('apiRequest', () => {
     expect(receivedHeader).toBe('my-csrf-token')
   })
 
+  it('gives each change an ID of its own, so that the backend knows a repeat of the browser', async () => {
+    const ids: (string | null)[] = []
+    const record = ({ request }: { request: Request }) => {
+      ids.push(request.headers.get('Idempotency-Key'))
+      return HttpResponse.json({})
+    }
+    server.use(http.post('/api/config/commit', record), http.get('/api/config/tree', record))
+    await apiRequest('/api/config/commit', { body: { ops: [] } })
+    await apiRequest('/api/config/commit', { body: { ops: [] } })
+    await apiRequest('/api/config/tree')
+    expect(ids[0]).toMatch(/^[0-9a-f]{32}$/)
+    expect(ids[1]).toMatch(/^[0-9a-f]{32}$/)
+    expect(ids[1]).not.toBe(ids[0])
+    expect(ids[2]).toBeNull()
+  })
+
+  it('counts the time that an answer has waited for the repeat of a request', async () => {
+    const answer = (body: object, status: number) =>
+      server.use(http.post('/api/config/commit', () => HttpResponse.json(body, { status, headers: { Age: '50' } })))
+    answer({ pendingConfirm: true, confirmSeconds: 60 }, 200)
+    await expect(apiRequest('/api/config/commit', { body: {} })).resolves.toEqual({ pendingConfirm: true, confirmSeconds: 10 })
+    answer({ error: 'x', undo: { seconds: 30, certain: true } }, 422)
+    await expect(apiRequest('/api/config/commit', { body: {} })).rejects.toMatchObject({ undo: { seconds: 0, certain: true } })
+  })
+
   it('does not send a CSRF header on GET requests', async () => {
     let sawHeader = false
     server.use(

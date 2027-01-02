@@ -99,6 +99,40 @@ async function startRollback() {
   await clickRollback()
 }
 
+describe('without an answer', () => {
+  it.each([
+    ['commit', startCommit, '/api/config/commit'],
+    ['import', startImport, '/api/config/import'],
+    ['rollback', startRollback, '/api/config/rollback'],
+  ])('says for a %s that the connection is lost, and when VyOS undoes the change', async (_, start, path) => {
+    let lose = () => {}
+    server.use(http.post(path, () => new Promise<HttpResponse<null>>((resolve) => (lose = () => resolve(HttpResponse.error() as HttpResponse<null>)))))
+    vi.setSystemTime(new Date('2027-01-02T14:00:00'))
+    await start()
+    await advance(20_000)
+    expect(screen.queryByText(/connection to the app/)).not.toBeInTheDocument()
+    await advance(15_000)
+    // The window is 90 seconds, so VyOS counts 2 minutes, and then needs up to one to undo it.
+    const at = new Date('2027-01-02T14:03:00').toLocaleTimeString([], { timeStyle: 'short' })
+    expect(screen.getByText(`There is no answer, so the connection to the app is probably lost. The change may be active. If it is, VyOS undoes it at about ${at}.`)).toBeInTheDocument()
+
+    await advance(200_000)
+    lose()
+    expect(
+      await screen.findByText(`The connection to the app was lost. The change may have been active. If it was, VyOS has undone it at about ${at}.`),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/There is no answer/)).not.toBeInTheDocument()
+  })
+
+  it('says nothing about an undo without Safe apply', async () => {
+    server.use(http.post('/api/config/commit', () => HttpResponse.error()))
+    usePendingChangesStore.getState().add(hostName)
+    renderWithProviders(<PendingChangesBar />)
+    await user.click(screen.getByRole('button', { name: 'Commit' }))
+    expect(await screen.findByText('Failed to apply changes.')).toBeInTheDocument()
+  })
+})
+
 const REBOOT =
   "If you don't confirm, the router reboots with the last saved configuration. Earlier unsaved commits are lost too."
 const RELOAD = "If you don't confirm, VyOS restores the previous configuration without a reboot."

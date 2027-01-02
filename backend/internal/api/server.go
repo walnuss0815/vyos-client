@@ -117,6 +117,8 @@ type Server struct {
 	// The live data that every open tab polls, see sharedReading.
 	interfaces sharedReading[[]vyos.Interface]
 	resources  sharedReading[systemResources]
+	// onceResults has the answers to the last changes, see once.
+	onceResults onceResults
 	// changes counts the requests that can have changed something.
 	changes atomic.Uint64
 }
@@ -151,6 +153,11 @@ func (s *Server) Routes() http.Handler {
 	rateLimited := func(h http.HandlerFunc) http.Handler {
 		return authed(s.commitRateLimited(withChangeTimeout(h)))
 	}
+	// For what must not run twice if the browser sends the request again. The
+	// repeat doesn't count for the limit.
+	onceLimited := func(h http.HandlerFunc) http.Handler {
+		return authed(s.once(s.commitRateLimited(withChangeTimeout(h))))
+	}
 
 	mux.Handle("POST /api/auth/logout", authed(s.handleLogout))
 	mux.Handle("GET /api/auth/session", authed(s.handleSessionInfo))
@@ -159,26 +166,26 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /api/config/set-commands", authed(s.handleGetSetCommands))
 	mux.Handle("GET /api/config/options", authed(s.handleConfigOptions))
 	mux.Handle("POST /api/config/reveal", authed(s.handleReveal))
-	mux.Handle("POST /api/config/commit", rateLimited(s.handleCommit))
-	mux.Handle("POST /api/config/commit/confirm", rateLimited(s.handleCommitConfirm))
-	mux.Handle("POST /api/config/save", authed(s.handleSave))
-	mux.Handle("POST /api/config/rollback", rateLimited(s.handleRollback))
-	mux.Handle("POST /api/config/import", rateLimited(s.handleImportConfig))
+	mux.Handle("POST /api/config/commit", onceLimited(s.handleCommit))
+	mux.Handle("POST /api/config/commit/confirm", onceLimited(s.handleCommitConfirm))
+	mux.Handle("POST /api/config/save", authed(s.once(s.handleSave)))
+	mux.Handle("POST /api/config/rollback", onceLimited(s.handleRollback))
+	mux.Handle("POST /api/config/import", onceLimited(s.handleImportConfig))
 	mux.Handle("POST /api/config/backup", authed(s.handleBackup))
 	mux.Handle("GET /api/config/revisions", authed(s.handleRevisions))
 	mux.Handle("GET /api/config/revisions/{number}/diff", authed(s.handleRevisionDiff))
-	mux.Handle("POST /api/config/revisions/{number}/restore", rateLimited(s.handleRestoreRevision))
+	mux.Handle("POST /api/config/revisions/{number}/restore", onceLimited(s.handleRestoreRevision))
 
 	mux.Handle("GET /api/system/resources", authed(s.handleSystemResources))
 	mux.Handle("GET /api/system/hardware", authed(s.handleHardware))
 	mux.Handle("GET /api/system/sensors", authed(s.handleSensors))
 	mux.Handle("GET /api/system/disks", authed(s.handleDisks))
 	mux.Handle("GET /api/system/connections", authed(s.handleConnections))
-	mux.Handle("POST /api/system/reboot", authed(s.handleReboot))
-	mux.Handle("POST /api/system/poweroff", authed(s.handlePoweroff))
+	mux.Handle("POST /api/system/reboot", authed(s.once(s.handleReboot)))
+	mux.Handle("POST /api/system/poweroff", authed(s.once(s.handlePoweroff)))
 
 	mux.Handle("GET /api/system/images", authed(s.handleSystemImages))
-	mux.Handle("POST /api/system/images", authed(s.handleAddSystemImage))
+	mux.Handle("POST /api/system/images", authed(s.once(s.handleAddSystemImage)))
 	mux.Handle("DELETE /api/system/images", authed(s.handleDeleteSystemImage))
 	mux.Handle("PUT /api/system/images/default", authed(s.handleSetDefaultSystemImage))
 	mux.Handle("POST /api/system/images/check-update", authed(s.handleCheckSystemUpdate))

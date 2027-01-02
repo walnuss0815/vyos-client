@@ -70,7 +70,7 @@ export function RestoreRevisionDialog({ revision, onClose }: RevisionDialogProps
       const restored = wholeConfigChange('restore', `Restored the configuration of ${revision.time}`)
       await confirm.apply(
         restoreRevision(revision, safeApply.enabled ? safeApply.seconds : undefined),
-        safeApply.seconds,
+        safeApply.enabled ? safeApply.seconds : undefined,
         { kind: 'restore', changes: [restored], alsoSave: false },
       )
       // Also if it failed and VyOS will undo it: the dialog would cover the commit bar.
@@ -109,6 +109,7 @@ export function RestoreRevisionDialog({ revision, onClose }: RevisionDialogProps
       }
     >
       <Stack gap="sm">
+        {confirm.unanswered && <Alert color="yellow">{confirm.unanswered}</Alert>}
         {error && <Alert color="red">{error}</Alert>}
         <LoadState loaded={lines !== undefined} isError={isError} error={loadError?.message ?? ''}>
           {lines?.length === 0 && 'There is nothing to restore: all settings are the same as in the current configuration.'}

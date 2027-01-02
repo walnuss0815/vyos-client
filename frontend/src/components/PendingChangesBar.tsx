@@ -331,7 +331,7 @@ export default function PendingChangesBar() {
           committing.map((c) => c.op),
           safeApply ? confirmSeconds : undefined,
         ),
-        confirmSeconds,
+        safeApply ? confirmSeconds : undefined,
         { kind: 'commit', changes: committing, alsoSave },
       )
       // Recorded as unsaved until then, also if saving fails: once its error
@@ -554,6 +554,7 @@ export default function PendingChangesBar() {
           Unsaved changes are lost on reboot. Roll back to discard them and restore the last saved configuration.
         </Text>
         {blocked && <Note color="yellow">{confirm.blockedReason}</Note>}
+        {confirm.unanswered && <Note color="yellow">{confirm.unanswered}</Note>}
         {droppedSecretsNotice}
 
         {expanded && <ChangeList entries={committedEntries} />}
@@ -685,6 +686,7 @@ export default function PendingChangesBar() {
           {invalidQuoteChanges.length === 1 ? 'it' : 'them'} before committing.
         </Note>
       )}
+      {confirm.unanswered && <Note color="yellow">{confirm.unanswered}</Note>}
       {error && <Note color="red">{error}</Note>}
       {droppedSecretsNotice}
 

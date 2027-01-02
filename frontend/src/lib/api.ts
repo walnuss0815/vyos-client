@@ -10,8 +10,13 @@
  *   are meaningful to end users).
  */
 
+import { randomHex } from './randomKeys'
+
 const CSRF_COOKIE_NAME = 'vyos_client_csrf'
 const CSRF_HEADER_NAME = 'X-CSRF-Token'
+// If the connection dies, browsers send a request again by themselves. The backend runs a change only once for
+// each ID, see backend/internal/api/once.go.
+const REQUEST_ID_HEADER = 'Idempotency-Key'
 
 // Paths where a 401 means "wrong credentials" (login) or "not logged
 // in yet, expected on first load" (the initial session probe) rather
@@ -68,7 +73,7 @@ export interface PendingUndo {
 export class ApiError extends Error {
   status: number
   undo?: PendingUndo
-  /** A proxy in front of the app answered, because the app didn't. */
+  /** A proxy in front of the app answered, because the app didn't, or nobody did. */
   fromProxy = false
   /** The password was right, but the user also needs a one-time code. The
    * message says if the one that was sent was wrong or already used. */
@@ -116,6 +121,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   if (method !== 'GET' && method !== 'HEAD') {
     const csrf = readCookie(CSRF_COOKIE_NAME)
     if (csrf) headers[CSRF_HEADER_NAME] = csrf
+    headers[REQUEST_ID_HEADER] = randomHex(16)
   }
 
   // Captured before the request goes out, not when its response comes
@@ -139,6 +145,11 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
   const contentType = response.headers.get('content-type') ?? ''
   const payload = contentType.includes('application/json') ? await response.json() : undefined
+
+  // The answer to a repeat is as old as this: part of the time to confirm a change is over.
+  const age = Number(response.headers.get('age'))
+  if (age > 0 && payload?.confirmSeconds) payload.confirmSeconds = Math.max(0, payload.confirmSeconds - age)
+  if (age > 0 && payload?.undo) payload.undo.seconds = Math.max(0, payload.undo.seconds - age)
 
   if (!response.ok) {
     const message =

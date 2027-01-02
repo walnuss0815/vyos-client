@@ -1,5 +1,5 @@
 /** Random bytes as hexadecimal digits, like VyOS's own commands for MACsec keys
- * and pre-shared keys create them. */
+ * and pre-shared keys create them. Also for IDs: crypto.randomUUID needs HTTPS. */
 export function randomHex(bytes: number): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
