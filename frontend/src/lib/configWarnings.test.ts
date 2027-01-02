@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildConfigWarningFacts, evaluateConfigWarnings, type ConfigWarningInputs } from './configWarnings'
+import { evaluateConfigWarnings, type ConfigWarningInputs } from './configWarnings'
 import type { FirewallRuleset } from './firewallTypes'
 import { entryPages } from './searchEntries'
 import { searchPages } from './searchPages'
@@ -211,28 +211,14 @@ it('links every warning to a page that exists', () => {
       users: [user()],
     }),
   )
-  expect(warnings).toHaveLength(6)
+  expect(warnings.map(({ message, to }) => [message, to])).toEqual([
+    ['Firewall ipv4 input chain\'s default action is "accept" - traffic not matched by any rule is allowed through.', '/firewall/rulesets/ipv4/base/input'],
+    ['Firewall ipv6 forward chain\'s default action is "accept" - traffic not matched by any rule is allowed through.', '/firewall/rulesets/ipv6/base/forward'],
+    ['SSH password authentication is enabled - consider key-only login (service ssh disable-password-authentication).', '/service/ssh'],
+    ['The HTTPS API has no client address restriction configured (service https allow-client address).', '/service/https'],
+    ['SNMP community "public" is a well-known default string.', '/service/snmp'],
+    ['User "alice" has no password and no SSH key configured.', '/system/users'],
+  ])
   const pages = [...searchPages.map(({ to }) => to), ...entryPages]
   expect(warnings.filter(({ to }) => !pages.includes(to))).toEqual([])
-})
-
-describe('buildConfigWarningFacts', () => {
-  it('drops an unset optional field (defaultAction) entirely rather than keeping a JS undefined value', () => {
-    // JSON.stringify omits keys whose value is `undefined` (rather than
-    // emitting `null`) - JMESPath treats a missing key exactly like an
-    // explicit null when evaluating a query (see the "flags an input base
-    // chain with no default-action set" tests above), so this is enough to
-    // normalize the facts object into pure JSON semantics.
-    const facts = buildConfigWarningFacts(inputs({ rulesets: [ruleset({ id: 'input' })] }))
-    const rulesets = facts.rulesets as Array<Record<string, unknown>>
-    expect(Object.hasOwn(rulesets[0], 'defaultAction')).toBe(false)
-  })
-
-  it('adds a precomputed lower-cased nameLower field to each SNMP community', () => {
-    const facts = buildConfigWarningFacts(
-      inputs({ snmp: { ...parseSnmp(undefined), communities: [{ name: 'PubLIc', authorization: '', clients: [], networks: [] }] } }),
-    )
-    const snmp = facts.snmp as { communities: Array<{ name: string; nameLower: string }> }
-    expect(snmp.communities[0]).toEqual({ name: 'PubLIc', authorization: '', clients: [], networks: [], nameLower: 'public' })
-  })
 })

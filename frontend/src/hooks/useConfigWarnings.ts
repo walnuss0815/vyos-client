@@ -6,8 +6,7 @@ import { useQueuedConfig } from './useQueuedConfig'
 import { useServiceConfig } from './useServiceConfig'
 
 /**
- * Runs the data-driven rules in lib/configWarningRules.json (via
- * lib/configWarnings.ts's evaluateConfigWarnings) over three
+ * Runs the checks in lib/configWarnings.ts over three
  * already-independently-fetched config areas (firewall/service/
  * system), for the persistent global banner
  * (components/ConfigWarningsBanner.tsx, wired into Layout.tsx so it's
