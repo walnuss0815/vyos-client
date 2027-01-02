@@ -48,13 +48,16 @@ export function missingGroupProblems(firewall: unknown, ref: RulesetRef): string
  * such as `nat`. */
 export function parseFirewallGroupUses(config: unknown): FirewallGroupUse[] {
   const uses: FirewallGroupUse[] = []
+  const known = new Set<string>()
   const at = (...path: string[]) => path.reduce(child, config)
 
   function add(type: GroupType, value: unknown, user: string, fills?: true) {
     // "!" matches everything but the group.
     const group = asString(value)?.replace(/^!/, '')
-    const isListed = uses.some((use) => use.type === type && use.group === group && use.user === user && use.fills === fills)
-    if (group && !isListed) uses.push({ type, group, user, ...(fills && { fills }) })
+    const key = [type, group, user, fills].join('\n')
+    if (!group || known.has(key)) return
+    known.add(key)
+    uses.push({ type, group, user, ...(fills && { fills }) })
   }
 
   function addRules(node: unknown, family: 'ipv4' | 'ipv6', userOf: (number: string) => string) {
