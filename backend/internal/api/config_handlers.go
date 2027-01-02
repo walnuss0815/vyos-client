@@ -345,11 +345,32 @@ type importRequest struct {
 	ConfirmSeconds int    `json:"confirmSeconds,omitempty"`
 }
 
+var errNoVersions = errors.New("the saved configuration has no version at its end")
+
+// runningVersions returns the comment at the end of the saved configuration, which
+// has the versions of all its parts. They are those of the running VyOS, which
+// converts the file when it starts. Without it, VyOS takes a file for a very old
+// one, and converts it. That fails if it only has some parts, and can change what
+// was written for the running version.
+func (s *Server) runningVersions(ctx context.Context) (string, error) {
+	saved, err := s.VyOS.ShowTextFile(ctx, savedConfigFile)
+	if err != nil && !errors.Is(err, vyos.ErrNoFile) {
+		return "", err
+	}
+	// Nothing else of the file, which has secrets.
+	versions := strings.TrimSpace(configFooterPattern.FindString(saved))
+	if versions == "" {
+		return "", errNoVersions
+	}
+	return "// Warning: Do not remove the following line.\n" + versions + "\n", nil
+}
+
 // handleImportConfig applies an uploaded configuration file. Two
 // modes, both ultimately backed by VyOS's /config-file endpoint (see
 // vyos.Client.ConfigFileMerge/ConfigFileLoad's doc comments for the
 // semantic difference and the "load" lockout risk):
-//   - merge: additive overlay onto the current running config.
+//   - merge: additive overlay onto the current running config. A file without
+//     a version gets the running one, see runningVersions.
 //   - load: full replace of the candidate config - can lock the
 //     caller out of the HTTPS API (and this app) if the uploaded file
 //     doesn't include a working `service https` setup. The frontend
@@ -385,6 +406,22 @@ func (s *Server) handleImportConfig(w http.ResponseWriter, r *http.Request) {
 	confirmMinutes, change, ok := s.confirmMinutesFromSeconds(w, req.ConfirmSeconds)
 	if !ok {
 		return
+	}
+	// A whole configuration should tell, so a replacement goes to VyOS as it is.
+	if req.Mode == "merge" && !strings.Contains(req.Content, "config-version:") {
+		versions, err := s.runningVersions(r.Context())
+		if err != nil {
+			s.dropSafeApply(change)
+		}
+		if errors.Is(err, errNoVersions) {
+			writeError(w, http.StatusConflict, "The file has no version line, and the saved configuration, from which it would get one, has none either. Save the configuration, then try again.")
+			return
+		}
+		if err != nil {
+			s.handleVyOSError(w, "reading the version of the configuration", err)
+			return
+		}
+		req.Content += "\n\n" + versions
 	}
 
 	started := time.Now()

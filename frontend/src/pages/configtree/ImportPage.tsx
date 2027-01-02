@@ -145,6 +145,15 @@ export default function ImportPage() {
           </Stack>
         </Radio.Group>
 
+        {/* The backend adds the version, see runningVersions in config_handlers.go. */}
+        {mode === 'merge' && content.trim() !== '' && !isMasked && !content.includes('config-version:') && (
+          <Alert color="yellow" py="xs">
+            This file has no version line, so it is read as a file for the version of VyOS that runs on this router. If
+            it was written for an older one, VyOS doesn't convert it: settings that have changed since then can fail or
+            be wrong.
+          </Alert>
+        )}
+
         {mode === 'load' && (
           <ReplaceWarning
             action="importing"

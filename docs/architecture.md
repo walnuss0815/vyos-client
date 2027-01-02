@@ -372,6 +372,10 @@ from `show system commit`, and can restore one:
   2026.12, and confirming before that does nothing.
 - VyOS lists a commit with a timer only once it is confirmed. If it is undone,
   the list stays as it was.
+- VyOS takes a file without the version comment at its end for a very old one, and converts
+  it. If the file only has some parts, that fails ("Path [b'interfaces'] doesn't exist"). So a
+  merge of such a file gets the comment of the saved configuration, which has the running
+  version (`runningVersions`), and the page says so. A full replace goes to VyOS as it is.
 - If VyOS rejects a `load` or `merge` of `/config-file`, some releases keep
   the loaded configuration in the session that all API requests share, and the
   next commit would apply it. `vyos.Client` discards it after such an error
