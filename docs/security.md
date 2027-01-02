@@ -103,9 +103,12 @@ will show the shared API key was used, not which person was logged
 into VyOS Client at the time. `vyos-users` mode makes VyOS the source
 of truth for *credentials*, but doesn't fix this. If multiple people
 administer the router through this UI, that's a real limitation to be
-aware of (mitigated somewhat by VyOS Client's own request logging,
-which does log the authenticated username per request, just not
-inside VyOS itself).
+aware of. The log of the container helps a bit: each request that isn't a
+GET is in it with the address it came from and the name of the signed-in
+user, and each login with its result. A failed login only has the name if the
+password was right, because people also type their password into the wrong
+field. Behind a reverse proxy, the address is that of the proxy. What a commit
+changes isn't in this log, and the app keeps no audit log of its own.
 
 ## Session model
 
@@ -147,7 +150,10 @@ app or by any other means) while someone is still signed in under
 that username, their existing browser session keeps working until it
 naturally expires (up to the 12-hour `MaxAbsoluteSessionTTL` above) —
 changing a password does not, by itself, kick out an already-signed-in
-session. Building real-time revocation would mean either a server-side
+session. The same is true if the user is deleted, disabled
+(`disable`) or restricted to operational mode (`operator`): the session keeps
+full access. To lock somebody out at once, also change `SESSION_SECRET` or
+restart the container if it has none. Building real-time revocation would mean either a server-side
 session store (the stateless design's whole reason for existing) or a
 VyOS round-trip on every request (a real latency cost for something
 that's rarely actually needed) — not attempted in this pass. Rotating
@@ -162,7 +168,11 @@ Login attempts are rate-limited per source IP with exponential backoff
 shared credential. IPv6 sources are grouped by their /64, so rotating
 addresses within one prefix shares a single budget. Passwords longer
 than 128 bytes are rejected, and at most two password verifications run
-at the same time.
+at the same time. A login may have 4 KiB, and the headers of any request
+32 KiB, so that many connections can't use up the memory. Users that don't
+exist, are disabled or have a locked password take as long to refuse as a wrong
+password. A hash that somebody has pasted into the configuration and that is
+faster to check than those of VyOS can still be told apart by the time.
 
 Behind a reverse proxy every request arrives from the proxy's address,
 so all clients share one rate-limit bucket and one client's failed
@@ -191,6 +201,12 @@ many other secret-shaped leaves — API keys, RADIUS/TACACS+ shared
 secrets, IPsec pre-shared secrets, WireGuard private keys — **are**
 returned verbatim by `/retrieve`.
 
+The app masks by the path that it has asked VyOS for. VyOS takes a word that
+starts with `-` for an option and then reads another path, so the app never asks
+for such a path and answers with 400. Names like that are possible, for example
+of a container. They are read, and masked, together with the level above, and
+can be changed. Such a user can't sign in.
+
 A few names are only a secret in one place, such as `authentication` of an
 NHRP tunnel and the user name of an OpenVPN client. The same file lists those as `sensitivePaths`.
 
@@ -200,14 +216,18 @@ only the login is masked, so that they can be told apart. To delete one, the
 browser sends the masked URL, and the backend looks up the real one on the
 router. VyOS repeats the URLs in its answer to a commit, so logins in URLs are
 also masked in its messages and in the logs. The same applies to the
-addresses of a remote firewall group and of Telegraf. A key in another part of an address, such as
+addresses of a remote firewall group, of Telegraf, of the update file
+(`system update-check url`), of the proxy of the router, of the website for
+dynamic DNS and of a zone that DNS forwarding loads. A key in another part of an address, such as
 `?token=`, is not masked.
 
 VyOS also writes secrets into its own log, for example the VRRP password
 each time keepalived loads its configuration. The Logs page and the files
 below `/var/log` mask the values of the same names there (`mask.RedactLog`).
 This covers only names and values in the form that VyOS's scripts print;
-other programs and containers can log secrets in any form.
+other programs and containers can log secrets in any form. VyOS shows a binary
+file as a hex dump, in which nothing can be found and masked, so the app
+doesn't show those below `/var/log`.
 
 One exception is a backup (`POST /api/config/backup`): it is the whole
 configuration in plain text, because VyOS couldn't load a masked one. It
@@ -217,7 +237,8 @@ is answered with 403 and doesn't end the session. The answer may not be cached,
 and each download is logged at `Warn` with the user name, never with content.
 Store the file like the keys in it. If VyOS rejects a file that replaces the
 configuration, the secrets of the file and of the router are masked in its
-message. If VyOS accepts it with a message, those of the file are masked.
+message. If VyOS accepts it with a message, those of the file are masked. The
+same applies to a rollback, with the secrets of the saved configuration.
 
 The others are the download of a certificate (`POST /api/pki/export`), see
 [Downloading a certificate](#downloading-a-certificate), and of a file for an OpenVPN
@@ -562,7 +583,8 @@ stay `'self'` with no exception at all.
   it is one.
 - **Rate limiting exists on login (always) and on every route that
   triggers a real VyOS commit — commit, commit/confirm, import,
-  rollback, and restoring a revision (per authenticated user)**, but not on every authenticated
+  rollback, restoring a revision, and creating a file for an OpenVPN client or a
+  profile for IPsec, after which VyOS commits (per authenticated user)**, but not on every authenticated
   route.
   `POST /api/config/save` and the file browser
   (`GET /api/files`, when `FILE_BROWSER_ENABLED=true`) are bounded by
@@ -612,7 +634,15 @@ stay `'self'` with no exception at all.
   complete configurations (`*.boot`, `config.boot*`, `*.pre-migration`, and unfinished saves),
   `/config/archive` and `/config/auth` (private keys) are blocked, because
   they contain unmasked secrets (the file browser shows raw file contents,
-  not the masked config view).
+  not the masked config view). The app only checks the path that it asks for.
+  VyOS follows symbolic links, so one below `/config` or `/var/log` can lead to
+  any file on the router. Only somebody who can write there can create one.
+- **Two routes answer without a login.** `GET /api/system/info` has the host
+  name, the version of VyOS, the text of `system login banner`, and which
+  functions of the app are switched on: the login page shows the name, and VyOS
+  tells the same at `/info` without a key. `GET /healthz` has the version of this
+  app. Whoever reaches the port can look up known flaws of both versions, which is
+  another reason to restrict who does.
 
 ### The automatic update check of VyOS
 
