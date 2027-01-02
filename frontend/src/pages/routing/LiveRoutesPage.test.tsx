@@ -23,16 +23,20 @@ beforeEach(() => {
 
 describe('LiveRoutesPage', () => {
   it('shows a table for each family and the refresh control', async () => {
+    let maxAge: string | null = null
     server.use(
-      http.get('/api/routes', () =>
-        HttpResponse.json({ ipv4: [defaultRoute('0.0.0.0/0')], ipv6: [defaultRoute('::/0')] }),
-      ),
+      http.get('/api/routes', ({ request }) => {
+        maxAge = new URL(request.url).searchParams.get('maxAge')
+        return HttpResponse.json({ ipv4: [defaultRoute('0.0.0.0/0')], ipv6: [defaultRoute('::/0')] })
+      }),
     )
     renderWithProviders(<LiveRoutesPage />)
 
     const ipv4 = await screen.findByRole('region', { name: 'IPv4 routes' })
     expect(within(ipv4).getByText('0.0.0.0/0')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'IPv6 routes' })).getByText('::/0')).toBeInTheDocument()
+    // So that open tabs share one reading of a big table.
+    expect(maxAge).toBe('2000')
     expect(screen.getByRole('checkbox', { name: /auto-refresh/i })).toBeInTheDocument()
   })
 

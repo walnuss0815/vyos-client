@@ -158,23 +158,30 @@ type routesResponse struct {
 }
 
 // handleRoutes returns the routes of ?vrf=..., or those outside of any VRF.
+// A full BGP table is a lot to read and to hold in memory, so tabs share one
+// reading of each VRF, see sharedReading.
 func (s *Server) handleRoutes(w http.ResponseWriter, r *http.Request) {
 	vrf := r.URL.Query().Get("vrf")
 	if vrf != "" && !vyos.IsVRFName(vrf) {
 		writeError(w, http.StatusBadRequest, "invalid VRF name")
 		return
 	}
-	ipv4, err := s.VyOS.ShowRoutes(r.Context(), vyos.RouteFamilyIPv4, vrf)
+	value, _ := s.routes.LoadOrStore(vrf, new(sharedReading[routesResponse]))
+	reading := value.(*sharedReading[routesResponse])
+	routes, _, err := reading.get(r.Context(), maxAge(r), s.changes.Load(), func(ctx context.Context) (res routesResponse, err error) {
+		if res.IPv4, err = s.VyOS.ShowRoutes(ctx, vyos.RouteFamilyIPv4, vrf); err != nil {
+			return res, err
+		}
+		res.IPv6, err = s.VyOS.ShowRoutes(ctx, vyos.RouteFamilyIPv6, vrf)
+		return res, err
+	})
 	if err != nil {
-		s.handleVyOSError(w, "fetching IPv4 routes", err)
+		// Not one entry for each name that somebody asks for.
+		s.routes.CompareAndDelete(vrf, value)
+		s.handleVyOSError(w, "fetching routes", err)
 		return
 	}
-	ipv6, err := s.VyOS.ShowRoutes(r.Context(), vyos.RouteFamilyIPv6, vrf)
-	if err != nil {
-		s.handleVyOSError(w, "fetching IPv6 routes", err)
-		return
-	}
-	writeJSON(w, http.StatusOK, routesResponse{IPv4: ipv4, IPv6: ipv6})
+	writeJSON(w, http.StatusOK, routes)
 }
 
 type kernelRoutesResponse struct {

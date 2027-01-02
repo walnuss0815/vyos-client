@@ -60,6 +60,11 @@ FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c86
 COPY --from=backend-build /out/vyos-client /usr/local/bin/vyos-client
 
 USER nonroot:nonroot
+# The examples give the container 256 MB. Go gives memory back early enough
+# below this, instead of growing with the garbage of a big routing table. To
+# change it, set GOMEMLIMIT for the container, for example 384MiB together
+# with more memory.
+ENV GOMEMLIMIT=192MiB
 EXPOSE 8443
 # distroless has no shell/curl, so the healthcheck is a subcommand of
 # the app binary itself (see cmd/vyos-client/healthcheck.go).

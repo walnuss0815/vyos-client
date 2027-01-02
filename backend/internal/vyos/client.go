@@ -211,6 +211,11 @@ const versionTimeout = 5 * time.Second
 // sendRead is send for everything that isn't a commit. On versions that crash
 // otherwise, it waits for a running commit. The time counts for the timeout.
 func (c *Client) sendRead(httpClient *http.Client, req *http.Request, endpoint string) ([]byte, int, error) {
+	return c.sendReadWith(send, httpClient, req, endpoint)
+}
+
+// sendReadWith is sendRead with one of the ways to send a request.
+func (c *Client) sendReadWith(send sender, httpClient *http.Client, req *http.Request, endpoint string) ([]byte, int, error) {
 	_, isPartOfCommit := req.Context().Value(commitLimitKey{}).(time.Duration)
 	if isPartOfCommit || !c.gate.readsHaveToWait() {
 		return send(httpClient, req, endpoint)
@@ -331,19 +336,28 @@ func send(httpClient *http.Client, req *http.Request, endpoint string) ([]byte, 
 	}
 	defer func() { _ = resp.Body.Close() }()
 
+	respBody, err := readBody(resp.Body, endpoint)
+	if err != nil {
+		return nil, 0, err
+	}
+	return respBody, resp.StatusCode, nil
+}
+
+// readBody reads a response of endpoint, as far as maxResponseBodyBytes.
+func readBody(body io.Reader, endpoint string) ([]byte, error) {
 	// +1 so a response that's *exactly* at the limit isn't
 	// indistinguishable from one that got silently truncated - if
 	// ReadAll returns exactly maxResponseBodyBytes+1 bytes, the real
 	// response was at least that large and got cut short.
-	limited := io.LimitReader(resp.Body, maxResponseBodyBytes+1)
+	limited := io.LimitReader(body, maxResponseBodyBytes+1)
 	respBody, err := io.ReadAll(limited)
 	if err != nil {
-		return nil, 0, fmt.Errorf("vyos: reading response from %s: %w", endpoint, err)
+		return nil, fmt.Errorf("vyos: reading response from %s: %w", endpoint, err)
 	}
 	if len(respBody) > maxResponseBodyBytes {
-		return nil, 0, fmt.Errorf("vyos: response from %s exceeded %d bytes, aborting read", endpoint, maxResponseBodyBytes)
+		return nil, fmt.Errorf("vyos: response from %s exceeded %d bytes, aborting read", endpoint, maxResponseBodyBytes)
 	}
-	return respBody, resp.StatusCode, nil
+	return respBody, nil
 }
 
 // decodeEnvelope parses VyOS's {"success": bool, "data": ..., "error":

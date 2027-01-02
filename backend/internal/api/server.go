@@ -125,6 +125,8 @@ type Server struct {
 	resources  sharedReading[systemResources]
 	// onceResults has the answers to the last changes, see once.
 	onceResults onceResults
+	// routes has one for each VRF, by name.
+	routes sync.Map
 	// changes counts the requests that can have changed something.
 	changes atomic.Uint64
 }

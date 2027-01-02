@@ -2,7 +2,13 @@ package vyos_test
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
+	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/walnuss0815/vyos-client/backend/internal/testutil"
@@ -207,5 +213,97 @@ K>* 0.0.0.0/0 [0/5] via 192.0.2.2, veth81, weight 1, 00:00:08
 	}
 	if _, err := c.ShowKernelRoutes(context.Background(), "a b"); err == nil {
 		t.Error("accepts an invalid name of a VRF")
+	}
+}
+
+// A router with a full BGP table has 50,000 routes or more. The text of them
+// must not be held in memory several times over while it is read.
+func TestShowRoutes_BigTableNeedsLittleMemory(t *testing.T) {
+	const routes = 20000
+	var text strings.Builder
+	text.WriteString("{")
+	for i := 0; i < routes; i++ {
+		prefix := fmt.Sprintf("10.%d.%d.0/24", i/256, i%256)
+		if i > 0 {
+			text.WriteString(",")
+		}
+		fmt.Fprintf(&text, `%q:[{"prefix":%q,"prefixLen":24,"protocol":"bgp","vrfId":0,"vrfName":"default","selected":true,"destSelected":true,"distance":20,"metric":0,"installed":true,"table":254,"internalStatus":16,"internalFlags":8,"internalNextHopNum":1,"internalNextHopActiveNum":1,"nexthopGroupId":123,"installedNexthopGroupId":123,"uptime":"01w2d03h","nexthops":[{"flags":3,"fib":true,"ip":"192.0.2.1","afi":"ipv4","interfaceIndex":2,"interfaceName":"eth0","active":true,"weight":1}]}]`, prefix, prefix)
+	}
+	text.WriteString("}")
+	quoted, _ := json.Marshal(text.String())
+	size := text.Len()
+	text.Reset()
+	body := append(append([]byte(`{"success": true, "data": `), quoted...), `, "error": null}`...)
+	quoted = nil
+
+	// Not the fake of VyOS, which would count its own copies of the text.
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(body)
+	}))
+	defer server.Close()
+	c, err := vyos.New(vyos.Config{BaseURL: server.URL, APIKey: "test-key"})
+	if err != nil {
+		t.Fatalf("vyos.New: %v", err)
+	}
+
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	got, err := c.ShowRoutes(context.Background(), vyos.RouteFamilyIPv4, "")
+	runtime.ReadMemStats(&after)
+	if err != nil || len(got) != routes {
+		t.Fatalf("ShowRoutes = %d routes, %v", len(got), err)
+	}
+	for _, r := range got {
+		if r.Prefix == "10.0.100.0/24" && (r.Protocol != "bgp" || len(r.Nexthops) != 1 || r.Nexthops[0].InterfaceName != "eth0") {
+			t.Errorf("route = %+v", r)
+		}
+	}
+	// Reading the whole text into a string, copying it for the decoder and
+	// decoding it into a map needed more than six times its size.
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > uint64(3*size) {
+		t.Errorf("reading %d bytes of routes allocated %d bytes, want at most %d", size, allocated, 3*size)
+	}
+}
+
+func TestShowRoutes_Answers(t *testing.T) {
+	for name, tc := range map[string]struct {
+		status  int
+		body    string
+		want    int
+		wantErr string
+	}{
+		"with spaces":              {200, `{"success": true, "data": "[{\"prefix\": \"10.0.0.0/8\"}]", "error": null}`, 1, ""},
+		"without spaces":           {200, `{"success":true,"data":"{\"10.0.0.0/8\":[{\"protocol\":\"bgp\"},{\"protocol\":\"ospf\"}]}","error":null}`, 2, ""},
+		"data before":              {200, `{"data": "[{\"prefix\": \"10.0.0.0/8\"}]", "success": true, "error": null}`, 1, ""},
+		"no routes":                {200, `{"success": true, "data": "{}\n", "error": null}`, 0, ""},
+		"error of VyOS":            {400, `{"success": false, "data": null, "error": "no such VRF"}`, 0, "no such VRF"},
+		"error with a 200":         {200, `{"success": false, "data": null, "error": "no such VRF"}`, 0, "no such VRF"},
+		"text, not JSON":           {200, `{"success": true, "data": "% VRF GONE not found\n", "error": null}`, 0, "decoding ip routes"},
+		"cut off in a text":        {200, `{"success": true, "data": "[{\"prefix\": \"10.0.0.0/8\"}, {\"pre`, 0, "unexpected EOF"},
+		"cut off after the routes": {200, `{"success": true, "data": "[]`, 0, "unexpected EOF"},
+		"cut off after":            {200, `{"success": true, "data": "[{\"prefix\": \"10.0.0.0/8\"}`, 0, "unexpected EOF"},
+		"not an envelope":          {502, `<html>Bad gateway</html>`, 0, "malformed response"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(tc.status)
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer server.Close()
+			c, err := vyos.New(vyos.Config{BaseURL: server.URL, APIKey: "test-key"})
+			if err != nil {
+				t.Fatalf("vyos.New: %v", err)
+			}
+			got, err := c.ShowRoutes(context.Background(), vyos.RouteFamilyIPv4, "")
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Errorf("= %+v, %v, want an error with %q", got, err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil || got == nil || len(got) != tc.want {
+				t.Errorf("= %+v, %v, want %d routes", got, err, tc.want)
+			}
+		})
 	}
 }

@@ -85,3 +85,45 @@ func TestSystemResources_TabsAskingAtOnceShareAReading(t *testing.T) {
 		}
 	}
 }
+
+func TestRoutes_TabsShareAReadingOfAVRF(t *testing.T) {
+	e := newTestEnv(t)
+	e.login(t)
+	setPrefix := func(key, prefix string) {
+		e.fakeVyOS.ShowOutputs[key] = `[{"prefix": "` + prefix + `", "protocol": "static"}]`
+	}
+	expect := func(query, want string) {
+		t.Helper()
+		resp := e.doJSON(t, http.MethodGet, "/api/routes"+query, nil)
+		defer func() { _ = resp.Body.Close() }()
+		var out struct{ IPv4, IPv6 []struct{ Prefix string } }
+		if err := json.NewDecoder(resp.Body).Decode(&out); err != nil || len(out.IPv4) != 1 || len(out.IPv6) != 1 {
+			t.Fatalf("status %d, %+v, %v", resp.StatusCode, out, err)
+		}
+		if got := out.IPv4[0].Prefix; got != want {
+			t.Errorf("routes%s = %s, want %s", query, got, want)
+		}
+	}
+	setPrefix("ipv6 route json", "::/0")
+	setPrefix("ipv6 route vrf red json", "::/0")
+
+	setPrefix("ip route json", "10.0.0.0/8")
+	setPrefix("ip route vrf red json", "10.1.0.0/16")
+	expect("?maxAge=9500", "10.0.0.0/8")
+	setPrefix("ip route json", "10.2.0.0/16")
+	expect("?maxAge=9500", "10.0.0.0/8")
+	// Each VRF has its own.
+	expect("?vrf=red&maxAge=9500", "10.1.0.0/16")
+	setPrefix("ip route vrf red json", "10.3.0.0/16")
+	expect("?vrf=red&maxAge=9500", "10.1.0.0/16")
+	expect("?maxAge=9500", "10.0.0.0/8")
+	// Without maxAge it is always a new one.
+	expect("", "10.2.0.0/16")
+
+	// A change shows at once, however old a reading may be.
+	setPrefix("ip route json", "10.4.0.0/16")
+	_ = e.doJSON(t, http.MethodPost, "/api/config/commit", map[string]any{
+		"ops": []map[string]any{{"op": "set", "path": []string{"system", "host-name"}, "value": "r1"}},
+	}).Body.Close()
+	expect("?maxAge=9500", "10.4.0.0/16")
+}
