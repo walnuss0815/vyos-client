@@ -6,6 +6,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/walnuss0815/vyos-client/backend/internal/api"
 )
 
 func TestInterfaces_TabsShareAReading(t *testing.T) {
@@ -126,4 +128,39 @@ func TestRoutes_TabsShareAReadingOfAVRF(t *testing.T) {
 		"ops": []map[string]any{{"op": "set", "path": []string{"system", "host-name"}, "value": "r1"}},
 	}).Body.Close()
 	expect("?maxAge=9500", "10.4.0.0/16")
+}
+
+// Nobody has to sign in for it, so it must not ask the router each time.
+func TestSystemInfo_SharesAReading(t *testing.T) {
+	e := newTestEnv(t)
+	read := func() (version string) {
+		t.Helper()
+		var out struct{ Version string }
+		e.call(t, http.MethodGet, "/api/system/info", nil, &out)
+		return out.Version
+	}
+	e.fakeVyOS.Info = map[string]any{"version": "1"}
+	_ = read()
+	e.fakeVyOS.Info = map[string]any{"version": "2"}
+	// A change that is refused without a session doesn't count as one.
+	_ = e.doJSON(t, http.MethodPost, "/api/config/commit", map[string]any{}).Body.Close()
+	_ = e.doJSON(t, http.MethodPost, "/api/auth/login", map[string]any{}).Body.Close()
+	if got := read(); got != "1" {
+		t.Errorf("second reading = %s, want the one from before", got)
+	}
+
+	// After a change, such as of the host name, it is a new one.
+	e.login(t)
+	_ = e.doJSON(t, http.MethodPost, "/api/config/commit", map[string]any{}).Body.Close()
+	if got := read(); got != "2" {
+		t.Errorf("after a change = %s, want 2", got)
+	}
+
+	// The router can also start another version.
+	t.Cleanup(api.SetSystemInfoAge(20 * time.Millisecond))
+	e.fakeVyOS.Info = map[string]any{"version": "3"}
+	time.Sleep(30 * time.Millisecond)
+	if got := read(); got != "3" {
+		t.Errorf("later = %s, want 3", got)
+	}
 }

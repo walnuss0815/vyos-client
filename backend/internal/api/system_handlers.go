@@ -14,6 +14,11 @@ import (
 	"github.com/walnuss0815/vyos-client/backend/internal/vyos"
 )
 
+// systemInfoAge is how old the answer of handleSystemInfo may be. A router needs
+// longer to restart, so the first answer after that has the new version. A var
+// only so tests can shorten it (export_test.go).
+var systemInfoAge = 3 * time.Second
+
 type systemInfoResponse struct {
 	Hostname string `json:"hostname"`
 	Version  string `json:"version"`
@@ -59,15 +64,12 @@ type systemInfoResponse struct {
 // has signed in, and since the underlying VyOS call itself requires
 // no API key either, gating it here would only hide the same
 // information the router's own HTTPS API already exposes to anyone
-// who can reach it.
+// who can reach it. Anybody can send it, so it doesn't ask VyOS each time.
 func (s *Server) handleSystemInfo(w http.ResponseWriter, r *http.Request) {
-	info, err := s.VyOS.Info(r.Context())
+	info, _, err := s.info.get(r.Context(), systemInfoAge, s.changes.Load(), s.readInfo)
 	if err != nil {
 		s.handleVyOSError(w, "fetching system info", err)
 		return
-	}
-	if s.Options != nil {
-		s.Options.saw(info.Version)
 	}
 	writeJSON(w, http.StatusOK, systemInfoResponse{
 		Hostname:              info.Hostname,
@@ -80,6 +82,14 @@ func (s *Server) handleSystemInfo(w http.ResponseWriter, r *http.Request) {
 		ContainerUpdateChecksEnabled: s.ContainerUpdateChecksEnabled,
 		SafeApplyDefaultSeconds:      s.SafeApplyDefaultSeconds,
 	})
+}
+
+func (s *Server) readInfo(ctx context.Context) (*vyos.InfoResponse, error) {
+	info, err := s.VyOS.Info(ctx)
+	if err == nil && s.Options != nil {
+		s.Options.saw(info.Version)
+	}
+	return info, err
 }
 
 type interfacesResponse struct {
