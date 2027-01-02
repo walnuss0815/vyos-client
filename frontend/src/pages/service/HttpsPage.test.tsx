@@ -39,7 +39,7 @@ describe('HttpsPage', () => {
   it('shows the keys without their value, and warns about losing access', async () => {
     await open()
     expect(screen.queryByText('super-secret')).not.toBeInTheDocument()
-    expect(screen.getByText(/A wrong address, port, VRF, client list or key cuts it off/)).toBeInTheDocument()
+    expect(screen.getByText(/a wrong setting cuts it off/)).toBeInTheDocument()
   })
 
   it('shows an error message when the query fails', async () => {

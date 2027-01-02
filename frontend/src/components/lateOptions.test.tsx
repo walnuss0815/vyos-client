@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query'
-import { act, screen } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -229,6 +229,6 @@ it('a drawer with a state of its own does the same', async () => {
   await userEvent.click(screen.getByRole('checkbox', { name: 'Preferred' }))
   await userEvent.click(screen.getByRole('checkbox', { name: 'Encrypted with NTS' }))
   await arrive(queryClient, 'service ntp server * nts')
-  await userEvent.click(screen.getAllByRole('button', { name: 'Queue changes' }).at(-1)!)
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Queue changes' }))
   expect(queued()).toEqual([{ op: 'set', path: ['service', 'ntp', 'server', 'a', 'nts'] }])
 })

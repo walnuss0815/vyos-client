@@ -1,13 +1,14 @@
 import { Badge, Button, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
 import CheckField from '../../components/CheckField'
+import { AreaAction, AreaHelp } from '../../components/AreaLayout'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
+import DisableAction from '../../components/DisableAction'
 import FormDrawer from '../../components/FormDrawer'
 import ListField from '../../components/ListField'
 import LoadState from '../../components/LoadState'
 import RowAction from '../../components/RowAction'
-import Section from '../../components/Section'
 import ServiceSwitch from '../../components/ServiceSwitch'
 import TextField from '../../components/TextField'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
@@ -42,6 +43,7 @@ export default function BroadcastRelayPage() {
     (relay) => broadcastRelayPath(relay.name),
   )
   const [form, setForm] = useState<{ relay?: BroadcastRelay }>()
+  const addButton = <Button onClick={() => setForm({})}>Add relay</Button>
 
   /** VyOS fails to pause the service without relays, so it goes with the last. */
   function deletePath({ name, queued }: Queued<BroadcastRelay>) {
@@ -51,36 +53,34 @@ export default function BroadcastRelayPage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
+      <AreaHelp text="A relay forwards broadcasts, which normally stay in their own network, to other networks. Wake-on-LAN and the search for games or devices use them." />
       <ServiceSwitch
         name="Broadcast relay"
         path={broadcastRelayServicePath()}
         service={broadcastRelay}
         start={(onClose) => <RelayForm relays={relays} onClose={onClose} />}
       >
-        <Section
-          title="Relays"
-          help="A relay forwards broadcasts, which normally stay in their own network, to other networks. Wake-on-LAN and the search for games or devices use them."
-          action={<Button onClick={() => setForm({})}>Add relay</Button>}
-        >
-          <DataTable
-            rows={relays}
-            rowKey={(relay) => relay.name}
-            columns={columns}
-            badges={(relay) => relay.disabled && <Badge color="gray">Disabled</Badge>}
-            actions={(relay) => {
-              const target = `broadcast relay ${relay.name}`
-              return (
-                <>
-                  {relay.queued !== 'deleted' && (
-                    <RowAction kind="edit" target={target} onClick={() => setForm({ relay })} />
-                  )}
-                  <DeleteAction row={relay} path={deletePath(relay)} target={target} />
-                </>
-              )
-            }}
-            empty="No relays yet."
-          />
-        </Section>
+        <AreaAction>{addButton}</AreaAction>
+        <DataTable
+          rows={relays}
+          rowKey={(relay) => relay.name}
+          columns={columns}
+          badges={(relay) => relay.disabled && <Badge color="gray">Disabled</Badge>}
+          actions={(relay) => {
+            const target = `broadcast relay ${relay.name}`
+            return (
+              <>
+                {relay.queued !== 'deleted' && (
+                  <RowAction kind="edit" target={target} onClick={() => setForm({ relay })} />
+                )}
+                <DisableAction row={relay} path={broadcastRelayPath(relay.name)} target={target} />
+                <DeleteAction row={relay} path={deletePath(relay)} target={target} />
+              </>
+            )
+          }}
+          empty="No relays yet."
+          emptyAction={addButton}
+        />
       </ServiceSwitch>
       {form && <RelayForm relay={form.relay} relays={relays} onClose={() => setForm(undefined)} />}
     </LoadState>

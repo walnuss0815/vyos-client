@@ -266,7 +266,7 @@ function SshSettings({ config }: { config: QueuedNode<SshConfig> }) {
                       (submitted &&
                         values.rekeyTime.trim() &&
                         !values.rekeyData.trim() &&
-                        'Needed together with the minutes.')
+                        'Enter the MB too.')
                     }
                   />
                   <TextField

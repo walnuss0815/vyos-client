@@ -49,11 +49,14 @@ interface VpnUserListProps {
   options: 'ppp' | 'otp'
   /** Whether VyOS rejects a user without it. */
   needsPassword: boolean
+  /** What happens to those who are connected if the server restarts for a change of a user. Asks before a user is
+   * deleted, disabled or enabled. */
+  restartWarning?: string
   needsOtp?: boolean
 }
 
 /** The users that sign in with a password on the router. */
-export default function VpnUserList({ area, path, users, options, needsPassword, needsOtp }: VpnUserListProps) {
+export default function VpnUserList({ area, path, users, options, needsPassword, needsOtp, restartWarning }: VpnUserListProps) {
   const isPpp = options === 'ppp'
 
   return (
@@ -65,6 +68,9 @@ export default function VpnUserList({ area, path, users, options, needsPassword,
       path={(name) => [...path, name]}
       columns={[nameColumn, passwordColumn, ...(isPpp ? pppColumns : [otpColumn])]}
       isDisabled={(user) => user.disabled}
+      warning={() => restartWarning}
+      disableWarning={() => restartWarning}
+      enableWarning={() => restartWarning}
       form={(user, onClose) => (
         <EntryDrawer
           noun="user"

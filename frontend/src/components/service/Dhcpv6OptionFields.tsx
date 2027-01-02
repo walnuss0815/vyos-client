@@ -1,4 +1,4 @@
-import { SimpleGrid, Stack, Text } from '@mantine/core'
+import { SimpleGrid, Stack } from '@mantine/core'
 import type { ReactNode } from 'react'
 import { textError } from '../../lib/dhcpOptions'
 import { dhcpNameError, domainError, ipAddressError, numberError } from '../../lib/fieldChecks'
@@ -31,10 +31,6 @@ export default function Dhcpv6OptionFields(props: Dhcpv6OptionFieldsProps) {
         empty={isEmpty(props.values, ...all)}
       >
         <Stack gap="xs">
-          <Text size="xs" c="dimmed">
-            What is set here is used instead of the settings of the {props.of === 'reservation' && 'range, the '}subnet and
-            the network.
-          </Text>
           <BasicFields {...props} />
           <Groups {...props} />
         </Stack>

@@ -1,4 +1,4 @@
-import { SimpleGrid, Stack, Text } from '@mantine/core'
+import { SimpleGrid, Stack } from '@mantine/core'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useRouterOptions } from '../../hooks/useRouterOptions'
 import { numberError } from '../../lib/fieldChecks'
@@ -15,6 +15,7 @@ import {
 import CheckGroupField from '../CheckGroupField'
 import ServiceSwitch from '../ServiceSwitch'
 import SettingsForm from '../SettingsForm'
+import OpenPortNote from './OpenPortNote'
 import TextField from '../TextField'
 import VrfField from '../VrfField'
 
@@ -45,9 +46,7 @@ export default function VppExporter() {
           const field = fieldOf(form)
           return (
             <Stack gap="sm">
-              <Text size="xs" c="dimmed">
-                Answers on all addresses of the router and has no login: whoever reaches the port can read the values.
-              </Text>
+              <OpenPortNote everywhere>There is no login: whoever reaches the port can read the values.</OpenPortNote>
               <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                 <TextField
                   label="Port"

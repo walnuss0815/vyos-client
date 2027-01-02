@@ -41,7 +41,7 @@ import type { Queued } from '../../lib/queuedRows'
 import { compareNames } from '../../lib/sortable'
 
 export default function DhcpDnsUpdatesPage() {
-  const { base, vrf, inScope, rows, node, loaded, isError } = useDhcpServer()
+  const { base, inScope, rows, node, loaded, isError } = useDhcpServer()
   const name = inScope('DNS updates')
   const updates = node(parseDnsUpdates, dnsUpdatePath(base))
   const settings = node(parseDnsUpdateSettings, dnsUpdatePath(base))
@@ -51,20 +51,12 @@ export default function DhcpDnsUpdatesPage() {
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
       <DhcpServerNeeded>
-        <ServiceSwitch name={name} path={dnsUpdatePath(base)} service={updates}>
-          <Section
-            title="Settings"
-            help={`The DHCP server tells another DNS server the names and addresses of its devices.${vrf && ' The DNS server has to be reachable in the VRF.'} For the DNS forwarding of this router, use Names of the devices in DNS on the page Networks instead. A network or subnet can have settings of its own.`}
-          >
-            <SettingsForm<DnsUpdateValues>
-              target={name}
-              saved={settings}
-              committed={settings.committed}
-              toOps={(before, after) => dnsUpdateSettingsToOps(base, before, after)}
-            >
-              {({ values, update }) => <DnsUpdateFields values={values} onChange={updateAll<DnsUpdateValues>(update)} />}
-            </SettingsForm>
-          </Section>
+        <ServiceSwitch
+          name={name}
+          help="The DHCP server tells another DNS server the names and addresses of its devices. For the DNS forwarding of this router, use Names of the devices in DNS on the page Networks."
+          path={dnsUpdatePath(base)}
+          service={updates}
+        >
           <ZoneList
             kind="forward-domain"
             title="Zones for names"
@@ -88,6 +80,19 @@ export default function DhcpDnsUpdatesPage() {
             keyNames={keyNames}
           />
           <KeyList keys={keys} />
+          <Section
+            title="Settings"
+            help="A network or subnet can have settings of its own."
+          >
+            <SettingsForm<DnsUpdateValues>
+              target={name}
+              saved={settings}
+              committed={settings.committed}
+              toOps={(before, after) => dnsUpdateSettingsToOps(base, before, after)}
+            >
+              {({ values, update }) => <DnsUpdateFields values={values} onChange={updateAll<DnsUpdateValues>(update)} />}
+            </SettingsForm>
+          </Section>
         </ServiceSwitch>
       </DhcpServerNeeded>
     </LoadState>
@@ -159,6 +164,7 @@ function ZoneList({ kind, title, help, placeholder, rows, keyNames }: ZoneListPr
 
 function ZoneFields({ keyNames, ...form }: FormState<DnsZone> & { keyNames: string[] }) {
   const { values, update, submitted } = form
+  const { vrf } = useDhcpScope()
   return (
     <>
       <SuggestField
@@ -171,6 +177,7 @@ function ZoneFields({ keyNames, ...form }: FormState<DnsZone> & { keyNames: stri
       />
       <EntriesField
         legend="DNS servers"
+        help={vrf ? 'They have to be reachable in the VRF.' : undefined}
         entryName="server"
         entries={values.servers}
         onChange={(servers) => update('servers', servers)}

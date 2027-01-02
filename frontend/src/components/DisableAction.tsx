@@ -11,6 +11,8 @@ interface DisableActionProps {
   path: string[]
   /** The option that disables it. */
   option?: string
+  /** What the option is set to, if it isn't a flag, such as `mode` to `disable`. Enabling deletes the option. */
+  value?: string
   /** What the row is, such as "DHCP network LAN". */
   target: string
   /** What stops working while it is disabled, such as access to this app. Asks first. */
@@ -26,6 +28,7 @@ export default function DisableAction({
   row: { disabled, queued },
   path,
   option = 'disable',
+  value,
   target,
   warning,
   enableWarning,
@@ -40,7 +43,7 @@ export default function DisableAction({
 
   function toggle() {
     setAsking(undefined)
-    queueChanges([{ op: disabled ? 'delete' : 'set', path: [...path, option] }], {
+    queueChanges([disabled ? { op: 'delete', path: [...path, option] } : { op: 'set', path: [...path, option], value }], {
       kind: 'changed',
       text: `${target}: ${kind}`,
     })

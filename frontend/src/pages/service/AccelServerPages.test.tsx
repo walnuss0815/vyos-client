@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -19,6 +19,7 @@ import {
   resetQueue,
   storedQueue,
 } from '../vpn/vpnTestUtils'
+import { openGroups } from '../../test/olderRouter'
 import IpoeServerPage from './IpoeServerPage'
 import PppoeServerPage from './PppoeServerPage'
 
@@ -69,7 +70,6 @@ describe('PPPoE server', () => {
   it('is switched on with an interface, a user and addresses', async () => {
     loadService({})
     renderWithProviders(<PppoeServerPage />)
-    expect(screen.getByRole('link', { name: 'Interfaces > PPPoE' })).toHaveAttribute('href', '/interfaces/pppoe')
     await openDrawer('Switch on PPPoE server')
     await queueDrawer()
     for (const error of ['Enter an interface.', 'Enter a name.', 'Enter a password.', 'Enter at least one network or range.']) {
@@ -109,6 +109,7 @@ describe('PPPoE server', () => {
     ])
     expect(cells('Interfaces')).toEqual([['eth1Changed', '100-199 and without a VLAN']])
     await click('Delete PPPoE server interface eth1')
+    await click('Delete')
     expect(screen.getByText('Add an interface.')).toBeInTheDocument()
   })
 
@@ -155,9 +156,125 @@ describe('PPPoE server', () => {
     expect(screen.getByText('Add a user, or choose another authentication.')).toBeInTheDocument()
   })
 
+  it('warns about the password of pap only while it is allowed', async () => {
+    renderWithProviders(<PppoeServerPage />)
+    await screen.findByRole('region', { name: 'Users' })
+    expect(screen.getByText('pap sends the password as plain text.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'mschap-v2' }))
+    expect(screen.queryByText('pap sends the password as plain text.')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'pap' }))
+    expect(screen.getByText('pap sends the password as plain text.')).toBeInTheDocument()
+  })
+
+  const usersAndRadius = () =>
+    loadService({
+      'pppoe-server': {
+        ...SERVICE['pppoe-server'],
+        authentication: {
+          'local-users': { username: { alice: { password: '••••' }, bob: { password: '••••', disable: {} } } },
+          radius: { server: { '192.0.2.9': { key: '••••' }, '192.0.2.10': { key: '••••', disable: {} } } },
+        },
+      },
+    })
+  const version = (text: string) =>
+    server.use(http.get('/api/system/info', () => HttpResponse.json({ hostname: 'r', version: text, loginBanner: '' })))
+
+  it('asks before a RADIUS server is disabled, enabled or deleted, from 2026.11', async () => {
+    usersAndRadius()
+    version('2026.11.28-0014-rolling')
+    renderWithProviders(<PppoeServerPage />)
+    const restart = /A change of interfaces, pools or RADIUS restarts the PPPoE server and cuts everyone off/
+    await screen.findByRole('button', { name: 'Disable PPPoE server RADIUS server 192.0.2.9' })
+    await waitFor(() => expect(screen.getByText(restart)).toBeInTheDocument())
+    for (const action of ['Disable', 'Delete']) {
+      await click(`${action} PPPoE server RADIUS server 192.0.2.9`)
+      expect(screen.getByRole('dialog', { name: `${action} PPPoE server RADIUS server 192.0.2.9?` })).toHaveTextContent(restart)
+      await click('Cancel')
+    }
+    await click('Enable PPPoE server RADIUS server 192.0.2.10')
+    expect(screen.getByRole('dialog', { name: 'Enable PPPoE server RADIUS server 192.0.2.10?' })).toHaveTextContent(restart)
+    await click('Enable')
+    expect(queuedOps()).toEqual([
+      { op: 'delete', path: pppoe('authentication', 'radius', 'server', '192.0.2.10', 'disable') },
+    ])
+  })
+
+  it('does not ask before a RADIUS server is changed before 2026.11, or a user at all', async () => {
+    usersAndRadius()
+    version('2026.03.01-0014-rolling')
+    renderWithProviders(<PppoeServerPage />)
+    const users = pppoe('authentication', 'local-users', 'username')
+    const radius = pppoe('authentication', 'radius', 'server')
+    await screen.findByRole('button', { name: 'Disable PPPoE server RADIUS server 192.0.2.9' })
+    await waitFor(() => expect(screen.getByText(/the CoA address of RADIUS restarts/)).toBeInTheDocument())
+    await click('Disable PPPoE server RADIUS server 192.0.2.9')
+    await click('Disable PPPoE server user alice')
+    await click('Enable PPPoE server user bob')
+    await click('Delete PPPoE server user alice')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...radius, '192.0.2.9', 'disable'] },
+      { op: 'set', path: [...users, 'alice', 'disable'] },
+      { op: 'delete', path: [...users, 'bob', 'disable'] },
+      { op: 'delete', path: [...users, 'alice'] },
+    ])
+    // With a RADIUS server or a user, the page still says that users need no restart.
+    expect(screen.getByText(/Users and RADIUS servers can change without it/)).toBeInTheDocument()
+  })
+
+  it('asks before it deletes what restarts the server', async () => {
+    renderWithProviders(<PppoeServerPage />)
+    const restart = /restarts the PPPoE server and cuts everyone off/
+    await screen.findByRole('button', { name: 'Delete PPPoE server user alice' })
+    for (const target of ['IPv4 pool customers', 'interface eth1']) {
+      await click(`Delete PPPoE server ${target}`)
+      expect(screen.getByRole('dialog', { name: `Delete PPPoE server ${target}?` })).toHaveTextContent(restart)
+      await click('Cancel')
+    }
+    expect(queuedOps()).toEqual([])
+    await click('Delete PPPoE server interface eth1')
+    await click('Delete')
+    expect(queuedOps()).toEqual([{ op: 'delete', path: pppoe('interface', 'eth1') }])
+  })
+
+  it('says that IPv6 and scripts need a restart, while they are changed', async () => {
+    renderWithProviders(<PppoeServerPage />)
+    const warning = /IPv6 and scripts only start to work after a restart/
+    await screen.findByRole('region', { name: 'Settings' })
+    expect(screen.queryByText(warning)).not.toBeInTheDocument()
+    await click('Scripts')
+    await fill(field('After a session started'), '/config/scripts/up.sh')
+    expect(screen.getByText(warning)).toBeInTheDocument()
+    await fill(field('After a session started'), '')
+    expect(screen.queryByText(warning)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['2026.03.01-0014-rolling', /IPv6 and scripts only start to work after a restart/],
+    ['2026.11.28-0014-rolling', /This change restarts the PPPoE server and cuts everyone off/],
+  ])('says what the ID of a client does to the server on %s', async (text, warning) => {
+    version(text)
+    renderWithProviders(<PppoeServerPage />)
+    await screen.findByRole('region', { name: 'Settings' })
+    await openGroups()
+    await waitFor(() => expect(choice('Of a client')).toBeInTheDocument())
+    await fill(choice('Of a client'), 'ipv4-addr')
+    expect(screen.getByText(warning)).toBeInTheDocument()
+    await fill(choice('Of a client'), '')
+    expect(screen.queryByText(warning)).not.toBeInTheDocument()
+  })
+
+  it('says that the address of RADIUS for changes restarts the server', async () => {
+    renderWithProviders(<PppoeServerPage />)
+    await screen.findByRole('region', { name: 'Settings' })
+    await openGroups()
+    await fill(field('Listen on address'), '192.0.2.1')
+    expect(screen.getByText(/This change restarts the PPPoE server and cuts everyone off/)).toBeInTheDocument()
+  })
+
   it('shows who is connected and says what a change does to them', async () => {
     renderWithProviders(<PppoeServerPage />)
-    expect(await screen.findByText(/restarts the pppoe server if you change/i)).toBeInTheDocument()
+    expect(await screen.findByText(/restarts the PPPoE server and cuts everyone off/)).toBeInTheDocument()
     const panel = within(await screen.findByRole('region', { name: 'Connected users' }))
     await panel.findByText(MAC)
     expect(panel.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
@@ -191,6 +308,19 @@ describe('IPoE server', () => {
     ])
     expect(cells('Devices')).toEqual([[`${MAC}New`, 'eth1', 'any free one', '']])
     expect(screen.queryByText(/vyos will reject/i)).not.toBeInTheDocument()
+  })
+
+  it('asks before it deletes a device, because that restarts the server', async () => {
+    renderWithProviders(<IpoeServerPage />)
+    await screen.findByRole('button', { name: `Delete IPoE server device ${MAC} on eth1` })
+    await click(`Delete IPoE server device ${MAC} on eth1`)
+    expect(screen.getByRole('dialog')).toHaveTextContent('Every change on this page restarts the IPoE server')
+    expect(queuedOps()).toEqual([])
+    await click('Delete')
+    expect(queuedOps()).toHaveLength(1)
+    // Taking it back needs no question.
+    await click(`Restore IPoE server device ${MAC} on eth1`)
+    expect(queuedOps()).toEqual([])
   })
 
   it('needs no device without authentication', async () => {
@@ -237,6 +367,7 @@ describe('IPoE server', () => {
     // The interface goes with its last device, and comes back with it.
     const target = `IPoE server device ${MAC} on eth1`
     await userEvent.click(screen.getByRole('button', { name: `Delete ${target}` }))
+    await click('Delete')
     expect(queuedOps()).toEqual([
       { op: 'set', path: macs('eth2', 'mac', MAC, 'vlan'), value: '10' },
       { op: 'set', path: macs('eth2', 'mac', OTHER, 'vlan'), value: '11' },
@@ -248,7 +379,11 @@ describe('IPoE server', () => {
 
   describe('with several devices on an interface', () => {
     const THIRD = '02:00:00:00:00:03'
-    const button = (action: string, mac: string) => click(`${action} IPoE server device ${mac} on eth2`)
+    const button = async (action: string, mac: string) => {
+      await click(`${action} IPoE server device ${mac} on eth2`)
+      // A device that is on the router asks first.
+      if (action === 'Delete' && screen.queryByRole('dialog')) await click('Delete')
+    }
     const deleted = () =>
       [MAC, OTHER, THIRD].filter((mac) =>
         screen.queryByRole('button', { name: `Restore IPoE server device ${mac} on eth2` }),

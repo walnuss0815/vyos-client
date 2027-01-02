@@ -1,16 +1,17 @@
-import { Alert, Button, Fieldset, SimpleGrid, Stack } from '@mantine/core'
+import { Button, Fieldset, SimpleGrid, Stack } from '@mantine/core'
 import { useState, type ReactNode } from 'react'
 import { useServiceConfig } from '../../hooks/useServiceConfig'
+import { useSnmpUsers } from '../../hooks/useSnmpUsers'
 import { child } from '../../lib/configTree'
 import { ipAddressError, newNameError, numberError } from '../../lib/fieldChecks'
-import type { Queued, QueuedNode } from '../../lib/queuedRows'
+import type { Queued } from '../../lib/queuedRows'
 import {
   BLANK_SNMP_GROUP,
   BLANK_SNMP_USER,
   BLANK_SNMP_V3_TRAP_TARGET,
   blankSnmpViewOid,
   parseSnmpGroups,
-  parseSnmpUsers,
+  engineIdError,
   parseSnmpV3TrapTargets,
   parseSnmpViews,
   randomEngineId,
@@ -29,7 +30,6 @@ import {
   snmpV3TrapTargetToOps,
   snmpViewPath,
   snmpViewToOps,
-  type SnmpEngineId,
   type SnmpGroup,
   type SnmpGroupValues,
   type SnmpKeyState,
@@ -53,7 +53,6 @@ import RowAction from '../RowAction'
 import SecretField from '../SecretField'
 import Section from '../Section'
 import SelectField from '../SelectField'
-import SettingsForm from '../SettingsForm'
 import SuggestField from '../SuggestField'
 import TextField from '../TextField'
 
@@ -89,10 +88,11 @@ const trapTargetColumns: Column<SnmpV3TrapTarget>[] = [
   { label: 'Type', render: (target) => target.type || 'inform', mono: true },
 ]
 
+const snmp = (service: unknown) => child(service, 'snmp')
+
 /** Everything of version 3, in the order in which the parts need each other. */
 export default function SnmpV3() {
   const { snmpEngineId, rows } = useServiceConfig()
-  const snmp = (service: unknown) => child(service, 'snmp')
   const views = rows(
     (service) => parseSnmpViews(snmp(service)),
     (row) => snmpViewPath(row.name),
@@ -101,10 +101,7 @@ export default function SnmpV3() {
     (service) => parseSnmpGroups(snmp(service)),
     (row) => snmpGroupPath(row.name),
   )
-  const users = rows(
-    (service) => parseSnmpUsers(snmp(service)),
-    (row) => snmpUserPath(row.name),
-  )
+  const users = useSnmpUsers()
   const targets = rows(
     (service) => parseSnmpV3TrapTargets(snmp(service)),
     (row) => snmpV3TrapTargetPath(row.name),
@@ -112,32 +109,9 @@ export default function SnmpV3() {
 
   return (
     <>
-      <Section
-        title="Version 3"
-        help="Users log in with two passwords, and everything is encrypted. A user belongs to a group, and the group's view says which values it can see."
-      >
-        <EngineIdForm config={snmpEngineId} users={users} />
-      </Section>
-      <RowSection
-        title="Views"
-        rowName="view"
-        kind="SNMP view"
-        rows={views}
-        columns={viewColumns}
-        path={snmpViewPath}
-        form={(row, onClose) => <ViewForm row={row} rows={views} onClose={onClose} />}
-      />
-      <RowSection
-        title="Groups"
-        rowName="group"
-        kind="SNMP group"
-        rows={groups}
-        columns={groupColumns}
-        path={snmpGroupPath}
-        form={(row, onClose) => <GroupForm row={row} rows={groups} views={namesOf(views)} onClose={onClose} />}
-      />
       <RowSection
         title="Users"
+        help="Users log in with two passwords, and everything is encrypted. A user belongs to a group, and the group's view says which values it can see."
         rowName="user"
         kind="SNMP user"
         rows={users}
@@ -154,9 +128,27 @@ export default function SnmpV3() {
         )}
       />
       <RowSection
+        title="Groups"
+        rowName="group"
+        kind="SNMP group"
+        rows={groups}
+        columns={groupColumns}
+        path={snmpGroupPath}
+        form={(row, onClose) => <GroupForm row={row} rows={groups} views={namesOf(views)} onClose={onClose} />}
+      />
+      <RowSection
+        title="Views"
+        rowName="view"
+        kind="SNMP view"
+        rows={views}
+        columns={viewColumns}
+        path={snmpViewPath}
+        form={(row, onClose) => <ViewForm row={row} rows={views} onClose={onClose} />}
+      />
+      <RowSection
         title="Trap targets (v3)"
-        rowName="v3 target"
-        kind="SNMPv3 trap target"
+        rowName="v3 trap target"
+        kind="v3 trap target"
         rows={targets}
         columns={trapTargetColumns}
         path={snmpV3TrapTargetPath}
@@ -168,6 +160,7 @@ export default function SnmpV3() {
 
 interface RowSectionProps<T> {
   title: string
+  help?: string
   /** What a row is, such as "group". */
   rowName: string
   /** What a row is called elsewhere, such as "SNMP group". */
@@ -181,6 +174,7 @@ interface RowSectionProps<T> {
 
 function RowSection<T extends { name: string }>({
   title,
+  help,
   rowName,
   kind,
   rows,
@@ -189,9 +183,10 @@ function RowSection<T extends { name: string }>({
   form,
 }: RowSectionProps<T>) {
   const [open, setOpen] = useState<{ row?: T }>()
+  const addButton = <Button onClick={() => setOpen({})}>Add {rowName}</Button>
 
   return (
-    <Section title={title} action={<Button onClick={() => setOpen({})}>Add {rowName}</Button>}>
+    <Section title={title} help={help} action={addButton}>
       <DataTable
         rows={rows}
         rowKey={(row) => row.name}
@@ -206,45 +201,10 @@ function RowSection<T extends { name: string }>({
           )
         }}
         empty={`No ${rowName}s yet.`}
+        emptyAction={addButton}
       />
       {open && form(open.row, () => setOpen(undefined))}
     </Section>
-  )
-}
-
-function engineIdError(input: string) {
-  const value = input.trim()
-  if (value && !/^([0-9a-f]{2}){1,18}$/.test(value))
-    return 'Enter an even number of digits from 0 to 9 and a to f, at most 36.'
-}
-
-function EngineIdForm({ config, users }: { config: QueuedNode<SnmpEngineId>; users: SnmpUser[] }) {
-  const hasHashes = users.some((user) => user.isAuthHashed || user.isPrivacyHashed)
-
-  return (
-    <SettingsForm<SnmpEngineId> target="SNMPv3" saved={config} committed={config.committed} toOps={snmpEngineIdToOps}>
-      {({ values, update, submitted }) => (
-        <Stack gap="xs">
-          <TextField
-            label="Engine ID"
-            placeholder="none"
-            value={values.engineId}
-            onChange={(value) => update('engineId', value)}
-            error={
-              engineIdError(values.engineId) ??
-              (submitted && !values.engineId.trim() && users.length > 0 && 'Users need an engine ID.')
-            }
-            hint="Identifies this router. It has to be different on every device."
-          />
-          {hasHashes && values.engineId.trim() !== config.engineId && (
-            <Alert color="yellow" py="xs">
-              The passwords of all users stop working with another engine ID. Enter them again for each user, in the
-              same commit.
-            </Alert>
-          )}
-        </Stack>
-      )}
-    </SettingsForm>
   )
 }
 
@@ -505,7 +465,7 @@ function UserForm({ row, rows, groups, hasEngineId, onClose }: UserFormProps) {
               value={engineId}
               onChange={setEngineId}
               error={engineIdError(engineId) ?? (submitted && !engineId.trim() && 'Enter an engine ID.')}
-              hint="Identifies this router, and the first user needs it. This one is random. It has to be different on every device."
+              hint="Identifies this router, and the first user needs it. This random one is different on every device."
             />
           )}
         </Stack>
@@ -596,7 +556,7 @@ function TrapTargetForm({ row, rows, users, onClose }: FormProps<SnmpV3TrapTarge
 
   return (
     <FormDrawer
-      title={row ? `Edit SNMPv3 trap target ${name}` : 'Add SNMPv3 trap target'}
+      title={row ? `Edit v3 trap target ${name}` : 'Add v3 trap target'}
       dirty={ops.length > 0 || (!row && name !== '')}
       onSubmit={() => queueRow(ops, row, `SNMPv3 trap target ${name}`)}
       onClose={onClose}

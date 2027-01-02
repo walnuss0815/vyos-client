@@ -25,6 +25,8 @@ interface EntryPageProps<T> {
   warning?: string
   /** Also asks before a new entry is dropped, if others in the queue need it. */
   warnNew?: boolean
+  /** While the data for `warning` still loads: deleting can't be used then, and an open question closes. */
+  locked?: boolean
   /** Shown next to the name, such as a "Disabled" badge. */
   badges?: ReactNode
   /** Buttons for the whole entry. */
@@ -45,6 +47,7 @@ export default function EntryPage<T>({
   path,
   warning,
   warnNew,
+  locked,
   badges,
   actions,
   children,
@@ -54,6 +57,8 @@ export default function EntryPage<T>({
   const target = [area, kind, name].filter(Boolean).join(' ')
   const deleted = row?.queued === 'deleted'
   const asksFirst = warning && !deleted && (warnNew || row?.queued !== 'new')
+  // What the question was about can be unknown again.
+  if (asking && locked) setAsking(false)
 
   function onDelete() {
     if (!path) return
@@ -85,6 +90,7 @@ export default function EntryPage<T>({
                 <Button
                   variant="default"
                   aria-label={`${deleted ? 'Restore' : 'Delete'} ${target}`}
+                  disabled={locked && !deleted}
                   onClick={asksFirst ? () => setAsking(true) : onDelete}
                 >
                   {deleted ? 'Restore' : 'Delete'}

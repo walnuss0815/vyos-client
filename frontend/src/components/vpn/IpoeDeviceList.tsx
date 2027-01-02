@@ -14,6 +14,7 @@ import { fieldOf, keptEntries } from '../../lib/formFields'
 import { changesDeleting, type Queued } from '../../lib/queuedRows'
 import { compareNames, compareStrings } from '../../lib/sortable'
 import { queueChanges, toggleDeletion, usePendingChangesStore } from '../../store/pendingChanges'
+import ConfirmDialog from '../ConfirmDialog'
 import DataTable, { type Column } from '../DataTable'
 import FormDrawer from '../FormDrawer'
 import RowAction from '../RowAction'
@@ -71,21 +72,25 @@ interface IpoeDeviceListProps {
   interfaces: string[]
   /** Whether VyOS looks at this list at all. */
   isUsed: boolean
+  /** What happens to those who are connected if the server restarts for a change. Asks before a device is deleted. */
+  restartWarning?: string
 }
 
 /** The devices that an IPoE server lets in. They share a name on each interface, so
  * this can't be an EntryList. */
-export default function IpoeDeviceList({ name, devices, interfaces, isUsed }: IpoeDeviceListProps) {
+export default function IpoeDeviceList({ name, devices, interfaces, isUsed, restartWarning }: IpoeDeviceListProps) {
   const [open, setOpen] = useState<{ device?: IpoeDevice }>()
+  const [asking, setAsking] = useState<Queued<IpoeDevice>>()
   const kept = keptEntries(devices)
   const crowded = isUsed ? crowdedInterfaces(kept) : []
   const targetOf = ({ mac, interfaceName }: IpoeDevice) => `${name} device ${mac} on ${interfaceName}`
+  const addButton = <Button onClick={() => setOpen({})}>Add device</Button>
 
   return (
     <Section
       title="Devices"
-      help="Who gets a connection with the authentication method local. RADIUS has its own list."
-      action={<Button onClick={() => setOpen({})}>Add device</Button>}
+      help="Who gets a connection with the authentication method local. Each interface needs an entry here then."
+      action={addButton}
     >
       {crowded.length > 0 && (
         <Alert color="yellow" py="xs" mb="xs">
@@ -107,13 +112,28 @@ export default function IpoeDeviceList({ name, devices, interfaces, isUsed }: Ip
               <RowAction
                 kind={device.queued === 'deleted' ? 'undo' : 'delete'}
                 target={target}
-                onClick={() => toggleDevice(device, devices, targetOf)}
+                onClick={() =>
+                  restartWarning && !device.queued ? setAsking(device) : toggleDevice(device, devices, targetOf)
+                }
               />
             </>
           )
         }}
         empty="No devices yet."
+        emptyAction={addButton}
       />
+      {asking && restartWarning && (
+        <ConfirmDialog
+          action="Delete"
+          target={targetOf(asking)}
+          warning={restartWarning}
+          onConfirm={() => {
+            toggleDevice(asking, devices, targetOf)
+            setAsking(undefined)
+          }}
+          onClose={() => setAsking(undefined)}
+        />
+      )}
       {open && (
         <DeviceForm
           name={name}

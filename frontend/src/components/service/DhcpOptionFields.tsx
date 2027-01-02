@@ -1,6 +1,5 @@
-import { Alert, Anchor, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, Fieldset, SimpleGrid, Stack } from '@mantine/core'
 import type { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
 import { useDhcpScope } from '../../hooks/useDhcpServer'
 import { useIsSince } from '../../hooks/useIsSince'
 import { useRouterOptions } from '../../hooks/useRouterOptions'
@@ -26,17 +25,9 @@ import TextField from '../TextField'
 
 const ipv4 = (value: string) => ipAddressError(value, 'IPv4')
 
-const PRECEDENCE = {
-  network: undefined,
-  subnet: undefined,
-  range: 'What is set here is used instead of the settings of the subnet and the network.',
-  reservation: 'What is set here is used instead of the settings of the range, the subnet and the network.',
-  class: 'Only used where the reservation, range, subnet and network of a device have set nothing themselves.',
-}
-
 interface DhcpOptionFieldsProps {
   /** What has the options. */
-  of: keyof typeof PRECEDENCE
+  of: 'network' | 'subnet' | 'range' | 'reservation' | 'class'
   values: DhcpOptions
   onChange: (values: Partial<DhcpOptions>) => void
   submitted: boolean
@@ -51,12 +42,6 @@ export default function DhcpOptionFields(props: DhcpOptionFieldsProps) {
   const all = Object.keys(BLANK_DHCP_OPTIONS) as (keyof DhcpOptions)[]
   if (hasField && !all.some((key) => hasField(values, key))) return null
 
-  const precedence = PRECEDENCE[props.of] && (
-    <Text size="xs" c="dimmed">
-      {PRECEDENCE[props.of]}
-    </Text>
-  )
-
   if (props.of === 'range' || props.of === 'reservation') {
     return (
       <OptionalFieldset
@@ -64,7 +49,6 @@ export default function DhcpOptionFields(props: DhcpOptionFieldsProps) {
         empty={isEmpty(values, ...all)}
       >
         <Stack gap="xs">
-          {precedence}
           <BasicFields {...props} />
           <Groups {...props} />
         </Stack>
@@ -75,7 +59,6 @@ export default function DhcpOptionFields(props: DhcpOptionFieldsProps) {
     <>
       <Fieldset legend="Settings for the devices">
         <Stack gap="xs">
-          {precedence}
           <BasicFields {...props} />
         </Stack>
       </Fieldset>
@@ -138,11 +121,17 @@ function BasicFields(props: DhcpOptionFieldsProps) {
 function Groups(props: DhcpOptionFieldsProps) {
   const { values } = props
   const tellsUnifi = useIsSince(2026, 11)
+  const hasClasses = useHasClasses()
   const field = fieldsOf(props)
   return (
     <>
       <OptionalFieldset
         legend="Network boot (PXE)"
+        help={
+          props.of === 'range'
+            ? `Set a boot file for the subnet${hasClasses ? ' or in a client class' : ''}.`
+            : undefined
+        }
         empty={isEmpty(values, 'bootServer', 'bootFile', 'bootFileSize', 'tftpServer')}
       >
         <BootFields {...props} />
@@ -283,40 +272,19 @@ function Groups(props: DhcpOptionFieldsProps) {
   )
 }
 
+function useHasClasses() {
+  const { base } = useDhcpScope()
+  const { has } = useRouterOptions()
+  return has([...dhcpClassPath(base, 'any'), 'option', 'bootfile-name'])
+}
+
 function BootFields(props: DhcpOptionFieldsProps) {
   const { of, values } = props
   const field = fieldsOf(props)
-  const { base, pageOf } = useDhcpScope()
-  const { has } = useRouterOptions()
-  const hasClasses = has([...dhcpClassPath(base, 'any'), 'option', 'bootfile-name'])
-  const classes = (
-    <Anchor component={Link} to={pageOf('classes')} inherit>
-      client class
-    </Anchor>
-  )
+  const hasClasses = useHasClasses()
 
   return (
     <Stack gap="xs">
-      <Text size="xs" c="dimmed">
-        {of === 'range' ? (
-          <>
-            VyOS doesn't accept a boot server or boot file for a range. Set them for the subnet
-            {hasClasses && <>, or in a {classes}</>}.
-          </>
-        ) : of === 'class' ? (
-          'A boot file of a reservation, subnet or network is sent along with this one, and most devices then use that. Leave it empty there.'
-        ) : (
-          <>
-            BIOS and UEFI devices need different files.
-            {hasClasses && (
-              <>
-                {' '}
-                For a network with both, leave the boot file empty here and add a {classes} for each kind.
-              </>
-            )}
-          </>
-        )}
-      </Text>
       <Columns>
         {of !== 'range' && (
           <>
@@ -332,7 +300,11 @@ function BootFields(props: DhcpOptionFieldsProps) {
               placeholder={of === 'class' ? 'ipxe.efi' : 'undionly.kpxe'}
               {...field('bootFile')}
               error={bootFileError(values.bootFile)}
-              hint="Its name on the boot server, for example undionly.kpxe for BIOS and ipxe.efi for UEFI."
+              hint={
+                of === 'class'
+                  ? 'Leave it empty for the reservation, subnet and network, or most devices use that one.'
+                  : `BIOS and UEFI devices need different files.${hasClasses ? ' Use client classes for them.' : ''}`
+              }
             />
           </>
         )}
@@ -360,9 +332,6 @@ function RouteFields({ values, onChange, submitted }: DhcpOptionFieldsProps) {
   const { routes } = values
   return (
     <Stack gap="xs">
-      <Text size="xs" c="dimmed">
-        For networks that devices reach through another router than their default router.
-      </Text>
       <EntriesField
         legend="Routes"
         entryName="route"
@@ -380,6 +349,7 @@ function RouteFields({ values, onChange, submitted }: DhcpOptionFieldsProps) {
               isNew={isNew}
               submitted={submitted}
               placeholder="10.0.0.0/8"
+              hint="A network that devices reach through another router than their default router."
               check={(value) => prefixError(value, false)}
             />
             <TextField

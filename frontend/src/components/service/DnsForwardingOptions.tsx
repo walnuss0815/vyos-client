@@ -102,7 +102,7 @@ function ServerFields(form: FormState<DnsForwardingValues>) {
           placeholder="only private networks"
           {...field('neverAsk')}
           check={(value) => networkError(withoutNot(value))}
-          hint="More servers that the router doesn't ask when it finds an answer on its own. Private networks are always left out. With ! in front, a server is asked anyway: only do that for your own ones."
+          hint="Servers that the router doesn't ask, besides private networks. With ! in front, a server is asked anyway: only do that for your own."
         />
         <ListField
           label="Always try again"
@@ -138,15 +138,16 @@ function Dns64Field(form: FormState<DnsForwardingValues>) {
         error={prefix && (prefixError(prefix, true) ?? (!prefix.endsWith('/96') && 'Enter a prefix with the length /96.'))}
         hint="Names that only have an IPv4 address get an IPv6 address from this prefix. It needs NAT64 with the same prefix."
       />
-      <Text size="xs" mt={4} c={prefix && loaded && !isTranslated ? 'yellow' : 'dimmed'}>
-        {prefix && loaded && !isTranslated
-          ? 'No active NAT64 rule has this prefix, so the addresses lead nowhere unless another router translates them. Add it under '
-          : 'The rule for the same prefix is under '}
-        <Anchor component={Link} to="/nat/nat64" inherit>
-          NAT &gt; NAT64
-        </Anchor>
-        .
-      </Text>
+      {prefix && loaded && !isTranslated && (
+        <Text size="xs" mt={4} c="yellow">
+          No active NAT64 rule has this prefix, so the addresses lead nowhere unless another router translates them. Add it
+          under{' '}
+          <Anchor component={Link} to="/nat/nat64" inherit>
+            NAT &gt; NAT64
+          </Anchor>
+          .
+        </Text>
+      )}
     </OptionalFieldset>
   )
 }

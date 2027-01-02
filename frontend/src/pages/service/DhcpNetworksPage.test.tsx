@@ -1,8 +1,9 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { loadClient } from '../../test/client'
 import { server } from '../../test/mocks/server'
 import { fill, renderWithProviders } from '../../test/testUtils'
 import DhcpNetworksPage from './DhcpNetworksPage'
@@ -24,6 +25,7 @@ const lease = (count: number) =>
   )
 
 beforeEach(() => {
+  loadClient('203.0.113.5')
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
   load({ 'shared-network-name': { LAN: NETWORK } })
@@ -31,6 +33,159 @@ beforeEach(() => {
 })
 
 describe('DhcpNetworksPage', () => {
+  it('asks before it disables a network that serves the own device', async () => {
+    loadClient('192.0.2.5')
+    renderWithProviders(<DhcpNetworksPage />)
+    await screen.findByText('1 of 10 leased (10%)')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Disable DHCP network LAN' })).not.toHaveAttribute('aria-disabled'))
+    await click('Disable DHCP network LAN')
+    expect(screen.getByRole('dialog', { name: 'Disable DHCP network LAN?' })).toHaveTextContent(
+      'Your own device (192.0.2.5) may get its address from here',
+    )
+    expect(queuedOps()).toEqual([])
+    await click('Disable')
+    expect(queuedOps()).toEqual([{ op: 'set', path: [...network('LAN'), 'disable'] }])
+  })
+
+  it('asks before it deletes a network that serves the own device', async () => {
+    loadClient('192.0.2.5')
+    renderWithProviders(<DhcpNetworksPage />)
+    await screen.findByText('1 of 10 leased (10%)')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Delete DHCP network LAN' })).not.toHaveAttribute('aria-disabled'))
+    await click('Delete DHCP network LAN')
+    expect(screen.getByRole('dialog', { name: 'Delete DHCP network LAN?' })).toHaveTextContent('may get its address from here')
+    expect(queuedOps()).toEqual([])
+    await click('Delete')
+    expect(queuedOps()).toEqual([{ op: 'delete', path: network('LAN') }])
+  })
+
+  it('asks before the server is removed, if it serves the own device', async () => {
+    loadClient('192.0.2.5')
+    renderWithProviders(<DhcpNetworksPage />)
+    await screen.findByText('1 of 10 leased (10%)')
+    await click('Remove DHCP server')
+    expect(screen.getByRole('dialog', { name: 'Remove DHCP server?' })).toHaveTextContent('may get its address from here')
+    await click('Remove')
+    expect(queuedOps()).toEqual([{ op: 'delete', path: PATH }])
+  })
+
+  it('asks before the server is paused, if it serves the own device', async () => {
+    loadClient('192.0.2.5')
+    renderWithProviders(<DhcpNetworksPage />)
+    await screen.findByText('1 of 10 leased (10%)')
+    await click('Pause DHCP server')
+    expect(screen.getByRole('dialog', { name: 'Pause DHCP server?' })).toHaveTextContent('may get its address from here')
+    expect(queuedOps()).toEqual([])
+    await click('Pause')
+    expect(queuedOps()).toEqual([{ op: 'set', path: [...PATH, 'disable'] }])
+  })
+
+  it('asks in general if the address of the own device is not known', async () => {
+    server.use(http.get('/api/access-addresses', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
+    renderWithProviders(<DhcpNetworksPage />)
+    await screen.findByText('1 of 10 leased (10%)')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Disable DHCP network LAN' })).not.toHaveAttribute('aria-disabled'))
+    await click('Disable DHCP network LAN')
+    expect(screen.getByRole('dialog', { name: 'Disable DHCP network LAN?' })).toHaveTextContent(
+      "The router couldn't tell where your own device is",
+    )
+    expect(queuedOps()).toEqual([])
+    await click('Disable')
+    expect(queuedOps()).toEqual([{ op: 'set', path: [...network('LAN'), 'disable'] }])
+  })
+
+  it('keeps the question open while the address of the own device fails again', async () => {
+    let requests = 0
+    server.use(
+      http.get('/api/access-addresses', async () => {
+        requests++
+        // The second try is slow, so that the query is pending again for a while.
+        if (requests > 1) await delay(300)
+        return HttpResponse.json({ error: 'unreachable' }, { status: 502 })
+      }),
+    )
+    const { queryClient } = renderWithProviders(<DhcpNetworksPage />)
+    await screen.findByText('1 of 10 leased (10%)')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Disable DHCP network LAN' })).not.toHaveAttribute('aria-disabled'))
+    await click('Disable DHCP network LAN')
+    expect(screen.getByRole('dialog', { name: 'Disable DHCP network LAN?' })).toBeInTheDocument()
+
+    const retry = queryClient.invalidateQueries({ queryKey: ['access-addresses'] })
+    await waitFor(() => expect(requests).toBe(2))
+    // While the second try runs:
+    expect(screen.getByRole('dialog', { name: 'Disable DHCP network LAN?' })).toBeInTheDocument()
+    await retry
+    expect(screen.getByRole('dialog', { name: 'Disable DHCP network LAN?' })).toHaveTextContent(
+      "The router couldn't tell where your own device is",
+    )
+    expect(screen.getByRole('button', { name: 'Disable DHCP network LAN' })).not.toHaveAttribute('aria-disabled')
+  })
+
+  it('does not ask about a network that is disabled on the router, or a server that is paused', async () => {
+    loadClient('192.0.2.5')
+    load({
+      'shared-network-name': {
+        OFF: { disable: {}, subnet: { '192.0.2.0/24': SUBNET } },
+        OTHER: { subnet: { '198.51.100.0/24': { 'subnet-id': '9' } } },
+      },
+    })
+    renderWithProviders(<DhcpNetworksPage />)
+    await screen.findByRole('link', { name: 'OFF' })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Delete DHCP network OFF' })).not.toHaveAttribute('aria-disabled'))
+    await click('Delete DHCP network OFF')
+    await click('Pause DHCP server')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(queuedOps()).toEqual([
+      { op: 'delete', path: network('OFF') },
+      { op: 'set', path: [...PATH, 'disable'] },
+    ])
+  })
+
+  it('does not ask about the networks of a server that is paused on the router', async () => {
+    loadClient('192.0.2.5')
+    load({ disable: {}, 'shared-network-name': { LAN: NETWORK } })
+    renderWithProviders(<DhcpNetworksPage />)
+    await screen.findByRole('link', { name: 'LAN' })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Delete DHCP network LAN' })).not.toHaveAttribute('aria-disabled'))
+    await click('Disable DHCP network LAN')
+    await click('Delete DHCP network LAN')
+    await click('Remove DHCP server')
+    expect(screen.getByRole('dialog', { name: 'Remove DHCP server?' })).not.toHaveTextContent('own device')
+  })
+
+  it('does not warn about a new subnet that is added as disabled', async () => {
+    loadClient('198.51.100.5')
+    renderWithProviders(<DhcpNetworksPage />)
+    await screen.findByRole('link', { name: 'LAN' })
+    await click('Add network')
+    await fill(field('Subnet'), '198.51.100.0/24')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Disable this subnet' }))
+    expect(screen.queryByText(/Your own device/)).not.toBeInTheDocument()
+  })
+
+  it('disables a network at once if the own device is somewhere else', async () => {
+    loadClient('203.0.113.5')
+    renderWithProviders(<DhcpNetworksPage />)
+    await screen.findByText('1 of 10 leased (10%)')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Disable DHCP network LAN' })).not.toHaveAttribute('aria-disabled'))
+    await click('Disable DHCP network LAN')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(queuedOps()).toEqual([{ op: 'set', path: [...network('LAN'), 'disable'] }])
+  })
+
+  it('waits for the address of the own device before it disables a network', async () => {
+    server.use(http.get('/api/access-addresses', () => new Promise(() => {})))
+    renderWithProviders(<DhcpNetworksPage />)
+    await screen.findByText('1 of 10 leased (10%)')
+    expect(screen.getByRole('button', { name: 'Disable DHCP network LAN' })).toHaveAttribute('aria-disabled', 'true')
+    await click('Disable DHCP network LAN')
+    expect(screen.getByRole('button', { name: 'Delete DHCP network LAN' })).toHaveAttribute('aria-disabled', 'true')
+    // The server is locked as well, or its question would have no text.
+    expect(screen.getByRole('button', { name: 'Pause DHCP server' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Remove DHCP server' })).toBeDisabled()
+    expect(queuedOps()).toEqual([])
+  })
+
   it('lists the networks with their usage and a link to their page', async () => {
     renderWithProviders(<DhcpNetworksPage />)
     await screen.findByText('1 of 10 leased (10%)')

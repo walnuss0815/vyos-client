@@ -1,4 +1,4 @@
-import { Stack, Text } from '@mantine/core'
+import { Badge, Group, Paper, Stack, Text } from '@mantine/core'
 import { useState, type ReactNode } from 'react'
 import { groupLeasesByPool } from '../../lib/dhcpLeases'
 import DataTable, { type Column } from '../DataTable'
@@ -20,6 +20,8 @@ interface LeaseListProps<L> {
   filterPlaceholder: string
   /** Shown if there are no leases at all. */
   empty: string
+  /** Shown instead of the list while the server isn't running, such as "The DHCP server is not running." */
+  notRunning?: string
 }
 
 /** The leases of a DHCP server with a filter and a table for each network. */
@@ -28,6 +30,7 @@ export default function LeaseList<L extends { pool: string }>({
   filterBy,
   filterPlaceholder,
   empty,
+  notRunning,
   ...tableProps
 }: LeaseListProps<L>) {
   const [filter, setFilter] = useState('')
@@ -40,6 +43,19 @@ export default function LeaseList<L extends { pool: string }>({
   const table = (rows: L[]) => (
     <DataTable rows={rows} limit={limit} empty={text ? 'No lease matches the filter.' : empty} {...tableProps} />
   )
+
+  if (notRunning) {
+    return (
+      <Paper withBorder px="md" py="xs">
+        <Group gap="xs">
+          <Badge color="gray">Not running</Badge>
+          <Text size="sm" c="dimmed">
+            {notRunning}
+          </Text>
+        </Group>
+      </Paper>
+    )
+  }
 
   return (
     <Stack gap="md">

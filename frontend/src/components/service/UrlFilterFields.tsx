@@ -1,10 +1,11 @@
-import { Alert, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, SimpleGrid, Stack, Text } from '@mantine/core'
 import type { ReactNode } from 'react'
 import { useIsSince } from '../../hooks/useIsSince'
 import { useWebproxyLists } from '../../hooks/useWebproxyLists'
 import { domainError, quotesError } from '../../lib/fieldChecks'
 import { fieldOf, type FormState } from '../../lib/formFields'
 import { blockedUrlError, type FilterLists } from '../../lib/serviceWebproxyFilterForm'
+import Fieldset from '../Fieldset'
 import ListField from '../ListField'
 import SelectField from '../SelectField'
 
@@ -73,7 +74,10 @@ export default function UrlFilterFields({ values, update, lists }: UrlFilterFiel
           />
         </SimpleGrid>
       </Fieldset>
-      <Fieldset legend="Categories">
+      <Fieldset
+        legend="Categories"
+        help="The lists come from the university of Toulouse over an unencrypted connection and need about 1 GB of disk space. VyOS doesn't download them on its own."
+      >
         <Stack gap="xs">
           {lists}
           <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
@@ -91,7 +95,7 @@ export default function UrlFilterFields({ values, update, lists }: UrlFilterFiel
               suggestions={data?.categories}
               {...field('allowedCategories')}
               check={quotesError}
-              hint="Only useful if everything else is blocked."
+              hint="Only useful if everything else is blocked. For exceptions from blocked categories, use allowed domains."
             />
           </SimpleGrid>
           {missing.length > 0 && (

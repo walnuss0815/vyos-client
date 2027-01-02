@@ -23,7 +23,7 @@ test('creates, changes and deletes console devices through real VyOS commits', a
   await login(page)
   await page.goto('/service/console-server')
 
-  let drawer = await openDrawer(page, 'Add device')
+  let drawer = await openDrawer(page, 'Add console device')
   await textField(drawer, 'Device').fill('ttyS1')
   await textField(drawer, 'Description').fill('E2E switch')
   await choiceField(drawer, 'Speed').selectOption('9600')
@@ -33,7 +33,7 @@ test('creates, changes and deletes console devices through real VyOS commits', a
   await textField(drawer, 'SSH port').fill('2201')
   await queueDrawer(drawer)
 
-  drawer = await openDrawer(page, 'Add device')
+  drawer = await openDrawer(page, 'Add console device')
   await textField(drawer, 'Device').fill('usb0b1.2p1.0')
   await choiceField(drawer, 'Speed').selectOption('115200')
   await queueDrawer(drawer)

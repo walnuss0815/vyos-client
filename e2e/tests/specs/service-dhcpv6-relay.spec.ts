@@ -103,7 +103,7 @@ test('relays requests of a client to the link-local address of a DHCPv6 server, 
   // no sign of it on the router, so the test waits for a whole run of the client.
   await page.waitForTimeout(100_000)
   await page.goto(`/service/dhcpv6-server/leases?vrf=${SERVER_VRF}`)
-  await expect(page.getByText('No leases yet.')).toBeVisible()
+  await expect(page.getByText('No leases found.')).toBeVisible()
 
   await page.goto('/service/dhcp-relay')
   const form = settingsForm(page, NAME)

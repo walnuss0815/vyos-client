@@ -104,6 +104,8 @@ it.each([[undefined], [{ disable: {}, 'shared-network-name': { LAN: {} } }]])(
     failLeases(502, 'not running')
     renderWithProviders(<Dhcpv6LeasesPage />)
     expect(await screen.findByText('The DHCPv6 server is not running.')).toBeInTheDocument()
+    expect(screen.getByText('Not running')).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   },
 )

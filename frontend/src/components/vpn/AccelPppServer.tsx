@@ -1,4 +1,5 @@
 import { Alert } from '@mantine/core'
+import { useIsSince } from '../../hooks/useIsSince'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import {
   accelInterfacePath,
@@ -45,14 +46,19 @@ function vpnRestart(name: string) {
   return `VyOS restarts ${name} for every change on this page, also for a new user. Whoever is connected is cut off and has to connect again. If you reach this app through this VPN, use Safe apply.`
 }
 
-/** What a change does to those who are connected. VyOS can change SSTP without a
- * restart. */
-const RESTARTS: Partial<Record<AccelPppKind, string>> = {
-  l2tp: vpnRestart('L2TP'),
-  pptp: vpnRestart('PPTP'),
-  pppoe:
-    'VyOS restarts the PPPoE server if you change interfaces, pools or how clients sign in. Everyone is cut off then and has to connect again. Other changes are for new connections, but IPv6 and scripts only start to work with a restart: also change a pool, or run restart pppoe-server on the router.',
-  ipoe: 'VyOS restarts the IPoE server for every change on this page. All devices are cut off until they ask for an address again, which can take minutes.',
+/** What a change does to those who are connected. VyOS changes SSTP without a
+ * restart, and PPPoE only restarts for some changes: for RADIUS servers since 2026.11. */
+function restartText(kind: AccelPppKind, restartsForRadius: boolean): string | undefined {
+  if (kind === 'l2tp') return vpnRestart('L2TP')
+  if (kind === 'pptp') return vpnRestart('PPTP')
+  if (kind === 'ipoe') {
+    return 'Every change on this page restarts the IPoE server. All devices are cut off until they ask for an address again, which can take minutes.'
+  }
+  if (kind === 'pppoe') {
+    return restartsForRadius
+      ? 'A change of interfaces, pools or RADIUS restarts the PPPoE server and cuts everyone off. Users can change without it. If you reach this app through it, use Safe apply.'
+      : 'A change of interfaces, pools or the CoA address of RADIUS restarts the PPPoE server and cuts everyone off. Users and RADIUS servers can change without it. If you reach this app through it, use Safe apply.'
+  }
 }
 
 /** The page of an L2TP, PPTP, SSTP, PPPoE or IPoE server. */
@@ -66,6 +72,14 @@ export default function AccelPppServer({ kind }: { kind: AccelPppKind }) {
   const authentication = (tree: unknown) => child(accelPppNode(tree, kind), 'authentication')
 
   const server = node((tree) => parseAccelPpp(tree, kind), accelPppPath(kind))
+  const restartsForRadius = useIsSince(2026, 11)
+  const text = server.committed.enabled ? restartText(kind, restartsForRadius) : undefined
+  /** What is asked before a change of each list that restarts the server, if it does. PPPoE doesn't restart for users. */
+  const restart = {
+    users: kind === 'pppoe' ? undefined : text,
+    radius: kind === 'pppoe' && !restartsForRadius ? undefined : text,
+    others: text,
+  }
   const users = rows(
     (tree) => parseVpnUsers(authentication(tree)),
     (user) => [...usersPath, user.name],
@@ -123,9 +137,10 @@ export default function AccelPppServer({ kind }: { kind: AccelPppKind }) {
       >
         <div>
           <CommitProblems problems={problems} />
-          {RESTARTS[kind] && server.committed.enabled && (
+          <ConnectedUsers server={kind} enabled={server.committed.enabled} />
+          {text && (
             <Alert color="yellow" py="xs" mb="md">
-              {RESTARTS[kind]}
+              {text}
             </Alert>
           )}
           {server.committed.anyLogin && !server.anyLogin && (
@@ -140,19 +155,33 @@ export default function AccelPppServer({ kind }: { kind: AccelPppKind }) {
               last. Add the VLANs of the other one under Interfaces.
             </Alert>
           )}
-          <ConnectedUsers server={kind} enabled={server.committed.enabled} />
-          {isService && <AccelInterfaceList kind={kind} name={name} interfaces={interfaces} />}
+          {isService && <AccelInterfaceList kind={kind} name={name} interfaces={interfaces} restartWarning={restart.others} />}
           {kind === 'ipoe' ? (
             <IpoeDeviceList
               name={name}
               devices={devices}
               interfaces={keptEntries(interfaces).map((entry) => entry.name)}
               isUsed={['', 'local'].includes(server.authMode)}
+              restartWarning={restart.others}
             />
           ) : (
-            <VpnUserList area={name} path={usersPath} users={users} options="ppp" needsPassword />
+            <VpnUserList
+              area={name}
+              path={usersPath}
+              users={users}
+              options="ppp"
+              needsPassword
+              restartWarning={restart.users}
+            />
           )}
-          <AccelPppPools kind={kind} name={name} pools={pools} ipv6Pools={ipv6Pools} settings={server} />
+          <AccelPppPools
+            kind={kind}
+            name={name}
+            pools={pools}
+            ipv6Pools={ipv6Pools}
+            settings={server}
+            restartWarning={restart.others}
+          />
           <RadiusServerList
             area={name}
             path={radiusPath}
@@ -160,6 +189,7 @@ export default function AccelPppServer({ kind }: { kind: AccelPppKind }) {
             help="Only used if the authentication method in the settings is radius."
             canSkipAccounting
             isPpp
+            restartWarning={restart.radius}
           />
           <Section title="Settings">
             <AccelPppSettingsForm

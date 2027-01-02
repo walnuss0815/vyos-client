@@ -14,9 +14,11 @@ import Dhcpv6OptionFields from '../../components/service/Dhcpv6OptionFields'
 import Dhcpv6ServerProblems from '../../components/service/Dhcpv6ServerProblems'
 import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
+import { useAccessAddresses } from '../../hooks/useAccessAddresses'
 import { useDhcpScope, useDhcpv6Server } from '../../hooks/useDhcpServer'
 import { useOps } from '../../hooks/useOps'
 import { child } from '../../lib/configTree'
+import { dhcpAccessWarning, servingSubnets } from '../../lib/dhcpAccess'
 import { nextSubnetId } from '../../lib/dhcpSubnetIds'
 import { descriptionError } from '../../lib/fieldChecks'
 import { updateAll } from '../../lib/formFields'
@@ -27,6 +29,7 @@ import {
   blankDhcpv6Range,
   dhcpv6NetworkPath,
   dhcpv6NetworkToOps,
+  dhcpv6ServerPath,
   dhcpv6SubnetPath,
   dhcpv6SubnetToOps,
   parseDhcpv6Networks,
@@ -57,7 +60,7 @@ const parse = (service: unknown) => parseDhcpv6Networks(child(service, 'dhcpv6-s
 
 export default function Dhcpv6NetworkPage() {
   const { name = '' } = useParams()
-  const { base, area, inScope, pageOf, rows, node, loaded, isError } = useDhcpv6Server()
+  const { base, area, inScope, pageOf, dhcpv6Server, rows, node, loaded, isError } = useDhcpv6Server()
   const path = dhcpv6NetworkPath(base, name)
   const networks = rows(parse, (network) => dhcpv6NetworkPath(base, network.name))
   const { committed } = node(
@@ -70,22 +73,32 @@ export default function Dhcpv6NetworkPage() {
   )
   const otherSubnets = networks.filter((network) => network.name !== name).flatMap((network) => network.subnets)
   const row = networks.find((network) => network.name === name)
+  const access = useAccessAddresses()
+  // Only what gives addresses on the router now can take them away.
+  const serving =
+    servingSubnets(
+      dhcpv6Server.committed,
+      node((service) => ({ networks: parse(service) }), dhcpv6ServerPath(base)).committed.networks,
+    )[name] ?? []
+  const warning = dhcpAccessWarning(access.client, serving)
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
       <EntryPage
-        back={{ to: pageOf('networks'), label: 'DHCPv6 server' }}
+        back={{ to: pageOf('networks'), label: 'Networks' }}
         kind="network"
         area={area}
         name={name}
         row={row}
         path={path}
+        warning={warning}
+        locked={access.isLoading}
         badges={row?.disabled && <Badge color="gray">Disabled</Badge>}
       >
         {(row) => (
           <>
             <Dhcpv6ServerProblems />
-            <Subnets network={name} subnets={subnets} otherSubnets={otherSubnets} />
+            <Subnets network={name} subnets={subnets} otherSubnets={otherSubnets} serving={serving} />
             <Section title="Settings">
               <SettingsForm<Dhcpv6NetworkValues>
                 target={inScope(`DHCPv6 network ${name}`)}
@@ -119,6 +132,11 @@ export default function Dhcpv6NetworkPage() {
                       value={values.disabled}
                       onChange={(value) => update('disabled', value)}
                     />
+                    {values.disabled && !committed.disabled && !access.isLoading && warning && (
+                      <Alert color="red" py="xs">
+                        {warning}
+                      </Alert>
+                    )}
                   </Stack>
                 )}
               </SettingsForm>
@@ -136,15 +154,19 @@ interface SubnetsProps {
   subnets: Queued<Dhcpv6Subnet>[]
   /** Those of the other networks. */
   otherSubnets: Dhcpv6Subnet[]
+  /** The subnets that give addresses on the router now. */
+  serving: string[]
 }
 
-function Subnets({ network, subnets, otherSubnets }: SubnetsProps) {
+function Subnets({ network, subnets, otherSubnets, serving }: SubnetsProps) {
   const { base, inScope } = useDhcpScope('dhcpv6-server')
   const [form, setForm] = useState<{ subnet?: Dhcpv6Subnet }>()
   const all = [...subnets, ...otherSubnets]
+  const access = useAccessAddresses()
+  const addButton = <Button onClick={() => setForm({})}>Add subnet</Button>
 
   return (
-    <Section title="Subnets" help="What a reservation has set itself is used first, then the settings of its range, its subnet and the network." action={<Button onClick={() => setForm({})}>Add subnet</Button>}>
+    <Section title="Subnets" help="What a reservation has set itself is used first, then the settings of its range, its subnet and the network." action={addButton}>
       {subnets.every((subnet) => subnet.queued === 'deleted') && (
         <Alert color="yellow" mb="xs" py="xs">
           VyOS doesn't accept a network without a subnet. Add one, or delete the network.
@@ -161,11 +183,18 @@ function Subnets({ network, subnets, otherSubnets }: SubnetsProps) {
               {subnet.queued !== 'deleted' && (
                 <RowAction kind="edit" target={target} onClick={() => setForm({ subnet })} />
               )}
-              <DeleteAction row={subnet} path={dhcpv6SubnetPath(base, network, subnet.name)} target={target} />
+              <DeleteAction
+                row={subnet}
+                path={dhcpv6SubnetPath(base, network, subnet.name)}
+                target={target}
+                warning={dhcpAccessWarning(access.client, serving.includes(subnet.name) ? [subnet.name] : [])}
+                disabled={access.isLoading}
+              />
             </>
           )
         }}
         empty="No subnets yet."
+        emptyAction={addButton}
       />
       {form && (
         <SubnetForm

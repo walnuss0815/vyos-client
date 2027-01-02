@@ -1,8 +1,9 @@
-import { Anchor, Badge, Button, Text } from '@mantine/core'
+import { Anchor, Badge, Button } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AreaAction } from '../../components/AreaLayout'
+import { AreaAction, AreaHelp } from '../../components/AreaLayout'
 import DeleteAction from '../../components/DeleteAction'
+import DisableAction from '../../components/DisableAction'
 import EmptyState from '../../components/EmptyState'
 import FilteredTable from '../../components/FilteredTable'
 import LoadState from '../../components/LoadState'
@@ -57,23 +58,16 @@ export default function DnsDomainsPage() {
               filterPlaceholder="Domain"
               badges={(domain) => domain.disabled && <Badge color="gray">Disabled</Badge>}
               actions={(domain) => (
-                <DeleteAction row={domain} path={ownDomainPath(domain.name)} target={`own domain ${domain.name}`} />
+                <>
+                  <DisableAction row={domain} path={ownDomainPath(domain.name)} target={`own domain ${domain.name}`} />
+                  <DeleteAction row={domain} path={ownDomainPath(domain.name)} target={`own domain ${domain.name}`} />
+                </>
               )}
               empty="No own domains yet. The first record adds one."
               emptyAction={addButton}
             />
             {!dnsForwarding.ignoreHostsFile && (
-              <Text size="xs" c="dimmed" mt="xs">
-                The router also answers for the static host names under{' '}
-                <Anchor component={Link} to="/system/general" inherit>
-                  System &gt; General
-                </Anchor>{' '}
-                and for the devices of the{' '}
-                <Anchor component={Link} to="/service/dhcp-server/networks" inherit>
-                  DHCP server
-                </Anchor>
-                , if that adds their names to the router. They are used instead of a record with the same name.
-              </Text>
+              <AreaHelp text="The router also answers for the static host names under System > General and for devices of the DHCP server. They win over a record with the same name." />
             )}
           </>
         ) : (

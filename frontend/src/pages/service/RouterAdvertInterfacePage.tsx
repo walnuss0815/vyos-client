@@ -7,6 +7,7 @@ import EntryPage from '../../components/EntryPage'
 import ListField from '../../components/ListField'
 import LoadState from '../../components/LoadState'
 import OptionalFieldset from '../../components/OptionalFieldset'
+import Section from '../../components/Section'
 import SelectField from '../../components/SelectField'
 import {
   Dhcpv6Fields,
@@ -55,41 +56,43 @@ export default function RouterAdvertInterfacePage() {
         badges={row?.noSendAdvert && <Badge color="yellow">Not sending</Badge>}
       >
         {(row) => (
-          <SettingsForm<RouterAdvertValues>
-            target={`router advertisements on ${name}`}
-            long
-            saved={row}
-            committed={committed}
-            toOps={(before, after) => routerAdvertToOps(name, before, after)}
-          >
-            {(form) => (
-              <Stack gap="sm">
-                <PrefixesField {...form} />
-                {(form.values.ignoredPrefixes.length > 0 ||
-                  form.values.prefixes.some(({ prefix }) => prefix.trim() === '::/64')) && (
-                  <ListField
-                    label='Leave out for ::/64'
-                    placeholder="none"
-                    value={form.values.ignoredPrefixes}
-                    onChange={(value) => form.update('ignoredPrefixes', value)}
-                    check={(value) => prefixError(value, true)}
-                    hint="Prefixes of the interface that are not announced, although ::/64 stands for all of them."
-                  />
-                )}
-                <RoutesField {...form} />
-                <DnsFields {...form} />
-                <Fieldset legend="DHCPv6">
-                  <Stack gap="xs">
-                    <Dhcpv6Fields {...form} />
-                  </Stack>
-                </Fieldset>
-                <RouterFields {...form} />
-                <Nat64Field {...form} />
-                <TimingFields {...form} />
-                <ExitFields {...form} />
-              </Stack>
-            )}
-          </SettingsForm>
+          <Section title="Settings">
+            <SettingsForm<RouterAdvertValues>
+              target={`router advertisements on ${name}`}
+              long
+              saved={row}
+              committed={committed}
+              toOps={(before, after) => routerAdvertToOps(name, before, after)}
+            >
+              {(form) => (
+                <Stack gap="sm">
+                  <PrefixesField {...form} />
+                  {(form.values.ignoredPrefixes.length > 0 ||
+                    form.values.prefixes.some(({ prefix }) => prefix.trim() === '::/64')) && (
+                    <ListField
+                      label='Leave out for ::/64'
+                      placeholder="none"
+                      value={form.values.ignoredPrefixes}
+                      onChange={(value) => form.update('ignoredPrefixes', value)}
+                      check={(value) => prefixError(value, true)}
+                      hint="Prefixes of the interface that are not announced, although ::/64 stands for all of them."
+                    />
+                  )}
+                  <RoutesField {...form} />
+                  <DnsFields {...form} />
+                  <Fieldset legend="DHCPv6">
+                    <Stack gap="xs">
+                      <Dhcpv6Fields {...form} />
+                    </Stack>
+                  </Fieldset>
+                  <RouterFields {...form} />
+                  <Nat64Field {...form} />
+                  <TimingFields {...form} />
+                  <ExitFields {...form} />
+                </Stack>
+              )}
+            </SettingsForm>
+          </Section>
         )}
       </EntryPage>
     </LoadState>

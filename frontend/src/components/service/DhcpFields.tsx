@@ -1,9 +1,11 @@
 import { Alert, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
+import { useAccessAddresses } from '../../hooks/useAccessAddresses'
 import { useDhcpScope } from '../../hooks/useDhcpServer'
 import { useDhcpServerParts } from '../../hooks/useDhcpServerParts'
 import { useIsSince } from '../../hooks/useIsSince'
 import { useRouterOptions } from '../../hooks/useRouterOptions'
+import { dhcpAccessWarning } from '../../lib/dhcpAccess'
 import { dhcpClassPath } from '../../lib/dhcpClassForm'
 import { BLANK_DNS_UPDATE, type DnsUpdateValues } from '../../lib/dhcpDnsUpdateForm'
 import { isAddressInDynamicRange } from '../../lib/dhcpPoolUtilization'
@@ -89,6 +91,8 @@ interface SubnetFieldsProps {
   submitted: boolean
   /** The other subnets of all networks. */
   others: Queued<DhcpSubnet>[]
+  /** Whether the subnet gives addresses on the router now. Without it, disabling changes nothing. */
+  isServing?: boolean
   autoFocus?: boolean
 }
 
@@ -101,8 +105,11 @@ export function SubnetFields({
   onChange,
   submitted,
   others,
+  isServing,
   autoFocus,
 }: SubnetFieldsProps) {
+  const access = useAccessAddresses()
+  const accessWarning = dhcpAccessWarning(access.client, subnet.trim() ? [subnet.trim()] : [])
   const { ranges, reservations } = values
   const givesNothing = ranges.length + reservations.length === 0
   // VyOS only accepts such a subnet while the server is paused.
@@ -225,6 +232,11 @@ export function SubnetFields({
           value={values.disabled}
           onChange={(disabled) => onChange({ disabled })}
         />
+        {values.disabled && isServing && !access.isLoading && accessWarning && (
+          <Alert color="red" py="xs">
+            {accessWarning}
+          </Alert>
+        )}
       </Stack>
     </>
   )
@@ -385,7 +397,7 @@ export function ReservationFields({
           value={reservation.address}
           onChange={(address) => change({ address })}
           error={ipAddressError(address, 'IPv4') ?? (outsideError(address, subnet.name) || takenError('address'))}
-          hint="Without one, the device gets any address from a range."
+          hint="Without one, the device gets any address from a range. It uses a new one after it renews its lease: reconnect it to speed that up."
         />
         <TextField
           label="MAC address"

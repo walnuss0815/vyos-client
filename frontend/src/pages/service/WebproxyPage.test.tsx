@@ -78,6 +78,6 @@ describe('WebproxyPage', () => {
       'cache-peer': { office: { address: '192.0.2.8', type: 'sibling' } },
     })
     expect(screen.getByText(/Without a parent, no website works/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '/var/log/squid/access.log' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open the access log' })).toHaveAttribute('href', '/files/var/log/squid/access.log')
   })
 })

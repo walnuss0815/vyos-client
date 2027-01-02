@@ -50,7 +50,7 @@ describe('DhcpLeasesPage', () => {
     expect(lan.getAllByRole('row').map((row) => row.textContent)).toEqual([
       expect.stringContaining('Host nameMAC address'),
       expect.stringContaining('192.0.2.20pc20'),
-      expect.stringContaining('192.0.2.100pc10002:00:00:00:00:64active2026/11/29 10:21:050:24:10'),
+      expect.stringContaining('192.0.2.100pc10002:00:00:00:00:64Active2026/11/29 10:21:050:24:10'),
     ])
     expect(screen.getAllByRole('region').map((region) => within(region).getByRole('heading').textContent)).toEqual([
       'LAN (2)',
@@ -97,6 +97,8 @@ describe('DhcpLeasesPage', () => {
       server.use(http.get('/api/dhcp/leases', () => HttpResponse.json({ error: 'not running' }, { status: 502 })))
       renderWithProviders(<DhcpLeasesPage />)
       expect(await screen.findByText('The DHCP server is not running.')).toBeInTheDocument()
+      expect(screen.getByText('Not running')).toBeInTheDocument()
+      expect(screen.queryByRole('table')).not.toBeInTheDocument()
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     },
   )
@@ -127,7 +129,7 @@ describe('DhcpLeasesPage', () => {
     expect(field('Host name')).toHaveValue('pc100')
     expect(field('MAC address')).toHaveValue('02:00:00:00:00:64')
     expect(field('Address')).toHaveValue('192.0.2.100')
-    expect(screen.getByText(/after it has renewed its lease/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/after it renews its lease/)).toBeInTheDocument()
     expect(screen.getByText(/another device may already use it/)).toBeInTheDocument()
     await fill(field('Address'), '192.0.2.10')
     expect(field('Address')).toHaveAccessibleDescription('Already used by printer.')

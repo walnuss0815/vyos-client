@@ -1,9 +1,10 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { loadClient } from '../../test/client'
 import { server } from '../../test/mocks/server'
 import { fill, renderWithProviders } from '../../test/testUtils'
 import Dhcpv6NetworkPage from './Dhcpv6NetworkPage'
@@ -42,6 +43,7 @@ const load = (data: unknown) =>
   )
 
 beforeEach(() => {
+  loadClient('203.0.113.5')
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
   load(SERVICE)
@@ -57,10 +59,38 @@ async function open(name = 'LAN') {
     </Routes>,
     { route: `/service/dhcpv6-server/networks/${name}` },
   )
-  await screen.findByRole('link', { name: 'DHCPv6 server' })
+  await screen.findByRole('link', { name: 'Networks' })
 }
 
 describe('Dhcpv6NetworkPage', () => {
+  it('asks before it deletes what serves the own device', async () => {
+    loadClient('2001:db8::5')
+    await open()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Delete subnet 2001:db8::/64' })).not.toHaveAttribute('aria-disabled'))
+    await click('Delete subnet 2001:db8::/64')
+    expect(screen.getByRole('dialog', { name: 'Delete subnet 2001:db8::/64?' })).toHaveTextContent('may get its address from here')
+    await click('Cancel')
+    await click('Delete network LAN')
+    expect(screen.getByRole('dialog', { name: 'Delete network LAN?' })).toHaveTextContent('may get its address from here')
+    expect(queuedOps()).toEqual([])
+    await click('Delete')
+    expect(queuedOps()).toEqual([{ op: 'delete', path: LAN }])
+  })
+
+  it('waits for the address of the own device before it deletes the network', async () => {
+    server.use(http.get('/api/access-addresses', () => new Promise(() => {})))
+    await open()
+    expect(screen.getByRole('button', { name: 'Delete network LAN' })).toBeDisabled()
+  })
+
+  it('warns in red when the checkbox disables what serves the own device', async () => {
+    loadClient('2001:db8::5')
+    await open()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Delete subnet 2001:db8::/64' })).not.toHaveAttribute('aria-disabled'))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Disable this network' }))
+    expect(screen.getByText(/Your own device \(2001:db8::5\) may get its address from here/)).toBeInTheDocument()
+  })
+
   it('shows an error message when the query fails', async () => {
     server.use(http.get('/api/config/tree', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
     renderWithProviders(<Dhcpv6NetworkPage />)

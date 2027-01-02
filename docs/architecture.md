@@ -975,10 +975,12 @@ server of the router as well:
 has their options. `accelInterfaceForm.ts` has what only these two have: interfaces, and
 the devices of IPoE. Checked with real clients on 2025.11 and rolling:
 
-- VyOS restarts IPoE for every change. The devices only come back when they renew
-  their lease. PPPoE is only restarted for interfaces, pools and authentication, and
-  reloaded otherwise. A reload keeps the sessions, but loads no modules, so IPv6
-  and scripts have to wait for a restart.
+- VyOS restarts IPoE, L2TP and PPTP for every change, and SSTP never: it only reloads. The
+  devices of IPoE only come back when they renew their lease. PPPoE is restarted for
+  interfaces, IPv4 and IPv6 pools and the address of RADIUS for changes (CoA), and
+  since 2026.11 for RADIUS servers and the ID of a client. It is never restarted for
+  local users, and reloaded otherwise. A reload keeps the sessions, but loads no modules, so
+  IPv6 and scripts have to wait for a restart.
 - After a reload without `any-login`, PPPoE still accepts every password. Only a restart
   ends that. With `any-login`, the address and limits of a user don't count.
 - IPoE signs a device in with its interface as the name and its MAC address as the

@@ -50,7 +50,7 @@ export default function ConsoleServerPage() {
     return isLast && queued !== 'new' ? consoleServerPath() : consoleServerDevicePath(name)
   }
 
-  const addButton = <Button onClick={() => setForm({})}>Add device</Button>
+  const addButton = <Button onClick={() => setForm({})}>Add console device</Button>
 
   return (
     <>

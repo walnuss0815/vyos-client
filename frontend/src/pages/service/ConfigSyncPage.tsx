@@ -1,6 +1,7 @@
-import { Alert, Anchor, Button, Fieldset, Input, List, Radio, SimpleGrid, Stack, Text } from '@mantine/core'
-import { Link } from 'react-router-dom'
+import { Alert, Button, Input, List, Radio, SimpleGrid, Stack } from '@mantine/core'
+import { AreaHelp } from '../../components/AreaLayout'
 import CheckGroupField from '../../components/CheckGroupField'
+import Fieldset from '../../components/Fieldset'
 import ListField from '../../components/ListField'
 import LoadState from '../../components/LoadState'
 import OptionalFieldset from '../../components/OptionalFieldset'
@@ -32,13 +33,7 @@ export default function ConfigSyncPage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
-      <Text size="sm" mb="md">
-        Copies parts of this configuration to a second router, such as the partner in{' '}
-        <Anchor component={Link} to="/high-availability/vrrp" inherit>
-          High Availability
-        </Anchor>
-        . VRRP itself is never copied: set it up on both routers.
-      </Text>
+      <AreaHelp text="Copies parts of this configuration to a second router, such as the partner in High Availability. VRRP itself is never copied: set it up on both routers." />
       <ServiceSwitch
         name={NAME}
         path={configSyncPath()}
@@ -119,7 +114,7 @@ function ConfigSyncForm({ config, onClose }: { config: QueuedNode<ConfigSyncValu
                     placeholder={String(DEFAULT_TIMEOUT)}
                     {...field('timeout')}
                     error={numberError(timeout, 1, 3600)}
-                    hint={`If the second router is down, every commit that changes a copied part waits this long. After ${APP_TIMEOUT} seconds, this app reports an error although VyOS applies the commit. 10 is enough for most.`}
+                    hint={`If the second router is down, a commit that changes a copied part waits this long, but this app reports an error after ${APP_TIMEOUT} seconds, although VyOS applies the commit anyway. 10 is enough for most.`}
                   />
                 </SimpleGrid>
                 <Alert color="yellow" py="xs">
@@ -154,7 +149,10 @@ function ConfigSyncForm({ config, onClose }: { config: QueuedNode<ConfigSyncValu
               </Stack>
             </Radio.Group>
 
-            <Fieldset legend="What is copied">
+            <Fieldset
+              legend="What is copied"
+              help="Both routers need interfaces with the same names. Rules with an address of only one router don't fit the other one: use groups, or the shared address. VyOS copies all chosen parts when a commit changes one of them."
+            >
               <Stack gap="xs">
                 <Button
                   variant="default"
@@ -163,13 +161,8 @@ function ConfigSyncForm({ config, onClose }: { config: QueuedNode<ConfigSyncValu
                   onClick={() => choose(VRRP_PAIR_SECTIONS)}
                   aria-invalid={(submitted && sections.length === 0) || undefined}
                 >
-                  Choose what is safe for most VRRP pairs
+                  Choose for a VRRP pair
                 </Button>
-                <Text size="xs" c="dimmed">
-                  Rules name interfaces, so both routers need interfaces with the same names. Rules with an address of
-                  only one router don&apos;t fit the other one: use groups with the addresses of both, or the shared
-                  address.
-                </Text>
                 {submitted && sections.length === 0 && <Input.Error size="xs">Choose at least one part.</Input.Error>}
                 {warnings.length > 0 && (
                   <Alert color="red" py="xs" title="These parts can cut off the second router or your network">
@@ -223,11 +216,9 @@ function ConfigSyncForm({ config, onClose }: { config: QueuedNode<ConfigSyncValu
               </Stack>
             </Fieldset>
 
-            <Alert color="yellow" py="xs" title="Look at the second router after the first commit">
-              VyOS copies all chosen parts when a commit changes something in one of them, not right away. The commit
-              here succeeds even if the second router can&apos;t be reached or refuses the changes, and this app
-              can&apos;t show it. The second router doesn&apos;t save what it gets: save its configuration there, or it
-              is gone after a reboot.
+            <Alert color="yellow" py="xs" title="The second router doesn't save what it gets">
+              Save its configuration there, or it is gone after a reboot. Look at it after the first commit: the commit
+              here succeeds even if the second router refuses the changes, and this app can&apos;t show it.
             </Alert>
           </Stack>
         )

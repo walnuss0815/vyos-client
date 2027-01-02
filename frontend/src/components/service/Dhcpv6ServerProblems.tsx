@@ -41,7 +41,7 @@ export default function Dhcpv6ServerProblems() {
         <LoadError>Failed to load the interfaces and the other servers, so problems with them don't show here.</LoadError>
       )}
       {warnings.length > 0 && (
-        <Alert color="yellow" py="xs" mb="md" title="VyOS accepts this, but it may not work as you expect">
+        <Alert color="yellow" py="xs" mb="md" title="Devices can stay without an address">
           {warnings.map((warning) => (
             <div key={warning}>{warning}</div>
           ))}

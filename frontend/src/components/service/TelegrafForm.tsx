@@ -1,4 +1,4 @@
-import { Alert, Checkbox, Fieldset, Input, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, Fieldset, Input, SimpleGrid, Stack } from '@mantine/core'
 import { useIsSince } from '../../hooks/useIsSince'
 import { usePkiNames } from '../../hooks/usePkiNames'
 import { useRouterOptions } from '../../hooks/useRouterOptions'
@@ -106,19 +106,15 @@ export default function TelegrafForm({ name, config, onClose }: TelegrafFormProp
             <Fieldset legend="Where the values go">
               <Stack gap="xs">
                 {TARGET_KINDS.map((kind, index) => (
-                  <Checkbox
+                  <CheckField
                     key={kind}
                     label={TARGETS[kind].name}
-                    description={TARGETS[kind].about}
-                    checked={values[kind] !== undefined}
-                    onChange={(e) => update(kind, e.target.checked ? (config[kind] ?? blankTarget(kind)) : undefined)}
-                    aria-invalid={(onClose && submitted && noTarget && index === 0) || undefined}
+                    hint={TARGETS[kind].about}
+                    value={values[kind] !== undefined}
+                    onChange={(checked) => update(kind, checked ? (config[kind] ?? blankTarget(kind)) : undefined)}
+                    error={(onClose && submitted && noTarget && index === 0 && 'Choose at least one.') || undefined}
                   />
                 ))}
-                <Text size="xs" c="dimmed">
-                  If one of them can&apos;t be reached, later changes of Telegraf can take VyOS more than a minute.
-                </Text>
-                {onClose && submitted && noTarget && <Input.Error size="xs">Choose at least one.</Input.Error>}
                 {!onClose && noTarget && (
                   <Alert color="yellow" py="xs">
                     Without one of these, Telegraf doesn&apos;t run.

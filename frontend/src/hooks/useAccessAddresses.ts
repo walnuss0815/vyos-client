@@ -15,7 +15,7 @@ export function useAccessAddresses() {
     clientGateways: data?.clientGateways ?? [],
     gateways: data?.gateways ?? [],
     /** Whether they are loading for the first time. A new try after a failure is no loading: a question about them would close. */
-    loading: isPending && errorUpdateCount === 0,
+    isLoading: isPending && errorUpdateCount === 0,
     host: window.location.hostname,
     /** Whether a part of them couldn't be loaded. */
     incomplete: isError || (!data && errorUpdateCount > 0) || !!data?.incomplete,

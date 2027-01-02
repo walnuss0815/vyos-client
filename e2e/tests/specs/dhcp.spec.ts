@@ -81,7 +81,7 @@ test('switches the DHCP server on, changes and pauses it through real VyOS commi
   await expect(tableRow(page, 'E2E-LAB')).toHaveText(/198.51.100.0\/24\s*no ranges/)
   await expect(tableRow(page, SUBNET)).toHaveText(/0 of 21 leased \(0%\)/)
   await page.getByRole('link', { name: 'Leases' }).click()
-  await expect(page.getByText('No leases yet.')).toBeVisible()
+  await expect(page.getByText('No leases found.')).toBeVisible()
 
   // Removes all ranges, which must not leave a node that VyOS rejects.
   await page.goto('/service/dhcp-server/networks/E2E')

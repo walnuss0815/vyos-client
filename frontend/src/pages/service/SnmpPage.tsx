@@ -19,12 +19,14 @@ import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
 import VrfField from '../../components/VrfField'
 import { useServiceConfig } from '../../hooks/useServiceConfig'
+import { useSnmpUsers } from '../../hooks/useSnmpUsers'
 import { child } from '../../lib/configTree'
 import { descriptionError, ipAddressError, newNameError, numberError, prefixError } from '../../lib/fieldChecks'
 import { MASK_PLACEHOLDER } from '../../lib/masking'
 import type { Queued, QueuedNode } from '../../lib/queuedRows'
 import {
   BLANK_SNMP_COMMUNITY,
+  engineIdError,
   parseSnmpCommunities,
   SNMP_ACCESS_MODES,
   SNMP_INTERFACE_TYPES,
@@ -54,19 +56,22 @@ export default function SnmpPage() {
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
       <ServiceSwitch name={NAME} path={snmpPath()} service={snmp}>
+        <Communities communities={communities} />
+        <SnmpV3 />
         <Section title="Settings">
           <SnmpSettings config={snmp} />
         </Section>
-        <Communities communities={communities} />
-        <SnmpV3 />
       </ServiceSwitch>
     </LoadState>
   )
 }
 
 function SnmpSettings({ config }: { config: QueuedNode<SnmpConfig> }) {
+  const users = useSnmpUsers()
+  const hasHashes = users.some((user) => user.isAuthHashed || user.isPrivacyHashed)
+
   return (
-    <SettingsForm<SnmpValues> target={NAME} saved={config} committed={config.committed} toOps={snmpToOps}>
+    <SettingsForm<SnmpValues> target={NAME} long saved={config} committed={config.committed} toOps={snmpToOps}>
       {({ values, update, submitted }) => {
         const field = <K extends keyof SnmpValues>(key: K) => ({
           value: values[key],
@@ -261,6 +266,26 @@ function SnmpSettings({ config }: { config: QueuedNode<SnmpConfig> }) {
                 )}
               </EntriesField>
             </OptionalFieldset>
+            <Fieldset legend="Version 3">
+              <Stack gap="xs">
+                <TextField
+                  label="Engine ID"
+                  placeholder="none"
+                  {...field('engineId')}
+                  error={
+                    engineIdError(values.engineId) ??
+                    (submitted && !values.engineId.trim() && users.length > 0 && 'Users need an engine ID.')
+                  }
+                  hint="Identifies this router. It has to be different on every device."
+                />
+                {hasHashes && values.engineId.trim() !== config.engineId && (
+                  <Alert color="red" py="xs">
+                    The passwords of all users stop working with another engine ID. Enter them again for each user, in
+                    the same commit.
+                  </Alert>
+                )}
+              </Stack>
+            </Fieldset>
           </Stack>
         )
       }}
@@ -271,6 +296,7 @@ function SnmpSettings({ config }: { config: QueuedNode<SnmpConfig> }) {
 function Communities({ communities }: { communities: Queued<SnmpCommunity>[] }) {
   const [shown, setShown] = useState(false)
   const [form, setForm] = useState<{ community?: SnmpCommunity }>()
+  const addButton = <Button onClick={() => setForm({})}>Add community</Button>
 
   const columns: Column<SnmpCommunity>[] = [
     { label: 'Community', render: ({ name }) => (shown ? name : MASK_PLACEHOLDER), mono: true },
@@ -297,7 +323,7 @@ function Communities({ communities }: { communities: Queued<SnmpCommunity>[] }) 
               {shown ? 'Hide names' : 'Show names'}
             </Button>
           )}
-          <Button onClick={() => setForm({})}>Add community</Button>
+          {addButton}
         </Group>
       }
     >
@@ -314,6 +340,7 @@ function Communities({ communities }: { communities: Queued<SnmpCommunity>[] }) 
           </>
         )}
         empty="No communities yet."
+        emptyAction={addButton}
       />
       {form && (
         <CommunityForm

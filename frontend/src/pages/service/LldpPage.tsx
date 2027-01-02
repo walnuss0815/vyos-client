@@ -1,8 +1,10 @@
 import { Badge, Button, Fieldset, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
 import CheckField from '../../components/CheckField'
+import { AreaAction } from '../../components/AreaLayout'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
+import DisableAction from '../../components/DisableAction'
 import FormDrawer from '../../components/FormDrawer'
 import ListField from '../../components/ListField'
 import LoadState from '../../components/LoadState'
@@ -80,6 +82,7 @@ export default function LldpPage() {
   )
   const [form, setForm] = useState<{ row?: LldpInterface }>()
   const neighbors = useLldpNeighbors(lldp.committed.enabled)
+  const addButton = <Button onClick={() => setForm({})}>Add interface</Button>
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
@@ -99,8 +102,8 @@ export default function LldpPage() {
         <Section
           title="Interfaces"
           help="Through LLDP, devices on the same cable tell each other who they are. Limit it to networks where everyone may know that."
-          action={<Button onClick={() => setForm({})}>Add interface</Button>}
         >
+          <AreaAction>{addButton}</AreaAction>
           <DataTable
             rows={interfaces}
             rowKey={(row) => row.name}
@@ -113,11 +116,24 @@ export default function LldpPage() {
                   {row.queued !== 'deleted' && (
                     <RowAction kind="edit" target={target} onClick={() => setForm({ row })} />
                   )}
+                  <DisableAction
+                    row={{ disabled: row.mode === 'disable', queued: row.queued }}
+                    path={lldpInterfacePath(row.name)}
+                    option="mode"
+                    value="disable"
+                    target={target}
+                    warning={
+                      ['tx', 'rx'].includes(row.mode)
+                        ? `Disabling replaces the mode ${row.mode}. If you enable the interface again, it sends and receives, as it does by default.`
+                        : undefined
+                    }
+                  />
                   <DeleteAction row={row} path={lldpInterfacePath(row.name)} target={target} />
                 </>
               )
             }}
             empty="No interfaces yet. Without any, LLDP runs on all of them."
+            emptyAction={addButton}
           />
         </Section>
         <Section title="Settings">

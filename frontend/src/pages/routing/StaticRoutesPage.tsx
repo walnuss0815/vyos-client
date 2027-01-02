@@ -123,7 +123,7 @@ function StaticRoutes({ base, vrf, table }: StaticRoutesProps) {
           hasDeleted={routes.some(({ queued }) => queued === 'deleted')}
           clientRoute={clientRoute}
           accessUnknown={(destination) => !vrf && !table && mayCarryClient(destination, access)}
-          accessLoading={!vrf && !table && access.loading}
+          accessLoading={!vrf && !table && access.isLoading}
           clientOf={(destination) =>
             !vrf && !table && carriesClient(destination, { ...access, clientRoute }) ? access.client : ''
           }

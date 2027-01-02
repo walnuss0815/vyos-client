@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Button, Fieldset, Group, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Fieldset, Group, Loader, SimpleGrid, Stack, Text } from '@mantine/core'
 import { Link } from 'react-router-dom'
 import CheckField from '../../components/CheckField'
 import type { Column } from '../../components/DataTable'
@@ -94,10 +94,6 @@ export default function UrlFilterPage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
-      <Text size="sm" mb="md">
-        Blocks websites for devices that use the proxy. Someone who opens a blocked website gets to a page of your choice
-        only if the website is unencrypted. For all others, the browser just shows that it can&apos;t connect.
-      </Text>
       {!webproxy.enabled ? (
         <EmptyState>
           The web proxy is off.{' '}
@@ -109,6 +105,7 @@ export default function UrlFilterPage() {
       ) : (
         <ServiceSwitch
           name={NAME}
+          help="Blocks websites for devices that use the proxy. Only unencrypted websites lead to your page for blocked ones, for all others the browser can't connect."
           path={urlFilterPath()}
           service={urlFilter}
           start={(onClose) => <FilterForm config={urlFilter} onClose={onClose} />}
@@ -121,9 +118,6 @@ export default function UrlFilterPage() {
               VyOS accepts this without an error, but then nothing is blocked anymore, for anyone.
             </Alert>
           )}
-          <Section title="For all devices without a rule">
-            <FilterForm config={urlFilter} />
-          </Section>
           <EntryList
             title="Groups of devices"
             help="For rules that only apply to some devices, such as those of children."
@@ -147,12 +141,14 @@ export default function UrlFilterPage() {
               <FilterRuleDrawer rule={rule} rules={rules} groups={groups} periods={periods} onClose={onClose} />
             )}
           />
-          <Alert color="yellow" py="xs">
-            VyOS stores the times below, but the filter doesn&apos;t use them: a rule always applies, whatever its time
-            says.
-          </Alert>
+          {keptEntries(periods).length > 0 && (
+            <Alert color="yellow" py="xs">
+              VyOS stores the times below, but the filter doesn&apos;t use them: a rule always applies.
+            </Alert>
+          )}
           <EntryList
             title="Times"
+            help="VyOS stores the times, but the filter doesn't use them: a rule always applies."
             noun="time"
             area={NAME}
             rows={periods}
@@ -160,6 +156,9 @@ export default function UrlFilterPage() {
             columns={periodColumns}
             form={(period, onClose) => <FilterPeriodDrawer period={period} periods={periods} onClose={onClose} />}
           />
+          <Section title="Settings" help="For all devices without a rule of their own.">
+            <FilterForm config={urlFilter} />
+          </Section>
         </ServiceSwitch>
       )}
     </LoadState>
@@ -190,7 +189,7 @@ function FilterForm({ config, onClose }: { config: QueuedNode<FilterValues>; onC
                     placeholder="block.vyos.net"
                     {...field('redirectUrl')}
                     error={redirectUrlError(redirectUrl)}
-                    hint="Without http://. The default page no longer exists. The page must not be blocked itself: its name has to be an allowed domain if everything else is blocked."
+                    hint="Without http://, and not a blocked page itself. The default page no longer exists."
                   />
                 </SimpleGrid>
                 <CheckField
@@ -244,7 +243,7 @@ function DownloadedLists() {
   const hasNoNameServer = system !== undefined && child(system.data, 'name-server') === undefined
 
   if (isError) return <LoadError>Failed to look for the downloaded lists.</LoadError>
-  if (!lists) return null
+  if (!lists) return <Loader size="sm" role="status" aria-label="Loading" />
   if (systemFailed) return <LoadError>Failed to load the scheduled tasks.</LoadError>
   const present = lists.categories.length > 0
   return (
@@ -255,11 +254,6 @@ function DownloadedLists() {
         </Badge>
         <Text size="xs">
           {present ? `${lists.categories.length} categories from ${lists.modified}. ` : ''}
-          The lists come from the{' '}
-          <Anchor href="https://dsi.ut-capitole.fr/blacklists/" target="_blank" rel="noreferrer" inherit>
-            university of Toulouse
-          </Anchor>
-          , over an unencrypted connection, and need about 1 GB of disk space.{' '}
           {task ? (
             <>
               The{' '}
@@ -269,7 +263,7 @@ function DownloadedLists() {
               downloads new ones {task.cron === LISTS_CRON ? 'every Sunday at 4:30' : `(${describeSchedule(task)})`}.
             </>
           ) : (
-            "VyOS doesn't download them on its own. Scheduled tasks can do it every Sunday at 4:30, or run update webproxy blacklists on the command line of the router now."
+            'No scheduled task downloads new ones.'
           )}
           {hasNoNameServer && ' For that, the router needs a DNS server under System > General.'}
         </Text>

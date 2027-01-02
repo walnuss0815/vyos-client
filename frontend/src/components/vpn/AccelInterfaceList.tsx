@@ -1,4 +1,4 @@
-import { SimpleGrid, Text } from '@mantine/core'
+import { SimpleGrid } from '@mantine/core'
 import {
   accelInterfacePath,
   accelInterfacesToOps,
@@ -41,10 +41,12 @@ interface AccelInterfaceListProps {
   /** Such as "PPPoE server". */
   name: string
   interfaces: Queued<AccelInterface>[]
+  /** What happens to those who are connected if the server restarts for a change. Asks before an interface is deleted. */
+  restartWarning?: string
 }
 
 /** Where a PPPoE or IPoE server listens. */
-export default function AccelInterfaceList({ kind, name, interfaces }: AccelInterfaceListProps) {
+export default function AccelInterfaceList({ kind, name, interfaces, restartWarning }: AccelInterfaceListProps) {
   const names = useInterfaceNames()
   return (
     <EntryList
@@ -54,6 +56,7 @@ export default function AccelInterfaceList({ kind, name, interfaces }: AccelInte
       rows={interfaces}
       path={(entry) => accelInterfacePath(kind, entry)}
       columns={[nameColumn, vlanColumn, ...(kind === 'ipoe' ? [addressColumn] : [])]}
+      warning={() => restartWarning}
       form={(entry, onClose) => (
         <EntryDrawer
           noun="interface"
@@ -202,9 +205,6 @@ function IpoeFields(form: FormProps) {
           />
         </SimpleGrid>
       </OptionalFieldset>
-      <Text size="xs" c="dimmed">
-        The devices on it need an entry below, unless the authentication is radius or noauth.
-      </Text>
     </>
   )
 }

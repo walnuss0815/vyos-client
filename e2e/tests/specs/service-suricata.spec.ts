@@ -48,7 +48,7 @@ test('watches an interface with Suricata through real VyOS commits', async ({ pa
     .click()
   await expect(page.getByRole('button', { name: 'Download every night' })).toBeVisible()
 
-  await page.getByRole('link', { name: '/var/log/suricata/eve.json' }).click()
+  await page.getByRole('link', { name: 'Open the results' }).click()
   await expect(page).toHaveURL(/\/files\/var\/log\/suricata\/eve\.json$/)
   await expect(page.getByText(/Failed|not found/i)).toHaveCount(0)
 
@@ -63,7 +63,7 @@ test('watches an interface with Suricata through real VyOS commits', async ({ pa
   await commitPendingChanges(page)
 
   await page.goto('/service/suricata')
-  await expect(page.getByRole('link', { name: 'Logs page' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Open the results' })).toHaveAttribute('href', '/logs')
   await expect(settings.getByText('Missing of the usual ones: dns-servers.')).toBeVisible()
   await expect(group.getByText('8000-8010')).toBeVisible()
   await expect(textField(settings, 'File')).toHaveCount(0)

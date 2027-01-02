@@ -73,11 +73,8 @@ export function FilterRuleDrawer({ rule, rules, groups, periods, onClose }: Rule
                 missingError(sourceGroup, groupNames, 'group') ??
                 (submitted && !sourceGroup && 'Choose a group.')
               }
+              hint="Only this rule counts for the group, not what is blocked for all others. Websites without a name, such as http://192.0.2.1, are allowed."
             />
-            <Text size="xs" c="dimmed">
-              Only this rule counts for the group. What is blocked for all others is not blocked here, and websites without
-              a name, such as http://192.0.2.1, are allowed.
-            </Text>
             {other && (
               <Alert color="yellow" py="xs">
                 Rule {other.name} is for this group too. Only the first of them counts.

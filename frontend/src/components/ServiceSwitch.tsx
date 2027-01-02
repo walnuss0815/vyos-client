@@ -27,6 +27,9 @@ interface ServiceSwitchProps {
   note?: string
   /** What can cost access or data while it is paused, such as access to this app. Red, and pausing then asks first. */
   pauseWarning?: string
+  /** While the data for `warning` or `pauseWarning` still loads: pausing and removing can't be used then, and an
+   * open question closes. */
+  locked?: boolean
   /** What else stops while it is paused. Pausing then asks first. */
   pauseNote?: string
   /** What to show below while the service is on or paused. */
@@ -46,6 +49,7 @@ export default function ServiceSwitch({
   note,
   pauseNote,
   pauseWarning,
+  locked,
   children,
 }: ServiceSwitchProps) {
   const [starting, setStarting] = useState(false)
@@ -60,6 +64,11 @@ export default function ServiceSwitch({
   }, [isTarget])
 
   const { enabled, disabled, queued } = service
+  // What the question was about can be unknown again.
+  if (locked && (asking || pausing)) {
+    setAsking(false)
+    setPausing(false)
+  }
 
   // The button that was used can be gone then, such as Switch on.
   const used = useRef(false)
@@ -110,13 +119,14 @@ export default function ServiceSwitch({
               <Button
                 variant="default"
                 aria-label={`${disabled ? 'Resume' : 'Pause'} ${name}`}
+                disabled={locked && !disabled}
                 onClick={() => ((pauseNote || pauseWarning) && !disabled ? setPausing(true) : onPause())}
               >
                 {disabled ? 'Resume' : 'Pause'}
               </Button>
             )}
             {enabled && (
-              <Button variant="default" aria-label={`Remove ${name}`} onClick={() => setAsking(true)}>
+              <Button variant="default" aria-label={`Remove ${name}`} disabled={locked} onClick={() => setAsking(true)}>
                 Remove
               </Button>
             )}

@@ -68,7 +68,7 @@ test('switches the DHCPv6 server on and changes a subnet through real VyOS commi
   await expect(serviceSwitch(page, NAME)).toHaveText(/On\s*PauseRemove/)
   await expect(tableRow(page, SUBNET)).toHaveText(/0 of 256 leased \(0%\)/)
   await page.getByRole('link', { name: 'Leases' }).click()
-  await expect(page.getByText('No leases yet.')).toBeVisible()
+  await expect(page.getByText('No leases found.')).toBeVisible()
   await page.getByRole('link', { name: 'Networks' }).click()
   await page.getByRole('link', { name: 'E2E' }).click()
   await expect(tableRow(page, SUBNET)).toHaveText(

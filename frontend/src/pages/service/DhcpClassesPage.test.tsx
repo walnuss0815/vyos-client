@@ -71,6 +71,21 @@ describe('DhcpClassesPage', () => {
     ])
   })
 
+  it('asks before it disables a class that a subnet or range needs', async () => {
+    renderWithProviders(<DhcpClassesPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Disable client class UEFI' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await click('Disable client class PHONES')
+    expect(screen.getByRole('dialog', { name: /Disable client class PHONES\?/ })).toHaveTextContent(
+      'subnet 192.0.2.0/24, range 0 of 192.0.2.0/24 only give addresses to devices of this class',
+    )
+    await click('Disable')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...PATH, 'UEFI', 'disable'] },
+      { op: 'set', path: [...PATH, 'PHONES', 'disable'] },
+    ])
+  })
+
   it('says why VyOS rejects the deletion of a class that is in use', async () => {
     renderWithProviders(<DhcpClassesPage />)
     await userEvent.click(await screen.findByRole('button', { name: 'Delete client class UEFI' }))

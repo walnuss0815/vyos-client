@@ -1,4 +1,4 @@
-import { Code, SimpleGrid, Stack, Text } from '@mantine/core'
+import { SimpleGrid, Stack } from '@mantine/core'
 import { useIsSince } from '../../hooks/useIsSince'
 import { domainError, numberError } from '../../lib/fieldChecks'
 import type { QueuedNode } from '../../lib/queuedRows'
@@ -36,11 +36,6 @@ export default function BlackboxForm({ name, config }: BlackboxFormProps) {
         const names = [...pings, ...dns].map((probe) => probe.name)
         return (
           <Stack gap="sm">
-            <Text size="sm">
-              Prometheus asks the router to check another host, and the router answers whether it could reach it. The
-              host is in the request, such as <Code>/probe?module=ping&target=192.0.2.1</Code>, and the module is the
-              name of a check below.
-            </Text>
             <OpenPortNote everywhere={values.listenAddresses.length === 0}>
               There is no login: whoever reaches the port can have the router check any host, also in your internal
               networks.

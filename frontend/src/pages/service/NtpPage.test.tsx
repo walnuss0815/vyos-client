@@ -76,7 +76,7 @@ describe('NtpPage', () => {
     await click('Time between requests')
     await fill(field('Shortest'), '12')
     expect(screen.getByText('4096 seconds')).toBeInTheDocument()
-    expect(screen.getByText('Has to be longer than the shortest.')).toBeInTheDocument()
+    expect(screen.getByText('Enter a number that is not lower than the shortest.')).toBeInTheDocument()
     await fill(field('Longest'), '14')
     await check('Finer time values')
     await queueDrawer()
@@ -138,7 +138,7 @@ describe('NtpPage', () => {
     renderWithProviders(<NtpPage />)
     await userEvent.click(await screen.findByRole('button', { name: 'Switch on NTP' }))
     expect(queuedOps()).toEqual([{ op: 'set', path: PATH }])
-    expect(screen.getByRole('button', { name: 'Add server' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Add server' })).toHaveLength(2)
   })
 
   it('shows whether the clock is in sync, and the state of each server', async () => {

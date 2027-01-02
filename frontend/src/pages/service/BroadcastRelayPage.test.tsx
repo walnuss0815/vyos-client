@@ -45,6 +45,17 @@ describe('BroadcastRelayPage', () => {
     expect(rows[1]).toHaveTextContent('10Disabled6112eth1, eth2192.0.2.1')
   })
 
+  it('disables and enables a relay without its form', async () => {
+    renderWithProviders(<BroadcastRelayPage />)
+    await screen.findByText('WoL')
+    await click('Disable broadcast relay 2')
+    await click('Enable broadcast relay 10')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...PATH, 'id', '2', 'disable'] },
+      { op: 'delete', path: [...PATH, 'id', '10', 'disable'] },
+    ])
+  })
+
   it('shows an error message when the query fails', async () => {
     server.use(http.get('/api/config/tree', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
     renderWithProviders(<BroadcastRelayPage />)

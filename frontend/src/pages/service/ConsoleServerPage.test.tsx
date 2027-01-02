@@ -60,7 +60,7 @@ describe('ConsoleServerPage', () => {
     load({})
     renderWithProviders(<ConsoleServerPage />)
     const cell = await screen.findByRole('cell', { name: /no console devices yet/i })
-    expect(within(cell).getByRole('button', { name: 'Add device' })).toBeInTheDocument()
+    expect(within(cell).getByRole('button', { name: 'Add console device' })).toBeInTheDocument()
   })
 
   it('shows an error message when the query fails', async () => {
@@ -70,7 +70,7 @@ describe('ConsoleServerPage', () => {
   })
 
   it('adds a device, which needs a speed', async () => {
-    await openForm('Add device', 'Device')
+    await openForm('Add console device', 'Device')
     await fill(field('Device'), 'ttyS2')
     await click('Queue changes')
     expect(choice('Speed')).toHaveAccessibleDescription('Choose a speed.')
@@ -94,7 +94,7 @@ describe('ConsoleServerPage', () => {
     ['ttyUSB0', 'Enter a name like ttyS0 or usb0b1.2p1.0.'],
     ['ttyS1', 'ttyS1 already exists. Enter another one.'],
   ])('rejects the device %s', async (name, error) => {
-    await openForm('Add device', 'Device')
+    await openForm('Add console device', 'Device')
     await fill(field('Device'), name)
     expect(field('Device')).toHaveAccessibleDescription(error)
   })

@@ -48,6 +48,8 @@ export interface SnmpValues {
   maxInterfaces: string
   smuxPeers: string[]
   scripts: SnmpScript[]
+  /** Of version 3. */
+  engineId: string
 }
 
 export interface SnmpCommunityValues {
@@ -80,6 +82,7 @@ const BLANK: SnmpValues = {
   maxInterfaces: '',
   smuxPeers: [],
   scripts: [],
+  engineId: '',
 }
 
 const PATHS: FieldPaths<SnmpValues> = {
@@ -93,6 +96,7 @@ const PATHS: FieldPaths<SnmpValues> = {
   interfaceTypes: ['mib', 'interface'],
   maxInterfaces: ['mib', 'interface-max'],
   smuxPeers: ['smux-peer'],
+  engineId: ['v3', 'engineid'],
 }
 
 const SCRIPT = { id: 'name' as const, blank: { script: '' }, fields: { script: ['script'] } }
@@ -198,6 +202,12 @@ export function parseSnmpEngineId(snmp: unknown): SnmpEngineId {
 
 export function snmpEngineIdToOps(before: SnmpEngineId, after: SnmpEngineId): ConfigOp[] {
   return fieldOps(v3Path(), before, after, { engineId: ['engineid'] })
+}
+
+export function engineIdError(input: string) {
+  const value = input.trim()
+  if (value && !/^([0-9a-f]{2}){1,18}$/.test(value))
+    return 'Enter an even number of digits from 0 to 9 and a to f, at most 36.'
 }
 
 /** In the format of the SNMP daemon for random IDs. */

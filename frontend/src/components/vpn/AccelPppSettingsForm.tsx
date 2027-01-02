@@ -1,4 +1,5 @@
-import { Alert, Checkbox, Group, SimpleGrid, Stack } from '@mantine/core'
+import { Alert, SimpleGrid, Stack } from '@mantine/core'
+import { useIsSince } from '../../hooks/useIsSince'
 import { usePkiNames } from '../../hooks/usePkiNames'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { descriptionError, hostAddressError, ipAddressError, numberError } from '../../lib/fieldChecks'
@@ -16,6 +17,7 @@ import { ipsecPath, parseIpsec } from '../../lib/vpnIpsecForm'
 import { fieldOf, keptEntries, missingError, type FormState } from '../../lib/formFields'
 import { hostNameError } from '../../lib/vpnFields'
 import CheckField from '../CheckField'
+import CheckGroupField from '../CheckGroupField'
 import Fieldset from '../Fieldset'
 import ListField from '../ListField'
 import OptionalFieldset from '../OptionalFieldset'
@@ -38,9 +40,23 @@ interface AccelPppSettingsFormProps {
   ipv6Pools: string[]
 }
 
+/** What only works after a restart of the PPPoE server, which reloads it for other changes. From 2026.11,
+ * VyOS restarts it for the ID of the peer too, see below. */
+const NEEDS_RESTART = [
+  'defaultIpv6Pool',
+  'ipv6',
+  'ipv6Id',
+  'ipv6AcceptPeerId',
+  'scriptPreUp',
+  'scriptUp',
+  'scriptDown',
+  'scriptChange',
+] as const
+
 export default function AccelPppSettingsForm(props: AccelPppSettingsFormProps) {
   const { kind, name, server, pools, ipv6Pools } = props
   const isIpoe = kind === 'ipoe'
+  const restartsForPeerId = useIsSince(2026, 11)
 
   return (
     <SettingsForm<AccelPppSettings>
@@ -53,8 +69,33 @@ export default function AccelPppSettingsForm(props: AccelPppSettingsFormProps) {
       {(form) => {
         const { values } = form
         const field = fieldOf(form)
+        const { committed } = server
+        const isPppoe = kind === 'pppoe'
+        const needsRestart =
+          isPppoe &&
+          (NEEDS_RESTART.some((key) => values[key] !== committed[key]) ||
+            (!restartsForPeerId && values.ipv6PeerId !== committed.ipv6PeerId))
+        // PPPoE restarts for the address of RADIUS for changes, and from 2026.11 for the ID of the peer.
+        const restarts =
+          isPppoe &&
+          (values.changeAddress !== committed.changeAddress ||
+            values.changePort !== committed.changePort ||
+            values.changeKey !== undefined ||
+            (restartsForPeerId && (values.ipv6PeerId !== committed.ipv6PeerId || values.ipv6PeerSecret !== undefined)))
         return (
           <Stack gap="sm">
+            {restarts && (
+              <Alert color="yellow" py="xs">
+                This change restarts the PPPoE server and cuts everyone off. If you reach this app through it, use Safe
+                apply.
+              </Alert>
+            )}
+            {needsRestart && (
+              <Alert color="yellow" py="xs">
+                IPv6 and scripts only start to work after a restart: also change a pool, or run restart pppoe-server on
+                the router.
+              </Alert>
+            )}
             <TextField label="Description" {...field('description')} error={descriptionError(values.description)} />
             <AuthenticationFields {...form} kind={kind} />
             {kind === 'l2tp' && <L2tpFields {...form} />}
@@ -213,17 +254,17 @@ function AuthenticationFields({ kind, ...form }: FormProps & { kind: AccelPppKin
         <NoAuthWarning authMode={values.authMode} isIpoe={isIpoe} />
         {kind === 'pppoe' && ['', 'local'].includes(values.authMode) && <AnyLoginField {...form} />}
         {!isIpoe && form.hasField(values, 'protocols') && (
-          <Checkbox.Group
+          <CheckGroupField
             label="Allowed protocols"
-            description="Without a choice, all four are allowed. mschap-v2 is the strongest, and pap sends the password as plain text."
+            options={['pap', 'chap', 'mschap', 'mschap-v2']}
+            hint="Without a choice, all four are allowed. mschap-v2 is the strongest."
             {...field('protocols')}
-          >
-            <Group gap="md" mt="xs">
-              {['pap', 'chap', 'mschap', 'mschap-v2'].map((protocol) => (
-                <Checkbox key={protocol} value={protocol} label={protocol} />
-              ))}
-            </Group>
-          </Checkbox.Group>
+          />
+        )}
+        {!isIpoe && form.hasField(values, 'protocols') && (!values.protocols.length || values.protocols.includes('pap')) && (
+          <Alert color="yellow" py="xs">
+            pap sends the password as plain text.
+          </Alert>
         )}
         <OptionalFieldset
           legend="RADIUS"
