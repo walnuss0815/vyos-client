@@ -101,6 +101,12 @@ export function natQuestions(kind: NATRuleKind, rule: NATRule, location: AppLoca
   }
 }
 
+/** For new numbers, which write the rules again. */
+export const renumberWarning = (kind: NATRuleKind, rules: NATRule[], location: Pick<Location, 'hostname' | 'port'>) =>
+  rules.some((rule) => carriesApp(kind, ruleToFormValues(rule), location))
+    ? 'One of these rules can carry your connection to this app. Use Safe apply for the commit.'
+    : undefined
+
 export const lockoutWarning = (isIpv6: boolean) =>
   `If you reach this app over ${isIpv6 ? 'IPv6' : 'IPv4'}, the rule can also forward your own connection, and you lose access. Limit it to other addresses or ports, or use Safe apply for the commit.`
 
