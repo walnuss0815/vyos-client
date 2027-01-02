@@ -69,7 +69,7 @@ describe('SshPage', () => {
     await click('Encryption')
     await fill(field('New session key after (minutes)'), '60')
     await click('Queue changes')
-    expect(field('New session key after (MB)')).toHaveAccessibleDescription('Needed together with the minutes.')
+    expect(field('New session key after (MB)')).toHaveAccessibleDescription('Enter the MB too.')
     expect(queuedOps()).toEqual([])
   })
 

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -41,7 +41,7 @@ describe('SuricataPage', () => {
   it('starts with the groups that the rules need', async () => {
     load(undefined)
     await open()
-    expect(screen.getByText(/On VyOS, it blocks nothing/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/but blocks nothing/)).toBeInTheDocument()
     await click('Switch on Suricata')
     expect(screen.queryByText('Changes queued')).not.toBeInTheDocument()
     await click('Queue changes')
@@ -50,6 +50,17 @@ describe('SuricataPage', () => {
     await click('Remove 172.16.0.0/12')
     await click('Queue changes')
     expect(queuedOps()).toHaveLength(1 + 2 + 6 + 7)
+    // The rules have nothing to show before the next commit, but the task for them can be queued.
+    const rules = within(screen.getByRole('region', { name: 'Rules' }))
+    expect(rules.getByRole('button', { name: 'Download every night' })).toBeInTheDocument()
+    expect(rules.queryByText('Available')).not.toBeInTheDocument()
+    expect(rules.queryByText('Missing')).not.toBeInTheDocument()
+    expect(screen.queryByText(/It blocks nothing/)).not.toBeInTheDocument()
+    // With the task queued, the section says so instead of staying empty.
+    await userEvent.click(rules.getByRole('button', { name: 'Download every night' }))
+    expect(rules.getByRole('link', { name: 'scheduled task suricata-rules' })).toBeInTheDocument()
+    expect(rules.getByText(/downloads new ones every night at 4:30/)).toBeInTheDocument()
+    expect(rules.queryByRole('button', { name: 'Download every night' })).not.toBeInTheDocument()
     expect(queuedOps()).toEqual(
       expect.arrayContaining([
         { op: 'set', path: [...PATH, 'interface'], value: 'eth1', additive: true },
@@ -114,15 +125,46 @@ describe('SuricataPage', () => {
   it('says where the results are', async () => {
     load(SURICATA)
     await open()
-    expect(screen.getByRole('link', { name: '/var/log/suricata/eve.json' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Open the results' })).toHaveAttribute(
       'href',
       '/files/var/log/suricata/eve.json',
     )
   })
 
+  it("keeps the link to the results and the download usable if the rules can't be checked", async () => {
+    server.use(http.get('/api/service/suricata/rules', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
+    load(SURICATA)
+    await open()
+    expect(await screen.findByText('Failed to check the rules.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open the results' })).toBeInTheDocument()
+    await click('Download every night')
+    expect(queuedOps()).toHaveLength(2)
+  })
+
+  it("says why the download can't be set up if the scheduled tasks don't load", async () => {
+    server.use(
+      http.get('/api/config/tree', ({ request }) => {
+        const path = new URL(request.url).searchParams.get('path')
+        return path === 'system'
+          ? HttpResponse.json({ error: 'unreachable' }, { status: 502 })
+          : HttpResponse.json({ data: path === 'service' ? { suricata: SURICATA } : {} })
+      }),
+    )
+    await open()
+    expect(await screen.findByText(/Failed to load the scheduled tasks/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Download every night' })).toBeDisabled()
+  })
+
+  it('says in the page that Suricata blocks nothing, while it runs', async () => {
+    load(SURICATA)
+    await open()
+    expect(await screen.findByText(/It blocks nothing/)).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Rules' })).getByRole('button', { name: 'Download every night' })).toBeInTheDocument()
+  })
+
   it('links to the system log', async () => {
     load({ ...SURICATA, log: { eve: { filetype: 'syslog' } } })
     await open()
-    expect(screen.getByRole('link', { name: 'Logs page' })).toHaveAttribute('href', '/logs')
+    expect(await screen.findByRole('link', { name: 'Open the results' })).toHaveAttribute('href', '/logs')
   })
 })

@@ -1,5 +1,7 @@
-import { Alert, Anchor, Badge, Button, Group, Paper, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Code, Group, Paper, SimpleGrid, Stack, Text } from '@mantine/core'
 import { Link } from 'react-router-dom'
+import { AreaHelp } from '../../components/AreaLayout'
+import BusyButton from '../../components/BusyButton'
 import EntriesField from '../../components/EntriesField'
 import EntryNameField from '../../components/EntryNameField'
 import ListField from '../../components/ListField'
@@ -10,7 +12,6 @@ import Section from '../../components/Section'
 import SelectField from '../../components/SelectField'
 import ServiceSwitch from '../../components/ServiceSwitch'
 import SettingsForm from '../../components/SettingsForm'
-import StatusPanel from '../../components/StatusPanel'
 import TextField from '../../components/TextField'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
@@ -53,10 +54,7 @@ export default function SuricataPage() {
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
       <Stack gap="md">
-        <Alert color="yellow" py="xs">
-          Suricata only watches the traffic and writes what looks like an attack to a log. On VyOS, it blocks nothing.
-          With all rules it needs more than 1 GB of memory, and processor time for each packet.
-        </Alert>
+        <AreaHelp text="Suricata watches the traffic and logs what looks like an attack, but blocks nothing. With all rules it needs more than 1 GB of memory and processor time for each packet." />
         <ServiceSwitch
           name={NAME}
           path={suricataPath()}
@@ -69,10 +67,14 @@ export default function SuricataPage() {
             />
           )}
         >
+          {suricata.committed.enabled && (
+            <Alert color="yellow" py="xs">
+              Suricata only watches the traffic and logs what looks like an attack. It blocks nothing.
+            </Alert>
+          )}
           <Rules running={suricata.committed.enabled} />
-          {suricata.committed.enabled && <Results config={suricata.committed} />}
           <Section title="Settings">
-            <SuricataForm config={suricata} />
+            <SuricataForm config={suricata} results={suricata.committed.enabled ? suricata.committed : undefined} />
           </Section>
         </ServiceSwitch>
       </Stack>
@@ -80,90 +82,114 @@ export default function SuricataPage() {
   )
 }
 
-/** Whether there are rules, and how the router gets new ones. */
-function Rules({ running }: { running: boolean }) {
-  const rules = useSuricataRules(running)
-  const { rows, data: system, loaded, isError: systemFailed } = useQueuedConfig('system')
+/** The scheduled task that downloads the rules, if there is one. */
+function useRulesTask() {
+  const { rows, data: system, loaded, isError } = useQueuedConfig('system')
   const tasks = rows(parseTasks, ({ name }) => taskPath(name))
-  const task = updateTaskOf(keptEntries(tasks))
-  const newName = freeTaskName('suricata-rules', tasks)
-  const hasNoNameServer = system !== undefined && child(system.data, 'name-server') === undefined
+  return {
+    task: updateTaskOf(keptEntries(tasks)),
+    newName: freeTaskName('suricata-rules', tasks),
+    hasNoNameServer: system !== undefined && child(system.data, 'name-server') === undefined,
+    loaded,
+    isError,
+  }
+}
 
+/** The button that sets up the download of the rules, which doesn't need to know if there are any. */
+function DownloadEveryNight() {
+  const { task, newName, loaded, isError } = useRulesTask()
+  if (task) return null
   return (
-    <StatusPanel
-      query={rules}
-      title="Rules"
-      help="They describe known attacks, and come from Emerging Threats Open, a free list on the internet. If a download fails, VyOS keeps the old rules or uses the few that are part of Suricata, without an error."
-      error="Failed to check the rules."
-      notRunning={!running && 'Suricata starts with the next commit.'}
-    >
-      {({ present, modified }) => (
-        <Paper withBorder px="md" py="xs">
-          <Group gap="xs" justify="space-between">
-            <Group gap="xs" className="min-w-0 flex-1 basis-80" wrap="nowrap" align="flex-start">
-              <Badge color={present ? 'green' : 'yellow'} className="shrink-0">
-                {present ? 'Available' : 'Missing'}
-              </Badge>
-              <Text size="sm">
-                {present ? `Last changed: ${modified}. ` : 'Without downloaded rules, Suricata finds almost nothing. '}
-                {task ? (
-                  <>
-                    The{' '}
-                    <Anchor component={Link} to="/system/tasks" inherit>
-                      scheduled task {task.name}
-                    </Anchor>{' '}
-                    downloads new ones{' '}
-                    {task.cron === UPDATE_CRON ? 'every night at 4:30' : `(${describeSchedule(task)})`}.
-                  </>
-                ) : (
-                  "VyOS doesn't download any on its own. A scheduled task can do it every night at 4:30, or run update suricata on the command line of the router now."
-                )}
-                {hasNoNameServer && ' For that, the router needs a DNS server under System > General.'}
-              </Text>
-            </Group>
-            {!task && (
-              <Button
-                variant="default"
-                disabled={!loaded}
-                onClick={() => queueChanges(updateTaskOps(newName), { kind: 'new', text: `scheduled task ${newName}` })}
-              >
-                Download every night
-              </Button>
-            )}
-          </Group>
-          {systemFailed && <LoadError>Failed to load the scheduled tasks.</LoadError>}
-        </Paper>
-      )}
-    </StatusPanel>
+    <Stack gap="xs" align="flex-start">
+      <Button
+        variant="default"
+        disabled={!loaded}
+        onClick={() => queueChanges(updateTaskOps(newName), { kind: 'new', text: `scheduled task ${newName}` })}
+      >
+        Download every night
+      </Button>
+      {isError && <LoadError>Failed to load the scheduled tasks, so the download can't be set up.</LoadError>}
+    </Stack>
   )
 }
 
-function Results({ config }: { config: SuricataValues }) {
+/** Where the results are, or the way to them. */
+function ResultsLink({ config }: { config: SuricataValues }) {
   const path = logPath(config)
+  if (path && !/^\/(config|var\/log)\//.test(path)) {
+    return (
+      <Text size="xs">
+        The results are in <Code>{path}</Code>.
+      </Text>
+    )
+  }
   return (
-    <Section title="Results">
-      <Paper withBorder px="md" py="xs">
-        <Text size="sm">
-          {path ? (
-            <>
-              Suricata writes to{' '}
-              <Anchor component={Link} to={fileAddress(path)} inherit>
-                {path}
-              </Anchor>
-              {!/^\/(config|var\/log)\//.test(path) && ", which the Files page can't open"}. To see it on the Logs page
-              instead, change the log below to the system log.
-            </>
-          ) : (
-            <>
-              They are in the system log. Open the{' '}
-              <Anchor component={Link} to="/logs" inherit>
-                Logs page
-              </Anchor>{' '}
-              and search for suricata.
-            </>
-          )}
-        </Text>
-      </Paper>
+    <Text size="xs">
+      <Anchor component={Link} to={path ? fileAddress(path) : '/logs'} inherit>
+        Open the results
+      </Anchor>
+    </Text>
+  )
+}
+
+/** Whether there are rules, and how the router gets new ones. The button to set up the download is here also
+ * before the first commit, and doesn't need the check of the rules. */
+function Rules({ running }: { running: boolean }) {
+  const rules = useSuricataRules(running)
+  const { task, hasNoNameServer } = useRulesTask()
+  const taskSentence = (
+    <>
+      {task ? (
+        <>
+          The{' '}
+          <Anchor component={Link} to="/system/tasks" inherit>
+            scheduled task {task.name}
+          </Anchor>{' '}
+          downloads new ones {task.cron === UPDATE_CRON ? 'every night at 4:30' : `(${describeSchedule(task)})`}.
+        </>
+      ) : (
+        'No scheduled task downloads new ones.'
+      )}
+      {hasNoNameServer && ' For that, the router needs a DNS server under System > General.'}
+    </>
+  )
+
+  return (
+    <Section
+      title="Rules"
+      help="They describe known attacks and come from Emerging Threats Open, a free list on the internet. VyOS doesn't download new ones on its own, and a failed download gives no error."
+      action={
+        running && (
+          <BusyButton variant="default" loading={rules.isFetching} onClick={() => void rules.refetch()}>
+            Refresh
+          </BusyButton>
+        )
+      }
+    >
+      <Stack gap="xs" align="flex-start">
+        {running && (
+          <LoadState loaded={rules.data !== undefined} isError={rules.isError} error="Failed to check the rules.">
+            {rules.data && (
+              <Paper withBorder px="md" py="xs" className="self-stretch">
+                <Group gap="xs" wrap="nowrap" align="flex-start">
+                  <Badge color={rules.data.present ? 'green' : 'yellow'} className="shrink-0">
+                    {rules.data.present ? 'Available' : 'Missing'}
+                  </Badge>
+                  <Text size="sm">
+                    {rules.data.present
+                      ? `Last changed: ${rules.data.modified}. `
+                      : 'Without downloaded rules, Suricata finds almost nothing. '}
+                    {taskSentence}
+                  </Text>
+                </Group>
+              </Paper>
+            )}
+          </LoadState>
+        )}
+        {/* Before the first commit, there is no state, but the task is still to be seen. */}
+        {!running && task && <Text size="sm">{taskSentence}</Text>}
+        <DownloadEveryNight />
+      </Stack>
     </Section>
   )
 }
@@ -172,10 +198,12 @@ interface SuricataFormProps {
   config: QueuedNode<SuricataValues>
   /** The values that the form starts with, if not those of `config`. */
   suggested?: SuricataValues
+  /** What is on the router, if Suricata runs: where its results are. */
+  results?: SuricataValues
   onClose?: () => void
 }
 
-function SuricataForm({ config, suggested, onClose }: SuricataFormProps) {
+function SuricataForm({ config, suggested, results, onClose }: SuricataFormProps) {
   const interfaceNames = useInterfaceNames()
   return (
     <SettingsForm<SuricataValues>
@@ -230,14 +258,11 @@ function SuricataForm({ config, suggested, onClose }: SuricataFormProps) {
 
             <OptionalFieldset
               legend="Groups for the rules"
+              help="Rules use these names, such as http-servers. If one is missing, Suricata refuses all downloaded rules."
               empty={isUsual}
               folded="The usual ones, which the downloaded rules need"
             >
               <Stack gap="xs">
-                <Text size="xs" c="dimmed">
-                  Rules use these names, such as http-servers. If one that they need is missing, Suricata refuses all
-                  downloaded rules.
-                </Text>
                 <GroupList
                   legend="Networks"
                   noun="network group"
@@ -270,7 +295,7 @@ function SuricataForm({ config, suggested, onClose }: SuricataFormProps) {
                 labels={{ regular: 'A file of its own', syslog: 'The system log, for the Logs page' }}
                 empty="Default (a file of its own)"
                 {...field('logDestination')}
-                hint="VyOS keeps ten old files of about 10 MB each. Many entries push others out of the system log."
+                hint="With the system log, the Logs page shows the results. VyOS keeps ten old files of about 10 MB each, and many entries push others out of the log."
               />
               {values.logDestination !== 'syslog' && (
                 <TextField
@@ -290,6 +315,7 @@ function SuricataForm({ config, suggested, onClose }: SuricataFormProps) {
                 hint="alert is what the rules find. The others log all traffic of a kind, such as every DNS question, and need much space."
               />
             </SimpleGrid>
+            {results && <ResultsLink config={results} />}
             {logTypes.length > 0 && !logTypes.includes('alert') && (
               <Alert color="yellow" py="xs">
                 Without alert, Suricata doesn&apos;t log what the rules find.

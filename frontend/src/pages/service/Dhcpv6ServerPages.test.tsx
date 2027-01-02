@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { Route, Routes } from 'react-router-dom'
 import { beforeEach, expect, it } from 'vitest'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { loadClient } from '../../test/client'
 import { server } from '../../test/mocks/server'
 import { fill, renderWithProviders } from '../../test/testUtils'
 import DhcpServerPages from './DhcpServerPages'
@@ -57,6 +58,7 @@ const open = (page: string) =>
   )
 
 beforeEach(() => {
+  loadClient('203.0.113.5')
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
   load(CONFIG)

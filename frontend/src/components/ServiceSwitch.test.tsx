@@ -17,12 +17,14 @@ function Page({
   needsSettings = false,
   pauseNote,
   pauseWarning,
+  locked,
 }: {
   relay?: unknown
   pausable?: boolean
   needsSettings?: boolean
   pauseNote?: string
   pauseWarning?: string
+  locked?: boolean
 }) {
   const changes = usePendingChangesStore((s) => s.changes)
   const service = queuedConfig({ root: ['service'], tree: { relay }, changes }).node((tree) => {
@@ -37,6 +39,7 @@ function Page({
       warning="Clients lose their addresses."
       pauseNote={pauseNote}
       pauseWarning={pauseWarning}
+      locked={locked}
       start={needsSettings ? (onClose) => <button onClick={onClose}>Done</button> : undefined}
     >
       Settings
@@ -121,6 +124,17 @@ describe('ServiceSwitch', () => {
     expect(queuedOps()).toEqual([])
     await userEvent.click(dialog.getByRole('button', { name: 'Pause' }))
     expect(queuedOps()).toEqual([{ op: 'set', path: DISABLE }])
+  })
+
+  it("can't be paused or removed while the data for its question loads, and closes the question", async () => {
+    const { rerender } = renderWithProviders(<Page relay={{}} pauseWarning="You lose access to this app." />)
+    await click('Pause relay')
+    expect(screen.getByRole('dialog', { name: 'Pause relay?' })).toBeInTheDocument()
+    rerender(<Page relay={{}} pauseWarning="You lose access to this app." locked />)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Pause relay' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Remove relay' })).toBeDisabled()
+    expect(queuedOps()).toEqual([])
   })
 
   it('offers no pause without the option', () => {

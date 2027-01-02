@@ -19,7 +19,7 @@ async function open(webproxy: unknown, system: unknown = {}) {
     ),
   )
   renderWithProviders(<UrlFilterPage />)
-  await screen.findByText(/Blocks websites for devices/)
+  await (webproxy ? screen.findByRole('group', { name: 'URL filter' }) : screen.findByText(/The web proxy is off/))
 }
 
 beforeEach(() => {

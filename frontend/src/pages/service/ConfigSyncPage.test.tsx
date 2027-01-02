@@ -39,13 +39,14 @@ describe('ConfigSyncPage', () => {
     expect(screen.getByText('Choose one.')).toBeInTheDocument()
     expect(screen.getByText('Choose at least one part.')).toBeInTheDocument()
     expect(queuedOps()).toEqual([])
-    expect(screen.getByText(/use groups with the addresses of both/)).toBeInTheDocument()
-    expect(screen.getByText(/copies all chosen parts/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/use groups, or the shared address/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/copies all chosen parts/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/reports an error after 55 seconds, although VyOS applies the commit anyway/)).toBeInTheDocument()
 
     await fill(screen.getByRole('textbox', { name: 'Address' }), '192.0.2.2')
     await fill(screen.getByLabelText(/^API key/), 'hunter2')
     await userEvent.click(screen.getByRole('radio', { name: /\(load\)/ }))
-    await click('Choose what is safe for most VRRP pairs')
+    await click('Choose for a VRRP pair')
     await click('Queue changes')
     expect(queuedOps()).toEqual([
       { op: 'set', path: [...PATH, 'mode'], value: 'load' },

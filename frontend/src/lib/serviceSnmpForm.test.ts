@@ -55,6 +55,7 @@ describe('settings and communities', () => {
       maxInterfaces: '',
       smuxPeers: [],
       scripts: [],
+      engineId: '000000000000000000000002',
       contact: 'noc@example.com',
       location: '',
       description: '',
@@ -72,11 +73,13 @@ describe('settings and communities', () => {
     const after = {
       ...before,
       contact: '',
+      engineId: '0001',
       listenAddresses: [],
       trapTargets: [{ ...before.trapTargets[0], community: 'new' }],
     }
     expect(snmpToOps(before, after)).toEqual([
       { op: 'delete', path: [...PATH, 'contact'] },
+      { op: 'set', path: [...PATH, 'v3', 'engineid'], value: '0001' },
       { op: 'delete', path: [...PATH, 'listen-address', '192.0.2.1'] },
       { op: 'set', path: [...PATH, 'trap-target', '192.0.2.10', 'community'], value: 'new' },
     ])

@@ -253,7 +253,7 @@ it('has only the conditions of a DHCP class that the router knows', async () => 
   await openGroups()
   expectFields(
     {
-      present: ['Which devices', 'Circuit ID of the relay', 'Remote ID of the relay', 'Disable this class'],
+      present: ['Which devices (all of these)', 'Circuit ID of the relay', 'Remote ID of the relay', 'Disable this class'],
       absent: ['Vendor class contains', 'Vendor class is exactly', 'Host name contains', 'Host name is exactly', 'Settings for the devices', 'Boot file', 'Time zone'],
     },
     screen.getByRole('dialog'),

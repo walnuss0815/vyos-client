@@ -1,4 +1,4 @@
-import { Badge, Button, Stack, Text, Tooltip } from '@mantine/core'
+import { Badge, Button, Stack, Tooltip } from '@mantine/core'
 import { useMemo, useState } from 'react'
 import { AreaAction } from '../../components/AreaLayout'
 import type { Column } from '../../components/DataTable'
@@ -57,7 +57,11 @@ const columns: Column<DHCPLease>[] = [
   },
   {
     label: 'State',
-    render: ({ state }) => <Badge color={STATE_COLORS[state] ?? 'gray'}>{state}</Badge>,
+    render: ({ state }) => (
+      <Badge color={STATE_COLORS[state] ?? 'gray'}>
+        {state.charAt(0).toUpperCase() + state.slice(1)}
+      </Badge>
+    ),
     compare: (a, b) => compareStrings(a.state, b.state),
   },
   {
@@ -161,7 +165,8 @@ export default function DhcpLeasesPage() {
           actions={actions}
           filterBy={({ ipAddress, hostname, macAddress, vendor }) => [ipAddress, hostname, macAddress, vendor ?? '']}
           filterPlaceholder="Part of an address, host name, MAC address or vendor"
-          empty={isRunning ? 'No leases yet.' : `The DHCP server${vrf && ` of VRF ${vrf}`} is not running.`}
+          empty="No leases found."
+          notRunning={isRunning || all.length > 0 ? undefined : `The DHCP server${vrf && ` of VRF ${vrf}`} is not running.`}
         />
       </LoadState>
 
@@ -228,10 +233,6 @@ function ReservationForm({ lease, subnet, reservation, others, onClose }: Reserv
             subnet={subnet}
             autoFocus
           />
-          <Text size="xs" c="dimmed">
-            The device only uses another address after it has renewed its lease. To speed that up, reconnect or restart
-            it.
-          </Text>
         </Stack>
       )}
     </FormDrawer>

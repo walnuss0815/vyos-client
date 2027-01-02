@@ -61,7 +61,7 @@ it('gives a device a name in a new domain', async () => {
   open('')
   await click('Add record')
   await fill(choice('Domain'), 'example.org')
-  expect(screen.getByText(/answers for all of example\.org/)).toBeInTheDocument()
+    expect(screen.getByText(/Names of example\.org without a record here then don't exist/)).toBeInTheDocument()
   await queueDrawer()
   expect(field('Name')).toHaveAccessibleDescription(/Enter a name/)
   await fill(field('Name'), 'nas')
@@ -82,7 +82,7 @@ it('replaces a single name without the note about the domain', async () => {
   await click('Add record')
   await fill(choice('Domain'), 'www.example.org')
   await userEvent.selectOptions(choice('Record for'), 'The domain itself')
-  expect(screen.queryByText(/answers for all of/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/without a record here then don't exist/)).not.toBeInTheDocument()
   await userEvent.type(choice('Addresses'), '192.0.2.40,')
   await queueDrawer()
   expect(queuedOps()[0].path).toEqual([...OWN, 'www.example.org', 'records', 'a', '@', 'address'])
@@ -199,3 +199,19 @@ it('filters hundreds of records', async () => {
   expect(screen.getAllByRole('row')).toHaveLength(2)
   expect(screen.getByText('host299.home.lan')).toBeInTheDocument()
 }, 20_000)
+
+it('disables and enables a record and a domain without their forms', async () => {
+  open('/example.com')
+  await click('Disable A record nas.example.com')
+  await click('Enable A record *.example.com')
+  expect(queuedOps()).toEqual([
+    { op: 'set', path: [...OWN, 'example.com', 'records', 'a', 'nas', 'disable'] },
+    { op: 'delete', path: [...OWN, 'example.com', 'records', 'a', 'any', 'disable'] },
+  ])
+})
+
+it('disables a domain in the list of domains', async () => {
+  open('')
+  await click('Disable own domain home.lan')
+  expect(queuedOps()).toEqual([{ op: 'set', path: [...OWN, 'home.lan', 'disable'] }])
+})

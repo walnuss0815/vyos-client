@@ -56,6 +56,14 @@ describe('MonitoringPage', () => {
     expect(form('Prometheus node exporter').getByRole('textbox', { name: 'Port' })).toHaveValue('9101')
   })
 
+  it('warns about the missing login of an exporter only while it listens everywhere', async () => {
+    await open()
+    const exporter = form('Prometheus node exporter')
+    expect(exporter.getByText(/There is no login: whoever reaches the port can read the values/)).toBeInTheDocument()
+    await userEvent.type(exporter.getByRole('combobox', { name: 'Listen addresses' }), '192.0.2.1,')
+    expect(exporter.queryByText(/There is no login: whoever reaches the port can read the values/)).not.toBeInTheDocument()
+  })
+
   it('shows an error message when the query fails', async () => {
     server.use(http.get('/api/config/tree', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
     renderWithProviders(<MonitoringPage />)
@@ -197,7 +205,8 @@ describe('MonitoringPage', () => {
     load({})
     await open()
     await click('Switch on TWAMP server')
-    expect(form('TWAMP server').getByText(/measures delay and lost packets/)).toBeInTheDocument()
+    expect(form('TWAMP server').getByText(/whoever reaches it can start measurements/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/measures delay and lost packets to this router and back/)).toBeInTheDocument()
     expect(queuedOps()).toEqual([{ op: 'set', path: ['service', 'sla', 'twamp-server'] }])
   })
 })

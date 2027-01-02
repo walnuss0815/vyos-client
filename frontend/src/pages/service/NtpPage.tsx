@@ -1,16 +1,15 @@
-import { Alert, Button, SimpleGrid, Stack } from '@mantine/core'
+import { Alert, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
 import CheckField from '../../components/CheckField'
-import DataTable, { type Column } from '../../components/DataTable'
-import DeleteAction from '../../components/DeleteAction'
+import { type Column } from '../../components/DataTable'
 import EntriesField from '../../components/EntriesField'
+import EntryList from '../../components/EntryList'
 import Fieldset from '../../components/Fieldset'
 import FormDrawer from '../../components/FormDrawer'
 import InterfaceField from '../../components/InterfaceField'
 import ListField from '../../components/ListField'
 import LoadState from '../../components/LoadState'
 import OptionalFieldset from '../../components/OptionalFieldset'
-import RowAction from '../../components/RowAction'
 import Section from '../../components/Section'
 import SelectField from '../../components/SelectField'
 import NtpStatusPanel, { NtpSourceBadge } from '../../components/service/NtpStatusPanel'
@@ -107,7 +106,6 @@ export default function NtpPage() {
     (service) => parseNtpServers(child(service, 'ntp')),
     (server) => ntpServerPath(server.name),
   )
-  const [form, setForm] = useState<{ server?: NtpServer }>()
 
   const status = useNtpStatus(ntp.committed.enabled)
   const committed = parseNtpServers(child(data?.data, 'ntp'))
@@ -128,30 +126,21 @@ export default function NtpPage() {
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
       <ServiceSwitch name={NAME} path={ntpPath()} service={ntp}>
         {ntp.committed.enabled && <NtpStatusPanel query={status} others={others} />}
-        <Section title="Servers" action={<Button onClick={() => setForm({})}>Add server</Button>}>
-          <DataTable
-            rows={servers}
-            rowKey={(server) => server.name}
-            columns={byServer.size > 0 ? [...columns, stateColumn] : columns}
-            actions={(server) => {
-              const target = `NTP server ${server.name}`
-              return (
-                <>
-                  {server.queued !== 'deleted' && (
-                    <RowAction kind="edit" target={target} onClick={() => setForm({ server })} />
-                  )}
-                  <DeleteAction row={server} path={ntpServerPath(server.name)} target={target} />
-                </>
-              )
-            }}
-            empty="No NTP servers yet. Without any, the router's clock is not corrected."
-          />
-        </Section>
+        <EntryList
+          title="Servers"
+          main
+          noun="server"
+          area="NTP"
+          rows={servers}
+          path={ntpServerPath}
+          columns={byServer.size > 0 ? [...columns, stateColumn] : columns}
+          empty="No NTP servers yet. Without any, the router's clock is not corrected."
+          form={(server, onClose) => <ServerForm server={server} servers={servers} ptp={ntp.ptp} onClose={onClose} />}
+        />
         <Section title="Settings">
           <NtpSettings config={ntp} />
         </Section>
       </ServiceSwitch>
-      {form && <ServerForm server={form.server} servers={servers} ptp={ntp.ptp} onClose={() => setForm(undefined)} />}
     </LoadState>
   )
 }
@@ -212,7 +201,7 @@ function ServerForm({ server, servers, ptp, onClose }: ServerFormProps) {
                 label="Longest"
                 placeholder="10"
                 {...field('maxPoll')}
-                error={Number(values.maxPoll || 10) < Number(values.minPoll || 6) && 'Has to be longer than the shortest.'}
+                error={Number(values.maxPoll || 10) < Number(values.minPoll || 6) && 'Enter a number that is not lower than the shortest.'}
               />
               <TextField
                 label="Wake up from"

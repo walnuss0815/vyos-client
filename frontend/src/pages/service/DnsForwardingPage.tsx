@@ -1,14 +1,13 @@
-import { Button, Fieldset, Paper, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Fieldset, Paper, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import CheckField from '../../components/CheckField'
-import DataTable, { type Column } from '../../components/DataTable'
-import DeleteAction from '../../components/DeleteAction'
+import { type Column } from '../../components/DataTable'
 import EntriesField from '../../components/EntriesField'
+import EntryList from '../../components/EntryList'
 import EntryNameField from '../../components/EntryNameField'
 import FormDrawer from '../../components/FormDrawer'
 import ListField from '../../components/ListField'
 import LoadState from '../../components/LoadState'
-import RowAction from '../../components/RowAction'
 import Section from '../../components/Section'
 import SelectField from '../../components/SelectField'
 import DnsForwardingOptions from '../../components/service/DnsForwardingOptions'
@@ -58,7 +57,6 @@ export default function DnsForwardingPage() {
     (service) => parseDnsDomains(child(child(service, 'dns'), 'forwarding')),
     (domain) => dnsDomainPath(domain.name),
   )
-  const [form, setForm] = useState<{ domain?: DnsDomain }>()
   const status = useDnsForwardingStatus(dnsForwarding.committed.enabled)
 
   return (
@@ -81,34 +79,22 @@ export default function DnsForwardingPage() {
             )}
           </StatusPanel>
         )}
+        <EntryList
+          title="Forwarded domains"
+          help="Questions about these domains go to servers of their own, such as those of a company network."
+          main
+          noun="domain"
+          area="DNS"
+          rows={domains}
+          path={dnsDomainPath}
+          columns={columns}
+          empty="No forwarded domains yet."
+          form={(domain, onClose) => <DomainForm domain={domain} domains={domains} onClose={onClose} />}
+        />
         <Section title="Settings">
           <ForwardingForm config={dnsForwarding} />
         </Section>
-        <Section
-          title="Forwarded domains"
-          help="Questions about these domains go to servers of their own, such as those of a company network."
-          action={<Button onClick={() => setForm({})}>Add domain</Button>}
-        >
-          <DataTable
-            rows={domains}
-            rowKey={(domain) => domain.name}
-            columns={columns}
-            actions={(domain) => {
-              const target = `DNS domain ${domain.name}`
-              return (
-                <>
-                  {domain.queued !== 'deleted' && (
-                    <RowAction kind="edit" target={target} onClick={() => setForm({ domain })} />
-                  )}
-                  <DeleteAction row={domain} path={dnsDomainPath(domain.name)} target={target} />
-                </>
-              )
-            }}
-            empty="No domains yet."
-          />
-        </Section>
       </ServiceSwitch>
-      {form && <DomainForm domain={form.domain} domains={domains} onClose={() => setForm(undefined)} />}
     </LoadState>
   )
 }

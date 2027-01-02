@@ -1,4 +1,4 @@
-import { Alert, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, Fieldset, SimpleGrid, Stack } from '@mantine/core'
 import { useOwnAddresses } from '../../hooks/useOwnAddresses'
 import { usePkiNames } from '../../hooks/usePkiNames'
 import { ipAddressError, numberError, quotesError, targetError } from '../../lib/fieldChecks'
@@ -272,6 +272,7 @@ function SecurityFields({ values, update, submitted, mode }: Fields & { mode: St
       />
       <EntriesField
         legend="Keys"
+        help={isServer ? undefined : "The key proves who this client is, but not that the server is the right one."}
         entryName="key"
         entries={keys}
         onChange={field('keys').onChange}
@@ -319,12 +320,6 @@ function SecurityFields({ values, update, submitted, mode }: Fields & { mode: St
           With a certificate, the server also lets in everyone without a key. Leave it out if only those with a key may
           connect.
         </Alert>
-      )}
-      {!isServer && keys.length > 0 && (
-        <Text size="xs" c="dimmed">
-          The key proves to the server who this client is. It doesn&apos;t prove that the server is the right one: the
-          client also accepts servers that only show a certificate.
-        </Text>
       )}
       <OptionalFieldset legend="Options without effect" empty={values.cas.length === 0}>
         <ListField

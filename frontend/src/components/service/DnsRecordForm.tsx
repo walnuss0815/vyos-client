@@ -120,7 +120,7 @@ export default function DnsRecordForm({ record, domain, domains, records, forwar
       {(submitted) => (
         <Stack gap="sm">
           {record ? (
-            <TextField label="Name" disabled value={fullName} onChange={() => {}} />
+            <TextField label="Name" locked value={fullName} onChange={() => {}} />
           ) : (
             <>
               <SuggestField
@@ -135,10 +135,9 @@ export default function DnsRecordForm({ record, domain, domains, records, forwar
                 error={domainError(submitted)}
               />
               {isNewDomain && place !== ITSELF && !forwarded.includes(target.domain) && (
-                <Alert py="xs">
-                  The router then answers for all of {target.domain}: names without a record here don't exist for your
-                  devices, even if they do on the internet. For a single name, enter it completely as the domain and
-                  choose "{ITSELF}".
+                <Alert color="yellow" py="xs">
+                  Names of {target.domain} without a record here then don't exist for your devices. For a single name,
+                  enter it completely as the domain and choose "{ITSELF}".
                 </Alert>
               )}
               <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
@@ -172,8 +171,7 @@ export default function DnsRecordForm({ record, domain, domains, records, forwar
                 empty="A"
                 value={type === 'a' ? '' : typeName}
                 onChange={(next) => changeType(next || 'A')}
-                description={TYPES[type]}
-                inputWrapperOrder={['label', 'input', 'description', 'error']}
+                hint={TYPES[type]}
               />
             </>
           )}

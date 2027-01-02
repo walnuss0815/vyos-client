@@ -45,6 +45,16 @@ async function open() {
 }
 
 describe('NdpProxyPage', () => {
+  it('disables and enables an interface without its form', async () => {
+    await open()
+    await click('Disable NDP proxy interface eth0')
+    await click('Enable NDP proxy interface eth2')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...PATH, 'interface', 'eth0', 'disable'] },
+      { op: 'delete', path: [...PATH, 'interface', 'eth2', 'disable'] },
+    ])
+  })
+
   it('lists the interfaces with their prefixes', async () => {
     await open()
     expect(row(/eth0 2001:db8::\/64 \(through eth1\), 2001:db8:1::1/)).toBeInTheDocument()

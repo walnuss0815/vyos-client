@@ -33,6 +33,8 @@ const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.o
 const field = (name: string) => screen.getByRole('textbox', { name })
 const choice = (name: string) => screen.getByRole('combobox', { name })
 const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+// A list without rows has a second button below it.
+const clickFirst = (name: string) => userEvent.click(screen.getAllByRole('button', { name })[0])
 const row = (name: RegExp) => screen.getByRole('row', { name })
 const drawer = () => within(screen.getByRole('dialog'))
 const queueDrawer = () => userEvent.click(drawer().getByRole('button', { name: 'Queue changes' }))
@@ -140,7 +142,7 @@ describe('SnmpPage', () => {
     const target = (n: number) => within(screen.getByRole('group', { name: `trap target ${n}` }))
     expect(target(1).getByLabelText(/^Community/)).toHaveAttribute('type', 'password')
     expect(target(1).getByLabelText(/^Community/)).toHaveAttribute('placeholder', 'Set, leave blank to keep')
-    await click('Add trap target')
+    await userEvent.click(form('SNMP').getByRole('button', { name: 'Add trap target' }))
     await fill(target(2).getByRole('textbox', { name: 'Address' }), '192.0.2.11')
     await queueForm('SNMP')
     expect(target(2).getByLabelText(/^Community/)).toHaveAccessibleDescription('Enter the community of the target.')
@@ -158,7 +160,7 @@ describe('SnmpPage', () => {
     expect(field('Engine ID')).toHaveAccessibleDescription(/even number of digits/)
     await fill(field('Engine ID'), 'abcd')
     expect(screen.getByText(/passwords of all users stop working/)).toBeInTheDocument()
-    await queueForm('SNMPv3')
+    await queueForm('SNMP')
     expect(queuedOps()).toEqual([{ op: 'set', path: [...V3, 'engineid'], value: 'abcd' }])
 
     load({ snmp: { ...SERVICE.snmp, v3: { ...SERVICE.snmp.v3, engineid: 'ffff' } } })
@@ -172,19 +174,19 @@ describe('SnmpPage', () => {
   it('adds a view, a group and the first user in one go', async () => {
     load({ snmp: {} })
     await open()
-    await click('Add view')
+    await clickFirst('Add view')
     await fill(field('Name'), 'all')
     expect(field('OID')).toHaveValue('1')
     await queueDrawer()
 
-    await click('Add group')
+    await clickFirst('Add group')
     await fill(field('Name'), 'ops')
     await queueDrawer()
     expect(choice('View')).toHaveAccessibleDescription('Choose a view.')
     await userEvent.selectOptions(choice('View'), 'all')
     await queueDrawer()
 
-    await click('Add user')
+    await clickFirst('Add user')
     await fill(field('Name'), 'bob')
     await userEvent.selectOptions(choice('Group'), 'ops')
     await queueDrawer()
@@ -221,7 +223,7 @@ describe('SnmpPage', () => {
 
   it('adds a trap target of version 3', async () => {
     await open()
-    await click('Add v3 target')
+    await clickFirst('Add v3 trap target')
     await fill(drawer().getByRole('textbox', { name: 'Address' }), '192.0.2.12')
     await fill(password('Login password'), 'password1')
     await fill(password('Encryption password'), 'password2')

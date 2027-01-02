@@ -1,8 +1,10 @@
 import { Badge, Button, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
 import CheckField from '../../components/CheckField'
+import { AreaAction } from '../../components/AreaLayout'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
+import DisableAction from '../../components/DisableAction'
 import EntriesField from '../../components/EntriesField'
 import EntryNameField from '../../components/EntryNameField'
 import FormDrawer from '../../components/FormDrawer'
@@ -50,6 +52,7 @@ export default function NdpProxyPage() {
     (row) => ndpProxyInterfacePath(row.name),
   )
   const [form, setForm] = useState<{ row?: NdpProxyInterface }>()
+  const addButton = <Button onClick={() => setForm({})}>Add interface</Button>
 
   /** VyOS keeps the service running without interfaces, so it goes with the
    * last, unless it has settings of its own. */
@@ -60,10 +63,10 @@ export default function NdpProxyPage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
+      <AreaAction>{addButton}</AreaAction>
       <Section
         title="Interfaces"
         help="The router answers on these interfaces in the name of devices that are behind another one. Needed if your provider expects all devices of a prefix in its own network."
-        action={<Button onClick={() => setForm({})}>Add interface</Button>}
       >
         <DataTable
           rows={interfaces}
@@ -75,11 +78,13 @@ export default function NdpProxyPage() {
             return (
               <>
                 {row.queued !== 'deleted' && <RowAction kind="edit" target={target} onClick={() => setForm({ row })} />}
+                <DisableAction row={row} path={ndpProxyInterfacePath(row.name)} target={target} />
                 <DeleteAction row={row} path={deletePath(row)} target={target} />
               </>
             )
           }}
           empty="No NDP proxy interfaces yet."
+          emptyAction={addButton}
         />
       </Section>
       <Section title="Settings">

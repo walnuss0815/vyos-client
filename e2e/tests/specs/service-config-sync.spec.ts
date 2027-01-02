@@ -77,7 +77,7 @@ test('copies parts to a second router through real VyOS commits', async ({ page 
   await textField(settings, 'Port').fill(String((second.address() as AddressInfo).port))
   await textField(settings, 'Give up after (seconds)').fill('5')
   await settings.getByRole('radio', { name: /\(load\)/ }).check()
-  await settings.getByRole('button', { name: 'Choose what is safe for most VRRP pairs' }).click()
+  await settings.getByRole('button', { name: 'Choose for a VRRP pair' }).click()
   await settings.getByRole('button', { name: 'Interfaces' }).click()
   await settings.getByRole('checkbox', { name: 'dummy' }).check()
   await expect(settings.getByText(/the second router gets the same addresses/)).toBeVisible()

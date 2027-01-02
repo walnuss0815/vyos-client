@@ -1,4 +1,4 @@
-import { Alert, Anchor, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, Anchor, SimpleGrid, Stack } from '@mantine/core'
 import { Link } from 'react-router-dom'
 import { useDhcpScope, useDhcpServer } from '../../hooks/useDhcpServer'
 import { useInterfaceNamesIn } from '../../hooks/useInterfaceNamesIn'
@@ -39,7 +39,7 @@ export default function DhcpServerSettings() {
           <CheckField
             label="Names of the devices in DNS"
             {...fieldOf(form)('hostNames')}
-            hint={`Adds each device with an address to the host names of this router, ${vrf ? 'such as laptop' : 'with the domain of its network: laptop.lan.example.com'}. DNS forwarding answers them, next to its own records. The devices choose their names themselves.`}
+            hint={`Adds the devices to the host names of this router, ${vrf ? 'such as laptop' : 'with the domain of their network: laptop.lan.example.com'}. The devices choose their names themselves.`}
           />
           {form.values.hostNames && (!dnsForwarding.enabled || dnsForwarding.ignoreHostsFile) && (
             <Alert color="yellow" py="xs">
@@ -130,17 +130,13 @@ function HighAvailabilityFields(form: FormState<DhcpServerValues>) {
   return (
     <OptionalFieldset legend="High availability" empty={!isOn && !haMode}>
       <Stack gap="xs">
-        <Text size="xs" c="dimmed">
-          Two routers share the networks and tell each other their leases, so that one can take over from the other. Both
-          need the same networks, subnets with the same IDs and ranges, and the same mode. One of them is the primary, the
-          other the secondary. They talk on TCP port 647, which their firewalls have to allow.
-        </Text>
         <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <SelectField
             label="This router is the"
             options={HA_ROLES}
             empty="not chosen"
             {...field('haRole')}
+            hint="Two routers share the networks, and one can take over from the other. One is the primary, the other the secondary."
             error={missing(haRole, 'Choose one, and the other one on the other router.')}
           />
           <SelectField
@@ -163,6 +159,7 @@ function HighAvailabilityFields(form: FormState<DhcpServerValues>) {
             placeholder="192.0.2.2"
             {...field('haPeerAddress')}
             error={ipAddressError(haPeerAddress) ?? missing(haPeerAddress, 'Enter an address.')}
+            hint="Both need the same networks, subnet IDs, ranges and mode. Their firewalls have to allow TCP port 647."
           />
           <TextField
             label="Host name of the other router"

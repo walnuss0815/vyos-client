@@ -1,14 +1,14 @@
-import { Alert, Badge, Button, Checkbox, Group, SimpleGrid, Stack } from '@mantine/core'
+import { Alert, Badge, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
 import CheckField from '../../components/CheckField'
-import DataTable, { type Column } from '../../components/DataTable'
-import DeleteAction from '../../components/DeleteAction'
+import CheckGroupField from '../../components/CheckGroupField'
+import { type Column } from '../../components/DataTable'
+import EntryList from '../../components/EntryList'
 import Fieldset from '../../components/Fieldset'
 import FormDrawer from '../../components/FormDrawer'
 import OptionalFieldset from '../../components/OptionalFieldset'
 import ListField from '../../components/ListField'
 import LoadState from '../../components/LoadState'
-import RowAction from '../../components/RowAction'
 import SecretField from '../../components/SecretField'
 import Section from '../../components/Section'
 import SelectField from '../../components/SelectField'
@@ -53,7 +53,6 @@ export default function HttpsPage() {
     (service) => parseHttpsApiKeys(child(service, 'https')),
     (key) => httpsApiKeyPath(key.name),
   )
-  const [form, setForm] = useState<{ apiKey?: Queued<HttpsApiKey> }>()
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
@@ -63,40 +62,29 @@ export default function HttpsPage() {
         service={https}
         warning="This app reaches the router through this API and stops working without it. You can then only switch it on again on the command line of the router."
       >
-        <Alert color="red" py="xs">
-          This app reaches the router through this API. A wrong address, port, VRF, client list or key cuts it off. Use
-          Safe apply for the commit, so that the router goes back on its own if you lose access. Each change also restarts
-          the API: for up to a minute after the commit, the app can't reach the router.
+        <Alert color="yellow" py="xs">
+          This app reaches the router through this API, and a wrong setting cuts it off. Each change also restarts the API, so the app can't reach the router for up to a minute after the commit. Use Safe apply for the commit.
         </Alert>
-        <Section
+        <EntryList
           title="API keys"
           help="Whoever has a key can change everything on the router, like an administrator."
-          action={<Button onClick={() => setForm({})}>Add key</Button>}
-        >
-          <DataTable
-            rows={keys}
-            rowKey={(key) => key.name}
-            columns={columns}
-            badges={(key) => !key.hasKey && <Badge color="red">No key set</Badge>}
-            actions={(key) => {
-              const target = `API key ${key.name}`
-              return (
-                <>
-                  {key.queued !== 'deleted' && (
-                    <RowAction kind="edit" target={target} onClick={() => setForm({ apiKey: key })} />
-                  )}
-                  <DeleteAction row={key} path={httpsApiKeyPath(key.name)} target={target} warning={KEY_WARNING} />
-                </>
-              )
-            }}
-            empty="No API keys yet."
-          />
-        </Section>
+          main
+          noun="key"
+          area="API"
+          empty="No API keys yet."
+          rows={keys}
+          path={httpsApiKeyPath}
+          columns={columns}
+          badges={(key) => !key.hasKey && <Badge color="yellow">No key set</Badge>}
+          warning={() => KEY_WARNING}
+          form={(key, onClose) => (
+            <KeyForm apiKey={keys.find(({ name }) => name === key?.name)} keys={keys} onClose={onClose} />
+          )}
+        />
         <Section title="Settings">
           <HttpsSettings config={https} />
         </Section>
       </ServiceSwitch>
-      {form && <KeyForm apiKey={form.apiKey} keys={keys} onClose={() => setForm(undefined)} />}
     </LoadState>
   )
 }
@@ -236,18 +224,13 @@ function HttpsSettings({ config }: { config: QueuedNode<HttpsConfig> }) {
                   />
                 </SimpleGrid>
                 {form.hasField(values, 'tlsVersions') && (
-                  <Checkbox.Group
-                    size="xs"
+                  <CheckGroupField
                     label="TLS versions"
-                    description="Without a choice, both are allowed."
+                    options={HTTPS_TLS_VERSIONS}
+                    labels={Object.fromEntries(HTTPS_TLS_VERSIONS.map((version) => [version, `TLS ${version}`]))}
+                    hint="Without a choice, both are allowed."
                     {...field('tlsVersions')}
-                  >
-                    <Group mt="xs">
-                      {HTTPS_TLS_VERSIONS.map((version) => (
-                        <Checkbox key={version} value={version} label={`TLS ${version}`} />
-                      ))}
-                    </Group>
-                  </Checkbox.Group>
+                  />
                 )}
               </Stack>
             </Fieldset>

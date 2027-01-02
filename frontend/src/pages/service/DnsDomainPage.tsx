@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import type { Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
+import DisableAction from '../../components/DisableAction'
 import EntryPage from '../../components/EntryPage'
 import FilteredTable from '../../components/FilteredTable'
 import LoadState from '../../components/LoadState'
@@ -50,6 +51,7 @@ export default function DnsDomainPage() {
   const path = ownDomainPath(name)
   const domain = domains.find((row) => row.name === name)
   const own = records.filter((record) => record.domain === name)
+  const addButton = <Button onClick={() => setForm({})}>Add record</Button>
 
   /** VyOS keeps a domain without records, and answers that none of its names
    * exists. So it goes with the last one. */
@@ -88,8 +90,8 @@ export default function DnsDomainPage() {
         {(row) => (
           <Section
             title="Records"
-            help="The router answers for the whole domain itself. Names without a record here don't exist for your devices, even if they do on the internet. While the domain is disabled, the answers come from the internet again."
-            action={<Button onClick={() => setForm({})}>Add record</Button>}
+            help="The router answers for the whole domain itself. Names without a record here don't exist for your devices, even if they do on the internet."
+            action={addButton}
           >
             {forwarded.includes(name) && <ForwardedAlert domain={name} />}
             {row.answers && own.every((record) => record.queued === 'deleted') && row.queued !== 'deleted' && (
@@ -111,11 +113,13 @@ export default function DnsDomainPage() {
                     {record.queued !== 'deleted' && (
                       <RowAction kind="edit" target={target} onClick={() => setForm({ record })} />
                     )}
+                    <DisableAction row={record} path={dnsRecordPath(record)} target={target} />
                     <DeleteAction row={record} path={deletePath(record)} target={target} />
                   </>
                 )
               }}
               empty="No records yet."
+              emptyAction={addButton}
             />
           </Section>
         )}

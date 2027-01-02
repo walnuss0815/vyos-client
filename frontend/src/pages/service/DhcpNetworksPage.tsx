@@ -1,6 +1,7 @@
 import { Alert, Anchor, Badge, Button, Fieldset, Group, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { AreaAction } from '../../components/AreaLayout'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
 import DisableAction from '../../components/DisableAction'
@@ -14,10 +15,12 @@ import DhcpServerSettings from '../../components/service/DhcpServerSettings'
 import PoolUsage from '../../components/service/PoolUsage'
 import ServiceSwitch from '../../components/ServiceSwitch'
 import TextField from '../../components/TextField'
+import { useAccessAddresses } from '../../hooks/useAccessAddresses'
 import { useDHCPLeases } from '../../hooks/useDHCPLeases'
 import { useDhcpScope, useDhcpServer, useOtherDhcpSubnets } from '../../hooks/useDhcpServer'
 import { child } from '../../lib/configTree'
 import { computePoolUtilization } from '../../lib/dhcpPoolUtilization'
+import { dhcpAccessWarning, servingSubnets } from '../../lib/dhcpAccess'
 import { nextSubnetId } from '../../lib/dhcpSubnetIds'
 import { dhcpNameError, newNameError } from '../../lib/fieldChecks'
 import type { Queued } from '../../lib/queuedRows'
@@ -59,8 +62,10 @@ const columnsFor = (leases: DHCPLease[] | undefined, pageOf: (page: string) => s
   },
 ]
 
+const parseNetworks = (service: unknown) => parseDhcpNetworks(child(service, 'dhcp-server'))
+
 export default function DhcpNetworksPage() {
-  const { base, vrf, inScope, pageOf, dhcpServer, rows, loaded, isError } = useDhcpServer()
+  const { base, vrf, inScope, pageOf, dhcpServer, rows, node, loaded, isError } = useDhcpServer()
   const name = inScope('DHCP server')
   const path = dhcpServerPath(base)
   const networks = rows(
@@ -68,8 +73,15 @@ export default function DhcpNetworksPage() {
     (network) => dhcpNetworkPath(base, network.name),
   )
   const { committed } = dhcpServer
+  const access = useAccessAddresses()
+  /** Asked before the whole server is paused or removed, or a network is deleted. */
+  const warningOf = (subnets: string[]) => dhcpAccessWarning(access.client, subnets)
+  // Only what gives addresses on the router now can take them away.
+  const serving = servingSubnets(committed, node((service) => ({ networks: parseNetworks(service) }), path).committed.networks)
+  const serverWarning = warningOf(Object.values(serving).flat())
   const leases = useDHCPLeases(committed.enabled && !committed.disabled, vrf)
   const [adding, setAdding] = useState(false)
+  const addButton = <Button onClick={() => setAdding(true)}>Add network</Button>
   const isEmpty = networks.every((network) => network.queued === 'deleted')
 
   return (
@@ -78,14 +90,17 @@ export default function DhcpNetworksPage() {
         name={name}
         path={path}
         service={dhcpServer}
+        warning={serverWarning}
+        pauseWarning={serverWarning}
+        locked={access.isLoading}
         start={(onClose) => <AddNetwork networks={networks} onClose={onClose} />}
       >
         <DhcpServerProblems />
         <Section
           title="Networks"
           help="A network is what devices are plugged into, such as a LAN or a VLAN. It has one or more subnets."
-          action={<Button onClick={() => setAdding(true)}>Add network</Button>}
         >
+          <AreaAction>{addButton}</AreaAction>
           {isEmpty && !dhcpServer.disabled && (
             <Alert color="yellow" mb="xs" py="xs">
               <Group justify="space-between" gap="xs">
@@ -116,15 +131,20 @@ export default function DhcpNetworksPage() {
                   row={network}
                   path={dhcpNetworkPath(base, network.name)}
                   target={inScope(`DHCP network ${network.name}`)}
+                  warning={warningOf(serving[network.name] ?? [])}
+                  locked={access.isLoading}
                 />
                 <DeleteAction
                   row={network}
                   path={dhcpNetworkPath(base, network.name)}
                   target={inScope(`DHCP network ${network.name}`)}
+                  warning={warningOf(serving[network.name] ?? [])}
+                  disabled={access.isLoading}
                 />
               </>
             )}
             empty="No networks yet."
+            emptyAction={addButton}
           />
         </Section>
         <Section title="Settings">

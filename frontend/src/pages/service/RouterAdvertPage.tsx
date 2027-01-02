@@ -98,7 +98,7 @@ function AddInterface({ rows, onClose }: { rows: Queued<RouterAdvertInterface>[]
 
   return (
     <FormDrawer
-      title="Add router advertisements"
+      title="Add interface"
       dirty={name !== '' || ops.length > 1}
       onSubmit={() => queueChanges(ops, { kind: 'new', text: `router advertisements on ${name}` })}
       onClose={onClose}

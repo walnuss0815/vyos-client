@@ -1,5 +1,6 @@
 import { Button, Fieldset, Radio, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
+import { AreaAction } from '../../components/AreaLayout'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
 import FormDrawer from '../../components/FormDrawer'
@@ -50,14 +51,15 @@ export default function DnsDynamicPage() {
     (entry) => dynamicDnsEntryPath(entry.name),
   )
   const [form, setForm] = useState<{ entry?: DynamicDnsEntry }>()
+  const addButton = <Button onClick={() => setForm({})}>Add entry</Button>
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
       <DynamicDnsStatusPanel entries={parseDynamicDnsEntries(child(child(data?.data, 'dns'), 'dynamic'))} />
+      <AreaAction>{addButton}</AreaAction>
       <Section
         title="Entries"
         help="Tells a DNS provider the current address of the router, so that a name always leads to it."
-        action={<Button onClick={() => setForm({})}>Add entry</Button>}
       >
         <DataTable
           rows={entries}
@@ -75,6 +77,7 @@ export default function DnsDynamicPage() {
             )
           }}
           empty="No dynamic DNS entries yet."
+          emptyAction={addButton}
         />
       </Section>
       <Section title="Settings">

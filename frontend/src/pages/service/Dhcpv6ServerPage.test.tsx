@@ -1,8 +1,9 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { loadClient } from '../../test/client'
 import { server } from '../../test/mocks/server'
 import { fill, renderWithProviders } from '../../test/testUtils'
 import Dhcpv6ServerPage from './Dhcpv6ServerPage'
@@ -30,12 +31,73 @@ const load = (data: unknown) =>
   )
 
 beforeEach(() => {
+  loadClient('203.0.113.5')
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
   load(SERVICE)
 })
 
 describe('Dhcpv6ServerPage', () => {
+  it('asks before it disables a network that serves the own device', async () => {
+    loadClient('2001:db8::5')
+    renderWithProviders(<Dhcpv6ServerPage />)
+    await screen.findByRole('row', { name: /LAN Office/ })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Disable DHCPv6 network LAN' })).not.toHaveAttribute('aria-disabled'))
+    await click('Disable DHCPv6 network LAN')
+    expect(screen.getByRole('dialog', { name: 'Disable DHCPv6 network LAN?' })).toHaveTextContent(
+      'Your own device (2001:db8::5)',
+    )
+    expect(queuedOps()).toEqual([])
+    await click('Disable')
+    expect(queuedOps()).toEqual([{ op: 'set', path: [...network('LAN'), 'disable'] }])
+  })
+
+  it('asks before it deletes a network that serves the own device, and before the server is removed', async () => {
+    loadClient('2001:db8::5')
+    renderWithProviders(<Dhcpv6ServerPage />)
+    await screen.findByRole('row', { name: /LAN Office/ })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Delete DHCPv6 network LAN' })).not.toHaveAttribute('aria-disabled'))
+    await click('Delete DHCPv6 network LAN')
+    expect(screen.getByRole('dialog', { name: 'Delete DHCPv6 network LAN?' })).toHaveTextContent('may get its address from here')
+    expect(queuedOps()).toEqual([])
+    await click('Delete')
+    expect(queuedOps()).toEqual([{ op: 'delete', path: network('LAN') }])
+    await click('Restore DHCPv6 network LAN')
+    await click('Remove DHCPv6 server')
+    expect(screen.getByRole('dialog', { name: 'Remove DHCPv6 server?' })).toHaveTextContent('may get its address from here')
+  })
+
+  it('does not ask about a server that is paused on the router', async () => {
+    loadClient('2001:db8::5')
+    load({ 'dhcpv6-server': { ...SERVICE['dhcpv6-server'], disable: {} } })
+    renderWithProviders(<Dhcpv6ServerPage />)
+    await screen.findByRole('row', { name: /LAN Office/ })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Delete DHCPv6 network LAN' })).not.toHaveAttribute('aria-disabled'))
+    await click('Disable DHCPv6 network LAN')
+    await click('Delete DHCPv6 network LAN')
+    await click('Remove DHCPv6 server')
+    expect(screen.getByRole('dialog', { name: 'Remove DHCPv6 server?' })).not.toHaveTextContent('own device')
+  })
+
+  it('waits for the address of the own device before the server is paused or removed', async () => {
+    server.use(http.get('/api/access-addresses', () => new Promise(() => {})))
+    renderWithProviders(<Dhcpv6ServerPage />)
+    await screen.findByRole('row', { name: /LAN Office/ })
+    expect(screen.getByRole('button', { name: 'Pause DHCPv6 server' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Remove DHCPv6 server' })).toBeDisabled()
+  })
+
+  it('asks before the server is paused, if it serves the own device', async () => {
+    loadClient('2001:db8::5')
+    renderWithProviders(<Dhcpv6ServerPage />)
+    await screen.findByRole('row', { name: /LAN Office/ })
+    await click('Pause DHCPv6 server')
+    expect(screen.getByRole('dialog', { name: 'Pause DHCPv6 server?' })).toHaveTextContent('may get its address from here')
+    expect(queuedOps()).toEqual([])
+    await click('Pause')
+    expect(queuedOps()).toEqual([{ op: 'set', path: [...PATH, 'disable'] }])
+  })
+
   it('lists the networks with a link to their page', async () => {
     renderWithProviders(<Dhcpv6ServerPage />)
     expect(await screen.findByRole('row', { name: /LAN Office 2001:db8::\/64 none/ })).toBeInTheDocument()

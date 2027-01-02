@@ -170,7 +170,8 @@ export default function Dhcpv6LeasesPage() {
           )}
           filterBy={({ address, hostname, device, vendor }) => [address, hostname, device, vendor ?? '']}
           filterPlaceholder="Part of an address, host name, MAC address, vendor or DUID"
-          empty={isOff ? `The DHCPv6 server${vrf && ` of VRF ${vrf}`} is not running.` : 'No leases yet.'}
+          empty="No leases found."
+          notRunning={isOff ? `The DHCPv6 server${vrf && ` of VRF ${vrf}`} is not running.` : undefined}
         />
       </LoadState>
 

@@ -12,6 +12,7 @@ import SelectField from '../../components/SelectField'
 import ServiceSwitch from '../../components/ServiceSwitch'
 import BlackboxForm from '../../components/service/BlackboxForm'
 import ListenFields from '../../components/service/ListenFields'
+import OpenPortNote from '../../components/service/OpenPortNote'
 import SlaServerForm from '../../components/service/SlaServerForm'
 import TelegrafForm from '../../components/service/TelegrafForm'
 import VppExporter from '../../components/service/VppExporter'
@@ -54,6 +55,10 @@ const TWAMP = 'TWAMP server'
 
 const NO_LOGIN = 'Addresses of the router. There is no login: whoever reaches the port can read the values.'
 
+const NoLoginNote = () => (
+  <OpenPortNote everywhere>There is no login: whoever reaches the port can read the values.</OpenPortNote>
+)
+
 export default function MonitoringPage() {
   const { monitoring, loaded, isError } = useServiceConfig()
   const { nodeExporter, frrExporter, blackbox, telegraf, zabbixAgent, networkEvent, owampServer, twampServer } =
@@ -70,12 +75,18 @@ export default function MonitoringPage() {
         <ServiceSwitch name={FRR_EXPORTER} path={frrExporterPath()} service={frrExporter}>
           <FrrExporterForm config={frrExporter} />
         </ServiceSwitch>
-        <ServiceSwitch name={BLACKBOX} path={blackboxPath()} service={blackbox}>
+        <ServiceSwitch
+          name={BLACKBOX}
+          help="Prometheus asks the router to check another host. The request names the host and a check below, such as /probe?module=ping&target=192.0.2.1."
+          path={blackboxPath()}
+          service={blackbox}
+        >
           <BlackboxForm name={BLACKBOX} config={blackbox} />
         </ServiceSwitch>
         <VppExporter />
         <ServiceSwitch
           name={TELEGRAF}
+          help="Collects values of the router and sends them to other servers. If one can't be reached, later changes of Telegraf can take more than a minute."
           path={telegrafPath()}
           service={telegraf}
           start={(onClose) => <TelegrafForm name={TELEGRAF} config={telegraf} onClose={onClose} />}
@@ -93,10 +104,20 @@ export default function MonitoringPage() {
         <ServiceSwitch name={NETWORK_EVENTS} path={networkEventPath()} service={networkEvent}>
           <NetworkEventForm config={networkEvent} />
         </ServiceSwitch>
-        <ServiceSwitch name={OWAMP} path={slaServerPath('owamp-server')} service={owampServer}>
+        <ServiceSwitch
+          name={OWAMP}
+          help="Another device measures delay and lost packets to this router, for each direction. Both need an exact clock, for example with NTP."
+          path={slaServerPath('owamp-server')}
+          service={owampServer}
+        >
           <SlaServerForm name={OWAMP} server="owamp-server" config={owampServer} />
         </ServiceSwitch>
-        <ServiceSwitch name={TWAMP} path={slaServerPath('twamp-server')} service={twampServer}>
+        <ServiceSwitch
+          name={TWAMP}
+          help="Another device measures delay and lost packets to this router and back."
+          path={slaServerPath('twamp-server')}
+          service={twampServer}
+        >
           <SlaServerForm name={TWAMP} server="twamp-server" config={twampServer} />
         </ServiceSwitch>
       </Stack>
@@ -115,6 +136,7 @@ function NodeExporterForm({ config }: { config: QueuedNode<NodeExporterValues> }
       {({ values, update }) => (
         <Stack gap="sm">
           <ListenFields values={values} update={update} defaultPort="9100" hint={NO_LOGIN} />
+          {values.listenAddresses.length === 0 && <NoLoginNote />}
           <CheckField
             label="Also offer values from files"
             value={values.textfile}
@@ -153,6 +175,7 @@ function FrrExporterForm({ config }: { config: QueuedNode<FrrExporterValues> }) 
       {({ values, update, hasField }) => (
         <Stack gap="sm">
           <ListenFields values={values} update={update} hasField={hasField} defaultPort="9342" hint={NO_LOGIN} />
+          {values.listenAddresses.length === 0 && <NoLoginNote />}
           <Fieldset legend="Additional values">
             <Stack gap="xs">
               <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">

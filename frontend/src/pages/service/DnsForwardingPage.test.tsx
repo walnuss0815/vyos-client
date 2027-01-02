@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -138,9 +138,11 @@ describe('DnsForwardingPage', () => {
   it('says whether NAT64 translates the addresses of DNS64', async () => {
     const forwarding = { ...SERVICE.dns.forwarding, 'dns64-prefix': '64:ff9b::/96' }
     let nat64 = {}
+    let nat64Requests = 0
     server.use(
       http.get('/api/config/tree', ({ request }) => {
         const path = new URL(request.url).searchParams.get('path')
+        if (path === 'nat64') nat64Requests++
         return HttpResponse.json({ data: path === 'service' ? { dns: { forwarding } } : path === 'nat64' ? nat64 : {} })
       }),
     )
@@ -151,7 +153,10 @@ describe('DnsForwardingPage', () => {
 
     nat64 = { source: { rule: { '10': { source: { prefix: '64:ff9b:0::/96' } } } } }
     renderWithProviders(<DnsForwardingPage />)
-    expect(await screen.findByText(/^The rule for the same prefix/)).toBeInTheDocument()
+    // The note only shows while no rule has the prefix.
+    await screen.findByRole('textbox', { name: 'Prefix' })
+    await waitFor(() => expect(nat64Requests).toBe(2))
+    await waitFor(() => expect(screen.queryByText(/^No active NAT64 rule has this prefix/)).not.toBeInTheDocument())
   })
 
   it('loads a zone from one source', async () => {

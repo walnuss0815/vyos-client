@@ -204,7 +204,7 @@ function FailoverRoutes({ base, vrf }: { base: string[]; vrf: string }) {
                 target={target}
                 warning={deleteWarning(route)}
                 warnNew
-                disabled={!vrf && access.loading}
+                disabled={!vrf && access.isLoading}
               />
             </>
           )

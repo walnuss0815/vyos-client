@@ -28,10 +28,12 @@ interface AccelPppPoolsProps {
   pools: Queued<ClientPool>[]
   ipv6Pools: Queued<Ipv6ClientPool>[]
   settings: AccelPppSettings
+  /** What happens to those who are connected if the server restarts for a change. Asks before a pool is deleted. */
+  restartWarning?: string
 }
 
 /** The addresses that the clients of an L2TP, PPTP or SSTP server get. */
-export default function AccelPppPools({ kind, name, pools, ipv6Pools, settings }: AccelPppPoolsProps) {
+export default function AccelPppPools({ kind, name, pools, ipv6Pools, settings, restartWarning }: AccelPppPoolsProps) {
   const kept = keptEntries(pools)
 
   function warning(pool: ClientPool) {
@@ -39,7 +41,8 @@ export default function AccelPppPools({ kind, name, pools, ipv6Pools, settings }
       .filter((other) => other.nextPool === pool.name)
       .map((other) => `Pool ${other.name} continues with it.`)
     if (settings.defaultPool === pool.name) uses.unshift('It is the default pool.')
-    if (uses.length > 0) return `${uses.join(' ')} VyOS rejects the commit until nothing uses it.`
+    if (uses.length > 0) return `${uses.join(' ')} VyOS rejects the commit until nothing uses it. ${restartWarning ?? ''}`.trim()
+    return restartWarning
   }
 
   function prefixesError(prefix: string, all: { prefix: string }[], submitted: boolean) {
@@ -108,6 +111,7 @@ export default function AccelPppPools({ kind, name, pools, ipv6Pools, settings }
         title="IPv6 pools"
         noun="IPv6 pool"
         area={name}
+        warning={() => restartWarning}
         rows={ipv6Pools}
         path={(pool) => ipv6ClientPoolPath(kind, pool)}
         columns={[

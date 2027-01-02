@@ -1,4 +1,5 @@
-import { SimpleGrid, Stack, Text } from '@mantine/core'
+import { SimpleGrid } from '@mantine/core'
+import { AreaHelp } from '../../components/AreaLayout'
 import CheckField from '../../components/CheckField'
 import EntryDrawer from '../../components/EntryDrawer'
 import EntryList from '../../components/EntryList'
@@ -49,13 +50,14 @@ export default function DhcpClassesPage() {
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
       <DhcpServerNeeded>
-        <EntryList
-          title="Client classes"
-          help={
+        <AreaHelp
+          text={
             hasOptions
-              ? 'A class is for devices that say the same about themselves, such as all UEFI computers. They get settings of their own, or a range of addresses that is only for them.'
+              ? 'A class is for devices that say the same about themselves, such as all UEFI computers. They get settings of their own, or a range of addresses that is only for them. Only used where nothing else is set for a device.'
               : 'A class is for devices that are connected to the same place, such as a relay or a port of a switch. They can get a subnet or a range of addresses that is only for them.'
           }
+        />
+        <EntryList
           noun={NOUN}
           area={area}
           rows={classes}
@@ -67,6 +69,10 @@ export default function DhcpClassesPage() {
             { label: 'Only for them', render: ({ name }) => usesOf(service, name).join(', ') },
           ]}
           isDisabled={({ disabled }) => disabled}
+          disableWarning={({ name }) => {
+            const uses = usesOf(service, name)
+            if (uses.length > 0) return `${uses.join(', ')} only give addresses to devices of this class. While it is disabled, they give none.`
+          }}
           form={(entry, onClose) => (
             <EntryDrawer
               noun={NOUN}
@@ -98,53 +104,46 @@ function ClassFields(form: FormState<DhcpClass>) {
 
   return (
     <>
-      <Fieldset legend="Which devices">
-        <Stack gap="xs">
-          <Text size="xs" c="dimmed">
-            A device has to match everything that you enter.
-            {hasVendor &&
-              ' For example, computers that start from the network have a vendor class with PXEClient:Arch:00000 for BIOS, or PXEClient:Arch:00007 for UEFI.'}
-          </Text>
-          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
-            <TextField
-              label="Vendor class contains"
-              placeholder="PXEClient:Arch:00007"
-              {...field('vendorPart')}
-              error={classPartError(values.vendorPart) ?? missing}
-              hint="What a device says about its maker or type. Upper and lower case are the same."
-            />
-            <TextField
-              label="Vendor class is exactly"
-              {...field('vendorExact')}
-              error={classExactError(values.vendorExact) ?? both(values.vendorPart, values.vendorExact)}
-              hint="Text, or bytes like 0x1a2b."
-            />
-            <TextField
-              label="Host name contains"
-              {...field('hostNamePart')}
-              error={classPartError(values.hostNamePart)}
-              hint="The name that the device sends. Upper and lower case are the same."
-            />
-            <TextField
-              label="Host name is exactly"
-              {...field('hostNameExact')}
-              error={classExactError(values.hostNameExact) ?? both(values.hostNamePart, values.hostNameExact)}
-              hint="Text, or bytes like 0x1a2b."
-            />
-            <TextField
-              label="Circuit ID of the relay"
-              {...field('circuitId')}
-              error={classExactError(values.circuitId) ?? (!hasVendor && missing)}
-              hint="Where the device is connected, such as a port or VLAN. DHCP relays and some switches add it (option 82). Text, or bytes like 0x1a2b."
-            />
-            <TextField
-              label="Remote ID of the relay"
-              {...field('remoteId')}
-              error={classExactError(values.remoteId)}
-              hint="Which relay or switch the device is connected to, also from option 82."
-            />
-          </SimpleGrid>
-        </Stack>
+      <Fieldset legend="Which devices (all of these)">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+          <TextField
+            label="Vendor class contains"
+            placeholder="PXEClient:Arch:00007"
+            {...field('vendorPart')}
+            error={classPartError(values.vendorPart) ?? missing}
+            hint="What a device says about its maker or type, such as PXEClient:Arch:00007 for a computer that starts with UEFI."
+          />
+          <TextField
+            label="Vendor class is exactly"
+            {...field('vendorExact')}
+            error={classExactError(values.vendorExact) ?? both(values.vendorPart, values.vendorExact)}
+            hint="Text, or bytes like 0x1a2b."
+          />
+          <TextField
+            label="Host name contains"
+            {...field('hostNamePart')}
+            error={classPartError(values.hostNamePart)}
+            hint="The name that the device sends. Upper and lower case are the same."
+          />
+          <TextField
+            label="Host name is exactly"
+            {...field('hostNameExact')}
+            error={classExactError(values.hostNameExact) ?? both(values.hostNamePart, values.hostNameExact)}
+            hint="Text, or bytes like 0x1a2b."
+          />
+          <TextField
+            label="Circuit ID of the relay"
+            {...field('circuitId')}
+            error={classExactError(values.circuitId) ?? (!hasVendor && missing)}
+            hint="Where the device is connected, such as a port. Relays and some switches add it (option 82), as text or as bytes like 0x1a2b."
+          />
+          <TextField
+            label="Remote ID of the relay"
+            {...field('remoteId')}
+            error={classExactError(values.remoteId)}
+            hint="Which relay or switch the device is connected to, also from option 82."
+          />
+        </SimpleGrid>
       </Fieldset>
       <DhcpOptionFields
         of="class"

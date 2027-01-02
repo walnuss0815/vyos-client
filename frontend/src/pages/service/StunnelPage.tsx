@@ -1,4 +1,5 @@
-import { Alert, Stack, Text } from '@mantine/core'
+import { Alert } from '@mantine/core'
+import { AreaHelp } from '../../components/AreaLayout'
 import type { Column } from '../../components/DataTable'
 import EntryList from '../../components/EntryList'
 import LoadState from '../../components/LoadState'
@@ -48,16 +49,11 @@ export default function StunnelPage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
-      <Stack gap="xs" mb="lg">
-        <Text size="sm">
-          Encrypts connections with TLS for programs that can&apos;t do it themselves.
-        </Text>
-        <Alert color="yellow" py="xs" title="Certificates are never checked">
-          VyOS doesn&apos;t have stunnel check the certificate of the other side, not even with a certificate authority.
-          Nobody can just listen in, but someone on the way can pretend to be the server and then read everything. Only
-          use it where you trust the network, or inside a VPN. A server can at least demand a key from its clients.
-        </Alert>
-      </Stack>
+      <AreaHelp text="Encrypts connections with TLS for programs that can't do it themselves." />
+      <Alert color="yellow" py="xs" mb="lg" title="Certificates are never checked">
+        Someone on the way can pretend to be the other side and then read everything. Only use it where you trust the
+        network, or inside a VPN.
+      </Alert>
       <EntryList
         title="Servers"
         help="They accept encrypted connections and pass them on without TLS. Example: an old web interface at 192.168.1.20 port 80 gets a server that listens on port 8443 with a certificate."

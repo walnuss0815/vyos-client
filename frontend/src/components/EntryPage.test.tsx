@@ -10,7 +10,7 @@ import EntryPage from './EntryPage'
 
 const VRF = { name: { 'a/b': { table: '100' } } }
 
-function VrfPage({ warning }: { warning?: string }) {
+function VrfPage({ warning, locked }: { warning?: string; locked?: boolean }) {
   const { name = '' } = useParams()
   const changes = usePendingChangesStore((s) => s.changes)
   const vrfs = queuedRows({ root: ['vrf'], tree: VRF, changes, parse: parseVrfs, path: (vrf) => vrfPath(vrf.name) })
@@ -22,6 +22,7 @@ function VrfPage({ warning }: { warning?: string }) {
       row={vrfs.find((vrf) => vrf.name === name)}
       path={vrfPath(name)}
       warning={warning}
+      locked={locked}
       actions={<button>Ping</button>}
     >
       {(vrf) => <button>Edit table {vrf.table}</button>}
@@ -29,11 +30,11 @@ function VrfPage({ warning }: { warning?: string }) {
   )
 }
 
-const open = (name: string, warning?: string) =>
+const open = (name: string, warning?: string, locked?: boolean) =>
   renderWithProviders(
     <Routes>
       <Route path="/vrfs" element={<Link to={`/vrfs/${encodeURIComponent('a/b')}`}>The list</Link>} />
-      <Route path="/vrfs/:name" element={<VrfPage warning={warning} />} />
+      <Route path="/vrfs/:name" element={<VrfPage warning={warning} locked={locked} />} />
     </Routes>,
     { route: `/vrfs/${encodeURIComponent(name)}` },
   )
@@ -75,6 +76,12 @@ describe('EntryPage', () => {
     await userEvent.click(button('Delete'))
     expect(screen.getByText('The list')).toBeInTheDocument()
     expect(usePendingChangesStore.getState().changes).toHaveLength(1)
+  })
+
+  it("can't be deleted while the data for its question loads", async () => {
+    open('a/b', 'You lose access.', true)
+    expect(button('Delete VRF a/b')).toBeDisabled()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('shows an entry that is only queued', async () => {

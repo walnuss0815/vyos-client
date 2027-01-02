@@ -78,6 +78,30 @@ describe('LldpPage', () => {
     ])
   })
 
+  it('disables an interface with the mode, and asks only if that replaces tx or rx', async () => {
+    load({ lldp: { interface: { ...SERVICE.lldp.interface, eth1: { mode: 'tx' } } } })
+    renderWithProviders(<LldpPage />)
+    await screen.findByText('eth0')
+    await click('Disable LLDP interface eth0')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(queuedOps()).toEqual([{ op: 'set', path: [...PATH, 'interface', 'eth0', 'mode'], value: 'disable' }])
+    usePendingChangesStore.setState({ changes: [] })
+
+    await click('Disable LLDP interface eth1')
+    expect(screen.getByRole('dialog', { name: 'Disable LLDP interface eth1?' })).toHaveTextContent(
+      'Disabling replaces the mode tx',
+    )
+    expect(queuedOps()).toEqual([])
+    await click('Disable')
+    expect(queuedOps()).toEqual([{ op: 'set', path: [...PATH, 'interface', 'eth1', 'mode'], value: 'disable' }])
+    usePendingChangesStore.setState({ changes: [] })
+
+    // Enabling needs no question: it deletes the mode.
+    await click('Enable LLDP interface all')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(queuedOps()).toEqual([{ op: 'delete', path: [...PATH, 'interface', 'all', 'mode'] }])
+  })
+
   it('changes and deletes interfaces', async () => {
     await open()
     await click('Edit LLDP interface eth0')

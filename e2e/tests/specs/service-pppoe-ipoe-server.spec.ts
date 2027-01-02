@@ -17,6 +17,7 @@ import {
   tableRow,
   textField,
   vyosHas,
+  vyosVersion,
 } from './helpers'
 
 const PPPOE = ['service', 'pppoe-server']
@@ -201,6 +202,8 @@ test('serves PPPoE and IPoE customers', async ({ page }) => {
   await page.goto('/service/ipoe-server')
   for (const mac of [MAC, '02:00:00:e2:e0:02']) {
     await page.getByRole('button', { name: `Delete IPoE server device ${mac} on veth67` }).click()
+    // IPoE restarts for every change, so deleting a device asks first.
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
   }
   await expect(page.getByText('Add a device, or choose another authentication.')).toBeVisible()
   form = settingsForm(page, 'IPoE server')
@@ -209,6 +212,10 @@ test('serves PPPoE and IPoE customers', async ({ page }) => {
   await page.getByRole('link', { name: 'All services' }).click()
   await page.getByRole('link', { name: 'PPPoE server' }).click()
   await page.getByRole('button', { name: 'Delete PPPoE server RADIUS server 192.0.2.9' }).click()
+  // Only from 2026.11, VyOS restarts PPPoE for a change of a RADIUS server.
+  if ((await vyosVersion(page)) >= '2026.11') {
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
+  }
   form = settingsForm(page, 'PPPoE server')
   await form.getByRole('button', { name: 'Remove delay 1' }).click()
   await textField(form, 'Name of this server').fill('')

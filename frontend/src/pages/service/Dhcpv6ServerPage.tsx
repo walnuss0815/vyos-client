@@ -2,6 +2,7 @@ import { Alert, Anchor, Badge, Button, Fieldset, SimpleGrid, Stack, Text } from 
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import CheckField from '../../components/CheckField'
+import { AreaAction } from '../../components/AreaLayout'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
 import DisableAction from '../../components/DisableAction'
@@ -17,6 +18,7 @@ import PoolUsage from '../../components/service/PoolUsage'
 import ServiceSwitch from '../../components/ServiceSwitch'
 import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
+import { useAccessAddresses } from '../../hooks/useAccessAddresses'
 import { useDhcpv6Leases } from '../../hooks/useDHCPLeases'
 import { useDhcpScope, useDhcpv6Server } from '../../hooks/useDhcpServer'
 import { useInterfaceNamesIn } from '../../hooks/useInterfaceNamesIn'
@@ -24,6 +26,7 @@ import { isNotConfigured } from '../../hooks/useLiveState'
 import { useOps } from '../../hooks/useOps'
 import { child } from '../../lib/configTree'
 import { computeDhcpv6Utilization } from '../../lib/dhcpPoolUtilization'
+import { dhcpAccessWarning, servingSubnets } from '../../lib/dhcpAccess'
 import { nextSubnetId } from '../../lib/dhcpSubnetIds'
 import { interfacesOf } from '../../lib/dhcpv6Scope'
 import { descriptionError, dhcpNameError, ipAddressError, newNameError, numberError } from '../../lib/fieldChecks'
@@ -77,14 +80,27 @@ const columnsFor = (leases: Dhcpv6Lease[] | undefined, pageOf: (page: string) =>
 ]
 
 export default function Dhcpv6ServerPage() {
-  const { base, vrf, inScope, pageOf, dhcpv6Server, rows, loaded, isError } = useDhcpv6Server()
+  const { base, vrf, inScope, pageOf, dhcpv6Server, rows, node, loaded, isError } = useDhcpv6Server()
   const networks = rows(
     (service) => parseDhcpv6Networks(child(service, 'dhcpv6-server')),
     (network) => dhcpv6NetworkPath(base, network.name),
   )
   const { committed } = dhcpv6Server
+  const access = useAccessAddresses()
+  /** Asked before the whole server is paused or removed, or a network is deleted. */
+  const warningOf = (subnets: string[]) => dhcpAccessWarning(access.client, subnets)
+  // Only what gives addresses on the router now can take them away.
+  const serving = servingSubnets(
+    committed,
+    node(
+      (service) => ({ networks: parseDhcpv6Networks(child(service, 'dhcpv6-server')) }),
+      dhcpv6ServerPath(base),
+    ).committed.networks,
+  )
+  const serverWarning = warningOf(Object.values(serving).flat())
   const leases = useDhcpv6Leases(committed.enabled && !committed.disabled, vrf)
   const [adding, setAdding] = useState(false)
+  const addButton = <Button onClick={() => setAdding(true)}>Add network</Button>
   const isEmpty = networks.every((network) => network.queued === 'deleted')
 
   return (
@@ -93,14 +109,17 @@ export default function Dhcpv6ServerPage() {
         name={inScope('DHCPv6 server')}
         path={dhcpv6ServerPath(base)}
         service={dhcpv6Server}
+        warning={serverWarning}
+        pauseWarning={serverWarning}
+        locked={access.isLoading}
         start={(onClose) => <AddNetwork networks={networks} onClose={onClose} />}
       >
         <Dhcpv6ServerProblems />
         <Section
           title="Networks"
           help="Devices only ask a DHCPv6 server if router advertisements tell them to: turn on Get addresses with DHCPv6 there for the interface, also for one in a VRF."
-          action={<Button onClick={() => setAdding(true)}>Add network</Button>}
         >
+          <AreaAction>{addButton}</AreaAction>
           {isEmpty && !dhcpv6Server.disabled && (
             <Alert color="yellow" mb="xs" py="xs">
               VyOS doesn't accept the server without a network. Add one, or remove or pause the server.
@@ -120,15 +139,20 @@ export default function Dhcpv6ServerPage() {
                   row={network}
                   path={dhcpv6NetworkPath(base, network.name)}
                   target={inScope(`DHCPv6 network ${network.name}`)}
+                  warning={warningOf(serving[network.name] ?? [])}
+                  locked={access.isLoading}
                 />
                 <DeleteAction
                   row={network}
                   path={dhcpv6NetworkPath(base, network.name)}
                   target={inScope(`DHCPv6 network ${network.name}`)}
+                  warning={warningOf(serving[network.name] ?? [])}
+                  disabled={access.isLoading}
                 />
               </>
             )}
             empty="No networks yet."
+            emptyAction={addButton}
           />
         </Section>
         <Section title="Settings">

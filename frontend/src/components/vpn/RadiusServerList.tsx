@@ -25,6 +25,9 @@ interface RadiusServerListProps {
   canSkipAccounting?: boolean
   /** For L2TP, PPTP and SSTP, which have more options. */
   isPpp?: boolean
+  /** What happens to those who are connected if the VPN server restarts for a change of a server. Asks before a
+   * server is deleted, disabled or enabled. */
+  restartWarning?: string
 }
 
 /** The RADIUS servers that a VPN server asks. */
@@ -38,6 +41,7 @@ export default function RadiusServerList({
   accounting,
   canSkipAccounting,
   isPpp,
+  restartWarning,
 }: RadiusServerListProps) {
   const defaultPort = accounting ? '1813' : '1812'
 
@@ -60,6 +64,9 @@ export default function RadiusServerList({
         { label: 'Key', render: (server) => (server.isSet.key ? 'set' : 'none') },
       ]}
       isDisabled={(server) => server.disabled}
+      warning={() => restartWarning}
+      disableWarning={() => restartWarning}
+      enableWarning={() => restartWarning}
       badges={(server) => (
         <>
           {canSkipAccounting && server.noAccounting && <Badge color="gray">No accounting</Badge>}

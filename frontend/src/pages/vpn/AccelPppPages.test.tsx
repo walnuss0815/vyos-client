@@ -181,8 +181,10 @@ describe('a server that is on', () => {
     renderWithProviders(<L2tpPage />)
     await screen.findByText('alice')
     await click('Delete L2TP user alice')
+    await click('Delete')
     expect(screen.queryByText(/vyos will reject/i)).not.toBeInTheDocument()
     await click('Delete L2TP user bob')
+    await click('Delete')
     expect(screen.getByText('Add a user, or choose another authentication.')).toBeInTheDocument()
   })
 

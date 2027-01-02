@@ -48,36 +48,15 @@ export default function WebproxyPage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
-      <Text size="sm" mb="md">
-        Devices fetch websites through the router, which can block, limit and log them. Nearly all websites are encrypted
-        today: of those, the proxy only sees the name, and only on devices that are set to use it. To block domains for
-        all devices, better use an{' '}
-        <Anchor component={Link} to="/service/dns-forwarding/records" inherit>
-          own domain in DNS forwarding
-        </Anchor>{' '}
-        or a{' '}
-        <Anchor component={Link} to="/firewall/groups" inherit>
-          domain group in the firewall
-        </Anchor>
-        .
-      </Text>
       <ServiceSwitch
         name={NAME}
+        help="Devices fetch websites through the router, which can block and log them. It protects nothing on devices that don't use it, and only sees the names of encrypted websites. To block domains for all devices, use an own domain in DNS forwarding or a domain group in the firewall."
         note="The commit takes about half a minute, because the proxy waits that long before it stops."
         path={webproxyPath()}
         service={webproxy}
         start={(onClose) => <ProxyForm config={webproxy} onClose={onClose} />}
       >
-        {webproxy.committed.enabled && !webproxy.committed.noAccessLog && (
-          <Text size="sm">
-            Who opened what is in{' '}
-            <Anchor component={Link} to={fileAddress(ACCESS_LOG)} inherit>
-              {ACCESS_LOG}
-            </Anchor>
-            .
-          </Text>
-        )}
-        <ProxyForm config={webproxy} />
+        <ProxyForm config={webproxy} hasLog={webproxy.committed.enabled && !webproxy.committed.noAccessLog} />
       </ServiceSwitch>
     </LoadState>
   )
@@ -85,7 +64,16 @@ export default function WebproxyPage() {
 
 type Form = FormState<WebproxyValues>
 
-function ProxyForm({ config, onClose }: { config: QueuedNode<WebproxyValues>; onClose?: () => void }) {
+function ProxyForm({
+  config,
+  hasLog,
+  onClose,
+}: {
+  config: QueuedNode<WebproxyValues>
+  /** Whether there is an access log to open. */
+  hasLog?: boolean
+  onClose?: () => void
+}) {
   return (
     <SettingsForm<WebproxyValues>
       target={NAME}
@@ -102,7 +90,7 @@ function ProxyForm({ config, onClose }: { config: QueuedNode<WebproxyValues>; on
           <BlockFields {...form} />
           <CacheFields {...form} />
           <PeerFields {...form} saved={config.peers} />
-          <OtherFields {...form} />
+          <OtherFields {...form} hasLog={hasLog} />
         </Stack>
       )}
     </SettingsForm>
@@ -335,7 +323,7 @@ function BlockFields({ values, update }: Form) {
             placeholder=".example.com"
             {...field('blockedDomains')}
             check={(domain) => (/\s/.test(domain) ? 'Leave out the spaces.' : quotesError(domain))}
-            hint="With a dot in front, everything below the domain too. Also works for encrypted websites. The URL filter has more options."
+            hint="With a dot in front, everything below the domain too. The URL filter has more options."
           />
           <ListField
             label="Blocked kinds of files"
@@ -360,21 +348,16 @@ function BlockFields({ values, update }: Form) {
             placeholder="8443"
             {...field('sslPorts')}
             check={sslPortError}
-            hint="Without them, only 443 works. A browser that uses the proxy needs the port of this app here, if it is another one."
+            hint={`Without them, only 443 works. A browser that uses the proxy needs the port of this app here, if it is another one.${values.method ? ' Users with a login can use all ports.' : ''}`}
           />
           <ListField
             label="More ports for other websites"
             placeholder="81"
             {...field('safePorts')}
             check={safePortError}
-            hint="All above 1024 and a few usual ones such as 80 are always allowed."
+            hint={`All above 1024 and a few usual ones such as 80 are always allowed.${values.method ? ' Users with a login can use all ports.' : ''}`}
           />
         </SimpleGrid>
-        {values.method && (
-          <Text size="xs" c="dimmed">
-            Users with a login can use all ports, whatever is entered here.
-          </Text>
-        )}
       </Stack>
     </OptionalFieldset>
   )
@@ -390,10 +373,6 @@ function CacheFields({ values, update }: Form) {
       folded="100 MB on the disk and 20 MB in memory"
     >
       <Stack gap="xs">
-        <Text size="xs" c="dimmed">
-          Keeps pages and files for the next device that asks. It only works for unencrypted websites, so it rarely helps
-          today.
-        </Text>
         <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <TextField
             label="On the disk (MB)"
@@ -401,7 +380,7 @@ function CacheFields({ values, update }: Form) {
             placeholder="100"
             {...field('cacheSize')}
             error={numberError(cacheSize, 0, 4294967295)}
-            hint="0 switches it off."
+            hint="Keeps pages and files of unencrypted websites for the next device. 0 switches it off."
           />
           <TextField
             label="In memory (MB)"
@@ -518,7 +497,7 @@ function PeerFields({ values, update, submitted, saved }: Form & { saved: CacheP
                     peer.options !== saved.find(({ name }) => name === peer.name)?.options &&
                     'Enter the login again, or remove it.')
                 }
-                hint="Options of cache_peer in Squid, separated by spaces. They replace the usual ones. The password in login=user:password is hidden afterwards."
+                hint="Options of cache_peer in Squid, separated by spaces, instead of the usual ones. The password in login=user:password is hidden afterwards."
               />
             </SimpleGrid>
           )}
@@ -528,7 +507,7 @@ function PeerFields({ values, update, submitted, saved }: Form & { saved: CacheP
   )
 }
 
-function OtherFields({ values, update }: Form) {
+function OtherFields({ values, update, hasLog }: Form & { hasLog?: boolean }) {
   const ownAddresses = useOwnAddresses()
   const field = fieldOf({ values, update })
   const { defaultPort, outgoingAddress, appendDomain, noAccessLog } = values
@@ -566,6 +545,13 @@ function OtherFields({ values, update }: Form) {
           onChange={field('noAccessLog').onChange}
           hint={`Otherwise ${ACCESS_LOG} has every request with the address of the device.`}
         />
+        {hasLog && (
+          <Text size="xs">
+            <Anchor component={Link} to={fileAddress(ACCESS_LOG)} inherit>
+              Open the access log
+            </Anchor>
+          </Text>
+        )}
       </Stack>
     </Fieldset>
   )
