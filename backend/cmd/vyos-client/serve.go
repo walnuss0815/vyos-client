@@ -208,6 +208,8 @@ func runServer() error {
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      60 * time.Second,
 		IdleTimeout:       120 * time.Second,
+		// Anybody can send headers. The default is 1 MiB for each connection.
+		MaxHeaderBytes: 32 << 10,
 	}
 
 	errCh := make(chan error, 1)

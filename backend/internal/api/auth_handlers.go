@@ -60,7 +60,7 @@ func sourceKey(r *http.Request) string {
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	var req loginRequest
-	if err := decodeJSON(w, r, &req); err != nil {
+	if err := decodeJSONUpTo(maxLoginBodyBytes, w, r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, "malformed request")
 		return
 	}
