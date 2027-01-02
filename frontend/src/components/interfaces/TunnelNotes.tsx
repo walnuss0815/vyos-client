@@ -1,4 +1,4 @@
-import { Alert, Anchor, Text } from '@mantine/core'
+import { Alert, Anchor } from '@mantine/core'
 import { Link } from 'react-router-dom'
 
 /** For types of tunnels that don't encrypt. */
@@ -18,11 +18,5 @@ export function UnencryptedWarning() {
   )
 }
 
-/** What "Up" means for a tunnel without a keepalive. */
-export function TunnelStateNote() {
-  return (
-    <Text size="xs" c="dimmed" mt="xs">
-      “Up” only means that this side is ready. To check the other side, ping its address in the tunnel.
-    </Text>
-  )
-}
+/** For the help of a tunnel page: what "Up" means without a keepalive. */
+export const TUNNEL_STATE_HELP = '“Up” only means that this side is ready. To check the other side, ping its address in the tunnel.'

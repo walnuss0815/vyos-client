@@ -23,6 +23,8 @@ const rows = () =>
     .getAllByRole('row')
     .slice(1)
     .map((row) => within(row).getAllByRole('cell').slice(0, 4).map((cell) => cell.textContent).join(' '))
+// A filter is only there for a long list.
+const fillers = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => neighbor(`${prefix}.${i}`))
 const filter = () => screen.getByRole('searchbox', { name: 'Filter' })
 
 beforeEach(() => {
@@ -39,7 +41,7 @@ it('lists the neighbors of both families by address, with states in plain words'
   )
   load('ipv6', neighbor('fe80::1', 'PROBE', { interface: 'eth2' }), neighbor('fe80::1'), neighbor('2001:db8::1', 'STALE, PERMANENT'))
   renderWithProviders(<NeighborsPage />)
-  await screen.findByText('6 neighbors')
+  await waitFor(() => expect(rows()).toHaveLength(6))
   expect(rows()).toEqual([
     '172.20.0.2 pod-web 52:54:00:00:02:01 Unknown',
     '192.0.2.20 eth1  No answer',
@@ -57,15 +59,14 @@ it('shows the first 200, and finds the others by address, MAC address or interfa
     neighbor('10.9.0.1', 'REACHABLE', { macAddress: '02:00:00:00:00:AA', interface: 'wg0' }),
   )
   renderWithProviders(<NeighborsPage />)
-  await screen.findByText('301 neighbors, only the first 200 are shown. Use the filter to find the others.')
+  await screen.findByText('Only the first 200 of 301 are shown. Use the filter to find the others.')
   expect(rows()).toHaveLength(200)
   for (const text of ['10.9.', '00:aa', 'WG0']) {
     await fill(filter(), text)
     expect(rows()).toEqual(['10.9.0.1 wg0 02:00:00:00:00:AA Reachable'])
   }
-  expect(screen.getByRole('status')).toHaveTextContent('1 of 301 neighbors')
   await fill(filter(), 'nothing')
-  expect(screen.getByText('No neighbor matches the filter.')).toBeInTheDocument()
+  expect(screen.getByText('Nothing matches the filter.')).toBeInTheDocument()
 })
 
 it('shows the vendor below the MAC address as text, and finds it with the filter', async () => {
@@ -75,10 +76,11 @@ it('shows the vendor below the MAC address as text, and finds it with the filter
     neighbor('192.0.2.2', 'REACHABLE', { vendor: 'Private address' }),
     neighbor('192.0.2.3'),
     neighbor('192.0.2.4', 'FAILED', { macAddress: '' }),
+    ...fillers('198.51.100', 8),
   )
   renderWithProviders(<NeighborsPage />)
-  await screen.findByText('4 neighbors')
-  expect(rows()).toEqual([
+  await waitFor(() => expect(rows()).toHaveLength(12))
+  expect(rows().slice(0, 4)).toEqual([
     '192.0.2.1 eth1 b8:27:eb:00:00:01Raspberry <b>Pi</b> Reachable',
     '192.0.2.2 eth1 52:54:00:00:02:01Private address Reachable',
     '192.0.2.3 eth1 52:54:00:00:02:01 Reachable',
@@ -106,7 +108,7 @@ it('shows no empty table if both fail', async () => {
   fail('ipv4')
   fail('ipv6')
   renderWithProviders(<NeighborsPage />)
-  await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load the neighbors.')
   expect(screen.queryByRole('region', { name: 'Neighbors' })).not.toBeInTheDocument()
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
 })
@@ -128,15 +130,16 @@ describe('devices behind bridge ports', () => {
           macs: [
             { macAddress: '52:54:00:00:02:02', port: 'eth2', bridge: 'br0' },
             { macAddress: '52:54:00:00:02:01', port: 'eth1', bridge: 'br0' },
+            ...Array.from({ length: 10 }, (_, i) => ({ macAddress: `52:54:00:00:03:${10 + i}`, port: 'eth3', bridge: 'br0' })),
           ],
         }),
       ),
     )
     renderWithProviders(<NeighborsPage />)
     const devices = within(await section())
-    await devices.findByText('2 devices')
     const shown = () => devices.getAllByRole('row').slice(1).map((row) => row.textContent)
-    expect(shown()).toEqual(['52:54:00:00:02:01eth1br0', '52:54:00:00:02:02eth2br0'])
+    await waitFor(() => expect(shown()).toHaveLength(12))
+    expect(shown().slice(0, 2)).toEqual(['52:54:00:00:02:01eth1br0', '52:54:00:00:02:02eth2br0'])
     await fill(devices.getByRole('searchbox', { name: 'Filter' }), 'eth2')
     expect(shown()).toEqual(['52:54:00:00:02:02eth2br0'])
   })
@@ -149,15 +152,16 @@ describe('devices behind bridge ports', () => {
           macs: [
             { macAddress: 'b8:27:eb:00:00:01', vendor: 'Raspberry Pi Foundation', port: 'eth1', bridge: 'br0' },
             { macAddress: '52:54:00:00:02:02', port: 'eth2', bridge: 'br0' },
+            ...Array.from({ length: 10 }, (_, i) => ({ macAddress: `52:54:00:00:03:${10 + i}`, port: 'eth3', bridge: 'br0' })),
           ],
         }),
       ),
     )
     renderWithProviders(<NeighborsPage />)
     const devices = within(await section())
-    await devices.findByText('2 devices')
     const shown = () => devices.getAllByRole('row').slice(1).map((row) => row.textContent)
-    expect(shown()).toEqual(['52:54:00:00:02:02eth2br0', 'b8:27:eb:00:00:01Raspberry Pi Foundationeth1br0'])
+    await waitFor(() => expect(shown()).toHaveLength(12))
+    expect([shown()[0], shown().at(-1)]).toEqual(['52:54:00:00:02:02eth2br0', 'b8:27:eb:00:00:01Raspberry Pi Foundationeth1br0'])
     await fill(devices.getByRole('searchbox', { name: 'Filter' }), 'raspberry')
     expect(shown()).toEqual(['b8:27:eb:00:00:01Raspberry Pi Foundationeth1br0'])
   })
@@ -231,13 +235,6 @@ describe('fixed entries', () => {
     )
   })
 
-  it('says which entries the router does not use', async () => {
-    renderWithProviders(<NeighborsPage />)
-    await screen.findByText('Not active')
-    expect(rowsOf('Fixed ARP entries')).toEqual([`192.0.2.10eth1${MAC}NAS`, `192.0.2.11Not activeeth1${MAC}`])
-    expect(rowsOf('Neighbor proxy')).toEqual(['2001:db8::60eth1'])
-  })
-
   it('takes over a live neighbor, and warns about the own device', async () => {
     renderWithProviders(<NeighborsPage />)
     await screen.findByRole('button', { name: 'Make fixed 192.0.2.50 on eth1' })
@@ -274,71 +271,5 @@ describe('fixed entries', () => {
     renderWithProviders(<NeighborsPage />)
     await userEvent.click(await screen.findByRole('button', { name: 'Make fixed 192.0.2.50 on eth1' }))
     expect(await screen.findByText(/Failed to check whether your access depends on this address/)).toBeInTheDocument()
-  })
-
-  it('says that VyOS goes on answering for the last IPv4 address', async () => {
-    usePendingChangesStore.getState().add({
-      op: { op: 'set', path: path('neighbor-proxy', 'arp', '192.0.2.60', 'interface'), value: 'eth1' },
-      label: '',
-    })
-    const { unmount } = renderWithProviders(<NeighborsPage />)
-    // It isn't on the router yet.
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete neighbor proxy 192.0.2.60' }))
-    expect(queuedOps()).toEqual([])
-    unmount()
-
-    const proxies = { arp: { '192.0.2.60': { interface: 'eth1' } }, nd: { '2001:db8::60': { interface: 'eth1' } } }
-    server.use(
-      http.get('/api/config/tree', () => HttpResponse.json({ data: { static: { 'neighbor-proxy': proxies } } })),
-    )
-    renderWithProviders(<NeighborsPage />)
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete neighbor proxy 192.0.2.60' }))
-    expect(await screen.findByText(/VyOS goes on answering for it/)).toBeInTheDocument()
-    await click('Cancel')
-    await click('Delete neighbor proxy 2001:db8::60')
-    expect(queuedOps()).toHaveLength(1)
-  })
-
-  it('checks a new entry and deletes others', async () => {
-    renderWithProviders(<NeighborsPage />)
-    await screen.findByText('Not active')
-    await click('Add fixed entry')
-    await click('Queue changes')
-    expect(field('Address')).toHaveAccessibleDescription('Enter an address.')
-    await fill(field('Address'), '192.0.2.10')
-    await fill(screen.getByRole('combobox', { name: 'Interface' }), 'eth1')
-    expect(field('Address')).toHaveAccessibleDescription('192.0.2.10 already has a fixed entry on eth1.')
-    await fill(field('Address'), '2001:db8::1')
-    expect(field('Address')).toHaveAccessibleDescription('Enter an IPv4 address.')
-    await fill(field('MAC address'), '02:00')
-    expect(field('MAC address')).toHaveAccessibleDescription(/Enter an address like/)
-    expect(queuedOps()).toEqual([])
-    await click('Close')
-    await click('Discard')
-
-    await click('Delete fixed ARP entry 192.0.2.10 on eth1')
-    await click('Delete fixed ARP entry 192.0.2.11 on eth1')
-    expect(queuedOps()).toEqual([
-      { op: 'delete', path: path('arp', 'interface', 'eth1', 'address', '192.0.2.10') },
-      { op: 'delete', path: path('arp', 'interface', 'eth1', 'address', '192.0.2.11') },
-    ])
-    await click('Restore fixed ARP entry 192.0.2.11 on eth1')
-    expect(queuedOps()).toHaveLength(1)
-  })
-
-  it('adds an address that the router answers for', async () => {
-    renderWithProviders(<NeighborsPage />)
-    await screen.findByText('Not active')
-    await click('Add address')
-    await fill(field('Address'), '2001:DB8:0::7')
-    await fill(within(screen.getByRole('dialog')).getByRole('combobox', { name: 'Answer on' }), 'eth1')
-    await userEvent.keyboard('{Enter}')
-    expect(screen.getByText(/A device on eth1 has the address/)).toBeInTheDocument()
-    await fill(field('Address'), '192.0.2.60')
-    expect(screen.queryByText(/A device on eth1 has the address/)).not.toBeInTheDocument()
-    await click('Queue changes')
-    expect(queuedOps()).toEqual([
-      { op: 'set', path: path('neighbor-proxy', 'arp', '192.0.2.60', 'interface'), value: 'eth1', additive: true },
-    ])
   })
 })

@@ -1,4 +1,4 @@
-import { Text } from '@mantine/core'
+import { AreaHelp } from '../../components/AreaLayout'
 import InterfaceOptionFields from '../../components/interfaces/InterfaceOptionFields'
 import type { TypeFieldsProps } from '../../components/interfaces/InterfaceForm'
 import NamespaceField from '../../components/interfaces/NamespaceField'
@@ -19,10 +19,7 @@ const DUMMY: VirtualInterfaceType<DummyValues> = {
 export default function DummyPage() {
   return (
     <>
-      <Text size="sm" mb="md">
-        A dummy interface has no port and is always up: good for an address of the router that has to work whichever of
-        its connections fails, such as for routing protocols or a service.
-      </Text>
+      <AreaHelp text="Has no port and is always up. Use it for an address of the router that has to work whichever connection fails." />
       <VirtualInterfaces type={DUMMY} />
     </>
   )

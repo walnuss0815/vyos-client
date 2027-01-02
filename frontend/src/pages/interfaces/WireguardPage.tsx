@@ -1,10 +1,10 @@
-import { Alert, Anchor, Badge, Button, Text } from '@mantine/core'
+import { Alert, Badge, Button, Text } from '@mantine/core'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { AreaAction } from '../../components/AreaLayout'
 import CommitProblems from '../../components/CommitProblems'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
+import DisableAction from '../../components/DisableAction'
 import EntryCards from '../../components/EntryCards'
 import InterfaceForm from '../../components/interfaces/InterfaceForm'
 import LoadError from '../../components/LoadError'
@@ -61,10 +61,12 @@ export default function WireguardPage() {
   )
 
   const remaining = keptEntries(interfaces)
-  const ports = remaining.flatMap(({ port }) => port || [])
   const peerWarning = (iface: string) =>
-    warnings.edit(iface) &&
-    `You are connected to this app through ${iface}. If this peer is your own device, you can lose access. Use Safe apply for such a change.`
+    warnings.connection(iface)
+      ? `You are connected to this app through ${iface}. If this peer is your own device, you can lose access. Use Safe apply for such a change.`
+      : undefined
+  // The buttons ask in general terms if the connection isn't known. The form has its own line.
+  const peerQuestion = (iface: string) => peerWarning(iface) ?? warnings.unknown(iface)
 
   const columns: Column<InterfacePeer>[] = [
     { label: 'Peer', render: ({ name }) => name, compare: (a, b) => compareNames(a.name, b.name), mono: true },
@@ -133,6 +135,7 @@ export default function WireguardPage() {
                 path={wireguardPath(iface.name)}
                 target={`${KIND} ${iface.name}`}
                 warning={warnings.delete(iface.name)}
+                disabled={warnings.loading}
               />
             </>
           )}
@@ -148,11 +151,19 @@ export default function WireguardPage() {
                   {peer.queued !== 'deleted' && (
                     <RowAction kind="edit" target={peerTarget(peer)} onClick={() => setPeerForm({ iface, peer })} />
                   )}
+                  <DisableAction
+                    row={peer}
+                    path={wireguardPath(peer.iface, 'peer', peer.name)}
+                    target={peerTarget(peer)}
+                    warning={peerQuestion(peer.iface)}
+                    locked={warnings.loading}
+                  />
                   <DeleteAction
                     row={peer}
                     path={wireguardPath(peer.iface, 'peer', peer.name)}
                     target={peerTarget(peer)}
-                    warning={peerWarning(peer.iface)}
+                    warning={peerQuestion(peer.iface)}
+                    disabled={warnings.loading}
                   />
                 </>
               )}
@@ -162,15 +173,6 @@ export default function WireguardPage() {
           empty="No WireGuard interfaces yet."
           emptyAction={addButton}
         />
-        {ports.length > 0 && (
-          <Text size="xs" c="dimmed" mt="xs">
-            Peers can only connect if the{' '}
-            <Anchor component={Link} to="/firewall/rulesets" inherit>
-              firewall
-            </Anchor>{' '}
-            lets UDP port {new Intl.ListFormat('en').format(ports)} in.
-          </Text>
-        )}
       </LoadState>
 
       {form && (
@@ -190,6 +192,8 @@ export default function WireguardPage() {
               </Alert>
             )
           }
+          disableWarning={form.iface && warnings.disable(form.iface.name, false)}
+          unknownNote={form.iface && warnings.unknownNote(form.iface.name)}
           Fields={WireguardFields}
           Options={WireguardOptions}
           without={['dhcp', 'mac']}
@@ -208,6 +212,7 @@ export default function WireguardPage() {
           keys={peerForm.keys}
           routerAddresses={routerAddresses}
           warning={peerForm.peer && peerWarning(peerForm.iface.name)}
+          note={peerForm.peer && warnings.unknownNote(peerForm.iface.name)}
           // The drawer gives the focus back first, for the dialog to return it.
           onDevice={(config) => setTimeout(() => setDevice(config))}
           onClose={() => setPeerForm(undefined)}

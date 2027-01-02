@@ -5,8 +5,8 @@ import type { SearchItem } from './search'
 /** Other words that people look for, where the page has a different name. */
 export const OTHER_WORDS: Record<string, string> = {
   '/interfaces/live': 'link speed traffic',
-  '/interfaces/neighbors':
-    'arp ndp devices mac static fixed entries wake-on-lan wol neighbour proxy arp',
+  '/interfaces/neighbors': 'arp ndp devices mac make fixed',
+  '/interfaces/fixed-neighbors': 'arp static entries mac wake-on-lan wol neighbour proxy ndp',
   '/interfaces/ethernet':
     'vlan qinq 802.1ad port wan dhcp client prefix delegation speed duplex flow control offload gro tso ring buffer network card nic ethtool mirror redirect proxy arp source validation 802.1x eapol certificate',
   '/interfaces/bonding': 'qinq lag lacp link aggregation arp monitor evpn multihoming 802.1x eapol',

@@ -107,6 +107,26 @@ export async function queueDrawer(drawer: Locator): Promise<void> {
   await expect(drawer).toHaveCount(0)
 }
 
+/**
+ * Clicks the button of a row of interfaces, VLANs, PPPoE connections, WireGuard peers
+ * or OpenVPN clients, and confirms the question if the app asks one.
+ *
+ * The app asks before such a row is deleted or disabled if it can't tell that the row
+ * isn't the one that carries the connection of the browser. Here, the browser reaches it
+ * at localhost, maybe through a tunnel, and the backend sees another address: whether
+ * the app can tell depends on the route, and the spec should not. A spec that checks
+ * the question clicks and confirms it itself.
+ */
+export async function clickAndConfirm(page: Page, name: string, action: 'Delete' | 'Disable' | 'Enable' = 'Delete'): Promise<void> {
+  await page.getByRole('button', { name, exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  // The question is there at once, or not at all.
+  if (await dialog.waitFor({ state: 'visible', timeout: 1_000 }).then(() => true, () => false)) {
+    await dialog.getByRole('button', { name: action, exact: true }).click()
+    await expect(dialog).toHaveCount(0)
+  }
+}
+
 /** The SettingsForm of a page, by its `target`. */
 export const settingsForm = (page: Page, target: string) => page.getByRole('form', { name: `${target} settings` })
 

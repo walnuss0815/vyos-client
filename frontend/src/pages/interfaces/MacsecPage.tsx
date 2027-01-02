@@ -1,4 +1,4 @@
-import { Text } from '@mantine/core'
+import { AreaHelp } from '../../components/AreaLayout'
 import { MacsecFields, MacsecOptions } from '../../components/interfaces/MacsecFields'
 import VirtualInterfaces, { type VirtualInterfaceType } from '../../components/interfaces/VirtualInterfaces'
 import { dhcpDefaultRoute } from '../../lib/interfaceOptions'
@@ -22,10 +22,7 @@ const MACSEC: VirtualInterfaceType<MacsecValues> = {
 export default function MacsecPage() {
   return (
     <>
-      <Text size="sm" mb="md">
-        MACsec encrypts everything on one cable or in one LAN, such as between this router and a switch. It doesn't work
-        across other routers or the internet.
-      </Text>
+      <AreaHelp text="Encrypts everything on one cable or in one LAN, such as between this router and a switch. It doesn't work across other routers. With MKA, up means that another device has the same key. With fixed keys, it only means that this side is ready." />
       <VirtualInterfaces
         type={MACSEC}
         columns={[
@@ -42,10 +39,6 @@ export default function MacsecPage() {
           color: up ? (encrypt && keys === 'mka' ? 'green' : 'gray') : 'red',
         })}
       />
-      <Text size="xs" c="dimmed" mt="xs">
-        With MKA, the interface is only up while another device has the same key. With fixed keys, “Up” only means that this
-        side is ready.
-      </Text>
     </>
   )
 }

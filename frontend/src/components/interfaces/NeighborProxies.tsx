@@ -1,6 +1,5 @@
-import { Anchor, Button, Stack, Text } from '@mantine/core'
+import { Button, Stack } from '@mantine/core'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
 import { ipAddressError, newNameError } from '../../lib/fieldChecks'
 import { neighborProxyPath, neighborProxyToOps, type NeighborProxy } from '../../lib/fixedArpForm'
@@ -43,23 +42,14 @@ export default function NeighborProxies({ proxies, isNeighbor }: NeighborProxies
   const staysActive = (address: string) =>
     kept.length > 1 && ipv4.length === 1 && ipv4[0].address === address
 
-  const addButton = <Button onClick={() => setForm({})}>Add address</Button>
+  const addButton = <Button onClick={() => setForm({})}>Add neighbor proxy</Button>
 
   return (
-    <Section title="Neighbor proxy" action={addButton}>
-      <Text size="xs" c="dimmed" mb="xs">
-        The router answers on an interface for a single address that is behind another one, such as a VPN client with an
-        address of your LAN, or a server with a public address of the provider&apos;s network. It needs a route to the
-        address through that other interface. For all addresses that are behind the router, switch on &quot;Answer ARP for other networks&quot; at the{' '}
-        <Anchor component={Link} to="/interfaces/ethernet" inherit>
-          interface
-        </Anchor>{' '}
-        instead, and for whole IPv6 networks use the{' '}
-        <Anchor component={Link} to="/service/ndp-proxy" inherit>
-          NDP proxy
-        </Anchor>
-        .
-      </Text>
+    <Section
+      title="Neighbor proxy"
+      help="The router answers for an address that is behind another interface, such as a VPN client with an address of your LAN. It needs a route to that address."
+      action={addButton}
+    >
       <DataTable
         rows={proxies}
         rowKey={({ address }) => address}
@@ -84,7 +74,7 @@ export default function NeighborProxies({ proxies, isNeighbor }: NeighborProxies
             </>
           )
         }}
-        empty="The router answers for no other addresses."
+        empty="No neighbor proxies yet."
         emptyAction={addButton}
       />
       {form && (

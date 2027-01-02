@@ -88,11 +88,6 @@ export function BridgeFields({ name, values, update, submitted, hasField }: Type
           hint="Prevents loops if there is more than one path between bridges. Of several paths, it uses the one with the lowest cost, and then the lowest priority."
         />
       </Stack>
-      {vlanAware && (
-        <Text size="xs" c="dimmed">
-          Tagged packets carry the number of their VLAN, as between switches. Untagged ones don't, as from most devices.
-        </Text>
-      )}
       <EntriesField
         legend="Members"
         entryName="member"
@@ -137,13 +132,13 @@ export function BridgeFields({ name, values, update, submitted, hasField }: Type
                     value={member.tagged}
                     onChange={(tagged) => change({ tagged })}
                     check={taggedVlanError}
-                    hint="Numbers and ranges, for a switch or an access point behind this port. The other side needs the same VLANs."
+                    hint="Tagged packets carry the number of their VLAN, as between switches. With several VLANs the port is a trunk, with one an access port."
                   />
-                  <Text size="xs" c={type ? 'dimmed' : 'yellow'}>
-                    {type === 'Trunk' && 'Trunk: several VLANs, for a switch or an access point.'}
-                    {type === 'Access port' && 'Access port: a single VLAN, for devices.'}
-                    {!type && `${NO_VLANS}: this port carries nothing.`}
-                  </Text>
+                  {!type && (
+                    <Text size="xs" c="yellow">
+                      {NO_VLANS}: this port carries nothing.
+                    </Text>
+                  )}
                 </>
               )}
               {hasStp && (

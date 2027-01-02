@@ -56,7 +56,8 @@ const queuedOps = () =>
   usePendingChangesStore.getState().changes.map(({ op: { op, path, value } }) => [op, ...path, value].filter(Boolean).join(' '))
 const click = (name: string) => userEvent.click(screen.getAllByRole('button', { name })[0])
 /** In the drawer, if one is open. The country has such a button too. */
-const queue = () => userEvent.click(screen.getAllByRole('button', { name: 'Queue changes' }).at(-1)!)
+const queue = () =>
+  userEvent.click(within(screen.queryByRole('dialog') ?? document.body).getAllByRole('button', { name: 'Queue changes' }).at(-1)!)
 const field = (name: string) => screen.getByRole('textbox', { name })
 const choice = (name: string) => screen.getByRole('combobox', { name })
 const choose = (name: string, option: string) => userEvent.selectOptions(choice(name), option)

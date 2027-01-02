@@ -149,9 +149,11 @@ describe('failed requests', () => {
     renderDashboard()
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load uptime, CPU, memory and storage.')
-    expect(region('CPU load').getByText('Unable to load')).toBeInTheDocument()
-    expect(region('Memory').getByText('Unable to load')).toBeInTheDocument()
-    expect(region('Storage').getByText('Unable to load')).toBeInTheDocument()
+    // The message above says it: the charts show neither a text nor a loader.
+    for (const name of ['CPU load', 'Memory', 'Storage']) {
+      expect(region(name).queryByText('Unable to load')).not.toBeInTheDocument()
+      expect(region(name).queryByRole('status')).not.toBeInTheDocument()
+    }
     expect(await screen.findByText('1.5-rolling')).toBeInTheDocument()
     expect(await region('Throughput').findByText('Collecting data…')).toBeInTheDocument()
   })
@@ -162,8 +164,17 @@ describe('failed requests', () => {
     renderDashboard()
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load interfaces.')
-    expect(region('Throughput').getByText('Unable to load')).toBeInTheDocument()
+    expect(region('Throughput').queryByText('Unable to load')).not.toBeInTheDocument()
     expect(await screen.findByText('3w 2d 5h 12m 45s')).toBeInTheDocument()
+  })
+
+  it('shows a loader in the charts while the data loads', async () => {
+    server.use(http.get('/api/system/resources', () => new Promise(() => {})))
+    mockInterfaces('eth0')
+    renderDashboard()
+
+    expect(await region('Memory').findByRole('status', { name: 'Loading' })).toBeInTheDocument()
+    expect(region('Memory').queryByText('Loading…')).not.toBeInTheDocument()
   })
 
   it('keeps the last values if a refresh fails', async () => {
@@ -331,7 +342,7 @@ describe('charts', () => {
   it('has no choice without interfaces', async () => {
     mockInterfaces()
     renderDashboard()
-    expect(await region('Throughput').findByText('No interfaces')).toBeInTheDocument()
+    expect(await region('Throughput').findByText('No interfaces found.')).toBeInTheDocument()
     expect(region('Throughput').queryByRole('combobox')).not.toBeInTheDocument()
   })
 })

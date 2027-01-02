@@ -1,5 +1,5 @@
-import { Alert, Anchor, SimpleGrid, Stack, Text } from '@mantine/core'
-import { Link } from 'react-router-dom'
+import { Alert, SimpleGrid, Stack } from '@mantine/core'
+import { AreaHelp } from '../../components/AreaLayout'
 import CheckField from '../../components/CheckField'
 import type { TypeFieldsProps } from '../../components/interfaces/InterfaceForm'
 import LoginFields from '../../components/interfaces/LoginFields'
@@ -30,14 +30,7 @@ const SSTPC: VirtualInterfaceType<SstpcValues> = {
 export default function SstpcPage() {
   return (
     <>
-      <Text size="sm" mb="md">
-        Connects this router to a VPN server that speaks SSTP, such as one of Windows. VyOS never sends anything through
-        the connection by itself: add a{' '}
-        <Anchor component={Link} to="/protocols/static" inherit>
-          static route
-        </Anchor>{' '}
-        with this interface for each network behind it.
-      </Text>
+      <AreaHelp text="Connects this router to a VPN server that speaks SSTP, such as one of Windows. Add a static route with this interface for each network behind it." />
       <VirtualInterfaces
         type={SSTPC}
         columns={[
@@ -73,7 +66,13 @@ function SstpcFields(props: Props) {
   return (
     <>
       <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
-        <TextField label="Server" required placeholder="vpn.example.com" {...field('server')} />
+        <TextField
+          label="Server"
+          required
+          placeholder="vpn.example.com"
+          {...field('server')}
+          hint="Has to be the name in its certificate."
+        />
         <TextField label="Port" inputMode="numeric" placeholder="443" {...field('port')} />
         <SelectField
           label="CA certificate"
@@ -81,7 +80,7 @@ function SstpcFields(props: Props) {
           options={cas}
           empty="Choose a CA"
           {...field('ca')}
-          hint="The one that has signed the certificate of the server. Add it under PKI. The name of the server has to be the one in its certificate."
+          hint="The one that has signed the certificate of the server. Add it under PKI."
         />
       </SimpleGrid>
       <LoginFields

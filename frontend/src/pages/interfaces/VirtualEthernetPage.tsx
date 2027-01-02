@@ -1,4 +1,4 @@
-import { Text } from '@mantine/core'
+import { AreaHelp } from '../../components/AreaLayout'
 import CommitProblems from '../../components/CommitProblems'
 import EntryDrawer from '../../components/EntryDrawer'
 import EntryList from '../../components/EntryList'
@@ -47,10 +47,7 @@ export default function VirtualEthernetPage() {
   const { others: ends } = useOtherInterfaces('virtual-ethernet', virtualEthernetFormat, '')
   return (
     <>
-      <Text size="sm" mb="md">
-        Two virtual Ethernet interfaces are the ends of a cable inside of the router. Put one end into another VRF or
-        network namespace to connect the two.
-      </Text>
+      <AreaHelp text="Two virtual Ethernet interfaces are the ends of a cable inside of the router. Put one end into another VRF or network namespace to connect the two." />
       <CommitProblems problems={cableProblems(ends)} />
       <div className="mb-6">
         <InterfaceCards type={VIRTUAL_ETHERNET} />

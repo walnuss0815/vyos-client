@@ -1,5 +1,6 @@
+import { AreaHelp } from '../../components/AreaLayout'
 import { TunnelFields, TunnelOptions } from '../../components/interfaces/TunnelFields'
-import { TunnelStateNote, UnencryptedWarning } from '../../components/interfaces/TunnelNotes'
+import { TUNNEL_STATE_HELP, UnencryptedWarning } from '../../components/interfaces/TunnelNotes'
 import VirtualInterfaces, { type VirtualInterfaceType } from '../../components/interfaces/VirtualInterfaces'
 import { TUNNEL_ADDRESS_HINT } from '../../lib/interfaceConfigForm'
 import { largestMtu, tunnelFormat, type TunnelValues } from '../../lib/tunnelForm'
@@ -25,6 +26,7 @@ const TUNNEL: VirtualInterfaceType<TunnelValues> = {
 export default function TunnelsPage() {
   return (
     <>
+      <AreaHelp text={TUNNEL_STATE_HELP} />
       <UnencryptedWarning />
       <VirtualInterfaces
         type={TUNNEL}
@@ -38,7 +40,6 @@ export default function TunnelsPage() {
         ]}
         stateColor={(_, up) => (up ? 'gray' : 'red')}
       />
-      <TunnelStateNote />
     </>
   )
 }

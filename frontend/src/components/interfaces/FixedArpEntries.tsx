@@ -54,7 +54,7 @@ interface FixedArpEntriesProps {
 
 /** The ARP entries from the configuration. */
 export default function FixedArpEntries({ entries, isMissing, onOpen }: FixedArpEntriesProps) {
-  const addButton = <Button onClick={() => onOpen({})}>Add fixed entry</Button>
+  const addButton = <Button onClick={() => onOpen({})}>Add fixed ARP entry</Button>
 
   return (
     <Section

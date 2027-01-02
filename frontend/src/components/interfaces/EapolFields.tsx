@@ -32,7 +32,7 @@ export default function EapolFields({ path, eapol, onChange }: EapolFieldsProps)
               ? 'VyOS needs one whose private key has no passphrase.'
               : eapolCertificateError(eapol)
           }
-          hint="Shows the switch or provider at the other end who this router is. Only if they ask for it: some company networks and fiber connections do. Add it under PKI, with its private key."
+          hint="Shows the switch or provider at the other end who this router is. Add it under PKI, with its private key."
         />
         <ListField
           label="CA certificates"

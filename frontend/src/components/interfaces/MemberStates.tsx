@@ -131,10 +131,10 @@ function Members({ children }: { children: ReactNode[] }) {
 function Member({ name, label, color, help, detail }: Label & { name: string; detail?: string | false }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <Text span inherit ff="monospace">
+      <Text span inherit ff="monospace" className="whitespace-nowrap">
         {name}
       </Text>
-      <Badge component="span" color={color}>
+      <Badge component="span" color={color} miw="max-content">
         {label}
       </Badge>
       {help && <InfoTooltip text={help} />}

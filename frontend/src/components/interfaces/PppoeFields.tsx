@@ -53,7 +53,7 @@ export function PppoeFields(props: Props) {
         placeholder="eth0"
         {...field('source')}
         error={source ? sourceError(source, tree) : submitted && 'Enter an interface.'}
-        hint="The port or VLAN with the modem. It needs no address. Some providers use a certain VLAN: add it to the port first."
+        hint="The port or VLAN with the modem. If your provider uses a VLAN, add it to the port first."
       />
       {warnings.length > 0 && (
         <Alert color="yellow" py="xs">

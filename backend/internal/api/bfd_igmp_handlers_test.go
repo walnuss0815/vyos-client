@@ -64,7 +64,7 @@ func TestBFDAndIGMPProxyAndAccessAddresses(t *testing.T) {
 		"/api/protocols/ldp/labels":               `{"count":1}`,
 		"/api/protocols/srv6/locators":            `{"locators":[{"name":"MAIN","prefix":"2001:db8:a::/48","up":true}]}`,
 		"/api/protocols/rpki/connections?vrf=red": `{"connected":[{"host":"192.0.2.4","port":"323"}]}`,
-		access: `{"client":"127.0.0.1","clientRoute":"127.0.0.0/8","clientGateways":["192.0.2.9"],"gateways":["192.0.2.1"],"incomplete":false}`,
+		access: `{"client":"127.0.0.1","clientRoute":"127.0.0.0/8","clientGateways":["192.0.2.9"],"gateways":["192.0.2.1"],"incomplete":false,"proxied":false}`,
 	} {
 		if status, body := get(path); status != http.StatusOK || body != want {
 			t.Errorf("%s = %d %s, want exactly %s", path, status, body, want)
@@ -95,7 +95,7 @@ func TestBFDAndIGMPProxyAndAccessAddresses(t *testing.T) {
 
 	e.fakeVyOS.ShowErrors["ip route 0.0.0.0/0"] = "failed"
 	e.fakeVyOS.ShowErrors["ip route 127.0.0.1"] = "failed"
-	want := `{"client":"127.0.0.1","clientRoute":"","clientGateways":[],"gateways":[],"incomplete":true}`
+	want := `{"client":"127.0.0.1","clientRoute":"","clientGateways":[],"gateways":[],"incomplete":true,"proxied":false}`
 	if status, body := get(access); status != http.StatusOK || body != want {
 		t.Errorf("%s without the routes = %d %s, want exactly %s", access, status, body, want)
 	}

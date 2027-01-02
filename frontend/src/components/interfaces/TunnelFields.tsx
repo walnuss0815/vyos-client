@@ -63,26 +63,22 @@ export function TunnelFields(props: Props) {
 
   return (
     <>
-      <div>
-        <SelectField
-          label="Kind"
-          required
-          options={Object.keys(TUNNEL_KINDS)}
-          labels={KIND_LABELS}
-          empty="Choose a kind"
-          {...field('kind')}
-          hint="Both sides need the same kind. What comes before “over” is what the tunnel carries."
-        />
-        {kind && (
-          <Text size="xs" c="dimmed" mt={4}>
-            {kind.use} The firewall has to let protocol {kind.protocol} in from the other side.
-          </Text>
-        )}
-      </div>
+      <SelectField
+        label="Kind"
+        required
+        options={Object.keys(TUNNEL_KINDS)}
+        labels={KIND_LABELS}
+        empty="Choose a kind"
+        {...field('kind')}
+        hint={
+          kind
+            ? `${kind.use} The firewall has to let protocol ${kind.protocol} in from the other side.`
+            : 'Both sides need the same kind. What comes before “over” is what the tunnel carries.'
+        }
+      />
       {values.kind === 'sit' && (
         <Text size="xs" c="dimmed">
-          With a tunnel broker, the remote address is the IPv4 address of its server. Your IPv6 address in the tunnel
-          goes under Addresses, such as 2001:db8::2/64. Then add the{' '}
+          For a tunnel broker, also add the{' '}
           <Anchor component={Link} to="/protocols/static" inherit>
             static route
           </Anchor>{' '}
@@ -104,9 +100,13 @@ export function TunnelFields(props: Props) {
           required={values.kind !== 'gre'}
           placeholder={values.kind === 'gre' ? 'any' : kind?.overIpv6 ? '2001:db8:1::1' : '198.51.100.1'}
           {...field('remote')}
-          hint={`The address where this router reaches the other side, not the one in the tunnel.${
-            values.kind === 'gre' ? ' Only GRE for several other sides (DMVPN) has none.' : ''
-          }`}
+          hint={
+            values.kind === 'sit'
+              ? 'With a tunnel broker, the IPv4 address of its server. Your IPv6 address in the tunnel, such as 2001:db8::2/64, goes under Addresses.'
+              : `The address where this router reaches the other side, not the one in the tunnel.${
+                  values.kind === 'gre' ? ' Only GRE for several other sides (DMVPN) has none.' : ''
+                }`
+          }
         />
         {showsOption(values, 'sourceInterface') && (
           <InterfaceField
@@ -126,7 +126,7 @@ export function TunnelFields(props: Props) {
             {...field('key')}
             isSet={values.isSet.key}
             path={tunnelPath(name, 'parameters', 'ip', 'key')}
-            hint="A number that tells several tunnels between the same two ends apart. The same on both sides. It protects nothing."
+            hint="Tells several tunnels between the same two ends apart, and is the same on both sides. It protects nothing."
           />
         )}
       </SimpleGrid>
@@ -224,7 +224,7 @@ export function TunnelOptions(props: Props) {
                 placeholder="4"
                 suggestions={['none']}
                 {...field('encapLimit')}
-                hint="How many more tunnels its packets can go through (encapsulation limit). none leaves the limit out. Some providers need that."
+                hint="How many more tunnels its packets can go through. none leaves the limit out, which some providers need."
               />
             )}
           </SimpleGrid>

@@ -59,7 +59,7 @@ const PAGES: { name: string; Page: ComponentType; empty: RegExp }[] = [
   { name: 'WAN load balancing', Page: WanPage, empty: /no wan rules yet/i },
   { name: 'HAProxy', Page: HaproxyPage, empty: /no services yet/i },
   { name: 'QoS policies', Page: QosPoliciesPage, empty: /no qos policies yet/i },
-  { name: 'QoS interfaces', Page: QosInterfacesPage, empty: /no interface has a qos policy yet/i },
+  { name: 'QoS interfaces', Page: QosInterfacesPage, empty: /no qos interfaces yet/i },
   { name: 'QoS match groups', Page: QosMatchGroupsPage, empty: /no match groups yet/i },
   { name: 'IPsec Crypto Groups', Page: IpsecCryptoPage, empty: /no ike groups yet/i },
   { name: 'IPsec Site-to-Site', Page: IpsecSiteToSitePage, empty: /no site-to-site peers yet/i },

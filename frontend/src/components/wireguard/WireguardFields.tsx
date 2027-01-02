@@ -88,7 +88,7 @@ export function WireguardFields({ name, isNew, values, update, submitted }: Type
         value={port}
         onChange={(port) => update({ port })}
         error={numberError(port, 1, 65535) ?? (sameport && `${sameport.name} already uses this port.`)}
-        hint="The UDP port where the peers reach this router."
+        hint="Peers can only connect if the firewall lets this UDP port in."
       />
     </>
   )

@@ -67,7 +67,7 @@ function QinqFields({ name, isNew, values, update, submitted }: TypeFieldsProps<
             empty="Normal VLAN"
             value={type === 'vif' ? '' : type}
             onChange={(type) => update({ type: (type || 'vif') as VlanType })}
-            hint="Packets then have two VLAN numbers. Some providers and networks of data centers use this. Your switch doesn't have to know the inner one."
+            hint="Packets then have two VLAN numbers, as some providers need it. Your switch doesn't have to know the inner one."
           />
         )}
         {type === 'vif-c' && (

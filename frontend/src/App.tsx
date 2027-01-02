@@ -64,6 +64,7 @@ const WwanPage = lazyPage(() => import('./pages/interfaces/WwanPage'))
 const LiveStatePage = lazyPage(() => import('./pages/interfaces/LiveStatePage'))
 const LoopbackPage = lazyPage(() => import('./pages/interfaces/LoopbackPage'))
 const NeighborsPage = lazyPage(() => import('./pages/interfaces/NeighborsPage'))
+const FixedNeighborsPage = lazyPage(() => import('./pages/interfaces/FixedNeighborsPage'))
 const PppoePage = lazyPage(() => import('./pages/interfaces/PppoePage'))
 const TunnelsPage = lazyPage(() => import('./pages/interfaces/TunnelsPage'))
 const VrfPage = lazyPage(() => import('./pages/interfaces/VrfPage'))
@@ -258,6 +259,7 @@ export default function App() {
             <Route index element={<AreaIndex to="live" page={LiveStatePage} />} />
             <Route path="live" element={<LiveStatePage />} />
             <Route path="neighbors" element={<NeighborsPage />} />
+            <Route path="fixed-neighbors" element={<FixedNeighborsPage />} />
             <Route path="ethernet" element={<EthernetPage />} />
             <Route path="bonding" element={<BondingPage />} />
             <Route path="bridge" element={<BridgePage />} />

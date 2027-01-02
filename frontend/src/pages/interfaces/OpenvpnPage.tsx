@@ -1,5 +1,4 @@
-import { Anchor, Text } from '@mantine/core'
-import { Link } from 'react-router-dom'
+import { AreaHelp } from '../../components/AreaLayout'
 import VirtualInterfaces, { type VirtualInterfaceType } from '../../components/interfaces/VirtualInterfaces'
 import LoadError from '../../components/LoadError'
 import { OpenvpnFields, OpenvpnOptions } from '../../components/openvpn/OpenvpnFields'
@@ -44,13 +43,15 @@ export default function OpenvpnPage() {
     ),
   )
   const clients = rows(parseOpenvpnClients, ({ server, name }) => openvpnClientPath(server, name))
-  const ports = [...new Set(interfaces.flatMap((iface) => (!iface.disabled && listensOn(iface)) || []))]
+  const onRouter = parseOpenvpnClients(data?.data)
   const warning = (server: string) =>
-    warnings.connection(server) &&
-    `You are connected to this app through ${server}. If this client is your own device, you can lose access. Use Safe apply for such a change.`
+    warnings.connection(server)
+      ? `You are connected to this app through ${server}. If this client is your own device, you can lose access. Use Safe apply for such a change.`
+      : undefined
 
   return (
     <>
+      <AreaHelp text="A client notices a lost server only after the keepalive time, by default 10 minutes, and says “Connected” until then. For a site-to-site tunnel, ping the other side." />
       <VirtualInterfaces
         type={OPENVPN}
         columns={[
@@ -59,30 +60,6 @@ export default function OpenvpnPage() {
         ]}
         describeState={openvpnState}
       />
-      {ports.length > 0 && (
-        <Text size="xs" c="dimmed" mt="xs">
-          Others can only connect if the{' '}
-          <Anchor component={Link} to="/firewall/rulesets" inherit>
-            firewall
-          </Anchor>{' '}
-          lets {new Intl.ListFormat('en').format(ports)} in.
-        </Text>
-      )}
-      {interfaces.some(({ mode }) => mode === 'client') && (
-        <Text size="xs" c="dimmed" mt="xs">
-          A client only notices that its server is gone after the keepalive time, by default 10 minutes. Until then, it
-          still says “Connected”.
-        </Text>
-      )}
-      {interfaces.some(({ mode }) => mode === 'site-to-site') && (
-        <Text size="xs" c="dimmed" mt="xs">
-          VyOS doesn't know whether a site-to-site tunnel is connected:{' '}
-          <Anchor component={Link} to="/diagnostics/ping" inherit>
-            ping
-          </Anchor>{' '}
-          the address of the other side in the tunnel.
-        </Text>
-      )}
 
       <div className="mt-6">
         {states.query.isError && <LoadError>Failed to load the connected clients.</LoadError>}
@@ -95,6 +72,10 @@ export default function OpenvpnPage() {
               clients={clients.filter(({ server }) => server === iface.name)}
               connections={states.connectionsOf(iface.name)}
               warning={warning(iface.name)}
+              unknown={warnings.unknown(iface.name)}
+              unknownNote={warnings.unknownNote(iface.name)}
+              loading={warnings.loading}
+              committed={onRouter.filter(({ server }) => server === iface.name)}
             />
           ))}
       </div>

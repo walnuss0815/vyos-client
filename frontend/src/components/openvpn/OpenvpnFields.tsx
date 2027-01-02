@@ -1,8 +1,8 @@
-import { Alert, Anchor, Fieldset, Radio, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, Anchor, Radio, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useConnectionWarnings } from '../../hooks/useConnectionWarnings'
 import { useDataCiphers } from '../../hooks/useDataCiphers'
-import { useIsSince } from '../../hooks/useIsSince'
 import { usePKIExpiry } from '../../hooks/usePKIExpiry'
 import { usePkiNames } from '../../hooks/usePkiNames'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
@@ -34,6 +34,7 @@ import {
 } from '../../lib/openvpnForm'
 import CheckField from '../CheckField'
 import EntriesField from '../EntriesField'
+import Fieldset from '../Fieldset'
 import type { TypeFieldsProps } from '../interfaces/InterfaceForm'
 import InterfaceOptionFields from '../interfaces/InterfaceOptionFields'
 import ListField from '../ListField'
@@ -98,9 +99,12 @@ function useOpenvpnFields({ name, values, update, submitted, hasField }: Props) 
 /** The mode of an OpenVPN interface, and what each mode needs. */
 export function OpenvpnFields(props: Props) {
   const { name, isNew, values, update, hasField } = props
-  const interruptsClients = !useIsSince(2026, 11)
   const [oldMode] = useState(values.mode)
+  const [before] = useState(values)
+  const isChanged = JSON.stringify(values) !== JSON.stringify(before)
+  const { connection } = useConnectionWarnings(useQueuedConfig('interfaces').data?.data)
   const field = useOpenvpnFields(props)
+  const { tree } = useQueuedConfig('interfaces').node((tree) => ({ tree }), ['interfaces'])
   const { mode } = values
   const modeError = field('mode').error
   const shows = (option: Parameters<typeof showsOption>[1]) => showsOption(values, option)
@@ -140,12 +144,11 @@ export function OpenvpnFields(props: Props) {
         </Alert>
       )}
 
-      {!isNew && mode === 'server' && oldMode === 'server' && (
-        <Text size="xs" c="dimmed">
-          A change here interrupts all connected clients. They notice that after the time under Connection, by default
-          after 10 minutes, and then connect again.
-          {!interruptsClients && " The settings of a single client don't interrupt the others."}
-        </Text>
+      {!isNew && mode === 'server' && oldMode === 'server' && isChanged && (
+        <Alert color={connection(name) ? 'red' : 'yellow'} py="xs">
+          This change interrupts all connected clients. By default, they connect again after 10 minutes.
+          {connection(name) && ' You are connected through this tunnel, so you can lose access.'}
+        </Alert>
       )}
 
       {mode && (
@@ -171,7 +174,7 @@ export function OpenvpnFields(props: Props) {
                 inputMode="numeric"
                 placeholder={OPENVPN_PORT}
                 {...field('localPort')}
-                hint="Where the other side reaches this router."
+                hint="Others can only connect if the firewall lets this port in."
               />
             )}
             {shows('remotePort') && (
@@ -194,16 +197,27 @@ export function OpenvpnFields(props: Props) {
           {shows('subnets') && (
             <ListField
               label="Network for the clients"
-              required
+              required={!isInBridge(name, tree)}
               placeholder="10.8.0.0/24"
               {...field('subnets')}
               check={networkPrefixError}
-              hint="The clients get their addresses in the tunnel from it, and this router takes the first one. Enter one that nothing else uses, and at most one for IPv4 and one for IPv6. Only a server in a bridge can do without."
+              hint="The clients get their addresses from it, and this router takes the first one. Enter one network for IPv4, one for IPv6, or both. A server in a bridge needs none."
             />
           )}
           {shows('localAddresses') && <TunnelEnds {...props} />}
 
-          <Fieldset legend={LOGIN_TITLES[mode]}>
+          <Fieldset
+            legend={LOGIN_TITLES[mode]}
+            help={
+              [
+                !(isSite && usesSharedSecret(values)) && `${PKI_NEEDS[mode]} Add them under PKI first.`,
+                mode === 'client' &&
+                  'The server can send routes to this router, up to all of its traffic. The option route-nopull ignores them.',
+              ]
+                .filter(Boolean)
+                .join(' ') || undefined
+            }
+          >
             <Stack gap="xs">
               {isSite && (
                 <Radio.Group
@@ -244,12 +258,6 @@ export function OpenvpnFields(props: Props) {
                   />
                 </SimpleGrid>
               )}
-              {mode === 'client' && (
-                <Text size="xs" c="dimmed">
-                  The server can send routes to this router, up to all of its traffic. The raw option route-nopull below
-                  ignores them.
-                </Text>
-              )}
             </Stack>
           </Fieldset>
 
@@ -271,7 +279,7 @@ export function OpenvpnFields(props: Props) {
                 (values.mtu.trim() && Number(values.mtu) < 1280 && hasIpv6Inside(values) && 'IPv6 in the tunnel needs at least 1280.')
               }
               hidden={!hasField(values, 'mtu')}
-              hint="The size of the largest packet in bytes. The same on both sides. If websites don't load through the tunnel, set the MSS below."
+              hint="The size of the largest packet in bytes, the same on both sides. If websites don't load through the tunnel, set the MSS below."
             />
           </SimpleGrid>
         </>
@@ -327,13 +335,6 @@ function CertificateFields(props: Props) {
 
   return (
     <>
-      <Text size="xs" c="dimmed">
-        {PKI_NEEDS[mode]} Add them under{' '}
-        <Anchor component={Link} to="/pki/certificates" inherit>
-          PKI
-        </Anchor>{' '}
-        first.
-      </Text>
       <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <SelectField
           label="Certificate"
@@ -612,7 +613,7 @@ export function OpenvpnOptions(props: Props) {
             />
             {values.totp && (
               <>
-                <Alert color="blue" py="xs">
+                <div>
                   <Text size="xs">
                     Every client needs an entry in the table of clients. VyOS then creates its secret at the commit, and
                     only shows it on the command line of the router:
@@ -620,7 +621,7 @@ export function OpenvpnOptions(props: Props) {
                   <Text size="xs" ff="monospace" mt={4} style={{ overflowWrap: 'anywhere' }}>
                     show interfaces openvpn {name || 'vtun0'} user NAME mfa qrcode
                   </Text>
-                </Alert>
+                </div>
                 <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                   <SelectField
                     label="How the client asks for it"
@@ -672,7 +673,7 @@ export function OpenvpnOptions(props: Props) {
                 options={openvpnKeys}
                 empty={openvpnKeys.length > 0 ? 'None' : 'No OpenVPN key yet'}
                 {...field('cryptKey')}
-                hint="Recommended. Hides the start of the connection: without the key, others can't even see that OpenVPN runs here. From PKI > Key Material > OpenVPN keys."
+                hint="Recommended: without the key, others can't even see that OpenVPN runs here. Add it under PKI, Key Material."
               />
               <SelectField
                 label="tls-auth key"
@@ -693,14 +694,14 @@ export function OpenvpnOptions(props: Props) {
                   options={dhParams}
                   empty="None (recommended)"
                   {...field('dhParams')}
-                  hint="Only for very old other sides. All others agree on keys with elliptic curves. VyOS needs at least 2048 bits."
+                  hint="Only for very old other sides. VyOS needs at least 2048 bits."
                 />
               )}
             </SimpleGrid>
             {hasStartKey && (
-              <Text size="xs" c="dimmed">
+              <Alert color="red" py="xs">
                 Nobody can connect without the same key anymore, so all other sides need it first.
-              </Text>
+              </Alert>
             )}
             {!isSite && <Fingerprints {...props} />}
           </Stack>
@@ -716,7 +717,7 @@ export function OpenvpnOptions(props: Props) {
               suggestions={dataCiphers}
               {...field('dataCiphers')}
               check={(cipher) => (DATA_CIPHERS.includes(cipher) ? undefined : 'Choose one from the list.')}
-              hint="Both sides agree on the first one that they know. The default is the best choice for all current clients. none doesn't encrypt anything."
+              hint="Both sides agree on the first one that they know. none doesn't encrypt anything."
             />
           )}
           <SelectField
@@ -803,7 +804,7 @@ export function OpenvpnOptions(props: Props) {
             labels={{ tun: 'IP (tun)', tap: 'Ethernet (tap)' }}
             empty="Default (IP, tun)"
             {...field('deviceType')}
-            hint="Ethernet carries everything, as if with a cable, so that the tunnel can be a member of a bridge. Phones can't use it. The same on both sides."
+            hint="Ethernet lets the tunnel be a member of a bridge, but phones can't use it. Choose the same on both sides."
           />
           {values.deviceType === 'tap' && (
             <Text size="xs" c="dimmed">

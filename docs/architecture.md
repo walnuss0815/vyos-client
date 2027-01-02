@@ -1739,6 +1739,22 @@ to the user's device, or a more specific one. Behind a reverse proxy or NAT, the
 isn't that of the user's device, and there is no such warning. If VyOS doesn't answer, the
 response still has the address, and is `incomplete`.
 
+The response also has `proxied`, which is true if the request has an `X-Forwarded-For`, `Forwarded`
+or `Via` header. Only that the header is there counts, not what it says. And it has
+`clientInterface`, the interface that the route to the client leaves through. The field is
+there only if that is certain: there is no proxy, no VRF in the configuration (the route is only
+looked up in the default VRF), all used nexthops of the route (lines that start with a star)
+leave through the same interface, and it is an interface, VLAN or VRRP interface
+(`eth0v10v4`, with `rfc3768-compatibility`) of the configuration. FRR writes the nexthops as `* 192.0.2.1, via eth0,
+weight 1` or `* directly connected, eth0, weight 1` in all versions from 10.2 (zebra_vty.c,
+`show_nexthop_detail_helper`), a nexthop in another VRF has `(vrf name)` behind the interface, and
+a blackhole says `unreachable`: those leave the field out. Policy routes aren't in the table, so
+a packet can take another way than the route says. Loopback and link-local clients, and the route to an address of the router itself, get no interface
+either. The frontend uses both the interface that the address bar names (if the configuration has it)
+and `clientInterface`: the first is the way to the router, the second the way back. If
+`clientInterface` is missing, the buttons to disable or delete any interface that the address bar doesn't
+name ask a general question, and forms have a yellow line.
+
 ## OSPF: what FRR does with the options
 
 VyOS commits some options that FRR ignores, and others that it can't remove again. Checked

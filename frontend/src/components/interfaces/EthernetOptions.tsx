@@ -1,4 +1,5 @@
-import { SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, SimpleGrid, Stack } from '@mantine/core'
+import { useState } from 'react'
 import { useEthernetCard } from '../../hooks/useEthernetCard'
 import {
   fixedSpeed,
@@ -81,9 +82,21 @@ export default function EthernetOptions(props: TypeFieldsProps<EthernetValues>) 
   const { name, values, update, hasField } = props
   const card = useEthernetCard(name)
   const { offloads, interrupts } = values
+  const [before] = useState({ ringRx: values.ringRx, ringTx: values.ringTx })
+  // VyOS only applies a number, so the old one stays until the router restarts.
+  const removedRing = (['ringRx', 'ringTx'] as const).some((key) => before[key] && !values[key].trim())
   const cantSwitch =
     card?.offloads &&
     OFFLOADS.filter((key) => hasField(offloads, key) && !['rps', 'rfs', ...card.offloads!].includes(key))
+  // VyOS accepts these options and does nothing.
+  const ignored = cantSwitch?.filter((key) => offloads[key]) ?? []
+  // With a fixed speed, the link is what that made of it, not what the card would choose.
+  const nowSpeed =
+    !card || fixedSpeed(values)
+      ? ''
+      : card.speedMbps
+        ? ` (now ${speedLabel(`${card.speedMbps}/${card.duplex}`)})`
+        : ' (no link at the moment)'
   const field = fieldOf<EthernetValues>({ values, update: (key, value) => update({ [key]: value }), hasField })
   const offload = fieldOf<EthernetValues['offloads']>({
     values: offloads,
@@ -127,19 +140,18 @@ export default function EthernetOptions(props: TypeFieldsProps<EthernetValues>) 
             label="Speed"
             options={speedOptions(card?.modes)}
             labels={Object.fromEntries([...speedOptions(), '1000/half'].map((mode) => [mode, speedLabel(mode)]))}
-            empty="Automatic"
+            empty={`Automatic${nowSpeed}`}
             {...field('speed')}
             value={fixedSpeed(values)}
             onChange={(mode) => update(withFixedSpeed(mode))}
-            hint="Automatic is right for nearly all devices. Fix the speed only if the other side has a fixed one too: if the two differ, the link goes down or gets very slow."
+            hint={`Automatic is right for nearly all devices. Fix the speed only if the other side has a fixed one too: if the two differ, the link goes down or gets very slow.${
+              card?.modes.length === 0 ? ` VyOS can't fix the speed of this card${card.driver && ` (${card.driver})`}.` : ''
+            }`}
           />
-          {card && (
-            <Text size="xs" c="dimmed">
-              {card.speedMbps
-                ? `Now ${speedLabel(`${card.speedMbps}/${card.duplex}`)}, ${card.autoNegotiation ? 'chosen automatically' : 'not chosen automatically'}.`
-                : 'No link at the moment.'}
-              {card.modes.length === 0 && ` VyOS can't fix the speed of this card${card.driver && ` (${card.driver})`}.`}
-            </Text>
+          {card?.modes.length === 0 && fixedSpeed(values) && (
+            <Alert color="yellow" py="xs">
+              VyOS can't fix the speed of this card, so the speed that you set has no effect.
+            </Alert>
           )}
           <CheckField
             label="No flow control"
@@ -155,18 +167,23 @@ export default function EthernetOptions(props: TypeFieldsProps<EthernetValues>) 
       >
         <Stack gap="xs">
           {OFFLOADS.map((key) => (
-            <CheckField key={key} {...OFFLOAD_LABELS[key]} {...offload(key)} />
+            <CheckField
+              key={key}
+              {...OFFLOAD_LABELS[key]}
+              hint={cantSwitch?.includes(key) ? "This card can't change it." : OFFLOAD_LABELS[key].hint}
+              {...offload(key)}
+            />
           ))}
           <CheckField
             label="Card as a switch (switchdev)"
             {...field('switchdev')}
             hint="Only for cards that can forward between virtual machines themselves."
           />
-          {cantSwitch && cantSwitch.length > 0 && (
-            <Text size="xs" c="dimmed">
-              This card can't change {new Intl.ListFormat('en').format(cantSwitch.map((key) => key === 'hw-tc-offload' ? 'forwarding' : key.toUpperCase()))}. VyOS
+          {ignored.length > 0 && (
+            <Alert color="yellow" py="xs">
+              This card can't change {new Intl.ListFormat('en').format(ignored.map((key) => (key === 'hw-tc-offload' ? 'forwarding' : key.toUpperCase())))}. VyOS
               accepts it anyway and ignores it.
-            </Text>
+            </Alert>
           )}
         </Stack>
       </OptionalFieldset>
@@ -179,7 +196,7 @@ export default function EthernetOptions(props: TypeFieldsProps<EthernetValues>) 
             placeholder={card?.ringRxMax ? `up to ${card.ringRxMax}` : 'unchanged'}
             {...field('ringRx')}
             error={ringError(values.ringRx, card?.ringRxMax)}
-            hint="How many packets can wait for the CPU. More helps if packets get lost under load. After you remove the number, the size stays until the router restarts."
+            hint="How many packets can wait for the CPU. More helps if packets get lost under load."
           />
           <TextField
             label="Outgoing packets"
@@ -189,13 +206,19 @@ export default function EthernetOptions(props: TypeFieldsProps<EthernetValues>) 
             error={ringError(values.ringTx, card?.ringTxMax)}
           />
         </SimpleGrid>
+        {removedRing && (
+          <Alert color="yellow" py="xs" mt="xs">
+            After you remove the number, the size stays until the router restarts.
+          </Alert>
+        )}
       </OptionalFieldset>
 
-      <OptionalFieldset legend="Interrupts (coalescing)" empty={areInterruptsEmpty(interrupts)}>
+      <OptionalFieldset
+        legend="Interrupts (coalescing)"
+        help="VyOS ignores or rejects what the card can't do."
+        empty={areInterruptsEmpty(interrupts)}
+      >
         <Stack gap="xs">
-          <Text size="xs" c="dimmed">
-            VyOS ignores or rejects what the card can't do.
-          </Text>
           {interruptFields(COMMON_FLAGS, COMMON_NUMBERS)}
           <OptionalFieldset
             legend="Rare options"

@@ -1,6 +1,7 @@
 import { Alert, Anchor, Badge, Button, Group, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useIsSince } from '../../hooks/useIsSince'
 import { ipAddressError } from '../../lib/fieldChecks'
 import {
   blankOpenvpnClient,
@@ -19,6 +20,7 @@ import type { OpenvpnConnection } from '../../lib/vyosApi'
 import CheckField from '../CheckField'
 import DataTable, { type Column } from '../DataTable'
 import DeleteAction from '../DeleteAction'
+import DisableAction from '../DisableAction'
 import EntryDrawer from '../EntryDrawer'
 import ListField from '../ListField'
 import RowAction from '../RowAction'
@@ -35,13 +37,26 @@ interface ServerClientsProps {
   connections?: OpenvpnConnection[]
   /** Shown if a client can be the user's own device. */
   warning?: string
+  /** What the buttons ask instead of `warning` if the connection isn't known. */
+  unknown?: string
+  /** The same in one line, for the drawer. */
+  unknownNote?: string
+  /** Whether `warning` still waits for data. */
+  loading?: boolean
+  /** The clients as they are on the router, without queued changes. */
+  committed?: ServerClient[]
 }
 
 type Row = Queued<OpenvpnClient> & { isConfigured: boolean }
 
 /** Everyone who is connected to a server or has settings of their own there. */
-export default function ServerClients({ iface, clients, connections, warning }: ServerClientsProps) {
+export default function ServerClients({ iface, clients, connections, warning, unknown, unknownNote, loading, committed = [] }: ServerClientsProps) {
   const server = iface.name
+  // Before 2026.11, VyOS restarts the server for the settings of a single client.
+  const interrupts = useIsSince(2026, 11)
+    ? undefined
+    : 'This interrupts all connected clients of this server. By default, they connect again after 10 minutes.'
+  const changeWarning = [warning ?? unknown, interrupts].filter(Boolean).join(' ') || undefined
   const [savedFile, setSavedFile] = useState<string>()
   const [form, setForm] = useState<{ client?: Queued<OpenvpnClient>; name?: string }>()
 
@@ -68,7 +83,7 @@ export default function ServerClients({ iface, clients, connections, warning }: 
   return (
     <Section
       title={`Clients of ${server}`}
-      help="Everyone who is connected or has settings of their own here. A client with a certificate from the right CA can also connect without any settings. OpenVPN renews this list every 30 seconds."
+      help="Everyone who is connected or has settings of their own here. A client with a certificate from the right CA can also connect without settings."
       action={
         <Group gap="xs">
           <ClientFile server={iface} onSaved={setSavedFile} />
@@ -97,11 +112,23 @@ export default function ServerClients({ iface, clients, connections, warning }: 
               />
             )}
             {row.isConfigured && (
+              <DisableAction
+                row={row}
+                path={openvpnClientPath(server, row.name)}
+                target={target(row.name)}
+                warning={changeWarning}
+                // Undoing a queued disable changes nothing on the router.
+                enableWarning={committed.some(({ name, disabled }) => name === row.name && disabled) ? interrupts : undefined}
+                locked={loading}
+              />
+            )}
+            {row.isConfigured && (
               <DeleteAction
                 row={row}
                 path={openvpnClientPath(server, row.name)}
                 target={target(row.name)}
-                warning={warning}
+                warning={changeWarning}
+                disabled={loading}
               />
             )}
           </>
@@ -112,7 +139,7 @@ export default function ServerClients({ iface, clients, connections, warning }: 
 
       {form && (
         <EntryDrawer<OpenvpnClient>
-          noun="OpenVPN client"
+          noun="client settings"
           area={server}
           entry={form.client}
           blank={{ ...blankOpenvpnClient, name: form.name ?? '' }}
@@ -121,6 +148,7 @@ export default function ServerClients({ iface, clients, connections, warning }: 
           namePlaceholder="alice"
           nameHint="The common name (CN) in the certificate of the client, exactly as it is written there."
           checkName={clientNameError}
+          warning={interrupts}
           onClose={() => setForm(undefined)}
         >
           {({ values, update }) => (
@@ -128,6 +156,11 @@ export default function ServerClients({ iface, clients, connections, warning }: 
               {warning && (
                 <Alert color="red" py="xs">
                   {warning}
+                </Alert>
+              )}
+              {!warning && unknownNote && form.client && (
+                <Alert role="note" color="yellow" py="xs">
+                  {unknownNote}
                 </Alert>
               )}
               <TextField
@@ -147,7 +180,7 @@ export default function ServerClients({ iface, clients, connections, warning }: 
                 hint="Only if the client is a router, and you want to reach the devices in its network."
               />
               {values.subnets.length > 0 && (
-                <Alert color="blue" py="xs">
+                <div>
                   <Text size="xs">
                     This tells OpenVPN which client the network belongs to. Packets need a way in both directions
                     besides:
@@ -163,7 +196,7 @@ export default function ServerClients({ iface, clients, connections, warning }: 
                     2. The client needs a route back to your network: enter it below, or for all clients in the settings
                     of {server}. The devices behind the client have to use it as their gateway.
                   </Text>
-                </Alert>
+                </div>
               )}
               <ListField
                 label="Networks that this client also reaches"

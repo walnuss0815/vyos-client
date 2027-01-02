@@ -35,6 +35,8 @@ interface PeerFormProps {
   routerAddresses: string[]
   /** Shown if the peer can be the user's own device. */
   warning?: string
+  /** One line in yellow instead, if it isn't known whether the peer can be the user's own device. */
+  note?: string
   /** Gets the configuration for a new device, with its private key. */
   onDevice: (device: { name: string; config: string }) => void
   onClose: () => void
@@ -49,6 +51,7 @@ export default function PeerForm({
   keys,
   routerAddresses,
   warning,
+  note,
   onDevice,
   onClose,
 }: PeerFormProps) {
@@ -141,6 +144,11 @@ export default function PeerForm({
           {warning && (
             <Alert color="red" py="xs">
               {warning}
+            </Alert>
+          )}
+          {!warning && note && (
+            <Alert role="note" color="yellow" py="xs">
+              {note}
             </Alert>
           )}
           <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">

@@ -3,6 +3,7 @@ import {
   addEntry,
   addToList,
   choiceField,
+  clickAndConfirm,
   commitPendingChanges,
   login,
   openDrawer,
@@ -88,7 +89,7 @@ test('creates, changes and deletes interfaces through real VyOS commits', async 
   await textField(drawer.getByRole('group', { name: 'member 1' }), 'STP priority').fill('')
   await textField(drawer.getByRole('group', { name: 'member 1' }), 'STP cost').fill('50')
   await queueDrawer(drawer)
-  await page.getByRole('button', { name: 'Delete VLAN 40 of br7' }).click()
+  await clickAndConfirm(page, 'Delete VLAN 40 of br7')
 
   await page.getByRole('link', { name: 'Bonding' }).click()
   await expect(card('bond bond7')).toContainText(
@@ -96,7 +97,7 @@ test('creates, changes and deletes interfaces through real VyOS commits', async 
   )
   await expect(card('bond bond7')).toContainText(/Working.*eth2\s*Active/)
   await expect(tableRow(card('bond bond7'), '198.51.101.1/24')).toContainText('E2EIF')
-  await page.getByRole('button', { name: 'Delete bond bond7' }).click()
+  await clickAndConfirm(page, 'Delete bond bond7')
 
   await page.getByRole('link', { name: 'Ethernet', exact: true }).click()
   await expect(card('Ethernet port eth0')).toContainText('e2e management')
@@ -130,7 +131,7 @@ test('creates, changes and deletes interfaces through real VyOS commits', async 
   await expect(tableRow(page, 'br7')).toBeVisible()
   await expect(tableRow(page, 'bond7')).toHaveCount(0)
 
-  await page.getByRole('link', { name: 'Neighbors' }).click()
+  await page.getByRole('link', { name: 'Neighbors', exact: true }).click()
   await expect(tableRow(page, /^10\.0\.2\.2\s*eth0/)).toContainText(/([0-9a-f]{2}:){5}[0-9a-f]{2}\s*Private address\s*(Reachable|Idle|Checking)/)
   await expect(page.getByRole('alert')).toHaveCount(0)
 })

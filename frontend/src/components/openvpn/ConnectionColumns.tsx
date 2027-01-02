@@ -12,8 +12,12 @@ export function connectionColumns<T>(
   fixedAddressOf?: (row: T) => string,
 ): Column<T>[] {
   // Several clients can share a certificate.
-  const each = (row: T, content: (connection: OpenvpnConnection) => ReactNode) =>
-    connectionsOf(row)?.map((connection) => <div key={connection.remoteAddress}>{content(connection)}</div>)
+  const each = (row: T, content: (connection: OpenvpnConnection) => ReactNode) => {
+    const connections = connectionsOf(row)
+    // An empty list counts as a value, and the phone layout would show its label alone.
+    if (!connections?.length) return undefined
+    return connections.map((connection) => <div key={connection.remoteAddress}>{content(connection)}</div>)
+  }
   const isConnected = (row: T) => !!connectionsOf(row)?.length
 
   return [

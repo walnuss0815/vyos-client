@@ -8,6 +8,7 @@ import {
   addEntry,
   addToList,
   choiceField,
+  clickAndConfirm,
   commitPendingChanges,
   configValue,
   login,
@@ -197,12 +198,12 @@ test('connects a client to a server, and shows only a state that it knows', asyn
   // With a persistent interface, "up" doesn't mean connected.
   await expect(tableRow(page, /^vtun8/)).toContainText(/Unknown|Not connected/)
 
-  await page.getByRole('button', { name: `Delete OpenVPN client ${CLIENT} of vtun7` }).click()
+  await clickAndConfirm(page, `Delete OpenVPN client ${CLIENT} of vtun7`)
   drawer = await openDrawer(page, 'Edit OpenVPN interface vtun7')
   await drawer.getByRole('checkbox', { name: 'Only clients with settings of their own' }).uncheck()
   await queueDrawer(drawer)
-  await page.getByRole('button', { name: 'Delete OpenVPN interface vtun8' }).click()
-  await page.getByRole('button', { name: 'Delete OpenVPN interface vtun9' }).click()
+  await clickAndConfirm(page, 'Delete OpenVPN interface vtun8')
+  await clickAndConfirm(page, 'Delete OpenVPN interface vtun9')
   await commitPendingChanges(page)
   await page.goto('/interfaces/openvpn')
   await expect(clients).toContainText('No clients yet.')
@@ -216,7 +217,7 @@ test('connects a client to a server, and shows only a state that it knows', asyn
   await commitPendingChanges(page)
   await page.goto('/interfaces/openvpn')
   await expect(tableRow(page, /^vtun7/)).toContainText('to 127.0.0.1')
-  await page.getByRole('button', { name: 'Delete OpenVPN interface vtun7' }).click()
+  await clickAndConfirm(page, 'Delete OpenVPN interface vtun7')
   await commitPendingChanges(page)
   await page.goto('/interfaces/openvpn')
   await expect(page.getByText('No OpenVPN interfaces yet.')).toBeVisible()

@@ -117,9 +117,9 @@ const ROWS: Row[] = [
   ['protocols static table *', 'Routing table $1', '/protocols/static/$1'],
   ['protocols static table * route *', 'Table $1 route $2', '/protocols/static/$1'],
   ['protocols static table * route6 *', 'Table $1 route $2', '/protocols/static/$1'],
-  ['protocols static arp interface * address *', 'Fixed ARP entry $2', '/interfaces/neighbors'],
-  ['protocols static neighbor-proxy arp *', 'Neighbor proxy $1', '/interfaces/neighbors'],
-  ['protocols static neighbor-proxy nd *', 'Neighbor proxy $1', '/interfaces/neighbors'],
+  ['protocols static arp interface * address *', 'Fixed ARP entry $2', '/interfaces/fixed-neighbors'],
+  ['protocols static neighbor-proxy arp *', 'Neighbor proxy $1', '/interfaces/fixed-neighbors'],
+  ['protocols static neighbor-proxy nd *', 'Neighbor proxy $1', '/interfaces/fixed-neighbors'],
   ['protocols bfd profile *', 'BFD profile $1', '/protocols/bfd'],
   ['protocols bfd peer *', 'BFD peer $1', '/protocols/bfd'],
   ...[

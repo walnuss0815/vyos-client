@@ -3,6 +3,7 @@ import { expect, test } from './fixtures'
 import {
   addToList,
   choiceField,
+  clickAndConfirm,
   commitPendingChanges,
   configValue,
   login,
@@ -121,14 +122,14 @@ test('connects a device with the configuration that the app creates', async ({ p
   await expect(tableRow(card, 'phone')).toContainText('e2e phone')
   expect(await configValue(...WG7, 'redirect')).toBe('eth2')
   expect(await configValue(...WG7, 'peer', 'branch', 'host-name')).toBe('localhost')
-  await page.getByRole('button', { name: 'Delete WireGuard peer branch of wg7' }).click()
-  await page.getByRole('button', { name: 'Delete WireGuard interface wg8' }).click()
+  await clickAndConfirm(page, 'Delete WireGuard peer branch of wg7')
+  await clickAndConfirm(page, 'Delete WireGuard interface wg8')
   await commitPendingChanges(page)
 
   await page.goto('/interfaces/wireguard')
   await expect(tableRow(card, 'phone')).toBeVisible()
   await expect(tableRow(card, 'branch')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Delete WireGuard interface wg7' }).click()
+  await clickAndConfirm(page, 'Delete WireGuard interface wg7')
   await commitPendingChanges(page)
   await page.goto('/interfaces/wireguard')
   await expect(page.getByText('No WireGuard interfaces yet.')).toBeVisible()

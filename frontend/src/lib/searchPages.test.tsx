@@ -78,6 +78,15 @@ it.each(['conntrack', 'sessions', 'connections'])('finds both lists of connectio
   expect(titles(query)).toEqual(expect.arrayContaining(['Diagnostics › Connections', 'NAT › Translations']))
 })
 
+it.each([
+  ['neighbors', ['Interfaces › Neighbors', 'Interfaces › Fixed Neighbors']],
+  ['arp', ['Interfaces › Neighbors', 'Interfaces › Fixed Neighbors']],
+  ['neighbor proxy', ['Interfaces › Fixed Neighbors']],
+  ['make fixed', ['Interfaces › Neighbors']],
+])('finds the live and the fixed neighbors by "%s"', (query, pages) => {
+  expect(titles(query)).toEqual(expect.arrayContaining(pages))
+})
+
 it('finds other words only by their start', () => {
   expect(titles('vlan')).toEqual(['Interfaces › Ethernet', 'Interfaces › Bridge', 'Firewall › Rulesets'])
   expect(titles('runk')).toBeUndefined()

@@ -1,5 +1,6 @@
-import { SimpleGrid, Stack } from '@mantine/core'
+import { Alert, SimpleGrid, Stack } from '@mantine/core'
 import { useState, type ComponentType, type ReactNode } from 'react'
+import { DEFAULT_ROUTE_CHANGE } from '../../hooks/useConnectionWarnings'
 import { useOps } from '../../hooks/useOps'
 import { descriptionError, numberError } from '../../lib/fieldChecks'
 import { withoutHidden, type HasField } from '../../lib/formFields'
@@ -53,6 +54,12 @@ export interface InterfaceFormProps<V extends InterfaceOptions> {
   without?: ('addresses' | 'dhcp' | 'vrf' | 'mtu' | 'mac' | 'disabled')[]
   addressHint?: string
   mtuHint?: (values: V) => string
+  /** One line in yellow for the form of an existing interface: what the app can't tell about lost access. */
+  unknownNote?: string
+  /** What can stop working once the interface is disabled, for the checkbox. Undefined for a new one. */
+  disableWarning?: string
+  /** What to say in yellow next to the MTU, such as what a removed number leaves behind. `iface` is undefined for a new one. */
+  mtuWarning?: (values: V, iface: V | undefined) => string | undefined
   /** For types that get their address when they connect. Their VRF and MTU
    * are in `Options`. */
   isDialUp?: boolean
@@ -82,6 +89,9 @@ export default function InterfaceForm<V extends InterfaceOptions>({
   without = [],
   addressHint = 'Addresses with a prefix length. Choose dhcp or dhcpv6 to get one from the network.',
   mtuHint = () => "The size of the largest packet in bytes. A VLAN can't have more than its interface.",
+  mtuWarning,
+  disableWarning,
+  unknownNote,
   isDialUp,
   defaultMtu = '1500',
   checkMtu,
@@ -130,7 +140,7 @@ export default function InterfaceForm<V extends InterfaceOptions>({
       danger
       warning={
         defaultRoute?.(values) !== (iface && defaultRoute?.(iface)) &&
-        'This can change the default route of the router. If you reach this app from another network, you can lose access. Use Safe apply for such a change.'
+        DEFAULT_ROUTE_CHANGE
       }
       onSubmit={queue}
       onClose={onClose}
@@ -138,6 +148,12 @@ export default function InterfaceForm<V extends InterfaceOptions>({
       {(submitted) => (
         <Stack gap="sm">
           {notice}
+          {unknownNote && (
+            // Not an alert: it is no problem of the form, and most forms of an area would have one.
+            <Alert role="note" color="yellow" py="xs">
+              {unknownNote}
+            </Alert>
+          )}
           <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label={nameLabel}
@@ -194,11 +210,21 @@ export default function InterfaceForm<V extends InterfaceOptions>({
                   />
                 )}
               </SimpleGrid>
+              {has('mtu') && mtuWarning?.(values, iface) && (
+                <Alert color="yellow" py="xs">
+                  {mtuWarning(values, iface)}
+                </Alert>
+              )}
             </>
           )}
           {Options && <Options {...typeProps} submitted={submitted} />}
           {has('disabled') && (
             <CheckField label="Disabled" value={values.disabled} onChange={(disabled) => update({ disabled })} />
+          )}
+          {has('disabled') && values.disabled && !iface?.disabled && disableWarning && (
+            <Alert color="red" py="xs">
+              {disableWarning}
+            </Alert>
           )}
         </Stack>
       )}

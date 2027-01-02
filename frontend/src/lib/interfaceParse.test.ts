@@ -4,6 +4,7 @@ import {
   defaultRouteInterfaces,
   interfacePath,
   interfacesUnder,
+  isConfiguredInterface,
   parseInterfaceNames,
   parseInterfaces,
   parseVlans,
@@ -73,6 +74,20 @@ describe('interfacesUnder', () => {
     ['br0.70', ['br0.70', 'br0', 'bond0.20', 'eth1', 'bond0', 'eth2', 'eth3']],
   ])('finds what %s runs over', (name, expected) => {
     expect(interfacesUnder(name, interfaces)).toEqual(expected)
+  })
+
+  it('follows the interface of a VRRP group with rfc3768-compatibility to the one below', () => {
+    const interfaces = { ethernet: { eth0: { vif: { '20': {} } }, eth1: {} }, wireguard: { wg0v1: {} } }
+    expect(interfacesUnder('eth0v10v4', interfaces)).toEqual(['eth0v10v4', 'eth0'])
+    // Older versions of VyOS name it without the family.
+    expect(interfacesUnder('eth0v10', interfaces)).toEqual(['eth0v10', 'eth0'])
+    expect(interfacesUnder('eth0.20v10v6', interfaces)).toEqual(['eth0.20v10v6', 'eth0', 'eth0.20'])
+    // Not a VRRP interface: there is no interface below, or the name is that of a configured one.
+    expect(interfacesUnder('eth9v10v4', interfaces)).toEqual(['eth9v10v4'])
+    expect(interfacesUnder('wg0v1', interfaces)).toEqual(['wg0v1'])
+    expect(isConfiguredInterface('eth0v10v4', interfaces)).toBe(true)
+    expect(isConfiguredInterface('eth9v10v4', interfaces)).toBe(false)
+    expect(isConfiguredInterface('pod-web', interfaces)).toBe(false)
   })
 
   it('follows tunnels, MACsec, pseudo-Ethernet and virtual cables', () => {

@@ -90,7 +90,7 @@ test('shows the state of bonds, bridges, links and leases on a real router', asy
     tableRow(page, /^eth0/).getByRole('button', { name: /^Assigned for a limited time, valid for another \d+ h\.$/ }),
   ).toBeVisible()
 
-  await page.getByRole('link', { name: 'Neighbors' }).click()
+  await page.getByRole('link', { name: 'Neighbors', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Devices behind bridge ports' })).toContainText('No devices found.')
   await expect(page.getByRole('alert')).toHaveCount(0)
 })

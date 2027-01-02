@@ -1,4 +1,5 @@
-import { Alert, Text } from '@mantine/core'
+import { Alert } from '@mantine/core'
+import { AreaHelp } from '../../components/AreaLayout'
 import CheckField from '../../components/CheckField'
 import CommonOptions from '../../components/interfaces/CommonOptions'
 import type { TypeFieldsProps } from '../../components/interfaces/InterfaceForm'
@@ -41,10 +42,7 @@ export default function WwanPage() {
 
   return (
     <>
-      <Text size="sm" mb="md">
-        Internet over a mobile modem in the router, such as LTE or 5G, as the main connection or as a backup. A modem that
-        is a router of its own shows up as an Ethernet port instead.
-      </Text>
+      <AreaHelp text="Internet over a mobile modem in the router, such as LTE or 5G. A modem that is a router of its own shows up as an Ethernet port instead." />
       <VirtualInterfaces
         type={WWAN}
         columns={[

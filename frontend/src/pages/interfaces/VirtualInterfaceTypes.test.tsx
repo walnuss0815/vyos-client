@@ -299,6 +299,23 @@ describe('pseudo-Ethernet', () => {
     ])
   })
 
+  it('says that a removed MTU stays until a restart', async () => {
+    const config = structuredClone(CONFIG)
+    Object.assign(config.interfaces['pseudo-ethernet'].peth0, { mtu: '1400' })
+    server.use(
+      http.get('/api/config/tree', ({ request }) => {
+        const path = new URL(request.url).searchParams.get('path')
+        return HttpResponse.json({ data: path ? (get(config, path.split('/')) ?? {}) : config })
+      }),
+    )
+    renderWithProviders(<PseudoEthernetPage />)
+    await screen.findByText(/on eth2/)
+    await click('Edit pseudo-Ethernet interface peth0')
+    expect(screen.queryByText(/the size stays until the router restarts/)).not.toBeInTheDocument()
+    await fill(field('MTU'), '')
+    expect(screen.getByText(/the size stays until the router restarts/)).toBeInTheDocument()
+  })
+
   it('has VLANs', async () => {
     renderWithProviders(<PseudoEthernetPage />)
     await screen.findByText(/on eth2/)

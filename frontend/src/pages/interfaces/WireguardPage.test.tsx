@@ -107,8 +107,6 @@ it('shows the interfaces with the state of their peers', async () => {
   expect(cells('phone')).toEqual(['phone', '10.10.0.2/32', 'Connected', '1m 5s ago', '1.2 GiB received, 80 MiB sent'])
   expect(cells('laptop')).toEqual(['laptop', '10.10.0.3/32', 'Never connected', '', ''])
   expect(cells('old')).toEqual(['oldDisabled', '10.10.0.9/32', '', '', ''])
-  expect(screen.getByText(/lets UDP port 51820 in/)).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'firewall' })).toHaveAttribute('href', '/firewall/rulesets')
 })
 
 it('keeps the list when the state fails to load', async () => {
@@ -374,4 +372,42 @@ it('warns before the tunnel of the browser is changed', async () => {
   await click('Delete WireGuard interface wg0')
   expect(screen.getByRole('dialog')).toHaveTextContent('through wg0')
   expect(queuedOps()).toEqual([])
+})
+
+it('disables and enables a peer from its row', async () => {
+  await open()
+  await click('Disable WireGuard peer phone of wg0')
+  await click('Enable WireGuard peer old of wg0')
+  expect(queuedOps()).toEqual([
+    { op: 'set', path: [...PEER, 'phone', 'disable'] },
+    { op: 'delete', path: [...PEER, 'old', 'disable'] },
+  ])
+})
+
+it('asks before the peer of the own tunnel is disabled', async () => {
+  server.use(
+    http.get('/api/interfaces', () =>
+      HttpResponse.json({ interfaces: [{ name: 'wg0', addresses: [{ address: 'localhost', scope: 'global' }] }] }),
+    ),
+  )
+  await open()
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Disable WireGuard peer phone of wg0' })).not.toHaveAttribute('aria-disabled', 'true'))
+  await click('Disable WireGuard peer phone of wg0')
+  expect(screen.getByRole('dialog')).toHaveTextContent('If this peer is your own device, you can lose access.')
+  expect(queuedOps()).toEqual([])
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Disable' }))
+  expect(queuedOps()).toEqual([{ op: 'set', path: [...PEER, 'phone', 'disable'] }])
+})
+
+it('has one yellow line in the drawer of a peer if it is not known which interface carries the connection', async () => {
+  server.use(
+    http.get('/api/access-addresses', () =>
+      HttpResponse.json({ client: '203.0.113.9', clientRoute: '', clientGateways: [], gateways: [], incomplete: false }),
+    ),
+  )
+  await open()
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Edit WireGuard peer phone of wg0' })).not.toHaveAttribute('aria-disabled', 'true'))
+  await click('Edit WireGuard peer phone of wg0')
+  expect(await screen.findByRole('note')).toHaveTextContent("can't tell which interface you are connected through")
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })

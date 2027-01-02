@@ -227,7 +227,7 @@ describe('the pages of BGP', () => {
 
   it('gives the focus back to the list that got its first source', async () => {
     render('networks')
-    const name = 'Add source to Redistribution, IPv6'
+    const name = 'Add source to IPv6 redistribution'
     // The one below the empty list.
     await userEvent.click((await screen.findAllByRole('button', { name })).at(-1)!)
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Source' }), 'ospfv3')

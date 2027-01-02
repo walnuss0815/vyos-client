@@ -4,6 +4,7 @@ import { AreaAction } from '../../components/AreaLayout'
 import CheckField from '../../components/CheckField'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
+import DisableAction from '../../components/DisableAction'
 import FormDrawer from '../../components/FormDrawer'
 import LoadState from '../../components/LoadState'
 import OptionalFieldset from '../../components/OptionalFieldset'
@@ -46,6 +47,9 @@ const columns: Column<VrfSettings>[] = [
   { label: 'Description', render: (vrf) => vrf.description },
 ]
 
+const DISABLE_WARNING =
+  'The interfaces of this VRF can then no longer reach each other or the router. If you reach the router through one of them, you lose access to this app. Use Safe apply for the commit.'
+
 export default function VrfPage() {
   const { data, rows, node, loaded, isError } = useQueuedConfig('vrf')
   const uses = useUsesWarning()
@@ -83,6 +87,7 @@ export default function VrfPage() {
             return (
               <>
                 {vrf.queued !== 'deleted' && <RowAction kind="edit" target={target} onClick={() => setForm({ vrf })} />}
+                <DisableAction row={vrf} path={vrfPath(vrf.name)} target={target} warning={DISABLE_WARNING} />
                 <DeleteAction
                   row={vrf}
                   path={vrfPath(vrf.name)}
@@ -174,7 +179,7 @@ function VrfForm({ vrf, vrfs, onClose }: VrfFormProps) {
 
   function tableError() {
     if (!table) return 'Enter a routing table ID.'
-    if (!/^\d+$/.test(table)) return 'Must be a whole number.'
+    if (!/^\d+$/.test(table)) return 'Enter a whole number.'
   }
 
   function vniError() {
@@ -232,8 +237,7 @@ function VrfForm({ vrf, vrfs, onClose }: VrfFormProps) {
           <CheckField label="Disabled" value={values.disabled} onChange={(disabled) => update({ disabled })} />
           {values.disabled && !vrf?.disabled && (
             <Alert color="red" py="xs">
-              The interfaces of this VRF can then no longer reach each other or the router. If you reach the router
-              through one of them, you lose access to this app. Use Safe apply for the commit.
+              {DISABLE_WARNING}
             </Alert>
           )}
           {(['ipv4', 'ipv6'] as const).map((family) => (
