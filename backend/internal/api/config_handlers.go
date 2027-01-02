@@ -63,8 +63,7 @@ func (s *Server) handleGetConfigTree(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	masked := mask.Tree(tree, path)
-	writeJSON(w, http.StatusOK, configTreeResponse{Data: masked})
+	writeJSON(w, http.StatusOK, configTreeResponse{Data: mask.Answer(tree, path)})
 }
 
 type setCommandsResponse struct {
@@ -583,6 +582,9 @@ func (s *Server) vyosError(action string, err error) (status int, message string
 	if errors.Is(err, vyos.ErrNotConfigured) {
 		// The frontend looks for this text, see useLiveState.ts.
 		return http.StatusNotFound, "not configured"
+	}
+	if errors.Is(err, vyos.ErrOptionInPath) {
+		return http.StatusBadRequest, "The app can't read a single name that starts with \"-\", because VyOS takes it for an option."
 	}
 	if errors.Is(err, vyos.ErrRefused) {
 		// The frontend looks for this text, see isRefusedByVyOS in api.ts.
