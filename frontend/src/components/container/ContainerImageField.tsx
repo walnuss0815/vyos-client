@@ -51,7 +51,7 @@ export default function ContainerImageField({ value, onChange, submitted }: Cont
               ? `Pulling ${pulling}. This can take several minutes, without showing any progress.`
               : 'Not on the router yet. The container only starts once it is.'}
           </Text>
-          <Button variant="subtle" size="compact-xs" loading={!!pulling} onClick={() => void pull()}>
+          <Button variant="default" size="compact-xs" loading={!!pulling} onClick={() => void pull()}>
             Pull now
           </Button>
         </Group>

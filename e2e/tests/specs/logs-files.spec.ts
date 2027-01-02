@@ -9,9 +9,9 @@ test('shows, searches and switches the logs of the router', async ({ page }) => 
   // It starts at the end.
   await expect.poll(() => log.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeLessThan(5)
 
-  await textField(page, 'Search').fill('no log has this text')
+  await textField(page, 'Filter').fill('no log has this text')
   await expect(log).toHaveText('No line contains this text.')
-  await textField(page, 'Search').fill('')
+  await textField(page, 'Filter').fill('')
 
   await choiceField(page, 'Source').selectOption('facility')
   await choiceField(page, 'Facility').selectOption('daemon')

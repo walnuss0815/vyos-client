@@ -1,4 +1,4 @@
-import { Alert, Badge, Code, Paper, SimpleGrid, Text } from '@mantine/core'
+import { Badge, Paper, SimpleGrid, Text } from '@mantine/core'
 import DataTable, { type Column } from '../../components/DataTable'
 import Fact from '../../components/Fact'
 import LoadButton from '../../components/LoadButton'
@@ -63,25 +63,31 @@ const sensorColumns: Column<SensorRow>[] = [
   { label: 'Chip', render: ({ chip }) => chip, mono: true },
 ]
 
+/** Only shown while VyOS refuses the values, see docs/architecture.md. It changes the router outside of its
+ * configuration. */
+const MISSING_VALUES =
+  'On Stream releases, VyOS only gives them after sudo usermod -aG sudo root on the router, which changes it outside of its configuration.'
+
 function Sensors() {
   const { data, isError, error } = useSensors()
 
   return (
     <Section
       title="Temperatures and fans"
-      help="Too hot means that the value is above a limit of the sensor itself. A fan with 0 RPM is often just not connected."
+      help={
+        'Too hot means that the value is above a limit of the sensor itself. A fan with 0 RPM is often just not connected.' +
+        (isRefusedByVyOS(error) ? ` ${MISSING_VALUES}` : '')
+      }
     >
       {isRefusedByVyOS(error) ? (
-        <Alert color="yellow" py="xs">
-          This version of VyOS refuses this command for its API. That is a bug of VyOS, and the app can't get around it.
-          Running <Code>sudo usermod -aG sudo root</Code> on the router makes it answer, but that changes the router
-          outside of its configuration.
-        </Alert>
+        <Text size="sm" c="dimmed">
+          This version of VyOS doesn't give the app these values.
+        </Text>
       ) : (
         <LoadState loaded={data !== undefined} isError={isError} error="Failed to load the temperatures and fans.">
           {data?.length === 0 ? (
             <Text size="sm" c="dimmed">
-              VyOS reports no temperatures or fans. Virtual machines usually have none.
+              No temperatures or fans found.
             </Text>
           ) : (
             <DataTable
@@ -138,7 +144,7 @@ function Disks() {
   return (
     <Section
       title="Disks"
-      help="The disks judge themselves (SMART). A disk can also fail without a warning. Life used is only known for some SSDs."
+      help="The disks judge themselves (SMART) and can also fail without a warning. The check can wake up disks that are asleep."
       action={<LoadButton query={disks} label="Check disks" error="Failed to check the disks." />}
     >
       {disks.data ? (
@@ -147,17 +153,13 @@ function Disks() {
             rows={disks.data.disks}
             rowKey={({ name }) => name}
             columns={diskColumns}
-            empty="VyOS lists no SATA, SAS, USB or NVMe disks."
+            empty="No disks found."
           />
           <Text size="xs" c="dimmed" mt="xs">
             Checked at {new Date(disks.dataUpdatedAt).toLocaleTimeString()}.
           </Text>
         </>
-      ) : (
-        <Text size="sm" c="dimmed">
-          The check can wake up disks that are asleep.
-        </Text>
-      )}
+      ) : null}
     </Section>
   )
 }

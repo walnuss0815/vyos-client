@@ -65,6 +65,7 @@ export default function ArchiveLocationFields({ values, update, submitted, named
             placeholder="backup.example.com"
             {...field('server')}
             error={targetError(server) ?? (submitted && !server.trim() && 'Enter a server.')}
+            hint="Each commit waits up to 10 seconds for a server that doesn't answer."
           />
           <TextField
             label="Port"

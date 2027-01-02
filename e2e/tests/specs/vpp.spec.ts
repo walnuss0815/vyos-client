@@ -38,7 +38,7 @@ test('says why the router has no VPP', async ({ page }) => {
   await page.goto('/system/general')
   await page.getByRole('link', { name: 'VPP Dataplane' }).click()
 
-  await expect(page.getByText('VPP is not set up on the router.')).toBeVisible()
+  await expect(serviceSwitch(page, VPP)).toContainText('Off')
   await page.getByRole('button', { name: `Switch on ${VPP}` }).click()
   const form = settingsForm(page, VPP)
   await expect(form.getByText('Reserved CPUs: at least 1, now 0.')).toBeVisible()
@@ -255,6 +255,6 @@ test.describe('with VPP', () => {
     await commit(page)
     await page.goto('/system/vpp/overview')
     await expect(serviceSwitch(page, VPP)).toContainText('Off')
-    await expect(page.getByText('VPP is not set up on the router.')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Live status' })).toHaveCount(0)
   })
 })

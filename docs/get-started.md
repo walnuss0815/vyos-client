@@ -266,7 +266,7 @@ that is down, a red bar below every page says so. It opens to a list with links.
 - **System** — host name, DNS, time zone and what happens after Safe apply
   isn't confirmed (General), the model, temperatures and disks (Hardware), Users, Syslog, what each commit has changed
   and a way back to it (History), the complete configuration as a file
-  (Backup), Power with "Save now" and "Rollback", Images of VyOS itself with a button to check for updates, and
+  (Backup), Power with "Save now" and "Roll back", Images of VyOS itself with a button to check for updates, and
   Upgrades of this app. The Upgrades page only
   exists if it is switched on, see
   [configuration-reference.md](configuration-reference.md). The last tabs are
@@ -322,7 +322,7 @@ changes stay queued. If you have lost access, wait, and the router undoes them.
 Until you save, the bar shows what is committed but not saved. **Roll back**
 goes back to the last saved configuration, always with Safe apply. The bar
 only knows commits from this app and browser. For others, use "Save now" and
-"Rollback" under System > Power.
+"Roll back" under System > Power.
 
 **System > History** lists the commits that VyOS still knows, also those from
 the command line. **Show changes** shows what a commit has changed, and

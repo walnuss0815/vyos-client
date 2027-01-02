@@ -1,5 +1,6 @@
 import { Button } from '@mantine/core'
 import { useState, type ComponentType } from 'react'
+import { useConnectionKnown } from '../../hooks/useConnectionKnown'
 import { useConnectionWarnings } from '../../hooks/useConnectionWarnings'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useVpp } from '../../hooks/useVpp'
@@ -40,6 +41,7 @@ export default function AclSection<R extends { action: string; description: stri
 }: AclSectionProps<R>) {
   const { rows } = useVpp()
   const { connection } = useConnectionWarnings(useQueuedConfig('interfaces').data?.data)
+  const isConnectionKnown = useConnectionKnown()
   const [aclForm, setAclForm] = useState<{ acl?: Acl }>()
   const [ruleForm, setRuleForm] = useState<{ acl: string; rule?: R & RuleId }>()
 
@@ -60,7 +62,9 @@ export default function AclSection<R extends { action: string; description: stri
   /** What a rule of the ACL can cut off. */
   function lockout(acl: string) {
     const own = usersOf(acl).map(connection).find(Boolean)
-    return own && `${own} If no other rule permits your connection, you lose access. Use Safe apply.`
+    // Without a known connection, any interface of the ACL can be the one.
+    const reason = own ?? (!isConnectionKnown && usersOf(acl).length > 0 ? `You may be connected to this app through ${users(acl)}.` : undefined)
+    return reason && `${reason} If no other rule permits your connection, you lose access. Use Safe apply.`
   }
 
   const addButton = <Button onClick={() => setAclForm({})}>Add {noun}</Button>
@@ -125,6 +129,11 @@ export default function AclSection<R extends { action: string; description: stri
               )
             }}
             empty="No rules yet. VyOS needs at least one."
+            emptyAction={
+              <Button variant="default" onClick={() => setRuleForm({ acl: acl.name })}>
+                Add rule
+              </Button>
+            }
           />
         )}
         empty={`No ${noun}s yet.`}

@@ -170,9 +170,9 @@ describe('ContainerPage', () => {
 
   it('says what an upgrade of VyOS deletes, and what gives access to the router', async () => {
     await open()
-    expect(field('Path on the router')).toHaveAccessibleDescription(/Only what is below \/config survives/)
+    expect(screen.getByText(/Only what is below \/config survives/)).toBeInTheDocument()
     await fill(field('Path on the router'), '/config/web')
-    expect(field('Path on the router')).not.toHaveAccessibleDescription(/survives/)
+    expect(screen.queryByText(/survives/)).not.toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'Privileged' })).toHaveAccessibleDescription(/controls the router/)
   })
 
@@ -226,7 +226,7 @@ describe('ContainerPage', () => {
     // The button stays where it is, and keeps the focus.
     expect(screen.getByRole('button', { name: 'Show log' })).toHaveFocus()
     expect(field('Description')).toHaveValue('Front')
-    await fill(screen.getByRole('textbox', { name: 'Search' }), 'started')
+    await fill(screen.getByRole('textbox', { name: 'Filter' }), 'started')
     expect(screen.queryByText(/web stopped/)).not.toBeInTheDocument()
     expect(screen.getByText(/web started/)).toBeInTheDocument()
   })
@@ -241,10 +241,42 @@ describe('ContainerPage', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
+  it.each([
+    ['does not know its container', undefined, /If this is the container that this app runs in, you lose access to it/],
+    ['runs in it', 'web', /^This app runs in this container\. After the commit/],
+  ])('warns in red when the box disables the container, if this app %s', async (_name, own, text) => {
+    if (own) server.use(http.get('/api/system/self-upgrade', () => HttpResponse.json({ enabled: true, containerName: own })))
+    await open()
+    expect(screen.queryByText(text)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Disable this container' }))
+    expect(screen.getByText(text)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Disable this container' }))
+    expect(screen.queryByText(text)).not.toBeInTheDocument()
+  })
+
+  it('warns when the box enables its own container, or one that shares the network of the router', async () => {
+    const disabled = { image: 'nginx:1.25', 'allow-host-networks': {}, disable: {} }
+    server.use(
+      http.get('/api/config/tree', () => HttpResponse.json({ data: { ...CONTAINER, name: { web: disabled } } })),
+      http.get('/api/system/self-upgrade', () => HttpResponse.json({ enabled: true, containerName: 'other' })),
+    )
+    await open()
+    expect(screen.queryByText(/shares the router's network: once it runs/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Disable this container' }))
+    expect(screen.getByText(/It shares the router's network: once it runs/)).toBeInTheDocument()
+    expect(screen.queryByText(/This app runs in this container/)).not.toBeInTheDocument()
+
+    cleanup()
+    server.use(http.get('/api/system/self-upgrade', () => HttpResponse.json({ enabled: true, containerName: 'web' })))
+    await open()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Disable this container' }))
+    expect(await screen.findByText(/^This app runs in this container\. Enabling it restarts/)).toBeInTheDocument()
+  })
+
   it('warns on the page of its own container, and before deleting it', async () => {
     server.use(http.get('/api/system/self-upgrade', () => HttpResponse.json({ enabled: false, containerName: 'web' })))
     await open()
-    expect(await screen.findByText(/^This app runs in this container\. Each change/)).toBeInTheDocument()
+    expect(await screen.findByText(/^This app runs in this container, and each change/)).toBeInTheDocument()
     await click('Delete container web')
     expect(screen.getByRole('dialog')).toHaveTextContent(/you can no longer reach the app/)
     await click('Delete')

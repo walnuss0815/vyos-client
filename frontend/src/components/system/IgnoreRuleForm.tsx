@@ -75,9 +75,9 @@ export default function IgnoreRuleForm({ family, rule, rules, onClose }: IgnoreR
     >
       {() => (
         <Stack gap="sm">
-          <Alert color="yellow" py="xs">
-            NAT and rules for connection states don&apos;t work for this traffic, and the answers need an exception of
-            their own. If your connection to this app can match, use Safe apply for the commit.
+          <Alert color="red" py="xs">
+            NAT and rules for connection states don&apos;t work for this traffic. If your connection to this app can
+            match, use Safe apply.
           </Alert>
           <TextField
             label="Description"

@@ -57,7 +57,7 @@ export default function TreePage() {
 
       <LoadState loaded={data !== undefined} isError={isError} error="Failed to load the configuration.">
         {lockReason && (
-          <Text size="xs" c="dimmed" mb="xs">
+          <Text size="sm" c="dimmed" mb="xs">
             {lockReason}
           </Text>
         )}

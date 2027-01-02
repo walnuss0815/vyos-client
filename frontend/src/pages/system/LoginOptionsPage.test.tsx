@@ -39,7 +39,7 @@ it('changes banners and limits', async () => {
   await fill(field('After the login'), 'Hello\nyou')
   await fill(field('Sessions at the same time'), '5')
   await click('Queue changes')
-  expect(field('Sign out after (seconds)')).toHaveAccessibleDescription(/Needed together/)
+  expect(field('Sign out after (seconds)')).toHaveAccessibleDescription('Enter the seconds too.')
   await fill(field('Sign out after (seconds)'), '600')
   await click('Queue changes')
   expect(queuedOps()).toEqual([

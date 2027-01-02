@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -129,7 +129,7 @@ describe('UpgradesPage', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Upgrade to 1.3.0' }))
     await user.click(await screen.findByRole('button', { name: 'Download and queue' }))
-    expect(await screen.findByText(/current certificate and its key/i)).toBeInTheDocument()
+    await waitFor(() => expect(usePendingChangesStore.getState().changes).toHaveLength(2))
 
     const { changes } = usePendingChangesStore.getState()
     expect(changes.map((c) => c.op.path.join(' '))).toEqual([
@@ -180,7 +180,7 @@ describe('UpgradesPage', () => {
     const upgradeButton = await screen.findByRole('button', { name: 'Upgrade to 1.3.0' })
     expect(upgradeButton).toBeDisabled()
     expect(screen.getByText('The upgrade is queued')).toBeInTheDocument()
-    expect(screen.getByText(/leave safe apply off/i)).toBeInTheDocument()
+    expect(screen.getByText(/leave Safe apply off/)).toBeInTheDocument()
 
     await user.click(upgradeButton)
     const { changes } = usePendingChangesStore.getState()
@@ -199,7 +199,7 @@ describe('UpgradesPage', () => {
       http.get('/api/config/tree', () => HttpResponse.json({ data: action })),
     )
     renderWithProviders(<UpgradesPage />)
-    expect(await screen.findByText(text)).toHaveTextContent(/even a working upgrade is undone/)
+    expect(await screen.findByText(text)).toHaveTextContent(/only the new version could confirm it/)
   })
 
   it('shows an error message when the pull fails, without queuing anything', async () => {
@@ -312,6 +312,7 @@ describe('UpgradesPage', () => {
       await user.click(screen.getByRole('button', { name: 'Refresh' }))
 
       expect(await screen.findByText(/unreachable/i)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
       // The last known (successful) status must still be shown - a
       // failed manual refresh shouldn't blank out the page.
       expect(screen.getByText(/running the latest release/i)).toBeInTheDocument()

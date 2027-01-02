@@ -37,11 +37,6 @@ export function RevisionChangesDialog({ revision, onClose }: RevisionDialogProps
       title={`Changes of ${revision.time}`}
       size={800}
       onClose={onClose}
-      footer={
-        <Button variant="default" onClick={onClose}>
-          Close
-        </Button>
-      }
     >
       <LoadState loaded={lines !== undefined} isError={isError} error={error?.message ?? ''}>
         {lines && lines.length > 0 ? (

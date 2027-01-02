@@ -283,16 +283,13 @@ function Row({ path, status, within, expanded, onToggle, value, isList, isTarget
     // The values of a list of secrets can't be told apart.
     if (isList && status !== 'new' && isMaskedPath(path)) {
       return (
-        <Button
-          variant="subtle"
-          color="gray"
-          size="compact-xs"
-          aria-label={`Clear all values of ${target}`}
+        <RowAction
+          kind="delete"
+          label="Delete all values"
+          target={target}
           disabled={locked}
           onClick={() => toggleDeletion(status, path, target)}
-        >
-          Clear all values
-        </Button>
+        />
       )
     }
     return (

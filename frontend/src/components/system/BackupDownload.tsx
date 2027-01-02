@@ -1,4 +1,4 @@
-import { Alert, Button, Paper, Stack } from '@mantine/core'
+import { Alert, Button, Group, Paper, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { useCommitConfirm } from '../../hooks/useSafeApply'
 import { downloadTextFile } from '../../lib/downloadFile'
@@ -13,24 +13,29 @@ export default function BackupDownload() {
 
   return (
     <Paper withBorder p="md">
-      <Stack gap="md" align="flex-start">
+      <Stack gap="md">
         <Alert color="red" title="The file contains all passwords and keys in plain text">
           Whoever has it can get into the router and its VPNs. Store it encrypted, and don't send it to anyone.
+        </Alert>
+        <Alert color="yellow" py="xs">
+          Not in the backup: scripts and other files, VPN files in /config/auth, and the data and images of containers.
         </Alert>
         {saved && (
           <Alert color="green" py="xs" role="status">
             Downloaded {saved}.
           </Alert>
         )}
-        <Button
-          disabled={blockedReason !== null}
-          onClick={() => {
-            setSaved(undefined)
-            setAsking(true)
-          }}
-        >
-          Download backup
-        </Button>
+        <Group justify="flex-end">
+          <Button
+            disabled={blockedReason !== null}
+            onClick={() => {
+              setSaved(undefined)
+              setAsking(true)
+            }}
+          >
+            Download backup
+          </Button>
+        </Group>
       </Stack>
       {asking && (
         <PasswordDialog

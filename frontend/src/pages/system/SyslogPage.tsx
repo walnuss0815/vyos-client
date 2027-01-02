@@ -73,6 +73,8 @@ export default function SyslogPage() {
   const hosts = rows(parseSyslogRemote, (host) => syslogRemotePath(host.address))
   const [hostForm, setHostForm] = useState<{ host?: SyslogRemoteHost }>()
 
+  const addServer = <Button onClick={() => setHostForm({})}>Add server</Button>
+
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load system configuration.">
       <RuleList
@@ -86,7 +88,7 @@ export default function SyslogPage() {
       <Section
         title="Remote logging"
         help="Servers that the router sends its messages to."
-        action={<Button onClick={() => setHostForm({})}>Add server</Button>}
+        action={addServer}
       >
         <DataTable
           rows={hosts}
@@ -104,6 +106,7 @@ export default function SyslogPage() {
             )
           }}
           empty="No syslog servers yet."
+          emptyAction={addServer}
         />
       </Section>
 
@@ -207,8 +210,15 @@ interface RuleListProps {
 function RuleList({ title, help, noun, rules, path }: RuleListProps) {
   const [form, setForm] = useState<{ rule?: SyslogFacilityRule }>()
 
+  // Both lists have the same text, so screen readers need the list in the name.
+  const addButton = (
+    <Button aria-label={`Add ${noun}`} onClick={() => setForm({})}>
+      Add rule
+    </Button>
+  )
+
   return (
-    <Section title={title} help={help} action={<Button onClick={() => setForm({})}>Add rule</Button>}>
+    <Section title={title} help={help} action={addButton}>
       <DataTable
         rows={rules}
         rowKey={(rule) => rule.facility}
@@ -225,6 +235,7 @@ function RuleList({ title, help, noun, rules, path }: RuleListProps) {
           )
         }}
         empty={`No ${noun}s yet.`}
+        emptyAction={addButton}
       />
       {form && (
         <RuleForm noun={noun} path={path} rule={form.rule} rules={rules} onClose={() => setForm(undefined)} />
@@ -406,7 +417,7 @@ function RemoteOptions({ values, onChange, hasField, errors }: RemoteOptionsProp
                 empty="Default (none)"
                 {...field('authMode')}
                 value={authMode === 'anon' ? '' : authMode}
-                hint="certvalid needs a certificate of the CA below. name and fingerprint also look at whose certificate it is. Without a check, somebody else can pretend to be the server."
+                hint="certvalid needs a certificate of the CA below, name and fingerprint also look at whose it is. Without a check, somebody else can pretend to be the server."
               />
               <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                 <SuggestField

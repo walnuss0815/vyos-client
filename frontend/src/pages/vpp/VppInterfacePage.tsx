@@ -1,8 +1,9 @@
-import { Text, Title } from '@mantine/core'
+import { Group, Title } from '@mantine/core'
 import type { ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 import BackLink from '../../components/BackLink'
 import type { Column } from '../../components/DataTable'
+import InfoTooltip from '../../components/InfoTooltip'
 import VirtualInterfaces from '../../components/interfaces/VirtualInterfaces'
 import {
   VppBondFields,
@@ -107,7 +108,7 @@ const PAGES: Record<string, { intro: string; list: ReactNode }> = {
     ),
   },
   gre: {
-    intro: 'A tunnel to another router, for IP packets or whole Ethernet networks. Nothing in it is encrypted.',
+    intro: 'A tunnel to another router, for IP packets or whole Ethernet networks.',
     list: (
       <VirtualInterfaces
         type={{
@@ -131,7 +132,7 @@ const PAGES: Record<string, { intro: string; list: ReactNode }> = {
     ),
   },
   ipip: {
-    intro: 'The simplest tunnel to another router, for IP packets. Nothing in it is encrypted.',
+    intro: 'The simplest tunnel to another router, for IP packets.',
     list: (
       <VirtualInterfaces
         type={{
@@ -152,8 +153,7 @@ const PAGES: Record<string, { intro: string; list: ReactNode }> = {
     ),
   },
   vxlan: {
-    intro:
-      'Carries an Ethernet network over IP to another router, usually as a member of a bridge of VPP. Nothing in it is encrypted.',
+    intro: 'Carries an Ethernet network over IP to another router, usually as a member of a bridge of VPP.',
     list: (
       <VirtualInterfaces
         type={{
@@ -222,12 +222,12 @@ export default function VppInterfacePage() {
   return (
     <>
       <BackLink to="/system/vpp/interfaces" label="Interfaces of VPP" />
-      <Title order={2} size="h4" mt={4} mb="xs">
-        {VPP_INTERFACE_PAGES.find(({ to }) => to.endsWith(`/${type}`))?.title}
-      </Title>
-      <Text size="sm" mb="md">
-        {page.intro}
-      </Text>
+      <Group gap={6} mt={4} mb="md" wrap="nowrap">
+        <Title order={2} size="h4">
+          {VPP_INTERFACE_PAGES.find(({ to }) => to.endsWith(`/${type}`))?.title}
+        </Title>
+        <InfoTooltip text={page.intro} />
+      </Group>
       {/* Keyed, so that an open form doesn't stay when the type changes. */}
       <div key={type}>{page.list}</div>
     </>

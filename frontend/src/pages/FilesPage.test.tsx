@@ -192,7 +192,7 @@ describe('FilesPage', () => {
       ),
     )
     renderFiles()
-    expect(await screen.findByText(/content truncated/i)).toBeInTheDocument()
+    expect(await screen.findByText(/cut off here/i)).toBeInTheDocument()
   })
 
   it('downloads the current file content when Download is clicked', async () => {
@@ -290,6 +290,8 @@ describe('FilesPage', () => {
   it('explains why a path is refused', async () => {
     server.use(http.get('/api/files', () => HttpResponse.json({ error: 'refused' }, { status: 400 })))
     renderFiles('/files/etc/shadow')
-    expect(await screen.findByRole('alert')).toHaveTextContent("This app doesn't show /etc/shadow.")
+    const refused = await screen.findByRole('alert')
+    expect(refused).toHaveTextContent("This app doesn't show /etc/shadow.")
+    expect(refused).toHaveTextContent(/and have no spaces or special characters in the name/)
   })
 })

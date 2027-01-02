@@ -60,7 +60,7 @@ it('lists the commits, with the actions that make sense', async () => {
     `${CLI}vyoscommand lineShow changesRestore`,
     `${BOOT}rootat startupRestore`,
   ])
-  expect(screen.getByText(/listed as root and API/)).toBeInTheDocument()
+  expect(screen.getByLabelText(/listed as root and API/)).toBeInTheDocument()
 })
 
 it('shows what a commit changed', async () => {
@@ -203,7 +203,7 @@ it('shows an error and loads the list again if the numbers have shifted', async 
 it('says what to do if VyOS keeps no history, and shows other errors', async () => {
   server.use(http.get('/api/config/revisions', () => HttpResponse.json({ error: 'not configured' }, { status: 404 })))
   const { unmount } = renderWithProviders(<HistoryPage />)
-  expect(await screen.findByText(/doesn't keep a history/)).toBeInTheDocument()
+  expect(await screen.findByText(/VyOS keeps no history/)).toBeInTheDocument()
   unmount()
 
   server.use(http.get('/api/config/revisions', () => HttpResponse.json({ error: 'x' }, { status: 502 })))

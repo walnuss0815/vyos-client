@@ -174,7 +174,7 @@ describe('LogsPage', () => {
     renderWithProviders(<LogsPage />)
     await screen.findByText(/banana split/)
 
-    await user.type(screen.getByLabelText('Search'), 'apple')
+    await user.type(screen.getByLabelText('Filter'), 'apple')
     expect(screen.getByText(/apple pie/)).toBeInTheDocument()
     expect(screen.getByText(/apple sauce/)).toBeInTheDocument()
     expect(screen.queryByText(/banana split/)).not.toBeInTheDocument()

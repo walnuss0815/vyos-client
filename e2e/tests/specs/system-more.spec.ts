@@ -165,7 +165,7 @@ test('sets up tasks, archive, logins and options through real VyOS commits', asy
   await queueDrawer(drawer)
 
   await openTab(page, 'System', 'Syslog')
-  await page.getByRole('region', { name: 'Console logging' }).getByRole('button', { name: 'Add rule' }).first().click()
+  await page.getByRole('region', { name: 'Console logging' }).getByRole('button', { name: 'Add console logging rule' }).first().click()
   drawer = page.getByRole('dialog')
   await choiceField(drawer, 'Facility').selectOption('kern')
   await choiceField(drawer, 'Level').selectOption('emerg')
@@ -325,7 +325,7 @@ test('asks a user with a one-time code for it, and takes each code once', async 
   await drawer.getByLabel('Password', { exact: true }).fill(process.env.E2E_UI_ADMIN_PASSWORD ?? 'admin')
   await drawer.getByRole('button', { name: 'One-time code', exact: true }).click()
   await drawer.getByRole('button', { name: 'Set up one-time code' }).click()
-  await expect(drawer.getByText(/This app asks for it after the password/)).toBeVisible()
+  await expect(drawer.getByText(/type the code right behind the password/)).toBeVisible()
   const secret = (await drawer.getByText(/^[A-Z2-7]{32}$/).textContent())!
   await textField(drawer, 'Code from the app').fill(otpCode(secret))
   await expect(drawer.getByText('The code is right.')).toBeVisible()

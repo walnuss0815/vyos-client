@@ -1,4 +1,4 @@
-import { Alert, List, Text } from '@mantine/core'
+import { Alert } from '@mantine/core'
 import Section from '../../components/Section'
 import BackupDownload from '../../components/system/BackupDownload'
 import BackupRestore from '../../components/system/BackupRestore'
@@ -10,27 +10,18 @@ export default function BackupPage() {
 
   return (
     <>
-      <Text size="sm" component="div" mb="md">
-        A backup is the running configuration, also what isn't saved yet. It doesn't contain:
-        <List size="sm" mt={4} listStyleType="disc">
-          <List.Item>scripts and other files on the router</List.Item>
-          <List.Item>
-            VPN files in <code>/config/auth</code>
-          </List.Item>
-          <List.Item>the data and images of containers</List.Item>
-          <List.Item>the VyOS image</List.Item>
-          <List.Item>changes that are only queued in this app</List.Item>
-        </List>
-      </Text>
       {blockedReason && (
         <Alert color="yellow" py="xs" mb="md">
           {blockedReason}
         </Alert>
       )}
-      <Section title="Download">
+      <Section
+        title="Download"
+        help="The running configuration, also what isn't saved yet, but no queued changes."
+      >
         <BackupDownload />
       </Section>
-      <Section title="Restore">
+      <Section title="Restore" help="A restore isn't saved by itself.">
         <BackupRestore />
       </Section>
     </>

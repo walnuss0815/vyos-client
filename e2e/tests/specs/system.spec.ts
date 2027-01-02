@@ -51,7 +51,7 @@ test('changes system settings, host names and syslog through real VyOS commits',
   await queueDrawer(drawer)
 
   await page.getByRole('link', { name: 'Syslog' }).click()
-  drawer = await openDrawer(page, 'Add rule')
+  drawer = await openDrawer(page, 'Add local logging rule')
   await choiceField(drawer, 'Facility').selectOption('kern')
   await queueDrawer(drawer)
   drawer = await openDrawer(page, 'Add server')

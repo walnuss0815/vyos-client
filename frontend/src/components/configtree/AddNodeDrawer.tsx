@@ -82,7 +82,7 @@ export default function AddNodeDrawer({ path, node, onAdded, onClose }: AddNodeD
               required
               data-autofocus
               placeholder={path.length > 0 ? undefined : 'system host-name'}
-              hint="As on the command line, without “set”. You can enter several levels, separated by spaces. Put a name with spaces in quotes."
+              hint="As on the command line, without “set”. Separate several levels with spaces, and put a name with spaces in quotes."
               value={name}
               onChange={setName}
               error={nameError(submitted)}

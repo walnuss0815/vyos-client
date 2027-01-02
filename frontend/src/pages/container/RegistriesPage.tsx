@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { AreaAction } from '../../components/AreaLayout'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
+import DisableAction from '../../components/DisableAction'
 import FormDrawer from '../../components/FormDrawer'
 import InfoTooltip from '../../components/InfoTooltip'
 import LoadState from '../../components/LoadState'
@@ -66,6 +67,7 @@ export default function RegistriesPage() {
                 {registry.queued !== 'deleted' && (
                   <RowAction kind="edit" target={target} onClick={() => setForm({ registry })} />
                 )}
+                <DisableAction row={registry} path={containerRegistryPath(registry.name)} target={target} />
                 <DeleteAction row={registry} path={containerRegistryPath(registry.name)} target={target} />
               </>
             )
@@ -115,7 +117,7 @@ function RegistryForm({ registry, registries, onClose }: RegistryFormProps) {
   }
 
   function mirrorAddressError(submitted: boolean) {
-    if (mirrorAddress.trim() && mirrorHostName.trim()) return "Can't be combined with a host name."
+    if (mirrorAddress.trim() && mirrorHostName.trim()) return 'Enter an address or a host name, not both.'
     if (submitted && mirrorParts.some((part) => part.trim()) && !mirrorAddress.trim() && !mirrorHostName.trim()) {
       return 'Enter an address or a host name.'
     }
@@ -189,7 +191,7 @@ function RegistryForm({ registry, registries, onClose }: RegistryFormProps) {
                 label="Path"
                 placeholder="none"
                 {...field('mirrorPath')}
-                error={mirrorPath.trim() && !mirrorPath.trim().startsWith('/') && 'Has to start with a slash (/).'}
+                error={mirrorPath.trim() && !mirrorPath.trim().startsWith('/') && 'Enter a path that starts with a slash (/).'}
               />
             </SimpleGrid>
           </OptionalFieldset>

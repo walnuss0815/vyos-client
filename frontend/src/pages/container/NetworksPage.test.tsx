@@ -36,7 +36,50 @@ async function openForm(button: string, focus: string) {
   await waitFor(() => expect(field(focus)).toHaveFocus())
 }
 
+const USED = { ...CONTAINER, name: { web: { image: 'nginx:1.25', network: { lan: {} } } } }
+const load = (data: object) =>
+  server.use(
+    http.get('/api/config/tree', ({ request }) =>
+      HttpResponse.json({ data: new URL(request.url).searchParams.get('path') === 'container' ? data : {} }),
+    ),
+  )
+const runIn = (containerName: string) =>
+  server.use(http.get('/api/system/self-upgrade', () => HttpResponse.json({ enabled: true, containerName })))
+
 describe('NetworksPage', () => {
+  it('asks before it deletes a network that a container uses', async () => {
+    load(USED)
+    renderWithProviders(<NetworksPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete network lan' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent(/Used by web\. VyOS rejects the commit/)
+    expect(queuedOps()).toEqual([])
+    await click('Cancel')
+    await click('Delete network iot')
+    expect(queuedOps()).toEqual([{ op: 'delete', path: path('iot') }])
+  })
+
+  it.each([
+    ['does not know its container', undefined, /If this app runs in web: Its interface then leaves the VRF/],
+    ['runs in a container of the network', 'web', /^This app runs in a container on this network\. Its interface/],
+  ])('warns in red before a VRF is chosen for a network if this app %s', async (_name, own, text) => {
+    load(USED)
+    if (own) runIn(own)
+    await openForm('Edit network lan', 'Description')
+    expect(screen.queryByText(text)).not.toBeInTheDocument()
+    await fill(choice('VRF'), 'mgmt')
+    expect(screen.getByText(text)).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toHaveTextContent(/you can no longer reach the app/)
+  })
+
+  it('does not warn about a VRF if this app runs in another container, or the network is unused', async () => {
+    load({ ...USED, name: { ...USED.name, other: { image: 'x', network: { iot: {} } } } })
+    runIn('other')
+    await openForm('Edit network lan', 'Description')
+    await fill(choice('VRF'), 'mgmt')
+    expect(screen.queryByText(/This app runs in a container on this network/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/If this app runs in/)).not.toBeInTheDocument()
+  })
+
   it('lists the networks', async () => {
     renderWithProviders(<NetworksPage />)
     await screen.findByText('lan')

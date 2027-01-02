@@ -21,7 +21,7 @@ export default function DiagnosisForm({ children, onSubmit, label, running, runn
         <Group align="flex-start" gap="sm">
           {children}
           <Button type="submit" loading={running} mt={children ? { base: 0, xs: 24 } : 0}>
-            {label}
+            {error && !running ? 'Try again' : label}
           </Button>
         </Group>
         <div role="status">

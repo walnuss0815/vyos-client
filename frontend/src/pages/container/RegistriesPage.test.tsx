@@ -44,6 +44,16 @@ async function openForm(button: string, focus: string) {
 }
 
 describe('RegistriesPage', () => {
+  it('disables and enables a registry at once, with the option of that registry', async () => {
+    renderWithProviders(<RegistriesPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Disable registry docker.io' }))
+    await click('Enable registry registry.example.com')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: registryPath('docker.io', 'disable') },
+      { op: 'delete', path: registryPath('registry.example.com', 'disable') },
+    ])
+  })
+
   it('lists the registries', async () => {
     renderWithProviders(<RegistriesPage />)
     await screen.findByText('docker.io')
@@ -99,11 +109,11 @@ describe('RegistriesPage', () => {
   it('checks the mirror', async () => {
     await openForm('Edit registry registry.example.com', 'User name')
     await fill(field('Address'), '192.0.2.1')
-    expect(field('Address')).toHaveAccessibleDescription("Can't be combined with a host name.")
+    expect(field('Address')).toHaveAccessibleDescription('Enter an address or a host name, not both.')
     await userEvent.clear(field('Host name'))
     await userEvent.clear(field('Address'))
     await fill(field('Path'), 'v2')
-    expect(field('Path')).toHaveAccessibleDescription('Has to start with a slash (/).')
+    expect(field('Path')).toHaveAccessibleDescription('Enter a path that starts with a slash (/).')
     await click('Queue changes')
     expect(field('Address')).toHaveAccessibleDescription('Enter an address or a host name.')
     expect(queuedOps()).toEqual([])

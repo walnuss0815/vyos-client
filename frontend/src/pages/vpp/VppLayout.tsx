@@ -11,7 +11,14 @@ import { AREA_TABS } from '../areaTabs'
 
 /** Not in the menu, because only few routers use VPP. */
 export default function VppLayout() {
-  return <AreaLayout title={VPP} tabs={AREA_TABS.vpp} back={{ to: '/system', label: 'System' }} />
+  return (
+    <AreaLayout
+      title={VPP}
+      help="VPP forwards packets much faster than Linux and takes over whole network cards. It needs a supported card, 8 GB of memory and 4 processor cores."
+      tabs={AREA_TABS.vpp}
+      back={{ to: '/system', label: 'System' }}
+    />
+  )
 }
 
 /** What all pages of VPP show above their own content. */

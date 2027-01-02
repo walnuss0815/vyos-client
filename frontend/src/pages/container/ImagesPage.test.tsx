@@ -128,7 +128,7 @@ describe('ImagesPage', () => {
 
   it('cleans up exactly the images it lists', async () => {
     renderWithProviders(<ImagesPage />)
-    await userEvent.click(await screen.findByRole('button', { name: 'Clean up' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete unused images' }))
     const dialog = within(screen.getByRole('dialog'))
     expect(dialog.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       'docker.io/library/redis:7 (4.00 MB)',
@@ -141,7 +141,7 @@ describe('ImagesPage', () => {
   it('says which images it could not clean up', async () => {
     server.use(http.delete('/api/container/images', () => HttpResponse.json({ error: 'in use' }, { status: 422 })))
     renderWithProviders(<ImagesPage />)
-    await userEvent.click(await screen.findByRole('button', { name: 'Clean up' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete unused images' }))
     await click('Delete')
     expect(await screen.findByText('Not deleted: docker.io/library/redis:7: in use')).toBeInTheDocument()
   })

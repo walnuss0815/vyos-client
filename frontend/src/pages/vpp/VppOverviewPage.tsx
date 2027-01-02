@@ -1,9 +1,9 @@
-import { Alert, Anchor, Badge, Stack, Text } from '@mantine/core'
-import type { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Alert, Badge, Stack } from '@mantine/core'
 import DataTable, { type Column } from '../../components/DataTable'
+import Section from '../../components/Section'
 import ServiceSwitch from '../../components/ServiceSwitch'
 import StatusPanel from '../../components/StatusPanel'
+import FirewallBlind from '../../components/vpp/FirewallBlind'
 import VppSettingsForm from '../../components/vpp/VppSettingsForm'
 import { useConnectionWarnings } from '../../hooks/useConnectionWarnings'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
@@ -12,16 +12,18 @@ import { compareNames } from '../../lib/sortable'
 import { VPP, vppPath } from '../../lib/vppForm'
 import type { VppStatus } from '../../lib/vyosApi'
 
+/** VyOS doesn't know whether the other side of a tunnel answers. */
+const isTunnel = (name: string) => /^vpp(gre|ipip|vxlan)\d/.test(name)
+
 const columns: Column<VppStatus['interfaces'][number]>[] = [
   { label: 'Interface', render: ({ name }) => name, compare: (a, b) => compareNames(a.name, b.name), mono: true },
-  { label: 'State', render: ({ up }) => <Badge color={up ? 'green' : 'red'}>{up ? 'Up' : 'Down'}</Badge> },
+  {
+    label: 'State',
+    render: ({ name, up }) => (
+      <Badge color={up ? (isTunnel(name) ? 'gray' : 'green') : 'red'}>{up ? 'Up' : 'Down'}</Badge>
+    ),
+  },
 ]
-
-const To = ({ to, children }: { to: string; children: ReactNode }) => (
-  <Anchor component={Link} to={to} inherit>
-    {children}
-  </Anchor>
-)
 
 export default function VppOverviewPage() {
   const vpp = useVpp()
@@ -31,46 +33,31 @@ export default function VppOverviewPage() {
   const { connection } = useConnectionWarnings(useQueuedConfig('interfaces').data?.data)
   const own = committed.cards.map(({ name }) => connection(name)).find(Boolean)
 
+  // Only while VPP runs, or VyOS reports a problem with it.
+  const state = (committed.enabled || status.data?.problem) && (
+    <StatusPanel query={status} error="Failed to load the state of VPP.">
+      {({ problem, interfaces }) => (
+        <Stack gap="xs">
+          {problem && (
+            <Alert color="red" py="xs" title="VyOS reports a problem" style={{ whiteSpace: 'pre-line' }}>
+              {problem}
+            </Alert>
+          )}
+          {interfaces.length > 0 && (
+            <DataTable
+              rows={interfaces}
+              rowKey={({ name }) => name}
+              columns={columns}
+              empty="VPP has no interfaces."
+            />
+          )}
+        </Stack>
+      )}
+    </StatusPanel>
+  )
+
   return (
     <Stack gap="lg">
-      <div>
-        <Text size="sm" mb="xs">
-          VPP forwards packets much faster than Linux, in a program of its own that takes over whole network cards. Most
-          routers don&apos;t need it: Linux is fast enough for lines of a few gigabits. It needs a card that it supports, at
-          least 8 GB of memory and 4 processor cores, and keeps the cores that it gets fully busy all the time.
-        </Text>
-        <Alert color="yellow" py="xs" title="The firewall doesn't see traffic between cards of VPP">
-          The same goes for NAT, QoS and the counters of the interfaces: they only see what goes to the router itself or
-          to a card outside of VPP. Use the <To to="/system/vpp/acls">ACLs</To> and{' '}
-          <To to="/system/vpp/nat44">NAT44</To> of VPP instead, and <To to="/system/vpp/traffic-export">IPFIX or sFlow</To>{' '}
-          to see the traffic. There is no replacement for QoS.
-        </Alert>
-      </div>
-
-      <StatusPanel
-        query={status}
-        error="Failed to load the state of VPP."
-        notRunning={!committed.enabled && !status.data?.problem && 'VPP is not set up on the router.'}
-      >
-        {({ problem, interfaces }) => (
-          <Stack gap="xs">
-            {problem && (
-              <Alert color="red" py="xs" title="VyOS reports a problem" style={{ whiteSpace: 'pre-line' }}>
-                {problem}
-              </Alert>
-            )}
-            {interfaces.length > 0 && (
-              <DataTable
-                rows={interfaces}
-                rowKey={({ name }) => name}
-                columns={columns}
-                empty="VPP has no interfaces."
-              />
-            )}
-          </Stack>
-        )}
-      </StatusPanel>
-
       <ServiceSwitch
         name={VPP}
         path={vppPath()}
@@ -83,11 +70,13 @@ export default function VppOverviewPage() {
           .filter(Boolean)
           .join(' ')}
       >
-        <Text size="sm" c="dimmed">
-          Every change of these settings restarts VPP: its cards pass no traffic for about 15 seconds.
-        </Text>
-        <VppSettingsForm vpp={vpp} />
+        <FirewallBlind />
+        {state}
+        <Section title="Settings">
+          <VppSettingsForm vpp={vpp} />
+        </Section>
       </ServiceSwitch>
+      {!settings.enabled && state}
     </Stack>
   )
 }

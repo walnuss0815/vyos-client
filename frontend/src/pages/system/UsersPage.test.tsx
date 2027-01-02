@@ -146,14 +146,88 @@ describe('UsersPage', () => {
     await waitFor(() => expect(queuedOps().at(-1)).toEqual({ op: 'delete', path: userPath('admin') }))
   })
 
-  it('asks before it disables your own user', async () => {
+  it('asks before it enables a user that can sign in, and writes the option of that user', async () => {
     renderWithProviders(<UsersPage />)
     await userEvent.click(await screen.findByRole('button', { name: 'Enable user guest' }))
+    expect(screen.getByRole('dialog', { name: 'Enable user guest?' })).toHaveTextContent(
+      /guest can sign in again, with its password or SSH keys/,
+    )
+    expect(queuedOps()).toEqual([])
+    await click('Cancel')
+    expect(queuedOps()).toEqual([])
+    await click('Enable user guest')
+    await click('Enable')
     expect(queuedOps()).toEqual([{ op: 'delete', path: userPath('guest', 'disable') }])
+  })
 
+  it('enables a user without a way to sign in at once', async () => {
+    const login = { user: { ...SYSTEM.login.user, temp: { disable: {} } } }
+    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { login } })))
+    renderWithProviders(<UsersPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Enable user temp' }))
+    expect(queuedOps()).toEqual([{ op: 'delete', path: userPath('temp', 'disable') }])
+  })
+
+  describe('with its own login', () => {
+    const LAST = /admin is the last user who can sign in to the router, over SSH and at the console\. After it is (disabled|deleted)/
+    const AND_ADD = /This app still works with its own login, so you can add one here\./
+    beforeEach(() => useSessionStore.setState({ staticLogin: true, user: 'static' }))
+
+    it('asks before the last user who can sign in is disabled or deleted, in the table and the form', async () => {
+      renderWithProviders(<UsersPage />)
+      await userEvent.click(await screen.findByRole('button', { name: 'Disable user admin' }))
+      expect(screen.getByRole('dialog', { name: 'Disable user admin?' })).toHaveTextContent(LAST)
+      await click('Cancel')
+      await click('Delete user admin')
+      expect(screen.getByRole('dialog', { name: 'Delete user admin?' })).toHaveTextContent(LAST)
+      await click('Cancel')
+      expect(queuedOps()).toEqual([])
+
+      await click('Edit user admin')
+      expect(within(screen.getByRole('dialog')).queryByRole('alert')).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Disable this user' }))
+      expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent(LAST)
+      expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent(AND_ADD)
+    })
+
+    it('asks in the form when the password and the keys of the last user are removed', async () => {
+      await openForm('Edit user admin')
+      const alert = () => within(screen.getByRole('dialog')).queryByRole('alert')
+      await click('Remove Password')
+      expect(alert()).not.toBeInTheDocument()
+      await click('Remove SSH key 1')
+      expect(alert()).toHaveTextContent(/After its password and SSH keys are removed, nobody can/)
+      expect(alert()).toHaveTextContent(AND_ADD)
+      // Keeping the password is a way to sign in.
+      await click('Keep Password')
+      expect(alert()).not.toBeInTheDocument()
+    })
+
+    it('does not ask if another enabled user can sign in, and counts a queued change', async () => {
+      const user = { ...SYSTEM.login.user, root2: { authentication: { 'public-keys': { k: { key: 'x', type: 'ssh-rsa' } } } } }
+      server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { login: { user } } })))
+      renderWithProviders(<UsersPage />)
+      await userEvent.click(await screen.findByRole('button', { name: 'Disable user admin' }))
+      expect(queuedOps()).toEqual([{ op: 'set', path: userPath('admin', 'disable') }])
+      // The other one is now the last.
+      await click('Delete user root2')
+      expect(screen.getByRole('dialog')).toHaveTextContent(/root2 is the last user who can sign in to the router/)
+    })
+
+    it('asks in the form before a disabled user is enabled', async () => {
+      await openForm('Edit user guest')
+      expect(within(screen.getByRole('dialog')).queryByRole('alert')).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Disable this user' }))
+      expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent(/guest can sign in again/)
+    })
+  })
+
+  it('asks before it disables your own user', async () => {
+    renderWithProviders(<UsersPage />)
+    await screen.findByRole('button', { name: 'Enable user guest' })
     await click('Disable user admin')
     expect(screen.getByRole('dialog', { name: 'Disable user admin?' })).toHaveTextContent(/you can't sign in any more/)
-    expect(queuedOps()).toHaveLength(1)
+    expect(queuedOps()).toEqual([])
     await click('Disable')
     expect(queuedOps().at(-1)).toEqual({ op: 'set', path: userPath('admin', 'disable') })
   })
@@ -167,7 +241,9 @@ describe('UsersPage', () => {
       await click('Set up one-time code')
       const secret = screen.getByText(/^[A-Z2-7]{32}$/).textContent!
       expect(screen.getByRole('img', { name: 'QR code for the authenticator app' })).toBeInTheDocument()
-      expect(screen.getByText(/This app asks for it after the password/)).toBeInTheDocument()
+      expect(screen.getByText(/Over SSH and at the console, type the code right behind the password/)).toHaveTextContent(
+        /This app asks for it separately\./,
+      )
       expect(screen.getByRole('button', { name: /How many logins over SSH.*This app has its own limit/ })).toBeInTheDocument()
 
       await click('Queue changes')
@@ -198,7 +274,7 @@ describe('UsersPage', () => {
       await openForm('Edit user admin')
       await click('One-time code')
       await click('Set up one-time code')
-      expect(screen.getByText(/SSH and the console ask for the code/)).not.toHaveTextContent(/This app/)
+      expect(screen.getByText(/Over SSH and at the console, type the code/)).not.toHaveTextContent(/This app/)
       expect(screen.getByRole('button', { name: /How many logins over SSH.*next to it\.$/ })).toBeInTheDocument()
     })
   })

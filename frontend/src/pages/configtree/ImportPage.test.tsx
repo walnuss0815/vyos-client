@@ -44,6 +44,7 @@ describe('ImportPage', () => {
     const importButton = screen.getByRole('button', { name: /import configuration/i })
     await waitFor(() => expect(importButton).not.toBeDisabled())
     await user.click(importButton)
+    await user.click(screen.getByRole('button', { name: 'Import now' }))
 
     expect(await screen.findByText(/imported successfully/i)).toBeInTheDocument()
     expect(receivedBody).toMatchObject({ mode: 'merge', content: "set system host-name 'r1'\n" })
@@ -59,6 +60,7 @@ describe('ImportPage', () => {
     const importButton = screen.getByRole('button', { name: /import configuration/i })
     await waitFor(() => expect(importButton).not.toBeDisabled())
     await user.click(importButton)
+    await user.click(screen.getByRole('button', { name: 'Import now' }))
     await screen.findByText(/imported successfully/i)
 
     for (const queryKey of [['config-tree'], ['set-commands'], ['system-info'], ['pki-expiry']]) {
@@ -98,11 +100,82 @@ describe('ImportPage', () => {
     const importButton = screen.getByRole('button', { name: /import configuration/i })
     await waitFor(() => expect(importButton).not.toBeDisabled())
     await user.click(importButton)
+    await user.click(screen.getByRole('button', { name: 'Import now' }))
     await screen.findByText(/imported successfully/i)
 
     const committed = useUnsavedCommitStore.getState().committedChanges
     expect(committed).toHaveLength(1)
     expect(committed[0].label).toBe('import (merge)')
+  })
+
+  it('asks before a merge, which is applied at once, and imports nothing after Cancel', async () => {
+    const user = userEvent.setup()
+    const imports = vi.fn()
+    server.use(
+      http.post('/api/config/import', () => {
+        imports()
+        return HttpResponse.json({ pendingConfirm: false })
+      }),
+    )
+    renderWithProviders(<ImportPage />)
+
+    await user.upload(screen.getByLabelText(/configuration file/i), makeFile('interfaces {\n}\n'))
+    await user.click(screen.getByRole('button', { name: /import configuration/i }))
+    expect(screen.getByRole('dialog', { name: 'Import the configuration?' })).toHaveTextContent('added to the running configuration at once')
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(imports).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: /import configuration/i }))
+    await user.click(screen.getByRole('button', { name: 'Import now' }))
+    expect(await screen.findByText(/imported successfully/i)).toBeInTheDocument()
+    expect(imports).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the error of a merge on the page, and clears it with the next try', async () => {
+    const user = userEvent.setup()
+    let fails = true
+    server.use(
+      http.post('/api/config/import', () =>
+        fails ? HttpResponse.json({ error: 'malformed config' }, { status: 422 }) : HttpResponse.json({ pendingConfirm: false }),
+      ),
+    )
+    renderWithProviders(<ImportPage />)
+    await user.upload(screen.getByLabelText(/configuration file/i), makeFile('interfaces {\n}\n'))
+    await user.click(screen.getByRole('button', { name: /import configuration/i }))
+    await user.click(screen.getByRole('button', { name: 'Import now' }))
+    // The dialog is closed, and the error is not lost with it.
+    expect(await screen.findByText(/malformed config/)).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: /full replace/i }))
+    expect(screen.getByText(/malformed config/)).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: /merge/i }))
+
+    fails = false
+    await user.click(screen.getByRole('button', { name: /import configuration/i }))
+    await user.click(screen.getByRole('button', { name: 'Import now' }))
+    expect(await screen.findByText(/imported successfully/i)).toBeInTheDocument()
+    expect(screen.queryByText(/malformed config/)).not.toBeInTheDocument()
+  })
+
+  it('locks the mode, the file and the button while it imports', async () => {
+    const user = userEvent.setup()
+    let finish = () => {}
+    server.use(
+      http.post('/api/config/import', async () => {
+        await new Promise<void>((resolve) => (finish = resolve))
+        return HttpResponse.json({ pendingConfirm: false })
+      }),
+    )
+    renderWithProviders(<ImportPage />)
+    await user.upload(screen.getByLabelText(/configuration file/i), makeFile('interfaces {\n}\n'))
+    await user.click(screen.getByRole('button', { name: /import configuration/i }))
+    await user.click(screen.getByRole('button', { name: 'Import now' }))
+    await waitFor(() => expect(screen.getByLabelText(/configuration file/i)).toBeDisabled())
+    expect(screen.getByRole('radio', { name: /full replace/i })).toBeDisabled()
+    expect(screen.getByRole('radio', { name: /merge/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /import configuration/i })).toBeDisabled()
+    finish()
+    expect(await screen.findByText(/imported successfully/i)).toBeInTheDocument()
   })
 
   it('records a load import as committed but not saved once the commit is kept', async () => {
@@ -136,6 +209,7 @@ describe('ImportPage', () => {
       const importButton = screen.getByRole('button', { name: /import configuration/i })
       await waitFor(() => expect(importButton).not.toBeDisabled())
       await user.click(importButton)
+      await user.click(screen.getByRole('button', { name: 'Import now' }))
       await screen.findByText(/keep this imported configuration/i)
 
       await act(async () => {
@@ -162,6 +236,7 @@ describe('ImportPage', () => {
       const importButton = screen.getByRole('button', { name: /import configuration/i })
       await waitFor(() => expect(importButton).not.toBeDisabled())
       await user.click(importButton)
+      await user.click(screen.getByRole('button', { name: 'Import now' }))
       await screen.findByText(/keep this imported configuration/i)
 
       await act(async () => {
@@ -248,6 +323,7 @@ describe('ImportPage', () => {
 
     await user.upload(screen.getByLabelText(/configuration file/i), makeFile('interfaces {\n}\n'))
     await user.click(screen.getByRole('button', { name: /import configuration/i }))
+    await user.click(screen.getByRole('button', { name: 'Import now' }))
 
     expect(await screen.findByText(/keep this imported configuration/i)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /keep changes/i }))
@@ -262,6 +338,7 @@ describe('ImportPage', () => {
 
     await user.upload(screen.getByLabelText(/configuration file/i), makeFile('bogus'))
     await user.click(screen.getByRole('button', { name: /import configuration/i }))
+    await user.click(screen.getByRole('button', { name: 'Import now' }))
 
     expect(await screen.findByText(/malformed config/i)).toBeInTheDocument()
   })

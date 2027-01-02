@@ -68,7 +68,7 @@ export default function ContainersPage() {
   const { rows, loaded, isError } = useQueuedConfig('container')
   const containers = rows(parseContainers, (container) => containerNamePath(container.name))
   const networks = rows(parseContainerNetworks, (network) => containerNetworkPath(network.name))
-  const { ownName, lossWarning } = useOwnContainer()
+  const { ownName, loading, lossWarning, enableWarning } = useOwnContainer()
   const states = useContainerStates()
   const checks = useContainerImageUpdateChecksStore((s) => s.checks)
   const updateChecks = useSystemInfo().data?.containerUpdateChecksEnabled
@@ -114,10 +114,15 @@ export default function ContainersPage() {
               target: `container ${container.name}`,
               warning: lossWarning(container.name),
             }
+            // Until the container of this app is known, the questions can't be right.
             return (
               <>
-                <DisableAction {...action} />
-                <DeleteAction {...action} />
+                <DisableAction
+                  {...action}
+                  enableWarning={enableWarning(container.name, container.allowHostNetworks)}
+                  locked={loading}
+                />
+                <DeleteAction {...action} disabled={loading} />
               </>
             )
           }}

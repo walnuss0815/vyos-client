@@ -50,7 +50,7 @@ describe('SyslogPage', () => {
   })
 
   it('adds a local rule', async () => {
-    await openForm('Add rule')
+    await openForm('Add local logging rule')
     await userEvent.selectOptions(choice('Facility'), 'auth')
     expect(choice('Facility')).toHaveAccessibleDescription('There already is a rule for auth.')
     await userEvent.selectOptions(choice('Facility'), 'kern')

@@ -310,11 +310,87 @@ describe('ContainersPage', () => {
     runIn('web')
     renderWithProviders(<ContainersPage />)
     await screen.findByText('This app')
-    await click('Enable container db')
-    expect(queuedOps()).toEqual([{ op: 'delete', path: path('db', 'disable') }])
     await click('Disable container web')
     expect(screen.getByRole('dialog', { name: 'Disable container web?' })).toHaveTextContent(/you can no longer reach the app/)
     await click('Disable')
     expect(queuedOps().at(-1)).toEqual({ op: 'set', path: path('web', 'disable') })
+  })
+
+  it('asks before it enables a container that shares the network of the router', async () => {
+    runIn('web')
+    renderWithProviders(<ContainersPage />)
+    await screen.findByText('This app')
+    await click('Enable container db')
+    expect(screen.getByRole('dialog', { name: 'Enable container db?' })).toHaveTextContent(/shares the router's network/)
+    expect(queuedOps()).toEqual([])
+    await click('Cancel')
+    expect(queuedOps()).toEqual([])
+    await click('Enable container db')
+    await click('Enable')
+    expect(queuedOps()).toEqual([{ op: 'delete', path: path('db', 'disable') }])
+  })
+
+  it('asks before it enables its own container, and otherwise enables at once', async () => {
+    const disabled = (image: string) => ({ image, network: { lan: {} }, disable: {} })
+    const data = { ...CONTAINER, name: { web: disabled('nginx:1.25'), cache: disabled('redis:7') } }
+    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data })))
+    runIn('web')
+    renderWithProviders(<ContainersPage />)
+    await screen.findByText('This app')
+    await click('Enable container cache')
+    expect(queuedOps()).toEqual([{ op: 'delete', path: path('cache', 'disable') }])
+    await click('Enable container web')
+    expect(screen.getByRole('dialog', { name: 'Enable container web?' })).toHaveTextContent(/^.*This app runs in this container\. Enabling it restarts/)
+    await click('Enable')
+    expect(queuedOps().at(-1)).toEqual({ op: 'delete', path: path('web', 'disable') })
+  })
+
+  it('asks before it enables any container while it does not know its own', async () => {
+    const data = { ...CONTAINER, name: { cache: { image: 'redis:7', network: { lan: {} }, disable: {} } } }
+    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data })))
+    renderWithProviders(<ContainersPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Enable container cache' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent(/If this is the container that this app runs in/)
+    expect(queuedOps()).toEqual([])
+  })
+
+  it('keeps an open question open while a failed query is tried again', async () => {
+    // Without data, a failed query is pending again with each try.
+    let release = () => {}
+    let gate: Promise<void> | undefined
+    server.use(
+      http.get('/api/system/self-upgrade', async () => {
+        await gate
+        return HttpResponse.json({ error: 'unreachable' }, { status: 502 })
+      }),
+    )
+    const { queryClient } = renderWithProviders(<ContainersPage />)
+    await screen.findByText('web')
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Disable container web' })).not.toHaveAttribute('aria-disabled'),
+    )
+    await click('Disable container web')
+    expect(screen.getByRole('dialog', { name: 'Disable container web?' })).toHaveTextContent(/If this is the container/)
+
+    gate = new Promise<void>((resolve) => (release = resolve))
+    const again = queryClient.refetchQueries({ queryKey: ['self-upgrade'] })
+    await waitFor(() => expect(queryClient.getQueryState(['self-upgrade'])?.status).toBe('pending'))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(screen.getByRole('dialog', { name: 'Disable container web?' })).toBeInTheDocument()
+    release()
+    await act(() => again)
+    expect(screen.getByRole('dialog', { name: 'Disable container web?' })).toBeInTheDocument()
+  })
+
+  it('locks the buttons until it knows the container of this app', async () => {
+    server.use(http.get('/api/system/self-upgrade', () => new Promise(() => {})))
+    renderWithProviders(<ContainersPage />)
+    await screen.findByText('web')
+    for (const name of ['Disable container web', 'Enable container db', 'Delete container web']) {
+      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true')
+    }
+    await click('Disable container web')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(queuedOps()).toEqual([])
   })
 })

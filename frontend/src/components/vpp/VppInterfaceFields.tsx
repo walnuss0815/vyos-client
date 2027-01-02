@@ -1,4 +1,4 @@
-import { SimpleGrid, Stack } from '@mantine/core'
+import { Alert, SimpleGrid, Stack } from '@mantine/core'
 import { useInterfaces } from '../../hooks/useInterfaces'
 import { useVpp } from '../../hooks/useVpp'
 import { childEntries } from '../../lib/configTree'
@@ -156,27 +156,32 @@ export function VppTunnelFields({ values, update, submitted }: TypeFieldsProps<V
     .map(({ address }) => address)
 
   return (
-    <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
-      <SuggestField
-        label="Local address"
-        required
-        placeholder="192.0.2.1"
-        suggestions={[...new Set(addresses)]}
-        value={values.source}
-        onChange={(source) => update({ source })}
-        error={errors.source}
-        hint="An address that a card of VPP or one of its VLANs has already."
-      />
-      <TextField
-        label="Remote address"
-        required
-        placeholder="198.51.100.1"
-        value={values.remote}
-        onChange={(remote) => update({ remote })}
-        error={errors.remote}
-        hint="Where this router reaches the other side, not its address in the tunnel."
-      />
-    </SimpleGrid>
+    <>
+      <Alert color="yellow" py="xs">
+        Nothing in it is encrypted.
+      </Alert>
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+        <SuggestField
+          label="Local address"
+          required
+          placeholder="192.0.2.1"
+          suggestions={[...new Set(addresses)]}
+          value={values.source}
+          onChange={(source) => update({ source })}
+          error={errors.source}
+          hint="An address that a card of VPP or one of its VLANs has already."
+        />
+        <TextField
+          label="Remote address"
+          required
+          placeholder="198.51.100.1"
+          value={values.remote}
+          onChange={(remote) => update({ remote })}
+          error={errors.remote}
+          hint="Where this router reaches the other side, not its address in the tunnel."
+        />
+      </SimpleGrid>
+    </>
   )
 }
 
@@ -205,7 +210,7 @@ export function VppGreFields(props: TypeFieldsProps<VppGre>) {
           isSet={values.isSet.key}
           path={[...interfacePath('vpp gre', name), 'key']}
           error={numberError(values.key ?? '', 0, 4_294_967_295)}
-          hint="A number that tells several tunnels between the same two ends apart. The same on both sides. It protects nothing."
+          hint="Tells several tunnels between the same two ends apart, and has to be the same on both sides. It protects nothing."
         />
       </SimpleGrid>
     </>

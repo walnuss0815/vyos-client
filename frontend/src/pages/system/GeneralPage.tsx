@@ -1,5 +1,6 @@
 import { Button, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
+import { AreaAction } from '../../components/AreaLayout'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
 import Fieldset from '../../components/Fieldset'
@@ -59,16 +60,14 @@ export default function GeneralPage() {
   const mappings = rows(parseStaticHostMappings, (mapping) => staticHostMappingPath(mapping.hostName))
   const [form, setForm] = useState<{ mapping?: StaticHostMapping }>()
 
+  const addButton = <Button onClick={() => setForm({})}>Add host name</Button>
+
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load system configuration.">
-      <Stack gap="lg">
-        <GeneralForm settings={node(parseGeneralSettings, systemPath())} />
+      <AreaAction>{addButton}</AreaAction>
 
-        <Section
-          title="Static host names"
-          help="Names that the router resolves itself, without asking a DNS server."
-          action={<Button onClick={() => setForm({})}>Add host name</Button>}
-        >
+      <Stack gap="lg">
+        <Section title="Static host names" help="Names that the router resolves itself, without asking a DNS server.">
           <DataTable
             rows={mappings}
             rowKey={(mapping) => mapping.hostName}
@@ -85,7 +84,12 @@ export default function GeneralPage() {
               )
             }}
             empty="No static host names yet."
+            emptyAction={addButton}
           />
+        </Section>
+
+        <Section title="Settings">
+          <GeneralForm settings={node(parseGeneralSettings, systemPath())} />
         </Section>
       </Stack>
 

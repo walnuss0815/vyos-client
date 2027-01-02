@@ -1,6 +1,6 @@
-import { Alert, Anchor, Button, Group, Paper, Stack, Text, Title } from '@mantine/core'
+import { Alert, Button, Group, Paper, Stack, Title } from '@mantine/core'
 import { useId, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import InfoTooltip from '../../components/InfoTooltip'
 import InstantAction from '../../components/InstantAction'
 import TextField from '../../components/TextField'
 import { useCommitConfirm } from '../../hooks/useSafeApply'
@@ -23,30 +23,29 @@ export default function PowerPage() {
       <RollbackCard />
       <RebootCard />
       <PoweroffCard />
-      <Text size="xs" c="dimmed">
-        An{' '}
-        <Anchor component={Link} to="/config-tree" inherit>
-          export from the Config Tree page
-        </Anchor>{' '}
-        can't be used to restore the router: passwords and keys are masked in it. For that, there is a{' '}
-        <Anchor component={Link} to="/system/backup" inherit>
-          full backup
-        </Anchor>
-        .
-      </Text>
     </Stack>
   )
 }
 
-function Card({ title, action, children }: { title: string; action: ReactNode; children: ReactNode }) {
+interface CardProps {
+  title: string
+  help: string
+  action: ReactNode
+  children?: ReactNode
+}
+
+function Card({ title, help, action, children }: CardProps) {
   const id = useId()
   return (
     <Paper withBorder p="md" component="section" aria-labelledby={id}>
       <Group justify="space-between" align="flex-start">
         <Stack gap={6} className="min-w-0 flex-1 basis-64">
-          <Title order={2} size="h5" id={id}>
-            {title}
-          </Title>
+          <Group gap={6} wrap="nowrap">
+            <Title order={2} size="h5" id={id}>
+              {title}
+            </Title>
+            <InfoTooltip text={help} />
+          </Group>
           {children}
         </Stack>
         {action}
@@ -54,12 +53,6 @@ function Card({ title, action, children }: { title: string; action: ReactNode; c
     </Paper>
   )
 }
-
-const Info = ({ children }: { children: ReactNode }) => (
-  <Text size="sm" c="dimmed">
-    {children}
-  </Text>
-)
 
 function Notice({ color, children }: { color: 'green' | 'yellow' | 'red'; children: ReactNode }) {
   return (
@@ -73,7 +66,7 @@ function UnsavedWarning() {
   const unsaved = useUnsavedCommitStore((s) => groupChanges(s.committedChanges).length)
   if (unsaved === 0) return null
   return (
-    <Notice color="yellow">
+    <Notice color="red">
       {unsaved} committed change{unsaved === 1 ? " isn't" : "s aren't"} saved and will be lost.
     </Notice>
   )
@@ -105,13 +98,14 @@ function SaveCard() {
   return (
     <Card
       title="Save configuration"
+      help="Keeps the running configuration across a reboot, also what was committed outside of this app."
       action={
         <Button variant="default" loading={busy} disabled={blockedReason !== null} onClick={() => void handleSave()}>
           Save now
         </Button>
       }
     >
-      <Info>Keeps the running configuration across a reboot, also what was committed outside of this app.</Info>
+      <UnsavedWarning />
       {blockedReason && <Notice color="yellow">{blockedReason}</Notice>}
       {done && <Notice color="green">Configuration saved.</Notice>}
       {error && <Notice color="red">{error}</Notice>}
@@ -153,6 +147,7 @@ function RollbackCard() {
   return (
     <Card
       title="Rollback"
+      help="Goes back to the last saved configuration, also from what was committed outside of this app."
       action={
         confirm.active ? (
           <Button color="green" loading={busy} onClick={() => void handleKeep()}>
@@ -165,14 +160,8 @@ function RollbackCard() {
             danger
             run={runRollback}
             trigger={({ onClick, loading }) => (
-              <Button
-                variant="outline"
-                color="red"
-                onClick={onClick}
-                loading={loading}
-                disabled={confirm.blockedReason !== null}
-              >
-                Rollback
+              <Button variant="default" onClick={onClick} loading={loading} disabled={confirm.blockedReason !== null}>
+                Roll back
               </Button>
             )}
           >
@@ -182,10 +171,6 @@ function RollbackCard() {
         )
       }
     >
-      <Info>
-        Goes back to the last saved configuration. Everything that was committed since then is lost, also what was
-        committed outside of this app.
-      </Info>
       {confirm.active && (
         <Notice color="yellow">
           Keep this rollback? {undoNotice?.text} ({confirm.secondsLeft}s&nbsp;left)
@@ -204,6 +189,7 @@ function RebootCard() {
   return (
     <Card
       title="Reboot"
+      help="Restarts the router. Only the saved configuration survives."
       action={
         !done && (
           <InstantAction
@@ -215,7 +201,7 @@ function RebootCard() {
               setDone(true)
             }}
             trigger={(props) => (
-              <Button variant="outline" color="red" {...props}>
+              <Button variant="default" {...props}>
                 Reboot
               </Button>
             )}
@@ -228,8 +214,6 @@ function RebootCard() {
         )
       }
     >
-      <Info>Restarts the router at once. Only the saved configuration survives.</Info>
-      <UnsavedWarning />
       {done && <Notice color="green">The router is restarting. You will lose the connection to it shortly.</Notice>}
     </Card>
   )
@@ -243,6 +227,7 @@ function PoweroffCard() {
   return (
     <Card
       title="Power off"
+      help="Shuts the router down. This app can't switch it on again."
       action={
         !done && (
           <InstantAction
@@ -257,7 +242,7 @@ function PoweroffCard() {
             }}
             trigger={({ onClick, loading }) => (
               <Button
-                color="red"
+                variant="default"
                 loading={loading}
                 onClick={() => {
                   setTyped('')
@@ -286,11 +271,6 @@ function PoweroffCard() {
         )
       }
     >
-      <Info>
-        Shuts the router down at once. To switch it on again, you need access to the device itself or a remote power
-        control.
-      </Info>
-      <UnsavedWarning />
       {done && <Notice color="green">The router is shutting down. You will lose the connection to it shortly.</Notice>}
     </Card>
   )

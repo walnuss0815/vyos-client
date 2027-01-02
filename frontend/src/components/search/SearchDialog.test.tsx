@@ -94,7 +94,7 @@ describe('opening', () => {
 
   it('does not happen over a drawer, or twice', async () => {
     renderApp('/system/general')
-    await userEvent.click(await screen.findByRole('button', { name: 'Add host name' }))
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Add host name' }))[0])
     await userEvent.keyboard('{Control>}k{/Control}')
     expect(dialog()).not.toBeInTheDocument()
     await userEvent.keyboard('{Escape}')

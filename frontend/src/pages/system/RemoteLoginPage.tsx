@@ -168,10 +168,8 @@ function RemoteLoginForm({ kind, login, onClose }: RemoteLoginProps & { onClose?
             />
             {mode === 'mandatory' && (
               <Alert color="red" py="xs">
-                Users of the router that the server doesn&apos;t know can&apos;t sign in with SSH or at the console any
-                more, only with an SSH key. Only if no server answers, VyOS checks the passwords of the router, after
-                it has waited. This app still accepts its users. Use Safe apply, and try to sign in before you keep the
-                change.
+                Users that the server doesn&apos;t know can only sign in with an SSH key, as long as a server answers.
+                Use Safe apply, and try to sign in before you keep the change.
               </Alert>
             )}
             <OptionalFieldset

@@ -1,6 +1,7 @@
-import { Text } from '@mantine/core'
+import { Alert, Button, Loader, Text } from '@mantine/core'
+import { AreaAction } from '../../components/AreaLayout'
 import DataTable, { type Column } from '../../components/DataTable'
-import DiagnosisForm from '../../components/diagnostics/DiagnosisForm'
+import Section from '../../components/Section'
 import { useDiagnosis } from '../../hooks/useDiagnosis'
 import { getProcesses, type Process } from '../../lib/diagnosticsApi'
 import { formatBytes } from '../../lib/formatBytes'
@@ -27,21 +28,17 @@ export default function ProcessesPage() {
 
   return (
     <>
-      <DiagnosisForm
-        onSubmit={(e) => {
-          e.preventDefault()
-          run()
-        }}
-        label="Show processes"
-        running={running}
-        runningText="Loading the processes."
-        error={error}
-      />
+      <AreaAction>
+        <Button loading={running} onClick={() => run()}>
+          {error && !running ? 'Try again' : result ? 'Refresh' : 'Show processes'}
+        </Button>
+      </AreaAction>
+      {running && !result && <Loader size="sm" role="status" aria-label="Loading" />}
+      {error && !running && <Alert color="red">{error}</Alert>}
       {result && (
-        <>
+        <Section title="Processes" help={'VyOS cuts off long names with a "+".'}>
           <Text size="sm" mb="xs">
-            The {result.processes.length} processes with the most memory at{' '}
-            {startedAt}. VyOS cuts off long names with a "+".
+            The {result.processes.length} processes with the most memory at {startedAt}
           </Text>
           <DataTable
             rows={result.processes}
@@ -51,7 +48,7 @@ export default function ProcessesPage() {
             sortedBy="Memory"
             sortedDescending
           />
-        </>
+        </Section>
       )}
     </>
   )

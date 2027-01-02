@@ -175,14 +175,14 @@ describe('ContainerImageUpdateCheck', () => {
     expect(screen.queryByText(/update available/i)).not.toBeInTheDocument()
   })
 
-  it('lets a cached result be replaced with a fresh check via Check again', async () => {
+  it('lets a cached result be replaced with a fresh check via Refresh', async () => {
     useContainerImageUpdateChecksStore.getState().setCheck('web', 'nginx:1.25.3', UPDATE_AVAILABLE)
     server.use(http.post('/api/container/images/check-update', () => HttpResponse.json(UP_TO_DATE)))
     const user = userEvent.setup()
     renderWithProviders(<ContainerImageUpdateCheck container={{ name: 'web', image: 'nginx:1.25.3' }} isOwn={false} />)
 
     expect(screen.getByText(/update available/i)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Check again' }))
+    await user.click(screen.getByRole('button', { name: 'Refresh' }))
 
     expect(await screen.findByText(/up to date/i)).toBeInTheDocument()
     expect(useContainerImageUpdateChecksStore.getState().checks.web.result).toEqual(UP_TO_DATE)

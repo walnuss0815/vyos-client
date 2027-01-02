@@ -57,7 +57,7 @@ test('carries the VLANs of bridge ports through real VyOS commits', async ({ pag
     await textField(page, 'Target').fill('198.51.108.2')
     await page.getByRole('button', { name: 'Trace route' }).click()
     if (answers) await expect(tableRow(page, '198.51.108.2')).toContainText(/^1.*[\d.]+ ms$/, { timeout: 40_000 })
-    else await expect(page.getByText(/^Nothing answered/)).toBeVisible({ timeout: 40_000 })
+    else await expect(page.getByText(/^No answer from the target/)).toBeVisible({ timeout: 40_000 })
   }
 
   await login(page)
