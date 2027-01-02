@@ -17,6 +17,14 @@ type errorBody struct {
 	// OTPRequired tells the login page that the password was right, but the
 	// user needs a one-time code too.
 	OTPRequired bool `json:"otpRequired,omitempty"`
+	// Restarted is set if nothing was done, because the request is from before
+	// the app has started.
+	Restarted *restarted `json:"restarted,omitempty"`
+}
+
+// restarted tells the frontend whether it sent the request before or after that.
+type restarted struct {
+	SecondsAgo float64 `json:"secondsAgo"`
 }
 
 // pendingUndo tells the frontend that VyOS will undo a change that failed, or

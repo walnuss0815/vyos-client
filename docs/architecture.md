@@ -257,6 +257,21 @@ image. The answers are in memory for 15 minutes, at most 1000 of them. Without a
 as from a script, each request counts. A change with an ID also goes on if the browser goes
 away while it waits for another commit.
 
+A restart of the app forgets these IDs, and that is no rare case: after a Safe apply that cuts
+off the browser, VyOS reboots the router, and Chrome sent the commit again to the app that had
+just started. So each answer has the ID of the app's current start (`X-App-Start`, random, see
+`app_start.go`), and the frontend sends the last one that it got with each change. The changes
+above are refused with a 409 if it is another one, and nothing is done.
+
+- The answer says how long ago the app has started. If the page sent the change after that, it
+  only hadn't noticed the restart yet: the change has never run, and the page sends it once more
+  with the new ID. So a page that stays open over a restart or an update needs no reload.
+- Otherwise the change can have been active before the restart. For the page, that is the same
+  as a lost answer (`isLostAnswer`): it says so, and goes on waiting for a new version of the
+  app or for the router that restarts into another image.
+- Requests without the header run, such as those of scripts or of a page from before an update
+  to the first version with this check.
+
 If no answer to a change with Safe apply comes for 30 seconds, the page says so, and when VyOS
 undoes the change. After a minute, which is longer than the backend takes, it says that the
 connection is probably lost.

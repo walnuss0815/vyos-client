@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { server } from '../test/mocks/server'
-import { ApiError, apiRequest, retryWhileCommitting, setUnauthorizedHandler } from './api'
+import { ApiError, apiRequest, canHaveWorked, isLostAnswer, retryWhileCommitting, setUnauthorizedHandler } from './api'
 
 describe('apiRequest', () => {
   afterEach(() => {
@@ -76,6 +76,52 @@ describe('apiRequest', () => {
     server.use(http.post('/api/auth/logout', () => new HttpResponse(null, { status: 204 })))
     const result = await apiRequest('/api/auth/logout', { method: 'POST' })
     expect(result).toBeUndefined()
+  })
+})
+
+describe('a restart of the app', () => {
+  /** Answers a commit like the backend in `start`, which began `age` seconds ago. */
+  function restartInto(start: string, age: number) {
+    const sent: (string | null)[] = []
+    server.use(
+      http.post('/api/config/commit', ({ request }) => {
+        sent.push(request.headers.get('X-App-Start'))
+        const headers = { 'X-App-Start': start }
+        return sent.at(-1) === start
+          ? HttpResponse.json({ pendingConfirm: false }, { headers })
+          : HttpResponse.json({ error: 'The app has restarted', restarted: { secondsAgo: age } }, { status: 409, headers })
+      }),
+    )
+    return sent
+  }
+  const commit = () => apiRequest('/api/config/commit', { body: { ops: [] } })
+
+  beforeEach(async () => {
+    server.use(http.get('/api/auth/session', () => HttpResponse.json({ user: 'admin' }, { headers: { 'X-App-Start': 'first' } })))
+    await apiRequest('/api/auth/session')
+  })
+
+  it('sends with each change the start that the last answer came from', async () => {
+    const sent = restartInto('second', 60)
+    server.use(http.get('/api/interfaces', () => HttpResponse.json({}, { headers: { 'X-App-Start': 'second' } })))
+    await apiRequest('/api/interfaces')
+    await commit()
+    expect(sent).toEqual(['second'])
+  })
+
+  it('sends a change again that it made after a restart it had not noticed', async () => {
+    const sent = restartInto('second', 60)
+    await expect(commit()).resolves.toEqual({ pendingConfirm: false })
+    expect(sent).toEqual(['first', 'second'])
+  })
+
+  it('never repeats a change from before the restart, which can have been active', async () => {
+    const sent = restartInto('second', 0)
+    const error = await commit().catch((e: unknown) => e)
+    expect(error).toMatchObject({ status: 409, message: 'The app has restarted' })
+    expect([isLostAnswer(error), canHaveWorked(error)]).toEqual([true, true])
+    expect(sent).toEqual(['first'])
+    await expect(commit()).resolves.toEqual({ pendingConfirm: false })
   })
 })
 
