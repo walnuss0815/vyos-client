@@ -117,3 +117,26 @@ func TestFailedChange_UnclearIfVyOSWillUndoIt(t *testing.T) {
 		t.Errorf("rejected before the commit = %+v", answer.Undo)
 	}
 }
+
+// A saved change stays after the reboot that should undo it.
+func TestSave_WaitsForTheConfirmation(t *testing.T) {
+	e := newTestEnv(t)
+	e.login(t)
+	if status, answer := e.change(t, "/api/config/commit", map[string]any{"confirmSeconds": 60,
+		"ops": []map[string]any{{"op": "set", "path": []string{"system", "host-name"}, "value": "r2"}}}); status != http.StatusOK {
+		t.Fatalf("commit = %d %+v", status, answer)
+	}
+	if status, answer := e.change(t, "/api/config/save", nil); status != http.StatusConflict || !strings.Contains(answer.Error, "Safe apply") || e.fakeVyOS.SavedConfig != nil {
+		t.Errorf("save before the confirmation = %d %+v, saved %v", status, answer, e.fakeVyOS.SavedConfig)
+	}
+	_, _ = e.change(t, "/api/config/commit/confirm", nil)
+	if status, answer := e.change(t, "/api/config/save", nil); status != http.StatusNoContent || e.fakeVyOS.SavedConfig == nil {
+		t.Errorf("save = %d %+v", status, answer)
+	}
+
+	// Without an answer, a change could be waiting.
+	e.fakeVyOS.ShowErrors["file /run/systemd/transient/commit-confirm.timer"] = "x"
+	if status, _ := e.change(t, "/api/config/save", nil); status == http.StatusNoContent {
+		t.Error("saved without knowing if a change waits")
+	}
+}

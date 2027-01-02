@@ -1069,3 +1069,30 @@ func TestImageChangesAndMigration_RequireAuth(t *testing.T) {
 		}
 	}
 }
+
+func TestReboot_WaitsForAnInstall(t *testing.T) {
+	for _, path := range []string{"/api/system/reboot", "/api/system/poweroff"} {
+		e, _ := newImageEnv(t, testutil.Install{Name: newImage, Hangs: true})
+		t.Cleanup(api.SetImageInstallTimes(20*time.Millisecond, 1500*time.Millisecond, 300*time.Millisecond))
+		t.Cleanup(e.fakeVyOS.EndInstaller)
+		call := func() (int, string) {
+			resp := e.doJSON(t, http.MethodPost, path, nil)
+			defer func() { _ = resp.Body.Close() }()
+			body, _ := io.ReadAll(resp.Body)
+			return resp.StatusCode, string(body)
+		}
+		go func() {
+			_ = e.doJSON(t, http.MethodPost, "/api/system/images", map[string]string{"url": imageURL}).Body.Close()
+		}()
+		_ = e.waitForImages(t, func(a imagesAnswer) bool { return a.Install != nil && a.Install.Running })
+		if status, body := call(); status != http.StatusConflict || !strings.Contains(body, "being installed") {
+			t.Errorf("%s during an install = %d %s, want 409", path, status, body)
+		}
+
+		// Then it is the way to end the installer.
+		_ = e.waitForImages(t, func(a imagesAnswer) bool { return a.Install.Running && a.Install.Error != "" })
+		if status, body := call(); status != http.StatusNoContent {
+			t.Errorf("%s while the installer hangs = %d %s", path, status, body)
+		}
+	}
+}

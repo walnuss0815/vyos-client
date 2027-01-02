@@ -9,11 +9,24 @@ import (
 // ErrNothingToConfirm is returned if no commit-confirm timer is running.
 var ErrNothingToConfirm = errors.New("vyos: nothing to confirm")
 
+// ErrConfirmPending is returned if nothing was saved, because a commit waits for
+// its confirmation.
+var ErrConfirmPending = errors.New("vyos: a commit waits for its confirmation")
+
 // ConfigFileSave persists the current running configuration to disk.
 // If file is empty, VyOS saves to /config/config.boot. This is the
 // app's "Save" action.
+//
+// It fails with ErrConfirmPending if a commit waits for its confirmation, no
+// matter whose it is: once saved, it would stay after the reboot that undoes it.
+// The check is part of the commit, so that no other one can come between.
 func (c *Client) ConfigFileSave(ctx context.Context, file string) error {
 	_, err := c.commit(ctx, "/config-file", func(ctx context.Context) (string, error) {
+		if pending, err := c.ConfirmPending(ctx); err != nil {
+			return "", err
+		} else if pending {
+			return "", ErrConfirmPending
+		}
 		return "", c.doConfig(ctx, "/config-file", configFileOp{Op: "save", File: file}, nil)
 	})
 	return err

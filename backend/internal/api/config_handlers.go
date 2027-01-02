@@ -493,7 +493,12 @@ func (s *Server) handleSave(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "file must not be set")
 		return
 	}
-	if err := s.VyOS.ConfigFileSave(r.Context(), ""); err != nil {
+	err := s.VyOS.ConfigFileSave(r.Context(), "")
+	if errors.Is(err, vyos.ErrConfirmPending) {
+		writeError(w, http.StatusConflict, "A change with Safe apply waits for its confirmation, so nothing was saved. Confirm it, or wait until VyOS has undone it. Then save.")
+		return
+	}
+	if err != nil {
 		s.handleVyOSError(w, "saving configuration", err)
 		return
 	}
