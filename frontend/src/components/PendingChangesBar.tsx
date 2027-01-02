@@ -1,9 +1,11 @@
-import { ActionIcon, Button, Group, Text, UnstyledButton } from '@mantine/core'
+import { ActionIcon, Button, Group, Text, Tooltip, UnstyledButton } from '@mantine/core'
 import IconChevronDown from '@tabler/icons-react/icons/IconChevronDown'
 import IconChevronUp from '@tabler/icons-react/icons/IconChevronUp'
 import IconX from '@tabler/icons-react/icons/IconX'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
+import { keepFocusVisible } from '../hooks/useReturnFocus'
 import { useRouterOptions } from '../hooks/useRouterOptions'
 import { useCommitConfirm, useSafeApplyInput } from '../hooks/useSafeApply'
 import { useUndoNotice } from '../hooks/useUndoNotice'
@@ -71,8 +73,8 @@ const TONES = {
 /** Below the page, so it never covers any of it. */
 function Bar({ tone = 'neutral', children }: { tone?: keyof typeof TONES; children: ReactNode }) {
   return (
-    <div className={`max-h-[70dvh] shrink-0 overflow-y-auto border-t bg-surface-900 ${TONES[tone]}`}>
-      <div className="mx-auto max-w-5xl px-4 py-3 sm:px-6">{children}</div>
+    <div className={`max-h-[70dvh] shrink-0 overflow-y-auto border-t bg-surface-900 [scrollbar-gutter:stable] ${TONES[tone]}`}>
+      <div className="mx-auto max-w-page px-4 py-3 sm:px-6">{children}</div>
     </div>
   )
 }
@@ -114,13 +116,23 @@ function Note({ color, children }: { color: string; children: ReactNode }) {
  * committed, so only a rollback can take them back. */
 function ChangeList({ entries, onRemove }: { entries: PendingChange[][]; onRemove?: (id: string) => void }) {
   const [showCommands, setShowCommands] = useState(false)
+  const list = useRef<HTMLUListElement>(null)
+
+  function discard(id: string, index: number) {
+    flushSync(() => onRemove?.(id))
+    // The next one takes its place. Without any, the bar is gone.
+    const buttons = list.current?.querySelectorAll('button')
+    buttons?.[Math.min(index, buttons.length - 1)]?.focus()
+    keepFocusVisible()
+  }
+
   return (
     <div className="mt-3 max-h-[40vh] overflow-y-auto border-t border-surface-border pt-2">
       <Button variant="subtle" size="compact-xs" onClick={() => setShowCommands((v) => !v)}>
         {showCommands ? 'Hide VyOS commands' : 'Show VyOS commands'}
       </Button>
-      <ul className="mt-1 space-y-1">
-        {entries.map((entry) => {
+      <ul ref={list} className="mt-1 space-y-1">
+        {entries.map((entry, index) => {
           const { kind, text } = describeEntry(entry)
           const invalidQuote = entry.some((c) => hasInvalidQuote(c.op))
           return (
@@ -148,9 +160,15 @@ function ChangeList({ entries, onRemove }: { entries: PendingChange[][]; onRemov
                   ))}
               </div>
               {onRemove && (
-                <ActionIcon size="sm" onClick={() => onRemove(entry[0].id)} aria-label={`Discard change: ${text}`}>
-                  <IconX aria-hidden size={14} stroke={1.75} />
-                </ActionIcon>
+                <Tooltip label="Discard">
+                  <ActionIcon
+                    size="sm"
+                    onClick={() => discard(entry[0].id, index)}
+                    aria-label={`Discard change: ${text}`}
+                  >
+                    <IconX aria-hidden size={14} stroke={1.75} />
+                  </ActionIcon>
+                </Tooltip>
               )}
             </li>
           )
@@ -184,13 +202,14 @@ export default function PendingChangesBar() {
   }, [changes, queryClient])
 
   const [expanded, setExpanded] = useState(false)
-  const [asking, setAsking] = useState<'discard' | 'saved' | null>(null)
+  const [asking, setAsking] = useState<'discard' | 'saved' | 'rollback' | null>(null)
   const safeApplyInput = useSafeApplyInput(false)
   const { enabled: safeApply, seconds: confirmSeconds, defaultSeconds: defaultConfirmSeconds } = safeApplyInput
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const confirm = useCommitConfirm(true)
   const undoNotice = useUndoNotice()
+  const rollbackNotice = useUndoNotice('rollback')
   const { missingIn } = useRouterOptions()
   const blocked = confirm.blockedReason !== null
   const appUpdate = useAppUpdateStore((s) => s.update)
@@ -410,15 +429,15 @@ export default function PendingChangesBar() {
   // field itself starts at if it's somehow out of bounds, rather than
   // risking an unconfirmed (unsafe) rollback the way sending an
   // invalid value straight through would.
+  const rollbackSeconds =
+    confirmSeconds >= MIN_CONFIRM_SECONDS && confirmSeconds <= MAX_CONFIRM_SECONDS
+      ? confirmSeconds
+      : defaultConfirmSeconds
   async function runRollback() {
     setBusy(true)
     setError(null)
     try {
-      const rollbackConfirmSeconds =
-        confirmSeconds >= MIN_CONFIRM_SECONDS && confirmSeconds <= MAX_CONFIRM_SECONDS
-          ? confirmSeconds
-          : defaultConfirmSeconds
-      await confirm.apply(api.rollback(rollbackConfirmSeconds), rollbackConfirmSeconds, {
+      await confirm.apply(api.rollback(rollbackSeconds), rollbackSeconds, {
         kind: 'rollback',
         changes: [],
         alsoSave: false,
@@ -519,11 +538,11 @@ export default function PendingChangesBar() {
           </ChangeCount>
 
           <Group gap="xs">
-            <Button variant="subtle" color="gray" onClick={() => setAsking('saved')}>
+            <Button variant="default" onClick={() => setAsking('saved')}>
               Mark as saved
             </Button>
-            <Button variant="outline" color="red" onClick={() => void runRollback()} disabled={busy || blocked}>
-              Rollback
+            <Button variant="default" onClick={() => setAsking('rollback')} disabled={busy || blocked}>
+              Roll back
             </Button>
             <Button onClick={() => void handleStandaloneSave()} disabled={busy || blocked}>
               {busy ? 'Saving…' : 'Save configuration'}
@@ -532,7 +551,7 @@ export default function PendingChangesBar() {
         </Group>
 
         <Text size="xs" c="dimmed" mt="xs">
-          Unsaved changes are lost on reboot. Rollback discards them and restores the last saved configuration.
+          Unsaved changes are lost on reboot. Roll back to discard them and restore the last saved configuration.
         </Text>
         {blocked && <Note color="yellow">{confirm.blockedReason}</Note>}
         {droppedSecretsNotice}
@@ -549,7 +568,6 @@ export default function PendingChangesBar() {
                   Cancel
                 </Button>
                 <Button
-                  color="red"
                   onClick={() => {
                     setAsking(null)
                     markSaved()
@@ -562,6 +580,33 @@ export default function PendingChangesBar() {
           >
             This only hides the reminder and saves nothing. Use it if you have already saved the configuration
             elsewhere, for example on the command line.
+          </Modal>
+        )}
+
+        {asking === 'rollback' && (
+          <Modal
+            title="Roll back to the saved configuration?"
+            onClose={() => setAsking(null)}
+            footer={
+              <>
+                <Button variant="default" data-autofocus onClick={() => setAsking(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  color="red"
+                  disabled={busy || blocked}
+                  onClick={() => {
+                    setAsking(null)
+                    void runRollback()
+                  }}
+                >
+                  Roll back
+                </Button>
+              </>
+            }
+          >
+            Everything that was committed but not saved is discarded. You then have {rollbackSeconds} seconds to confirm
+            the result. {rollbackNotice?.text}
           </Modal>
         )}
       </Bar>
@@ -611,7 +656,7 @@ export default function PendingChangesBar() {
             Discard all
           </Button>
           <Button
-            variant="outline"
+            variant="default"
             onClick={() => void runCommit(false)}
             disabled={busy || blocked || !confirmSecondsValid || hasInvalidQuoteValue}
           >
@@ -657,8 +702,11 @@ export default function PendingChangesBar() {
               <Button
                 color="red"
                 onClick={() => {
-                  setAsking(null)
-                  clear()
+                  flushSync(() => {
+                    setAsking(null)
+                    clear()
+                  })
+                  keepFocusVisible()
                 }}
               >
                 Discard all

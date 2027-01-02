@@ -1,4 +1,5 @@
 import { SimpleGrid, Stack } from '@mantine/core'
+import type { ReactNode } from 'react'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
 import { ipAddressError, numberError } from '../../lib/fieldChecks'
 import { fieldOf, missingError } from '../../lib/formFields'
@@ -28,10 +29,12 @@ interface PimInterfaceFormProps {
   version: PimVersion
   iface?: PimInterface
   interfaces: Queued<PimInterface>[]
+  /** What else to do when PIM is switched on. */
+  notice?: ReactNode
   onClose: () => void
 }
 
-export default function PimInterfaceForm({ version, iface, interfaces, onClose }: PimInterfaceFormProps) {
+export default function PimInterfaceForm({ version, iface, interfaces, notice, onClose }: PimInterfaceFormProps) {
   const existing = useInterfaceNames()
   const { name, ipv6, membership, membershipVersions } = PIM[version]
   const [older, newer] = membershipVersions
@@ -63,6 +66,7 @@ export default function PimInterfaceForm({ version, iface, interfaces, onClose }
         const intervalProblem = interval.error ? undefined : queryIntervalProblem(values)
         return (
           <>
+            {notice}
             <CheckField
               label={`Devices here can ask for groups (${membership})`}
               {...field('membership')}
@@ -141,7 +145,7 @@ export default function PimInterfaceForm({ version, iface, interfaces, onClose }
                     <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                       <TextField
                         label="Group"
-                        disabled={!isNew}
+                        locked={!isNew}
                         placeholder={ipv6 ? 'ff18::1' : '239.1.1.1'}
                         value={join.group}
                         onChange={(group) => change({ group })}

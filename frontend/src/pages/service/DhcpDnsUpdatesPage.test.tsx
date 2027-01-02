@@ -55,7 +55,7 @@ describe('DhcpDnsUpdatesPage', () => {
     expect(await screen.findByRole('row', { name: /lan.example.com. 192.0.2.53 port 5353 updates/ })).toBeInTheDocument()
     await click('Add zone for names')
     await fill(field('Zone'), 'lan.example.com')
-    expect(field('Zone')).toHaveAccessibleDescription('lan.example.com already exists.')
+    expect(field('Zone')).toHaveAccessibleDescription('lan.example.com already exists. Enter another one.')
     await fill(field('Zone'), 'wifi.example.com')
     await queueDrawer()
     expect(field('Address')).toHaveAccessibleDescription('Enter an address.')

@@ -43,8 +43,8 @@ let config: Record<string, unknown>
 let requests: string[]
 
 const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
-const button = (name: string | RegExp) => screen.getByRole('button', { name })
-const click = (name: string | RegExp) => userEvent.click(button(name))
+// An empty list has its add button twice.
+const click = (name: string | RegExp) => userEvent.click(screen.getAllByRole('button', { name })[0])
 const field = (name: string) => screen.getByRole('textbox', { name })
 const choice = (name: string) => screen.getByRole('combobox', { name })
 const queueFromDrawer = () => userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Queue changes' }))
@@ -265,7 +265,7 @@ it('deletes an exclusion without asking if another one keeps this app reachable'
 it('checks whether the addresses of CGNAT rules fit', async () => {
   config.vpp = { ...VPP, nat: { cgnat: { rule: { '10': { 'inside-prefix': '100.64.0.0/16', 'outside-prefix': '198.51.100.0/28' } } } } }
   open('cgnat')
-  await userEvent.click(await screen.findByRole('button', { name: 'Add rule' }))
+  await userEvent.click((await screen.findAllByRole('button', { name: 'Add rule' }))[0])
   await fill(field('Inside addresses'), '100.65.0.0/28')
   await fill(field('Outside addresses'), '203.0.113.0/24')
   expect(screen.getByText(/at least as many inside as outside addresses/)).toBeInTheDocument()
@@ -298,7 +298,7 @@ it('says that CGNAT still needs a rule', async () => {
 
 it('adds an ACL with a rule and puts it on an interface', async () => {
   open('acls')
-  await userEvent.click(await screen.findByRole('button', { name: 'Add IP ACL' }))
+  await userEvent.click((await screen.findAllByRole('button', { name: 'Add IP ACL' }))[0])
   await fill(field('Name'), 'lan')
   await queueFromDrawer()
   expect(await screen.findByText('Add a rule to the IP ACL lan.')).toBeInTheDocument()

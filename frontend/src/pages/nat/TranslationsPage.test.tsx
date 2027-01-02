@@ -205,7 +205,7 @@ it('says that they could not be loaded, and tries again', async () => {
   expect(screen.queryByRole('table')).not.toBeInTheDocument()
 
   answer([OUTGOING])
-  await show()
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
   expect(await screen.findByText('1 active translation')).toBeInTheDocument()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })

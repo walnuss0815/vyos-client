@@ -1,12 +1,11 @@
-import { Anchor, Text } from '@mantine/core'
-import type { ReactNode } from 'react'
+import { Alert, Anchor, Text } from '@mantine/core'
 import { Link } from 'react-router-dom'
 
-/** What a type of tunnels is for, if it doesn't encrypt. */
-export function UnencryptedIntro({ children }: { children?: ReactNode }) {
+/** For types of tunnels that don't encrypt. */
+export function UnencryptedWarning() {
   return (
-    <Text size="sm" mb="md">
-      {children} Nothing in these tunnels is encrypted. For a secure connection, use{' '}
+    <Alert role="note" color="yellow" py="xs" mb="md">
+      Nothing in these tunnels is encrypted. For a secure connection, use{' '}
       <Anchor component={Link} to="/interfaces/wireguard" inherit>
         WireGuard
       </Anchor>{' '}
@@ -15,7 +14,7 @@ export function UnencryptedIntro({ children }: { children?: ReactNode }) {
         IPsec
       </Anchor>
       .
-    </Text>
+    </Alert>
   )
 }
 
@@ -23,11 +22,7 @@ export function UnencryptedIntro({ children }: { children?: ReactNode }) {
 export function TunnelStateNote() {
   return (
     <Text size="xs" c="dimmed" mt="xs">
-      “Up” only means that this side is ready. VyOS doesn't know whether the other side answers:{' '}
-      <Anchor component={Link} to="/diagnostics/ping" inherit>
-        ping
-      </Anchor>{' '}
-      its address in the tunnel.
+      “Up” only means that this side is ready. To check the other side, ping its address in the tunnel.
     </Text>
   )
 }

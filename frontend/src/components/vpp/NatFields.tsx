@@ -148,7 +148,7 @@ export function ExclusionList({ area, rows, path, withInterface, warning }: Excl
 
             return (
               <>
-                <SimpleGrid cols={2} spacing="xs">
+                <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                   <TextField
                     label={withInterface ? 'Address' : 'Inside address'}
                     required={!withInterface}

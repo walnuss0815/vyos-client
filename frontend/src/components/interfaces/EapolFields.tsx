@@ -20,7 +20,7 @@ export default function EapolFields({ path, eapol, onChange }: EapolFieldsProps)
   const { certificate, passphrase, isSet } = eapol
   return (
     <OptionalFieldset legend="Sign-in with a certificate (802.1X)" empty={isEapolEmpty(eapol)}>
-      <SimpleGrid cols={2} spacing="xs">
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <SelectField
           label="Certificate"
           options={certificates.filter((name) => !protectedCertificates.includes(name))}

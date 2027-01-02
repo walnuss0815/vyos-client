@@ -284,7 +284,7 @@ function InterfaceForm({ iface, interfaces, onClose }: InterfaceFormProps) {
 
 function Settings({ babel }: { babel: QueuedNode<Babel> }) {
   return (
-    <SettingsForm<BabelSettings> target="Babel" saved={babel} committed={babel.committed} toOps={babelSettingsToOps}>
+    <SettingsForm<BabelSettings> target="Babel" saved={babel} committed={babel.committed} toOps={babelSettingsToOps} long>
       {({ values, update, submitted, hasField }) => {
         const field = fieldOf({ values, update, hasField })
         return (

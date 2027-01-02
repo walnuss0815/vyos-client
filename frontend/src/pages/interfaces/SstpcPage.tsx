@@ -72,7 +72,7 @@ function SstpcFields(props: Props) {
   )
   return (
     <>
-      <SimpleGrid cols={2} spacing="xs">
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <TextField label="Server" required placeholder="vpn.example.com" {...field('server')} />
         <TextField label="Port" inputMode="numeric" placeholder="443" {...field('port')} />
         <SelectField
@@ -107,7 +107,7 @@ function SstpcOptions(props: Props) {
     <>
       <OptionalFieldset legend="MTU and VRF" empty={!mtu && !vrf}>
         <Stack gap="xs">
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="MTU"
               inputMode="numeric"

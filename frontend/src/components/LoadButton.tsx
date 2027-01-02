@@ -1,5 +1,6 @@
-import { Button, Text } from '@mantine/core'
+import { Alert } from '@mantine/core'
 import type { UseQueryResult } from '@tanstack/react-query'
+import BusyButton from './BusyButton'
 
 interface LoadButtonProps {
   /** With `enabled: false`, so that only this button loads it. */
@@ -19,18 +20,18 @@ export default function LoadButton({ query, label, error, disabled, submits }: L
   return (
     <>
       {isError && !isFetching && (
-        <Text size="sm" c="red" role="alert">
+        <Alert color="red" py={4} role="alert">
           {error}
-        </Text>
+        </Alert>
       )}
-      <Button
+      <BusyButton
         variant="default"
         loading={isFetching}
         disabled={disabled}
         {...(submits ? { type: 'submit' } : { onClick: () => void refetch() })}
       >
-        {data === undefined ? label : 'Refresh'}
-      </Button>
+        {isError ? 'Try again' : data === undefined ? label : 'Refresh'}
+      </BusyButton>
     </>
   )
 }

@@ -62,19 +62,19 @@ describe('TftpPage', () => {
 
   it('changes the listen addresses', async () => {
     await open()
-    expect(address(1).getByRole('textbox', { name: 'Address' })).toBeDisabled()
+    expect(address(1).getByRole('textbox', { name: 'Address' })).toHaveAttribute('readonly')
     await userEvent.clear(address(1).getByRole('combobox', { name: 'VRF' }))
     await click('Add listen address')
     const added = address(2).getByRole('textbox', { name: 'Address' })
     await fill(added, '192.0.2.1')
-    expect(added).toHaveAccessibleDescription('Already in the list.')
+    expect(added).toHaveAccessibleDescription('Already in the list. Enter another one.')
     await fill(added, '2001:db8::1')
     await click('Queue changes')
     expect(queuedOps()).toEqual([
       { op: 'delete', path: [...PATH, 'listen-address', '192.0.2.1', 'vrf'] },
       { op: 'set', path: [...PATH, 'listen-address', '2001:db8::1'] },
     ])
-    expect(address(2).getByRole('textbox', { name: 'Address' })).toBeDisabled()
+    expect(address(2).getByRole('textbox', { name: 'Address' })).toHaveAttribute('readonly')
   })
 
   it('warns while uploads are allowed', async () => {

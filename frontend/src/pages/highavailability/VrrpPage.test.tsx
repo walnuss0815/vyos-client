@@ -93,7 +93,7 @@ describe('VrrpPage', () => {
   it('shows an error message when the configuration fails to load', async () => {
     server.use(http.get('/api/config/tree', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
     renderWithProviders(<VrrpPage />)
-    expect(await screen.findByText(/failed to load high availability configuration/i)).toBeInTheDocument()
+    expect(await screen.findByText(/failed to load the high availability configuration/i)).toBeInTheDocument()
   })
 
   it('adds a group with its addresses in one go', async () => {
@@ -163,7 +163,7 @@ describe('VrrpPage', () => {
       'Enter a password, or choose no authentication.',
     )
     await fill(screen.getByLabelText('Password'), 'longer than 8')
-    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription('Too long, at most 8 characters.')
+    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription('Enter at most 8 characters.')
     expect(queuedOps()).toEqual([])
   })
 

@@ -40,16 +40,16 @@ export function LogsField({ value, onChange, submitted }: ListProps<HaproxyLog>)
       {(log, change, isNew) => {
         const isTwice = value.filter(({ facility }) => facility === log.facility).length > 1
         return (
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <SelectField
               label="Facility"
               required={isNew}
-              disabled={!isNew}
+              locked={!isNew}
               options={FACILITIES}
               empty="Choose a facility"
               value={log.facility}
               onChange={(facility) => change({ facility })}
-              error={log.facility ? isTwice && 'Already in the list.' : submitted && 'Choose a facility.'}
+              error={log.facility ? isTwice && 'Already in the list. Enter another one.' : submitted && 'Choose a facility.'}
               hint="The category under which the messages are in the system log."
             />
             <SelectField
@@ -78,7 +78,7 @@ export function HeadersField({ value, onChange, submitted, usesTcp }: ListProps<
       error={usesTcp && value.length > 0 && 'Only possible in http mode.'}
     >
       {(header, change, isNew) => (
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <EntryNameField
             names={value.map(({ name }) => name)}
             value={header.name}

@@ -23,6 +23,12 @@
 
   --color-danger-500: #ef4444;
   --color-warning-500: #f59e0b;
+
+  /* For max-w-*: a page and the bars below it, a form, and a line of about 80
+   * characters, which are narrower than the 0 on average. */
+  --container-page: 96rem;
+  --container-form: 61rem;
+  --container-text: 68ch;
 }
 
 /*
@@ -113,6 +119,14 @@ body {
     linear-gradient(transparent, var(--color-surface-900) 70%) bottom / 100% 2rem no-repeat local,
     radial-gradient(farthest-side at 50% 0, var(--scroll-shadow), transparent) top / 100% 0.75rem no-repeat scroll,
     radial-gradient(farthest-side at 50% 100%, var(--scroll-shadow), transparent) bottom / 100% 0.75rem no-repeat scroll;
+}
+
+/* Below the utilities, so that a class can choose another width. */
+@layer components {
+  .mantine-Alert-message,
+  p.mantine-Text-root {
+    @apply max-w-text;
+  }
 }
 
 @layer base {

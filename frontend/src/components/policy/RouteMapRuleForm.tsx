@@ -76,11 +76,11 @@ export default function RouteMapRuleForm({ kind, list, rule, rules, onClose }: P
     >
       {(submitted) => (
         <Stack gap="sm">
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Rule number"
               inputMode="numeric"
-              disabled={!!rule}
+              locked={!!rule}
               value={numberInput}
               onChange={setNumberInput}
               error={!rule && ruleNumberError(numberInput, rules, 65535)}
@@ -101,7 +101,7 @@ export default function RouteMapRuleForm({ kind, list, rule, rules, onClose }: P
 
           <Fieldset legend="Match routes with">
             <Stack gap="xs">
-              <SimpleGrid cols={2} spacing="xs">
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                 <SuggestField
                   label="IPv4 prefix list"
                   placeholder="any"
@@ -179,7 +179,7 @@ export default function RouteMapRuleForm({ kind, list, rule, rules, onClose }: P
           <RouteMapMatchGroups {...form} names={names} />
 
           <Fieldset legend="Change the route">
-            <SimpleGrid cols={2} spacing="xs">
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <TextField
                 label="Set metric"
                 placeholder="unchanged"
@@ -251,7 +251,7 @@ export default function RouteMapRuleForm({ kind, list, rule, rules, onClose }: P
 
           <OptionalFieldset legend="After a match" empty={!call && !goto && !next && !continueWith}>
             <Stack gap="xs">
-              <SimpleGrid cols={2} spacing="xs">
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                 <SuggestField
                   label="Also check route map"
                   placeholder="none"

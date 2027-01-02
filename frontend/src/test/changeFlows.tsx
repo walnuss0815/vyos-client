@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import type { ComponentType } from 'react'
@@ -46,7 +46,8 @@ export const changeFlows: [string, ComponentType | null, () => Promise<void>][] 
     null,
     async () => {
       useUnsavedCommitStore.setState({ committedChanges: [CHANGE] })
-      await click('Rollback')
+      await click('Roll back')
+      await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Roll back' }))
     },
   ],
   [

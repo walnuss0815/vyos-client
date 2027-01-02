@@ -1,4 +1,4 @@
-import { Fieldset, Stack, Text } from '@mantine/core'
+import { Fieldset, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { useOps } from '../../hooks/useOps'
 import type { AccelInterface } from '../../lib/accelInterfaceForm'
@@ -82,7 +82,7 @@ export default function AccelPppStartForm({ kind, name, onClose }: AccelPppStart
                 onChange={(name) => interfaceForm.update('name', name)}
                 error={
                   (submitted && !iface.name.trim() && 'Enter an interface.') ||
-                  (/\s/.test(iface.name.trim()) && "Can't contain spaces.")
+                  (/\s/.test(iface.name.trim()) && 'Leave out the spaces.')
                 }
                 hint="Where the clients are connected."
               />
@@ -156,10 +156,6 @@ export default function AccelPppStartForm({ kind, name, onClose }: AccelPppStart
                 </Stack>
               )}
             </Fieldset>
-            <Text size="xs" c="dimmed">
-              You find all other settings, more {isIpoe ? 'devices' : 'users'} and pools on the page afterwards, also
-              before you commit.
-            </Text>
           </Stack>
         )
       }}

@@ -1,7 +1,8 @@
 import { SimpleGrid, Text } from '@mantine/core'
 import type { TypeFieldsProps } from '../../components/interfaces/InterfaceForm'
 import InterfaceOptionFields from '../../components/interfaces/InterfaceOptionFields'
-import { TunnelStateNote, UnencryptedIntro } from '../../components/interfaces/TunnelNotes'
+import { AreaHelp } from '../../components/AreaLayout'
+import { TunnelStateNote, UnencryptedWarning } from '../../components/interfaces/TunnelNotes'
 import { typeFields } from '../../components/interfaces/typeFields'
 import VirtualInterfaces, { type VirtualInterfaceType } from '../../components/interfaces/VirtualInterfaces'
 import SelectField from '../../components/SelectField'
@@ -33,10 +34,8 @@ const L2TPV3: VirtualInterfaceType<L2tpv3Values> = {
 export default function L2tpv3Page() {
   return (
     <>
-      <UnencryptedIntro>
-        L2TPv3 connects two networks as if with a long cable, also to routers of other vendors. Add the interface to a
-        bridge for that.
-      </UnencryptedIntro>
+      <AreaHelp text="L2TPv3 connects two networks as if with a long cable, also to routers of other vendors. Add the interface to a bridge for that." />
+      <UnencryptedWarning />
       <VirtualInterfaces
         type={L2TPV3}
         columns={[
@@ -63,7 +62,7 @@ function L2tpv3Fields(props: Props) {
 
   return (
     <>
-      <SimpleGrid cols={2} spacing="xs">
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <SuggestField
           label="Local address"
           required
@@ -109,7 +108,7 @@ function L2tpv3Fields(props: Props) {
         The other side needs the same numbers and ports the other way round: what is “own” here belongs to “the other side”
         there.
       </Text>
-      <SimpleGrid cols={2} spacing="xs">
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <SelectField
           label="Packets on the way"
           options={['udp', 'ip']}

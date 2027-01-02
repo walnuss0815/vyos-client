@@ -141,6 +141,7 @@ describe('IGMP proxy', () => {
     renderWithProviders(<IgmpProxyPage />)
     await screen.findByRole('group', { name: 'IGMP proxy' })
     await click('Switch on IGMP proxy')
+    expect(screen.getByText(/^If your firewall blocks by default, add rules that accept: the protocol igmp/)).toBeInTheDocument()
     const entry = (n: number) => within(screen.getByRole('group', { name: `interface ${n}` }))
     await fill(entry(1).getByRole('combobox', { name: 'Interface' }), 'eth0')
     await userEvent.selectOptions(entry(1).getByRole('combobox', { name: 'Side' }), '')

@@ -99,7 +99,7 @@ describe('SshPage', () => {
     await click('Show blocked addresses')
     expect(await screen.findByText('Failed to load the blocked addresses.')).toBeInTheDocument()
     server.use(http.get('/api/service/ssh/blocked', () => HttpResponse.json({ addresses: [] })))
-    await click('Show blocked addresses')
+    await click('Try again')
     expect(await screen.findByText('No address is blocked now.')).toBeInTheDocument()
   })
 

@@ -1,14 +1,22 @@
-import { Button } from '@mantine/core'
+import { Badge, Button } from '@mantine/core'
 import { useState, type ReactNode } from 'react'
 import type { Queued } from '../lib/queuedRows'
+import { AreaAction } from './AreaLayout'
 import DataTable, { type Column } from './DataTable'
 import DeleteAction from './DeleteAction'
+import DisableAction from './DisableAction'
 import RowAction from './RowAction'
 import Section from './Section'
 
 interface EntryListProps<T> {
-  title: string
+  /** Left out if it is all there is on the page: then there is no section, and
+   * the add button is in the header of the area. */
+  title?: string
+  /** Of the section. A page without one has AreaHelp. */
   help?: string
+  /** Whether it is the only list of the page, next to something else such as
+   * settings. Puts the add button into the header of the area. */
+  main?: boolean
   /** What one row is, such as "IPv4 pool". */
   noun: string
   /** Such as "summaries", if it isn't the noun with an "s". */
@@ -23,10 +31,18 @@ interface EntryListProps<T> {
   actions?: (row: Queued<T>) => ReactNode
   /** What stops working without the row. */
   warning?: (row: T) => string | undefined
-  /** Whether `warning` still waits for data. */
+  /** For rows that can be disabled: adds the badge and the button for it. */
+  isDisabled?: (row: T) => boolean
+  /** What stops working while the row is disabled. Asks first. */
+  disableWarning?: (row: T) => string | undefined
+  /** The option that disables a row, if it isn't `disable`. */
+  disableOption?: string
+  /** Whether `warning` or `disableWarning` still waits for data. */
   loading?: boolean
   /** See DeleteAction. */
   emptyParent?: (row: Queued<T>) => string[] | undefined
+  /** Instead of "No IPv4 pools yet.", if the list matters. */
+  empty?: string
   /** The EntryDrawer to add or edit a row. */
   form: (entry: T | undefined, onClose: () => void) => ReactNode
 }
@@ -35,6 +51,7 @@ interface EntryListProps<T> {
 export default function EntryList<T extends { name: string }>({
   title,
   help,
+  main = !title,
   noun,
   plural = `${noun}s`,
   area,
@@ -44,19 +61,30 @@ export default function EntryList<T extends { name: string }>({
   badges,
   actions,
   warning,
+  isDisabled,
+  disableWarning,
+  disableOption,
   loading,
   emptyParent,
+  empty = `No ${plural} yet.`,
   form,
 }: EntryListProps<T>) {
   const [open, setOpen] = useState<{ entry?: T }>()
 
-  return (
-    <Section title={title} help={help} action={<Button onClick={() => setOpen({})}>Add {noun}</Button>}>
+  const addButton = <Button onClick={() => setOpen({})}>Add {noun}</Button>
+  const list = (
+    <>
+      {main && <AreaAction>{addButton}</AreaAction>}
       <DataTable
         rows={rows}
         rowKey={(row) => row.name}
         columns={columns}
-        badges={badges}
+        badges={(row) => (
+          <>
+            {isDisabled?.(row) && <Badge color="gray">Disabled</Badge>}
+            {badges?.(row)}
+          </>
+        )}
         actions={(row) => {
           const target = [area, noun, row.name].filter(Boolean).join(' ')
           return (
@@ -64,6 +92,16 @@ export default function EntryList<T extends { name: string }>({
               {actions?.(row)}
               {row.queued !== 'deleted' && (
                 <RowAction kind="edit" target={target} onClick={() => setOpen({ entry: row })} />
+              )}
+              {isDisabled && (
+                <DisableAction
+                  row={{ disabled: isDisabled(row), queued: row.queued }}
+                  path={path(row.name)}
+                  option={disableOption}
+                  target={target}
+                  warning={disableWarning?.(row)}
+                  locked={loading}
+                />
               )}
               <DeleteAction
                 row={row}
@@ -76,9 +114,16 @@ export default function EntryList<T extends { name: string }>({
             </>
           )
         }}
-        empty={`No ${plural} yet.`}
+        empty={empty}
+        emptyAction={addButton}
       />
       {open && form(open.entry, () => setOpen(undefined))}
+    </>
+  )
+  if (!title) return list
+  return (
+    <Section title={title} help={help} action={!main && addButton}>
+      {list}
     </Section>
   )
 }

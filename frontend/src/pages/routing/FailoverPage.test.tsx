@@ -150,7 +150,7 @@ it('checks the input and warns about what VyOS accepts but does not use', async 
 it('changes a route without touching anything else', async () => {
   renderWithProviders(<FailoverPage />)
   await userEvent.click(await screen.findByRole('button', { name: 'Edit failover route 10.70.0.0/16' }))
-  expect(gateway(1).getByRole('textbox', { name: 'Address' })).toBeDisabled()
+  expect(gateway(1).getByRole('textbox', { name: 'Address' })).toHaveAttribute('readonly')
   expect(await screen.findByRole('checkbox', { name: 'Also add static routes to 10.70.0.1' })).not.toBeChecked()
   await userEvent.selectOptions(gateway(1).getByRole('combobox', { name: 'Check with' }), 'arp')
   await click('Queue changes')

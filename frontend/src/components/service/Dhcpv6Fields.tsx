@@ -92,11 +92,11 @@ export function SubnetFields({
 
   return (
     <>
-      <SimpleGrid cols={2} spacing="xs">
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <TextField
           label="Subnet"
           required={isNew}
-          disabled={!isNew}
+          locked={!isNew}
           data-autofocus={isNew && autoFocus ? true : undefined}
           placeholder="2001:db8::/64"
           value={subnet}

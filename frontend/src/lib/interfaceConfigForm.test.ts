@@ -37,7 +37,7 @@ describe('VLANs in VLANs', () => {
 
   it('checks the whole number', () => {
     const vlans = [{ parent: 'eth1', id: '4000.5', type: 'vif-c' as const }]
-    expect(vlanIdError('5', inner, 'eth1', vlans)).toBe('VLAN 4000.5 already exists.')
+    expect(vlanIdError('5', inner, 'eth1', vlans)).toBe('VLAN 4000.5 already exists. Enter another one.')
     expect(vlanIdError('5', vlanFormat.blank, 'eth1', vlans)).toBeUndefined()
     expect(vlanIdError('4000', inner, 'bond10', [])).toMatch(/bond10\.4000\.4000 is longer/)
   })

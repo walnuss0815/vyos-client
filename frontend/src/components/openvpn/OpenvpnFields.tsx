@@ -164,7 +164,7 @@ export function OpenvpnFields(props: Props) {
               }
             />
           )}
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             {shows('localPort') && (
               <TextField
                 label="Port"
@@ -225,7 +225,7 @@ export function OpenvpnFields(props: Props) {
               )}
               {isSite && usesSharedSecret(values) ? <SharedSecretFields {...props} /> : <CertificateFields {...props} />}
               {(shows('username') || shows('password')) && (
-                <SimpleGrid cols={2} spacing="xs">
+                <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                   <SecretField
                     label="User name"
                     readable
@@ -254,7 +254,7 @@ export function OpenvpnFields(props: Props) {
           </Fieldset>
 
           {shows('pushRoutes') && <ReachableFields {...props} />}
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <VrfField
               value={values.vrf}
               onChange={(vrf) => update({ vrf })}
@@ -285,7 +285,7 @@ function TunnelEnds(props: Props) {
   const field = useOpenvpnFields(props)
   const isTap = props.values.deviceType === 'tap'
   return (
-    <SimpleGrid cols={2} spacing="xs">
+    <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
       <ListField
         label="Own address in the tunnel"
         required
@@ -334,7 +334,7 @@ function CertificateFields(props: Props) {
         </Anchor>{' '}
         first.
       </Text>
-      <SimpleGrid cols={2} spacing="xs">
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <SelectField
           label="Certificate"
           required={mode !== 'client'}
@@ -411,7 +411,7 @@ function SharedSecretFields(props: Props) {
         Better use certificates. With a shared secret, whoever gets hold of the key can also read all traffic that was
         recorded before (no forward secrecy). VyOS and OpenVPN will remove this kind.
       </Alert>
-      <SimpleGrid cols={2} spacing="xs">
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <SelectField
           label="Shared secret"
           required
@@ -465,7 +465,7 @@ function ReachableFields(props: Props) {
           blank={() => ({ network: '', metric: '' })}
         >
           {(route, change, isAdded) => (
-            <SimpleGrid cols={2} spacing="xs">
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <TextField
                 label="Network"
                 required
@@ -500,7 +500,7 @@ function ReachableFields(props: Props) {
               VyOS only sends these networks if the clients also have an IPv4 network.
             </Alert>
           )}
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <ListField
             label="DNS servers"
             placeholder="those of the client"
@@ -544,7 +544,7 @@ export function OpenvpnOptions(props: Props) {
           empty={isEmpty('topology', 'poolStart', 'poolStop', 'poolMask', 'poolDisabled', 'ipv6PoolBase', 'ipv6PoolDisabled')}
         >
           <Stack gap="xs">
-            <SimpleGrid cols={2} spacing="xs">
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <TextField
                 label="First address"
                 placeholder="automatic"
@@ -621,7 +621,7 @@ export function OpenvpnOptions(props: Props) {
                     show interfaces openvpn {name || 'vtun0'} user NAME mfa qrcode
                   </Text>
                 </Alert>
-                <SimpleGrid cols={2} spacing="xs">
+                <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                   <SelectField
                     label="How the client asks for it"
                     options={['enable', 'disable']}
@@ -666,7 +666,7 @@ export function OpenvpnOptions(props: Props) {
           }
         >
           <Stack gap="xs">
-            <SimpleGrid cols={2} spacing="xs">
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <SelectField
                 label="tls-crypt key"
                 options={openvpnKeys}
@@ -708,7 +708,7 @@ export function OpenvpnOptions(props: Props) {
       )}
 
       <OptionalFieldset legend="Ciphers" empty={isEmpty('dataCiphers', 'hash')}>
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           {shows('dataCiphers') && (
             <ListField
               label="Allowed ciphers"
@@ -742,7 +742,7 @@ export function OpenvpnOptions(props: Props) {
         )}
       >
         <Stack gap="xs">
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             {shows('localHost') && (
               <TextField
                 label="Local address"
@@ -816,7 +816,7 @@ export function OpenvpnOptions(props: Props) {
           )}
           {((shows('bridgeStart') && values.deviceType === 'tap') || !isEmpty(...BRIDGE_ADDRESSES)) && (
             <>
-              <SimpleGrid cols={2} spacing="xs">
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                 <TextField
                   label="First address for clients"
                   placeholder="none"

@@ -63,6 +63,7 @@ export default function WebproxyPage() {
       </Text>
       <ServiceSwitch
         name={NAME}
+        note="The commit takes about half a minute, because the proxy waits that long before it stops."
         path={webproxyPath()}
         service={webproxy}
         start={(onClose) => <ProxyForm config={webproxy} onClose={onClose} />}
@@ -78,11 +79,6 @@ export default function WebproxyPage() {
         )}
         <ProxyForm config={webproxy} />
       </ServiceSwitch>
-      {webproxy.queued === 'deleted' && (
-        <Text size="sm" mt="md">
-          The commit will take about half a minute: the proxy waits that long before it stops.
-        </Text>
-      )}
     </LoadState>
   )
 }
@@ -139,7 +135,7 @@ function ListenFields({ values, update, submitted }: Form) {
                 <SuggestField
                   label="Address"
                   required={isNew}
-                  disabled={!isNew}
+                  locked={!isNew}
                   placeholder="192.168.1.1"
                   suggestions={ownAddresses}
                   value={entry.address}
@@ -147,7 +143,7 @@ function ListenFields({ values, update, submitted }: Form) {
                   error={
                     address
                       ? isTwice
-                        ? 'Already in the list.'
+                        ? 'Already in the list. Enter another one.'
                         : isNew && ipAddressError(address)
                       : submitted && 'Enter an address.'
                   }
@@ -338,7 +334,7 @@ function BlockFields({ values, update }: Form) {
             label="Blocked domains"
             placeholder=".example.com"
             {...field('blockedDomains')}
-            check={(domain) => (/\s/.test(domain) ? "Can't contain spaces." : quotesError(domain))}
+            check={(domain) => (/\s/.test(domain) ? 'Leave out the spaces.' : quotesError(domain))}
             hint="With a dot in front, everything below the domain too. Also works for encrypted websites. The URL filter has more options."
           />
           <ListField
@@ -432,7 +428,7 @@ function CacheFields({ values, update }: Form) {
             label="Never keep pages of"
             placeholder=".example.com"
             {...field('uncachedDomains')}
-            check={(domain) => (/\s/.test(domain) ? "Can't contain spaces." : quotesError(domain))}
+            check={(domain) => (/\s/.test(domain) ? 'Leave out the spaces.' : quotesError(domain))}
             hint="With a dot in front, everything below the domain too."
           />
         </SimpleGrid>
@@ -467,7 +463,7 @@ function PeerFields({ values, update, submitted, saved }: Form & { saved: CacheP
                 isNew={isNew}
                 submitted={submitted}
                 placeholder="head-office"
-                check={(name) => /[\s'"]/.test(name) && "Can't contain spaces or quotes."}
+                check={(name) => /[\s'"]/.test(name) && 'Leave out spaces and quotes.'}
               />
               <TextField
                 label="Address"
@@ -478,7 +474,7 @@ function PeerFields({ values, update, submitted, saved }: Form & { saved: CacheP
                 error={
                   targetError(peer.address) ??
                   (peerAddressTwice(peer, peers)
-                    ? 'Already in the list. The proxy would not start.'
+                    ? 'Already in the list. Enter another one, or the proxy does not start.'
                     : submitted && !peer.address.trim() && 'Enter an address.')
                 }
               />

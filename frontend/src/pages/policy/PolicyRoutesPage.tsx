@@ -149,8 +149,7 @@ function AddPolicyRoute({ policies, onClose }: { policies: Queued<PolicyRoute>[]
             </Stack>
           </Fieldset>
           <Text size="xs" c="dimmed">
-            You add its rules on the page of the policy, also before you commit it. If your devices also have IPv6, they
-            need a second policy for it: otherwise that traffic keeps the normal route.
+            If your devices also have IPv6, they need a second policy for it: otherwise that traffic keeps the normal route.
           </Text>
         </Stack>
       )}

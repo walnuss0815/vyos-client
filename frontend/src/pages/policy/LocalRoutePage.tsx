@@ -153,7 +153,7 @@ function RuleForm({ family, rule, rules, onClose }: RuleFormProps) {
           <TextField
             label="Rule number"
             inputMode="numeric"
-            disabled={!!rule}
+            locked={!!rule}
             value={ruleNumber}
             onChange={setRuleNumber}
             error={!rule && ruleNumberError(ruleNumber, rules, 32765)}
@@ -176,7 +176,7 @@ function RuleForm({ family, rule, rules, onClose }: RuleFormProps) {
                 {...field('destinationAddresses')}
                 check={addressError}
               />
-              <SimpleGrid cols={2} spacing="xs">
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                 <TextField
                   label="Source port"
                   inputMode="numeric"
@@ -206,7 +206,7 @@ function RuleForm({ family, rule, rules, onClose }: RuleFormProps) {
           </Fieldset>
 
           <Fieldset legend="Route with">
-            <SimpleGrid cols={2} spacing="xs">
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <SuggestField
                 label="Routing table"
                 placeholder="100"

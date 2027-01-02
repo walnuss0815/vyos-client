@@ -124,8 +124,8 @@ describe('portListError', () => {
 describe('descriptionError', () => {
   it('accepts up to 255 bytes', () => {
     expect(descriptionError('x'.repeat(255))).toBeUndefined()
-    expect(descriptionError('x'.repeat(256))).toMatch(/too long/i)
-    expect(descriptionError('ü'.repeat(128))).toMatch(/too long/i)
+    expect(descriptionError('x'.repeat(256))).toMatch(/^Enter at most/)
+    expect(descriptionError('ü'.repeat(128))).toMatch(/^Enter at most/)
   })
 
   it('rejects a single quote', () => {
@@ -151,7 +151,7 @@ describe('hostAddressError', () => {
 it('checks the name of a new entry', () => {
   const rows = [{ name: 'A' }, { name: 'B', queued: 'deleted' as const }]
   expect(newNameError(' ', rows)).toBe('Enter a name.')
-  expect(newNameError('A', rows)).toBe('A already exists.')
+  expect(newNameError('A', rows)).toBe('A already exists. Enter another one.')
   expect(newNameError('B', rows)).toMatch(/commit the deletion of B/i)
   expect(newNameError('C', rows)).toBeUndefined()
 })

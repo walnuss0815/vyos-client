@@ -125,7 +125,7 @@ function HubsField({ values, update, submitted }: FormState<DmvpnTunnel>) {
 
   function addressError(address: string) {
     if (!address) return submitted && 'Enter the address of the hub in the tunnel.'
-    if (hubs.filter((hub) => hub.address.trim() === address).length > 1) return 'Already in the list.'
+    if (hubs.filter((hub) => hub.address.trim() === address).length > 1) return 'Already in the list. Enter another one.'
     return address === 'dynamic' ? undefined : ipAddressError(address, 'IPv4')
   }
 
@@ -250,7 +250,7 @@ function OptionFields(form: FormState<DmvpnTunnel>) {
 
   function addressError(address: string) {
     if (!address) return submitted && 'Enter an address.'
-    if (mappings.filter((other) => other.address.trim() === address).length > 1) return 'Already in the list.'
+    if (mappings.filter((other) => other.address.trim() === address).length > 1) return 'Already in the list. Enter another one.'
     return ipAddressError(address, 'IPv4')
   }
 
@@ -287,7 +287,7 @@ function OptionFields(form: FormState<DmvpnTunnel>) {
               <TextField
                 label="Address in the tunnel"
                 required={isNew}
-                disabled={!isNew}
+                locked={!isNew}
                 placeholder="10.99.0.7"
                 value={mapping.address}
                 onChange={(address) => change({ address })}

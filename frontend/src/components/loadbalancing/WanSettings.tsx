@@ -45,7 +45,7 @@ export default function WanSettings({ settings }: { settings: QueuedNode<Setting
               label="Script"
               placeholder="/config/scripts/wan-changed.sh"
               {...field('hook')}
-              error={/\s/.test(form.values.hook.trim()) && "Can't contain spaces."}
+              error={/\s/.test(form.values.hook.trim()) && 'Leave out the spaces.'}
               hint="Runs when an interface fails or works again. The file has to exist on the router and be executable."
             />
           </Stack>

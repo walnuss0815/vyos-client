@@ -319,7 +319,7 @@ the time left and a button such as **Stop the reboot**. Use it if you can still
 reach everything: the parts that were applied stay active, unsaved, and your
 changes stay queued. If you have lost access, wait, and the router undoes them.
 
-Until you save, the bar shows what is committed but not saved. **Rollback**
+Until you save, the bar shows what is committed but not saved. **Roll back**
 goes back to the last saved configuration, always with Safe apply. The bar
 only knows commits from this app and browser. For others, use "Save now" and
 "Rollback" under System > Power.

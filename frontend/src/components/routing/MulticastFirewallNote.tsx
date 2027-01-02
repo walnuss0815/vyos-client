@@ -1,4 +1,4 @@
-import { Alert, Anchor } from '@mantine/core'
+import { Anchor, Text } from '@mantine/core'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
@@ -10,7 +10,7 @@ interface MulticastFirewallNoteProps {
   children: ReactNode
 }
 
-/** Which rules a firewall needs that blocks by default. */
+/** Which rules a firewall needs that blocks by default. A step of switching it on. */
 export default function MulticastFirewallNote({ ipv6, protocols, children }: MulticastFirewallNoteProps) {
   const ruleset = (chain: string) => (
     <Anchor component={Link} to={`/firewall/rulesets/${ipv6 ? 'ipv6' : 'ipv4'}/base/${chain}`} inherit>
@@ -18,9 +18,9 @@ export default function MulticastFirewallNote({ ipv6, protocols, children }: Mul
     </Anchor>
   )
   return (
-    <Alert color="blue" py="xs" mb="md">
+    <Text size="sm">
       If your firewall blocks by default, add rules that accept: {protocols} in {ruleset('input')}, and UDP to{' '}
       {ipv6 ? 'ff00::/8' : '224.0.0.0/4'} in {ruleset('forward')}. With zones, add them to the rulesets {children}.
-    </Alert>
+    </Text>
   )
 }

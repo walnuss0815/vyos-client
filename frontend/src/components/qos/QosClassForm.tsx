@@ -69,7 +69,7 @@ export default function QosClassForm({ policy, entry, classes, matchGroups, isCh
           <TextField
             label="Class number"
             required={!entry}
-            disabled={!!entry}
+            locked={!!entry}
             data-autofocus={entry ? undefined : true}
             inputMode="numeric"
             value={values.number}

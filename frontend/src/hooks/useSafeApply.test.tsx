@@ -179,7 +179,7 @@ describe('one confirm window at a time', () => {
     openWindow()
 
     expect(screen.getByText(WAITING)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Rollback' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Roll back' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Save configuration' })).toBeDisabled()
   })
 

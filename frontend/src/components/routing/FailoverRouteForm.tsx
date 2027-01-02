@@ -103,7 +103,7 @@ export default function FailoverRouteForm({
       {(submitted) => (
         <Stack gap="sm">
           {(isDefault || client) && (
-            <Alert color="yellow" py="xs">
+            <Alert color="red" py="xs">
               {isDefault
                 ? 'This is the default route. If its checks fail, the router can lose its internet access, and you can lose access to this app. '
                 : `This route leads to your own device (${client}). If its checks fail, you can lose access to this app. `}
@@ -115,7 +115,7 @@ export default function FailoverRouteForm({
             label="Destination"
             required={!route}
             data-autofocus={route ? undefined : true}
-            disabled={!!route}
+            locked={!!route}
             placeholder="198.51.100.0/24"
             value={destinationInput}
             onChange={setDestination}
@@ -243,7 +243,7 @@ function GatewayFields({ gateway, update, isNew, submitted, gateways, dhcpInterf
           options={['dhcp-interface']}
           labels={{ 'dhcp-interface': 'From DHCP' }}
           empty="Fixed address"
-          disabled={!isNew}
+          locked={!isNew}
           value={usesDhcp ? source : ''}
           onChange={(value) => update({ source: (value || 'next-hop') as GatewaySource, via: '', interface: '' })}
         />
@@ -259,7 +259,7 @@ function GatewayFields({ gateway, update, isNew, submitted, gateways, dhcpInterf
           <SuggestField
             label="Interface with DHCP"
             required={isNew}
-            disabled={!isNew}
+            locked={!isNew}
             placeholder="eth0"
             suggestions={dhcpInterfaces ?? interfaceNames}
             {...field('via')}
@@ -270,7 +270,7 @@ function GatewayFields({ gateway, update, isNew, submitted, gateways, dhcpInterf
             <TextField
               label="Address"
               required={isNew}
-              disabled={!isNew}
+              locked={!isNew}
               placeholder="192.0.2.1"
               {...field('via')}
               error={viaError()}

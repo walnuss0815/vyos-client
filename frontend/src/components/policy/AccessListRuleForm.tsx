@@ -58,11 +58,11 @@ export default function AccessListRuleForm({
     >
       {(submitted) => (
         <Stack gap="sm">
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Rule number"
               inputMode="numeric"
-              disabled={!!rule}
+              locked={!!rule}
               value={numberInput}
               onChange={setNumberInput}
               error={!rule && ruleNumberError(numberInput, rules, 65535)}
@@ -187,7 +187,7 @@ function EndFields({ legend, ipv6 = false, netmask = false, extended, end, onCha
           </>
         )}
         {end.kind === 'network' && !ipv6 && (
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label={netmask ? 'Netmask' : 'Network'}
               required

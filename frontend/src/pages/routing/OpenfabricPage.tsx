@@ -73,10 +73,12 @@ export default function OpenfabricPage() {
       : `${name} is in domain ${other.domain} already.`
   }
 
+  const addButton = <Button onClick={() => setForm({})}>Add domain</Button>
+
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load the OpenFabric configuration.">
       <Text size="sm" mb="md">
-        A variant of IS-IS for data centres, where each switch at the racks (leaf) is connected to all central ones
+        A variant of IS-IS for data centers, where each switch at the racks (leaf) is connected to all central ones
         (spine). A home network doesn&apos;t need it.
       </Text>
       {openfabric.enabled && <CommitProblems problems={problems} />}
@@ -106,7 +108,7 @@ export default function OpenfabricPage() {
           <Section
             title="Domains"
             help="Usually one is enough. Each has its own interfaces, and exchanges nothing with the others. OpenFabric speaks directly over Ethernet, not over IP, so it needs no rule in the firewall."
-            action={<Button onClick={() => setForm({})}>Add domain</Button>}
+            action={addButton}
           >
             <EntryCards
               entries={domains}
@@ -159,6 +161,7 @@ export default function OpenfabricPage() {
                 />
               )}
               empty="No domains yet."
+              emptyAction={addButton}
             />
           </Section>
           <Section title="Settings">

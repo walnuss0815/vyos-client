@@ -18,7 +18,7 @@ function Harness({ failing, working }: { failing: () => Promise<string>; working
 }
 
 describe('LoadError', () => {
-  it('refetches only the failed queries and is disabled meanwhile', async () => {
+  it('refetches only the failed queries and keeps the focus meanwhile', async () => {
     const user = userEvent.setup()
     let finish: (value: string) => void = () => {}
     const failing = vi
@@ -34,7 +34,7 @@ describe('LoadError', () => {
     expect(button).toBeEnabled()
 
     await user.click(button)
-    await waitFor(() => expect(button).toBeDisabled())
+    await waitFor(() => expect(button).toHaveAttribute('aria-disabled', 'true'))
     finish('new')
 
     expect(await screen.findByText('new')).toBeInTheDocument()

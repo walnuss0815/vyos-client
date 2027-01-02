@@ -77,7 +77,7 @@ describe('BroadcastRelayPage', () => {
     await click('Add relay')
     expect(field('Number')).toHaveValue('11')
     await fill(field('Number'), '2')
-    expect(field('Number')).toHaveAccessibleDescription('2 already exists.')
+    expect(field('Number')).toHaveAccessibleDescription('2 already exists. Enter another one.')
     await fill(field('Number'), '100')
     expect(field('Number')).toHaveAccessibleDescription('Enter a number from 1 to 99.')
   })

@@ -80,7 +80,7 @@ function RestartNote({ root, before, after }: { root: string[]; before: BgpSetti
   const isAll = restartsAllSessions(before, after)
   if (!isAll && neighbors.length === 0) return null
   return (
-    <Alert color="yellow" py="xs">
+    <Alert color="red" py="xs">
       {isAll && after.shutdown && !before.shutdown
         ? `The commit ends all sessions, and the routes from the neighbors are gone${advice}`
         : `The commit restarts ${isAll ? 'all sessions' : `the sessions with neighbors ${neighbors.join(' and ')}`}. The routes from ${isAll ? 'the neighbors' : 'them'} are gone until the sessions are up again${advice}`}
@@ -731,7 +731,7 @@ function DistanceFields({ label, isIpv6, values, needsAll, submitted, onChange }
         blank={() => ({ prefix: '', distance: '' })}
       >
         {(entry, change, isNew) => (
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <EntryNameField
               label="Address or network"
               names={values.prefixes.map(({ prefix }) => prefix)}
@@ -941,7 +941,7 @@ function BmpTargetFields({ target, change, isNew, names, submitted, hasField }: 
           isNew={isNew}
           submitted={submitted}
           placeholder="collector"
-          check={(name) => /\s/.test(name) && "Can't contain spaces."}
+          check={(name) => /\s/.test(name) && 'Leave out the spaces.'}
         />
         <TextField
           label="Address"

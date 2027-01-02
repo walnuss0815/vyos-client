@@ -199,13 +199,13 @@ function KeyPairForm<K extends PKIKeyPair>({ kind, pair, pairs, onClose }: KeyPa
             label="Name"
             required={!pair}
             data-autofocus={pair ? undefined : true}
-            disabled={!!pair}
+            locked={!!pair}
             value={nameInput}
             onChange={setNameInput}
             error={
               !pair &&
               (submitted || name) &&
-              (newNameError(name, pairs) ?? (/\s/.test(name) ? "Can't contain spaces." : undefined))
+              (newNameError(name, pairs) ?? (/\s/.test(name) ? 'Leave out the spaces.' : undefined))
             }
           />
           <div>
@@ -307,7 +307,7 @@ function DHForm({ dh, entries, onClose }: DHFormProps) {
             label="Name"
             required={!dh}
             data-autofocus={dh ? undefined : true}
-            disabled={!!dh}
+            locked={!!dh}
             value={nameInput}
             onChange={setNameInput}
             error={!dh && (submitted || name) && (newNameError(name, entries) ?? pkiNameError(name))}

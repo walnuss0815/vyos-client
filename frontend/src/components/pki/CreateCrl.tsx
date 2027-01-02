@@ -1,4 +1,4 @@
-import { Alert, Button, Stack, Text } from '@mantine/core'
+import { Alert, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import { usePKIExpiry } from '../../hooks/usePKIExpiry'
 import { requestErrorText } from '../../lib/api'
@@ -7,6 +7,7 @@ import { pkiCAPath } from '../../lib/pkiParse'
 import { startsWith, type Queued } from '../../lib/queuedRows'
 import { createRevocationList, type GeneratedCrl } from '../../lib/vyosApi'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import BusyButton from '../BusyButton'
 import LoadError from '../LoadError'
 
 interface CreateCrlProps {
@@ -44,15 +45,18 @@ export default function CreateCrl({ ca, busy, onBusy, onCreated }: CreateCrlProp
   return (
     <Stack gap={4} align="flex-start">
       {isError && <LoadError>Failed to load which CAs can sign.</LoadError>}
-      <Button
+      <BusyButton
         variant="default"
         size="xs"
         loading={busy}
-        disabled={!entry || !!problem || state.done}
-        onClick={() => void create()}
+        disabled={!entry || !!problem}
+        // Unlike `disabled`, this keeps the focus on the button.
+        data-disabled={state.done}
+        aria-disabled={state.done}
+        onClick={state.done ? undefined : () => void create()}
       >
         Create from revoked certificates
-      </Button>
+      </BusyButton>
       <Text size="xs" c="dimmed" role={state.done ? 'status' : undefined}>
         {state.done
           ? 'Created. It replaces the older one of this CA.'

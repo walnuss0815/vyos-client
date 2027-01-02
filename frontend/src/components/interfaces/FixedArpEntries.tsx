@@ -54,11 +54,13 @@ interface FixedArpEntriesProps {
 
 /** The ARP entries from the configuration. */
 export default function FixedArpEntries({ entries, isMissing, onOpen }: FixedArpEntriesProps) {
+  const addButton = <Button onClick={() => onOpen({})}>Add fixed entry</Button>
+
   return (
     <Section
       title="Fixed ARP entries"
       help="Tells the router the MAC address of a device, so that it doesn't have to ask: for Wake-on-LAN from other networks, and for devices that don't answer ARP. VyOS has this only for IPv4."
-      action={<Button onClick={() => onOpen({})}>Add fixed entry</Button>}
+      action={addButton}
     >
       <DataTable
         rows={entries}
@@ -74,6 +76,7 @@ export default function FixedArpEntries({ entries, isMissing, onOpen }: FixedArp
           </>
         )}
         empty="No fixed ARP entries yet."
+        emptyAction={addButton}
       />
     </Section>
   )
@@ -111,6 +114,7 @@ export function FixedArpForm({ entry, suggested = BLANK_ARP_ENTRY, entries, acce
     <FormDrawer
       title={entry ? `Edit ${targetOf(entry)}` : 'Add fixed ARP entry'}
       dirty={JSON.stringify(values) !== JSON.stringify(entry ?? suggested)}
+      danger
       warning={ops.length > 0 && arpWarning(address, access)}
       onSubmit={() => queueChanges(ops, { kind: entry ? 'changed' : 'new', text: targetOf(values) })}
       onClose={onClose}
@@ -121,7 +125,7 @@ export function FixedArpForm({ entry, suggested = BLANK_ARP_ENTRY, entries, acce
             <TextField
               label="Address"
               required={!entry}
-              disabled={!!entry}
+              locked={!!entry}
               data-autofocus={entry ? undefined : true}
               placeholder="192.168.1.10"
               {...field('address')}
@@ -130,7 +134,7 @@ export function FixedArpForm({ entry, suggested = BLANK_ARP_ENTRY, entries, acce
             <SuggestField
               label="Interface"
               required={!entry}
-              disabled={!!entry}
+              locked={!!entry}
               placeholder="eth1"
               suggestions={interfaceNames}
               {...field('interface')}

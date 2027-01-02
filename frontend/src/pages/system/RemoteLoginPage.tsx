@@ -1,4 +1,4 @@
-import { Alert, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, SimpleGrid, Stack } from '@mantine/core'
 import CheckField from '../../components/CheckField'
 import CommitProblems from '../../components/CommitProblems'
 import EntriesField from '../../components/EntriesField'
@@ -36,10 +36,6 @@ export default function RemoteLoginPage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load system configuration.">
-      <Text size="sm" c="dimmed" mb="md">
-        A server that checks who can sign in with SSH and at the console, so that not every router needs all users.
-        These users can&apos;t sign in to this app: it only knows those at System &gt; Users.
-      </Text>
       <CommitProblems
         problems={radius.enabled && tacacs.enabled ? ['VyOS uses either RADIUS or TACACS+. Remove one of them.'] : []}
       />
@@ -60,6 +56,7 @@ function RemoteLoginSwitch({ kind, login }: RemoteLoginProps) {
   return (
     <ServiceSwitch
       name={NAMES[kind]}
+      help="A server checks who can sign in with SSH and at the console. Its users can't sign in to this app, which only knows those at System > Users."
       path={loginPath(kind)}
       service={login}
       start={(onClose) => <RemoteLoginForm kind={kind} login={login} onClose={onClose} />}

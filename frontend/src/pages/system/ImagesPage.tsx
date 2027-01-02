@@ -73,7 +73,7 @@ export default function ImagesPage() {
                       await setDefaultSystemImage(image.name)
                       await refresh()
                     }}
-                    trigger={(props) => <RowAction kind="default" target={`boot image ${image.name}`} {...props} />}
+                    trigger={(props) => <RowAction kind="default" label="Set as default boot" target={`image ${image.name}`} {...props} />}
                   >
                     The router starts this image from the next reboot on. Each image has its own saved configuration,
                     so an older image can start with older settings and passwords.
@@ -137,6 +137,7 @@ function InstallAction({ label = 'Install image', address = '', onInstalled }: I
     <InstantAction
       title="Install image"
       confirmLabel="Install"
+      hasField
       disabled={url.trim() === '' || !acknowledged}
       run={install}
       trigger={(props) => <Button {...props}>{label}</Button>}
@@ -145,6 +146,7 @@ function InstallAction({ label = 'Install image', address = '', onInstalled }: I
         <TextField
           label="Address of the ISO file"
           required
+          data-autofocus
           disabled={installing}
           placeholder="https://example.com/vyos-rolling-latest.iso"
           value={url}

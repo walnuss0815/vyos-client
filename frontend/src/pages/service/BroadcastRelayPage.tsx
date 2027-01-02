@@ -127,11 +127,11 @@ function RelayForm({ relay, relays, onClose }: RelayFormProps) {
     >
       {(submitted) => (
         <Stack gap="sm">
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Number"
               inputMode="numeric"
-              disabled={!!relay}
+              locked={!!relay}
               value={nameInput}
               onChange={setNameInput}
               error={
@@ -154,7 +154,7 @@ function RelayForm({ relay, relays, onClose }: RelayFormProps) {
             error={submitted && values.interfaces.length < 2 && 'Enter at least two interfaces.'}
             hint="Broadcasts from one of them are sent to all others. Every interface needs an IPv4 address."
           />
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="UDP port"
               required

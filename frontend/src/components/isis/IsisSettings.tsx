@@ -110,7 +110,7 @@ function General({ base, vrf, committed, ...form }: Form & { base: string[]; vrf
         hint="Routers in level 1 know their own area, and those in level 2 connect the areas. In a network with one area, use level 2 everywhere. Neighbors need a level in common, and for level 1 the same area."
       />
       {losesLevel && (
-        <Alert color="yellow" py="xs">
+        <Alert color="red" py="xs">
           The neighbors in the other level are lost, and with them their routes. If you reach this app through them, you
           lose access.
         </Alert>
@@ -144,10 +144,10 @@ function DefaultRoutes({ values, update, submitted }: Form) {
                   options={DEFAULT_ROUTE_PLACES}
                   labels={PLACE_NAMES}
                   empty="Choose one"
-                  disabled={!isNew}
+                  locked={!isNew}
                   value={route.place}
                   onChange={(place) => change({ place })}
-                  error={route.place ? isTwice && 'Already in the list.' : submitted && 'Choose one.'}
+                  error={route.place ? isTwice && 'Already in the list. Enter another one.' : submitted && 'Choose one.'}
                 />
                 <TextField
                   label="Metric"

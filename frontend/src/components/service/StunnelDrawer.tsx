@@ -113,7 +113,7 @@ function ConnectionFields({
   return (
     <>
       <Fieldset legend={isServer ? 'Accept encrypted connections on' : 'Accept connections without TLS on'}>
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <SuggestField
             label="Listen address"
             placeholder="all"
@@ -137,7 +137,7 @@ function ConnectionFields({
       </Fieldset>
       {needsTarget(mode, values) && (
         <Fieldset legend={isServer ? 'Pass them on without TLS to' : 'Pass them on encrypted to'}>
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Target address"
               placeholder="this router"
@@ -189,7 +189,7 @@ function ProtocolFields({ values, update, submitted }: Fields) {
     <Fieldset legend={isConnect ? 'Web proxy' : 'Mail server'}>
       <Stack gap="xs">
         {isConnect && (
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Final address"
               required
@@ -208,7 +208,7 @@ function ProtocolFields({ values, update, submitted }: Fields) {
             />
           </SimpleGrid>
         )}
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <SecretField
             label="User name"
             readable
@@ -279,7 +279,7 @@ function SecurityFields({ values, update, submitted, mode }: Fields & { mode: St
       >
         {(key, change, isNew) => (
           <Stack gap="xs">
-            <SimpleGrid cols={2} spacing="xs">
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <EntryNameField
                 names={keys.map((other) => other.name)}
                 value={key.name}

@@ -19,7 +19,7 @@ import DataTable, { type Column } from '../DataTable'
 import DeleteAction from '../DeleteAction'
 import { RenumberButton, RuleLockNotice } from '../RenumberRules'
 import RowAction from '../RowAction'
-import { HitsButton, HitsNote } from '../RuleHits'
+import { HitsButton, NoHitsNote } from '../RuleHits'
 import Section from '../Section'
 import RuleForm from './RuleForm'
 
@@ -203,6 +203,16 @@ export default function RuleList({ rulesetRef, deleted, lockout, describeTarget 
   const shownColumns: Column<FirewallRule>[] = [numberColumn, actionColumn(describeTarget), ...columns]
   if (rulesetHits) shownColumns.push(hitsColumn(rulesetHits))
 
+  const hitsHelp = [
+    'Counted since the last firewall change.',
+    kind === 'custom' && 'They are the sum for everything that uses this ruleset.',
+    committed.hasStatePolicy &&
+      !ruleAbilities(rulesetRef).isRaw &&
+      'Traffic that the connection states in Global Options already accept or drop is not included.',
+  ]
+    .filter(Boolean)
+    .join(' ')
+
   const addButton = (
     <Button disabled={locked} onClick={() => setForm({})}>
       Add rule
@@ -212,15 +222,13 @@ export default function RuleList({ rulesetRef, deleted, lockout, describeTarget 
   return (
     <Section
       title="Rules"
-      help={`They are checked from top to bottom, and ${kind === 'policy' ? 'end with the first match that has an action or a routing table' : 'the first match decides'}. Drag a rule by its handle or use the arrows to move it: it gets a new number.${
-        kind === 'custom' ? ' Its hits are the sum for everything that uses this ruleset.' : ''
-      }`}
+      help={`They are checked from top to bottom, and ${kind === 'policy' ? 'end with the first match that has an action or a routing table' : 'the first match decides'}. Drag a rule by its handle or use the arrows to move it: it gets a new number.`}
       action={
         <Group gap="xs">
-          {canCount && <HitsButton query={hits} disabled={locked} />}
+          {canCount && <HitsButton query={hits} help={hitsHelp} disabled={locked} />}
           {/* Policy routes are neither firewall nor NAT rules. */}
           {kind !== 'policy' && (
-            <RenumberButton lock={lock} rules={`rules of ${name}`} warning={lockout?.renumber} />
+            <RenumberButton lock={lock} rules={`rules of ${name}`} warning={lockout?.renumber} danger />
           )}
           {addButton}
         </Group>
@@ -280,14 +288,7 @@ export default function RuleList({ rulesetRef, deleted, lockout, describeTarget 
         empty={`No rules yet. ${kind === 'policy' ? 'All traffic takes the normal route.' : 'The default action applies to all traffic.'}`}
         emptyAction={addButton}
       />
-      {showsHits && (
-        <HitsNote hits={rulesetHits}>
-          Counted since the last firewall change.
-          {committed.hasStatePolicy &&
-            !ruleAbilities(rulesetRef).isRaw &&
-            ' Traffic that the connection states in Global Options already accept or drop is not included.'}
-        </HitsNote>
-      )}
+      {showsHits && <NoHitsNote hits={rulesetHits} />}
 
       {form && (
         <RuleForm

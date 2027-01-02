@@ -148,7 +148,7 @@ export function losesDefaultRoute({ routes, defaultRouter }: DhcpOptions): boole
 
 /** Any text that VyOS can store. */
 export function textError(input: string): string | undefined {
-  if (input.includes("'")) return "Can't contain a single quote (')."
+  if (input.includes("'")) return "Leave out the single quote (')."
 }
 
 export function bootFileError(input: string): string | undefined {

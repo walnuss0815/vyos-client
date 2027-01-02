@@ -81,11 +81,11 @@ export default function PolicyListRuleForm({
     >
       {(submitted) => (
         <Stack gap="sm">
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Rule number"
               inputMode="numeric"
-              disabled={!!rule}
+              locked={!!rule}
               value={numberInput}
               onChange={setNumberInput}
               error={!rule && ruleNumberError(numberInput, rules, 65535)}
@@ -124,7 +124,7 @@ export default function PolicyListRuleForm({
                 error={(submitted && !values.prefix.trim() && 'Enter a prefix.') || prefixError(values.prefix, ipv6)}
                 hint="Matches only this exact network, unless you allow other lengths below."
               />
-              <SimpleGrid cols={2} spacing="xs">
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                 <TextField
                   label="Shortest length (ge)"
                   inputMode="numeric"

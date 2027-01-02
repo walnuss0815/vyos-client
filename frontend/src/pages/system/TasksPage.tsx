@@ -1,5 +1,6 @@
 import { Alert, Code, Group, Radio, SimpleGrid, Stack } from '@mantine/core'
 import type { Column } from '../../components/DataTable'
+import { AreaHelp } from '../../components/AreaLayout'
 import EntryDrawer from '../../components/EntryDrawer'
 import EntryList from '../../components/EntryList'
 import LoadState from '../../components/LoadState'
@@ -38,13 +39,12 @@ export default function TasksPage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load system configuration.">
+      <AreaHelp text="VyOS doesn't report whether a task was successful. That it was started is in the log of the authorization." />
       <Alert color="yellow" py="xs" mb="md">
         A task runs a program that is already on the router, as root and with full rights. Only enter programs that you
         trust, and that nobody else can change.
       </Alert>
       <EntryList
-        title="Tasks"
-        help="VyOS doesn't report whether a task was successful. That it was started is in the log of the authorization."
         noun="task"
         rows={tasks}
         path={(name) => taskPath(name)}
@@ -101,7 +101,7 @@ function TaskFields({ values, update, submitted, hasField }: FormState<SystemTas
         </Group>
       </Radio.Group>
       {values.schedule === 'interval' ? (
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <TextField
             label="Every"
             required

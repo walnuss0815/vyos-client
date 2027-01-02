@@ -56,7 +56,7 @@ describe('NtpPage', () => {
     await queueDrawer()
     expect(field('Server')).toHaveAccessibleDescription('Enter a name.')
     await fill(field('Server'), '192.0.2.1')
-    expect(field('Server')).toHaveAccessibleDescription('192.0.2.1 already exists.')
+    expect(field('Server')).toHaveAccessibleDescription('192.0.2.1 already exists. Enter another one.')
     await fill(field('Server'), 'time.example.com')
     await check('Encrypted with NTS')
     // VyOS rejects it unless PTP is on for the whole service.
@@ -109,7 +109,7 @@ describe('NtpPage', () => {
     renderWithProviders(<NtpPage />)
     await screen.findByText('192.0.2.1')
     await click('Edit NTP server 0.pool.ntp.org')
-    expect(field('Server')).toBeDisabled()
+    expect(field('Server')).toHaveAttribute('readonly')
     await check('Preferred')
     await queueDrawer()
     await click('Delete NTP server 192.0.2.1')

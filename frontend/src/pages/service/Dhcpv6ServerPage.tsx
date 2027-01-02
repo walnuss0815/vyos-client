@@ -204,7 +204,7 @@ function AddNetwork({ networks, onClose }: { networks: Queued<Dhcpv6Network>[]; 
     >
       {(submitted) => (
         <Stack gap="sm">
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Name"
               required

@@ -10,7 +10,8 @@ import CommitArchivePage from './CommitArchivePage'
 
 const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
 const field = (name: string) => screen.getByRole('textbox', { name })
-const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+// An empty list has its add button twice.
+const click = (name: string) => userEvent.click(screen.getAllByRole('button', { name })[0])
 const choose = (name: string, value: string) => userEvent.selectOptions(screen.getByRole('combobox', { name }), value)
 
 function use(version: string, location?: unknown, more = {}) {

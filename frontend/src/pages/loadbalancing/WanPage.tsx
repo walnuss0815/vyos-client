@@ -105,8 +105,12 @@ export default function WanPage() {
     if (users) return `Still used by ${users}. VyOS rejects the commit until no rule uses the interface.`
   }
 
+  const addInterface = <Button onClick={() => setInterfaceForm({})}>Add WAN interface</Button>
+
+  const addRule = <Button onClick={() => setRuleForm({})}>Add WAN rule</Button>
+
   return (
-    <LoadState loaded={loaded} isError={isError} error="Failed to load load balancing configuration.">
+    <LoadState loaded={loaded} isError={isError} error="Failed to load the load balancing configuration.">
       <Text size="sm" mb="md">
         Spreads connections over several lines, and leaves out those that fail. To use a second line only when the first
         one fails, a{' '}
@@ -143,7 +147,7 @@ export default function WanPage() {
       <Section
         title="Interfaces"
         help="The uplinks. An interface is only used while its health checks succeed."
-        action={<Button onClick={() => setInterfaceForm({})}>Add WAN interface</Button>}
+        action={addInterface}
       >
         <DataTable
           rows={interfaces}
@@ -169,13 +173,14 @@ export default function WanPage() {
             )
           }}
           empty="No WAN interfaces yet."
+          emptyAction={addInterface}
         />
       </Section>
 
       <Section
         title="Rules"
         help="Which traffic is spread over which interfaces. Everything else uses the normal routing table."
-        action={<Button onClick={() => setRuleForm({})}>Add WAN rule</Button>}
+        action={addRule}
       >
         <DataTable
           rows={rules}
@@ -200,6 +205,7 @@ export default function WanPage() {
             )
           }}
           empty="No WAN rules yet."
+          emptyAction={addRule}
         />
       </Section>
 

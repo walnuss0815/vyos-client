@@ -28,7 +28,7 @@ export default function DeviceDialog({ name, config, onClose }: DeviceDialogProp
       }
     >
       <Stack gap="sm">
-        <Alert color="yellow" py="xs">
+        <Alert color="red" py="xs">
           It only works after you commit the queued changes. It can't be shown again, because its private key is only in
           this window. If you lose it, delete the peer and add it again.
         </Alert>

@@ -80,20 +80,21 @@ it.each([
 describe('describeInterfaceState', () => {
   const global = { family: 'inet', address: '10.64.0.2', prefixLen: 30, scope: 'global' }
   it.each<[string, Partial<NetworkInterface>, { label: string; color: string }]>([
-    ['up', {}, { label: 'up', color: 'green' }],
-    ['link down', { operState: 'down' }, { label: 'down', color: 'red' }],
-    ['switched off', { operState: 'down', adminState: 'down' }, { label: 'down', color: 'red' }],
-    ['a tunnel', { name: 'wg0', operState: 'unknown' }, { label: 'up', color: 'gray' }],
-    ['a switched off tunnel', { name: 'wg0', operState: 'unknown', adminState: 'down' }, { label: 'down', color: 'red' }],
-    ['another state', { operState: 'lowerlayerdown' }, { label: 'lowerlayerdown', color: 'gray' }],
-    ['a modem with an address', { name: 'wwan0', operState: 'unknown', addresses: [global] }, { label: 'up', color: 'green' }],
+    ['up', {}, { label: 'Up', color: 'green' }],
+    ['link down', { operState: 'down' }, { label: 'Down', color: 'red' }],
+    ['switched off', { operState: 'down', adminState: 'down' }, { label: 'Disabled', color: 'gray' }],
+    ['a tunnel', { name: 'wg0', operState: 'unknown' }, { label: 'Up', color: 'gray' }],
+    ['a switched off tunnel', { name: 'wg0', operState: 'unknown', adminState: 'down' }, { label: 'Disabled', color: 'gray' }],
+    ['a VLAN whose interface is down', { operState: 'lowerlayerdown' }, { label: 'Down', color: 'red' }],
+    ['another state', { operState: 'dormant' }, { label: 'Dormant', color: 'gray' }],
+    ['a modem with an address', { name: 'wwan0', operState: 'unknown', addresses: [global] }, { label: 'Up', color: 'green' }],
     [
       'a modem with a local address only',
       { name: 'wwan0', operState: 'unknown', addresses: [{ ...global, scope: 'link' }] },
-      { label: 'not connected', color: 'red' },
+      { label: 'Not connected', color: 'red' },
     ],
-    ['a modem without address', { name: 'wwan0', operState: 'unknown' }, { label: 'not connected', color: 'red' }],
-    ['a switched off modem', { name: 'wwan0', operState: 'down', adminState: 'down' }, { label: 'down', color: 'red' }],
+    ['a modem without address', { name: 'wwan0', operState: 'unknown' }, { label: 'Not connected', color: 'red' }],
+    ['a switched off modem', { name: 'wwan0', operState: 'down', adminState: 'down' }, { label: 'Disabled', color: 'gray' }],
   ])('%s', (_, overrides, expected) => {
     expect(describeInterfaceState(iface(overrides))).toEqual(expected)
   })

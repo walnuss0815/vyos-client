@@ -55,7 +55,7 @@ export default class ErrorBoundary extends Component<Props, State> {
     if (this.props.pageKey !== undefined) {
       if (!(error instanceof PageLoadError)) throw error
       return (
-        <div role="alert" className="mx-auto max-w-5xl px-6 py-8">
+        <div role="alert" className="mx-auto max-w-page px-6 py-8">
           <Text size="lg" fw={600} mb={4}>
             This page couldn&apos;t be loaded
           </Text>

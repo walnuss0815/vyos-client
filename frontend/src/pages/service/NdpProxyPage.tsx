@@ -142,7 +142,7 @@ function InterfaceForm({ row, rows, onClose }: InterfaceFormProps) {
           <InterfaceField
             label="Interface"
             required={!row}
-            disabled={!!row}
+            locked={!!row}
             data-autofocus={row ? undefined : true}
             placeholder="eth0"
             value={nameInput}
@@ -159,7 +159,7 @@ function InterfaceForm({ row, rows, onClose }: InterfaceFormProps) {
           >
             {(entry, change, isNew) => (
               <Stack gap="xs">
-                <SimpleGrid cols={2} spacing="xs">
+                <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                   <EntryNameField
                     label="Prefix"
                     names={values.prefixes.map(({ prefix }) => prefix)}
@@ -198,7 +198,7 @@ function InterfaceForm({ row, rows, onClose }: InterfaceFormProps) {
               </Stack>
             )}
           </EntriesField>
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Wait for an answer (ms)"
               inputMode="numeric"

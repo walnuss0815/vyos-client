@@ -5,7 +5,7 @@ import type { Queued } from '../lib/queuedRows'
 import { toggleDeletion } from '../store/pendingChanges'
 import { forgetUnqueuedInput } from '../store/unqueuedInput'
 import BackLink from './BackLink'
-import DeleteDialog from './DeleteDialog'
+import ConfirmDialog from './ConfirmDialog'
 import QueuedBadge from './QueuedBadge'
 
 interface EntryPageProps<T> {
@@ -83,8 +83,7 @@ export default function EntryPage<T>({
               {!deleted && actions}
               {path && (
                 <Button
-                  variant={deleted ? 'default' : 'subtle'}
-                  color={deleted ? undefined : 'red'}
+                  variant="default"
                   aria-label={`${deleted ? 'Restore' : 'Delete'} ${target}`}
                   onClick={asksFirst ? () => setAsking(true) : onDelete}
                 >
@@ -94,12 +93,12 @@ export default function EntryPage<T>({
             </Group>
           </Group>
           {deleted && (
-            <Alert color="red" mb="md" py="xs">
+            <Alert color="yellow" mb="md" py="xs">
               This {kind} will be deleted with the next commit. Restore it to change it.
             </Alert>
           )}
           {asking && warning && (
-            <DeleteDialog target={target} warning={warning} onDelete={onDelete} onClose={() => setAsking(false)} />
+            <ConfirmDialog action="Delete" target={target} warning={warning} onConfirm={onDelete} onClose={() => setAsking(false)} />
           )}
           <fieldset disabled={deleted} className="min-w-0">
             {children(row)}

@@ -150,9 +150,9 @@ describe('GenerateForm', () => {
     expect(field('Name')).toHaveAccessibleDescription('Enter a name.')
     expect(field('Common name')).toHaveAccessibleDescription('Enter a common name.')
     await fill(field('Name'), 'web')
-    expect(field('Name')).toHaveAccessibleDescription('web already exists.')
+    expect(field('Name')).toHaveAccessibleDescription('web already exists. Enter another one.')
     await fill(field('Common name'), 'ä'.repeat(33))
-    expect(field('Common name')).toHaveAccessibleDescription(/^Too long/)
+    expect(field('Common name')).toHaveAccessibleDescription(/^Enter at most/)
     for (const days of ['0', '36501', '1.5']) {
       await fill(field('Days'), days)
       expect(field('Days')).toHaveAccessibleDescription('Enter a number from 1 to 36500.')
@@ -244,6 +244,8 @@ describe('the revocation list of a CA', () => {
     await waitFor(() => expect(create()).toBeEnabled())
     await userEvent.click(create())
     await screen.findByText(/^Created/)
+    expect(create()).toHaveFocus()
+    expect(create()).toHaveAttribute('aria-disabled', 'true')
     await click('Queue changes')
     expect(requests).toEqual([{ ca: 'root' }])
     const path = ['pki', 'ca', 'root', 'crl']

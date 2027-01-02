@@ -1,9 +1,12 @@
 import { Combobox, Group, NativeSelect, type NativeSelectProps } from '@mantine/core'
 import InfoTooltip from './InfoTooltip'
+import TextField from './TextField'
 
 interface SelectFieldProps extends Omit<NativeSelectProps, 'data' | 'onChange'> {
   value: string
   onChange: (value: string) => void
+  /** See TextField. */
+  locked?: boolean
   /** The only values VyOS accepts. If it accepts others, use SuggestField. */
   options: readonly string[]
   /** What to show instead of the values themselves. */
@@ -17,8 +20,12 @@ interface SelectFieldProps extends Omit<NativeSelectProps, 'data' | 'onChange'> 
 }
 
 /** A form field with a fixed set of values. */
-export default function SelectField({ value, onChange, options, labels = {}, empty, hint, hidden, ...props }: SelectFieldProps) {
+export default function SelectField({ value, onChange, options, labels = {}, empty, hint, hidden, locked, ...props }: SelectFieldProps) {
   if (hidden) return null
+  if (locked) {
+    const { label, error } = props
+    return <TextField {...{ label, error, hint, onChange }} value={labels[value] ?? (value || empty)} locked />
+  }
   // Otherwise the field would show another value than the one that is set.
   const known = value === '' || options.includes(value)
 

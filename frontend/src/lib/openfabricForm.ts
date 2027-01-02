@@ -55,7 +55,7 @@ export function openfabricDomainToOps(before: OpenfabricDomain | undefined, afte
   return !before && ops.length === 0 ? [{ op: 'set', path }] : ops
 }
 
-export const domainNameError = (name: string) => (/\s/.test(name.trim()) ? "Can't contain spaces." : undefined)
+export const domainNameError = (name: string) => (/\s/.test(name.trim()) ? 'Leave out the spaces.' : undefined)
 
 export interface OpenfabricInterface extends IsisInterface {
   domain: string

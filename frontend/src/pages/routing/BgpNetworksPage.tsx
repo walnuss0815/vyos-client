@@ -54,7 +54,7 @@ export default function BgpNetworksPage() {
       </Section>
       <Section
         title="EVPN"
-        help="Connects networks in several places as if they were on one switch, over VXLAN. For data centres. It also needs neighbors with EVPN routes."
+        help="Connects networks in several places as if they were on one switch, over VXLAN. For data centers. It also needs neighbors with EVPN routes."
       >
         <BgpEvpnForm root={root} evpn={node(parseBgpEvpn, bgpEvpnPath(root))} />
       </Section>

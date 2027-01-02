@@ -147,11 +147,11 @@ function EntryForm({ entry, entries, onClose }: EntryFormProps) {
     >
       {(submitted) => (
         <Stack gap="sm">
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Name"
               required={!entry}
-              disabled={!!entry}
+              locked={!!entry}
               data-autofocus={entry ? undefined : true}
               placeholder="home"
               value={nameInput}
@@ -181,7 +181,7 @@ function EntryForm({ entry, entries, onClose }: EntryFormProps) {
 
           <Fieldset legend="Provider">
             <Stack gap="xs">
-              <SimpleGrid cols={2} spacing="xs">
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                 <SuggestField
                   label="Protocol"
                   required
@@ -252,7 +252,7 @@ function EntryForm({ entry, entries, onClose }: EntryFormProps) {
                 </Stack>
               </Radio.Group>
               {values.web ? (
-                <SimpleGrid cols={2} spacing="xs">
+                <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                   <TextField
                     label="Website"
                     required={!!values.webSkip.trim()}
@@ -288,7 +288,7 @@ function EntryForm({ entry, entries, onClose }: EntryFormProps) {
           </Fieldset>
 
           <OptionalFieldset legend="Times" empty={[ttl, waitTime, expiryTime].every((text) => !text.trim())}>
-            <SimpleGrid cols={2} spacing="xs">
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <TextField
                 label="TTL (seconds)"
                 inputMode="numeric"

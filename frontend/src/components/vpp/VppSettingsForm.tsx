@@ -83,7 +83,7 @@ export default function VppSettingsForm({ vpp: { settings, trees, cards }, onClo
         function nameError({ name }: VppCard) {
           const card = name.trim()
           if (!card) return submitted && 'Enter a network card.'
-          if (names.filter((other) => other === card).length > 1) return 'Already in the list.'
+          if (names.filter((other) => other === card).length > 1) return 'Already in the list. Enter another one.'
           if (!isEthernetInterface(card)) return 'Enter an Ethernet port like eth1, without a VLAN.'
           const group = kernelGroupOf(card, trees.interfaces)
           if (group) return `Take it out of ${group} first. VPP has bonds and bridges of its own.`
@@ -132,7 +132,7 @@ export default function VppSettingsForm({ vpp: { settings, trees, cards }, onClo
                     <SuggestField
                       label="Card"
                       required={isNew}
-                      disabled={!isNew}
+                      locked={!isNew}
                       placeholder="eth1"
                       suggestions={ports.filter((port) => !names.includes(port))}
                       value={card.name}

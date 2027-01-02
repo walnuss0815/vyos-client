@@ -666,7 +666,7 @@ export const openvpnClientOps = (server: string, before: OpenvpnClient | undefin
 
 /** What is wrong with the name of a client. It becomes the name of a file. */
 export function clientNameError(name: string): string | undefined {
-  if (/['"/]/.test(name)) return "Can't contain quotes or slashes."
+  if (/['"/]/.test(name)) return 'Leave out quotes and slashes.'
 }
 
 /** What VyOS accepts for a client, but doesn't set up right. */

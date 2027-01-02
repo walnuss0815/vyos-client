@@ -184,14 +184,14 @@ export function mappingErrors(mappings: VlanMapping[], index: number): { vlan?: 
         ? 'Enter a number from 0 to 4094, or a range like 10-20.'
         : undefined
       : isTaken(vlans, 'vlan', 4094)
-        ? 'Already in the list.'
+        ? 'Already in the list. Enter another one.'
         : undefined,
     vni: !vnis
       ? vni.trim()
         ? `Enter a number from 0 to ${LARGEST_VNI}, or a range like 10010-10020.`
         : undefined
       : isTaken(vnis, 'vni', LARGEST_VNI)
-        ? 'Already in the list.'
+        ? 'Already in the list. Enter another one.'
         : vlans && (vlans[1] - vlans[0] !== vnis[1] - vnis[0] || vlan.includes('-') !== vni.includes('-'))
           ? 'Enter as many numbers as there are VLANs.'
           : undefined,

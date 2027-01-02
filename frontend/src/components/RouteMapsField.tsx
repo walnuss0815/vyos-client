@@ -39,7 +39,7 @@ export default function RouteMapsField({
         <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <SelectField
             label="Routes from"
-            disabled={!isNew}
+            locked={!isNew}
             options={options}
             labels={{ any: 'all sources' }}
             empty="Choose a source"
@@ -49,7 +49,7 @@ export default function RouteMapsField({
               (submitted && !entry.protocol && 'Choose a source.') ||
               (entry.protocol &&
                 entries.filter(({ protocol }) => protocol === entry.protocol).length > 1 &&
-                'Already in the list.')
+                'Already in the list. Enter another one.')
             }
           />
           <PolicyNameField

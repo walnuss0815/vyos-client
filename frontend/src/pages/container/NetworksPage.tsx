@@ -120,7 +120,7 @@ function NetworkForm({ network, networks, onClose }: NetworkFormProps) {
   function nameError() {
     const error = newNameError(name, networks)
     if (error) return error
-    if (name.length > 11) return 'Too long, at most 11 characters.'
+    if (name.length > 11) return 'Enter at most 11 characters.'
     if (!/^[-_a-zA-Z0-9]+$/.test(name)) return 'Use only letters, digits, - and _.'
   }
 
@@ -154,7 +154,7 @@ function NetworkForm({ network, networks, onClose }: NetworkFormProps) {
             label="Name"
             required={!network}
             data-autofocus={network ? undefined : true}
-            disabled={!!network}
+            locked={!!network}
             value={nameInput}
             onChange={setNameInput}
             error={!network && (submitted || name) && nameError()}
@@ -189,7 +189,7 @@ function NetworkForm({ network, networks, onClose }: NetworkFormProps) {
             hint="With bridge, the containers are in a network of their own behind the router. With macvlan, they appear as devices in the network of an interface."
           />
           {type === 'macvlan' && (
-            <SimpleGrid cols={2} spacing="xs">
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <InterfaceField
                 label="Interface"
                 required
@@ -208,7 +208,7 @@ function NetworkForm({ network, networks, onClose }: NetworkFormProps) {
               />
             </SimpleGrid>
           )}
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="MTU"
               inputMode="numeric"

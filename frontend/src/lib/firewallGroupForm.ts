@@ -117,7 +117,7 @@ export function memberError(type: GroupType, member: string): string | undefined
     case 'domain-group':
       return /^[A-Za-z0-9][-.A-Za-z0-9]*$/.test(value) ? undefined : 'Enter a domain like example.com.'
     case 'interface-group':
-      return /\s/.test(value) ? "Can't contain spaces." : undefined
+      return /\s/.test(value) ? 'Leave out the spaces.' : undefined
   }
 }
 

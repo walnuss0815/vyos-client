@@ -60,11 +60,11 @@ export default function NATStaticRuleForm({ rule, rules, onClose }: NATStaticRul
             onChange={(value) => update('description', value)}
             error={descriptionError(values.description)}
           />
-          <SimpleGrid cols={2} spacing="xs" verticalSpacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs" verticalSpacing="xs">
             <TextField
               label="Rule number"
               inputMode="numeric"
-              disabled={!!rule}
+              locked={!!rule}
               value={ruleNumber}
               onChange={setRuleNumber}
               error={!rule && ruleNumberError(ruleNumber, rules)}

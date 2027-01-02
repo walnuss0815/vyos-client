@@ -174,11 +174,11 @@ export function listensOnSamePort(entry: StunnelEntry, others: Queued<StunnelEnt
 }
 
 export function stunnelNameError(name: string): string | undefined {
-  if (/[\s/\]['"]/.test(name)) return "Can't contain spaces, quotes, / or brackets."
+  if (/[\s/\]['"]/.test(name)) return 'Leave out spaces, quotes, / and brackets.'
 }
 
 export function keyIdError(input: string): string | undefined {
-  return input.includes(':') ? "Can't contain a colon." : quotesError(input)
+  return input.includes(':') ? 'Leave out the colon.' : quotesError(input)
 }
 
 export function keySecretError(input: Secret): string | undefined {

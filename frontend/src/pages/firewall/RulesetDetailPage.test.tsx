@@ -43,7 +43,7 @@ const rulePath = (number: string, ...rest: string[]) => [...FORWARD, 'rule', num
 const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
 // The settings of the ruleset stay on the page behind the drawer of a rule.
 const scope = () => (screen.queryByRole('dialog') ? drawer() : screen)
-const button = (name: string) => scope().getByRole('button', { name })
+const button = (name: string | RegExp) => scope().getByRole('button', { name })
 const click = (name: string) => userEvent.click(button(name))
 const field = (name: string) => scope().getByRole('textbox', { name })
 const choice = (name: string) => scope().getByRole('combobox', { name })
@@ -244,7 +244,7 @@ describe('the hits', () => {
       ['default', '2 (120\u00a0B)'],
     ])
     expect(rows()[3][1]).toBe('drop')
-    expect(screen.getByText('Counted since the last firewall change.')).toBeInTheDocument()
+    expect(button('Counted since the last firewall change.')).toBeInTheDocument()
     await click('Refresh')
     expect(requests).toBe(2)
 
@@ -299,7 +299,7 @@ describe('the hits', () => {
     expect(button(`Move down ${FORWARD_RULE} 30`)).toHaveAttribute('aria-disabled', 'true')
     await click(`Move down ${FORWARD_RULE} 10`)
     expect(screen.queryByRole('columnheader', { name: 'Hits' })).not.toBeInTheDocument()
-    expect(screen.queryByText(/^Counted since/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/returned no hits/)).not.toBeInTheDocument()
     expect(rows()).toHaveLength(3)
     expect(button('Refresh')).toBeDisabled()
   })
@@ -307,8 +307,7 @@ describe('the hits', () => {
   it('say what is counted elsewhere', async () => {
     load({ ...FIREWALL, 'global-options': { 'state-policy': { established: { action: 'accept' } } } })
     await open()
-    await click('Show hits')
-    expect(await screen.findByText(/connection states in Global Options already accept/)).toBeInTheDocument()
+    expect(button(/^Counted since.*connection states in Global Options already accept/)).toBeInTheDocument()
   })
 
   it('are not offered for a ruleset that VyOS does not have yet', async () => {
@@ -386,7 +385,7 @@ describe('the rule form', () => {
     await userEvent.selectOptions(choice('Action'), 'jump')
     expect(choice('Jump target')).toHaveAccessibleDescription('Enter a ruleset.')
     await fill(field('Rule number'), '20')
-    expect(field('Rule number')).toHaveAccessibleDescription('Rule 20 already exists.')
+    expect(field('Rule number')).toHaveAccessibleDescription('Rule 20 already exists. Enter another one.')
     await fill(choice('Protocol'), 'ipv6-icmp')
     expect(choice('Protocol')).toHaveAccessibleDescription('Use icmp for IPv4.')
     await fill(choice('Protocol'), 'gre')

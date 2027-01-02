@@ -18,6 +18,8 @@ interface RenumberRulesProps {
   label?: string
   /** What can go wrong, to be confirmed. */
   warning?: string
+  /** See FormDrawer. */
+  danger?: boolean
 }
 
 /** The button that gives the rules of a list new numbers in the same order. */
@@ -84,7 +86,7 @@ const columns: Column<NewRuleNumber>[] = [
   { label: 'Description', render: ({ rule }) => asString(child(rule.raw, 'description')) },
 ]
 
-function RenumberForm({ lock: { path, rules }, rules: target, warning, onClose }: RenumberRulesProps & { onClose: () => void }) {
+function RenumberForm({ lock: { path, rules }, rules: target, warning, danger, onClose }: RenumberRulesProps & { onClose: () => void }) {
   const [start, setStart] = useState('10')
   const [step, setStep] = useState('10')
   const [confirmed, setConfirmed] = useState(false)
@@ -111,6 +113,7 @@ function RenumberForm({ lock: { path, rules }, rules: target, warning, onClose }
       dirty={false}
       numbered
       warning={changes.length > 0 && warning}
+      danger={danger}
       onSubmit={() => queueChanges(renumberOps(path, changes), { kind: 'changed', text: `new numbers for the ${target}` })}
       onClose={onClose}
     >
@@ -120,7 +123,7 @@ function RenumberForm({ lock: { path, rules }, rules: target, warning, onClose }
             The order stays the same. Logs show the new numbers after the commit. Comments that were added to these rules
             on the command line get lost, descriptions don't.
           </Text>
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="First number"
               inputMode="numeric"

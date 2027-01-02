@@ -11,6 +11,7 @@ import IconPlayerPlay from '@tabler/icons-react/icons/IconPlayerPlay'
 import IconPlus from '@tabler/icons-react/icons/IconPlus'
 import IconStar from '@tabler/icons-react/icons/IconStar'
 import IconTrash from '@tabler/icons-react/icons/IconTrash'
+import { FocusableButton } from './BusyButton'
 
 const KINDS = {
   add: { label: 'Add to', icon: IconPlus },
@@ -30,6 +31,8 @@ const KINDS = {
 
 interface RowActionProps {
   kind: keyof typeof KINDS
+  /** Such as "Set as default boot", if the label of the kind is not clear enough. */
+  label?: string
   /** What the row is, such as "VRF mgmt". Tells the buttons of a table
    * apart for screen readers. */
   target: string
@@ -41,11 +44,12 @@ interface RowActionProps {
 }
 
 /** An icon button at the end of a DataTable row. */
-export default function RowAction({ kind, target, onClick, loading, disabled }: RowActionProps) {
-  const { label, icon: Icon } = KINDS[kind]
+export default function RowAction({ kind, label = KINDS[kind].label, target, onClick, loading, disabled }: RowActionProps) {
+  const { icon: Icon } = KINDS[kind]
   return (
     <Tooltip label={label}>
       <ActionIcon
+        component={FocusableButton}
         aria-label={`${label} ${target}`}
         onClick={disabled ? undefined : onClick}
         loading={loading}

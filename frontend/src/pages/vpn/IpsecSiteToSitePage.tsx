@@ -1,4 +1,4 @@
-import { Anchor, Badge, Button, Text } from '@mantine/core'
+import { Anchor, Badge, Button } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AreaAction } from '../../components/AreaLayout'
@@ -106,9 +106,6 @@ export default function IpsecSiteToSitePage() {
               <PeerAuthenticationFields {...form} />
               <PeerTunnelsField {...form} {...choices} />
               <PeerVtiFields {...form} {...choices} />
-              <Text size="xs" c="dimmed">
-                You find all other settings on the page of the peer, also before you commit it.
-              </Text>
             </>
           )}
         </EntryDrawer>

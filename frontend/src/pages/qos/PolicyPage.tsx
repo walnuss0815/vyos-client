@@ -75,6 +75,8 @@ export default function PolicyPage() {
   )
   const [form, setForm] = useState<{ entry?: QosClass }>()
 
+  const addButton = <Button onClick={() => setForm({})}>Add class</Button>
+
   return (
     <LoadState loaded={qos.loaded} isError={qos.isError} error="Failed to load QoS configuration.">
       <EntryPage
@@ -92,7 +94,7 @@ export default function PolicyPage() {
             <Section
               title="Classes"
               help="Each class treats some of the traffic differently. A match decides what belongs to it."
-              action={<Button onClick={() => setForm({})}>Add class</Button>}
+              action={addButton}
             >
               <DataTable
                 rows={classes}
@@ -110,6 +112,7 @@ export default function PolicyPage() {
                   )
                 }}
                 empty="No classes yet. All traffic is treated the same."
+                emptyAction={addButton}
               />
             </Section>
 
@@ -119,6 +122,7 @@ export default function PolicyPage() {
                 saved={row}
                 committed={committed}
                 toOps={qosPolicyToOps}
+                long
               >
                 {({ values, update, submitted, hasField }) => (
                   <Stack gap="sm">

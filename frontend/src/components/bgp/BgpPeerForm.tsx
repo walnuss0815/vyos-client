@@ -191,6 +191,7 @@ export default function BgpPeerForm({
     <FormDrawer
       title={(peer ? `Edit ${noun} ${name}` : `Add ${noun}`) + inVrf(root)}
       dirty={peer ? ops.length > 0 : name !== '' || ops.length > 1}
+      danger
       warning={warning()}
       onSubmit={() => queueChanges(ops, { kind: peer ? 'changed' : 'new', text: `BGP ${noun} ${name}${inVrf(root)}` })}
       onClose={onClose}
@@ -202,7 +203,7 @@ export default function BgpPeerForm({
               label="Address or interface"
               required={!peer}
               data-autofocus={peer ? undefined : true}
-              disabled={!!peer}
+              locked={!!peer}
               placeholder="192.0.2.2"
               suggestions={interfaceNames}
               value={nameInput}
@@ -215,7 +216,7 @@ export default function BgpPeerForm({
               label="Name"
               required={!peer}
               data-autofocus={peer ? undefined : true}
-              disabled={!!peer}
+              locked={!!peer}
               placeholder="UPSTREAM"
               value={nameInput}
               onChange={setNameInput}
@@ -282,7 +283,7 @@ export default function BgpPeerForm({
               empty="None"
               value=""
               onChange={(key) => key && addFamily(key as BgpPeerFamilyKey)}
-              hint="For data centres and providers: EVPN, VPNs, flowspec and others. Most networks only need IPv4 and IPv6."
+              hint="For data centers and providers: EVPN, VPNs, flowspec and others. Most networks only need IPv4 and IPv6."
             />
           )}
           {internal === false && <UnfilteredNote peer={values} group={group} requiresPolicy={bgp.requiresPolicy} />}

@@ -19,7 +19,7 @@ import TextField from '../TextField'
 import ListenFields from './ListenFields'
 import OpenPortNote from './OpenPortNote'
 
-const nameError = (name: string) => /[\s'"]/.test(name) && "Can't contain spaces or quotes."
+const nameError = (name: string) => /[\s'"]/.test(name) && 'Leave out spaces and quotes.'
 
 interface BlackboxFormProps {
   name: string

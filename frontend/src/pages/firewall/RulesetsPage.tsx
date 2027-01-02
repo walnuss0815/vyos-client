@@ -253,9 +253,6 @@ function AddRuleset({ noun, rulesets, onClose }: AddRulesetProps) {
               />
             </Stack>
           </Fieldset>
-          <Text size="xs" c="dimmed">
-            You add its rules on the page of the ruleset, also before you commit it.
-          </Text>
         </Stack>
       )}
     </FormDrawer>

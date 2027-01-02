@@ -71,6 +71,7 @@ function RuleDrawer<R extends { action: string; description: string }>({
     <FormDrawer
       title={rule ? `Edit ${target}` : `Add rule to ${acl}`}
       dirty={ops.length > 0 || numberInput !== initialNumber}
+      danger
       warning={permitsLess && lockout}
       onSubmit={() =>
         queueChanges(ops, { kind: rule ? 'changed' : 'new', text: target + (description && `: ${description}`) })
@@ -79,11 +80,11 @@ function RuleDrawer<R extends { action: string; description: string }>({
     >
       {(submitted) => (
         <Stack gap="sm">
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Rule number"
               inputMode="numeric"
-              disabled={!!rule}
+              locked={!!rule}
               value={numberInput}
               onChange={setNumberInput}
               error={!rule && ruleNumberError(numberInput, rules, 4_294_967_295)}
@@ -166,7 +167,7 @@ export function IpRuleForm(props: AclRuleFormProps<IpRule>) {
               error={hasFlags && protocol.trim() !== 'tcp' && 'TCP flags need tcp.'}
               hint="A name or a number."
             />
-            <SimpleGrid cols={2} spacing="xs">
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               {place('Source', 'sourcePrefix', 'sourcePort')}
               {place('Destination', 'destinationPrefix', 'destinationPort')}
             </SimpleGrid>
@@ -186,7 +187,7 @@ export function MacRuleForm(props: AclRuleFormProps<MacRule>) {
   return (
     <RuleDrawer {...props} type="mac" format={macRuleFormat}>
       {({ values, change }) => (
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <TextField
             label="Source MAC address"
             placeholder="any"

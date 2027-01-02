@@ -163,6 +163,8 @@ export default function Layout() {
     }
   }, [page, hostname])
 
+  const loader = <Loader size="sm" role="status" aria-label="Loading" mx={24} my={32} />
+
   return (
     <div className="flex h-dvh overflow-hidden bg-surface-950">
       <a
@@ -228,16 +230,17 @@ export default function Layout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col pt-14 lg:pt-0">
-        {/* `relative`: hidden texts inside would stretch the whole document. */}
-        <main id="content" tabIndex={-1} className="relative min-h-0 flex-1 overflow-y-auto outline-none">
+        {/* `relative`: hidden texts inside would stretch the whole document. The gutter keeps
+            pages in place that need no scroll bar. */}
+        <main id="content" tabIndex={-1} className="relative min-h-0 flex-1 overflow-y-auto outline-none [scrollbar-gutter:stable]">
           <ErrorBoundary pageKey={location.pathname}>
             {/* Only the first page shows the fallback: the router navigates
                 in a transition, which keeps the previous page meanwhile. */}
-            <Suspense fallback={<p className="px-6 py-8 text-sm text-slate-400">Loading…</p>}>
+            <Suspense fallback={loader}>
               {isPage === false ? (
                 <NotFoundPage />
               ) : isPage === undefined && !optionsLoaded ? (
-                <Loader size="sm" role="status" aria-label="Loading" mx={24} my={32} />
+                loader
               ) : (
                 <Outlet />
               )}

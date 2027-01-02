@@ -251,7 +251,7 @@ function RuleForm({ rule, rules, nat44, onClose }: RuleFormProps) {
         return (
           <>
             <SelectField label="Protocol" {...PROTOCOLS} {...field('protocol')} />
-            <SimpleGrid cols={2} spacing="xs">
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <TextField
                 label="Outside address"
                 required

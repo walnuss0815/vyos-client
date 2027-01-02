@@ -27,7 +27,8 @@ const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.o
 const field = (name: string) => screen.getByRole('textbox', { name })
 const choice = (name: string) => screen.getByRole('combobox', { name })
 const check = (name: string) => screen.getByRole('checkbox', { name })
-const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+// An empty list has its add button twice.
+const click = (name: string) => userEvent.click(screen.getAllByRole('button', { name })[0])
 const entry = (name: string) => within(screen.getByRole('group', { name }))
 const queue = async () =>
   userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Queue changes' }))
@@ -56,7 +57,7 @@ beforeEach(() => {
 
 async function openForm(button: string, Page = OSPFPage) {
   renderWithProviders(<Page />)
-  await userEvent.click(await screen.findByRole('button', { name: button }))
+  await userEvent.click((await screen.findAllByRole('button', { name: button }))[0])
   await screen.findByRole('dialog')
 }
 
@@ -444,7 +445,7 @@ describe('in a VRF', () => {
 
   it('says where the routing tables for redistribution are', async () => {
     renderWithProviders(<OSPFPage />, { route: '/protocols/ospf?vrf=red' })
-    await userEvent.click(await screen.findByRole('button', { name: 'Add source to Redistribution' }))
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Add source to Redistribution' }))[0])
     await userEvent.selectOptions(choice('Source'), 'another routing table')
     expect(screen.getByRole('button', { name: /of the router itself, without a VRF/ })).toBeInTheDocument()
   })

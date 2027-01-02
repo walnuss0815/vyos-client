@@ -3,7 +3,8 @@ import CheckField from '../../components/CheckField'
 import type { TypeFieldsProps } from '../../components/interfaces/InterfaceForm'
 import InterfaceOptionFields from '../../components/interfaces/InterfaceOptionFields'
 import OuterPacketFields from '../../components/interfaces/OverlayFields'
-import { TunnelStateNote, UnencryptedIntro } from '../../components/interfaces/TunnelNotes'
+import { AreaHelp } from '../../components/AreaLayout'
+import { TunnelStateNote, UnencryptedWarning } from '../../components/interfaces/TunnelNotes'
 import { typeFields } from '../../components/interfaces/typeFields'
 import VirtualInterfaces, { type VirtualInterfaceType } from '../../components/interfaces/VirtualInterfaces'
 import TextField from '../../components/TextField'
@@ -31,9 +32,8 @@ const GENEVE: VirtualInterfaceType<GeneveValues> = {
 export default function GenevePage() {
   return (
     <>
-      <UnencryptedIntro>
-        GENEVE joins networks like VXLAN. Use it if the other side, such as a hypervisor or a cloud, asks for it.
-      </UnencryptedIntro>
+      <AreaHelp text="GENEVE joins networks like VXLAN. Use it if the other side, such as a hypervisor or a cloud, asks for it." />
+      <UnencryptedWarning />
       <VirtualInterfaces
         type={GENEVE}
         columns={[
@@ -55,7 +55,7 @@ function useGeneveFields(props: Props) {
 function GeneveFields(props: Props) {
   const field = useGeneveFields(props)
   return (
-    <SimpleGrid cols={2} spacing="xs">
+    <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
       <TextField
         label="Network number (VNI)"
         required

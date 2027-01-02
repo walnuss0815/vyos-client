@@ -135,6 +135,7 @@ export default function PolicySection<R extends { action: string; description: s
         />
       )}
       empty={`No ${kind}s yet.`}
+      emptyAction={addButton}
     />
   )
 
@@ -325,7 +326,7 @@ function EntryForm({ node, kind, entry, entries, checkName, describeNumber, onCl
             placeholder={describeNumber && '10'}
             required={!entry}
             data-autofocus={entry ? undefined : true}
-            disabled={!!entry}
+            locked={!!entry}
             value={nameInput}
             onChange={setNameInput}
             error={!entry && (submitted || name) && nameError()}

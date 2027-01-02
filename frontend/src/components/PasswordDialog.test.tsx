@@ -60,11 +60,11 @@ it('hands over the answer and closes, and keeps the password nowhere', async () 
 it.each([
   [403, 'Wrong password.', 'Wrong password.'],
   [409, 'Nothing to back up.', 'Nothing to back up.'],
-  [429, 'too many failed login attempts, try again later', 'Too many failed attempts. Please wait before trying again.'],
+  [429, 'too many failed login attempts, try again later', 'Too many failed attempts. Wait before you try again.'],
   [
     503,
     'unable to verify credentials right now, try again shortly',
-    "Unable to verify credentials right now — the router's API might be unreachable. Please try again shortly.",
+    "The router doesn't answer, so the password can't be checked. Try again in a moment.",
   ],
   [503, 'VyOS is still applying a change. Try again in a moment.', 'VyOS is still applying a change. Try again in a moment.'],
 ])('stays open with the message for a %i, for another try', async (status, error, shown) => {
@@ -87,7 +87,7 @@ it('says that the app is unreachable', async () => {
   server.use(http.post('/api/config/reveal', () => HttpResponse.error()))
   renderDialog()
   await enterPassword()
-  expect(await screen.findByRole('alert')).toHaveTextContent('Unable to reach the server.')
+  expect(await screen.findByRole('alert')).toHaveTextContent("The app doesn't answer.")
 })
 
 it('drops an answer that arrives after it was closed', async () => {

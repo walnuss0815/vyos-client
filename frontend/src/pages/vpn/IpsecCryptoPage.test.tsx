@@ -81,7 +81,7 @@ describe('IpsecCryptoPage', () => {
   it('edits the proposals of an ESP group', async () => {
     renderWithProviders(<IpsecCryptoPage />)
     await openDrawer('Edit IPsec ESP group ESP')
-    expect(entry('proposal 1').getByRole('textbox', { name: 'Number' })).toBeDisabled()
+    expect(entry('proposal 1').getByRole('textbox', { name: 'Number' })).toHaveAttribute('readonly')
     await userEvent.selectOptions(entry('proposal 1').getByRole('combobox', { name: 'Hash' }), 'sha512')
     await queueDrawer()
     expect(queuedOps()).toEqual([

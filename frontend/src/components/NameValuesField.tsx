@@ -36,7 +36,7 @@ export default function NameValuesField({
   hidden,
 }: NameValuesFieldProps) {
   function valueError(value: string, isKept: boolean) {
-    if (value.includes("'")) return "Can't contain a single quote (')."
+    if (value.includes("'")) return "Leave out the single quote (')."
     return submitted && !value.trim() && !isKept && 'Enter a value.'
   }
 
@@ -45,7 +45,7 @@ export default function NameValuesField({
       {({ name, value }, updateEntry, isNew) => {
         const isSecret = isSecretName(name)
         return (
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <EntryNameField
               names={entries.map((entry) => entry.name)}
               value={name}

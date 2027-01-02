@@ -67,7 +67,7 @@ function PseudoEthernetFields(props: Props) {
 
   return (
     <>
-      <SimpleGrid cols={2} spacing="xs">
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <InterfaceField
           label="Interface"
           required

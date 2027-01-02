@@ -215,13 +215,13 @@ export default function StaticRouteForm({
       {(submitted) => (
         <Stack gap="sm">
           {!table && isDefaultRoute(destination) && (
-            <Alert color="yellow" py="xs">
+            <Alert color="red" py="xs">
               This is the default route. If its path doesn't work, the router can lose its internet access, and you can
               lose access to this app. Use Safe apply for such a change.
             </Alert>
           )}
           {client && (
-            <Alert color="yellow" py="xs">
+            <Alert color="red" py="xs">
               This route leads to your own device ({client}). If its path doesn&apos;t work, you can lose access to this
               app. Use Safe apply for such a change.
             </Alert>
@@ -236,7 +236,7 @@ export default function StaticRouteForm({
             label="Destination"
             required={!route}
             data-autofocus={route ? undefined : true}
-            disabled={!!route}
+            locked={!!route}
             placeholder={prefix}
             value={destinationInput}
             onChange={setDestination}
@@ -263,7 +263,7 @@ export default function StaticRouteForm({
                 <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                   <TextField
                     label="Address"
-                    disabled={!isNew}
+                    locked={!isNew}
                     placeholder={nextHop}
                     value={path.via}
                     onChange={(via) => updatePath({ via })}
@@ -298,7 +298,7 @@ export default function StaticRouteForm({
                 <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                   <InterfaceField
                     label="Interface"
-                    disabled={!isNew}
+                    locked={!isNew}
                     placeholder="wg0"
                     value={path.via}
                     onChange={(via) => updatePath({ via })}
@@ -344,7 +344,7 @@ export default function StaticRouteForm({
                 hint="Blackhole drops the traffic silently. Reject also tells the sender that the destination can't be reached."
               />
               {discardKind && (
-                <SimpleGrid cols={2} spacing="xs">
+                <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                   {distanceField(discard.distance, (distance) => updateDiscard({ distance }))}
                   <TextField
                     label="Tag"

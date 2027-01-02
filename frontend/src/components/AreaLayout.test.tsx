@@ -5,7 +5,7 @@ import { Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { lazyPage } from '../lib/lazyPage'
 import { renderWithProviders } from '../test/testUtils'
-import AreaLayout, { AreaAction } from './AreaLayout'
+import AreaLayout, { AreaAction, AreaHelp } from './AreaLayout'
 
 const tabs = [
   { to: '/area/one', label: 'One' },
@@ -89,5 +89,37 @@ describe('AreaAction', () => {
   it('shows the button in place on a page without an area', () => {
     renderWithProviders(<FirstPage />)
     expect(screen.getByRole('button', { name: 'Add one' })).toBeInTheDocument()
+  })
+})
+
+it('scrolls to the open tab again when a tab is added later', () => {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    if (this.textContent === 'Two') return new DOMRect(this.parentElement?.childElementCount === 3 ? 500 : 200, 0, 60, 38)
+    return new DOMRect(16, 0, 300, 38)
+  })
+  const area = (shown: typeof tabs) => <AreaLayout title="Area" tabs={shown} />
+  const { rerender } = renderWithProviders(area(tabs), { route: '/area/two' })
+  const nav = screen.getByRole('navigation', { name: 'Area' })
+  expect(nav.scrollLeft).toBe(64)
+
+  rerender(area([tabs[0], { to: '/area/new', label: 'New' }, tabs[1]]))
+  expect(nav.scrollLeft).toBe(428)
+})
+
+describe('AreaHelp', () => {
+  it('replaces the help of the area while its page is open', async () => {
+    renderWithProviders(
+      <Routes>
+        <Route path="/area" element={<AreaLayout title="Area" help="Some help." tabs={tabs} />}>
+          <Route path="one" element={<AreaHelp text="Help of one." />} />
+          <Route path="two" element={<p>Second page</p>} />
+        </Route>
+      </Routes>,
+      { route: '/area/one' },
+    )
+    const help = () => within(screen.getByRole('banner')).getAllByRole('button').map((icon) => icon.getAttribute('aria-label'))
+    expect(help()).toEqual(['Help of one.'])
+    await userEvent.click(screen.getByRole('link', { name: 'Two' }))
+    expect(help()).toEqual(['Some help.'])
   })
 })

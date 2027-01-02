@@ -102,7 +102,7 @@ describe('DhcpNetworksPage', () => {
     await fill(field('ID'), '7')
     expect(field('ID')).toHaveAccessibleDescription('Already used by 192.0.2.0/24.')
     await fill(field('Name'), 'LAN')
-    expect(field('Name')).toHaveAccessibleDescription('LAN already exists.')
+    expect(field('Name')).toHaveAccessibleDescription('LAN already exists. Enter another one.')
     await fill(field('Subnet'), '192.0.0.0/16')
     expect(field('Subnet')).toHaveAccessibleDescription('Overlaps with 192.0.2.0/24.')
     await fill(field('Subnet'), '192.0.2.128/25')

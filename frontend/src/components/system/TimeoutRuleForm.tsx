@@ -78,11 +78,11 @@ export default function TimeoutRuleForm({ family, rule, rules, onClose }: Timeou
             {...field('description')}
             error={descriptionError(values.description)}
           />
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Rule number"
               inputMode="numeric"
-              disabled={!!rule}
+              locked={!!rule}
               {...field('number')}
               error={!rule && ruleNumberError(values.number, rules)}
               hint={rule ? undefined : 'The first rule that matches counts, from the lowest to the highest number.'}
@@ -116,7 +116,7 @@ export default function TimeoutRuleForm({ family, rule, rules, onClose }: Timeou
                   <Radio value="udp" label="UDP" />
                 </Group>
               </Radio.Group>
-              <SimpleGrid cols={2} spacing="xs">
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                 {(values.tcp ? TCP_TIMEOUTS : UDP_TIMEOUTS).map(({ key, label, standard }) => (
                   <TextField
                     key={key}

@@ -67,7 +67,7 @@ export default function DhcpClientFields({ values, update, submitted, hasField, 
       {(dhcp || !noDhcpOptions) && (
         <OptionalFieldset legend="DHCP options" empty={noDhcpOptions}>
           <Stack gap="xs">
-            <SimpleGrid cols={2} spacing="xs">
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <TextField
                 label="Client ID"
                 {...field('dhcpClientId')}
@@ -215,7 +215,7 @@ function PrefixRequestsField({ requests, onChange, submitted, needsNetwork }: Pr
       <EntriesField legend="Requests" entryName="request" entries={requests} onChange={onChange} blank={blankRequest}>
         {({ id, length, networks }, change, isNew) => (
           <Stack gap="xs">
-            <SimpleGrid cols={2} spacing="xs">
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <EntryNameField
                 label="Number"
                 names={requests.map((request) => request.id)}
@@ -252,14 +252,14 @@ function PrefixRequestsField({ requests, onChange, submitted, needsNetwork }: Pr
                     <SuggestField
                       label="Interface"
                       required={isNew}
-                      disabled={!isNew}
+                      locked={!isNew}
                       placeholder="eth1"
                       suggestions={interfaces.filter((name) => !networks.some((other) => other.name === name))}
                       value={network.name}
                       onChange={(name) => changeNetwork({ name })}
                       error={isNew && interfaceError(network.name.trim(), networks, interfaces, submitted)}
                     />
-                    <SimpleGrid cols={2} spacing="xs">
+                    <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                       <TextField
                         label="Part"
                         inputMode="numeric"
@@ -292,7 +292,7 @@ function PrefixRequestsField({ requests, onChange, submitted, needsNetwork }: Pr
 
 function interfaceError(name: string, networks: PrefixNetwork[], interfaces: string[], submitted: boolean) {
   if (!name) return submitted && 'Enter an interface.'
-  if (networks.filter((other) => other.name.trim() === name).length > 1) return 'Already in the list.'
+  if (networks.filter((other) => other.name.trim() === name).length > 1) return 'Already in the list. Enter another one.'
   // VyOS accepts some of these names, but then gets no prefix at all.
   if (submitted && interfaces.length > 0 && !interfaces.includes(name)) return `There is no interface ${name}.`
 }

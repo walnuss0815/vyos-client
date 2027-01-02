@@ -143,18 +143,18 @@ export function newNameError(input: string, rows: Queued<{ name: string }>[]): s
   if (name === '') return 'Enter a name.'
   const existing = rows.find((row) => row.name === name)
   if (existing?.queued === 'deleted') return `Commit the deletion of ${name} before you use the name again.`
-  if (existing) return `${name} already exists.`
+  if (existing) return `${name} already exists. Enter another one.`
 }
 
 export function descriptionError(input: string): string | undefined {
   // VyOS counts bytes, so an umlaut counts twice.
-  if (new TextEncoder().encode(input.trim()).length > 255) return 'Too long, at most 255 characters.'
-  if (input.includes("'")) return "Can't contain a single quote (')."
+  if (new TextEncoder().encode(input.trim()).length > 255) return 'Enter at most 255 characters.'
+  if (input.includes("'")) return "Leave out the single quote (')."
 }
 
 /** VyOS doesn't accept quotes in any value. */
 export function quotesError(input: string): string | undefined {
-  if (/['"]/.test(input)) return "Can't contain quotes (' or \")."
+  if (/['"]/.test(input)) return "Leave out the quotes (' and \")."
 }
 
 function isCidr(text: string): boolean {

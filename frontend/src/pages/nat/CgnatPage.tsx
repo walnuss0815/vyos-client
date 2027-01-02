@@ -106,6 +106,10 @@ export default function CgnatPage() {
       },
     },
   ]
+  // VyOS does this for every change below `pool`, also for a new one that no rule uses yet.
+  const poolWarning = (isNew: boolean) =>
+    cgnat.committed.enabled &&
+    `VyOS ends all connections of the customers${isNew ? '' : ', and they can get another address and other ports'}.`
   const usedBy = (names: string[]) =>
     names.length > 0
       ? `Used by rule ${new Intl.ListFormat('en').format(names)}. VyOS rejects the commit until nothing uses it.`
@@ -146,12 +150,6 @@ export default function CgnatPage() {
                   Source
                 </Anchor>
                 .
-              </Alert>
-            )}
-            {cgnat.committed.enabled && (
-              <Alert color="yellow" py="xs" mb="md">
-                If you change a pool, VyOS ends all connections of the customers, and they can get another address and
-                other ports.
               </Alert>
             )}
             <EntryList
@@ -228,6 +226,7 @@ export default function CgnatPage() {
                   blank={{ name: '', ranges: [] }}
                   rows={customerPools}
                   toOps={customerPoolToOps}
+                  warning={poolWarning(!pool)}
                   onClose={onClose}
                 >
                   {({ values, update, submitted }) => (
@@ -274,6 +273,7 @@ export default function CgnatPage() {
                   blank={blankPublicPool()}
                   rows={publicPools}
                   toOps={publicPoolToOps}
+                  warning={poolWarning(!pool)}
                   onClose={onClose}
                 >
                   {(form) => <PublicPoolFields {...form} />}
@@ -446,9 +446,6 @@ function StartForm({ onClose }: { onClose: () => void }) {
             hint={PORTS_HINT}
           />
           <Room pool={pool} />
-          <Text size="xs" c="dimmed">
-            You find more pools and rules on the page afterwards, also before you commit.
-          </Text>
         </Stack>
       )}
     </FormDrawer>

@@ -47,7 +47,8 @@ sources, then the list of servers, then "Settings".
   consists of its entries, such as Dynamic DNS, has no switch bar: it runs
   while it has an entry.
 - An overview has its refresh control in the header. A state inside a page
-  has a "Refresh" button in its own section.
+  has a "Refresh" button in its own section. Live columns in a table
+  of the configuration refresh by themselves and have no button.
 
 **The main button**
 
@@ -64,9 +65,11 @@ sources, then the list of servers, then "Settings".
   long form keeps its buttons in view.
 - A button that is not the main one looks plain (`variant="default"`).
 - Buttons of a row are icons with a tooltip, in this order: edit, disable,
-  delete. Other buttons, such as move or download, come before these.
-- An entry that can be disabled has the button for it in its row. It asks
-  first if that can lock the user out.
+  delete. Other buttons, such as move or download, come before these. A
+  button that adds something may be text, also in the head of a card:
+  "Add VLAN".
+- An entry that can be disabled has the button for it in its row of a table.
+  It asks first if that can lock the user out. Cards don't have it.
 - A small button inside of a field, a card or a row is colored text
   (`variant="subtle"`). Example: "Reveal".
 
@@ -124,6 +127,8 @@ sources, then the list of servers, then "Settings".
 
 - An explanation goes behind (i): `help` for an area or a section, `hint`
   for a field.
+- A page can have its own help. It replaces that of the area at the title,
+  and has no links: name the place in words, such as "System > General".
 - Visible text is only for:
   - warnings about lockout, data loss or security,
   - warnings that a change interrupts the connections of others,
@@ -183,6 +188,8 @@ sources, then the list of servers, then "Settings".
 **Questions before an action**
 
 - Queued changes need no question: the user can undo them in the queue.
+  Deleting an entry that is still in use may ask first, because the commit
+  would fail.
 - Ask before what can't be undone, what interrupts connections, and what can
   lock the user out. Example: "Reboot", "Rollback", deleting an image, or
   deleting the address that this app uses to reach the router. "Ping" or
@@ -253,7 +260,9 @@ sources, then the list of servers, then "Settings".
 - A button that only has an icon has a name for screen readers, such as
   "Edit VRF mgmt".
 - Text has a contrast of at least 4.5:1. Borders of fields and icons have
-  at least 3:1. This holds in light and in dark mode.
+  at least 3:1. This holds in light and in dark mode. Only disabled
+  buttons may have less.
+- A name that can't be changed is read-only, not disabled: users read it.
 - A link goes somewhere. A button does something.
 
 ## Before you finish

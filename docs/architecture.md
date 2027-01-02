@@ -186,7 +186,7 @@ Two actions are offered on that persistent message:
   clearing the tracked list on success. "Mark as saved" next to it
   clears the list, after a confirmation, without calling the API at all,
   for when it's gone stale (e.g. already saved via the CLI instead).
-- **Rollback** (`POST /api/config/rollback`) — discards the tracked
+- **Roll back** (`POST /api/config/rollback`) — after a confirmation, discards the tracked
   changes entirely by replacing the running configuration with
   whatever's saved on disk. Backed by a new
   `vyos.Client.ConfigFileLoadFile`, which sends VyOS's `/config-file`
@@ -208,9 +208,6 @@ Two actions are offered on that persistent message:
 that list can only ever reflect what this app itself tracked, these
 exist so an operator can still act proactively regardless of what this
 app does or doesn't know about (e.g. a commit made via the CLI).
-Rollback there additionally asks for a
-confirmation before the request is even sent, since (unlike the bar's own
-version) there's no committed-changes list to review first.
 
 ### Commits take turns
 

@@ -39,7 +39,8 @@ const path = (...rest: string[]) => ['qos', ...rest]
 const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
 const field = (name: string) => screen.getByRole('textbox', { name })
 const choice = (name: string) => screen.getByRole('combobox', { name })
-const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+// An empty list has its add button twice.
+const click = (name: string) => userEvent.click(screen.getAllByRole('button', { name })[0])
 const queue = () => userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Queue changes' }))
 const cells = (table: HTMLElement) =>
   within(table)
@@ -153,7 +154,7 @@ describe('PoliciesPage', () => {
   it('sets when random-detect drops packets of each importance', async () => {
     load({ policy: { 'random-detect': { RED: { precedence: { '0': { 'maximum-threshold': '30' } } } } } })
     await open('policies', 'Edit QoS policy RED')
-    expect(field('IP precedence')).toBeDisabled()
+    expect(field('IP precedence')).toHaveAttribute('readonly')
     await fill(field('Drop from (packets)'), '30')
     expect(field('Drop most at (packets)')).toHaveAccessibleDescription(/^Has to be more than 30/)
     await fill(field('Drop from (packets)'), '10')
@@ -175,7 +176,7 @@ describe('PoliciesPage', () => {
     await open('policies', 'Add policy')
     await fill(field('Name'), 'SHORT')
     await queue()
-    expect(field('Name')).toHaveAccessibleDescription('SHORT already exists.')
+    expect(field('Name')).toHaveAccessibleDescription('SHORT already exists. Enter another one.')
     const defaults = within(screen.getByRole('group', { name: 'Traffic without a class' }))
     expect(defaults.getByRole('textbox', { name: 'Bandwidth' })).toHaveAccessibleDescription('Enter a bandwidth.')
     await fill(field('Name'), 'LAN')
@@ -195,7 +196,7 @@ describe('PoliciesPage', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Drop needless ACKs' }))
     await queue()
     await click('Edit QoS policy SLOW')
-    expect(choice('Type')).toBeDisabled()
+    expect(field('Type')).toHaveAttribute('readonly')
     await fill(field('Longest delay (ms)'), '100')
     await queue()
     expect(queuedOps()).toEqual([
@@ -352,7 +353,7 @@ it('leaves out the options that the router lacks for this type of policy', async
     ...['bandwidth', 'default bandwidth', 'default ceiling', 'class * bandwidth'].map((o) => `qos policy shaper * ${o}`),
   ])
   renderWithProviders(<PoliciesPage />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Add policy' }))
+  await userEvent.click((await screen.findAllByRole('button', { name: 'Add policy' }))[0])
   const drawer = within(screen.getByRole('dialog'))
   expect(field('Name')).toBeInTheDocument()
   expect(drawer.queryByLabelText('Description')).not.toBeInTheDocument()

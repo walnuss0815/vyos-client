@@ -7,6 +7,12 @@ const COLORS = {
   yellow: 'border-warning-500/40 bg-warning-500/10',
 }
 
+/** The usual colors have too little contrast on the background of the bar in light mode. */
+const TEXT_COLORS = {
+  red: 'light-dark(var(--mantine-color-red-7), var(--mantine-color-red-text))',
+  yellow: 'light-dark(var(--mantine-color-yellow-7), var(--mantine-color-yellow-text))',
+}
+
 const ICON_COLORS = { red: 'text-danger-500', yellow: 'text-warning-500' }
 
 interface BannerProps {
@@ -30,7 +36,7 @@ export default function Banner({ color, title, expanded, onToggle, children }: B
           aria-expanded={expanded}
           fz="sm"
           fw={500}
-          c={color}
+          c={TEXT_COLORS[color]}
           className="flex w-full items-center justify-between gap-2"
         >
           <span>{title}</span>

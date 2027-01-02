@@ -132,8 +132,10 @@ export default function BgpPeerSection({
     { label: 'Description', render: (peer) => peer.description },
   ]
 
+  const addButton = <Button onClick={() => setForm({})}>Add {noun}</Button>
+
   return (
-    <Section title={title} help={help} action={<Button onClick={() => setForm({})}>Add {noun}</Button>}>
+    <Section title={title} help={help} action={addButton}>
       <DataTable
         rows={kind === 'neighbor' ? neighbors : peerGroups}
         rowKey={(peer) => peer.name}
@@ -162,6 +164,7 @@ export default function BgpPeerSection({
           )
         }}
         empty={`No ${noun}s yet.`}
+        emptyAction={addButton}
       />
       {form && (
         <BgpPeerForm

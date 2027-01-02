@@ -348,7 +348,7 @@ export function tiebreakerErrors(tiebreaker: IsisTiebreaker, all: IsisTiebreaker
   const { type, index, level1, level2 } = tiebreaker
   const isTwice = others.some((other) => other.type === type && ((level1 && other.level1) || (level2 && other.level2)))
   return {
-    type: type && isTwice ? 'Already in the list for this level.' : undefined,
+    type: type && isTwice ? 'Already in the list for this level. Choose another one.' : undefined,
     index:
       index.trim() && others.some((other) => Number(other.index || NaN) === Number(index))
         ? `Another rule has the number ${index.trim()}.`

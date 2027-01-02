@@ -265,7 +265,7 @@ function SflowForm({ config, onClose }: FormProps<Sflow>) {
               error={submitted && servers.length === 0 && 'Add at least one collector.'}
             >
               {(server, change, isNew) => (
-                <SimpleGrid cols={2} spacing="xs">
+                <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                   <EntryNameField
                     label="Address"
                     names={servers.map((other) => other.address)}

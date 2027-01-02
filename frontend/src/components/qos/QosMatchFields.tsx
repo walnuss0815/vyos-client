@@ -91,7 +91,7 @@ export function MatchesField({ value, onChange, submitted, inGroup }: MatchesFie
 
         return (
           <Stack gap="xs">
-            <SimpleGrid cols={2} spacing="xs">
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <EntryNameField
                 names={value.map(({ name }) => name)}
                 {...field('name')}

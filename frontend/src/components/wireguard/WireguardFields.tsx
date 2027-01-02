@@ -104,7 +104,7 @@ export function WireguardOptions({ name, values, update, hasField }: TypeFieldsP
       <InterfaceOptionFields name={name} values={values} update={update} hasField={hasField} without={['interfaceId', 'noLinkDetect']} />
       <OptionalFieldset legend="WireGuard options" empty={!fwmark && !maxDnsRetry && !perClientThread}>
         <Stack gap="xs">
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Firewall mark"
               inputMode="numeric"

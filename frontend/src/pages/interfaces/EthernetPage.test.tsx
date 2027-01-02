@@ -91,7 +91,7 @@ describe('EthernetPage', () => {
   it('queues only what was changed, together with addresses', async () => {
     await open('Edit Ethernet port eth1')
     await waitFor(() => expect(field('Description')).toHaveFocus())
-    expect(field('Name')).toBeDisabled()
+    expect(field('Name')).toHaveAttribute('readonly')
     await fill(field('Description'), 'Office')
     await fill(choice('VRF'), 'blue')
     await click('Remove 192.0.2.1/24')
@@ -391,7 +391,7 @@ describe('VLANs', () => {
   it.each([
     ['', 'Enter a number from 0 to 4094.'],
     ['4095', 'Enter a number from 0 to 4094.'],
-    ['20', 'VLAN 20 already exists.'],
+    ['20', 'VLAN 20 already exists. Enter another one.'],
   ])('rejects the ID "%s"', async (id, error) => {
     await open('Add VLAN to eth1')
     if (id) await fill(field('VLAN ID'), id)
@@ -445,7 +445,7 @@ describe('VLANs', () => {
 
     await click('Add VLAN to eth1')
     await fill(field('VLAN ID'), '300')
-    expect(screen.getByText('VLAN 300 already exists.')).toBeInTheDocument()
+    expect(screen.getByText('VLAN 300 already exists. Enter another one.')).toBeInTheDocument()
   })
 
   it('changes and deletes one', async () => {

@@ -2,6 +2,7 @@ import { Button, Group, Paper, Stack, Text, Title, UnstyledButton } from '@manti
 import IconChevronRight from '@tabler/icons-react/icons/IconChevronRight'
 import { useState, type ReactNode } from 'react'
 import type { Queued } from '../lib/queuedRows'
+import EmptyState from './EmptyState'
 import QueuedBadge from './QueuedBadge'
 
 /** With more rows than this in all tables together, the cards start folded. */
@@ -33,20 +34,16 @@ interface EntryCardsProps<T> {
   table: (entry: T) => ReactNode
   /** Shown instead of cards, such as "No route maps yet." */
   empty: string
+  /** The button that adds an entry, shown below `empty`. */
+  emptyAction?: ReactNode
 }
 
 /** A card with a small table for each entry, for entries to compare. They can
  * be folded, so that many or long tables stay usable. */
-export default function EntryCards<T>({ entries, empty, ...props }: EntryCardsProps<T>) {
+export default function EntryCards<T>({ entries, empty, emptyAction, ...props }: EntryCardsProps<T>) {
   const rows = entries.reduce((sum, entry) => sum + props.rowCount(entry), 0)
 
-  if (entries.length === 0) {
-    return (
-      <Paper withBorder p="lg" ta="center" c="dimmed" fz="sm">
-        {empty}
-      </Paper>
-    )
-  }
+  if (entries.length === 0) return <EmptyState action={emptyAction}>{empty}</EmptyState>
   return (
     <Stack gap="xs">
       {entries.map((entry) => (
@@ -61,7 +58,7 @@ export default function EntryCards<T>({ entries, empty, ...props }: EntryCardsPr
   )
 }
 
-interface EntryCardProps<T> extends Omit<EntryCardsProps<T>, 'entries' | 'empty'> {
+interface EntryCardProps<T> extends Omit<EntryCardsProps<T>, 'entries' | 'empty' | 'emptyAction'> {
   entry: Queued<T>
   startOpen: boolean
 }

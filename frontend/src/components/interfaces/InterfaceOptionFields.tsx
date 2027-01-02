@@ -64,7 +64,7 @@ export default function InterfaceOptionFields({
       {group(
         'Packet size of TCP (MSS)',
         ['mssIpv4', 'mssIpv6'],
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           {(['mssIpv4', 'mssIpv6'] as const).filter(has).map((key) => (
             <SuggestField
               key={key}
@@ -95,7 +95,7 @@ export default function InterfaceOptionFields({
           'noLinkDetect',
         ],
         <>
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             {has('sourceValidationIpv4') && (
               <SelectField
                 label="Check the IPv4 sender"
@@ -217,7 +217,7 @@ export default function InterfaceOptionFields({
               hint="Devices behind this interface then only reach the router itself."
             />
           )}
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             {has('eui64Prefixes') && (
               <ListField
                 label="Prefixes for automatic addresses"
@@ -281,7 +281,7 @@ export default function InterfaceOptionFields({
       {group(
         'Copy or redirect traffic',
         ['mirrorIngress', 'mirrorEgress', 'redirect'],
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           {has('mirrorIngress') && (
             <InterfaceField
               label="Copy incoming traffic to"

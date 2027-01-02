@@ -98,7 +98,7 @@ describe('PrefixListsPage', () => {
   it('checks the name', async () => {
     await open('Add IPv4 prefix list')
     await fill(field('Name'), 'OWN')
-    expect(field('Name')).toHaveAccessibleDescription('OWN already exists.')
+    expect(field('Name')).toHaveAccessibleDescription('OWN already exists. Enter another one.')
     await fill(field('Name'), 'a b')
     expect(field('Name')).toHaveAccessibleDescription(/use only letters/i)
   })
@@ -133,7 +133,7 @@ describe('PrefixListsPage', () => {
 
   it('changes and deletes rules', async () => {
     await open('Edit IPv4 prefix list OWN rule 5')
-    expect(field('Rule number')).toBeDisabled()
+    expect(field('Rule number')).toHaveAttribute('readonly')
     await fill(field('Prefix'), '198.51.100.0/24')
     await click('Queue changes')
     await click('Delete IPv4 prefix list OWN rule 20')

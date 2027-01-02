@@ -127,6 +127,7 @@ export default function InterfaceForm<V extends InterfaceOptions>({
     <FormDrawer
       title={iface ? `Edit ${target(name, values)}` : `Add ${kind}`}
       dirty={iface ? ops.length > 0 : name !== initialName || values !== initial}
+      danger
       warning={
         defaultRoute?.(values) !== (iface && defaultRoute?.(iface)) &&
         'This can change the default route of the router. If you reach this app from another network, you can lose access. Use Safe apply for such a change.'
@@ -137,12 +138,12 @@ export default function InterfaceForm<V extends InterfaceOptions>({
       {(submitted) => (
         <Stack gap="sm">
           {notice}
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label={nameLabel}
               required={!iface}
               data-autofocus={iface ? undefined : true}
-              disabled={!!iface}
+              locked={!!iface}
               value={nameInput}
               onChange={setNameInput}
               error={!iface && (submitted || name) && checkName(name, values)}
@@ -170,7 +171,7 @@ export default function InterfaceForm<V extends InterfaceOptions>({
                   hint={addressHint}
                 />
               )}
-              <SimpleGrid cols={2} spacing="xs">
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                 {has('vrf') && <VrfField value={values.vrf} onChange={(vrf) => update({ vrf })} />}
                 {has('mtu') && (
                   <TextField

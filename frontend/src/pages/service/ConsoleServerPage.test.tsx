@@ -92,7 +92,7 @@ describe('ConsoleServerPage', () => {
 
   it.each([
     ['ttyUSB0', 'Enter a name like ttyS0 or usb0b1.2p1.0.'],
-    ['ttyS1', 'ttyS1 already exists.'],
+    ['ttyS1', 'ttyS1 already exists. Enter another one.'],
   ])('rejects the device %s', async (name, error) => {
     await openForm('Add device', 'Device')
     await fill(field('Device'), name)
@@ -107,7 +107,7 @@ describe('ConsoleServerPage', () => {
 
   it('changes a device', async () => {
     await openForm('Edit console device ttyS1', 'Description')
-    expect(field('Device')).toBeDisabled()
+    expect(field('Device')).toHaveAttribute('readonly')
     await userEvent.clear(field('SSH port'))
     await userEvent.selectOptions(choice('Parity'), 'odd')
     await click('Queue changes')

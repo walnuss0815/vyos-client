@@ -46,7 +46,7 @@ export function VppBondFields({ isNew, values, update, submitted }: TypeFieldsPr
         error={submitted && isNew && values.members.length === 0 && 'Add at least one member.'}
         hint={`Cards of VPP that work together as one link. ${OTHERWISE_FREE}`}
       />
-      <SimpleGrid cols={2} spacing="xs">
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <SelectField
           label="Mode"
           options={VPP_BOND_MODES}
@@ -81,7 +81,7 @@ export function VppBridgeFields({ values, update, submitted }: TypeFieldsProps<V
 
   function nameError(name: string) {
     if (!name) return submitted && 'Enter an interface.'
-    if (members.filter((other) => other.name.trim() === name).length > 1) return 'Already in the list.'
+    if (members.filter((other) => other.name.trim() === name).length > 1) return 'Already in the list. Enter another one.'
     if (name in greKinds && greKinds[name] !== 'teb') return `Choose “${GRE_KINDS.teb}” as the kind of ${name} first.`
     return memberError('bridge', name, cards)
   }
@@ -99,7 +99,7 @@ export function VppBridgeFields({ values, update, submitted }: TypeFieldsProps<V
           <SuggestField
             label="Interface"
             required={isNew}
-            disabled={!isNew}
+            locked={!isNew}
             placeholder="eth1"
             suggestions={names.filter((name) => !memberError('bridge', name, cards))}
             value={member.name}
@@ -156,7 +156,7 @@ export function VppTunnelFields({ values, update, submitted }: TypeFieldsProps<V
     .map(({ address }) => address)
 
   return (
-    <SimpleGrid cols={2} spacing="xs">
+    <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
       <SuggestField
         label="Local address"
         required
@@ -185,7 +185,7 @@ export function VppGreFields(props: TypeFieldsProps<VppGre>) {
   return (
     <>
       <VppTunnelFields {...props} />
-      <SimpleGrid cols={2} spacing="xs">
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <SelectField
           label="What it carries"
           options={Object.keys(GRE_KINDS)}
@@ -244,7 +244,7 @@ export function VppVlans({ name, values, update, submitted }: VppVlansProps) {
 
   function idError(id: string) {
     if (!id) return submitted && 'Enter a number.'
-    if (vlans.filter((other) => other.id.trim() === id).length > 1) return 'Already in the list.'
+    if (vlans.filter((other) => other.id.trim() === id).length > 1) return 'Already in the list. Enter another one.'
     return numberError(id, 0, 4094)
   }
 
@@ -258,11 +258,11 @@ export function VppVlans({ name, values, update, submitted }: VppVlansProps) {
     >
       {(vlan, change, isNew) => (
         <Stack gap="xs">
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="VLAN ID"
               required={isNew}
-              disabled={!isNew}
+              locked={!isNew}
               inputMode="numeric"
               placeholder="10"
               value={vlan.id}

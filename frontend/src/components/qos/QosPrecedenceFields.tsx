@@ -42,13 +42,13 @@ export default function QosPrecedenceFields({ value: entries, onChange }: QosPre
             <TextField
               label="IP precedence"
               inputMode="numeric"
-              disabled={!isNew}
+              locked={!isNew}
               value={entry.number}
               onChange={(value) => change({ number: value })}
               error={
                 (!/^[0-7]$/.test(entry.number.trim()) && 'Enter a number from 0 to 7.') ||
                 (entries.filter((other) => other.number.trim() === entry.number.trim()).length > 1 &&
-                  'Already in the list.')
+                  'Already in the list. Enter another one.')
               }
               hint="The first three bits of the DSCP: 0 is normal traffic, 5 is voice, and 7 the most important. Those without an entry use the defaults."
             />

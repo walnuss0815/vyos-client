@@ -43,8 +43,10 @@ export default function NeighborProxies({ proxies, isNeighbor }: NeighborProxies
   const staysActive = (address: string) =>
     kept.length > 1 && ipv4.length === 1 && ipv4[0].address === address
 
+  const addButton = <Button onClick={() => setForm({})}>Add address</Button>
+
   return (
-    <Section title="Neighbor proxy" action={<Button onClick={() => setForm({})}>Add address</Button>}>
+    <Section title="Neighbor proxy" action={addButton}>
       <Text size="xs" c="dimmed" mb="xs">
         The router answers on an interface for a single address that is behind another one, such as a VPN client with an
         address of your LAN, or a server with a public address of the provider&apos;s network. It needs a route to the
@@ -83,6 +85,7 @@ export default function NeighborProxies({ proxies, isNeighbor }: NeighborProxies
           )
         }}
         empty="The router answers for no other addresses."
+        emptyAction={addButton}
       />
       {form && (
         <ProxyForm proxy={form.proxy} proxies={proxies} isNeighbor={isNeighbor} onClose={() => setForm(undefined)} />
@@ -124,7 +127,7 @@ function ProxyForm({ proxy, proxies, isNeighbor, onClose }: ProxyFormProps) {
           <TextField
             label="Address"
             required={!proxy}
-            disabled={!!proxy}
+            locked={!!proxy}
             data-autofocus={proxy ? undefined : true}
             placeholder="192.168.1.60"
             value={values.address}

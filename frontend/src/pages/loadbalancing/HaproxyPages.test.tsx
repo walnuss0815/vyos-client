@@ -31,7 +31,8 @@ const path = (...rest: string[]) => ['load-balancing', 'haproxy', ...rest]
 const queuedOps = () => usePendingChangesStore.getState().changes.map((c) => c.op)
 const field = (name: string) => screen.getByRole('textbox', { name })
 const choice = (name: string) => screen.getByRole('combobox', { name })
-const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+// An empty list has its add button twice.
+const click = (name: string) => userEvent.click(screen.getAllByRole('button', { name })[0])
 const queue = () => userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Queue changes' }))
 const cells = (name: string) =>
   within(screen.getByRole('region', { name }))

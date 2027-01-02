@@ -175,7 +175,7 @@ export function PeerTunnelsField({ espGroups, ...form }: PeerFieldsProps) {
   function tunnelNumberError(input: string) {
     const number = input.trim()
     if (!/^\d+$/.test(number)) return 'Enter a number.'
-    if (tunnels.filter((tunnel) => tunnel.number.trim() === number).length > 1) return 'Already in the list.'
+    if (tunnels.filter((tunnel) => tunnel.number.trim() === number).length > 1) return 'Already in the list. Enter another one.'
   }
 
   /** In the transport mode, only the routers themselves use the tunnel. */
@@ -207,7 +207,7 @@ export function PeerTunnelsField({ espGroups, ...form }: PeerFieldsProps) {
                 label="Number"
                 inputMode="numeric"
                 required={isNew}
-                disabled={!isNew}
+                locked={!isNew}
                 {...field('number')}
                 error={isNew && tunnelNumberError(tunnel.number)}
               />

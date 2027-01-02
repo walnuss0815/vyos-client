@@ -63,7 +63,7 @@ test('rejects a wrong password', async ({ page }) => {
   await page.getByLabel('Password').fill('definitely-not-the-password')
   await page.getByRole('button', { name: 'Sign in' }).click()
 
-  await expect(page.getByRole('alert')).toContainText(/invalid username or password/i)
+  await expect(page.getByRole('alert')).toContainText(/wrong username or password/i)
   // Still on the login page - never redirected to the Dashboard.
   await expect(page).toHaveURL(/\/login$/)
 })

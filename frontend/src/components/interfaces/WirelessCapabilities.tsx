@@ -171,7 +171,7 @@ export default function WirelessCapabilities({ values, onChange }: WirelessCapab
           hint={hint}
         />
       ))}
-      <SimpleGrid cols={2} spacing="xs">
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         {entries(choices).map(([key, { label, labels, hint, empty = 'Not set' }]) => (
           <SelectField
             key={key}

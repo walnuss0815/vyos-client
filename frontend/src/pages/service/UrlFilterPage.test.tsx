@@ -30,7 +30,7 @@ beforeEach(() => {
 describe('UrlFilterPage', () => {
   it('needs the web proxy', async () => {
     await open(undefined)
-    expect(await screen.findByRole('link', { name: 'web proxy' })).toHaveAttribute('href', '/service/webproxy/settings')
+    expect(await screen.findByRole('link', { name: 'Switch it on' })).toHaveAttribute('href', '/service/webproxy/settings')
     expect(screen.queryByRole('button', { name: 'Switch on URL filter' })).not.toBeInTheDocument()
   })
 

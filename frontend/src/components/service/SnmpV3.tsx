@@ -270,7 +270,7 @@ function NameField({ row, rows, value, onChange, submitted, placeholder }: NameF
     <TextField
       label="Name"
       required={!row}
-      disabled={!!row}
+      locked={!!row}
       data-autofocus={row ? undefined : true}
       placeholder={placeholder}
       value={value}
@@ -278,7 +278,7 @@ function NameField({ row, rows, value, onChange, submitted, placeholder }: NameF
       error={
         !row &&
         (submitted || name) &&
-        (newNameError(name, rows) ?? (/[\s()|-]/.test(name) && "Can't contain spaces, brackets, | or -."))
+        (newNameError(name, rows) ?? (/[\s()|-]/.test(name) && 'Leave out spaces, brackets, | and -.'))
       }
     />
   )
@@ -324,7 +324,7 @@ function ViewForm({ row, rows, onClose }: FormProps<SnmpView>) {
             error={submitted && oids.length === 0 && 'Add at least one OID.'}
           >
             {(entry, change, isNew) => (
-              <SimpleGrid cols={2} spacing="xs">
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                 <EntryNameField
                   label="OID"
                   names={oids.map(({ oid }) => oid)}
@@ -409,7 +409,7 @@ function GroupForm({ row, rows, views, onClose }: FormProps<SnmpGroup> & { views
             error={viewError(submitted)}
             hint="Which values the users of the group can see."
           />
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <SelectField
               label="Access"
               options={SNMP_ACCESS_MODES}
@@ -473,7 +473,7 @@ function UserForm({ row, rows, groups, hasEngineId, onClose }: UserFormProps) {
             submitted={submitted}
             placeholder="monitoring"
           />
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <SelectField
               label="Group"
               required
@@ -528,7 +528,7 @@ function KeyFields({ row, values, onChange, submitted, path }: KeyFieldsProps) {
 
   function passwordError(password: SnmpKeyValues['authPassword'], isSet = false, isHashed = false) {
     if (password) {
-      if (password.includes("'")) return "Can't contain a single quote (')."
+      if (password.includes("'")) return "Leave out the single quote (')."
       return password.trim().length < 8 && 'Enter at least 8 characters.'
     }
     if (isHashed && typeChanged) return 'Enter it again: what is stored only fits the old type of login.'
@@ -538,7 +538,7 @@ function KeyFields({ row, values, onChange, submitted, path }: KeyFieldsProps) {
   return (
     <>
       <Fieldset legend="Login">
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <SecretField
             label="Login password"
             required
@@ -559,7 +559,7 @@ function KeyFields({ row, values, onChange, submitted, path }: KeyFieldsProps) {
         </SimpleGrid>
       </Fieldset>
       <Fieldset legend="Encryption">
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <SecretField
             label="Encryption password"
             required
@@ -603,11 +603,11 @@ function TrapTargetForm({ row, rows, users, onClose }: FormProps<SnmpV3TrapTarge
     >
       {(submitted) => (
         <Stack gap="sm">
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <TextField
               label="Address"
               required={!row}
-              disabled={!!row}
+              locked={!!row}
               data-autofocus={row ? undefined : true}
               placeholder="192.0.2.10"
               value={nameInput}

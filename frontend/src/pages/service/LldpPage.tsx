@@ -167,7 +167,7 @@ function InterfaceForm({ row, rows, onClose }: InterfaceFormProps) {
           <SuggestField
             label="Interface"
             required={!row}
-            disabled={!!row}
+            locked={!!row}
             data-autofocus={row ? undefined : true}
             placeholder="eth0"
             suggestions={['all', ...interfaceNames]}
@@ -187,7 +187,7 @@ function InterfaceForm({ row, rows, onClose }: InterfaceFormProps) {
             hint="tx only sends messages, rx only receives them."
           />
           <OptionalFieldset legend="Position" empty={!hasPosition && !elin.trim()}>
-            <SimpleGrid cols={2} spacing="xs">
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <TextField
                 label="Latitude"
                 placeholder="52.516274N"

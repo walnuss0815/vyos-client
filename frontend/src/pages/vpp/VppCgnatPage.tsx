@@ -121,7 +121,7 @@ export default function VppCgnatPage() {
                   prefix.trim() ? prefixError(prefix, false) : submitted && 'Enter a prefix.'
                 return (
                   <>
-                    <SimpleGrid cols={2} spacing="xs">
+                    <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                       <TextField
                         label="Inside addresses"
                         required

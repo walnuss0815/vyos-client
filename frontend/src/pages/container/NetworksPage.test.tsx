@@ -69,7 +69,7 @@ describe('NetworksPage', () => {
   it('rejects what VyOS rejects', async () => {
     await openForm('Add network', 'Name')
     await fill(field('Name'), 'twelve-chars')
-    expect(field('Name')).toHaveAccessibleDescription('Too long, at most 11 characters.')
+    expect(field('Name')).toHaveAccessibleDescription('Enter at most 11 characters.')
     await click('Queue changes')
     expect(choice('Prefixes')).toHaveAccessibleDescription('Enter a prefix.')
     await userEvent.type(choice('Prefixes'), '172.21.0.5/24{Enter}')

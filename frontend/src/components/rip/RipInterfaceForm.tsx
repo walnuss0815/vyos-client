@@ -66,7 +66,7 @@ export default function RipInterfaceForm({ version, iface, interfaces, onClose }
               </Alert>
             )}
             {version === 'rip' && (
-              <SimpleGrid cols={2} spacing="xs">
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                 <SelectField label="Send version" options={['1', '2']} empty="As in the settings" {...field('sendVersion')} />
                 <SelectField
                   label="Receive version"
@@ -136,7 +136,7 @@ function Authentication({ iface, ...form }: FormState<RipInterface> & { iface?: 
                   <TextField
                     label="Key ID"
                     inputMode="numeric"
-                    disabled={!isNew}
+                    locked={!isNew}
                     value={key.id}
                     onChange={(id) => change({ id })}
                     error={idError(key.id, values.keys.indexOf(key))}
@@ -160,7 +160,7 @@ function Authentication({ iface, ...form }: FormState<RipInterface> & { iface?: 
           </EntriesField>
         )}
         {iface && iface.queued !== 'new' && changesRipPassword(iface, values) && (
-          <Alert color="yellow" py="xs">
+          <Alert color="red" py="xs">
             {settingsLossWarning(iface.name)}
           </Alert>
         )}

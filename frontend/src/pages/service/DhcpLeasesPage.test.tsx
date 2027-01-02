@@ -145,7 +145,7 @@ describe('DhcpLeasesPage', () => {
     expect(screen.getByRole('row', { name: /192.0.2.100 Static New/ })).toBeInTheDocument()
 
     await click('Edit reservation pc100')
-    expect(field('Host name')).toBeDisabled()
+    expect(field('Host name')).toHaveAttribute('readonly')
     await fill(field('Address'), '192.0.2.21')
     await click('Queue changes')
     expect(queuedOps()).toEqual([...added, { op: 'set', path: [...path, 'ip-address'], value: '192.0.2.21' }])

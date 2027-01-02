@@ -92,7 +92,7 @@ export function FilterRuleDrawer({ rule, rules, groups, periods, onClose }: Rule
                 <Text size="xs" c="dimmed">
                   {UNUSED} The rule always applies, and blocked websites lead to the page of the filter.
                 </Text>
-                <SimpleGrid cols={2} spacing="xs">
+                <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                   <SelectField label="Time" options={namesOf(periods)} empty="Always" {...field('timePeriod')} />
                   <TextField
                     label="Page for blocked websites"
@@ -160,7 +160,7 @@ export function FilterGroupDrawer({ group, groups, onClose }: GroupDrawerProps) 
                 <Text size="xs" c="dimmed">
                   {UNUSED} Only addresses count.
                 </Text>
-                <SimpleGrid cols={2} spacing="xs">
+                <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                   <TextField label="User names" {...field('users')} error={quotesError(users)} />
                   <ListField label="Domains of the devices" {...field('domains')} check={quotesError} />
                   <ListField label="LDAP search for users" commas {...field('ldapUsers')} check={quotesError} />
@@ -212,18 +212,18 @@ export function FilterPeriodDrawer({ period, periods, onClose }: PeriodDrawerPro
               blank={() => ({ day: '', time: '' })}
             >
               {({ day, time }, change, isNew) => (
-                <SimpleGrid cols={2} spacing="xs">
+                <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                   <SelectField
                     label="Day"
                     required={isNew}
-                    disabled={!isNew}
+                    locked={!isNew}
                     options={FILTER_DAYS}
                     empty="Choose a day"
                     value={day}
                     onChange={(day) => change({ day })}
                     error={
                       day
-                        ? days.filter((other) => other.day === day).length > 1 && 'Already in the list.'
+                        ? days.filter((other) => other.day === day).length > 1 && 'Already in the list. Enter another one.'
                         : submitted && 'Choose a day.'
                     }
                   />

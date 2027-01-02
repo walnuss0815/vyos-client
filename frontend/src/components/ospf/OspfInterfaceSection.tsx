@@ -66,8 +66,10 @@ export default function OspfInterfaceSection(props: OspfInterfaceSectionProps) {
       : []),
   ]
 
+  const addButton = <Button onClick={() => setForm({})}>Add interface</Button>
+
   return (
-    <Section title="Interfaces" action={<Button onClick={() => setForm({})}>Add interface</Button>}>
+    <Section title="Interfaces" action={addButton}>
       <DataTable
         rows={interfaces}
         rowKey={(iface) => iface.name}
@@ -90,6 +92,7 @@ export default function OspfInterfaceSection(props: OspfInterfaceSectionProps) {
           )
         }}
         empty="No interfaces yet."
+        emptyAction={addButton}
       />
       {form && (
         <InterfaceForm {...props} isPassive={isPassive} iface={form.iface} onClose={() => setForm(undefined)} />
@@ -180,12 +183,12 @@ function InterfaceForm({
     >
       {(submitted) => (
         <Stack gap="sm">
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <SuggestField
               label="Interface"
               required={!iface}
               data-autofocus={iface ? undefined : true}
-              disabled={!!iface}
+              locked={!!iface}
               placeholder="eth1"
               suggestions={interfaceNames.filter((other) => vrfOf(other) === vrf)}
               value={ifaceInput}
@@ -269,7 +272,7 @@ function InterfaceForm({
                 />
               )}
               {losesNeighbors && (
-                <Alert color="yellow" py="xs">
+                <Alert color="red" py="xs">
                   {neighborLossWarning(`${name} routers on ${ifaceName}`)}
                 </Alert>
               )}

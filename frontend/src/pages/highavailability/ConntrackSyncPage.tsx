@@ -45,7 +45,7 @@ export default function ConntrackSyncPage() {
     <LoadState
       loaded={service.loaded && ha.loaded}
       isError={service.isError || ha.isError}
-      error="Failed to load High Availability configuration."
+      error="Failed to load the high availability configuration."
     >
       <StatusPanel
         query={status}
@@ -71,7 +71,7 @@ function StatusTable({ status }: { status: ConntrackSyncStatus }) {
     ['Interfaces', status.syncInterfaces.join(', ') || 'none'],
     ['Failover', `${status.failoverMechanism}${status.syncGroup && `, sync group ${status.syncGroup}`}`],
     ['Last change', status.lastTransition],
-    ['Expected connections', status.expectSyncProtocols.join(', ') || 'not synchronised'],
+    ['Expected connections', status.expectSyncProtocols.join(', ') || 'not synchronized'],
   ]
   return (
     <Paper withBorder>
@@ -110,6 +110,7 @@ function ConntrackSyncForm({ config, syncGroups, onClose }: ConntrackSyncFormPro
       committed={config.committed}
       toOps={conntrackSyncToOps}
       onClose={onClose}
+      long
     >
       {(form) => {
         const { values, update, submitted } = form
@@ -144,13 +145,13 @@ function ConntrackSyncForm({ config, syncGroups, onClose }: ConntrackSyncFormPro
                     <InterfaceField
                       label="Interface"
                       required={isNew}
-                      disabled={!isNew}
+                      locked={!isNew}
                       placeholder="eth1"
                       value={entry.name}
                       onChange={(name) => change({ name })}
                       error={
                         isNew &&
-                        ((submitted && !name && 'Enter an interface.') || (name && listedTwice && 'Already in the list.'))
+                        ((submitted && !name && 'Enter an interface.') || (name && listedTwice && 'Already in the list. Enter another one.'))
                       }
                       hint="Needs an address of the same kind, IPv4 or IPv6, as the peer or the multicast group."
                     />

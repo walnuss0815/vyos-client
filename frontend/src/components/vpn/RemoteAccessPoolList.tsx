@@ -58,7 +58,7 @@ export default function RemoteAccessPoolList({ pools, connections }: RemoteAcces
           namePlaceholder="staff"
           checkName={(name) => {
             if (['dhcp', 'radius'].includes(name)) return 'This name has a special meaning. Choose another one.'
-            return /\s/.test(name) ? "Can't contain spaces." : undefined
+            return /\s/.test(name) ? 'Leave out the spaces.' : undefined
           }}
           entry={pool}
           blank={blankRemoteAccessPool()}
@@ -99,7 +99,7 @@ function PoolFields(form: FormState<RemoteAccessPool>) {
   return (
     <>
       <TextField label="Network" placeholder="10.10.0.0/24" {...field('prefix')} error={networkError()} />
-      <SimpleGrid cols={2} spacing="xs">
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <TextField
           label="Or from"
           placeholder="10.10.0.10"

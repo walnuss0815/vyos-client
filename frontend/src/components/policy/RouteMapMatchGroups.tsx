@@ -32,7 +32,7 @@ export default function RouteMapMatchGroups({ names, ...form }: RouteMapGroupsPr
         legend="Match by access list or length"
         empty={areEmpty('matchAccessList', 'matchAccessList6', 'matchPrefixLength', 'matchPrefixLength6')}
       >
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <SuggestField
             label="IPv4 access list"
             inputMode="numeric"
@@ -79,7 +79,7 @@ export default function RouteMapMatchGroups({ names, ...form }: RouteMapGroupsPr
           'matchNextHopType6',
         )}
       >
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <TextField
             label="IPv4 next hop"
             placeholder="192.0.2.1"
@@ -157,7 +157,7 @@ export default function RouteMapMatchGroups({ names, ...form }: RouteMapGroupsPr
           'matchSourceVrf',
         )}
       >
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <TextField
             label="BGP neighbor"
             placeholder="192.0.2.1"
@@ -169,7 +169,7 @@ export default function RouteMapMatchGroups({ names, ...form }: RouteMapGroupsPr
             label="Learned from neighbor"
             placeholder="192.0.2.1"
             {...field('matchSourcePeer')}
-            error={/\s/.test(values.matchSourcePeer.trim()) && "Can't contain spaces."}
+            error={/\s/.test(values.matchSourcePeer.trim()) && 'Leave out the spaces.'}
             hint="When a route is sent on: the neighbor that it came from. Also takes the name of a peer group or an interface."
           />
           <SuggestField
@@ -205,7 +205,7 @@ export default function RouteMapMatchGroups({ names, ...form }: RouteMapGroupsPr
         legend="Match by other communities"
         empty={areEmpty('matchLargeCommunity', 'matchExtendedCommunity')}
       >
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <SuggestField
             label="Large community list"
             placeholder="any"
@@ -224,7 +224,7 @@ export default function RouteMapMatchGroups({ names, ...form }: RouteMapGroupsPr
       </OptionalFieldset>
 
       <OptionalFieldset legend="Match by RPKI" empty={areEmpty('matchRpki', 'matchRpkiCommunity')}>
-        <SimpleGrid cols={2} spacing="xs">
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
           <SelectField
             label="Result of the check"
             {...RPKI_STATES}
@@ -247,7 +247,7 @@ export default function RouteMapMatchGroups({ names, ...form }: RouteMapGroupsPr
         empty={areEmpty('matchEvpnType', 'matchEvpnVni', 'matchEvpnDistinguisher', 'matchEvpnDefault')}
       >
         <Stack gap="xs">
-          <SimpleGrid cols={2} spacing="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
             <SelectField
               label="Kind of route"
               options={hasAllTypes ? Object.keys(EVPN_ROUTE_TYPES) : EARLY_EVPN_ROUTE_TYPES}

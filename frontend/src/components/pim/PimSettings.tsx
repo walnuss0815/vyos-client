@@ -56,14 +56,14 @@ export default function PimSettings({ version, pim }: { version: PimVersion; pim
                     <TextField
                       label="Address"
                       required={isNew}
-                      disabled={!isNew}
+                      locked={!isNew}
                       placeholder={ipv6 ? '2001:db8::1' : '192.0.2.1'}
                       value={point.address}
                       onChange={(address) => change({ address })}
                       error={
                         address
                           ? points.findIndex((other) => other.address.trim() === address) !== index
-                            ? 'Already in the list.'
+                            ? 'Already in the list. Enter another one.'
                             : ipAddressError(address, ipv6 ? 'IPv6' : 'IPv4')
                           : submitted && 'Enter an address.'
                       }

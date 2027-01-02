@@ -176,7 +176,7 @@ export function isRefusedByVyOS(error: unknown): boolean {
 
 /** What to tell the user about a failed request. */
 export function requestErrorText(error: unknown): string {
-  return error instanceof ApiError ? error.message : 'Unable to reach the server. Check your connection and try again.'
+  return error instanceof ApiError ? error.message : "The app doesn't answer. Check your connection, then try again."
 }
 
 /** Whether the app didn't answer, so nobody knows what became of the request. */

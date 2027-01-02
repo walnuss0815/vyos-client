@@ -1,4 +1,4 @@
-import { Anchor, Badge, Button, Stack, Text } from '@mantine/core'
+import { Anchor, Badge, Button, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AreaAction } from '../../components/AreaLayout'
@@ -13,6 +13,7 @@ import ContainerImageField from '../../components/container/ContainerImageField'
 import ContainerStateBadge from '../../components/container/ContainerStateBadge'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
+import DisableAction from '../../components/DisableAction'
 import FormDrawer from '../../components/FormDrawer'
 import LoadError from '../../components/LoadError'
 import LoadState from '../../components/LoadState'
@@ -67,7 +68,7 @@ export default function ContainersPage() {
   const { rows, loaded, isError } = useQueuedConfig('container')
   const containers = rows(parseContainers, (container) => containerNamePath(container.name))
   const networks = rows(parseContainerNetworks, (network) => containerNetworkPath(network.name))
-  const { ownName, deleteWarning } = useOwnContainer()
+  const { ownName, lossWarning } = useOwnContainer()
   const states = useContainerStates()
   const checks = useContainerImageUpdateChecksStore((s) => s.checks)
   const updateChecks = useSystemInfo().data?.containerUpdateChecksEnabled
@@ -106,14 +107,20 @@ export default function ContainersPage() {
               {hasUpdate(container) && <Badge color="blue" miw="max-content">Update available</Badge>}
             </>
           )}
-          actions={(container) => (
-            <DeleteAction
-              row={container}
-              path={containerNamePath(container.name)}
-              target={`container ${container.name}`}
-              warning={deleteWarning(container.name)}
-            />
-          )}
+          actions={(container) => {
+            const action = {
+              row: container,
+              path: containerNamePath(container.name),
+              target: `container ${container.name}`,
+              warning: lossWarning(container.name),
+            }
+            return (
+              <>
+                <DisableAction {...action} />
+                <DeleteAction {...action} />
+              </>
+            )
+          }}
           empty="No containers yet."
           emptyAction={addButton}
         />
@@ -178,9 +185,6 @@ function AddContainer({ containers, networks, onClose }: AddContainerProps) {
             <PortsField {...fields} />
             <VolumesField {...fields} />
             <EnvironmentField {...fields} path={containerNamePath(name)} />
-            <Text size="xs" c="dimmed">
-              You find all other settings on the page of the container, also before you commit it.
-            </Text>
           </Stack>
         )
       }}

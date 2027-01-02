@@ -111,7 +111,7 @@ function RegistryForm({ registry, registries, onClose }: RegistryFormProps) {
     if (!name) return 'Enter a name.'
     const existing = registries.find((other) => other.name === name)
     if (existing?.queued === 'deleted') return `Commit the deletion of ${name} before you add it again.`
-    if (existing) return `${name} already exists.`
+    if (existing) return `${name} already exists. Enter another one.`
   }
 
   function mirrorAddressError(submitted: boolean) {
@@ -136,7 +136,7 @@ function RegistryForm({ registry, registries, onClose }: RegistryFormProps) {
             label="Name"
             required={!registry}
             data-autofocus={registry ? undefined : true}
-            disabled={!!registry}
+            locked={!!registry}
             placeholder="registry.example.com"
             value={nameInput}
             onChange={setNameInput}
@@ -145,7 +145,7 @@ function RegistryForm({ registry, registries, onClose }: RegistryFormProps) {
           />
 
           <Fieldset legend="Login">
-            <SimpleGrid cols={2} spacing="xs">
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <TextField
                 label="User name"
                 data-autofocus={registry ? true : undefined}
@@ -165,7 +165,7 @@ function RegistryForm({ registry, registries, onClose }: RegistryFormProps) {
           </Fieldset>
 
           <OptionalFieldset legend="Mirror" empty={mirrorParts.every((part) => part === '')}>
-            <SimpleGrid cols={2} spacing="xs">
+            <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <TextField
                 label="Host name"
                 placeholder="mirror.example.com"

@@ -86,6 +86,8 @@ export default function OspfAreaSection(props: OspfAreaSectionProps) {
       : []),
   ]
 
+  const addButton = <Button onClick={() => setForm({})}>Add area</Button>
+
   return (
     <Section
       title="Areas"
@@ -94,7 +96,7 @@ export default function OspfAreaSection(props: OspfAreaSectionProps) {
           ? 'OSPF runs on all interfaces with an address in one of the networks. Instead of networks, you can also set the area of each interface below.'
           : 'Which interfaces belong to an area is set for each interface below.'
       }
-      action={<Button onClick={() => setForm({})}>Add area</Button>}
+      action={addButton}
     >
       <DataTable
         rows={areas}
@@ -119,6 +121,7 @@ export default function OspfAreaSection(props: OspfAreaSectionProps) {
           )
         }}
         empty="No areas yet."
+        emptyAction={addButton}
       />
       {form && <AreaForm {...props} area={form.area} onClose={() => setForm(undefined)} />}
     </Section>
@@ -216,7 +219,7 @@ function AreaForm({
             label="Area"
             required={!area}
             data-autofocus={area ? undefined : true}
-            disabled={!!area}
+            locked={!!area}
             placeholder="0"
             value={idInput}
             onChange={setId}
@@ -248,7 +251,7 @@ function AreaForm({
               {committed &&
                 committed.authentication !== values.authentication &&
                 hasNeighborsByAreaMethod(committed, committedAreas, interfaces, passiveByDefault) && (
-                  <Alert color="yellow" py="xs">
+                  <Alert color="red" py="xs">
                     {settingsLossWarning(`the links of area ${id} that use its method`)}
                   </Alert>
                 )}
@@ -310,7 +313,7 @@ function AreaForm({
               <Stack gap="xs">
                 <TextField
                   label="Prefix"
-                  disabled={!isNew}
+                  locked={!isNew}
                   placeholder={ipv6 ? '2001:db8::/32' : '192.0.2.0/24'}
                   value={range.prefix}
                   onChange={(prefix) => updateRange({ prefix })}
@@ -318,7 +321,7 @@ function AreaForm({
                   hint="Other areas get this one route instead of one for each network in it."
                 />
                 {!ipv6 && (
-                  <SimpleGrid cols={2} spacing="xs">
+                  <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                     <TextField
                       label="Cost"
                       inputMode="numeric"

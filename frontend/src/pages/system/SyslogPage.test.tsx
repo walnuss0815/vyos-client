@@ -61,7 +61,7 @@ describe('SyslogPage', () => {
 
   it('changes and deletes a local rule', async () => {
     await openForm('Edit local logging rule all')
-    expect(choice('Facility')).toBeDisabled()
+    expect(screen.getByRole('textbox', { name: 'Facility' })).toHaveAttribute('readonly')
     await userEvent.selectOptions(choice('Level'), 'debug')
     await queue()
     await click('Delete local logging rule auth')

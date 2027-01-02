@@ -1,7 +1,8 @@
-import { Badge, Button, Group, Paper, Text } from '@mantine/core'
+import { Badge, Group, Paper, Text } from '@mantine/core'
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { isNotConfigured } from '../hooks/useLiveState'
+import BusyButton from './BusyButton'
 import LoadState from './LoadState'
 import Section from './Section'
 
@@ -12,6 +13,8 @@ interface StatusPanelProps<D> {
   help?: string
   /** What failed, such as "Failed to load the VRRP status." */
   error: string
+  /** Leaves out the button "Refresh", if the header of the page has one for everything. */
+  noRefresh?: boolean
   /** Why there is nothing to show, if the service isn't running. */
   notRunning?: string | false
   /** Shows the state, such as with a DataTable. */
@@ -24,6 +27,7 @@ export default function StatusPanel<D>({
   title = 'Live status',
   help,
   error,
+  noRefresh,
   notRunning,
   children,
 }: StatusPanelProps<D>) {
@@ -34,10 +38,11 @@ export default function StatusPanel<D>({
       title={title}
       help={help}
       action={
-        isEnabled && (
-          <Button variant="default" loading={isFetching} onClick={() => void refetch()}>
+        isEnabled &&
+        !noRefresh && (
+          <BusyButton variant="default" loading={isFetching} onClick={() => void refetch()}>
             Refresh
-          </Button>
+          </BusyButton>
         )
       }
     >

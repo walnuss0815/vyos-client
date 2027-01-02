@@ -242,7 +242,7 @@ function ZabbixForm({ config, onClose }: { config: QueuedNode<ZabbixAgentValues>
               blank={() => ({ address: '', port: '' })}
             >
               {({ address, port }, change, isNew) => (
-                <SimpleGrid cols={2} spacing="xs">
+                <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                   <EntryNameField
                     label="Server"
                     names={activeServers.map((server) => server.address)}

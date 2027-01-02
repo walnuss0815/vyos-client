@@ -85,6 +85,7 @@ function Locations({ locations }: { locations: Queued<ArchiveLocation>[] }) {
   return (
     <EntryList
       title="Destinations"
+      main
       help={HELP}
       noun="destination"
       rows={locations}

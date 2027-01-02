@@ -49,14 +49,14 @@ describe('InterfacesTable', () => {
     expect(screen.getByText('2001:db8::5/64')).toBeInTheDocument()
     expect(screen.getByText('1500')).toBeInTheDocument()
     expect(screen.getByText('WAN')).toBeInTheDocument()
-    expect(screen.getByText('up')).toBeInTheDocument()
+    expect(screen.getByText('Up')).toBeInTheDocument()
   })
 
   it('leaves empty what an interface does not have', () => {
     render(<InterfacesTable interfaces={[eth1]} />)
     expect(screen.getAllByRole('cell').map((cell) => cell.textContent)).toEqual([
       'eth1',
-      'down',
+      'Disabled',
       '52:54:00:65:43:21',
       '',
       '1500',
@@ -67,7 +67,7 @@ describe('InterfacesTable', () => {
     ])
   })
 
-  it('shows an admin state that differs and the scope of addresses that are not global', () => {
+  it('shows the scope of addresses that are not global', () => {
     render(
       <InterfacesTable
         interfaces={[
@@ -79,11 +79,10 @@ describe('InterfacesTable', () => {
         ]}
       />,
     )
-    expect(screen.getByText('(admin: up)')).toBeInTheDocument()
     expect(screen.getByText('fe80::1/64 (link)')).toBeInTheDocument()
   })
 
-  it('shows a tunnel as up and a mobile connection by its address, without the admin state', () => {
+  it('shows a tunnel as up and a mobile connection by its address', () => {
     const global = { family: 'inet', address: '10.64.0.2', prefixLen: 30, scope: 'global' }
     render(
       <InterfacesTable
@@ -96,7 +95,7 @@ describe('InterfacesTable', () => {
       />,
     )
     const states = screen.getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell')[1].textContent)
-    expect(states).toEqual(['up', 'up', 'not connected', 'down'])
+    expect(states).toEqual(['Up', 'Up', 'Not connected', 'Disabled'])
   })
 
   it('marks an address with a time limit and says for how long it is valid', () => {
@@ -113,11 +112,11 @@ describe('InterfacesTable', () => {
       unmount()
       return text
     }
-    expect(state({ rxErrors: 10, txErrors: 2, rxDropped: 300, txDropped: 40 })).toBe('up 12 errors340 dropped')
-    expect(state({ rxErrors: 1, txErrors: 0, rxDropped: 0, txDropped: 0 })).toBe('up 1 error')
-    expect(state({ rxErrors: 1234567, txErrors: 0 })).toBe('up 1.2M errors')
-    expect(state({ rxErrors: 0, txErrors: 0, rxDropped: 0, txDropped: 0 })).toBe('up')
-    expect(state({})).toBe('up')
+    expect(state({ rxErrors: 10, txErrors: 2, rxDropped: 300, txDropped: 40 })).toBe('Up 12 errors340 dropped')
+    expect(state({ rxErrors: 1, txErrors: 0, rxDropped: 0, txDropped: 0 })).toBe('Up 1 error')
+    expect(state({ rxErrors: 1234567, txErrors: 0 })).toBe('Up 1.2M errors')
+    expect(state({ rxErrors: 0, txErrors: 0, rxDropped: 0, txDropped: 0 })).toBe('Up')
+    expect(state({})).toBe('Up')
   })
 
   it('shows an empty-state message when there are no interfaces', () => {

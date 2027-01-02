@@ -14,7 +14,7 @@ import DeleteAction from '../DeleteAction'
 import LoadState from '../LoadState'
 import { RenumberButton, RuleLockNotice } from '../RenumberRules'
 import RowAction from '../RowAction'
-import { HitsButton, HitsNote } from '../RuleHits'
+import { HitsButton, NoHitsNote } from '../RuleHits'
 import Section from '../Section'
 import NATRuleForm from './NATRuleForm'
 
@@ -62,7 +62,7 @@ export default function NATRuleList({ kind }: { kind: NATRuleKind }) {
   )
   const buttons = (
     <Group gap="xs">
-      {canCount && <HitsButton query={hits} disabled={locked} />}
+      {canCount && <HitsButton query={hits} help="Counted since the last firewall or NAT change, only the first packet of each connection." disabled={locked} />}
       <RenumberButton lock={lock} rules={`${name}s`} label={isIpv6 ? `Renumber ${side} rules` : undefined} />
       {addButton}
     </Group>
@@ -91,11 +91,7 @@ export default function NATRuleList({ kind }: { kind: NATRuleKind }) {
           empty={isIpv6 ? NAT66_TEXTS[side].empty : `No ${name}s yet.`}
           emptyAction={isIpv6 ? undefined : addButton}
         />
-        {ruleHits && (
-          <HitsNote hits={ruleHits}>
-            Counted since the last firewall or NAT change, only the first packet of each connection.
-          </HitsNote>
-        )}
+        {ruleHits && <NoHitsNote hits={ruleHits} />}
       </LoadState>
 
       {form && <NATRuleForm kind={kind} rule={form.rule} rules={rules} onClose={() => setForm(undefined)} />}

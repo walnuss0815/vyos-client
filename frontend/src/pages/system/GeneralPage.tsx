@@ -115,7 +115,7 @@ function GeneralForm({ settings }: { settings: QueuedNode<SystemGeneralSettings>
                 onChange={(value) => update('hostName', value)}
                 error={
                   hostNameError(values.hostName.trim()) ??
-                  (values.hostName.trim().length > 63 && 'Too long, at most 63 characters.')
+                  (values.hostName.trim().length > 63 && 'Enter at most 63 characters.')
                 }
               />
               <TextField
@@ -195,7 +195,7 @@ function HostMappingForm({ mapping, mappings, onClose }: HostMappingFormProps) {
     if (!name) return 'Enter a host name.'
     const existing = mappings.find((other) => other.hostName === name)
     if (existing?.queued === 'deleted') return `Commit the deletion of ${name} before you add it again.`
-    if (existing) return `${name} already exists.`
+    if (existing) return `${name} already exists. Enter another one.`
     return hostNameError(name)
   }
 
@@ -214,7 +214,7 @@ function HostMappingForm({ mapping, mappings, onClose }: HostMappingFormProps) {
             label="Host name"
             required={!mapping}
             data-autofocus={mapping ? undefined : true}
-            disabled={!!mapping}
+            locked={!!mapping}
             placeholder="fileserver"
             value={nameInput}
             onChange={setNameInput}
@@ -235,7 +235,7 @@ function HostMappingForm({ mapping, mappings, onClose }: HostMappingFormProps) {
             placeholder="files"
             value={aliases}
             onChange={setAliases}
-            check={(alias) => hostNameError(alias) ?? (alias.length > 63 ? 'Too long, at most 63 characters.' : undefined)}
+            check={(alias) => hostNameError(alias) ?? (alias.length > 63 ? 'Enter at most 63 characters.' : undefined)}
             hint="Other names for the same addresses."
           />
         </Stack>

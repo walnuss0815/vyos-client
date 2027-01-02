@@ -60,3 +60,17 @@ it('prefers the reason of the page if VyOS says that the service is not configur
   expect(screen.getByText('It is off.')).toBeInTheDocument()
   expect(screen.queryByText('Not configured')).not.toBeInTheDocument()
 })
+
+it('leaves the refresh to the page with noRefresh', async () => {
+  function PanelOfPage() {
+    const query = useQuery({ queryKey: ['status'], queryFn: async () => 'MASTER' })
+    return (
+      <StatusPanel query={query} error="Failed to load the status." noRefresh>
+        {(state) => state}
+      </StatusPanel>
+    )
+  }
+  renderWithProviders(<PanelOfPage />)
+  expect(await screen.findByText('MASTER')).toBeInTheDocument()
+  expect(screen.queryByRole('button')).not.toBeInTheDocument()
+})

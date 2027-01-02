@@ -1,4 +1,4 @@
-import { Anchor, Badge, Button, Text } from '@mantine/core'
+import { Anchor, Badge, Button } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import CommitProblems from '../../components/CommitProblems'
@@ -109,17 +109,16 @@ export default function HaproxyPage() {
   ]
 
   const close = () => setAdding(undefined)
-  const moreOnPage = (
-    <Text size="xs" c="dimmed">
-      You find all other settings on the page of the {adding}, also before you commit it.
-    </Text>
-  )
+
+  const addService = <Button onClick={() => setAdding('service')}>Add service</Button>
+
+  const addBackend = <Button onClick={() => setAdding('backend')}>Add backend</Button>
 
   return (
     <LoadState
       loaded={haproxy.loaded}
       isError={haproxy.isError}
-      error="Failed to load load balancing configuration."
+      error="Failed to load the load balancing configuration."
     >
       <CommitProblems problems={haproxy.problems}>
         <Button
@@ -149,7 +148,7 @@ export default function HaproxyPage() {
       <Section
         title="Services"
         help="What clients connect to. A service passes their requests on to a backend."
-        action={<Button onClick={() => setAdding('service')}>Add service</Button>}
+        action={addService}
       >
         <DataTable
           rows={services}
@@ -159,13 +158,14 @@ export default function HaproxyPage() {
             <DeleteAction row={row} path={haproxyServicePath(row.name)} target={`HAProxy service ${row.name}`} />
           )}
           empty="No services yet."
+          emptyAction={addService}
         />
       </Section>
 
       <Section
         title="Backends"
         help="The servers that answer the requests."
-        action={<Button onClick={() => setAdding('backend')}>Add backend</Button>}
+        action={addBackend}
       >
         <DataTable
           rows={backends}
@@ -183,6 +183,7 @@ export default function HaproxyPage() {
             />
           )}
           empty="No backends yet."
+          emptyAction={addBackend}
         />
       </Section>
 
@@ -203,7 +204,6 @@ export default function HaproxyPage() {
           {(form) => (
             <>
               <HaproxyServiceMainFields {...form} backends={haproxy.keptBackends} />
-              {moreOnPage}
             </>
           )}
         </EntryDrawer>
@@ -221,7 +221,6 @@ export default function HaproxyPage() {
           {(form) => (
             <>
               <HaproxyBackendMainFields {...form} services={haproxy.keptServices} />
-              {moreOnPage}
             </>
           )}
         </EntryDrawer>

@@ -167,7 +167,7 @@ export default function TelegrafForm({ name, config, onClose }: TelegrafFormProp
                             isNew={isNew}
                             submitted={submitted}
                             placeholder="switch"
-                            check={(name) => /[\s'"]/.test(name) && "Can't contain spaces or quotes."}
+                            check={(name) => /[\s'"]/.test(name) && 'Leave out spaces and quotes.'}
                           />
                           <TextField
                             label="Address"

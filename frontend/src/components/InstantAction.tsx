@@ -1,5 +1,6 @@
 import { Alert, Button, Stack } from '@mantine/core'
 import { useState, type ReactNode } from 'react'
+import BusyButton from './BusyButton'
 import Modal from './Modal'
 
 interface InstantActionProps {
@@ -13,6 +14,8 @@ interface InstantActionProps {
   danger?: boolean
   /** Whether it can't be confirmed yet, because `children` ask for something. */
   disabled?: boolean
+  /** For `children` with a field: the focus starts on the one with `data-autofocus`. */
+  hasField?: boolean
   /** The RowAction or Button that asks for it. */
   trigger: (props: { onClick: () => void; loading: boolean }) => ReactNode
   /** What will happen, and how long it can take. */
@@ -27,6 +30,7 @@ export default function InstantAction({
   confirmLabel,
   danger,
   disabled,
+  hasField,
   trigger,
   children,
 }: InstantActionProps) {
@@ -62,17 +66,17 @@ export default function InstantAction({
           onClose={close}
           footer={
             <>
-              <Button variant="default" data-autofocus onClick={close}>
+              <Button variant="default" data-autofocus={hasField ? undefined : true} onClick={close}>
                 {running ? 'Close' : 'Cancel'}
               </Button>
-              <Button
+              <BusyButton
                 color={danger ? 'red' : undefined}
                 disabled={disabled}
                 loading={running}
                 onClick={() => void confirm()}
               >
                 {confirmLabel}
-              </Button>
+              </BusyButton>
             </>
           }
         >

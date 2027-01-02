@@ -67,7 +67,7 @@ export default function RouteFilterFields({
   function interfaceError({ interface: name }: InterfaceFilter) {
     if (!name.trim()) return submitted && 'Enter an interface.'
     return (
-      value.interfaces.filter((other) => other.interface.trim() === name.trim()).length > 1 && 'Already in the list.'
+      value.interfaces.filter((other) => other.interface.trim() === name.trim()).length > 1 && 'Already in the list. Enter another one.'
     )
   }
 
@@ -90,7 +90,7 @@ export default function RouteFilterFields({
               <InterfaceField
                 label="Interface"
                 required={isNew}
-                disabled={!isNew}
+                locked={!isNew}
                 placeholder="eth1"
                 value={entry.interface}
                 onChange={(name) => change({ interface: name })}

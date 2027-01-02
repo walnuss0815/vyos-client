@@ -64,7 +64,7 @@ describe('ConntrackSyncPage', () => {
   it('shows an error message when the configuration fails to load', async () => {
     server.use(http.get('/api/config/tree', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 })))
     renderWithProviders(<ConntrackSyncPage />)
-    expect(await screen.findByText(/failed to load high availability configuration/i)).toBeInTheDocument()
+    expect(await screen.findByText(/failed to load the high availability configuration/i)).toBeInTheDocument()
   })
 
   it('is switched on in one go', async () => {

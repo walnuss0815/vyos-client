@@ -44,7 +44,7 @@ export default function AddNodeDrawer({ path, node, onAdded, onClose }: AddNodeD
       )
     })
     if (leaf !== -1) return `Enter what comes after ${words[leaf]} as the value.`
-    return !isLeaf && isTaken && 'This node already exists.'
+    return !isLeaf && isTaken && 'This node already exists. Enter another one.'
   }
 
   function valueError(submitted: boolean) {

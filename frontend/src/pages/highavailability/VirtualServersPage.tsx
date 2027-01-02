@@ -53,7 +53,7 @@ export default function VirtualServersPage() {
   const { disabled } = node(parseVrrpSettings, ['high-availability'])
 
   return (
-    <LoadState loaded={loaded} isError={isError} error="Failed to load High Availability configuration.">
+    <LoadState loaded={loaded} isError={isError} error="Failed to load the high availability configuration.">
       <Alert color="blue" py="xs" mb="md">
         Virtual servers spread connections over several servers inside the kernel.{' '}
         <Anchor component={Link} to="/load-balancing/haproxy" inherit>

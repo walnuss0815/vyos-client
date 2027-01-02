@@ -817,7 +817,41 @@ describe('PendingChangesBar', () => {
     })
   })
 
+  it('moves the focus on when what had it is discarded', async () => {
+    for (const name of ['a', 'b', 'c']) {
+      queueChanges([{ op: 'set', path: ['x', name] }], { kind: 'new', text: name })
+      // What is queued at once is one change.
+      await Promise.resolve()
+    }
+    const user = userEvent.setup()
+    renderWithProviders(
+      <>
+        <main id="content" tabIndex={-1} />
+        <PendingChangesBar />
+      </>,
+    )
+    const discard = (name: string) => screen.getByRole('button', { name: `Discard change: ${name}` })
+    await user.click(screen.getByRole('button', { name: /3 changes? queued/ }))
+    await user.click(discard('b'))
+    expect(discard('c')).toHaveFocus()
+    await user.click(discard('c'))
+    expect(discard('a')).toHaveFocus()
+    await user.click(discard('a'))
+    expect(screen.getByRole('main')).toHaveFocus()
+
+    act(() => queueChanges([{ op: 'set', path: ['x', 'd'] }], { kind: 'new', text: 'd' }))
+    await user.click(screen.getByRole('button', { name: 'Discard all' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Discard all' }))
+    expect(screen.getByRole('main')).toHaveFocus()
+  })
+
   describe('rollback', () => {
+    async function rollBack(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(screen.getByRole('button', { name: 'Roll back' }))
+      const dialog = within(screen.getByRole('dialog', { name: 'Roll back to the saved configuration?' }))
+      await user.click(dialog.getByRole('button', { name: 'Roll back' }))
+    }
+
     beforeEach(() => {
       useUnsavedCommitStore.setState({
         committedChanges: [{ id: 'c1', op: { op: 'set', path: ['system', 'host-name'], value: 'r1' }, label: '' }],
@@ -832,12 +866,32 @@ describe('PendingChangesBar', () => {
       renderWithProviders(<PendingChangesBar />, { queryClient })
       await screen.findByText(/committed but not saved/i)
 
-      await user.click(screen.getByRole('button', { name: /^rollback$/i }))
+      await rollBack(user)
 
       await waitFor(() => {
         expect(useUnsavedCommitStore.getState().committedChanges).toHaveLength(0)
       })
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['config-tree'] })
+    })
+
+    it('asks first, and does nothing after Cancel', async () => {
+      const requested = vi.fn()
+      server.use(
+        http.post('/api/config/rollback', () => {
+          requested()
+          return HttpResponse.json({ pendingConfirm: true })
+        }),
+      )
+      const user = userEvent.setup()
+      renderWithProviders(<PendingChangesBar />)
+      await user.click(await screen.findByRole('button', { name: 'Roll back' }))
+      const dialog = screen.getByRole('dialog', { name: 'Roll back to the saved configuration?' })
+      expect(dialog).toHaveTextContent(/committed but not saved is discarded. You then have \d+ seconds/)
+      const cancel = within(dialog).getByRole('button', { name: 'Cancel' })
+      await waitFor(() => expect(cancel).toHaveFocus())
+      await user.click(cancel)
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(requested).not.toHaveBeenCalled()
     })
 
     it('always requests a commit-confirm window, and shows a rollback-specific confirm prompt', async () => {
@@ -853,7 +907,7 @@ describe('PendingChangesBar', () => {
       renderWithProviders(<PendingChangesBar />)
       await screen.findByText(/committed but not saved/i)
 
-      await user.click(screen.getByRole('button', { name: /^rollback$/i }))
+      await rollBack(user)
 
       expect(await screen.findByText(/keep this rollback\?/i)).toBeInTheDocument()
       expect(requestedConfirmSeconds).toBeGreaterThan(0)
@@ -867,7 +921,7 @@ describe('PendingChangesBar', () => {
       renderWithProviders(<PendingChangesBar />, { queryClient })
       await screen.findByText(/committed but not saved/i)
 
-      await user.click(screen.getByRole('button', { name: /^rollback$/i }))
+      await rollBack(user)
       await screen.findByText(/keep this rollback\?/i)
       await user.click(screen.getByRole('button', { name: /keep this rollback/i }))
 
@@ -883,7 +937,7 @@ describe('PendingChangesBar', () => {
       renderWithProviders(<PendingChangesBar />)
       await screen.findByText(/committed but not saved/i)
 
-      await user.click(screen.getByRole('button', { name: /^rollback$/i }))
+      await rollBack(user)
 
       expect(await screen.findByText(/unreachable/i)).toBeInTheDocument()
     })

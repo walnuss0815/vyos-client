@@ -1,5 +1,6 @@
 import { Button, Group, Text } from '@mantine/core'
 import { useRef, useState } from 'react'
+import BusyButton from './BusyButton'
 
 interface GenerateButtonProps {
   /** What it creates, such as the label of the field. */
@@ -25,7 +26,7 @@ export default function GenerateButton({ target, exists, loading, disabled, onGe
 
   return (
     <Group gap="xs" mt={4}>
-      <Button
+      <BusyButton
         ref={button}
         variant="default"
         size="compact-xs"
@@ -35,7 +36,7 @@ export default function GenerateButton({ target, exists, loading, disabled, onGe
         onClick={() => (exists ? setAsking(!asking) : onGenerate())}
       >
         Generate
-      </Button>
+      </BusyButton>
       {/* Not in the place of the first button, because of double clicks. */}
       {exists && asking && !disabled && (
         <>
