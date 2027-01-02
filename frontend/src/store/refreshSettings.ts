@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { createJSONStorage, persist } from 'zustand/middleware'
+import { persist } from 'zustand/middleware'
+import { safeStorage } from './storage'
 
 /** Selectable auto-refresh intervals for live operational data
  * (interfaces, routes). */
@@ -31,7 +32,7 @@ export const useRefreshSettingsStore = create<RefreshSettingsState>()(
     }),
     {
       name: 'vyos-client-refresh-settings',
-      storage: createJSONStorage(() => localStorage),
+      storage: safeStorage(() => localStorage, true),
     },
   ),
 )

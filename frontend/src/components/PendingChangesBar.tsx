@@ -16,7 +16,9 @@ import { reloadPage } from '../lib/reloadPage'
 import * as api from '../lib/vyosApi'
 import { MAX_CONFIRM_SECONDS, MIN_CONFIRM_SECONDS } from '../lib/safeApply'
 import { canReplaceApp, useAppUpdateStore, type AppUpdate } from '../store/appUpdate'
+import { useConfirmWindowStore } from '../store/confirmWindow'
 import { usePendingChangesStore, type PendingChange } from '../store/pendingChanges'
+import { useStorageStore } from '../store/storage'
 import { recordCommitted, useUnsavedCommitStore } from '../store/unsavedCommit'
 import type { ConfigOp, SelfUpgradeStatus } from '../lib/vyosApi'
 import { watchUser } from '../store/session'
@@ -27,6 +29,11 @@ import QueuedBadge from './QueuedBadge'
 import SafeApplyField, { SAFE_APPLY_RANGE_MESSAGE } from './SafeApplyField'
 
 const KIND_LABELS = { new: 'New', changed: 'Change', deleted: 'Delete', set: 'Set' }
+
+// What can be too long for the browser, see safeStorage.
+const QUEUE = usePendingChangesStore.persist.getOptions().name ?? ''
+const WINDOW = useConfirmWindowStore.persist.getOptions().name ?? ''
+const UNSAVED = useUnsavedCommitStore.persist.getOptions().name ?? ''
 
 const KEEP_COPY = {
   commit: { question: 'Keep these changes?', button: 'Keep changes' },
@@ -213,6 +220,7 @@ export default function PendingChangesBar() {
   const { missingIn } = useRouterOptions()
   const blocked = confirm.blockedReason !== null
   const appUpdate = useAppUpdateStore((s) => s.update)
+  const notStored = useStorageStore((s) => s.failed)
 
   if (appUpdate) {
     return (
@@ -490,6 +498,12 @@ export default function PendingChangesBar() {
             <Text size="sm" c="dimmed">
               {undoNotice?.text} ({confirm.secondsLeft}s&nbsp;left)
             </Text>
+            {notStored[WINDOW] && (
+              <Note color="yellow">
+                Don't reload this page until then. The change is too long for the storage of this browser, so you
+                couldn't keep it any more.
+              </Note>
+            )}
           </div>
           <Button size="sm" color="green" className="shrink-0" onClick={() => void handleKeep()} disabled={busy}>
             {copy.button}
@@ -553,6 +567,12 @@ export default function PendingChangesBar() {
         <Text size="xs" c="dimmed" mt="xs">
           Unsaved changes are lost on reboot. Roll back to discard them and restore the last saved configuration.
         </Text>
+        {notStored[UNSAVED] && (
+          <Note color="yellow">
+            This list is too long for the storage of this browser. If you reload this page, parts of it or all of it are
+            missing.
+          </Note>
+        )}
         {blocked && <Note color="yellow">{confirm.blockedReason}</Note>}
         {confirm.unanswered && <Note color="yellow">{confirm.unanswered}</Note>}
         {droppedSecretsNotice}
@@ -688,6 +708,11 @@ export default function PendingChangesBar() {
       )}
       {confirm.unanswered && <Note color="yellow">{confirm.unanswered}</Note>}
       {error && <Note color="red">{error}</Note>}
+      {notStored[QUEUE] && (
+        <Note color="yellow">
+          The queue is too long for the storage of this browser. It is lost if you reload or close this page.
+        </Note>
+      )}
       {droppedSecretsNotice}
 
       {expanded && <ChangeList entries={entries} onRemove={remove} />}

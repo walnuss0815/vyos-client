@@ -1,9 +1,10 @@
 import { create } from 'zustand'
-import { createJSONStorage, persist } from 'zustand/middleware'
+import { persist } from 'zustand/middleware'
 import { asArray, child, isRecord } from '../lib/configTree'
 import { isMaskedPath } from '../lib/masking'
 import { withoutSecrets } from './confirmWindow'
 import type { PendingChange } from './pendingChanges'
+import { safeStorage } from './storage'
 
 export interface AppUpdate {
   /** The commit that replaced the container of this app. */
@@ -37,7 +38,7 @@ export const useAppUpdateStore = create<AppUpdateState>()(
     }),
     {
       name: 'vyos-client-app-update',
-      storage: createJSONStorage(() => sessionStorage),
+      storage: safeStorage(() => sessionStorage),
       partialize: ({ update }) => ({ update: update && { ...update, ...withoutSecrets(update) } }),
     },
   ),

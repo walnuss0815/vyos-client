@@ -1,7 +1,8 @@
 import { create } from 'zustand'
-import { createJSONStorage, persist } from 'zustand/middleware'
+import { persist } from 'zustand/middleware'
 import { carriesSecret } from '../lib/masking'
 import type { PendingChange } from './pendingChanges'
+import { safeStorage } from './storage'
 
 export interface ConfirmWindow {
   kind: 'commit' | 'import' | 'rollback' | 'restore'
@@ -70,7 +71,7 @@ export const useConfirmWindowStore = create<ConfirmWindowState>()(
     }),
     {
       name: 'vyos-client-confirm-window',
-      storage: createJSONStorage(() => sessionStorage),
+      storage: safeStorage(() => sessionStorage),
       partialize: ({ window }) => ({
         window:
           window === null || window.abandoned
