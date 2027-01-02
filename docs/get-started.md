@@ -410,6 +410,11 @@ after a maintainer has merged it here, so it can take days.
 VyOS offers the first version in the file whenever it differs from the running
 one, also if it is older. Compare the two before you install it.
 
+System > Images then leads through the update, and the router keeps starting the
+old version until you click "Restart into", or "Set as default boot" in the list.
+Changes that you save after the install are missing in the new version, so both
+show the differences first.
+
 ## Troubleshooting
 
 - **The commit warns that the image "does not exist locally"** — VyOS doesn't

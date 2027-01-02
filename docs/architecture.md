@@ -1320,7 +1320,7 @@ the background, so it doesn't need the browser. The running image stays the defa
    default again and checks the list, because both change the boot menu. It tries this for 5
    minutes. After an install that has failed, it only does so if the default has changed.
 
-- The answer has `isDefaultBoot: true` if that didn't work, and the message says what the next reboot
+- The answer has `isDefaultBoot: true` if that didn't work, and `warning` says what the next reboot
   starts. `signatureValid` is only true if VyOS has said so. After a cut connection, its text
   is lost, so it is false.
 - If the API uses 300 MB more than before, or after 30 minutes, the answer is that the
@@ -1345,13 +1345,51 @@ the background, so it doesn't need the browser. The running image stays the defa
 
 `GET /api/system/images/changes?name=` compares the saved configuration with the copy in an image.
 `added` is what was added since the install, and `unsavedChanges` says that the running
-configuration has more. Only images in the list are compared: `show file` takes `https://`,
+configuration has more. `otherVersion` is true if the two have another "Release version" line: VyOS changes it at the
+first start of an image, so the differences can then come from the conversion too. Only images in the list are compared: `show file` takes `https://`,
 `running://` and `disk-install://` for something else. `GET /api/system/images/migration` compares the newest
 `pre-migration` file with the configuration that VyOS has started with: the revision by `init`
 or `vyos-boot-config-loader`, or the saved one without a history. An install also copies
 older `pre-migration` files, so `fromVersion` and `toVersion` tell which update it was.
 `configLoaded` is false if VyOS couldn't load all of the configuration. Secrets are masked
 in both, and a changed one shows as removed and added.
+
+### How the page leads through an update
+
+System > Images (`frontend/src/components/system/VyosUpdate.tsx`) has five steps: check, prepare,
+install, restart and result. The step follows from `GET /api/system/images`, so it is the same after a
+reload and in another browser. Only the restart is remembered by the browser.
+
+- **Prepare** asks `changes` for the running image, which tells whether the configuration is saved.
+  If `reboot-on-upgrade-failure` isn't set, it is offered with 10 minutes, and committed and saved before the
+  install. An image with the same version is deleted first, because VyOS can't install it twice. If that is
+  the default, the running image becomes the default before.
+- **Restart** compares the configuration every 10 seconds, and once more after the click: if it has
+  changed since it was shown, nothing happens. Then it sets the default and reboots. `RestartVyos.tsx`
+  is the only part of the update that does this, also for the way back. Without a valid signature,
+  it needs a checkbox too. After a restart of the app, the result of the install is gone. The first step then
+  offers to continue with each installed image that is surely newer than the running one (`isNewer`), and
+  its signature counts as unknown. "Set as default boot" in the list shows the same differences, and asks
+  for the checkbox unless the app knows that the signature is valid.
+- **Waiting.** VyOS can answer a reboot with an error and reboot all the same. So the page goes by the running
+  image and the uptime: if that is shorter than the time since the click, the router has restarted. If it
+  still answers after a minute without a restart, the page says that it was refused, what the next reboot
+  starts, and offers to take it back. It goes on looking, because a service that takes long to stop can
+  delay the restart. `useWaitUntil` is shared with the update of the app. The page
+  doesn't reload by itself for a new certificate, unlike there: a router can take minutes, and
+  the browser would replace the page with its error. There is a button for it.
+- **Result.** The old and the new version are in `localStorage` (`store/vyosUpdate.ts`, no secrets), so
+  that they survive a new login and a closed tab. If the router runs the old one again, only this
+  record tells that the update has failed.
+- **A failed update** isn't visible in `configLoaded`: with a failed migration, VyOS can still load
+  everything and write `0`. But it makes the old image the default at once, and reboots after the time of
+  `reboot-on-upgrade-failure`. So the page looks at the list every 10 seconds: if the new version runs and
+  the old one is the default, the update can have failed. Somebody can also have chosen the old one, so the page
+  says both, and announces a restart only if the option is set. A switch on the page itself is remembered with the
+  restart, and is no failure.
+
+The specs of `e2e/` run from the live ISO, where VyOS can't install an image. They cover the
+check, the preparation and the refusal. Try the rest with `e2e/dev-vm.sh start --installed`.
 
 The mock router installs any address in a few seconds. With `unsigned`, `missing` or
 `wrong-signature` in the name of the file, it does what VyOS does then.

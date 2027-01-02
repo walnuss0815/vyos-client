@@ -613,7 +613,7 @@ of VyOS) and calls it fixed only if it passes the name as an argument. Until
 then, and if the script can't be read, System > Images shows a warning next to
 "Check automatically".
 
-The choice in "Updates" only sets the address. Whom you trust with each one:
+The choice in "Update settings" only sets the address. Whom you trust with each one:
 
 | Choice | Address | You trust |
 |---|---|---|

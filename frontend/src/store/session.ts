@@ -8,6 +8,7 @@ import { useHintsStore } from './hints'
 import { useLiveChartsStore } from './liveCharts'
 import { usePendingChangesStore } from './pendingChanges'
 import { useUnsavedCommitStore } from './unsavedCommit'
+import { useVyosUpdateStore } from './vyosUpdate'
 
 type SessionStatus = 'unknown' | 'authenticated' | 'anonymous'
 
@@ -24,6 +25,7 @@ function rememberUser(previous: string | null, user: string) {
     usePendingChangesStore.getState().clear()
     useConfirmWindowStore.getState().abandon()
     useAppUpdateStore.getState().close()
+    useVyosUpdateStore.setState({ address: '' })
     useCommitMessagesStore.getState().clear()
   }
   // Drops the unsaved list of someone else, also from another tab.
@@ -145,6 +147,7 @@ export const useSessionStore = create<SessionState>((set, get) => {
         usePendingChangesStore.getState().clear()
         useConfirmWindowStore.getState().abandon()
         useAppUpdateStore.getState().close()
+        useVyosUpdateStore.setState({ address: '' })
         // Committed-but-unsaved paths and values must not show to the
         // next user of a shared browser either.
         useUnsavedCommitStore.getState().markSaved()

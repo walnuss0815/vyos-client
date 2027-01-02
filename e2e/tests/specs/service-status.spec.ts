@@ -59,7 +59,7 @@ test('shows the live state of services on real VyOS', async ({ page }) => {
   await queueSettings(forwarding)
 
   await page.goto('/system/images')
-  await expect(page.getByText(/set the address and commit it/)).toBeVisible()
+  await expect(page.getByText(/choose an update source below and commit it/)).toBeVisible()
   const updateCheck = settingsForm(page, 'Update check')
   // QEMU's address for the computer that this test runs on.
   const address = `http://10.0.2.2:${(updates.address() as AddressInfo).port}/version.json`
@@ -86,14 +86,22 @@ test('shows the live state of services on real VyOS', async ({ page }) => {
   await expect(page.getByText(`VyOS offers version ${OFFERED}`)).toBeVisible({ timeout: 40_000 })
   await expect(page.getByText(/^Installed: \d/)).toBeVisible()
   await page.getByRole('button', { name: 'Install this version' }).click()
-  await expect(textField(page.getByRole('dialog'), 'Address of the ISO file')).toHaveValue(ISO)
-  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  await expect(textField(page, 'Address of the ISO file')).toHaveValue(ISO)
+  // The test router runs from the ISO, and VyOS only updates an installed one.
+  const goBack = page.getByRole('checkbox', { name: /^Go back by itself/ })
+  const install = page.getByRole('button', { name: 'Install', exact: true })
+  await expect(install).toBeEnabled()
+  if (await goBack.isVisible()) await goBack.uncheck()
+  await install.click()
+  await expect(page.getByText(/A live system can't be updated/)).toBeVisible({ timeout: 40_000 })
+  await expect(textField(page, 'Address of the ISO file')).toHaveValue(ISO)
+  await page.getByRole('button', { name: 'Cancel' }).click()
   status = 404
   await check.click()
   await expect(page.getByText('The update address answered with the HTTP error 404.')).toBeVisible({ timeout: 40_000 })
   updates.close()
   updates.closeAllConnections()
-  await check.click()
+  await page.getByRole('button', { name: 'Try again' }).click()
   await expect(page.getByText(/could not reach the update address/)).toBeVisible({ timeout: 40_000 })
 
   await page.goto('/service/lldp')

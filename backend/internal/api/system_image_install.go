@@ -58,7 +58,10 @@ type imageInstallOutcome struct {
 }
 
 type addSystemImageResponse struct {
+	// Message is what the installer has said.
 	Message string `json:"message"`
+	// Warning is what the app says about the default image.
+	Warning string `json:"warning,omitempty"`
 	// Name is that of the new image.
 	Name string `json:"name"`
 	// SignatureValid is true only if VyOS has said so.
@@ -512,7 +515,7 @@ func (s *Server) finishImageInstall(ctx context.Context, before imagesBefore, me
 		signed := signatureValidPattern.MatchString(message)
 		s.Logger.Info("installed a VyOS image", "image", name, "signature_valid", signed, "default", after.isDefault)
 		return imageInstallOutcome{result: &addSystemImageResponse{
-			Message: strings.TrimPrefix(warning+"\n\n"+message, "\n\n"), Name: name, SignatureValid: signed, IsDefaultBoot: after.isDefault,
+			Message: message, Warning: warning, Name: name, SignatureValid: signed, IsDefaultBoot: after.isDefault,
 		}}
 	}
 

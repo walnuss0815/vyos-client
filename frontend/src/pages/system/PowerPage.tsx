@@ -4,6 +4,7 @@ import InfoTooltip from '../../components/InfoTooltip'
 import InstantAction from '../../components/InstantAction'
 import TextField from '../../components/TextField'
 import { useCommitConfirm } from '../../hooks/useSafeApply'
+import { useInstallBlocksRestart, useSystemImages } from '../../hooks/useSystemImages'
 import { useSystemInfo } from '../../hooks/useSystemInfo'
 import { useUndoNotice } from '../../hooks/useUndoNotice'
 import { groupChanges } from '../../lib/describeChanges'
@@ -70,6 +71,23 @@ function UnsavedWarning() {
       {unsaved} committed change{unsaved === 1 ? " isn't" : "s aren't"} saved and will be lost.
     </Notice>
   )
+}
+
+function NextVersionNote() {
+  const { data } = useSystemImages()
+  const running = data?.images.find((image) => image.isRunning)
+  const next = data?.images.find((image) => image.isDefaultBoot)
+  if (!running || !next || running.name === next.name) return null
+  return (
+    <Notice color="yellow">
+      The router runs {running.name} now, and starts {next.name} next. You can change that under System &gt; Images.
+    </Notice>
+  )
+}
+
+function InstallNote() {
+  if (!useInstallBlocksRestart()) return null
+  return <Notice color="yellow">VyOS is installing an image. Wait until it is finished, which takes minutes.</Notice>
 }
 
 function SaveCard() {
@@ -186,6 +204,7 @@ function RollbackCard() {
 
 function RebootCard() {
   const [done, setDone] = useState(false)
+  const isInstalling = useInstallBlocksRestart()
 
   return (
     <Card
@@ -197,6 +216,7 @@ function RebootCard() {
             title="Reboot the router?"
             confirmLabel="Reboot now"
             danger
+            disabled={isInstalling}
             run={async () => {
               await rebootSystem()
               setDone(true)
@@ -209,6 +229,8 @@ function RebootCard() {
           >
             <Stack gap="xs">
               All connections through the router are interrupted until it has started again.
+              <InstallNote />
+              <NextVersionNote />
               <UnsavedWarning />
             </Stack>
           </InstantAction>
@@ -222,6 +244,7 @@ function RebootCard() {
 
 function PoweroffCard() {
   const hostname = useSystemInfo().data?.hostname ?? ''
+  const isInstalling = useInstallBlocksRestart()
   const [typed, setTyped] = useState('')
   const [done, setDone] = useState(false)
 
@@ -236,7 +259,7 @@ function PoweroffCard() {
             confirmLabel="Power off now"
             danger
             hasField
-            disabled={hostname === '' || typed !== hostname}
+            disabled={isInstalling || hostname === '' || typed !== hostname}
             run={async () => {
               await poweroffSystem()
               setDone(true)
@@ -259,6 +282,8 @@ function PoweroffCard() {
                 This app can't switch the router on again. You need access to the device itself or a remote power
                 control.
               </Alert>
+              <InstallNote />
+              <NextVersionNote />
               <UnsavedWarning />
               <TextField
                 label="Host name of the router"
