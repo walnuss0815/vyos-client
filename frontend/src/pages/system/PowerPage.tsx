@@ -167,6 +167,7 @@ function RollbackCard() {
           >
             Everything that was committed but not saved is discarded. You then have {ROLLBACK_CONFIRM_SECONDS} seconds
             to confirm the result. {undoNotice?.text}
+            {confirm.unanswered && <Notice color="yellow">{confirm.unanswered}</Notice>}
           </InstantAction>
         )
       }

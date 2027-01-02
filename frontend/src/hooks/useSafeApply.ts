@@ -1,8 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
 import { forgetRuleHits, invalidateConfigQueries } from '../lib/invalidateConfigQueries'
-import { ApiError, canHaveWorked } from '../lib/api'
-import { MAX_CONFIRM_SECONDS, MIN_CONFIRM_SECONDS } from '../lib/safeApply'
+import { ApiError, canHaveWorked, isLostAnswer } from '../lib/api'
+import { DEFAULT_CONFIRM_SECONDS, lostAnswerText, MAX_CONFIRM_SECONDS, MIN_CONFIRM_SECONDS, UNDO_SECONDS } from '../lib/safeApply'
 import { confirmCommit, type CommitResponse } from '../lib/vyosApi'
 import { useConfirmWindowStore, type ConfirmWindow } from '../store/confirmWindow'
 import { watchUser } from '../store/session'
@@ -29,9 +29,8 @@ export function useSafeApplyInput(initialEnabled: boolean) {
   return { enabled, setEnabled, seconds, setSeconds, valid, defaultSeconds }
 }
 
-// VyOS can take this long after the window ended to undo the change. The
-// longest measured was 44 seconds, after a change of `service https`.
-const UNDO_SECONDS = 60
+/** The app answers after a minute at the latest, and most changes take a few seconds. */
+const LOST_AFTER_MS = 30_000
 
 /** Records a change that is certain to be active. */
 function record(change: Pick<ConfirmWindow, 'kind' | 'changes' | 'secretPaths'>) {
@@ -59,6 +58,7 @@ export function useCommitConfirm(inCommitBar = false) {
   const window = useConfirmWindowStore((s) => s.window)
   const id = useId()
   const owner = inCommitBar ? null : id
+  const [unanswered, setUnanswered] = useState<string>()
   const mounted = useRef(false)
   useEffect(() => {
     mounted.current = true
@@ -85,6 +85,8 @@ export function useCommitConfirm(inCommitBar = false) {
     undoing: owned && timeUp,
     failed: owned ? window.failed : undefined,
     secondsLeft,
+    /** Set while `apply` with Safe apply waits for so long that the connection is probably lost. */
+    unanswered,
     blockedReason:
       window === null
         ? null
@@ -100,16 +102,21 @@ export function useCommitConfirm(inCommitBar = false) {
     /** Waits for the answer to a change that has just been sent, and opens the
      * window or records the change as committed. If VyOS rejected the change, but
      * can undo it anyway, the window opens too, and the commit bar shows the
-     * error. Any other error is thrown.
+     * error. Any other error is thrown. `requestedSeconds` is missing without Safe
+     * apply.
      *
      * If someone else uses this tab by then, they only get to know that commits
      * are blocked while the timer runs, as after abandon(). */
     apply: async (
       change: Promise<CommitResponse>,
-      requestedSeconds: number,
+      requestedSeconds: number | undefined,
       sent: Pick<ConfirmWindow, 'kind' | 'changes' | 'alsoSave'>,
     ): Promise<'applied' | 'pending' | 'failed' | 'user-left'> => {
       const isSameUser = watchUser()
+      const sentAt = Date.now()
+      const waiting =
+        requestedSeconds &&
+        setTimeout(() => setUnanswered(lostAnswerText(sentAt, requestedSeconds, false)), LOST_AFTER_MS)
       const open = (opened: Omit<ConfirmWindow, 'kind'>) => {
         const { open, abandon } = useConfirmWindowStore.getState()
         if (isSameUser()) open({ ...opened, kind: sent.kind })
@@ -124,7 +131,7 @@ export function useCommitConfirm(inCommitBar = false) {
           open({
             ...sent,
             // VyOS rounds the window up to whole minutes, so prefer what it reports.
-            endsAt: Date.now() + (response.confirmSeconds ?? requestedSeconds) * 1000,
+            endsAt: Date.now() + (response.confirmSeconds ?? requestedSeconds ?? DEFAULT_CONFIRM_SECONDS) * 1000,
             // The page may have been left while the request was running.
             owner: mounted.current ? owner : null,
           })
@@ -133,7 +140,10 @@ export function useCommitConfirm(inCommitBar = false) {
       } catch (error) {
         if (!(error instanceof ApiError) || !error.undo) {
           if (canHaveWorked(error)) invalidateConfigQueries(queryClient)
-          throw error
+          if (!requestedSeconds || !isLostAnswer(error)) throw error
+          const lost = new ApiError(0, lostAnswerText(sentAt, requestedSeconds, true))
+          lost.fromProxy = true
+          throw lost
         }
         const { seconds, certain } = error.undo
         open({
@@ -146,6 +156,9 @@ export function useCommitConfirm(inCommitBar = false) {
         // Parts of the change can be active.
         invalidateConfigQueries(queryClient)
         return 'failed'
+      } finally {
+        if (waiting) clearTimeout(waiting)
+        setUnanswered(undefined)
       }
       invalidateConfigQueries(queryClient)
       if (!isSameUser()) return 'user-left'

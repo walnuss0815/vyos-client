@@ -35,7 +35,7 @@ export default function BackupRestore() {
       const restored = wholeConfigChange('restore', `Restored the backup ${name}`)
       const outcome = await confirm.apply(
         importConfig(content, 'load', safeApply.enabled ? safeApply.seconds : undefined),
-        safeApply.seconds,
+        safeApply.enabled ? safeApply.seconds : undefined,
         { kind: 'restore', changes: [restored], alsoSave: false },
       )
       if (outcome === 'failed') return
@@ -99,6 +99,11 @@ export default function BackupRestore() {
               )}
             </Alert>
           </>
+        )}
+        {confirm.unanswered && (
+          <Alert color="yellow" py="xs">
+            {confirm.unanswered}
+          </Alert>
         )}
         {done && (
           <Alert color="green" py="xs" role="status">

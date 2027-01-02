@@ -232,6 +232,19 @@ tabs and users together, in the order of their arrival:
 - After 2 minutes, others go on during the commit. By then, VyOS runs it in a process of
   its own.
 
+If the connection dies, browsers send a request again by themselves: Chrome did so after about
+two minutes, and a commit that had cut off the user ran again. So the frontend gives each
+change an ID (`Idempotency-Key`, a new one for each click), and `once` in
+`internal/api/once.go` runs each ID only once. A repeat waits for the first one and gets its
+answer, with its age in `Age`, which the frontend takes off the time to confirm. This is for
+commit, confirm, import, rollback, restore, save, reboot, power off and the install of an
+image. The answers are in memory for 15 minutes, at most 1000 of them. Without an ID, such
+as from a script, each request counts. A change with an ID also goes on if the browser goes
+away while it waits for another commit.
+
+If no answer to a change with Safe apply comes for 30 seconds, the page says that the
+connection is probably lost, and when VyOS undoes the change.
+
 Commits of others aren't covered: on the command line, by other clients of the API, and what
 VyOS itself does at the end of a Safe apply or after it has answered to a change of
 `service https`.
