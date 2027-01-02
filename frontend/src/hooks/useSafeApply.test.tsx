@@ -310,6 +310,61 @@ describe('after the countdown', () => {
   })
 })
 
+describe('"Keep" while the change has cut off the browser', () => {
+  const NO_ANSWER = /^There is no answer yet\. .*VyOS undoes it when the time is up/
+  const LOST = /^The connection to the app is lost\. .*VyOS undoes the change when the time is up/
+  let answer: (response: HttpResponse<null>) => void
+  beforeEach(() => {
+    const answered = new Promise<HttpResponse<null>>((resolve) => (answer = resolve))
+    server.use(http.post('/api/config/commit/confirm', () => answered))
+  })
+
+  it.each([
+    { name: 'the commit bar', ui: <PendingChangesBar />, start: () => openWindow({ owner: null }), button: 'Keep changes' },
+    {
+      name: 'the commit bar after a failed commit',
+      ui: <PendingChangesBar />,
+      start: () => openWindow({ owner: null, failed: { certain: true } }),
+      button: 'Keep the router as it is',
+    },
+    { name: 'the import', ui: <ImportPage />, start: clickImport, button: 'Keep changes' },
+    { name: 'the rollback', ui: <PowerPage />, start: clickRollback, button: 'Keep this rollback' },
+  ])('says so in $name, and forgets it after the undo', async ({ ui, start, button }) => {
+    renderWithProviders(ui)
+    await start()
+    await user.click(await screen.findByRole('button', { name: button }))
+    await advance(5_000)
+    expect(screen.getByText(NO_ANSWER)).toBeInTheDocument()
+
+    answer(HttpResponse.error() as HttpResponse<null>)
+    expect(await screen.findByText(LOST)).toBeInTheDocument()
+    expect(screen.queryByText(/Failed to|imported successfully|Rolled back/)).not.toBeInTheDocument()
+    // It can be tried again.
+    expect(screen.getByRole('button', { name: button })).toBeEnabled()
+
+    await advance(61_000)
+    expect(screen.queryByText(LOST)).not.toBeInTheDocument()
+    await advance(60_000)
+    expect(screen.queryByText(LOST)).not.toBeInTheDocument()
+    expect(useUnsavedCommitStore.getState().committedChanges).toEqual([])
+  })
+
+  it.each([
+    ['no answer comes at all', () => {}],
+    ['VyOS has undone it when the request arrives', () => answer(HttpResponse.json({ error: 'nothing to confirm' }, { status: 409 }) as unknown as HttpResponse<null>)],
+  ])('leaves nothing behind if %s', async (_, respond) => {
+    usePendingChangesStore.getState().add(hostName)
+    renderWithProviders(<PendingChangesBar />)
+    openWindow({ owner: null })
+    await user.click(screen.getByRole('button', { name: 'Keep changes' }))
+    await advance(61_000)
+    respond()
+    await advance(60_000)
+    expect(screen.queryByText(/nothing to confirm|answer|lost|Failed/)).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Commit' })).toBeEnabled())
+  })
+})
+
 describe('after a page reload', () => {
   const KEY = 'vyos-client-confirm-window'
   const secret = {

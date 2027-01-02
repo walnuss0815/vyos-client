@@ -24,6 +24,12 @@ export function lostAnswerText(sentAt: number, confirmSeconds: number, state: 'w
     : `${lost} The change may have been active. If it was, VyOS has undone it at about ${at}.`
 }
 
+/** The same for the click that keeps a change, or stops the timer of one that failed. */
+export const CONFIRM_WAITING_TEXT =
+  'There is no answer yet. If this change has cut off the connection to the app, VyOS undoes it when the time is up.'
+export const CONFIRM_LOST_TEXT =
+  'The connection to the app is lost. Unless your click has still arrived, VyOS undoes the change when the time is up.'
+
 export function clampConfirmSeconds(seconds: number): number {
   return Math.min(MAX_CONFIRM_SECONDS, Math.max(MIN_CONFIRM_SECONDS, Math.round(seconds)))
 }
