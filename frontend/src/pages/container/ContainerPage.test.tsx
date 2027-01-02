@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { invalidateConfigQueries } from '../../lib/invalidateConfigQueries'
 import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
 import { enterPassword, fill, renderWithProviders, routerHas } from '../../test/testUtils'
@@ -152,7 +153,7 @@ describe('ContainerPage', () => {
     expect(document.body.innerHTML + JSON.stringify({ ...sessionStorage })).not.toContain('new-secret')
   })
 
-  it('hides a revealed variable when the configuration is fetched again or its container deleted', async () => {
+  it('keeps a revealed variable when the configuration is fetched again, but hides it after a commit or when its container is deleted', async () => {
     server.use(http.post('/api/config/reveal', () => HttpResponse.json({ value: 'hunter2' })))
     const { queryClient } = await open()
     const reveal = async () => {
@@ -162,6 +163,8 @@ describe('ContainerPage', () => {
     }
     await reveal()
     await act(() => queryClient.refetchQueries({ queryKey: ['config-tree', 'container'] }))
+    expect(screen.getByText('hunter2')).toBeInTheDocument()
+    act(() => invalidateConfigQueries(queryClient))
     expect(screen.queryByText('hunter2')).not.toBeInTheDocument()
     await reveal()
     act(() => queueChanges([{ op: 'delete', path: path() }], { kind: 'deleted', text: 'web' }))
