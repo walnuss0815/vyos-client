@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
 import { fill, renderWithProviders } from '../../test/testUtils'
@@ -46,6 +46,14 @@ async function open(button?: string) {
 }
 
 describe('ListsPage', () => {
+  it('scrolls to the list that the address names', async () => {
+    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView')
+    renderWithProviders(<ListsPage />, { route: '/policy/lists#access-list-100' })
+    await screen.findByRole('group', { name: 'IPv4 access list 100' })
+    expect(scrolled.mock.contexts).toEqual([screen.getByRole('group', { name: 'IPv4 access list 100' })])
+    scrolled.mockRestore()
+  })
+
   it('shows the lists of all kinds', async () => {
     await open()
     expect(section('AS path lists').getByText('^64512')).toBeInTheDocument()

@@ -297,8 +297,8 @@ const ROWS: Row[] = [
     ['large-community-list', 'Large community list', 'lists'],
     ['route-map', 'Route map', 'route-maps'],
   ].flatMap(([node, kind, page]): Row[] => [
-    [`policy ${node} *`, `${kind} $1`, `/policy/${page}`],
-    [`policy ${node} * rule *`, `${kind} $1 rule $2`, `/policy/${page}`],
+    [`policy ${node} *`, `${kind} $1`, `/policy/${page}#${node}-$1`],
+    [`policy ${node} * rule *`, `${kind} $1 rule $2`, `/policy/${page}#${node}-$1`],
   ]),
   ...FAMILIES.flatMap(([family, label]): Row[] => {
     const node = family === 'ipv6' ? 'route6' : 'route'

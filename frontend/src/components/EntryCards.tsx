@@ -1,6 +1,7 @@
 import { Button, Group, Paper, Stack, Text, Title, UnstyledButton } from '@mantine/core'
 import IconChevronRight from '@tabler/icons-react/icons/IconChevronRight'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useLocation } from 'react-router-dom'
 import type { Queued } from '../lib/queuedRows'
 import EmptyState from './EmptyState'
 import QueuedBadge from './QueuedBadge'
@@ -9,6 +10,8 @@ import QueuedBadge from './QueuedBadge'
 const MAX_OPEN_ROWS = 50
 
 interface EntryCardsProps<T> {
+  /** Makes the address `#<anchor>-<name>` open and scroll to the card, as links of the search do. */
+  anchor?: string
   /** Rows from queuedRows. */
   entries: Queued<T>[]
   /** The entry's unique name. */
@@ -66,6 +69,7 @@ interface EntryCardProps<T> extends Omit<EntryCardsProps<T>, 'entries' | 'empty'
 function EntryCard<T>({
   entry,
   startOpen,
+  anchor,
   name,
   kind,
   badges,
@@ -78,7 +82,13 @@ function EntryCard<T>({
   hideEmpty,
   table,
 }: EntryCardProps<T>) {
-  const [open, setOpen] = useState(startOpen)
+  const card = useRef<HTMLDivElement>(null)
+  const { hash } = useLocation()
+  const isTarget = !!anchor && hash === `#${encodeURIComponent(`${anchor}-${name(entry)}`)}`
+  const [open, setOpen] = useState(startOpen || isTarget)
+  useEffect(() => {
+    if (isTarget) card.current?.scrollIntoView()
+  }, [isTarget])
   const deleted = entry.queued === 'deleted'
   const count = rowCount(entry)
   const hides = typeof hideEmpty === 'function' ? hideEmpty(entry) : hideEmpty
@@ -87,7 +97,7 @@ function EntryCard<T>({
   const detail = details?.(entry)
 
   return (
-    <Paper withBorder role="group" aria-label={`${kind} ${title}`} className="overflow-hidden">
+    <Paper ref={card} withBorder role="group" aria-label={`${kind} ${title}`} className="overflow-hidden">
       <Group justify="space-between" wrap="nowrap" gap="xs" px="sm" py={6}>
         <div className="min-w-0">
           <Group gap={6}>
