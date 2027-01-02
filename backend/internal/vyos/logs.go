@@ -1,7 +1,10 @@
 package vyos
 
 import (
+	"bufio"
 	"context"
+	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -53,39 +56,72 @@ type LogLines struct {
 // ShowLogTail runs the given "show log ..." (or "show container log
 // <name>") op-mode path - one with no line-count parameter of its own,
 // e.g. a per-service command like `show log frr`/`show log ssh` - and
-// truncates the result to at most maxLines lines afterward, the most
-// recent ones.
+// keeps only the last maxLines lines of the result while reading it, and masks
+// only these.
 //
 // Why this truncates here rather than relying on VyOS's own command:
 // only two of the several dozen `show log ...` subcommands accept a
 // line-count parameter at all (a bare `show log <1-9999>` and `show
 // log tail <n>` - see ShowLogTailBounded, which uses the latter).
 // Every per-service command this function is actually used for
-// returns its entire boot's output with no bound at all - truncating
-// the already-fetched text ourselves is the only option for those,
+// returns its entire boot's output with no bound at all - cutting
+// the text ourselves is the only option for those,
 // and gives a uniform "last N lines, chronological order" contract
 // matching ShowLogTailBounded's.
 func (c *Client) ShowLogTail(ctx context.Context, path []string, maxLines int) (*LogLines, error) {
-	text, err := c.ShowWithTimeout(ctx, path, logFetchTimeout)
+	var result *LogLines
+	err := c.showStream(ctx, c.withTimeout(logFetchTimeout), path, func(text io.Reader) error {
+		var err error
+		result, err = lastLogLines(text, maxLines)
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
+	if len(result.Lines) == 1 && !result.Truncated {
+		if _, err := checkRefused(path, result.Lines[0]); err != nil {
+			return nil, err
+		}
+	}
+	return result, nil
+}
 
-	lines := splitLogLines(text)
-	// maxLines <= 0 isn't just "no truncation" - a negative value
-	// would make len(lines)-maxLines exceed len(lines), and slicing
-	// past a slice's own length panics. The current caller
-	// (api/log_handlers.go) already clamps its own query-param value
-	// to a positive range before this is ever reached, but this
-	// method is exported and shouldn't rely on that being true of
-	// every future caller too.
-	if maxLines <= 0 {
-		return &LogLines{Lines: []string{}, Truncated: len(lines) > 0}, nil
+// lastLogLines reads text line by line and keeps the last maxLines, so that a
+// log of 40 MB isn't held in memory, and only what is shown is masked. The
+// secrets that masking finds are all within one line, so it makes no
+// difference that the lines before aren't masked. A negative or zero maxLines
+// doesn't panic, as slicing with it would: it keeps none.
+func lastLogLines(text io.Reader, maxLines int) (*LogLines, error) {
+	reader := bufio.NewReader(text)
+	var ring []string
+	next, total := 0, 0
+	for {
+		line, err := reader.ReadString('\n')
+		if line != "" {
+			total++
+			switch {
+			case maxLines <= 0:
+			case len(ring) < maxLines:
+				ring = append(ring, line)
+			default:
+				ring[next] = line
+				next = (next + 1) % maxLines
+			}
+		}
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return nil, err
+		}
 	}
-	if len(lines) > maxLines {
-		return &LogLines{Lines: cloneLines(lines[len(lines)-maxLines:]), Truncated: true}, nil
+	tail := slices.Concat(ring[next:], ring[:next])
+	// Only one newline at the end of the output is not a line, so that a
+	// really blank last line isn't dropped.
+	if len(tail) > 0 {
+		tail[len(tail)-1] = strings.TrimSuffix(tail[len(tail)-1], "\n")
 	}
-	return &LogLines{Lines: lines, Truncated: false}, nil
+	return &LogLines{Lines: maskedLines(strings.Join(tail, "")), Truncated: total > len(tail)}, nil
 }
 
 // ShowLogTailBounded runs `show log tail <n>` - the one general-purpose
@@ -131,31 +167,16 @@ func reverseInPlace(s []string) {
 	}
 }
 
-// cloneLines returns an independent copy of lines - both the slice
-// itself and each individual string's own backing data. This is more
-// than slices.Clone alone provides: slices.Clone copies the *array of
-// string headers* (pointer+length pairs), but each of those headers
-// still points into whatever backing byte array the original strings
-// came from - here, strings.Split's line-view-substrings all still
-// point into the single, potentially large full log response they
-// were split out of. Truncating down to a handful of lines only
-// actually bounds memory if each kept line's own bytes are copied
-// too, not just the slice referencing them.
-func cloneLines(lines []string) []string {
-	out := make([]string, len(lines))
-	for i, line := range lines {
-		out[i] = strings.Clone(line)
-	}
-	return out
-}
-
 // splitLogLines splits raw command output into lines, dropping only a
 // single trailing newline (the norm for journalctl/command output) so
 // a genuinely blank last log line isn't silently swallowed, and
 // returns an empty (non-nil) slice for empty input. Masks the secrets that
 // VyOS writes into its log.
 func splitLogLines(text string) []string {
-	text = strings.TrimSuffix(text, "\n")
+	return maskedLines(strings.TrimSuffix(text, "\n"))
+}
+
+func maskedLines(text string) []string {
 	if text == "" {
 		return []string{}
 	}

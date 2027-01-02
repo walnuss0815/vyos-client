@@ -19,9 +19,10 @@ var outputStartPattern = regexp.MustCompile(`^\s*\{\s*"success"\s*:\s*true\s*,\s
 // showStream is Show for output that is too big to hold several times over,
 // such as the routing table of a router with a full BGP table. VyOS sends the
 // output as one JSON string, and handle reads it from a stream instead. It has
-// to read all of it, or the answer counts as cut off. Other answers, such as
+// to read all of it, or the answer counts as cut off. httpClient decides how
+// long it may take. Other answers, such as
 // an error, come as they do with Show.
-func (c *Client) showStream(ctx context.Context, path []string, handle func(io.Reader) error) error {
+func (c *Client) showStream(ctx context.Context, httpClient *http.Client, path []string, handle func(io.Reader) error) error {
 	req, err := c.newRequest(ctx, "/show", pathOp{Op: "show", Path: path})
 	if err != nil {
 		return err
@@ -58,7 +59,7 @@ func (c *Client) showStream(ctx context.Context, path []string, handle func(io.R
 		streamed = true
 		return nil, resp.StatusCode, nil
 	}
-	respBody, statusCode, err := c.sendReadWith(stream, c.httpClient, req, "/show")
+	respBody, statusCode, err := c.sendReadWith(stream, httpClient, req, "/show")
 	if err != nil {
 		return err
 	}

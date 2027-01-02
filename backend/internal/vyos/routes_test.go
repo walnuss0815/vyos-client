@@ -236,15 +236,9 @@ func TestShowRoutes_BigTableNeedsLittleMemory(t *testing.T) {
 	body := append(append([]byte(`{"success": true, "data": `), quoted...), `, "error": null}`...)
 	quoted = nil
 
-	// Not the fake of VyOS, which would count its own copies of the text.
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	c := newRawClient(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(body)
-	}))
-	defer server.Close()
-	c, err := vyos.New(vyos.Config{BaseURL: server.URL, APIKey: "test-key"})
-	if err != nil {
-		t.Fatalf("vyos.New: %v", err)
-	}
+	})
 
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
@@ -285,15 +279,10 @@ func TestShowRoutes_Answers(t *testing.T) {
 		"not an envelope":          {502, `<html>Bad gateway</html>`, 0, "malformed response"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			c := newRawClient(t, func(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(tc.status)
 				_, _ = w.Write([]byte(tc.body))
-			}))
-			defer server.Close()
-			c, err := vyos.New(vyos.Config{BaseURL: server.URL, APIKey: "test-key"})
-			if err != nil {
-				t.Fatalf("vyos.New: %v", err)
-			}
+			})
 			got, err := c.ShowRoutes(context.Background(), vyos.RouteFamilyIPv4, "")
 			if tc.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
@@ -306,4 +295,17 @@ func TestShowRoutes_Answers(t *testing.T) {
 			}
 		})
 	}
+}
+
+// newRawClient is a client of a server that says exactly what handler writes,
+// instead of the fake of VyOS, which would count its own copies of the text.
+func newRawClient(t *testing.T, handler http.HandlerFunc) *vyos.Client {
+	t.Helper()
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+	c, err := vyos.New(vyos.Config{BaseURL: server.URL, APIKey: "test-key"})
+	if err != nil {
+		t.Fatalf("vyos.New: %v", err)
+	}
+	return c
 }
