@@ -2030,14 +2030,21 @@ firewall, this counts too:
 - The connection of this app to VyOS. `apiReach` says where that is: `local` for a loopback
   address, so only rules for `lo` can cut it off; `link` for an address in a network of the app's host,
   such as that of a container; `routed` for all else. The last two can come through any interface.
+  The app can't tell a loopback `VYOS_API_URL` that really is a tunnel from another machine (such as
+  `ssh -L`) from the router itself. Then it counts as `local`, and a rule for another interface than `lo`
+  that cuts off the tunnel doesn't ask.
 - Routing protocols, ICMP, VRRP and tunnels if other routers can be between the router and the user,
-  which `clientGateways` tells for IPv4, or between the app and VyOS.
+  which `clientGateways` tells for IPv4, or between the app and VyOS. A route over PPPoE or a mobile
+  link has no gateway either, so it doesn't prove that the user is near.
 - VRRP if the address in the address bar can be one of a group: without it, two routers
-  have that address.
+  have that address. The groups in the same sync group count too.
 - DHCP on the interface of the user, and for IPv6 neighbor discovery and DHCPv6 on all of them.
 - DNS if the address bar has a name.
+- DNS and DHCP on all interfaces if `apiReach` isn't `local`: the machine of the app can have its
+  address from this router, and a name in `VYOS_API_URL`.
 
-If the user comes through a VPN, or it isn't known through what, every rule asks. Groups of interfaces
+If the user comes through a VPN, or it isn't known through what (also while the interfaces fail to
+load), every rule asks. Groups of interfaces
 count as they are on the router and as they are in the queue. `appPort` is the port that the app
 listens on, which a NAT rule can lead another one to.
 

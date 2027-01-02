@@ -3,7 +3,7 @@ import { asArray, asString, child } from './configTree'
 import type { RulesetRef } from './firewallParse'
 import type { MatchFormValues } from './firewallTypes'
 import type { RuleFormValues } from './firewallRuleForm'
-import { accessThrough, type VrrpGroup } from './haVrrpForm'
+import { accessThrough, type VrrpGroup, type VrrpSyncGroup } from './haVrrpForm'
 import { interfacesUnder } from './interfaceParse'
 import { appPort, matchesPorts, type PortRange } from './natWarnings'
 import type { AccessAddresses } from './vyosApi'
@@ -26,6 +26,8 @@ export interface AppConnection extends Pick<Location, 'hostname' | 'port' | 'pro
   isVrrp: InterfaceMatch
   /** Whether the user certainly comes through a network card, and not through a VPN. */
   isDirect: boolean
+  /** Whether the app can run on another machine than the router: then it needs DNS and DHCP there too. */
+  isAppAway: boolean
   /** Whether the way to the user, or from the app to VyOS, can go over other routers. */
   needsRoutes: boolean
   /** Whether IPv6 certainly has nothing to do with the access. */
@@ -51,11 +53,14 @@ interface ConnectionSource {
    * is in only one of them counts too. Undefined while it isn't known. */
   firewalls: unknown[]
   https: unknown[]
-  vrrpGroups: Pick<VrrpGroup, 'interface' | 'disabled' | 'addresses' | 'excludedAddresses'>[] | undefined
+  vrrpGroups: Pick<VrrpGroup, 'name' | 'interface' | 'disabled' | 'addresses' | 'excludedAddresses'>[] | undefined
+  vrrpSyncGroups: Pick<VrrpSyncGroup, 'members'>[]
 }
 
 // What carries IP packets without being a tunnel inside of others.
 const DIRECT = /^(eth|lan|bond|br|wlan|wwan|veth|peth|pppoe|macsec)\d/
+// Their routes have no gateway, and the user can still be many hops away.
+const POINT_TO_POINT = /^(wwan|pppoe)\d/
 
 /** The interfaces of a group and of those that it includes, or undefined if one is missing. */
 function groupMembers(firewall: unknown, group: string, seen: string[] = []): string[] | undefined {
@@ -68,7 +73,7 @@ function groupMembers(firewall: unknown, group: string, seen: string[] = []): st
 }
 
 export function appConnection(source: ConnectionSource): AppConnection {
-  const { access, location, namedInterface, interfaces, movesInterfaces, firewalls, https, vrrpGroups } = source
+  const { access, location, namedInterface, interfaces, movesInterfaces, firewalls, https, vrrpGroups, vrrpSyncGroups } = source
   const { client, clientInterface, clientGateways, apiReach, apiPort, appPort: ownPort } = access
 
   /** For traffic that comes through one of these interfaces, or through one that they run over. */
@@ -89,21 +94,32 @@ export function appConnection(source: ConnectionSource): AppConnection {
   const everywhere: InterfaceMatch = () => true
 
   const reached = vrrpGroups?.filter((group) => accessThrough(group, location.hostname) !== 'no')
+  // The groups of a sync group change state together: a rule can also cut off the advertisements of the others.
+  const names = reached?.map(({ name }) => name) ?? []
+  const synced = vrrpSyncGroups.filter(({ members }) => members.some((member) => names.includes(member))).flatMap(({ members }) => members)
+  const vrrpInterfaces = vrrpGroups?.filter(({ name }) => names.includes(name) || synced.includes(name))
   const isLocal = apiReach === 'local'
+  // Without the interfaces, the members of bridges and bonds are missing.
+  const isKnown = interfaces !== undefined
   const isIpv6 = client ? client.includes(':') : undefined
   return {
     hostname: location.hostname,
     port: location.port,
     protocol: location.protocol,
     comesThrough:
-      clientInterface && !movesInterfaces
+      clientInterface && !movesInterfaces && isKnown
         ? through([clientInterface, ...(namedInterface ? [namedInterface] : [])])
         : everywhere,
     isOwnTraffic: isLocal ? through(['lo']) : everywhere,
-    isVrrp: !reached ? everywhere : reached.length > 0 ? through(reached.map((group) => group.interface)) : () => false,
-    isDirect: !!clientInterface && interfacesUnder(clientInterface, interfaces).every((name) => DIRECT.test(name)),
-    // The gateways of a route are only known for IPv4.
-    needsRoutes: isIpv6 !== false || clientGateways.length > 0 || !(isLocal || apiReach === 'link'),
+    isVrrp: !vrrpInterfaces || !isKnown ? everywhere : vrrpInterfaces.length > 0 ? through(vrrpInterfaces.map((group) => group.interface)) : () => false,
+    isDirect: isKnown && !!clientInterface && interfacesUnder(clientInterface, interfaces).every((name) => DIRECT.test(name)),
+    // The gateways of a route are only known for IPv4, and over PPPoE there are none.
+    needsRoutes:
+      isIpv6 !== false ||
+      clientGateways.length > 0 ||
+      (!!clientInterface && interfacesUnder(clientInterface, interfaces).some((name) => POINT_TO_POINT.test(name))) ||
+      !(isLocal || apiReach === 'link'),
+    isAppAway: !isLocal,
     isOnlyIpv4: isIpv6 === false && isLocal,
     isIpv6,
     ports: [appPort(location), ...(ownPort ? [ownPort] : [])],
@@ -215,11 +231,12 @@ export function canAffectAccess(rule: AccessRule, { family }: RulesetRef, app: A
     (isOneOf(['esp', '50'], protocol) && isThrough(app.comesThrough)) ||
     (isOneOf(['ah', '51'], protocol) && isThrough(app.comesThrough)) ||
     (isOneOf(['vrrp', '112'], protocol) && isThrough(app.isVrrp)) ||
-    // The user and the router can have their addresses from there.
-    (isUdp && !isIpv6 && isOwnFamily && isThrough(app.comesThrough) && hasPorts(DHCP)) ||
+    // The user, the machine of the app and the router can have their addresses from there.
+    (isUdp && !isIpv6 && ((isOwnFamily && isThrough(app.comesThrough)) || app.isAppAway) && hasPorts(DHCP)) ||
     // IPv6 finds its neighbors with ICMP, and gets its prefix through the interface to the provider.
     (isIpv6 && !app.isOnlyIpv4 && (isOneOf(['ipv6-icmp', 'icmpv6', '58'], protocol) || (isUdp && hasPorts(DHCPV6)))) ||
-    (addressBar(app.hostname).kind === 'name' && hasPorts(DNS) && (isTcp || isUdp)) ||
+    // The API can be reached by a name, too.
+    ((addressBar(app.hostname).kind === 'name' || app.isAppAway) && hasPorts(DNS) && (isTcp || isUdp)) ||
     (app.needsRoutes && hasPorts(ROUTING))
   )
 }

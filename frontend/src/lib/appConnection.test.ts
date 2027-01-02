@@ -6,6 +6,7 @@ import type { VrrpGroup } from './haVrrpForm'
 const INTERFACES = {
   ethernet: { eth0: {}, eth1: { vif: { '20': {} } }, eth3: {} },
   wireguard: { wg0: {} },
+  pppoe: { pppoe0: { 'source-interface': 'eth0' } },
   bridge: { br1: { member: { interface: { vxlan1: {} } } } },
 }
 const groupsOf = (groups: object) => ({ group: { 'interface-group': groups } })
@@ -32,7 +33,8 @@ const SOURCE = {
   movesInterfaces: false,
   firewalls: [FIREWALL] as unknown[],
   https: [null] as unknown[],
-  vrrpGroups: [] as Pick<VrrpGroup, 'interface' | 'disabled' | 'addresses' | 'excludedAddresses'>[] | undefined,
+  vrrpGroups: [] as Pick<VrrpGroup, 'name' | 'interface' | 'disabled' | 'addresses' | 'excludedAddresses'>[] | undefined,
+  vrrpSyncGroups: [] as { members: string[] }[],
 }
 type Changes = Partial<Omit<typeof SOURCE, 'access' | 'location'>> & {
   access?: Partial<(typeof SOURCE)['access']>
@@ -87,6 +89,13 @@ describe('the interface that the user comes in through', () => {
     expect(connect({ firewalls: [null, queued] }).comesThrough('', 'NEW')).toBe(false)
   })
 
+  it('is not certain while the interfaces are unknown', () => {
+    const unknown = connect({ interfaces: undefined })
+    expect(unknown.comesThrough('eth0', '')).toBe(true)
+    expect(unknown.isDirect).toBe(false)
+    expect(asks(SSH, { interfaces: undefined })).toBe(true)
+  })
+
   it('is not certain while an interface moves into a bridge or VRF in the queue', () => {
     expect(connect({ movesInterfaces: true }).comesThrough('eth0', '')).toBe(true)
   })
@@ -117,6 +126,7 @@ const PING: Rule = { protocol: 'icmp' }
 const SSH: Rule = { protocol: 'tcp', to: '22' }
 const DNS: Rule = { protocol: 'udp', to: '53' }
 const VRRP: Rule = { protocol: 'vrrp' }
+const BGP: Rule = { protocol: 'tcp', to: '179' }
 
 describe('a firewall rule', () => {
   it.each<[string, Rule]>([
@@ -205,6 +215,13 @@ describe('if the user is behind another router', () => {
     expect(asks(values, { access: { apiReach: 'routed' } })).toBe(true)
   })
 
+  it('counts a route over PPPoE, which has no gateway either', () => {
+    const ppp = { access: { clientInterface: 'pppoe0', clientGateways: [] as string[] } }
+    expect(asks({ protocol: 'ospf' }, ppp)).toBe(true)
+    expect(asks(BGP, ppp)).toBe(true)
+    expect(asks(SSH, ppp)).toBe(false)
+  })
+
   it('a rule for another service still asks nothing', () => {
     expect(asks(SSH, routed)).toBe(false)
     expect(asks(DNS, routed)).toBe(false)
@@ -261,17 +278,31 @@ describe('what else the access needs', () => {
 
   it('is VRRP if the address of the address bar can be a virtual one', () => {
     const vrrpGroups = [
-      { interface: 'eth3', disabled: false, addresses: [{ address: '192.0.2.1/24', interface: '' }], excludedAddresses: [] },
+      { name: 'A', interface: 'eth3', disabled: false, addresses: [{ address: '192.0.2.1/24', interface: '' }], excludedAddresses: [] },
+      { name: 'B', interface: 'eth1', disabled: false, addresses: [{ address: '198.51.100.1/24', interface: '' }], excludedAddresses: [] },
     ]
     expect(asks(VRRP, { vrrpGroups })).toBe(true)
     expect(asks({ ...VRRP, inboundInterface: 'eth1' }, { vrrpGroups })).toBe(false)
     expect(asks(VRRP, { vrrpGroups, location: { hostname: '192.0.2.2' } })).toBe(false)
     expect(asks(VRRP, { vrrpGroups, location: { hostname: 'router.example.net' } })).toBe(true)
     expect(asks(VRRP, { vrrpGroups: undefined })).toBe(true)
+    // The group of eth1 changes state with that of eth3.
+    const vrrpSyncGroups = [{ members: ['A', 'B'] }]
+    expect(asks({ ...VRRP, inboundInterface: 'eth1' }, { vrrpGroups, vrrpSyncGroups })).toBe(true)
+    expect(asks({ ...VRRP, inboundInterface: 'eth1' }, { vrrpGroups, vrrpSyncGroups: [{ members: ['B', 'C'] }] })).toBe(false)
   })
 
   it('is DNS if the address bar has a name', () => {
     expect(asks(DNS, { location: { hostname: 'router.example.net' } })).toBe(true)
+  })
+
+  it('is DNS and DHCP on every interface if the app can be on another machine', () => {
+    const dhcp: Rule = { protocol: 'udp', to: '67', inboundInterface: 'eth1' }
+    const dns: Rule = { ...DNS, inboundInterface: 'eth1' }
+    for (const apiReach of ['link', 'routed', undefined] as const) {
+      for (const values of [dhcp, dns]) expect(asks(values, { access: { apiReach } })).toBe(true)
+    }
+    for (const values of [dhcp, dns]) expect(asks(values)).toBe(false)
   })
 
   it('is the port that the app listens on, also if NAT leads another one there', () => {
