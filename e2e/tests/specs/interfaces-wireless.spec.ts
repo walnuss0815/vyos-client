@@ -200,7 +200,7 @@ test('connects a client to an access point, and changes and deletes both', async
   await drawer.getByRole('button', { name: 'Wi-Fi 4 in detail (HT)' }).click()
   await drawer.getByRole('checkbox', { name: 'With 20 MHz' }).check()
   await queueDrawer(drawer)
-  await page.getByRole('main').getByRole('link', { name: 'bridge', exact: true }).click()
+  await openTab(page, 'Interfaces', 'Bridge')
   drawer = await openDrawer(page, 'Add bridge')
   await textField(drawer, 'Name').fill('br77')
   await drawer.getByRole('button', { name: 'Add member' }).click()

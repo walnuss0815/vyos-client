@@ -280,10 +280,14 @@ test('creates, changes, moves and deletes rules with all kinds of options throug
   await page.goto(`/firewall/rulesets/ipv4/custom/${RULES}`)
   await expect(choice(settings, 'Default action')).toHaveValue('continue')
   await expect(conditions('E2E tcp')).toHaveText(
-    hasNewOptions ? /10\s*drop\s*last use recorded\s*E2E tcp\s*tcp\s*any\s*any\s*$/ : /10\s*drop\s*E2E tcp\s*tcp\s*any\s*any\s*$/,
+    hasNewOptions
+      ? /10\s*drop\s*last use recorded\s*(Description: )?E2E tcp\s*(Protocol: )?tcp\s*(Source: )?any\s*(Destination: )?any\s*$/
+      : /10\s*drop\s*(Description: )?E2E tcp\s*(Protocol: )?tcp\s*(Source: )?any\s*(Destination: )?any\s*$/,
   )
-  await expect(conditions('E2E queue')).toHaveText(/30\s*drop\s*E2E queue\s*all/)
-  await expect(conditions('E2E synproxy')).toHaveText(/40\s*accept\s*E2E synproxy\s*tcp\s*any\s*:8080/)
+  await expect(conditions('E2E queue')).toHaveText(/30\s*drop\s*(Description: )?E2E queue\s*(Protocol: )?all/)
+  await expect(conditions('E2E synproxy')).toHaveText(
+    /40\s*accept\s*(Description: )?E2E synproxy\s*(Protocol: )?tcp\s*(Source: )?any\s*(Destination: )?:8080/,
+  )
   await expect(conditions('E2E gre')).toContainText('GRE version gre with ip checksum')
 
   // A move writes the whole rule again.

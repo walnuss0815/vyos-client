@@ -338,7 +338,7 @@ test('commits the rare options of a neighbor and of BGP', async ({ page }) => {
   await form.getByRole('button', { name: 'Accepting and announcing routes' }).click()
   await form.getByRole('checkbox', { name: 'Require a filter for neighbors in another AS' }).check()
   await form.getByRole('checkbox', { name: 'Only announce routes that are in use' }).check()
-  await form.getByRole('button', { name: 'Sessions' }).click()
+  await form.getByRole('button', { name: 'Sessions', exact: true }).click()
   await form.getByRole('checkbox', { name: 'Move traffic away before maintenance' }).check()
   if (has.autoRa) await form.getByRole('checkbox', { name: /Don't send router advertisements/ }).check()
   else await expect(form.getByRole('checkbox', { name: /Don't send router advertisements/ })).toHaveCount(0)
