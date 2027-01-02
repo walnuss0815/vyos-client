@@ -180,6 +180,17 @@ describe('maskValue', () => {
     expect(carriesSecret({ path: ['firewall', 'global-options', 'geoip', 'maxmind-license-key'], value: 'x' })).toBe(true)
   })
 
+  it.each([
+    'system update-check url',
+    'system proxy url',
+    'service dns dynamic name home address web url',
+    'service dns forwarding zone-cache example.org source url',
+  ])('masks the login in %s', (text) => {
+    const path = text.split(' ')
+    expect(maskValue(path, 'https://bob:hunter2@example.com/a')).toBe('https://••••••••@example.com/a')
+    expect(maskValue(path, 'https://example.com/a')).toBe('https://example.com/a')
+  })
+
   it('masks the login in the addresses of Telegraf, and the key of the second router', () => {
     const telegraf = ['service', 'monitoring', 'telegraf']
     for (const path of [

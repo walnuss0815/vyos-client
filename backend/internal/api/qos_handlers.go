@@ -2,16 +2,9 @@ package api
 
 import (
 	"net/http"
-	"regexp"
 
 	"github.com/walnuss0815/vyos-client/backend/internal/vyos"
 )
-
-// qosInterfacePattern bounds the interface name passed into the
-// op-mode command, for the same defense-in-depth reason as
-// containerImageNamePattern: VyOS interface names (eth0, bond0.10,
-// wg-site) fit this allowlist, shell metacharacters and spaces don't.
-var qosInterfacePattern = regexp.MustCompile(`^[a-zA-Z0-9._-]{1,32}$`)
 
 // Traffic Policy / QoS's configuration (`qos policy <type> <name>`,
 // `qos interface <name> {ingress,egress}`, `qos traffic-match-group
@@ -87,7 +80,7 @@ func qosInterfaceParam(w http.ResponseWriter, r *http.Request) (string, bool) {
 		writeError(w, http.StatusBadRequest, "interface is required")
 		return "", false
 	}
-	if !qosInterfacePattern.MatchString(ifname) {
+	if !vyos.IsInterfaceName(ifname) {
 		writeError(w, http.StatusBadRequest, "invalid interface name")
 		return "", false
 	}

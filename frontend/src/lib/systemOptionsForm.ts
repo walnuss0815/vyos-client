@@ -1,6 +1,7 @@
 import { isSecretName, type NameValueFormValues } from './containerForm'
 import { entryOps, fieldOps, readEntries, readFields, type FieldPaths, type Secret } from './configOps'
 import { child } from './configTree'
+import { MASK_PLACEHOLDER } from './masking'
 import type { ConfigOp } from './vyosApi'
 
 export const KEYBOARD_LAYOUTS = ['us', 'uk', 'fr', 'de', 'es', 'fi', 'it', 'jp106', 'no', 'dk', 'se-latin1', 'dvorak']
@@ -300,12 +301,18 @@ export function autoNumberError(input: string, from: bigint, to: bigint): string
   if (!/^\d+$/.test(text) || BigInt(text) < from || BigInt(text) > to) return `Enter auto or a number from ${from} to ${to}.`
 }
 
-export function proxyErrors({ proxyUrl, proxyPort, proxyUsername, proxyPassword, isSet }: SystemOptions) {
+/** `savedUrl` can have a hidden login, which a user has set on the command line.
+ * It stays as it is. */
+export function proxyErrors(
+  { proxyUrl, proxyPort, proxyUsername, proxyPassword, isSet }: SystemOptions,
+  savedUrl = '',
+) {
+  const isHidden = savedUrl.includes(MASK_PLACEHOLDER) && proxyUrl.trim() === savedUrl
   const hasPassword = proxyPassword ? true : proxyPassword === undefined && isSet.proxyPassword
   const hasUser = proxyUsername.trim() !== ''
   const used = proxyUrl.trim() !== '' || proxyPort.trim() !== '' || hasUser || hasPassword
   return {
-    url: /^(https?:\/\/[a-z0-9.-]+)?$/.test(proxyUrl.trim())
+    url: isHidden || /^(https?:\/\/[a-z0-9.-]+)?$/.test(proxyUrl.trim())
       ? used && !proxyUrl.trim() && 'Enter the address of the proxy, or clear the other fields too.'
       : 'Enter an address in lower case and without a path, like http://proxy.example.com.',
     port: used && !proxyPort.trim() && 'Enter the port.',

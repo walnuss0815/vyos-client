@@ -1,7 +1,7 @@
 import { Anchor, SimpleGrid, Stack, Text } from '@mantine/core'
 import { Link } from 'react-router-dom'
 import { useNat64Rules } from '../../hooks/useNat64Rules'
-import { cidrError, domainError, networkError, numberError, prefixError } from '../../lib/fieldChecks'
+import { cidrError, domainError, hiddenLoginError, networkError, numberError, prefixError } from '../../lib/fieldChecks'
 import { fieldOf, keptEntries, type FormState, type HasField } from '../../lib/formFields'
 import { isSamePrefix } from '../../lib/nat64Form'
 import {
@@ -21,15 +21,17 @@ import TextField from '../TextField'
 
 const withoutNot = (value: string) => value.replace(/^!/, '')
 
+type FormWithZones = FormState<DnsForwardingValues> & { savedZones: CachedZone[] }
+
 /** The rare options of DNS forwarding. */
-export default function DnsForwardingOptions(form: FormState<DnsForwardingValues>) {
+export default function DnsForwardingOptions({ savedZones, ...form }: FormWithZones) {
   return (
     <>
       <CacheFields {...form} />
       <ServerFields {...form} />
       <Dns64Field {...form} />
       <ClientSubnetFields {...form} />
-      <ZonesField {...form} />
+      <ZonesField {...form} savedZones={savedZones} />
     </>
   )
 }
@@ -188,7 +190,7 @@ function ClientSubnetFields(form: FormState<DnsForwardingValues>) {
   )
 }
 
-function ZonesField({ values, update, submitted, hasField }: FormState<DnsForwardingValues>) {
+function ZonesField({ values, update, submitted, hasField, savedZones }: FormWithZones) {
   const { zones } = values
 
   return (
@@ -204,6 +206,7 @@ function ZonesField({ values, update, submitted, hasField }: FormState<DnsForwar
         {(zone, change, isNew) => (
           <ZoneFields
             zone={zone}
+            savedUrl={savedZones.find(({ name }) => name === zone.name)?.url}
             change={change}
             isNew={isNew}
             names={zones.map(({ name }) => name)}
@@ -218,6 +221,7 @@ function ZonesField({ values, update, submitted, hasField }: FormState<DnsForwar
 
 interface ZoneFieldsProps {
   zone: CachedZone
+  savedUrl: string | undefined
   change: (values: Partial<CachedZone>) => void
   isNew: boolean
   names: string[]
@@ -225,7 +229,7 @@ interface ZoneFieldsProps {
   hasField: HasField
 }
 
-function ZoneFields({ zone, change, isNew, names, submitted, hasField }: ZoneFieldsProps) {
+function ZoneFields({ zone, savedUrl, change, isNew, names, submitted, hasField }: ZoneFieldsProps) {
   const field = fieldOf<CachedZone>({ values: zone, update: (key, value) => change({ [key]: value }), hasField })
   const url = zone.url.trim()
   const server = zone.server.trim()
@@ -248,10 +252,11 @@ function ZoneFields({ zone, change, isNew, names, submitted, hasField }: ZoneFie
           placeholder="https://example.org/zone.txt"
           {...field('url')}
           error={
+            hiddenLoginError(url, savedUrl) ||
             (url && !/^https?:\/\/\S+$/.test(url) && 'Enter an address with http:// or https://.') ||
             (submitted && !url && !server && 'Enter this or a DNS server.')
           }
-          hint="Of a zone file. Don't put a password into it: it is not hidden."
+          hint="Of a zone file. Only a login is hidden, as in https://user:password@example.org/zone.txt, and no other key."
         />
         <TextField
           label="Or from a DNS server"

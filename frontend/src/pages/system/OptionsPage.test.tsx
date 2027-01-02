@@ -97,3 +97,18 @@ it('has only the options that the router has, with those of a serial console', a
   expect(screen.queryByRole('checkbox', { name: /FIPS/ })).not.toBeInTheDocument()
   expect(screen.queryByText('Performance')).not.toBeInTheDocument()
 })
+
+it('keeps the hidden login of the proxy when something else changes', async () => {
+  const proxy = { url: 'http://••••••••@proxy.example.com', port: '3128' }
+  server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { proxy } })))
+  await open()
+  expect(field('Proxy')).toHaveValue(proxy.url)
+  await fill(field('Proxy port'), '8080')
+  await click('Queue changes')
+  expect(queuedOps()).toEqual([{ op: 'set', path: ['system', 'proxy', 'port'], value: '8080' }])
+
+  await fill(field('Proxy'), 'http://••••••••@other.example.com')
+  await click('Queue changes')
+  expect(field('Proxy')).toHaveAccessibleDescription(/^Enter an address in lower case/)
+  expect(queuedOps()).toHaveLength(1)
+})
