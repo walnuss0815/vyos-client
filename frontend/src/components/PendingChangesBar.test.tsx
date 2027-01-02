@@ -54,6 +54,32 @@ describe('PendingChangesBar', () => {
     expect(screen.getByText(/re-enter it if still needed/i)).toBeInTheDocument()
   })
 
+  it('says if the browser can not store the queue', () => {
+    usePendingChangesStore.getState().add({ op: { op: 'set', path: ['system', 'host-name'], value: 'r1' }, label: '' })
+    renderWithProviders(<PendingChangesBar />)
+    expect(screen.queryByText(/storage of this browser/)).not.toBeInTheDocument()
+
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('', 'QuotaExceededError')
+    })
+    act(() => queueChanges([{ op: 'set', path: ['system', 'domain-name'], value: 'x' }], { kind: 'new', text: 'x' }))
+    expect(screen.getByText(/queue is too long for the storage of this browser.*lost if you reload/i)).toBeInTheDocument()
+
+    act(() => {
+      const { changes, clear } = usePendingChangesStore.getState()
+      useUnsavedCommitStore.getState().markCommitted(changes)
+      clear()
+    })
+    expect(screen.getByText(/list is too long for the storage of this browser/i)).toBeInTheDocument()
+
+    act(() =>
+      useConfirmWindowStore.getState().open({ kind: 'commit', endsAt: Date.now() + 60_000, changes: [], alsoSave: false, owner: null }),
+    )
+    expect(screen.getByText(/don't reload this page/i)).toBeInTheDocument()
+    full.mockRestore()
+    act(() => useConfirmWindowStore.getState().close())
+  })
+
   describe('Discard all', () => {
     async function openDialog() {
       usePendingChangesStore

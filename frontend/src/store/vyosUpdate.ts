@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { createJSONStorage, persist } from 'zustand/middleware'
+import { persist } from 'zustand/middleware'
+import { safeStorage } from './storage'
 
 export interface VyosRestart {
   /** The image that ran before, and the one that was chosen. */
@@ -36,7 +37,7 @@ interface VyosUpdateState {
 export const useVyosUpdateStore = create<VyosUpdateState>()(
   persist((): VyosUpdateState => ({ restart: null, address: '' }), {
     name: 'vyos-client-vyos-update',
-    storage: createJSONStorage(() => localStorage),
+    storage: safeStorage(() => localStorage, true),
     partialize: ({ restart }) => ({ restart }),
   }),
 )

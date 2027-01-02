@@ -1,6 +1,7 @@
 import { create } from 'zustand'
-import { createJSONStorage, persist } from 'zustand/middleware'
+import { persist } from 'zustand/middleware'
 import type { ContainerImageUpdateCheck } from '../lib/vyosApi'
+import { safeStorage } from './storage'
 
 /** One remembered "Check for update" result for a single container. */
 interface CachedContainerImageUpdateCheck {
@@ -61,7 +62,7 @@ export const useContainerImageUpdateChecksStore = create<ContainerImageUpdateChe
     }),
     {
       name: 'vyos-client-container-image-update-checks',
-      storage: createJSONStorage(() => localStorage),
+      storage: safeStorage(() => localStorage, true),
     },
   ),
 )

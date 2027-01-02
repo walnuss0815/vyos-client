@@ -90,7 +90,9 @@ mirrors this exactly rather than inventing its own semantics:
   only place in-progress edits exist; nothing is sent to the backend
   until the user clicks Commit. It's persisted to `sessionStorage` so a
   reload doesn't lose your work, but that's scoped to one browser
-  tab/session, not shared server-side state.
+  tab/session, not shared server-side state. Browsers store about 5 MB: a
+  longer queue is only in memory, and the commit bar says so
+  (`frontend/src/store/storage.ts`, which all stores use).
   Everything one event handler queues gets the same `group`, so the
   changes of one user action are one entry in the commit bar and are
   removed together. A `set` that adds a value to a list is marked

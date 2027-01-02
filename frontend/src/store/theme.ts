@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { createJSONStorage, persist } from 'zustand/middleware'
+import { persist } from 'zustand/middleware'
+import { safeStorage } from './storage'
 
 export const THEME_MODES = ['light', 'dark', 'auto'] as const
 export type ThemeMode = (typeof THEME_MODES)[number]
@@ -33,7 +34,7 @@ export const useThemeStore = create<ThemeState>()(
     }),
     {
       name: THEME_STORAGE_KEY,
-      storage: createJSONStorage(() => localStorage),
+      storage: safeStorage(() => localStorage, true),
     },
   ),
 )

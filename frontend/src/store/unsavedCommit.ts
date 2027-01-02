@@ -1,7 +1,8 @@
 import { create } from 'zustand'
-import { createJSONStorage, persist } from 'zustand/middleware'
+import { persist } from 'zustand/middleware'
 import { carriesSecret } from '../lib/masking'
 import { usePendingChangesStore, type PendingChange } from './pendingChanges'
+import { safeStorage } from './storage'
 
 interface UnsavedCommitState {
   /** Every change committed through this app since the last save,
@@ -111,7 +112,7 @@ export const useUnsavedCommitStore = create<UnsavedCommitState>()(
     }),
     {
       name: STORAGE_KEY,
-      storage: createJSONStorage(() => localStorage),
+      storage: safeStorage(() => localStorage, true),
       // Same reasoning as usePendingChangesStore's own partialize: a
       // committed change carrying a real secret value (password, PSK,
       // private key, ...) must never reach localStorage, even though

@@ -1,10 +1,11 @@
 import { create } from 'zustand'
-import { createJSONStorage, persist } from 'zustand/middleware'
+import { persist } from 'zustand/middleware'
 import { commandOf, maskSecrets } from '../lib/describeChanges'
 import { carriesSecret } from '../lib/masking'
 import { randomHex } from '../lib/randomKeys'
 import { changesBelow, changesDeleting, groupOf, type QueuedStatus } from '../lib/queuedRows'
 import type { ConfigOp } from '../lib/vyosApi'
+import { safeStorage } from './storage'
 
 export interface PendingChange {
   id: string
@@ -175,7 +176,7 @@ export const usePendingChangesStore = create<PendingChangesState>()(
     }),
     {
       name: 'vyos-client-pending-changes',
-      storage: createJSONStorage(() => sessionStorage),
+      storage: safeStorage(() => sessionStorage),
       // Never let a change carrying a real secret value (password,
       // PSK, private key, ... - see lib/masking.ts's shared
       // sensitive-fields.json) reach sessionStorage. Even though
