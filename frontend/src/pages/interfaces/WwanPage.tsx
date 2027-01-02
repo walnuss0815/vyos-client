@@ -1,4 +1,4 @@
-import { Alert } from '@mantine/core'
+import { Alert, Text } from '@mantine/core'
 import { AreaHelp } from '../../components/AreaLayout'
 import CheckField from '../../components/CheckField'
 import CommonOptions from '../../components/interfaces/CommonOptions'
@@ -46,13 +46,24 @@ export default function WwanPage() {
       <VirtualInterfaces
         type={WWAN}
         columns={[
-          { label: 'APN', render: ({ apn }) => apn, mono: true },
           {
-            label: 'Reception',
-            render: ({ name }) => {
+            label: 'APN',
+            help: 'Below it the reception of the modem: technology, signal and operator.',
+            render: ({ name, apn }) => {
               const { technology, signal, operator } = modemOf(name) ?? {}
-              return [technology?.toUpperCase(), signal, operator].filter(Boolean).join(', ')
+              const reception = [technology?.toUpperCase(), signal, operator].filter(Boolean).join(', ')
+              return (
+                <>
+                  {apn}
+                  {reception && (
+                    <Text span inherit c="dimmed" ff="text" className="block">
+                      {reception}
+                    </Text>
+                  )}
+                </>
+              )
             },
+            mono: true,
           },
         ]}
         describeState={(_, __, { addresses }) =>

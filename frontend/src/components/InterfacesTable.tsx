@@ -24,16 +24,22 @@ export default function InterfacesTable({ interfaces, links, linksLoading }: Int
   const throughput = useLiveChartsStore((s) => s.throughput)
   const rateOf = ({ name }: NetworkInterface) => (liveChartsEnabled ? throughput[name]?.at(-1) : undefined)
 
-  function describeLink({ name }: NetworkInterface) {
+  function describeLink({ name, mtu }: NetworkInterface) {
     const link = links?.[name]
-    if (link?.speedMbps) {
-      return (
-        <>
-          <span className="whitespace-nowrap">{formatLinkSpeed(link.speedMbps)}</span> {link.duplex}
-        </>
-      )
-    }
-    return linksLoading && isEthernetInterface(name) && '…'
+    return (
+      <>
+        {link?.speedMbps ? (
+          <span className="block">
+            <span className="whitespace-nowrap">{formatLinkSpeed(link.speedMbps)}</span> {link.duplex}
+          </span>
+        ) : (
+          linksLoading && isEthernetInterface(name) && <span className="block">…</span>
+        )}
+        <Text span inherit c="dimmed" className="block whitespace-nowrap">
+          MTU {mtu}
+        </Text>
+      </>
+    )
   }
 
   const columns: Column<NetworkInterface>[] = [
@@ -41,7 +47,6 @@ export default function InterfacesTable({ interfaces, links, linksLoading }: Int
     { label: 'State', render: describeState, compare: (a, b) => compareStrings(describeInterfaceState(a).label, describeInterfaceState(b).label) },
     { label: 'MAC', render: (iface) => iface.mac, compare: (a, b) => compareStrings(a.mac ?? '', b.mac ?? ''), mono: true },
     { label: 'Addresses', render: describeAddresses, mono: true },
-    { label: 'MTU', render: (iface) => iface.mtu, compare: (a, b) => compareNumbers(a.mtu, b.mtu), mono: true },
     {
       label: 'Rate',
       render: (iface) => {
@@ -71,6 +76,7 @@ export default function InterfacesTable({ interfaces, links, linksLoading }: Int
     },
     {
       label: 'Link',
+      help: 'The speed and duplex of an Ethernet port, and below them the MTU: the size of the largest packet that the interface sends.',
       render: describeLink,
       compare: (a, b) => compareNumbers(links?.[a.name]?.speedMbps ?? -1, links?.[b.name]?.speedMbps ?? -1),
       mono: true,

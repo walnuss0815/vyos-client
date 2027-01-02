@@ -79,8 +79,15 @@ function render(page: 'neighbors' | 'peer-groups' | 'networks' | 'settings', vrf
 const live = (name: string, state: object) => ({ name, vrf: '', remoteAs: 64513, state: 'Idle', shutDown: false, families: [], ...state })
 const showStates = (...neighbors: object[]) =>
   server.use(http.get('/api/protocols/bgp/neighbors', () => HttpResponse.json({ neighbors })))
-/** Name, state and prefixes of each neighbor. */
-const states = () => cells('Neighbors').map((row) => [row[0], row[1], row[6]])
+/** Name, state and prefixes of each neighbor: the lines below its families. */
+const states = () =>
+  within(screen.getByRole('region', { name: 'Neighbors' }))
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => {
+      const [name, state, , routes] = within(row).getAllByRole('cell')
+      return [name.textContent, state.textContent, [...routes.querySelectorAll('.block')].map((line) => line.textContent).join('; ')]
+    })
 
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
@@ -99,8 +106,8 @@ describe('the pages of BGP', () => {
     render('neighbors')
     await screen.findByText('192.0.2.2')
     expect(cells('Neighbors')).toEqual([
-      ['192.0.2.2Shut downNo filter', '', '64513', '', 'IPv4', '', '', ''],
-      ['192.0.2.10', '', '64514 (from the group)', 'UPSTREAM', 'IPv6', 'IPv6 in: IN; IPv6 out: OWN6', '', 'Second provider'],
+      ['192.0.2.2Shut downNo filter', '', '64513', 'IPv4', '', ''],
+      ['192.0.2.10', '', '64514 (from the group)Group UPSTREAM', 'IPv6', 'IPv6 in: IN; IPv6 out: OWN6', 'Second provider'],
     ])
   })
 
@@ -143,7 +150,7 @@ describe('the pages of BGP', () => {
       { op: 'set', path: path('neighbor', '192.0.2.2', 'remote-as'), value: '64513' },
       { op: 'set', path: path('neighbor', '192.0.2.2', 'address-family', 'ipv4-unicast') },
     ])
-    expect(cells('Neighbors')).toEqual([['192.0.2.2No filterNew', '', '64513', '', 'IPv4', '', '', '']])
+    expect(cells('Neighbors')).toEqual([['192.0.2.2No filterNew', '', '64513', 'IPv4', '', '']])
   })
 
   it('removes BGP only after a confirmation', async () => {
@@ -823,7 +830,7 @@ describe('rare address families', () => {
       { op: 'set', path: [...neighbor, 'l2vpn-evpn'] },
       { op: 'set', path: [...neighbor, 'l2vpn-evpn', 'route-map', 'import'], value: 'IN' },
     ])
-    expect(cells('Neighbors')[0][4]).toBe('IPv4, EVPN')
+    expect(cells('Neighbors')[0][3]).toBe('IPv4, EVPN')
   })
 
   it('come from the peer group too, which has fewer of them', async () => {

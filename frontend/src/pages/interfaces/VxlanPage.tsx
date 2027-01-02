@@ -23,12 +23,11 @@ const VXLAN: VirtualInterfaceType<VxlanValues> = {
 export default function VxlanPage() {
   return (
     <>
-      <AreaHelp
-        text={`VXLAN joins networks at several places as if they were on one switch. Add the interface to a bridge for that. ${TUNNEL_STATE_HELP}`}
-      />
+      <AreaHelp text="VXLAN joins networks at several places as if they were on one switch. Add the interface to a bridge for that." />
       <UnencryptedWarning />
       <VirtualInterfaces
         type={VXLAN}
+        stateHelp={TUNNEL_STATE_HELP}
         columns={[
           {
             label: 'Network',

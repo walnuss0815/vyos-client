@@ -47,7 +47,7 @@ describe('InterfacesTable', () => {
     expect(screen.getByText('52:54:00:12:34:56')).toBeInTheDocument()
     expect(screen.getByText('203.0.113.5/24')).toBeInTheDocument()
     expect(screen.getByText('2001:db8::5/64')).toBeInTheDocument()
-    expect(screen.getByText('1500')).toBeInTheDocument()
+    expect(screen.getByText('MTU 1500')).toBeInTheDocument()
     expect(screen.getByText('WAN')).toBeInTheDocument()
     expect(screen.getByText('Up')).toBeInTheDocument()
   })
@@ -59,10 +59,9 @@ describe('InterfacesTable', () => {
       'Disabled',
       '52:54:00:65:43:21',
       '',
-      '1500',
       '',
       '',
-      '',
+      'MTU 1500',
       '',
     ])
   })
@@ -127,15 +126,13 @@ describe('InterfacesTable', () => {
 
 describe('InterfacesTable sorting', () => {
   const base = { operState: 'up', adminState: 'up', addresses: [] }
-  // Names and MTUs are deliberately inversely correlated, so a sort by
-  // MTU produces a different, distinguishable row order than the
-  // default sort by name - and MTU values are chosen so a naive
-  // string sort ("1500" < "68" < "9000") would disagree with the
-  // correct numeric one, catching a regression to string comparison.
-  const aaa: NetworkInterface = { ...base, name: 'aaa', mtu: 9000 }
-  const mmm: NetworkInterface = { ...base, name: 'mmm', mtu: 68 }
+  // Names and link speeds are inversely correlated, so a sort by link
+  // speed gives another row order than the default sort by name.
+  const aaa: NetworkInterface = { ...base, name: 'aaa', mtu: 1500 }
+  const mmm: NetworkInterface = { ...base, name: 'mmm', mtu: 1500 }
   const zzz: NetworkInterface = { ...base, name: 'zzz', mtu: 1500 }
   const interfaces = [aaa, mmm, zzz]
+  const links = { aaa: { speedMbps: 10000 }, mmm: { speedMbps: 100 }, zzz: { speedMbps: 1000 } }
 
   it('sorts names by their number', () => {
     render(<InterfacesTable interfaces={['eth10', 'eth2', 'eth1'].map((name) => ({ ...base, name, mtu: 1500 }))} />)
@@ -147,32 +144,32 @@ describe('InterfacesTable sorting', () => {
     expect(renderedNames()).toEqual(['aaa', 'mmm', 'zzz'])
   })
 
-  it('sorts numerically (not alphabetically) by MTU when that column is clicked, then reverses on a second click', async () => {
+  it('sorts by link speed when that column is clicked, then reverses on a second click', async () => {
     const user = userEvent.setup()
-    render(<InterfacesTable interfaces={interfaces} />)
+    render(<InterfacesTable interfaces={interfaces} links={links} />)
 
-    await user.click(screen.getByRole('button', { name: 'MTU' }))
-    expect(renderedNames()).toEqual(['mmm', 'zzz', 'aaa']) // 68, 1500, 9000
+    await user.click(screen.getByRole('button', { name: 'Link' }))
+    expect(renderedNames()).toEqual(['mmm', 'zzz', 'aaa']) // 100, 1000, 10000
 
-    await user.click(screen.getByRole('button', { name: 'MTU' }))
-    expect(renderedNames()).toEqual(['aaa', 'zzz', 'mmm']) // 9000, 1500, 68
+    await user.click(screen.getByRole('button', { name: 'Link' }))
+    expect(renderedNames()).toEqual(['aaa', 'zzz', 'mmm']) // 10000, 1000, 100
   })
 
   it('switching to a different column starts it ascending again', async () => {
     const user = userEvent.setup()
-    render(<InterfacesTable interfaces={interfaces} />)
+    render(<InterfacesTable interfaces={interfaces} links={links} />)
 
-    await user.click(screen.getByRole('button', { name: 'MTU' }))
+    await user.click(screen.getByRole('button', { name: 'Link' }))
     await user.click(screen.getByRole('button', { name: 'Interface' }))
     expect(renderedNames()).toEqual(['aaa', 'mmm', 'zzz'])
   })
 })
 
 /** The Link column's cell for one interface (columns: Interface, State,
- * MAC, Addresses, MTU, Rate, Since up, Link, Description). */
+ * MAC, Addresses, Rate, Since up, Link, Description). */
 function linkCell(name: string) {
   const row = screen.getAllByRole('row').find((r) => within(r).queryAllByRole('cell')[0]?.textContent === name)
-  return within(row as HTMLElement).getAllByRole('cell')[7]
+  return within(row as HTMLElement).getAllByRole('cell')[6]
 }
 
 describe('InterfacesTable traffic and link columns', () => {
@@ -209,18 +206,18 @@ describe('InterfacesTable traffic and link columns', () => {
     )
     expect(linkCell('eth0')).toHaveTextContent('1 Gbit/s full')
     expect(linkCell('ens1')).toHaveTextContent('2.5 Gbit/s')
-    expect(linkCell('eth0.10')).toBeEmptyDOMElement()
+    expect(linkCell('eth0.10')).toHaveTextContent(/^MTU 1500$/)
   })
 
   it('shows a loading mark for Ethernet ports while links load, and nothing for everything else', () => {
     render(<InterfacesTable interfaces={[{ ...base, name: 'eth0' }, { ...base, name: 'eth0.10' }]} linksLoading />)
     expect(linkCell('eth0')).toHaveTextContent('…')
-    expect(linkCell('eth0.10')).toBeEmptyDOMElement()
+    expect(linkCell('eth0.10')).toHaveTextContent(/^MTU 1500$/)
   })
 
-  it('shows nothing for a link with no known speed', () => {
+  it('shows only the MTU for a link with no known speed', () => {
     render(<InterfacesTable interfaces={[{ ...base, name: 'eth0' }]} links={{ eth0: { duplex: 'full' } }} />)
-    expect(linkCell('eth0')).toBeEmptyDOMElement()
+    expect(linkCell('eth0')).toHaveTextContent(/^MTU 1500$/)
   })
 
   it('sorts numerically by link speed', async () => {

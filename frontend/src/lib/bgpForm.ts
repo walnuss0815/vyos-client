@@ -794,16 +794,16 @@ export const LABELED_COUNTERPART: Partial<Record<BgpPeerFamilyKey, BgpPeerFamily
   ipv6Labeled: 'ipv6',
 }
 
-/** The live prefixes of a neighbor: "IPv4: 3 received, 14 sent". */
-export function describePrefixes({ families }: BgpNeighborState): string {
-  return families
-    .map(({ name, received, sent }) => {
-      const label = LIVE_LABELS[name] ?? name
-      const count = (n: number, what: string) => `${n.toLocaleString('en')} ${what}`
-      return `${label}: ${count(received, 'received')}${sent === undefined ? '' : `, ${count(sent, 'sent')}`}`
-    })
-    .join('; ')
+/** The live prefixes of a neighbor, a line for each family: "IPv4: 3 received, 14 sent". */
+export function prefixLines({ families }: BgpNeighborState): string[] {
+  return families.map(({ name, received, sent }) => {
+    const label = LIVE_LABELS[name] ?? name
+    const count = (n: number, what: string) => `${n.toLocaleString('en')} ${what}`
+    return `${label}: ${count(received, 'received')}${sent === undefined ? '' : `, ${count(sent, 'sent')}`}`
+  })
 }
+
+export const describePrefixes = (state: BgpNeighborState) => prefixLines(state).join('; ')
 
 /** What ends when a neighbor or a peer group is shut down, for the button of its
  * row and for its form. `advice` is from useRoutesAdvice. */

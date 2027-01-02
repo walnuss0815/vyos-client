@@ -1,4 +1,4 @@
-import { Alert, SimpleGrid, Stack } from '@mantine/core'
+import { Alert, SimpleGrid, Stack, Text } from '@mantine/core'
 import { AreaHelp } from '../../components/AreaLayout'
 import CheckField from '../../components/CheckField'
 import type { TypeFieldsProps } from '../../components/interfaces/InterfaceForm'
@@ -34,8 +34,20 @@ export default function SstpcPage() {
       <VirtualInterfaces
         type={SSTPC}
         columns={[
-          { label: 'Server', render: ({ server, port }) => server + (port && `:${port}`), mono: true },
-          { label: 'User name', render: ({ username }) => username, mono: true },
+          {
+            label: 'Server',
+            render: ({ server, port, username }) => (
+              <>
+                {server + (port && `:${port}`)}
+                {username && (
+                  <Text span inherit c="dimmed" className="block">
+                    User name {username}
+                  </Text>
+                )}
+              </>
+            ),
+            mono: true,
+          },
         ]}
         // The interface only exists while there is a connection.
         describeState={(_, __, { addresses }) =>

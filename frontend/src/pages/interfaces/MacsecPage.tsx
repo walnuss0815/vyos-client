@@ -22,9 +22,10 @@ const MACSEC: VirtualInterfaceType<MacsecValues> = {
 export default function MacsecPage() {
   return (
     <>
-      <AreaHelp text="Encrypts everything on one cable or in one LAN, such as between this router and a switch. It doesn't work across other routers. With MKA, up means that another device has the same key. With fixed keys, it only means that this side is ready." />
+      <AreaHelp text="Encrypts everything on one cable or in one LAN, such as between this router and a switch. It doesn't work across other routers." />
       <VirtualInterfaces
         type={MACSEC}
+        stateHelp="With MKA, up means that another device has the same key. With fixed keys, it only means that this side is ready."
         columns={[
           { label: 'On', render: ({ sourceInterface }) => sourceInterface, mono: true },
           {

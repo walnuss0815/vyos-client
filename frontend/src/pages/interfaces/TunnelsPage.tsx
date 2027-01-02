@@ -1,4 +1,3 @@
-import { AreaHelp } from '../../components/AreaLayout'
 import { TunnelFields, TunnelOptions } from '../../components/interfaces/TunnelFields'
 import { TUNNEL_STATE_HELP, UnencryptedWarning } from '../../components/interfaces/TunnelNotes'
 import VirtualInterfaces, { type VirtualInterfaceType } from '../../components/interfaces/VirtualInterfaces'
@@ -26,10 +25,10 @@ const TUNNEL: VirtualInterfaceType<TunnelValues> = {
 export default function TunnelsPage() {
   return (
     <>
-      <AreaHelp text={TUNNEL_STATE_HELP} />
       <UnencryptedWarning />
       <VirtualInterfaces
         type={TUNNEL}
+        stateHelp={TUNNEL_STATE_HELP}
         columns={[
           { label: 'Kind', render: ({ kind }) => kind.toUpperCase() },
           {
