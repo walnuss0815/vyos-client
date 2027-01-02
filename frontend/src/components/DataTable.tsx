@@ -221,7 +221,7 @@ const LAYOUTS = ['columns', 'compact', 'wrapped'] as const
  *
  * What the user sees is never switched to find out: a table that shows
  * columns is measured as it is. Once it is compact, a table that changed
- * (by its text or the width of its frame) gets a hidden copy with the columns
+ * (by its text, its actions or the width of its frame) gets a hidden copy with the columns
  * for one render, and the copy is measured. Switching to the columns on
  * a guess would make the page jump, and rebuild the details, with the focus
  * and the open (i) in them.
@@ -258,9 +258,11 @@ function useLayout(fixedColumns: number) {
     } else if (level === 0) {
       shown.current = undefined
     } else {
-      const now = `${element.clientWidth} ${element.textContent}`
+      // The actions have no text, and all rows give them the same width.
+      const actions = element.querySelector('tbody td:last-child > div')?.getBoundingClientRect().width ?? 0
+      const now = `${element.clientWidth} ${actions} ${element.textContent}`
       if (shown.current !== undefined && shown.current !== now) {
-        setActionsWidth(element.querySelector('tbody td:last-child > div')?.getBoundingClientRect().width ?? 0)
+        setActionsWidth(actions)
       }
       shown.current = now
     }

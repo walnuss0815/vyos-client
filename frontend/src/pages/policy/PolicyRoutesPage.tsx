@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Button, Combobox, Group, NativeSelect, Stack } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AreaAction, AreaHelp } from '../../components/AreaLayout'
@@ -6,9 +6,9 @@ import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
 import Fieldset from '../../components/Fieldset'
 import FormDrawer from '../../components/FormDrawer'
-import InfoTooltip from '../../components/InfoTooltip'
 import LoadState from '../../components/LoadState'
 import PolicyRouteFields from '../../components/policy/PolicyRouteFields'
+import SelectField from '../../components/SelectField'
 import TextField from '../../components/TextField'
 import { useOps } from '../../hooks/useOps'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
@@ -127,21 +127,13 @@ function AddPolicyRoute({ policies, onClose }: { policies: Queued<PolicyRoute>[]
                 onChange={setNameInput}
                 error={(submitted || name) && nameError()}
               />
-              <NativeSelect
+              <SelectField
                 label="Family"
                 value={family}
-                onChange={(e) => setFamily(e.target.value as FirewallFamily)}
-                data={FIREWALL_FAMILIES.map((value) => ({ value, label: FAMILY_LABELS[value] }))}
-                rightSectionWidth={48}
-                rightSection={
-                  <Group gap={4} wrap="nowrap">
-                    {/* The section lets clicks through to the select below it. */}
-                    <span className="pointer-events-auto flex">
-                      <InfoTooltip text="Devices with both IPv4 and IPv6 need a policy route for each. Otherwise the other traffic takes the normal route." />
-                    </span>
-                    <Combobox.Chevron size="xs" />
-                  </Group>
-                }
+                onChange={(value) => setFamily(value as FirewallFamily)}
+                options={FIREWALL_FAMILIES}
+                labels={FAMILY_LABELS}
+                hint="Devices with both IPv4 and IPv6 need a policy route for each. Otherwise the other traffic takes the normal route."
               />
               <PolicyRouteFields
                 values={values}

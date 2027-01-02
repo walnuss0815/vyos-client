@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it } from 'vitest'
 import type { QueuedStatus } from '../lib/queuedRows'
-import { usePendingChangesStore } from '../store/pendingChanges'
+import { queueChanges, usePendingChangesStore } from '../store/pendingChanges'
 import { renderWithProviders } from '../test/testUtils'
 import DeleteAction from './DeleteAction'
 
@@ -34,4 +34,21 @@ it.each(['new', 'deleted'] as const)("doesn't ask for a row that is %s", async (
   show(queued)
   await userEvent.click(screen.getByRole('button'))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
+it('moves the focus to the page if the row goes with its button', async () => {
+  queueChanges([{ op: 'set', path: ['a', 'b'] }], { kind: 'new', text: 'b' })
+  function List() {
+    const isQueued = usePendingChangesStore((s) => s.changes.length > 0)
+    return (
+      <main id="content" tabIndex={-1}>
+        {isQueued && <DeleteAction row={{ queued: 'new' }} path={['a', 'b']} target="user alice" />}
+      </main>
+    )
+  }
+  renderWithProviders(<List />)
+  screen.getByRole('button').focus()
+  await userEvent.keyboard('{Enter}')
+  expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  expect(screen.getByRole('main')).toHaveFocus()
 })

@@ -11,6 +11,8 @@ import IconPlayerPlay from '@tabler/icons-react/icons/IconPlayerPlay'
 import IconPlus from '@tabler/icons-react/icons/IconPlus'
 import IconStar from '@tabler/icons-react/icons/IconStar'
 import IconTrash from '@tabler/icons-react/icons/IconTrash'
+import { useLayoutEffect, useRef } from 'react'
+import { keepFocusVisible } from '../hooks/useReturnFocus'
 import { FocusableButton } from './BusyButton'
 
 const KINDS = {
@@ -46,10 +48,22 @@ interface RowActionProps {
 /** An icon button at the end of a DataTable row. */
 export default function RowAction({ kind, label = KINDS[kind].label, target, onClick, loading, disabled }: RowActionProps) {
   const { icon: Icon } = KINDS[kind]
+  const button = useRef<HTMLButtonElement>(null)
+
+  // A new row that is deleted goes together with its button. The next tick is
+  // after that, and after whatever else wants to have the focus.
+  useLayoutEffect(() => {
+    const element = button.current
+    return () => {
+      if (element && element === document.activeElement) queueMicrotask(keepFocusVisible)
+    }
+  }, [])
+
   return (
     <Tooltip label={label}>
       <ActionIcon
         component={FocusableButton}
+        ref={button}
         aria-label={`${label} ${target}`}
         onClick={disabled ? undefined : onClick}
         loading={loading}

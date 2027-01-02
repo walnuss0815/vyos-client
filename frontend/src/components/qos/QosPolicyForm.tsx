@@ -1,10 +1,9 @@
-import { Combobox, Group, NativeSelect } from '@mantine/core'
 import { BLANK_QOS_POLICY, QOS_POLICY_TYPES, type QosPolicy, type QosPolicyValues } from '../../lib/qosPolicyForm'
 import type { Queued } from '../../lib/queuedRows'
 import type { ConfigOp } from '../../lib/vyosApi'
 import EntryDrawer from '../EntryDrawer'
 import Fieldset from '../Fieldset'
-import InfoTooltip from '../InfoTooltip'
+import SelectField from '../SelectField'
 import TextField from '../TextField'
 import QosOptionFields from './QosOptionFields'
 import QosPrecedenceFields from './QosPrecedenceFields'
@@ -56,21 +55,14 @@ export default function QosPolicyForm({ policy, policies, isChecked, toOps, onCl
                 locked
               />
             ) : (
-              <NativeSelect
+              <SelectField
                 label="Type"
                 required
                 value={values.type}
-                onChange={(e) => update('type', e.target.value)}
-                data={Object.entries(QOS_POLICY_TYPES).map(([value, type]) => ({ value, label: type.label }))}
-                rightSectionWidth={48}
-                rightSection={
-                  <Group gap={4} wrap="nowrap">
-                    <span className="pointer-events-auto flex">
-                      <InfoTooltip text={classes ? `${help} Add the classes on the page of the policy.` : help} />
-                    </span>
-                    <Combobox.Chevron size="xs" />
-                  </Group>
-                }
+                onChange={(type) => update('type', type)}
+                options={Object.keys(QOS_POLICY_TYPES)}
+                labels={Object.fromEntries(Object.entries(QOS_POLICY_TYPES).map(([value, { label }]) => [value, label]))}
+                hint={classes ? `${help} Add the classes on the page of the policy.` : help}
               />
             )}
             <QosOptionFields

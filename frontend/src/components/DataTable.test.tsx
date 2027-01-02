@@ -109,7 +109,8 @@ describe('DataTable', () => {
           : clientWidth,
     )
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      return { width: this.closest('[inert]') ? columnsNeed() : 0 } as DOMRect
+      const buttons = this.matches('tbody td > div') ? this.querySelectorAll('button').length * 30 : 0
+      return { width: this.closest('[inert]') ? columnsNeed() : buttons } as DOMRect
     })
     vi.stubGlobal(
       'ResizeObserver',
@@ -201,6 +202,17 @@ describe('DataTable', () => {
 
     rerender(table({ rows: hosts }))
     expect(screen.getAllByRole('columnheader')).toHaveLength(1)
+  })
+
+  it('goes back to columns if only a button of the rows goes', () => {
+    frameSize({ columns: () => 540 + seen('tbody button').length * 30, compact: 300 }, 600)
+    const actions = (kinds: ('edit' | 'delete')[]) => (h: Host) =>
+      kinds.map((kind) => <RowAction key={kind} kind={kind} target={h.name} onClick={() => {}} />)
+    const { rerender } = renderTable({ rows: hosts.slice(0, 2), actions: actions(['edit', 'delete']) })
+    expect(screen.queryByRole('columnheader', { name: /Port/ })).not.toBeInTheDocument()
+
+    rerender(table({ rows: hosts.slice(0, 2), actions: actions(['edit']) }))
+    expect(screen.getByRole('columnheader', { name: /Port/ })).toBeInTheDocument()
   })
 
   it('moves the focus to the name if sorting makes the header go', async () => {

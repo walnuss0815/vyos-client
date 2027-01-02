@@ -11,8 +11,8 @@ interface SelectFieldProps extends Omit<NativeSelectProps, 'data' | 'onChange'> 
   options: readonly string[]
   /** What to show instead of the values themselves. */
   labels?: Record<string, string>
-  /** What no value means, such as "Default (8)". */
-  empty: string
+  /** What no value means, such as "Default (8)". Left out if there always is one. */
+  empty?: string
   /** A short explanation behind an "i" icon in the field. */
   hint?: string
   /** For an option that the router lacks, see fieldOf. */
@@ -27,14 +27,14 @@ export default function SelectField({ value, onChange, options, labels = {}, emp
     return <TextField {...{ label, error, hint, onChange }} value={labels[value] ?? (value || empty)} locked />
   }
   // Otherwise the field would show another value than the one that is set.
-  const known = value === '' || options.includes(value)
+  const known = (value === '' && empty !== undefined) || options.includes(value)
 
   return (
     <NativeSelect
       value={value}
       onChange={(e) => onChange(e.target.value)}
       data={[
-        { value: '', label: empty },
+        ...(empty === undefined ? [] : [{ value: '', label: empty }]),
         ...[...options, ...(known ? [] : [value])].map((option) => ({ value: option, label: labels[option] ?? option })),
       ]}
       rightSectionWidth={hint ? 48 : undefined}
