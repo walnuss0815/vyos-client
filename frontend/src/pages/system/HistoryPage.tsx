@@ -34,7 +34,7 @@ export default function HistoryPage() {
     return (
       <Alert color="yellow" title="VyOS doesn't keep a history at the moment">
         For this, enter how many versions to keep, such as 100, in the{' '}
-        <Anchor component={Link} to="/system/more/commit-archive" inherit>
+        <Anchor component={Link} to="/system/commit-archive" inherit>
           commit archive
         </Anchor>
         .

@@ -712,7 +712,7 @@ describe('rare address families', () => {
     await userEvent.selectOptions(choice('Add other routes'), 'EVPN')
     const evpn = within(screen.getByRole('group', { name: 'EVPN routes' }))
     expect(evpn.getByRole('checkbox', { name: 'Exchange EVPN routes' })).toBeChecked()
-    expect(evpn.getByRole('link', { name: 'VXLAN' })).toHaveAttribute('href', '/interfaces/more/vxlan')
+    expect(evpn.getByRole('link', { name: 'VXLAN' })).toHaveAttribute('href', '/interfaces/vxlan')
     expect(evpn.queryByRole('combobox', { name: 'Prefix list for receiving' })).not.toBeInTheDocument()
     expect(evpn.queryByRole('button', { name: /^Default route/ })).not.toBeInTheDocument()
     await fill(evpn.getByRole('combobox', { name: 'Route map for receiving' }), 'IN')

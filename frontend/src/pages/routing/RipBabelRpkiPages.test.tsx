@@ -234,7 +234,7 @@ describe('RPKI', () => {
       'vrf,name,red,protocols': { rpki: { cache: CACHES } },
       pki: { openssh: { half: { public: { key: 'AAAA' } }, cachekey: { public: { key: 'AAAA' }, private: { key: '••••••••' } } } },
     })
-    renderWithProviders(<RpkiPage />, { route: '/protocols/more/rpki?vrf=red' })
+    renderWithProviders(<RpkiPage />, { route: '/protocols/rpki?vrf=red' })
     await click('Add cache')
     expect(text('Preference')).toHaveValue('3')
     await fill(text('Address or name'), 'rtr.example.net')

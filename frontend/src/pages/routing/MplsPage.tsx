@@ -54,7 +54,7 @@ const ospfLink = (
 )
 
 const isisLink = (
-  <Anchor component={Link} to="/protocols/more/isis" inherit>
+  <Anchor component={Link} to="/protocols/isis" inherit>
     IS-IS
   </Anchor>
 )
@@ -82,7 +82,7 @@ export default function MplsPage() {
         Forwards packets by labels instead of addresses. Only for networks of providers with several routers, a home
         network doesn&apos;t need it. First switch it on for the interfaces to the other routers, then let LDP exchange
         the labels with them. Instead of LDP, {ospfLink} or {isisLink} can announce labels too, with{' '}
-        <Anchor component={Link} to="/protocols/more/segment-routing" inherit>
+        <Anchor component={Link} to="/protocols/segment-routing" inherit>
           segment routing
         </Anchor>
         .

@@ -1,16 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
-import MoreLayout from '../../components/MoreLayout'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
 import { fill, renderWithProviders } from '../../test/testUtils'
-import { MORE_PAGES } from '../areaTabs'
 import BfdPage from './BfdPage'
 import IgmpProxyPage from './IgmpProxyPage'
-import MorePage from './MorePage'
 
 const PROTOCOLS = {
   bfd: { profile: { fast: { interval: { receive: '100', transmit: '100' } } }, peer: { '192.0.2.2': { profile: 'fast' } } },
@@ -43,22 +39,6 @@ beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
   sessionStorage.clear()
   load(PROTOCOLS)
-})
-
-it('lists what is used, and keeps the VRF of the other tabs', async () => {
-  renderWithProviders(
-    <Routes>
-      <Route path="/protocols/more" element={<MoreLayout to="/protocols/more" pages={MORE_PAGES.protocols} />}>
-        <Route index element={<MorePage />} />
-        <Route path="bfd" element={<p>content</p>} />
-      </Route>
-    </Routes>,
-    { route: '/protocols/more?vrf=red' },
-  )
-  expect((await screen.findByRole('link', { name: 'BFD' })).closest('tr')).toHaveTextContent(/In use1 profile, 1 peer/)
-  expect(screen.getByRole('link', { name: 'IGMP proxy' }).closest('tr')).toHaveTextContent(/In use2 interfaces/)
-  await userEvent.click(screen.getByRole('link', { name: 'BFD' }))
-  expect(screen.getByRole('link', { name: 'More' })).toHaveAttribute('href', '/protocols/more?vrf=red')
 })
 
 describe('BFD', () => {

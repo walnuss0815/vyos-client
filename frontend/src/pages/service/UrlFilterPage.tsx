@@ -262,7 +262,7 @@ function DownloadedLists() {
           {task ? (
             <>
               The{' '}
-              <Anchor component={Link} to="/system/more/tasks" inherit>
+              <Anchor component={Link} to="/system/tasks" inherit>
                 scheduled task {task.name}
               </Anchor>{' '}
               downloads new ones {task.cron === LISTS_CRON ? 'every Sunday at 4:30' : `(${describeSchedule(task)})`}.

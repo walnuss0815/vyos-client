@@ -7,6 +7,7 @@ import {
   configValue,
   login,
   openDrawer,
+  openTab,
   queueDrawer,
   resetConfig,
   setConfig,
@@ -42,12 +43,6 @@ test.afterEach(async () => {
   await resetConfig([['vrf', 'name', 'e2e-rare']])
 })
 
-/** Not with goto: queued keys don't survive when the page loads again. */
-async function openType(page: Page, name: string) {
-  await page.getByRole('navigation', { name: 'Interfaces' }).getByRole('link', { name: 'More' }).click()
-  await page.getByRole('link', { name, exact: true }).click()
-}
-
 async function openInterfaces(page: Page) {
   await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Interfaces' }).click()
   await page.waitForURL('**/interfaces/live')
@@ -75,7 +70,7 @@ test('creates, changes and deletes the rare types of interfaces, and VLANs in VL
   ])
   await login(page)
 
-  await page.goto('/interfaces/more/virtual-ethernet')
+  await page.goto('/interfaces/virtual-ethernet')
   let drawer = await openDrawer(page, 'Add virtual Ethernet interface')
   await textField(drawer, 'Name').fill('veth70')
   await choiceField(drawer, 'Other end').fill('veth71')
@@ -97,7 +92,7 @@ test('creates, changes and deletes the rare types of interfaces, and VLANs in VL
   await queueDrawer(drawer)
 
   const generated = { name: '', key: '' }
-  await openType(page, 'MACsec')
+  await openTab(page, 'Interfaces', 'MACsec')
   for (const end of ['1', '2']) {
     drawer = await openDrawer(page, 'Add MACsec interface')
     await textField(drawer, 'Name').fill(`macsec${Number(end) + 6}`)
@@ -117,7 +112,7 @@ test('creates, changes and deletes the rare types of interfaces, and VLANs in VL
     await queueDrawer(drawer)
   }
 
-  await openType(page, 'VXLAN')
+  await openTab(page, 'Interfaces', 'VXLAN')
   drawer = await openDrawer(page, 'Add VXLAN interface')
   await textField(drawer, 'Name').fill('vxlan7')
   await textField(drawer, 'Network number (VNI)').fill('700')
@@ -126,14 +121,14 @@ test('creates, changes and deletes the rare types of interfaces, and VLANs in VL
   await addToList(drawer, 'Addresses', '10.96.2.1/30')
   await queueDrawer(drawer)
 
-  await openType(page, 'GENEVE')
+  await openTab(page, 'Interfaces', 'GENEVE')
   drawer = await openDrawer(page, 'Add GENEVE interface')
   await textField(drawer, 'Name').fill('gnv7')
   await textField(drawer, 'Network number (VNI)').fill('700')
   await textField(drawer, 'Remote address').fill('198.18.7.2')
   await queueDrawer(drawer)
 
-  await openType(page, 'L2TPv3')
+  await openTab(page, 'Interfaces', 'L2TPv3')
   drawer = await openDrawer(page, 'Add L2TPv3 interface')
   await textField(drawer, 'Name').fill('l2tpeth7')
   await choiceField(drawer, 'Local address').fill('198.18.7.1')
@@ -144,18 +139,18 @@ test('creates, changes and deletes the rare types of interfaces, and VLANs in VL
   await textField(drawer, 'Session ID of the other side').fill('80')
   await queueDrawer(drawer)
 
-  await openType(page, 'Pseudo-Ethernet')
+  await openTab(page, 'Interfaces', 'Pseudo-Ethernet')
   drawer = await openDrawer(page, 'Add pseudo-Ethernet interface')
   await textField(drawer, 'Name').fill('peth7')
   await choiceField(drawer, 'Interface').fill('eth1')
   await addToList(drawer, 'Addresses', '10.96.3.1/24')
   await queueDrawer(drawer)
 
-  await openType(page, 'Input')
+  await openTab(page, 'Interfaces', 'Input')
   drawer = await openDrawer(page, 'Add input interface')
   await textField(drawer, 'Name').fill('ifb7')
   await queueDrawer(drawer)
-  await page.getByRole('navigation', { name: 'Interfaces' }).getByRole('link', { name: 'Ethernet' }).click()
+  await openTab(page, 'Interfaces', 'Ethernet')
   drawer = await openDrawer(page, 'Add VLAN to eth1')
   await textField(drawer, 'VLAN ID').fill('70')
   await drawer.getByRole('button', { name: 'Copy or redirect traffic' }).click()
@@ -169,7 +164,7 @@ test('creates, changes and deletes the rare types of interfaces, and VLANs in VL
   await queueDrawer(drawer)
   await commitPendingChanges(page)
 
-  await openType(page, 'Input')
+  await openTab(page, 'Interfaces', 'Input')
   await expect(tableRow(page, 'ifb7')).toContainText('eth1.70')
   await page.getByRole('main').getByRole('link', { name: 'QoS' }).click()
   drawer = await openDrawer(page, 'Add QoS interface')
@@ -178,28 +173,28 @@ test('creates, changes and deletes the rare types of interfaces, and VLANs in VL
   await queueDrawer(drawer)
 
   await openInterfaces(page)
-  await openType(page, 'MACsec')
+  await openTab(page, 'Interfaces', 'MACsec')
   await expect(tableRow(page, 'macsec7')).toContainText(/Up.*veth70.*Encrypted, MKA/, { timeout: 30_000 })
-  await openType(page, 'VXLAN')
+  await openTab(page, 'Interfaces', 'VXLAN')
   await expect(tableRow(page, 'vxlan7')).toContainText(/Up\s*700.*198\.18\.7\.2, 198\.18\.7\.6/)
   drawer = await openDrawer(page, 'Edit VXLAN interface vxlan7')
   await textField(drawer, 'MTU').fill('1450')
   await drawer.getByRole('button', { name: 'Packets on the way' }).click()
   await textField(drawer, 'Time to live (TTL)').fill('32')
   await queueDrawer(drawer)
-  await openType(page, 'GENEVE')
+  await openTab(page, 'Interfaces', 'GENEVE')
   drawer = await openDrawer(page, 'Edit GENEVE interface gnv7')
   await textField(drawer, 'Description').fill('e2e hypervisor')
   await queueDrawer(drawer)
-  await openType(page, 'L2TPv3')
+  await openTab(page, 'Interfaces', 'L2TPv3')
   drawer = await openDrawer(page, 'Edit L2TPv3 interface l2tpeth7')
   await textField(drawer, 'Own UDP port').fill('5007')
   await queueDrawer(drawer)
-  await openType(page, 'Pseudo-Ethernet')
+  await openTab(page, 'Interfaces', 'Pseudo-Ethernet')
   drawer = await openDrawer(page, 'Edit pseudo-Ethernet interface peth7')
   await choiceField(drawer, 'Others on the same card').selectOption('bridge')
   await queueDrawer(drawer)
-  await page.getByRole('navigation', { name: 'Interfaces' }).getByRole('link', { name: 'Ethernet' }).click()
+  await openTab(page, 'Interfaces', 'Ethernet')
   drawer = await openDrawer(page, 'Edit VLAN 700 of eth1')
   await choiceField(drawer, 'Tag of the outer VLAN').selectOption('802.1q')
   await queueDrawer(drawer)
@@ -219,7 +214,7 @@ test('creates, changes and deletes the rare types of interfaces, and VLANs in VL
   await page.goto('/qos/interfaces')
   await page.getByRole('button', { name: 'Delete QoS interface ifb7' }).click()
   await openInterfaces(page)
-  await page.getByRole('navigation', { name: 'Interfaces' }).getByRole('link', { name: 'Ethernet' }).click()
+  await openTab(page, 'Interfaces', 'Ethernet')
   await page.getByRole('button', { name: 'Delete VLAN 70 of eth1' }).click()
   await page.getByRole('button', { name: 'Delete VLAN 700 of eth1' }).click()
   await expect(page.getByRole('dialog')).toContainText('Also deletes what is inside: VLAN 700.701.')
@@ -232,10 +227,10 @@ test('creates, changes and deletes the rare types of interfaces, and VLANs in VL
     ['MACsec', 'MACsec interface macsec7', 'MACsec interface macsec8'],
     ['Pseudo-Ethernet', 'pseudo-Ethernet interface peth7'],
   ]) {
-    await openType(page, type)
+    await openTab(page, 'Interfaces', type)
     for (const target of targets) await page.getByRole('button', { name: `Delete ${target}` }).click()
   }
-  await openType(page, 'Virtual Ethernet')
+  await openTab(page, 'Interfaces', 'Virtual Ethernet')
   await page.getByRole('button', { name: 'Delete network namespace e2e-ns' }).click()
   await page.getByRole('button', { name: 'Delete virtual Ethernet interface veth70' }).click()
   await expect(page.getByRole('dialog')).toContainText('Still used by Interfaces: Virtual Ethernet interface veth71.')
@@ -246,6 +241,6 @@ test('creates, changes and deletes the rare types of interfaces, and VLANs in VL
 
   await expect(page.getByText('No virtual Ethernet interfaces yet.')).toBeVisible()
   await expect(page.getByText('No network namespaces yet.')).toBeVisible()
-  await openType(page, 'MACsec')
+  await openTab(page, 'Interfaces', 'MACsec')
   await expect(page.getByText('No MACsec interfaces yet.')).toBeVisible()
 })

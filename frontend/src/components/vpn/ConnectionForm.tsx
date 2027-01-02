@@ -179,7 +179,7 @@ function RareFields(form: FormState<Connection>) {
           {...field('vtiInterface')}
           // Empty if the interfaces can't be loaded.
           error={vtis.length > 0 && missingError(vtiInterface.trim(), vtis, 'VTI interface')}
-          hint="The clients then come in through an interface of their own, for firewall rules and routes. Add it under Interfaces › More › VTI first."
+          hint="The clients then come in through an interface of their own, for firewall rules and routes. Add it under Interfaces › VTI first."
         />
         <TextField
           label="Only to port"

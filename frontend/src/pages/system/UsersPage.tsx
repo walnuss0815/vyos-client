@@ -241,7 +241,7 @@ function UserForm({ user, users, groups, isOwn, onClose }: UserFormProps) {
                 onChange={(value) => update('operatorGroups', value)}
                 hidden={!hasField(values, 'operatorGroups')}
                 check={(group) => missingError(group, groups, 'operator group')}
-                hint="The user can then only run the commands of these groups. You add groups at System > More > Login options."
+                hint="The user can then only run the commands of these groups. You add groups at System > Login Options."
               />
               {values.operatorGroups.length > 0 && (
                 <Alert color="yellow" py="xs">

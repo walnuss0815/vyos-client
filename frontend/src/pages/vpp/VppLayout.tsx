@@ -11,7 +11,7 @@ import { AREA_TABS } from '../areaTabs'
 
 /** Not in the menu, because only few routers use VPP. */
 export default function VppLayout() {
-  return <AreaLayout title={VPP} tabs={AREA_TABS.vpp} back={{ to: '/system/more', label: 'System › More' }} />
+  return <AreaLayout title={VPP} tabs={AREA_TABS.vpp} back={{ to: '/system', label: 'System' }} />
 }
 
 /** What all pages of VPP show above their own content. */

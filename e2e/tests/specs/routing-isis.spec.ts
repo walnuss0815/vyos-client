@@ -22,8 +22,8 @@ import {
   vyosHas,
 } from './helpers'
 
-const ISIS = '/protocols/more/isis'
-const OPENFABRIC = '/protocols/more/openfabric'
+const ISIS = '/protocols/isis'
+const OPENFABRIC = '/protocols/openfabric'
 const NET = 'Address of this router (NET)'
 const VETH = ['interfaces', 'virtual-ethernet']
 

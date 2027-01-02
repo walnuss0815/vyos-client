@@ -7,6 +7,7 @@ import {
   addToList,
   choiceField,
   commitPendingChanges,
+  configTree,
   configValue,
   login,
   openDrawer,
@@ -28,7 +29,6 @@ const DUMMY = ['interfaces', 'dummy', 'dum87']
 const TASK = ['system', 'task-scheduler', 'task', 'e2e-far']
 const OSPF = ['protocols', 'ospf']
 const PASSWORD = 'e2e-ldp-secret'
-const MORE = '/protocols/more'
 
 const portOf = (server: Server) => (server.address() as AddressInfo).port
 
@@ -119,7 +119,7 @@ test.afterEach(async () => {
 /** Loads the page again until its live status is like this. */
 async function expectNeighbor(page: Page, text: RegExp) {
   await expect(async () => {
-    await page.goto(`${MORE}/mpls`)
+    await page.goto('/protocols/mpls')
     const status = page.getByRole('region', { name: 'Live status' })
     await expect(tableRow(status, text)).toBeVisible({ timeout: 8000 })
   }).toPass({ timeout: 120_000 })
@@ -150,9 +150,7 @@ test('exchanges labels with another router over LDP', async ({ page }) => {
   ])
   await login(page)
 
-  await page.goto(MORE)
-  await expect(tableRow(page, /^MPLS/)).toContainText('Not used')
-  await page.getByRole('link', { name: 'MPLS', exact: true }).click()
+  await page.goto('/protocols/mpls')
   await page.getByRole('button', { name: 'Switch on LDP' }).click()
   let form = settingsForm(page, 'LDP')
   await textField(form, 'Router ID').fill('10.255.87.1')
@@ -179,7 +177,7 @@ test('exchanges labels with another router over LDP', async ({ page }) => {
   await expect(password).not.toContainText(PASSWORD)
 
   // Another password: the neighbor is heard, but not connected.
-  await page.goto(`${MORE}/mpls`)
+  await page.goto('/protocols/mpls')
   drawer = await openDrawer(page, 'Edit LDP neighbor 10.255.87.2')
   await drawer.getByLabel(/^Password/).fill('another')
   await queueDrawer(drawer)
@@ -220,15 +218,14 @@ test('exchanges labels with another router over LDP', async ({ page }) => {
   await commitPendingChanges(page)
   expect(await configValue('protocols', 'mpls', 'ldp', 'discovery', 'hello-ipv4-interval')).toBe('2')
 
-  await page.goto(`${MORE}/mpls`)
+  await page.goto('/protocols/mpls')
   await removeService(page, 'LDP')
   form = settingsForm(page, 'MPLS')
   await form.getByRole('button', { name: 'Remove veth871' }).click()
   await textField(form, 'TTL of new labels').fill('')
   await queueSettings(form)
   await commitPendingChanges(page)
-  await page.goto(MORE)
-  await expect(tableRow(page, /^MPLS/)).toContainText('Not used')
+  expect(await configTree('protocols', 'mpls')).toBeUndefined()
 })
 
 test('has SRv6 locators, segment lists and data for traffic engineering', async ({ page }) => {
@@ -246,7 +243,7 @@ test('has SRv6 locators, segment lists and data for traffic engineering', async 
   await login(page)
 
   if (hasLinks) {
-    await page.goto(`${MORE}/traffic-engineering`)
+    await page.goto('/protocols/traffic-engineering')
     let drawer = await openDrawer(page, 'Add admin group')
     await textField(drawer, 'Name').fill('E2E-SLOW')
     await textField(drawer, 'Bit').fill('3')
@@ -261,7 +258,7 @@ test('has SRv6 locators, segment lists and data for traffic engineering', async 
     await expect(page.getByText(/Nobody hears about these links yet/)).toBeVisible()
   }
 
-  await page.goto(`${MORE}/segment-routing`)
+  await page.goto('/protocols/segment-routing')
   let drawer = await openDrawer(page, 'Add locator')
   await textField(drawer, 'Name').fill('E2E')
   await textField(drawer, 'Prefix').fill('2001:db8:87::/48')
@@ -305,7 +302,7 @@ test('has SRv6 locators, segment lists and data for traffic engineering', async 
   await commitPendingChanges(page)
 
   await expect(async () => {
-    await page.goto(`${MORE}/segment-routing`)
+    await page.goto('/protocols/segment-routing')
     await expect(tableRow(page, /^E2E(?!-)/)).toContainText('Up', { timeout: 8000 })
   }).toPass({ timeout: 60_000 })
   // Only the oldest release can't change anything else as long as there is a locator.
@@ -335,14 +332,14 @@ test('has SRv6 locators, segment lists and data for traffic engineering', async 
   await queueDrawer(drawer)
   await expect(page.getByText(/SRv6 needs at least one interface/)).toHaveCount(0)
   if (hasLinks) {
-    await page.goto(`${MORE}/traffic-engineering`)
+    await page.goto('/protocols/traffic-engineering')
     await page.getByRole('button', { name: 'Delete Traffic engineering interface veth871' }).click()
     await page.getByRole('button', { name: 'Delete admin group E2E-SLOW' }).click()
   }
   await commitPendingChanges(page)
   expect(await showOutput('segment-routing', 'srv6', 'locator')).not.toContain('E2E')
 
-  await page.goto(`${MORE}/segment-routing`)
+  await page.goto('/protocols/segment-routing')
   await deleteInterface.click()
   await commitPendingChanges(page)
   expect(await configValue(...sr('interface', 'veth871'))).toBeUndefined()

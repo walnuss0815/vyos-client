@@ -111,6 +111,3 @@ export const systemIpToOps = (before: SystemIpOptions, after: SystemIpOptions): 
   }),
   ...flagOps(['system', 'frr', 'snmp'], before.frrSnmp, after.frrSnmp),
 ]
-
-export const usesSystemIp = (system: unknown) =>
-  JSON.stringify(parseSystemIp(system)) !== JSON.stringify(parseSystemIp(undefined))

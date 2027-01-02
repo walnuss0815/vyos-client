@@ -190,7 +190,7 @@ function parseOverlays(interfaces: unknown): Overlay[] {
   })
 }
 
-const VXLAN = '/interfaces/more/vxlan'
+const VXLAN = '/interfaces/vxlan'
 const BRIDGE = '/interfaces/bridge'
 
 interface EvpnSurroundings {

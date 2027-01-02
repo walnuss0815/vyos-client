@@ -61,8 +61,8 @@ export default function VppTrafficExportPage() {
         <Text size="sm">
           sFlow sends only a few of the packets, for an estimate with little load. Its collectors and how many packets it
           takes are the same as for the router itself:{' '}
-          <Anchor component={Link} to="/system/more/traffic-export" inherit>
-            Traffic export
+          <Anchor component={Link} to="/system/traffic-export" inherit>
+            Traffic Export
           </Anchor>
           .
         </Text>
@@ -280,8 +280,8 @@ function SflowForm({ config, takesVpp, hasCollector, onClose }: SflowFormProps) 
             {!hasCollector && (
               <Alert color="yellow" py="xs">
                 There is no collector for sFlow yet. Add one under{' '}
-                <Anchor component={Link} to="/system/more/traffic-export" inherit>
-                  Traffic export
+                <Anchor component={Link} to="/system/traffic-export" inherit>
+                  Traffic Export
                 </Anchor>{' '}
                 too, before you commit.
               </Alert>

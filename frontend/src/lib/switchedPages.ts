@@ -12,7 +12,7 @@ const OPTIONS: Record<string, string[]> = {
   '/service/stunnel': ['service', 'stunnel'],
   '/service/suricata': ['service', 'suricata'],
   '/service/dhcp-server/classes': ['service', 'dhcp-server', 'client-class'],
-  '/protocols/more/traffic-engineering': ['protocols', 'traffic-engineering'],
+  '/protocols/traffic-engineering': ['protocols', 'traffic-engineering'],
   // Not `vpp`: until 2026.02, VyOS had an early VPP with its options in other places.
   '/system/vpp': ['interfaces', 'vpp'],
 }

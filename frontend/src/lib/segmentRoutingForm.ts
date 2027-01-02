@@ -1,5 +1,5 @@
 import { entryOps, fieldOps, readFields, type FieldPaths } from './configOps'
-import { child, childEntries, isRecord } from './configTree'
+import { child, childEntries } from './configTree'
 import { ipv6Groups } from './fieldChecks'
 import { hasOtherOptions } from './firewallParse'
 import { compareNames } from './sortable'
@@ -297,8 +297,3 @@ export const describeSegments = ({ segments }: SegmentList): string =>
       kind === 'adjacency' ? `${source} → ${destination}` : kind === 'prefix' ? prefix : label,
     )
     .join(', ')
-
-export const isSegmentRoutingUsed = (protocols: unknown): boolean => {
-  const node = nodeOf(protocols)
-  return isRecord(node) && Object.values(node).some((value) => isRecord(value) && Object.keys(value).length > 0)
-}

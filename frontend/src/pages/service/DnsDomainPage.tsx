@@ -62,7 +62,7 @@ export default function DnsDomainPage() {
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load service configuration.">
       <EntryPage
-        back={{ to: '/service/dns-forwarding/records', label: 'Own records' }}
+        back={{ to: '/service/dns-forwarding/records', label: 'Own Records' }}
         kind="own domain"
         name={name}
         row={domain}

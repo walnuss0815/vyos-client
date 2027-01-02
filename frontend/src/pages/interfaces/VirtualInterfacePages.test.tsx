@@ -3,13 +3,11 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, expect, it } from 'vitest'
 import { get } from '../../lib/queuedRows'
-import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
+import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
 import { fill, renderWithProviders } from '../../test/testUtils'
-import { MORE_PAGES } from '../areaTabs'
 import DummyPage from './DummyPage'
 import LoopbackPage from './LoopbackPage'
-import MorePage from './MorePage'
 import TunnelsPage from './TunnelsPage'
 import VtiPage from './VtiPage'
 
@@ -80,17 +78,6 @@ beforeEach(() => {
       }),
     ),
   )
-})
-
-it('lists the types of interfaces and how many there are', async () => {
-  queueChanges([{ op: 'set', path: ['interfaces', 'dummy', 'dum0'] }], { kind: 'new', text: 'x' })
-  renderWithProviders(<MorePage />)
-  const rowOf = async (name: string) => (await screen.findByRole('link', { name })).closest('tr')!
-  expect(await rowOf('Tunnels')).toHaveTextContent(/In use.*2 tunnels/)
-  expect(await rowOf('VTI')).toHaveTextContent(/In use.*2 interfaces/)
-  expect(await rowOf('Dummy')).toHaveTextContent(/Changed.*In use.*1 interface/)
-  expect(await rowOf('Loopback')).toHaveTextContent('Not used')
-  expect(screen.getAllByRole('link')).toHaveLength(MORE_PAGES.interfaces.length)
 })
 
 it('shows tunnels with their state, and says that they are not encrypted', async () => {

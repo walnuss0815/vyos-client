@@ -158,8 +158,6 @@ export function parseLocationUrls(system: unknown): string[] {
   return isRecord(locations) ? [] : asArray(locations)
 }
 
-export const countLocations = (system: unknown) => parseLocations(system).length + parseLocationUrls(system).length
-
 /** `queued` are the real values of what is queued, by their masked form. */
 export function locationUrlsToOps(
   before: string[],

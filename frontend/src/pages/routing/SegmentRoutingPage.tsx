@@ -66,7 +66,7 @@ const nameError = (name: string) =>
   /^[-_a-zA-Z0-9]+$/.test(name) ? undefined : 'Use only letters, digits, - and _.'
 
 const isisLink = (
-  <Anchor component={Link} to="/protocols/more/isis" inherit>
+  <Anchor component={Link} to="/protocols/isis" inherit>
     IS-IS
   </Anchor>
 )
@@ -91,7 +91,7 @@ export default function SegmentRoutingPage() {
         The first router writes the way of a packet into it, as a list of segments. Only for networks of providers and
         data centers, a home network doesn&apos;t need it. This page has the variant with IPv6 addresses (SRv6). For the
         one with{' '}
-        <Anchor component={Link} to="/protocols/more/mpls" inherit>
+        <Anchor component={Link} to="/protocols/mpls" inherit>
           MPLS
         </Anchor>{' '}
         labels, add the prefixes under{' '}

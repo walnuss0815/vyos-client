@@ -53,7 +53,7 @@ export default function RouteMapMatchGroups({ names, ...form }: RouteMapGroupsPr
             placeholder="any"
             {...field('matchPrefixLength')}
             error={numberError(values.matchPrefixLength, 0, 32)}
-            hint="24 stands for all /24 networks. The lengths only work for what the router puts into its own routing table (System > More > IP options). BGP and OSPF ignore the condition, so that the rule matches every route there: use a prefix list."
+            hint="24 stands for all /24 networks. The lengths only work for what the router puts into its own routing table (System > IP Options). BGP and OSPF ignore the condition, so that the rule matches every route there: use a prefix list."
           />
           <TextField
             label="IPv6 length"

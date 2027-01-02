@@ -308,7 +308,7 @@ export default function InterfaceOptionFields({
               hint={
                 name.startsWith('veth')
                   ? "VyOS then can't change QoS any more: with a redirect or a copy on a virtual Ethernet interface, every commit with QoS fails."
-                  : "All of it takes the way through the other interface. With an input interface, which you add under More, QoS can shape it. With any other one, it leaves there and the router doesn't handle it."
+                  : "All of it takes the way through the other interface. With an input interface, which you add under Interfaces › Input, QoS can shape it. With any other one, it leaves there and the router doesn't handle it."
               }
             />
           )}

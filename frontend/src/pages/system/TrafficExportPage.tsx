@@ -301,7 +301,7 @@ function SflowForm({ config, onClose }: FormProps<Sflow>) {
                 label="Also take the samples of the VPP dataplane"
                 {...field('vpp')}
                 error={vppSamples && !values.vpp ? 'Switch off sFlow on the pages of VPP first.' : undefined}
-                hint="Which of its cards are sampled is on the pages of VPP, under Traffic export."
+                hint="Which of its cards are sampled is on the pages of VPP, under Traffic Export."
               />
             )}
             <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">

@@ -843,7 +843,7 @@ server of the router as well:
 
 - `VirtualInterfaces` is the page of every type without VLANs, and `InterfaceCards` of
   those with VLANs. A new type needs its format and fields, a page, a route, and a row
-  in `MORE_PAGES`, `MorePage.tsx` and `searchEntries.ts`.
+  in `areaTabs.ts` and `searchEntries.ts`.
 - `frontend/src/lib/tunnelForm.ts` says which options each kind of tunnel uses.
   VyOS rejects some of the others and ignores the rest. A field that doesn't fit
   the kind stays visible while it has a value, so that nothing is lost unseen.
@@ -1015,7 +1015,7 @@ the devices of IPoE. Checked with real clients on 2025.11 and rolling:
 ### VPP dataplane
 
 - The pages are an area of their own at `/system/vpp`, but not in the menu, because few routers use
-  VPP. The way there is a row under System > More, and the search.
+  VPP. The way there is the last tab of System, and the search.
 - Until 2026.02, VyOS had an early VPP with its options in other places (`vpp interfaces`,
   `vpp nat44`, `driver` for each card). The pages don't exist there. They need `interfaces vpp`, which
   only the later one has (`frontend/src/lib/switchedPages.ts`).

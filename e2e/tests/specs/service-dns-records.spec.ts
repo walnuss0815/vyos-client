@@ -78,7 +78,7 @@ test('creates, changes and deletes own DNS records on real VyOS', async ({ page 
   await settings.getByRole('button', { name: 'Queue changes' }).click()
   await expect(settings.getByText('Changes queued')).toBeVisible()
 
-  await page.getByRole('link', { name: 'Own records' }).click()
+  await page.getByRole('link', { name: 'Own Records' }).click()
   let drawer = await openDrawer(page, 'Add record')
   await choiceField(drawer, 'Domain').fill('e2e.example')
   await textField(drawer, 'Name').fill('nas')
@@ -167,7 +167,7 @@ test('creates, changes and deletes own DNS records on real VyOS', async ({ page 
   await queueDrawer(drawer)
   await page.getByRole('button', { name: 'Delete CNAME record www.e2e.example' }).click()
   // The last record takes its domain with it.
-  await page.getByRole('link', { name: 'Own records' }).last().click()
+  await page.getByRole('link', { name: 'Own Records' }).last().click()
   await page.getByRole('link', { name: 'one.e2e.test' }).click()
   await page.getByRole('button', { name: 'Delete A record one.e2e.test' }).click()
   await expect(page.getByRole('button', { name: 'Restore own domain one.e2e.test' })).toBeVisible()

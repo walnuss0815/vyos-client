@@ -30,8 +30,8 @@ export default function BfdProfileField({ value, onChange, placeholder = 'defaul
         {loaded && name && !profiles.includes(name)
           ? `There is no profile ${name}: the default settings apply until you add it under `
           : 'Profiles are under '}
-        <Anchor component={Link} to="/protocols/more/bfd" inherit>
-          Protocols › More › BFD
+        <Anchor component={Link} to="/protocols/bfd" inherit>
+          Protocols › BFD
         </Anchor>
         .
       </Text>

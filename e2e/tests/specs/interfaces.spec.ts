@@ -41,7 +41,7 @@ test('creates, changes and deletes interfaces through real VyOS commits', async 
   await textField(drawer, 'Routing table ID').fill('1007')
   await queueDrawer(drawer)
 
-  await page.getByRole('link', { name: 'Ethernet' }).click()
+  await page.getByRole('link', { name: 'Ethernet', exact: true }).click()
   drawer = await openDrawer(page, 'Edit Ethernet port eth0')
   await textField(drawer, 'Description').fill('e2e management')
   await queueDrawer(drawer)
@@ -98,7 +98,7 @@ test('creates, changes and deletes interfaces through real VyOS commits', async 
   await expect(tableRow(card('bond bond7'), '198.51.101.1/24')).toContainText('E2EIF')
   await page.getByRole('button', { name: 'Delete bond bond7' }).click()
 
-  await page.getByRole('link', { name: 'Ethernet' }).click()
+  await page.getByRole('link', { name: 'Ethernet', exact: true }).click()
   await expect(card('Ethernet port eth0')).toContainText('e2e management')
   await expect(tableRow(card('Ethernet port eth1'), '1400')).toContainText('20')
   await expect(card('Ethernet port eth2')).toBeVisible()

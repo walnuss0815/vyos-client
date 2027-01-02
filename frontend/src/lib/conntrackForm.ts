@@ -286,8 +286,3 @@ export function timeoutRuleToOps(before: TimeoutRule | undefined, after: Timeout
 /** For the interfaces and protocols of both kinds of rules. */
 export const noNegationError = (input: string) =>
   input.trim().startsWith('!') ? "VyOS doesn't accept ! here." : undefined
-
-/** Whether the router has any settings or rules for it. */
-export const usesConntrack = (system: unknown) =>
-  JSON.stringify(parseConntrackSettings(system)) !== JSON.stringify(parseConntrackSettings(undefined)) ||
-  parseIgnoreRules(system).length + parseTimeoutRules(system).length > 0

@@ -262,8 +262,8 @@ export default function GlobalOptionsPage() {
               >
                 <Text size="xs" c="dimmed" mb="xs">
                   For only some of the connections, see{' '}
-                  <Anchor component={Link} to="/system/more/conntrack" inherit>
-                    Connection tracking
+                  <Anchor component={Link} to="/system/conntrack" inherit>
+                    Connection Tracking
                   </Anchor>
                   .
                 </Text>

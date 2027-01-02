@@ -93,7 +93,7 @@ export default function RipSettings({ version, rip }: RipSettingsProps) {
                 label="Route map"
                 node="route-map"
                 {...field('routeMap')}
-                hint={`Decides which of the routes from ${name} this router uses itself, and can change them. System › More › IP options has the same setting: use only one of them.`}
+                hint={`Decides which of the routes from ${name} this router uses itself, and can change them. System › IP Options has the same setting: use only one of them.`}
               />
             </SimpleGrid>
 

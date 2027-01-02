@@ -83,6 +83,7 @@ describe('a page whose option the router lacks', () => {
     '/service/suricata/',
     '/service/dhcp-server/classes',
     '/service/dhcp-server/classes?vrf=red',
+    '/protocols/traffic-engineering',
     '/protocols/more/traffic-engineering',
     '/system/vpp',
     '/system/vpp/overview',
@@ -101,13 +102,13 @@ describe('a page whose option the router lacks', () => {
     expect(link('Stunnel')).not.toBeInTheDocument()
     expect(link('Suricata')).not.toBeInTheDocument()
     await userEvent.click(link('DHCP server')!)
-    expect(await screen.findByRole('link', { name: 'DNS updates' })).toBeVisible()
-    expect(link('Client classes')).not.toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'DNS Updates' })).toBeVisible()
+    expect(link('Client Classes')).not.toBeInTheDocument()
   })
 
   it.each([
-    ['/protocols/more', 'RIP', 'Traffic engineering'],
-    ['/system/more', 'Scheduled tasks', 'VPP dataplane'],
+    ['/protocols', 'RIP', 'Traffic Engineering'],
+    ['/system', 'Scheduled Tasks', 'VPP Dataplane'],
   ])('is missing in %s', async (address, present, absent) => {
     open(address)
     expect(await screen.findByRole('link', { name: present })).toBeVisible()
@@ -182,7 +183,7 @@ describe('while the options are loading', () => {
     const answer = answerLater({ service: { ssh: {}, 'dhcp-server': {} } })
     open('/service/dhcp-server/networks')
     expect(await screen.findByRole('link', { name: 'Leases' })).toBeVisible()
-    expect(link('Client classes')).not.toBeInTheDocument()
+    expect(link('Client Classes')).not.toBeInTheDocument()
     await search('suricata')
     await delay(50)
     expect(results()).toEqual([])
@@ -198,7 +199,7 @@ describe('while the options are loading', () => {
     open('/service/dhcp-server/networks')
     await screen.findByRole('link', { name: 'Leases' })
     await answer()
-    expect(await screen.findByRole('link', { name: 'Client classes' })).toBeVisible()
+    expect(await screen.findByRole('link', { name: 'Client Classes' })).toBeVisible()
   })
 
   it('keeps an open page after an update of the router until the new list is there', async () => {

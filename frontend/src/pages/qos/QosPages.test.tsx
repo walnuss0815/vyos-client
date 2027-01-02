@@ -88,7 +88,7 @@ async function open(page: string, button?: string) {
 
 it('shows the way to shape incoming traffic', async () => {
   await open('interfaces')
-  expect(screen.getByRole('link', { name: 'input interface' })).toHaveAttribute('href', '/interfaces/more/input')
+  expect(screen.getByRole('link', { name: 'input interface' })).toHaveAttribute('href', '/interfaces/input')
 })
 
 describe('PoliciesPage', () => {

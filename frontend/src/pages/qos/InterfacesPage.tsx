@@ -74,7 +74,7 @@ export default function InterfacesPage() {
         <Text size="xs" c="dimmed" mt="xs">
           For incoming traffic, there are only limiters, which drop what is too much. To shape it with the other types,
           redirect it to an{' '}
-          <Anchor component={Link} to="/interfaces/more/input" inherit>
+          <Anchor component={Link} to="/interfaces/input" inherit>
             input interface
           </Anchor>{' '}
           and give that one a policy for outgoing traffic.

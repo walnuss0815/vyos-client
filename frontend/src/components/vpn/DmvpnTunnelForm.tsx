@@ -84,8 +84,8 @@ function InterfaceNotice({ name, interfaces }: { name: string; interfaces: Dmvpn
   const problems = tunnelInterfaceProblems(interfaces.find((iface) => iface.name === name))
   if (name && problems.length === 0) return null
   const link = (
-    <Anchor component={Link} to="/interfaces/more/tunnels" inherit>
-      Interfaces › More › Tunnels
+    <Anchor component={Link} to="/interfaces/tunnels" inherit>
+      Interfaces › Tunnels
     </Anchor>
   )
 

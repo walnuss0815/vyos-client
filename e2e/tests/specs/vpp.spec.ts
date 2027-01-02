@@ -6,6 +6,7 @@ import {
   choiceField,
   login,
   openDrawer,
+  openTab,
   queueDrawer,
   queueSettings,
   removeService,
@@ -21,9 +22,6 @@ import {
 const VPP = 'VPP dataplane'
 const canRunVpp = !!process.env.E2E_VPP
 
-const openTab = (page: Page, name: string) =>
-  page.getByRole('navigation', { name: VPP }).getByRole('link', { name, exact: true }).click()
-
 /** Fills in a field with suggestions, and closes them: they can cover the next
  * button. */
 async function choose(scope: Page | Locator, label: string, value: string) {
@@ -37,9 +35,8 @@ test('says why the router has no VPP', async ({ page }) => {
   test.skip(canRunVpp, 'This VM can run VPP.')
   await login(page)
   test.skip(!(await vyosHas('interfaces', 'vpp', 'loopback')), 'This version of VyOS has another VPP.')
-  await page.goto('/system/more')
-  await expect(tableRow(page, VPP)).toContainText('Not used')
-  await page.getByRole('link', { name: VPP }).click()
+  await page.goto('/system/general')
+  await page.getByRole('link', { name: 'VPP Dataplane' }).click()
 
   await expect(page.getByText('VPP is not set up on the router.')).toBeVisible()
   await page.getByRole('button', { name: `Switch on ${VPP}` }).click()
@@ -77,7 +74,7 @@ test.describe('with VPP', () => {
   }
 
   async function addInterface(page: Page, type: string, button: string, fill: (drawer: Locator) => Promise<void>) {
-    await openTab(page, 'Interfaces')
+    await openTab(page, VPP, 'Interfaces')
     await page.getByRole('link', { name: type, exact: true }).click()
     const drawer = await openDrawer(page, button)
     await fill(drawer)
@@ -136,7 +133,7 @@ test.describe('with VPP', () => {
       addToList(drawer, 'The two interfaces', 'vppvxlan0', 'vppipip0'),
     )
 
-    await openTab(page, 'NAT44')
+    await openTab(page, VPP, 'NAT44')
     await page.getByRole('button', { name: 'Switch on NAT44' }).click()
     const nat44 = settingsForm(page, 'NAT44')
     await addToList(nat44, 'Inside interfaces', 'eth1.10')
@@ -156,7 +153,7 @@ test.describe('with VPP', () => {
     await textField(drawer, 'Port').fill('443')
     await queueDrawer(drawer)
 
-    await openTab(page, 'ACLs')
+    await openTab(page, VPP, 'ACLs')
     for (const type of ['IP', 'MAC']) {
       drawer = await openDrawer(page, `Add ${type} ACL`)
       await textField(drawer, 'Name').fill(`e2e-${type}`)
@@ -182,7 +179,7 @@ test.describe('with VPP', () => {
       await queueDrawer(drawer)
     }
 
-    await openTab(page, 'Traffic export')
+    await openTab(page, VPP, 'Traffic Export')
     await page.getByRole('button', { name: 'Switch on IPFIX' }).click()
     const ipfix = settingsForm(page, 'IPFIX')
     await choose(await addEntry(ipfix, 'interface'), 'Interface', 'eth1')
@@ -216,7 +213,7 @@ test.describe('with VPP', () => {
     await page.goto('/system/vpp/nat44')
     await expect(tableRow(page, '192.0.2.7:443')).toContainText('192.0.3.7:8443')
     await removeService(page, 'NAT44')
-    await openTab(page, 'CGNAT')
+    await openTab(page, VPP, 'CGNAT')
     await page.getByRole('button', { name: 'Switch on CGNAT' }).click()
     const cgnat = settingsForm(page, 'CGNAT')
     await addToList(cgnat, 'Inside interfaces', 'eth1.10')
@@ -227,7 +224,7 @@ test.describe('with VPP', () => {
     await textField(drawer, 'Outside addresses').fill('192.0.2.128/30')
     await queueDrawer(drawer)
 
-    await openTab(page, 'ACLs')
+    await openTab(page, VPP, 'ACLs')
     await page.getByRole('button', { name: 'Delete MAC ACL e2e-MAC', exact: true }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
     drawer = await openDrawer(page, 'Edit IP ACL e2e-IP rule 10')
@@ -239,7 +236,7 @@ test.describe('with VPP', () => {
     await drawer.getByRole('button', { name: 'Remove e2e-IP' }).click()
     await addToList(drawer, 'ACLs for outgoing traffic', 'e2e-IP')
     await queueDrawer(drawer)
-    await openTab(page, 'Overview')
+    await openTab(page, VPP, 'Overview')
     await textField(settings, 'Processor cores').fill('2')
     await textField(settings, 'Pause between rounds (µs)').fill('')
     await queueSettings(settings)
@@ -248,9 +245,9 @@ test.describe('with VPP', () => {
     await page.goto('/system/vpp/acls')
     await expect(page.getByText('No MAC ACLs yet.')).toBeVisible()
     await expect(tableRow(page, 'eth1.10')).toHaveText(/everythinge2e-IP/)
-    await openTab(page, 'CGNAT')
+    await openTab(page, VPP, 'CGNAT')
     await expect(tableRow(page, '192.0.2.128/30')).toBeVisible()
-    await openTab(page, 'Overview')
+    await openTab(page, VPP, 'Overview')
     await expect(textField(settings, 'Processor cores')).toHaveValue('2')
 
     await removeService(page, VPP)

@@ -111,7 +111,7 @@ export default function DashboardPage() {
             query={connections}
             value={
               connections.data && (
-                <Anchor component={Link} to="/system/more/conntrack" inherit>
+                <Anchor component={Link} to="/system/conntrack" inherit>
                   {connections.data.count.toLocaleString('en')}
                 </Anchor>
               )

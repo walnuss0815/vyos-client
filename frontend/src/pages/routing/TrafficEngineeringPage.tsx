@@ -34,7 +34,7 @@ const ospfLink = (
 )
 
 const isisLink = (
-  <Anchor component={Link} to="/protocols/more/isis" inherit>
+  <Anchor component={Link} to="/protocols/isis" inherit>
     IS-IS
   </Anchor>
 )
