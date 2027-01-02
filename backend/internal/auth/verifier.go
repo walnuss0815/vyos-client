@@ -7,13 +7,12 @@ import (
 )
 
 // ErrInvalidCredentials is returned by a CredentialVerifier's Verify
-// for any incorrect username/password, and also (deliberately, to
-// avoid leaking which check failed) when the source is currently
-// rate-limited after too many failures — callers should present a
-// generic "invalid credentials" message either way, and separately
-// surface Retry-After style backoff information from the limiter if
-// desired.
+// for any incorrect username/password, without telling which of them it is.
 var ErrInvalidCredentials = errors.New("auth: invalid credentials")
+
+// ErrTooManyAttempts is returned if the source is blocked after too many
+// failures, so that nothing was checked.
+var ErrTooManyAttempts = errors.New("auth: too many failed attempts")
 
 // What a CredentialVerifier's VerifyLogin returns if the password is right, but
 // the one-time code isn't. Callers may tell the user, who knows the password.
@@ -60,7 +59,7 @@ func NewStaticVerifier(adminUser, adminHash string, limiter *LoginLimiter) *Stat
 // CredentialVerifier.
 func (v *StaticVerifier) Verify(_ context.Context, sourceKey, username, password string) error {
 	if allowed, _ := v.limiter.Reserve(sourceKey); !allowed {
-		return ErrInvalidCredentials
+		return ErrTooManyAttempts
 	}
 
 	// Constant-time username comparison, then bcrypt for the password

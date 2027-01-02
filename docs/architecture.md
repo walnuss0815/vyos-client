@@ -67,6 +67,11 @@ recording since it shapes the auth model:
   API answers before the configuration is loaded, and every user looks
   missing. Each login therefore first checks that `service https` exists,
   and otherwise fails with a 503 that doesn't count as a failed attempt.
+- `exists` and `returnValue` of `/retrieve` have no error if VyOS can't read its
+  configuration, as happens during a commit: everything looks missing. Then a right
+  password would be wrong, and a user who is disabled or has a one-time code would
+  look like any other. The login therefore reads `system login` once with
+  `showConfig`, which has an error for that, and fails with the same 503.
 - There is no endpoint that runs any op-mode command. Each has a fixed
   purpose: `/show` only runs what begins with "show" on the CLI. Some of the
   endpoints that this app uses are missing in the API reference of VyOS:
@@ -266,10 +271,8 @@ authenticator app was entered, which the browser checks itself. For this, it
 needs the page over HTTPS.
 
 The login checks codes in the backend (`auth/otp.go`), after the password: only
-who knows it can see that a user has a code. `/retrieve` answers
-`returnValue` for a missing node with success and `null`, so `exists` decides
-whether a user has a key. It also ignores blanks around the words of a path:
-`"alice "` finds the user `alice`. The app therefore refuses names that VyOS
+who knows it can see that a user has a code. `/retrieve` ignores blanks around the
+words of a path: `"alice "` finds the user `alice`. The app therefore refuses names that VyOS
 doesn't allow, or a used code would work again under such a name. Used codes are
 kept in memory for as long as they could be valid.
 
