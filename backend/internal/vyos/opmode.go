@@ -85,15 +85,6 @@ func (c *Client) ShowWithTimeout(ctx context.Context, path []string, timeout tim
 	return checkRefused(path, out)
 }
 
-// Reset runs an operational-mode "reset ..." command.
-func (c *Client) Reset(ctx context.Context, path []string) (string, error) {
-	var out string
-	if err := c.do(ctx, "/reset", pathOp{Op: "reset", Path: path}, &out); err != nil {
-		return "", err
-	}
-	return out, nil
-}
-
 // Reboot reboots the system. path is typically []string{"now"}.
 func (c *Client) Reboot(ctx context.Context, path []string) error {
 	return c.do(ctx, "/reboot", pathOp{Op: "reboot", Path: path}, nil)

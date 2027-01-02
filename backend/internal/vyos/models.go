@@ -95,7 +95,7 @@ type confirmOp struct {
 
 // RetrieveOp is the request payload for /retrieve.
 type retrieveOp struct {
-	Op           string `json:"op"` // "showConfig" | "exists" | "returnValue" | "returnValues"
+	Op           string `json:"op"` // "showConfig" | "exists" | "returnValue"
 	Path         path   `json:"path"`
 	ConfigFormat string `json:"configFormat,omitempty"`
 }
@@ -106,11 +106,10 @@ type configFileOp struct {
 	File        string `json:"file,omitempty"`
 	String      string `json:"string,omitempty"`
 	ConfirmTime int    `json:"confirm_time,omitempty"`
-	Destructive bool   `json:"destructive,omitempty"`
 }
 
-// pathOp is the request payload shared by /show, /reboot, /poweroff,
-// /reset and /generate: a fixed "op" literal plus a path.
+// pathOp is the request payload shared by /show, /reboot, /poweroff
+// and /generate: a fixed "op" literal plus a path.
 type pathOp struct {
 	Op   string `json:"op"`
 	Path path   `json:"path"`

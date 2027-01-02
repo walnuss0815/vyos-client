@@ -62,16 +62,6 @@ func (c *Client) Exists(ctx context.Context, path []string) (bool, error) {
 	return out, nil
 }
 
-// ReturnValues returns all values of a multi-valued leaf node.
-func (c *Client) ReturnValues(ctx context.Context, path []string) ([]string, error) {
-	var out []string
-	payload := retrieveOp{Op: "returnValues", Path: path}
-	if err := c.do(ctx, "/retrieve", payload, &out); err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 // ReturnValue returns the value of a single-valued leaf node.
 func (c *Client) ReturnValue(ctx context.Context, path []string) (string, error) {
 	var out string

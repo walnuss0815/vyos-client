@@ -234,7 +234,6 @@ func TestShowRoutes_BigTableNeedsLittleMemory(t *testing.T) {
 	size := text.Len()
 	text.Reset()
 	body := append(append([]byte(`{"success": true, "data": `), quoted...), `, "error": null}`...)
-	quoted = nil
 
 	c := newRawClient(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(body)
@@ -253,9 +252,10 @@ func TestShowRoutes_BigTableNeedsLittleMemory(t *testing.T) {
 		}
 	}
 	// Reading the whole text into a string, copying it for the decoder and
-	// decoding it into a map needed more than six times its size.
-	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > uint64(3*size) {
-		t.Errorf("reading %d bytes of routes allocated %d bytes, want at most %d", size, allocated, 3*size)
+	// decoding it into a map needed nine times its size. A stream needs two, and
+	// five with the race detector.
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > uint64(6*size) {
+		t.Errorf("reading %d bytes of routes allocated %d bytes, want at most %d", size, allocated, 6*size)
 	}
 }
 
