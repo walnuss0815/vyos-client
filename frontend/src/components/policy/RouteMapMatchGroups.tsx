@@ -53,7 +53,7 @@ export default function RouteMapMatchGroups({ names, ...form }: RouteMapGroupsPr
             placeholder="any"
             {...field('matchPrefixLength')}
             error={numberError(values.matchPrefixLength, 0, 32)}
-            hint="24 stands for all /24 networks. The lengths only work for what the router puts into its own routing table (System > IP Options). BGP and OSPF ignore the condition, so that the rule matches every route there: use a prefix list."
+            hint="24 stands for all /24 networks. BGP and OSPF ignore it, so that the rule matches every route there: use a prefix list."
           />
           <TextField
             label="IPv6 length"
@@ -230,7 +230,7 @@ export default function RouteMapMatchGroups({ names, ...form }: RouteMapGroupsPr
             {...RPKI_STATES}
             empty="any"
             {...field('matchRpki')}
-            hint="RPKI knows which AS may announce a network. invalid means that only another one may, and not found that nobody has said. The router needs an RPKI server for it."
+            hint="invalid means that only another AS may announce the network, not found that nobody has said. Needs an RPKI server."
           />
           <SelectField
             label="Result from a neighbor"

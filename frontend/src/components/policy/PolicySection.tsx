@@ -1,4 +1,4 @@
-import { Alert, Button, Stack, Text } from '@mantine/core'
+import { Alert, Badge, Button, Stack, Text } from '@mantine/core'
 import { useRef, useState, type ComponentType } from 'react'
 import { flushSync } from 'react-dom'
 import { usePolicyUses } from '../../hooks/usePolicyUses'
@@ -62,6 +62,8 @@ interface PolicySectionProps<R> {
   checkName: (name: string) => string | undefined
   /** If the lists have numbers, what one with this number does. */
   describeNumber?: (number: string) => string | undefined
+  /** A word for the card of a list with this number, such as "Standard". */
+  numberBadge?: (number: string) => string
   RuleForm: ComponentType<PolicyRuleFormProps<R>>
 }
 
@@ -76,6 +78,7 @@ export default function PolicySection<R extends { action: string; description: s
   checkMove,
   checkName,
   describeNumber,
+  numberBadge,
   RuleForm,
 }: PolicySectionProps<R>) {
   const { rows, lockReason } = useQueuedConfig('policy')
@@ -100,7 +103,8 @@ export default function PolicySection<R extends { action: string; description: s
       entries={entries}
       name={(entry) => entry.name}
       kind={kind}
-      details={(entry) => [describeNumber?.(entry.name), entry.description].filter(Boolean).join(' · ')}
+      badges={(entry) => numberBadge && <Badge color="gray">{numberBadge(entry.name)}</Badge>}
+      details={(entry) => entry.description}
       rowName="rule"
       rowCount={(entry) => keptEntries(rulesOf(entry.name)).length}
       isLocked={(entry) => lockReason !== undefined || isRuleMoveQueued([...policyPath(node, entry.name), 'rule'], changes)}
@@ -297,7 +301,7 @@ interface EntryFormProps extends Pick<PolicySectionProps<unknown>, 'describeNumb
 
 /** VyOS only has these numbers for access lists. */
 const NUMBER_HINT =
-  'The number decides what the rules compare. 1 to 99 and 1300 to 1999: only the network. 100 to 199 and 2000 to 2699: also the length of the network.'
+  '1 to 99 and 1300 to 1999 compare only the network, 100 to 199 and 2000 to 2699 also its length.'
 
 function EntryForm({ node, kind, entry, entries, checkName, describeNumber, onClose }: EntryFormProps) {
   const [nameInput, setNameInput] = useState(entry?.name ?? '')

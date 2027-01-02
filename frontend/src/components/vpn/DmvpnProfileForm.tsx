@@ -78,17 +78,12 @@ export default function DmvpnProfileForm(props: DmvpnProfileFormProps) {
               />
               <EspGroupField
                 required
+                hint="How the traffic in the tunnel is encrypted. Usually one with the mode transport, the same on all routers."
                 groups={espGroups}
                 {...field('espGroup')}
                 error={submitted && !values.espGroup && 'Choose a group.'}
               />
             </SimpleGrid>
-            {espGroups.some((group) => group.name === values.espGroup && group.mode !== 'transport') && (
-              <Alert color="gray" py="xs">
-                The usual choice for DMVPN is an ESP group with the mode transport, which makes the packets smaller. All
-                routers need the same mode.
-              </Alert>
-            )}
             <CheckField label="Disabled" {...field('disabled')} />
             {values.disabled && values.tunnels.length > 0 && (
               <Alert color="red" py="xs">

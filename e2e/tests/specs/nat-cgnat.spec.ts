@@ -114,7 +114,7 @@ test('gives each customer a range of ports', async ({ page }) => {
   await textField(drawer, 'Name').fill('guests')
   await textField(await addEntry(drawer, 'range'), 'Network or range').fill('192.0.2.33/32')
   await queueDrawer(drawer)
-  drawer = await openDrawer(page, 'Add rule')
+  drawer = await openDrawer(page, 'Add CGNAT rule')
   await choiceField(drawer, 'Customers').selectOption('guests')
   await choiceField(drawer, 'Public addresses').selectOption('guests')
   await queueDrawer(drawer)

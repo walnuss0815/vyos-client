@@ -161,7 +161,7 @@ export default function RouteMapChangeGroups({ names, ...form }: RouteMapGroupsP
             suggestions={ownAddresses}
             {...field('setSource')}
             error={ipAddressError(values.setSource)}
-            hint="The own address that the router uses for its own connections over this route. Only works for what it puts into its routing table (System > IP Options)."
+            hint="The address for the router's own connections over this route. Only works for its own routing table, see System > IP Options."
           />
           <TextField
             label="Set distance"

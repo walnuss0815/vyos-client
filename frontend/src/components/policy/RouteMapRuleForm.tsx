@@ -1,4 +1,4 @@
-import { SimpleGrid, Stack, Text } from '@mantine/core'
+import { SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { useOps } from '../../hooks/useOps'
 import { usePolicyNames } from '../../hooks/usePolicyNames'
@@ -193,7 +193,7 @@ export default function RouteMapRuleForm({ kind, list, rule, rules, onClose }: P
                 labels={{ 'type-1': 'type 1', 'type-2': 'type 2' }}
                 empty="unchanged"
                 {...field('setMetricType')}
-                hint="Only for routes that OSPF takes over from other protocols. With type 1, the metric grows with the way to this router. With type 2, it is the same everywhere."
+                hint="Only for routes that OSPF takes over. With type 1, the metric grows with the way, with type 2 it is the same everywhere."
               />
               <TextField
                 label="Set local preference"
@@ -249,7 +249,11 @@ export default function RouteMapRuleForm({ kind, list, rule, rules, onClose }: P
 
           <RouteMapChangeGroups {...form} names={names} />
 
-          <OptionalFieldset legend="After a match" empty={!call && !goto && !next && !continueWith}>
+          <OptionalFieldset
+            legend="After a match"
+            help="Normally, the first match ends the route map. If it goes on, a later rule has to match too, or the route is denied."
+            empty={!call && !goto && !next && !continueWith}
+          >
             <Stack gap="xs">
               <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                 <SuggestField
@@ -278,10 +282,6 @@ export default function RouteMapRuleForm({ kind, list, rule, rules, onClose }: P
                   error={jumpError('continueWith')}
                 />
               )}
-              <Text size="xs" c="dimmed">
-                Normally, the first match ends the route map. If the route goes on, it also has to match one of the later
-                rules: otherwise it is denied, unless there is no later rule.
-              </Text>
             </Stack>
           </OptionalFieldset>
         </Stack>

@@ -4,6 +4,7 @@ import {
   choiceField as choice,
   commitPendingChanges,
   configValue,
+  deleteRule,
   login,
   openDrawer,
   queueDrawer as queue,
@@ -127,9 +128,9 @@ test('creates, changes and deletes NAT rules with rare options through real VyOS
   await form.getByRole('button', { name: 'Remove server 1' }).click()
   await choice(form, 'Translation address').fill('203.0.113.15')
   await queue(form)
-  await page.getByRole('button', { name: 'Delete destination NAT rule 20' }).click()
+  await deleteRule(page.getByRole('button', { name: 'Delete destination NAT rule 20' }))
   await page.goto('/nat/source')
-  await page.getByRole('button', { name: 'Delete source NAT rule 10' }).click()
+  await deleteRule(page.getByRole('button', { name: 'Delete source NAT rule 10' }))
   await commitPendingChanges(page)
 
   await expect(page.getByText('No source NAT rules yet.')).toBeVisible()

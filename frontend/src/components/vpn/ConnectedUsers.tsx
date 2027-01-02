@@ -1,4 +1,3 @@
-import { Text } from '@mantine/core'
 import { useVpnUsers } from '../../hooks/useVpnUsers'
 import { compareStrings } from '../../lib/sortable'
 import { describeTraffic } from '../../lib/vpnFields'
@@ -21,7 +20,7 @@ const columnsOf = (server: VpnServerKind): Column<VpnUser>[] => [
 ]
 
 const HELP: Partial<Record<VpnServerKind, string>> = {
-  ipsec: 'The traffic counts from the last key change. It is missing if several clients look the same to VyOS.',
+  ipsec: 'The traffic counts from the last key change.',
   ipoe: 'Without RADIUS, the name of a device is the interface it is on.',
 }
 
@@ -29,7 +28,7 @@ interface ConnectedUsersProps {
   server: VpnServerKind
   /** Whether the server is on now, before the queued changes. */
   enabled: boolean
-  /** Who is missing in the list. */
+  /** Who is missing in the list, for the explanation. */
   hint?: string | false
 }
 
@@ -41,7 +40,7 @@ export default function ConnectedUsers({ server, enabled, hint }: ConnectedUsers
   return (
     <StatusPanel
       title="Connected users"
-      help={HELP[server]}
+      help={[HELP[server], hint].filter(Boolean).join(' ') || undefined}
       query={query}
       error="Failed to load the connected users."
       notRunning={!query.isError && query.data?.running === false && 'VyOS says that the server is not running.'}
@@ -54,11 +53,6 @@ export default function ConnectedUsers({ server, enabled, hint }: ConnectedUsers
             columns={columnsOf(server)}
             empty={hint ? 'No users with a user name are connected.' : 'No users are connected.'}
           />
-          {hint && (
-            <Text size="xs" c="dimmed" mt={4}>
-              {hint}
-            </Text>
-          )}
         </>
       )}
     </StatusPanel>

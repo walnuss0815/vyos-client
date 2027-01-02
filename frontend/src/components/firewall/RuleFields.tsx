@@ -1,4 +1,4 @@
-import { Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useFlowtableNames } from '../../hooks/useFlowtableNames'
 import { useIsSince } from '../../hooks/useIsSince'
 import { numberError } from '../../lib/fieldChecks'
@@ -118,8 +118,8 @@ export function ActionFields(props: RuleFieldsProps) {
     return (
       <Text size="xs" c="dimmed">
         {family === 'bridge'
-          ? 'Works for traffic that the router receives or passes on to other networks. Traffic between the ports of a bridge is still tracked if a bridge rule or Global Options match a connection state.'
-          : "Also add a rule for the opposite direction: here, or in the raw ruleset output for what the router itself sends. NAT doesn't work for untracked traffic, and it has no connection state: the other rulesets need a rule without a state that accepts it. VyOS always tracks the traffic of interfaces in a VRF."}
+          ? 'Works for traffic that the router receives or passes on to other networks. Between the ports of a bridge, it is still tracked if a bridge rule or Global Options match a connection state.'
+          : "Add the same rule for the opposite direction. The other rulesets then need a rule without a connection state that accepts this traffic, and NAT doesn't work for it."}
       </Text>
     )
   }
@@ -157,11 +157,14 @@ export function ActionFields(props: RuleFieldsProps) {
     return (
       <Stack gap="xs">
         <Text size="xs" c="dimmed">
-          The router answers new TCP connections itself, and only passes on those that are real. That also needs a rule
-          with the action notrack for the SYN packets of this service in the raw ruleset prerouting and, in System &gt;
-          Connection Tracking, that connections already open aren't picked up. Invalid packets must not have an action in
-          Global Options. Choose a destination port, otherwise this affects all TCP connections, also to the router.
+          It also needs a notrack rule for the SYN packets in the raw ruleset prerouting, no action for invalid packets
+          in Global Options, and no pickup of open connections in System &gt; Connection Tracking.
         </Text>
+        {!values.destination.port.trim() && !values.destination.portGroup.trim() && (
+          <Alert color="yellow" py="xs">
+            Without a destination port, this affects all TCP connections, also to the router.
+          </Alert>
+        )}
         <SimpleGrid {...columns(2)}>
           <TextField
             label="Segment size (MSS)"
@@ -200,8 +203,7 @@ function OffloadFields(props: RuleFieldsProps) {
         hint="From Firewall > Flowtables. It needs the interfaces that the traffic comes in and goes out through."
       />
       <Text size="xs" c="dimmed">
-        The rest of the connection then bypasses the rules. This packet itself goes on with the next rule, so a later
-        one has to accept it. Usually, this is the first rule, for the connection states established and related.
+        The rest of the connection bypasses the rules. A later rule has to accept this packet itself.
       </Text>
     </Stack>
   )
@@ -262,7 +264,7 @@ export function ConnectionFields(props: RuleFieldsProps) {
       options={STATES}
       {...field('state')}
       error={values.action === 'synproxy' && values.state.length > 0 && "synproxy can't match a connection state."}
-      hint={`Without a choice, all. Established: a reply was already seen. Related: belongs to an existing connection, such as an ICMP error. Invalid: fits to no connection. ${advice}`}
+      hint={`Without a choice, all. ${advice}`}
     />
   )
 
@@ -320,7 +322,7 @@ export function ConnectionFields(props: RuleFieldsProps) {
 }
 
 const TIMEOUT_HINT =
-  'Like 30s, 10m, 12h or 7d, counted from the last match. Without a time, it stays. Every commit that changes the firewall empties the group.'
+  'Like 30s, 10m, 12h or 7d after the last match. Every commit that changes the firewall empties the group.'
 
 /** For temporary blocking and port knocking. */
 export function AddToGroupFields(props: RuleFieldsProps) {
@@ -338,12 +340,10 @@ export function AddToGroupFields(props: RuleFieldsProps) {
   return (
     <OptionalFieldset
       legend="Remember addresses in a dynamic group"
+      help="Each match adds the address to the group, for other rules to use. The action still applies."
       empty={isBlank(values, ['addSourceTo', 'addSourceFor', 'addDestinationTo', 'addDestinationFor'])}
     >
       <Stack gap="xs">
-        <Text size="xs" c="dimmed">
-          Each match adds the address to the group, for other rules to use. This happens in addition to the action.
-        </Text>
         <SimpleGrid {...columns(2)}>
           <FirewallGroupField
             type={type}
@@ -771,7 +771,7 @@ export function OtherMatchFields(props: RuleFieldsProps) {
             label="Connection helpers"
             options={HELPERS}
             {...field('conntrackHelper')}
-            hint="Matches related connections that such a protocol opens, like the data connection of FTP. The helper has to be on under system conntrack."
+            hint="Matches related connections that such a protocol opens, like the data of FTP. Switch the helper on under System > Connection Tracking."
           />
         )}
         {can.has('routeLookup') && (

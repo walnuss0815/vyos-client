@@ -132,11 +132,11 @@ describe('RulesetDetailPage', () => {
     expect(within(choice('Default action')).getAllByRole('option').map((option) => option.textContent)).toEqual([
       'Default (drop)',
       'accept',
-      'drop',
-      'reject',
-      'return',
-      'continue',
-      'jump',
+      'drop: discard silently',
+      'reject: discard and tell the sender',
+      'return: go back to where the ruleset was used',
+      'continue: go back to where the ruleset was used',
+      'jump: go on in another ruleset',
     ])
   })
 
@@ -204,6 +204,115 @@ describe('RulesetDetailPage', () => {
   })
 })
 
+describe('disabling and enabling a rule', () => {
+  const INPUT = ['firewall', 'ipv4', 'input', 'filter', 'rule']
+  const RULES = {
+    ipv4: {
+      input: { filter: { rule: { '10': { action: 'accept' }, '20': { action: 'drop', disable: {} }, '30': { action: 'accept', disable: {} } } } },
+      forward: { filter: { rule: { '10': { action: 'drop' } } } },
+    },
+  }
+  const asked = (name: string) => screen.getByRole('dialog', { name })
+
+  it('asks before a rule that can let the user in is disabled', async () => {
+    load(RULES)
+    await open('ipv4/base/input')
+    await click('Disable IPv4 ruleset input rule 10')
+    expect(asked('Disable IPv4 ruleset input rule 10?')).toHaveTextContent(/You can lose access/)
+    expect(queuedOps()).toEqual([])
+    await click('Disable')
+    expect(queuedOps()).toEqual([{ op: 'set', path: [...INPUT, '10', 'disable'] }])
+  })
+
+  it('asks before a rule that blocks is enabled', async () => {
+    load(RULES)
+    await open('ipv4/base/input')
+    await click('Enable IPv4 ruleset input rule 20')
+    expect(asked('Enable IPv4 ruleset input rule 20?')).toHaveTextContent(/can decide whether you reach the router/)
+    expect(queuedOps()).toEqual([])
+    await click('Enable')
+    expect(queuedOps()).toEqual([{ op: 'delete', path: [...INPUT, '20', 'disable'] }])
+  })
+
+  it('enables a rule that accepts at once', async () => {
+    load(RULES)
+    await open('ipv4/base/input')
+    await click('Enable IPv4 ruleset input rule 30')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(queuedOps()).toEqual([{ op: 'delete', path: [...INPUT, '30', 'disable'] }])
+  })
+
+  it('asks nothing where no rule can lock the user out', async () => {
+    load(RULES)
+    await open('ipv4/base/forward')
+    await click('Disable IPv4 ruleset forward rule 10')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(queuedOps()).toEqual([{ op: 'set', path: [...FORWARD, 'rule', '10', 'disable'] }])
+  })
+})
+
+describe('the default action of a ruleset that guards the router', () => {
+  const asked = () => screen.queryByText(/What no rule accepts/)
+
+  it.each([
+    ['ipv4/base/input', 'drop', /is dropped, also the connection to this app/],
+    ['ipv4/custom/CHAIN', 'reject', /is dropped/],
+    ['ipv4/custom/OTHER', 'jump', /goes on in another ruleset, where it can be dropped/],
+  ])('warns in red in %s if it is %s', async (ruleset, action, text) => {
+    load({
+      ipv4: {
+        input: { filter: { rule: { '10': { action: 'jump', 'jump-target': 'CHAIN' }, '20': { action: 'jump', 'jump-target': 'OTHER' } } } },
+        forward: { filter: {} },
+        name: { CHAIN: {}, OTHER: {} },
+      },
+    })
+    await open(ruleset)
+    expect(asked()).not.toBeInTheDocument()
+    await userEvent.selectOptions(choice('Default action'), action)
+    expect(screen.getByText(text).closest('[role="alert"]')!.getAttribute('style')).toContain('--mantine-color-red-')
+  })
+
+  const SECURED = {
+    ipv4: {
+      input: { filter: { 'default-action': 'drop', rule: { '10': { action: 'jump', 'jump-target': 'CHAIN' } } } },
+      name: { CHAIN: { 'default-action': 'accept' } },
+    },
+  }
+
+  it('says nothing about a default action that was drop already', async () => {
+    load(SECURED)
+    await open('ipv4/base/input')
+    expect(asked()).not.toBeInTheDocument()
+    await userEvent.selectOptions(choice('Default action'), 'accept')
+    expect(asked()).not.toBeInTheDocument()
+    await userEvent.selectOptions(choice('Default action'), 'drop')
+    expect(asked()).not.toBeInTheDocument()
+  })
+
+  it('warns if a custom ruleset goes from accept to the default, which is drop', async () => {
+    load(SECURED)
+    await open('ipv4/custom/CHAIN')
+    expect(asked()).not.toBeInTheDocument()
+    await userEvent.selectOptions(choice('Default action'), '')
+    expect(screen.getByText(/What no rule accepts is dropped/).closest('[role="alert"]')!.getAttribute('style')).toContain(
+      '--mantine-color-red-',
+    )
+    await userEvent.selectOptions(choice('Default action'), 'accept')
+    expect(asked()).not.toBeInTheDocument()
+  })
+
+  it('says nothing for accept, or where no rule can lock the user out', async () => {
+    load(FIREWALL)
+    const { unmount } = await open('ipv4/base/input')
+    await userEvent.selectOptions(choice('Default action'), 'accept')
+    expect(asked()).not.toBeInTheDocument()
+    unmount()
+    await open('ipv4/base/forward')
+    await userEvent.selectOptions(choice('Default action'), 'drop')
+    expect(asked()).not.toBeInTheDocument()
+  })
+})
+
 describe('the hits', () => {
   const HITS = {
     'ipv4 forward filter': {
@@ -245,6 +354,8 @@ describe('the hits', () => {
     ])
     expect(rows()[3][1]).toBe('drop')
     expect(button('Counted since the last firewall change.')).toBeInTheDocument()
+    // The (i) belongs to the button that it explains: it follows it.
+    expect(button('Refresh').nextElementSibling).toContainElement(button('Counted since the last firewall change.'))
     await click('Refresh')
     expect(requests).toBe(2)
 
@@ -852,7 +963,7 @@ describe('raw and bridge rulesets', () => {
     expect(drawer().queryByRole('checkbox', { name: 'established' })).not.toBeInTheDocument()
     expect(drawer().queryByRole('combobox', { name: 'Outbound interface' })).not.toBeInTheDocument()
     await userEvent.selectOptions(choice('Action'), 'notrack')
-    expect(drawer().getByText(/^Also add a rule for the opposite direction/)).toBeInTheDocument()
+    expect(drawer().getByText(/^Add the same rule for the opposite direction/)).toBeInTheDocument()
     await fill(choice('Inbound interface'), 'eth1')
     await click('Queue changes')
     const path = ['firewall', 'ipv4', 'prerouting', 'raw', 'rule', '10']

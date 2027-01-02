@@ -61,7 +61,7 @@ export default function GeoipFields({ values, hasAsNumbers, onChange, error, blo
           />
         )}
         {geoipInverse && isUsed && (
-          <Alert color="yellow" py="xs">
+          <Alert color={blocks && guardsRouter ? 'red' : 'yellow'} py="xs">
             Private addresses, such as 192.168.1.5, belong to no country, so the rule matches them too.
             {blocks && ' Accept your own networks in a rule before this one.'}
             {blocks && guardsRouter && ' Otherwise you can lose access, including this app. Use Safe apply for the commit.'}

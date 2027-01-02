@@ -128,13 +128,10 @@ const OPENSSH_KEYS: KeyKind<PKIOpensshKey> = {
 function KeyPairs<K extends PKIKeyPair>({ pairs, ...kind }: KeyKind<K> & { pairs: Queued<K>[] }) {
   const { title, help, noun, path } = kind
   const [form, setForm] = useState<{ pair?: K }>()
+  const addButton = <Button onClick={() => setForm({})}>Add {noun}</Button>
 
   return (
-    <Section
-      title={title}
-      help={help}
-      action={<Button onClick={() => setForm({})}>Add {noun}</Button>}
-    >
+    <Section title={title} help={help} action={addButton}>
       <DataTable
         rows={pairs}
         rowKey={(pair) => pair.name}
@@ -149,6 +146,7 @@ function KeyPairs<K extends PKIKeyPair>({ pairs, ...kind }: KeyKind<K> & { pairs
           )
         }}
         empty={`No ${noun}s yet.`}
+        emptyAction={addButton}
       />
       {form && <KeyPairForm kind={kind} pair={form.pair} pairs={pairs} onClose={() => setForm(undefined)} />}
     </Section>
@@ -253,12 +251,13 @@ function KeyPairForm<K extends PKIKeyPair>({ kind, pair, pairs, onClose }: KeyPa
 
 function DHParameters({ entries }: { entries: Queued<PKIDHParams>[] }) {
   const [form, setForm] = useState<{ dh?: PKIDHParams }>()
+  const addButton = <Button onClick={() => setForm({})}>Add DH parameters</Button>
 
   return (
     <Section
       title="Diffie-Hellman parameters"
       help="Some services, such as OpenVPN, use them to agree on a key. They are not secret."
-      action={<Button onClick={() => setForm({})}>Add parameters</Button>}
+      action={addButton}
     >
       <DataTable
         rows={entries}
@@ -273,7 +272,8 @@ function DHParameters({ entries }: { entries: Queued<PKIDHParams>[] }) {
             </>
           )
         }}
-        empty="No Diffie-Hellman parameters yet."
+        empty="No DH parameters yet."
+        emptyAction={addButton}
       />
       {form && <DHForm dh={form.dh} entries={entries} onClose={() => setForm(undefined)} />}
     </Section>
@@ -333,12 +333,13 @@ const openvpnKeyColumns: Column<OpenvpnKey>[] = [
 
 function OpenvpnKeys({ keys }: { keys: Queued<OpenvpnKey>[] }) {
   const [form, setForm] = useState<{ entry?: OpenvpnKey }>()
+  const addButton = <Button onClick={() => setForm({})}>Add OpenVPN key</Button>
 
   return (
     <Section
       title="OpenVPN keys"
-      help="Keys that both sides of an OpenVPN tunnel have. They hide and protect the start of a connection, in addition to certificates. VyOS calls them shared secrets."
-      action={<Button onClick={() => setForm({})}>Add OpenVPN key</Button>}
+      help="Keys that both sides of an OpenVPN tunnel have, in addition to certificates. VyOS calls them shared secrets."
+      action={addButton}
     >
       <DataTable
         rows={keys}
@@ -354,6 +355,7 @@ function OpenvpnKeys({ keys }: { keys: Queued<OpenvpnKey>[] }) {
           )
         }}
         empty="No OpenVPN keys yet."
+        emptyAction={addButton}
       />
       {form && (
         <EntryDrawer<OpenvpnKey & { key?: Secret }>

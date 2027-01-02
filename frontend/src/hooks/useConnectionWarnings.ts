@@ -1,5 +1,6 @@
 import { defaultRouteInterfaces, interfacesUnder, isConfiguredInterface } from '../lib/interfaceParse'
 import { interfaceWithAddress } from '../lib/interfaceType'
+import { isFirstTry } from '../lib/queryState'
 import { redirectedTo } from '../lib/redirects'
 import { getAccessAddresses } from '../lib/vyosApi'
 import { useInterfaces } from './useInterfaces'
@@ -21,9 +22,6 @@ const UNKNOWN_CONNECTION =
 export function useConnectionWarnings(interfaces: unknown) {
   const live = useInterfaces()
   const access = useLiveState({ queryKey: ['access-addresses'], queryFn: getAccessAddresses, refetchInterval: false })
-  // A query without data goes back to pending with each new try, so only the first one counts.
-  const isFirst = (query: { isPending: boolean; errorUpdateCount: number }) =>
-    query.isPending && query.errorUpdateCount === 0
 
   // Two things say how the browser is connected, and both count. The address in the address
   // bar, if an interface of the configuration has it: the way to that interface. And the
@@ -53,7 +51,7 @@ export function useConnectionWarnings(interfaces: unknown) {
     return last && `The router has a default route through ${last}${last === name ? '' : ', which runs over this interface'}.`
   }
 
-  const isLoading = isFirst(live) || isFirst(access)
+  const isLoading = isFirstTry(live) || isFirstTry(access)
   // Without the way back, the address alone doesn't tell the way for the other interfaces.
   const isUnknown = !byRoute && !isLoading
   /** What to ask about an interface that the connection isn't known to need. */

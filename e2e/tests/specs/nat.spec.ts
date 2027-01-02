@@ -4,6 +4,7 @@ import { expect, test } from './fixtures'
 import {
   choiceField as choice,
   commitPendingChanges,
+  deleteRule,
   login,
   openDrawer,
   queueDrawer as queue,
@@ -102,10 +103,10 @@ test('creates, changes and deletes NAT rules through real VyOS commits', async (
   await expect(await row(page, 'static')).toContainText('203.0.113.31')
 
   for (const kind of ['source', 'destination', 'static']) {
-    await (await row(page, kind)).getByRole('button', { name: `Delete ${kind} NAT rule 10` }).click()
+    await deleteRule((await row(page, kind)).getByRole('button', { name: `Delete ${kind} NAT rule 10` }))
   }
   await page.goto('/nat/source')
-  await page.getByRole('button', { name: 'Delete source NAT rule 20' }).click()
+  await deleteRule(page.getByRole('button', { name: 'Delete source NAT rule 20' }))
   await commitPendingChanges(page)
 
   for (const kind of ['source', 'destination', 'static']) {
@@ -180,7 +181,7 @@ test('lists the active translations, with their traffic if it is counted', async
   const listsTraffic = await loadTranslations(page)
   await withConnection(port, async () => {
     await expectTranslation(page, port, String.raw`tcp\s*SYN_SENT2?\s*(\d+m )?\d+[ms]`)
-    await expect(page.getByText(/doesn't count the traffic/)).toBeVisible({ visible: listsTraffic })
+    await expect(page.getByRole('button', { name: /turn on counting under System/ })).toBeVisible({ visible: listsTraffic })
   })
   if (!listsTraffic) return
 

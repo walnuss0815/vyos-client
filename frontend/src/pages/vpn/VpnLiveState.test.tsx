@@ -198,12 +198,12 @@ describe('connected users', () => {
     const hint = /only a certificate \(x509\) are not listed/
     loadVpn(remoteAccess({ staff: connection(), machines: connection('x509') }))
     const { unmount } = renderWithProviders(<IpsecRemoteAccessPage />)
-    expect(await screen.findByText(hint)).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: hint })).toBeInTheDocument()
     unmount()
 
     loadVpn(remoteAccess({ staff: connection('eap-tls'), machines: { ...connection('x509'), disable: {} } }))
     renderWithProviders(<IpsecRemoteAccessPage />)
     await (await users()).findByText('alice')
-    await waitFor(() => expect(screen.queryByText(hint)).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('button', { name: hint })).not.toBeInTheDocument())
   })
 })

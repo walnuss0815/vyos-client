@@ -1,6 +1,6 @@
 import { Button, Group } from '@mantine/core'
 import { useState } from 'react'
-import { AreaAction } from '../../components/AreaLayout'
+import { AreaAction, AreaHelp } from '../../components/AreaLayout'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
 import LoadState from '../../components/LoadState'
@@ -10,6 +10,7 @@ import RowAction from '../../components/RowAction'
 import { useStaticNATRules } from '../../hooks/useNATConfig'
 import { useRuleLock } from '../../hooks/useRuleLock'
 import { natStaticRulePath } from '../../lib/natParse'
+import { cutsWarning, staticCarriesApp } from '../../lib/natWarnings'
 import type { NATStaticRule } from '../../lib/natTypes'
 import { renumberedRows } from '../../lib/ruleOrder'
 
@@ -37,6 +38,7 @@ export default function StaticRulesPage() {
 
   return (
     <>
+      <AreaHelp text="Ties an external IPv4 address to an internal one, in both directions and for all protocols." />
       <AreaAction>
         <Group gap="xs">
           <RenumberButton lock={lock} rules="static NAT rules" />
@@ -57,7 +59,13 @@ export default function StaticRulesPage() {
                 {rule.queued !== 'deleted' && (
                   <RowAction kind="edit" target={target} disabled={locked} onClick={() => setForm({ rule })} />
                 )}
-                <DeleteAction row={rule} path={natStaticRulePath(rule.number)} target={target} disabled={locked} />
+                <DeleteAction
+                  row={rule}
+                  path={natStaticRulePath(rule.number)}
+                  target={target}
+                  warning={staticCarriesApp(rule.destinationAddress, window.location) ? cutsWarning('delete', false) : undefined}
+                  disabled={locked}
+                />
               </>
             )
           }}

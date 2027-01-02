@@ -1,10 +1,10 @@
-import { cleanup, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, expect, it } from 'vitest'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
+import { fill, renderWithProviders } from '../../test/testUtils'
 import FlowtablesPage from './FlowtablesPage'
 
 const FIREWALL = {
@@ -38,16 +38,16 @@ beforeEach(async () => {
   await screen.findByText('Internet')
 })
 
-it('shows what uses the flowtables, and warns about those without a use', () => {
+it('shows what uses the flowtables, and marks those without a use', () => {
   const rows = screen.getAllByRole('row').slice(1).map((row) =>
     within(row).getAllByRole('cell').slice(0, -1).map((cell) => cell.textContent),
   )
   expect(rows).toEqual([
     ['FAST', 'eth0, eth1', 'software', 'IPv4 rule 5 of forward', 'Internet'],
-    ['IDLE', 'eth2', 'software', 'IPv4 rule 6 of forward (disabled)', ''],
+    ['IDLENot used', 'eth2', 'software', 'IPv4 rule 6 of forward (disabled)', ''],
   ])
-  expect(screen.getByText(/^IDLE does nothing yet/)).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'IPv6' })).toHaveAttribute('href', '/firewall/rulesets/ipv6/base/forward')
+  expect(screen.getAllByText('Not used')).toHaveLength(1)
+  expect(screen.getByText('IDLE needs a firewall rule with the action offload.')).toBeInTheDocument()
 })
 
 it('adds a flowtable', async () => {
@@ -68,7 +68,8 @@ it('adds a flowtable', async () => {
     { op: 'set', path: [...path, 'interface'], value: 'eth3', additive: true },
     { op: 'set', path: [...path, 'offload'], value: 'hardware' },
   ])
-  expect(screen.getByText(/^IDLE, LAN do nothing yet/)).toBeInTheDocument()
+  expect(screen.getAllByText('Not used')).toHaveLength(2)
+  expect(screen.getByText('IDLE, LAN need a firewall rule with the action offload.')).toBeInTheDocument()
 })
 
 it('names what uses a flowtable before it deletes it', async () => {
@@ -77,14 +78,4 @@ it('names what uses a flowtable before it deletes it', async () => {
   await click('Delete')
   expect(queuedOps()).toEqual([{ op: 'delete', path: ['firewall', 'flowtable', 'IDLE'] }])
   expect(screen.getByText('Still in use')).toBeInTheDocument()
-})
-
-it('names the setting for established connections only if the router has it', async () => {
-  expect(screen.getByText(/or the setting for established connections in/)).toBeInTheDocument()
-  cleanup()
-  routerHas(['firewall flowtable * interface'])
-  renderWithProviders(<FlowtablesPage />)
-  await screen.findByText('Internet')
-  expect(screen.queryByText(/setting for established connections/)).not.toBeInTheDocument()
-  expect(screen.getByText(/ruleset forward\s*, to send connections there/)).toBeInTheDocument()
 })

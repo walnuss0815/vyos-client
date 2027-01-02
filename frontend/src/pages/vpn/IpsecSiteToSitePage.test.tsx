@@ -78,6 +78,35 @@ describe('the list of peers', () => {
     ])
   })
 
+  it('asks before a peer is disabled, and enables one at once', async () => {
+    open('')
+    await screen.findByText('Unknown')
+    await click('Disable IPsec peer branch')
+    expect(screen.getByRole('dialog', { name: 'Disable IPsec peer branch?' })).toHaveTextContent(/you lose access/)
+    expect(queuedOps()).toEqual([])
+    await click('Disable')
+    expect(queuedOps()).toEqual([{ op: 'set', path: path('branch', 'disable') }])
+    await click('Enable IPsec peer routed')
+    expect(queuedOps()[1]).toEqual({ op: 'delete', path: path('routed', 'disable') })
+  })
+
+  it('warns in red when the checkbox disables a peer on its page, and not when it enables one', async () => {
+    open('/branch')
+    const disabled = async () => (await screen.findAllByRole('checkbox', { name: 'Disabled' }))[0]
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await userEvent.click(await disabled())
+    const alert = screen.getByText(/The tunnels to this peer are cut/).closest('[role="alert"]')!
+    expect(alert.getAttribute('style')).toContain('--mantine-color-red-')
+  })
+
+  it('does not warn on the page of a peer that is disabled already', async () => {
+    open('/routed')
+    const disabled = (await screen.findAllByRole('checkbox', { name: 'Disabled' }))[0]
+    await userEvent.click(disabled)
+    await userEvent.click(disabled)
+    expect(screen.queryByText(/The tunnels to this peer are cut/)).not.toBeInTheDocument()
+  })
+
   it('adds a peer with everything VyOS needs in one go', async () => {
     open('')
     await openDrawer('Add peer')

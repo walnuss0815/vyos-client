@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { beforeEach, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { describeEntry } from '../../lib/describeChanges'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
@@ -86,9 +86,63 @@ it('edits a rule', async () => {
   expect(queuedOps()).toEqual([{ op: 'set', path: rulePath('10', 'translation', 'address'), value: '192.168.1.11' }])
 })
 
-it('deletes a rule', async () => {
-  await click('Delete static NAT rule 10')
-  expect(queuedOps()).toEqual([{ op: 'delete', path: rulePath('10') }])
+describe('a rule whose external address may be that of this app', () => {
+  const reachedAs = (hostname: string) =>
+    vi.stubGlobal(
+      'location',
+      new Proxy(window.location, {
+        get: (target, key) => {
+          const value = Reflect.get(target, key)
+          return key === 'hostname' ? hostname : typeof value === 'function' ? value.bind(target) : value
+        },
+      }),
+    )
+  const unstub = () => vi.unstubAllGlobals()
+
+  it('asks before it is deleted if the address bar has that address', async () => {
+    reachedAs('192.0.2.30')
+    try {
+      await click('Delete static NAT rule 10')
+      expect(screen.getByRole('dialog', { name: 'Delete static NAT rule 10?' })).toHaveTextContent(
+        /If you reach this app through this rule, you lose access if you delete it/,
+      )
+      expect(queuedOps()).toEqual([])
+      await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+      expect(queuedOps()).toEqual([{ op: 'delete', path: rulePath('10') }])
+    } finally {
+      unstub()
+    }
+  })
+
+  it('asks too if the address bar has a name, which can stand for any address', async () => {
+    await click('Delete static NAT rule 10')
+    expect(screen.getByRole('dialog', { name: 'Delete static NAT rule 10?' })).toBeInTheDocument()
+  })
+
+  it.each(['192.0.2.31', '[2001:db8::1]'])('asks nothing if the address bar has %s', async (host) => {
+    reachedAs(host)
+    try {
+      await click('Delete static NAT rule 10')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(queuedOps()).toEqual([{ op: 'delete', path: rulePath('10') }])
+    } finally {
+      unstub()
+    }
+  })
+
+  it('warns in red in the form if the address of the rule is changed', async () => {
+    reachedAs('192.0.2.30')
+    try {
+      await click('Edit static NAT rule 10')
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      await fill(field('Destination address'), '192.0.2.40')
+      const alert = screen.getByRole('alert')
+      expect(alert).toHaveTextContent(/you lose access if you change it/)
+      expect(alert.getAttribute('style')).toContain('--mantine-color-red-')
+    } finally {
+      unstub()
+    }
+  })
 })
 
 it('renumbers the rules', async () => {

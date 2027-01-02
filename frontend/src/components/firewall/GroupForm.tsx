@@ -1,4 +1,4 @@
-import { Fieldset, NativeSelect, Stack, Text } from '@mantine/core'
+import { Alert, NativeSelect, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
 import { useOps } from '../../hooks/useOps'
@@ -25,6 +25,7 @@ import {
 } from '../../lib/firewallTypes'
 import type { Queued } from '../../lib/queuedRows'
 import { queueChanges } from '../../store/pendingChanges'
+import Fieldset from '../Fieldset'
 import FormDrawer from '../FormDrawer'
 import ListField from '../ListField'
 import TextField from '../TextField'
@@ -75,7 +76,14 @@ export default function GroupForm({ group, groups, onClose }: GroupFormProps) {
       onClose={onClose}
     >
       {(submitted) => (
-        <Fieldset legend="General">
+        <Fieldset
+          legend="General"
+          help={
+            isDynamic
+              ? 'It starts empty. Firewall rules add addresses to it, under Remember addresses in a dynamic group.'
+              : undefined
+          }
+        >
           <Stack gap="xs">
             {group ? (
               <TextField label="Type" value={groupTypeTitle(type)} onChange={() => {}} locked />
@@ -113,8 +121,13 @@ export default function GroupForm({ group, groups, onClose }: GroupFormProps) {
                   value={url}
                   onChange={(value) => update({ url: value })}
                   error={(url !== group?.url && urlError(url)) || (submitted && !url.trim() && 'Enter an address.')}
-                  hint="A text file with one address, range or network per line. If it needs a login: https://user:password@example.com/list.txt. The login is hidden afterwards, a key in the rest of the address is not."
+                  hint="A text file with one address, range or network per line. For a login, use https://user:password@example.com/list.txt."
                 />
+                {url.includes('?') && (
+                  <Alert color="yellow" py="xs">
+                    A key in the address is not hidden afterwards, as a login is.
+                  </Alert>
+                )}
                 <TextField
                   label="Load every"
                   placeholder="Default (as in Global Options, 5m)"
@@ -125,12 +138,6 @@ export default function GroupForm({ group, groups, onClose }: GroupFormProps) {
                   hint="Like 30m, 4h or 1d. Many lists ask you to load them only once an hour or less."
                 />
               </>
-            )}
-            {isDynamic && (
-              <Text size="xs" c="dimmed">
-                It starts empty. In a firewall rule, choose this group under "Remember addresses in a dynamic group" to
-                add addresses to it, and under Source or Destination to match them.
-              </Text>
             )}
             {!isRemote && !isDynamic && (
               <ListField

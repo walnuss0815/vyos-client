@@ -1,7 +1,9 @@
-import { Badge, Button, Paper } from '@mantine/core'
+import { Anchor, Badge, Button } from '@mantine/core'
 import { Link } from 'react-router-dom'
 import { AreaAction } from '../../components/AreaLayout'
+import BusyButton from '../../components/BusyButton'
 import DataTable, { type Column } from '../../components/DataTable'
+import EmptyState from '../../components/EmptyState'
 import { DownUp } from '../../components/InterfacesTable'
 import LoadState from '../../components/LoadState'
 import { connectionColumns } from '../../components/openvpn/ConnectionColumns'
@@ -26,7 +28,14 @@ export default function OpenvpnStatusPage() {
   const columns = (all: NetworkInterface[]): Column<Iface>[] => {
     const liveOf = ({ name, disabled }: Iface) => (disabled ? undefined : all.find((iface) => iface.name === name))
     return [
-      { label: 'Interface', render: ({ name }) => name, compare: (a, b) => compareNames(a.name, b.name), mono: true },
+      {
+        label: 'Interface',
+        render: ({ name }) => (
+          <Anchor component={Link} to="/interfaces/openvpn" inherit>
+            {name}
+          </Anchor>
+        ),
+        compare: (a, b) => compareNames(a.name, b.name), mono: true },
       { label: 'Mode', render: ({ mode }) => OPENVPN_MODES[mode]?.label ?? mode },
       {
         label: 'State',
@@ -66,24 +75,37 @@ export default function OpenvpnStatusPage() {
 
   return (
     <>
-      <AreaAction>
-        <Button component={Link} to="/interfaces/openvpn" variant="default">
-          Interfaces and clients
-        </Button>
-      </AreaAction>
+      {interfaces.length > 0 && (
+        <AreaAction>
+          <BusyButton
+            variant="default"
+            loading={live.isFetching || query.isFetching}
+            onClick={() => void Promise.all([live.refetch(), query.isEnabled && query.refetch()])}
+          >
+            Refresh
+          </BusyButton>
+        </AreaAction>
+      )}
 
       <LoadState loaded={config.loaded} isError={config.isError} error="Failed to load interface configuration.">
         {interfaces.length === 0 ? (
-          <Paper withBorder p="lg" ta="center" c="dimmed" fz="sm">
-            No OpenVPN interfaces on this router. Add one under Interfaces.
-          </Paper>
+          <EmptyState
+            action={
+              <Button component={Link} to="/interfaces/openvpn">
+                Add OpenVPN interface
+              </Button>
+            }
+          >
+            No OpenVPN interfaces yet.
+          </EmptyState>
         ) : (
           <>
             <StatusPanel
               title="OpenVPN tunnels"
-              help="VyOS doesn't know whether a site-to-site tunnel is connected, and neither does it for a client with a persistent interface. A client only notices that its server is gone after the keepalive time, by default 10 minutes."
+              help="VyOS can't tell whether a site-to-site tunnel is connected. A client notices only after the keepalive time that its server is gone."
               query={live}
               error="Failed to load the state of the interfaces."
+              noRefresh
             >
               {(all) => (
                 <DataTable
@@ -101,6 +123,7 @@ export default function OpenvpnStatusPage() {
                 help="OpenVPN renews this list every 30 seconds."
                 query={query}
                 error="Failed to load the connected clients."
+                noRefresh
               >
                 {({ servers }) => (
                   <DataTable

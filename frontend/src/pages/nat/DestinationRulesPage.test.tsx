@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { beforeEach, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
 import { fill, renderWithProviders } from '../../test/testUtils'
@@ -67,6 +67,44 @@ it('does not offer masquerade', async () => {
   expect(screen.getByText(/enter an address, a range or a prefix/i)).toBeInTheDocument()
 })
 
+it('asks before a rule is enabled that takes the connection to this app', async () => {
+  const rule = { protocol: 'tcp', translation: { address: '192.168.0.100' } }
+  const data = {
+    destination: {
+      rule: {
+        '10': { ...rule, disable: {} },
+        '20': { ...rule, disable: {}, destination: { port: '8080' } },
+        '30': rule,
+      },
+    },
+  }
+  server.use(http.get('/api/config/tree', () => HttpResponse.json({ data })))
+  renderWithProviders(<DestinationRulesPage />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Enable destination NAT rule 10' }))
+  expect(screen.getByRole('dialog', { name: 'Enable destination NAT rule 10?' })).toHaveTextContent(
+    /If you reach this app over IPv4.*you lose access/,
+  )
+  expect(queuedOps()).toEqual([])
+  await userEvent.click(screen.getByRole('button', { name: 'Enable' }))
+  expect(queuedOps()).toEqual([{ op: 'delete', path: rulePath('10', 'disable') }])
+})
+
+it('enables a rule for another port, and disables a rule, without a question', async () => {
+  const rule = { protocol: 'tcp', translation: { address: '192.168.0.100' } }
+  const data = { destination: { rule: { '20': { ...rule, disable: {}, destination: { port: '8080' } }, '30': rule } } }
+  server.use(http.get('/api/config/tree', () => HttpResponse.json({ data })))
+  renderWithProviders(<DestinationRulesPage />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Enable destination NAT rule 20' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(queuedOps()).toEqual([{ op: 'delete', path: rulePath('20', 'disable') }])
+})
+
+it('disables a rule', async () => {
+  renderWithProviders(<DestinationRulesPage />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Disable destination NAT rule 10' }))
+  expect(queuedOps()).toEqual([{ op: 'set', path: rulePath('10', 'disable') }])
+})
+
 it('spreads connections over several servers', async () => {
   const user = userEvent.setup()
   renderWithProviders(<DestinationRulesPage />)
@@ -74,7 +112,7 @@ it('spreads connections over several servers', async () => {
   await user.click(screen.getByRole('button', { name: 'Add rule' }))
   await fill(choice('Protocol'), 'udp')
   await user.click(screen.getByRole('button', { name: 'Load balancing' }))
-  expect(screen.getByRole('link', { name: 'HAProxy' })).toHaveAttribute('href', '/load-balancing/haproxy')
+  expect(screen.getByRole('button', { name: /^Spreads connections over several servers.*Unlike HAProxy/ })).toBeInTheDocument()
   const server = (number: number) => within(screen.getByRole('group', { name: `server ${number}` }))
 
   await user.click(screen.getByRole('button', { name: 'Add server' }))
@@ -138,4 +176,59 @@ it('deletes a rule', async () => {
   renderWithProviders(<DestinationRulesPage />)
   await user.click(await screen.findByRole('button', { name: 'Delete destination NAT rule 10' }))
   expect(queuedOps()).toEqual([{ op: 'delete', path: rulePath('10') }])
+})
+
+describe('the rules that carry the connection to this app', () => {
+  // The address of the browser is a name here, so any rule for this port could carry it.
+  const forward = { protocol: 'tcp', translation: { address: '192.168.0.100' } }
+  const load = (rule: object) =>
+    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { destination: { rule } } })))
+  const twoRules = { '10': { ...forward, destination: { port: '8080' } }, '30': forward }
+
+  it('ask before they are disabled', async () => {
+    load(twoRules)
+    renderWithProviders(<DestinationRulesPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Disable destination NAT rule 30' }))
+    expect(screen.getByRole('dialog', { name: 'Disable destination NAT rule 30?' })).toHaveTextContent(
+      /If you reach this app through this rule, you lose access if you disable it/,
+    )
+    expect(queuedOps()).toEqual([])
+    await userEvent.click(screen.getByRole('button', { name: 'Disable' }))
+    expect(queuedOps()).toEqual([{ op: 'set', path: rulePath('30', 'disable') }])
+  })
+
+  it('ask before they are deleted', async () => {
+    load(twoRules)
+    renderWithProviders(<DestinationRulesPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete destination NAT rule 30' }))
+    expect(screen.getByRole('dialog', { name: 'Delete destination NAT rule 30?' })).toHaveTextContent(/if you delete it/)
+  })
+
+  it('ask nothing for a rule of another port', async () => {
+    load(twoRules)
+    renderWithProviders(<DestinationRulesPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Disable destination NAT rule 10' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(queuedOps()).toEqual([{ op: 'set', path: rulePath('10', 'disable') }])
+  })
+
+  it('ask before a rule is deleted that keeps the connection out of the rules after it', async () => {
+    load({ '10': { protocol: 'tcp', exclude: {} }, '20': forward })
+    renderWithProviders(<DestinationRulesPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete destination NAT rule 10' }))
+    expect(screen.getByRole('dialog', { name: 'Delete destination NAT rule 10?' })).toHaveTextContent(
+      /keeps the connection to this app out of the rules after it.*another host/,
+    )
+  })
+
+  it('ask before the form takes a rule away from the connection, in red', async () => {
+    load(twoRules)
+    renderWithProviders(<DestinationRulesPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit destination NAT rule 30' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/^If you reach this app over IPv4/)
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Disable this rule' }))
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent(/you lose access if you change it/)
+    expect(alert.getAttribute('style')).toContain('--mantine-color-red-')
+  })
 })

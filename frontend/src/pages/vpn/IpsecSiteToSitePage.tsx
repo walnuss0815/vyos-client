@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { AreaAction } from '../../components/AreaLayout'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
+import DisableAction from '../../components/DisableAction'
 import LoadError from '../../components/LoadError'
 import LoadState from '../../components/LoadState'
 import {
@@ -75,14 +76,15 @@ export default function IpsecSiteToSitePage() {
           rowKey={(peer) => peer.name}
           columns={[nameColumn, stateColumn, ...configColumns]}
           badges={(peer) => peer.disabled && <Badge color="gray">Disabled</Badge>}
-          actions={(peer) => (
-            <DeleteAction
-              row={peer}
-              path={peerPath(peer.name)}
-              target={`IPsec peer ${peer.name}`}
-              warning={PEER_WARNING}
-            />
-          )}
+          actions={(peer) => {
+            const target = `IPsec peer ${peer.name}`
+            return (
+              <>
+                <DisableAction row={peer} path={peerPath(peer.name)} target={target} warning={PEER_WARNING} />
+                <DeleteAction row={peer} path={peerPath(peer.name)} target={target} warning={PEER_WARNING} />
+              </>
+            )
+          }}
           empty="No site-to-site peers yet."
           emptyAction={addButton}
         />

@@ -9,6 +9,8 @@ import { rulePath, rulesetTitle, type RulesetRef } from '../../lib/firewallParse
 import {
   blankRuleFormValues,
   GRE_KEY_PATH,
+  ACTION_LABELS,
+  POLICY_ACTION_LABELS,
   ruleAbilities,
   ruleFormToOps,
   ruleToFormValues,
@@ -129,7 +131,7 @@ export default function RuleForm({ rulesetRef, rule, rules, warning, onClose }: 
 
   return (
     <FormDrawer
-      title={rule ? `Edit rule ${number}` : 'Add rule'}
+      title={`${rule ? 'Edit' : 'Add'} ${can.isPolicy ? 'policy route' : 'firewall'} rule${rule ? ` ${number}` : ''}`}
       dirty={ops.length > 0}
       numbered
       onSubmit={queue}
@@ -171,11 +173,12 @@ export default function RuleForm({ rulesetRef, rule, rules, warning, onClose }: 
                   label="Action"
                   required={!can.isPolicy}
                   options={can.actions}
+                  labels={can.isPolicy ? POLICY_ACTION_LABELS : ACTION_LABELS}
                   empty={can.isPolicy ? 'none' : 'Choose one'}
                   value={values.action}
                   onChange={(value) => update('action', value)}
                   error={submitted && !can.isPolicy && !values.action && 'Choose an action.'}
-                  hint={can.isPolicy ? POLICY_ACTION_HINT : actionHint(can, family)}
+                  hint={actionHint(can, family)}
                 />
                 <SuggestField
                   label="Protocol"
@@ -255,24 +258,9 @@ export default function RuleForm({ rulesetRef, rule, rules, warning, onClose }: 
   )
 }
 
-const POLICY_ACTION_HINT =
-  'Usually empty: a rule with a routing table decides where the traffic goes, and one without goes on with the next rule. Without a table, accept and return make an exception from later rules: the normal route applies. drop discards silently, reject also tells the sender.'
-
-function actionHint({ actions, isRaw }: RuleAbilities, family: RuleFamily) {
-  const has = (action: string) => actions.includes(action)
-  return [
-    (isRaw || family === 'bridge') && 'accept ends only this ruleset: the others still check the traffic.',
-    has('reject') ? 'drop discards silently, reject also tells the sender.' : 'drop discards silently.',
-    has('jump')
-      ? 'continue goes on with the next rule, jump with another ruleset, and return goes back from there.'
-      : 'continue goes on with the next rule, return with the default action.',
-    'queue hands the packet to a program on the router.',
-    has('notrack') && 'notrack leaves the packet out of connection tracking and goes on with the next rule.',
-    has('offload') && 'offload forwards the rest of a connection faster and goes on with the next rule.',
-    has('synproxy') && 'synproxy protects servers against floods of TCP connections.',
-  ]
-    .filter(Boolean)
-    .join(' ')
+function actionHint({ isPolicy, isRaw }: RuleAbilities, family: RuleFamily) {
+  if (isPolicy) return 'Usually empty: the routing table decides. accept makes an exception from later rules.'
+  if (isRaw || family === 'bridge') return 'accept ends only this ruleset: the others still check the traffic.'
 }
 
 /** VyOS knows the same protocol by two names, and policy routes only accept

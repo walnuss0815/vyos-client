@@ -1,6 +1,5 @@
-import { Anchor, Group, SegmentedControl, Text } from '@mantine/core'
+import { Group, SegmentedControl, Text } from '@mantine/core'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import DataTable, { type Column } from '../../components/DataTable'
 import LoadButton from '../../components/LoadButton'
 import Section from '../../components/Section'
@@ -104,7 +103,11 @@ export default function TranslationsPage() {
     >
       <Section
         title="Active translations"
-        help="The connections that the router translates now. The source is who opened the connection, and an arrow shows the address after NAT. Sent is what the source sent, received are the answers. VyOS doesn't say which rule it was."
+        help={`The connections that the router translates now. An arrow shows the address after NAT.${
+          query.data && query.data.total > 0 && query.data.listsTraffic && !query.data.countsTraffic
+            ? ' To see the traffic, turn on counting under System > Connection Tracking.'
+            : ''
+        }`}
         action={
           <LoadButton
             query={query}
@@ -156,7 +159,7 @@ export default function TranslationsPage() {
   )
 }
 
-function Translations({ tracked, total, translations, listsTraffic, countsTraffic }: NATTranslations) {
+function Translations({ tracked, total, translations, countsTraffic }: NATTranslations) {
   if (tracked === 0) return <NothingTracked family="IPv4" />
 
   return (
@@ -174,15 +177,6 @@ function Translations({ tracked, total, translations, listsTraffic, countsTraffi
         columns={countsTraffic ? [...columns, ...trafficColumns] : columns}
         empty="No active translations found."
       />
-      {total > 0 && listsTraffic && !countsTraffic && (
-        <Text size="xs" c="dimmed" mt="xs">
-          The router doesn't count the traffic of connections. To see it, turn that on under{' '}
-          <Anchor component={Link} to="/system/conntrack" inherit>
-            Connection Tracking
-          </Anchor>
-          . It then counts for new connections.
-        </Text>
-      )}
     </>
   )
 }

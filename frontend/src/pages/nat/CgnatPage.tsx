@@ -1,6 +1,7 @@
 import { Alert, Anchor, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { AreaHelp } from '../../components/AreaLayout'
 import CheckField from '../../components/CheckField'
 import CommitProblems from '../../components/CommitProblems'
 import type { Column } from '../../components/DataTable'
@@ -17,7 +18,6 @@ import ServiceSwitch from '../../components/ServiceSwitch'
 import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
 import { nextNumber, numberColumn } from '../../components/vpp/natRows'
-import { usePageExists } from '../../hooks/usePageExists'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { numberError } from '../../lib/fieldChecks'
 import { fieldOf, keptEntries, missingError } from '../../lib/formFields'
@@ -75,7 +75,6 @@ const nameColumn = <T extends { name: string }>(): Column<T> => ({
 
 export default function CgnatPage() {
   const { rows, node, loaded, isError } = useQueuedConfig('nat')
-  const exists = usePageExists()
   const cgnat = node(parseCgnat, cgnatPath())
   const rules = rows(parseCgnatRules, ({ name }) => cgnatPath('rule', name))
   const publicPools = rows(parsePublicPools, ({ name }) => publicPoolPath(name))
@@ -121,20 +120,7 @@ export default function CgnatPage() {
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load NAT configuration.">
       <Stack gap="md">
-        <Text size="sm">
-          For providers: many customers share a few public addresses. Each always gets the same address and range of
-          ports, so that it is known who used which port.{' '}
-          {exists('/system/vpp/cgnat') && (
-            <>
-              The{' '}
-              <Anchor component={Link} to="/system/vpp/cgnat" inherit>
-                CGNAT of VPP
-              </Anchor>{' '}
-              is something else, for network cards that VPP has taken over.{' '}
-            </>
-          )}
-          For your own network, a source rule is enough.
-        </Text>
+        <AreaHelp text="For providers: many customers share a few public addresses, each with a fixed range of ports. For your own network, a source rule is enough." />
         <ServiceSwitch
           name={NAME}
           path={cgnatPath()}
@@ -158,15 +144,14 @@ export default function CgnatPage() {
             <EntryList
               title="Rules"
               help="Which customers share which public addresses. This counts for everything they send through this router, also to your own networks."
-              noun="rule"
-              area={NAME}
+              noun="CGNAT rule"
+              plural="rules"
               rows={rules}
               path={(name) => cgnatPath('rule', name)}
               columns={ruleColumns}
               form={(rule, onClose) => (
                 <EntryDrawer
-                  noun="rule"
-                  area={NAME}
+                  noun="CGNAT rule"
                   nameLabel="Rule number"
                   checkName={(name) => numberError(name, 1, 999999)}
                   entry={rule}
@@ -208,7 +193,7 @@ export default function CgnatPage() {
               )}
             />
             <EntryList
-              title="Customers"
+              title="Customer pools"
               noun="customer pool"
               area={NAME}
               rows={customerPools}
@@ -246,7 +231,7 @@ export default function CgnatPage() {
               )}
             />
             <EntryList
-              title="Public addresses"
+              title="Public pools"
               noun="public pool"
               area={NAME}
               rows={publicPools}
@@ -291,7 +276,7 @@ export default function CgnatPage() {
                   <CheckField
                     label="Log the addresses and ports of all customers"
                     {...fieldOf(form)('log')}
-                    hint="One line for each customer, each time CGNAT is changed. This way you can tell later who had a port at a certain time. It is not a log of connections."
+                    hint="One line for each customer whenever CGNAT changes, to find out later who had a port. It doesn't log connections."
                   />
                 )}
               </SettingsForm>

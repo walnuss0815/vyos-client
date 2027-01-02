@@ -14,14 +14,21 @@ import { MASK_PLACEHOLDER } from '../../lib/masking'
 import { renumberedRows } from '../../lib/ruleOrder'
 import { summarizeConditions, summarizeDestination, summarizeEffects, summarizeSource } from '../../lib/ruleSummary'
 import { getFirewallHits } from '../../lib/vyosApi'
+import { ruleTarget } from '../../lib/policyRoutes'
 import { queueChanges } from '../../store/pendingChanges'
 import DataTable, { type Column } from '../DataTable'
 import DeleteAction from '../DeleteAction'
+import DisableAction from '../DisableAction'
 import { RenumberButton, RuleLockNotice } from '../RenumberRules'
 import RowAction from '../RowAction'
 import { HitsButton, NoHitsNote } from '../RuleHits'
 import Section from '../Section'
 import RuleForm from './RuleForm'
+
+const sendsElsewhere = (rule: FirewallRule) => {
+  const { table, vrf } = ruleTarget(rule)
+  return !!(table || vrf)
+}
 
 const ACTION_COLORS: Record<string, string> = { accept: 'green', drop: 'red', reject: 'red', jump: 'blue', route: 'blue' }
 
@@ -68,10 +75,12 @@ interface RuleListProps {
   lockout?: { edit: string; delete: string; renumber?: string }
   /** For policy routes: where a rule sends the traffic, if anywhere. */
   describeTarget?: (rule: FirewallRule) => ReactNode
+  /** Whether what `lockout` depends on is still loading. */
+  loading?: boolean
 }
 
 /** The rules of a ruleset or a policy route in the order VyOS checks them. */
-export default function RuleList({ rulesetRef, deleted, lockout, describeTarget }: RuleListProps) {
+export default function RuleList({ rulesetRef, deleted, lockout, describeTarget, loading }: RuleListProps) {
   const { rows, node } = useQueuedConfig(rulesetPath(rulesetRef)[0])
   const hits = useRuleHits(['firewall-hits'], getFirewallHits)
   const [form, setForm] = useState<{ rule?: FirewallRule }>()
@@ -102,7 +111,9 @@ export default function RuleList({ rulesetRef, deleted, lockout, describeTarget 
   }, [rows, node, family, kind, id])
 
   const lock = useRuleLock(rulesetPath(rulesetRef, 'rule'))
-  const { moved, locked } = lock
+  const { moved } = lock
+  // The question about a rule needs to know what this app depends on.
+  const locked = lock.locked || !!loading
   const shown = moved ? renumberedRows(rules) : rules
   const indexes = new Map(shown.map((rule, index) => [rule.number, index]))
   const indexOf = (rule: FirewallRule) => indexes.get(rule.number) ?? 0
@@ -222,7 +233,7 @@ export default function RuleList({ rulesetRef, deleted, lockout, describeTarget 
   return (
     <Section
       title="Rules"
-      help={`They are checked from top to bottom, and ${kind === 'policy' ? 'end with the first match that has an action or a routing table' : 'the first match decides'}. Drag a rule by its handle or use the arrows to move it: it gets a new number.`}
+      help={`${kind === 'policy' ? 'The first match with an action or a routing table decides.' : 'The first match decides.'} Drag a rule by its handle or use the arrows to move it.`}
       action={
         <Group gap="xs">
           {canCount && <HitsButton query={hits} help={hitsHelp} disabled={locked} />}
@@ -275,6 +286,15 @@ export default function RuleList({ rulesetRef, deleted, lockout, describeTarget 
               {rule.queued !== 'deleted' && (
                 <RowAction kind="edit" target={target} disabled={locked} onClick={() => setForm({ rule })} />
               )}
+              <DisableAction
+                row={rule}
+                path={rulePath(rulesetRef, rule.number)}
+                target={target}
+                warning={lockout?.delete}
+                // A rule that accepts can't lock anybody out, unless a policy route sends the traffic to a table or VRF.
+                enableWarning={rule.action === 'accept' && !sendsElsewhere(rule) ? undefined : lockout?.edit}
+                locked={locked}
+              />
               <DeleteAction
                 row={rule}
                 path={rulePath(rulesetRef, rule.number)}

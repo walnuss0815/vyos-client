@@ -101,6 +101,15 @@ export async function openDrawer(page: Page, button: string): Promise<Locator> {
   return page.getByRole('dialog')
 }
 
+/** Clicks the button that deletes a NAT rule, and answers the question if the app asks one: it does for a rule that
+ * can carry the connection to the app. */
+export async function deleteRule(button: Locator): Promise<void> {
+  await button.click()
+  await sleep(300)
+  const dialog = button.page().getByRole('dialog')
+  if ((await dialog.count()) > 0) await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
+}
+
 /** Submits a drawer and waits until it is closed. */
 export async function queueDrawer(drawer: Locator): Promise<void> {
   await drawer.getByRole('button', { name: 'Queue changes' }).click()

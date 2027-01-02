@@ -55,7 +55,8 @@ export default function DisableAction({
         kind={kind}
         target={target}
         disabled={locked}
-        onClick={question && queued !== 'new' ? () => setAsking(kind) : toggle}
+        // A new row isn't on the router yet, so nothing is cut by disabling it.
+        onClick={question && !(queued === 'new' && !disabled) ? () => setAsking(kind) : toggle}
       />
       {asking && question && (
         <ConfirmDialog

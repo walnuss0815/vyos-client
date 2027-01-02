@@ -1,4 +1,4 @@
-import { Alert, NativeSelect, SimpleGrid, Stack } from '@mantine/core'
+import { Alert, Combobox, Group, NativeSelect, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { usePKIExpiry } from '../../hooks/usePKIExpiry'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
@@ -9,6 +9,7 @@ import type { Queued } from '../../lib/queuedRows'
 import { generateCertificate, type PKICertificateKind, type PKIKeyType } from '../../lib/vyosApi'
 import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
 import FormDrawer from '../FormDrawer'
+import InfoTooltip from '../InfoTooltip'
 import ListField from '../ListField'
 import LoadError from '../LoadError'
 import TextField from '../TextField'
@@ -103,9 +104,19 @@ export default function GenerateForm({ target, entries, onClose }: GenerateFormP
               value={values.kind}
               onChange={(e) => update({ kind: e.target.value as PKICertificateKind })}
               data={[
-                { value: 'server', label: 'A server, such as a website or the router as VPN server' },
-                { value: 'client', label: 'A client that signs in with it' },
+                { value: 'server', label: 'Server' },
+                { value: 'client', label: 'Client' },
               ]}
+              rightSectionWidth={48}
+              rightSection={
+                <Group gap={4} wrap="nowrap">
+                  {/* The section lets clicks through to the select below it. */}
+                  <span className="pointer-events-auto flex">
+                    <InfoTooltip text="A server is a website or this router as VPN server. A client signs in with its certificate." />
+                  </span>
+                  <Combobox.Chevron size="xs" />
+                </Group>
+              }
             />
           )}
           <NativeSelect

@@ -12,7 +12,7 @@ import {
   type NATRuleFormValues,
 } from '../../lib/natRuleForm'
 import type { NATRule, NATRuleKind } from '../../lib/natTypes'
-import { natWarnings } from '../../lib/natWarnings'
+import { carriesApp, cutsWarning, isNatLockout, natWarnings } from '../../lib/natWarnings'
 import type { Queued } from '../../lib/queuedRows'
 import { nextRuleNumber, ruleNumberError } from '../../lib/ruleNumbers'
 import { queueChanges } from '../../store/pendingChanges'
@@ -50,7 +50,14 @@ export default function NATRuleForm({ kind, rule, rules, onClose }: NATRuleFormP
   const { isIpv6, side, name } = natKind(kind)
   const isSource = side === 'source'
   const ops = ruleFormToOps(kind, number, rule, values)
-  const warnings = natWarnings(kind, values, window.location, !useIsSince(2026, 11))
+  const isOld = !useIsSince(2026, 11)
+  // Changing or disabling a rule that carries the connection to this app cuts it as well.
+  const leaves =
+    rule && carriesApp(kind, ruleToFormValues(rule), window.location) && !carriesApp(kind, values, window.location)
+  const warnings = [
+    ...(leaves ? [cutsWarning('change', ruleToFormValues(rule).exclude)] : []),
+    ...natWarnings(kind, values, window.location, isOld),
+  ]
 
   const { source, destination, translationAddress, translationPort, redirectPort } = values
   const usesPorts = [
@@ -103,6 +110,7 @@ export default function NATRuleForm({ kind, rule, rules, onClose }: NATRuleFormP
       title={rule ? `Edit ${name} ${number}` : `Add ${name}`}
       dirty={ops.length > 0}
       warning={warnings.length > 0 && warnings.map((warning) => <div key={warning}>{warning}</div>)}
+      danger={warnings.some(isNatLockout)}
       numbered
       onSubmit={queue}
       onClose={onClose}
@@ -191,8 +199,8 @@ export default function NATRuleForm({ kind, rule, rules, onClose }: NATRuleFormP
                     isIpv6
                       ? NAT66_HINTS[side]
                       : isSource
-                        ? 'The new sender of matching traffic. Use masquerade for the current address of the outbound interface, for example with DHCP.'
-                        : 'The internal address that matching traffic is forwarded to. For devices in the same network as this address, the rule has to match there too, and their connections to it need a source rule with masquerade.'
+                        ? 'The new sender. masquerade takes the current address of the outbound interface.'
+                        : 'The internal address that gets the traffic. For devices in its own network, a source rule with masquerade is needed too.'
                   }
                 />
                 <TextField
@@ -210,7 +218,7 @@ export default function NATRuleForm({ kind, rule, rules, onClose }: NATRuleFormP
                   value={redirectPort}
                   onChange={(value) => update('redirectPort', value)}
                   error={portError(redirectPort)}
-                  hint="Sends matching traffic to this port on the router itself, for example DNS queries to any server to port 53 of the router. A translation address or port is ignored then."
+                  hint="Sends matching traffic to this port of the router itself, for example all DNS queries to port 53. It replaces the translation above."
                 />
               )}
             </Stack>
@@ -236,11 +244,7 @@ export default function NATRuleForm({ kind, rule, rules, onClose }: NATRuleFormP
                     empty="Default (random)"
                     value={values.addressMapping}
                     onChange={(value) => update('addressMapping', value)}
-                    hint={
-                      isSource
-                        ? 'Only matters if the translation address is a range. With random, a device can get another address for each server it connects to. With persistent, it always has the same one.'
-                        : 'Only matters if the translation address is a range. With persistent, a client always reaches the same address of it, whatever address it connects to.'
-                    }
+                    hint="Only matters if the translation address is a range. persistent keeps the same address for each client."
                   />
                   <SelectField
                     label="Port mapping"
@@ -250,8 +254,8 @@ export default function NATRuleForm({ kind, rule, rules, onClose }: NATRuleFormP
                     onChange={(value) => update('portMapping', value)}
                     hint={
                       isSource
-                        ? 'With none, a connection keeps its source port if that is free. With random, it gets another one, which makes it harder to guess from outside.'
-                        : 'Only matters if the translation port is a range: random chooses one of them for each connection.'
+                        ? 'random uses another source port for each connection, which is harder to guess.'
+                        : 'Only matters if the translation port is a range.'
                     }
                   />
                 </SimpleGrid>
@@ -285,9 +289,9 @@ export default function NATRuleForm({ kind, rule, rules, onClose }: NATRuleFormP
 
 const NAT66_HINTS = {
   source:
-    'The new sender. With masquerade, all devices share the current address of the outbound interface. With a prefix like 2001:db8:1::/64, only the start of the address changes, so each device keeps one of its own.',
+    'The new sender. masquerade shares one address, a prefix like 2001:db8:1::/64 keeps one for each device.',
   destination:
-    'The internal address that matching traffic is forwarded to. With a prefix like fd00:1::/64, only the start of the address changes, so one rule covers a whole network.',
+    'The internal address that gets the traffic. A prefix like fd00:1::/64 covers a whole network with one rule.',
 }
 
 interface MatchFieldsProps {

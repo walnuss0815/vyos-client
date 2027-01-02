@@ -61,6 +61,24 @@ describe('IpsecRemoteAccessPage', () => {
     expect(field('Timeout (seconds)')).toHaveValue('5')
   })
 
+  it('asks before a connection is disabled', async () => {
+    renderWithProviders(<IpsecRemoteAccessPage />)
+    await screen.findByText('10.0.0.0/24')
+    await click('Disable IPsec connection staff')
+    expect(screen.getByRole('dialog', { name: 'Disable IPsec connection staff?' })).toHaveTextContent(/you lose access/)
+    expect(queuedOps()).toEqual([])
+    await click('Disable')
+    expect(queuedOps()).toEqual([{ op: 'set', path: connection('staff', 'disable') }])
+  })
+
+  it('warns in red when the checkbox disables a connection', async () => {
+    renderWithProviders(<IpsecRemoteAccessPage />)
+    await openDrawer('Edit IPsec connection staff')
+    await userEvent.click(screen.getAllByRole('checkbox', { name: 'Disabled' })[0])
+    const alert = screen.getByText(/Its users are disconnected/).closest('[role="alert"]')!
+    expect(alert.getAttribute('style')).toContain('--mantine-color-red-')
+  })
+
   it('adds a connection with a certificate, a user and a pool in one go', async () => {
     renderWithProviders(<IpsecRemoteAccessPage />)
     await openDrawer('Add connection')

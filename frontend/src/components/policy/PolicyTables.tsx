@@ -1,7 +1,10 @@
-import { Anchor, Badge, Button, Text } from '@mantine/core'
+import { Alert, Anchor, Badge } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useRoutingTables } from '../../hooks/useRoutingTables'
+import { asString, child, entriesOf } from '../../lib/configTree'
+import { GLOBAL_OPTIONS_PATH } from '../../lib/firewallGlobalOptions'
 import { keptEntries } from '../../lib/formFields'
 import { ruleTarget, type PolicyRoute } from '../../lib/policyRoutes'
 import { tableLabel, TABLE_STATES } from '../../lib/routingTables'
@@ -9,13 +12,30 @@ import { compareNames } from '../../lib/sortable'
 import { DEFAULT_ROUTES, describePaths, isDefaultRoute } from '../../lib/staticRouteForm'
 import DataTable from '../DataTable'
 import LoadError from '../LoadError'
+import RowAction from '../RowAction'
 import StaticRouteForm from '../routing/StaticRouteForm'
 import Section from '../Section'
+
+/** The interfaces of a type with their VLANs, such as eth1 and eth1.20, and eth1.100.200 for a VLAN in a VLAN. */
+function withVlans(prefix: string, list: unknown): [string, unknown][] {
+  return entriesOf(list).flatMap(([name, iface]) => [
+    [prefix + name, iface] as [string, unknown],
+    ...['vif', 'vif-s', 'vif-c'].flatMap((kind) => withVlans(`${prefix}${name}.`, child(iface, kind))),
+  ])
+}
 
 /** The routing tables that the rules of a policy route point to. */
 export default function PolicyTables({ policy }: { policy: PolicyRoute }) {
   const { family } = policy
   const { loaded, isError, tables, routesOf, stateOf, vrfOf } = useRoutingTables()
+  const { node } = useQueuedConfig('firewall')
+  const interfaces = useQueuedConfig('interfaces')
+  const { isStrict } = node(
+    (firewall) => ({
+      isStrict: asString(child(child(firewall, 'global-options'), family === 'ipv4' ? 'source-validation' : 'ipv6-source-validation')) === 'strict',
+    }),
+    GLOBAL_OPTIONS_PATH,
+  )
   const [adding, setAdding] = useState<string>()
 
   const rules = policy.rules.map((rule) => ({ number: rule.number, table: ruleTarget(rule).table }))
@@ -25,10 +45,23 @@ export default function PolicyTables({ policy }: { policy: PolicyRoute }) {
   if (used.length === 0) return null
   if (!loaded) return isError && <LoadError>Failed to load the routing tables.</LoadError>
 
+  // It can be set for the interface that the answers come back through as well. A route with a next hop but no
+  // interface can leave through any of them.
+  const routes = used.flatMap((number) => keptEntries(routesOf(number, family)))
+  const uplinks = new Set(routes.flatMap(({ nextHops, interfaces: direct }) => [...nextHops.map(({ interface: name }) => name), ...direct.map(({ via }) => via)]))
+  const leavesAnywhere = routes.some(({ nextHops }) => nextHops.some(({ interface: name }) => !name))
+  const isStrictInterface = entriesOf(interfaces.data?.data)
+    .flatMap(([, type]) => withVlans('', type))
+    .some(
+      ([name, iface]) =>
+        (leavesAnywhere || uplinks.has(name)) &&
+        asString(child(child(iface, family === 'ipv4' ? 'ip' : 'ipv6'), 'source-validation')) === 'strict',
+    )
+
   return (
     <Section
       title="Routing tables"
-      help="Where the rules send the traffic. What a table has no route for takes the normal route, as if there was no rule."
+      help="Where the rules send the traffic. A second line or a VPN usually also needs a source NAT rule and a firewall rule."
     >
       <DataTable
         rows={used.map((number) => ({ number }))}
@@ -73,22 +106,15 @@ export default function PolicyTables({ policy }: { policy: PolicyRoute }) {
           !vrfOf(number) && stateOf(number, family) === 'empty' && <Badge color="yellow">No routes</Badge>
         }
         actions={({ number }) => (
-          <Button
-            size="compact-sm"
-            variant="default"
-            aria-label={`Add route to table ${number}`}
-            onClick={() => setAdding(number)}
-          >
-            Add route
-          </Button>
+          <RowAction kind="add" label="Add route to" target={`table ${number}`} onClick={() => setAdding(number)} />
         )}
         empty=""
       />
-      <Text size="xs" c="dimmed" mt="xs">
-        For the internet through a second line or a VPN, its interface usually also needs a source NAT rule, and the
-        firewall has to allow the traffic. A WireGuard peer needs {DEFAULT_ROUTES[family]} as an allowed address. If
-        source validation is strict, the router drops the answers.
-      </Text>
+      {(isStrict || isStrictInterface) && (
+        <Alert color="yellow" py="xs" mt="xs">
+          Source validation is strict, so the router drops the answers that come back through another interface.
+        </Alert>
+      )}
       {adding && (
         <StaticRouteForm
           base={['protocols']}

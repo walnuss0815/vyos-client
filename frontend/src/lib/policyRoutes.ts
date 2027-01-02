@@ -3,6 +3,7 @@ import { asArray, asString, child, childEntries, isFlagPresent } from './configT
 import { parseRules, rulesetPath, type RulesetRef } from './firewallParse'
 import type { RuleFormValues } from './firewallRuleForm'
 import { FIREWALL_FAMILIES, type FirewallFamily, type FirewallRule } from './firewallTypes'
+import { interfacesUnder } from './interfaceParse'
 import { get } from './queuedRows'
 import type { ConfigOp } from './vyosApi'
 
@@ -76,6 +77,14 @@ export function usersOfTable(policy: unknown, table: string): string[] {
     ...users(['route6', 'IPv6 policy route']),
     ...[localRoutes(['local-route', 'IPv4 local route']), localRoutes(['local-route6', 'IPv6 local route'])].flat(),
   ]
+}
+
+/** Whether the interfaces of a policy (`eth1.*` stands for all VLANs of eth1) cover traffic that comes in through
+ * `name`, or through what runs over it. */
+export function policyCovers(patterns: string[], name: string, interfaces: unknown): boolean {
+  const matches = (pattern: string, other: string) =>
+    pattern.endsWith('*') ? other.startsWith(pattern.slice(0, -1)) : pattern === other
+  return interfacesUnder(name, interfaces).some((other) => patterns.some((pattern) => matches(pattern, other)))
 }
 
 export function deletePolicyWarning({ rules }: PolicyRoute): string | undefined {

@@ -1,5 +1,4 @@
-import { Anchor, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
-import { Link } from 'react-router-dom'
+import { Alert, Fieldset, SimpleGrid, Stack } from '@mantine/core'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
 import { useIsSince } from '../../hooks/useIsSince'
 import type { PeerChoices } from '../../hooks/useIpsecPeers'
@@ -8,7 +7,7 @@ import { descriptionError, ipAddressError, numberError } from '../../lib/fieldCh
 import type { IkeGroup } from '../../lib/vpnCryptoForm'
 import { fieldOf, missingError, type FormState } from '../../lib/formFields'
 import { anyPrefixError, peerAddressError } from '../../lib/vpnFields'
-import { blankTunnel, peerPath, type Peer, type PeerTunnel, type RsaValues } from '../../lib/vpnPeerForm'
+import { blankTunnel, PEER_WARNING, peerPath, type Peer, type PeerTunnel, type RsaValues } from '../../lib/vpnPeerForm'
 import CheckField from '../CheckField'
 import EntriesField from '../EntriesField'
 import ListField from '../ListField'
@@ -287,7 +286,7 @@ export function PeerVtiFields({ espGroups, ...form }: PeerFieldsProps) {
           suggestions={interfaces.filter((name) => name.startsWith('vti'))}
           {...field('vtiInterface')}
           error={interfaceError()}
-          hint="The tunnel gets an interface of its own, and routes decide what goes through it."
+          hint="The tunnel gets an interface of its own, and routes decide what goes through it. Add it first under Interfaces > VTI."
         />
         <EspGroupField label="Other ESP group" groups={espGroups} empty="That of the peer" {...field('vtiEspGroup')} />
         <ListField
@@ -303,13 +302,6 @@ export function PeerVtiFields({ espGroups, ...form }: PeerFieldsProps) {
           check={anyPrefixError}
         />
       </SimpleGrid>
-      <Text size="xs" c="dimmed" mt="xs">
-        Add the interface first and give it its addresses under{' '}
-        <Anchor component={Link} to="/interfaces/vti" inherit>
-          Interfaces › VTI
-        </Anchor>
-        .
-      </Text>
     </OptionalFieldset>
   )
 }
@@ -372,7 +364,8 @@ export function PeerOptionFields({ ikeGroups, ppks, ...form }: PeerFieldsProps) 
   )
 }
 
-export function PeerGeneralFields(form: FormState<Peer>) {
+/** `isActive` tells that the peer is on the router and not disabled: disabling it cuts its tunnels. */
+export function PeerGeneralFields({ isActive, ...form }: FormState<Peer> & { isActive?: boolean }) {
   const field = fieldOf(form)
   return (
     <>
@@ -382,6 +375,11 @@ export function PeerGeneralFields(form: FormState<Peer>) {
         error={descriptionError(form.values.description)}
       />
       <CheckField label="Disabled" {...field('disabled')} />
+      {isActive && form.values.disabled && (
+        <Alert color="red" py="xs">
+          {PEER_WARNING}
+        </Alert>
+      )}
     </>
   )
 }

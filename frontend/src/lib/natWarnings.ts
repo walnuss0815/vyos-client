@@ -1,8 +1,8 @@
 import { ipv4ToInt, isInIpv4Network, isIpv4InRange } from './ipv4'
 import { isInIpv6Network } from './ipv6'
 import { natKind } from './natParse'
-import type { NATRuleFormValues } from './natRuleForm'
-import type { NATRuleKind } from './natTypes'
+import { ruleToFormValues, type NATRuleFormValues } from './natRuleForm'
+import type { NATRule, NATRuleKind } from './natTypes'
 
 /** What a rule would do that is hardly meant, although VyOS accepts it.
  * `location` is the address of this app in the browser, and `isOld` whether VyOS
@@ -35,18 +35,60 @@ export function natWarnings(
 
   const isLimited = [source, destination].some((match) => match.address || match.addressGroup || match.networkGroup)
   if (isSource && address && address !== 'masquerade' && !interfaceName.trim() && !isLimited) {
-    warnings.push(
-      'Without an outbound interface, the rule also changes connections within the router: commits can take minutes, and this app can lose its connection to VyOS.',
-    )
+    warnings.push(NO_OUTBOUND)
   }
   if (lockout) warnings.push(lockout)
   return warnings
 }
 
+const NO_OUTBOUND =
+  'Without an outbound interface, the rule also changes connections within the router: commits can take minutes, and this app can lose its connection to VyOS.'
+
 const translates = ({ translationAddress, translationPort, redirectPort, backends }: NATRuleFormValues) =>
   backends.length > 0 || [translationAddress, translationPort, redirectPort].some((value) => value.trim())
 
-const lockoutWarning = (isIpv6: boolean) =>
+/** What a rule of NAT does that can cost the user the access to this app. */
+const LOCKOUTS = ['If you reach this app over', 'Without an outbound interface', 'If you reach this app through this rule', 'This rule keeps the connection']
+
+/** Whether a warning of natWarnings or natQuestions is about lost access. */
+export const isNatLockout = (warning: string) => LOCKOUTS.some((start) => warning.startsWith(start))
+
+/** Whether the rule sends the connection to this app somewhere, or keeps it away from the rules after it. */
+export function carriesApp(kind: NATRuleKind, values: NATRuleFormValues, location: Pick<Location, 'hostname' | 'port'>) {
+  const { isIpv6, side } = natKind(kind)
+  return (
+    side === 'destination' && !values.disabled && (values.exclude || translates(values)) && canCatchApp(isIpv6, values, location)
+  )
+}
+
+/** Whether the external address of a static rule is the one that the user reached this app with. A name in the
+ * address bar can be any of them. */
+export function staticCarriesApp(destinationAddress: string | undefined, location: Pick<Location, 'hostname'>) {
+  const host = location.hostname.replace(/^\[|\]$/g, '')
+  if (host.includes(':')) return false
+  const address = destinationAddress?.trim()
+  return ipv4ToInt(host) === undefined || !address || address === host
+}
+
+/** For what ends or changes a rule that carries the app, such as "delete". */
+export const cutsWarning = (verb: string, exclude: boolean) =>
+  exclude
+    ? `This rule keeps the connection to this app out of the rules after it. If you ${verb} it, a later rule can forward the connection to another host, and you lose access. Use Safe apply for the commit.`
+    : `If you reach this app through this rule, you lose access if you ${verb} it. Use Safe apply for the commit.`
+
+/** What the buttons of a row ask before they queue something. The form asks the
+ * same, see natWarnings. */
+export function natQuestions(kind: NATRuleKind, rule: NATRule, location: Pick<Location, 'hostname' | 'port'>) {
+  const values = ruleToFormValues(rule)
+  const cuts = (verb: string) => (carriesApp(kind, values, location) ? cutsWarning(verb, values.exclude) : undefined)
+  return {
+    disable: cuts('disable'),
+    delete: cuts('delete'),
+    enable: natWarnings(kind, { ...values, disabled: false }, location, false).filter(isNatLockout).join(' ') || undefined,
+  }
+}
+
+export const lockoutWarning = (isIpv6: boolean) =>
   `If you reach this app over ${isIpv6 ? 'IPv6' : 'IPv4'}, the rule can also forward your own connection, and you lose access. Limit it to other addresses or ports, or use Safe apply for the commit.`
 
 /** Versions before 2026.11 write a rule that nftables rejects then. */
@@ -79,8 +121,10 @@ function canCatchApp(
 
   const host = location.hostname.replace(/^\[|\]$/g, '')
   const address = destination.address.trim()
-  const isAddress = isIpv6 ? host.includes(':') : ipv4ToInt(host) !== undefined
-  if (!address || !isAddress) return true
+  const [isIpv4Host, isIpv6Host] = [ipv4ToInt(host) !== undefined, host.includes(':')]
+  // A user who is connected over IPv4 isn't affected by the NAT of IPv6, and the other way around.
+  if ((isIpv6 && isIpv4Host) || (!isIpv6 && isIpv6Host)) return false
+  if (!address || !(isIpv4Host || isIpv6Host)) return true
   const isInNetwork = isIpv6 ? isInIpv6Network : isInIpv4Network
   const [start, end] = address.replace(/^!/, '').split('-')
   const network = start.includes('/') ? start : `${start}/${isIpv6 ? 128 : 32}`

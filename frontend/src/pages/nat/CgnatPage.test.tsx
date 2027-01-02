@@ -66,9 +66,9 @@ it('is switched on with both pools and a rule, if they fit', async () => {
 it('shows what follows from the numbers', async () => {
   renderWithProviders(<CgnatPage />)
   await screen.findByText('256 customers, room for 256')
-  expect(cells('Customers')).toEqual([['home', '100.64.0.0/24', '256']])
-  expect(cells('Public addresses')).toEqual([['ext', '192.0.2.0/29', '1024-65535', '2000 ports', '256 customers']])
-  expect(screen.getByRole('link', { name: 'CGNAT of VPP' })).toHaveAttribute('href', '/system/vpp/cgnat')
+  expect(cells('Customer pools')).toEqual([['home', '100.64.0.0/24', '256']])
+  expect(cells('Public pools')).toEqual([['ext', '192.0.2.0/29', '1024-65535', '2000 ports', '256 customers']])
+  expect(screen.getByRole('button', { name: /^For providers: many customers share/ })).toBeInTheDocument()
 })
 
 it('changes a pool, and says when it gets too small', async () => {
@@ -99,7 +99,7 @@ it('adds customers with a rule of their own', async () => {
   await fill(field('Name'), 'guests')
   await userEvent.type(choice('Addresses of the customers'), '100.65.0.0/28{Enter}')
   await queueDrawer()
-  await openDrawer('Add rule')
+  await openDrawer('Add CGNAT rule')
   expect(field('Rule number')).toHaveValue('20')
   await userEvent.selectOptions(choice('Customers'), 'guests')
   await userEvent.selectOptions(choice('Public addresses'), 'ext')

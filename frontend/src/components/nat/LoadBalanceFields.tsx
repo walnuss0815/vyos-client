@@ -1,5 +1,4 @@
-import { Alert, Anchor, Button, SimpleGrid, Stack, Text } from '@mantine/core'
-import { Link } from 'react-router-dom'
+import { Alert, Button, SimpleGrid, Stack } from '@mantine/core'
 import { useIsSince } from '../../hooks/useIsSince'
 import { ipAddressError, numberError } from '../../lib/fieldChecks'
 import { evenWeights, weightSum } from '../../lib/natRuleForm'
@@ -33,22 +32,16 @@ export default function LoadBalanceFields({ side, backends, hash, onChange, subm
   }
 
   return (
-    <OptionalFieldset legend="Load balancing" empty={backends.length === 0 && hash.length === 0}>
+    <OptionalFieldset
+      legend="Load balancing"
+      help={
+        isSource
+          ? 'Spreads connections over several sender addresses, instead of the translation address.'
+          : 'Spreads connections over several servers, for all protocols. Unlike HAProxy, it also sends connections to a server that has failed.'
+      }
+      empty={backends.length === 0 && hash.length === 0}
+    >
       <Stack gap="xs" align="stretch">
-        <Text size="xs" c="dimmed">
-          {isSource ? (
-            'Spreads connections over several sender addresses, instead of the translation address.'
-          ) : (
-            <>
-              Spreads connections over several servers, instead of the translation address. Unlike{' '}
-              <Anchor component={Link} to="/load-balancing/haproxy" inherit>
-                HAProxy
-              </Anchor>
-              , it works for all protocols and the servers see the address of the client, but a server that fails still
-              gets its share.
-            </>
-          )}
-        </Text>
         <EntriesField
           legend={isSource ? 'Addresses' : 'Servers'}
           entryName={noun}
@@ -106,9 +99,9 @@ export default function LoadBalanceFields({ side, backends, hash, onChange, subm
             options={['source-address', 'destination-address', 'source-port', 'destination-port']}
             value={hash}
             onChange={(value) => onChange({ hash: value })}
-            hint={`Without a choice, each connection gets a random ${noun}. With source-address, a client always gets the same one, for example to stay signed in. ${
-              hash.includes('random') ? 'VyOS ignores the others next to random. ' : ''
-            }Ports need tcp or udp.`}
+            hint={`Without a choice, each connection gets a random one. With source-address, a client always gets the same.${
+              hash.includes('random') ? ' VyOS ignores the others next to random.' : ''
+            }`}
           />
         )}
       </Stack>

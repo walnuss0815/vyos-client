@@ -151,9 +151,8 @@ function SettingsFileFields(form: FormProps) {
     <OptionalFieldset legend="Settings for single users or groups" empty={!inUse}>
       <Stack gap="xs">
         <Text size="xs">
-          They are in files on the router, in the format of ocserv. This app can't create them. Before the commit, there
-          have to be a directory below /config/auth with one file for each user or group, called like it, and another file for
-          everyone without one. VyOS rejects the commit if one of the two is missing.
+          First create these files on the router, in the format of ocserv: a directory below /config/auth with one file
+          for each user or group, and one file for everyone else. VyOS rejects the commit if one is missing.
         </Text>
         <SelectField
           label="Files for"

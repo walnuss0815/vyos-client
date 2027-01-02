@@ -1,5 +1,4 @@
-import { Alert, Anchor, SimpleGrid, Stack, Text } from '@mantine/core'
-import { Link } from 'react-router-dom'
+import { Alert, SimpleGrid, Stack } from '@mantine/core'
 import CheckField from '../../components/CheckField'
 import CheckGroupField from '../../components/CheckGroupField'
 import Fieldset from '../../components/Fieldset'
@@ -95,7 +94,7 @@ const ROUTING: Option[] = [
     label: 'IPv4 source validation',
     empty: 'Not set (disable)',
     options: CHECKS,
-    hint: 'Drops packets with a forged sender. strict: the way back to the sender must lead through the interface that the packet came from. loose: there must be any way back.',
+    hint: 'Drops packets with a forged sender. With strict, the way back must lead through the same interface, with loose there must be any way back.',
   },
   {
     key: 'ipv6SourceValidation',
@@ -177,6 +176,7 @@ export default function GlobalOptionsPage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load firewall configuration.">
+      <GeoipDatabase />
       <SettingsForm<FirewallGlobalOptions>
         target="global firewall"
         saved={saved}
@@ -248,25 +248,18 @@ export default function GlobalOptionsPage() {
                 <Stack gap="xs">
                   {selects(ROUTING)}
                   {[values.sourceValidation, values.ipv6SourceValidation].some((value) => ['strict', 'loose'].includes(value)) && (
-                    <Alert color="yellow" py="xs">
-                      Packets without a matching route back are dropped before all rules. If the router reaches you
-                      another way than you reach it, for example with several uplinks, you can lose access, including
-                      this app. Use Safe apply for the commit.
+                    <Alert color="red" py="xs">
+                      Packets without a matching route back are dropped before all rules. With several uplinks, you can
+                      lose access, including this app. Use Safe apply for the commit.
                     </Alert>
                   )}
                 </Stack>
               </OptionalFieldset>
               <OptionalFieldset
                 legend="Timeouts of idle connections (seconds)"
+                help="For only some connections, see System > Connection Tracking."
                 empty={isUnset(TIMEOUTS.map(({ key }) => key))}
               >
-                <Text size="xs" c="dimmed" mb="xs">
-                  For only some of the connections, see{' '}
-                  <Anchor component={Link} to="/system/conntrack" inherit>
-                    Connection Tracking
-                  </Anchor>
-                  .
-                </Text>
                 <SimpleGrid cols={{ base: 1, xs: 2, md: 3 }} spacing="xs">
                   {TIMEOUTS.map(({ key, label, standard, hint }) => (
                     <TextField
@@ -380,7 +373,7 @@ export default function GlobalOptionsPage() {
                   <CheckField
                     label="Apply IPv4 rules to bridged traffic"
                     {...field('bridgedIpv4')}
-                    hint="Otherwise, the IPv4 rulesets don't see traffic between the ports of a bridge. Use this if the same rules should apply there as between networks. For rules of their own, also by MAC address or VLAN, use the bridge rulesets."
+                    hint="Otherwise, the IPv4 rulesets don't see traffic between the ports of a bridge. For rules by MAC address or VLAN, use the bridge rulesets."
                   />
                   <CheckField
                     label="Apply IPv6 rules to bridged traffic"
@@ -405,9 +398,6 @@ export default function GlobalOptionsPage() {
           )
         }}
       </SettingsForm>
-      <div className="mt-6">
-        <GeoipDatabase />
-      </div>
     </LoadState>
   )
 }

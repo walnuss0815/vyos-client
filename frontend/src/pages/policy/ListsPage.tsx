@@ -26,35 +26,35 @@ const LISTS = [
   {
     node: 'as-path-list',
     kind: 'AS path list',
-    title: 'AS paths',
+    title: 'AS path lists',
     help: 'Matches BGP routes by the networks (autonomous systems) they went through.',
     checkName: noSpaces,
   },
   {
     node: 'community-list',
     kind: 'community list',
-    title: 'Communities',
+    title: 'Community lists',
     help: 'Matches BGP routes by the marks that routers put on them, such as 64512:100.',
     checkName: noSpaces,
   },
   {
     node: 'extcommunity-list',
     kind: 'extended community list',
-    title: 'Extended communities',
+    title: 'Extended community lists',
     help: 'Matches BGP routes by marks with a type, such as the route targets of VPNs.',
     checkName: simpleName,
   },
   {
     node: 'large-community-list',
     kind: 'large community list',
-    title: 'Large communities',
+    title: 'Large community lists',
     help: 'Matches BGP routes by marks with three numbers, such as 64512:1:1.',
     checkName: simpleName,
   },
 ] as const
 
 const ACCESS_LIST_HELP =
-  'Matches routes by their network, not traffic: that is what the firewall is for. Prefix lists are the better choice, and can do the same. VyOS only needs access lists for OSPF (routes from other protocols, import and export lists of an area), distances in RIP, and MPLS.'
+  'They match routes, not traffic. Use prefix lists if you can: only OSPF, RIP and MPLS need access lists for some settings.'
 
 const accessListColumns: Column<AccessListRuleValues & PolicyRule>[] = [
   { label: 'Network', render: ({ source }) => describeEnd(source), mono: true },
@@ -96,6 +96,7 @@ export default function ListsPage() {
         parseRule={parseAccessListRule}
         checkName={accessListNumberError}
         describeNumber={describeNumber}
+        numberBadge={(number) => (isExtendedList(number) ? 'Extended' : 'Standard')}
         RuleForm={AccessListRuleForm}
       />
       <PolicySection

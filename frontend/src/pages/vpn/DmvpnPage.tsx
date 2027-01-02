@@ -1,5 +1,5 @@
-import { Alert, Anchor, Badge, Text } from '@mantine/core'
-import { Link } from 'react-router-dom'
+import { Alert, Badge } from '@mantine/core'
+import { AreaHelp } from '../../components/AreaLayout'
 import CommitProblems from '../../components/CommitProblems'
 import DataTable, { type Column } from '../../components/DataTable'
 import EntryList from '../../components/EntryList'
@@ -84,48 +84,10 @@ export default function DmvpnPage() {
 
   return (
     <>
-      <Text size="sm" mb="md">
-        DMVPN connects many sites with a single tunnel interface on each router. The spokes sign in to a hub, which
-        helps them to find each other. First add a tunnel of the kind GRE without a remote address under{' '}
-        <Anchor component={Link} to="/interfaces/tunnels" inherit>
-          Interfaces › Tunnels
-        </Anchor>
-        , then choose it here and protect it with an IPsec profile. The networks behind the other routers need{' '}
-        <Anchor component={Link} to="/protocols/static" inherit>
-          routes
-        </Anchor>{' '}
-        or a routing protocol.
-      </Text>
+      <AreaHelp text="Connects many sites with one tunnel interface on each router. The spokes sign in to a hub, which helps them find each other." />
 
       <LoadState loaded={loaded} isError={isError} error="Failed to load the DMVPN configuration.">
         <CommitProblems problems={problems} />
-        {kept.length > 0 && otherTunnels.length > 0 && (
-          <Alert color="yellow" py="xs" mb="md">
-            With DMVPN, VyOS only accepts IPv4 addresses with /32 on all tunnel interfaces, also those that have nothing
-            to do with it. It rejects every change to {otherTunnels.map(({ name }) => name).join(', ')}, and may leave{' '}
-            {otherTunnels.length > 1 ? 'them' : 'it'} out after a reboot. Change IPv4 addresses to /32 and add a route
-            to the other side. Tunnels with IPv6 addresses don't go together with DMVPN.
-          </Alert>
-        )}
-        <EntryList
-          title="Tunnels"
-          noun="tunnel"
-          area="DMVPN"
-          rows={tunnels}
-          empty="No tunnels yet. First add a GRE tunnel without a remote address under Interfaces > Tunnels."
-          path={deletePath}
-          columns={columns}
-          badges={(tunnel) =>
-            tunnel.queued !== 'deleted' &&
-            !profileOf(tunnel.name, activeProfiles) && <Badge color="yellow">Not encrypted</Badge>
-          }
-          warning={() =>
-            'The connections to all routers through it are cut. If you reach this app through it, you lose access.'
-          }
-          form={(tunnel, onClose) => (
-            <DmvpnTunnelForm tunnel={tunnel} tunnels={tunnels} interfaces={interfaces} onClose={onClose} />
-          )}
-        />
         {query.isEnabled && (
           <StatusPanel
             title="Known routers"
@@ -143,6 +105,34 @@ export default function DmvpnPage() {
             )}
           </StatusPanel>
         )}
+        {kept.length > 0 && otherTunnels.length > 0 && (
+          <Alert color="yellow" py="xs" mb="md">
+            VyOS rejects every change to {otherTunnels.map(({ name }) => name).join(', ')} and can leave{' '}
+            {otherTunnels.length > 1 ? 'them' : 'it'} out after a reboot, because DMVPN needs /32 on all tunnel
+            interfaces. Change their IPv4 addresses to /32 and add a route to the other side. Tunnels with IPv6
+            addresses don't work with DMVPN.
+          </Alert>
+        )}
+        <EntryList
+          title="Tunnels"
+          help="The networks behind the other routers need routes or a routing protocol."
+          noun="tunnel"
+          area="DMVPN"
+          rows={tunnels}
+          empty="No tunnels yet. First add a GRE tunnel without a remote address under Interfaces > Tunnels."
+          path={deletePath}
+          columns={columns}
+          badges={(tunnel) =>
+            tunnel.queued !== 'deleted' &&
+            !profileOf(tunnel.name, activeProfiles) && <Badge color="yellow">Not encrypted</Badge>
+          }
+          warning={() =>
+            'The connections to all routers through it are cut. If you reach this app through it, you lose access.'
+          }
+          form={(tunnel, onClose) => (
+            <DmvpnTunnelForm tunnel={tunnel} tunnels={tunnels} interfaces={interfaces} onClose={onClose} />
+          )}
+        />
         <EntryList
           title="IPsec profiles"
           help="They encrypt DMVPN tunnels. All routers of a network need the same secret and matching groups."

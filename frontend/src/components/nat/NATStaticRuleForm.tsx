@@ -8,6 +8,7 @@ import {
   type NATStaticFormValues,
 } from '../../lib/natStaticForm'
 import type { NATStaticRule } from '../../lib/natTypes'
+import { cutsWarning, staticCarriesApp } from '../../lib/natWarnings'
 import type { Queued } from '../../lib/queuedRows'
 import { nextRuleNumber, ruleNumberError } from '../../lib/ruleNumbers'
 import { queueChanges } from '../../store/pendingChanges'
@@ -30,6 +31,11 @@ export default function NATStaticRuleForm({ rule, rules, onClose }: NATStaticRul
 
   const number = ruleNumber.trim()
   const ops = staticFormToOps(number, rule, values)
+  // Taking the rule away from the external address that the user reached this app with cuts that way.
+  const leaves =
+    rule &&
+    staticCarriesApp(rule.destinationAddress, window.location) &&
+    !staticCarriesApp(values.destinationAddress, window.location)
 
   function update<K extends keyof NATStaticFormValues>(key: K, value: NATStaticFormValues[K]) {
     setValues((v) => ({ ...v, [key]: value }))
@@ -47,6 +53,8 @@ export default function NATStaticRuleForm({ rule, rules, onClose }: NATStaticRul
     <FormDrawer
       title={rule ? `Edit static NAT rule ${number}` : 'Add static NAT rule'}
       dirty={ops.length > 0}
+      warning={leaves && cutsWarning('change', false)}
+      danger
       numbered
       onSubmit={queue}
       onClose={onClose}

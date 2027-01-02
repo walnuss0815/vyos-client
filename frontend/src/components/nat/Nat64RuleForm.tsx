@@ -1,14 +1,16 @@
-import { Anchor, Fieldset, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Alert, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useInterfaces } from '../../hooks/useInterfaces'
 import { useIsSince } from '../../hooks/useIsSince'
 import { descriptionError, ipv4Error, numberError } from '../../lib/fieldChecks'
 import { fieldOf } from '../../lib/formFields'
+import { hasFailed } from '../../lib/queryState'
 import {
   blankNat64Pool,
   blankNat64Rule,
   FREE_PORTS,
+  isLockoutWarning,
+  isSamePrefix,
   nat64PrefixError,
   nat64RuleToOps,
   nat64Warnings,
@@ -25,6 +27,7 @@ import CheckField from '../CheckField'
 import CheckGroupField from '../CheckGroupField'
 import EntriesField from '../EntriesField'
 import EntryNameField from '../EntryNameField'
+import Fieldset from '../Fieldset'
 import FormDrawer from '../FormDrawer'
 import OptionalFieldset from '../OptionalFieldset'
 import SuggestField from '../SuggestField'
@@ -44,7 +47,10 @@ interface Nat64RuleFormProps {
 export default function Nat64RuleForm({ rule, rules, onClose }: Nat64RuleFormProps) {
   const [ruleNumber, setRuleNumber] = useState(rule?.number ?? nextRuleNumber(rules))
   const [values, setValues] = useState<Nat64Values>(rule ?? blankNat64Rule)
-  const ownAddresses = (useInterfaces().data ?? []).flatMap(({ addresses }) => addresses.map(({ address }) => address))
+  const interfaces = useInterfaces()
+  const ownAddresses = hasFailed(interfaces)
+    ? undefined
+    : (interfaces.data ?? []).flatMap(({ addresses }) => addresses.map(({ address }) => address))
 
   const number = ruleNumber.trim()
   const ops = nat64RuleToOps(number, rule, values)
@@ -64,6 +70,7 @@ export default function Nat64RuleForm({ rule, rules, onClose }: Nat64RuleFormPro
       title={rule ? `Edit NAT64 rule ${number}` : 'Add NAT64 rule'}
       dirty={ops.length > 0 && JSON.stringify(values) !== JSON.stringify(rule ?? blankNat64Rule())}
       warning={warnings.length > 0 && warnings.map((warning) => <div key={warning}>{warning}</div>)}
+      danger={warnings.some(isLockoutWarning)}
       numbered
       onSubmit={queue}
       onClose={onClose}
@@ -93,19 +100,21 @@ export default function Nat64RuleForm({ rule, rules, onClose }: Nat64RuleFormPro
                   suggestions={[WELL_KNOWN_PREFIX]}
                   {...field('prefix')}
                   error={(submitted || values.prefix.trim()) && nat64PrefixError(values.prefix)}
-                  hint={`IPv6 addresses that stand for IPv4 addresses: the last 32 bits are the IPv4 address. ${WELL_KNOWN_PREFIX} is reserved for this. With a prefix of your own, others on the internet can use the translation too.`}
+                  hint={`IPv6 addresses that stand for IPv4 addresses. ${WELL_KNOWN_PREFIX} is reserved for this.`}
                 />
               </SimpleGrid>
               <CheckField label="Disable this rule" {...field('disabled')} />
             </Stack>
           </Fieldset>
 
-          <Text size="xs" c="dimmed">
-            A pool has the IPv4 addresses and ports that the devices share as their sender. Without one, the router uses
-            its own address with the ports {FREE_PORTS}, also if the address changes: that is right for most.
-          </Text>
+          {values.prefix.trim() && !isSamePrefix(values.prefix, WELL_KNOWN_PREFIX) && (
+            <Alert color="yellow" py="xs">
+              With a prefix of your own, others on the internet can use the translation too.
+            </Alert>
+          )}
           <EntriesField
             legend="IPv4 pools"
+            help="Addresses and ports that the devices share as their sender. Without a pool, the router uses its own address, which is right for most."
             entryName="pool"
             entries={values.pools}
             onChange={field('pools').onChange}
@@ -122,22 +131,18 @@ export default function Nat64RuleForm({ rule, rules, onClose }: Nat64RuleFormPro
             )}
           </EntriesField>
 
-          <OptionalFieldset legend="Only marked traffic" empty={values.mark === ''}>
+          <OptionalFieldset
+            legend="Only marked traffic"
+            help="Translates only traffic with this mark, which a rule under Policy Routes can set. Needs a pool."
+            empty={values.mark === ''}
+          >
             <TextField
               label="Mark"
               inputMode="numeric"
               placeholder="any"
               {...field('mark')}
               error={numberError(values.mark, 1, 2147483647)}
-              hint="Translates only traffic that has this mark. Needs a pool."
             />
-            <Text size="xs" c="dimmed" mt={4}>
-              A rule under{' '}
-              <Anchor component={Link} to="/policy/routes" inherit>
-                Policy Routes
-              </Anchor>{' '}
-              can set it, for example for a single network.
-            </Text>
           </OptionalFieldset>
         </Stack>
       )}

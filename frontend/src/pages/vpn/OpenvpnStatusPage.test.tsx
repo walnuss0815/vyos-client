@@ -52,11 +52,13 @@ it('shows the tunnels and who is connected, and leads to their settings', async 
   expect(cellsOf(clients)).toEqual([
     ['alice', 'vtun0', '10.8.0.2', '192.0.2.7:56302since 2026-12-28 23:57:04', '↓ Received 2.2 KB ↑ Sent 2.1 KB'],
   ])
-  expect(screen.getByRole('link', { name: 'Interfaces and clients' })).toHaveAttribute('href', '/interfaces/openvpn')
+  expect(screen.getByRole('link', { name: 'vtun0' })).toHaveAttribute('href', '/interfaces/openvpn')
+  expect(screen.getAllByRole('button', { name: 'Refresh' })).toHaveLength(1)
 })
 
 it('says when there is no interface', async () => {
   load({})
   renderWithProviders(<OpenvpnStatusPage />)
-  expect(await screen.findByText(/No OpenVPN interfaces on this router/)).toBeInTheDocument()
+  expect(await screen.findByText('No OpenVPN interfaces yet.')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Add OpenVPN interface' })).toHaveAttribute('href', '/interfaces/openvpn')
 })
