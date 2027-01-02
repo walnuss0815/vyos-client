@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.2.1](https://github.com/walnuss0815/vyos-client/compare/v3.2.0...v3.2.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **deps:** update go dependencies ([19e8eb2](https://github.com/walnuss0815/vyos-client/commit/19e8eb2d50af71b71541b4c70a29a6d3ecd6a99d))
+
+
+### Documentation
+
+* update the Dashboard screenshot ([4f243fe](https://github.com/walnuss0815/vyos-client/commit/4f243fe62b398561b70b8eb702136fd3f36f5722))
+
 ## [3.2.0](https://github.com/walnuss0815/vyos-client/compare/v3.1.0...v3.2.0) (2027-01-02)
 
 
