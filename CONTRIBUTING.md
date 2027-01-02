@@ -43,8 +43,9 @@ changelog grouped by category. Merging that PR creates the git tag, the
 GitHub Release and the `CHANGELOG.md` entry, and the amd64 container
 image is built and pushed to GHCR with that version.
 
-The release PR is opened with the workflow token, so CI does not run
-on it. It only changes `CHANGELOG.md`, `.release-please-manifest.json` and
+The release PR is opened with the workflow token, so CI waits until you
+click **Approve workflows to run** in it, and again after each update of
+it. It only changes `CHANGELOG.md`, `.release-please-manifest.json` and
 the version of the image in `docs/get-started.md` and in
 `host-networking.txt` and `bridge-networking.txt` in
 `deploy/container-config-examples/`, and `main` gets CI after the merge.
@@ -56,6 +57,26 @@ current — npm (`frontend/`, and `e2e/tests/`'s separate project), Go
 modules, GitHub Actions, and Docker base images — grouped into one PR per
 update type. Minor/patch/digest updates auto-merge once CI passes; major
 updates always get opened as a regular PR for manual review.
+
+## Versions of VyOS Stream
+
+Routers on VyOS Stream can ask `vyos-stream/version.json` on `main` for
+updates (see [docs/get-started.md](docs/get-started.md#updates-of-vyos)).
+They store its address, so never move the file, and don't edit it by hand:
+some versions of VyOS run text from it as root (https://vyos.dev/T8497).
+
+`.github/workflows/vyos-stream.yml` runs `vyos-stream/update.mjs` every day
+and opens one pull request if something has changed, or updates the open one.
+
+- It is opened with the workflow token, so its checks wait: click **Approve
+  workflows to run** in the pull request, and again after each update of it.
+- Before you merge, compare the versions with https://vyos.net/get/stream/.
+  The first one is what routers offer as an update.
+- If you close it without merging, the next run opens a new one.
+- If the job fails, nothing was changed. Its log says what was unexpected,
+  such as a new form of the version names. Adapt `vyos-stream/update.mjs` then.
+
+`node --test 'vyos-stream/*.test.mjs'` runs the tests.
 
 ## Guidelines
 

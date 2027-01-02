@@ -1,0 +1,32 @@
+[
+  {
+    "url": "https://community-downloads.vyos.dev/stream/2026.11/vyos-2026.11-generic-amd64.iso",
+    "version": "2026.11",
+    "timestamp": "2026-11-30T11:03:12Z"
+  },
+  {
+    "url": "https://community-downloads.vyos.dev/stream/2026.03/vyos-2026.03-generic-amd64.iso",
+    "version": "2026.03",
+    "timestamp": "2026-03-19T17:46:26Z"
+  },
+  {
+    "url": "https://community-downloads.vyos.dev/stream/2026.02/vyos-2026.02-generic-amd64.iso",
+    "version": "2026.02",
+    "timestamp": "2026-02-12T19:31:47Z"
+  },
+  {
+    "url": "https://community-downloads.vyos.dev/stream/2025.11/vyos-2025.11-generic-amd64.iso",
+    "version": "2025.11",
+    "timestamp": "2025-11-12T15:56:53Z"
+  },
+  {
+    "url": "https://community-downloads.vyos.dev/stream/1.5-stream-2025-Q2/vyos-1.5-stream-2025-Q2-generic-amd64.iso",
+    "version": "1.5-stream-2025-Q2",
+    "timestamp": "2025-07-10T17:31:21Z"
+  },
+  {
+    "url": "https://community-downloads.vyos.dev/stream/1.5-stream-2025-Q1/vyos-1.5-stream-2025-Q1-generic-amd64.iso",
+    "version": "1.5-stream-2025-Q1",
+    "timestamp": "2025-02-13T18:57:54Z"
+  }
+]
