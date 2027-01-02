@@ -138,6 +138,7 @@ type Server struct {
 // middleware applied.
 func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
+	start := newAppStart()
 
 	// Unauthenticated.
 	mux.HandleFunc("POST /api/auth/login", s.handleLogin)
@@ -165,10 +166,14 @@ func (s *Server) Routes() http.Handler {
 	rateLimited := func(h http.HandlerFunc) http.Handler {
 		return authed(s.commitRateLimited(withChangeTimeout(h)))
 	}
-	// For what must not run twice if the browser sends the request again. The
-	// repeat doesn't count for the limit.
+	// For what must not run twice if the browser sends the request again, not even
+	// after a restart of the app.
+	once := func(h http.HandlerFunc) http.Handler {
+		return authed(start.refuseOlder(s.once(h)))
+	}
+	// The repeat doesn't count for the limit.
 	onceLimited := func(h http.HandlerFunc) http.Handler {
-		return authed(s.once(s.commitRateLimited(withChangeTimeout(h))))
+		return once(s.commitRateLimited(withChangeTimeout(h)))
 	}
 
 	mux.Handle("POST /api/auth/logout", authed(s.handleLogout))
@@ -179,8 +184,8 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /api/config/options", authed(s.handleConfigOptions))
 	mux.Handle("POST /api/config/reveal", authed(s.handleReveal))
 	mux.Handle("POST /api/config/commit", onceLimited(s.handleCommit))
-	mux.Handle("POST /api/config/commit/confirm", authed(s.once(withChangeTimeout(s.handleCommitConfirm))))
-	mux.Handle("POST /api/config/save", authed(s.once(s.handleSave)))
+	mux.Handle("POST /api/config/commit/confirm", once(withChangeTimeout(s.handleCommitConfirm)))
+	mux.Handle("POST /api/config/save", once(s.handleSave))
 	mux.Handle("POST /api/config/rollback", onceLimited(s.handleRollback))
 	mux.Handle("POST /api/config/import", onceLimited(s.handleImportConfig))
 	mux.Handle("POST /api/config/backup", authed(s.handleBackup))
@@ -193,11 +198,11 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /api/system/sensors", authed(s.handleSensors))
 	mux.Handle("GET /api/system/disks", authed(s.handleDisks))
 	mux.Handle("GET /api/system/connections", authed(s.handleConnections))
-	mux.Handle("POST /api/system/reboot", authed(s.once(s.handleReboot)))
-	mux.Handle("POST /api/system/poweroff", authed(s.once(s.handlePoweroff)))
+	mux.Handle("POST /api/system/reboot", once(s.handleReboot))
+	mux.Handle("POST /api/system/poweroff", once(s.handlePoweroff))
 
 	mux.Handle("GET /api/system/images", authed(s.handleSystemImages))
-	mux.Handle("POST /api/system/images", authed(s.once(s.handleAddSystemImage)))
+	mux.Handle("POST /api/system/images", once(s.handleAddSystemImage))
 	mux.Handle("DELETE /api/system/images", authed(s.handleDeleteSystemImage))
 	mux.Handle("PUT /api/system/images/default", authed(s.handleSetDefaultSystemImage))
 	mux.Handle("GET /api/system/images/changes", authed(s.handleSystemImageChanges))
@@ -293,7 +298,7 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /api/vpn/dmvpn/peers", authed(s.handleDMVPNPeers))
 	mux.Handle("GET /api/vpn/users/{server}", authed(s.handleVPNUsers))
 
-	return requestLogger(s.Logger)(withReadTimeout(mux))
+	return requestLogger(s.Logger)(start.announce(withReadTimeout(mux)))
 }
 
 // commitRateLimited wraps h with s.CommitLimiter, keyed by the

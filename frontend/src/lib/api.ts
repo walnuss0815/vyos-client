@@ -20,6 +20,10 @@ const CSRF_HEADER_NAME = 'X-CSRF-Token'
 // each ID, see backend/internal/api/once.go.
 const REQUEST_ID_HEADER = 'Idempotency-Key'
 const PAGE_USER_HEADER = 'X-Page-User'
+// Each answer has the ID of the app's current start. A restart forgets the IDs of requests, so the backend refuses
+// a change from before it, see backend/internal/api/app_start.go.
+const APP_START_HEADER = 'X-App-Start'
+let appStart: string | null = null
 
 // Paths where a 401 means "wrong credentials" (login) or "not logged
 // in yet, expected on first load" (the initial session probe) rather
@@ -94,6 +98,8 @@ export class ApiError extends Error {
   otpRequired = false
   /** Nothing was done, because somebody else has signed in with this browser. */
   otherUser = false
+  /** Nothing was done now, because the app has restarted since this was sent. It can have been done before. */
+  restarted = false
 
   constructor(status: number, message: string, undo?: PendingUndo) {
     super(message)
@@ -127,7 +133,7 @@ function buildUrl(path: string, query?: Record<string, string | undefined>): str
   return qs ? `${path}?${qs}` : path
 }
 
-export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+export async function apiRequest<T>(path: string, options: RequestOptions = {}, isRetry = false): Promise<T> {
   const method = options.method ?? (options.body ? 'POST' : 'GET')
   const headers: Record<string, string> = {}
   const pageUser = SESSION_PATHS.includes(path) ? null : pageUserGetter()
@@ -140,6 +146,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     const csrf = readCookie(CSRF_COOKIE_NAME)
     if (csrf) headers[CSRF_HEADER_NAME] = csrf
     headers[REQUEST_ID_HEADER] = randomHex(16)
+    if (appStart) headers[APP_START_HEADER] = appStart
   }
 
   // Captured before the request goes out, not when its response comes
@@ -148,6 +155,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   // complete first and start a new session generation while this one
   // is still in flight.
   const requestGeneration = sessionGenerationGetter()
+  const sentAt = Date.now()
 
   const response = await fetch(buildUrl(path, options.query), {
     method,
@@ -156,6 +164,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     signal: options.signal,
   })
+
+  appStart = response.headers.get(APP_START_HEADER) ?? appStart
 
   if (response.status === 204) {
     return undefined as T
@@ -168,6 +178,12 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const age = Number(response.headers.get('age'))
   if (age > 0 && payload?.confirmSeconds) payload.confirmSeconds = Math.max(0, payload.confirmSeconds - age)
   if (age > 0 && payload?.undo) payload.undo.seconds = Math.max(0, payload.undo.seconds - age)
+
+  // Sent after the restart, so it has never run: the page only hadn't noticed the restart. Both are durations, because
+  // the clocks of router and browser can differ.
+  if (payload?.restarted && !isRetry && Date.now() - sentAt < payload.restarted.secondsAgo * 1000) {
+    return apiRequest(path, options, true)
+  }
 
   if (!response.ok) {
     const message =
@@ -182,6 +198,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     error.fromProxy = payload === undefined && [502, 503, 504].includes(response.status)
     error.otpRequired = payload?.otpRequired === true
     error.otherUser = payload?.otherUser === true
+    error.restarted = payload?.restarted !== undefined
     if (error.otherUser) otherUserHandler?.(requestGeneration)
     throw error
   }
@@ -210,9 +227,9 @@ export function requestErrorText(error: unknown): string {
   return error instanceof ApiError ? error.message : "The app doesn't answer. Check your connection, then try again."
 }
 
-/** Whether the app didn't answer, so nobody knows what became of the request. */
+/** Whether the app didn't answer, or has restarted before it did, so nobody knows what became of the request. */
 export function isLostAnswer(error: unknown): boolean {
-  return !(error instanceof ApiError) || error.fromProxy
+  return !(error instanceof ApiError) || error.fromProxy || error.restarted
 }
 
 /** Whether a change that failed like this can still be active on the router:
