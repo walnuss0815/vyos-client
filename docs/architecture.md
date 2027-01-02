@@ -1440,7 +1440,8 @@ in both, and a changed one shows as removed and added.
 
 System > Images (`frontend/src/components/system/VyosUpdate.tsx`) has five steps: check, prepare,
 install, restart and result. The step follows from `GET /api/system/images`, so it is the same after a
-reload and in another browser. Only the restart is remembered by the browser.
+reload and in another browser. Only the restart is remembered by the browser. If no image is running, as on a
+live system, the page says at the top that it can't be updated, and only offers the check.
 
 - **Prepare** asks `changes` for the running image, which tells whether the configuration is saved.
   If `reboot-on-upgrade-failure` isn't set, it is offered with 10 minutes, and committed and saved before the
@@ -1471,7 +1472,7 @@ reload and in another browser. Only the restart is remembered by the browser.
   restart, and is no failure.
 
 The specs of `e2e/` run from the live ISO, where VyOS can't install an image. They cover the
-check, the preparation and the refusal. Try the rest with `e2e/dev-vm.sh start --installed`.
+check, and that the page offers no install there. Try the rest with `e2e/dev-vm.sh start --installed`.
 
 The mock router installs any address in a few seconds. With `unsigned`, `missing` or
 `wrong-signature` in the name of the file, it does what VyOS does then.

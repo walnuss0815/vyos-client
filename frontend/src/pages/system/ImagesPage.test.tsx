@@ -48,6 +48,25 @@ describe('ImagesPage (System)', () => {
     expect(await screen.findByText('Failed to load system images.')).toBeInTheDocument()
   })
 
+  it('says on a live system at once that it cannot be updated', async () => {
+    images = []
+    server.use(
+      http.get('/api/config/tree', () => HttpResponse.json({ data: { 'update-check': { url: 'https://example.com/v.json' } } })),
+      http.post('/api/system/images/check-update', () =>
+        HttpResponse.json({ installed: '1.5', offered: '1.6', url: 'https://example.com/1.6.iso' }),
+      ),
+    )
+    renderWithProviders(<ImagesPage />)
+    expect(await screen.findByText(/A live system can't be updated/)).toBeInTheDocument()
+    expect(screen.queryByText(/Step \d of 5/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Install image' })).not.toBeInTheDocument()
+
+    // What VyOS offers is still good to know.
+    await userEvent.click(await screen.findByRole('button', { name: 'Check for updates' }))
+    expect(await screen.findByText('VyOS offers version 1.6')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Install this version' })).not.toBeInTheDocument()
+  })
+
   // It used to queue `set system image default-boot`, which is no
   // configuration path: VyOS rejected the whole commit.
   it('sets the default boot image at once, and then asks for a reboot', async () => {

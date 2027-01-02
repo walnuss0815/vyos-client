@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge } from '@mantine/core'
+import { Alert, Anchor, Badge, Code, Stack } from '@mantine/core'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -9,6 +9,7 @@ import RowAction from '../../components/RowAction'
 import Section from '../../components/Section'
 import SetDefaultImage from '../../components/system/SetDefaultImage'
 import SystemUpdates from '../../components/system/SystemUpdates'
+import UpdateCheck from '../../components/system/UpdateCheck'
 import VyosUpdate from '../../components/system/VyosUpdate'
 import { useSystemImages } from '../../hooks/useSystemImages'
 import { deleteSystemImage, type SystemImage } from '../../lib/vyosApi'
@@ -36,7 +37,18 @@ export default function ImagesPage() {
   const installed = data?.install?.result
   const verified = installed?.signatureValid ? installed.name : undefined
 
-  const update = (
+  const isLive = data !== undefined && !running && !isInstalling && restart === null
+  const update = isLive ? (
+    <Section title="Update VyOS">
+      <Stack gap="sm" className="max-w-form">
+        <Alert color="yellow" title="A live system can't be updated">
+          VyOS doesn't say which image is running, as on a router that was started from the installation medium. Install
+          it to a disk first, with the command <Code>install image</Code> on its console.
+        </Alert>
+        <UpdateCheck />
+      </Stack>
+    </Section>
+  ) : (
     <VyosUpdate
       images={images}
       install={data?.install ?? null}
