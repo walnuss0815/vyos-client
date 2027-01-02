@@ -7,6 +7,7 @@ import { reorderRuleOps } from './firewallRuleForm'
 import { parseVrfs, vrfPath } from './interfaceParse'
 import { natRulePath, parseNATConfig } from './natParse'
 import { applyChanges, changesAt, changesBelow, changesDeleting, queuedConfig, queuedRows } from './queuedRows'
+import { newRuleNumbers, renumberOps } from './ruleOrder'
 import { dhcpReservationPath, parseDhcpNetworks } from './serviceDhcpServerForm'
 import { mdnsRepeaterPath, parseMdnsRepeaterConfig } from './serviceMdnsParse'
 import type { ConfigOp } from './vyosApi'
@@ -95,6 +96,31 @@ describe('queuedRows', () => {
     const tree = structuredClone(VRFS)
     vrfs(action(set(vrfPath('red', 'table'), '1'), del(vrfPath('mgmt'))), tree)
     expect(tree).toEqual(VRFS)
+  })
+
+  it('reads the same again after rows that are deleted were shown', () => {
+    const config = queuedConfig({ root: ['vrf'], tree: VRFS, changes: action(del(vrfPath('mgmt'))) })
+    const names = () => config.node((tree) => ({ names: parseVrfs(tree).map(({ name }) => name) }), ['vrf']).names
+    expect(names()).toEqual(['red'])
+    expect(config.rows(parseVrfs, ({ name }) => vrfPath(name))).toHaveLength(2)
+    expect(names()).toEqual(['red'])
+  })
+
+  // It took 20 seconds when each change copied the whole list.
+  it('copes with new numbers for 2,000 rules', () => {
+    const rule = Object.fromEntries(Array.from({ length: 2000 }, (_, i) => [String(i + 1), { protocol: 'tcp', log: {} }]))
+    const rules = Object.entries(rule).map(([number, raw]) => ({ number, raw }))
+    const changes = action(...renumberOps(['nat', 'source', 'rule'], newRuleNumbers(rules, 10, 10)))
+    const start = performance.now()
+    const rows = queuedRows({
+      root: ['nat'],
+      tree: { source: { rule } },
+      changes,
+      parse: (nat) => parseNATConfig(nat).sourceRules,
+      path: ({ number }) => natRulePath('source', number),
+    })
+    expect(performance.now() - start).toBeLessThan(4000)
+    expect(rows).toHaveLength(3800)
   })
 
   describe('values', () => {

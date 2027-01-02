@@ -40,10 +40,11 @@ export function queuedRows<T>({ parse, path, ...options }: QueuedRowsOptions<T>)
 export function queuedConfig({ root, tree, changes }: QueuedConfigOptions) {
   const ops = changes.map((c) => c.op).filter((op) => op.path[0] === root[0])
   const committed = root.reduceRight<unknown>((node, key) => ({ [key]: node }), tree)
-  const after = ops.reduce(applyOp, committed)
-  const masked = ops
-    .map((op) => (op.value ? { ...op, value: maskValue(op.path, op.value) } : op))
-    .reduce(applyOp, committed)
+  const after = applyOps(committed, ops)
+  const masked = applyOps(
+    committed,
+    ops.map((op) => (op.value ? { ...op, value: maskValue(op.path, op.value) } : op)),
+  )
 
   const statusOf = (path: string[]) => statusBetween(get(committed, path), get(after, path))
 
@@ -60,8 +61,9 @@ export function queuedConfig({ root, tree, changes }: QueuedConfigOptions) {
      */
     rows<T>(parse: QueuedRowsOptions<T>['parse'], path: QueuedRowsOptions<T>['path']): Queued<T>[] {
       let shown = masked
+      const copies: Copies = new Set()
       for (const row of parse(tree)) {
-        if (statusOf(path(row)) === 'deleted') shown = update(shown, path(row), () => get(committed, path(row)))
+        if (statusOf(path(row)) === 'deleted') shown = update(shown, path(row), () => get(committed, path(row)), copies)
       }
       return parse(get(shown, root)).map((row) => withStatus(row, path(row)))
     },
@@ -80,7 +82,10 @@ export function queuedConfig({ root, tree, changes }: QueuedConfigOptions) {
  * change touches stay the same objects. Contains queued secrets: mask the
  * values before showing them. */
 export function applyChanges(tree: unknown, changes: PendingChange[]): unknown {
-  return changes.map((c) => c.op).reduce(applyOp, tree)
+  return applyOps(
+    tree,
+    changes.map((c) => c.op),
+  )
 }
 
 /** What the queue does to a node. */
@@ -132,25 +137,48 @@ export function startsWith(path: string[], prefix: string[]): boolean {
   return prefix.every((key, i) => path[i] === key)
 }
 
-export function applyOp(tree: unknown, { op, path, value, additive }: ConfigOp): unknown {
+/** The objects that a pass has made itself, and so may change. Copying a list
+ * of rules again for each change of them takes seconds. */
+type Copies = Set<unknown>
+
+/** A copy of `tree` with the changes of `ops`. What they don't touch stays the
+ * same objects. */
+export function applyOps(tree: unknown, ops: ConfigOp[]): unknown {
+  const copies: Copies = new Set()
+  return ops.reduce((node, op) => applyTo(node, op, copies), tree)
+}
+
+export const applyOp = (tree: unknown, op: ConfigOp) => applyOps(tree, [op])
+
+function applyTo(tree: unknown, { op, path, value, additive }: ConfigOp, copies: Copies): unknown {
   if (op === 'comment') return tree
   if (op === 'set') {
-    return update(tree, path, (node) => {
-      if (value === undefined) return node ?? {}
-      // A name given as the value: `set vrf name red`.
-      if (isRecord(node)) return { ...node, [value]: get(node, [value]) ?? {} }
-      if (!additive && !Array.isArray(node)) return value
-      const values = asArray(node)
-      return values.includes(value) ? node : [...values, value]
-    })
+    return update(
+      tree,
+      path,
+      (node) => {
+        if (value === undefined) return node ?? {}
+        // A name given as the value: `set vrf name red`.
+        if (isRecord(node)) return update(node, [value], (named) => named ?? {}, copies)
+        if (!additive && !Array.isArray(node)) return value
+        const values = asArray(node)
+        return values.includes(value) ? node : [...values, value]
+      },
+      copies,
+    )
   }
   if (get(tree, path) === undefined) return tree
-  return update(tree, path, (node) => {
-    if (value === undefined) return undefined
-    if (isRecord(node)) return without(node, value)
-    const values = asArray(node).filter((v) => v !== value)
-    return values.length > 0 ? values : undefined
-  })
+  return update(
+    tree,
+    path,
+    (node) => {
+      if (value === undefined) return undefined
+      if (isRecord(node)) return update(node, [value], () => undefined, copies)
+      const values = asArray(node).filter((v) => v !== value)
+      return values.length > 0 ? values : undefined
+    },
+    copies,
+  )
 }
 
 // Names are chosen by the user, so `constructor` must not find Object's.
@@ -163,17 +191,18 @@ export function get(tree: unknown, path: string[]): unknown {
   return node
 }
 
-/** A copy of `tree` with another node at `path`, or none for undefined. */
-function update(tree: unknown, path: string[], change: (node: unknown) => unknown): unknown {
+/** `tree` with another node at `path`, or none for undefined. Changes the nodes
+ * in `copies`, and copies the others on the way there. */
+function update(tree: unknown, path: string[], change: (node: unknown) => unknown, copies: Copies): unknown {
   if (path.length === 0) return change(tree)
   const [key, ...rest] = path
-  const parent = isRecord(tree) ? tree : {}
-  const node = update(get(parent, [key]), rest, change)
-  return node === undefined ? without(parent, key) : { ...parent, [key]: node }
-}
-
-function without(node: Record<string, unknown>, key: string): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(node).filter(([k]) => k !== key))
+  const parent = copies.has(tree) ? (tree as Record<string, unknown>) : { ...(isRecord(tree) ? tree : {}) }
+  copies.add(parent)
+  const node = update(get(parent, [key]), rest, change, copies)
+  if (node === undefined) delete parent[key]
+  // Not `parent[key] = node`, which does something else for `__proto__`.
+  else Object.defineProperty(parent, key, { value: node, writable: true, enumerable: true, configurable: true })
+  return parent
 }
 
 // VyOS returns a list with one value like a single value.
