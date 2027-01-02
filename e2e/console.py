@@ -245,8 +245,9 @@ def cmd(path, command):
         # one, and the split marker tells it from the output.
         # The terminal drops what is typed while a shell starts, so the line is
         # repeated until it is answered.
-        c.send("bash --noediting --norc\r")
+        # Before sending: an interrupt in between would leave the shell open.
         shell = True
+        c.send("bash --noediting --norc\r")
         attempts = iter(range(1000))
         c.expect(
             rf"__READY_{tag}_\d+\r?\n",
