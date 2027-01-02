@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { asString } from '../lib/configTree'
 import { queuedConfig } from '../lib/queuedRows'
 import { getConfigTree } from '../lib/vyosApi'
@@ -34,27 +34,32 @@ const UNKNOWN = {
 /**
  * What this router does when a commit-confirm window runs out, as the full
  * text and a one-line version. `failed` and `stop` are the text and the button
- * for a change that failed. Undefined until its setting has been read.
+ * for a change that failed. Undefined until its setting has been read, but never
+ * while a window is open.
  *
  * VyOS goes by the setting as it is after the change that has to be
  * confirmed: a commit that switches it already follows the new value, and
  * for an import, a restore or a rollback it depends on the file. So it is read again
  * when a window opens. Before that, `kind` says what the window would be for.
+ * Until the answer arrives, which takes until the undo if the change has cut off
+ * the browser, the setting from before the change counts.
  */
 export function useUndoNotice(kind: ConfirmWindow['kind'] = 'commit') {
   const open = useConfirmWindowStore((s) => s.window)
   const queue = usePendingChangesStore((s) => s.changes)
   const unsaved = useUnsavedCommitStore((s) => s.committedChanges)
-  const { data, isPending, isError } = useQuery({
+  const { data, isPending, isError, isPlaceholderData } = useQuery({
     queryKey: ['config-tree', ...ACTION_PATH, open?.endsAt],
     queryFn: () => getConfigTree(ACTION_PATH),
+    placeholderData: keepPreviousData,
   })
 
-  if (isPending) return undefined
+  if (isPending) return open ? UNKNOWN : undefined
   if (isError) return UNKNOWN
-  if (!open) {
+  if (!open || isPlaceholderData) {
+    const of = open?.kind ?? kind
     const wasSwitched = unsaved.some(({ op }) => op.path.every((key, i) => key === ACTION_PATH[i]))
-    if (kind === 'import' || kind === 'restore' || (kind === 'rollback' && wasSwitched)) return UNKNOWN
+    if (of === 'import' || of === 'restore' || (of === 'rollback' && wasSwitched)) return UNKNOWN
   }
 
   const changes = open ? open.changes : kind === 'commit' ? queue : []

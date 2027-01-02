@@ -1,6 +1,6 @@
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { beforeEach, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import type { ConfigOp } from '../lib/vyosApi'
 import { useConfirmWindowStore, type ConfirmWindow } from '../store/confirmWindow'
 import { usePendingChangesStore, type PendingChange } from '../store/pendingChanges'
@@ -67,4 +67,39 @@ it('ignores the queue for a rollback, but not an unsaved commit', async () => {
   await expectNotice(RELOAD)
   useUnsavedCommitStore.setState({ committedChanges: [toReload] })
   await expectNotice(UNKNOWN)
+})
+
+describe('while the change that waits for its confirmation has cut off the browser', () => {
+  const openWindow = (kind: ConfirmWindow['kind'], changes: PendingChange[] = []) => {
+    server.use(http.get('/api/config/tree', () => new Promise<never>(() => {})))
+    act(() =>
+      useConfirmWindowStore.setState({
+        window: { kind, endsAt: Date.now() + 60_000, changes, alsoSave: false, owner: null },
+      }),
+    )
+  }
+
+  it.each([
+    { action: 'reload', changes: [other], text: RELOAD },
+    { action: 'reload', changes: [toReboot], text: REBOOT },
+  ])('goes on with what was known before: $changes.0.id', async ({ action, changes, text }) => {
+    usePendingChangesStore.setState({ changes })
+    show(action)
+    await expectNotice(text)
+    openWindow('commit', changes)
+    expect(screen.getByRole('status')).toHaveTextContent(text)
+  })
+
+  it("doesn't promise anything for an import", async () => {
+    show('reload')
+    await expectNotice(RELOAD)
+    openWindow('import')
+    expect(screen.getByRole('status')).toHaveTextContent(UNKNOWN)
+  })
+
+  it('has the general text after a reload of the page', () => {
+    openWindow('commit')
+    renderWithProviders(<Notice />)
+    expect(screen.getByRole('status')).toHaveTextContent(UNKNOWN)
+  })
 })
