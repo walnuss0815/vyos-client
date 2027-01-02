@@ -663,3 +663,20 @@ networking (see above) is a different, complementary trade-off — it
 gets you a separate network namespace, but you then have to reason
 about the bridge's own address space and port-publish rules instead,
 which isn't automatically LAN-only either unless configured as such.
+
+With the
+[bridge networking example](../deploy/container-config-examples/bridge-networking.txt),
+the published port listens on **every address of the router, WAN
+included**, unless `port https listen-address` is set. Older copies of
+the example didn't have that line. If you followed one, add it now
+(with your LAN address) and commit:
+
+```
+set container name vyos-client port https listen-address '192.168.1.1'
+commit
+save
+```
+
+VyOS then publishes the port on that address only (`listen-address` is
+part of `container name <name> port` on 2025.11, 2026.02, 2026.03,
+2026.11 and rolling). The address must exist when the container starts.

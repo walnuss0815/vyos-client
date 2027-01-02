@@ -30,6 +30,12 @@ set container name vyos-client memory '256'
 # VyOS only forwards this port while it tracks connections: with any NAT
 # rule, a firewall state-policy, or an IPv4 firewall rule that matches a
 # state. Otherwise, the page never loads.
+#
+# Without `listen-address`, the port is published on every address of the
+# router, WAN included. Publish it on your LAN address only. Replace
+# 192.168.1.1 with your router's actual LAN interface address (`show
+# interfaces` if unsure). The address must exist when the container starts.
+set container name vyos-client port https listen-address '192.168.1.1'
 set container name vyos-client port https source '8443'
 set container name vyos-client port https destination '8443'
 set container name vyos-client port https protocol 'tcp'
