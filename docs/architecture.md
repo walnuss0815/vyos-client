@@ -139,6 +139,11 @@ mirrors this exactly rather than inventing its own semantics:
   page is reloaded. The same applies if the answer to a change only arrives then:
   nothing of it is shown, recorded or saved for the next user (`apply` in
   `useSafeApply.ts`).
+- **When the time starts** depends on the version. Up to 2026.03, VyOS starts the timer after
+  the commit. 2026.11 and later start it before the commit with `reboot`, and with `reload`
+  before the scripts at its end, such as the upload of the commit archive. The answer doesn't
+  tell, so on these versions `confirmSeconds` is what is left since the start of the request
+  (`StartsTimerEarly` in `confirmtimer.go`). A version that isn't known counts as a new one.
 - **A failed change with Safe apply** can be undone too. A commit applies the
   parts that VyOS accepts, even if others fail. With the timer, 2026.12 starts
   it before the commit (`reboot`) or despite the error (`reload`), and it goes on

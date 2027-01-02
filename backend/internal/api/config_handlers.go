@@ -92,19 +92,30 @@ type commitRequest struct {
 
 type commitResponse struct {
 	PendingConfirm bool `json:"pendingConfirm"`
-	// ConfirmSeconds is the confirm window VyOS actually started
-	// (whole minutes), so the UI can count down the real deadline.
+	// ConfirmSeconds is what is left of the confirm window VyOS actually
+	// started (whole minutes), so the UI can count down the real deadline.
 	ConfirmSeconds int `json:"confirmSeconds,omitempty"`
 	// Message is what VyOS says to a commit that succeeded, such as a warning.
 	Message string `json:"message,omitempty"`
 }
 
-func newCommitResponse(confirmMinutes int, message string) commitResponse {
-	return commitResponse{
-		PendingConfirm: confirmMinutes > 0,
-		ConfirmSeconds: confirmMinutes * 60,
-		Message:        withoutTraceback(mask.RedactLog(message)),
+// newCommitResponse is for a change that VyOS was asked for at started.
+func (s *Server) newCommitResponse(confirmMinutes int, started time.Time, message string) commitResponse {
+	response := commitResponse{Message: withoutTraceback(mask.RedactLog(message))}
+	if confirmMinutes > 0 {
+		response.PendingConfirm = true
+		response.ConfirmSeconds = confirmMinutes * 60
+		if s.VyOS.StartsTimerEarly() {
+			response.ConfirmSeconds = secondsLeft(confirmMinutes, started)
+		}
 	}
+	return response
+}
+
+// secondsLeft is for a timer that VyOS can have started as soon as it was asked.
+// It is at least 1.
+func secondsLeft(confirmMinutes int, started time.Time) int {
+	return max(1, int((time.Duration(confirmMinutes)*time.Minute - time.Since(started)).Seconds()))
 }
 
 // redactLoaded masks the secrets of a loaded configuration in what VyOS says to
@@ -233,7 +244,7 @@ func (s *Server) handleCommit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, newCommitResponse(confirmMinutes, message))
+	writeJSON(w, http.StatusOK, s.newCommitResponse(confirmMinutes, started, message))
 }
 
 var errNothingToKeep = errors.New("api: no certificate to add to the PKI")
@@ -405,7 +416,7 @@ func (s *Server) handleImportConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, newCommitResponse(confirmMinutes, message))
+	writeJSON(w, http.StatusOK, s.newCommitResponse(confirmMinutes, started, message))
 }
 
 // savedConfigFile is where VyOS's own Save action persists to when no
@@ -468,7 +479,7 @@ func (s *Server) handleRollback(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	writeJSON(w, http.StatusOK, newCommitResponse(confirmMinutes, message))
+	writeJSON(w, http.StatusOK, s.newCommitResponse(confirmMinutes, started, message))
 }
 
 type saveRequest struct {
@@ -704,9 +715,7 @@ func (s *Server) undoAfterError(ctx context.Context, err error, confirmMinutes i
 	case !timedOut(err):
 		return nil
 	}
-	// VyOS can have started the timer before the commit.
-	left := time.Duration(confirmMinutes)*time.Minute - time.Since(started)
-	return &pendingUndo{Seconds: max(1, int(left.Seconds())), Certain: certain}
+	return &pendingUndo{Seconds: secondsLeft(confirmMinutes, started), Certain: certain}
 }
 
 // tracebackPattern matches Python tracebacks, without the line behind them that

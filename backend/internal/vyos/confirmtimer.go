@@ -52,6 +52,21 @@ func (c *Client) commitChange(ctx context.Context, endpoint string, change func(
 	})
 }
 
+// lastLateTimer is the last Stream release that starts the timer after the commit.
+// The next one, 2026.11, starts it before if the action is "reboot", and with
+// "reload" before the scripts at the end of the commit, such as the upload of the
+// archive.
+const lastLateTimer = "2026.03"
+
+// StartsTimerEarly reports whether the timer of a commit-confirm can run already
+// while VyOS still commits. What isn't certain counts as if it did.
+func (c *Client) StartsTimerEarly() bool {
+	c.gate.mu.Lock()
+	defer c.gate.mu.Unlock()
+	date := datedVersion.FindStringSubmatch(c.gate.version)
+	return date == nil || date[1]+date[2] > lastLateTimer
+}
+
 const (
 	timerLogLines   = 3000
 	timerLogTimeout = 3 * time.Second

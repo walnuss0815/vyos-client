@@ -144,7 +144,7 @@ func (s *Server) handleRestoreRevision(w http.ResponseWriter, r *http.Request) {
 	var notLoaded *vyos.NotLoadedError
 	switch {
 	case err == nil:
-		writeJSON(w, http.StatusOK, newCommitResponse(confirmMinutes, redactLoaded(message, revision)))
+		writeJSON(w, http.StatusOK, s.newCommitResponse(confirmMinutes, started, redactLoaded(message, revision)))
 	case errors.Is(err, errRevisionShifted):
 		s.dropSafeApply(change)
 		writeRevisionShifted(w)

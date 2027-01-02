@@ -179,3 +179,32 @@ func TestChanges_GoOnIfTheTimerCantBeRead(t *testing.T) {
 		}
 	}
 }
+
+// Newer versions start the timer before the commit, which can take long. If the
+// page counted from the answer, it would offer to keep a change that is gone.
+func TestChanges_AnswerWithTheSecondsThatAreLeft(t *testing.T) {
+	for _, name := range []string{"commit", "merge", "load", "restore", "rollback"} {
+		for version, early := range map[string]bool{"2026.03": false, "2026.11": true} {
+			t.Run(name+" on "+version, func(t *testing.T) {
+				t.Parallel()
+				e, changes := newUnconfirmedEnv(t, version)
+				e.interceptVyOS(t, version, 0, func(request string) {
+					if strings.HasPrefix(request, "/config") {
+						time.Sleep(1100 * time.Millisecond)
+					}
+				})
+				change := changes[name]
+				change.body["confirmSeconds"] = 60
+				resp := e.doJSON(t, change.method, change.path, change.body)
+				defer func() { _ = resp.Body.Close() }()
+				var answer struct{ ConfirmSeconds int }
+				if err := json.NewDecoder(resp.Body).Decode(&answer); err != nil || resp.StatusCode != http.StatusOK {
+					t.Fatalf("= %d, %v", resp.StatusCode, err)
+				}
+				if got := answer.ConfirmSeconds; early && (got > 58 || got < 40) || !early && got != 60 {
+					t.Errorf("%d seconds left, timer starts early: %v", got, early)
+				}
+			})
+		}
+	}
+}
