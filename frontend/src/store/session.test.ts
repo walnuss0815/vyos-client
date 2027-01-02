@@ -12,7 +12,7 @@ import { useUnsavedCommitStore } from './unsavedCommit'
 beforeEach(() => {
   sessionStorage.clear()
   usePendingChangesStore.setState({ changes: [] })
-  useSessionStore.setState({ user: null, lastUser: null, status: 'unknown', sessionExpired: false, generation: 0 })
+  useSessionStore.setState({ user: null, lastUser: null, status: 'unknown', sessionExpired: false, otherUser: false, generation: 0 })
 })
 
 describe('useSessionStore', () => {
@@ -114,13 +114,22 @@ describe('useSessionStore', () => {
       expect(usePendingChangesStore.getState().changes).toHaveLength(1)
     })
 
-    it('clears pending changes when a reload finds a different user already signed in', async () => {
+    it('asks before it clears pending changes when a reload finds a different user already signed in', async () => {
       sessionStorage.setItem('vyos-client-last-user', 'alice')
       usePendingChangesStore.getState().add({ op: { op: 'set', path: ['a'], value: '1' }, label: 'a' })
       server.use(http.get('/api/auth/session', () => HttpResponse.json({ user: 'bob' })))
 
+      // StrictMode asks twice.
+      await useSessionStore.getState().checkSession()
       await useSessionStore.getState().checkSession()
 
+      expect(useSessionStore.getState()).toMatchObject({ status: 'anonymous', lastUser: 'alice', otherUser: true })
+      expect(usePendingChangesStore.getState().changes).toHaveLength(1)
+      expect(sessionStorage.getItem('vyos-client-last-user')).toBe('alice')
+
+      await useSessionStore.getState().checkSession(true)
+
+      expect(useSessionStore.getState()).toMatchObject({ status: 'authenticated', user: 'bob', otherUser: false })
       expect(usePendingChangesStore.getState().changes).toHaveLength(0)
       expect(sessionStorage.getItem('vyos-client-last-user')).toBe('bob')
     })
@@ -170,6 +179,7 @@ describe('useSessionStore', () => {
       }
       return {
         signIn,
+        signOut: useSessionStore.getState().logout,
         committed: useUnsavedCommitStore.getState().markCommitted,
         list: () => useUnsavedCommitStore.getState().committedChanges.map((c) => c.id),
       }
@@ -200,6 +210,27 @@ describe('useSessionStore', () => {
 
       expect(b.list()).toEqual(['c1'])
       expect((await openTab()).list()).toEqual(['c1'])
+    })
+
+    it('keeps the list of someone else when they have signed in since and this tab signs out', async () => {
+      localStorage.clear()
+      const a = await openTab()
+      await a.signIn('alice')
+      a.committed([{ ...CHANGE, id: 'a1' }])
+      const b = await openTab()
+      await b.signIn('bob')
+      b.committed([CHANGE])
+      server.use(
+        http.post('/api/auth/logout', () => HttpResponse.json({ error: 'x', otherUser: true }, { status: 409 })),
+      )
+
+      await a.signOut().catch(() => {})
+
+      expect(a.list()).toEqual([])
+      const reloaded = await openTab()
+      expect(reloaded.list()).toEqual(['c1'])
+      await reloaded.signIn('bob')
+      expect(reloaded.list()).toEqual(['c1'])
     })
 
     it('does the same when a reload finds the user signed in', async () => {
@@ -315,6 +346,51 @@ describe('useSessionStore', () => {
       useSessionStore.setState({ user: 'admin', status: 'authenticated', generation: 3 })
       useSessionStore.getState().handleUnauthorized(3)
       expect(useSessionStore.getState()).toMatchObject({ status: 'anonymous', user: null, sessionExpired: true })
+    })
+  })
+
+  describe('when somebody else signs in in another tab', () => {
+    const refuse = () => HttpResponse.json({ error: 'Load the page again.', otherUser: true }, { status: 409 })
+
+    it('tells the backend with each request which user the page shows', async () => {
+      const users: (string | null)[] = []
+      const record = ({ request }: { request: Request }) => {
+        users.push(request.headers.get('X-Page-User'))
+        return HttpResponse.json({})
+      }
+      server.use(http.get('/api/config/tree', record), http.post('/api/config/save', record))
+
+      await apiRequest('/api/config/tree')
+      useSessionStore.setState({ user: 'bob ö', lastUser: 'bob ö', status: 'authenticated' })
+      await apiRequest('/api/config/tree')
+      await apiRequest('/api/config/save', { method: 'POST' })
+
+      expect(users).toEqual([null, 'bob%20%C3%B6', 'bob%20%C3%B6'])
+    })
+
+    it('stops this tab and keeps its queue', async () => {
+      await useSessionStore.getState().login('admin', 'correct-password')
+      usePendingChangesStore.getState().add({ op: { op: 'set', path: ['a'], value: '1' }, label: 'a' })
+      server.use(http.post('/api/config/save', refuse))
+
+      await expect(apiRequest('/api/config/save', { method: 'POST' })).rejects.toMatchObject({ status: 409, otherUser: true })
+
+      expect(useSessionStore.getState()).toMatchObject({ status: 'anonymous', user: null, lastUser: 'admin', otherUser: true })
+      expect(usePendingChangesStore.getState().changes).toHaveLength(1)
+    })
+
+    it('ignores the answer to a request from before this tab signed in again', async () => {
+      await useSessionStore.getState().login('admin', 'correct-password')
+      server.use(
+        http.get('/api/config/tree', async () => {
+          await useSessionStore.getState().login('admin', 'correct-password')
+          return refuse()
+        }),
+      )
+
+      await expect(apiRequest('/api/config/tree')).rejects.toThrow()
+
+      expect(useSessionStore.getState()).toMatchObject({ status: 'authenticated', otherUser: false })
     })
   })
 

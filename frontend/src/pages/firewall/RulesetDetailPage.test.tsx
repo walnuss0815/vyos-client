@@ -138,8 +138,8 @@ describe('RulesetDetailPage', () => {
       'accept',
       'drop: discard silently',
       'reject: discard and tell the sender',
-      'return: go back to where the ruleset was used',
-      'continue: go back to where the ruleset was used',
+      'return: back to where it was used',
+      'continue: back to where it was used',
       'jump: go on in another ruleset',
     ])
   })

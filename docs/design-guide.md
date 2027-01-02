@@ -121,7 +121,9 @@ sources, then the list of servers, then "Settings".
   state, not columns.
 - A table switches to the compact layout by its own width, and only where
   it would otherwise scroll sideways. Then the details are below the name.
-- A table never scrolls sideways at 1100 px or more.
+- A table never scrolls sideways at 1100 px or more. The only exception is the
+  matrix of firewall zones: each zone is a column, so with many zones it scrolls
+  in its own frame, and the names of the rows stay in view.
 - A list that can have thousands of rows shows a part and has a filter.
 - Mark values that are copied into the configuration, such as names and
   addresses, as monospace.

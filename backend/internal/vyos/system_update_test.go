@@ -60,7 +60,8 @@ func TestCheckSystemUpdate_Errors(t *testing.T) {
 	for out, want := range map[string]string{
 		"Connecting error: HTTPSConnectionPool(host='example.com', port=443): Max retries exceeded with url: " + address + "\nUpdate not found\n": "could not reach",
 		"Timeout error: " + address + "\nUpdate not found\n":                                   "could not reach",
-		"HTTP Error: 404 Client Error: Not Found for url: " + address + "\nUpdate not found\n": "HTTP error 404",
+		"HTTP Error: 404 Client Error: Not Found for url: " + address + "\nUpdate not found\n": "There is no file at the update address (HTTP error 404). Check the address, or try again later.",
+		"HTTP Error: 500 Server Error: x for url: " + address + "\nUpdate not found\n":         "answered with the HTTP error 500.",
 		"Update not found\n": "did not name a version",
 		"Current version: 2025.11\n\nUpdate available: None\nUpdate URL: None\n": "did not name a version",
 		"something new with " + address:                                          "unexpected answer",

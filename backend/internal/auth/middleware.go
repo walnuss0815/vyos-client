@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"io"
 	"net/http"
+	"net/url"
 	"time"
 )
 
@@ -21,6 +22,9 @@ const (
 	// CSRFHeaderName is the header the frontend must set on every
 	// state-changing request, with the value of the CSRF cookie.
 	CSRFHeaderName = "X-CSRF-Token"
+	// PageUserHeaderName is the header with the user that the page shows,
+	// percent-encoded, see RequirePageUser.
+	PageUserHeaderName = "X-Page-User"
 )
 
 type contextKey string
@@ -192,6 +196,24 @@ func RequireCSRF(next http.Handler) http.Handler {
 		if header == "" || subtle.ConstantTimeCompare([]byte(header), []byte(cookie.Value)) != 1 {
 			writeJSONError(w, http.StatusForbidden, `{"error":"invalid csrf token"}`)
 			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// RequirePageUser refuses a request from a page that shows another user than
+// the one of the session: all tabs share the cookies, so after somebody else has
+// signed in, an old tab would act as them. Without the header, as from a script,
+// everything passes. It must run after RequireSession.
+func RequirePageUser(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if header := r.Header.Get(PageUserHeaderName); header != "" {
+			user, _ := UserFromContext(r.Context())
+			if pageUser, err := url.PathUnescape(header); err != nil || pageUser != user {
+				writeJSONError(w, http.StatusConflict,
+					`{"error":"Somebody else has signed in with this browser, so nothing was done. Load the page again.","otherUser":true}`)
+				return
+			}
 		}
 		next.ServeHTTP(w, r)
 	})
