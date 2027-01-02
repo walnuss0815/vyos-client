@@ -2,10 +2,14 @@ package vyos_test
 
 import (
 	"context"
+	"errors"
+	"io"
+	"net/http"
 	"runtime"
 	"strings"
 	"testing"
 
+	"github.com/walnuss0815/vyos-client/backend/internal/mask"
 	"github.com/walnuss0815/vyos-client/backend/internal/testutil"
 	"github.com/walnuss0815/vyos-client/backend/internal/vyos"
 )
@@ -284,5 +288,78 @@ func TestShowLogTail_TruncationDoesNotRetainOriginalBackingArray(t *testing.T) {
 	const maxExpectedGrowth = 4 * 1024 * 1024
 	if grew > maxExpectedGrowth {
 		t.Errorf("heap grew by %d bytes (%.1fMB) across the call, want < %.1fMB - the fetched log response appears to still be reachable through the truncated result", grew, float64(grew)/1024/1024, float64(maxExpectedGrowth)/1024/1024)
+	}
+}
+
+// A log can be 40 MB. Only its last lines are shown, so the rest must not be
+// masked, and not be held in memory either.
+func TestShowLogTail_BigLogNeedsLittleMemory(t *testing.T) {
+	const paddingLines = 300_000
+	const padding = "this is a padding log line to inflate the fetched response size\n"
+	// What the log says at its end, and what the page shows of it.
+	end := "{'password': 'x1'}\nscp://bob:hunter2@192.0.2.1/dir\nlast\n"
+	want := []string{"{'password': '" + mask.MaskPlaceholder + "'}", "scp://" + mask.MaskPlaceholder + "@192.0.2.1/dir", "last"}
+
+	c := newRawClient(t, func(w http.ResponseWriter, r *http.Request) {
+		// Escaped on the way, because the text is not held in memory here either.
+		_, _ = io.WriteString(w, `{"success": true, "data": "`)
+		line := strings.ReplaceAll(padding, "\n", `\n`)
+		for range paddingLines {
+			_, _ = io.WriteString(w, line)
+		}
+		_, _ = io.WriteString(w, strings.ReplaceAll(end, "\n", `\n`)+`", "error": null}`)
+	})
+
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	got, err := c.ShowLogTail(context.Background(), []string{"log", "frr"}, len(want))
+	runtime.ReadMemStats(&after)
+	if err != nil || !got.Truncated || !stringSlicesEqual(got.Lines, want) {
+		t.Fatalf("ShowLogTail = %+v, %v, want %q", got, err, want)
+	}
+	// Reading it as a whole, masking it and splitting it needed six times its size.
+	size := uint64(paddingLines * len(padding))
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > 2*size {
+		t.Errorf("reading %d bytes of log allocated %d bytes, want at most %d", size, allocated, 2*size)
+	}
+}
+
+// Masking finds a secret in the line it is in. Cutting the log into its last
+// lines first must show the same as masking all of it first.
+func TestShowLogTail_MasksAsTheWholeLogWould(t *testing.T) {
+	fake := testutil.New("test-key")
+	defer fake.Close()
+	c := newTestClient(t, fake)
+
+	lines := []string{
+		"Dec 27 vyos[1]: {'group': {'LAN': {'authentication': {'password': 'pw1', 'type': 'ah'}}}}",
+		`{'password': "it's", 'pre_shared_key': 'a\'b'}`,
+		"{'password': 'cut off",
+		"next line of it 'password': 'pw2'",
+		"config-mgmt[1]: location \"scp://bob:hunter2@192.0.2.1/dir\" requires a",
+		"{'wep': {'key': ['0123456789', 'abcdef0123']}, 'ssid': 'Home'}",
+		"{'key': ['x1', 'cut off",
+		"{'api_key': ",
+		"'pw3'}",
+		"sshd[2]: Failed password for root from ::1",
+		"{'password': 'cut off at the end",
+	}
+	fake.ShowOutputs["log frr"] = strings.Join(lines, "\n") + "\n"
+	whole := strings.Split(mask.RedactLog(strings.Join(lines, "\n")), "\n")
+	for n := 1; n <= len(lines); n++ {
+		got, err := c.ShowLogTail(context.Background(), []string{"log", "frr"}, n)
+		if err != nil || !stringSlicesEqual(got.Lines, whole[len(whole)-n:]) || got.Truncated != (n < len(lines)) {
+			t.Errorf("last %d lines = %q, %v, want %q", n, got.Lines, err, whole[len(whole)-n:])
+		}
+	}
+}
+
+func TestShowLogTail_RefusedByVyOS(t *testing.T) {
+	fake := testutil.New("test-key")
+	defer fake.Close()
+	c := newTestClient(t, fake)
+	fake.ShowOutputs["log frr"] = "This account is not authorized to run this command\n"
+	if got, err := c.ShowLogTail(context.Background(), []string{"log", "frr"}, 10); !errors.Is(err, vyos.ErrRefused) {
+		t.Errorf("= %+v, %v, want %v", got, err, vyos.ErrRefused)
 	}
 }

@@ -1152,7 +1152,7 @@ dump its *entire* journal that this backend's own request to VyOS's
 `/show` endpoint timed out before VyOS ever finished responding -
 truncating the response down to size after the fact
 (`vyos.ShowLogTail`) doesn't help when the fetch itself never
-completes. Fixed two ways:
+completes. Fixed like this:
 
 - `vyos.ShowLogTailBounded` (`backend/internal/vyos/logs.go`) uses
   `show log tail <n>` for the "system" source specifically instead of
@@ -1172,6 +1172,14 @@ completes. Fixed two ways:
 `cmd/vyos-client/serve.go`) — going past that would have this backend's own server
   abort the response before the longer client-side timeout ever got a
   chance to produce a clear error.
+- `vyos.ShowLogTail` reads the answer as a stream (see the routing table
+  above) and keeps only the last lines, and only those are masked. A log of
+  42 MB took 13 s and 255 MB for 200 lines when the whole log was masked
+  first. The masking looks for secrets within one line, so cutting first
+  shows the same as masking first, including a value that is cut off at the
+  end of a line. `TestShowLogTail_MasksAsTheWholeLogWould` checks that.
+  A value that runs over several lines is only masked up to the end of the
+  first, with or without this.
 
 Like the Dashboard's charts, none of this is persisted or streamed
 (no SSE/WebSocket — see `statusRecorder`'s doc comment in

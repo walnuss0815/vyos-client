@@ -130,7 +130,7 @@ func (c *Client) ShowRoutes(ctx context.Context, family RouteFamily, vrf string)
 		path = []string{familyWord, "route", "vrf", vrf, "json"}
 	}
 	var out []Route
-	err := c.showStream(ctx, path, func(text io.Reader) (err error) {
+	err := c.showStream(ctx, c.httpClient, path, func(text io.Reader) (err error) {
 		out, err = decodeRoutes(text)
 		if err != nil {
 			err = fmt.Errorf("vyos: decoding %s routes: %w", familyWord, err)
