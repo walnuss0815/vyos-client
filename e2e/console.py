@@ -2,6 +2,7 @@
 """Drives the serial console of a VyOS test VM over a unix socket.
 
   console.py bootstrap <socket>            set up a freshly booted live ISO
+  console.py install <socket>              install the live ISO to the disk, power off
   console.py cmd <socket> [command]        run a shell command on the router
 
 QEMU serves its serial port on <socket> (see lib.sh), so this needs no
@@ -15,7 +16,8 @@ network card that links two routers, VYOS_E2E_LAN_ADDR (for example
 192.168.77.1/24, on eth3). VYOS_E2E_CONSOLE_TIMEOUT (default 180) is the
 number of seconds that each step may take. eth1 gets a description so that it shows in the
 app's list of interfaces, eth2 stays unconfigured for specs that need two
-spare ports. Nothing is bound to eth0 but DHCP. See e2e/README.md.
+spare ports. Nothing is bound to eth0 but DHCP. With VYOS_E2E_INSTALLED set (an
+installed router), it also saves the configuration. See e2e/README.md.
 
 cmd runs the command (read from stdin if no argument) as the user `vyos`,
 in a `bash -c` of its own, prints its output and ends with its exit status.
@@ -151,9 +153,43 @@ def bootstrap(path):
     i, _ = c.expect(r"Commit failed", PROMPT_CONF, what="the commit to finish")
     if i == 0:
         die("VyOS commit failed during bootstrap")
+    if os.environ.get("VYOS_E2E_INSTALLED"):
+        # An installed router keeps its configuration over a reboot only if it is saved.
+        c.run("save", PROMPT_CONF, "after saving the configuration")
     # Leave the configure mode, so that `cmd` finds a plain shell.
     c.run("exit", PROMPT_OP, "the operational-mode shell prompt after the commit")
     print("\n===VYOS_E2E_BOOTSTRAP_READY===")
+
+
+def install(path):
+    """Installs the live ISO to the disk with the defaults, the password of the
+    user vyos stays `vyos`, and powers the router off."""
+    c = Console(path)
+    c.login()
+    c.send("install image\r")
+    # The questions differ between versions, so they are told apart by their
+    # form. The password is asked before the rest, it has no form.
+    answers = (
+        (r'password for the "vyos" user: ', "vyos", True),
+        (r"\[y/N\] ", "y", False),
+        (r"\[Y/n\] ", "", False),
+        (r"\(Default: [^)]*\) ", "", False),
+    )
+    while True:
+        i, _ = c.expect(*(a[0] for a in answers), r"installed successfully", what="a question of the installer")
+        if i == len(answers):
+            break
+        c.quiet = answers[i][2]
+        c.send(answers[i][1] + "\r")
+        c.quiet = False
+    c.expect(PROMPT_OP, what="the prompt after the installation")
+    c.send("sudo poweroff\r")
+    try:
+        c.expect(r"never", what="the power off", timeout=120)
+    except ConsoleTimeout:
+        raise
+    except ConsoleError:
+        print("\n===VYOS_E2E_INSTALL_DONE===")
 
 
 def stop_command(c, tag, tmp):
@@ -261,6 +297,8 @@ if __name__ == "__main__":
     try:
         if len(sys.argv) >= 3 and sys.argv[1] == "bootstrap":
             bootstrap(sys.argv[2])
+        elif len(sys.argv) >= 3 and sys.argv[1] == "install":
+            install(sys.argv[2])
         elif len(sys.argv) >= 3 and sys.argv[1] == "cmd":
             cmd(sys.argv[2], " ".join(sys.argv[3:]) if len(sys.argv) > 3 else sys.stdin.read())
         else:
