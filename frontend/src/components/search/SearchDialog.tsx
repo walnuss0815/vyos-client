@@ -46,7 +46,10 @@ export default function SearchDialog({ onClose }: { onClose: () => void }) {
   const hasQuery = query.trim() !== ''
   const optionId = (index: number) => `${id}-option-${index}`
 
-  useEffect(() => activeOption.current?.scrollIntoView({ block: 'nearest' }), [active, groups])
+  // In braces: React would call what it returns, a promise in newer browsers, to clean up.
+  useEffect(() => {
+    activeOption.current?.scrollIntoView({ block: 'nearest' })
+  }, [active, groups])
 
   function open({ to }: SearchResult) {
     onClose()
