@@ -862,6 +862,36 @@ describe('moving rules', () => {
     expect(rows().map(([number]) => number)).toEqual(['5', '10', '20'])
   })
 
+  it('only swaps the numbers of neighbors without room, and says what gets lost', async () => {
+    load({ ipv4: { forward: { filter: { rule: { '1': { action: 'accept' }, '2': { action: 'drop' }, '3': { action: 'reject' } } } } } })
+    await open()
+    expect(screen.getByRole('button', { name: /move it.*comments that were added to them on the command line get lost/i })).toBeInTheDocument()
+    await click(`Move down ${FORWARD_RULE} 1`)
+    expect(queuedOps()).toEqual([
+      { op: 'delete', path: rulePath('2') },
+      { op: 'delete', path: rulePath('1') },
+      { op: 'set', path: rulePath('1', 'action'), value: 'drop' },
+      { op: 'set', path: rulePath('2', 'action'), value: 'accept' },
+    ])
+    expect(rows().map(([number, action]) => [number, action])).toEqual([
+      ['1', 'dropChanged'],
+      ['2', 'acceptChanged'],
+      ['3', 'reject'],
+    ])
+    expect(screen.queryByText(/longer than the app waits/)).not.toBeInTheDocument()
+  })
+
+  it('warns if moving a rule writes so many others that the commit takes long', async () => {
+    const rule = Object.fromEntries(Array.from({ length: 101 }, (_, i) => [String(i + 1), { action: 'accept', description: `r${i}` }]))
+    load({ ipv4: { forward: { filter: { rule } } } })
+    await open()
+    const row = (number: string) => screen.getAllByRole('row').find((r) => r.textContent?.startsWith(`${number}accept`))!
+    const dataTransfer = { setData: () => {}, setDragImage: () => {} }
+    fireEvent.dragStart(row('101').querySelector('[draggable]')!, { dataTransfer })
+    fireEvent.drop(row('1'), { dataTransfer })
+    expect(screen.getByText(/^The rules have new numbers.*longer than the app waits/)).toBeInTheDocument()
+  })
+
   it('does not move while other changes to the rules are queued', async () => {
     await open()
     await click(`Delete ${FORWARD_RULE} 20`)

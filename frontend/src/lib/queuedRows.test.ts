@@ -193,12 +193,9 @@ describe('queuedRows', () => {
 
     it('shows the result of moving a rule', () => {
       expect(rules(action(...reorderRuleOps(ref, parse(tree), 2, 0)))).toEqual([
-        ['1', 'accept', 'deleted'],
-        ['2', 'drop', 'deleted'],
-        ['3', 'reject', 'deleted'],
-        ['10', 'reject', 'new'],
-        ['20', 'accept', 'new'],
-        ['30', 'drop', 'new'],
+        ['1', 'reject', 'changed'],
+        ['2', 'accept', 'changed'],
+        ['3', 'drop', 'changed'],
       ])
     })
 

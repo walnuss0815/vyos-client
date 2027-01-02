@@ -1,4 +1,5 @@
 import type { PendingChange } from '../store/pendingChanges'
+import { isRecord } from './configTree'
 import { groupOf, startsWith, type Queued } from './queuedRows'
 import type { ConfigOp } from './vyosApi'
 
@@ -38,8 +39,8 @@ function numberBetween(prev: number | undefined, next: number | undefined, max: 
 }
 
 /** What to queue to move the rule at index `from` of `rules`, which are in
- * the order of their numbers, to index `to`. If there is no free number, all
- * rules get new ones. `path` is that of the rules, without a number. */
+ * the order of their numbers, to index `to`. If there is no free number, it and
+ * the rules that it passes share out the numbers that they already have. `path` is that of the rules, without a number. */
 export function moveRuleOps(
   path: string[],
   rules: readonly NumberedRule[],
@@ -57,7 +58,9 @@ export function moveRuleOps(
   const changes =
     free !== undefined
       ? [{ rule: rules[from], number: String(free) }]
-      : newRuleNumbers(reordered, 10, 10)
+      : rules
+          .map(({ number }, i) => ({ rule: reordered[i], number }))
+          .slice(Math.min(from, to), Math.max(from, to) + 1)
   return renumberOps(path, changes)
 }
 
@@ -75,7 +78,13 @@ export function renumberOps(path: string[], changes: NewRuleNumber[]): ConfigOp[
   return [
     // First, because a new number can be the old one of another rule.
     ...changes.map(({ rule }): ConfigOp => ({ op: 'delete', path: [...path, rule.number] })),
-    ...changes.flatMap(({ rule, number }) => subtreeToSetOps([...path, number], rule.raw)),
+    ...changes.flatMap(({ rule, number }): ConfigOp[] =>
+      // A `set` without a value would take back the deletion of the rule that
+      // had this number, see withChanges in store/pendingChanges.ts.
+      isRecord(rule.raw) && Object.keys(rule.raw).length === 0
+        ? [{ op: 'set', path, value: number }]
+        : subtreeToSetOps([...path, number], rule.raw),
+    ),
   ]
 }
 

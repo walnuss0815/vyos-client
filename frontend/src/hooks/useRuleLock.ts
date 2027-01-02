@@ -27,6 +27,8 @@ export function useRuleLock(path: string[]) {
     rules,
     /** They have new numbers in the queue. */
     moved,
+    /** How many rules the commit writes again then. */
+    rewritten: moved ? changes.filter(({ op }) => op.op === 'delete' && op.path.length === path.length + 1 && startsWith(op.path, path)).length : 0,
     lockReason,
     /** No rule can be added, changed or deleted: its number can be wrong. */
     locked: moved || lockReason !== undefined,

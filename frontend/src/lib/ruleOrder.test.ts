@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
-import { applyOp, get } from './queuedRows'
-import { newRuleNumbers, renumberOps } from './ruleOrder'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { queueChanges, usePendingChangesStore } from '../store/pendingChanges'
+import { applyChanges, applyOp, get } from './queuedRows'
+import { isRuleMoveQueued, moveRuleOps, newRuleNumbers, renumberOps, subtreeToSetOps } from './ruleOrder'
 
 const PATH = ['firewall', 'ipv4', 'forward', 'filter', 'rule']
 
@@ -40,5 +41,52 @@ describe('renumbering', () => {
     ])
     const right = [10, 20, 30].map((number) => ({ number: String(number), raw: { action: 'accept' } }))
     expect(renumberOps(PATH, newRuleNumbers(right, 10, 10))).toEqual([])
+  })
+})
+
+describe('moving', () => {
+  beforeEach(() => usePendingChangesStore.getState().clear())
+
+  const rulesWith = (numbers: number[]) =>
+    // One of them has no options at all.
+    numbers.map((number) => ({ number: String(number), raw: number === 11 ? {} : { description: `was ${number}`, log: {} } }))
+  const treeOf = (rules: { number: string; raw: unknown }[]) =>
+    PATH.reduceRight<unknown>((node, key) => ({ [key]: node }), Object.fromEntries(rules.map(({ number, raw }) => [number, raw])))
+
+  it.each([
+    ['dense', [1, 2, 3, 4, 5, 6]],
+    ['without room in places', [1, 10, 11, 12, 30, 31]],
+    ['at the end of the range', [999990, 999996, 999997, 999998, 999999]],
+  ])('gives exactly the order that the user sees, %s', (_, numbers) => {
+    const rules = rulesWith(numbers)
+    for (let from = 0; from < rules.length; from++) {
+      for (let to = 0; to < rules.length; to++) {
+        if (from === to) continue
+        usePendingChangesStore.getState().clear()
+        queueChanges(moveRuleOps(PATH, rules, from, to), { kind: 'changed', text: '' })
+        const { changes } = usePendingChangesStore.getState()
+        const after = get(applyChanges(treeOf(rules), changes), PATH) as Record<string, unknown>
+        const order = rules.filter((_, i) => i !== from)
+        order.splice(to, 0, rules[from])
+        // Objects sort their keys by number.
+        expect(Object.values(after)).toEqual(order.map(({ raw }) => raw))
+        expect(isRuleMoveQueued(PATH, changes)).toBe(true)
+
+        const touched = new Set(changes.map(({ op }) => Number(op.path[PATH.length] ?? op.value)))
+        const between = numbers.slice(Math.min(from, to), Math.max(from, to) + 1)
+        const others = numbers.filter((number) => !between.includes(number))
+        expect(others.filter((number) => touched.has(number))).toEqual([])
+      }
+    }
+  })
+
+  it('only writes two rules to swap neighbors in a long list', () => {
+    const rules = rulesWith(Array.from({ length: 2000 }, (_, i) => i + 1))
+    expect(moveRuleOps(PATH, rules, 1000, 1001)).toEqual([
+      { op: 'delete', path: [...PATH, '1002'] },
+      { op: 'delete', path: [...PATH, '1001'] },
+      ...subtreeToSetOps([...PATH, '1001'], rules[1001].raw),
+      ...subtreeToSetOps([...PATH, '1002'], rules[1000].raw),
+    ])
   })
 })
