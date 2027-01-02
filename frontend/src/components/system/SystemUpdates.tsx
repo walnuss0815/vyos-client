@@ -1,10 +1,10 @@
-import { Alert, Button, Group, Paper, Stack, Text } from '@mantine/core'
+import { Alert, Anchor, Button, Group, Paper, Stack, Text } from '@mantine/core'
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { isNotConfigured } from '../../hooks/useLiveState'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
+import { useRouterOptions } from '../../hooks/useRouterOptions'
 import {
-  hasCredentials,
   parseUpdateCheck,
   updateCheckPath,
   updateCheckToOps,
@@ -14,10 +14,9 @@ import {
 import { checkSystemUpdate, type SystemUpdate } from '../../lib/vyosApi'
 import CheckField from '../CheckField'
 import LoadState from '../LoadState'
-import SecretField from '../SecretField'
 import Section from '../Section'
 import SettingsForm from '../SettingsForm'
-import TextField, { type TextFieldProps } from '../TextField'
+import UpdateSourceField from './UpdateSourceField'
 
 /** Asks for the version that VyOS offers, and sets where it looks.
  * `install` is the button to install the image at an address. */
@@ -25,6 +24,7 @@ export default function SystemUpdates({ install }: { install: (url: string) => R
   const { node, loaded, isError } = useQueuedConfig('system')
   const settings = node(parseUpdateCheck, updateCheckPath())
   const address = settings.committed.url
+  const { updateCheckSafe } = useRouterOptions()
   // Never on its own: the router contacts the address each time.
   const check = useQuery({
     queryKey: ['system-update', address],
@@ -68,7 +68,7 @@ export default function SystemUpdates({ install }: { install: (url: string) => R
           >
             {({ values, update }) => (
               <Stack gap="sm">
-                <AddressField
+                <UpdateSourceField
                   saved={settings.url}
                   value={values.url}
                   onChange={(url) => update('url', url)}
@@ -80,6 +80,15 @@ export default function SystemUpdates({ install }: { install: (url: string) => R
                   onChange={(value) => update('autoCheck', value)}
                   hint="VyOS itself then asks every 12 hours, and tells users on the command line. It doesn't install anything. After you turn this off, it goes on until the next restart."
                 />
+                {!updateCheckSafe && (
+                  <Alert color="yellow" py="xs">
+                    This version of VyOS may run text from the update file as a command with root rights (
+                    <Anchor href="https://vyos.dev/T8497" target="_blank" rel="noreferrer">
+                      T8497
+                    </Anchor>
+                    ). Turn the check on only for a file whose owner you trust.
+                  </Alert>
+                )}
               </Stack>
             )}
           </SettingsForm>
@@ -125,41 +134,5 @@ function CheckResult({ check: { data, error, isFetching }, install }: CheckResul
         {!isSame && data.url && install(data.url)}
       </Group>
     </Paper>
-  )
-}
-
-interface AddressFieldProps {
-  saved: string
-  value: string
-  onChange: (value: string) => void
-  error?: string
-}
-
-/** Doesn't show an address that contains a password. */
-function AddressField({ saved, value, onChange, error }: AddressFieldProps) {
-  const props = {
-    label: 'Update address',
-    hint: 'A file that names the current version. The router also asks it when you commit a change here.',
-    error,
-  } satisfies Partial<TextFieldProps>
-  if (!hasCredentials(saved)) {
-    return (
-      <TextField
-        {...props}
-        type="url"
-        placeholder="https://raw.githubusercontent.com/vyos/vyos-nightly-build/current/version.json"
-        value={value}
-        onChange={onChange}
-      />
-    )
-  }
-  return (
-    <SecretField
-      {...props}
-      path={[...updateCheckPath(), 'url']}
-      isSet
-      value={value === saved ? undefined : value || null}
-      onChange={(secret) => onChange(secret === undefined ? saved : (secret ?? ''))}
-    />
   )
 }

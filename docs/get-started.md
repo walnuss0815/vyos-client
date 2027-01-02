@@ -398,6 +398,10 @@ commit
 save
 ```
 
+In the app, System > Images sets the same address with the choice "Rolling",
+"Stream" or "Own address". Before you switch on the automatic check, read
+[who you trust with each file](security.md#the-automatic-update-check-of-vyos).
+
 VyOS has no such file for Stream, so this project maintains one. VyOS has nothing
 to do with it. It lists the releases on <https://vyos.net/get/stream/> whose ISO
 can be downloaded, and links to the servers of VyOS. A new release appears only

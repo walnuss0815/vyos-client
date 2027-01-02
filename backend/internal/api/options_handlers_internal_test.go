@@ -37,6 +37,12 @@ type optionsRouter struct {
 	generateErr  error
 	generateTime time.Duration
 	generates    int
+
+	// scriptUnsafe is the answer of UpdateCheckIsSafe, inverted so that a router
+	// without problems needs no field.
+	scriptUnsafe bool
+	scriptErr    error
+	scriptReads  int
 }
 
 // testVendors has one entry, and is what a router without problems returns.
@@ -102,6 +108,13 @@ func (r *optionsRouter) ShowGenerateCommands(ctx context.Context) (*vyos.Generat
 	}
 }
 
+func (r *optionsRouter) UpdateCheckIsSafe(context.Context) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.scriptReads++
+	return !r.scriptUnsafe && r.scriptErr == nil, r.scriptErr
+}
+
 func (r *optionsRouter) set(change func()) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -161,8 +174,8 @@ func (o optionsTest) expectAnswer(t *testing.T, want string, after time.Duration
 func treeWith(name string) vyos.OptionTree { return vyos.OptionTree{name: vyos.OptionTree{}} }
 
 const (
-	oldOptions = `{"version":"2025.11","options":{"old":{}}}`
-	newOptions = `{"version":"2026.11","options":{"new":{}}}`
+	oldOptions = `{"version":"2025.11","options":{"old":{}},"updateCheckSafe":true}`
+	newOptions = `{"version":"2026.11","options":{"new":{}},"updateCheckSafe":true}`
 )
 
 func TestRouterOptions_LoadWithoutARequest(t *testing.T) {
@@ -177,7 +190,7 @@ func TestRouterOptions_LoadWithoutARequest(t *testing.T) {
 
 func TestRouterOptions_WaitForTheAPI(t *testing.T) {
 	startOptions(t, &optionsRouter{version: "2025.11", tree: treeWith("old"), infoErr: errNoAnswer}, func(t *testing.T, o optionsTest) {
-		o.expectAnswer(t, `{"version":"","options":null}`, 10*time.Second)
+		o.expectAnswer(t, `{"version":"","options":null,"updateCheckSafe":false}`, 10*time.Second)
 		time.Sleep(20 * time.Minute)
 		o.expect(t, 20*12+2+1, 0)
 		if lines := strings.Count(o.log.String(), "\n"); lines != 1 {
@@ -192,7 +205,7 @@ func TestRouterOptions_WaitForTheAPI(t *testing.T) {
 func TestRouterOptions_TryAgainForAWhile(t *testing.T) {
 	startOptions(t, &optionsRouter{version: "2025.11", showErr: errNoAnswer}, func(t *testing.T, o optionsTest) {
 		o.expect(t, 1, 1)
-		o.expectAnswer(t, `{"version":"2025.11","options":null}`, 0)
+		o.expectAnswer(t, `{"version":"2025.11","options":null,"updateCheckSafe":true}`, 0)
 		time.Sleep(59 * time.Second)
 		o.expect(t, 1, 1)
 		time.Sleep(time.Second)
@@ -225,7 +238,7 @@ func TestRouterOptions_ALaterTryWorks(t *testing.T) {
 
 func TestRouterOptions_RequestsWaitForTheFirstRead(t *testing.T) {
 	startOptions(t, &optionsRouter{version: "2025.11", tree: treeWith("old"), showTime: 12 * time.Second}, func(t *testing.T, o optionsTest) {
-		o.expectAnswer(t, `{"version":"2025.11","options":null}`, 10*time.Second)
+		o.expectAnswer(t, `{"version":"2025.11","options":null,"updateCheckSafe":false}`, 10*time.Second)
 		o.expectAnswer(t, oldOptions, 2*time.Second)
 		o.expect(t, 1, 1)
 	})
@@ -267,7 +280,7 @@ func TestRouterOptions_ALateAnswerWithTheFormerVersion(t *testing.T) {
 		o.expect(t, 1, 1)
 		o.server.Options.saw("2025.11")
 		o.expect(t, 2, 2)
-		o.expectAnswer(t, `{"version":"2026.11","options":null}`, 0)
+		o.expectAnswer(t, `{"version":"2026.11","options":null,"updateCheckSafe":true}`, 0)
 	})
 }
 
@@ -363,7 +376,7 @@ func TestRouterOptions_VendorsOfTheFormerVersionAreNotUsed(t *testing.T) {
 // What the router can generate comes after the options too, and is left out of
 // the answer until it is known.
 func TestRouterOptions_GenerateCommands(t *testing.T) {
-	const withCommands = `{"version":"2025.11","options":{"old":{}},"generate":{"openvpnClient":true,"openvpnClientTlsKey":false,"ipsecProfileIos":true,"ipsecProfileWindows":false}}`
+	const withCommands = `{"version":"2025.11","options":{"old":{}},"generate":{"openvpnClient":true,"openvpnClientTlsKey":false,"ipsecProfileIos":true,"ipsecProfileWindows":false},"updateCheckSafe":true}`
 	router := &optionsRouter{version: "2025.11", tree: treeWith("old"), generateTime: 4 * time.Second,
 		generate: &vyos.GenerateCommands{OpenVPNClient: true, IPsecProfileIOS: true}}
 	startOptions(t, router, func(t *testing.T, o optionsTest) {
@@ -407,4 +420,44 @@ func TestRouterOptions_GenerateCommandsFail(t *testing.T) {
 			t.Errorf("read the options %d, the vendors %d and the commands %d times", router.shows, router.vendorShows, router.generates)
 		}
 	})
+}
+
+// A router whose script runs text of the update file as a command, or whose
+// script can't be read, is never reported as safe. The script is read once for
+// each version of VyOS, and before the first answer.
+func TestRouterOptions_UpdateCheckScript(t *testing.T) {
+	router := &optionsRouter{version: "2026.02", tree: treeWith("old"), scriptUnsafe: true}
+	startOptions(t, router, func(t *testing.T, o optionsTest) {
+		o.expectAnswer(t, `{"version":"2026.02","options":{"old":{}},"updateCheckSafe":false}`, 0)
+		time.Sleep(48 * time.Hour)
+		if router.reads() != 1 {
+			t.Errorf("read the script %d times", router.reads())
+		}
+
+		router.set(func() { router.version, router.scriptUnsafe = "2026.11", false })
+		o.server.Options.saw("2026.11")
+		synctest.Wait()
+		o.expectAnswer(t, `{"version":"2026.11","options":{"old":{}},"updateCheckSafe":true}`, 0)
+	})
+}
+
+func TestRouterOptions_UpdateCheckScriptFailsOnce(t *testing.T) {
+	router := &optionsRouter{version: "2026.11", tree: treeWith("old"), scriptErr: errNoAnswer}
+	startOptions(t, router, func(t *testing.T, o optionsTest) {
+		o.expectAnswer(t, `{"version":"2026.11","options":{"old":{}},"updateCheckSafe":false}`, 0)
+		time.Sleep(48 * time.Hour)
+		// Read again, and not for ever.
+		if router.reads() != 11 {
+			t.Errorf("read the script %d times", router.reads())
+		}
+		if warnings := strings.Count(o.log.String(), "level=WARN"); warnings != 1 {
+			t.Errorf("%d warnings: %s", warnings, o.log)
+		}
+	})
+}
+
+func (r *optionsRouter) reads() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.scriptReads
 }
