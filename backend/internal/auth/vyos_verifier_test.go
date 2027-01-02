@@ -60,22 +60,40 @@ func (f *fakeConfigReader) Exists(_ context.Context, path []string) (bool, error
 	return ok, nil
 }
 
-func (f *fakeConfigReader) ReturnValue(_ context.Context, path []string) (string, error) {
+func (f *fakeConfigReader) ShowConfig(_ context.Context, path []string) (any, error) {
 	f.record(path)
 	if f.err != nil {
-		return "", f.err
+		return nil, f.err
 	}
-	v, ok := f.values[f.key(path)]
-	if !ok {
-		// Mirrors real VyOS's actual behavior for a syntactically
-		// valid but unpopulated path (see vyos.IsEmptyPath) - this
-		// case is reached for real by check() querying a nonexistent
-		// user's encrypted-password leaf, now that it always performs
-		// all its lookups regardless of whether the user exists
-		// (see vyos_verifier.go's timing-equalization doc comment).
-		return "", &vyos.APIError{StatusCode: 400, Message: "Configuration under specified path is empty"}
+	tree := map[string]any{}
+	for key, value := range f.values {
+		rest, ok := strings.CutPrefix(key, f.key(path)+"/")
+		if !ok {
+			continue
+		}
+		node, words := tree, strings.Split(rest, "/")
+		for _, word := range words[:len(words)-1] {
+			if _, ok := node[word].(map[string]any); !ok {
+				node[word] = map[string]any{}
+			}
+			node = node[word].(map[string]any)
+		}
+		last := words[len(words)-1]
+		if _, isNode := node[last].(map[string]any); isNode {
+			continue
+		}
+		// VyOS has an empty node for what has no value.
+		if value == "" && !strings.HasSuffix(last, "password") && last != "key" {
+			node[last] = map[string]any{}
+		} else {
+			node[last] = value
+		}
 	}
-	return v, nil
+	if len(tree) == 0 {
+		// See vyos.IsEmptyPath.
+		return nil, &vyos.APIError{StatusCode: 400, Message: "Configuration under specified path is empty"}
+	}
+	return tree, nil
 }
 
 // newAliceConfig returns a fakeConfigReader seeded with a single VyOS
@@ -237,14 +255,82 @@ func TestVyOSUserVerifier_ConfigNotLoaded(t *testing.T) {
 	}
 }
 
+// busyConfigReader is a router that is busy with a commit. Its API then says for
+// single questions that nothing is there, without an error, and has an error for
+// a part of the configuration.
+type busyConfigReader struct {
+	*fakeConfigReader
+	busy func(path string) bool
+}
+
+func (f busyConfigReader) Exists(ctx context.Context, path []string) (bool, error) {
+	found, err := f.fakeConfigReader.Exists(ctx, path)
+	return found && !f.busy(f.key(path)), err
+}
+
+func (f busyConfigReader) ShowConfig(ctx context.Context, path []string) (any, error) {
+	if f.busy(f.key(path)) {
+		return nil, &vyos.APIError{StatusCode: 400, Message: "Configuration under specified path is empty"}
+	}
+	return f.fakeConfigReader.ShowConfig(ctx, path)
+}
+
+func TestVyOSUserVerifier_BusyRouterIsNoWrongPassword(t *testing.T) {
+	blocked := newAliceOTPConfig()
+	blocked.values["system/login/user/alice/disable"] = ""
+	for name, test := range map[string]struct {
+		config *fakeConfigReader
+		busy   string
+	}{
+		"before the user is read":   {newAliceConfig(), "system/login"},
+		"for the whole check":       {newAliceConfig(), ""},
+		"for the one-time code":     {newAliceOTPConfig(), "system/login"},
+		"for a user who is blocked": {blocked, "system/login"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			limiter := auth.NewLoginLimiter()
+			v := auth.NewVyOSUserVerifier(busyConfigReader{test.config, func(path string) bool {
+				return strings.HasPrefix(path, test.busy)
+			}}, limiter)
+			err := signIn(v, "alice", realSHA512CryptPassword, "")
+			if !errors.Is(err, auth.ErrAuthBackendUnavailable) || errors.Is(err, auth.ErrInvalidCredentials) {
+				t.Errorf("got %v, want only ErrAuthBackendUnavailable", err)
+			}
+			if limiter.TrackedSourceCount() != 0 {
+				t.Error("it was counted as a failed login")
+			}
+		})
+	}
+}
+
+// Two logins at the same time: the first one can use up the last attempt
+// while the second one waits.
+func TestVerifiers_BlockedSourceIsNoWrongPassword(t *testing.T) {
+	hash, err := auth.HashPassword("s3cret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	limiter := auth.NewLoginLimiter()
+	limiter.MaxAttempts = 1
+	limiter.BaseDelay = time.Hour
+	limiter.Reserve("1.2.3.4")
+	for name, v := range map[string]auth.CredentialVerifier{
+		"static": auth.NewStaticVerifier("admin", hash, limiter),
+		"vyos":   auth.NewVyOSUserVerifier(newAliceConfig(), limiter),
+	} {
+		if err := v.Verify(context.Background(), "1.2.3.4", "admin", "s3cret"); !errors.Is(err, auth.ErrTooManyAttempts) {
+			t.Errorf("%s: got %v, want ErrTooManyAttempts", name, err)
+		}
+	}
+}
+
 func TestVyOSUserVerifier_SameLookupsForEveryUser(t *testing.T) {
 	cfg := newAliceConfig()
 	v := auth.NewVyOSUserVerifier(cfg, auth.NewLoginLimiter())
 	for _, username := range []string{"alice", "bob"} {
 		cfg.lookups = nil
 		_ = v.Verify(context.Background(), "1.2.3.4", username, "wrong")
-		user := "system/login/user/" + username
-		want := []string{"service/https", user, user + "/disable", user + "/authentication/encrypted-password", user + "/operator"}
+		want := []string{"service/https", "system/login"}
 		if !slices.Equal(cfg.lookups, want) {
 			t.Errorf("lookups = %v, want %v", cfg.lookups, want)
 		}

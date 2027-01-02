@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/walnuss0815/vyos-client/backend/internal/auth"
 )
@@ -118,8 +119,7 @@ func (s *Server) verifyCredentials(w http.ResponseWriter, r *http.Request, usern
 
 	key := sourceKey(r)
 	if allowed, wait := s.Limiter.Allow(key); !allowed {
-		w.Header().Set("Retry-After", strconv.Itoa(max(1, int(wait.Seconds()))))
-		writeError(w, http.StatusTooManyRequests, "too many failed login attempts, try again later")
+		writeTooManyAttempts(w, wait)
 		return false
 	}
 
@@ -141,6 +141,12 @@ func (s *Server) verifyCredentials(w http.ResponseWriter, r *http.Request, usern
 			writeError(w, http.StatusServiceUnavailable, "unable to verify credentials right now, try again shortly")
 			return false
 		}
+		if errors.Is(err, auth.ErrTooManyAttempts) {
+			// Another attempt used up the last one while this one waited for its turn.
+			_, wait := s.Limiter.Allow(key)
+			writeTooManyAttempts(w, wait)
+			return false
+		}
 		if message, ok := otpMessages[err]; ok {
 			writeJSON(w, http.StatusUnauthorized, errorBody{Error: message, OTPRequired: true})
 			return false
@@ -149,6 +155,11 @@ func (s *Server) verifyCredentials(w http.ResponseWriter, r *http.Request, usern
 		return false
 	}
 	return true
+}
+
+func writeTooManyAttempts(w http.ResponseWriter, wait time.Duration) {
+	w.Header().Set("Retry-After", strconv.Itoa(max(1, int(wait.Seconds()))))
+	writeError(w, http.StatusTooManyRequests, "too many failed login attempts, try again later")
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {

@@ -133,32 +133,6 @@ func TestVyOSUserVerifier_RefusesNamesThatVyOSReadsAsOthers(t *testing.T) {
 	}
 }
 
-// failingConfigReader fails for the one path that ends with `suffix`.
-type failingConfigReader struct {
-	*fakeConfigReader
-	suffix string
-}
-
-func (f failingConfigReader) Exists(ctx context.Context, path []string) (bool, error) {
-	if strings.HasSuffix(f.key(path), f.suffix) {
-		return false, errors.New("connection refused")
-	}
-	return f.fakeConfigReader.Exists(ctx, path)
-}
-
-type failingValueReader struct{ failingConfigReader }
-
-func (f failingValueReader) Exists(ctx context.Context, path []string) (bool, error) {
-	return f.fakeConfigReader.Exists(ctx, path)
-}
-
-func (f failingValueReader) ReturnValue(ctx context.Context, path []string) (string, error) {
-	if strings.HasSuffix(f.key(path), f.suffix) {
-		return "", errors.New("connection refused")
-	}
-	return f.fakeConfigReader.ReturnValue(ctx, path)
-}
-
 func TestVyOSUserVerifier_Login_FailsClosed(t *testing.T) {
 	withValue := func(leaf, value string) *fakeConfigReader {
 		cfg := newAliceOTPConfig()
@@ -167,10 +141,6 @@ func TestVyOSUserVerifier_Login_FailsClosed(t *testing.T) {
 	}
 	const badKey = "GEZDGNBVGY3TQOJQGEZDGNBV01"
 	tests := map[string]auth.ConfigReader{
-		"no answer whether there is a key": failingConfigReader{newAliceOTPConfig(), "otp/key"},
-		"no answer for the key":            failingValueReader{failingConfigReader{newAliceOTPConfig(), "otp/key"}},
-		"no answer for the window":         failingValueReader{failingConfigReader{newAliceOTPConfig(), "otp/window-size"}},
-		// What VyOS answers for a key that is gone.
 		"empty key":      withValue("/key", ""),
 		"invalid key":    withValue("/key", badKey),
 		"invalid window": withValue("/window-size", "many"),

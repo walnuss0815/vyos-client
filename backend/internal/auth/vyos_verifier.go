@@ -7,8 +7,6 @@ import (
 	"regexp"
 	"strconv"
 	"time"
-
-	"github.com/walnuss0815/vyos-client/backend/internal/vyos"
 )
 
 // ErrAuthBackendUnavailable is returned by VyOSUserVerifier.Verify
@@ -27,7 +25,7 @@ var ErrAuthBackendUnavailable = errors.New("auth: unable to reach VyOS's API to 
 // unit-testable with a lightweight fake — *vyos.Client already
 // satisfies this interface structurally, no glue code required.
 type ConfigReader interface {
-	ReturnValue(ctx context.Context, path []string) (string, error)
+	ShowConfig(ctx context.Context, path []string) (any, error)
 	Exists(ctx context.Context, path []string) (bool, error)
 }
 
@@ -56,7 +54,8 @@ func NewVyOSUserVerifier(config ConfigReader, limiter *LoginLimiter) *VyOSUserVe
 // tree, honoring per-source rate limiting exactly like StaticVerifier.
 func (v *VyOSUserVerifier) Verify(ctx context.Context, sourceKey, username, password string) error {
 	return v.limited(sourceKey, func() error {
-		return v.checkPassword(ctx, username, password)
+		_, err := v.checkPassword(ctx, username, password)
+		return err
 	})
 }
 
@@ -66,17 +65,18 @@ func (v *VyOSUserVerifier) Verify(ctx context.Context, sourceKey, username, pass
 // could guess codes without a limit.
 func (v *VyOSUserVerifier) VerifyLogin(ctx context.Context, sourceKey, username, password, otpCode string) error {
 	return v.limited(sourceKey, func() error {
-		if err := v.checkPassword(ctx, username, password); err != nil {
+		user, err := v.checkPassword(ctx, username, password)
+		if err != nil {
 			return err
 		}
-		return v.checkOTP(ctx, username, otpCode)
+		return v.checkOTP(user, username, otpCode)
 	})
 }
 
 // limited runs check with the limit for failed attempts.
 func (v *VyOSUserVerifier) limited(sourceKey string, check func() error) error {
 	if allowed, _ := v.limiter.Reserve(sourceKey); !allowed {
-		return ErrInvalidCredentials
+		return ErrTooManyAttempts
 	}
 
 	err := check()
@@ -97,44 +97,32 @@ func (v *VyOSUserVerifier) limited(sourceKey string, check func() error) error {
 	return nil
 }
 
-func (v *VyOSUserVerifier) checkPassword(ctx context.Context, username, password string) error {
-	ok, err := v.check(ctx, username, password)
+// checkPassword returns the configuration of the user if the password is right.
+func (v *VyOSUserVerifier) checkPassword(ctx context.Context, username, password string) (map[string]any, error) {
+	user, ok, err := v.check(ctx, username, password)
 	if err == nil && !ok {
-		return ErrInvalidCredentials
+		return nil, ErrInvalidCredentials
 	}
-	return err
+	return user, err
 }
 
-// checkOTP checks the one-time code of a user whose password is right. Only
-// then, so that its requests to VyOS don't tell anybody else which users have
-// one. Whatever can't be read is an error: nobody gets in without the code
-// because a request failed.
-func (v *VyOSUserVerifier) checkOTP(ctx context.Context, username, code string) error {
-	keyPath := userPath(username, "authentication", "otp", "key")
-	// Asked separately, because VyOS returns an empty value for a missing node.
-	exists, err := v.config.Exists(ctx, keyPath)
-	if err != nil {
-		return fmt.Errorf("%w: checking for a one-time code: %w", ErrAuthBackendUnavailable, err)
-	}
+// checkOTP checks the one-time code of a user whose password is right. What
+// can't be used is an error: nobody gets in without the code because of it.
+func (v *VyOSUserVerifier) checkOTP(user map[string]any, username, code string) error {
+	otp := node(node(user, "authentication"), "otp")
+	value, exists := otp["key"]
 	if !exists {
 		return nil
 	}
-
-	text, err := v.config.ReturnValue(ctx, keyPath)
-	if err != nil {
-		return fmt.Errorf("%w: reading the key for one-time codes: %w", ErrAuthBackendUnavailable, err)
-	}
+	text, _ := value.(string)
 	key, ok := decodeOTPKey(text)
 	if !ok {
 		return fmt.Errorf("%w: the key for one-time codes of user %s isn't valid base32", ErrAuthBackendUnavailable, username)
 	}
 
 	window := defaultOTPWindow
-	size, err := v.config.ReturnValue(ctx, userPath(username, "authentication", "otp", "window-size"))
-	if err != nil && !vyos.IsEmptyPath(err) {
-		return fmt.Errorf("%w: reading the window size for one-time codes: %w", ErrAuthBackendUnavailable, err)
-	}
-	if size != "" {
+	if size, _ := otp["window-size"].(string); size != "" {
+		var err error
 		window, err = strconv.Atoi(size)
 		if err != nil || window < 1 || window > maxOTPWindow {
 			return fmt.Errorf("%w: the window size for one-time codes of user %s isn't valid: %q", ErrAuthBackendUnavailable, username, size)
@@ -175,7 +163,7 @@ const dummyHashForTiming = "$6$rounds=656000$Xk3mQ9vTz2LpRw7B$FOVqmY5Cqecii9m4Vr
 // readable.
 //
 // Once VyOS has loaded its configuration, this always performs the
-// same five VyOS lookups and exactly one crypt(3) verification,
+// same two VyOS lookups and exactly one crypt(3) verification,
 // regardless of whether the username exists, is disabled, or has no
 // password configured (a username that VyOS doesn't allow only gets the
 // first lookup and the crypt(3) verification) - only the final boolean
@@ -194,69 +182,65 @@ const dummyHashForTiming = "$6$rounds=656000$Xk3mQ9vTz2LpRw7B$FOVqmY5Cqecii9m4Vr
 // per-username-data-dependent signal worth equalizing against. Neither
 // is a configuration that isn't loaded yet: that lookup comes first and
 // doesn't depend on the username.
-func (v *VyOSUserVerifier) check(ctx context.Context, username, password string) (bool, error) {
+//
+// Everything about the user comes from a single answer. VyOS's API answers a
+// question for a single node (exists, returnValue) without an error if it can't
+// read the configuration, which happens during a commit: as if the node was
+// missing (configsource.py of vyos-1x ignores the error of cli-shell-api). A right
+// password was wrong then, and a user who is disabled or needs a one-time code
+// wasn't. showConfig has an error for that.
+func (v *VyOSUserVerifier) check(ctx context.Context, username, password string) (map[string]any, bool, error) {
 	// While VyOS starts, its API answers before the configuration is loaded,
 	// and everything looks missing. The API itself needs this node.
 	loaded, err := v.config.Exists(ctx, []string{"service", "https"})
 	if err != nil {
-		return false, fmt.Errorf("%w: checking that the configuration is loaded: %w", ErrAuthBackendUnavailable, err)
+		return nil, false, fmt.Errorf("%w: checking that the configuration is loaded: %w", ErrAuthBackendUnavailable, err)
 	}
 	if !loaded {
-		return false, fmt.Errorf("%w: VyOS hasn't loaded its configuration yet", ErrAuthBackendUnavailable)
+		return nil, false, fmt.Errorf("%w: VyOS hasn't loaded its configuration yet", ErrAuthBackendUnavailable)
 	}
 
 	if !usernamePattern.MatchString(username) {
 		verifyUnixCrypt(dummyHashForTiming, password)
-		return false, nil
+		return nil, false, nil
 	}
 
-	exists, err := v.config.Exists(ctx, userPath(username))
+	// Without any user there is nobody who could sign in, so that is an error too.
+	login, err := v.config.ShowConfig(ctx, []string{"system", "login"})
 	if err != nil {
-		return false, fmt.Errorf("%w: checking user exists: %w", ErrAuthBackendUnavailable, err)
+		return nil, false, fmt.Errorf("%w: reading the users: %w", ErrAuthBackendUnavailable, err)
 	}
-
-	disabled, err := v.config.Exists(ctx, userPath(username, "disable"))
-	if err != nil {
-		return false, fmt.Errorf("%w: checking disable flag: %w", ErrAuthBackendUnavailable, err)
+	users := node(login, "user")
+	if len(users) == 0 {
+		return nil, false, fmt.Errorf("%w: VyOS returned no users", ErrAuthBackendUnavailable)
 	}
-
-	hash, err := v.config.ReturnValue(ctx, userPath(username, "authentication", "encrypted-password"))
-	if err != nil && !vyos.IsEmptyPath(err) {
-		return false, fmt.Errorf("%w: reading encrypted-password: %w", ErrAuthBackendUnavailable, err)
-	}
+	_, exists := users[username]
+	user := node(users, username)
+	_, disabled := user["disable"]
+	// Operator-restricted users may not have full shell/API privileges
+	// in VyOS, but a session here would grant them admin API access.
+	_, operator := user["operator"]
+	hash, _ := node(user, "authentication")["encrypted-password"].(string)
 	noPassword := hash == ""
 	if noPassword {
-		// No encrypted-password configured at all (vyos.IsEmptyPath's
-		// case) - shouldn't normally happen (VyOS's schema defaults
-		// this leaf to "!", which verifyUnixCrypt already treats as
-		// "no valid password" via its own prefix check), but handled
-		// explicitly here too since ReturnValue's error path can also
-		// produce an empty hash. Substituting the dummy hash keeps the
+		// No encrypted-password configured at all, such as for an unknown
+		// user or one who only has SSH keys. Substituting the dummy hash keeps the
 		// crypt call below at its normal cost either way; the hash is
 		// public, so the result must never count for such a user.
 		hash = dummyHashForTiming
 	}
 
-	// Operator-restricted users may not have full shell/API privileges
-	// in VyOS, but a session here would grant them admin API access.
-	operator, err := v.config.Exists(ctx, userPath(username, "operator"))
-	if err != nil {
-		return false, fmt.Errorf("%w: checking operator flag: %w", ErrAuthBackendUnavailable, err)
-	}
-
 	passwordMatches := verifyUnixCrypt(hash, password)
 	if !exists || disabled || noPassword || operator {
-		return false, nil
+		return nil, false, nil
 	}
-	return passwordMatches, nil
+	return user, passwordMatches, nil
 }
 
-// userPath builds a `system login user <name> ...suffix` config path.
-// Always allocates a fresh backing array, so callers making multiple
-// calls with different suffixes (as check does) never risk aliasing
-// bugs from appending to a shared slice.
-func userPath(username string, suffix ...string) []string {
-	path := make([]string, 0, 4+len(suffix))
-	path = append(path, "system", "login", "user", username)
-	return append(path, suffix...)
+// node returns the node with this name below tree, or nil, which is as good as
+// an empty one.
+func node(tree any, name string) map[string]any {
+	parent, _ := tree.(map[string]any)
+	child, _ := parent[name].(map[string]any)
+	return child
 }
