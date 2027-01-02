@@ -410,6 +410,84 @@ test('update writes the union of all versions, sorted', () => {
   assert.match(result.stdout, /- `system old-name`/)
 })
 
+const address = 'https://example.com/runs/1'
+
+function pullRequest() {
+  const { status, stdout, stderr } = run('update', path('e2e/tests/logs'), path('text.md'), address)
+  assert.equal(status, 0, stderr)
+  return { text: read('text.md'), stdout }
+}
+
+test('the text of the pull request starts with what was lost', () => {
+  writeCovered(...defaultCommitted, 'system old-name')
+  writeCommitted('rolling', ['interfaces ethernet <v>', 'system host-name'])
+  write('e2e/parity/exceptions.json', [{ options: ['service nothing'], kind: 'no-page', reason: 'test' }])
+  const { text } = pullRequest()
+  assert.match(
+    text,
+    /^> \[!WARNING\]\n> [^\n]*covered: 1\. [^\n]*version: 1\. [^\n]*\n\n## No longer covered\n\n- `system old-name`\n\n## No longer tested\n\n- `interfaces ethernet <v> mtu` \(rolling\)\n\n## /,
+  )
+  assert.match(text, /## Newly covered\n\n- `system host-name`\n/)
+  assert.match(text, /## Unused exceptions\n\n[^\n]+\n\n- `service nothing`/)
+  assert.ok(text.includes(`](${address})`))
+})
+
+test('the text of the pull request has no warning without a loss', () => {
+  writeCommitted('rolling', [...defaultCommitted, 'system host-name'])
+  const { text } = pullRequest()
+  assert.doesNotMatch(text, /WARNING|No longer/)
+  assert.match(text, /## Newly covered\n\n- `system host-name`\n/)
+})
+
+test('the text of the pull request shortens long lists, the summary does not', () => {
+  const many = (count, word) => Array.from({ length: count }, (_, i) => `system ${word}${String(i).padStart(2, '0')}`)
+  const [name, options] = versions.rolling
+  write('e2e/.cache/rolling/options.json', {
+    tag: name,
+    options: { ...options, ...Object.fromEntries(many(25, 'new').map((option) => [option, leaf])) },
+  })
+  writeCommitted('rolling', [...defaultCommitted, ...many(25, 'new')])
+  writeCovered(...defaultCommitted, ...many(20, 'old'))
+  const { text, stdout } = pullRequest()
+  const newly = (report) => report.split('## Newly covered\n\n')[1].split('\n\n')[0].split('\n')
+  assert.equal(newly(text).length, 21)
+  assert.equal(newly(text)[20], `- and 5 more, see the [summary of the run](${address})`)
+  assert.equal(newly(stdout).length, 25)
+  assert.match(text, /- `system old19`\n\n/)
+})
+
+test('an update without differences changes no file', () => {
+  const files = () => ['e2e/parity/covered.txt', 'e2e/parity/tested.txt', 'docs/vyos-parity.md'].map(read)
+  update()
+  const before = files()
+  pullRequest()
+  assert.deepEqual(files(), before)
+})
+
+test('incomplete results give no text for a pull request', () => {
+  writeCommitted('stream-3', defaultCommitted, '')
+  assert.equal(run('update', path('e2e/tests/logs'), path('text.md'), address).status, 1)
+  assert.ok(!existsSync(path('text.md')))
+})
+
+test('an option with unexpected characters is refused without printing it', () => {
+  const [name, options] = versions.rolling
+  for (const odd of ['system x\ny', 'system `x`', 'system [x](y)', 'system x: y', 'system $(x)', 'system @x']) {
+    write('e2e/.cache/rolling/options.json', { tag: name, options: { ...options, [odd]: leaf } })
+    const { status, stdout, stderr } = run('update', path('e2e/tests/logs'))
+    assert.equal(status, 1)
+    assert.equal(stdout, '')
+    assert.match(stderr, /^The command list of rolling has an option with unexpected characters\.\n$/)
+  }
+})
+
+test('a default stays code, whatever it has', () => {
+  const [name, options] = versions.rolling
+  const odd = withDefault('a``b`\n\n<img src=x> @someone')
+  write('e2e/.cache/rolling/options.json', { tag: name, options: { ...options, 'interfaces ethernet <v> mtu': odd } })
+  assert.match(update(), /\| `1500` \| ``` a``b` <img src=x> @someone ``` \| covered \|/)
+})
+
 test('update lists unused exceptions', () => {
   write('e2e/parity/exceptions.json', [{ options: ['service nothing'], kind: 'no-page', reason: 'test' }])
   const { status, stdout } = run('update', path('e2e/tests/logs'))
@@ -640,7 +718,7 @@ test('the same input gives the same bytes', () => {
 })
 
 test('wrong arguments are refused', () => {
-  for (const args of [[], ['version'], ['version', 'stream-9'], ['run', '../x'], ['update']]) {
+  for (const args of [[], ['version'], ['version', 'stream-9'], ['run', '../x'], ['update'], ['update', 'x', 'y']]) {
     const { status, stderr } = run(...args)
     assert.equal(status, 1)
     assert.match(stderr, /usage/)

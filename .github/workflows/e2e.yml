@@ -13,7 +13,8 @@ name: E2E (real VyOS)
 # The `parity` job joins the options that both halves set, and compares
 # them with earlier runs. The `fields` job collects the fields of the forms
 # and compares them with the options that the suites covered, see "Parity
-# with VyOS versions" in e2e/README.md.
+# with VyOS versions" in e2e/README.md. On main, the `lists` job offers the
+# updated lists as a pull request.
 
 on:
   schedule:
@@ -199,3 +200,65 @@ jobs:
 
       - name: Compare with the covered options
         run: node e2e/parity/check.mjs fields >> "$GITHUB_STEP_SUMMARY"
+
+  lists:
+    name: Update the parity lists
+    needs: [e2e, parity, fields]
+    # Only complete results of all versions count. `parity` may have failed: it
+    # does if tested options are lost, and the pull request then warns of that.
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' &&
+      needs.e2e.result == 'success' && needs.fields.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # As it is now, and not as it was when the run started: the lists can have
+      # been updated before a rerun, and the differences are to those.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 26
+
+      # Not into the checkout: an artifact could replace the scripts there, and
+      # this job can write to the repository.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: parity-*
+          path: ${{ runner.temp }}/results
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: form-fields
+          path: ${{ runner.temp }}/results/form-fields
+
+      - name: Put the results in place
+        run: |
+          mkdir -p e2e/tests/logs
+          for key in rolling stream-0 stream-1 stream-2 stream-3; do
+            mkdir -p "e2e/.cache/$key"
+            cp "$RUNNER_TEMP/results/parity-$key/.cache/$key/options.json" "e2e/.cache/$key/"
+            cp "$RUNNER_TEMP/results/parity-$key/tests/logs/committed-$key.txt" e2e/tests/logs/
+          done
+          cp "$RUNNER_TEMP/results/form-fields/form-fields.jsonl" e2e/.cache/
+
+      - name: Update the lists
+        run: |
+          node e2e/parity/check.mjs update e2e/tests/logs \
+            "$RUNNER_TEMP/pull-request.md" "$RUN_URL" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+      - name: Open, update or close the pull request
+        run: |
+          .github/scripts/pull-request.sh chore/parity-lists \
+            "chore: update the lists of tested options" \
+            e2e/parity/covered.txt e2e/parity/tested.txt docs/vyos-parity.md \
+            < "$RUNNER_TEMP/pull-request.md"
+        env:
+          GH_TOKEN: ${{ github.token }}

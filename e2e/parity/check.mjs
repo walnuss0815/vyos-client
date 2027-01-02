@@ -19,10 +19,11 @@
 //   check.mjs changed <old vyos-versions.env>
 //     Prints the keys of the versions with another tag than in that file, as
 //     JSON.
-//   check.mjs update <directory>
+//   check.mjs update <directory> [<text file> <address of the run>]
 //     Writes covered.txt, tested.txt and docs/vyos-parity.md from the
 //     fields of the forms and the committed-<key>.txt of complete e2e runs
-//     on all versions.
+//     on all versions. Also writes the text of the pull request to the text
+//     file, with shortened lists that link to the run.
 //
 // All but `changed` need the command lists of list-options.sh.
 //
@@ -80,6 +81,9 @@ class Refusal extends Error {}
 
 // Reading
 
+// They end up in lists with a line for each, and in Markdown.
+const isPlain = (option) => /^[\w<>. -]+$/.test(option)
+
 const optionsPath = (key) => join(root, 'e2e/.cache', key, 'options.json')
 
 function readVersion(key) {
@@ -87,6 +91,9 @@ function readVersion(key) {
     throw new Refusal(`The command list of ${key} is absent. Run e2e/list-options.sh ${key} first.`)
   }
   const { tag, options } = JSON.parse(readFileSync(optionsPath(key), 'utf8'))
+  if (!Object.keys(options).every(isPlain)) {
+    throw new Refusal(`The command list of ${key} has an option with unexpected characters.`)
+  }
   return { key, tag, options, name: key === 'rolling' ? 'rolling' : tag }
 }
 
@@ -175,7 +182,13 @@ function readPrevious(path) {
 
 // Markdown
 
-const code = (text) => `\`${text}\``
+/** As code, whatever the text has. */
+function code(text) {
+  const line = text.replace(/[\r\n]+/g, ' ')
+  if (!line.includes('`')) return `\`${line}\``
+  const fence = '`'.repeat(Math.max(...line.match(/`+/g).map((found) => found.length)) + 1)
+  return `${fence} ${line} ${fence}`
+}
 
 const cell = (text) => text.replaceAll('|', '\\|')
 
@@ -186,6 +199,16 @@ const table = (header, rows) =>
   [header, header.map(() => '---'), ...rows].map((row) => `| ${row.join(' | ')} |`).join('\n')
 
 const list = (lines) => lines.map((line) => `- ${line}`).join('\n')
+
+const maxLines = 20
+
+/** A list for the text of a pull request, which GitHub limits. */
+const shortList = (address) => (lines) =>
+  list(
+    lines.length > maxLines
+      ? [...lines.slice(0, maxLines), `and ${lines.length - maxLines} more, see the [summary of the run](${address})`]
+      : lines,
+  )
 
 const folded = (summary, blocks) => ['<details>', `<summary>${summary}</summary>`, ...blocks, '</details>']
 
@@ -403,7 +426,7 @@ function notCovered(versions, exceptions) {
   })
 }
 
-function unusedPart(exceptions, covered) {
+function unusedPart(exceptions, covered, show = list) {
   const absent = keys.filter((key) => !existsSync(optionsPath(key)))
   if (absent.length) {
     return ['## Unused exceptions', `Not checked: the command lists of ${absent.join(', ')} are absent.`]
@@ -413,11 +436,11 @@ function unusedPart(exceptions, covered) {
   return [
     '## Unused exceptions',
     'These patterns in `e2e/parity/exceptions.json` have no effect. Remove or correct them.',
-    list(
+    show(
       unused.map(({ pattern, kind, versions, isGone }) => {
         const where = `${code(pattern)} (${kind}, ${versions?.join(', ') ?? 'all versions'})`
         return kind === 'missing' && isGone
-          ? `${where}: no pinned version has this option any more. Remove it from \`e2e/parity/covered.txt\` too.`
+          ? `${where}: no pinned version has this option any more. An update also removes it from \`e2e/parity/covered.txt\`.`
           : where
       }),
     ),
@@ -426,7 +449,7 @@ function unusedPart(exceptions, covered) {
 
 const optionList = (options) => list(options.map(code))
 
-const part = (title, options) => (options.length ? [title, optionList(options)] : [])
+const part = (title, options, show = list) => (options.length ? [title, show(options.map(code))] : [])
 
 // Commands
 
@@ -498,14 +521,14 @@ function run(key) {
   if (notCommitted.length) {
     blocks.push(
       '## Not committed',
-      'These options were tested on this version before (`e2e/parity/tested.txt`), but no test set them from a page now. Repair the page or its test, or update the list if this is intended.',
+      'These options were tested on this version before (`e2e/parity/tested.txt`), but no test set them from a page now. Repair the page or its test. If this is intended, merge the pull request that a complete run on `main` opens.',
       optionList(notCommitted),
     )
   }
   if (newlyCommitted.length) {
     blocks.push(
       '## Newly committed',
-      '`e2e/parity/tested.txt` doesn\'t have these options for this version yet. Add them with `check.mjs update`.',
+      '`e2e/parity/tested.txt` doesn\'t have these options for this version yet. A complete run on `main` adds them.',
       optionList(newlyCommitted),
     )
   }
@@ -521,7 +544,7 @@ function fields() {
     ...part('## In the list, but without a field', [...covered].filter((option) => !found.has(option))),
   ]
   const text = blocks.length
-    ? 'The forms have other fields than `e2e/parity/covered.txt` says. Update it with `check.mjs update`.'
+    ? 'The forms have other fields than `e2e/parity/covered.txt` says. A complete e2e run on `main` updates it.'
     : '`e2e/parity/covered.txt` is up to date.'
   return { report: page(['# Fields of the forms', text, ...blocks]), failed: false }
 }
@@ -536,7 +559,7 @@ function changed(oldPath) {
 function parityPage(versions, covered, exceptions) {
   return page([
     '# Parity with VyOS versions',
-    'This page is generated. Don\'t edit it. Run `npm run fields` in `frontend/` and the e2e tests on all versions, then `node e2e/parity/check.mjs update <directory>` with the directory of their results.',
+    'This page is generated. Don\'t edit it. After each complete e2e run on `main`, CI updates it with `node e2e/parity/check.mjs update` and opens a pull request, see [Parity with VyOS versions](../e2e/README.md#parity-with-vyos-versions).',
     'It compares the options of each VyOS version that the e2e tests use with what the pages of the app can set.',
     list([
       '**Covered**: a form of the app has a field for the option. An option that was tested also counts, even if its field wasn\'t found.',
@@ -568,7 +591,7 @@ function parityPage(versions, covered, exceptions) {
   ])
 }
 
-function update(directory) {
+function update(directory, textFile, address) {
   const exceptions = readExceptions()
   const coveredBefore = readCovered()
   const testedBefore = readTested()
@@ -592,24 +615,35 @@ function update(directory) {
     const gone = on.filter((name) => pinned.some((found) => found.name === name) && !testedIn(option).includes(name))
     return gone.length ? [`${code(option)} (${gone.join(', ')})`] : []
   })
+  const noLongerCovered = [...coveredBefore].filter((option) => !covered.has(option))
   const holes = tested.filter((option) => !withField.has(option))
-  const blocks = [
-    '# Updated the covered and tested options',
-    `${covered.size} options are covered, ${tested.length} are tested. Wrote \`e2e/parity/covered.txt\`, \`e2e/parity/tested.txt\` and \`docs/vyos-parity.md\`.`,
+  const blocks = (intro, show) => [
+    ...(noLongerCovered.length || lost.length
+      ? [
+          `> [!WARNING]\n> Options that are no longer covered: ${noLongerCovered.length}. Options that are no longer tested on a version: ${lost.length}. Check whether that is intended.`,
+        ]
+      : []),
+    ...part('## No longer covered', noLongerCovered, show),
+    ...(lost.length ? ['## No longer tested', show(lost)] : []),
+    '## Result',
+    `${intro} ${covered.size} options are covered, ${tested.length} are tested.`,
     `${unknown} of the ${inForms.length} collected paths of the forms match no option of a pinned version.`,
+    ...part('## Newly covered', [...covered].filter((option) => !coveredBefore.has(option)), show),
     ...(holes.length
       ? [
           '## Tested, but without a field',
           'A test set these options from a page, but `npm run fields` didn\'t find their field. They count as covered. Complete the collection of the fields.',
-          optionList(holes),
+          show(holes.map(code)),
         ]
       : []),
-    ...part('## Newly covered', [...covered].filter((option) => !coveredBefore.has(option))),
-    ...part('## No longer covered', [...coveredBefore].filter((option) => !covered.has(option))),
-    ...(lost.length ? ['## No longer tested', list(lost)] : []),
-    ...unusedPart(exceptions, covered),
+    ...unusedPart(exceptions, covered, show),
   ]
-  return { report: page(blocks), failed: false }
+  const files = '`e2e/parity/covered.txt`, `e2e/parity/tested.txt` and `docs/vyos-parity.md`'
+  if (textFile) {
+    const intro = `Updates ${files} from the results of [this e2e run](${address}) on all versions.`
+    writeFileSync(textFile, page(blocks(intro, shortList(address))))
+  }
+  return { report: page(['# Updated the covered and tested options', ...blocks(`Wrote ${files}.`, list)]), failed: false }
 }
 
 const usage = `usage: check.mjs version <key> [previous-options.json]
@@ -617,16 +651,16 @@ const usage = `usage: check.mjs version <key> [previous-options.json]
        check.mjs run <key>
        check.mjs fields
        check.mjs changed <old vyos-versions.env>
-       check.mjs update <directory>
+       check.mjs update <directory> [<text file> <address of the run>]
   key is one of: ${keys.join(', ')}`
 
-function main([command, target, previousPath]) {
-  if (command === 'version' && keys.includes(target)) return version(target, previousPath)
+function main([command, target, path, address]) {
+  if (command === 'version' && keys.includes(target)) return version(target, path)
   if (command === 'join' && keys.includes(target)) return joinHalves(target)
   if (command === 'run' && keys.includes(target)) return run(target)
   if (command === 'fields') return fields()
   if (command === 'changed' && target) return changed(target)
-  if (command === 'update' && target) return update(target)
+  if (command === 'update' && target && !path === !address) return update(target, path, address)
   throw new Refusal(usage)
 }
 
