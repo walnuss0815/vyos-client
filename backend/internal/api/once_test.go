@@ -55,6 +55,9 @@ func TestOnce_RepeatGetsTheFirstAnswer(t *testing.T) {
 	} {
 		t.Run(path, func(t *testing.T) {
 			e, times, _ := newRevisionEnv(t)
+			if path == "/api/config/import" {
+				e.fakeVyOS.SavedConfig = map[string]any{}
+			}
 			e.login(t)
 			if strings.HasSuffix(path, "/restore") {
 				test.body = fmt.Sprintf(`{"time":%q,"newest":%q}`, times[1], times[0])

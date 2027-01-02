@@ -50,6 +50,22 @@ describe('ImportPage', () => {
     expect(receivedBody).toMatchObject({ mode: 'merge', content: "set system host-name 'r1'\n" })
   })
 
+  it('says how VyOS reads a file without a version, but only for a merge', async () => {
+    const NOTE = /has no version line, so it is read as a file for the version of VyOS that runs on this router/
+    const user = userEvent.setup()
+    renderWithProviders(<ImportPage />)
+    const input = screen.getByLabelText(/configuration file/i)
+    expect(screen.queryByText(NOTE)).not.toBeInTheDocument()
+    await user.upload(input, makeFile('system {\n}\n'))
+    expect(await screen.findByText(NOTE)).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: /full replace/i }))
+    expect(screen.queryByText(NOTE)).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('radio', { name: /merge/i }))
+    await user.upload(input, makeFile('system {\n}\n// vyos-config-version: "system@33"\n// Release version: 2026.02\n'))
+    await waitFor(() => expect(screen.queryByText(NOTE)).not.toBeInTheDocument())
+  })
+
   it('invalidates every config-derived query after an import', async () => {
     const queryClient = createTestQueryClient()
     const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')

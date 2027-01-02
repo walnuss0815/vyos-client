@@ -516,6 +516,7 @@ func TestCommit_RateLimiterDisabledWhenNil(t *testing.T) {
 // covers /api/config/import, not just /api/config/commit.
 func TestImportConfig_RateLimited(t *testing.T) {
 	e := newTestEnv(t)
+	e.fakeVyOS.SavedConfig = map[string]any{}
 	e.apiServer.CommitLimiter = auth.NewRequestLimiter(1, time.Minute)
 	e.login(t)
 
@@ -1051,6 +1052,7 @@ func TestImportConfig_RequiresAuth(t *testing.T) {
 
 func TestImportConfig_Merge(t *testing.T) {
 	e := newTestEnv(t)
+	e.fakeVyOS.SavedConfig = map[string]any{}
 	e.login(t)
 
 	resp := e.doJSON(t, http.MethodPost, "/api/config/import", map[string]any{
@@ -1070,6 +1072,56 @@ func TestImportConfig_Merge(t *testing.T) {
 	if !bytes.Contains(last.Data, []byte(`"op":"merge"`)) {
 		t.Errorf("expected op=merge, got: %s", last.Data)
 	}
+}
+
+// VyOS takes a file without a version for a very old one and converts it, which
+// fails if it has no interfaces.
+func TestImportConfig_MergeWithoutAVersion(t *testing.T) {
+	const small = "system {\n    domain-name small.example\n}"
+	const versions = "// Warning: Do not remove the following line.\n// vyos-config-version: \"system@33\"\n// Release version: 2026.11.28-0014-rolling\n"
+	const old = small + "\n// Warning: Do not remove the following line.\n// vyos-config-version: \"system@10\"\n// Release version: 1.3.0\n"
+	const vyatta = small + "\n/* Warning: Do not remove the following line. */\n/* === vyatta-config-version: \"system@10\" === */\n/* Release version: 1.2.8 */\n"
+	for name, test := range map[string]struct{ mode, content, want string }{
+		"merge":                       {"merge", small, small + "\n\n" + versions},
+		"merge with a version":        {"merge", old, old},
+		"merge with a version of 1.2": {"merge", vyatta, vyatta},
+		"replace":                     {"load", small, small},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newTestEnv(t)
+			e.fakeVyOS.SavedConfig = map[string]any{"system": map[string]any{"domain-name": "hunter2"}}
+			e.login(t)
+			resp := e.doJSON(t, http.MethodPost, "/api/config/import", map[string]any{"content": test.content, "mode": test.mode})
+			defer func() { _ = resp.Body.Close() }()
+			if resp.StatusCode != http.StatusOK {
+				b, _ := io.ReadAll(resp.Body)
+				t.Fatalf("status=%d body=%s", resp.StatusCode, b)
+			}
+			var sent struct{ String string }
+			if err := json.Unmarshal(e.fakeVyOS.Requests[len(e.fakeVyOS.Requests)-1].Data, &sent); err != nil {
+				t.Fatal(err)
+			}
+			if sent.String != test.want {
+				t.Errorf("sent %q, want %q", sent.String, test.want)
+			}
+		})
+	}
+
+	t.Run("nothing saved", func(t *testing.T) {
+		e := newTestEnv(t)
+		e.fakeVyOS.ShowOutputs["file /config/config.boot"] = "File or directory /config/config.boot not found.\n"
+		e.login(t)
+		resp := e.doJSON(t, http.MethodPost, "/api/config/import", map[string]any{"content": small, "mode": "merge"})
+		defer func() { _ = resp.Body.Close() }()
+		if b, _ := io.ReadAll(resp.Body); resp.StatusCode != http.StatusConflict || !strings.Contains(string(b), "no version line") {
+			t.Errorf("%d %s, want a 409 that names the version line", resp.StatusCode, b)
+		}
+		for _, request := range e.fakeVyOS.Requests {
+			if request.Endpoint == "/config-file" {
+				t.Errorf("VyOS got the file: %s", request.Data)
+			}
+		}
+	})
 }
 
 func TestImportConfig_Load(t *testing.T) {
