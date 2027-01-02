@@ -149,6 +149,7 @@ function RouterFields(form: FormState<Connection>) {
         )}
         {usesX509(values) && (
           <X509Fields
+            needsIssuers
             {...field('x509')}
             path={[...path, 'x509']}
             submitted={submitted}

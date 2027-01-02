@@ -83,6 +83,7 @@ export function PeerAuthenticationFields(form: FormState<Peer>) {
         />
         {authMode === 'x509' && (
           <X509Fields
+            needsIssuers
             {...field('x509')}
             path={peerPath(name.trim(), 'authentication', 'x509')}
             submitted={submitted}
