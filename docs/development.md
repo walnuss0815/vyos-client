@@ -470,5 +470,5 @@ docker buildx build -f deploy/Dockerfile -t vyos-client:local .
 
 The Dockerfile is a 3-stage build (Node → Go → distroless); see
 [architecture.md](architecture.md) for why the final image is
-`gcr.io/distroless/static-debian12:nonroot` and how the container
+`gcr.io/distroless/static-debian13:nonroot` and how the container
 healthcheck works without a shell.

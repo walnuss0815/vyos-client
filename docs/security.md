@@ -534,7 +534,7 @@ stay `'self'` with no exception at all.
   below for how to actually enforce that with host networking, the
   recommended default.
 - The final container image is built `FROM
-  gcr.io/distroless/static-debian12:nonroot` — no shell, no package
+  gcr.io/distroless/static-debian13:nonroot` — no shell, no package
   manager, runs as a non-root user. The Dockerfile's `HEALTHCHECK` uses a
   subcommand of the app binary itself (`vyos-client healthcheck`) rather
   than `curl`/shell, since neither is present in the final image.
