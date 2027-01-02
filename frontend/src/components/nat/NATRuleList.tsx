@@ -5,7 +5,7 @@ import { useNATRules } from '../../hooks/useNATConfig'
 import { hitsColumn, useRuleHits } from '../../hooks/useRuleHits'
 import { useRuleLock } from '../../hooks/useRuleLock'
 import { natKind, natRulePath } from '../../lib/natParse'
-import { natQuestions } from '../../lib/natWarnings'
+import { natQuestions, renumberWarning } from '../../lib/natWarnings'
 import type { NATRule, NATRuleKind } from '../../lib/natTypes'
 import { renumberedRows } from '../../lib/ruleOrder'
 import { OTHER_CONDITIONS, summarizeMatch } from '../../lib/ruleSummary'
@@ -80,7 +80,13 @@ export default function NATRuleList({ kind }: { kind: NATRuleKind }) {
   const buttons = (
     <Group gap="xs">
       {canCount && <HitsButton query={hits} help="Counted since the last firewall or NAT change, only the first packet of each connection." disabled={locked} />}
-      <RenumberButton lock={lock} rules={`${name}s`} label={isIpv6 ? `Renumber ${side} rules` : undefined} />
+      <RenumberButton
+        lock={lock}
+        rules={`${name}s`}
+        label={isIpv6 ? `Renumber ${side} rules` : undefined}
+        warning={renumberWarning(kind, rules, window.location)}
+        danger
+      />
       {addButton}
     </Group>
   )

@@ -99,6 +99,27 @@ it('asks only about the rules of the interface that the user comes in through', 
   expect(queuedOps()).toHaveLength(2)
 })
 
+it.each([
+  ['a rule can carry the connection to this app', { protocol: 'tcp', translation: { address: '192.168.0.100' } }, true],
+  ['no rule can', { protocol: 'udp', translation: { address: '192.168.0.100' } }, false],
+])('asks for a confirmation of new numbers only if %s', async (_, rule, asks) => {
+  server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { destination: { rule: { '5': rule } } } })))
+  const user = userEvent.setup()
+  renderWithProviders(<DestinationRulesPage />)
+  await user.click(await screen.findByRole('button', { name: 'Renumber rules' }))
+  const warning = screen.queryByText(/carry your connection to this app.*Safe apply/)
+  if (!asks) {
+    expect(warning).not.toBeInTheDocument()
+  } else {
+    expect(warning).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Queue changes' }))
+    expect(queuedOps()).toEqual([])
+    await user.click(screen.getByRole('checkbox', { name: 'Renumber the rules anyway' }))
+  }
+  await user.click(screen.getByRole('button', { name: 'Queue changes' }))
+  expect(queuedOps()).toHaveLength(3)
+})
+
 it('asks before a rule is enabled that takes the connection to this app', async () => {
   const rule = { protocol: 'tcp', translation: { address: '192.168.0.100' } }
   const data = {
