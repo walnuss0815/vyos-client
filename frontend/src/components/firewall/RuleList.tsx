@@ -235,7 +235,7 @@ export default function RuleList({ rulesetRef, deleted, lockout, describeTarget,
   return (
     <Section
       title="Rules"
-      help={`${kind === 'policy' ? 'The first match with an action or a routing table decides.' : 'The first match decides.'} Drag a rule by its handle or use the arrows to move it.`}
+      help={`${kind === 'policy' ? 'The first match with an action or a routing table decides.' : 'The first match decides.'} Drag a rule by its handle or use the arrows to move it. That writes the rule again, and sometimes the rules that it passes: comments that were added to them on the command line get lost.`}
       action={
         <Group gap="xs">
           {canCount && <HitsButton query={hits} help={hitsHelp} disabled={locked} />}

@@ -368,45 +368,20 @@ describe('reorderRuleOps', () => {
     expect(setOp?.path).toEqual(['firewall', 'ipv4', 'forward', 'filter', 'rule', '15', 'action'])
   })
 
-  it('falls back to a full renumber when moving to the front leaves no room (next=1)', () => {
-    const rules = [rule('1'), rule('10'), rule('20')]
-    // Move rule 20 (index 2) to the front (index 0): next=1, no
-    // integer fits below it.
-    const ops = reorderRuleOps(ref, rules, 2, 0)
-
-    // All three rules get a clean 10-spaced sequence matching the new
-    // order: [20, 1, 10] -> [10, 20, 30].
-    const deletes = ops.filter((o) => o.op === 'delete').map((o) => o.path.at(-1))
-    const sets = ops.filter((o) => o.op === 'set')
-    expect(deletes.sort()).toEqual(['1', '10', '20'].sort())
-    expect(sets.map((o) => o.path.at(-2))).toEqual(expect.arrayContaining(['10', '20', '30']))
-  })
-
-  it('falls back to a full renumber when moving between two consecutive numbers', () => {
-    const rules = [rule('10'), rule('11'), rule('20')]
-    // Move rule 20 (index 2) to between 10 and 11 (index 1): no
-    // integer strictly between 10 and 11.
-    const ops = reorderRuleOps(ref, rules, 2, 1)
-
-    const deletes = ops.filter((o) => o.op === 'delete')
-    expect(deletes.length).toBeGreaterThan(0)
-    // Every op is a delete before any set (see the function's own doc
-    // comment for why this ordering matters).
-    const firstSetIndex = ops.findIndex((o) => o.op === 'set')
-    const lastDeleteIndex = ops.map((o) => o.op).lastIndexOf('delete')
-    expect(lastDeleteIndex).toBeLessThan(firstSetIndex)
-  })
-
-  it('only emits ops for rules whose number actually changes in a full renumber', () => {
-    // Already a clean 10-spaced sequence; moving the middle rule to
-    // the front with no gap forces a full renumber, but the rule that
-    // ends up back at its own original number should not be touched.
-    const rules = [rule('1'), rule('2'), rule('3')]
-    const ops = reorderRuleOps(ref, rules, 2, 0)
-    // New order: [3, 1, 2] -> renumbered [10, 20, 30]. None keep their
-    // original number, so all three should appear.
-    const deletedNumbers = ops.filter((o) => o.op === 'delete').map((o) => o.path.at(-1))
-    expect(deletedNumbers).toHaveLength(3)
+  it.each([
+    // No number fits below 1, or between 10 and 11.
+    ['to the front', ['1', '10', '20', '30'], 2, 0, ['20 -> 1', '1 -> 10', '10 -> 20']],
+    ['between two consecutive numbers', ['10', '11', '20', '21'], 2, 1, ['20 -> 11', '11 -> 20']],
+    ['down', ['1', '2', '3', '4'], 0, 2, ['2 -> 1', '3 -> 2', '1 -> 3']],
+  ])('shares out the numbers of the rules that it passes without room, %s', (_, numbers, from, to, expected) => {
+    const ops = reorderRuleOps(ref, numbers.map((number) => rule(number, { description: number })), from, to)
+    const sets = ops.filter(({ op, path }) => op === 'set' && path.at(-1) === 'description')
+    expect(sets.map(({ path, value }) => `${value} -> ${path.at(-2)}`)).toEqual(expected)
+    // A new number can be the old one of another rule.
+    const deleted = ops.slice(0, expected.length)
+    expect(deleted.every(({ op }) => op === 'delete')).toBe(true)
+    expect(deleted.map(({ path }) => path.at(-1)).sort()).toEqual(sets.map(({ path }) => path.at(-2)).sort())
+    expect(ops.slice(expected.length).every(({ op }) => op === 'set')).toBe(true)
   })
 
   it('recreates every field of the moved rule at its new number, not just a diff', () => {

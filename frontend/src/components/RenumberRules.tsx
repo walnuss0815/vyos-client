@@ -11,6 +11,11 @@ import DataTable, { type Column } from './DataTable'
 import FormDrawer from './FormDrawer'
 import TextField from './TextField'
 
+/** 200 rules took 71 s on a busy router, and the app waits 55 s for a commit. */
+const SLOW_COMMIT = 100
+const SLOW_COMMIT_NOTE =
+  'The commit can take longer than the app waits for it. VyOS still goes on, and applies the new numbers. If the app then says that the commit may have been applied, reload the page before you commit again.'
+
 interface RenumberRulesProps {
   lock: RuleLock
   /** Such as "source NAT rules". */
@@ -59,6 +64,7 @@ export function RuleLockNotice({ lock, offers = ['renumber'], ref }: RuleLockNot
       <Alert ref={ref} tabIndex={-1} color="yellow" mb="xs" py="xs">
         The rules have new numbers. Commit or discard that before you {orList(['add', 'edit', 'delete', ...offers])}{' '}
         rules. Comments that were added to them on the command line get lost.
+        {lock.rewritten >= SLOW_COMMIT && ` ${SLOW_COMMIT_NOTE}`}
       </Alert>
     )
   }
@@ -76,9 +82,6 @@ export function RuleLockNotice({ lock, offers = ['renumber'], ref }: RuleLockNot
     </Text>
   )
 }
-
-/** 200 rules took 71 s on a busy router, and the app waits 55 s for a commit. */
-const SLOW_COMMIT = 100
 
 const columns: Column<NewRuleNumber>[] = [
   { label: 'Now', render: ({ rule }) => rule.number, mono: true, fixed: true },
@@ -144,8 +147,7 @@ function RenumberForm({ lock: { path, rules }, rules: target, warning, danger, o
           )}
           {changes.length >= SLOW_COMMIT && (
             <Alert color="yellow" py="xs">
-              The commit can take longer than the app waits for it. VyOS still goes on, and applies the new numbers. If
-              the app then says that the commit may have been applied, reload the page before you commit again.
+              {SLOW_COMMIT_NOTE}
             </Alert>
           )}
           {changes.length > 0 && warning && (
