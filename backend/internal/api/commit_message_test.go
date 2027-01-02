@@ -22,6 +22,7 @@ func TestChanges_AnswerWithWhatVyOSSays(t *testing.T) {
 
 	e, times, call := newRevisionEnv(t)
 	e.login(t)
+	e.saveSecret("hunter2-b")
 	for name, request := range map[string]struct {
 		path string
 		body map[string]any
@@ -30,7 +31,7 @@ func TestChanges_AnswerWithWhatVyOSSays(t *testing.T) {
 		"commit": {"/api/config/commit", map[string]any{"ops": []map[string]any{
 			{"op": "set", "path": []string{"system", "domain-name"}, "value": "x"}}}, []map[string]string{hidden}},
 		"merge":    {"/api/config/import", map[string]any{"mode": "merge", "content": "x"}, []map[string]string{hidden}},
-		"rollback": {"/api/config/rollback", map[string]any{}, []map[string]string{hidden}},
+		"rollback": {"/api/config/rollback", map[string]any{}, []map[string]string{hidden, loaded}},
 		"import": {"/api/config/import", map[string]any{"mode": "load",
 			"content": testutil.ConfigText(revisionConfig("b", "hunter2-b"))}, []map[string]string{hidden, loaded}},
 		"restore": {"/api/config/revisions/1/restore", map[string]any{"time": times[1], "newest": times[0]}, []map[string]string{hidden, loaded}},

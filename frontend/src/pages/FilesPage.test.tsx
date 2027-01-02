@@ -179,6 +179,24 @@ describe('FilesPage', () => {
     expect(screen.getByText(/23 21 2f 62/)).toBeInTheDocument()
   })
 
+  it('says why the content of a file is not shown', async () => {
+    server.use(
+      http.get('/api/files', () =>
+        HttpResponse.json({
+          path: '/var/log/app.log',
+          isDirectory: false,
+          type: 'data',
+          isBinary: true,
+          hidden: 'Binary log, not shown.',
+        }),
+      ),
+    )
+    renderFiles()
+    expect(await screen.findByText('Binary log, not shown.')).toBeInTheDocument()
+    expect(screen.queryByText(/hex dump/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Download/ })).not.toBeInTheDocument()
+  })
+
   it('shows a truncation note when the content was cut short', async () => {
     server.use(
       http.get('/api/files', () =>

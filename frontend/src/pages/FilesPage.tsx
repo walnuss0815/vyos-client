@@ -146,33 +146,39 @@ function FileView({ path, file }: { path: string; file: FileBrowserResult }) {
 
   return (
     <Stack gap="xs">
-      <AreaAction>
-        <Button
-          variant="default"
-          onClick={() => downloadTextFile(file.isBinary ? `${name}.hexdump.txt` : name, file.content ?? '')}
-        >
-          {file.isBinary ? 'Download hex dump' : 'Download'}
-        </Button>
-      </AreaAction>
+      {!file.hidden && (
+        <AreaAction>
+          <Button
+            variant="default"
+            onClick={() => downloadTextFile(file.isBinary ? `${name}.hexdump.txt` : name, file.content ?? '')}
+          >
+            {file.isBinary ? 'Download hex dump' : 'Download'}
+          </Button>
+        </AreaAction>
+      )}
       <Text size="xs" c="dimmed">
         {details.filter(Boolean).join(' · ')}
       </Text>
-      {file.isBinary && (
-        <Text size="sm">Binary file, shown as a hex dump.</Text>
+      {file.hidden ? (
+        <Text size="sm">{file.hidden}</Text>
+      ) : (
+        file.isBinary && <Text size="sm">Binary file, shown as a hex dump.</Text>
       )}
       {file.truncated && (
         <Alert color="red" py="xs">
           The file is too large and cut off here. The download is incomplete too.
         </Alert>
       )}
-      <TextView
-        label={`Content of ${name}`}
-        mah="70vh"
-        // A hex dump needs its columns.
-        style={file.isBinary ? undefined : { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
-      >
-        {file.content}
-      </TextView>
+      {!file.hidden && (
+        <TextView
+          label={`Content of ${name}`}
+          mah="70vh"
+          // A hex dump needs its columns.
+          style={file.isBinary ? undefined : { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+        >
+          {file.content}
+        </TextView>
+      )}
     </Stack>
   )
 }
