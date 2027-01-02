@@ -25,3 +25,6 @@ window.ResizeObserver ??= class {
 // Used by the search and the Config Tree. jsdom doesn't scroll. Like in Chrome 159, it returns a promise, which an
 // effect must not return to React.
 Element.prototype.scrollIntoView ??= () => Promise.resolve() as unknown as void
+
+// The app can also be served over plain HTTP, where browsers lack this.
+Reflect.deleteProperty(Object.getPrototypeOf(crypto) as object, 'randomUUID')
