@@ -26,7 +26,7 @@ export const theme = createTheme({
   components: {
     ActionIcon: { defaultProps: { variant: 'subtle', color: 'gray' } },
     Autocomplete: { defaultProps: { size: 'xs' } },
-    Badge: { defaultProps: { variant: 'light', size: 'sm', tt: 'none' } },
+    Badge: { defaultProps: { variant: 'light', size: 'sm', tt: 'none', ff: 'text' } },
     Button: { defaultProps: { size: 'xs' } },
     Checkbox: { defaultProps: { size: 'xs' } },
     // Tailwind's reset removes the padding that keeps the legend off the border.
@@ -57,8 +57,11 @@ export const theme = createTheme({
 // halved) are nearly black on our surfaces.
 export const cssVariablesResolver: CSSVariablesResolver = () => ({
   variables: {},
-  light: { '--mantine-color-gray-light-color': 'var(--mantine-color-dimmed)' },
+  // The border of fields, checkboxes and selects: 3:1 against the field and the
+  // page (index.css). Mantine's is 1.5:1.
+  light: { '--field-border': '#7c8ba1', '--mantine-color-gray-light-color': 'var(--mantine-color-dimmed)' },
   dark: {
+    '--field-border': '#5a6a80',
     '--mantine-color-error': 'var(--mantine-color-red-4)',
     '--mantine-color-gray-light-color': 'var(--mantine-color-dimmed)',
     ...Object.fromEntries(

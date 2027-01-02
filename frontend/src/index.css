@@ -110,6 +110,16 @@ body {
   display: none;
 }
 
+/* Borders of fields have 3:1 against their surroundings. The states that carry meaning
+ * (error, checked, disabled) keep their own. */
+.mantine-Input-wrapper[data-variant='default']:not([data-error], [data-success]) {
+  --input-bd: var(--field-border);
+}
+.mantine-Checkbox-input:not(:checked, :disabled, [data-indeterminate], [data-error]),
+.mantine-Radio-radio:not(:checked, :disabled, [data-error]) {
+  border-color: var(--field-border);
+}
+
 /* A shadow at the edge of a scroll box that has more behind it. The covers scroll
  * with the text and hide the shadows at the ends. */
 .scroll-shadow {
@@ -126,6 +136,11 @@ body {
   .mantine-Alert-message,
   p.mantine-Text-root {
     @apply max-w-text;
+  }
+  /* The text and the padding, so that no empty space is left at the side. */
+  .mantine-Alert-root {
+    font-size: var(--mantine-font-size-sm);
+    max-width: calc(var(--container-text) + 2 * var(--mantine-spacing-md));
   }
 }
 

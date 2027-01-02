@@ -68,9 +68,12 @@ function PathView({ path, roots }: { path: string; roots: string[] }) {
               </Anchor>
             )}
             {linkTarget && (
-              <Text span size="xs" ff="monospace" c="dimmed">
-                → {linkTarget}
-              </Text>
+              <>
+                {' '}
+                <Text span size="xs" ff="monospace" c="dimmed">
+                  → {linkTarget}
+                </Text>
+              </>
             )}
           </>
         )
