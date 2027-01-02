@@ -134,16 +134,25 @@ func redactLoaded(message, config string) string {
 // latency alone could exceed it), and an absurdly large value leaves
 // the system in "pending confirm" limbo if the operator forgets to
 // confirm. 0 (disabling safe apply entirely) is always valid.
-func confirmMinutesFromSeconds(w http.ResponseWriter, seconds int) (int, bool) {
+//
+// During an install of VyOS, it writes a 409: if nobody confirms the change, VyOS
+// reboots in the middle of the install. Nor does an install start after it, until
+// dropSafeApply is called with the change. So it comes right before the request.
+func (s *Server) confirmMinutesFromSeconds(w http.ResponseWriter, seconds int) (minutes int, change *safeApply, ok bool) {
 	if seconds == 0 {
-		return 0, true
+		return 0, nil, true
 	}
 	if seconds < minConfirmSeconds || seconds > maxConfirmSeconds {
 		writeError(w, http.StatusBadRequest, fmt.Sprintf(
 			"confirmSeconds must be 0 (disabled) or between %d and %d", minConfirmSeconds, maxConfirmSeconds))
-		return 0, false
+		return 0, nil, false
 	}
-	return (seconds + 59) / 60, true
+	change = s.beginSafeApply()
+	if change == nil {
+		writeError(w, http.StatusConflict, "An image of VyOS is being installed. Without a confirmation, Safe apply could reboot the router in the middle of it. Wait until the install is finished, or commit without Safe apply.")
+		return 0, nil, false
+	}
+	return (seconds + 59) / 60, change, true
 }
 
 func (s *Server) handleCommit(w http.ResponseWriter, r *http.Request) {
@@ -154,10 +163,6 @@ func (s *Server) handleCommit(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(req.Ops) == 0 {
 		writeError(w, http.StatusBadRequest, "no operations to apply")
-		return
-	}
-	confirmMinutes, ok := confirmMinutesFromSeconds(w, req.ConfirmSeconds)
-	if !ok {
 		return
 	}
 
@@ -186,6 +191,11 @@ func (s *Server) handleCommit(w http.ResponseWriter, r *http.Request) {
 		ops = append(ops, vyos.ConfigOp{Op: o.Op, Path: o.Path, Value: o.Value})
 	}
 
+	if s.changesOwnContainer(ops) && s.imageInstallRunning() {
+		writeError(w, http.StatusConflict, updateDuringInstallMessage)
+		return
+	}
+
 	ops, err := s.expandCertificateToKeep(r.Context(), ops)
 	if errors.Is(err, errNothingToKeep) {
 		writeError(w, http.StatusConflict, "the certificate of this app stays the same without a PKI entry; discard that change")
@@ -201,10 +211,14 @@ func (s *Server) handleCommit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	confirmMinutes, change, ok := s.confirmMinutesFromSeconds(w, req.ConfirmSeconds)
+	if !ok {
+		return
+	}
 	started := time.Now()
 	message, err := s.VyOS.Configure(r.Context(), ops, confirmMinutes)
 	if err != nil {
-		s.handleChangeError(w, r, "applying configuration", err, confirmMinutes, started)
+		s.handleChangeError(w, r, "applying configuration", err, change, confirmMinutes, started)
 		return
 	}
 
@@ -299,6 +313,7 @@ func (s *Server) handleCommitConfirm(w http.ResponseWriter, r *http.Request) {
 		s.handleVyOSError(w, "confirming configuration", err)
 		return
 	}
+	s.safeApplyConfirmed()
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -345,7 +360,7 @@ func (s *Server) handleImportConfig(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "mode must be one of merge, load")
 		return
 	}
-	confirmMinutes, ok := confirmMinutesFromSeconds(w, req.ConfirmSeconds)
+	confirmMinutes, change, ok := s.confirmMinutesFromSeconds(w, req.ConfirmSeconds)
 	if !ok {
 		return
 	}
@@ -360,6 +375,7 @@ func (s *Server) handleImportConfig(w http.ResponseWriter, r *http.Request) {
 		message, err = s.VyOS.ConfigFileMerge(r.Context(), req.Content, confirmMinutes)
 	}
 	if vyos.IsTooLarge(err) {
+		s.dropSafeApply(change)
 		writeError(w, http.StatusRequestEntityTooLarge, "The file is larger than VyOS accepts, by default 1 MB.")
 		return
 	}
@@ -374,7 +390,7 @@ func (s *Server) handleImportConfig(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	if err != nil {
-		s.handleChangeError(w, r, "importing configuration", err, confirmMinutes, started)
+		s.handleChangeError(w, r, "importing configuration", err, change, confirmMinutes, started)
 		return
 	}
 
@@ -414,7 +430,7 @@ func (s *Server) handleRollback(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "malformed request")
 		return
 	}
-	confirmMinutes, ok := confirmMinutesFromSeconds(w, req.ConfirmSeconds)
+	confirmMinutes, change, ok := s.confirmMinutesFromSeconds(w, req.ConfirmSeconds)
 	if !ok {
 		return
 	}
@@ -422,7 +438,7 @@ func (s *Server) handleRollback(w http.ResponseWriter, r *http.Request) {
 	started := time.Now()
 	message, err := s.VyOS.ConfigFileLoadFile(r.Context(), savedConfigFile, confirmMinutes)
 	if err != nil {
-		s.handleChangeError(w, r, "rolling back configuration", err, confirmMinutes, started)
+		s.handleChangeError(w, r, "rolling back configuration", err, change, confirmMinutes, started)
 		return
 	}
 
@@ -615,9 +631,14 @@ func timedOut(err error) bool {
 
 // handleChangeError is handleVyOSError for a change that VyOS was asked for at
 // started, with a commit-confirm timer unless confirmMinutes is 0. The answer
-// says if the timer can be running although the change failed.
-func (s *Server) handleChangeError(w http.ResponseWriter, r *http.Request, action string, err error, confirmMinutes int, started time.Time) {
+// says if the timer can be running although the change failed. If not, an install
+// of VyOS doesn't have to wait for it.
+func (s *Server) handleChangeError(w http.ResponseWriter, r *http.Request, action string, err error, change *safeApply, confirmMinutes int, started time.Time) {
 	undo := s.undoAfterError(r.Context(), err, confirmMinutes, started)
+	// VyOS goes on with a change if the browser goes away.
+	if undo == nil && !errors.Is(err, context.Canceled) {
+		s.dropSafeApply(change)
+	}
 	status, message := s.vyosError(action, err)
 	writeJSON(w, status, errorBody{Error: message, Undo: undo})
 }

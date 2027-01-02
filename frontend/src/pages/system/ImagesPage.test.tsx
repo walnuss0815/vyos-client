@@ -119,13 +119,12 @@ describe('ImagesPage (System)', () => {
     expect(requested).toEqual({ url: ISO })
   })
 
-  it('warns in the dialog that the next reboot starts the new version', async () => {
+  it('says in the dialog which version the next reboot starts', async () => {
     renderWithProviders(<ImagesPage />)
     await click('Install image')
     const dialog = await screen.findByRole('dialog')
-    expect(dialog).toHaveTextContent(/starts the new version at its next reboot/)
-    expect(dialog).toHaveTextContent(/unplanned one/)
-    expect(dialog).toHaveTextContent(/Safe apply expires/)
+    expect(dialog).toHaveTextContent(/A reboot still starts the version that runs now/)
+    expect(dialog).toHaveTextContent(/set it as default boot afterwards/)
     expect(dialog).toHaveTextContent(/Changes you save after the install are missing in the new version/)
   })
 

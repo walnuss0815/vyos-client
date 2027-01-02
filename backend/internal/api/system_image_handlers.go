@@ -7,21 +7,15 @@ import (
 	"time"
 )
 
-// systemImageNamePattern bounds what this app will pass through to
-// VyOS as a system image name, for the same defense-in-depth reason as
-// validateContainerImageName (container_image_handlers.go): VyOS
-// image names are ordinary version-like strings (e.g.
-// "2025.07.16-0020-rolling", "1.4.1"), so an alphanumeric/./-/_
-// allowlist covers every real name while rejecting shell
-// metacharacters.
-var systemImageNamePattern = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9._-]*[a-zA-Z0-9])?$`)
+// systemImageNamePattern is that of VyOS, but without letters of other alphabets
+// and without a "-" at the start, which VyOS would take for an option. So a name is
+// safe in a command.
+var systemImageNamePattern = regexp.MustCompile(`^[A-Za-z0-9_.+][A-Za-z0-9_.+-]{0,63}$`)
 
-const maxSystemImageNameLength = 128
-
+// validateSystemImageName also refuses the two names that are no directory of
+// an image, because names become part of a path.
 func validateSystemImageName(name string) bool {
-	return name != "" &&
-		len(name) <= maxSystemImageNameLength &&
-		systemImageNamePattern.MatchString(name)
+	return systemImageNamePattern.MatchString(name) && name != "." && name != ".."
 }
 
 // maxSystemImageURLLength is a sane upper bound against a pathological
@@ -59,6 +53,8 @@ type systemImageResponse struct {
 
 type systemImagesResponse struct {
 	Images []systemImageResponse `json:"images"`
+	// Install is the last one since the start of the app, or null.
+	Install *imageInstallResponse `json:"install"`
 }
 
 // handleSystemImages serves GET /api/system/images - the list of VyOS
@@ -66,6 +62,8 @@ type systemImagesResponse struct {
 // distinct from the Container area's /api/container/images (podman
 // images).
 func (s *Server) handleSystemImages(w http.ResponseWriter, r *http.Request) {
+	// Before the list, so that an install that has ended is in it.
+	install := s.lastImageInstall()
 	images, err := s.VyOS.ShowSystemImages(r.Context())
 	if err != nil {
 		s.handleVyOSError(w, "fetching system images", err)
@@ -79,7 +77,7 @@ func (s *Server) handleSystemImages(w http.ResponseWriter, r *http.Request) {
 			IsRunning:     img.IsRunning,
 		})
 	}
-	writeJSON(w, http.StatusOK, systemImagesResponse{Images: out})
+	writeJSON(w, http.StatusOK, systemImagesResponse{Images: out, Install: install})
 }
 
 type addSystemImageRequest struct {
@@ -93,24 +91,16 @@ type systemImageActionResponse struct {
 	Message string `json:"message"`
 }
 
-// systemImageAddWriteDeadline is set comfortably past
-// vyos.AddSystemImage's own timeout, so this backend's own server
-// never cuts the connection before that client-side timeout has a
-// chance to produce a clear error of its own - see
-// containerImagePullWriteDeadline's doc comment for the identical
-// reasoning; this one is longer since a full VyOS ISO is larger than
-// a typical container image layer.
+// systemImageAddWriteDeadline is past maxImageInstallAnswer, so that the
+// answer about an installer that hangs still arrives.
 const systemImageAddWriteDeadline = 31 * time.Minute
 
 // handleAddSystemImage serves POST /api/system/images
-// ({"url": "https://..."}) - `add system image <url>`, which can
-// legitimately take many minutes to download and install a full VyOS
-// ISO, with no timeout of its own on VyOS's side either (see
-// vyos.AddSystemImage's own doc comment). Deliberately a single
-// synchronous request/response, same as the container-image pull
-// endpoint this mirrors - this app has no server-side job-tracking
-// state anywhere else, and matches VyOS's own (also fully synchronous)
-// model for this operation.
+// ({"url": "https://..."}), which can take many minutes. The image that
+// runs stays the default: only PUT /api/system/images/default switches.
+//
+// The install doesn't need the request, so it goes on without the browser. What
+// became of it is then in the answer of handleSystemImages.
 func (s *Server) handleAddSystemImage(w http.ResponseWriter, r *http.Request) {
 	rc := http.NewResponseController(w)
 	if err := rc.SetWriteDeadline(time.Now().Add(systemImageAddWriteDeadline)); err != nil {
@@ -129,12 +119,16 @@ func (s *Server) handleAddSystemImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	message, err := s.VyOS.AddSystemImage(r.Context(), body.URL)
-	if err != nil {
-		s.handleVyOSError(w, "installing system image", err)
+	install, refused := s.startImageInstall(body.URL)
+	if install == nil {
+		writeError(w, http.StatusConflict, refused)
 		return
 	}
-	writeJSON(w, http.StatusOK, systemImageActionResponse{Message: message})
+	select {
+	case <-install.answered:
+		s.writeImageInstallOutcome(w, install)
+	case <-r.Context().Done():
+	}
 }
 
 // systemImageDeleteWriteDeadline is set past vyos.DeleteSystemImage's
@@ -156,6 +150,12 @@ func (s *Server) handleDeleteSystemImage(w http.ResponseWriter, r *http.Request)
 	name := r.URL.Query().Get("name")
 	if !validateSystemImageName(name) {
 		writeError(w, http.StatusBadRequest, "invalid or missing image name")
+		return
+	}
+
+	// Both it and the installer change the boot menu.
+	if s.imageInstallRunning() {
+		writeError(w, http.StatusConflict, imageInstallRunningMessage)
 		return
 	}
 
@@ -187,6 +187,12 @@ func (s *Server) handleSetDefaultSystemImage(w http.ResponseWriter, r *http.Requ
 	}
 	if !validateSystemImageName(body.Name) {
 		writeError(w, http.StatusBadRequest, "invalid or missing image name")
+		return
+	}
+
+	// Both it and the installer change the boot menu.
+	if s.imageInstallRunning() {
+		writeError(w, http.StatusConflict, imageInstallRunningMessage)
 		return
 	}
 

@@ -39,15 +39,20 @@ func seedRevisions(fake *testutil.FakeVyOS) {
 			Time: now.Add(-commit.ago), User: commit.user, Via: commit.via, Config: config,
 		})
 		if commit.before != nil {
-			older := map[string]any{}
-			if err := json.Unmarshal([]byte(mustJSON(config)), &older); err != nil {
-				panic(err)
-			}
+			older := copyOf(config)
 			commit.before(older)
 			config = older
 		}
 	}
 	fake.KeepRevisions(revisions...)
+}
+
+func copyOf(config map[string]any) map[string]any {
+	c := map[string]any{}
+	if err := json.Unmarshal([]byte(mustJSON(config)), &c); err != nil {
+		panic(err)
+	}
+	return c
 }
 
 // at returns the node with this path, which must exist.

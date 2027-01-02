@@ -112,6 +112,11 @@ func (s *Server) handlePullContainerImage(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	if s.isOwnImage(body.Name) && s.imageInstallRunning() {
+		writeError(w, http.StatusConflict, updateDuringInstallMessage)
+		return
+	}
+
 	message, err := s.VyOS.PullContainerImage(r.Context(), body.Name)
 	if err != nil {
 		s.handleVyOSError(w, "pulling container image", err)

@@ -79,15 +79,7 @@ func (s *Server) readBackup(ctx context.Context) (*downloadResponse, error) {
 	if !configFooterPattern.MatchString(content) {
 		return nil, errors.New("the newest revision has no version at its end")
 	}
-	running, err := s.VyOS.ShowConfig(ctx, nil)
-	var apiErr *vyos.APIError
-	if errors.As(err, &apiErr) {
-		return nil, fmt.Errorf("the running configuration can't be read (http %d)", apiErr.StatusCode)
-	}
-	if err != nil {
-		return nil, err
-	}
-	current, err := configdiff.Matches(content, running)
+	running, current, err := s.matchesRunning(ctx, content)
 	if err != nil {
 		return nil, err
 	}
@@ -107,4 +99,19 @@ func (s *Server) readBackup(ctx context.Context) (*downloadResponse, error) {
 		FileName: fmt.Sprintf("%s-%s.boot", hostname, time.Now().UTC().Format("2006-01-02T15-04-05")),
 		Content:  content,
 	}, nil
+}
+
+// matchesRunning returns the running configuration, and whether the given one
+// has the same settings. Its errors don't contain anything of either.
+func (s *Server) matchesRunning(ctx context.Context, content string) (running any, matches bool, err error) {
+	running, err = s.VyOS.ShowConfig(ctx, nil)
+	var apiErr *vyos.APIError
+	if errors.As(err, &apiErr) {
+		return nil, false, fmt.Errorf("the running configuration can't be read (http %d)", apiErr.StatusCode)
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	matches, err = configdiff.Matches(content, running)
+	return running, matches, err
 }

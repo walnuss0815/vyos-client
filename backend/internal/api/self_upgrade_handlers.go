@@ -3,10 +3,13 @@ package api
 import (
 	"context"
 	"net/http"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/walnuss0815/vyos-client/backend/internal/imageupdate"
 	"github.com/walnuss0815/vyos-client/backend/internal/selfupgrade"
+	"github.com/walnuss0815/vyos-client/backend/internal/vyos"
 )
 
 type selfUpgradeReleaseResponse struct {
@@ -234,4 +237,29 @@ func (s *Server) selfUpgradeImageExists(ctx context.Context, version string) boo
 		return false
 	}
 	return exists
+}
+
+// An update of the app is a pull of its image and then a commit of its container,
+// which restarts the app. Nobody would watch an install of VyOS meanwhile.
+const updateDuringInstallMessage = "An image of VyOS is being installed, and this would restart the app. Wait until the install is finished."
+
+func (s *Server) isOwnImage(name string) bool {
+	return s.SelfUpgradeGitHub != nil && strings.HasPrefix(name, "ghcr.io/"+s.SelfUpgradeGitHub.Repo()+":")
+}
+
+// changesOwnContainer is also true for a node around it, such as all containers.
+func (s *Server) changesOwnContainer(ops []vyos.ConfigOp) bool {
+	if s.SelfUpgradeContainerName == "" {
+		return false
+	}
+	own := []string{"container", "name", s.SelfUpgradeContainerName}
+	return slices.ContainsFunc(ops, func(op vyos.ConfigOp) bool {
+		path := op.Path
+		if op.Value != "" {
+			// The name of a container to delete can be there.
+			path = append(slices.Clone(path), op.Value)
+		}
+		n := min(len(own), len(path))
+		return slices.Equal(path[:n], own[:n]) && (n == len(own) || op.Op == vyos.OpDelete)
+	})
 }

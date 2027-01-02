@@ -1211,7 +1211,8 @@ func seed(fake *testutil.FakeVyOS, apiKey string, elapsed func() time.Duration) 
 	// A commit with Safe apply that fails: the router undoes it nevertheless.
 	fake.TimerSurvivesFailure = true
 	fake.Verify = map[string]func(any) string{"container": missingImage}
-	// Last, because it needs the whole configuration.
+	// Last, because they need the whole configuration.
+	seedImages(fake)
 	seedRevisions(fake)
 }
 
@@ -1345,14 +1346,6 @@ func seedShowOutputs(fake *testutil.FakeVyOS, elapsed func() time.Duration) {
 		{"names": []string{"metrics"}, "state": "running", "status": "Up About an hour (healthy)", "exit_code": 0, "restarts": 2},
 	})
 
-	fake.ShowOutputs["system image"] = formatTabulateTable(
-		[]string{"Name", "Default boot", "Running"},
-		[][]string{
-			{"2026.11.28-0014-rolling", "Yes", "Yes"},
-			{"2026.09.14-0021-rolling", "", ""},
-			{"2025.11", "", ""},
-		},
-	)
 	fake.ShowOutputs["vrrp"] = formatTabulateTable(
 		[]string{"Name", "Interface", "VRID", "State", "Priority", "Last Transition"},
 		[][]string{

@@ -175,6 +175,15 @@ func (e *testEnv) csrfToken() string {
 
 func (e *testEnv) doJSON(t *testing.T, method, path string, body any) *http.Response {
 	t.Helper()
+	resp, err := e.client.Do(e.newJSONRequest(t, method, path, body))
+	if err != nil {
+		t.Fatalf("request %s %s: %v", method, path, err)
+	}
+	return resp
+}
+
+func (e *testEnv) newJSONRequest(t *testing.T, method, path string, body any) *http.Request {
+	t.Helper()
 	var reader io.Reader
 	if body != nil {
 		b, err := json.Marshal(body)
@@ -191,11 +200,7 @@ func (e *testEnv) doJSON(t *testing.T, method, path string, body any) *http.Resp
 	if tok := e.csrfToken(); tok != "" {
 		req.Header.Set(auth.CSRFHeaderName, tok)
 	}
-	resp, err := e.client.Do(req)
-	if err != nil {
-		t.Fatalf("request %s %s: %v", method, path, err)
-	}
-	return resp
+	return req
 }
 
 func TestLogin_Success(t *testing.T) {
@@ -3241,34 +3246,12 @@ func TestAddSystemImage_RequiresAuth(t *testing.T) {
 	}
 }
 
-func TestAddSystemImage_Success(t *testing.T) {
-	e := newTestEnv(t)
-	e.login(t)
-	url := "https://downloads.vyos.io/rolling/current/amd64/vyos-rolling-latest.iso"
-	e.fakeVyOS.SystemImageAddOutputs[url] = "Trying to fetch ISO file...\nDone.\n"
-
-	resp := e.doJSON(t, http.MethodPost, "/api/system/images", map[string]string{"url": url})
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		b, _ := io.ReadAll(resp.Body)
-		t.Fatalf("status=%d body=%s", resp.StatusCode, b)
-	}
-	var out struct {
-		Message string `json:"message"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if out.Message != "Trying to fetch ISO file...\nDone.\n" {
-		t.Errorf("Message = %q", out.Message)
-	}
-}
-
 func TestAddSystemImage_AcceptsIPv6Host(t *testing.T) {
 	e := newTestEnv(t)
 	e.login(t)
 	url := "http://[2001:db8::1]/vyos.iso"
-	e.fakeVyOS.SystemImageAddOutputs[url] = "Done.\n"
+	e.fakeVyOS.Config["system"] = map[string]any{"host-name": "r1"}
+	e.fakeVyOS.KeepImages(func(string) testutil.Install { return testutil.Install{Name: "1.5"} }, testutil.Image{Name: "1.4"})
 
 	resp := e.doJSON(t, http.MethodPost, "/api/system/images", map[string]string{"url": url})
 	defer func() { _ = resp.Body.Close() }()
@@ -3307,20 +3290,6 @@ func TestAddSystemImage_RejectsNonHTTPURL(t *testing.T) {
 				t.Errorf("url=%q: status = %d, want 400", url, resp.StatusCode)
 			}
 		})
-	}
-}
-
-func TestAddSystemImage_PropagatesVyOSError(t *testing.T) {
-	e := newTestEnv(t)
-	e.login(t)
-	url := "https://example.com/bad.iso"
-	e.fakeVyOS.SystemImageAddErrors[url] = "Error: not enough free disk space"
-
-	resp := e.doJSON(t, http.MethodPost, "/api/system/images", map[string]string{"url": url})
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusUnprocessableEntity {
-		b, _ := io.ReadAll(resp.Body)
-		t.Fatalf("status=%d body=%s, want 422", resp.StatusCode, b)
 	}
 }
 
@@ -3412,7 +3381,7 @@ func TestSetDefaultSystemImage_Success(t *testing.T) {
 func TestSetDefaultSystemImage_RejectsInvalidName(t *testing.T) {
 	e := newTestEnv(t)
 	e.login(t)
-	for _, name := range []string{"", "../../etc/passwd", "1.4.0; reboot", "--action"} {
+	for _, name := range []string{"", "../../etc/passwd", "1.4.0; reboot", "--action", ".", "..", "a/b", "a b", "a$b", "a\nb", strings.Repeat("a", 65)} {
 		resp := e.doJSON(t, http.MethodPut, "/api/system/images/default", map[string]string{"name": name})
 		_ = resp.Body.Close()
 		if resp.StatusCode != http.StatusBadRequest {
