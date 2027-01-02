@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { bfdProfileUses } from '../lib/bfdForm'
 import { applyChanges } from '../lib/queuedRows'
+import { isFirstTry } from '../lib/queryState'
 import { getConfigTree } from '../lib/vyosApi'
 import { usePendingChangesStore } from '../store/pendingChanges'
 
@@ -12,10 +13,11 @@ const MAX_NAMED = 5
  * `loading` is only the first try: a new one after a failure would close a
  * question that is open. */
 export function useBfdProfileUses() {
-  const { data, errorUpdateCount } = useQuery({ queryKey: ['config-tree'], queryFn: () => getConfigTree() })
+  const query = useQuery({ queryKey: ['config-tree'], queryFn: () => getConfigTree() })
+  const { data } = query
   const changes = usePendingChangesStore((s) => s.changes)
   const config = useMemo(() => applyChanges(data?.data, changes), [data, changes])
-  const loading = data === undefined && errorUpdateCount === 0
+  const loading = isFirstTry(query)
 
   function warning(name: string, action: 'delete' | 'shut down') {
     const effect =

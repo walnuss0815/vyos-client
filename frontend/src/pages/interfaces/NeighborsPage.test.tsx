@@ -270,6 +270,6 @@ describe('fixed entries', () => {
     server.use(http.get('/api/access-addresses', () => HttpResponse.json({ error: 'x' }, { status: 502 })))
     renderWithProviders(<NeighborsPage />)
     await userEvent.click(await screen.findByRole('button', { name: 'Make fixed 192.0.2.50 on eth1' }))
-    expect(await screen.findByText(/Failed to check whether your access depends on this address/)).toBeInTheDocument()
+    expect(await screen.findByText(/not known whether your access depends on this address/)).toBeInTheDocument()
   })
 })

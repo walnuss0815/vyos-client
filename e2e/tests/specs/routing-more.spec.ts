@@ -4,6 +4,7 @@ import {
   addEntry,
   addToList,
   choiceField,
+  clickAndConfirm,
   commitPendingChanges,
   configTree,
   configValue,
@@ -176,7 +177,7 @@ test('drops a route when BFD notices a loss, and keeps fixed ARP entries', async
   await expect(question).toContainText('Protocols: Static route 203.0.113.0/24')
   await question.getByRole('button', { name: 'Delete', exact: true }).click()
   await page.goto('/protocols/static')
-  await page.getByRole('button', { name: 'Delete static route 203.0.113.0/24' }).click()
+  await clickAndConfirm(page, 'Delete static route 203.0.113.0/24')
   await commitPendingChanges(page)
 
   const peer = [...BFD, 'peer', '2001:db8:81::2']

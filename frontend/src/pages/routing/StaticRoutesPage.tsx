@@ -122,11 +122,9 @@ function StaticRoutes({ base, vrf, table }: StaticRoutesProps) {
           isDeleted={isDeleted}
           hasDeleted={routes.some(({ queued }) => queued === 'deleted')}
           clientRoute={clientRoute}
-          accessUnknown={(destination) => !vrf && !table && mayCarryClient(destination, access)}
-          accessLoading={!vrf && !table && access.isLoading}
-          clientOf={(destination) =>
-            !vrf && !table && carriesClient(destination, { ...access, clientRoute }) ? access.client : ''
-          }
+          accessUnknown={(destination) => mayCarryClient(destination, access, !!vrf || !!table)}
+          access={access}
+          isClientRoute={(destination) => !vrf && !table && carriesClient(destination, { ...access, clientRoute })}
         />
       ))}
       {!table && !vrf && <RouteMapSection />}
@@ -326,18 +324,17 @@ interface RouteSectionProps {
   hasDeleted: boolean
   /** The route that leads to the user's device. */
   clientRoute: string
-  /** The address of the user's device, if the route leads there. */
-  clientOf: (destination: string) => string
+  /** Whether the route leads there, or would do so. */
+  isClientRoute: (destination: string) => boolean
   /** Whether it isn't known which route leads to the user's device. */
   accessUnknown: (destination: string) => boolean
-  /** Whether the addresses for that are still loading. */
-  accessLoading: boolean
+  access: ReturnType<typeof useAccessAddresses>
 }
 
 /** What stops working without a route. */
-function deleteWarning(destination: string, place: string, client: string, accessUnknown: boolean, table?: string) {
+function deleteWarning(destination: string, place: string, accessWarning: string | undefined, table?: string) {
   if (!isDefaultRoute(destination)) {
-    return client ? accessDeleteWarning(client) : accessUnknown ? ACCESS_UNKNOWN : undefined
+    return accessWarning
   }
   return table
     ? `This is the default route of table ${table}. Without it, the traffic that is sent to this table takes the normal route.`
@@ -355,9 +352,9 @@ function RouteSection({
   isDeleted,
   hasDeleted,
   clientRoute,
-  clientOf,
+  isClientRoute,
   accessUnknown,
-  accessLoading,
+  access,
 }: RouteSectionProps) {
   const { label } = FAMILIES.find((f) => f.family === family)!
   const [form, setForm] = useState<{ route?: StaticRoute }>()
@@ -397,13 +394,16 @@ function RouteSection({
                   // Without a deleted route, a new one is all there is.
                   emptyParent={route.queued !== 'new' || hasDeleted ? emptyNode : undefined}
                   target={target}
-                  disabled={accessLoading}
+                  disabled={access.isLoading}
                   warning={[
                     deleteWarning(
                       route.destination,
                       place,
-                      route.destination === clientRoute ? clientOf(route.destination) : '',
-                      accessUnknown(route.destination),
+                      route.destination === clientRoute && isClientRoute(route.destination)
+                        ? accessDeleteWarning(access)
+                        : accessUnknown(route.destination)
+                          ? ACCESS_UNKNOWN
+                          : undefined,
                       table,
                     ),
                     emptyNode && VRF_ROUTING_STAYS,
@@ -428,8 +428,8 @@ function RouteSection({
           suggested={table && !routes.some((route) => isDefaultRoute(route.destination)) ? DEFAULT_ROUTES[family] : ''}
           routes={routes}
           failover={failover}
-          clientOf={clientOf}
-          accessUnknown={accessUnknown}
+          clientOf={(destination) => (access.clientInterface && isClientRoute(destination) ? access.client : '')}
+          accessUnknown={(destination) => isClientRoute(destination) || accessUnknown(destination)}
           onClose={() => setForm(undefined)}
         />
       )}

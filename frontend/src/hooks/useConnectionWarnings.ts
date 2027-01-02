@@ -1,27 +1,29 @@
+import { isLoopbackAddress } from '../lib/addressBar'
 import { defaultRouteInterfaces, interfacesUnder, isConfiguredInterface } from '../lib/interfaceParse'
 import { interfaceWithAddress } from '../lib/interfaceType'
 import { isFirstTry } from '../lib/queryState'
 import { redirectedTo } from '../lib/redirects'
-import { getAccessAddresses } from '../lib/vyosApi'
+import { useAccessAddresses } from './useAccessAddresses'
 import { useInterfaces } from './useInterfaces'
-import { useLiveState } from './useLiveState'
 
 /** What a change of the default route that an interface brings can do. */
 export const DEFAULT_ROUTE_CHANGE =
   'This can change the default route of the router. If you reach this app from another network, you can lose access. Use Safe apply for such a change.'
 
-/** For a form, where one line is enough and it isn't red. */
-const UNKNOWN_NOTE = "The app can't tell which interface you are connected through, so it can't warn you about lost access."
+/** What every area says if it isn't known how the user is connected. */
+export const UNKNOWN_CONNECTION = "The app can't tell which interface you are connected through."
 
-const UNKNOWN_CONNECTION =
-  "The app can't tell which interface you are connected through. If it is this one, you can lose access. Use Safe apply for such a change."
+/** For a form, where one line is enough and it isn't red. */
+const UNKNOWN_NOTE = `${UNKNOWN_CONNECTION} So it can't warn you about lost access.`
+
+const UNKNOWN_QUESTION = `${UNKNOWN_CONNECTION} If it is this one, you can lose access. Use Safe apply for such a change.`
 
 /** Warnings for the interfaces that the browser's connection to this app
  * needs, or can need for its way back through the default route. `interfaces` is the configuration on the router now, not what is
  * queued. */
 export function useConnectionWarnings(interfaces: unknown) {
   const live = useInterfaces()
-  const access = useLiveState({ queryKey: ['access-addresses'], queryFn: getAccessAddresses, refetchInterval: false })
+  const access = useAccessAddresses()
 
   // Two things say how the browser is connected, and both count. The address in the address
   // bar, if an interface of the configuration has it: the way to that interface. And the
@@ -29,9 +31,10 @@ export function useConnectionWarnings(interfaces: unknown) {
   // there is no proxy: the way back. They differ for somebody who opens the app at the
   // address of another interface, or of a dummy one. Policy routes aren't in that route,
   // so the answer can still be wrong there.
-  const named = interfaceWithAddress(window.location.hostname, live.data)
+  // The address of a tunnel is the one of the loopback interface, which says nothing.
+  const named = isLoopbackAddress(access.host) ? undefined : interfaceWithAddress(access.host, live.data)
   const byAddress = named && isConfiguredInterface(named, interfaces) ? named : undefined
-  const byRoute = access.data?.proxied ? undefined : access.data?.clientInterface
+  const byRoute = access.clientInterface
   const owns = [...new Set([byAddress, byRoute].filter((name) => name !== undefined))]
   const under = owns.map((own) => ({ own, names: interfacesUnder(own, interfaces) }))
   /** The interface of the connection that `name` is, or is below. */
@@ -51,11 +54,11 @@ export function useConnectionWarnings(interfaces: unknown) {
     return last && `The router has a default route through ${last}${last === name ? '' : ', which runs over this interface'}.`
   }
 
-  const isLoading = isFirstTry(live) || isFirstTry(access)
+  const isLoading = isFirstTry(live) || access.isLoading
   // Without the way back, the address alone doesn't tell the way for the other interfaces.
   const isUnknown = !byRoute && !isLoading
   /** What to ask about an interface that the connection isn't known to need. */
-  const unknownFor = (name: string) => (isUnknown && !connection(name) ? UNKNOWN_CONNECTION : undefined)
+  const unknownFor = (name: string) => (isUnknown && !connection(name) ? UNKNOWN_QUESTION : undefined)
 
   return {
     /** Whether the first answer is still to come: the other texts are incomplete until then. */

@@ -8,7 +8,7 @@ import SettingsForm from '../../components/SettingsForm'
 import TextField from '../../components/TextField'
 import { ExclusionList, NatSidesFields, NatTimeoutFields } from '../../components/vpp/NatFields'
 import { nextNumber, numberColumn, ruleNumberProps } from '../../components/vpp/natRows'
-import { useConnectionWarnings } from '../../hooks/useConnectionWarnings'
+import { UNKNOWN_CONNECTION, useConnectionWarnings } from '../../hooks/useConnectionWarnings'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useVpp } from '../../hooks/useVpp'
 import { descriptionError, prefixError } from '../../lib/fieldChecks'
@@ -39,7 +39,7 @@ const columns: Column<CgnatRule>[] = [
 
 export default function VppCgnatPage() {
   const { node, rows, settings } = useVpp()
-  const { connection } = useConnectionWarnings(useQueuedConfig('interfaces').data?.data)
+  const { connection, unknown } = useConnectionWarnings(useQueuedConfig('interfaces').data?.data)
   const cgnat = node(parseCgnat, cgnatPath())
   const rules = rows(parseCgnatRules, ({ name }) => cgnatPath('rule', name))
   const exclusions = rows(
@@ -52,11 +52,12 @@ export default function VppCgnatPage() {
       {(form) => {
         const both = [...form.values.inside, ...form.values.outside]
         const own = both.map(connection).find(Boolean)
+        const reason = own ?? (both.some(unknown) ? UNKNOWN_CONNECTION : undefined)
         return (
           <Stack gap="sm">
             {both.length > 0 && (
-              <Alert color="red" py="xs" title={own ? 'You will lose access' : undefined}>
-                {own && `${own} `}
+              <Alert color="red" py="xs" title={own ? 'You will lose access' : reason && 'You can lose access'}>
+                {reason && `${reason} `}
                 The router itself can&apos;t be reached through {new Intl.ListFormat('en').format(both)} anymore, from
                 neither side. Keep another interface for this app and SSH.
               </Alert>

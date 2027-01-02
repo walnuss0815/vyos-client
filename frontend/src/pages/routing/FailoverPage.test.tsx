@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { beforeEach, expect, it } from 'vitest'
 import { describeEntry } from '../../lib/describeChanges'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { loadClient } from '../../test/client'
 import { server } from '../../test/mocks/server'
 import { fill, renderWithProviders } from '../../test/testUtils'
 import FailoverPage from './FailoverPage'
@@ -207,6 +208,35 @@ it('asks in general if the addresses of the own device could not be loaded', asy
   expect(queuedOps()).toEqual([])
 })
 
+it('asks in general about the route to the own device if the router has VRFs, where it can be too', async () => {
+  loadClient('10.70.3.4', { clientRoute: '10.70.0.0/16' })
+  renderWithProviders(<FailoverPage />)
+  await screen.findByText('the default route of eth0')
+  await click('Edit failover route 10.70.0.0/16')
+  expect(await screen.findByText(/not known whether the router reaches your own device/)).toBeInTheDocument()
+  expect(screen.queryByText(/leads to your own device/)).not.toBeInTheDocument()
+  await click('Cancel')
+  await click('Delete failover route 10.70.0.0/16')
+  const dialog = await screen.findByRole('dialog')
+  expect(dialog).toHaveTextContent(/not known whether the router reaches your own device/)
+  expect(dialog).not.toHaveTextContent(/The router reaches your own device/)
+})
+
+it('asks about a route in a VRF that can lead to the own device', async () => {
+  const protocols = { failover: { route: { '10.70.0.0/16': PROTOCOLS.failover.route['10.70.0.0/16'] } } }
+  const config: Record<string, unknown> = { vrf: { name: { red: { table: '160', protocols } } }, 'vrf,name,red,protocols': protocols }
+  server.use(
+    http.get('/api/config/tree', ({ request }) =>
+      HttpResponse.json({ data: config[new URL(request.url).searchParams.get('path') ?? ''] ?? null }),
+    ),
+  )
+  loadClient('10.70.3.4')
+  renderWithProviders(<FailoverPage />, { route: '/protocols/failover?vrf=red' })
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete failover route 10.70.0.0/16 in VRF red' }))
+  expect(await screen.findByRole('dialog')).toHaveTextContent(/not known whether the router reaches your own device/)
+  expect(queuedOps()).toEqual([])
+})
+
 it('names the static routes that stay, and the way to the own device', async () => {
   const over = { 'next-hop': { '192.0.2.70': {} } }
   mockConfig({
@@ -215,7 +245,7 @@ it('names the static routes that stay, and the way to the own device', async () 
   })
   server.use(
     http.get('/api/access-addresses', () =>
-      HttpResponse.json({ client: '10.70.3.4', clientRoute: '10.70.0.0/16', clientGateways: [], gateways: [], incomplete: false }),
+      HttpResponse.json({ client: '10.70.3.4', clientRoute: '10.70.0.0/16', clientInterface: 'eth0', clientGateways: [], gateways: [], incomplete: false }),
     ),
   )
   renderWithProviders(<FailoverPage />)

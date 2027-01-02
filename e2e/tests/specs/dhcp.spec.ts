@@ -2,6 +2,7 @@ import { expect, test } from './fixtures'
 import {
   addEntry,
   addToList,
+  clickAndConfirm,
   commitPendingChanges,
   login,
   openDrawer,
@@ -108,7 +109,7 @@ test('switches the DHCP server on, changes and pauses it through real VyOS commi
   await form.getByLabel('Authoritative', { exact: true }).check()
   await queueSettings(form)
   await page.getByRole('link', { name: 'Networks' }).first().click()
-  await page.getByRole('button', { name: 'Delete DHCP network E2E-LAB' }).click()
+  await clickAndConfirm(page, 'Delete DHCP network E2E-LAB')
   await commitPendingChanges(page)
 
   await page.goto('/service/dhcp-server/networks/E2E')
@@ -118,7 +119,7 @@ test('switches the DHCP server on, changes and pauses it through real VyOS commi
   await page.goto('/service/dhcp-server/networks')
   await expect(tableRow(page, 'E2E-LAB')).toHaveCount(0)
 
-  await page.getByRole('button', { name: `Pause ${NAME}` }).click()
+  await clickAndConfirm(page, `Pause ${NAME}`, 'Pause')
   await commitPendingChanges(page)
   await page.goto('/service/dhcp-server/leases')
   await expect(page.getByText('The DHCP server is not running.')).toBeVisible()

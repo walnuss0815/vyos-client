@@ -52,7 +52,7 @@ const queueFromDrawer = () => userEvent.click(within(screen.getByRole('dialog'))
 const add = (name: string, value: string) => userEvent.type(choice(name), `${value}{Enter}`)
 
 function open(page: string) {
-  renderWithProviders(
+  return renderWithProviders(
     <Routes>
       <Route path="/system/vpp" element={<VppLayout />}>
         <Route element={<VppPages />}>
@@ -69,6 +69,24 @@ function open(page: string) {
     { route: `/system/vpp/${page}` },
   )
 }
+
+/** The interface with the address of the address bar, and what the backend says about the way back to the user. */
+const connect = (named: string | undefined, clientInterface?: string) => {
+  const port = (name: string) => ({
+    name,
+    mtu: 1500,
+    operState: 'up',
+    adminState: 'up',
+    addresses: [{ family: 'inet', address: name === named ? 'localhost' : `192.0.2.${name.slice(3)}`, prefixLen: 24, scope: 'global' }],
+  })
+  server.use(
+    http.get('/api/interfaces', () => HttpResponse.json({ interfaces: ['eth0', 'eth1', 'eth2', 'eth3'].map(port) })),
+    http.get('/api/access-addresses', () =>
+      HttpResponse.json({ client: '203.0.113.9', clientRoute: '', clientGateways: [], clientInterface, gateways: [], incomplete: false, proxied: false }),
+    ),
+  )
+}
+const CANT_TELL = "The app can't tell which interface you are connected through."
 
 beforeEach(() => {
   config = { interfaces: INTERFACES, vpp: VPP, system: READY, service: {} }
@@ -275,18 +293,16 @@ it.each([
 })
 
 it('asks before the last exclusion of an interface goes if the connection is not known', async () => {
-  const port = (name: string, address: string) => ({ name, mtu: 1500, operState: 'up', adminState: 'up', addresses: [{ family: 'inet', address, prefixLen: 24, scope: 'global' }] })
-  server.use(http.get('/api/interfaces', () => HttpResponse.json({ interfaces: [port('eth1', '192.0.2.1'), port('eth2', '192.0.2.2')] })))
+  connect(undefined)
   config.vpp = nat44With({ '10': { 'external-interface': 'eth1' } })
   open('nat44')
   await userEvent.click(await screen.findByRole('button', { name: 'Delete NAT44 exclusion 10' }))
-  expect(screen.getByRole('dialog')).toHaveTextContent(/You may be connected to this app through eth1\. Without this exclusion/)
+  expect(screen.getByRole('dialog')).toHaveTextContent(`${CANT_TELL} If it is eth1, NAT44 cuts you off without this exclusion.`)
   expect(queuedOps()).toEqual([])
 })
 
 it('says that access can be lost, not that it will, if the connection is not known', async () => {
-  const port = (name: string) => ({ name, mtu: 1500, operState: 'up', adminState: 'up', addresses: [] })
-  server.use(http.get('/api/interfaces', () => HttpResponse.json({ interfaces: [port('eth1'), port('eth2')] })))
+  connect(undefined)
   open('nat44')
   await userEvent.click(await screen.findByRole('button', { name: 'Switch on NAT44' }))
   await add('Inside interfaces', 'eth2')
@@ -385,17 +401,75 @@ it('warns before an ACL stops permitting the own connection', async () => {
 
 it('warns in general if it is not known which interface the connection uses', async () => {
   // The browser is connected by a name, not by an address of an interface.
-  const port = (name: string) => ({ name, mtu: 1500, operState: 'up', adminState: 'up', addresses: [] })
-  server.use(http.get('/api/interfaces', () => HttpResponse.json({ interfaces: [port('eth1'), port('eth2')] })))
+  connect(undefined)
   open('acls')
   await userEvent.click(await screen.findByRole('button', { name: 'Edit IP ACLs of interface eth1' }))
-  expect(screen.getByText('You can lose access')).toBeInTheDocument()
-  expect(screen.getByText(/You may be connected to this app through this interface\. An ACL drops everything that it doesn't permit/)).toBeInTheDocument()
+  expect(await screen.findByText('You can lose access')).toBeInTheDocument()
+  expect(screen.getByText(new RegExp(`${CANT_TELL} An ACL drops everything that it doesn't permit`))).toBeInTheDocument()
   await click('Cancel')
 
   await click('Delete IP ACL web rule 10')
-  expect(screen.getByText(/You may be connected to this app through eth1\. If no other rule permits your connection, you lose access/)).toBeInTheDocument()
+  expect(screen.getByText(new RegExp(`${CANT_TELL} If it is eth1, and no other rule permits your connection, you lose access`))).toBeInTheDocument()
   expect(queuedOps()).toEqual([])
+})
+
+it.each([
+  ['asks about an ACL if only the address bar names another interface, such as with a VRF', 'eth0', undefined, true],
+  ['does not ask about an ACL if the backend is certain of another interface', undefined, 'eth0', false],
+  ['asks about an ACL if the backend is certain of its interface', undefined, 'eth1', true],
+])('%s', async (_, named, clientInterface, asks) => {
+  connect(named, clientInterface)
+  open('acls')
+  const remove = await screen.findByRole('button', { name: 'Delete IP ACL web rule 10' })
+  await waitFor(() => expect(remove).not.toHaveAttribute('aria-disabled'))
+  await userEvent.click(remove)
+  expect(screen.queryAllByRole('dialog')).toHaveLength(asks ? 1 : 0)
+  expect(queuedOps()).toHaveLength(asks ? 0 : 1)
+})
+
+it('locks what asks about the connection until it is known', async () => {
+  server.use(http.get('/api/access-addresses', () => new Promise(() => {})))
+  config.vpp = nat44With({ '10': { 'external-interface': 'eth1' } })
+  for (const [page, button] of [
+    ['acls', 'Delete IP ACL web rule 10'],
+    ['nat44', 'Delete NAT44 exclusion 10'],
+    ['overview', 'Remove VPP dataplane'],
+  ]) {
+    const view = open(page)
+    const remove = await screen.findByRole('button', { name: button })
+    expect(remove.hasAttribute('aria-disabled') || remove.hasAttribute('disabled')).toBe(true)
+    view.unmount()
+  }
+})
+
+it('warns in general about the cards of VPP if the connection is not known', async () => {
+  connect(undefined)
+  open('overview')
+  await screen.findByRole('form', { name: 'VPP dataplane settings' })
+  await fill(field('Main memory'), '2G')
+  expect(await screen.findByText('You can lose access')).toBeInTheDocument()
+  expect(screen.getByText(new RegExp(`${CANT_TELL} If it is a card of VPP, it stops for about 15 seconds`))).toBeInTheDocument()
+  await click('Remove VPP dataplane')
+  expect(screen.getByRole('dialog')).toHaveTextContent(`${CANT_TELL} If it is a card of VPP, you lose access for a moment.`)
+})
+
+it('does not warn about the cards of VPP if the connection uses another one', async () => {
+  connect(undefined, 'eth0')
+  open('overview')
+  await screen.findByRole('form', { name: 'VPP dataplane settings' })
+  await fill(field('Main memory'), '2G')
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Remove VPP dataplane' })).toBeEnabled())
+  expect(screen.queryByText('You can lose access')).not.toBeInTheDocument()
+  await click('Remove VPP dataplane')
+  expect(screen.getByRole('dialog')).not.toHaveTextContent(/can't tell|connected/)
+})
+
+it('says that CGNAT can cost access if the connection is not known', async () => {
+  connect(undefined)
+  open('cgnat')
+  await userEvent.click(await screen.findByRole('button', { name: 'Switch on CGNAT' }))
+  await add('Inside interfaces', 'eth2')
+  expect(await screen.findByText('You can lose access')).toBeInTheDocument()
 })
 
 it('does not warn about an ACL of another interface', async () => {

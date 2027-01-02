@@ -230,7 +230,7 @@ export default function StaticRouteForm({
               app. Use Safe apply for such a change.
             </Alert>
           )}
-          {!client && accessUnknown?.(destination) && !table && (
+          {!client && accessUnknown?.(destination) && (
             <Alert color="red" py="xs">
               {ACCESS_UNKNOWN} Use Safe apply for such a change.
             </Alert>

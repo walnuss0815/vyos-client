@@ -73,9 +73,8 @@ function FailoverRoutes({ base, vrf }: { base: string[]; vrf: string }) {
     ...routes,
     ...allStaticRoutes.filter((route) => route.queued === 'deleted' || hasActivePath(route)),
   ])
-  const clientOf = (destination: string) =>
-    !vrf && carriesClient(destination, { ...access, clientRoute }) ? access.client : ''
-  const accessUnknown = (destination: string) => !vrf && mayCarryClient(destination, access)
+  const isClientRoute = (destination: string) => !vrf && carriesClient(destination, { ...access, clientRoute })
+  const accessUnknown = (destination: string) => mayCarryClient(destination, access, !!vrf)
 
   const { names: defaultRoutes } = interfaces.node(
     (tree) => ({
@@ -100,14 +99,14 @@ function FailoverRoutes({ base, vrf }: { base: string[]; vrf: string }) {
     const { destination } = route
     const isOnRouter = route.queued !== 'new'
     const next = fallback(destination)
-    const client = destination === clientRoute && clientOf(destination)
+    const leadsToClient = destination === clientRoute && isClientRoute(destination)
     const leftover = checkRoutes(route, keptEntries(routes), staticRoutes)
     return [
       isOnRouter &&
         isDefaultRoute(destination) &&
         `This is the default route. ${next ? `Without it, the router uses ${next}. ` : ''}It can lose its internet access, and you can lose access to this app.`,
-      isOnRouter && client && accessDeleteWarning(client),
-      isOnRouter && !client && accessUnknown(destination) && ACCESS_UNKNOWN,
+      isOnRouter && leadsToClient && accessDeleteWarning(access),
+      isOnRouter && !leadsToClient && accessUnknown(destination) && ACCESS_UNKNOWN,
       leftover.length > 0 &&
         `These static routes for its checks stay: ${leftover.join(', ')}. If nothing else needs them, delete them under Static Routes.`,
     ]
@@ -204,7 +203,7 @@ function FailoverRoutes({ base, vrf }: { base: string[]; vrf: string }) {
                 target={target}
                 warning={deleteWarning(route)}
                 warnNew
-                disabled={!vrf && access.isLoading}
+                disabled={access.isLoading}
               />
             </>
           )
@@ -221,8 +220,8 @@ function FailoverRoutes({ base, vrf }: { base: string[]; vrf: string }) {
           routes={routes}
           fallback={fallback}
           unrouted={unrouted}
-          clientOf={clientOf}
-          accessUnknown={accessUnknown}
+          clientOf={(destination) => (access.clientInterface && isClientRoute(destination) ? access.client : '')}
+          accessUnknown={(destination) => isClientRoute(destination) || accessUnknown(destination)}
           onClose={() => setForm(undefined)}
         />
       )}

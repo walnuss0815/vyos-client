@@ -36,21 +36,28 @@ export function carriesClient(
   return !clientRoute || length(destination) >= length(clientRoute)
 }
 
-export const accessDeleteWarning = (client: string) =>
-  `The router reaches your own device (${client}) over this route. Without it, you can lose access to this app.`
-
-/** What to ask if the addresses of the user's device couldn't be loaded, so that
- * it isn't known whether the route leads there. */
+/** What to ask if it isn't known whether the route leads to the user's device. */
 export const ACCESS_UNKNOWN =
-  'It is not known whether the router reaches your own device over this route, because the addresses could not be loaded. If it does, you can lose access to this app.'
+  'It is not known whether the router reaches your own device over this route. If it does, you can lose access to this app.'
+
+/** What to ask before the route goes that the router uses for the user's device. Without `clientInterface`, the
+ * device can also be in a VRF, where the router wasn't asked about it. */
+export const accessDeleteWarning = ({ client, clientInterface }: Pick<AccessAddresses, 'client' | 'clientInterface'>) =>
+  clientInterface
+    ? `The router reaches your own device (${client}) over this route. Without it, you can lose access to this app.`
+    : ACCESS_UNKNOWN
 
 /** Whether the route to `destination` could lead to the user's device, although
- * some of the addresses for that could not be loaded. A route that can't contain
- * the address of the device is no question. The default route has warnings of
- * its own. */
+ * that isn't known: some of the addresses are missing, or the route
+ * `isElsewhere`, in a VRF or another table, where the router wasn't asked about
+ * the device. A route that can't contain the address of the device is no
+ * question. The default route has warnings of its own. */
 export function mayCarryClient(
   destination: string,
-  { client, incomplete }: Pick<AccessAddresses, 'client'> & { incomplete: boolean },
+  access: Pick<AccessAddresses, 'client' | 'clientInterface'> & { incomplete: boolean; isLoading: boolean },
+  isElsewhere: boolean,
 ): boolean {
-  return incomplete && !isDefaultRoute(destination) && (!client || isInNetwork(client, destination))
+  const { client, clientInterface, incomplete, isLoading } = access
+  const isUnknown = isElsewhere ? !clientInterface && !isLoading : incomplete
+  return isUnknown && !isDefaultRoute(destination) && (!client || isInNetwork(client, destination))
 }

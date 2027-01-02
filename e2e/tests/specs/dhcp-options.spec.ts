@@ -3,6 +3,7 @@ import {
   addEntry,
   addToList,
   choiceField,
+  clickAndConfirm,
   commitPendingChanges,
   configValue,
   login,
@@ -134,7 +135,7 @@ test('sets options, client classes and DNS updates, and makes a real lease stati
   await printer.getByRole('checkbox', { name: 'Disable this reservation' }).check()
   await queueDrawer(drawer)
   await page.getByRole('link', { name: 'Networks' }).first().click()
-  await page.getByRole('button', { name: 'Disable DHCP network E2E-LAB' }).click()
+  await clickAndConfirm(page, 'Disable DHCP network E2E-LAB', 'Disable')
 
   // Last, because a queued secret doesn't survive loading another page.
   await page.goto('/service/dhcp-server/dns-updates')

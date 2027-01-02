@@ -6,6 +6,7 @@ import {
   addEntry,
   addToList,
   choiceField,
+  clickAndConfirm,
   commitPendingChanges,
   configTree,
   configValue,
@@ -260,7 +261,7 @@ test('routes multicast from a sender behind another router, over IPv4 and IPv6',
   await queueSettings(form)
   // The way to the sender only for multicast.
   await page.goto('/protocols/static')
-  await page.getByRole('button', { name: `Delete static route ${SENDERS}` }).click()
+  await clickAndConfirm(page, `Delete static route ${SENDERS}`)
   await page.goto('/protocols/pim')
   let drawer = await openDrawer(page, 'Add multicast route')
   await textField(drawer, 'Address range of the senders').fill(SENDERS)

@@ -14,13 +14,13 @@ import { OptionGroup } from '../../components/system/OptionGroup'
 import TextField from '../../components/TextField'
 import { ExclusionList, NatSidesFields, NatTimeoutFields } from '../../components/vpp/NatFields'
 import { nextNumber, numberColumn, PROTOCOLS, ruleNumberProps, withPort } from '../../components/vpp/natRows'
-import { useConnectionKnown } from '../../hooks/useConnectionKnown'
-import { useConnectionWarnings } from '../../hooks/useConnectionWarnings'
+import { UNKNOWN_CONNECTION, useConnectionWarnings } from '../../hooks/useConnectionWarnings'
 import { useInterfaces } from '../../hooks/useInterfaces'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useVpp, useVppInterfaceError } from '../../hooks/useVpp'
 import { descriptionError, ipAddressError, numberError } from '../../lib/fieldChecks'
 import { fieldOf, keptEntries } from '../../lib/formFields'
+import { addressBar } from '../../lib/addressBar'
 import { appPort } from '../../lib/natWarnings'
 import type { Queued, QueuedNode } from '../../lib/queuedRows'
 import {
@@ -50,27 +50,26 @@ const ruleColumns: Column<Nat44Rule>[] = [
   { label: 'Description', render: ({ description }) => description },
 ]
 
-/** Which interfaces an exclusion keeps open for this app, and how the browser is
+/** Which interfaces an exclusion keeps open for this app, and whether the browser is
  * connected through one. */
 function useAppAccess() {
-  const { connection: known } = useConnectionWarnings(useQueuedConfig('interfaces').data?.data)
-  const isConnectionKnown = useConnectionKnown()
-  // Without a known connection, any interface can be the one.
-  const connection = (name: string) =>
-    known(name) ?? (isConnectionKnown ? undefined : `You may be connected to this app through ${name}.`)
+  const { connection, unknown, loading } = useConnectionWarnings(useQueuedConfig('interfaces').data?.data)
   const interfaces = useInterfaces().data ?? []
-  const { hostname } = window.location
+  const bar = addressBar(window.location.hostname)
+  const host = bar.kind === 'address' ? bar.address : undefined
 
   function isOpen(name: string, exclusion: NatExclusion) {
     const address = exclusion.localAddress.trim()
     const own = interfaces.find((iface) => iface.name === name)?.addresses.map((other) => other.address) ?? []
     const isMeant = address
-      ? // Another address of the router doesn't help the browser.
-        (!isConnectionKnown ? [hostname, ...own] : connection(name) ? [hostname] : own).includes(address)
+      ? connection(name) && host
+        ? // Another address of the router doesn't help the browser.
+          address === host
+        : own.includes(address) || (!!unknown(name) && address === host)
       : exclusion.externalInterface === name
     return isMeant && coversPort(exclusion, appPort(window.location))
   }
-  return { connection, isOpen, isConnectionKnown }
+  return { connection, unknown, loading, isOpen }
 }
 
 export default function VppNat44Page() {
@@ -81,15 +80,18 @@ export default function VppNat44Page() {
     (vpp) => parseExclusions(vpp, 'nat44'),
     ({ name }) => nat44Path('exclude', 'rule', name),
   )
-  const { connection, isOpen } = useAppAccess()
+  const { connection, unknown, loading, isOpen } = useAppAccess()
 
   /** Asks before the last exclusion goes that keeps this app reachable. */
   function exclusionWarning(exclusion: NatExclusion) {
     const others = keptEntries(exclusions).filter(({ name }) => name !== exclusion.name)
-    const closed = nat44.outside.find(
-      (name) => connection(name) && isOpen(name, exclusion) && !others.some((other) => isOpen(name, other)),
+    const closed = nat44.outside.filter(
+      (name) => isOpen(name, exclusion) && !others.some((other) => isOpen(name, other)),
     )
-    return closed && `${connection(closed)} Without this exclusion, NAT44 cuts you off.`
+    const own = closed.map(connection).find(Boolean)
+    if (own) return `${own} Without this exclusion, NAT44 cuts you off.`
+    const possible = closed.find(unknown)
+    return possible && `${UNKNOWN_CONNECTION} If it is ${possible}, NAT44 cuts you off without this exclusion.`
   }
 
   const form = (onClose?: () => void) => (
@@ -116,7 +118,7 @@ export default function VppNat44Page() {
           columns={ruleColumns}
           form={(entry, onClose) => <RuleForm rule={entry} rules={rules} nat44={nat44} onClose={onClose} />}
         />
-        <ExclusionList area="NAT44" rows={exclusions} path={nat44Path('exclude', 'rule')} withInterface warning={exclusionWarning} />
+        <ExclusionList area="NAT44" rows={exclusions} path={nat44Path('exclude', 'rule')} withInterface warning={exclusionWarning} loading={loading} />
       </div>
       {nat44.enabled && <Section title="Settings">{form()}</Section>}
     </Stack>
@@ -132,7 +134,7 @@ interface Nat44FormProps {
 
 function Nat44Form({ nat44, hasRules, exclusions, onClose }: Nat44FormProps) {
   const { names } = useVpp()
-  const { connection, isOpen, isConnectionKnown } = useAppAccess()
+  const { connection, unknown, isOpen } = useAppAccess()
   const notInVpp = useVppInterfaceError()
   const poolInterfaces = names.filter((name) => !wholeInterfaceError(name))
   const checkPool = (name: string) => wholeInterfaceError(name) ?? notInVpp(name)
@@ -151,16 +153,17 @@ function Nat44Form({ nat44, hasRules, exclusions, onClose }: Nat44FormProps) {
         const field = fieldOf(form)
         const closed = values.outside.filter((name) => !kept.some((exclusion) => isOpen(name, exclusion)))
         const own = closed.map(connection).find(Boolean)
+        const reason = own ?? (closed.some(unknown) ? UNKNOWN_CONNECTION : undefined)
 
         return (
           <Stack gap="sm">
             {closed.length > 0 && (
-              <Alert color="red" py="xs" title={own ? (isConnectionKnown ? 'You will lose access' : 'You can lose access') : undefined}>
-                {own && `${own} `}
+              <Alert color="red" py="xs" title={own ? 'You will lose access' : reason && 'You can lose access'}>
+                {reason && `${reason} `}
                 From outside, the router itself can&apos;t be reached through{' '}
                 {new Intl.ListFormat('en').format(closed)} anymore: no VPN, SSH or this app. Add an exclusion on this page for
                 each service that has to stay reachable, with the interface, the protocol and the port
-                {own ? ', and use Safe apply.' : '.'}
+                {reason ? ', and use Safe apply.' : '.'}
               </Alert>
             )}
             <NatSidesFields
