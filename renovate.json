@@ -1,6 +1,8 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
+  "ignorePaths": ["**/node_modules/**"],
+  "nix": { "enabled": true },
   "timezone": "UTC",
   "schedule": ["before 6am on monday"],
   "dependencyDashboard": true,
@@ -44,6 +46,18 @@
       "matchManagers": ["npm"],
       "matchFileNames": ["e2e/tests/**"],
       "groupName": "e2e npm dependencies"
+    },
+    {
+      "description": "@playwright/test must match the version of playwright-driver in nixpkgs (flake.nix uses its browsers, see the comment there), so a bump is never auto-merged and stays out of the e2e group: raise it together with a flake.lock that ships the same version.",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["@playwright/test"],
+      "groupName": "playwright",
+      "automerge": false
+    },
+    {
+      "description": "flake.lock: no CI job builds the flake, so the required checks say nothing about a nixpkgs bump (Go and Playwright of the dev shell change with it). Always reviewed by hand.",
+      "matchManagers": ["nix"],
+      "automerge": false
     },
     {
       "description": "Go module dependencies (backend/go.mod) grouped into one PR per update type.",
