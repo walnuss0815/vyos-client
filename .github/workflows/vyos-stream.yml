@@ -1,0 +1,57 @@
+name: Versions of VyOS Stream
+
+# Keeps vyos-stream/version.json up to date, the file that routers on VyOS
+# Stream ask for updates. Opens or updates one pull request. If the page of
+# VyOS looks unexpected, the job fails and changes nothing. See CONTRIBUTING.md.
+
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'vyos-stream/**'
+      - .github/workflows/vyos-stream.yml
+
+concurrency:
+  group: vyos-stream-${{ github.ref }}
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests of the version file
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 26
+
+      - run: node --test 'vyos-stream/*.test.mjs'
+
+  update:
+    name: Update the version file
+    needs: tests
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 26
+
+      - run: node vyos-stream/update.mjs
+
+      - name: Open or update the pull request
+        run: vyos-stream/pull-request.sh
+        env:
+          GH_TOKEN: ${{ github.token }}

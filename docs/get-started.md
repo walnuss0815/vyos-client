@@ -380,6 +380,32 @@ save
 
 The app restarts, so reload the page.
 
+## Updates of VyOS
+
+VyOS can look for a new version of itself, under System > Images or with
+`show system updates`. For this, it needs the address of a file that lists the
+versions. Use the one for what your router runs:
+
+- **Rolling**, from VyOS:
+  `https://raw.githubusercontent.com/vyos/vyos-nightly-build/current/version.json`
+- **Stream**, from this project:
+  `https://raw.githubusercontent.com/walnuss0815/vyos-client/main/vyos-stream/version.json`
+
+```
+configure
+set system update-check url 'https://raw.githubusercontent.com/walnuss0815/vyos-client/main/vyos-stream/version.json'
+commit
+save
+```
+
+VyOS has no such file for Stream, so this project maintains one. VyOS has nothing
+to do with it. It lists the releases on <https://vyos.net/get/stream/> whose ISO
+can be downloaded, and links to the servers of VyOS. A new release appears only
+after a maintainer has merged it here, so it can take days.
+
+VyOS offers the first version in the file whenever it differs from the running
+one, also if it is older. Compare the two before you install it.
+
 ## Troubleshooting
 
 - **The commit warns that the image "does not exist locally"** — VyOS doesn't
