@@ -1226,6 +1226,136 @@ interpolated directly into a shell command by VyOS's own op-mode
 script, so this backend rejects anything but a conservative
 image-reference-shaped pattern before it ever reaches VyOS.
 
+## Installing a VyOS image: what the router really does
+
+Measured on installed routers (not the live ISO) with `e2e/dev-vm.sh start --installed`:
+2025.11 and 2026.02 updated to 2026.11, and a rolling ISO installed on 2025.11.
+Versions not named there were only read in the code of VyOS.
+
+**The install** (`POST /image` with `add`, which runs
+`image_installer.py --action add --no-prompt --image-path <url>`):
+
+- The new image becomes the default boot image. Nothing reboots. The image appears in
+  `show system image` only when its files are copied, and is made the default right
+  after it. Whoever sets the old image as default again (`set_default`, which works)
+  has to wait until the list shows the new one as default, or the installer overwrites it.
+- It copies the saved `config.boot` and the rest of `/config` (scripts, `auth`,
+  `user-data`; the `dhcp` folder ends up owned by root), the SSH host keys, the
+  `known_hosts` of root, and those of the users (restored at the first boot). It copies
+  nothing of `/home`, `/root` or `/etc`. Containers and their images are stored outside
+  of the images, but the container configuration is part of `config.boot`: what was
+  configured after the install is missing in the new image, for example a container.
+- Unsaved changes: 2026.02 and 2026.11 answer 400, "There are unsaved changes to the
+  configuration. Either save or revert before upgrade." 2025.11 doesn't check and
+  leaves them out of the copy.
+- It needs 2 GB free (400, "Image upgrade requires at least 2GB of free drive space.").
+  The ISO is downloaded to `/root/<uuid>.iso` of the running image and removed at the
+  end, but not if the installer is killed.
+- The name is the version of the ISO. An image of the same name fails late with
+  `Error: [Errno 17] File exists`, so delete it first. VyOS refuses to delete the
+  default image (400), and to make the default image the default (400).
+- The API doesn't queue installs: other requests (`/show`, `/retrieve`, `/configure`,
+  `set_default`) answer during an install, and two installs at the same time both run
+  (the second fails as above). Once, the first request of such a pair got `502`
+  from nginx right away.
+- It takes 10 to 20 s for an ISO of 550 MB from a server in the same network, and the
+  rest is the download. A client that closes the connection doesn't stop it. After 600 s
+  (`proxy_read_timeout` of nginx, also on 2025.11 and 2026.02) the client gets
+  `504 Gateway Time-out` as HTML, not JSON, and the installer goes on and finishes.
+- The text of a success has "Signature is valid" if it is. Without a `.minisig`, the
+  install succeeds and says "Could not download minisig signature". With a wrong
+  signature, the installer asks a question that nobody can answer, again and again, and
+  the request doesn't end. The API keeps all of this output in its memory, 10 to 35 MB more
+  per second. A router with 4 GB stopped answering after about two minutes, also on the
+  console, until the kernel ended the API and the installer with it, up to ten minutes
+  later. The keys of rolling and Stream are
+  both on the router: a rolling ISO is valid on a Stream router.
+- Errors of the download contain the address, with the login if it has one, and
+  HTML-escaped characters.
+
+**The first boot of the new image:**
+
+- The API answers 45 to 80 s after `POST /reboot` (it answers before the reboot),
+  minutes on a busy host. An unplanned reboot starts the default image, so the old
+  image must be the default until the user decides.
+- The migration leaves `/config/config.boot.<time>.pre-migration`, `/config/vyos-migrate.log` (the modules that ran) and
+  `/tmp/vyos-config-status` (`0` if the configuration loaded). All three are readable
+  with `show file`, on 2025.11, 2026.02 and 2026.11.
+- `system option reboot-on-upgrade-failure` is `5` (minutes, allowed 5 to 30) in a
+  fresh install already. If the migration or the loading fails, the new image stays
+  up for that time, then VyOS makes the old image the default and reboots. Tried
+  with the kernel option `vyos-fail-migration` on 2025.11 and 2026.02 as the old image.
+  The new image stays in the list. The router answers on the API meanwhile, so
+  nothing but the running version says that it failed.
+- The way back is `set_default` and a reboot. The old image has the `config.boot` that
+  it had when the new one was installed: later changes are missing there.
+
+**Reading another image:** `/show` with `["file", "<image>://opt/vyatta/etc/config/config.boot"]`
+works on 2025.11 and 2026.02, and the name of a rolling image too. `<image>://config/...`
+is not found. The answer starts with a `FILE INFO` block and `FILE DATA`. An unknown
+image gives "Image X not found." Files that aren't text are shown as a hex dump, SSH
+keys included, so only a fixed path may be passed to it.
+
+`clone system config` can't be called: `/show`, `/generate` and `/reset` refuse it.
+
+### How the app installs an image
+
+`POST /api/system/images` (`backend/internal/api/system_image_install.go`) runs the install in
+the background, so it doesn't need the browser. The running image stays the default: only
+`PUT /api/system/images/default` switches.
+
+1. **Checks.** Each of these is a 409 with its own text: another install (of the app, or one that
+   `show system processes` lists, such as from the command line), a commit that waits for its
+   confirmation or was sent with Safe apply in the last two minutes (unless it is sure that
+   it hasn't started a timer), changes that aren't saved, and a live system. VyOS only checks for
+   unsaved changes itself on newer versions. The timer of a commit-confirm has the file
+   `/run/systemd/transient/commit-confirm.timer` as long as it runs, no matter who started
+   it. Unsaved changes are differences between `show file /config/config.boot` and the running
+   configuration (`configdiff.Matches`).
+2. **The install.** Only the checks take a turn of the [commits](#commits-take-turns). During the
+   install itself, commits and reads go on as usual.
+3. **The end.** If the connection is cut, the app watches the installer in the list of processes
+   until it is gone. A connection that stays silent for 30 seconds after the end of the
+   installer, such as after a reboot, counts as cut too. Only then, or after an answer of VyOS, it makes the old image the
+   default again and checks the list, because both change the boot menu. It tries this for 5
+   minutes. After an install that has failed, it only does so if the default has changed.
+
+- The answer has `isDefaultBoot: true` if that didn't work, and the message says what the next reboot
+  starts. `signatureValid` is only true if VyOS has said so. After a cut connection, its text
+  is lost, so it is false.
+- If the API uses 300 MB more than before, or after 30 minutes, the answer is that the
+  installer hangs, and how to end it. VyOS has no request for that. The app goes on
+  watching, because a slow install can still finish.
+- The name in the answer is that of the image that the install has made the default. If
+  somebody else installs an image at the same time and the name isn't certain, the answer is an error.
+- During an install, setting the default and deleting images are refused with 409. So are changes
+  with Safe apply, which could reboot the router, and the app's own update: the download of
+  its image, and a commit that changes its container. Other commits go on.
+- `install` of `GET /api/system/images` has the state and the result of the last install, for a page
+  that was closed meanwhile. It is only kept in memory.
+- At its start, the app looks for an installer with the option `--no-prompt`, which only the API
+  uses, on all five pinned versions. It watches it and restores the default as after a cut
+  connection (`WatchImageInstall`), also if a user tries to install something meanwhile. If
+  another image than the running one is the default already at the first look, the app leaves it
+  and says so, because the user can have chosen it. If the install has ended before the app is back, the new
+  image stays the default, and the page shows that the next reboot starts another version.
+- The names of images are those that VyOS allows, without letters such as "ö" and without a "-" at
+  the start. If the running image has another name, nothing is installed.
+- What the installer says is cut to 8 KB. The login and the query of addresses in it are masked.
+
+`GET /api/system/images/changes?name=` compares the saved configuration with the copy in an image.
+`added` is what was added since the install, and `unsavedChanges` says that the running
+configuration has more. Only images in the list are compared: `show file` takes `https://`,
+`running://` and `disk-install://` for something else. `GET /api/system/images/migration` compares the newest
+`pre-migration` file with the configuration that VyOS has started with: the revision by `init`
+or `vyos-boot-config-loader`, or the saved one without a history. An install also copies
+older `pre-migration` files, so `fromVersion` and `toVersion` tell which update it was.
+`configLoaded` is false if VyOS couldn't load all of the configuration. Secrets are masked
+in both, and a changed one shows as removed and added.
+
+The mock router installs any address in a few seconds. With `unsigned`, `missing` or
+`wrong-signature` in the name of the file, it does what VyOS does then.
+
 ## Self-upgrade
 
 System > Upgrades (`backend/internal/selfupgrade`,

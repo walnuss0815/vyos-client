@@ -114,6 +114,12 @@ type Server struct {
 	// known.
 	Options *RouterOptions
 
+	imageInstallMu sync.Mutex
+	imageInstall   *imageInstall
+	// safeApplies are the changes with Safe apply that weren't confirmed.
+	// imageInstallMu guards them too.
+	safeApplies []*safeApply
+
 	// The live data that every open tab polls, see sharedReading.
 	interfaces sharedReading[[]vyos.Interface]
 	resources  sharedReading[systemResources]
@@ -188,6 +194,8 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("POST /api/system/images", authed(s.once(s.handleAddSystemImage)))
 	mux.Handle("DELETE /api/system/images", authed(s.handleDeleteSystemImage))
 	mux.Handle("PUT /api/system/images/default", authed(s.handleSetDefaultSystemImage))
+	mux.Handle("GET /api/system/images/changes", authed(s.handleSystemImageChanges))
+	mux.Handle("GET /api/system/images/migration", authed(s.handleSystemImageMigration))
 	mux.Handle("POST /api/system/images/check-update", authed(s.handleCheckSystemUpdate))
 	mux.Handle("GET /api/system/self-upgrade", authed(s.handleSelfUpgradeStatus))
 	mux.Handle("GET /api/interfaces", authed(s.handleInterfaces))

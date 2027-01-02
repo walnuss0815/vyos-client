@@ -153,6 +153,24 @@ type FakeVyOS struct {
 	SystemImageDefaultOutputs map[string]string
 	SystemImageDefaultErrors  map[string]string
 
+	// The images of KeepImages, and what /reboot does with them. installers is
+	// how many run, and apiMemory what the API uses for their output, in KiB.
+	images                     []Image
+	defaultImage, runningImage string
+	install                    func(url string) Install
+	installers, apiMemory      int
+	flooding, cliInstaller     bool
+	endInstaller               chan struct{}
+	downUntil                  time.Time
+	// KeepDefault lets an install not change the default.
+	KeepDefault bool
+	// RebootTakes is how long the API doesn't answer after a reboot.
+	RebootTakes time.Duration
+	// Migrate changes the configuration at the first boot of a new image.
+	Migrate func(config map[string]any)
+	// LoadIncomplete is true if VyOS couldn't load the whole configuration.
+	LoadIncomplete bool
+
 	// Ping and Traceroute answer POST /ping and /traceroute with an output, or
 	// with an error if that isn't empty. Without Ping, the server is like one
 	// of the versions that have no such endpoint.
@@ -208,7 +226,7 @@ func NewHandler(keys ...string) (*FakeVyOS, http.Handler) {
 	mux.HandleFunc("/configure", f.handleConfigure)
 	mux.HandleFunc("/config-file", f.handleConfigFile)
 	mux.HandleFunc("/show", f.handleShow)
-	mux.HandleFunc("/reboot", f.handleSimpleOK)
+	mux.HandleFunc("/reboot", f.handleReboot)
 	mux.HandleFunc("/poweroff", f.handleSimpleOK)
 	mux.HandleFunc("/reset", f.handleSimpleOK)
 	mux.HandleFunc("/generate", f.handleGenerate)
@@ -217,7 +235,16 @@ func NewHandler(keys ...string) (*FakeVyOS, http.Handler) {
 	mux.HandleFunc("/ping", f.handlePing)
 	mux.HandleFunc("/traceroute", f.handleTraceroute)
 
-	return f, mux
+	return f, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		down := time.Now().Before(f.downUntil)
+		f.mu.Unlock()
+		if down {
+			writeGatewayError(w, http.StatusBadGateway)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
 }
 
 // New starts a fake VyOS server (as a real, in-process httptest server
@@ -298,6 +325,8 @@ func (f *FakeVyOS) parseForm(w http.ResponseWriter, r *http.Request) (json.RawMe
 }
 
 func (f *FakeVyOS) handleInfo(w http.ResponseWriter, _ *http.Request) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	writeSuccess(w, f.Info)
 }
 
@@ -374,6 +403,19 @@ func (f *FakeVyOS) handleGenerate(w http.ResponseWriter, r *http.Request) {
 	writeSuccess(w, f.Generate(strings.Join(p.Path, " ")))
 }
 
+func (f *FakeVyOS) handleReboot(w http.ResponseWriter, r *http.Request) {
+	raw, ok := f.parseForm(w, r)
+	if !ok || !requirePathField(w, raw) {
+		return
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	writeSuccess(w, "")
+	if f.images != nil {
+		f.reboot()
+	}
+}
+
 type showPayload struct {
 	Op   string   `json:"op"`
 	Path []string `json:"path"`
@@ -413,6 +455,10 @@ func (f *FakeVyOS) handleShow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if text, ok := f.showRevisions(key); ok {
+		writeSuccess(w, text)
+		return
+	}
+	if text, ok := f.showImages(key); ok {
 		writeSuccess(w, text)
 		return
 	}
@@ -490,6 +536,11 @@ func (f *FakeVyOS) handleSystemImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if f.images != nil && p.Op == "add" && f.SystemImageAddErrors[p.URL] == "" {
+		f.addImage(w, r, p.URL)
+		return
+	}
+
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
@@ -505,10 +556,18 @@ func (f *FakeVyOS) handleSystemImage(w http.ResponseWriter, r *http.Request) {
 			writeError(w, 400, errMsg)
 			return
 		}
+		if f.images != nil {
+			f.deleteImage(w, p.Name)
+			return
+		}
 		writeSuccess(w, f.SystemImageDeleteOutputs[p.Name])
 	case "set_default":
 		if errMsg, hasErr := f.SystemImageDefaultErrors[p.Name]; hasErr {
 			writeError(w, 400, errMsg)
+			return
+		}
+		if f.images != nil {
+			f.setDefaultImage(w, p.Name)
 			return
 		}
 		writeSuccess(w, f.SystemImageDefaultOutputs[p.Name])

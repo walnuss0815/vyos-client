@@ -153,8 +153,8 @@ function InstallAction({ label = 'Install image', address = '', onInstalled }: I
           onChange={setUrl}
         />
         <Alert color="yellow" py="xs">
-          The router starts the new version at its next reboot, even an unplanned one or one after a Safe apply expires.
-          Changes you save after the install are missing in the new version.
+          A reboot still starts the version that runs now. To change to the new one, set it as default boot afterwards and
+          reboot. Changes you save after the install are missing in the new version.
         </Alert>
         <Alert color="red" py="xs">
           Downloading and installing a VyOS release can take many minutes, without showing any progress. If it fails

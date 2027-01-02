@@ -76,12 +76,22 @@ func (c *Client) ShowSystemImages(ctx context.Context) ([]SystemImage, error) {
 //
 // The installer runs with --no-prompt, which makes the new image the
 // default boot image. It doesn't reboot: the router starts the image at
-// its next reboot, even an unplanned one. See ShowSystemImages/
-// IsDefaultBoot and SetDefaultSystemImage for the way back.
+// its next reboot, even an unplanned one. The installer goes on if the
+// connection is cut, which the web server of VyOS does after 10 minutes.
+//
+// It doesn't enter the gate of commits and reads: an install takes minutes, and
+// like other commands that run for long, it does no harm to them.
 func (c *Client) AddSystemImage(ctx context.Context, url string) (string, error) {
-	client := c.withTimeout(systemImageAddTimeout)
+	req, err := c.newRequest(ctx, "/image", systemImageOp{Op: "add", URL: url})
+	if err != nil {
+		return "", err
+	}
+	respBody, statusCode, err := send(c.withTimeout(systemImageAddTimeout), req, "/image")
+	if err != nil {
+		return "", err
+	}
 	var out string
-	if err := c.doWithClient(ctx, client, "/image", systemImageOp{Op: "add", URL: url}, &out); err != nil {
+	if err := decodeEnvelope(respBody, statusCode, &out); err != nil {
 		return "", err
 	}
 	return out, nil

@@ -18,6 +18,8 @@ type Revision struct {
 	User   string
 	Via    string
 	Config map[string]any
+	// version is that of VyOS, if it keeps images.
+	version string
 }
 
 // KeepRevisions makes the fake server archive every commit from now on, on
@@ -97,12 +99,14 @@ func (f *FakeVyOS) showLog() string {
 
 func logLine(at time.Time, message string) string { return at.Format(time.Stamp) + " vyos " + message }
 
-func (f *FakeVyOS) archive() {
+func (f *FakeVyOS) archive() { f.archiveBy("vyos-http-api") }
+
+func (f *FakeVyOS) archiveBy(via string) {
 	if f.revisions == nil || reflect.DeepEqual(f.Config, f.revisions[0].Config) {
 		return
 	}
 	f.revisions = slices.Insert(f.revisions, 0, Revision{
-		Time: time.Now(), User: "root", Via: "vyos-http-api", Config: deepCopyMap(f.Config),
+		Time: time.Now(), User: "root", Via: via, Config: deepCopyMap(f.Config), version: f.runningImage,
 	})
 }
 
@@ -157,15 +161,20 @@ func (f *FakeVyOS) showRevisions(key string) (string, bool) {
 	if err != nil || n < 0 || n >= len(f.revisions) {
 		return "Traceback (most recent call last):\nvyos.config_mgmt.ConfigMgmtError: revision not available\n", true
 	}
-	return ConfigText(f.revisions[n].Config), true
+	return configText(f.revisions[n].Config, f.revisions[n].version), true
 }
 
 // ConfigText returns a configuration in the format of /config/config.boot,
 // but with the names of tag nodes as nodes of their own.
-func ConfigText(config map[string]any) string {
+func ConfigText(config map[string]any) string { return configText(config, "") }
+
+func configText(config map[string]any, version string) string {
+	if version == "" {
+		version = "2026.11.28-0014-rolling"
+	}
 	var out strings.Builder
 	writeConfig(&out, config, "")
-	return out.String() + "\n\n// Warning: Do not remove the following line.\n// vyos-config-version: \"system@33\"\n// Release version: 2026.11.28-0014-rolling\n"
+	return out.String() + "\n\n// Warning: Do not remove the following line.\n// vyos-config-version: \"system@33\"\n// Release version: " + version + "\n"
 }
 
 // parseConfig reads what ConfigText writes, and tag nodes as VyOS writes them.

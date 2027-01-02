@@ -156,6 +156,7 @@ func runServer() error {
 
 	// Before the certificate, which can wait for VyOS for a while.
 	go apiServer.Options.Run(ctx)
+	go apiServer.WatchImageInstall(ctx)
 
 	hsts := func() bool { return false }
 	var tlsConfig *tls.Config

@@ -128,7 +128,7 @@ func (s *Server) handleRestoreRevision(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "malformed request")
 		return
 	}
-	confirmMinutes, ok := confirmMinutesFromSeconds(w, req.ConfirmSeconds)
+	confirmMinutes, change, ok := s.confirmMinutesFromSeconds(w, req.ConfirmSeconds)
 	if !ok {
 		return
 	}
@@ -146,14 +146,16 @@ func (s *Server) handleRestoreRevision(w http.ResponseWriter, r *http.Request) {
 	case err == nil:
 		writeJSON(w, http.StatusOK, newCommitResponse(confirmMinutes, redactLoaded(message, revision)))
 	case errors.Is(err, errRevisionShifted):
+		s.dropSafeApply(change)
 		writeRevisionShifted(w)
 	case errors.As(err, &notLoaded):
+		s.dropSafeApply(change)
 		s.handleVyOSError(w, "loading the revision", notLoaded.Err)
 	default:
 		s.handleChangeError(w, r, "restoring configuration", s.withoutSecrets(err, func() ([]string, error) {
 			current, err := s.VyOS.ShowRevision(r.Context(), 0)
 			return []string{current, revision}, err
-		}), confirmMinutes, started)
+		}), change, confirmMinutes, started)
 	}
 }
 

@@ -239,9 +239,8 @@ export interface SystemImageActionResponse {
 /** Installs a new VyOS release - `add system image <url>`. Can
  * legitimately take many minutes to download and install a full ISO;
  * no progress reporting mid-flight, just a single request that
- * resolves once the install finishes or fails. The install makes the new
- * image the default boot image, but doesn't reboot: the router starts it
- * at its next reboot, even an unplanned one. */
+ * resolves once the install finishes or fails. The running image stays
+ * the default boot image, and the install goes on if the page is closed. */
 export function addSystemImage(url: string): Promise<SystemImageActionResponse> {
   return apiRequest<SystemImageActionResponse>('/api/system/images', { body: { url } })
 }
