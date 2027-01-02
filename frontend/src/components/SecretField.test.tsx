@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Secret } from '../lib/configOps'
+import { invalidateConfigQueries } from '../lib/invalidateConfigQueries'
 import { queueChanges, usePendingChangesStore } from '../store/pendingChanges'
 import { server } from '../test/mocks/server'
 import { enterPassword, renderWithProviders } from '../test/testUtils'
@@ -126,6 +127,23 @@ describe('SecretField', () => {
     await fetched('config-tree', PATH[0])
     expect(screen.queryByText('hunter2')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reveal Password' })).toBeInTheDocument()
+  })
+
+  // Something else on the page can load the configuration again at any time, such as a list that
+  // appears a moment after the page.
+  it('keeps the value when the configuration is fetched again without a change, until something can have changed it', async () => {
+    server.use(http.post('/api/config/reveal', () => HttpResponse.json({ value: 'hunter2' })))
+    const { queryClient } = renderWithProviders(<Form revealable />)
+    const key = ['config-tree', PATH[0]]
+    const fetched = (data: object) => act(() => queryClient.fetchQuery({ queryKey: key, queryFn: () => ({ data }), gcTime: Infinity }))
+    await fetched({ login: 1 })
+    await click('Reveal Password')
+    await enterPassword()
+    await screen.findByText('hunter2')
+    await fetched({ login: 1 })
+    expect(screen.getByText('hunter2')).toBeInTheDocument()
+    act(() => invalidateConfigQueries(queryClient))
+    expect(screen.queryByText('hunter2')).not.toBeInTheDocument()
   })
 
   it('leaves the form around it alone', async () => {

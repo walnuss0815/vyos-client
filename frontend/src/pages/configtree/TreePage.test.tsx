@@ -530,10 +530,13 @@ describe('secrets', () => {
     expect(screen.queryByText('OLD')).not.toBeInTheDocument()
   })
 
-  it('are masked again when the configuration is fetched again', async () => {
+  it('are masked again when the configuration is fetched again with other data', async () => {
     const queryClient = await renderTree()
     await openKey()
     await revealKey('OLD')
+    await act(() => queryClient.refetchQueries({ queryKey: ['config-tree'] }))
+    expect(screen.getByText('OLD')).toBeVisible()
+    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: { ...TREE, vrf: {} } })))
     await act(() => queryClient.refetchQueries({ queryKey: ['config-tree'] }))
     expect(screen.queryByText('OLD')).not.toBeInTheDocument()
   })
