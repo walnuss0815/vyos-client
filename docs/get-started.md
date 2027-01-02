@@ -87,7 +87,11 @@ the container to be:
 - **[Dedicated bridge network](../deploy/container-config-examples/bridge-networking.txt)**:
   more isolated, with two extra prerequisites (the bridge gateway address
   must be reachable by `service https`, and VyOS must track connections, see
-  the comments in the file).
+  the comments in the file). Set your LAN address in its `port https
+  listen-address` line: without it the UI is published on every address of
+  the router, WAN included. If you used an older copy of the example, run
+  `set container name vyos-client port https listen-address '<LAN address>'`,
+  `commit` and `save`.
 
 Copy the relevant file's commands into VyOS configure mode, filling in the
 placeholders (`<GENERATE-A-LONG-RANDOM-KEY>` must match what you set in
