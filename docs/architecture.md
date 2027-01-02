@@ -108,7 +108,9 @@ mirrors this exactly rather than inventing its own semantics:
   (`POST /api/config/commit` on the backend), which VyOS applies and
   commits together. If VyOS rejects an operation itself, such as an
   unknown path, nothing in that batch is committed. If a check fails in the
-  commit, other parts can be active, see below.
+  commit, other parts can be active, see below. A batch over what VyOS
+  accepts, by default 1 MB, or over the 2 MiB of the app, is a 413 that says to
+  commit fewer changes at once.
 - **Safe apply** sets `confirm_time` on that call, starting a VyOS
   commit-confirm timer (in minutes; the UI works in friendlier seconds
   and rounds up). Confirming (`POST /api/config/commit/confirm`) calls
