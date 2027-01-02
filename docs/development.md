@@ -407,8 +407,9 @@ version lacks one.
   in [helpers.ts](../e2e/tests/specs/helpers.ts) for tables, drawers and
   settings forms. Put several changes into one commit: the app allows 50
   commits in 5 minutes, and all specs share them.
-- Update the lists of covered and tested options, see
-  [Parity with VyOS versions](../e2e/README.md#parity-with-vyos-versions).
+- Update the exceptions and check that the new fields are found, see
+  [Updating the lists](../e2e/README.md#updating-the-lists). CI updates the
+  lists of covered and tested options themselves.
 - Add example data for the page in `backend/cmd/mock-vyos/main.go`, and look
   at it as the [design guide](design-guide.md#before-you-finish) says.
 

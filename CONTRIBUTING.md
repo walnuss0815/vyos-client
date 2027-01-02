@@ -76,7 +76,9 @@ and opens one pull request if something has changed, or updates the open one.
 - If the job fails, nothing was changed. Its log says what was unexpected,
   such as a new form of the version names. Adapt `vyos-stream/update.mjs` then.
 
-`node --test 'vyos-stream/*.test.mjs'` runs the tests.
+`node --test 'vyos-stream/*.test.mjs' '.github/scripts/*.test.mjs'` runs the
+tests, also those of the script that opens the pull request. `e2e.yml` uses the
+same script for the [lists of tested options](e2e/README.md#updating-the-lists).
 
 ## Guidelines
 

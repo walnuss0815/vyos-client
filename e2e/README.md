@@ -74,9 +74,8 @@ older Stream release doesn't get hidden by rolling passing fine.
      auto-merges (see `renovate.json`'s own comment on why): run
      `e2e.yml` manually (or wait for the next scheduled Monday run)
      against a pending bump before merging it. `parity.yml` checks its
-     options without a VM. The run also has all that the lists of options
-     need: update them in the same pull request, with steps 4 and 5 of
-     "Updating the lists" below.
+     options without a VM. The lists of options follow with the next
+     complete run on `main`, see "Updating the lists" below.
    - **`VYOS_STREAM_1_TAG` through `VYOS_STREAM_3_TAG`** are manually
      curated - not something Renovate can discover automatically, for
      the same "no API" reason. See "Re-pinning VyOS Stream" below for
@@ -166,7 +165,7 @@ which options the app covers. It is generated from:
 | `parity/exceptions.json` | written by hand: options that the app leaves out or that have no page, and options of the app that VyOS has removed or renamed (`missing`), with a reason |
 
 `parity/check.mjs` compares them. It keeps two lists in the repository, which
-are never edited by hand: `parity/covered.txt` has the options with a field, and
+only CI updates: `parity/covered.txt` has the options with a field, and
 `parity/tested.txt` those that a spec has set, with the tags of the Stream
 releases, or `rolling`.
 
@@ -175,6 +174,7 @@ releases, or `rolling`.
 | a pull request changes a tag in `vyos-versions.env` (`parity.yml`) | `check.mjs version` | the version lacks an option that the app has a field for, but the version before still had it, and there is no `missing` exception |
 | after a complete run of the specs (`e2e.yml`) | `check.mjs run` | an option that was tested on this version before wasn't set now |
 | in the same run | `check.mjs fields` | not because of a difference: it lists where `covered.txt` is out of date. It needs the command lists of all versions |
+| in the same run on `main`, if it is complete | `check.mjs update` | results are absent or don't fit the pinned versions. It writes the lists, see below |
 
 The results are in the summary of each job. A pull request that changes
 something else in `e2e/` only runs the tests of the check itself.
@@ -191,11 +191,42 @@ lacks (`fixtures.ts`). Only `run.sh` checks that, not `dev-vm.sh`.
 
 #### Updating the lists
 
-After adding a page or a field, or when a summary says that a list is out of
-date. After an update of a pinned version, start with step 3, or with step 4 if
-`e2e.yml` has already passed on its branch:
+CI updates `parity/covered.txt`, `parity/tested.txt` and docs/vyos-parity.md. Don't
+change them on other branches. After each complete run of `e2e.yml` on `main` (every
+Monday, or started by hand), the job `Update the parity lists` runs
+`check.mjs update` and opens one pull request, or updates the open one:
 
-1. Remove the exceptions of the options that now have a field.
+```sh
+gh workflow run e2e.yml --ref main
+```
+
+- Read the warning at its top first. It lists the options that are no longer covered or
+  tested. The run fails if tested options are lost, but the pull request is
+  there anyway: merge it only if the loss is intended. Otherwise repair the page or its
+  test. The next run then updates the pull request.
+- It is opened with the workflow token, so its checks wait: click **Approve
+  workflows to run** in the pull request, and again after each update of it.
+- Long lists are shortened. The summary of the run has all options.
+- All five versions have to pass the specs, both halves, otherwise the job is skipped
+  and nothing is updated. If only some fail, for example because of a slow router,
+  repeat the failed jobs. Their results replace the old ones, the others stay, and the
+  update follows:
+
+  ```sh
+  gh run rerun <run-id> --failed
+  ```
+
+  If a pinned version has changed on `main` in between, the update fails, because the
+  results are for the older build. Start a new run then.
+- Without differences, no pull request is opened, and an open one is closed.
+- Don't push to its branch, `chore/parity-lists`: the next update replaces it. If you
+  close the pull request without merging, the next run opens a new one.
+
+What stays to do by hand, on the branch that adds a page or a field:
+
+1. Remove the exceptions of the options that now have a field, and add one with a
+   reason for an option that the app leaves out on purpose. Exceptions without
+   an effect are only listed in the pull request and in the check of a new version.
 2. Check that the fields are found. Tables passed to `fieldOps` and changes with
    `op` and `path` are found if a unit test runs that code. Add what no test
    reaches to
@@ -207,37 +238,11 @@ date. After an update of a pinned version, start with step 3, or with step 4 if
    - If a form hides a field for one kind of entry, add it to `HIDDEN` in
      [hook.ts](../frontend/src/test/formFields/hook.ts). Otherwise it counts as
      covered.
-3. Push the branch and run `e2e.yml` on it. All five versions have to pass
-   the specs, both halves. The comparison after them may fail.
 
-   ```sh
-   gh workflow run e2e.yml --ref <branch>
-   gh run list --workflow e2e.yml --branch <branch>   # shows the ID of the run
-   ```
-
-   If only some versions fail, for example because of a slow router, repeat the
-   failed jobs. Their results replace the old ones, the others stay:
-
-   ```sh
-   gh run rerun <run-id> --failed
-   ```
-4. With the same commit checked out, download the results, put them in place
-   and update the lists and the page. GitHub keeps them for 14 days. `update`
-   refuses command lists of other builds than the pinned ones. It can't tell for
-   the fields and the committed options, so take all files from the same run.
-
-   ```sh
-   results="$(mktemp -d)"
-   gh run download <run-id> -D "$results" -p 'parity-*' -p form-fields
-   cp -r "$results"/parity-*/. e2e/
-   cp "$results/form-fields/form-fields.jsonl" e2e/.cache/
-   node e2e/parity/check.mjs update e2e/tests/logs
-   ```
-5. Read what it prints, above all "No longer covered" and "No longer tested", and
-   commit the three files.
-
-Without GitHub, run `e2e/run.sh` for each version key and `npm run fields` in
-`frontend/`, then the last command.
+To see what an update would change, run `e2e.yml` on the branch: the summaries of its
+jobs list the differences, and nothing is opened. Without GitHub, run `e2e/run.sh` for
+each version key and `npm run fields` in `frontend/`, then
+`node e2e/parity/check.mjs update e2e/tests/logs`, and don't commit the three files.
 
 ### Re-pinning VyOS Stream
 
@@ -256,9 +261,9 @@ In the same pull request, add the new tag to each exception in
 `parity/exceptions.json` that names versions, if it applies to the new release, and
 remove the tag of the dropped one.
 
-Then update the lists as described above. `parity/tested.txt` names the
+The lists follow with the next complete run on `main`. `parity/tested.txt` names the
 releases by their tags, so what was tested on them stays valid. The new release
-starts empty, and `update` removes the dropped one. The new command lists are
+starts empty, and the update removes the dropped one. The new command lists are
 made by themselves, because the tags have changed.
 
 ### What's actually tested
