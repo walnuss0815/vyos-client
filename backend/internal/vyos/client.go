@@ -10,6 +10,8 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -70,6 +72,23 @@ func New(cfg Config) (*Client, error) {
 		apiKey:     cfg.APIKey,
 		httpClient: httpClient,
 	}, nil
+}
+
+// Endpoint is the host of the VyOS API, without anything else of its URL, and its
+// port. Both are empty if the URL has none.
+func (c *Client) Endpoint() (host string, port int) {
+	u, err := url.Parse(c.baseURL)
+	if err != nil {
+		return "", 0
+	}
+	port, err = strconv.Atoi(u.Port())
+	if err != nil {
+		port = 443
+		if u.Scheme == "http" {
+			port = 80
+		}
+	}
+	return u.Hostname(), port
 }
 
 // withTimeout returns an *http.Client sharing this Client's own

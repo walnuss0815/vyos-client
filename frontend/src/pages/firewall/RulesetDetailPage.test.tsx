@@ -1,12 +1,13 @@
-import { act, createEvent, fireEvent, screen, within } from '@testing-library/react'
+import { act, createEvent, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { Route, Routes } from 'react-router-dom'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { describeEntry } from '../../lib/describeChanges'
 import { invalidateConfigQueries } from '../../lib/invalidateConfigQueries'
 import { MASK_PLACEHOLDER } from '../../lib/masking'
-import { usePendingChangesStore } from '../../store/pendingChanges'
+import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
+import { loadClient } from '../../test/client'
 import { server } from '../../test/mocks/server'
 import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import RulesetDetailPage from './RulesetDetailPage'
@@ -240,6 +241,70 @@ describe('disabling and enabling a rule', () => {
     await click('Enable IPv4 ruleset input rule 30')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(queuedOps()).toEqual([{ op: 'delete', path: [...INPUT, '30', 'disable'] }])
+  })
+
+  it('asks nothing about rules that the connection to this app never meets', async () => {
+    const config: Record<string, unknown> = {
+      interfaces: { ethernet: { eth1: {}, eth3: {} } },
+      firewall: {
+        ipv4: {
+          input: {
+            filter: {
+              rule: {
+                '10': { action: 'accept', protocol: 'icmp' },
+                '20': { action: 'accept', 'inbound-interface': { name: 'eth1' } },
+                '30': { action: 'accept', protocol: 'tcp', destination: { port: '22' } },
+                '40': { action: 'accept', state: ['established'] },
+                '50': { action: 'accept', 'inbound-interface': { name: 'eth3' } },
+              },
+            },
+          },
+        },
+      },
+    }
+    server.use(
+      http.get('/api/config/tree', ({ request }) => HttpResponse.json({ data: config[new URL(request.url).searchParams.get('path') ?? ''] ?? null })),
+    )
+    loadClient('203.0.113.9', { clientInterface: 'eth3' })
+    vi.stubGlobal('location', new URL('https://192.0.2.1:8443/'))
+    await open('ipv4/base/input')
+    await waitFor(() => expect(button('Delete IPv4 ruleset input rule 10')).not.toHaveAttribute('aria-disabled'))
+    await click('Edit IPv4 ruleset input rule 10')
+    expect(drawer().queryByText(/can decide whether you reach the router/)).not.toBeInTheDocument()
+    await userEvent.clear(choice('Protocol'))
+    expect(drawer().getByText(/can decide whether you reach the router/)).toBeInTheDocument()
+    await fill(choice('Protocol'), 'icmp')
+    await click('Cancel')
+    for (const number of ['40', '50']) {
+      await click(`Disable IPv4 ruleset input rule ${number}`)
+      await click('Cancel')
+      await click(`Delete IPv4 ruleset input rule ${number}`)
+      await click('Cancel')
+    }
+    expect(queuedOps()).toEqual([])
+    for (const number of ['10', '20', '30']) await click(`Delete IPv4 ruleset input rule ${number}`)
+    expect(queuedOps()).toHaveLength(3)
+    vi.unstubAllGlobals()
+  })
+
+  it('asks about a group that the interface of the user joins in the same commit', async () => {
+    const config: Record<string, unknown> = {
+      interfaces: { ethernet: { eth1: {}, eth3: {} } },
+      firewall: {
+        group: { 'interface-group': { LAN: { interface: 'eth1' } } },
+        ipv4: { input: { filter: { rule: { '10': { action: 'drop', 'inbound-interface': { group: 'LAN' }, disable: {} } } } } },
+      },
+    }
+    server.use(
+      http.get('/api/config/tree', ({ request }) => HttpResponse.json({ data: config[new URL(request.url).searchParams.get('path') ?? ''] ?? null })),
+    )
+    loadClient('203.0.113.9', { clientInterface: 'eth3' })
+    queueChanges([{ op: 'set', path: ['firewall', 'group', 'interface-group', 'LAN', 'interface'], value: 'eth3', additive: true }], { kind: 'changed', text: 'x' })
+    await open('ipv4/base/input')
+    await waitFor(() => expect(button('Enable IPv4 ruleset input rule 10')).not.toHaveAttribute('aria-disabled'))
+    await click('Enable IPv4 ruleset input rule 10')
+    expect(asked('Enable IPv4 ruleset input rule 10?')).toHaveTextContent(/can decide whether you reach the router/)
+    expect(queuedOps()).toHaveLength(1)
   })
 
   it('asks nothing where no rule can lock the user out', async () => {

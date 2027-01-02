@@ -589,6 +589,11 @@ export interface AccessAddresses {
   proxied?: boolean
   /** Whether the router didn't tell a part of it. */
   incomplete: boolean
+  /** The port that this app listens on, which can be another one than in the address bar. */
+  appPort?: number
+  /** Where the API of VyOS is for this app: on the same host, in a network of its host, or anywhere. */
+  apiReach?: 'local' | 'link' | 'routed'
+  apiPort?: number
 }
 
 export function getAccessAddresses(): Promise<AccessAddresses> {

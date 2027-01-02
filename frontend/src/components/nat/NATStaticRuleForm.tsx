@@ -1,5 +1,6 @@
 import { Checkbox, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
+import { useAppConnection } from '../../hooks/useAppConnection'
 import { descriptionError, ipv4Error } from '../../lib/fieldChecks'
 import {
   blankStaticFormValues,
@@ -31,11 +32,12 @@ export default function NATStaticRuleForm({ rule, rules, onClose }: NATStaticRul
 
   const number = ruleNumber.trim()
   const ops = staticFormToOps(number, rule, values)
+  const { app } = useAppConnection()
   // Taking the rule away from the external address that the user reached this app with cuts that way.
   const leaves =
     rule &&
-    staticCarriesApp(rule.destinationAddress, window.location) &&
-    !staticCarriesApp(values.destinationAddress, window.location)
+    staticCarriesApp(rule.destinationAddress, app, rule.interfaceName) &&
+    !staticCarriesApp(values.destinationAddress, app, values.interfaceName)
 
   function update<K extends keyof NATStaticFormValues>(key: K, value: NATStaticFormValues[K]) {
     setValues((v) => ({ ...v, [key]: value }))

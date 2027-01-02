@@ -110,10 +110,12 @@ describe('without an answer', () => {
     vi.setSystemTime(new Date('2027-01-02T14:00:00'))
     await start()
     await advance(20_000)
-    expect(screen.queryByText(/connection to the app/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/There is no answer|connection to the app/)).not.toBeInTheDocument()
     await advance(15_000)
     // The window is 90 seconds, so VyOS counts 2 minutes, and then needs up to one to undo it.
     const at = new Date('2027-01-02T14:03:00').toLocaleTimeString([], { timeStyle: 'short' })
+    expect(screen.getByText(`There is no answer yet. The change may be active. If it is, VyOS undoes it at about ${at}.`)).toBeInTheDocument()
+    await advance(30_000)
     expect(screen.getByText(`There is no answer, so the connection to the app is probably lost. The change may be active. If it is, VyOS undoes it at about ${at}.`)).toBeInTheDocument()
 
     await advance(200_000)

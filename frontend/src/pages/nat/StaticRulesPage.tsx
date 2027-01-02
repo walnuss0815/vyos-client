@@ -9,6 +9,7 @@ import { RenumberButton, RuleLockNotice } from '../../components/RenumberRules'
 import RowAction from '../../components/RowAction'
 import { useStaticNATRules } from '../../hooks/useNATConfig'
 import { useRuleLock } from '../../hooks/useRuleLock'
+import { useAppConnection } from '../../hooks/useAppConnection'
 import { natStaticRulePath } from '../../lib/natParse'
 import { cutsWarning, staticCarriesApp } from '../../lib/natWarnings'
 import type { NATStaticRule } from '../../lib/natTypes'
@@ -27,6 +28,7 @@ export default function StaticRulesPage() {
   const lock = useRuleLock(['nat', 'static', 'rule'])
   const { moved, locked } = lock
   const rules = moved ? renumberedRows(queuedRules) : queuedRules
+  const { app, loading } = useAppConnection()
   // See NATRuleList.
   const [form, setForm] = useState<{ rule?: NATStaticRule }>()
 
@@ -63,8 +65,8 @@ export default function StaticRulesPage() {
                   row={rule}
                   path={natStaticRulePath(rule.number)}
                   target={target}
-                  warning={staticCarriesApp(rule.destinationAddress, window.location) ? cutsWarning('delete', false) : undefined}
-                  disabled={locked}
+                  warning={staticCarriesApp(rule.destinationAddress, app, rule.interfaceName) ? cutsWarning('delete', false) : undefined}
+                  disabled={locked || loading}
                 />
               </>
             )

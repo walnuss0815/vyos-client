@@ -1,8 +1,9 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { loadClient } from '../../test/client'
 import { server } from '../../test/mocks/server'
 import { fill, renderWithProviders } from '../../test/testUtils'
 import DestinationRulesPage from './DestinationRulesPage'
@@ -65,6 +66,37 @@ it('does not offer masquerade', async () => {
   await fill(choice('Translation address'), 'masquerade')
   expect(screen.queryByRole('option')).not.toBeInTheDocument()
   expect(screen.getByText(/enter an address, a range or a prefix/i)).toBeInTheDocument()
+})
+
+it('asks only about the rules of the interface that the user comes in through', async () => {
+  const rule = { protocol: 'tcp', translation: { address: '192.168.0.100' } }
+  const data: Record<string, unknown> = {
+    nat: {
+      destination: {
+        rule: {
+          '10': { ...rule, 'inbound-interface': { name: 'eth1' } },
+          '20': { ...rule, 'inbound-interface': { group: 'WAN' } },
+          '30': { ...rule, 'inbound-interface': { group: 'LAN' } },
+          '40': { ...rule, 'inbound-interface': { name: 'eth*' } },
+        },
+      },
+    },
+    interfaces: { ethernet: { eth1: {}, eth3: {} } },
+    firewall: { group: { 'interface-group': { WAN: { interface: 'eth1' }, LAN: { interface: ['eth2', 'eth3'] } } } },
+  }
+  server.use(
+    http.get('/api/config/tree', ({ request }) => HttpResponse.json({ data: data[new URL(request.url).searchParams.get('path') ?? ''] ?? null })),
+  )
+  loadClient('203.0.113.9', { clientInterface: 'eth3' })
+  renderWithProviders(<DestinationRulesPage />)
+  for (const [number, asks] of [['10', false], ['20', false], ['30', true], ['40', true]] as const) {
+    const button = await screen.findByRole('button', { name: `Delete destination NAT rule ${number}` })
+    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled'))
+    await userEvent.click(button)
+    expect(screen.queryAllByRole('dialog')).toHaveLength(asks ? 1 : 0)
+    if (asks) await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  }
+  expect(queuedOps()).toHaveLength(2)
 })
 
 it('asks before a rule is enabled that takes the connection to this app', async () => {
@@ -144,6 +176,8 @@ it('spreads connections over several servers', async () => {
 }, 15_000)
 
 it('warns only if the rule can catch the connection to this app', async () => {
+  // It isn't known which interface the user comes in through.
+  loadClient('203.0.113.9')
   const user = userEvent.setup()
   renderWithProviders(<DestinationRulesPage />)
   await user.click(await screen.findByRole('button', { name: 'Edit destination NAT rule 10' }))

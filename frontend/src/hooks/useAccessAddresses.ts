@@ -20,6 +20,9 @@ export function useAccessAddresses() {
     /** The interface that the router reaches it through, only if that is certain. */
     clientInterface: own?.clientInterface,
     gateways: data?.gateways ?? [],
+    appPort: data?.appPort,
+    apiReach: data?.apiReach,
+    apiPort: data?.apiPort,
     isLoading: isFirstTry(query),
     host: window.location.hostname,
     /** Whether a part of them isn't known, such as the own device. A question has to be general then. */

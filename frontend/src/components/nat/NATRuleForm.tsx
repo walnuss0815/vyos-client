@@ -1,5 +1,6 @@
 import { Checkbox, Fieldset, Group, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
+import { useAppConnection } from '../../hooks/useAppConnection'
 import { useIsSince } from '../../hooks/useIsSince'
 import { useRouterOptions } from '../../hooks/useRouterOptions'
 import { descriptionError, domainError, ipv4Error, ipv6Error, portError, portListError, prefixError } from '../../lib/fieldChecks'
@@ -51,12 +52,13 @@ export default function NATRuleForm({ kind, rule, rules, onClose }: NATRuleFormP
   const isSource = side === 'source'
   const ops = ruleFormToOps(kind, number, rule, values)
   const isOld = !useIsSince(2026, 11)
+  const { app } = useAppConnection()
   // Changing or disabling a rule that carries the connection to this app cuts it as well.
   const leaves =
-    rule && carriesApp(kind, ruleToFormValues(rule), window.location) && !carriesApp(kind, values, window.location)
+    rule && carriesApp(kind, ruleToFormValues(rule), app) && !carriesApp(kind, values, app)
   const warnings = [
     ...(leaves ? [cutsWarning('change', ruleToFormValues(rule).exclude)] : []),
-    ...natWarnings(kind, values, window.location, isOld),
+    ...natWarnings(kind, values, app, isOld),
   ]
 
   const { source, destination, translationAddress, translationPort, redirectPort } = values

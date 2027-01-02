@@ -1,9 +1,10 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { describeEntry } from '../../lib/describeChanges'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { loadClient } from '../../test/client'
 import { server } from '../../test/mocks/server'
 import { fill, renderWithProviders } from '../../test/testUtils'
 import StaticRulesPage from './StaticRulesPage'
@@ -38,6 +39,16 @@ async function click(button: string) {
   await user.click(screen.getByRole('button', { name: button }))
   return user
 }
+
+it('deletes a rule of another interface than that of the user at once', async () => {
+  loadClient('203.0.113.9', { clientInterface: 'eth3' })
+  renderWithProviders(<StaticRulesPage />)
+  const button = await screen.findByRole('button', { name: 'Delete static NAT rule 10' })
+  await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled'))
+  await userEvent.click(button)
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(queuedOps()).toHaveLength(1)
+})
 
 it('lists the static rules', async () => {
   renderWithProviders(<StaticRulesPage />)
@@ -87,6 +98,9 @@ it('edits a rule', async () => {
 })
 
 describe('a rule whose external address may be that of this app', () => {
+  // It isn't known which interface the user comes in through.
+  beforeEach(() => loadClient('203.0.113.9'))
+
   const reachedAs = (hostname: string) =>
     vi.stubGlobal(
       'location',

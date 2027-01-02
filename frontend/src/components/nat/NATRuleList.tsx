@@ -1,5 +1,6 @@
 import { Badge, Button, Group } from '@mantine/core'
 import { useState } from 'react'
+import { useAppConnection } from '../../hooks/useAppConnection'
 import { useNATRules } from '../../hooks/useNATConfig'
 import { hitsColumn, useRuleHits } from '../../hooks/useRuleHits'
 import { useRuleLock } from '../../hooks/useRuleLock'
@@ -53,6 +54,7 @@ export default function NATRuleList({ kind }: { kind: NATRuleKind }) {
   // VyOS only counts for what is committed.
   const canCount = rules.some((rule) => rule.queued !== 'new')
   const ruleHits = canCount && !locked ? hits.data?.rules : undefined
+  const { app, loading } = useAppConnection()
   // The rule as it was when the form opened: a refresh in between must not
   // change what the input is compared with.
   const [form, setForm] = useState<{ rule?: NATRule }>()
@@ -62,7 +64,7 @@ export default function NATRuleList({ kind }: { kind: NATRuleKind }) {
       {isIpv6 ? `Add ${side} rule` : 'Add rule'}
     </Button>
   )
-  const asks = (rule: NATRule) => natQuestions(kind, rule, window.location)
+  const asks = (rule: NATRule) => natQuestions(kind, rule, app)
   const buttons = (
     <Group gap="xs">
       {canCount && <HitsButton query={hits} help="Counted since the last firewall or NAT change, only the first packet of each connection." disabled={locked} />}
@@ -93,14 +95,14 @@ export default function NATRuleList({ kind }: { kind: NATRuleKind }) {
                   target={target}
                   warning={asks(rule).disable}
                   enableWarning={asks(rule).enable}
-                  locked={locked}
+                  locked={locked || loading}
                 />
                 <DeleteAction
                   row={rule}
                   path={natRulePath(kind, rule.number)}
                   target={target}
                   warning={asks(rule).delete}
-                  disabled={locked}
+                  disabled={locked || loading}
                 />
               </>
             )

@@ -56,7 +56,7 @@ export interface InterfaceFormProps<V extends InterfaceOptions> {
   mtuHint?: (values: V) => string
   /** One line in yellow for the form of an existing interface: what the app can't tell about lost access. */
   unknownNote?: string
-  /** What can stop working once the interface is disabled, for the checkbox. Undefined for a new one. */
+  /** What can stop working once the interface is disabled. Undefined for a new one. */
   disableWarning?: string
   /** What to say in yellow next to the MTU, such as what a removed number leaves behind. `iface` is undefined for a new one. */
   mtuWarning?: (values: V, iface: V | undefined) => string | undefined
@@ -138,9 +138,10 @@ export default function InterfaceForm<V extends InterfaceOptions>({
       title={iface ? `Edit ${target(name, values)}` : `Add ${kind}`}
       dirty={iface ? ops.length > 0 : name !== initialName || values !== initial}
       danger
+      // Without the interface, its default route is gone too: one of the two says enough.
       warning={
-        defaultRoute?.(values) !== (iface && defaultRoute?.(iface)) &&
-        DEFAULT_ROUTE_CHANGE
+        (has('disabled') && values.disabled && !iface?.disabled && disableWarning) ||
+        (defaultRoute?.(values) !== (iface && defaultRoute?.(iface)) && DEFAULT_ROUTE_CHANGE)
       }
       onSubmit={queue}
       onClose={onClose}
@@ -220,11 +221,6 @@ export default function InterfaceForm<V extends InterfaceOptions>({
           {Options && <Options {...typeProps} submitted={submitted} />}
           {has('disabled') && (
             <CheckField label="Disabled" value={values.disabled} onChange={(disabled) => update({ disabled })} />
-          )}
-          {has('disabled') && values.disabled && !iface?.disabled && disableWarning && (
-            <Alert color="red" py="xs">
-              {disableWarning}
-            </Alert>
           )}
         </Stack>
       )}
