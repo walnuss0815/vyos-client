@@ -72,10 +72,14 @@ export default function ImportPage() {
   }
 
   async function keep() {
-    await confirm.keep()
-    setDone(true)
+    setDone((await confirm.keep()) !== 'lost')
   }
 
+  const unansweredAlert = confirm.unanswered && (
+    <Alert color="yellow" py="xs">
+      {confirm.unanswered}
+    </Alert>
+  )
   const errorAlert = error && (
     <Alert color="red" py="xs">
       {error}
@@ -93,6 +97,7 @@ export default function ImportPage() {
             </Button>
           </Group>
         </Alert>
+        {unansweredAlert}
         {errorAlert}
       </Stack>
     )
@@ -156,11 +161,7 @@ export default function ImportPage() {
             {confirm.blockedReason}
           </Alert>
         )}
-        {confirm.unanswered && (
-          <Alert color="yellow" py="xs">
-            {confirm.unanswered}
-          </Alert>
-        )}
+        {unansweredAlert}
         {done && (
           <Alert color="green" py="xs" role="status">
             Configuration imported successfully.

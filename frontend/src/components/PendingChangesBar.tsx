@@ -379,15 +379,9 @@ export default function PendingChangesBar() {
     setBusy(true)
     setError(null)
     try {
-      if (await confirm.keep()) await saveAfterSuccessfulCommit()
+      if ((await confirm.keep()) === 'save') await saveAfterSuccessfulCommit()
     } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : confirm.kind === 'rollback'
-            ? 'Failed to confirm the rollback.'
-            : 'Failed to confirm changes.',
-      )
+      setError(err instanceof ApiError ? err.message : 'Failed to confirm changes.')
     } finally {
       setBusy(false)
     }
@@ -405,7 +399,8 @@ export default function PendingChangesBar() {
       ? "No timer is running on the router, so it doesn't undo anything."
       : 'No timer is running on the router. If it is still working on the change, it can start one later.'
     try {
-      setError((await confirm.stop()) ? reason : [noTimer, reason].join(' ').trim())
+      const stopped = await confirm.stop()
+      if (stopped !== 'lost') setError(stopped ? reason : [noTimer, reason].join(' ').trim())
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to stop the timer.')
     } finally {
@@ -490,6 +485,7 @@ export default function PendingChangesBar() {
             {undoNotice?.stop ?? 'Keep the router as it is'}
           </Button>
         </div>
+        {confirm.unanswered && <Note color="yellow">{confirm.unanswered}</Note>}
         {error && <Note color="red">{error}</Note>}
       </Bar>
     )
@@ -518,6 +514,7 @@ export default function PendingChangesBar() {
             {copy.button}
           </Button>
         </div>
+        {confirm.unanswered && <Note color="yellow">{confirm.unanswered}</Note>}
         {error && <Note color="red">{error}</Note>}
       </Bar>
     )

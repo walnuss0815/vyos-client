@@ -2,7 +2,15 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
 import { forgetRuleHits, invalidateConfigQueries } from '../lib/invalidateConfigQueries'
 import { ApiError, canHaveWorked, isLostAnswer } from '../lib/api'
-import { DEFAULT_CONFIRM_SECONDS, lostAnswerText, MAX_CONFIRM_SECONDS, MIN_CONFIRM_SECONDS, UNDO_SECONDS } from '../lib/safeApply'
+import {
+  CONFIRM_LOST_TEXT,
+  CONFIRM_WAITING_TEXT,
+  DEFAULT_CONFIRM_SECONDS,
+  lostAnswerText,
+  MAX_CONFIRM_SECONDS,
+  MIN_CONFIRM_SECONDS,
+  UNDO_SECONDS,
+} from '../lib/safeApply'
 import { confirmCommit, type CommitResponse } from '../lib/vyosApi'
 import { useConfirmWindowStore, type ConfirmWindow } from '../store/confirmWindow'
 import { MAX_COMMIT_MS, useLostChangeStore } from '../store/lostChange'
@@ -11,6 +19,7 @@ import { recordCommitted, useUnsavedCommitStore } from '../store/unsavedCommit'
 import { withCommitMessage } from '../store/withCommitMessage'
 import { useConfirmCountdown } from './useConfirmCountdown'
 import { useDefaultConfirmSeconds } from './useSystemInfo'
+import { withTimeLimit } from './useWaitUntil'
 
 /**
  * State of a "Safe apply" toggle plus its seconds input. `valid` is
@@ -34,6 +43,8 @@ export function useSafeApplyInput(initialEnabled: boolean) {
  * latest. */
 const WAITING_AFTER_MS = 30_000
 const LOST_AFTER_MS = 60_000
+/** A confirmation waits for nothing. */
+const CONFIRM_WAITING_AFTER_MS = 5_000
 
 /** Records a change that is certain to be active. */
 function record(change: Pick<ConfirmWindow, 'kind' | 'changes' | 'secretPaths'>) {
@@ -72,6 +83,7 @@ export function useCommitConfirm(inCommitBar = false) {
   }, [id])
 
   const secondsBlocked = useConfirmCountdown(window && window.endsAt + UNDO_SECONDS * 1000, () => {
+    setUnanswered(undefined)
     const store = useConfirmWindowStore.getState()
     // Every mounted user of this hook gets here; only the first reloads.
     if (store.window === null) return
@@ -82,14 +94,36 @@ export function useCommitConfirm(inCommitBar = false) {
   const timeUp = secondsLeft <= 0
   const owned = window !== null && !window.abandoned && window.owner === owner
 
+  /** Stops the timer on the router. Resolves to false, and says so in `unanswered`, if the connection is lost: the
+   * change that waits for it can be the reason, and then VyOS undoes it. */
+  async function confirmWindow(): Promise<boolean> {
+    const endsAt = window?.endsAt ?? 0
+    const waiting = setTimeout(() => setUnanswered(CONFIRM_WAITING_TEXT), CONFIRM_WAITING_AFTER_MS)
+    setUnanswered(undefined)
+    try {
+      await withTimeLimit(confirmCommit, endsAt + UNDO_SECONDS * 1000 - Date.now())
+      setUnanswered(undefined)
+      return true
+    } catch (error) {
+      // Once the time is up, `blockedReason` says all there is to say.
+      const isOver = Date.now() >= endsAt
+      setUnanswered(!isOver && isLostAnswer(error) ? CONFIRM_LOST_TEXT : undefined)
+      if (isOver || isLostAnswer(error)) return false
+      throw error
+    } finally {
+      clearTimeout(waiting)
+    }
+  }
+
   return {
     kind: window?.kind,
     active: owned && !timeUp,
     undoing: owned && timeUp,
     failed: owned ? window.failed : undefined,
     secondsLeft,
-    /** What to say while `apply` with Safe apply waits for long: the connection can be lost. */
-    unanswered,
+    /** What to say while `apply` with Safe apply, `keep` or `stop` waits for long, or if `keep` or `stop` got no
+     * answer: the connection can be lost. */
+    unanswered: window !== null && timeUp ? undefined : unanswered,
     blockedReason:
       window === null
         ? null
@@ -174,11 +208,11 @@ export function useCommitConfirm(inCommitBar = false) {
       return 'applied'
     },
     /** Stops the timer of a change that failed, which records nothing as
-     * committed. Resolves to whether there was one. */
-    stop: async (): Promise<boolean> => {
+     * committed. Resolves to whether there was one, or to 'lost' like `keep`. */
+    stop: async (): Promise<boolean | 'lost'> => {
       let stopped = true
       try {
-        await confirmCommit()
+        if (!(await confirmWindow())) return 'lost'
       } catch (error) {
         if (!(error instanceof ApiError && error.status === 409 && !error.otherUser && !error.restarted)) throw error
         stopped = false
@@ -188,16 +222,17 @@ export function useCommitConfirm(inCommitBar = false) {
       return stopped
     },
     /** Confirms the open window and records what it was started for.
-     * Resolves to whether the configuration should be saved now. */
-    keep: async (): Promise<boolean> => {
+     * Resolves to whether the configuration should be saved now, or to 'lost'
+     * if no answer came: then `unanswered` says what that means. */
+    keep: async (): Promise<'kept' | 'save' | 'lost'> => {
       const isSameUser = watchUser()
-      await confirmCommit()
+      if (!(await confirmWindow())) return 'lost'
       const { window: kept, close } = useConfirmWindowStore.getState()
       close()
       invalidateConfigQueries(queryClient)
-      if (kept === null || !isSameUser()) return false
+      if (kept === null || !isSameUser()) return 'kept'
       record(kept)
-      return kept.alsoSave
+      return kept.alsoSave ? 'save' : 'kept'
     },
   }
 }

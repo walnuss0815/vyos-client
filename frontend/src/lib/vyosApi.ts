@@ -754,8 +754,8 @@ export function commit(ops: ConfigOp[], confirmSeconds?: number): Promise<Commit
   })
 }
 
-export function confirmCommit(): Promise<void> {
-  return apiRequest<void>('/api/config/commit/confirm', { method: 'POST' })
+export function confirmCommit(signal?: AbortSignal): Promise<void> {
+  return apiRequest<void>('/api/config/commit/confirm', { method: 'POST', signal })
 }
 
 /** Persists the current running configuration to disk (/config/config.boot).

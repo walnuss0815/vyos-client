@@ -153,8 +153,7 @@ function RollbackCard() {
     setBusy(true)
     setError(undefined)
     try {
-      await confirm.keep()
-      setDone(true)
+      setDone((await confirm.keep()) !== 'lost')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to confirm the rollback.')
     } finally {
@@ -195,6 +194,7 @@ function RollbackCard() {
           Keep this rollback? {undoNotice?.text} ({confirm.secondsLeft}s&nbsp;left)
         </Notice>
       )}
+      {confirm.active && confirm.unanswered && <Notice color="yellow">{confirm.unanswered}</Notice>}
       {confirm.blockedReason && !confirm.active && <Notice color="yellow">{confirm.blockedReason}</Notice>}
       {done && <Notice color="green">Rolled back to the last saved configuration.</Notice>}
       {error && <Notice color="red">{error}</Notice>}
