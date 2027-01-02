@@ -153,6 +153,11 @@ describe('EthernetPage', () => {
 
   it('warns only about the interface that the browser uses', async () => {
     // jsdom's address is localhost.
+    server.use(
+      http.get('/api/config/tree', () =>
+        HttpResponse.json({ data: { ethernet: { eth0: {}, eth1: {} } } }),
+      ),
+    )
     loadPorts(live('eth0', 'localhost'), live('eth1', '192.0.2.1'))
     await open('Edit Ethernet port eth0')
     expect(screen.getByRole('alert')).toHaveTextContent(/connected to this app through eth0/i)
@@ -165,8 +170,8 @@ describe('EthernetPage', () => {
 describe('warning about the connection of the browser', () => {
   const config = {
     ethernet: { eth1: { vif: { '50': {} } }, eth2: {}, eth3: {} },
-    bonding: { bond0: { member: { interface: ['eth2'] } } },
-    bridge: { br0: { member: { interface: { eth1: {} } } } },
+    bonding: { bond0: { member: { interface: ['eth2'] }, vif: { '20': {} } } },
+    bridge: { br0: { member: { interface: { eth1: {} } }, vif: { '70': {} } } },
   }
   const ports = ['eth1', 'eth2', 'eth3'].map((name) => live(name))
 
@@ -238,7 +243,7 @@ describe('the internet connection', () => {
   it('gives parts of a prefix to networks', async () => {
     await open('Edit VLAN 20 of eth1')
     await group(PREFIX)
-    expect(screen.getByRole('link', { name: 'router advertisements' })).toHaveAttribute('href', '/service/router-advert')
+    expect(screen.getByRole('button', { name: /also need router advertisements with the prefix ::\/64/ })).toBeInTheDocument()
     await click('Add request')
     expect(screen.getByText(/room for 256 networks, the parts 0 to 255/)).toBeInTheDocument()
     // DHCPv6 alone gives no route.
@@ -304,16 +309,21 @@ describe('the network card', () => {
   it('offers what the card can do', async () => {
     await open('Edit Ethernet port eth1')
     await group('Speed and flow control')
-    expect(await screen.findByText('Now 1 Gbit/s, chosen automatically.')).toBeInTheDocument()
+    expect(await within(choice('Speed')).findByRole('option', { name: 'Automatic (now 1 Gbit/s)' })).toBeInTheDocument()
     expect(within(choice('Speed')).getAllByRole('option').map((option) => option.textContent)).toEqual([
-      'Automatic',
+      'Automatic (now 1 Gbit/s)',
       '100 Mbit/s, half duplex',
       '100 Mbit/s',
       '1 Gbit/s',
     ])
     await userEvent.selectOptions(choice('Speed'), '1 Gbit/s')
     await group('Offloading')
-    expect(screen.getByText(/this card can't change RX, LRO, and forwarding/i)).toBeInTheDocument()
+    // RX, LRO and forwarding: VyOS accepts them and does nothing.
+    expect(screen.getAllByRole('button', { name: "This card can't change it." })).toHaveLength(3)
+    expect(screen.queryByText(/this card can't change LRO/i)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: /\(LRO\)/ }))
+    expect(screen.getByText(/this card can't change LRO\. VyOS accepts it anyway/i)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: /\(LRO\)/ }))
     await userEvent.click(screen.getByRole('checkbox', { name: 'Join received packets (GRO)' }))
     await group('Ring buffers')
     await fill(field('Incoming packets'), '5000')
@@ -337,7 +347,7 @@ describe('the network card', () => {
     server.use(http.get('/api/interfaces/:name/card', () => HttpResponse.json(answer)))
     await open('Edit Ethernet port eth1')
     await group('Speed and flow control')
-    expect(await screen.findByText(/No link at the moment\. VyOS can't fix the speed of this card \(virtio_net\)/)).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /VyOS can't fix the speed of this card \(virtio_net\)/ })).toBeInTheDocument()
     await group('Ring buffers')
     await fill(field('Outgoing packets'), '512')
     expect(screen.getByText(/no ring buffers that can be changed/)).toBeInTheDocument()
@@ -506,5 +516,134 @@ describe('EthernetPage on a router without some options', () => {
     await click('Packet size of TCP (MSS)')
     expect(choice('IPv6 MSS')).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'IPv4 MSS' })).not.toBeInTheDocument()
+  })
+})
+
+describe('disabling and enabling a VLAN', () => {
+  const confirm = (action: string) => userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: action }))
+  async function ready(name: string) {
+    const button = await screen.findByRole('button', { name })
+    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled', 'true'))
+    return button
+  }
+
+  beforeEach(() => {
+    const interfaces = structuredClone(INTERFACES)
+    Object.assign(interfaces.ethernet.eth1.vif, { '30': { address: 'dhcp', disable: {} } })
+    Object.assign(interfaces.ethernet.eth1, {
+      'vif-s': { '200': { 'vif-c': { '300': { description: 'Inner' } } } },
+    })
+    server.use(
+      http.get('/api/config/tree', ({ request }) =>
+        HttpResponse.json({ data: new URL(request.url).searchParams.get('path') === 'vrf' ? VRFS : interfaces }),
+      ),
+    )
+  })
+
+  it('queues the option at the node of the VLAN, also of one inside another', async () => {
+    renderWithProviders(<EthernetPage />)
+    await userEvent.click(await ready('Disable VLAN 200.300 of eth1'))
+    await click('Enable VLAN 100 of eth1')
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: [...ETH1, 'vif-s', '200', 'vif-c', '300', 'disable'] },
+      { op: 'delete', path: [...ETH1, 'vif', '100', 'disable'] },
+    ])
+  })
+
+  it('asks before the VLAN is disabled that brings the default route', async () => {
+    renderWithProviders(<EthernetPage />)
+    await userEvent.click(await ready('Disable VLAN 20 of eth1'))
+    expect(screen.getByRole('dialog')).toHaveTextContent('The router has a default route through eth1.20.')
+    expect(queuedOps()).toEqual([])
+    await confirm('Disable')
+    expect(queuedOps()).toEqual([{ op: 'set', path: [...ETH1, 'vif', '20', 'disable'] }])
+  })
+
+  it('warns in the form as the button does, for the VLAN and for the port below it', async () => {
+    await open('Edit VLAN 20 of eth1')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Disabled' }))
+    expect(screen.getByText(/The router has a default route through eth1\.20\./)).toBeInTheDocument()
+    await click('Cancel')
+    await click('Discard')
+    await click('Edit Ethernet port eth1')
+    expect(screen.queryByText(/default route through eth1\.20/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Disabled' }))
+    expect(screen.getByText(/default route through eth1\.20, which runs over this interface/)).toBeInTheDocument()
+  })
+
+  it('does not ask again to enable what was only disabled in the queue', async () => {
+    renderWithProviders(<EthernetPage />)
+    await userEvent.click(await ready('Disable VLAN 20 of eth1'))
+    await confirm('Disable')
+    await click('Enable VLAN 20 of eth1')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('asks before the VLAN is enabled that gets an address with DHCP', async () => {
+    renderWithProviders(<EthernetPage />)
+    await userEvent.click(await ready('Enable VLAN 30 of eth1'))
+    expect(screen.getByRole('dialog')).toHaveTextContent('This can change the default route of the router.')
+    expect(queuedOps()).toEqual([])
+    await confirm('Enable')
+    expect(queuedOps()).toEqual([{ op: 'delete', path: [...ETH1, 'vif', '30', 'disable'] }])
+  })
+})
+
+describe('what the card makes of the entered values', () => {
+  const group = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+  const card = (answer: object) => server.use(http.get('/api/interfaces/:name/card', () => HttpResponse.json(answer)))
+  const CARD = { driver: 'e1000', autoNegotiation: true, modes: ['100/full', '1000/full'], ringRxMax: 4096, ringTxMax: 4096, offloads: null }
+
+  function withConfig(eth1: object) {
+    const interfaces = structuredClone(INTERFACES)
+    Object.assign(interfaces.ethernet.eth1, eth1)
+    server.use(
+      http.get('/api/config/tree', ({ request }) =>
+        HttpResponse.json({ data: new URL(request.url).searchParams.get('path') === 'vrf' ? VRFS : interfaces }),
+      ),
+    )
+  }
+
+  it('says what the speed is now only while none is fixed', async () => {
+    withConfig({ speed: '100', duplex: 'full' })
+    card({ ...CARD, speedMbps: 1000, duplex: 'full' })
+    await open('Edit Ethernet port eth1')
+    expect(await within(choice('Speed')).findByRole('option', { name: 'Automatic' })).toBeInTheDocument()
+    expect(choice('Speed')).toHaveValue('100/full')
+  })
+
+  it('says if there is no link', async () => {
+    card({ ...CARD, speedMbps: 0 })
+    await open('Edit Ethernet port eth1')
+    await group('Speed and flow control')
+    expect(await within(choice('Speed')).findByRole('option', { name: 'Automatic (no link at the moment)' })).toBeInTheDocument()
+  })
+
+  it('says that a fixed speed has no effect if the card cannot fix one', async () => {
+    withConfig({ speed: '100', duplex: 'full' })
+    card({ ...CARD, modes: [] })
+    await open('Edit Ethernet port eth1')
+    expect(await screen.findByText(/the speed that you set has no effect/)).toBeInTheDocument()
+  })
+
+  it('says that a removed ring buffer size stays until a restart', async () => {
+    withConfig({ 'ring-buffer': { rx: '1024' } })
+    card(CARD)
+    await open('Edit Ethernet port eth1')
+    expect(screen.queryByText(/the size stays until the router restarts/)).not.toBeInTheDocument()
+    await fill(field('Incoming packets'), '')
+    expect(screen.getByText(/the size stays until the router restarts/)).toBeInTheDocument()
+    await fill(field('Incoming packets'), '2048')
+    expect(screen.queryByText(/the size stays until the router restarts/)).not.toBeInTheDocument()
+  })
+
+  it('says that a redirect to another port cuts off the port, and not to an input interface', async () => {
+    await open('Edit Ethernet port eth1')
+    await group('Copy or redirect traffic')
+    expect(screen.queryByText(/is cut off/)).not.toBeInTheDocument()
+    await fill(screen.getByRole('combobox', { name: 'Redirect incoming traffic to' }), 'eth7')
+    expect(screen.getByText(/Everything that comes in through eth1 leaves through eth7.*is cut off/)).toBeInTheDocument()
+    await fill(screen.getByRole('combobox', { name: 'Redirect incoming traffic to' }), 'ifb0')
+    expect(screen.queryByText(/is cut off/)).not.toBeInTheDocument()
   })
 })

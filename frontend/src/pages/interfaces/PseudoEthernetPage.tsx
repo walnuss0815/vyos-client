@@ -1,4 +1,5 @@
-import { Alert, SimpleGrid, Text } from '@mantine/core'
+import { Alert, SimpleGrid } from '@mantine/core'
+import { AreaHelp } from '../../components/AreaLayout'
 import CheckField from '../../components/CheckField'
 import InterfaceField from '../../components/InterfaceField'
 import CommonOptions from '../../components/interfaces/CommonOptions'
@@ -29,16 +30,16 @@ const PSEUDO_ETHERNET: InterfaceType<PseudoEthernetValues> = {
   Fields: PseudoEthernetFields,
   Options: PseudoEthernetOptions,
   mtuHint: () =>
-    "The size of the largest packet in bytes. It can't be more than that of the interface below. After you remove the number, the size stays until the router restarts.",
+    "The size of the largest packet in bytes. It can't be more than that of the interface below.",
+  // VyOS only applies a number, so the old one stays until the router restarts.
+  mtuWarning: ({ mtu }, iface) =>
+    iface?.mtu && !mtu.trim() ? 'After you remove the number, the size stays until the router restarts.' : undefined,
 }
 
 export default function PseudoEthernetPage() {
   return (
     <>
-      <Text size="sm" mb="md">
-        A pseudo-Ethernet interface gives a network card a second MAC address, as if the router had another card in the
-        same network. Use it for a second address from the provider, for example. Also called MACVLAN.
-      </Text>
+      <AreaHelp text="Gives a network card a second MAC address (MACVLAN), as if the router had another card in the same network. Use it for a second address from the provider, for example." />
       <InterfaceCards type={PSEUDO_ETHERNET} />
     </>
   )
@@ -81,7 +82,7 @@ function PseudoEthernetFields(props: Props) {
           labels={MODES}
           empty="Default (kept apart)"
           {...field('mode')}
-          hint="Whether pseudo-Ethernet interfaces on one card reach each other. With vepa, only if the switch sends their packets back. None of them reaches the addresses of the card itself."
+          hint="Whether pseudo-Ethernet interfaces on one card reach each other. With vepa, only if the switch sends their packets back."
         />
       </SimpleGrid>
       {before !== undefined && before !== sourceInterface.trim() && (

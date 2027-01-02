@@ -82,17 +82,58 @@ func TestShowRouteTo(t *testing.T) {
 	fake.ShowOutputs["ip route 10.20.0.7"] = "Routing entry for 10.20.0.0/16\n  Known via \"static\", distance 1, metric 0, best\n  * 192.0.2.9, via eth1, weight 1\n"
 	fake.ShowOutputs["ip route 10.30.0.7"] = "% Network not in table\n"
 	fake.ShowOutputs["ipv6 route 2001:db8::7"] = "Routing entry for 2001:db8::/32\n  * fe80::1, via eth1, weight 1\n"
-	for address, want := range map[string]struct {
-		network  string
-		gateways []string
-	}{
-		"10.20.0.7":       {"10.20.0.0/16", []string{"192.0.2.9"}},
-		"10.30.0.7":       {"", []string{}},
-		"2001:db8::7%eth": {"2001:db8::/32", []string{}},
+	for address, want := range map[string]vyos.RouteTo{
+		"10.20.0.7":       {Network: "10.20.0.0/16", Gateways: []string{"192.0.2.9"}, Interface: "eth1"},
+		"10.30.0.7":       {Gateways: []string{}},
+		"2001:db8::7%eth": {Network: "2001:db8::/32", Gateways: []string{}, Interface: "eth1"},
 	} {
-		network, gateways, err := c.ShowRouteTo(context.Background(), netip.MustParseAddr(address))
-		if err != nil || network != want.network || !reflect.DeepEqual(gateways, want.gateways) {
-			t.Errorf("%s: got %q %v, %v, want %+v", address, network, gateways, err, want)
+		got, err := c.ShowRouteTo(context.Background(), netip.MustParseAddr(address))
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: got %+v, %v, want %+v", address, got, err, want)
+		}
+	}
+}
+
+// The forms of FRR 10.2 to the current version (zebra_vty.c,
+// show_nexthop_detail_helper), and what the interface of the route is then.
+func TestShowRouteToInterface(t *testing.T) {
+	const head = "Routing entry for 192.0.2.0/24\n  Known via \"connected\", distance 0, metric 0, best\n  Last update 00:05:40 ago\n"
+	fake, c := newNeighborClient(t)
+	for name, tc := range map[string]struct{ text, want string }{
+		"connected":                {head + "  * directly connected, eth1, weight 1\n", "eth1"},
+		"a gateway":                {head + "  * 192.0.2.9, via eth1, weight 1\n", "eth1"},
+		"a VLAN":                   {head + "  * directly connected, eth1.20, weight 1\n", "eth1.20"},
+		"a tunnel":                 {head + "  * 192.0.2.9, via wg0 onlink, src 10.0.0.1, weight 1\n", "wg0"},
+		"labels and a mtu":         {head + "  * 192.0.2.9, via eth1, mtu 1400, label 16, weight 1\n", "eth1"},
+		"two paths, one way":       {head + "  * 192.0.2.9, via eth1, weight 1\n  * 192.0.2.10, via eth1, weight 1\n", "eth1"},
+		"two ways":                 {head + "  * 192.0.2.9, via eth1, weight 1\n  * 192.0.2.10, via eth2, weight 1\n", ""},
+		"recursive":                {head + "    203.0.113.9 (recursive), weight 1\n  *   192.0.2.1, via eth0, weight 1\n", "eth0"},
+		"not in use":               {head + "    192.0.2.9, via eth1 inactive, weight 1\n", ""},
+		"another VRF":              {head + "  * 192.0.2.9, via eth1(vrf red), weight 1\n", ""},
+		"a blackhole":              {head + "  * unreachable (blackhole)\n", ""},
+		"a name FRR lacks":         {head + "  * directly connected, unknown, weight 1\n", ""},
+		"a form not known":         {head + "  * via eth1, weight 1\n", ""},
+		"an address of the router": {"Routing entry for 192.0.2.7/32\n  Known via \"local\", distance 0, metric 0, best\n  * directly connected, eth1, weight 1\n", ""},
+		"none":                     {"% Network not in table\n", ""},
+	} {
+		fake.ShowOutputs["ip route 192.0.2.7"] = tc.text
+		got, err := c.ShowRouteTo(context.Background(), netip.MustParseAddr("192.0.2.7"))
+		if err != nil || got.Interface != tc.want {
+			t.Errorf("%s: interface %q, %v, want %q", name, got.Interface, err, tc.want)
+		}
+	}
+
+	const head6 = "Routing entry for 2001:db8::/64\n  Known via \"connected\", distance 0, metric 0, best\n"
+	for name, tc := range map[string]struct{ text, want string }{
+		"connected":   {head6 + "  * directly connected, eth1, weight 1\n", "eth1"},
+		"a gateway":   {head6 + "  * fe80::1, via eth1, weight 1\n", "eth1"},
+		"two ways":    {head6 + "  * fe80::1, via eth1, weight 1\n  * fe80::2, via eth2, weight 1\n", ""},
+		"another VRF": {head6 + "  * fe80::1, via eth1(vrf red), weight 1\n", ""},
+	} {
+		fake.ShowOutputs["ipv6 route 2001:db8::7"] = tc.text
+		got, err := c.ShowRouteTo(context.Background(), netip.MustParseAddr("2001:db8::7"))
+		if err != nil || got.Interface != tc.want {
+			t.Errorf("IPv6 %s: interface %q, %v, want %q", name, got.Interface, err, tc.want)
 		}
 	}
 }

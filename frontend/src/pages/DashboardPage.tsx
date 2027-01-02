@@ -1,4 +1,4 @@
-import { Anchor, Group, NativeSelect, Paper, Stack, Text, Title } from '@mantine/core'
+import { Anchor, Group, Loader, NativeSelect, Paper, Stack, Text, Title } from '@mantine/core'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AreaAction } from '../components/AreaLayout'
@@ -54,19 +54,22 @@ export default function DashboardPage() {
   const { uptime, cpu, memory, storage } = resources.data ?? {}
   const usage = resources.data && usageOf(resources.data)
 
-  const emptyLabel = ({ data, isError }: { data: unknown; isError: boolean }) => {
+  // A failed load says so above, so the chart stays empty.
+  const emptyLabel = ({ data }: { data: unknown }) => {
     if (!liveCharts) return 'Live charts are off'
-    if (data === undefined) return isError ? 'Unable to load' : 'Loading…'
+    if (data === undefined) return ''
   }
+  const isLoading = ({ data, isError }: { data: unknown; isError: boolean }) =>
+    liveCharts && data === undefined && !isError
   const usageEmptyLabel = emptyLabel(resources)
 
   return (
     <>
       <AreaAction>
-        <Group className="gap-x-5 gap-y-1" justify="flex-end" maw={{ base: 200, sm: 'none' }}>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 sm:justify-end">
           <CheckField label="Live charts (2s)" value={liveCharts} onChange={setLiveCharts} />
           <RefreshControl />
-        </Group>
+        </div>
       </AreaAction>
 
       {info.data?.loginBanner && (
@@ -125,7 +128,13 @@ export default function DashboardPage() {
 
       <div className="mb-4 grid gap-4 md:grid-cols-3">
         <ChartPanel title="CPU load">
-          <PercentChart label="CPU load" points={history.cpu} value={usage?.cpu} emptyLabel={usageEmptyLabel} />
+          <PercentChart
+            label="CPU load"
+            points={history.cpu}
+            value={usage?.cpu}
+            emptyLabel={usageEmptyLabel}
+            loading={isLoading(resources)}
+          />
         </ChartPanel>
         <ChartPanel title="Memory">
           <PercentChart
@@ -133,6 +142,7 @@ export default function DashboardPage() {
             points={history.memory}
             value={usage?.memory}
             emptyLabel={usageEmptyLabel}
+            loading={isLoading(resources)}
             bytes={memory && { used: memory.usedBytes, total: memory.totalBytes }}
           />
         </ChartPanel>
@@ -142,11 +152,16 @@ export default function DashboardPage() {
             points={history.storage}
             value={usage?.storage}
             emptyLabel={usageEmptyLabel ?? (storage ? undefined : 'Unavailable')}
+            loading={isLoading(resources)}
             bytes={storage && { used: storage.usedBytes, total: storage.sizeBytes }}
           />
         </ChartPanel>
         <div className="md:col-span-3">
-          <ThroughputPanel names={shownInterfaces?.map(({ name }) => name) ?? []} emptyLabel={emptyLabel(interfaces)} />
+          <ThroughputPanel
+            names={shownInterfaces?.map(({ name }) => name) ?? []}
+            emptyLabel={emptyLabel(interfaces)}
+            loading={isLoading(interfaces)}
+          />
         </div>
       </div>
 
@@ -185,7 +200,7 @@ function ChartPanel({ title, action, children }: { title: string; action?: React
     <Paper component="section" aria-label={title} withBorder px="md" py="xs">
       <Stack gap={4}>
         <Group justify="space-between" wrap="nowrap" mih={30}>
-          <Title order={2} size="h6">
+          <Title order={2} size="h5">
             {title}
           </Title>
           {action}
@@ -204,13 +219,21 @@ interface PercentChartProps {
   /** The amounts behind the percentage. */
   bytes?: { used: number; total: number }
   emptyLabel?: string
+  loading: boolean
 }
 
-function PercentChart({ label, points, value, bytes, emptyLabel }: PercentChartProps) {
+const ChartLoader = () => (
+  <div className="flex h-32 items-center justify-center">
+    <Loader size="sm" role="status" aria-label="Loading" />
+  </div>
+)
+
+function PercentChart({ label, points, value, bytes, emptyLabel, loading }: PercentChartProps) {
   const formatValue = (percent: number) =>
     bytes ? `${formatPercent(percent)} (${formatBytes((percent / 100) * bytes.total)})` : formatPercent(percent)
   const current =
     value !== undefined && formatPercent(value) + (bytes ? ` (${formatUsage(bytes.used, bytes.total).replaceAll(' ', NO_BREAK_SPACE)})` : '')
+  if (loading) return <ChartLoader />
   return (
     <UsageChart
       series={[{ points, colorClassName: 'text-accent-500', label, formatValue, current: current || undefined }]}
@@ -222,7 +245,7 @@ function PercentChart({ label, points, value, bytes, emptyLabel }: PercentChartP
   )
 }
 
-function ThroughputPanel({ names, emptyLabel }: { names: string[]; emptyLabel?: string }) {
+function ThroughputPanel({ names, emptyLabel, loading }: { names: string[]; emptyLabel?: string; loading: boolean }) {
   const [selected, setSelected] = useState<string>()
   const name = names.find((n) => n === selected) ?? names.at(0)
   const samples = useLiveChartsStore((s) => (name ? s.throughput[name] : undefined)) ?? NO_SAMPLES
@@ -241,25 +264,29 @@ function ThroughputPanel({ names, emptyLabel }: { names: string[]; emptyLabel?: 
         )
       }
     >
-      <UsageChart
-        series={[
-          {
-            points: samples.map(({ t, rxBps }) => ({ t, v: rxBps })),
-            colorClassName: 'text-accent-500',
-            label: 'Download',
-            formatValue: formatThroughput,
-          },
-          {
-            points: samples.map(({ t, txBps }) => ({ t, v: txBps })),
-            colorClassName: 'text-warning-500',
-            label: 'Upload',
-            formatValue: formatThroughput,
-          },
-        ]}
-        windowMs={CHART_WINDOW_MS}
-        ariaLabel={`${name}, last 5 minutes`}
-        emptyLabel={emptyLabel ?? (name ? undefined : 'No interfaces')}
-      />
+      {loading ? (
+        <ChartLoader />
+      ) : (
+        <UsageChart
+          series={[
+            {
+              points: samples.map(({ t, rxBps }) => ({ t, v: rxBps })),
+              colorClassName: 'text-accent-500',
+              label: 'Download',
+              formatValue: formatThroughput,
+            },
+            {
+              points: samples.map(({ t, txBps }) => ({ t, v: txBps })),
+              colorClassName: 'text-warning-500',
+              label: 'Upload',
+              formatValue: formatThroughput,
+            },
+          ]}
+          windowMs={CHART_WINDOW_MS}
+          ariaLabel={`${name}, last 5 minutes`}
+          emptyLabel={emptyLabel ?? (name ? undefined : 'No interfaces found.')}
+        />
+      )}
     </ChartPanel>
   )
 }

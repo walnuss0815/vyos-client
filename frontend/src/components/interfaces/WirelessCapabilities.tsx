@@ -1,4 +1,4 @@
-import { SimpleGrid, Stack, Text } from '@mantine/core'
+import { SimpleGrid, Stack } from '@mantine/core'
 import {
   capabilityError,
   type Capabilities,
@@ -214,12 +214,12 @@ export default function WirelessCapabilities({ values, onChange }: WirelessCapab
     }[generation]
     return (
       (fits || !isEmpty) && (
-        <OptionalFieldset legend={legend} empty={isEmpty}>
+        <OptionalFieldset
+          legend={legend}
+          help="Leave this alone unless you know what the card can do. With an option that it can't, the network doesn't start."
+          empty={isEmpty}
+        >
           <Stack gap="xs">
-            <Text size="xs" c="dimmed">
-              Leave this alone unless you know what the card can do. With an option that it can't, the network doesn't
-              start.
-            </Text>
             {entries(flags).map(([key, texts]) => (
               <CheckField key={key} {...texts} value={capabilities[key]} onChange={(value) => change(key, value)} />
             ))}

@@ -3,6 +3,7 @@ import { expect, test } from './fixtures'
 import {
   addToList,
   choiceField,
+  clickAndConfirm,
   commitPendingChanges,
   configValue,
   login,
@@ -215,7 +216,7 @@ test('creates, changes and deletes the rare types of interfaces, and VLANs in VL
   await page.getByRole('button', { name: 'Delete QoS interface ifb7' }).click()
   await openInterfaces(page)
   await openTab(page, 'Interfaces', 'Ethernet')
-  await page.getByRole('button', { name: 'Delete VLAN 70 of eth1' }).click()
+  await clickAndConfirm(page, 'Delete VLAN 70 of eth1')
   await page.getByRole('button', { name: 'Delete VLAN 700 of eth1' }).click()
   await expect(page.getByRole('dialog')).toContainText('Also deletes what is inside: VLAN 700.701.')
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
@@ -228,7 +229,7 @@ test('creates, changes and deletes the rare types of interfaces, and VLANs in VL
     ['Pseudo-Ethernet', 'pseudo-Ethernet interface peth7'],
   ]) {
     await openTab(page, 'Interfaces', type)
-    for (const target of targets) await page.getByRole('button', { name: `Delete ${target}` }).click()
+    for (const target of targets) await clickAndConfirm(page, `Delete ${target}`)
   }
   await openTab(page, 'Interfaces', 'Virtual Ethernet')
   await page.getByRole('button', { name: 'Delete network namespace e2e-ns' }).click()
@@ -236,7 +237,7 @@ test('creates, changes and deletes the rare types of interfaces, and VLANs in VL
   await expect(page.getByRole('dialog')).toContainText('Still used by Interfaces: Virtual Ethernet interface veth71.')
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   await expect(page.getByText(/veth71 is still connected to veth70/)).toBeVisible()
-  await page.getByRole('button', { name: 'Delete virtual Ethernet interface veth71' }).click()
+  await clickAndConfirm(page, 'Delete virtual Ethernet interface veth71')
   await commitPendingChanges(page)
 
   await expect(page.getByText('No virtual Ethernet interfaces yet.')).toBeVisible()

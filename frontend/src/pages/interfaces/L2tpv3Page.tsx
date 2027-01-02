@@ -1,8 +1,8 @@
-import { SimpleGrid, Text } from '@mantine/core'
+import { SimpleGrid } from '@mantine/core'
 import type { TypeFieldsProps } from '../../components/interfaces/InterfaceForm'
 import InterfaceOptionFields from '../../components/interfaces/InterfaceOptionFields'
 import { AreaHelp } from '../../components/AreaLayout'
-import { TunnelStateNote, UnencryptedWarning } from '../../components/interfaces/TunnelNotes'
+import { TUNNEL_STATE_HELP, UnencryptedWarning } from '../../components/interfaces/TunnelNotes'
 import { typeFields } from '../../components/interfaces/typeFields'
 import VirtualInterfaces, { type VirtualInterfaceType } from '../../components/interfaces/VirtualInterfaces'
 import SelectField from '../../components/SelectField'
@@ -34,7 +34,9 @@ const L2TPV3: VirtualInterfaceType<L2tpv3Values> = {
 export default function L2tpv3Page() {
   return (
     <>
-      <AreaHelp text="L2TPv3 connects two networks as if with a long cable, also to routers of other vendors. Add the interface to a bridge for that." />
+      <AreaHelp
+        text={`L2TPv3 connects two networks as if with a long cable, also to routers of other vendors. Add the interface to a bridge for that. ${TUNNEL_STATE_HELP}`}
+      />
       <UnencryptedWarning />
       <VirtualInterfaces
         type={L2TPV3}
@@ -48,7 +50,6 @@ export default function L2tpv3Page() {
         ]}
         stateColor={(_, up) => (up ? 'gray' : 'red')}
       />
-      <TunnelStateNote />
     </>
   )
 }
@@ -94,6 +95,7 @@ function L2tpv3Fields(props: Props) {
           inputMode="numeric"
           placeholder="2"
           {...field('peerTunnelId')}
+          hint="The other side needs the same numbers and ports the other way round."
         />
         <TextField label="Own session ID" required inputMode="numeric" placeholder="10" {...field('sessionId')} />
         <TextField
@@ -104,10 +106,6 @@ function L2tpv3Fields(props: Props) {
           {...field('peerSessionId')}
         />
       </SimpleGrid>
-      <Text size="xs" c="dimmed">
-        The other side needs the same numbers and ports the other way round: what is “own” here belongs to “the other side”
-        there.
-      </Text>
       <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <SelectField
           label="Packets on the way"
@@ -115,7 +113,7 @@ function L2tpv3Fields(props: Props) {
           labels={{ udp: 'UDP', ip: 'IP, without ports' }}
           empty="Default (UDP)"
           {...field('encapsulation')}
-          hint="The same on both sides. UDP also works through NAT. The firewall has to let the port in, or protocol 115 for IP."
+          hint="The same on both sides; UDP also works through NAT. The firewall has to let the port in, or protocol 115 for IP."
         />
         <span />
         {(usesUdp(values) || values.sourcePort) && (

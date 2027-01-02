@@ -63,7 +63,10 @@ beforeEach(() => {
 async function open(button: string) {
   renderWithProviders(<PppoePage />)
   await screen.findByRole('cell', { name: /^pppoe0/ })
-  await click(button)
+  // The buttons wait until the page knows which interface the browser is connected through.
+  const target = screen.getByRole('button', { name: button })
+  await waitFor(() => expect(target).not.toHaveAttribute('aria-disabled', 'true'))
+  await userEvent.click(target)
 }
 
 it('shows the connections with their state', async () => {
@@ -152,4 +155,33 @@ it('warns if the browser is connected through it', async () => {
   loadLive('localhost')
   await open('Edit PPPoE connection pppoe0')
   expect(await screen.findByText(/connected to this app through pppoe0/i)).toBeInTheDocument()
+})
+
+it('asks before the connection is disabled that brings the default route, and not for another', async () => {
+  await open('Disable PPPoE connection pppoe0')
+  const dialog = screen.getByRole('dialog')
+  expect(dialog).toHaveTextContent('The router has a default route through pppoe0.')
+  expect(queuedOps()).toEqual([])
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Disable' }))
+  await click('Disable PPPoE connection pppoe1')
+  expect(queuedOps()).toEqual([
+    { op: 'set', path: [...PPPOE0, 'disable'] },
+    { op: 'set', path: ['interfaces', 'pppoe', 'pppoe1', 'disable'] },
+  ])
+})
+
+it('asks before a connection is enabled that brings a default route', async () => {
+  await open('Enable PPPoE connection pppoe2')
+  const dialog = screen.getByRole('dialog')
+  expect(dialog).toHaveTextContent('This can change the default route of the router.')
+  expect(queuedOps()).toEqual([])
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Enable' }))
+  expect(queuedOps()).toEqual([{ op: 'delete', path: ['interfaces', 'pppoe', 'pppoe2', 'disable'] }])
+})
+
+it('warns in red at the checkbox of the form as the button does', async () => {
+  await open('Edit PPPoE connection pppoe0')
+  expect(screen.queryByText(/The router has a default route through pppoe0\./)).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Disabled' }))
+  expect(screen.getByText(/The router has a default route through pppoe0\./)).toBeInTheDocument()
 })

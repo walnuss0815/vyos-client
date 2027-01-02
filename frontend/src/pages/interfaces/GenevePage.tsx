@@ -4,7 +4,7 @@ import type { TypeFieldsProps } from '../../components/interfaces/InterfaceForm'
 import InterfaceOptionFields from '../../components/interfaces/InterfaceOptionFields'
 import OuterPacketFields from '../../components/interfaces/OverlayFields'
 import { AreaHelp } from '../../components/AreaLayout'
-import { TunnelStateNote, UnencryptedWarning } from '../../components/interfaces/TunnelNotes'
+import { TUNNEL_STATE_HELP, UnencryptedWarning } from '../../components/interfaces/TunnelNotes'
 import { typeFields } from '../../components/interfaces/typeFields'
 import VirtualInterfaces, { type VirtualInterfaceType } from '../../components/interfaces/VirtualInterfaces'
 import TextField from '../../components/TextField'
@@ -25,14 +25,16 @@ const GENEVE: VirtualInterfaceType<GeneveValues> = {
   without: ['dhcp'],
   addressHint: `${TUNNEL_ADDRESS_HINT} None if it is in a bridge.`,
   mtuHint: () =>
-    'The size of the largest packet in bytes. On the way, each is 50 bytes larger, or 70 over IPv6. So 1450 fits through a usual line with 1500.',
+    'The size of the largest packet in bytes. 1450 fits through a usual line with 1500, or 1430 over IPv6.',
   checkMtu: ({ mtu }) => overlayMtuError(mtu),
 }
 
 export default function GenevePage() {
   return (
     <>
-      <AreaHelp text="GENEVE joins networks like VXLAN. Use it if the other side, such as a hypervisor or a cloud, asks for it." />
+      <AreaHelp
+        text={`GENEVE joins networks like VXLAN. Use it if the other side, such as a hypervisor or a cloud, asks for it. ${TUNNEL_STATE_HELP}`}
+      />
       <UnencryptedWarning />
       <VirtualInterfaces
         type={GENEVE}
@@ -42,7 +44,6 @@ export default function GenevePage() {
         ]}
         stateColor={(_, up) => (up ? 'gray' : 'red')}
       />
-      <TunnelStateNote />
     </>
   )
 }
@@ -83,7 +84,7 @@ function GeneveOptions(props: Props) {
       <CheckField
         label="Only carry IP packets"
         {...field('onlyIp')}
-        hint="Leaves out the Ethernet part, for devices that expect it like this. The interface then can't be in a bridge. Both sides need the same."
+        hint="Leaves out the Ethernet part, so the interface can't be in a bridge. Both sides need the same."
       />
       <OuterPacketFields
         values={values}

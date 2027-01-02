@@ -1,4 +1,4 @@
-import { SimpleGrid, Stack } from '@mantine/core'
+import { Alert, SimpleGrid, Stack } from '@mantine/core'
 import type { ReactNode } from 'react'
 import { numberError } from '../../lib/fieldChecks'
 import type { HasField } from '../../lib/formFields'
@@ -58,6 +58,7 @@ export default function InterfaceOptionFields({
       </OptionalFieldset>
     )
   const mirrors = !isEmpty('mirrorIngress', 'mirrorEgress')
+  const redirect = values.redirect.trim()
 
   return (
     <>
@@ -281,38 +282,46 @@ export default function InterfaceOptionFields({
       {group(
         'Copy or redirect traffic',
         ['mirrorIngress', 'mirrorEgress', 'redirect'],
-        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
-          {has('mirrorIngress') && (
-            <InterfaceField
-              label="Copy incoming traffic to"
-              placeholder="none"
-              {...field('mirrorIngress')}
-              error={mirrorError(values.mirrorIngress, name)}
-              hint="For example to a port with a device that analyzes it."
-            />
+        <Stack gap="xs">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+            {has('mirrorIngress') && (
+              <InterfaceField
+                label="Copy incoming traffic to"
+                placeholder="none"
+                {...field('mirrorIngress')}
+                error={mirrorError(values.mirrorIngress, name)}
+                hint="For example to a port with a device that analyzes it."
+              />
+            )}
+            {has('mirrorEgress') && (
+              <InterfaceField
+                label="Copy outgoing traffic to"
+                placeholder="none"
+                {...field('mirrorEgress')}
+                error={mirrorError(values.mirrorEgress, name)}
+              />
+            )}
+            {has('redirect') && (
+              <InterfaceField
+                label="Redirect incoming traffic to"
+                placeholder="none"
+                {...field('redirect')}
+                error={values.redirect.trim() && mirrors && 'Not possible together with a copy.'}
+                hint={
+                  name.startsWith('veth')
+                    ? "VyOS then can't change QoS any more: with a redirect or a copy on a virtual Ethernet interface, every commit with QoS fails."
+                    : 'All of it takes the way through the other interface. With an input interface, QoS can shape it.'
+                }
+              />
+            )}
+          </SimpleGrid>
+          {has('redirect') && redirect && !/^ifb\d+$/.test(redirect) && (
+            <Alert color="yellow" py="xs">
+              Everything that comes in through {name || 'this interface'} leaves through {redirect}, and the router doesn't
+              handle it: {name || 'this interface'} is cut off.
+            </Alert>
           )}
-          {has('mirrorEgress') && (
-            <InterfaceField
-              label="Copy outgoing traffic to"
-              placeholder="none"
-              {...field('mirrorEgress')}
-              error={mirrorError(values.mirrorEgress, name)}
-            />
-          )}
-          {has('redirect') && (
-            <InterfaceField
-              label="Redirect incoming traffic to"
-              placeholder="none"
-              {...field('redirect')}
-              error={values.redirect.trim() && mirrors && 'Not possible together with a copy.'}
-              hint={
-                name.startsWith('veth')
-                  ? "VyOS then can't change QoS any more: with a redirect or a copy on a virtual Ethernet interface, every commit with QoS fails."
-                  : "All of it takes the way through the other interface. With an input interface, which you add under Interfaces › Input, QoS can shape it. With any other one, it leaves there and the router doesn't handle it."
-              }
-            />
-          )}
-        </SimpleGrid>,
+        </Stack>,
       )}
     </>
   )

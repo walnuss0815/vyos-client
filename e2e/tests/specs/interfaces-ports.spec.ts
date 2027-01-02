@@ -3,6 +3,7 @@ import {
   addEntry,
   addToList,
   choiceField,
+  clickAndConfirm,
   commitPendingChanges,
   configValue,
   login,
@@ -123,7 +124,7 @@ test('carries the VLANs of bridge ports through real VyOS commits', async ({ pag
 
   // Without VLANs, everything passes again.
   await page.goto('/interfaces/bridge')
-  await page.getByRole('button', { name: 'Delete VLAN 80 of br8' }).click()
+  await clickAndConfirm(page, 'Delete VLAN 80 of br8')
   drawer = await openDrawer(page, 'Edit bridge br8')
   await drawer.getByRole('checkbox', { name: 'VLAN-aware' }).uncheck()
   await drawer.getByRole('checkbox', { name: 'Spanning tree (STP)' }).uncheck()
@@ -132,7 +133,7 @@ test('carries the VLANs of bridge ports through real VyOS commits', async ({ pag
   await expectAnswer(true)
   await page.goto('/interfaces/bridge')
   await expect(card).toContainText(/members eth1 \(.*\), veth81/)
-  await page.getByRole('button', { name: 'Delete bridge br8' }).click()
+  await clickAndConfirm(page, 'Delete bridge br8')
   await commitPendingChanges(page)
   await expect(page.getByText('No bridges yet.')).toBeVisible()
 })
@@ -146,10 +147,12 @@ test('changes the options of a port and a bond through real VyOS commits', async
   await page.goto('/interfaces/ethernet')
   let drawer = await openDrawer(page, 'Edit Ethernet port eth1')
   await drawer.getByRole('button', { name: 'Speed and flow control' }).click()
-  await expect(drawer.getByText(/VyOS can't fix the speed of this card \(virtio_net\)/)).toBeVisible()
-  await expect(choiceField(drawer, 'Speed').getByRole('option')).toHaveText(['Automatic'])
+  await expect(drawer.getByRole('button', { name: /VyOS can't fix the speed of this card \(virtio_net\)/ })).toBeVisible()
+  await expect(choiceField(drawer, 'Speed').getByRole('option')).toHaveText([/^Automatic/])
   await drawer.getByRole('button', { name: 'Offloading' }).click()
+  await drawer.getByRole('checkbox', { name: /\(LRO\)/ }).check()
   await expect(drawer.getByText(/This card can't change .*LRO/)).toBeVisible()
+  await drawer.getByRole('checkbox', { name: /\(LRO\)/ }).uncheck()
   await drawer.getByRole('checkbox', { name: /\(GRO\)/ }).check()
   await drawer.getByRole('checkbox', { name: /\(RPS\)/ }).check()
   await drawer.getByRole('button', { name: 'Ring buffers' }).click()

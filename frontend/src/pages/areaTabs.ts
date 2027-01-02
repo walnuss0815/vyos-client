@@ -3,6 +3,7 @@ export const AREA_TABS = {
   interfaces: [
     { to: '/interfaces/live', label: 'Live State' },
     { to: '/interfaces/neighbors', label: 'Neighbors' },
+    { to: '/interfaces/fixed-neighbors', label: 'Fixed Neighbors' },
     { to: '/interfaces/ethernet', label: 'Ethernet' },
     { to: '/interfaces/bonding', label: 'Bonding' },
     { to: '/interfaces/bridge', label: 'Bridge' },

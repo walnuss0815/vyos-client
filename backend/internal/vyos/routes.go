@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 )
 
 // RouteFamily selects IPv4 or IPv6 for ShowRoutes.
@@ -215,21 +216,72 @@ func (c *Client) ShowDefaultGateways(ctx context.Context) ([]string, error) {
 	return parseGateways(text), nil
 }
 
-// ShowRouteTo returns the network of the route that leads to an address
-// outside of any VRF, or "" if there is none, and its IPv4 gateways.
-func (c *Client) ShowRouteTo(ctx context.Context, address netip.Addr) (network string, gateways []string, err error) {
+// RouteTo is what `show ip route <address>` says about the way to an address
+// in the default VRF.
+type RouteTo struct {
+	// Network is the destination of the route, or "" if there is none.
+	Network string
+	// Gateways are its IPv4 gateways.
+	Gateways []string
+	// Interface is the one that the route leaves through. Only if it is certain
+	// that there is exactly one: see routeInterface.
+	Interface string
+}
+
+// ShowRouteTo asks for the route that leads to an address outside of any VRF.
+// Policy routes aren't in this table, so a packet can take another way.
+func (c *Client) ShowRouteTo(ctx context.Context, address netip.Addr) (RouteTo, error) {
 	family := "ip"
 	if address.Is6() {
 		family = "ipv6"
 	}
 	text, err := c.Show(ctx, []string{family, "route", address.WithZone("").String()})
 	if err != nil {
-		return "", nil, err
+		return RouteTo{}, err
 	}
+	route := RouteTo{Gateways: parseGateways(text), Interface: routeInterface(text)}
 	if m := routeEntryPattern.FindStringSubmatch(text); m != nil {
-		network = m[1]
+		route.Network = m[1]
 	}
-	return network, parseGateways(text), nil
+	return route, nil
+}
+
+// The nexthops that are in use start with a star. FRR writes them the same way
+// for IPv4 and IPv6 in all versions of 10.2 to the current one (zebra_vty.c,
+// show_nexthop_detail_helper): "  * 192.0.2.1, via eth0, weight 1", or
+// "  * directly connected, eth0, weight 1". One that leaves another VRF has
+// "(vrf name)" behind the interface, and a blackhole says "unreachable".
+var (
+	usedNexthopPattern = regexp.MustCompile(`(?m)^  \*\s+(.*)$`)
+	viaPattern         = regexp.MustCompile(`^[0-9a-fA-F:.]+, via ([^\s,(]+)`)
+	directPattern      = regexp.MustCompile(`^directly connected, ([^\s,(]+)`)
+)
+
+// routeInterface returns the interface that all used nexthops of the route
+// leave through, or "" if there is none, more than one, a nexthop that the
+// text doesn't show in a known form, or the route is a local one.
+func routeInterface(text string) string {
+	// A local route is for an address of the router itself: the client is this router.
+	if strings.Contains(text, `Known via "local"`) {
+		return ""
+	}
+	found := ""
+	for _, m := range usedNexthopPattern.FindAllStringSubmatch(text, -1) {
+		nexthop := m[1]
+		sub := viaPattern.FindStringSubmatch(nexthop)
+		if sub == nil {
+			sub = directPattern.FindStringSubmatch(nexthop)
+		}
+		// FRR writes "unknown" for an index that it can't name.
+		if sub == nil || sub[1] == "unknown" || strings.Contains(nexthop, "(vrf ") {
+			return ""
+		}
+		if found != "" && found != sub[1] {
+			return ""
+		}
+		found = sub[1]
+	}
+	return found
 }
 
 func parseGateways(text string) []string {

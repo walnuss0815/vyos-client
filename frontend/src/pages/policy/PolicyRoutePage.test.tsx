@@ -238,6 +238,10 @@ describe('PolicyRoutePage', () => {
 
   it('names the interface that the user is connected through', async () => {
     server.use(
+      http.get('/api/config/tree', ({ request }) => {
+        const path = new URL(request.url).searchParams.get('path') ?? ''
+        return HttpResponse.json({ data: path === 'interfaces' ? { ethernet: { eth1: {} } } : (CONFIG[path] ?? {}) })
+      }),
       http.get('/api/interfaces', () =>
         HttpResponse.json({
           interfaces: [{ name: 'eth1', addresses: [{ address: window.location.hostname, prefixLength: 24, scope: 'global' }] }],

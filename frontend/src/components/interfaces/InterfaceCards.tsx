@@ -21,6 +21,7 @@ import { compareNames } from '../../lib/sortable'
 import { AreaAction } from '../AreaLayout'
 import DataTable, { type Column } from '../DataTable'
 import DeleteAction from '../DeleteAction'
+import DisableAction from '../DisableAction'
 import EntryCards from '../EntryCards'
 import LoadError from '../LoadError'
 import LoadState from '../LoadState'
@@ -62,6 +63,7 @@ export interface InterfaceType<V extends InterfaceOptions> {
   /** The common fields that this type doesn't have. */
   without?: InterfaceFormProps<V>['without']
   mtuHint?: InterfaceFormProps<V>['mtuHint']
+  mtuWarning?: InterfaceFormProps<V>['mtuWarning']
 }
 
 type Row<V> = Queued<V & { name: string }>
@@ -93,6 +95,7 @@ export default function InterfaceCards<V extends InterfaceOptions>({ type }: { t
     (vlan) => vlanPath(node, vlan),
   )
   const vlansOf = (name: string) => vlans.filter((vlan) => vlan.parent === name)
+  const vlansOnRouter = parseVlans(data?.data, node, vlanFormat.parse)
 
   const vlanIdsOf = (name: string) =>
     vlansOf(name)
@@ -195,7 +198,7 @@ export default function InterfaceCards<V extends InterfaceOptions>({ type }: { t
                   warning={deleteWarning(iface.name, vlansOf(iface.name))}
                   warnNew
                   // Or it would delete without the warning.
-                  disabled={uses.loading}
+                  disabled={uses.loading || warnings.loading}
                 />
               )}
             </>
@@ -222,13 +225,26 @@ export default function InterfaceCards<V extends InterfaceOptions>({ type }: { t
                       {vlan.queued !== 'deleted' && (
                         <RowAction kind="edit" target={vlanTarget(vlan)} onClick={() => setVlanForm({ parent, vlan })} />
                       )}
+                      <DisableAction
+                        row={vlan}
+                        path={vlanPath(node, vlan)}
+                        target={vlanTarget(vlan)}
+                        warning={warnings.disable(`${vlan.parent}.${vlan.id}`)}
+                        // Undoing a queued disable changes nothing on the router.
+                        enableWarning={
+                          vlansOnRouter.find(({ parent, id }) => parent === vlan.parent && id === vlan.id)?.disabled
+                            ? warnings.enable(vlan, dhcpDefaultRoute)
+                            : undefined
+                        }
+                        locked={warnings.loading}
+                      />
                       <DeleteAction
                         row={vlan}
                         path={vlanPath(node, vlan)}
                         target={vlanTarget(vlan)}
                         warning={vlanDeleteWarning(vlan)}
                         warnNew
-                        disabled={uses.loading}
+                        disabled={uses.loading || warnings.loading}
                       />
                     </>
                   )}
@@ -252,10 +268,13 @@ export default function InterfaceCards<V extends InterfaceOptions>({ type }: { t
           path={(name) => interfacePath(node, name)}
           target={target}
           notice={form.iface && ifaceNotice(form.iface.name)}
+          disableWarning={form.iface && warnings.disable(form.iface.name, false)}
+          unknownNote={form.iface && warnings.unknownNote(form.iface.name)}
           Fields={type.Fields}
           Options={type.Options ?? CommonOptions}
           without={type.without}
           mtuHint={type.mtuHint}
+          mtuWarning={type.mtuWarning}
           checkMtu={mtuIpv6Error}
           defaultRoute={dhcpDefaultRoute}
           onClose={() => setForm(undefined)}
@@ -272,6 +291,8 @@ export default function InterfaceCards<V extends InterfaceOptions>({ type }: { t
           path={(id, values) => vlanPath(node, vlanIdOf(id, values))}
           target={(id, values) => vlanTarget(vlanIdOf(id, values))}
           notice={vlanNotice()}
+          disableWarning={vlanForm.vlan && warnings.disable(`${vlanForm.parent.name}.${vlanForm.vlan.id}`, false)}
+          unknownNote={vlanForm.vlan && warnings.unknownNote(`${vlanForm.parent.name}.${vlanForm.vlan.id}`)}
           Options={VlanOptions}
           interfaceName={(id, values) => `${vlanForm.parent.name}.${vlanIdOf(id, values).id}`}
           checkMtu={mtuIpv6Error}

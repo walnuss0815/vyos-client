@@ -3,6 +3,7 @@ import {
   addEntry,
   addToList,
   choiceField,
+  clickAndConfirm,
   commitPendingChanges,
   configValue,
   login,
@@ -141,7 +142,7 @@ test('connects with PPPoE and DHCP', async ({ page }) => {
   await expect(page.locator('pre')).not.toContainText('e2e-pppoe-secret')
 
   await page.goto('/interfaces/pppoe')
-  await page.getByRole('button', { name: 'Delete PPPoE connection pppoe7' }).click()
+  await clickAndConfirm(page, 'Delete PPPoE connection pppoe7')
   await page.getByRole('link', { name: 'Bridge', exact: true }).click()
   await page.getByRole('button', { name: 'Delete bridge br7' }).click()
   // It has a default route, in its own VRF.

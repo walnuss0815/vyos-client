@@ -5,6 +5,7 @@ import { AreaAction } from '../../components/AreaLayout'
 import CommitProblems from '../../components/CommitProblems'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
+import DisableAction from '../../components/DisableAction'
 import InterfaceDetails from '../../components/interfaces/InterfaceDetails'
 import InterfaceForm from '../../components/interfaces/InterfaceForm'
 import { PppoeFields, PppoeOptions } from '../../components/interfaces/PppoeFields'
@@ -43,7 +44,8 @@ export default function PppoePage() {
   const [form, setForm] = useState<{ connection?: Row }>()
 
   const connections = rows(parse, ({ name }) => pppoePath(name))
-  const active = parse(data?.data).filter(({ disabled }) => !disabled)
+  const onRouter = parse(data?.data)
+  const active = onRouter.filter(({ disabled }) => !disabled)
   const liveOf = (name: string) => live.data?.find((iface) => iface.name === name)
   // After a commit, the last answer doesn't know a new connection yet.
   const isOutdated = live.isError || (live.isFetching && queryClient.getQueryState(['interfaces'])?.isInvalidated)
@@ -117,11 +119,25 @@ export default function PppoePage() {
               {connection.queued !== 'deleted' && (
                 <RowAction kind="edit" target={`${KIND} ${connection.name}`} onClick={() => setForm({ connection })} />
               )}
+              <DisableAction
+                row={connection}
+                path={pppoePath(connection.name)}
+                target={`${KIND} ${connection.name}`}
+                warning={warnings.disable(connection.name)}
+                // Undoing a queued disable changes nothing on the router.
+                enableWarning={
+                  onRouter.find(({ name }) => name === connection.name)?.disabled
+                    ? warnings.enable(connection, pppoeDefaultRoute)
+                    : undefined
+                }
+                locked={warnings.loading}
+              />
               <DeleteAction
                 row={connection}
                 path={pppoePath(connection.name)}
                 target={`${KIND} ${connection.name}`}
                 warning={warnings.delete(connection.name)}
+                disabled={warnings.loading}
               />
             </>
           )}
@@ -155,6 +171,8 @@ export default function PppoePage() {
               )}
             </>
           }
+          disableWarning={form.connection && warnings.disable(form.connection.name, false)}
+          unknownNote={form.connection && warnings.unknownNote(form.connection.name)}
           Fields={PppoeFields}
           Options={PppoeOptions}
           isDialUp

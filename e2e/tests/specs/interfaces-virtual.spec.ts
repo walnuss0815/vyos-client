@@ -2,6 +2,7 @@ import { expect, test } from './fixtures'
 import {
   addToList,
   choiceField,
+  clickAndConfirm,
   commitPendingChanges,
   configValue,
   login,
@@ -165,12 +166,12 @@ test('connects tunnels, and creates, changes and deletes virtual interfaces', as
   await resetConfig([ROUTE, IPSEC])
 
   await page.goto('/interfaces/tunnels')
-  await page.getByRole('button', { name: 'Delete tunnel tun7' }).click()
-  await page.getByRole('button', { name: 'Delete tunnel tun8' }).click()
+  await clickAndConfirm(page, 'Delete tunnel tun7')
+  await clickAndConfirm(page, 'Delete tunnel tun8')
   await openTab(page, 'Interfaces', 'VTI')
-  await page.getByRole('button', { name: 'Delete VTI interface vti7' }).click()
+  await clickAndConfirm(page, 'Delete VTI interface vti7')
   await openTab(page, 'Interfaces', 'Dummy')
-  await page.getByRole('button', { name: 'Delete dummy interface dum8' }).click()
+  await clickAndConfirm(page, 'Delete dummy interface dum8')
   await openTab(page, 'Interfaces', 'Loopback')
   drawer = await openDrawer(page, 'Edit loopback interface lo')
   await choiceField(drawer, 'Addresses').press('Backspace')

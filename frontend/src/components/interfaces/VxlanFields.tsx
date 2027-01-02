@@ -1,4 +1,4 @@
-import { SimpleGrid, Stack, Text } from '@mantine/core'
+import { SimpleGrid, Stack } from '@mantine/core'
 import { useIsSince } from '../../hooks/useIsSince'
 import { useOtherInterfaces } from '../../hooks/useOtherInterfaces'
 import { useOwnAddresses } from '../../hooks/useOwnAddresses'
@@ -44,7 +44,7 @@ export function VxlanFields(props: Props) {
         placeholder="198.51.100.1"
         {...field('remotes')}
         check={(address) => ipAddressError(address)}
-        hint="Where this router reaches the other sides. With several, it sends broadcasts and what it doesn't know yet to all of them. The firewall has to let UDP port 4789 in from them."
+        hint="Where this router reaches the other sides. The firewall has to let UDP port 4789 in from them."
       />
       <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
         <SuggestField
@@ -83,12 +83,10 @@ export function VxlanOptions(props: Props) {
       </OptionalFieldset>
       <OptionalFieldset
         legend="VLANs and EVPN"
+        help="For a VXLAN interface in a VLAN-aware bridge, and for the routing protocol BGP with EVPN."
         empty={mappings.length === 0 && !external && !vniFilter && !noLearning && !neighborSuppress}
       >
         <Stack gap="xs">
-          <Text size="xs" c="dimmed">
-            For a VXLAN interface in a VLAN-aware bridge, and for the routing protocol BGP with EVPN.
-          </Text>
           <CheckField
             label="The routing protocol chooses the network"
             {...field('external')}

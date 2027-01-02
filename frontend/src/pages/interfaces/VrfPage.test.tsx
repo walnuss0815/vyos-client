@@ -83,6 +83,25 @@ describe('VrfPage', () => {
     expect(screen.getByText('red')).toBeInTheDocument()
   })
 
+  it('asks before a VRF is disabled, and enables it again without a question', async () => {
+    server.use(
+      http.get('/api/config/tree', () =>
+        HttpResponse.json({ data: { name: { red: { table: '1000' }, blue: { table: '200', disable: {} } } } }),
+      ),
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<VrfPage />)
+    await user.click(await screen.findByRole('button', { name: 'Disable VRF red' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('you lose access to this app')
+    expect(queuedOps()).toEqual([])
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Disable' }))
+    await user.click(screen.getByRole('button', { name: 'Enable VRF blue' }))
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: ['vrf', 'name', 'red', 'disable'] },
+      { op: 'delete', path: ['vrf', 'name', 'blue', 'disable'] },
+    ])
+  })
+
   it('queues VRF deletion', async () => {
     const user = userEvent.setup()
     renderWithProviders(<VrfPage />)
@@ -276,7 +295,7 @@ describe('VrfPage', () => {
   })
 
   it.each([
-    ['green', 'not-a-number', 'Must be a whole number.'],
+    ['green', 'not-a-number', 'Enter a whole number.'],
     ['invalid name', '300', /use only letters/i],
     ['red', '300', 'VRF red already exists. Enter another one.'],
   ])('rejects name "%s" with routing table "%s"', async (name, table, error) => {

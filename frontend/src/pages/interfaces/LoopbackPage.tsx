@@ -1,4 +1,4 @@
-import { Text } from '@mantine/core'
+import { AreaHelp } from '../../components/AreaLayout'
 import InterfaceOptionFields from '../../components/interfaces/InterfaceOptionFields'
 import VirtualInterfaces, { type VirtualInterfaceType } from '../../components/interfaces/VirtualInterfaces'
 import { plainFormat } from '../../lib/interfaceConfigForm'
@@ -45,10 +45,7 @@ const LOOPBACK: VirtualInterfaceType<InterfaceOptions> = {
 export default function LoopbackPage() {
   return (
     <>
-      <Text size="sm" mb="md">
-        The router talks to itself through this interface. There is only one, and it can't be deleted. An address that
-        you add here works whichever connection fails.
-      </Text>
+      <AreaHelp text="The router talks to itself through this interface, and it can't be deleted. An address that you add here works whichever connection fails." />
       <VirtualInterfaces type={LOOPBACK} />
     </>
   )

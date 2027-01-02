@@ -103,7 +103,7 @@ export function WirelessFields(props: Props) {
             empty="Default (2.4 GHz, very slow)"
             {...field('radio')}
             onChange={(radio) => update(withRadio(values, radio as Radio | ''))}
-            hint="5 GHz is faster, 2.4 GHz reaches further. The card has to support your choice. For both bands, most cards need a second network with the same name, on their second radio."
+            hint="5 GHz is faster, 2.4 GHz reaches further. For both, most cards need a second network with the same name."
           />
         )}
         {(isAp || channel) && (
@@ -303,7 +303,7 @@ export function WirelessOptions(props: Props) {
                 labels={{ disabled: 'No', optional: 'If the device can', required: 'Required' }}
                 empty="Default (no)"
                 {...field('frameProtection')}
-                hint="Keeps others from disconnecting your devices. WPA3 needs it. With WPA2, old devices can't connect if it is required."
+                hint="Keeps others from disconnecting your devices. WPA3 needs it, but old devices can't connect if it is required."
               />
               <ListField
                 label="Ciphers"

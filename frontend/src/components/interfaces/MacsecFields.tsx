@@ -207,7 +207,7 @@ export function MacsecOptions(props: Props) {
             inputMode="numeric"
             placeholder="no check"
             {...field('replayWindow')}
-            hint="Drops packets that someone has recorded and sends again. The number says how far packets can be out of order. 0 is the strictest. Only works with MKA."
+            hint="Drops packets that someone has recorded and sends again. The number says how far packets can be out of order, and 0 is the strictest. Only works with MKA."
           />
           {keys === 'mka' && (
             <TextField

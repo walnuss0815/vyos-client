@@ -1,5 +1,6 @@
-import { Alert, Anchor, List, Text } from '@mantine/core'
+import { Alert, Anchor, List } from '@mantine/core'
 import { Link } from 'react-router-dom'
+import { AreaHelp } from '../../components/AreaLayout'
 import InterfaceOptionFields from '../../components/interfaces/InterfaceOptionFields'
 import VirtualInterfaces, { type VirtualInterfaceType } from '../../components/interfaces/VirtualInterfaces'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
@@ -57,11 +58,8 @@ export default function InputPage() {
 
   return (
     <>
-      <Text size="sm">
-        An input interface lets you shape traffic that comes in, such as downloads. QoS can only shape what leaves an
-        interface, so incoming traffic takes a detour through this one. Also called IFB.
-      </Text>
-      <List type="ordered" size="sm" my="md" listStyleType="decimal">
+      <AreaHelp text="Lets you shape traffic that comes in, such as downloads (IFB). QoS can only shape what leaves an interface, so it takes a detour through this one." />
+      <List type="ordered" size="sm" mb="md" listStyleType="decimal">
         <List.Item>Add an input interface here.</List.Item>
         <List.Item>
           Edit the interface where the traffic comes in, for example the{' '}

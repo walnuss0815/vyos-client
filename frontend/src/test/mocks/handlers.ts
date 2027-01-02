@@ -214,7 +214,16 @@ export const handlers = [
   }),
 
   http.get('/api/access-addresses', () => {
-    return HttpResponse.json({ client: '', clientRoute: '', clientGateways: [], gateways: [], incomplete: false })
+    // The browser reaches the app through an interface that no test has, so that nothing asks about it.
+    return HttpResponse.json({
+      client: '198.18.255.9',
+      clientRoute: '198.18.255.0/24',
+      clientGateways: [],
+      clientInterface: 'mgmt0',
+      gateways: [],
+      incomplete: false,
+      proxied: false,
+    })
   }),
 
   http.get('/api/protocols/:protocol/neighbors', () => {

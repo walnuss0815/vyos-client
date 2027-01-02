@@ -1,5 +1,4 @@
-import { Alert, Anchor, SimpleGrid, Stack, Text } from '@mantine/core'
-import { Link } from 'react-router-dom'
+import { Alert, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
 import { useIsSince } from '../../hooks/useIsSince'
 import { domainError, duidError, ipv4Error, numberError } from '../../lib/fieldChecks'
@@ -204,15 +203,10 @@ function PrefixRequestsField({ requests, onChange, submitted, needsNetwork }: Pr
 
   return (
     <Stack gap="xs">
-      <Text size="xs" c="dimmed">
-        The provider gives the router a block of addresses, and each of your networks gets a part of it. Devices only use
-        it if their network also has{' '}
-        <Anchor component={Link} to="/service/router-advert" inherit>
-          router advertisements
-        </Anchor>{' '}
-        with the prefix ::/64.
-      </Text>
-      <EntriesField legend="Requests" entryName="request" entries={requests} onChange={onChange} blank={blankRequest}>
+      <EntriesField
+        legend="Requests"
+        help="The provider gives the router a block of addresses, and each of your networks gets a part of it. Devices also need router advertisements with the prefix ::/64."
+        entryName="request" entries={requests} onChange={onChange} blank={blankRequest}>
         {({ id, length, networks }, change, isNew) => (
           <Stack gap="xs">
             <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">

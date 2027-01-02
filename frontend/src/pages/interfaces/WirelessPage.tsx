@@ -1,7 +1,7 @@
-import { Alert, Anchor, Badge, Text } from '@mantine/core'
+import { Alert, Badge } from '@mantine/core'
 import { useQueryClient } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { AreaHelp } from '../../components/AreaLayout'
 import CommitProblems from '../../components/CommitProblems'
 import DataTable, { type Column } from '../../components/DataTable'
 import InterfaceCards, { type InterfaceType } from '../../components/interfaces/InterfaceCards'
@@ -9,6 +9,7 @@ import { WirelessFields, WirelessOptions } from '../../components/interfaces/Wir
 import LoadError from '../../components/LoadError'
 import LoadState from '../../components/LoadState'
 import MacAddress from '../../components/MacAddress'
+import Section from '../../components/Section'
 import SelectField from '../../components/SelectField'
 import SettingsForm from '../../components/SettingsForm'
 import { useInterfaces } from '../../hooks/useInterfaces'
@@ -114,18 +115,10 @@ export default function WirelessPage() {
   }
 
   const hasNoCard = !!live.data && !live.data.some(({ name }) => name.startsWith('wlan'))
-  const isWaiting = active.some(({ name }) => stateOf(name) === OFF_AIR)
 
   return (
     <>
-      <Text size="sm" mb="md">
-        To have Wi-Fi and LAN in one network, put both into a{' '}
-        <Anchor component={Link} to="/interfaces/bridge" inherit>
-          bridge
-        </Anchor>{' '}
-        and give the addresses to the bridge instead. Otherwise the Wi-Fi is a network of its own, and needs an address and
-        a DHCP server.
-      </Text>
+      <AreaHelp text="To have Wi-Fi and LAN in one network, put both into a bridge with the addresses. Otherwise the Wi-Fi needs an address and a DHCP server of its own." />
       {hasNoCard && (
         <Alert color="yellow" py="xs" mb="md">
           The router shows no Wi-Fi interface. If it has no Wi-Fi card, or VyOS has no driver for it, it will reject all
@@ -138,43 +131,38 @@ export default function WirelessPage() {
         error="Failed to load the country."
       >
         <CommitProblems problems={wirelessProblems(networks, country.country)} />
-        <SettingsForm
-          target="Wi-Fi country"
-          saved={{ country: country.country }}
-          committed={{ country: country.committed.country }}
-          toOps={(before, after) => fieldOps(COUNTRY_PATH, before, after, { country: [] })}
-        >
-          {({ values, update }) => (
-            <SelectField
-              label="Country"
-              maw={360}
-              options={[...WIFI_COUNTRIES.map(({ code }) => code), '00']}
-              labels={{
-                ...Object.fromEntries(WIFI_COUNTRIES.map(({ code, name }) => [code, name])),
-                '00': 'Anywhere (only what is allowed everywhere)',
-              }}
-              empty="Not set"
-              value={values.country}
-              onChange={(value) => update('country', value)}
-              hint="Where the router is. The law there decides which channels and how much power it can use. Applies to all Wi-Fi cards, and a change interrupts all networks for a moment."
-            />
-          )}
-        </SettingsForm>
         {devices.isError && <LoadError>Failed to load the connected devices.</LoadError>}
-        <div className="mt-4">
+        <Section
+          title="Networks"
+          help="After a change, a network can take a minute until it is on the air, and up to ten on some 5 GHz channels. If it stays off, look at the log of hostapd."
+        >
           <InterfaceCards type={type} />
-        </div>
+        </Section>
+        <Section title="Settings">
+          <SettingsForm
+            target="Wi-Fi country"
+            saved={{ country: country.country }}
+            committed={{ country: country.committed.country }}
+            toOps={(before, after) => fieldOps(COUNTRY_PATH, before, after, { country: [] })}
+          >
+            {({ values, update }) => (
+              <SelectField
+                label="Country"
+                maw={360}
+                options={[...WIFI_COUNTRIES.map(({ code }) => code), '00']}
+                labels={{
+                  ...Object.fromEntries(WIFI_COUNTRIES.map(({ code, name }) => [code, name])),
+                  '00': 'Anywhere (only what is allowed everywhere)',
+                }}
+                empty="Not set"
+                value={values.country}
+                onChange={(value) => update('country', value)}
+                hint="Decides which channels and how much power all Wi-Fi cards can use. A change interrupts all networks for a moment."
+              />
+            )}
+          </SettingsForm>
+        </Section>
       </LoadState>
-      {isWaiting && (
-        <Text size="xs" c="dimmed" mt="xs">
-          After a change, a network can take a minute until it is on the air, and up to ten on some 5 GHz channels. If it
-          stays off, the card often can't do the chosen band, channel or width. The{' '}
-          <Anchor component={Link} to="/logs" inherit>
-            log
-          </Anchor>{' '}
-          has a message of hostapd then.
-        </Text>
-      )}
     </>
   )
 }

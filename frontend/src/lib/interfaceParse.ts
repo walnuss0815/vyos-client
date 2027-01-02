@@ -71,6 +71,19 @@ export function interfaceNameError(
   return newNameError(name, interfaces)
 }
 
+/** A VRRP group with rfc3768-compatibility has an interface of its own that carries
+ * its addresses: eth0v10v4 (older versions of VyOS: eth0v10), for the group 10 on
+ * eth0. The interface below it, if that is in the configuration. */
+export function vrrpParent(name: string, interfaces: unknown): string | undefined {
+  const names = parseInterfaceNames(interfaces).map((iface) => iface.name)
+  const base = /^(.+?)v\d+(?:v[46])?$/.exec(name)?.[1]
+  return !names.includes(name) && base && names.includes(base) ? base : undefined
+}
+
+/** Whether the interface, VLAN or virtual VRRP interface is in the configuration. */
+export const isConfiguredInterface = (name: string, interfaces: unknown): boolean =>
+  parseInterfaceNames(interfaces).some((iface) => iface.name === name) || !!vrrpParent(name, interfaces)
+
 /** The interface `name` and all that it runs over: the parent of a VLAN, the
  * members of a bond or bridge, the interface below PPPoE or a tunnel, the
  * other end of a virtual cable, and what those run over. */
@@ -79,6 +92,7 @@ export function interfacesUnder(name: string, interfaces: unknown): string[] {
   // Also visits what is added on the way.
   for (const current of found) {
     const parent = current.includes('.') ? [current.slice(0, current.lastIndexOf('.'))] : []
+    const vrrp = [vrrpParent(current, interfaces)].filter((other) => other !== undefined)
     const members = ['bonding', 'bridge', 'vpp bonding', 'vpp bridge'].flatMap((node) => {
       const list = [...node.split(' '), current, 'member', 'interface'].reduce(child, interfaces)
       return isRecord(list) ? Object.keys(list) : asArray(list)
@@ -87,7 +101,7 @@ export function interfacesUnder(name: string, interfaces: unknown): string[] {
       asArray(child(child(child(interfaces, node), current), 'source-interface')),
     )
     const peer = asArray(child(child(child(interfaces, 'virtual-ethernet'), current), 'peer-name'))
-    found.push(...[...parent, ...members, ...source, ...peer].filter((other) => !found.includes(other)))
+    found.push(...[...parent, ...vrrp, ...members, ...source, ...peer].filter((other) => !found.includes(other)))
   }
   return found
 }

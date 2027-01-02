@@ -20,6 +20,7 @@ import { AreaAction } from '../AreaLayout'
 import CommitProblems from '../CommitProblems'
 import DataTable, { type Column } from '../DataTable'
 import DeleteAction from '../DeleteAction'
+import DisableAction from '../DisableAction'
 import { DownUp } from '../InterfacesTable'
 import LoadError from '../LoadError'
 import LoadState from '../LoadState'
@@ -191,6 +192,22 @@ export default function VirtualInterfaces<V extends InterfaceOptions>({
               {iface.queued !== 'deleted' && (
                 <RowAction kind="edit" target={target(iface.name)} onClick={() => setForm({ iface })} />
               )}
+              {!type.without?.includes('disabled') && (
+                <DisableAction
+                  row={iface}
+                  path={interfacePath(node, iface.name)}
+                  target={target(iface.name)}
+                  warning={warnings.disable(iface.name)}
+                  // Undoing a queued disable changes nothing on the router.
+                  enableWarning={
+                    onRouter.find(({ name }) => name === iface.name)?.disabled
+                      ? warnings.enable(iface, type.defaultRoute)
+                      : undefined
+                  }
+                  // Or it would disable without the question about the own connection.
+                  locked={warnings.loading}
+                />
+              )}
               {(!only || iface.queued === 'deleted') && (
                 <DeleteAction
                   row={iface}
@@ -199,7 +216,7 @@ export default function VirtualInterfaces<V extends InterfaceOptions>({
                   warning={[warnings.delete(iface.name), uses.warning(iface.name)].filter(Boolean).join(' ')}
                   warnNew
                   // Or it would delete without the warning.
-                  disabled={uses.loading}
+                  disabled={uses.loading || warnings.loading}
                 />
               )}
             </>
@@ -219,6 +236,8 @@ export default function VirtualInterfaces<V extends InterfaceOptions>({
           checkName={(name) => interfaceNameError(name, prefix, interfaces, firstNumber)}
           path={(name) => interfacePath(node, name)}
           target={target}
+          disableWarning={form.iface && warnings.disable(form.iface.name, false)}
+          unknownNote={form.iface && warnings.unknownNote(form.iface.name)}
           notice={
             editWarning && (
               <Alert color="red" py="xs">

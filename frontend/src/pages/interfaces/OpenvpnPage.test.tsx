@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -106,9 +106,7 @@ it('shows each interface with the state that VyOS knows', async () => {
   expect(await row('vtun3')).toHaveTextContent(/Unknown.*Site-to-site.*on UDP port 120010\.9\.0\.1/)
   expect(await row('vtun4')).toHaveTextContent('Disabled')
   expect(await row('vtun4')).not.toHaveTextContent('running')
-  expect(screen.getByRole('link', { name: 'firewall' })).toHaveAttribute('href', '/firewall/rulesets')
-  expect(screen.getByText(/lets UDP port 1194 and UDP port 1200 in/)).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'ping' })).toHaveAttribute('href', '/diagnostics/ping')
+  expect(screen.getByRole('button', { name: /keepalive time, by default 10 minutes.*ping the other side/ })).toBeInTheDocument()
 })
 
 it('shows the clients of a server, also those without settings', async () => {
@@ -140,8 +138,7 @@ it('adds a server and says what it needs', async () => {
   await click('Queue changes')
   expect(screen.getByText('Choose a mode.')).toBeInTheDocument()
   await radio(/^Server/)
-  expect(screen.getByText(/A server needs its own certificate/)).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'PKI' })).toHaveAttribute('href', '/pki/certificates')
+  expect(screen.getByRole('button', { name: /A server needs its own certificate.*Add them under PKI first/ })).toBeInTheDocument()
   expect(screen.getByText('vtun0 already uses this port.')).toBeInTheDocument()
   expect(screen.getByText('Enter a network.')).toBeInTheDocument()
   await fill(field('Port'), '1195')
@@ -203,6 +200,17 @@ it('replaces an old shared secret with certificates', async () => {
   ])
 })
 
+it('warns that a change interrupts the clients only after a change', async () => {
+  renderWithProviders(<OpenvpnPage />)
+  await cell('vtun0')
+  await click('Edit OpenVPN interface vtun0')
+  expect(screen.queryByText(/interrupts all connected clients/)).not.toBeInTheDocument()
+  await fill(field('Port'), '443')
+  expect(screen.getByText(/This change interrupts all connected clients/)).toBeInTheDocument()
+  await fill(field('Port'), '1194')
+  expect(screen.queryByText(/interrupts all connected clients/)).not.toBeInTheDocument()
+})
+
 it('only offers what VyOS can do without a MAC address', async () => {
   renderWithProviders(<OpenvpnPage />)
   await cell('vtun0')
@@ -246,6 +254,9 @@ it('warns about raw options in a closed group', async () => {
   expect(screen.queryByText(/some run programs/)).not.toBeInTheDocument()
   await click('Raw OpenVPN options')
   expect(screen.getByText(/some run programs/)).toBeInTheDocument()
+  // In every mode, and the text about pushed routes is with the sign-in.
+  expect(screen.getByRole('button', { name: /Don't enter passwords/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /The server can send routes to this router.*route-nopull ignores them/ })).toBeInTheDocument()
   await userEvent.type(choice('Options'), 'pull-filter ignore "a, b"{Enter}')
   await click('Queue changes')
   expect(queuedOps()).toEqual([
@@ -254,6 +265,7 @@ it('warns about raw options in a closed group', async () => {
 })
 
 it('adds settings for a connected client, changes and deletes others', async () => {
+  server.use(http.get('/api/system/info', () => HttpResponse.json({ hostname: 'r1', version: '2026.11' })))
   renderWithProviders(<OpenvpnPage />)
   await screen.findByText('carol')
   await click('Edit OpenVPN client carol of vtun0')
@@ -331,4 +343,127 @@ describe('a chosen CA that a CA above it signed', () => {
     await screen.findByRole('combobox', { name: 'CA certificates' })
     expect(screen.queryByText(note)).not.toBeInTheDocument()
   })
+})
+
+const CLIENT = (...rest: string[]) => VTUN('vtun0', 'server', 'client', ...rest)
+const openRow = async (button: string) => {
+  renderWithProviders(<OpenvpnPage />)
+  await cell('vtun0')
+  return screen.findByRole('button', { name: button })
+}
+const confirm = (action: string) => userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: action }))
+
+it('disables and enables the settings of a client from its row', async () => {
+  server.use(http.get('/api/system/info', () => HttpResponse.json({ hostname: 'r1', version: '2026.11' })))
+  await openRow('Disable OpenVPN client alice of vtun0')
+  await click('Disable OpenVPN client alice of vtun0')
+  await click('Enable OpenVPN client bob of vtun0')
+  expect(queuedOps()).toEqual([
+    { op: 'set', path: CLIENT('alice', 'disable') },
+    { op: 'delete', path: CLIENT('bob', 'disable') },
+  ])
+})
+
+it.each([
+  ['Disable OpenVPN client alice of vtun0', 'Disable'],
+  ['Enable OpenVPN client bob of vtun0', 'Enable'],
+])('asks before "%s" where that restarts the server for all clients', async (button, action) => {
+  server.use(http.get('/api/system/info', () => HttpResponse.json({ hostname: 'r1', version: '2026.03' })))
+  await openRow(button)
+  await click(button)
+  expect(screen.getByRole('dialog')).toHaveTextContent('interrupts all connected clients of this server')
+  expect(queuedOps()).toEqual([])
+  await confirm(action)
+  expect(queuedOps()).toHaveLength(1)
+})
+
+it('asks before the settings of a client are deleted where that restarts the server', async () => {
+  server.use(http.get('/api/system/info', () => HttpResponse.json({ hostname: 'r1', version: '2026.03' })))
+  await openRow('Delete OpenVPN client bob of vtun0')
+  await click('Delete OpenVPN client bob of vtun0')
+  expect(screen.getByRole('dialog')).toHaveTextContent('interrupts all connected clients of this server')
+  expect(queuedOps()).toEqual([])
+  await confirm('Delete')
+  expect(queuedOps()).toEqual([{ op: 'delete', path: CLIENT('bob') }])
+})
+
+it('does not ask to enable a client again that was only disabled in the queue', async () => {
+  server.use(http.get('/api/system/info', () => HttpResponse.json({ hostname: 'r1', version: '2026.03' })))
+  await openRow('Disable OpenVPN client alice of vtun0')
+  await click('Disable OpenVPN client alice of vtun0')
+  await confirm('Disable')
+  await click('Enable OpenVPN client alice of vtun0')
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(queuedOps()).toEqual([
+    { op: 'set', path: CLIENT('alice', 'disable') },
+    { op: 'delete', path: CLIENT('alice', 'disable') },
+  ])
+})
+
+it('warns in the drawer of a client where its settings interrupt all clients', async () => {
+  server.use(http.get('/api/system/info', () => HttpResponse.json({ hostname: 'r1', version: '2026.03' })))
+  await openRow('Edit OpenVPN client alice of vtun0')
+  await click('Edit OpenVPN client alice of vtun0')
+  expect(await screen.findByText(/interrupts all connected clients of this server/)).toBeInTheDocument()
+})
+
+it('asks before the own client is disabled, and before an interface that accepts routes is enabled', async () => {
+  const config = structuredClone(CONFIG)
+  Object.assign(config.interfaces.openvpn.vtun2, { disable: {} })
+  server.use(
+    http.get('/api/config/tree', ({ request }) => {
+      const path = new URL(request.url).searchParams.get('path')
+      return HttpResponse.json({ data: path ? (get(config, path.split('/')) ?? {}) : config })
+    }),
+    // jsdom's address is localhost.
+    http.get('/api/interfaces', () =>
+      HttpResponse.json({ interfaces: [{ ...live('vtun0', 'unknown'), addresses: [{ address: 'localhost', scope: 'global' }] }] }),
+    ),
+  )
+  renderWithProviders(<OpenvpnPage />)
+  await cell('vtun0')
+  const disable = await screen.findByRole('button', { name: 'Disable OpenVPN client alice of vtun0' })
+  await waitFor(() => expect(disable).not.toHaveAttribute('aria-disabled', 'true'))
+  await userEvent.click(disable)
+  expect(screen.getByRole('dialog')).toHaveTextContent('If this client is your own device, you can lose access.')
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+
+  await click('Enable OpenVPN interface vtun2')
+  expect(screen.getByRole('dialog')).toHaveTextContent('This can change the default route of the router.')
+  expect(queuedOps()).toEqual([])
+  await confirm('Enable')
+  expect(queuedOps()).toEqual([{ op: 'delete', path: VTUN('vtun2', 'disable') }])
+})
+
+it.each([
+  ['outside of a bridge', false],
+  ['in a bridge', true],
+])('needs a network for the clients only outside of a bridge: %s', async (_, inBridge) => {
+  const config = structuredClone(CONFIG)
+  if (inBridge) Object.assign(config.interfaces, { bridge: { br0: { member: { interface: { vtun0: {} } } } } })
+  server.use(
+    http.get('/api/config/tree', ({ request }) => {
+      const path = new URL(request.url).searchParams.get('path')
+      return HttpResponse.json({ data: path ? (get(config, path.split('/')) ?? {}) : config })
+    }),
+  )
+  renderWithProviders(<OpenvpnPage />)
+  await cell('vtun0')
+  await click('Edit OpenVPN interface vtun0')
+  // The star is in the label.
+  const label = screen.getByText(/^Network for the clients/).closest('label')!
+  expect(label.textContent?.includes('*')).toBe(!inBridge)
+})
+
+it('has one yellow line in the drawer of a client if it is not known which interface carries the connection', async () => {
+  server.use(
+    http.get('/api/system/info', () => HttpResponse.json({ hostname: 'r1', version: '2026.11' })),
+    http.get('/api/access-addresses', () =>
+      HttpResponse.json({ client: '203.0.113.9', clientRoute: '', clientGateways: [], gateways: [], incomplete: false }),
+    ),
+  )
+  await openRow('Edit OpenVPN client alice of vtun0')
+  await click('Edit OpenVPN client alice of vtun0')
+  expect(await screen.findByRole('note')).toHaveTextContent("can't tell which interface you are connected through")
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })

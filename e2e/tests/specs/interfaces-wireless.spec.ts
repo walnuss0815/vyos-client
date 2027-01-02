@@ -7,6 +7,7 @@ import { expect, test } from './fixtures'
 import {
   addToList,
   choiceField,
+  clickAndConfirm,
   commitPendingChanges,
   configValue,
   login,
@@ -134,7 +135,7 @@ test('connects a client to an access point, and changes and deletes both', async
     await page.getByRole('button', { name: 'Commit', exact: true }).click()
     await expect(page.getByText(/The router has no Wi-Fi card|PHY "phy0" does not exist/)).toBeVisible({ timeout: 30_000 })
     await page.reload()
-    await page.getByRole('button', { name: 'Delete Wi-Fi network wlan0' }).click()
+    await clickAndConfirm(page, 'Delete Wi-Fi network wlan0')
 
     await scheduleModprobe('mac80211_hwsim radios=2')
     await expect(async () => {
@@ -215,10 +216,10 @@ test('connects a client to an access point, and changes and deletes both', async
   })
 
   await page.goto('/interfaces/bridge')
-  await page.getByRole('button', { name: 'Delete bridge br77' }).click()
+  await clickAndConfirm(page, 'Delete bridge br77')
   await openTab(page, 'Interfaces', 'Wi-Fi')
-  await page.getByRole('button', { name: 'Delete Wi-Fi network wlan0' }).click()
-  await page.getByRole('button', { name: 'Delete Wi-Fi network wlan1' }).click()
+  await clickAndConfirm(page, 'Delete Wi-Fi network wlan0')
+  await clickAndConfirm(page, 'Delete Wi-Fi network wlan1')
   await choiceField(country, 'Country').selectOption('Not set')
   await queueSettings(country)
   await commitPendingChanges(page)
@@ -308,13 +309,13 @@ test('connects to an SSTP server, and commits a mobile connection and 802.1X', a
   if (canSaveWwan) {
     await openTab(page, 'Interfaces', 'Mobile')
     await expect(tableRow(page, 'wwan7')).toContainText(/Disabled.*internet/)
-    await page.getByRole('button', { name: 'Delete mobile connection wwan7' }).click()
+    await clickAndConfirm(page, 'Delete mobile connection wwan7')
   }
   await commitPendingChanges(page)
   expect(await configValue('interfaces', 'ethernet', 'eth1', 'eapol', 'certificate')).toBeUndefined()
 
   await waitForState(page, '/interfaces/sstpc', () => expect(tableRow(page, 'sstpc7')).toContainText('Not connected', { timeout: 8_000 }))
-  await page.getByRole('button', { name: 'Delete SSTP connection sstpc7' }).click()
+  await clickAndConfirm(page, 'Delete SSTP connection sstpc7')
   await commitPendingChanges(page)
   await expect(page.getByText('No SSTP connections yet.')).toBeVisible()
 })

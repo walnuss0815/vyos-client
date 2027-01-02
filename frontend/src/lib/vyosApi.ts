@@ -583,6 +583,10 @@ export interface AccessAddresses {
   clientGateways: string[]
   /** The IPv4 gateways of the default route. */
   gateways: string[]
+  /** The interface of the route to the client, only if the backend is certain of it. */
+  clientInterface?: string
+  /** Whether a proxy has touched the request: then `client` is the proxy. */
+  proxied?: boolean
   /** Whether the router didn't tell a part of it. */
   incomplete: boolean
 }
