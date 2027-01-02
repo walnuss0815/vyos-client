@@ -19,3 +19,8 @@ it('shows the label of a locked value as text that can only be read', () => {
   expect(field).toHaveValue('First')
   expect(field).toHaveAttribute('readonly')
 })
+
+it('has no empty option if there always is a value', () => {
+  renderWithProviders(<SelectField label="Family" options={['a', 'b']} value="a" onChange={() => {}} />)
+  expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['a', 'b'])
+})

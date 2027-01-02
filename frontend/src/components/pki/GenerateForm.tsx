@@ -1,4 +1,4 @@
-import { Alert, Combobox, Group, NativeSelect, SimpleGrid, Stack } from '@mantine/core'
+import { Alert, NativeSelect, SimpleGrid, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { usePKIExpiry } from '../../hooks/usePKIExpiry'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
@@ -9,9 +9,9 @@ import type { Queued } from '../../lib/queuedRows'
 import { generateCertificate, type PKICertificateKind, type PKIKeyType } from '../../lib/vyosApi'
 import { queueChanges, usePendingChangesStore } from '../../store/pendingChanges'
 import FormDrawer from '../FormDrawer'
-import InfoTooltip from '../InfoTooltip'
 import ListField from '../ListField'
 import LoadError from '../LoadError'
+import SelectField from '../SelectField'
 import TextField from '../TextField'
 
 interface GenerateFormProps {
@@ -99,24 +99,13 @@ export default function GenerateForm({ target, entries, onClose }: GenerateFormP
             hint="What it is called on the router."
           />
           {!isCA && (
-            <NativeSelect
+            <SelectField
               label="For"
               value={values.kind}
-              onChange={(e) => update({ kind: e.target.value as PKICertificateKind })}
-              data={[
-                { value: 'server', label: 'Server' },
-                { value: 'client', label: 'Client' },
-              ]}
-              rightSectionWidth={48}
-              rightSection={
-                <Group gap={4} wrap="nowrap">
-                  {/* The section lets clicks through to the select below it. */}
-                  <span className="pointer-events-auto flex">
-                    <InfoTooltip text="A server is a website or this router as VPN server. A client signs in with its certificate." />
-                  </span>
-                  <Combobox.Chevron size="xs" />
-                </Group>
-              }
+              onChange={(kind) => update({ kind: kind as PKICertificateKind })}
+              options={['server', 'client']}
+              labels={{ server: 'Server', client: 'Client' }}
+              hint="A server is a website or this router as VPN server. A client signs in with its certificate."
             />
           )}
           <NativeSelect
@@ -160,15 +149,16 @@ export default function GenerateForm({ target, entries, onClose }: GenerateFormP
               error={values.days.trim() ? numberError(values.days, 1, 36500) : 'Enter a number of days.'}
               hint="How long it is valid, from now on."
             />
-            <NativeSelect
+            <SelectField
               label="Key"
               value={values.keyType}
-              onChange={(e) => update({ keyType: e.target.value as PKIKeyType })}
-              data={[
-                { value: 'ec-p256', label: 'EC P-256' },
-                { value: 'rsa-2048', label: 'RSA 2048, for old devices' },
-                { value: 'rsa-4096', label: 'RSA 4096, slow to create' },
-              ]}
+              onChange={(keyType) => update({ keyType: keyType as PKIKeyType })}
+              options={['ec-p256', 'rsa-2048', 'rsa-4096']}
+              labels={{
+                'ec-p256': 'EC P-256',
+                'rsa-2048': 'RSA 2048, for old devices',
+                'rsa-4096': 'RSA 4096, slow to create',
+              }}
             />
           </SimpleGrid>
           {warnings.map((warning) => (
