@@ -39,11 +39,20 @@ func writeError(w http.ResponseWriter, status int, msg string) {
 // shouldn't rely on as its only defense.
 const maxRequestBodyBytes = 2 << 20 // 2 MiB
 
+// maxLoginBodyBytes is for the only body that anybody can send without a
+// session. Many at once must not use up the memory of the container. The longest
+// user name and password fit, even if JSON escapes each character.
+const maxLoginBodyBytes = 4 << 10
+
 // decodeJSON reads and decodes a JSON request body, rejecting unknown
 // fields to catch client/server contract drift early, and capping the
 // body size at maxRequestBodyBytes.
 func decodeJSON(w http.ResponseWriter, r *http.Request, v any) error {
-	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodyBytes)
+	return decodeJSONUpTo(maxRequestBodyBytes, w, r, v)
+}
+
+func decodeJSONUpTo(maxBytes int64, w http.ResponseWriter, r *http.Request, v any) error {
+	r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	return dec.Decode(v)

@@ -3536,3 +3536,26 @@ func TestQosCakeStatus(t *testing.T) {
 		t.Errorf("status = %d, want 400", bad.StatusCode)
 	}
 }
+
+// Nobody has to sign in to send one, so the app must not keep a large one.
+func TestLogin_RefusesLargeBodies(t *testing.T) {
+	e := newTestEnv(t)
+	login := func(username, password string) int {
+		resp := e.doJSON(t, http.MethodPost, "/api/auth/login", map[string]string{"username": username, "password": password})
+		defer func() { _ = resp.Body.Close() }()
+		// Or an answer of a later check would look the same.
+		var body struct{ Error string }
+		_ = json.NewDecoder(resp.Body).Decode(&body)
+		if resp.StatusCode == http.StatusBadRequest && body.Error == "malformed request" {
+			return 0
+		}
+		return resp.StatusCode
+	}
+	if got := login(strings.Repeat("a", 5<<10), "x"); got != 0 {
+		t.Errorf("login with 5 KiB = %d, want it refused unread", got)
+	}
+	// The longest that is allowed, with characters that JSON writes as 6 bytes.
+	if got := login(strings.Repeat("\x01", 256), strings.Repeat("\x01", 128)); got != http.StatusUnauthorized {
+		t.Errorf("login with the longest name and password = %d, want 401", got)
+	}
+}
