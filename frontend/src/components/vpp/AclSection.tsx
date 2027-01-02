@@ -1,7 +1,6 @@
 import { Button } from '@mantine/core'
 import { useState, type ComponentType } from 'react'
-import { useConnectionKnown } from '../../hooks/useConnectionKnown'
-import { useConnectionWarnings } from '../../hooks/useConnectionWarnings'
+import { UNKNOWN_CONNECTION, useConnectionWarnings } from '../../hooks/useConnectionWarnings'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useVpp } from '../../hooks/useVpp'
 import { descriptionError } from '../../lib/fieldChecks'
@@ -40,8 +39,7 @@ export default function AclSection<R extends { action: string; description: stri
   usersOf,
 }: AclSectionProps<R>) {
   const { rows } = useVpp()
-  const { connection } = useConnectionWarnings(useQueuedConfig('interfaces').data?.data)
-  const isConnectionKnown = useConnectionKnown()
+  const { connection, unknown, loading } = useConnectionWarnings(useQueuedConfig('interfaces').data?.data)
   const [aclForm, setAclForm] = useState<{ acl?: Acl }>()
   const [ruleForm, setRuleForm] = useState<{ acl: string; rule?: R & RuleId }>()
 
@@ -62,9 +60,11 @@ export default function AclSection<R extends { action: string; description: stri
   /** What a rule of the ACL can cut off. */
   function lockout(acl: string) {
     const own = usersOf(acl).map(connection).find(Boolean)
-    // Without a known connection, any interface of the ACL can be the one.
-    const reason = own ?? (!isConnectionKnown && usersOf(acl).length > 0 ? `You may be connected to this app through ${users(acl)}.` : undefined)
-    return reason && `${reason} If no other rule permits your connection, you lose access. Use Safe apply.`
+    if (own) return `${own} If no other rule permits your connection, you lose access. Use Safe apply.`
+    const possible = usersOf(acl).filter(unknown)
+    if (possible.length === 0) return
+    const names = new Intl.ListFormat('en', { type: 'disjunction' }).format(possible)
+    return `${UNKNOWN_CONNECTION} If it is ${names}, and no other rule permits your connection, you lose access. Use Safe apply.`
   }
 
   const addButton = <Button onClick={() => setAclForm({})}>Add {noun}</Button>
@@ -124,6 +124,7 @@ export default function AclSection<R extends { action: string; description: stri
                     path={aclRulePath(type, rule)}
                     target={target}
                     warning={rule.action === 'deny' ? undefined : lockout(acl.name)}
+                    disabled={loading}
                   />
                 </>
               )

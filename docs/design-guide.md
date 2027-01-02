@@ -177,7 +177,7 @@ sources, then the list of servers, then "Settings".
 
 **Warnings**
 
-- A warning is visible only for lockout, data loss and security.
+- What may be visible is under [Text](#text). Everything else goes behind (i).
 - Use red when what was entered, or the button that was clicked, can cost the
   user access or data. Use yellow for the rest, also for a warning that is
   always there.
@@ -192,7 +192,7 @@ sources, then the list of servers, then "Settings".
   Deleting an entry that is still in use may ask first, because the commit
   would fail.
 - Ask before what can't be undone, what interrupts connections, and what can
-  lock the user out. Example: "Reboot", "Rollback", deleting an image, or
+  lock the user out. Example: "Reboot", "Roll back", deleting an image, or
   deleting the address that this app uses to reach the router. "Ping" or
   "Check for updates" need no question.
 - Restoring a backup and replacing the whole configuration ask with a checkbox
@@ -208,8 +208,9 @@ sources, then the list of servers, then "Settings".
 
 - Every form has "Queue changes". Nothing is written to the router until the
   commit.
-- A click on a checkbox or switch in a form queues nothing. Only the delete button of a
-  table row queues at once, with an undo.
+- A click on a checkbox or switch in a form queues nothing. The buttons of a
+  table row to delete, disable and enable queue at once, and so do "Pause" and
+  "Resume" of a service.
 - A row that a queued change affects has a badge: "New", "Changed" or "To
   be deleted". The name of a row to be deleted is struck through.
 - Switching a service off pauses it and keeps its settings. Removing it is

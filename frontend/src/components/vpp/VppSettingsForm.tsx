@@ -1,6 +1,6 @@
 import { Alert, Anchor, List, SimpleGrid, Stack } from '@mantine/core'
 import { Link } from 'react-router-dom'
-import { useConnectionWarnings } from '../../hooks/useConnectionWarnings'
+import { UNKNOWN_CONNECTION, useConnectionWarnings } from '../../hooks/useConnectionWarnings'
 import { useInterfaceNames } from '../../hooks/useInterfaceNames'
 import { useKernelRules } from '../../hooks/useKernelRules'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
@@ -50,7 +50,7 @@ interface VppSettingsFormProps {
 export default function VppSettingsForm({ vpp: { settings, trees, cards }, onClose }: VppSettingsFormProps) {
   const ports = useInterfaceNames().filter(isEthernetInterface)
   const onRouter = useQueuedConfig('interfaces').data?.data
-  const { connection } = useConnectionWarnings(onRouter)
+  const { connection, unknown } = useConnectionWarnings(onRouter)
   const kernelRules = useKernelRules()
   const { committed } = settings
 
@@ -76,9 +76,9 @@ export default function VppSettingsForm({ vpp: { settings, trees, cards }, onClo
         const missing = missingResources(needs, parseSystemOptions(trees.system))
         const names = values.cards.map(({ name }) => name.trim())
         const changed = vppSettingsToOps(settings, values).length > 0
-        const own = [...new Set([...names, ...committed.cards.map(({ name }) => name)])].flatMap(
-          (name) => (name && connection(name)) || [],
-        )
+        const affected = [...names, ...committed.cards.map(({ name }) => name)].filter(Boolean)
+        const own = affected.map(connection).find(Boolean)
+        const reason = own ? `${own} It` : affected.some(unknown) && `${UNKNOWN_CONNECTION} If it is a card of VPP, it`
         const removed = cards.filter((name) => !names.includes(name)).filter((name) => usesInVpp(name).length > 0)
 
         function nameError({ name }: VppCard) {
@@ -98,9 +98,9 @@ export default function VppSettingsForm({ vpp: { settings, trees, cards }, onClo
                 Every change restarts VPP. Its cards pass no traffic for about 15 seconds.
               </Alert>
             )}
-            {changed && own.length > 0 && (
+            {changed && reason && (
               <Alert color="red" title="You can lose access">
-                {own[0]} It stops for about 15 seconds while VPP starts, and for good if VPP can&apos;t use the card. Use
+                {reason} stops for about 15 seconds while VPP starts, and for good if VPP can&apos;t use the card. Use
                 Safe apply, and have a monitor or the console of the virtual machine at hand.
               </Alert>
             )}

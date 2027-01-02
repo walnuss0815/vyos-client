@@ -1,3 +1,4 @@
+import { addressBar } from './addressBar'
 import { entryOps, fieldOps, readFields, type FieldPaths, type Secret } from './configOps'
 import { asString, child, isRecord } from './configTree'
 import { ipv6ToInt } from './ipv6'
@@ -268,12 +269,12 @@ export function vrrpSyncGroupToOps(
 
 // --- access to this app ---------------------------------------------------
 
-export type AccessThrough = 'yes' | 'maybe' | 'no'
+/** 'tunnel' is a loopback address in the address bar: see TUNNEL_NOTE. */
+export type AccessThrough = 'yes' | 'maybe' | 'tunnel' | 'no'
 
-const isIpAddress = (host: string) => /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(':')
-
-/** The address bar of a tunnel or of the router itself, which no virtual address of the router carries. */
-const isLoopback = (host: string) => host === 'localhost' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host) || ipv6ToInt(host) === 1n
+/** The other end of a tunnel can be a virtual address. That is rare, so it is a note and no question. */
+export const TUNNEL_NOTE =
+  'If you reach this app through a tunnel to a virtual address, you can lose access. Use Safe apply for the commit.'
 
 const sameAddress = (a: string, b: string) => a === b || (ipv6ToInt(a) !== undefined && ipv6ToInt(a) === ipv6ToInt(b))
 
@@ -287,10 +288,10 @@ export function accessThrough(
     .map(({ address }) => address.split('/')[0].trim())
     .filter(Boolean)
   if (group.disabled || addresses.length === 0) return 'no'
-  const bare = host.replace(/^\[|\]$/g, '')
-  if (isLoopback(bare)) return 'no'
-  if (!isIpAddress(bare)) return 'maybe'
-  return addresses.some((address) => sameAddress(address, bare)) ? 'yes' : 'no'
+  const bar = addressBar(host)
+  if (bar.kind === 'name') return 'maybe'
+  if (bar.kind === 'tunnel') return 'tunnel'
+  return addresses.some((address) => sameAddress(address, bar.address)) ? 'yes' : 'no'
 }
 
 /** What to say before groups stop that the user may reach this app through. */

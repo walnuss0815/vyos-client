@@ -42,7 +42,7 @@ export const fixedArpToOps = (before: FixedArpEntry | undefined, after: FixedArp
  * browser finds this app. */
 export function arpWarning(
   address: string,
-  { client, clientGateways, gateways, host, incomplete }: Omit<AccessAddresses, 'clientRoute'> & { host: string },
+  { client, clientGateways, gateways, host, incomplete }: Pick<AccessAddresses, 'client' | 'clientGateways' | 'gateways' | 'incomplete'> & { host: string },
 ): string | undefined {
   const wanted = address.trim()
   if (!wanted) return
@@ -59,7 +59,7 @@ export function arpWarning(
     return 'The router reaches your own device through this address. With a wrong MAC address, you lose access to this app. Use Safe apply for the commit.'
   }
   if (incomplete && !ipAddressError(wanted, 'IPv4')) {
-    return "Failed to check whether your access depends on this address. If it is your own device or a gateway, a wrong MAC address cuts off the access to this app. Use Safe apply for the commit."
+    return 'It is not known whether your access depends on this address. If it is your own device or a gateway, a wrong MAC address cuts off the access to this app. Use Safe apply for the commit.'
   }
 }
 

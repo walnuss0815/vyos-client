@@ -49,7 +49,7 @@ it('warns about the addresses that must stay reachable', () => {
   expect(arpWarning('192.0.2.8', access)).toMatch(/This app runs at/)
   expect(arpWarning('192.0.2.9', access)).toMatch(/reaches your own device through this address/)
   expect(arpWarning('192.0.2.51', access)).toBeUndefined()
-  expect(arpWarning('192.0.2.51', { ...access, incomplete: true })).toMatch(/Failed to check/)
+  expect(arpWarning('192.0.2.51', { ...access, incomplete: true })).toMatch(/not known whether your access/)
   expect(arpWarning('192.0.2.', { ...access, incomplete: true })).toBeUndefined()
   expect(arpWarning('', { ...access, client: '' })).toBeUndefined()
 })

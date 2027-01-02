@@ -3,6 +3,7 @@ import { expect, test } from './fixtures'
 import {
   addToList,
   choiceField,
+  clickAndConfirm,
   commitPendingChanges,
   configValue,
   login,
@@ -124,13 +125,13 @@ test('changes to the second line, and creates, changes and deletes routes of a V
   await addToList(drawer, 'Addresses to check', '198.18.2.1')
   await queueDrawer(drawer)
   await page.getByRole('link', { name: 'Static Routes' }).click()
-  await page.getByRole('button', { name: 'Delete static route 203.0.113.1/32 in VRF e2efo' }).click()
-  await page.getByRole('button', { name: 'Delete static route 2001:db8:71::/48 in VRF e2efo' }).click()
+  await clickAndConfirm(page, 'Delete static route 203.0.113.1/32 in VRF e2efo')
+  await clickAndConfirm(page, 'Delete static route 2001:db8:71::/48 in VRF e2efo')
   await page.getByRole('link', { name: 'Failover' }).click()
   // The choice of the last page would cancel the way to this one.
   await expect(page.getByRole('button', { name: 'Edit failover route 0.0.0.0/0 in VRF e2efo' })).toBeVisible()
   await choiceField(page, 'VRF').selectOption('')
-  await page.getByRole('button', { name: 'Delete failover route 198.51.100.0/24' }).click()
+  await clickAndConfirm(page, 'Delete failover route 198.51.100.0/24')
   await commitPendingChanges(page)
 
   await expectGateways(page, /^0\.0\.0\.0\/0Default routeIn use198\.18\.2\.1 on veth73, ARP 198\.18\.2\.1no default route/)

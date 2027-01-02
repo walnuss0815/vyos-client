@@ -94,6 +94,19 @@ describe('DhcpNetworksPage', () => {
     expect(queuedOps()).toEqual([{ op: 'set', path: [...network('LAN'), 'disable'] }])
   })
 
+  it.each([
+    ['a proxy', '172.20.0.2', true],
+    ['a tunnel', '127.0.0.1', false],
+  ])('asks in general if the user is connected through %s', async (_, client, proxied) => {
+    loadClient(client, { proxied })
+    renderWithProviders(<DhcpNetworksPage />)
+    await screen.findByText('1 of 10 leased (10%)')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Delete DHCP network LAN' })).not.toHaveAttribute('aria-disabled'))
+    await click('Delete DHCP network LAN')
+    expect(screen.getByRole('dialog')).toHaveTextContent("The router couldn't tell where your own device is")
+    expect(queuedOps()).toEqual([])
+  })
+
   it('keeps the question open while the address of the own device fails again', async () => {
     let requests = 0
     server.use(

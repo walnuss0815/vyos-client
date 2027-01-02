@@ -31,7 +31,6 @@ const NODES = [['access-list'], ['prefix-list']]
 
 const blankFilter = (): RouteFilter => ({ accessIn: '', accessOut: '', prefixIn: '', prefixOut: '' })
 export const blankInterfaceFilter = (): InterfaceFilter => ({ ...blankFilter(), interface: '' })
-export const blankRouteFilters = (): RouteFilters => ({ ...blankFilter(), interfaces: [] })
 
 export const isFiltered = ({ interfaces, ...filter }: RouteFilters) =>
   interfaces.length > 0 || Object.values(filter).some(Boolean)

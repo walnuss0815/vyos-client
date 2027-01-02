@@ -204,7 +204,7 @@ Two actions are offered on that persistent message:
   regardless of which endpoint started it.
 
 `PowerPage.tsx`'s System > Power tab also has standalone "Save now" and
-"Rollback" buttons, independent of `committedChanges` entirely — since
+"Roll back" buttons, independent of `committedChanges` entirely — since
 that list can only ever reflect what this app itself tracked, these
 exist so an operator can still act proactively regardless of what this
 app does or doesn't know about (e.g. a commit made via the CLI).
@@ -1735,9 +1735,14 @@ Checked on the oldest supported release, the newest Stream release and rolling:
 the request comes from, and the network and gateways of the route to it (`show ip route
 <address>`). The form of a fixed ARP entry warns about these addresses, because a wrong
 entry cuts them off. The pages of static and failover routes warn if a route is the one
-to the user's device, or a more specific one. Behind a reverse proxy or NAT, the address
-isn't that of the user's device, and there is no such warning. If VyOS doesn't answer, the
-response still has the address, and is `incomplete`.
+to the user's device, or a more specific one. DHCP servers warn if they serve that device. If
+VyOS doesn't answer, the response still has the address, and is `incomplete`.
+
+Behind a reverse proxy or a tunnel, the address isn't that of the user's device.
+`useAccessAddresses` then treats the device as unknown, which it sees by `proxied` or a loopback
+address, and all these pages ask in general terms. The same holds for a route in a VRF or another
+table that could contain the device, unless `clientInterface` is certain. Without it, the route
+that leads to the device in the default VRF gets the general text too. A proxy that adds no header, or NAT, can't be seen: the address then counts as the user's device.
 
 The response also has `proxied`, which is true if the request has an `X-Forwarded-For`, `Forwarded`
 or `Via` header. Only that the header is there counts, not what it says. And it has

@@ -230,9 +230,12 @@ describe('access through a group', () => {
     expect(accessThrough({ disabled: false, addresses: [], excludedAddresses: [] }, 'router.example.net')).toBe('no')
   })
 
-  it('never asks for a tunnel or the router itself', () => {
+  it('never asks for a tunnel, but knows it for a note', () => {
     for (const host of ['localhost', '127.0.0.1', '127.1.2.3', '[::1]', '[0:0:0:0:0:0:0:1]']) {
-      expect(accessThrough(group('192.0.2.254/24'), host)).toBe('no')
+      const through = accessThrough(group('192.0.2.254/24'), host)
+      expect(through).toBe('tunnel')
+      expect(accessLoss([['A', through]])).toBe('')
+      expect(accessThrough(group('192.0.2.254/24', true), host)).toBe('no')
     }
   })
 

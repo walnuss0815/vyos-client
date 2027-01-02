@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { applyChanges } from '../lib/queuedRows'
+import { isFirstTry } from '../lib/queryState'
 import { getConfigTree } from '../lib/vyosApi'
 import { usePendingChangesStore } from '../store/pendingChanges'
 
@@ -12,7 +13,8 @@ const MAX_NAMED = 5
  * general. `loading` is only the first try: a new one after a failure would
  * close a question that is open. */
 export function useUsesWarning() {
-  const { data, errorUpdateCount } = useQuery({ queryKey: ['config-tree'], queryFn: () => getConfigTree() })
+  const query = useQuery({ queryKey: ['config-tree'], queryFn: () => getConfigTree() })
+  const { data } = query
   const changes = usePendingChangesStore((s) => s.changes)
   const config = useMemo(() => applyChanges(data?.data, changes), [data, changes])
 
@@ -27,5 +29,5 @@ export function useUsesWarning() {
     return `Still used by ${new Intl.ListFormat('en').format(named)}. Change that too: it stops working, and VyOS can reject the commit or later ones.`
   }
 
-  return { warning, loading: data === undefined && errorUpdateCount === 0 }
+  return { warning, loading: isFirstTry(query) }
 }

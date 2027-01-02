@@ -132,6 +132,16 @@ describe('a rule of the other family than the address of the app', () => {
   })
 })
 
+describe('a tunnel in the address bar', () => {
+  it.each(['localhost', '127.0.0.1', '[::1]'])('counts as any address of both families: %s', (hostname) => {
+    const app = { hostname, port: '8443' }
+    const rule = { protocol: 'tcp', destination: { address: '192.0.2.1', port: '8443' }, translationAddress: '192.168.1.10' }
+    expect(warnings('destination', rule, app)).toHaveLength(1)
+    const rule66 = { ...rule, destination: { address: '2001:db8::1', port: '8443' }, translationAddress: 'fd00::10' }
+    expect(warnings('destination66', rule66, app)).toHaveLength(1)
+  })
+})
+
 describe('load balancing', () => {
   const rule = { interfaceName: 'eth0', backends: [{ address: '203.0.113.5', weight: '100' }] }
 

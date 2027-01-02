@@ -1,4 +1,5 @@
-import { ipv4ToInt, isInIpv4Network, isIpv4InRange } from './ipv4'
+import { addressBar } from './addressBar'
+import { isInIpv4Network, isIpv4InRange } from './ipv4'
 import { isInIpv6Network } from './ipv6'
 import { natKind } from './natParse'
 import { ruleToFormValues, type NATRuleFormValues } from './natRuleForm'
@@ -61,13 +62,14 @@ export function carriesApp(kind: NATRuleKind, values: NATRuleFormValues, locatio
   )
 }
 
-/** Whether the external address of a static rule is the one that the user reached this app with. A name in the
- * address bar can be any of them. */
+/** Whether the external address of a static rule is the one that the user reached this app with. With a name
+ * or a tunnel, it can be any of them. */
 export function staticCarriesApp(destinationAddress: string | undefined, location: Pick<Location, 'hostname'>) {
-  const host = location.hostname.replace(/^\[|\]$/g, '')
-  if (host.includes(':')) return false
+  const bar = addressBar(location.hostname)
+  if (bar.kind !== 'address') return true
+  if (bar.address.includes(':')) return false
   const address = destinationAddress?.trim()
-  return ipv4ToInt(host) === undefined || !address || address === host
+  return !address || address === bar.address
 }
 
 /** For what ends or changes a rule that carries the app, such as "delete". */
@@ -106,7 +108,8 @@ function balanceWarning(values: NATRuleFormValues, isOld: boolean) {
   }
 }
 
-/** The port of this app in the browser. */
+/** The port of this app in the browser.
+ * shortcut: a tunnel can use another port on the router, ask about all ports if that locks somebody out. */
 export const appPort = ({ port }: Pick<Location, 'port'>) => Number(port || 443)
 
 /** Whether a destination rule can match the connection to this app. Groups
@@ -119,12 +122,13 @@ function canCatchApp(
   if (!['', 'all', 'tcp', 'tcp_udp', '6'].includes(protocol.trim())) return false
   if (destination.port.trim() && !matchesPort(destination.port.trim(), appPort(location))) return false
 
-  const host = location.hostname.replace(/^\[|\]$/g, '')
+  const bar = addressBar(location.hostname)
+  if (bar.kind !== 'address') return true
+  const host = bar.address
   const address = destination.address.trim()
-  const [isIpv4Host, isIpv6Host] = [ipv4ToInt(host) !== undefined, host.includes(':')]
   // A user who is connected over IPv4 isn't affected by the NAT of IPv6, and the other way around.
-  if ((isIpv6 && isIpv4Host) || (!isIpv6 && isIpv6Host)) return false
-  if (!address || !(isIpv4Host || isIpv6Host)) return true
+  if (isIpv6 !== host.includes(':')) return false
+  if (!address) return true
   const isInNetwork = isIpv6 ? isInIpv6Network : isInIpv4Network
   const [start, end] = address.replace(/^!/, '').split('-')
   const network = start.includes('/') ? start : `${start}/${isIpv6 ? 128 : 32}`

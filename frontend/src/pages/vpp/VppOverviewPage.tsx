@@ -5,7 +5,7 @@ import ServiceSwitch from '../../components/ServiceSwitch'
 import StatusPanel from '../../components/StatusPanel'
 import FirewallBlind from '../../components/vpp/FirewallBlind'
 import VppSettingsForm from '../../components/vpp/VppSettingsForm'
-import { useConnectionWarnings } from '../../hooks/useConnectionWarnings'
+import { UNKNOWN_CONNECTION, useConnectionWarnings } from '../../hooks/useConnectionWarnings'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useVpp, useVppStatus } from '../../hooks/useVpp'
 import { compareNames } from '../../lib/sortable'
@@ -30,8 +30,9 @@ export default function VppOverviewPage() {
   const { settings } = vpp
   const { committed } = settings
   const status = useVppStatus()
-  const { connection } = useConnectionWarnings(useQueuedConfig('interfaces').data?.data)
+  const { connection, unknown, loading } = useConnectionWarnings(useQueuedConfig('interfaces').data?.data)
   const own = committed.cards.map(({ name }) => connection(name)).find(Boolean)
+  const isUnknown = !own && committed.cards.some(({ name }) => unknown(name))
 
   // Only while VPP runs, or VyOS reports a problem with it.
   const state = (committed.enabled || status.data?.problem) && (
@@ -62,9 +63,11 @@ export default function VppOverviewPage() {
         name={VPP}
         path={vppPath()}
         service={settings}
+        locked={loading}
         start={(onClose) => <VppSettingsForm vpp={vpp} onClose={onClose} />}
         warning={[
           own && `${own} It stops for a moment.`,
+          isUnknown && `${UNKNOWN_CONNECTION} If it is a card of VPP, you lose access for a moment.`,
           'The NAT and the ACLs of VPP go with it. Its cards return to Linux, where only the firewall and NAT of the router protect them.',
         ]
           .filter(Boolean)

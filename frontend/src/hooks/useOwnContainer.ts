@@ -1,3 +1,4 @@
+import { isFirstTry } from '../lib/queryState'
 import { useSelfUpgrade } from './useSelfUpgrade'
 
 const LOSS = 'After the commit, you can no longer reach the app, and need the command line of VyOS to bring it back.'
@@ -9,14 +10,13 @@ const SHARED =
  * knows its name from SELF_UPGRADE_CONTAINER_NAME. The warnings are the same wherever
  * a container is deleted, disabled or enabled, and a name that is unknown asks with a general text. */
 export function useOwnContainer() {
-  const { data, isPending, errorUpdateCount } = useSelfUpgrade()
-  const ownName = data?.containerName || undefined
+  const status = useSelfUpgrade()
+  const ownName = status.data?.containerName || undefined
 
   return {
     ownName,
-    /** Whether the name is still unknown, so that the warnings can't be right yet. Without
-     * data, a failed query is pending again with each new try: only the first one counts. */
-    loading: isPending && errorUpdateCount === 0,
+    /** Whether the name is still unknown, so that the warnings can't be right yet. */
+    loading: isFirstTry(status),
     /** The warning for deleting or disabling a container, if it needs one. */
     lossWarning(name: string): string | undefined {
       if (!ownName) return `If this is the container that this app runs in, you lose access to it. ${LOSS}`

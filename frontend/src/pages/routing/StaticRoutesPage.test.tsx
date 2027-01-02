@@ -5,6 +5,7 @@ import { Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { describeEntry } from '../../lib/describeChanges'
 import { usePendingChangesStore } from '../../store/pendingChanges'
+import { loadClient } from '../../test/client'
 import { server } from '../../test/mocks/server'
 import { fill, renderWithProviders, routerHas } from '../../test/testUtils'
 import StaticRoutesPage from './StaticRoutesPage'
@@ -236,7 +237,7 @@ describe('StaticRoutesPage', () => {
   it('warns about the route to the own device, but not about the same one in another table', async () => {
     server.use(
       http.get('/api/access-addresses', () =>
-        HttpResponse.json({ client: '10.9.0.7', clientRoute: '10.9.0.0/16', clientGateways: [], gateways: [], incomplete: false }),
+        HttpResponse.json({ client: '10.9.0.7', clientRoute: '10.9.0.0/16', clientInterface: 'eth0', clientGateways: [], gateways: [], incomplete: false }),
       ),
     )
     await openForm('Edit static route 10.9.0.0/16')
@@ -256,6 +257,32 @@ describe('StaticRoutesPage', () => {
     await click('Cancel')
     await click('Delete static route 10.10.0.0/16')
     expect(await screen.findByText(/not known whether the router reaches your own device/)).toBeInTheDocument()
+    expect(queuedOps()).toEqual([])
+  })
+
+  it('asks in general about the route to the own device if the router has VRFs, where it can be too', async () => {
+    loadClient('10.9.0.7', { clientRoute: '10.9.0.0/16' })
+    await openForm('Edit static route 10.9.0.0/16')
+    expect(await screen.findByText(/not known whether the router reaches your own device/)).toBeInTheDocument()
+    expect(screen.queryByText(/leads to your own device/)).not.toBeInTheDocument()
+    await click('Cancel')
+    await click('Delete static route 10.9.0.0/16')
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent(/not known whether the router reaches your own device/)
+    expect(dialog).not.toHaveTextContent(/The router reaches your own device/)
+    await click('Cancel')
+    await click('Delete static route 10.10.0.0/16')
+    expect(queuedOps()).toEqual([{ op: 'delete', path: path('10.10.0.0/16') }])
+  })
+
+  it('asks in general if the user is connected through a proxy, also about the route to that', async () => {
+    loadClient('10.9.0.7', { proxied: true, clientRoute: '10.9.0.0/16' })
+    renderWithProviders(<StaticRoutesPage />)
+    for (const destination of ['10.9.0.0/16', '10.10.0.0/16']) {
+      await userEvent.click((await screen.findAllByRole('button', { name: `Delete static route ${destination}` }))[0])
+      expect(await screen.findByRole('dialog')).toHaveTextContent(/not known whether the router reaches your own device/)
+      await click('Cancel')
+    }
     expect(queuedOps()).toEqual([])
   })
 
@@ -301,7 +328,7 @@ describe('StaticRoutesPage', () => {
     server.use(
       http.get('/api/access-addresses', async () => {
         await loading
-        return HttpResponse.json({ client: '10.9.0.7', clientRoute: '10.9.0.0/16', clientGateways: [], gateways: [], incomplete: false })
+        return HttpResponse.json({ client: '10.9.0.7', clientRoute: '10.9.0.0/16', clientInterface: 'eth0', clientGateways: [], gateways: [], incomplete: false })
       }),
     )
     renderWithProviders(<StaticRoutesPage />)
@@ -318,7 +345,7 @@ describe('StaticRoutesPage', () => {
     const route = { '10.0.0.0/8': over(), '10.20.0.0/16': over(), '10.20.0.0/24': over({ disable: {} }) }
     server.use(
       http.get('/api/access-addresses', () =>
-        HttpResponse.json({ client: '10.20.0.7', clientRoute: '10.20.0.0/16', clientGateways: [], gateways: [], incomplete: false }),
+        HttpResponse.json({ client: '10.20.0.7', clientRoute: '10.20.0.0/16', clientInterface: 'eth0', clientGateways: [], gateways: [], incomplete: false }),
       ),
       http.get('/api/config/tree', ({ request }) =>
         HttpResponse.json({
@@ -373,6 +400,28 @@ describe('StaticRoutesPage', () => {
       expect(await screen.findByText(/default route in VRF red/)).toBeInTheDocument()
       await click('Delete')
       expect(queuedOps()[1]).toEqual({ op: 'delete', path: inVrf('route', '0.0.0.0/0') })
+    })
+
+    it('asks about a route that can lead to the own device, which can be in the VRF', async () => {
+      loadClient('10.1.0.7')
+      const hop = { 'next-hop': { '192.0.2.9': {} } }
+      const protocols = { static: { route: { '10.1.0.0/16': hop, '10.2.0.0/16': hop } } }
+      server.use(
+        http.get('/api/config/tree', ({ request }) => {
+          const path = new URL(request.url).searchParams.get('path')
+          const data = { vrf: { name: { red: { table: '160', protocols } } }, 'vrf,name,red,protocols': protocols }
+          return HttpResponse.json({ data: data[path as keyof typeof data] ?? null })
+        }),
+      )
+      renderWithProviders(<StaticRoutesPage />, { route: '/protocols/static?vrf=red' })
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit static route 10.1.0.0/16 in VRF red' }))
+      expect(await screen.findByText(/not known whether the router reaches your own device/)).toBeInTheDocument()
+      await click('Cancel')
+      await click('Delete static route 10.1.0.0/16 in VRF red')
+      expect(screen.getByRole('dialog')).toHaveTextContent(/not known whether the router reaches your own device/)
+      await click('Cancel')
+      await click('Delete static route 10.2.0.0/16 in VRF red')
+      expect(queuedOps()).toEqual([{ op: 'delete', path: inVrf('route', '10.2.0.0/16') }])
     })
 
     it('deletes the empty node with the last route, and restores both', async () => {

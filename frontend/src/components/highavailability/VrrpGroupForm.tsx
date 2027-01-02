@@ -8,6 +8,7 @@ import {
   accessLoss,
   accessLostByEdit,
   blankVrrpGroup,
+  TUNNEL_NOTE,
   vrrpGroupPath,
   vrrpGroupToOps,
   type VrrpAddress,
@@ -144,8 +145,8 @@ export default function VrrpGroupForm({ group, groups, syncGroups, unchecked, ho
     <FormDrawer
       title={group ? `Edit VRRP group ${name}` : 'Add VRRP group'}
       dirty={group ? ops.length > 0 : name !== '' || values !== initial}
-      danger
-      warning={loss || undefined}
+      danger={!!loss}
+      warning={loss || (lost === 'tunnel' && TUNNEL_NOTE)}
       onSubmit={queue}
       onClose={onClose}
     >

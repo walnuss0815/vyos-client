@@ -41,7 +41,7 @@ import { getRpkiConnections } from '../../lib/vyosApi'
 
 const routeMaps = (
   <Anchor component={Link} to="/policy/route-maps" inherit>
-    Policy › Route Maps
+    Policy &gt; Route Maps
   </Anchor>
 )
 

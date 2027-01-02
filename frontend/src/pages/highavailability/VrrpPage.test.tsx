@@ -179,6 +179,58 @@ describe('VrrpPage', () => {
     })
   })
 
+  it('has a note, but no question, if a tunnel can end at a virtual address', async () => {
+    vi.stubGlobal('location', new URL('https://localhost/high-availability/vrrp'))
+    const note = /through a tunnel to a virtual address, you can lose access/
+    await open()
+    expect(screen.queryByText(note)).not.toBeInTheDocument()
+    await click('Pause High availability')
+    expect(screen.getByRole('dialog')).toHaveTextContent(note)
+    expect(within(screen.getByRole('dialog')).queryByRole('alert')).not.toBeInTheDocument()
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+
+    await click('Disable VRRP group OUTSIDE')
+    expect(queuedOps()).toHaveLength(1)
+    expect(await screen.findByText(note)).toBeInTheDocument()
+    await click('Enable VRRP group OUTSIDE')
+    expect(screen.queryByText(note)).not.toBeInTheDocument()
+
+    await click('Delete VRRP group OUTSIDE')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(await screen.findByText(note)).toBeInTheDocument()
+  })
+
+  describe('through a tunnel', () => {
+    const note = /through a tunnel to a virtual address, you can lose access/
+    beforeEach(() => vi.stubGlobal('location', new URL('https://localhost/high-availability/vrrp')))
+
+    it('has no note if nothing stops that runs on the router', async () => {
+      await open()
+      queueChanges([{ op: 'set', path: groupPath('SPARE', 'description'), value: 'x' }], { kind: 'changed', text: 'x' })
+      expect((await screen.findAllByText('Changed')).length).toBeGreaterThan(0)
+      expect(screen.queryByText(note)).not.toBeInTheDocument()
+      await click('Delete VRRP group SPARE')
+      expect(screen.queryByText(note)).not.toBeInTheDocument()
+    })
+
+    it('has no note while high availability is paused on the router', async () => {
+      load({ ...HA, disable: {} })
+      await open()
+      await click('Delete VRRP group OUTSIDE')
+      expect(await screen.findByText('To be deleted')).toBeInTheDocument()
+      expect(screen.queryByText(note)).not.toBeInTheDocument()
+    })
+
+    it('has a note in the form if an address goes', async () => {
+      await open('Edit VRRP group OUTSIDE')
+      const dialog = within(screen.getByRole('dialog'))
+      await fill(dialog.getByRole('textbox', { name: 'Description' }), 'x')
+      expect(dialog.queryByText(note)).not.toBeInTheDocument()
+      await userEvent.click(dialog.getByRole('button', { name: 'Remove virtual address 2' }))
+      expect(dialog.getByText(note)).toBeInTheDocument()
+    })
+  })
+
   describe('when the app is reached by a name', () => {
     beforeEach(() => vi.stubGlobal('location', new URL('https://router.example.net/high-availability/vrrp')))
 

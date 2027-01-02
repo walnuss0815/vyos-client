@@ -6,8 +6,7 @@ import ListField from '../../components/ListField'
 import SuggestField from '../../components/SuggestField'
 import { IpRuleForm, MacRuleForm } from '../../components/vpp/AclRuleForms'
 import AclSection from '../../components/vpp/AclSection'
-import { useConnectionKnown } from '../../hooks/useConnectionKnown'
-import { useConnectionWarnings } from '../../hooks/useConnectionWarnings'
+import { UNKNOWN_CONNECTION, useConnectionWarnings } from '../../hooks/useConnectionWarnings'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useVpp, useVppInterfaceError } from '../../hooks/useVpp'
 import { fieldOf, keptEntries, missingError } from '../../lib/formFields'
@@ -69,9 +68,8 @@ const macInterfaceColumns: Column<MacAclInterface>[] = [
 
 export default function VppAclsPage() {
   const { rows, names } = useVpp()
-  const { connection } = useConnectionWarnings(useQueuedConfig('interfaces').data?.data)
+  const { connection, unknown } = useConnectionWarnings(useQueuedConfig('interfaces').data?.data)
   const notInVpp = useVppInterfaceError()
-  const isConnectionKnown = useConnectionKnown()
 
   const ipInterfaces = rows(parseIpAclInterfaces, ({ name }) => aclPath('ip', 'interface', name))
   const macInterfaces = rows(parseMacAclInterfaces, ({ name }) => aclPath('mac', 'interface', name))
@@ -87,8 +85,7 @@ export default function VppAclsPage() {
 
   /** Shown in the drawer of the interface with the connection to this app. */
   const ownWarning = (name: string) => {
-    // Without a known connection, any interface can be the one.
-    const reason = connection(name) ?? (!isConnectionKnown && name ? 'You may be connected to this app through this interface.' : undefined)
+    const reason = connection(name) ?? (name && unknown(name) ? UNKNOWN_CONNECTION : undefined)
     return (
       reason && (
         <Alert color="red" py="xs" title="You can lose access">

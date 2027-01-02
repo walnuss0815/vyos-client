@@ -117,8 +117,9 @@ export async function queueDrawer(drawer: Locator): Promise<void> {
 }
 
 /**
- * Clicks the button of a row of interfaces, VLANs, PPPoE connections, WireGuard peers
- * or OpenVPN clients, and confirms the question if the app asks one.
+ * Clicks the button of a row of interfaces, VLANs, PPPoE connections, WireGuard peers,
+ * OpenVPN clients, routes or DHCP networks, or the one that pauses the DHCP server, and
+ * confirms the question if the app asks one.
  *
  * The app asks before such a row is deleted or disabled if it can't tell that the row
  * isn't the one that carries the connection of the browser. Here, the browser reaches it
@@ -126,7 +127,7 @@ export async function queueDrawer(drawer: Locator): Promise<void> {
  * the app can tell depends on the route, and the spec should not. A spec that checks
  * the question clicks and confirms it itself.
  */
-export async function clickAndConfirm(page: Page, name: string, action: 'Delete' | 'Disable' | 'Enable' = 'Delete'): Promise<void> {
+export async function clickAndConfirm(page: Page, name: string, action: 'Delete' | 'Disable' | 'Enable' | 'Pause' = 'Delete'): Promise<void> {
   await page.getByRole('button', { name, exact: true }).click()
   const dialog = page.getByRole('dialog')
   // The question is there at once, or not at all.

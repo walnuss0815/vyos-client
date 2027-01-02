@@ -1,4 +1,4 @@
-import { Badge, Button } from '@mantine/core'
+import { Alert, Badge, Button } from '@mantine/core'
 import { useState } from 'react'
 import { AreaHelp } from '../../components/AreaLayout'
 import DataTable, { type Column } from '../../components/DataTable'
@@ -23,6 +23,7 @@ import {
   parseVrrpSettings,
   parseVrrpSyncGroups,
   TRAP_PATH,
+  TUNNEL_NOTE,
   vrrpGroupPath,
   vrrpSyncGroupPath,
   type AccessThrough,
@@ -84,7 +85,7 @@ function describeHealthCheck({ healthPing, healthScript }: VrrpSyncGroup) {
 }
 
 export default function VrrpPage() {
-  const { rows, node, loaded, isError } = useQueuedConfig('high-availability')
+  const { data, rows, node, loaded, isError } = useQueuedConfig('high-availability')
   const status = useVRRPStatus()
   const access = useAccessAddresses()
   const [groupForm, setGroupForm] = useState<{ group?: VrrpGroup }>()
@@ -103,7 +104,14 @@ export default function VrrpPage() {
   const through = (group: VrrpGroup): [string, AccessThrough] => [group.name, accessThrough(group, access.host)]
   const groupLoss = (group: VrrpGroup) => accessLoss([through(group)])
   const allLoss = accessLoss(kept.map(through))
+  /** Whether the user can lose access through these groups, but only by a tunnel. */
+  const isTunnelled = (groups: VrrpGroup[]) => groups.some((group) => through(group)[1] === 'tunnel')
   const active = kept.filter((group) => !group.disabled).map(({ name }) => name)
+
+  // Only what runs on the router now can cost access.
+  const isRunning = service.committed.enabled && !service.committed.disabled
+  const running = isRunning ? parseVrrpGroups(data?.data).filter(({ disabled }) => !disabled) : []
+  const stopping = running.filter(({ name }) => !kept.some((group) => group.name === name && !group.disabled))
 
   const addGroup = <Button onClick={() => setGroupForm({})}>Add group</Button>
 
@@ -118,9 +126,14 @@ export default function VrrpPage() {
         service={service}
         warning={`All VRRP groups, sync groups and virtual servers are deleted too. Conntrack-sync loses its sync group.${allLoss && ` ${allLoss}`}`}
         pauseWarning={allLoss || undefined}
-        pauseNote={active.length + virtualServers.length > 0 ? pauseText(active, virtualServers) : undefined}
+        note={isTunnelled(running) ? TUNNEL_NOTE : undefined}
+        pauseNote={
+          active.length + virtualServers.length > 0
+            ? [pauseText(active, virtualServers), isTunnelled(running) && TUNNEL_NOTE].filter(Boolean).join(' ')
+            : undefined
+        }
       >
-        {service.committed.enabled && !service.committed.disabled && (
+        {isRunning && (
           <StatusPanel
             query={status}
             error="Failed to load the VRRP status."
@@ -138,6 +151,11 @@ export default function VrrpPage() {
         )}
 
         <Section title="Groups" action={addGroup}>
+          {isTunnelled(stopping) && (
+            <Alert color="yellow" mb="xs" py="xs">
+              {TUNNEL_NOTE}
+            </Alert>
+          )}
           <DataTable
             rows={groups}
             rowKey={(group) => group.name}

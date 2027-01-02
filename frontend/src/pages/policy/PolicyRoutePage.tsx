@@ -8,7 +8,8 @@ import PolicyRouteFields from '../../components/policy/PolicyRouteFields'
 import PolicyTables from '../../components/policy/PolicyTables'
 import Section from '../../components/Section'
 import SettingsForm from '../../components/SettingsForm'
-import { useLiveState } from '../../hooks/useLiveState'
+import { useAccessAddresses } from '../../hooks/useAccessAddresses'
+import { UNKNOWN_CONNECTION } from '../../hooks/useConnectionWarnings'
 import { useQueuedConfig } from '../../hooks/useQueuedConfig'
 import { useRoutingTables } from '../../hooks/useRoutingTables'
 import { isFirstTry } from '../../lib/queryState'
@@ -26,9 +27,7 @@ import {
   type PolicyRouteSettings,
 } from '../../lib/policyRoutes'
 import { tableLabel } from '../../lib/routingTables'
-import { getAccessAddresses } from '../../lib/vyosApi'
 
-const UNKNOWN = "The app can't tell which interface you are connected through."
 const LOCKOUT = 'you can lose access to this app. Use Safe apply for the commit.'
 
 export default function PolicyRoutePage() {
@@ -44,7 +43,7 @@ function PolicyPage({ family, name }: { family: FirewallFamily; name: string }) 
   const interfaces = interfacesQuery.data?.data
   // Where the packets of the user come in decides, not the address in the address bar: the router answers on all of its
   // addresses. Only a route that is certain counts, and not behind a proxy.
-  const access = useLiveState({ queryKey: ['access-addresses'], queryFn: getAccessAddresses, refetchInterval: false })
+  const { clientInterface, isLoading: accessLoading } = useAccessAddresses()
   const { tables, stateOf, vrfOf } = useRoutingTables()
 
   const ref = policyRouteRef({ family, name })
@@ -52,12 +51,11 @@ function PolicyPage({ family, name }: { family: FirewallFamily; name: string }) 
   const policy = rows(parsePolicyRoutes, (other) => rulesetPath(policyRouteRef(other))).find(isThis)
   const { committed } = node((config) => ({ policy: parsePolicyRoutes(config).find(isThis) }), rulesetPath(ref))
 
-  // Not knowing how the user is connected is no reason to ask nothing.
-  const clientInterface = access.data?.proxied ? undefined : access.data?.clientInterface
   /** What the questions start with, or undefined if the policy can't matter for the user. */
   function connectionOf(policyInterfaces: string[]) {
     if (policyInterfaces.length === 0) return
-    if (!clientInterface) return UNKNOWN
+    // Not knowing how the user is connected is no reason to ask nothing.
+    if (!clientInterface) return UNKNOWN_CONNECTION
     if (policyCovers(policyInterfaces, clientInterface, interfaces)) {
       return `You are connected to this app through ${clientInterface}.`
     }
@@ -133,7 +131,7 @@ function PolicyPage({ family, name }: { family: FirewallFamily; name: string }) 
                     rulesetRef={ref}
                     deleted={row.queued === 'deleted'}
                     // Which of the rules can lock the user out depends on both.
-                    loading={isFirstTry(interfacesQuery) || isFirstTry(access)}
+                    loading={isFirstTry(interfacesQuery) || accessLoading}
                     lockout={lockoutOf(through)}
                     describeTarget={describeTarget}
                   />
