@@ -1,6 +1,7 @@
 import { SimpleGrid, Stack } from '@mantine/core'
 import { usePkiNames } from '../../hooks/usePkiNames'
 import type { X509Values } from '../../lib/vpnAuthForm'
+import IssuerNote from '../IssuerNote'
 import ListField from '../ListField'
 import SecretField from '../SecretField'
 import SelectField from '../SelectField'
@@ -39,9 +40,11 @@ interface X509FieldsProps {
   /** What the CAs are for. */
   caHint: string
   caRequired: boolean
+  /** See IssuerNote. */
+  needsIssuers?: boolean
 }
 
-export default function X509Fields({ value, onChange, path, submitted, caHint, caRequired }: X509FieldsProps) {
+export default function X509Fields({ value, onChange, path, submitted, caHint, caRequired, needsIssuers }: X509FieldsProps) {
   const { cas } = usePkiNames()
 
   return (
@@ -72,6 +75,9 @@ export default function X509Fields({ value, onChange, path, submitted, caHint, c
         error={submitted && caRequired && value.caCertificates.length === 0 && 'Choose at least one CA.'}
         hint={caHint}
       />
+      {needsIssuers && (
+        <IssuerNote cas={value.caCertificates}>the tunnel refuses every connection. Choose it too.</IssuerNote>
+      )}
     </Stack>
   )
 }

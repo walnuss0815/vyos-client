@@ -5,6 +5,7 @@ import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
 import EntriesField from '../../components/EntriesField'
 import FormDrawer from '../../components/FormDrawer'
+import IssuerNote from '../../components/IssuerNote'
 import ListField from '../../components/ListField'
 import LoadState from '../../components/LoadState'
 import OptionalFieldset from '../../components/OptionalFieldset'
@@ -436,6 +437,11 @@ function RemoteOptions({ values, onChange, hasField, errors }: RemoteOptionsProp
                   hint="Proves to the server who this router is, if it asks for it."
                 />
               </SimpleGrid>
+              {authMode && authMode !== 'anon' && (
+                <IssuerNote cas={[values.caCertificate.trim()]}>
+                  the router trusts no server and sends nothing. Choose a CA that no other CA has signed.
+                </IssuerNote>
+              )}
               <ListField
                 label="Expected names or fingerprints"
                 placeholder="logs.example.com"

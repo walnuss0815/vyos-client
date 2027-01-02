@@ -7,6 +7,7 @@ import EntryList from '../../components/EntryList'
 import Fieldset from '../../components/Fieldset'
 import FormDrawer from '../../components/FormDrawer'
 import OptionalFieldset from '../../components/OptionalFieldset'
+import IssuerNote from '../../components/IssuerNote'
 import ListField from '../../components/ListField'
 import LoadState from '../../components/LoadState'
 import SecretField from '../../components/SecretField'
@@ -249,6 +250,11 @@ function HttpsSettings({ config }: { config: QueuedNode<HttpsConfig> }) {
                     Every certificate that this CA has signed then gives full access to the router, without an API key.
                     Use a CA that signs nothing else.
                   </Alert>
+                )}
+                {values.verifyClient && (
+                  <IssuerNote cas={[values.caCertificate.trim()]}>
+                    the router refuses the certificates of all clients. Choose a CA that no other CA has signed.
+                  </IssuerNote>
                 )}
                 {values.verifyClient === 'required' && (
                   <Alert color="red" py="xs">

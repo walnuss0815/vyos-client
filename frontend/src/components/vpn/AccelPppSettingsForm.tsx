@@ -546,6 +546,7 @@ export function L2tpIpsecFields(props: L2tpIpsecFieldsProps) {
         )}
         {mode === 'x509' && (
           <X509Fields
+            needsIssuers
             value={value.x509}
             onChange={(x509) => onChange({ ...value, x509 })}
             path={[...path, 'x509']}

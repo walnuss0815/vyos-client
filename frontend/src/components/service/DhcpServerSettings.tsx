@@ -15,6 +15,7 @@ import {
   type DhcpServerValues,
 } from '../../lib/serviceDhcpServerForm'
 import CheckField from '../CheckField'
+import IssuerNote from '../IssuerNote'
 import ListField from '../ListField'
 import OptionalFieldset from '../OptionalFieldset'
 import SelectField from '../SelectField'
@@ -187,6 +188,9 @@ function HighAvailabilityFields(form: FormState<DhcpServerValues>) {
             hint="From PKI. It has to have signed the certificates of both routers."
           />
         </SimpleGrid>
+        <IssuerNote cas={[haCa.trim()]}>
+          the two routers can't connect to each other. Use certificates of a CA that no other CA has signed.
+        </IssuerNote>
         {addresses && haAddress.trim() && !ipAddressError(haAddress) && !addresses.includes(haAddress.trim()) && (
           <Alert color="yellow" py="xs">
             No interface of {vrf ? `VRF ${vrf}` : 'this router'} has the address {haAddress.trim()} at the moment. Without it, the whole DHCP server
