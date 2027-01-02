@@ -155,7 +155,7 @@ var usernamePattern = regexp.MustCompile(`^[_a-zA-Z0-9.][-_a-zA-Z0-9.]{0,99}$`)
 // It uses the same rounds (656000, passlib's default for sha512_crypt)
 // and 16-character salt as the hashes VyOS generates, so check runs the
 // exact same crypt(3) verification cost for a
-// nonexistent/disabled/passwordless username as for a real one - see
+// nonexistent/disabled/locked/passwordless username as for a real one - see
 // check's own doc comment for why this matters.
 const dummyHashForTiming = "$6$rounds=656000$Xk3mQ9vTz2LpRw7B$FOVqmY5Cqecii9m4VruriUDj5VAZWRmeMd7WSBs74FgdvVd5KY2mgB/z6X32HiDePW6Ir4inE6tiqzdtTZGUH1"
 
@@ -165,7 +165,7 @@ const dummyHashForTiming = "$6$rounds=656000$Xk3mQ9vTz2LpRw7B$FOVqmY5Cqecii9m4Vr
 //
 // Once VyOS has loaded its configuration, this always performs the
 // same two VyOS lookups and exactly one crypt(3) verification,
-// regardless of whether the username exists, is disabled, or has no
+// regardless of whether the username exists, is disabled, is locked, or has no
 // password configured (a username that VyOS doesn't allow only gets the
 // first lookup and the crypt(3) verification) - only the final boolean
 // result differs based on what those lookups actually found. This is
@@ -202,7 +202,7 @@ func (v *VyOSUserVerifier) check(ctx context.Context, username, password string)
 	}
 
 	if !usernamePattern.MatchString(username) {
-		verifyUnixCrypt(dummyHashForTiming, password)
+		_, _ = verifyUnixCrypt(dummyHashForTiming, password)
 		return nil, false, nil
 	}
 
@@ -222,17 +222,16 @@ func (v *VyOSUserVerifier) check(ctx context.Context, username, password string)
 	// in VyOS, but a session here would grant them admin API access.
 	_, operator := user["operator"]
 	hash, _ := node(user, "authentication")["encrypted-password"].(string)
-	noPassword := hash == ""
-	if noPassword {
-		// No encrypted-password configured at all, such as for an unknown
-		// user or one who only has SSH keys. Substituting the dummy hash keeps the
-		// crypt call below at its normal cost either way; the hash is
-		// public, so the result must never count for such a user.
-		hash = dummyHashForTiming
-	}
 
-	passwordMatches := verifyUnixCrypt(hash, password)
-	if !exists || disabled || noPassword || operator {
+	passwordMatches, err := verifyUnixCrypt(hash, password)
+	if err != nil {
+		// No password, which also is the case for an unknown user, or a locked
+		// or unsupported one. The dummy hash is public, so its result must
+		// never count.
+		_, _ = verifyUnixCrypt(dummyHashForTiming, password)
+		return nil, false, nil
+	}
+	if !exists || disabled || operator {
 		return nil, false, nil
 	}
 	return user, passwordMatches, nil

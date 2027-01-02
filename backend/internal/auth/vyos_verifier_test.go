@@ -435,3 +435,35 @@ func TestVyOSUserVerifier_BackendErrorDoesNotCountAsFailedAttempt(t *testing.T) 
 		t.Errorf("expected a correct attempt after backend recovery to succeed (rate limit budget should be untouched), got %v", err)
 	}
 }
+
+// Whoever isn't signed in must not see from the time which users have a hash
+// that the app refuses.
+func TestVyOSUserVerifier_RefusedHashesTakeAsLong(t *testing.T) {
+	limiter := auth.NewLoginLimiter()
+	limiter.MaxAttempts = 1000
+	elapsed := func(hash, password string) time.Duration {
+		t.Helper()
+		cfg := newAliceConfig()
+		cfg.values["system/login/user/alice/authentication/encrypted-password"] = hash
+		v := auth.NewVyOSUserVerifier(cfg, limiter)
+		// The fastest of a few, because other programs can only slow it down.
+		var fastest time.Duration
+		for range 3 {
+			start := time.Now()
+			if err := v.Verify(context.Background(), "1.2.3.4", "alice", password); !errors.Is(err, auth.ErrInvalidCredentials) {
+				t.Errorf("%q: got %v, want ErrInvalidCredentials", hash, err)
+			}
+			if d := time.Since(start); fastest == 0 || d < fastest {
+				fastest = d
+			}
+		}
+		return fastest
+	}
+
+	normal := elapsed(realSHA512CryptHash, "wrong")
+	for _, hash := range []string{"", "!", "*", "!" + realSHA512CryptHash, "$y$j9T$somesaltvalue$hash", "x", "$6$rounds=x$"} {
+		if got := elapsed(hash, realSHA512CryptPassword); got < normal/2 {
+			t.Errorf("%q takes %v, a wrong password %v", hash, got, normal)
+		}
+	}
+}
