@@ -4,7 +4,9 @@ import { http, HttpResponse } from 'msw'
 import { Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import PendingChangesBar from '../components/PendingChangesBar'
+import { useCommitConfirm } from '../hooks/useSafeApply'
 import { useConfirmWindowStore, type ConfirmWindow } from '../store/confirmWindow'
+import { useLostChangeStore } from '../store/lostChange'
 import { invalidateConfigQueries } from '../lib/invalidateConfigQueries'
 import { applyChanges } from '../lib/queuedRows'
 import { usePendingChangesStore } from '../store/pendingChanges'
@@ -45,20 +47,25 @@ const CONFIG = {
 let config: unknown
 let answer: () => Promise<unknown> | undefined
 let requests: number
+/** Those for the whole configuration. */
+let looks: number
 
 beforeEach(() => {
   usePendingChangesStore.setState({ changes: [] })
   useUnsavedCommitStore.setState({ committedChanges: [] })
   useConfirmWindowStore.setState({ window: null })
+  useLostChangeStore.setState({ lost: null })
   sessionStorage.clear()
   localStorage.clear()
   config = CONFIG
   answer = () => undefined
   requests = 0
+  looks = 0
   server.use(
     http.get('/api/config/tree', async ({ request }) => {
       requests++
       const path = new URL(request.url).searchParams.get('path')
+      if (!path) looks++
       const data = path ? ((config as Record<string, unknown>)[path] ?? {}) : config
       try {
         await answer()
@@ -361,6 +368,77 @@ describe.each([lists[0], lists[1], lists[6]])('$list', (list) => {
     act(() => usePendingChangesStore.setState({ changes: [] }))
     expect(ruleButtons(target).filter((element) => !isLocked(element))).toEqual([])
     expect(screen.getByText(UNCONFIRMED)).toBeInTheDocument()
+  })
+})
+
+describe('a change that VyOS can still be working on', () => {
+  const STILL_BUSY = /^The router may still be applying your last change/
+  const target = 'source NAT rule'
+
+  function Import() {
+    const confirm = useCommitConfirm()
+    const run = () => confirm.apply(Promise.reject(new TypeError('Failed to fetch')), 60, { kind: 'import', changes: [], alsoSave: false })
+    return <button onClick={() => void run().catch(() => {})}>Import</button>
+  }
+  const show = () =>
+    renderWithProviders(
+      <>
+        <SourceRulesPage />
+        <Import />
+        <PendingChangesBar />
+      </>,
+    )
+
+  it('keeps the rules locked after "Discard all" until it is there', async () => {
+    server.use(http.post('/api/config/commit', () => HttpResponse.json({ error: 'late' }, { status: 504 })))
+    show()
+    await screen.findByRole('button', { name: `Delete ${target} 5` })
+    await click('Renumber rules')
+    await userEvent.click(queueButton())
+    await click('Commit')
+    await screen.findByText('late')
+    const after = applyChanges(config, queued())
+    await click('Discard all')
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Discard all' }))
+
+    // The first answers still have the old numbers.
+    expect(await screen.findByText(STILL_BUSY)).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText(OUTDATED)).not.toBeInTheDocument())
+    expect(ruleButtons(target).filter((element) => !isLocked(element))).toEqual([])
+    config = after
+    await waitFor(() => expect(numbers()).toEqual(['10', '20', '30']))
+    await waitFor(() => expect(isLocked(button(`Delete ${target} 10`))).toBe(false))
+    expect(screen.queryByText(STILL_BUSY)).not.toBeInTheDocument()
+  })
+
+  it('is loaded again after an import without an answer, until it is there', async () => {
+    show()
+    const remove = await screen.findByRole('button', { name: `Delete ${target} 5` })
+    await click('Import')
+    expect(await screen.findByText(STILL_BUSY)).toBeInTheDocument()
+    expect(isLocked(remove)).toBe(true)
+    await waitFor(() => expect(looks).toBe(1))
+    config = { ...CONFIG, nat: { source: rules(NAT, '7', '8', '9') } }
+    await waitFor(() => expect(numbers()).toEqual(['7', '8', '9']))
+    await waitFor(() => expect(screen.queryByText(STILL_BUSY)).not.toBeInTheDocument())
+  })
+
+  it('shows at once what an import without an answer has changed, but stays locked', async () => {
+    show()
+    await screen.findByRole('button', { name: `Delete ${target} 5` })
+    await click('Import')
+    await waitFor(() => expect(screen.queryByText(OUTDATED)).not.toBeInTheDocument())
+    config = { ...CONFIG, nat: { source: rules(NAT, '7', '8', '9') } }
+    await waitFor(() => expect(numbers()).toEqual(['7', '8', '9']))
+    expect(isLocked(button(`Delete ${target} 7`))).toBe(true)
+  })
+
+  it('unlocks the rules if nothing has changed once VyOS must be done', async () => {
+    show()
+    const remove = await screen.findByRole('button', { name: `Delete ${target} 5` })
+    act(() => useLostChangeStore.getState().wait({ until: Date.now() + 1000, changes: [] }))
+    expect(isLocked(remove)).toBe(true)
+    await waitFor(() => expect(isLocked(remove)).toBe(false))
   })
 })
 

@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { keepFocusVisible } from '../hooks/useReturnFocus'
+import { useLostChange } from '../hooks/useLostChange'
 import { useRouterOptions } from '../hooks/useRouterOptions'
 import { useCommitConfirm, useSafeApplyInput } from '../hooks/useSafeApply'
 import { useUndoNotice } from '../hooks/useUndoNotice'
@@ -18,6 +19,7 @@ import { MAX_CONFIRM_SECONDS, MIN_CONFIRM_SECONDS } from '../lib/safeApply'
 import { canReplaceApp, useAppUpdateStore, type AppUpdate } from '../store/appUpdate'
 import { useConfirmWindowStore } from '../store/confirmWindow'
 import { usePendingChangesStore, type PendingChange } from '../store/pendingChanges'
+import { MAX_COMMIT_MS, useLostChangeStore } from '../store/lostChange'
 import { useStorageStore } from '../store/storage'
 import { recordCommitted, useUnsavedCommitStore } from '../store/unsavedCommit'
 import type { ConfigOp, SelfUpgradeStatus } from '../lib/vyosApi'
@@ -204,9 +206,15 @@ export default function PendingChangesBar() {
   const previous = useRef(changes)
   useEffect(() => {
     const left = new Set(changes.map((c) => c.id))
-    if (previous.current.some((c) => c.unsure && !left.has(c.id))) invalidateConfigQueries(queryClient)
+    const committed = new Set(useUnsavedCommitStore.getState().committedChanges.map((c) => c.id))
+    const lost = previous.current.filter((c) => c.unsure && !left.has(c.id) && !committed.has(c.id))
+    if (lost.length > 0) {
+      invalidateConfigQueries(queryClient)
+      useLostChangeStore.getState().wait({ until: Math.max(...lost.map((c) => c.unsure ?? 0)), changes: lost })
+    }
     previous.current = changes
   }, [changes, queryClient])
+  useLostChange()
 
   const [expanded, setExpanded] = useState(false)
   const [asking, setAsking] = useState<'discard' | 'saved' | 'rollback' | null>(null)
@@ -333,6 +341,7 @@ export default function PendingChangesBar() {
     // commit-confirm window was open.
     const committing = changes
     const isSameUser = watchUser()
+    const until = Date.now() + MAX_COMMIT_MS
     try {
       const outcome = await confirm.apply(
         api.commit(
@@ -349,7 +358,7 @@ export default function PendingChangesBar() {
       if (canHaveWorked(err)) {
         const ids = new Set(committing.map((c) => c.id))
         usePendingChangesStore.setState((state) => ({
-          changes: state.changes.map((c) => (ids.has(c.id) ? { ...c, unsure: true } : c)),
+          changes: state.changes.map((c) => (ids.has(c.id) ? { ...c, unsure: until } : c)),
         }))
       }
       const ownName = queryClient.getQueryData<SelfUpgradeStatus>(['self-upgrade'])?.containerName
