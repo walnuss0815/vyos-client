@@ -693,3 +693,26 @@ func TestWirelessAndDialUpSecretsAreMasked(t *testing.T) {
 		}
 	}
 }
+
+func TestAnswer(t *testing.T) {
+	object := func(name string, value any) map[string]any { return map[string]any{name: value} }
+	const masked = mask.MaskPlaceholder
+	for _, test := range []struct {
+		path       string
+		tree, want any
+	}{
+		{"container name db environment TZ", object("value", "UTC"), object("value", "UTC")},
+		{"container name db environment DB_PASSWORD", object("value", "pw1"), object("value", masked)},
+		// VyOS has read another path, so nothing says where the values belong.
+		{"container name db environment DB_PASSWORD --show-ignore-edit", object("value", "pw1"), object("value", masked)},
+		{"container -x name db", object("a", []any{"b", object("c", "d")}), object("a", []any{masked, object("c", masked)})},
+		// A name like that of its only setting: the client takes the setting for the whole answer.
+		{"firewall group remote-group url", "https://bob:pw1@192.0.2.1/x", "https://" + masked + "@192.0.2.1/x"},
+		{"system host-name", "r1", "r1"},
+		{"", object("password", "pw1"), object("password", masked)},
+	} {
+		if got := mask.Answer(test.tree, strings.Fields(test.path)); !reflect.DeepEqual(got, test.want) {
+			t.Errorf("Answer(%s) = %v, want %v", test.path, got, test.want)
+		}
+	}
+}

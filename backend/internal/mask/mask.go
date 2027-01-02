@@ -231,6 +231,43 @@ func Tree(node any, path []string) any {
 	}
 }
 
+// Answer is Tree for what VyOS has returned for path, which can come from the
+// browser. If it isn't certain where the values belong, it masks them.
+func Answer(node any, path []string) any {
+	if len(path) == 0 {
+		return Tree(node, nil)
+	}
+	// VyOS takes such a word for an option, so the values are from another path.
+	if slices.ContainsFunc(path, func(word string) bool { return strings.HasPrefix(word, "-") }) {
+		return maskAll(node)
+	}
+	// If a node has the same name as its only child, vyos.Client.ShowConfig can
+	// return what is below the child. The path of that has the name twice.
+	twice := append(slices.Clone(path), path[len(path)-1])
+	return Tree(Tree(node, path), twice)
+}
+
+func maskAll(node any) any {
+	switch v := node.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(v))
+		for k, child := range v {
+			out[k] = maskAll(child)
+		}
+		return out
+	case []any:
+		out := make([]any, len(v))
+		for i, child := range v {
+			out[i] = maskAll(child)
+		}
+		return out
+	case string:
+		return MaskPlaceholder
+	default:
+		return v
+	}
+}
+
 // Words returns a copy of the words of a setting, its path and value, with
 // its secrets masked. That is the last word if the ones before it are the
 // path of a secret, and the name of an SNMP community, which is a secret

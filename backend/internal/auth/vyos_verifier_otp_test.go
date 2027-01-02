@@ -121,15 +121,18 @@ func TestVyOSUserVerifier_Login_CodeCountsOnceForParallelLogins(t *testing.T) {
 }
 
 // VyOS's API ignores blanks around a name. Without this, "alice " would be
-// another user for the app, whose codes aren't used yet.
+// another user for the app, whose codes aren't used yet. It takes "-alice" for an
+// option.
 func TestVyOSUserVerifier_RefusesNamesThatVyOSReadsAsOthers(t *testing.T) {
-	cfg := newAliceOTPConfig()
-	for path, value := range maps.Clone(cfg.values) {
-		cfg.values[strings.Replace(path, "alice", "alice ", 1)] = value
-	}
-	v := auth.NewVyOSUserVerifier(cfg, auth.NewLoginLimiter())
-	if err := signIn(v, "alice ", realSHA512CryptPassword, appCode(t, 0)); !errors.Is(err, auth.ErrInvalidCredentials) {
-		t.Errorf("got %v, want ErrInvalidCredentials", err)
+	for _, name := range []string{"alice ", "-alice"} {
+		cfg := newAliceOTPConfig()
+		for path, value := range maps.Clone(cfg.values) {
+			cfg.values[strings.Replace(path, "alice", name, 1)] = value
+		}
+		v := auth.NewVyOSUserVerifier(cfg, auth.NewLoginLimiter())
+		if err := signIn(v, name, realSHA512CryptPassword, appCode(t, 0)); !errors.Is(err, auth.ErrInvalidCredentials) {
+			t.Errorf("%q: got %v, want ErrInvalidCredentials", name, err)
+		}
 	}
 }
 
