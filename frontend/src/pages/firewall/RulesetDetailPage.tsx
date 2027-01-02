@@ -109,6 +109,7 @@ function RulesetPage({ rulesetRef }: { rulesetRef: RulesetRef }) {
                 this point: invalid matches all traffic, and the other states none.
               </Alert>
             )}
+            <RuleList rulesetRef={rulesetRef} deleted={row.queued === 'deleted'} lockout={guards ? LOCKOUT : undefined} />
             <Section title="Settings">
               <SettingsForm
                 target={rulesetTitle(rulesetRef)}
@@ -116,10 +117,16 @@ function RulesetPage({ rulesetRef }: { rulesetRef: RulesetRef }) {
                 committed={rulesetSettings(committed.ruleset)}
                 toOps={(before, after) => rulesetToOps(rulesetRef, before, after)}
               >
-                {(form) => <RulesetFields rulesetRef={rulesetRef} guardsRouter={guards} {...form} />}
+                {(form) => (
+                  <RulesetFields
+                    rulesetRef={rulesetRef}
+                    guardsRouter={guards}
+                    committed={committed.ruleset && rulesetSettings(committed.ruleset)}
+                    {...form}
+                  />
+                )}
               </SettingsForm>
             </Section>
-            <RuleList rulesetRef={rulesetRef} deleted={row.queued === 'deleted'} lockout={guards ? LOCKOUT : undefined} />
           </>
         )}
       </EntryPage>

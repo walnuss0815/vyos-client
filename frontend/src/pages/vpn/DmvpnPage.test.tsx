@@ -76,6 +76,13 @@ describe('DmvpnPage', () => {
     expect(screen.queryByText(/vyos will reject/i)).not.toBeInTheDocument()
   })
 
+  it('says that the networks behind the other routers need routes', async () => {
+    renderWithProviders(<DmvpnPage />)
+    expect(
+      await screen.findByRole('button', { name: /networks behind the other routers need routes or a routing protocol/ }),
+    ).toBeInTheDocument()
+  })
+
   it('shows a spoke as connected, and no state if it cannot be loaded', async () => {
     answerPeers([{ interface: 'tun1', kind: 'nhs', address: '10.98.0.1', publicAddress: '198.51.100.1' }])
     const { unmount } = renderWithProviders(<DmvpnPage />)
@@ -91,11 +98,11 @@ describe('DmvpnPage', () => {
   it('adds a spoke, with a form that follows the role', async () => {
     renderWithProviders(<DmvpnPage />)
     await openDrawer('Add tunnel')
-    expect(screen.getByText(/dmvpn needs a tunnel interface of the kind gre/i)).toBeInTheDocument()
+    expect(screen.getByText(/dmvpn needs a gre tunnel/i)).toBeInTheDocument()
     await fill(choice('Tunnel interface'), 'tun9')
     expect(screen.getByText(/it doesn't exist yet/i)).toBeInTheDocument()
     await fill(choice('Tunnel interface'), 'tun2')
-    expect(screen.queryByText(/dmvpn needs a tunnel interface of the kind gre/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/dmvpn needs a gre tunnel/i)).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('radio', { name: 'Hub' }))
     expect(screen.queryByRole('group', { name: 'Hubs' })).not.toBeInTheDocument()
@@ -141,8 +148,17 @@ describe('DmvpnPage', () => {
     const tunnels = { ...INTERFACES.tunnel, tun0: { ...GRE, address: '10.99.0.1/24' }, tun5: { ...GRE, address: '10.0.0.1/30' } }
     loadVpn(VPN, { interfaces: { tunnel: tunnels }, protocols: PROTOCOLS })
     renderWithProviders(<DmvpnPage />)
-    expect(await screen.findByText(/it rejects every change to tun5, and may leave it out/i)).toBeInTheDocument()
+    expect(await screen.findByText(/vyos rejects every change to tun5 and can leave it out/i)).toBeInTheDocument()
     expect(screen.getByText('tun0: All its addresses have to end with /32, like 10.99.0.1/32.')).toBeInTheDocument()
+  })
+
+  it('asks before a profile is disabled that encrypts a tunnel', async () => {
+    renderWithProviders(<DmvpnPage />)
+    await openDrawer('Disable DMVPN IPsec profile offices')
+    expect(screen.getByRole('dialog', { name: 'Disable DMVPN IPsec profile offices?' })).toHaveTextContent(/tun0/)
+    expect(queuedOps()).toEqual([])
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Disable' }))
+    expect(queuedOps()).toEqual([{ op: 'set', path: profile('offices', 'disable') }])
   })
 
   it('adds a profile for the tunnels without one, and warns before encryption ends', async () => {

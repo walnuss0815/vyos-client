@@ -228,7 +228,7 @@ it('changes the settings of a client', () => {
 it('only claims to know a state that VyOS knows', () => {
   const label = (mode: string, up: boolean, persistent = false) => openvpnState({ mode, persistent }, up).label
   expect(label('client', true)).toBe('Connected')
-  expect(label('client', false)).toBe('Not connected')
+  expect(label('client', false)).toBe('Down')
   expect(label('client', true, true)).toBe('Unknown')
   expect(label('site-to-site', true)).toBe('Unknown')
   expect(label('site-to-site', false)).toBe('Not running')

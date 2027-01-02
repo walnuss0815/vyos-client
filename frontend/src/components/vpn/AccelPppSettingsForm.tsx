@@ -446,7 +446,7 @@ function RadiusChangeFields({ kind, ...form }: FormProps & { kind: AccelPppKind 
           placeholder="none"
           {...field('changeAddress')}
           error={ipAddressError(changeAddress, 'IPv4')}
-          hint="An address of this router. The RADIUS server can then change or end sessions (CoA). Let only that server reach it."
+          hint="The RADIUS server can change or end sessions at this address (CoA). Let only that server reach it."
         />
         <TextField
           label="Port"
@@ -551,7 +551,7 @@ export function L2tpIpsecFields(props: L2tpIpsecFieldsProps) {
             path={[...path, 'x509']}
             submitted={submitted}
             caRequired
-            caHint="The CA of this certificate, and those that signed the certificates of the clients. Every client needs one. Add them under PKI."
+            caHint="The CA of this certificate and those of the clients, which all need a certificate. Add them under PKI."
           />
         )}
         {mode === 'pre-shared-secret' && (

@@ -370,6 +370,22 @@ const LOG_OPTIONS: Partial<RuleOptions> = { logLevel: '', logGroup: '', logSnaps
 
 type RuleOption = keyof RuleOptions | keyof MatchFormValues
 
+/** What each action does, for the lists that choose one. */
+export const ACTION_LABELS: Record<string, string> = {
+  drop: 'drop: discard silently',
+  reject: 'reject: discard and tell the sender',
+  continue: 'continue: go on with the next rule',
+  return: 'return: go back, or to the default action',
+  jump: 'jump: go on in another ruleset',
+  queue: 'queue: hand to a program on the router',
+  notrack: 'notrack: leave out of connection tracking, but not in a VRF',
+  offload: 'offload: forward the rest faster',
+  synproxy: 'synproxy: protect from TCP floods',
+}
+
+/** Policy routes have no default action to go back to. */
+export const POLICY_ACTION_LABELS = { ...ACTION_LABELS, return: 'return: stop here, later rules are not checked' }
+
 /** What the rules of a ruleset or policy can do. */
 export interface RuleAbilities {
   isPolicy: boolean

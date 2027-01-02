@@ -2,6 +2,7 @@ import { Badge, Stack } from '@mantine/core'
 import { useParams } from 'react-router-dom'
 import EntryPage from '../../components/EntryPage'
 import LoadState from '../../components/LoadState'
+import Section from '../../components/Section'
 import SettingsForm from '../../components/SettingsForm'
 import {
   PeerAuthenticationFields,
@@ -48,24 +49,26 @@ export default function IpsecPeerPage() {
         {(peer) => (
           <>
             {tunnels.length > 0 && <PeerTunnelStatus query={query} tunnels={tunnels} />}
-            <SettingsForm<Peer>
-              target={`IPsec peer ${name}`}
-              long
-              saved={peer}
-              committed={committed}
-              toOps={peerToOps}
-            >
-              {(form) => (
-                <Stack gap="sm">
-                  <PeerGeneralFields {...form} />
-                  <PeerConnectionFields {...form} {...choices} />
-                  <PeerAuthenticationFields {...form} />
-                  <PeerTunnelsField {...form} {...choices} />
-                  <PeerVtiFields {...form} {...choices} />
-                  <PeerOptionFields {...form} {...choices} />
-                </Stack>
-              )}
-            </SettingsForm>
+            <Section title="Settings">
+              <SettingsForm<Peer>
+                target={`IPsec peer ${name}`}
+                long
+                saved={peer}
+                committed={committed}
+                toOps={peerToOps}
+              >
+                {(form) => (
+                  <Stack gap="sm">
+                    <PeerGeneralFields {...form} isActive={peer.queued !== 'new' && !peer.disabled} />
+                    <PeerConnectionFields {...form} {...choices} />
+                    <PeerAuthenticationFields {...form} />
+                    <PeerTunnelsField {...form} {...choices} />
+                    <PeerVtiFields {...form} {...choices} />
+                    <PeerOptionFields {...form} {...choices} />
+                  </Stack>
+                )}
+              </SettingsForm>
+            </Section>
           </>
         )}
       </EntryPage>

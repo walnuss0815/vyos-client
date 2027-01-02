@@ -30,9 +30,17 @@ interface EspGroupFieldProps extends FieldProps {
   /** What no group means. */
   empty?: string
   required?: boolean
+  hint?: string
 }
 
-export function EspGroupField({ groups, label = 'ESP group', empty, error, ...props }: EspGroupFieldProps) {
+export function EspGroupField({
+  groups,
+  label = 'ESP group',
+  empty,
+  error,
+  hint = 'How the traffic in the tunnel is encrypted. Add groups under IPsec Crypto Groups.',
+  ...props
+}: EspGroupFieldProps) {
   const names = groups.map((group) => group.name)
   return (
     <SelectField
@@ -41,7 +49,7 @@ export function EspGroupField({ groups, label = 'ESP group', empty, error, ...pr
       empty={empty ?? (names.length > 0 ? 'Choose a group' : 'No group yet')}
       {...props}
       error={error || missingError(props.value, names, 'ESP group')}
-      hint="How the traffic in the tunnel is encrypted. Add groups under IPsec Crypto Groups."
+      hint={hint}
     />
   )
 }

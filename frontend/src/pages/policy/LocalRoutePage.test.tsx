@@ -54,7 +54,8 @@ const cells = (name: string) =>
 
 async function openForm(button: string) {
   renderWithProviders(<LocalRoutePage />)
-  await userEvent.click(await screen.findByRole('button', { name: button }))
+  // An empty list has a second button.
+  await userEvent.click((await screen.findAllByRole('button', { name: button }))[0])
   await waitFor(() => expect(choice('Source addresses')).toHaveFocus())
 }
 

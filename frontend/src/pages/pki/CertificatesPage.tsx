@@ -190,11 +190,14 @@ function CertificateForm({ certificate, certificates, onClose }: CertificateForm
             <InfoTooltip text="Only a mark on this router. Services learn about it from the revocation list of the CA that signed it: create a new one there after the commit." />
           </Group>
 
-          <OptionalFieldset legend="Request it automatically (ACME)" empty={!usesAcme}>
+          <OptionalFieldset
+            legend="Request it automatically (ACME)"
+            help="VyOS requests the certificate during the commit and renews it later."
+            empty={!usesAcme}
+          >
             <Stack gap="xs">
               <Text size="xs" c="dimmed">
-                VyOS requests the certificate during the commit and renews it later, instead of using a pasted one. For
-                that, port 80 of the router has to be free, and reachable from the internet under each of the domains.
+                Port 80 of the router has to be free, and reachable from the internet under each domain.
               </Text>
               <ListField
                 label="Domains"

@@ -20,6 +20,10 @@ export const remoteAccessNode = (vpn: unknown) => child(child(vpn, 'ipsec'), 're
 
 // --- connections ----------------------------------------------------------------
 
+/** For the dialog that asks before a connection is disabled or deleted, and in its form. */
+export const CONNECTION_WARNING =
+  "Its users are disconnected and can't connect again. If you reach this app through this VPN, you lose access."
+
 export interface Connection {
   name: string
   description: string

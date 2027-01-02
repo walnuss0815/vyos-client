@@ -18,7 +18,7 @@ export default function PolicyRouteFields(form: FormState<PolicyRouteSettings>) 
         placeholder="eth1"
         suggestions={useInterfaceNames()}
         {...field('interfaces')}
-        hint="Where the traffic comes in, such as the interface of your LAN. eth1.* stands for all VLANs of eth1. Without any, the policy does nothing."
+        hint="Where the traffic comes in, such as your LAN. eth1.* stands for all VLANs of eth1."
       />
       <TextField label="Description" {...field('description')} error={descriptionError(form.values.description)} />
       <CheckField

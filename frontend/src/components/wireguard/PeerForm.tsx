@@ -291,7 +291,7 @@ export default function PeerForm({
                 onChange={(allowedIps) => update({ allowedIps })}
                 check={allowedIpError}
                 error={submitted && values.allowedIps.length === 0 && 'Enter an address or a network.'}
-                hint={`What is behind this peer: its own address in the tunnel and its networks. Networks also need a static route through ${iface.name}.`}
+                hint={`What is behind this peer: its own address in the tunnel and its networks, or 0.0.0.0/0 for the internet. Networks also need a static route through ${iface.name}.`}
               />
               <SecretField
                 label="Preshared key"

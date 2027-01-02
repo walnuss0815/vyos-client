@@ -22,6 +22,15 @@ import RulesetNameFields from './RulesetNameFields'
 
 const NO_RULESETS: RulesetNames = { name: '', ipv6Name: '' }
 
+/** Keeps the name of a row in view while the matrix scrolls sideways. */
+const STICKY = {
+  position: 'sticky',
+  left: 0,
+  zIndex: 1,
+  background: 'var(--mantine-color-body)',
+  boxShadow: '1px 0 0 var(--mantine-color-default-border)',
+} as const
+
 interface ZoneMatrixProps {
   zones: Queued<FirewallZone>[]
   rulesets: Queued<FirewallRuleset>[]
@@ -39,11 +48,19 @@ export default function ZoneMatrix({ zones, rulesets }: ZoneMatrixProps) {
   )
 
   return (
-    <Paper withBorder style={{ overflowX: 'auto' }}>
-      <Table withColumnBorders verticalSpacing={6} horizontalSpacing="sm">
+    // With many zones it scrolls in its own frame, which the keyboard can reach.
+    <Paper
+      withBorder
+      tabIndex={0}
+      role="group"
+      aria-label="Traffic between zones, scrolls sideways"
+      className="mantine-focus-auto"
+      style={{ overflowX: 'auto', scrollPaddingLeft: '7rem' }}
+    >
+      <Table withColumnBorders verticalSpacing={6} horizontalSpacing="xs">
         <Table.Thead>
           <Table.Tr>
-            <Table.Th w={1} style={{ whiteSpace: 'nowrap' }}>
+            <Table.Th w={1} style={{ ...STICKY, whiteSpace: 'nowrap' }}>
               From ↓ To →
             </Table.Th>
             {targets.map((zone) => (
@@ -56,7 +73,7 @@ export default function ZoneMatrix({ zones, rulesets }: ZoneMatrixProps) {
         <Table.Tbody>
           {sources.map((from) => (
             <Table.Tr key={from}>
-              <Table.Th scope="row" ff="monospace">
+              <Table.Th scope="row" ff="monospace" style={STICKY}>
                 {from} {!targets.some((zone) => zone.name === from) && <Badge color="red" miw="max-content">Missing</Badge>}
               </Table.Th>
               {targets.map((to) => {
@@ -80,7 +97,7 @@ export default function ZoneMatrix({ zones, rulesets }: ZoneMatrixProps) {
                           ))}
                       </Stack>
                     ) : (
-                      <Group justify="space-between" gap="xs" wrap="nowrap">
+                      <Group justify="space-between" gap={4} wrap="nowrap">
                         <Stack gap={2}>
                           {FIREWALL_FAMILIES.map((family) => (
                             <CellRuleset
@@ -93,6 +110,7 @@ export default function ZoneMatrix({ zones, rulesets }: ZoneMatrixProps) {
                         </Stack>
                         <Tooltip label="Edit">
                           <ActionIcon
+                            size={24}
                             aria-label={`Edit traffic from ${from} to ${to.name}`}
                             onClick={() => setCell({ from, to })}
                           >
@@ -136,11 +154,18 @@ function CellRuleset({ family, ruleset: name, isDefault, action, rulesets }: Cel
   )
 
   return (
-    <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>
+    // The name never breaks: next to a narrow column, it moves below its label.
+    <Text size="xs" c="dimmed">
       {FAMILY_LABELS[family]}:{' '}
       {name ? (
         <>
-          <Anchor component={Link} to={`/firewall/rulesets/${family}/custom/${encodeURIComponent(name)}`} inherit ff="monospace">
+          <Anchor
+            component={Link}
+            to={`/firewall/rulesets/${family}/custom/${encodeURIComponent(name)}`}
+            inherit
+            ff="monospace"
+            style={{ whiteSpace: 'nowrap' }}
+          >
             {name}
           </Anchor>
           {isDefault && ' (default)'} {!exists && <Badge color="red" miw="max-content">Missing</Badge>}
@@ -172,7 +197,7 @@ function CellForm({ from, to, localZone, onClose }: CellFormProps) {
 
   return (
     <FormDrawer
-      title={`Traffic from ${from} to ${to.name}`}
+      title={`Edit traffic from ${from} to ${to.name}`}
       dirty={ops.length > 0}
       onSubmit={() => queueChanges(ops, { kind: 'changed', text: `zone ${to.name}: traffic from ${from}` })}
       onClose={onClose}
@@ -180,12 +205,15 @@ function CellForm({ from, to, localZone, onClose }: CellFormProps) {
       {() => (
         <Stack gap="sm">
           {localZone && [from, to.name].includes(localZone) && <LocalZoneWarning />}
-          <RulesetNameFields values={values} onChange={(names) => setValues((v) => ({ ...v, ...names }))} />
-          <Text size="xs" c="dimmed">
-            {from === localZone
-              ? `Without any ruleset, ${canHaveDefault ? `the default ruleset of ${to.name} applies, or ` : ''}the default action of ${from}${canHaveDefault ? '' : ' applies'}.`
-              : `Without a ruleset, the default ${canHaveDefault ? '' : 'action '}of ${to.name} applies.`}
-          </Text>
+          <RulesetNameFields
+            values={values}
+            onChange={(names) => setValues((v) => ({ ...v, ...names }))}
+            hint={
+              from === localZone
+                ? `Without any ruleset, ${canHaveDefault ? `the default ruleset of ${to.name} applies, or ` : ''}the default action of ${from}${canHaveDefault ? '' : ' applies'}.`
+                : `Without a ruleset, the default ${canHaveDefault ? '' : 'action '}of ${to.name} applies.`
+            }
+          />
         </Stack>
       )}
     </FormDrawer>

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { fill, renderWithProviders } from '../../test/testUtils'
@@ -141,6 +141,21 @@ describe('a server that is on', () => {
     expect(cells('RADIUS servers')).toEqual([['192.0.2.9', '1812', 'set']])
   })
 
+  it('disables and enables a user with the option of the user', async () => {
+    renderWithProviders(<L2tpPage />)
+    // L2TP restarts for every change, so both ask first.
+    for (const [action, name] of [['Disable', 'alice'], ['Enable', 'bob']]) {
+      await userEvent.click(await screen.findByRole('button', { name: `${action} L2TP user ${name}` }))
+      const dialog = screen.getByRole('dialog', { name: `${action} L2TP user ${name}?` })
+      expect(dialog).toHaveTextContent('restarts L2TP and cuts off everyone who is connected')
+      await userEvent.click(within(dialog).getByRole('button', { name: action }))
+    }
+    expect(queuedOps()).toEqual([
+      { op: 'set', path: user('alice', 'disable') },
+      { op: 'delete', path: user('bob', 'disable') },
+    ])
+  })
+
   it('edits a user without the password', async () => {
     renderWithProviders(<L2tpPage />)
     await openDrawer('Edit L2TP user bob')
@@ -262,7 +277,7 @@ describe('a server that is on', () => {
 
   it('says that a change disconnects everyone', async () => {
     renderWithProviders(<L2tpPage />)
-    expect(await screen.findByText(/vyos restarts l2tp for every change/i)).toBeInTheDocument()
+    expect(await screen.findByText(/every change on this page restarts l2tp/i)).toBeInTheDocument()
   })
 
   it('removes the server only after it said what is cut', async () => {

@@ -13,7 +13,7 @@ const UNKNOWN: TunnelState = { label: 'Unknown', color: 'gray' }
  * site-to-site tunnel is always on, and VyOS has nothing else to ask. */
 export function openvpnState({ mode, persistent }: Pick<OpenvpnValues, 'mode' | 'persistent'>, up: boolean): TunnelState {
   if (mode === 'client') {
-    if (!up) return { label: 'Not connected', color: 'red' }
+    if (!up) return { label: 'Down', color: 'red' }
     return persistent ? UNKNOWN : { label: 'Connected', color: 'green' }
   }
   if (!up) return { label: 'Not running', color: 'red' }

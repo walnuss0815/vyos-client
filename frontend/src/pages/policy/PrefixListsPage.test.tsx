@@ -47,7 +47,7 @@ beforeEach(() => {
 
 async function open(button?: string) {
   renderWithProviders(<PrefixListsPage />)
-  await screen.findByRole('region', { name: 'IPv4' })
+  await screen.findByRole('region', { name: 'IPv4 prefix lists' })
   if (button) await click(button)
 }
 

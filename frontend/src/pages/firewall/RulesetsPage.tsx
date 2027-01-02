@@ -1,4 +1,4 @@
-import { Anchor, Button, Fieldset, Group, NativeSelect, Stack, Text } from '@mantine/core'
+import { Anchor, Button, Fieldset, Group, NativeSelect, Stack } from '@mantine/core'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import DataTable, { type Column } from '../../components/DataTable'
@@ -114,6 +114,7 @@ export default function RulesetsPage() {
           <Stack gap="md">
             <RareRulesets
               legend="Raw rulesets"
+              help="They apply before connection tracking and NAT, to drop traffic early or to leave it untracked."
               rulesets={rulesets.filter(({ kind }) => kind === 'raw')}
               columns={[
                 nameColumn,
@@ -121,12 +122,10 @@ export default function RulesetsPage() {
                 { label: 'Traffic', render: ({ id }) => RAW_TRAFFIC[id] },
                 ...columns,
               ]}
-            >
-              They apply before connection tracking and NAT: to drop unwanted traffic early, or to leave traffic
-              untracked (notrack).
-            </RareRulesets>
+            />
             <RareRulesets
               legend="Bridge rulesets"
+              help="They filter between the ports of a bridge, also by MAC address and VLAN. To use the IPv4 and IPv6 rulesets there instead, see Global Options."
               rulesets={bridge}
               columns={[
                 nameColumn,
@@ -135,14 +134,7 @@ export default function RulesetsPage() {
               ]}
               actions={deleteAction}
               action={<Button onClick={() => setAdding('bridge ruleset')}>Add bridge ruleset</Button>}
-            >
-              They filter between the ports of a bridge, also by MAC address and VLAN. If the IPv4 and IPv6 rulesets
-              above should apply there instead, turn that on in{' '}
-              <Anchor component={Link} to="/firewall/global-options" inherit>
-                Global Options
-              </Anchor>
-              .
-            </RareRulesets>
+            />
           </Stack>
         </Section>
       </LoadState>
@@ -165,21 +157,20 @@ interface RareRulesetsProps {
   actions?: (ruleset: Queued<FirewallRuleset>) => ReactNode
   action?: ReactNode
   /** What they are for. */
-  children: ReactNode
+  help: string
 }
 
 /** Rulesets that most routers don't need, folded while there are none. */
-function RareRulesets({ legend, rulesets, columns, actions, action, children }: RareRulesetsProps) {
+function RareRulesets({ legend, help, rulesets, columns, actions, action }: RareRulesetsProps) {
   const empty = !rulesets.some(isUsed)
   return (
     // The first of them unfolds the group.
-    <OptionalFieldset key={String(empty)} legend={legend} empty={empty} folded={children}>
-      <Group justify="space-between" align="flex-start" gap="xs" mb="xs">
-        <Text size="xs" c="dimmed" className="min-w-60 flex-1">
-          {children}
-        </Text>
-        {action}
-      </Group>
+    <OptionalFieldset key={String(empty)} legend={legend} help={help} empty={empty} folded="Not used">
+      {action && (
+        <Group justify="flex-end" mb="xs">
+          {action}
+        </Group>
+      )}
       <DataTable embedded rows={rulesets} rowKey={rowKey} columns={columns} actions={actions} empty="" />
     </OptionalFieldset>
   )

@@ -1,11 +1,12 @@
-import { Anchor, Badge, Button, NativeSelect, Stack, Text } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Combobox, Group, NativeSelect, Stack } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AreaAction } from '../../components/AreaLayout'
+import { AreaAction, AreaHelp } from '../../components/AreaLayout'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
 import Fieldset from '../../components/Fieldset'
 import FormDrawer from '../../components/FormDrawer'
+import InfoTooltip from '../../components/InfoTooltip'
 import LoadState from '../../components/LoadState'
 import PolicyRouteFields from '../../components/policy/PolicyRouteFields'
 import TextField from '../../components/TextField'
@@ -67,15 +68,7 @@ export default function PolicyRoutesPage() {
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load policy configuration.">
       <AreaAction>{addButton}</AreaAction>
-      <Text size="sm" c="dimmed" mb="md">
-        Send some devices through a VPN or a second line: add a policy for the interface they are connected to, in it a
-        rule with their addresses and a routing table, and a default route in that table. Policies decide about traffic
-        that comes in through their interfaces. For traffic of the router itself, use{' '}
-        <Anchor component={Link} to="/policy/local-route" inherit>
-          Local Route
-        </Anchor>
-        .
-      </Text>
+      <AreaHelp text="Sends some devices through a VPN or a second line, by the interface that they come in through. For traffic of the router itself, use Local Route." />
       <DataTable
         rows={policies}
         rowKey={({ family, name }) => `${family} ${name}`}
@@ -89,7 +82,7 @@ export default function PolicyRoutesPage() {
             warning={deletePolicyWarning(policy)}
           />
         )}
-        empty="No policy routes yet."
+        empty="No policy routes yet. Add one for the interface that your devices are connected to."
         emptyAction={addButton}
       />
       {adding && <AddPolicyRoute policies={policies} onClose={() => setAdding(false)} />}
@@ -139,6 +132,16 @@ function AddPolicyRoute({ policies, onClose }: { policies: Queued<PolicyRoute>[]
                 value={family}
                 onChange={(e) => setFamily(e.target.value as FirewallFamily)}
                 data={FIREWALL_FAMILIES.map((value) => ({ value, label: FAMILY_LABELS[value] }))}
+                rightSectionWidth={48}
+                rightSection={
+                  <Group gap={4} wrap="nowrap">
+                    {/* The section lets clicks through to the select below it. */}
+                    <span className="pointer-events-auto flex">
+                      <InfoTooltip text="Devices with both IPv4 and IPv6 need a policy route for each. Otherwise the other traffic takes the normal route." />
+                    </span>
+                    <Combobox.Chevron size="xs" />
+                  </Group>
+                }
               />
               <PolicyRouteFields
                 values={values}
@@ -148,9 +151,11 @@ function AddPolicyRoute({ policies, onClose }: { policies: Queued<PolicyRoute>[]
               />
             </Stack>
           </Fieldset>
-          <Text size="xs" c="dimmed">
-            If your devices also have IPv6, they need a second policy for it: otherwise that traffic keeps the normal route.
-          </Text>
+          {values.interfaces.length === 0 && (
+            <Alert color="yellow" py="xs">
+              Without an interface, the policy does nothing.
+            </Alert>
+          )}
         </Stack>
       )}
     </FormDrawer>

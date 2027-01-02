@@ -1,7 +1,8 @@
-import { Alert, Button, Paper, Stack, Text, TextInput, Title } from '@mantine/core'
+import { Alert, Paper, Stack, Text, TextInput, Title } from '@mantine/core'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import BusyButton from '../components/BusyButton'
 import { useSystemInfo } from '../hooks/useSystemInfo'
 import { ApiError, requestErrorText } from '../lib/api'
 import { DEFAULT_DOCUMENT_TITLE } from '../lib/constants'
@@ -28,6 +29,7 @@ export default function LoginPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (submitting) return
     const code = otpCode?.replaceAll(/\s/g, '')
     if (code !== undefined && !/^\d{6}$/.test(code)) {
       setError('The code has 6 digits.')
@@ -92,8 +94,8 @@ export default function LoginPage() {
         </div>
 
         {sessionExpired && (
-          <Alert color="yellow" mb="md" py="xs">
-            Your session expired. Please sign in again.
+          <Alert color="blue" mb="md" py="xs">
+            Your session expired. Sign in again.
           </Alert>
         )}
 
@@ -146,13 +148,13 @@ export default function LoginPage() {
                 {error}
               </Alert>
             )}
-            <Button type="submit" size="sm" fullWidth disabled={submitting}>
-              {submitting ? 'Signing in…' : 'Sign in'}
-            </Button>
+            <BusyButton type="submit" size="sm" fullWidth loading={submitting}>
+              Sign in
+            </BusyButton>
             {otpCode !== undefined && (
-              <Button variant="subtle" size="sm" fullWidth disabled={submitting} onClick={goBack}>
+              <BusyButton variant="subtle" size="sm" fullWidth loading={submitting} onClick={goBack}>
                 Back
-              </Button>
+              </BusyButton>
             )}
           </Stack>
         </Paper>

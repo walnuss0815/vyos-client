@@ -11,12 +11,12 @@ interface HitsButtonProps {
   disabled?: boolean
 }
 
-/** Loads the hits from useRuleHits, and again after that. */
+/** Loads the hits from useRuleHits, and again after that. The (i) follows the button that it explains. */
 export function HitsButton({ query, help, disabled }: HitsButtonProps) {
   return (
-    <Group gap={6}>
-      <InfoTooltip text={help} />
+    <Group gap={4} wrap="nowrap">
       <LoadButton query={query} label="Show hits" error="Failed to load the hits." disabled={disabled} />
+      <InfoTooltip text={help} />
     </Group>
   )
 }

@@ -73,7 +73,7 @@ describe('the lists', () => {
   it('say that IPv6 normally needs no NAT', async () => {
     server.use(http.get('/api/config/tree', () => HttpResponse.json({ data: {} })))
     renderWithProviders(<Nat66Page />)
-    expect(await screen.findByText(/No source NAT66 rules yet\. Normally IPv6 needs none/)).toBeInTheDocument()
+    expect(await screen.findByText(/No source NAT66 rules yet\. Normally, IPv6 needs none/)).toBeInTheDocument()
     expect(screen.getByText(/No destination NAT66 rules yet\./)).toBeInTheDocument()
   })
 
@@ -186,4 +186,27 @@ it('renumbers one of the two lists', async () => {
   expect(screen.getByRole('button', { name: 'Add destination rule' })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Add source rule' })).toBeEnabled()
   expect(screen.getByRole('button', { name: 'Renumber source rules' })).not.toHaveAttribute('aria-disabled')
+})
+
+describe('a source rule without an outbound interface', () => {
+  it('asks before it is enabled, because this app can lose its connection to VyOS', async () => {
+    const data = { source: { rule: { '10': { disable: {}, translation: { address: '2001:db8::5' } } } } }
+    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data })))
+    renderWithProviders(<Nat66Page />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Enable source NAT66 rule 10' }))
+    expect(screen.getByRole('dialog', { name: 'Enable source NAT66 rule 10?' })).toHaveTextContent(
+      /Without an outbound interface.*this app can lose its connection to VyOS/,
+    )
+    expect(queuedOps()).toEqual([])
+    await click('Enable')
+    expect(queuedOps()).toEqual([{ op: 'delete', path: rulePath('source', '10', 'disable') }])
+  })
+
+  it('is a lockout in the form', async () => {
+    const data = { source: { rule: { '10': { translation: { address: '2001:db8::5' } } } } }
+    server.use(http.get('/api/config/tree', () => HttpResponse.json({ data })))
+    renderWithProviders(<Nat66Page />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit source NAT66 rule 10' }))
+    expect(screen.getByRole('alert').getAttribute('style')).toContain('--mantine-color-red-')
+  })
 })

@@ -1,5 +1,4 @@
-import { Anchor, Stack, Text } from '@mantine/core'
-import { Link } from 'react-router-dom'
+import { Stack } from '@mantine/core'
 import type { SharedKey } from '../../lib/vpnCryptoForm'
 import { fieldOf, type PartialForm } from '../../lib/formFields'
 import CheckField from '../CheckField'
@@ -35,20 +34,13 @@ export default function PostQuantumFields({ form, ppks, error }: PostQuantumFiel
           suggestions={[...new Set(ppks.flatMap((key) => key.ids))]}
           {...field('ppkId')}
           error={inUse && error}
-          hint="One of the IDs of a post-quantum key."
+          hint="One of the IDs of a post-quantum key from IPsec Crypto Groups."
         />
         <CheckField
           label="Required"
           {...field('ppkRequired')}
           hint="Without the key on the other side, there is no connection."
         />
-        <Text size="xs" c="dimmed">
-          Add the keys under{' '}
-          <Anchor component={Link} to="/vpn/ipsec-crypto" inherit>
-            IPsec Crypto Groups
-          </Anchor>
-          .
-        </Text>
       </Stack>
     </OptionalFieldset>
   )

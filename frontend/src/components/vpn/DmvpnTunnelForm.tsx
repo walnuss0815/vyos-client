@@ -25,11 +25,11 @@ import TextField from '../TextField'
 const ROLES: Record<DmvpnRole, { label: string; use: string }> = {
   hub: {
     label: 'Hub',
-    use: 'The center. It has a public address that never changes, and all other routers sign in to it.',
+    use: 'The center, with a public address that never changes.',
   },
   spoke: {
     label: 'Spoke',
-    use: 'One of the other routers. It only knows the hub, which tells it how to reach the other spokes. Its own public address can change.',
+    use: 'One of the other routers. Its public address can change.',
   },
 }
 
@@ -85,7 +85,7 @@ function InterfaceNotice({ name, interfaces }: { name: string; interfaces: Dmvpn
   if (name && problems.length === 0) return null
   const link = (
     <Anchor component={Link} to="/interfaces/tunnels" inherit>
-      Interfaces › Tunnels
+      Interfaces &gt; Tunnels
     </Anchor>
   )
 
@@ -96,8 +96,8 @@ function InterfaceNotice({ name, interfaces }: { name: string; interfaces: Dmvpn
           <strong>{name}:</strong> {problems.join(' ')}{' '}
         </>
       )}
-      DMVPN needs a tunnel interface of the kind GRE, without a remote address and with an address like 10.99.0.1/32.
-      All routers need the same key there. Add it under {link}, also before you commit this.
+      DMVPN needs a GRE tunnel without a remote address, with an address like 10.99.0.1/32 and the same key on all
+      routers. Add it under {link}.
     </Alert>
   )
 }
@@ -205,7 +205,7 @@ function NetworkFields(form: FormState<DmvpnTunnel>) {
           isSet={values.isSet.password}
           path={dmvpnTunnelPath(values.name.trim(), 'authentication')}
           error={password !== '' && !/^\S{1,8}$/.test(password) && 'At most 8 characters, without spaces.'}
-          hint="The same on all routers. It is sent in clear text, so it only prevents mistakes. For security, add an IPsec profile."
+          hint="The same on all routers. It is sent in clear text, so add an IPsec profile for security."
         />
       </SimpleGrid>
       <ListField
@@ -264,7 +264,7 @@ function OptionFields(form: FormState<DmvpnTunnel>) {
             placeholder="7200"
             {...field('holdTime')}
             error={numberError(holdTime, 1, 65000)}
-            hint="How long others keep the address of this router without hearing from it. It signs in again after a third of it. A lower value finds failures earlier."
+            hint="How long others keep the address of this router without hearing from it. A lower value finds failures earlier."
           />
           <TextField
             label="MTU to announce"

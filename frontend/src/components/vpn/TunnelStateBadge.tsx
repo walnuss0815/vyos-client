@@ -4,7 +4,7 @@ import type { TunnelState } from '../../lib/vpnTunnelState'
 const STATES: Record<TunnelState, { label: string; color: string }> = {
   connected: { label: 'Connected', color: 'green' },
   partlyDown: { label: 'Partly connected', color: 'yellow' },
-  partlyWaiting: { label: 'Partly connected', color: 'gray' },
+  partlyWaiting: { label: 'Partly waiting', color: 'gray' },
   down: { label: 'Down', color: 'red' },
   waiting: { label: 'Not connected', color: 'gray' },
   unknown: { label: 'Unknown', color: 'gray' },

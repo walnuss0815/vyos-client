@@ -41,17 +41,17 @@ beforeEach(() => {
 
 async function open(button?: string) {
   renderWithProviders(<ListsPage />)
-  await screen.findByRole('region', { name: 'AS paths' })
+  await screen.findByRole('region', { name: 'AS path lists' })
   if (button) await click(button)
 }
 
 describe('ListsPage', () => {
   it('shows the lists of all kinds', async () => {
     await open()
-    expect(section('AS paths').getByText('^64512')).toBeInTheDocument()
-    expect(section('Communities').getByText('blackhole')).toBeInTheDocument()
-    expect(section('Extended communities').getByText('No extended community lists yet.')).toBeInTheDocument()
-    expect(section('Large communities').getByText('No large community lists yet.')).toBeInTheDocument()
+    expect(section('AS path lists').getByText('^64512')).toBeInTheDocument()
+    expect(section('Community lists').getByText('blackhole')).toBeInTheDocument()
+    expect(section('Extended community lists').getByText('No extended community lists yet.')).toBeInTheDocument()
+    expect(section('Large community lists').getByText('No large community lists yet.')).toBeInTheDocument()
   })
 
   it('shows an error message when the query fails', async () => {
@@ -112,7 +112,8 @@ describe('ListsPage', () => {
     ])
     expect(cells('IPv4 access list 100')).toEqual([['10', 'permit', 'any', '/24']])
     expect(cells('IPv6 access list LAN')).toEqual([['10', 'permit', '2001:db8::/32', 'exact']])
-    expect(screen.getByText(/^Standard list.* · loopbacks$/)).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'IPv4 access list 10' })).toHaveTextContent(/Standard.*loopbacks/)
+    expect(screen.getByRole('group', { name: 'IPv4 access list 100' })).toHaveTextContent(/Extended/)
   })
 
   it('adds an access list and a rule with a network', async () => {

@@ -26,7 +26,7 @@ beforeEach(() => {
 
 async function open(button: string) {
   renderWithProviders(<KeyMaterialPage />)
-  await userEvent.click(await screen.findByRole('button', { name: button }))
+  await userEvent.click((await screen.findAllByRole('button', { name: button }))[0])
 }
 
 describe('KeyMaterialPage', () => {
@@ -236,7 +236,7 @@ describe('KeyMaterialPage', () => {
   })
 
   it('adds and changes DH parameters', async () => {
-    await open('Add parameters')
+    await open('Add DH parameters')
     await fill(field('Name'), 'dh4096')
     await click('Queue changes')
     expect(field('Parameters')).toHaveAccessibleDescription('Paste the parameters.')

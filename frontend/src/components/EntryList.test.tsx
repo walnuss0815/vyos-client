@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom'
 import { beforeEach, expect, it } from 'vitest'
 import { asString, child, entriesOf, isFlagPresent } from '../lib/configTree'
 import { queuedConfig } from '../lib/queuedRows'
-import { usePendingChangesStore } from '../store/pendingChanges'
+import { queueChanges, usePendingChangesStore } from '../store/pendingChanges'
 import { renderWithProviders } from '../test/testUtils'
 import AreaLayout from './AreaLayout'
 import EntryDrawer from './EntryDrawer'
@@ -118,6 +118,22 @@ it('asks before enabling only if there is a warning for that', async () => {
   expect(queuedOps()).toHaveLength(1)
   await click('Enable')
   expect(queuedOps()[1]).toEqual({ op: 'delete', path: ['users', 'dave', 'disable'] })
+})
+
+it('asks before a new row is enabled, but not before it is disabled', async () => {
+  queueChanges(
+    [
+      { op: 'set', path: ['users', 'erin'] },
+      { op: 'set', path: ['users', 'erin', 'disable'] },
+      { op: 'set', path: ['users', 'finn'] },
+    ],
+    { kind: 'new', text: 'VPN users' },
+  )
+  open({}, { isDisabled: ({ disabled }) => disabled, disableWarning: () => 'You lose access.', enableWarning: () => 'It blocks you.' })
+  await click('Disable VPN user finn')
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  await click('Enable VPN user erin')
+  expect(screen.getByRole('dialog', { name: 'Enable VPN user erin?' })).toHaveTextContent('It blocks you.')
 })
 
 it('disables and enables rows, and asks first if there is a warning', async () => {

@@ -63,7 +63,8 @@ describe('RulesetsPage', () => {
   it('keeps raw and bridge rulesets folded until they are used', async () => {
     const group = (name: string) => within(screen.getByRole('group', { name }))
     expect(screen.queryByRole('link', { name: 'prerouting' })).not.toBeInTheDocument()
-    expect(screen.getByText(/^They apply before connection tracking and NAT/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^They apply before connection tracking and NAT/ })).toBeInTheDocument()
+    expect(screen.getAllByText('Not used')).toHaveLength(2)
     await click('Raw rulesets')
     expect(group('Raw rulesets').getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
       '/firewall/rulesets/ipv4/raw/prerouting',

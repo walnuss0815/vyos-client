@@ -1,7 +1,7 @@
 import { Alert, Anchor, Badge, Button, Group } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AreaAction } from '../../components/AreaLayout'
+import { AreaAction, AreaHelp } from '../../components/AreaLayout'
 import DataTable, { type Column } from '../../components/DataTable'
 import DeleteAction from '../../components/DeleteAction'
 import DisableAction from '../../components/DisableAction'
@@ -9,12 +9,14 @@ import LoadState from '../../components/LoadState'
 import Nat64RuleForm from '../../components/nat/Nat64RuleForm'
 import { RenumberButton, RuleLockNotice } from '../../components/RenumberRules'
 import RowAction from '../../components/RowAction'
+import { useInterfaces } from '../../hooks/useInterfaces'
 import { useIsSince } from '../../hooks/useIsSince'
 import { useNat64Rules } from '../../hooks/useNat64Rules'
 import { useRuleLock } from '../../hooks/useRuleLock'
 import { useServiceConfig } from '../../hooks/useServiceConfig'
 import { keptEntries } from '../../lib/formFields'
-import { isSamePrefix, nat64RulePath, type Nat64Pool, type Nat64Rule } from '../../lib/nat64Form'
+import { isLockoutWarning, isSamePrefix, nat64RulePath, nat64Warnings, type Nat64Pool, type Nat64Rule } from '../../lib/nat64Form'
+import { hasFailed, isFirstTry } from '../../lib/queryState'
 import { renumberedRows } from '../../lib/ruleOrder'
 
 const columns: Column<Nat64Rule>[] = [
@@ -36,6 +38,13 @@ export default function Nat64Page() {
   const { moved, locked } = lock
   const rules = moved ? renumberedRows(queuedRules) : queuedRules
   const acceptsSeveral = !useIsSince(2026, 11)
+  const interfaces = useInterfaces()
+  const ownAddresses = hasFailed(interfaces)
+    ? undefined
+    : (interfaces.data ?? []).flatMap(({ addresses }) => addresses.map(({ address }) => address))
+  // Enabling a rule with a pool that takes the ports of this app is a lockout, as the form says.
+  const enableWarning = (rule: Nat64Rule) =>
+    nat64Warnings({ ...rule, disabled: false }, ownAddresses, false).find(isLockoutWarning)
   // See NATRuleList.
   const [form, setForm] = useState<{ rule?: Nat64Rule }>()
 
@@ -50,6 +59,7 @@ export default function Nat64Page() {
 
   return (
     <>
+      <AreaHelp text="Lets devices that only have IPv6 reach IPv4 servers." />
       <AreaAction>
         <Group gap="xs">
           <RenumberButton
@@ -94,12 +104,19 @@ export default function Nat64Page() {
                 {rule.queued !== 'deleted' && (
                   <RowAction kind="edit" target={target} disabled={locked} onClick={() => setForm({ rule })} />
                 )}
-                <DisableAction row={rule} path={path} target={target} locked={locked} />
+                <DisableAction
+                  row={rule}
+                  path={path}
+                  target={target}
+                  enableWarning={enableWarning(rule)}
+                  // The question needs the addresses of the router.
+                  locked={locked || isFirstTry(interfaces)}
+                />
                 <DeleteAction row={rule} path={path} target={target} disabled={locked} />
               </>
             )
           }}
-          empty="No NAT64 rule yet. It lets devices that only have IPv6 reach IPv4 servers. You don't need it if your devices also have IPv4."
+          empty="No NAT64 rule yet. Only devices without IPv4 need one."
           emptyAction={addButton}
         />
       </LoadState>
@@ -129,8 +146,8 @@ function Dns64Note({ prefix }: { prefix: string }) {
         </>
       ) : (
         <>
-          DNS64 is off, so devices with only IPv6 don't find IPv4 servers by their names. Set the prefix {prefix} for
-          DNS64 in {link}, unless another DNS server does this.
+          DNS64 is off, so devices without IPv4 don't find IPv4 servers by name. Set the prefix {prefix} in {link},
+          unless another DNS server does this.
         </>
       )}
     </Alert>

@@ -196,7 +196,7 @@ test('connects a client to a server, and shows only a state that it knows', asyn
   expect(await configValue(...VTUN('vtun9', 'shared-secret-key'))).toBe(KEY)
   expect(await configValue(...VTUN('vtun8', 'tls', 'certificate'))).toBe(CLIENT)
   // With a persistent interface, "up" doesn't mean connected.
-  await expect(tableRow(page, /^vtun8/)).toContainText(/Unknown|Not connected/)
+  await expect(tableRow(page, /^vtun8/)).toContainText(/Unknown|Down/)
 
   await clickAndConfirm(page, `Delete OpenVPN client ${CLIENT} of vtun7`)
   drawer = await openDrawer(page, 'Edit OpenVPN interface vtun7')

@@ -35,6 +35,7 @@ import {
   remoteAccessNode,
   remoteAccessPath,
   remoteAccessRadiusToOps,
+  CONNECTION_WARNING,
   type Connection,
   type RemoteAccessDhcp,
   type RemoteAccessRadius,
@@ -52,9 +53,6 @@ const columns: Column<Connection>[] = [
   { label: 'Pools', render: (connection) => connection.pools.join(', ') || 'none', mono: true },
   { label: 'Description', render: (connection) => connection.description },
 ]
-
-const WARNING =
-  "Its users are disconnected and can't connect again. If you reach this app through this VPN, you lose access."
 
 export default function IpsecRemoteAccessPage() {
   const { rows, node, loaded, isError } = useQueuedConfig('vpn')
@@ -79,7 +77,7 @@ export default function IpsecRemoteAccessPage() {
         enabled={active.length > 0}
         hint={
           active.some((connection) => connection.clientMode === 'x509') &&
-          'Clients that sign in with only a certificate (x509) are not listed.'
+          'Clients with only a certificate (x509) are not listed.'
         }
       />
       {notice && (
@@ -96,9 +94,9 @@ export default function IpsecRemoteAccessPage() {
         path={connectionPath}
         columns={columns}
         isDisabled={(connection) => connection.disabled}
-        disableWarning={() => WARNING}
+        disableWarning={() => CONNECTION_WARNING}
         actions={(connection) => <ProfileDownload connection={connection} onNotice={setNotice} />}
-        warning={() => WARNING}
+        warning={() => CONNECTION_WARNING}
         form={(connection, onClose) => (
           <ConnectionForm
             connection={connection}
@@ -114,6 +112,13 @@ export default function IpsecRemoteAccessPage() {
         )}
       />
       <RemoteAccessPoolList pools={pools} connections={connections} />
+      <RadiusServerList
+        area="IPsec"
+        path={radiusPath}
+        servers={radiusServers}
+        help="Used by connections whose clients sign in with eap-radius."
+        canSkipAccounting
+      />
       <Section
         title="Addresses from a DHCP server"
         help="For connections with dhcp as their address pool: this router asks the DHCP server for the address of each client."
@@ -150,13 +155,6 @@ export default function IpsecRemoteAccessPage() {
           }}
         </SettingsForm>
       </Section>
-      <RadiusServerList
-        area="IPsec"
-        path={radiusPath}
-        servers={radiusServers}
-        help="Used by connections whose clients sign in with eap-radius."
-        canSkipAccounting
-      />
       <Section title="RADIUS settings">
         <SettingsForm<RemoteAccessRadius>
           target="IPsec RADIUS"

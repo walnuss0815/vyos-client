@@ -10,6 +10,7 @@ import { fieldOf, missingError, type FormState } from '../../lib/formFields'
 import { anyPrefixError } from '../../lib/vpnFields'
 import {
   blankConnection,
+  CONNECTION_WARNING,
   connectionPath,
   connectionToOps,
   usesSecret,
@@ -83,6 +84,11 @@ export default function ConnectionForm(props: ConnectionFormProps) {
               error={descriptionError(values.description)}
             />
             <CheckField label="Disabled" {...field('disabled')} />
+            {connection && !connection.disabled && values.disabled && (
+              <Alert color="red" py="xs">
+                {CONNECTION_WARNING}
+              </Alert>
+            )}
             <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
               <LocalAddressField form={form} />
               <IkeGroupField groups={ikeGroups} {...field('ikeGroup')} error={ikeGroupError(form)} />
@@ -179,7 +185,7 @@ function RareFields(form: FormState<Connection>) {
           {...field('vtiInterface')}
           // Empty if the interfaces can't be loaded.
           error={vtis.length > 0 && missingError(vtiInterface.trim(), vtis, 'VTI interface')}
-          hint="The clients then come in through an interface of their own, for firewall rules and routes. Add it under Interfaces › VTI first."
+          hint="The clients come in through an interface of their own. Add it first under Interfaces > VTI."
         />
         <TextField
           label="Only to port"

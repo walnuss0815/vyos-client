@@ -31,8 +31,8 @@ export default function PrefixListsPage() {
 
   return (
     <LoadState loaded={loaded} isError={isError} error="Failed to load policy configuration.">
-      <PolicySection node="prefix-list" kind="IPv4 prefix list" title="IPv4" {...shared} />
-      <PolicySection node="prefix-list6" kind="IPv6 prefix list" title="IPv6" {...shared} />
+      <PolicySection node="prefix-list" kind="IPv4 prefix list" title="IPv4 prefix lists" {...shared} />
+      <PolicySection node="prefix-list6" kind="IPv6 prefix list" title="IPv6 prefix lists" {...shared} />
     </LoadState>
   )
 }

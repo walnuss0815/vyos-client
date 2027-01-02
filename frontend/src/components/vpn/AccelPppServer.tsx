@@ -43,7 +43,7 @@ const NAMES: Record<AccelPppKind, string> = {
 }
 
 function vpnRestart(name: string) {
-  return `VyOS restarts ${name} for every change on this page, also for a new user. Whoever is connected is cut off and has to connect again. If you reach this app through this VPN, use Safe apply.`
+  return `Every change on this page restarts ${name} and cuts off everyone who is connected. If you reach this app through this VPN, use Safe apply.`
 }
 
 /** What a change does to those who are connected. VyOS changes SSTP without a

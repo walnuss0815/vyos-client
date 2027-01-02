@@ -75,7 +75,9 @@ describe('GlobalOptionsPage', () => {
 
   it('says where the country database is from and what else it can use', async () => {
     const database = screen.getByRole('region', { name: 'Country database' })
-    expect(await within(database).findByText(/Last changed: Dec 24 00:15\..*needs a DNS server/)).toBeInTheDocument()
+    // The state comes before the settings.
+    expect(database.compareDocumentPosition(screen.getByRole('form'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(await within(database).findByText(/Last changed: Dec 24 00:15\..*No DNS server is set/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Domain names and remote groups' }))
     await fill(screen.getByRole('textbox', { name: 'Look up every (seconds)' }), '60')
     await userEvent.click(screen.getByRole('checkbox', { name: 'Keep the last addresses if a lookup fails' }))

@@ -1,10 +1,10 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
-import { beforeEach, expect, it } from 'vitest'
+import { delay, http, HttpResponse } from 'msw'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { usePendingChangesStore } from '../../store/pendingChanges'
 import { server } from '../../test/mocks/server'
-import { fill, renderWithProviders } from '../../test/testUtils'
+import { createTestQueryClient, fill, renderWithProviders } from '../../test/testUtils'
 import Nat64Page from './Nat64Page'
 
 const RULE = {
@@ -127,4 +127,97 @@ it('renumbers the rule after a confirmation, because its connections end', async
   for (const kind of ['Edit', 'Disable', 'Delete']) {
     expect(screen.getByRole('button', { name: `${kind} NAT64 rule 10` })).toHaveAttribute('aria-disabled', 'true')
   }
+})
+
+describe('enabling a rule', () => {
+  const taking = { ...RULE, disable: {}, translation: { pool: { '1': { address: '192.0.2.10', port: '443' } } } }
+  const own = () =>
+    http.get('/api/interfaces', () =>
+      HttpResponse.json({ interfaces: [{ name: 'eth0', addresses: [{ address: '192.0.2.10', prefixLength: 24, scope: 'global' }] }] }),
+    )
+
+  it('asks if its pool takes the ports of this app', async () => {
+    load({ '10': taking })
+    server.use(own())
+    renderWithProviders(<Nat64Page />)
+    await screen.findByText('Phones')
+    await click('Enable NAT64 rule 10')
+    expect(screen.getByRole('dialog', { name: 'Enable NAT64 rule 10?' })).toHaveTextContent(/belongs to the router/)
+    expect(queuedOps()).toEqual([])
+    await userEvent.click(screen.getByRole('button', { name: 'Enable' }))
+    expect(queuedOps()).toEqual([{ op: 'delete', path: [...PATH, 'disable'] }])
+  })
+
+  it('asks nothing if its pool uses free ports', async () => {
+    load({ '10': { ...RULE, disable: {} } })
+    server.use(own())
+    renderWithProviders(<Nat64Page />)
+    await screen.findByText('Phones')
+    await click('Enable NAT64 rule 10')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(queuedOps()).toEqual([{ op: 'delete', path: [...PATH, 'disable'] }])
+  })
+
+  const failing = () => http.get('/api/interfaces', () => HttpResponse.json({ error: 'unreachable' }, { status: 502 }))
+
+  it('asks with a general text if the addresses of the router fail to load', async () => {
+    load({ '10': taking })
+    server.use(failing())
+    renderWithProviders(<Nat64Page />)
+    await screen.findByText('Phones')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Enable NAT64 rule 10' })).not.toHaveAttribute('aria-disabled'))
+    await click('Enable NAT64 rule 10')
+    expect(screen.getByRole('dialog', { name: 'Enable NAT64 rule 10?' })).toHaveTextContent(
+      /The app can't tell which addresses the router has\. A pool with these ports can take ports of the router/,
+    )
+  })
+
+  it('asks nothing about a pool of free ports if the addresses fail to load', async () => {
+    load({ '10': { ...RULE, disable: {} } })
+    server.use(failing())
+    renderWithProviders(<Nat64Page />)
+    await screen.findByText('Phones')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Enable NAT64 rule 10' })).not.toHaveAttribute('aria-disabled'))
+    await click('Enable NAT64 rule 10')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('keeps the question open while the addresses fail to load again', async () => {
+    load({ '10': taking })
+    let release = () => {}
+    let blocking = false
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    let requests = 0
+    server.use(
+      http.get('/api/interfaces', async () => {
+        requests++
+        if (blocking) await gate
+        return HttpResponse.json({ error: 'unreachable' }, { status: 502 })
+      }),
+    )
+    const queryClient = createTestQueryClient()
+    renderWithProviders(<Nat64Page />, { queryClient })
+    await screen.findByText('Phones')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Enable NAT64 rule 10' })).not.toHaveAttribute('aria-disabled'))
+    await click('Enable NAT64 rule 10')
+    // The second try runs: without data, the query is pending again until it fails.
+    const before = requests
+    blocking = true
+    const second = queryClient.refetchQueries({ queryKey: ['interfaces'] })
+    await waitFor(() => expect(requests).toBeGreaterThan(before))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.getByRole('dialog', { name: 'Enable NAT64 rule 10?' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Enable NAT64 rule 10' })).not.toHaveAttribute('aria-disabled')
+    release()
+    await second
+    expect(screen.getByRole('dialog', { name: 'Enable NAT64 rule 10?' })).toBeInTheDocument()
+  })
+
+  it('waits for the addresses of the router', async () => {
+    load({ '10': taking })
+    server.use(http.get('/api/interfaces', () => delay('infinite')))
+    renderWithProviders(<Nat64Page />)
+    await screen.findByText('Phones')
+    expect(screen.getByRole('button', { name: 'Enable NAT64 rule 10' })).toHaveAttribute('aria-disabled', 'true')
+  })
 })

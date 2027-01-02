@@ -1,7 +1,9 @@
-import { Badge, Button, Paper } from '@mantine/core'
+import { Anchor, Badge, Button } from '@mantine/core'
 import { Link } from 'react-router-dom'
 import { AreaAction } from '../../components/AreaLayout'
+import BusyButton from '../../components/BusyButton'
 import DataTable, { type Column } from '../../components/DataTable'
+import EmptyState from '../../components/EmptyState'
 import LoadState from '../../components/LoadState'
 import StatusPanel from '../../components/StatusPanel'
 import { peerStateColumns } from '../../components/wireguard/PeerState'
@@ -15,22 +17,31 @@ export default function WireguardStatusPage() {
 
   const columns: Column<InterfacePeer>[] = [
     { label: 'Peer', render: ({ name }) => name, compare: (a, b) => compareNames(a.name, b.name), mono: true },
-    { label: 'Interface', render: ({ iface }) => iface, compare: (a, b) => compareNames(a.iface, b.iface), mono: true },
+    {
+      label: 'Interface',
+      render: ({ iface }) => (
+        <Anchor component={Link} to="/interfaces/wireguard" inherit>
+          {iface}
+        </Anchor>
+      ),
+      compare: (a, b) => compareNames(a.iface, b.iface), mono: true },
     ...peerStateColumns<InterfacePeer>((peer) => peerOf(peer.iface, peer.name)),
     { label: 'Description', render: ({ description }) => description },
   ]
 
   return (
     <>
-      <AreaAction>
-        <Button component={Link} to="/interfaces/wireguard" variant="default">
-          Interfaces and peers
-        </Button>
-      </AreaAction>
+      {query.isEnabled && (
+        <AreaAction>
+          <BusyButton variant="default" loading={query.isFetching} onClick={() => void query.refetch()}>
+            Refresh
+          </BusyButton>
+        </AreaAction>
+      )}
 
       <LoadState loaded={config.loaded} isError={config.isError} error="Failed to load interface configuration.">
         {query.isEnabled ? (
-          <StatusPanel title="WireGuard tunnels" query={query} error="Failed to load the state of the peers.">
+          <StatusPanel title="WireGuard tunnels" query={query} error="Failed to load the state of the peers." noRefresh>
             {() => (
               <DataTable
                 rows={peers}
@@ -42,9 +53,15 @@ export default function WireguardStatusPage() {
             )}
           </StatusPanel>
         ) : (
-          <Paper withBorder p="lg" ta="center" c="dimmed" fz="sm">
-            No WireGuard interfaces on this router. Add one under Interfaces.
-          </Paper>
+          <EmptyState
+            action={
+              <Button component={Link} to="/interfaces/wireguard">
+                Add WireGuard interface
+              </Button>
+            }
+          >
+            No WireGuard interfaces yet.
+          </EmptyState>
         )}
       </LoadState>
     </>

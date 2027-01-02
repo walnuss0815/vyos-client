@@ -57,6 +57,11 @@ describe('ZonesPage', () => {
     expect(wan).toHaveTextContent('WANeth0drop')
   })
 
+  it('lets the keyboard scroll a matrix that is too wide', async () => {
+    await open()
+    expect(screen.getByRole('group', { name: /^Traffic between zones/ })).toHaveAttribute('tabindex', '0')
+  })
+
   it('creates a zone with rulesets for both families in one go', async () => {
     await open('Add zone')
     await fill(field('Name'), 'DMZ')

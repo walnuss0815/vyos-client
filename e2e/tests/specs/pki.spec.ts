@@ -131,7 +131,7 @@ test('stores, changes and deletes certificates and keys through real VyOS commit
   await drawer.getByLabel('Public key', { exact: true }).fill(pem.publicKey)
   await drawer.getByLabel('Private key', { exact: true }).fill(pem.key)
   await queueDrawer(drawer)
-  drawer = await openDrawer(page, 'Add parameters')
+  drawer = await openDrawer(page, 'Add DH parameters')
   await textField(drawer, 'Name').fill(DH)
   await textField(drawer, 'Parameters').fill(pem.dh)
   await queueDrawer(drawer)
@@ -196,7 +196,7 @@ test('stores, changes and deletes certificates and keys through real VyOS commit
   await page.goto('/pki/key-material')
   await expect(page.getByText('No key pairs yet.')).toBeVisible()
   await expect(page.getByText('No OpenSSH keys yet.')).toBeVisible()
-  await expect(page.getByText('No Diffie-Hellman parameters yet.')).toBeVisible()
+  await expect(page.getByText('No DH parameters yet.')).toBeVisible()
 })
 
 /** Fills in and queues the form that generates a CA or a certificate. */
@@ -301,7 +301,7 @@ test('generates CAs, certificates and a revocation list that openssl accepts', a
 
   await page.goto('/pki/cas')
   drawer = await openDrawer(page, `Edit CA ${SUB}`)
-  await drawer.getByRole('button', { name: 'Create from revoked certificates' }).click()
+  await drawer.getByRole('button', { name: 'Create revocation list' }).click()
   await expect(drawer.getByRole('alert')).toContainText('No certificate of this CA is marked as revoked')
   await drawer.getByRole('button', { name: 'Cancel' }).click()
   const [download] = await Promise.all([
@@ -313,7 +313,7 @@ test('generates CAs, certificates and a revocation list that openssl accepts', a
   // The second list replaces the first.
   for (let i = 0; i < 2; i++) {
     drawer = await openDrawer(page, `Edit CA ${ROOT}`)
-    await drawer.getByRole('button', { name: 'Create from revoked certificates' }).click()
+    await drawer.getByRole('button', { name: 'Create revocation list' }).click()
     await expect(drawer.getByText('Created. It replaces')).toBeVisible()
     await queueDrawer(drawer)
     await commitPendingChanges(page)

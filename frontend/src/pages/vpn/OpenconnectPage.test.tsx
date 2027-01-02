@@ -116,7 +116,7 @@ describe('OpenconnectPage', () => {
     renderWithProviders(<OpenconnectPage />)
     await screen.findByText('alice')
     await click('Settings for single users or groups')
-    expect(screen.getByText(/this app can't create them/i)).toBeInTheDocument()
+    expect(screen.getByText(/first create these files on the router/i)).toBeInTheDocument()
     await userEvent.selectOptions(choice('Files for'), 'group')
     expect(screen.getByText('Only possible if clients sign in with radius.')).toBeInTheDocument()
     await userEvent.selectOptions(choice('Files for'), 'user')

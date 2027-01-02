@@ -93,7 +93,7 @@ test('connects a device with the configuration that the app creates', async ({ p
   }).toPass({ timeout: 90_000 })
   await expect(tableRow(page, 'router')).toContainText('Connected')
 
-  await page.getByRole('link', { name: 'Interfaces and peers' }).click()
+  await page.getByRole('link', { name: 'wg7' }).first().click()
   await expect(card).toContainText(`Public key: ${valueOf('PublicKey')}`)
   drawer = await openDrawer(page, 'Edit WireGuard interface wg7')
   await textField(drawer, 'MTU').fill('1400')

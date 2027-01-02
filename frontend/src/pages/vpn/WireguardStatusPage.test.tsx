@@ -37,11 +37,13 @@ it('shows the peers of all interfaces and leads to their settings', async () => 
     ['other', 'wg2', '', '', '', ''],
     ['phone', 'wg0', 'Not connected', '2h ago', '1 B received, 2 B sent', ''],
   ])
-  expect(screen.getByRole('link', { name: 'Interfaces and peers' })).toHaveAttribute('href', '/interfaces/wireguard')
+  expect(screen.getAllByRole('link', { name: 'wg0' })[0]).toHaveAttribute('href', '/interfaces/wireguard')
+  expect(screen.getAllByRole('button', { name: 'Refresh' })).toHaveLength(1)
 })
 
 it('says when there is no interface', async () => {
   load({})
   renderWithProviders(<WireguardStatusPage />)
-  expect(await screen.findByText(/No WireGuard interfaces on this router/)).toBeInTheDocument()
+  expect(await screen.findByText('No WireGuard interfaces yet.')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Add WireGuard interface' })).toHaveAttribute('href', '/interfaces/wireguard')
 })

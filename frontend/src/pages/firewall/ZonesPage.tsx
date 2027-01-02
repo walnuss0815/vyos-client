@@ -9,7 +9,6 @@ import Section from '../../components/Section'
 import ZoneForm from '../../components/firewall/ZoneForm'
 import ZoneMatrix from '../../components/firewall/ZoneMatrix'
 import { useFirewallConfig } from '../../hooks/useFirewallConfig'
-import { useRouterOptions } from '../../hooks/useRouterOptions'
 import { zonePath } from '../../lib/firewallParse'
 import type { FirewallZone } from '../../lib/firewallTypes'
 import { zoneDeleteWarning } from '../../lib/firewallZoneForm'
@@ -34,7 +33,6 @@ const columns: Column<FirewallZone>[] = [
 ]
 
 export default function ZonesPage() {
-  const { has } = useRouterOptions()
   const { zones, rulesets, loaded, isError } = useFirewallConfig()
   const [form, setForm] = useState<{ zone?: FirewallZone }>()
 
@@ -46,7 +44,7 @@ export default function ZonesPage() {
       <AreaAction>{addButton}</AreaAction>
 
       <LoadState loaded={loaded} isError={isError} error="Failed to load firewall configuration.">
-        <div className="mb-6">
+        <Section title="Zones">
           <DataTable
             rows={zones}
             rowKey={(zone) => zone.name}
@@ -70,13 +68,11 @@ export default function ZonesPage() {
             empty="No zones yet."
             emptyAction={addButton}
           />
-        </div>
+        </Section>
         {remaining.length > 0 && (
           <Section
             title="Traffic between zones"
-            help={`Each row is where traffic comes from, each column where it goes. Without a ruleset of its own, the default of the target zone applies.${
-              has(zonePath('*', 'default-firewall')) ? ' A default ruleset in the zone saves you one for each pair of zones.' : ''
-            } Traffic within a zone is accepted, unless the zone filters it.`}
+            help="Rows are where traffic comes from, columns where it goes. Without a ruleset, the default of the target zone applies."
           >
             <ZoneMatrix zones={zones} rulesets={rulesets} />
           </Section>

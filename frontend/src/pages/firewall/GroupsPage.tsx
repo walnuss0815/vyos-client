@@ -43,12 +43,12 @@ const SECTIONS: { title: string; types: GroupType[]; help?: string }[] = [
   {
     title: 'Remote groups',
     types: ['remote-group'],
-    help: 'VyOS loads each list from a web server, by default every 5 minutes, and after every commit that changes the firewall. If the server is gone, the last list stays. Lines that are no addresses are left out, so a wrong page makes the group empty.',
+    help: 'VyOS loads each list from a web server, by default every 5 minutes. If the server is gone, the last list stays, but a wrong page empties the group.',
   },
   {
     title: 'Dynamic groups',
     types: GROUP_TYPES.filter(isDynamicType),
-    help: 'Firewall rules add addresses while the router runs. Temporary blocking: one rule adds whoever tries a closed port for an hour, and an earlier one drops everything from the group. Port knocking: one rule adds whoever contacts a secret port for 30 seconds, and only this group may use SSH.',
+    help: 'Firewall rules add addresses while the router runs, for example to block port scanners for an hour.',
   },
 ]
 

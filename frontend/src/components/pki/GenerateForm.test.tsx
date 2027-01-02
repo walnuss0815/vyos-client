@@ -227,7 +227,7 @@ describe('GenerateForm', () => {
 })
 
 describe('the revocation list of a CA', () => {
-  const create = () => screen.getByRole('button', { name: 'Create from revoked certificates' })
+  const create = () => screen.getByRole('button', { name: 'Create revocation list' })
   async function edit(name: string) {
     renderWithProviders(<CAsPage />)
     await userEvent.click(await screen.findByRole('button', { name: `Edit CA ${name}` }))

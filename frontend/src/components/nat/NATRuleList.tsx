@@ -4,6 +4,7 @@ import { useNATRules } from '../../hooks/useNATConfig'
 import { hitsColumn, useRuleHits } from '../../hooks/useRuleHits'
 import { useRuleLock } from '../../hooks/useRuleLock'
 import { natKind, natRulePath } from '../../lib/natParse'
+import { natQuestions } from '../../lib/natWarnings'
 import type { NATRule, NATRuleKind } from '../../lib/natTypes'
 import { renumberedRows } from '../../lib/ruleOrder'
 import { OTHER_CONDITIONS, summarizeMatch } from '../../lib/ruleSummary'
@@ -11,6 +12,7 @@ import { getNATHits } from '../../lib/vyosApi'
 import { AreaAction } from '../AreaLayout'
 import DataTable, { type Column } from '../DataTable'
 import DeleteAction from '../DeleteAction'
+import DisableAction from '../DisableAction'
 import LoadState from '../LoadState'
 import { RenumberButton, RuleLockNotice } from '../RenumberRules'
 import RowAction from '../RowAction'
@@ -31,11 +33,11 @@ const columns: Column<NATRule>[] = [
 const NAT66_TEXTS = {
   source: {
     help: 'They change the sender of outgoing traffic, for example if the provider gives you a single prefix for several networks, or a new one all the time.',
-    empty: 'No source NAT66 rules yet. Normally IPv6 needs none, because every device has a public address.',
+    empty: 'No source NAT66 rules yet. Normally, IPv6 needs none.',
   },
   destination: {
     help: 'They forward incoming traffic, for example to a server that has an address from another prefix.',
-    empty: 'No destination NAT66 rules yet. To open a port of a device with a public IPv6 address, a firewall rule is enough.',
+    empty: 'No destination NAT66 rules yet. To open a port, a firewall rule is usually enough.',
   },
 }
 
@@ -60,6 +62,7 @@ export default function NATRuleList({ kind }: { kind: NATRuleKind }) {
       {isIpv6 ? `Add ${side} rule` : 'Add rule'}
     </Button>
   )
+  const asks = (rule: NATRule) => natQuestions(kind, rule, window.location)
   const buttons = (
     <Group gap="xs">
       {canCount && <HitsButton query={hits} help="Counted since the last firewall or NAT change, only the first packet of each connection." disabled={locked} />}
@@ -84,12 +87,26 @@ export default function NATRuleList({ kind }: { kind: NATRuleKind }) {
                 {rule.queued !== 'deleted' && (
                   <RowAction kind="edit" target={target} disabled={locked} onClick={() => setForm({ rule })} />
                 )}
-                <DeleteAction row={rule} path={natRulePath(kind, rule.number)} target={target} disabled={locked} />
+                <DisableAction
+                  row={rule}
+                  path={natRulePath(kind, rule.number)}
+                  target={target}
+                  warning={asks(rule).disable}
+                  enableWarning={asks(rule).enable}
+                  locked={locked}
+                />
+                <DeleteAction
+                  row={rule}
+                  path={natRulePath(kind, rule.number)}
+                  target={target}
+                  warning={asks(rule).delete}
+                  disabled={locked}
+                />
               </>
             )
           }}
           empty={isIpv6 ? NAT66_TEXTS[side].empty : `No ${name}s yet.`}
-          emptyAction={isIpv6 ? undefined : addButton}
+          emptyAction={addButton}
         />
         {ruleHits && <NoHitsNote hits={ruleHits} />}
       </LoadState>

@@ -103,7 +103,7 @@ test('filters bridged and untracked traffic through real VyOS commits', async ({
   await text(form, 'Name').fill(FLOWTABLE)
   await addToList(form, 'Interfaces', 'veth91', 'eth1')
   await queue(form)
-  await expect(page.getByText(`${FLOWTABLE} does nothing yet`)).toBeVisible()
+  await expect(tableRow(page, FLOWTABLE)).toContainText('Not used')
   for (const family of ['ipv4', 'ipv6']) {
     await openRuleset(page, `${family}/base/forward`)
     form = await openDrawer(page, 'Add rule')

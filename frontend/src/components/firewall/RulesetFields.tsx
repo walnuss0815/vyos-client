@@ -2,6 +2,7 @@ import { Alert, SimpleGrid, Stack } from '@mantine/core'
 import { useRulesetNames } from '../../hooks/useRulesetNames'
 import { descriptionError } from '../../lib/fieldChecks'
 import type { RulesetRef } from '../../lib/firewallParse'
+import { ACTION_LABELS } from '../../lib/firewallRuleForm'
 import { hasDefaultLog, hasDisableConntrack, type RulesetSettings } from '../../lib/firewallRulesetForm'
 import { fieldOf, type FormState } from '../../lib/formFields'
 import CheckField from '../CheckField'
@@ -14,16 +15,27 @@ interface RulesetFieldsProps extends FormState<RulesetSettings> {
   rulesetRef: RulesetRef
   /** Whether the ruleset sees traffic of the router itself. */
   guardsRouter?: boolean
+  /** What is on the router now, if the ruleset is. */
+  committed?: RulesetSettings
 }
 
 /** The settings of a ruleset besides its rules. */
-export default function RulesetFields({ rulesetRef, guardsRouter, ...form }: RulesetFieldsProps) {
+export default function RulesetFields({ rulesetRef, guardsRouter, committed, ...form }: RulesetFieldsProps) {
   const { kind, family, id } = rulesetRef
   const { values, submitted } = form
   const field = fieldOf(form)
   const isCustom = kind === 'custom'
   const target = values.defaultJumpTarget.trim()
   const targets = useRulesetNames(family).filter((name) => name !== id)
+  // Without a choice, a custom ruleset drops and a base ruleset accepts.
+  const effective = (action: string) => action || (isCustom ? 'drop' : 'accept')
+  const now = effective(values.defaultAction)
+  const blocksNow =
+    guardsRouter &&
+    committed &&
+    ['drop', 'reject', 'jump'].includes(now) &&
+    (now !== effective(committed.defaultAction) ||
+      (now === 'jump' && target !== committed.defaultJumpTarget.trim()))
 
   return (
     <Stack gap="xs">
@@ -33,18 +45,13 @@ export default function RulesetFields({ rulesetRef, guardsRouter, ...form }: Rul
           options={isCustom ? ['accept', 'drop', 'reject', 'return', 'continue', 'jump'] : ['accept', 'drop']}
           empty={`Default (${isCustom ? 'drop' : 'accept'})`}
           {...field('defaultAction')}
-          hint={[
-            'What happens to traffic that no rule matches.',
-            isCustom &&
-              'return and continue go back to where the ruleset was used and go on there, jump goes on with another ruleset.',
-            kind === 'raw' && 'accept hands it to the other rulesets.',
-            family === 'bridge' && 'drop also discards ARP, without which devices can\'t find each other: accept that in a rule.',
-            family === 'bridge' &&
-              isCustom &&
-              'reject is only possible for traffic from input and prerouting.',
-          ]
-            .filter(Boolean)
-            .join(' ')}
+          labels={{
+            ...ACTION_LABELS,
+            reject: `${ACTION_LABELS.reject}${family === 'bridge' && isCustom ? ' (input and prerouting only)' : ''}`,
+            return: 'return: go back to where the ruleset was used',
+            continue: 'continue: go back to where the ruleset was used',
+          }}
+          hint={`What happens to traffic that no rule matches.${family === 'bridge' ? ' drop also discards ARP, so accept that in a rule.' : ''}`}
         />
         {values.defaultAction === 'jump' && (
           <SuggestField
@@ -59,6 +66,12 @@ export default function RulesetFields({ rulesetRef, guardsRouter, ...form }: Rul
         )}
         <TextField label="Description" {...field('description')} error={descriptionError(values.description)} />
       </SimpleGrid>
+      {blocksNow && (
+        <Alert color="red" py="xs">
+          What no rule accepts {now === 'jump' ? 'goes on in another ruleset, where it can be dropped' : 'is dropped'},
+          also the connection to this app. You can lose access. Use Safe apply for the commit.
+        </Alert>
+      )}
       {hasDefaultLog(rulesetRef) && (
         <CheckField
           label="Log the default action"
@@ -74,7 +87,7 @@ export default function RulesetFields({ rulesetRef, guardsRouter, ...form }: Rul
         />
       )}
       {values.disableConntrack && guardsRouter && (
-        <Alert color="yellow" py="xs">
+        <Alert color="red" py="xs">
           Connection states no longer match for traffic of the router itself, neither in the rulesets it jumps to nor in
           Global Options. If you rely on them to let the answers through, you lose access, including this app. Use Safe
           apply for the commit.

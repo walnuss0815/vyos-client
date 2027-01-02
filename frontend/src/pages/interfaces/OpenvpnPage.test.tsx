@@ -102,7 +102,7 @@ it('shows each interface with the state that VyOS knows', async () => {
   await screen.findByText('Running')
   expect(await row('vtun0')).toHaveTextContent(/Running.*Server.*10\.8\.0\.0\/24 on UDP port 1194/)
   expect(await row('vtun1')).toHaveTextContent(/Connected.*Client.*to vpn\.example\.com/)
-  expect(await row('vtun2')).toHaveTextContent('Not connected')
+  expect(await row('vtun2')).toHaveTextContent('Down')
   expect(await row('vtun3')).toHaveTextContent(/Unknown.*Site-to-site.*on UDP port 120010\.9\.0\.1/)
   expect(await row('vtun4')).toHaveTextContent('Disabled')
   expect(await row('vtun4')).not.toHaveTextContent('running')

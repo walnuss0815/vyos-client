@@ -122,6 +122,16 @@ describe('a destination rule for IPv4', () => {
   })
 })
 
+describe('a rule of the other family than the address of the app', () => {
+  const rule = { protocol: 'tcp', translationAddress: '192.168.1.10' }
+
+  it('leaves an IPv6 connection alone in a rule for IPv4, and the other way around', () => {
+    expect(warnings('destination', rule, { hostname: '[2001:db8::1]', port: '' })).toEqual([])
+    expect(warnings('destination66', { ...rule, translationAddress: 'fd00::10' }, { hostname: '192.0.2.1', port: '' })).toEqual([])
+    expect(warnings('destination', rule, { hostname: 'router.example.com', port: '' })).toHaveLength(1)
+  })
+})
+
 describe('load balancing', () => {
   const rule = { interfaceName: 'eth0', backends: [{ address: '203.0.113.5', weight: '100' }] }
 
